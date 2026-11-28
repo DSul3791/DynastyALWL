@@ -27,7 +27,7 @@ This ordered route explicitly covers hand gathering, primitive tools, first fire
 |---|---|
 | **Gather sticks** — Pick up fallen branches/sticks from the ground using E. <!-- gather:stick --> | 3 copper <!-- coin_copper:3 --> |
 | **Gather stones** — Pick up loose stones with E, or break an appropriate boulder. <!-- gather:stone --> | 3 copper <!-- coin_copper:3 --> |
-| **Drink at the water** — Walk to the water's edge, face the water and press E to drink. <!-- existing:drink --> | 2 copper <!-- coin_copper:2 --> |
+| **Drink fresh water** — Walk to a river, stream or lake's edge, face the water and press E to drink. <!-- existing:drink --> | 2 copper <!-- coin_copper:2 --> |
 | **Gather plant fibre** — Use E on nettles or tall grass to gather 12 plant fibre. These plants provide the fibre used for twine, tools and building. <!-- existing:fibre --> | 3 copper <!-- coin_copper:3 --> |
 | **Twist twine** — Use E on tall grass or nettles to gather plant fibre. Press I for Inventory/Crafting, select Twine, and make 2: each Twine costs 3 plant fibre (6 total). <!-- existing:twine --> | 4 copper <!-- coin_copper:4 --> |
 | **Craft Stone - Knife** — Materials: 2 Stone, 1 Stick. Open Inventory/Crafting (I) and use the hand-crafting recipe. <!-- craft:stone_knife; recipes:stone_knife --> | 3 copper <!-- coin_copper:3 --> |

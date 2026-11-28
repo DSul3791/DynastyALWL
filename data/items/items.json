@@ -164,7 +164,7 @@
 		"roast_forage": {
 			"number": 15,
 			"name": "Roasted forage",
-			"description": "Nuts, mushrooms or fruit roasted on the hearth.",
+			"description": "Nuts, mushrooms, fruit or fiddleheads roasted on the clay hearth.",
 			"kind": "food",
 			"stack": 20,
 			"look_alikes": [],
@@ -430,7 +430,7 @@
 		"wooden_bowl": {
 			"number": 39,
 			"name": "Wooden bowl",
-			"description": "A bowl hollowed from a bolt of wood. Carries a little water.",
+			"description": "A bowl hollowed from a wooden block. Carries a little water.",
 			"kind": "container",
 			"stack": 1,
 			"unstackable": true,
@@ -483,7 +483,7 @@
 		"rope": {
 			"number": 44,
 			"name": "Rope",
-			"description": "Twisted twine, strong enough to haul and to lash a frame.",
+			"description": "Twine or plant fibre twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 20,
 			"value": 15,
@@ -849,7 +849,7 @@
 		"shore_net": {
 			"number": 260,
 			"name": "Fishing net",
-			"description": "A weighted twine net. Throw it on water, pull it back; a bigger school fills it more.",
+			"description": "A weighted rope net. Throw it on water, pull it back; a bigger school fills it more.",
 			"kind": "tool",
 			"tool_class": "net",
 			"durability": 20,
@@ -3093,7 +3093,7 @@
 			"look_alikes": []
 		},
 		"wooden_bow": {"number": 269, "name": "Shortbow", "description": "A bow of bent wood and twine. Needs arrows.", "kind": "weapon", "weapon_class": "bow", "tier": 1, "durability": 400, "repair": [["twine", 1]], "stack": 1, "unstackable": true, "value": 30, "look_alikes": []},
-		"wooden_arrow": {"number": 270, "name": "Wooden - Arrow", "description": "A hardened stick with feather fletching. Needs a bow.", "kind": "material", "ammo_class": "arrow", "damage": 5.0, "tip": "wood", "stack": 20, "value": 2, "look_alikes": [], "damage_mode": "projectile"},
+		"wooden_arrow": {"number": 270, "name": "Wooden - Arrow", "description": "A hardened stick fletched with feathers, quills or plant fibre. Needs a bow.", "kind": "material", "ammo_class": "arrow", "damage": 5.0, "tip": "wood", "stack": 20, "value": 2, "look_alikes": [], "damage_mode": "projectile"},
 		"stone_arrow": {"number": 271, "name": "Stone - Arrow", "description": "An arrow with a flaked stone point. Hits harder than wood.", "kind": "material", "ammo_class": "arrow", "damage": 8.0, "tip": "stone", "stack": 20, "value": 4, "look_alikes": [], "damage_mode": "projectile"},
 		"quiver": {"number": 272, "name": "Hide - Quiver", "description": "A hide tube worn at the hip, beside a pack. Holds 40 arrows.", "kind": "gear", "slot": "waist", "ammo_class": "arrow", "ammo_capacity": 40, "stack": 1, "unstackable": true, "value": 25, "look_alikes": [], "wear_layer": "quiver", "bag_slots": 2, "bag_takes": "arrow"},
 		"oven": {
@@ -3345,7 +3345,7 @@
 			],
 			"value": 30
 		},
-		"javelin": {"number": 295, "name": "Javelin", "description": "A light, balanced throwing spear. Flies farther and straighter than a plain spear.", "kind": "weapon", "weapon_class": "javelin", "tier": 2, "stack": 1, "unstackable": true, "damage": 4.0, "throw_damage": 9.0, "durability": 120, "look_alikes": [], "value": 15, "damage_mode": "piercing"},
+		"javelin": {"number": 295, "name": "Javelin", "description": "A flint-tipped throwing spear. Flies farther and straighter than a wooden or stone spear.", "kind": "weapon", "weapon_class": "javelin", "tier": 2, "stack": 1, "unstackable": true, "damage": 4.0, "throw_damage": 9.0, "durability": 120, "look_alikes": [], "value": 15, "damage_mode": "piercing"},
 		"obsidian_knife": { "retired": true,
 			"number": 296,
 			"name": "Obsidian - Knife",
@@ -4929,7 +4929,7 @@
 		"bronze_knife": {
 			"number": 461,
 			"name": "Bronze - Knife",
-			"description": "A bronze blade on a bone grip. Dresses a kill cleanly and cuts bark.",
+			"description": "A bronze blade on a wooden handle. Dresses a kill cleanly and cuts bark.",
 			"kind": "tool",
 			"stack": 1,
 			"unstackable": true,
@@ -8980,7 +8980,7 @@
 			"fish_soup": {
 				"number": 836,
 				"name": "Fish soup",
-				"description": "Fish, wild garlic and salt simmered in a copper pot. Hot and filling.",
+				"description": "Fish, wild garlic and salt simmered in a campfire pot. Hot and filling.",
 				"kind": "food",
 				"stack": 10,
 				"value": 16,
@@ -12672,8 +12672,8 @@
 			"note_provisional": "Dave 15 Nov 2026: \"add copper nails to our items list\". The recipe (1 Copper ingot to 100 at the Primitive smithy) mirrors Bronze nails and is assumed for his review. The Quality - Backpack asks for them and takes any nails instead (wood_species.json group copper_nails)."
 		},
 		"copper_hammer": {"number": 1497, "name": "Copper - Hammer", "description": "A cast copper head on a short haft. Builds from blueprints, repairs, and breaks stone from boulders.", "kind": "tool", "tool_class": "hammer", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 5000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
-		"copper_knife": {"number": 1498, "name": "Copper - Knife", "description": "A copper blade on a bone grip. Dresses a kill and cuts bark.", "kind": "tool", "tool_class": "knife", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 1000, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 20, "look_alikes": [], "edge": true, "cut": 1.1, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
-		"stone_saw": {"number": 1499, "name": "Stone - Saw", "description": "A notched flint blade on a stick. Saws logs into wooden blocks, planks and boards, very slowly.", "kind": "tool", "tool_class": "saw", "material": "stone", "tier": 2, "stack": 1, "unstackable": true, "durability": 600, "value": 15, "look_alikes": [], "saw_speed": 0.3, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
+		"copper_knife": {"number": 1498, "name": "Copper - Knife", "description": "A copper blade on a wooden handle. Dresses a kill and cuts bark.", "kind": "tool", "tool_class": "knife", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 1000, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 20, "look_alikes": [], "edge": true, "cut": 1.1, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
+		"stone_saw": {"number": 1499, "name": "Stone - Saw", "description": "A notched stone blade on a stick. Saws logs into wooden blocks, planks and boards, very slowly.", "kind": "tool", "tool_class": "saw", "material": "stone", "tier": 2, "stack": 1, "unstackable": true, "durability": 600, "value": 15, "look_alikes": [], "saw_speed": 0.3, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_hoe": {"number": 1500, "name": "Copper - Hoe", "description": "A hoe with a copper blade.", "kind": "tool", "tool_class": "hoe", "till_speed": 1.25, "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"bronze_hoe": {"number": 1501, "name": "Bronze - Hoe", "description": "A hoe with a bronze blade.", "kind": "tool", "tool_class": "hoe", "till_speed": 1.5, "material": "bronze", "tier": 3, "stack": 1, "unstackable": true, "durability": 12000, "repair": [["bronze_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 60, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_shovel": {"number": 1502, "name": "Copper - Shovel", "description": "A shovel with a copper blade.", "kind": "tool", "tool_class": "shovel", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "shovel_size": "medium", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
