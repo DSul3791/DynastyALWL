@@ -225,11 +225,17 @@ func _lighten() -> void:
 	var dropped: PackedStringArray = PackedStringArray()
 
 	for n in range(inv.numbers.size() - 1, -1, -1):
+		if n >= inv.numbers.size():   # a drop above shrank the pack while it waited (run 1, 28 Nov: index 30 on a shorter pack)
+			continue
+
 		var item: String = c.items.table.id_of(int(inv.numbers[n])) if int(inv.numbers[n]) > 0 else ""
 
-		var keep: int = 20 if item in ["thatch", "reed_stems", "bedding", "samphire", "straw", "kindling"] else (40 if item == "stick" else 0)
-		keep = 10 if item.begins_with("apple_") or item.ends_with("berries") or item in ["cherries", "fiddleheads", "foxglove_leaves"] else keep
-		var junk: bool = item.begins_with("log_") or item.ends_with("_seed") or item.ends_with("_seeds") or item == "linseed" or keep > 0
+		var keep: int = 20 if item in ["thatch", "reed_stems", "bedding", "samphire", "straw", "kindling", "stick", "stone"] else 0
+		keep = 10 if item.begins_with("apple_") or item.ends_with("berries") or item in ["cherries", "fiddleheads", "foxglove_leaves", "leaves", "wild_carrot_roots"] else keep
+		keep = 4 if item in ["raw_meat", "bone", "plantain_leaves", "tanglewort_vines"] else keep
+		# Run 1 (28 Nov) sat at the 52.5 kg limit, walking at a third of the speed, with 38 stones, 49 sticks, soil and rotten food: it
+		# reached no tree in five walks and no clay line. A player leaves those at camp.
+		var junk: bool = item.begins_with("log_") or item.ends_with("_seed") or item.ends_with("_seeds") or item in ["linseed", "soil", "rotten_food", "antler", "sand", "gravel"] or keep > 0
 
 		if junk and int(inv.counts[n]) > keep:
 			dropped.append("%s x%d" % [item, int(inv.counts[n]) - keep])
@@ -1051,6 +1057,10 @@ func _said(from: int) -> String:
 func _gather(item: String, n: int) -> String:
 	if item in ["log", "leaves", "bark", "firewood"]:
 		return await _wood(item, n)
+
+	if item == "clay":   # clay is dug, not picked up (run 1, 28 Nov: the smelter's 17 clay sat at 0 with 0 presses)
+		var dug: String = await _dig_clay(n - _count(item))
+		return "" if _count(item) >= n else "for clay: " + dug
 
 	var start: int = _count(item)
 	var until: int = mini(Time.get_ticks_msec() + int(GATHER_S * 1000.0), _end_ms)   # never past the play's own end, so its end lines print
