@@ -273,7 +273,7 @@ static func _compute(data: Dictionary) -> void:
 		var made_surfaces: Array = []
 
 		for surface in data["surfaces"]:
-			var one_surface: Dictionary = _surface(surface, data["in_region"][builder], float(OUT_M[builder]))
+			var one_surface: Dictionary = _surface(surface, data["in_region"][builder], float(OUT_M[builder]), builder in SHARE_SEAMS)
 
 			if not one_surface.is_empty():
 				made_surfaces.append(one_surface)
@@ -283,7 +283,7 @@ static func _compute(data: Dictionary) -> void:
 	data["worked_ms"] = Time.get_ticks_msec() - int(data["started"])    # the worker's own time (Time is thread safe); the join can come much later
 
 
-static func _surface(surface: Dictionary, in_region: PackedByteArray, out_m: float) -> Dictionary:
+static func _surface(surface: Dictionary, in_region: PackedByteArray, out_m: float, share: bool) -> Dictionary:
 	var arrays: Array = surface["arrays"]
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
@@ -346,8 +346,8 @@ static func _surface(surface: Dictionary, in_region: PackedByteArray, out_m: flo
 
 	# One push direction per place: the body's seams (UV and smoothing splits) are separate vertices at the same place with their own normals, and pushed out each
 	# its own way they opened cracks the skin showed through (laptop pictures 28 Nov 2026, the gambeson's 3 cm layer at the armpit and side).
-	var group_of: PackedInt32Array = _places(verts, kept)
-	var push: PackedVector3Array = _shared(normals, kept, group_of)
+	var group_of: PackedInt32Array = _places(verts, kept, share)
+	var push: PackedVector3Array = _shared(normals, kept, group_of, share)
 
 	for i in range(n_kept):
 		var v: int = kept[i]
@@ -380,7 +380,7 @@ static func _surface(surface: Dictionary, in_region: PackedByteArray, out_m: flo
 		b_pos.resize(n_kept)
 		b_nrm.resize(n_kept)
 
-		var b_push: PackedVector3Array = _shared(b_normals if b_normals.size() == verts.size() else normals, kept, group_of)
+		var b_push: PackedVector3Array = _shared(b_normals if b_normals.size() == verts.size() else normals, kept, group_of, share)
 
 		for i in range(n_kept):
 			b_pos[i] = b_verts[kept[i]] + b_push[i] * out_m
@@ -400,14 +400,14 @@ static func _surface(surface: Dictionary, in_region: PackedByteArray, out_m: flo
 	return {"surface": surface["surface"], "arrays": made, "blends": blends, "flags": flags, "vertices": kept}
 
 
-# Each kept vertex's place group: kept vertices at the same rest place (to 0.1 mm) share one group.
-static func _places(verts: PackedVector3Array, kept: PackedInt32Array) -> PackedInt32Array:
+# Each kept vertex's place group: kept vertices at the same rest place (to 0.1 mm) share one group when `share`, else each is its own.
+static func _places(verts: PackedVector3Array, kept: PackedInt32Array, share: bool) -> PackedInt32Array:
 	var groups: Dictionary = {}
 	var out: PackedInt32Array = PackedInt32Array()
 	out.resize(kept.size())
 
 	for i in range(kept.size()):
-		var key: Vector3i = Vector3i((verts[kept[i]] * 10000.0).round())
+		var key: Vector3i = Vector3i((verts[kept[i]] * 10000.0).round()) if share else Vector3i(i, 0, 0)
 
 		if not groups.has(key):
 			groups[key] = groups.size()
@@ -418,15 +418,26 @@ static func _places(verts: PackedVector3Array, kept: PackedInt32Array) -> Packed
 
 
 # One push per place group, for each kept vertex: the group's normals averaged, made longer so every copy still stands the full distance out along its own normal
-# (Lane A da27d122: a plain average left 37 to 52 points of a seam nearer the skin than a third of the distance). At most MAX_SEAM_PUSH times as long, at a sharp crease.
+# (Lane A da27d122: a plain average left 37 to 52 points of a seam nearer the skin than a third of the distance). A group whose copies' normals differ so much that
+# this would be more than MAX_SEAM_PUSH times as long (a sharp crease, not a split seam) keeps each copy's own normal, as before: every copy then stands at least the
+# full distance out along its own normal (Lane A f15c5da2: capping the length instead left 17 to 29 points too near).
 const MAX_SEAM_PUSH := 2.5
+# The garments whose seams are pushed as one: the gambeson's 3 cm layer opened cracks at its seams (laptop pictures 28 Nov 2026); the shirt's 1 cm and the mail's
+# layers showed none and keep each vertex's own normal.
+const SHARE_SEAMS := ["padded"]
 
 
-static func _shared(normals: PackedVector3Array, kept: PackedInt32Array, group_of: PackedInt32Array) -> PackedVector3Array:
+static func _shared(normals: PackedVector3Array, kept: PackedInt32Array, group_of: PackedInt32Array, share: bool) -> PackedVector3Array:
 	var sums: PackedVector3Array = PackedVector3Array()
 	var least: PackedFloat32Array = PackedFloat32Array()      # per group: the smallest share of the average along any copy's own normal
 	var out: PackedVector3Array = PackedVector3Array()
 	out.resize(kept.size())
+
+	if not share:
+		for i in range(kept.size()):
+			out[i] = normals[kept[i]]
+
+		return out
 
 	for i in range(kept.size()):
 		if group_of[i] >= sums.size():
@@ -444,7 +455,8 @@ static func _shared(normals: PackedVector3Array, kept: PackedInt32Array, group_o
 
 	for i in range(kept.size()):
 		var n: Vector3 = sums[group_of[i]]
-		out[i] = n.normalized() / maxf(least[group_of[i]], 1.0 / MAX_SEAM_PUSH) if n.length_squared() > 1e-12 else normals[kept[i]]
+		var shared: bool = n.length_squared() > 1e-12 and least[group_of[i]] >= 1.0 / MAX_SEAM_PUSH
+		out[i] = n.normalized() / least[group_of[i]] if shared else normals[kept[i]]
 
 	return out
 
