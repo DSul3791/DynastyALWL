@@ -8,7 +8,7 @@ const DEFAULT := "body_1"
 const DEFAULT_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male.glb"
 const DEFAULT_PARTS_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male_Parts_Split.glb"
 
-# id -> label, a short look note for the creator's pick ("note"), the body glb and the first-person arm parts glb. Each model's file holds every clip CLIP_MAP plays (dynasty_body.gd), on the same 24 Mixamo bones.
+# id -> label (shown under a saved character's name; the creator's Archetype cards show no name, R-CHAR-CREATOR-PAGES), a short look note ("note", not shown), the body glb and the first-person arm parts glb. Each model's file holds every clip CLIP_MAP plays (dynasty_body.gd), on the same 24 Mixamo bones.
 # body_2: Dave's female player character (Playercharacter_Female_01.glb, 20 Nov 2026: "she should be the female selection now and be fully adjustable"). Her file
 # (Dave's Dynasty_Female_Complete_Rigged_99_Actions_v2, 20 Nov 2026) holds 99 clips: her own 4 and body_1's set retargeted to her rig. Her first-person arms are still body_1's parts (no parts file for her yet).
 # "hair_fit": how this body wears the hair styles (hair_models.gd), which are fitted to body_1's head: a hair point here = body_1 point * scale + offset, model space,
@@ -30,12 +30,6 @@ static func has(id: String) -> bool:
 
 static func label(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT])["label"])
-
-
-# The creator's pick text: the label and its look note, "Body A, sturdy build".
-static func choice(id: String) -> String:
-	var row: Dictionary = MODELS.get(id, MODELS[DEFAULT])
-	return "%s, %s" % [row["label"], row["note"]] if row.has("note") else str(row["label"])
 
 
 static func glb(id: String) -> String:
