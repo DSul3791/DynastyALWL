@@ -1901,10 +1901,15 @@ func _smelt(item: String, want: int) -> String:
 		if why_ore != "":
 			return "ore for %s: %s" % [item, why_ore]
 
-	if _count("charcoal") + _count("coal") < jobs:
-		var why_fuel: String = await _charcoal(jobs)
+	var burn: int = jobs * ores.size()   # one charcoal or coal a unit of ore (structures.json smelting fuel_per_ore): a bronze job burns two
 
-		if _count("charcoal") + _count("coal") < jobs:
+	if _count("charcoal") + _count("coal") < burn:
+		var why_fuel: String = await _charcoal(burn)
+
+		if _count("charcoal") + _count("coal") < burn:
+			if _not_before.has("charcoal"):   # the main loop waits by goal id: this goal comes back when the fire's charcoal should be there
+				_not_before[item] = _not_before["charcoal"]
+
 			return "fuel for %s: %s" % [item, why_fuel]
 
 	await _walk_home(240.0)
@@ -1919,13 +1924,13 @@ func _smelt(item: String, want: int) -> String:
 	if store[0] == null:
 		return "opened the smelter's store (world item %d): no contents came%s" % [smelter, _said(said)]
 
-	var fuel: String = "charcoal" if _count("charcoal") >= jobs else "coal"
+	var fuel: String = "charcoal" if _count("charcoal") >= burn else "coal"
 
 	for put in [fuel] + ores:
 		var slot: int = r._slot_of(put)
 
 		if slot >= 0:
-			c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_PUT, slot, smelter, mini(jobs, int(c.items.inventory.counts[slot])), Vector3.ZERO)
+			c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_PUT, slot, smelter, mini(burn if put == fuel else jobs, int(c.items.inventory.counts[slot])), Vector3.ZERO)
 			await r._wait(1.0)
 
 	c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_CLOSE, smelter, 0, 0, Vector3.ZERO)
@@ -1938,6 +1943,12 @@ func _smelt(item: String, want: int) -> String:
 		c.net.inventory_action.rpc_id(1, NetScript.ACT_USE_STRUCT, smelter, 0, 0, Vector3.ZERO)
 		await r._wait(1.5)
 	await r._wait(float(jobs * per) * 20.0 + 10.0)
+	var number: int = c.items.table.number_of(item)
+
+	for w in c.items._world:   # the ingots land in one heap in front, where an earlier smelt's were taken: that spot may be tried again
+		if int(c.items._world[w].get("number", 0)) == number:
+			_taken.erase(_key(c.items._world[w]["pos"]))
+
 	var why: String = await _gather(item, want)
 	_line("SMELT %s: %d ore jobs at smelter %d with %s, pack has %d of %d%s" % [item, jobs, smelter, fuel, _count(item), want, _said(said)])
 	return why
