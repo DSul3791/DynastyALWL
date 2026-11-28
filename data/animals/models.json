@@ -1577,6 +1577,7 @@
 					"0": "Idle",
 					"3": "Alert",
 					"12": "NeutralStand",
+					"19": "Lying",
 					"walk": "Walk_60",
 					"run": "Run_400"
 				},
@@ -2550,7 +2551,8 @@
 			"trot_mps": 3.0,
 			"ground_m": -0.135,
 			"ground_clips": {
-				"Idle_2": 0.04
+				"Idle_2": 0.04,
+				"Eating_01-IP": 0.085
 			}
 		},
 		"alligator": {
