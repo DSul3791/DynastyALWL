@@ -35,6 +35,8 @@ func _run() -> void:
 	# Dave 28 Nov 2026 (R-CHAR-CREATOR-PAGES): the page opens on Pick your Archetype, one card per body model; no Body drop-down and no preset buttons; a Reset.
 	_check(screen._archetypes.visible and not screen._editor.visible, "the creator opens on Pick your Archetype")
 	_check(_count_text(screen._archetypes, "Pick your Archetype") == 1, "the first page is titled Pick your Archetype")
+	_check(screen._archetypes.size.is_equal_approx(screen.size) and screen._editor.size.is_equal_approx(screen.size), "both pages fill the window (%s, %s in %s)" % [screen._archetypes.size, screen._editor.size, screen.size])
+	_check(_count_class(screen._archetypes, "SubViewport") == BodyModels.ids().size(), "every archetype card shows its body")
 
 	for id in BodyModels.ids():
 		_check(_count_text(screen._archetypes, BodyModels.choice(id)) == 1, "the Archetype page offers " + BodyModels.choice(id))

@@ -115,8 +115,8 @@ func _process(delta: float) -> void:
 func _build_ui() -> void:
 	theme = Style.make_theme()      # the name box (a child of this page) keeps the page's look
 	_editor = Control.new()
+	var page: VBoxContainer = Style.page(_editor)      # anchored before it joins the tree, so it fills the window (anchoring a control in the tree keeps its size, here 0)
 	add_child(_editor)
-	var page: VBoxContainer = Style.page(_editor)
 	_build_bar(page)
 	var split: HBoxContainer = HBoxContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -699,8 +699,8 @@ func _add_back(row: HBoxContainer) -> void:
 # One card per body model: its preview standing facing the viewer, its name and look note on the button under it.
 func _build_archetypes() -> void:
 	_archetypes = Control.new()
-	add_child(_archetypes)
 	var page: VBoxContainer = Style.page(_archetypes)
+	add_child(_archetypes)
 	var bar: PanelContainer = PanelContainer.new()
 	page.add_child(bar)
 	var row: HBoxContainer = HBoxContainer.new()
@@ -726,9 +726,11 @@ func _archetype_card(id: String) -> Control:
 	var card: VBoxContainer = VBoxContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.custom_minimum_size = Vector2(300, 0)
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var holder: SubViewportContainer = SubViewportContainer.new()
 	holder.stretch = true
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.custom_minimum_size = Vector2(0, 420)
 	card.add_child(holder)
 	var view: SubViewport = SubViewport.new()
 	view.own_world_3d = true

@@ -1,7 +1,7 @@
 extends SceneTree
 
-# PROTOTYPE (Sonny, 2026-10-30), plan 14: opens the creator screen, plays a few actions as a person would (a dice, a lock, a body type, a slider, undo) and saves screenshots.
-#   godot --path . --resolution 1280x720 --script res://tools/proto_creator_view.gd -- --out=res://art/character_proto/creator
+# PROTOTYPE (Sonny, 2026-10-30), plan 14: opens the creator screen, plays a few actions as a person would (the Pick your Archetype page, a dice, a lock, a slider, undo) and saves screenshots.
+#   godot --path . --resolution 1280x720 --script res://tools/proto_creator_view.gd -- --out=<a folder outside the repo>
 # Needs a window.
 
 const Scene := preload("res://scenes/creator_proto/creator_proto.tscn")
