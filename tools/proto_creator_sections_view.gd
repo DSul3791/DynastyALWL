@@ -28,6 +28,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	var screen: Control = Scene.instantiate()
 	root.add_child(screen)
+	screen.show_archetypes(false)      # straight to the editor (the Pick your Archetype page comes first)
 	await _frames(8)
 	var n: int = 0
 

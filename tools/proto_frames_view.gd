@@ -78,6 +78,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	var screen: Control = Creator.instantiate()
 	root.add_child(screen)
+	screen.show_archetypes(false)      # straight to the editor (the Pick your Archetype page comes first)
 	await _frames(10)
 	screen.set_frame("feminine")
 	screen._name_field.text = "Wren Ash"

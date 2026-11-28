@@ -1,7 +1,7 @@
 extends SceneTree
 
-# PROTOTYPE (Sonny, 2026-10-30), plan 14: opens the creator screen, plays a few actions as a person would (a dice, a lock, a body type, a slider, undo) and saves screenshots.
-#   godot --path . --resolution 1280x720 --script res://tools/proto_creator_view.gd -- --out=res://art/character_proto/creator
+# PROTOTYPE (Sonny, 2026-10-30), plan 14: opens the creator screen, plays a few actions as a person would (the Pick your Archetype page, a dice, a lock, a slider, undo) and saves screenshots.
+#   godot --path . --resolution 1280x720 --script res://tools/proto_creator_view.gd -- --out=<a folder outside the repo>
 # Needs a window.
 
 const Scene := preload("res://scenes/creator_proto/creator_proto.tscn")
@@ -38,6 +38,9 @@ func _run() -> void:
 	var screen: Control = Scene.instantiate()
 	root.add_child(screen)
 	await _frames(6)
+	await _shot("0_pick_your_archetype")      # the first page (Dave 28 Nov 2026)
+	screen.pick_archetype("body_1")
+	await _frames(6)
 	screen._body.rotation_degrees.y = 180.0
 	await _shot("1_start")
 	# Lock the height, roll everything, look at the result.
@@ -47,12 +50,12 @@ func _run() -> void:
 	screen._changed("Rolled everything (locked values kept)")
 	screen._rebuild_body()
 	await _shot("2_dice_everything_height_locked")
-	# A body type, then a face dice.
-	screen.logic.apply_preset("broad")
+	# A body dice, then a face dice.
+	screen.logic.dice_section("Body")
 	screen.logic.dice_section("Head and face")
-	screen._changed("Body type: broad, then the face dice")
+	screen._changed("Body dice, then the face dice")
 	screen._rebuild_body()
-	await _shot("3_broad_then_face_dice")
+	await _shot("3_body_then_face_dice")
 	# Undo twice.
 	screen.logic.undo()
 	screen.logic.undo()
