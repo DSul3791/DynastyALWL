@@ -62,7 +62,6 @@ var _frame: String = Record.DEFAULT_FRAME
 var _name_field: LineEdit
 var _editor: Control            # the creator itself
 var _archetypes: Control        # the first page: Pick your Archetype
-var _frame_buttons: Dictionary = {}
 var _hair_buttons: Dictionary = {}      # hair_models.gd id -> its lineup Button
 var _name_dialog: ConfirmationDialog
 var _name_message: Label
@@ -222,8 +221,8 @@ func _build_bar(page: VBoxContainer) -> void:
 	info.add_child(_wild)
 
 
-# The About you section: name and frame (the body model is picked on the Archetype page). The character has no gender (Dave 17 Nov 2026); the frame is a starting point, and every slider and colour
-# below stays editable. No gameplay number depends on these.
+# The About you section: the name (the body model is picked on the Archetype page). The character has no gender (Dave 17 Nov 2026). No Frame buttons (Dave 28 Nov 2026:
+# "get ride of the frame buttons"): every character starts on the even frame (Record.DEFAULT_FRAME), and the archetype is the starting shape.
 func _build_about(body: VBoxContainer) -> void:
 	var name_row: HBoxContainer = HBoxContainer.new()
 	body.add_child(name_row)
@@ -237,49 +236,13 @@ func _build_about(body: VBoxContainer) -> void:
 	_name_field.custom_minimum_size = Vector2(0, 44)
 	_name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(_name_field)
-	var frame_row: HBoxContainer = HBoxContainer.new()
-	body.add_child(frame_row)
-	var frame_label: Label = Label.new()
-	frame_label.text = "Frame"
-	frame_label.custom_minimum_size = Vector2(120, 0)
-	frame_row.add_child(frame_label)
-
-	for f in Record.FRAMES:
-		var b: Button = Button.new()
-		b.text = Record.FRAME_LABELS[f]
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 44)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void: set_frame(f))
-		frame_row.add_child(b)
-		_frame_buttons[f] = b
-
-	_show_frame()
 	var note: Label = Label.new()
-	note.text = "The frame only sets a starting shape and clothes. Every slider and colour can still be changed."
 
 	if _use_dynasty():      # Dave's body (3 Nov 2026): say plainly what it does not show yet, so a slider that does nothing does not read as a bug
-		note.text += "\nThis body is still being finished: height, limbs, build, muscle, belly, hips, chest, bust, jaw, nose, brow, ears, skin colour, hair style and hair colour show now."
+		note.text = "This body is still being finished: height, limbs, build, muscle, belly, hips, chest, bust, jaw, nose, brow, ears, skin colour, hair style and hair colour show now."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color(0.75, 0.8, 0.7))
 	body.add_child(note)
-
-
-func set_frame(frame: String) -> void:
-	if not Record.FRAMES.has(frame):
-		return
-
-	_frame = frame
-	logic.apply_frame(frame)
-	_show_frame()
-
-	if _status != null:
-		_changed("%s frame: a starting point, change anything you like" % Record.FRAME_LABELS[frame])
-
-
-func _show_frame() -> void:
-	for f in _frame_buttons:
-		(_frame_buttons[f] as Button).button_pressed = f == _frame
 
 
 # Save and play: a name typed in the About you section is used; without one the name box is asked for.
@@ -678,7 +641,7 @@ func _pick_body(id: String) -> void:
 # Reset: back to the plain body of the picked archetype and frame; the name stays. Undo brings the old look back.
 func press_reset() -> void:
 	logic.reset(_frame)
-	_changed("Reset to the plain %s" % BodyModels.label(_body_model))
+	_changed("Reset to the plain body")
 
 
 # ---------------------------------------------------------------- Pick your Archetype
@@ -696,7 +659,8 @@ func _add_back(row: HBoxContainer) -> void:
 		row.add_child(title_button)
 
 
-# One card per body model: its preview standing facing the viewer, its name and look note on the button under it.
+# One card per body model: its preview standing facing the viewer and a Choose button under it; a click on either picks it. No name on the card (Dave 28 Nov 2026:
+# "dont put names on them. they or body a or body b leave them blank").
 func _build_archetypes() -> void:
 	_archetypes = Control.new()
 	var page: VBoxContainer = Style.page(_archetypes)
@@ -731,6 +695,12 @@ func _archetype_card(id: String) -> Control:
 	holder.stretch = true
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.custom_minimum_size = Vector2(0, 420)
+	holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	holder.gui_input.connect(func(event: InputEvent) -> void:      # a click on the body picks it
+		var click: InputEventMouseButton = event as InputEventMouseButton
+
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			pick_archetype(id))
 	card.add_child(holder)
 	var view: SubViewport = SubViewport.new()
 	view.own_world_3d = true
@@ -751,7 +721,7 @@ func _archetype_card(id: String) -> Control:
 		body.rotation_degrees.y = 180.0
 		body.play("idle", 1.0, 0.0)
 
-	var pick: Button = Style.big_button(BodyModels.choice(id), Style.FONT_BUTTON, Style.PRIMARY)
+	var pick: Button = Style.big_button("Choose", Style.FONT_BUTTON, Style.PRIMARY)      # no body name on the card (Dave 28 Nov 2026: "dont put names on them")
 	pick.pressed.connect(func() -> void: pick_archetype(id))
 	card.add_child(pick)
 	return card
@@ -766,7 +736,7 @@ func pick_archetype(id: String) -> void:
 		_pick_body(id)
 
 	show_archetypes(false)
-	_status.text = "%s picked. Open a section and drag a slider, or press Randomise everything." % BodyModels.label(id)
+	_status.text = "Open a section and drag a slider, or press Randomise everything."
 
 
 func show_archetypes(on: bool) -> void:
