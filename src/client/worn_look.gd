@@ -75,6 +75,10 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 		if str(torso_row.get("builder", "")) in TORSO_BUILDERS:
 			under = maxf(under, float(int(torso_row.get("layer", 1)) + 1) * LAYER_M)
 
+	var on_pack: bool = false      # a backpack or bag is worn too: the bedroll rides on top of it
+	for item_id in item_ids:
+		on_pack = on_pack or str(table().get(str(item_id), {}).get("builder", "")) == "pack"
+
 	var layer_chest: bool = false      # a near garment's fitted layer is the chest on this body (worn_shell.gd LAYER_IS_CHEST): the shirt under it keeps no chest pieces
 
 	for item_id in item_ids:
@@ -93,7 +97,7 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 
 		var out: float = float(int(row.get("layer", 1))) * LAYER_M
 
-		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under)
+		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under, on_pack)
 
 		if rig.has_meta("worn_shell"):
 			parts = WornShell.fit_parts(str(row["builder"]), parts, not far)      # fitted to Dave's body, over the layer (worn_shell.gd CHEST_TURN)
@@ -363,8 +367,9 @@ static func _p(bone: String, shape: String, at: Vector3, size: Vector3, rot: Vec
 
 
 # The parts of one builder, in bone space; `o` is the outward offset of the layer. Sizes are full extents (the shared meshes have radius/edge 0.5).
+# `on_pack`: a pack is worn with it (the bedroll rides on top of the pack instead of on the back).
 # `under`: how far out the torso garments worn with it stand (attach: 0 on a bare chest), for the pack's straps to lie on them; below 0, the builder's own `o`.
-static func parts_of(builder: String, o: float, fringe: bool = false, under: float = -1.0) -> Array:
+static func parts_of(builder: String, o: float, fringe: bool = false, under: float = -1.0, on_pack: bool = false) -> Array:
 	var out: Array = []
 
 	match builder:
@@ -532,13 +537,15 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 
 		"bedroll":
 			# The bedroll (BugsList 188 gap: it drew as the backpack box): a rolled blanket lying across the top of the back, two ties round it, and one strap over the
-			# right shoulder and down the front, lying on what is worn under it as the pack's straps do. It sits above a backpack worn with it.
-			var roll_z: float = 0.17 + o
-			out.append(_p("chest", "cyls", Vector3(0.0, 0.33, roll_z), Vector3(0.52, 0.15, 0.15), Vector3(0.0, 0.0, PI * 0.5)))
-			for x in [-0.16, 0.16]:
-				out.append(_p("chest", "cyls", Vector3(x, 0.33, roll_z), Vector3(0.025, 0.16, 0.16), Vector3(0.0, 0.0, PI * 0.5), true, 0.35))
-			for x in [-0.26, 0.26]:
-				out.append(_p("chest", "sphs", Vector3(x, 0.33, roll_z), Vector3(0.03, 0.15, 0.15), Vector3.ZERO, true, 0.15))      # the rolled ends
+			# right shoulder and down the front, lying on what is worn under it as the pack's straps do. Alone it lies across the upper back, touching it (laptop pictures
+			# 28 Nov: at 0.33 m it hung beside the head); with a pack it rides on top of the pack.
+			var roll_y: float = 0.33 if on_pack else 0.14
+			var roll_z: float = 0.18 + o
+			out.append(_p("chest", "cyls", Vector3(0.0, roll_y, roll_z), Vector3(0.46, 0.15, 0.15), Vector3(0.0, 0.0, PI * 0.5)))
+			for x in [-0.14, 0.14]:
+				out.append(_p("chest", "cyls", Vector3(x, roll_y, roll_z), Vector3(0.025, 0.16, 0.16), Vector3(0.0, 0.0, PI * 0.5), true, 0.35))
+			for x in [-0.23, 0.23]:
+				out.append(_p("chest", "sphs", Vector3(x, roll_y, roll_z), Vector3(0.03, 0.15, 0.15), Vector3.ZERO, true, 0.15))      # the rolled ends
 			_front_strap(out, o, under, 0.1)
 		"quiver":
 			# A quiver (BugsList 188 gap: it drew as the backpack box): a narrow leather tube slung slanting across the back, its mouth above the right shoulder with
@@ -554,7 +561,8 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 				out.append(_turned("cone", centre + axis * 0.38 + spread, Vector3(0.035, 0.12, 0.012), tilt, -0.6))
 			var front_z: float = -0.105 - (o if under < 0.0 else under)
 			var across: float = -0.62      # the chest strap's slant: its top at the right shoulder (+x), down to the left side
-			out.append(_turned("box", Vector3(0.0, 0.08, front_z), Vector3(0.04, 0.5, 0.012), across, 0.25))
+			# Over a shirt the strap crosses the chest where the cloth stands out most: 2 cm further out, or it sank in and showed only a dark notch (laptop pictures 28 Nov).
+			out.append(_turned("box", Vector3(0.0, 0.08, front_z - (0.02 if under > 0.0 else 0.0)), Vector3(0.04, 0.5, 0.012), across, 0.25))
 			out.append(_strap(Vector3(0.12, 0.27, 0.13), Vector3(0.12, 0.3, 0.0)))
 			out.append(_strap(Vector3(0.12, 0.3, 0.0), Vector3(0.12, 0.26, front_z)))
 

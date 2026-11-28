@@ -517,7 +517,9 @@ func _init() -> void:
 		_check(str(WornLook.table()[id]["builder"]) == ("bedroll" if id == "bedroll" else "quiver"), "%s has its own look, not the backpack box" % id)
 	var roll: Dictionary = WornLook.parts_of("bedroll", 0.045, false, 0.0)[0]
 	var tube: Dictionary = WornLook.parts_of("quiver", 0.045, false, 0.0)[0]
-	_check(roll["at"].z > 0.15 and roll["at"].y > 0.28 and (roll["size"] as Vector3).x > 0.4, "the bedroll lies across the top of the back")
+	var roll_on_pack: Dictionary = WornLook.parts_of("bedroll", 0.045, false, 0.0, true)[0]
+	_check(roll["at"].z > 0.15 and roll["at"].y < 0.2 and (roll["size"] as Vector3).x > 0.4, "alone, the bedroll lies across the upper back")
+	_check(roll_on_pack["at"].y > 0.28, "with a pack, the bedroll rides on top of it")
 	_check(tube["at"].z > 0.15 and tube.has("basis") and (tube["basis"] as Basis).y.x > 0.1, "the quiver is a tube on the back, its mouth leaning to the right shoulder")
 
 	# The joint heights are ragdoll_body.gd's bone offsets, and on Dave's body the ball sits on his own joint.
