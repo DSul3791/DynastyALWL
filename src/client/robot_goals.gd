@@ -33,6 +33,8 @@ const HUNT_WALK_S := 420.0                 # the window in which another walk-ou
 const STORY_FROM_H := 17.5                 # the game hour a player heads back to camp for Edda's evening story (it counts from 19 to 23)
 const FIRST_GOALS := ["copper_ore"]       # played as soon as they open, before the list order: 20 goals wait on copper (the runs kept ending first)
 const GATHER_S := 300.0                    # one gather's time at most
+const PILE_MIN := 6                        # server_items.gd PILE_MIN: a ground stack this big is a pile and lasts 7200 s, a smaller one 1200 s
+const SMELT_INGOTS := ["copper_ingot", "tin_ingot", "bronze_ingot"]   # made in a smelter's store (structures.json smelting), not a craft queue
 const EXPLORE_S := 2400.0                  # the longest walk out looking for copper or tin (1.4 to 2 km by route each way at a walk)
 
 var r                       # the robot (robot_play.gd)
@@ -711,12 +713,19 @@ func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 
 
 # Walks back to camp and lays every stack of `item` there, as a player leaves a heavy find at home (copper ore weighs 1.5 kg a piece).
-# A gather for it later (the smelter's ore) finds the pile within SEARCH_M of camp and picks it up again.
+# Only a pile of PILE_MIN or more (it lasts two hours, server_items PILE_LIFETIME_S), and only at camp: _smelt walks home and picks it up.
 func _leave_at_camp(item: String) -> void:
 	if _count(item) <= 0:
 		return
 
+	if _count(item) < PILE_MIN:   # fewer is a loose item, gone in 20 minutes (server_items WORLD_ITEM_LIFETIME_S): a player keeps a few
+		return
+
 	await _walk_home(240.0)
+
+	if _flat(_home) > 8.0:   # did not get home (the play's end): a pile far from camp is never found again
+		return
+
 	var inv = c.items.inventory
 	var left: int = 0
 
@@ -867,6 +876,9 @@ func _count(item: String) -> int:
 # --- getting things -----------------------------------------------------------------------------------------------------------------
 # Have `n` of `item`: made from its hand recipe (its inputs got first), or gathered. `make` crafts even when the pack already holds it.
 func _have(item: String, n: int, make: bool) -> String:
+	if item in SMELT_INGOTS:
+		return await _smelt(item, (_count(item) + n) if make else n)
+
 	var recipe: Dictionary = _recipe_for(item)
 
 	if not make and _count(item) >= n:
@@ -1867,6 +1879,85 @@ func _charcoal(want: int) -> String:
 	# Damp wood burns slower (cooking.json wet_burn_x): a visit that finds too few just waits again; a wait is not a try (see the main loop).
 	_not_before["charcoal"] = Time.get_ticks_msec() + int(float(want - have) * CHARCOAL_EACH_S * 1000.0) + 60000
 	return "waiting for the fire: %d of %d charcoal so far, back in about %.0f s" % [have, want, float(want - have) * CHARCOAL_EACH_S + 60.0]
+
+
+# --- smelting, as the copper_ingot and bronze_ingot hints say: ore in the Primitive smelter's input, charcoal or coal in its hopper (the
+# store sorts them: server_smelter.gd), then E to light it like a campfire. Each ore gives its ingot (a copper and a tin ore two bronze)
+# smelt.ingot_s 20 s apart, dropped on the ground in front (no rack), and picked up like any loose item. Until `want` ingots are in the pack.
+func _smelt(item: String, want: int) -> String:
+	var said: int = r._notices.size()
+	var ores: Array = ["copper_ore", "tin_ore"] if item == "bronze_ingot" else [item.replace("_ingot", "_ore")]
+	var per: int = 2 if item == "bronze_ingot" else 1
+	var jobs: int = mini(ceili(float(want - _count(item)) / float(per)), 20 / ores.size())   # the input holds 20 ore
+
+	if jobs <= 0:
+		return ""
+
+	await _walk_home(240.0)   # the smelter and the copper left there are at camp
+
+	for ore in ores:
+		var why_ore: String = await _have(ore, jobs, false)
+
+		if why_ore != "":
+			return "ore for %s: %s" % [item, why_ore]
+
+	if _count("charcoal") + _count("coal") < jobs:
+		var why_fuel: String = await _charcoal(jobs)
+
+		if _count("charcoal") + _count("coal") < jobs:
+			return "fuel for %s: %s" % [item, why_fuel]
+
+	await _walk_home(240.0)
+	var smelter: int = _smelter_near()
+
+	if smelter < 0:
+		return "no Primitive smelter of its own drawn within 60 m of camp%s" % _said(said)
+
+	await r._go_to(c.items._world[smelter]["pos"], 30.0, 1.6)
+	var store: Array = await _open_store(smelter)
+
+	if store[0] == null:
+		return "opened the smelter's store (world item %d): no contents came%s" % [smelter, _said(said)]
+
+	var fuel: String = "charcoal" if _count("charcoal") >= jobs else "coal"
+
+	for put in [fuel] + ores:
+		var slot: int = r._slot_of(put)
+
+		if slot >= 0:
+			c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_PUT, slot, smelter, mini(jobs, int(c.items.inventory.counts[slot])), Vector3.ZERO)
+			await r._wait(1.0)
+
+	c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_CLOSE, smelter, 0, 0, Vector3.ZERO)
+	c.net.chest_received.disconnect(store[1])
+	var heard: int = r._notices.size()
+	c.net.inventory_action.rpc_id(1, NetScript.ACT_USE_STRUCT, smelter, 0, 0, Vector3.ZERO)   # E on it, as its prompt does: lights it (server_smelter use())
+	await r._wait(1.5)
+
+	if str(r._notices.slice(heard)).contains("You put it out"):   # it was still lit from an earlier visit: E again lights it
+		c.net.inventory_action.rpc_id(1, NetScript.ACT_USE_STRUCT, smelter, 0, 0, Vector3.ZERO)
+		await r._wait(1.5)
+	await r._wait(float(jobs * per) * 20.0 + 10.0)
+	var why: String = await _gather(item, want)
+	_line("SMELT %s: %d ore jobs at smelter %d with %s, pack has %d of %d%s" % [item, jobs, smelter, fuel, _count(item), want, _said(said)])
+	return why
+
+
+# The Primitive smelter (structures.json "smelter") nearest camp within 60 m, -1 when none is drawn.
+func _smelter_near() -> int:
+	var best: int = -1
+	var best_d: float = 60.0
+
+	for id in c.items._world:
+		var w: Dictionary = c.items._world[id]
+		var smelt: Variant = c.items._structure_by_state(int(w.get("state", -1))).get("smelt", null)
+		var d: float = (w["pos"] as Vector3).distance_to(_home)
+
+		if smelt is Dictionary and not (smelt as Dictionary).has("output") and d < best_d:
+			best_d = d
+			best = int(id)
+
+	return best
 
 
 # This character's own fire nearest the camp (not Edda and Hob's: their fire is marked camp), -1 when none is within 40 m.
