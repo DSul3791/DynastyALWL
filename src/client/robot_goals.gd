@@ -220,7 +220,7 @@ func _waiting_until() -> int:
 
 
 # A player drops what weighs them down and no goal ahead needs: loose logs and seed stacks (the pack said "Too heavy").
-func _lighten() -> void:
+func _lighten(spare: String = "") -> void:   # spare: the item being gathered now, never dropped
 	var inv = c.items.inventory
 	var dropped: PackedStringArray = PackedStringArray()
 
@@ -230,7 +230,10 @@ func _lighten() -> void:
 
 		var item: String = c.items.table.id_of(int(inv.numbers[n])) if int(inv.numbers[n]) > 0 else ""
 
-		var keep: int = 20 if item in ["thatch", "reed_stems", "bedding", "samphire", "straw", "kindling", "stick", "stone"] else 0
+		if item == spare:
+			continue
+
+		var keep: int = 20 if item in ["reed_stems", "bedding", "samphire", "straw", "kindling", "stick"] else (32 if item in ["stone", "thatch"] else 0)   # a smoker takes 32 stones, a thatch roof 30
 		keep = 10 if item.begins_with("apple_") or item.ends_with("berries") or item in ["cherries", "fiddleheads", "foxglove_leaves", "leaves", "wild_carrot_roots"] else keep
 		keep = 4 if item in ["raw_meat", "bone", "plantain_leaves", "tanglewort_vines"] else keep
 		# Run 1 (28 Nov) sat at the 52.5 kg limit, walking at a third of the speed, with 38 stones, 49 sticks, soil and rotten food: it
@@ -1120,7 +1123,7 @@ func _gather(item: String, n: int) -> String:
 			await r._wait(0.2)
 
 		if str(r._notices.slice(maxi(heavy_from, r._notices.size() - 3))).contains("Too heavy"):   # a player stops and drops the straw and thatch a pick brought with it
-			await _lighten()
+			await _lighten(item)
 			heavy_from = r._notices.size()   # one notice, one lightening
 
 	var got: int = _count(item) - start
