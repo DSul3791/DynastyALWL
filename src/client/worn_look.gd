@@ -14,8 +14,8 @@ const LAYER_M := 0.015
 # Builders whose pieces stand off the body (headwear, a cloak, a pack, a belt, sandal straps): the skin under them is not tucked in (attach, BugsList 187).
 # Builders worn on the torso, under a pack's straps (attach `under`).
 const TORSO_BUILDERS := ["tunic", "padded", "mailshirt", "jerkin", "cuirass"]
-const NO_COVER := ["cloak", "hood", "cap", "furhat", "sandals", "pack", "helm", "belt"]
-const BUILDERS := ["cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
+const NO_COVER := ["cloak", "hood", "cap", "furhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
+const BUILDERS := ["cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
 const HUMANOID_NAMES := {
 	"hips": "Hips", "chest": "Chest", "head": "Head",
 	"hand_r": "RightHand", "hand_l": "LeftHand", "forearm_r": "RightLowerArm", "forearm_l": "LeftLowerArm", "arm_r": "RightUpperArm", "arm_l": "LeftUpperArm",
@@ -262,7 +262,9 @@ const STUFF_LOOKS := {
 	"hide": [60.0, 0.16, 0.78, 0.3, 0.0, 0.1], "wool": [260.0, 0.22, 0.98, 0.1, 0.0, 0.7],
 	# The gambeson (Dave, 28 Nov 2026: get it a shape of its own): wool with quilted channels 5 cm apart, each puffed between dark stitched seams, drawn on the cloth.
 	"quilted": [260.0, 0.2, 0.98, 0.1, 0.0, 0.7, 0.05], "linen": [420.0, 0.12, 0.9, 0.18, 0.0, 0.9],
-	"fur": [380.0, 0.3, 0.95, 0.12, 0.0, 0.3], "fibre": [140.0, 0.34, 0.9, 0.2, 0.0, 0.9], "metal": [30.0, 0.1, 0.38, 0.5, 0.85, 0.0],
+	"fur": [380.0, 0.3, 0.95, 0.12, 0.0, 0.3], "fibre": [140.0, 0.34, 0.9, 0.2, 0.0, 0.9], "metal": [30.0, 0.08, 0.28, 0.8, 0.7, 0.0],
+	# Steel and bronze shine (R-ITEM-IRON-LOOK, "steel will be shiny"): smoother (roughness 0.28), with a stronger highlight and 30% of its colour lit as paint, so
+	# a plate still reads bright where nothing bright is there to reflect; at 85% metallic and roughness 0.38 the steel half plate drew near black (iron_look_189 sheet).
 	# Iron and mail (Dave, 27 Nov 2026: "it should be a drab gray. steel will be shiny"; R-ITEM-IRON-LOOK; BugsList 189): a dull, matt dark grey with a faint sheen, as
 	# forge-blackened iron. As "metal" (85% metallic) it drew flat black wherever nothing bright was there to reflect.
 	"iron": [30.0, 0.14, 0.8, 0.35, 0.2, 0.0],
@@ -533,10 +535,53 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 				out.append(_strap(Vector3(x, 0.3, 0.0), Vector3(x, 0.26, front_z)))
 				out.append(_p("chest", "box", Vector3(x, 0.11, front_z), Vector3(0.04, 0.32, 0.012), Vector3.ZERO, true, 0.25))
 
+		"bedroll":
+			# The bedroll (BugsList 188 gap: it drew as the backpack box): a rolled blanket lying across the top of the back, two ties round it, and one strap over the
+			# right shoulder and down the front, lying on what is worn under it as the pack's straps do. It sits above a backpack worn with it.
+			var roll_z: float = 0.17 + o
+			out.append(_p("chest", "cyls", Vector3(0.0, 0.33, roll_z), Vector3(0.52, 0.15, 0.15), Vector3(0.0, 0.0, PI * 0.5)))
+			for x in [-0.16, 0.16]:
+				out.append(_p("chest", "cyls", Vector3(x, 0.33, roll_z), Vector3(0.025, 0.16, 0.16), Vector3(0.0, 0.0, PI * 0.5), true, 0.35))
+			for x in [-0.26, 0.26]:
+				out.append(_p("chest", "sphs", Vector3(x, 0.33, roll_z), Vector3(0.03, 0.15, 0.15), Vector3.ZERO, true, 0.15))      # the rolled ends
+			_front_strap(out, o, under, 0.1)
+		"quiver":
+			# A quiver (BugsList 188 gap: it drew as the backpack box): a narrow leather tube slung slanting across the back, its mouth above the right shoulder with
+			# arrow fletchings showing, and a strap across the chest from the right shoulder to the left side.
+			var tilt: float = -0.4      # the mouth leans right (+x)
+			var axis: Vector3 = Vector3(-sin(tilt), cos(tilt), 0.0)
+			var centre: Vector3 = Vector3(0.02, 0.08, 0.17 + o)
+			out.append(_turned("cyls", centre, Vector3(0.11, 0.6, 0.11), tilt))
+			out.append(_turned("cyls", centre + axis * 0.28, Vector3(0.125, 0.04, 0.125), tilt, 0.25))
+			out.append(_turned("sphs", centre - axis * 0.3, Vector3(0.11, 0.05, 0.11), tilt, 0.25))
+			for k in range(3):
+				var spread: Vector3 = Vector3(cos(tilt) * (float(k) - 1.0) * 0.025, sin(tilt) * (float(k) - 1.0) * 0.025, (float(k % 2) - 0.5) * 0.03)
+				out.append(_turned("cone", centre + axis * 0.38 + spread, Vector3(0.035, 0.12, 0.012), tilt, -0.6))
+			var front_z: float = -0.105 - (o if under < 0.0 else under)
+			var across: float = -0.62      # the chest strap's slant: its top at the right shoulder (+x), down to the left side
+			out.append(_turned("box", Vector3(0.0, 0.08, front_z), Vector3(0.04, 0.5, 0.012), across, 0.25))
+			out.append(_strap(Vector3(0.12, 0.27, 0.13), Vector3(0.12, 0.3, 0.0)))
+			out.append(_strap(Vector3(0.12, 0.3, 0.0), Vector3(0.12, 0.26, front_z)))
+
 	return out + joint_caps(out)
 
 
-# A flat strap 4 cm wide on the chest bone from `a` to `b` (both with the same x): a box along its own z, turned about x to run between them, 1 cm longer each
+# A flat strap
+
+
+# One strap over the shoulder at x and down the front of the chest, on what is worn under it (`under`, as the pack's straps).
+static func _front_strap(out: Array, o: float, under: float, x: float) -> void:
+	var front_z: float = -0.105 - (o if under < 0.0 else under)
+	out.append(_strap(Vector3(x, 0.27, 0.13), Vector3(x, 0.3, 0.0)))
+	out.append(_strap(Vector3(x, 0.3, 0.0), Vector3(x, 0.26, front_z)))
+	out.append(_p("chest", "box", Vector3(x, 0.11, front_z), Vector3(0.04, 0.32, 0.012), Vector3.ZERO, true, 0.25))
+
+
+# A detail piece on the chest bone turned `angle` about the body's front-back axis, sized in its own axes (attach "basis", as _strap).
+static func _turned(shape: String, at: Vector3, size: Vector3, angle: float, dark: float = 0.0) -> Dictionary:
+	var part: Dictionary = _p("chest", shape, at, size, Vector3.ZERO, true, dark)
+	part["basis"] = Basis(Vector3.BACK, angle) * Basis.from_scale(size)
+	return part 4 cm wide on the chest bone from `a` to `b` (both with the same x): a box along its own z, turned about x to run between them, 1 cm longer each
 # way so the pieces of one strap overlap. Its "basis" sizes it in its own axes (attach); laptop pictures 27 Nov: sized after the turn, it stood out as a wing.
 static func _strap(a: Vector3, b: Vector3) -> Dictionary:
 	var d: Vector3 = b - a
