@@ -710,6 +710,25 @@ func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 	return best
 
 
+# Walks back to camp and lays every stack of `item` there, as a player leaves a heavy find at home (copper ore weighs 1.5 kg a piece).
+# A gather for it later (the smelter's ore) finds the pile within SEARCH_M of camp and picks it up again.
+func _leave_at_camp(item: String) -> void:
+	if _count(item) <= 0:
+		return
+
+	await _walk_home(240.0)
+	var inv = c.items.inventory
+	var left: int = 0
+
+	for n in range(inv.numbers.size() - 1, -1, -1):
+		if n < inv.numbers.size() and int(inv.numbers[n]) > 0 and c.items.table.id_of(int(inv.numbers[n])) == item:
+			left += int(inv.counts[n])
+			c.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, n, 0, int(inv.counts[n]), c.body.global_position + Vector3(0.6, 0.0, 0.0))
+			await r._wait(0.3)
+
+	_line("LEFT AT CAMP %s x%d, %.0f m from the start spot" % [item, left, _flat(_home)])
+
+
 # Back to the starter camp in 60 s legs; the seconds walked.
 func _walk_home(limit_s: float) -> float:
 	var leg_s: float = 0.0
@@ -749,13 +768,21 @@ func _play_goal(g: Dictionary) -> String:
 		"berries":
 			return await _eat_wild()
 		"copper_ore", "tin_ore":   # far inland by design (copper about 1.4 km by route, tin 2 km): a journey up a river, as the hint says
+			if id == "tin_ore":
+				await _leave_at_camp("copper_ore")   # Dave 28 Nov 2026: drop the copper at camp, then go for tin light
+
 			if _nearest_boulder(id) == 0:
 				var far: float = await _explore_for(id, EXPLORE_S)
 
 				if _nearest_boulder(id) == 0:
 					return "robot cannot find %s yet: none drawn after exploring up to %.0f m from camp (it walks up any river its map shows; the server's resources line gives the nearest by route)" % [id, far]
 
-			return await _gather(id, _count(id) + int(check.get("count", 1)))
+			var got_why: String = await _gather(id, _count(id) + int(check.get("count", 1)))
+
+			if got_why == "" and id == "copper_ore":
+				await _leave_at_camp("copper_ore")   # Dave 28 Nov 2026: "it should return and drop the copper"; the smelter picks it up there
+
+			return got_why
 		"path":
 			return await _path(int(check.get("count", 15)))
 		"sell":
