@@ -81,7 +81,7 @@ Main route as written, with each step's audit verdict. The full reasoning for ea
 |---|---|---|---|---|
 | 1 | `gather:stick` | Gather sticks | PASS | GA-46 GA-57 |
 | 2 | `gather:stone` | Gather stones | NEEDS_CORRECTION | GA-05 GA-46 GA-57 |
-| 3 | `drink` | Drink at the water | NEEDS_CORRECTION | GA-36 |
+| 3 | `drink` | Drink fresh water (renamed 28 Nov 2026, R-WATER-DRINK-FRESH) | NEEDS_CORRECTION | GA-36 |
 | 4 | `fibre` | Gather plant fibre | NEEDS_CORRECTION | GA-19 GA-41 |
 | 5 | `twine` | Twist twine | NEEDS_CORRECTION | GA-40 GA-42 GA-44 |
 | 6 | `craft:stone_knife` | Craft Stone - Knife | PASS | GA-48 GA-57 |

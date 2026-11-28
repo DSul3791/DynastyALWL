@@ -96,7 +96,7 @@
 				"Date palm"
 			],
 			"familiarity": 90,
-			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs. Nothing uses it yet."
+			"description": "Broad glossy leaves of the wild banana. Nothing uses it yet."
 		},
 		"bananas": {
 			"number": 1007,
@@ -256,7 +256,7 @@
 				"Mountain avens"
 			],
 			"familiarity": 50,
-			"description": "Hooked seed heads of burdock that cling to cloth and fur. Pests, and a kind of fastener. Nothing uses it yet."
+			"description": "Hooked seed heads of burdock that cling to cloth and fur. Nothing uses it yet."
 		},
 		"cactus_pads": {
 			"number": 1019,
@@ -268,7 +268,7 @@
 				"Aloe"
 			],
 			"familiarity": 85,
-			"description": "Flat fleshy cactus pads, spines still on. Peeled and cooked they make food and water. Nothing uses it yet."
+			"description": "Flat fleshy cactus pads, spines still on. Nothing uses it yet."
 		},
 		"chamomile_flowers": {
 			"number": 1020,
@@ -388,7 +388,7 @@
 				"Wild banana"
 			],
 			"familiarity": 95,
-			"description": "A heavy husked nut with sweet water inside. Crack it open to drink."
+			"description": "A heavy husked nut with sweet water and white flesh inside. Eat it."
 		},
 		"comfrey_leaves": {
 			"number": 1029,
@@ -613,7 +613,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 85,
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial. Nothing uses it yet."
+			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it yet."
 		},
 		"emberroots": {
 			"number": 1045,
@@ -944,7 +944,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic. Nothing uses it yet."
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it yet."
 		},
 		"hazelnuts": {
 			"number": 1069,
@@ -1345,7 +1345,7 @@
 				"Gorse"
 			],
 			"familiarity": 35,
-			"description": "A small jar of pressed plant oil. Cooks, lights lamps and keeps leather supple. Nothing uses it yet."
+			"description": "A small jar of pressed plant oil. Nothing uses it yet."
 		},
 		"owlpetals": {
 			"number": 1099,
@@ -1394,7 +1394,7 @@
 				"Water mint"
 			],
 			"familiarity": 20,
-			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain. Pick one to drink from."
+			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain."
 		},
 		"pilgrims_cup_water": {
 			"number": 1103,
@@ -1406,7 +1406,7 @@
 				"Water mint"
 			],
 			"familiarity": 20,
-			"description": "Clear rainwater held in a pilgrim's cup leaf. Safe enough to drink."
+			"description": "Clear rainwater held in a pilgrim's cup leaf. Nothing uses it yet."
 		},
 		"pine_tar": {
 			"number": 1104,
@@ -1549,7 +1549,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 96,
-			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea. Nothing uses it yet."
+			"description": "Toothed leaves of the raspberry cane. Nothing uses it yet."
 		},
 		"reed_stems": {
 			"number": 1114,
@@ -2030,7 +2030,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 97,
-			"description": "Long thorny bramble canes. Used for fencing and snares. Nothing uses it yet."
+			"description": "Long thorny bramble canes. Nothing uses it yet."
 		},
 		"thorny_wood": {
 			"number": 1148,
@@ -2046,7 +2046,7 @@
 				"Drakethorn"
 			],
 			"familiarity": 60,
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles. Nothing uses it yet."
+			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it yet."
 		},
 		"thyme": {
 			"number": 1149,
@@ -2347,7 +2347,7 @@
 				"Hag willow"
 			],
 			"familiarity": 92,
-			"description": "Long thin willow shoots. Woven into baskets and hurdles. Nothing uses it yet."
+			"description": "Long thin willow shoots. Nothing uses it yet."
 		},
 		"witness_bark": {
 			"number": 1171,
