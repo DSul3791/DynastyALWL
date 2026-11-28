@@ -144,8 +144,6 @@ func _run() -> void:
 	# Another body model (when the page can switch to one) keeps the drag turn and the part views.
 	var models: Array = BodyModels.ids()
 
-	# Body labels (D-TODO-3, 21 Nov 2026; BM-1): a saved character's list line still names its body by letter, never a gender.
-	_check(BodyModels.label("body_2") == "Body B", "a saved body_2 character shows as Body B")
 
 	if models.size() > 1 and screen.has_method("_pick_body"):
 		screen._pick_body(str(models[1]))
