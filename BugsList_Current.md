@@ -148,3 +148,7 @@ Dave requested this rewrite around the intended experience rather than a literal
 - HB-2 (entry 130): hunter chase_m / run_m: bear 25/50, black bear 15/35, puma 20/40, lion 25/50, leopard 15/35, tiger 25/45, hyena 15/60; a runner is one moving away at 5 m/s or more.
 - HB-3 (entry 130): stalk speeds 1.0 to 1.3 m/s; only aggressive hunters stalk, never into fire or torch light.
 - HB-4 (entry 130): rabbit groups 2 to 4, pull 8 m, spacing 2 m, alarm 0.1 to 0.6 s. Lying share by active chance (no new number).
+
+## 190. Animal looks: the calf's lie froze half way down, the tiger's paws sank when grazing
+
+**Found by:** the every-look picture check (laptop, dev ee0ea9a2, 28 Nov 2026: 58 looks, adult and young, project files looks_*_report.txt, looks_ground_check.txt, looks_pictures_1..5.zip). Everything else stood on the ground and looked like its animal. **Status: Fix in PR - not yet played.** (1) The calf (the cow's young) had no lying clip of its own, so it lay with its stand-to-lie step and froze bowed half way down; it now plays its own Lying clip (models.json cow young_model clips "19"). (2) The tiger's grazing clip (Eating_01-IP) put its paws 8.6 cm into the ground; that clip is now lifted 8.5 cm (ground_clips), as its Idle_2 already was.
