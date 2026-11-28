@@ -32,6 +32,35 @@ func _run() -> void:
 	for _i in range(5):
 		await process_frame
 
+	# Dave 28 Nov 2026 (R-CHAR-CREATOR-PAGES): the page opens on Pick your Archetype, one card per body model; no Body drop-down and no preset buttons; a Reset.
+	_check(screen._archetypes.visible and not screen._editor.visible, "the creator opens on Pick your Archetype")
+	_check(_count_text(screen._archetypes, "Pick your Archetype") == 1, "the first page is titled Pick your Archetype")
+	_check(screen._archetypes.size.is_equal_approx(screen.size) and screen._editor.size.is_equal_approx(screen.size), "both pages fill the window (%s, %s in %s)" % [screen._archetypes.size, screen._editor.size, screen.size])
+	_check(_count_class(screen._archetypes, "SubViewport") == BodyModels.ids().size(), "every archetype card shows its body")
+
+	for id in BodyModels.ids():
+		_check(_count_text(screen._archetypes, BodyModels.choice(id)) == 1, "the Archetype page offers " + BodyModels.choice(id))
+
+	_check(_count_class(screen._editor, "OptionButton") == 0, "the editor has no drop-down (the body is the archetype)")
+
+	for preset in ["Body type:", "Average", "Lean", "Stocky"]:      # "Broad" is also a frame button
+		_check(_count_text(screen._editor, preset) == 0, "no preset button (%s)" % preset)
+
+	_check(_count_text(screen._editor, "Reset") == 1, "the editor has a Reset button")
+	var last: String = str(BodyModels.ids()[-1])
+	screen.pick_archetype(last)
+	await process_frame
+	_check(not screen._archetypes.visible and screen._editor.visible and screen._body_model == last, "picking an archetype opens the editor on that body")
+	var height: HSlider = screen._sliders["height"]
+	_check(is_equal_approx(height.min_value, -0.75) and is_equal_approx(height.max_value, 0.75), "a size slider reaches 3/4 as far as before")
+	height.value = 0.6
+	screen.press_reset()
+	_check(is_zero_approx(height.value) and screen._body_model == last, "Reset puts the sliders back and keeps the archetype")
+	screen.pick_archetype(BodyModels.DEFAULT)
+
+	for _i in range(5):
+		await process_frame
+
 	_check(screen._body != null, "the preview has a body")
 	var still: Vector3 = screen._body.rotation_degrees
 
@@ -129,6 +158,24 @@ func _run() -> void:
 	await process_frame
 	print("creator preview tests: %d failures" % _fails)
 	quit(1 if _fails > 0 else 0)
+
+
+func _count_text(node: Node, text: String) -> int:
+	var n: int = 1 if (node is Label or node is Button) and node.text == text else 0
+
+	for child in node.get_children():
+		n += _count_text(child, text)
+
+	return n
+
+
+func _count_class(node: Node, cls: String) -> int:
+	var n: int = 1 if node.is_class(cls) else 0
+
+	for child in node.get_children():
+		n += _count_class(child, cls)
+
+	return n
 
 
 # Eases the view for two seconds of fixed steps; each step waits a frame so the skeleton draws and its bone heights are read.
