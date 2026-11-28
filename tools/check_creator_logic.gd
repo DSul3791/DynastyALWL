@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Headless check of src/client/character/creator_logic.gd (Sonny, plan 14): locks, section dice, global dice, undo and redo, presets and the share code.
+# Headless check of src/client/character/creator_logic.gd (Sonny, plan 14): locks, section dice, global dice, undo and redo, the 3/4 slider range, reset and the share code.
 #   godot --headless --path . --script res://tools/check_creator_logic.gd
 # Exit code 1 on any failure.
 

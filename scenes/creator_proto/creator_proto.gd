@@ -163,7 +163,7 @@ func _build_ui() -> void:
 	_preview = SubViewport.new()
 	_preview.own_world_3d = true
 	_preview.size = Vector2i(900, 800)
-	_preview.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_preview.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE      # not drawn while the Archetype page is up
 	holder.add_child(_preview)
 	_build_preview_world()
 
