@@ -601,6 +601,23 @@ func _init() -> void:
 			_check(int(bare[2]) > 3000 and int(bare[0]) * 100 <= int(bare[2]) and int(bare[1]) * 1000 <= int(bare[2]),
 				"%s at %s t%.1f: skin covered %d, with no cloth %d (the region's ragged edge, at most 1%%), cloth too near the skin %d (at most 0.1%%)" % [str(garment[0]), str(pose[0]), float(pose[1]), int(bare[2]), int(bare[0]), int(bare[1])])
 
+	# Greaves (laptop pictures 28 Nov 2026: skin through the back of the thigh and calf): leggings hang a fitted layer over the thighs and shins too, standing and with the
+	# knee bent.
+	WornLook.attach(body, ["steel_greaves"], false)
+	WornShell.wait()
+	WornShell.refresh(body)
+	var legs: MeshInstance3D = _shells(s).get("leggings", null)
+	_check(legs != null, "the greaves hang their fitted layer")
+
+	if legs != null:
+		for pose in [["idle", 0.0], ["walk", 0.3], ["sit", 0.5]]:
+			body.play(str(pose[0]), 1.0, 0.0)
+			body.animation_player.seek(float(pose[1]), true)
+			await process_frame
+			var leg_bare: Array = _bare(body.body_mesh, legs, s, WornShell.REGIONS["leggings"], float(WornShell.OUT_M["leggings"]))
+			_check(int(leg_bare[2]) > 500 and int(leg_bare[0]) * 50 <= int(leg_bare[2]) and int(leg_bare[1]) * 100 <= int(leg_bare[2]),
+				"greaves at %s t%.1f: leg skin covered %d, with no cloth %d (at most 2%%), cloth too near the skin %d (at most 1%%)" % [str(pose[0]), float(pose[1]), int(leg_bare[2]), int(leg_bare[0]), int(leg_bare[1])])
+
 	# Made on a worker (Lane A 26 Nov 2026: on the main thread it held the frame 36 to 49 ms the first time a garment was worn): over a body mesh it has not seen, the layer
 	# hangs at once without a mesh while its worker runs, and the body fills it in a later frame (dynasty_body.gd _process).
 	var plain: Mesh = body.body_mesh.mesh
