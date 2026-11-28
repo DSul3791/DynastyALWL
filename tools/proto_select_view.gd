@@ -49,6 +49,7 @@ func _run() -> void:
 	# 0 characters: the page hands over to the creator; "Save and play" asks for a name.
 	var creator: Control = Creator.instantiate()
 	root.add_child(creator)
+	creator.show_archetypes(false)      # straight to the editor (the Pick your Archetype page comes first)
 	await _frames(10)
 	creator._body.rotation_degrees.y = 180.0
 	creator._ask_name()
