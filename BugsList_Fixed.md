@@ -4,7 +4,7 @@ All Fixed Bugs Go here.
 
 ## 189. Iron and mail armour draws flat black
 
-**Found by:** the picture checker's worn-item sweep on the laptop, 26 Nov 2026: the iron helm, brigandine, breastplate, mail shirt, hauberk, coif and chausses showed as flat black shapes with no shading. **Status: Fixed by PR #2032, merged to dev at 23a0fb96.** They used the shiny metal look (85% metallic), which draws black wherever nothing bright is there to reflect. Iron and mail now have their own drab, matt grey look (R-ITEM-IRON-LOOK); steel and bronze keep the shiny one. Not yet played.
+**Found by:** the picture checker's worn-item sweep on the laptop, 26 Nov 2026: the iron helm, brigandine, breastplate, mail shirt, hauberk, coif and chausses showed as flat black shapes with no shading. **Status: Fixed by PR #2032, merged to dev at 23a0fb96.** They used the shiny metal look (85% metallic), which draws black wherever nothing bright is there to reflect. Iron and mail now have their own drab, matt grey look (R-ITEM-IRON-LOOK); steel and bronze keep the shiny one. The same pictures showed the steel half plate near black too (shiny metal at 85% and a mid-grey colour): steel now has a bright steel colour (#c0c6ce) and the metal look is smoother with 30% of its colour lit as paint, so steel reads bright and shiny beside the drab iron. Not yet played.
 
 ## 177. A held tool sits in a ball at the wrist with the open hand hanging below it
 
@@ -12,7 +12,7 @@ All Fixed Bugs Go here.
 
 ## 188. Backpacks, bags, the bedroll and quivers have blocks instead of straps
 
-**Found by:** Dave, 27 Nov 2026: "backpacks were sitting on the back but they dont have straps they have big blocky things pretending to be straps." (The picture checker's "pack on the chest" was these blocks.) **Status: Fixed by PR #2031, merged to dev at 91ee05c1.** The pack builder (`worn_look.gd` "pack", all nine pack items) had two 26 cm deep slabs through the chest as straps; it now has two thin 4 cm bands over the shoulders and down the front of the chest, sloping over the shoulder and lying on the bare chest or on the shirt or armour worn under it. Known gap, no work planned: the bedroll and the quivers have no model of their own and draw as the same box pack as a backpack. Not yet played.
+**Found by:** Dave, 27 Nov 2026: "backpacks were sitting on the back but they dont have straps they have big blocky things pretending to be straps." (The picture checker's "pack on the chest" was these blocks.) **Status: Fixed by PR #2031, merged to dev at 91ee05c1.** The pack builder (`worn_look.gd` "pack", all nine pack items) had two 26 cm deep slabs through the chest as straps; it now has two thin 4 cm bands over the shoulders and down the front of the chest, sloping over the shoulder and lying on the bare chest or on the shirt or armour worn under it. The bedroll and the quivers then still drew as the backpack box; since this branch's PR they have looks of their own from the shared shapes (worn_look.gd "bedroll": a roll across the top of the back with ties and a shoulder strap; "quiver": a slanted tube on the back, mouth above the right shoulder with fletchings, a strap across the chest). Not yet played.
 
 ## 187. Skin shows through worn clothes and armour
 
