@@ -39,12 +39,14 @@ func _run() -> void:
 	_check(_count_class(screen._archetypes, "SubViewport") == BodyModels.ids().size(), "every archetype card shows its body")
 
 	for id in BodyModels.ids():
-		_check(_count_text(screen._archetypes, BodyModels.choice(id)) == 1, "the Archetype page offers " + BodyModels.choice(id))
+		_check(_count_containing(screen._archetypes, BodyModels.label(id)) == 0 and _count_containing(screen._editor, BodyModels.label(id)) == 0, "no page names %s (Dave: no names on them)" % BodyModels.label(id))
+
+	_check(_count_text(screen._archetypes, "Choose") == BodyModels.ids().size(), "one Choose button per body model")
 
 	_check(_count_class(screen._editor, "OptionButton") == 0, "the editor has no drop-down (the body is the archetype)")
 
-	for preset in ["Body type:", "Average", "Lean", "Stocky"]:      # "Broad" is also a frame button
-		_check(_count_text(screen._editor, preset) == 0, "no preset button (%s)" % preset)
+	for preset in ["Body type:", "Average", "Broad", "Lean", "Stocky", "Frame", "Curved", "Even"]:      # no presets and no Frame buttons (Dave 28 Nov 2026)
+		_check(_count_text(screen._editor, preset) == 0, "no preset or frame button (%s)" % preset)
 
 	_check(_count_text(screen._editor, "Reset") == 1, "the editor has a Reset button")
 	var last: String = str(BodyModels.ids()[-1])
@@ -142,9 +144,6 @@ func _run() -> void:
 	# Another body model (when the page can switch to one) keeps the drag turn and the part views.
 	var models: Array = BodyModels.ids()
 
-	# Body labels (D-TODO-3, 21 Nov 2026; BM-1): letters with a look note, never a gender.
-	_check(BodyModels.choice("body_1") == "Body A, sturdy build" and BodyModels.choice("body_2") == "Body B, slender build", "the creator offers Body A, sturdy build and Body B, slender build")
-	_check(BodyModels.label("body_2") == "Body B", "a saved body_2 character shows as Body B")
 
 	if models.size() > 1 and screen.has_method("_pick_body"):
 		screen._pick_body(str(models[1]))
@@ -165,6 +164,15 @@ func _count_text(node: Node, text: String) -> int:
 
 	for child in node.get_children():
 		n += _count_text(child, text)
+
+	return n
+
+
+func _count_containing(node: Node, text: String) -> int:
+	var n: int = 1 if (node is Label or node is Button) and String(node.text).contains(text) else 0
+
+	for child in node.get_children():
+		n += _count_containing(child, text)
 
 	return n
 

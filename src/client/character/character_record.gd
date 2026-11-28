@@ -22,11 +22,6 @@ const FRAME_LABELS := {"feminine": "Curved", "masculine": "Broad", "neutral": "E
 const DEFAULT_FRAME := "neutral"
 
 
-# "Body A, Even frame" for showing under a name.
-static func describe(rec: Dictionary) -> String:
-	return "%s, %s frame" % [BodyModels.label(str(rec.get("body", BodyModels.DEFAULT))), FRAME_LABELS.get(str(rec.get("frame", DEFAULT_FRAME)), "Even")]
-
-
 # Point buy (draft): everything starts at 0; the first three steps up cost 1 each, the next three cost 2 each (so +6 costs 9); going down to -3 gives 1 point back per step.
 const POOL := 14
 const BUY_MAX := 6

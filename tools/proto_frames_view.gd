@@ -74,13 +74,12 @@ func _run() -> void:
 
 	sheet.save_png(ProjectSettings.globalize_path(_out + "/frames_front_side.png"))
 	viewport.queue_free()
-	# The creator's About you section with the curved frame chosen.
+	# The creator's About you section (no Frame buttons since 28 Nov 2026; the frames above are drawn from their values).
 	root.size = Vector2i(1920, 1080)
 	var screen: Control = Creator.instantiate()
 	root.add_child(screen)
 	screen.show_archetypes(false)      # straight to the editor (the Pick your Archetype page comes first)
 	await _frames(10)
-	screen.set_frame("feminine")
 	screen._name_field.text = "Wren Ash"
 	screen._body.rotation_degrees.y = 180.0
 	await _frames(40)
