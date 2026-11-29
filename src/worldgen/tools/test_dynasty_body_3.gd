@@ -46,7 +46,12 @@ func _pose(body: Node3D, clip: String, at: float) -> void:
 
 
 func _init() -> void:
-	_check(BodyModels.has("body_3") and Body.available("body_3"), "body_3 is imported and usable")
+	_check(BodyModels.has("body_3") and Body.available("body_3"), "body_3 is imported and usable (git lfs pull, then godot --import)")
+
+	if _fails > 0:
+		quit(1)
+		return
+
 	var him: Node3D = Body.new("body_3")
 	root.add_child(him)
 	_watch(him)

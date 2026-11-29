@@ -632,14 +632,16 @@ static func _transplant(src: Animation, from: Skeleton3D, to: Skeleton3D, prefix
 	if hips_from >= 0 and hips_to >= 0 and from.get_bone_rest(hips_from).origin.length() > 0.0001:
 		hips_scale = to.get_bone_rest(hips_to).origin.length() / from.get_bone_rest(hips_from).origin.length()
 
-	for t in range(out.get_track_count()):
+	for t in range(out.get_track_count() - 1, -1, -1):
 		var bone: String = String(out.track_get_path(t)).get_slice(":", 1)
-		out.track_set_path(t, NodePath(prefix + ":" + bone))
 		var fi: int = from.find_bone(bone)
 		var ti: int = to.find_bone(bone)
 
 		if fi < 0 or ti < 0:
+			out.remove_track(t)      # not a bone both rigs have (or a node track): left out, so nothing else moves
 			continue
+
+		out.track_set_path(t, NodePath(prefix + ":" + bone))
 
 		var type: int = out.track_get_type(t)
 
