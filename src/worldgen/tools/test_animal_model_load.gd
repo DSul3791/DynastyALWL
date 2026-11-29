@@ -143,6 +143,29 @@ func _initialize() -> void:
 	v._models["deer"].erase("young_model")
 	young.free()
 	young_own.free()
+
+	# No antlers on the young (Dave 29 Nov 2026: the baby deer had antlers): a look marked antlers is never a fawn's, young_hide
+	# cuts the adult model's antler surfaces off a calf drawn from it, and the code-built body grows none.
+	v._models["deer"]["variants"] = [{"note": "stag", "antlers": true}, {"note": "hind"}]
+	var stag: Node3D = v._make_model(2, 0)
+	var fawn: Node3D = v._make_model(2, 0, true)
+	check(str((stag.get_meta("model_row") as Dictionary).get("note", "")) == "stag" and str((fawn.get_meta("model_row") as Dictionary).get("note", "")) == "hind", "the adult with that id is the stag, its young the hind")
+	v._models["deer"].erase("variants")
+	v._models["deer"]["young_hide"] = ["MeshInstance3D"]
+	var bull: Node3D = v._make_model(2, 0)
+	var calf: Node3D = v._make_model(2, 0, true)
+	var bull_cut: Array = (bull.find_children("*", "MeshInstance3D", true, false)[0] as Node).get_meta("hidden_surfaces", [])
+	var calf_cut: Array = (calf.find_children("*", "MeshInstance3D", true, false)[0] as Node).get_meta("hidden_surfaces", [])
+	check(bull_cut.is_empty() and calf_cut == [0], "young_hide hides the matching surface on the young only (%s, %s)" % [str(bull_cut), str(calf_cut)])
+	v._models["deer"].erase("young_hide")
+	var code_stag: Node3D = v._make_deer(0)
+	var code_fawn: Node3D = v._make_deer(0, true)
+	var code_bull: Node3D = v._make_moose(0)
+	var code_calf: Node3D = v._make_moose(0, true)
+	check(code_fawn.find_children("*", "", true, false).size() < code_stag.find_children("*", "", true, false).size() and code_calf.find_children("*", "", true, false).size() < code_bull.find_children("*", "", true, false).size(), "the code-built fawn and calf grow no antlers")
+
+	for n in [stag, fawn, bull, calf, code_stag, code_fawn, code_bull, code_calf]:
+		(n as Node).free()
 	plain.free()
 	grounded.free()
 	check(is_equal_approx(AnimalViewScript.ground_lift({"WalkMedium_F": 0.049}, "Armature|WalkMedium_F"), 0.049) and AnimalViewScript.ground_lift({"WalkMedium_F": 0.049}, "Armature|Idle") == 0.0, "a clip's own ground move is found by its name after the armature, 0 for any other")
