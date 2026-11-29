@@ -678,7 +678,7 @@ func _explore_for(item: String, limit_s: float) -> float:
 	return farthest
 
 
-# On this character's own map: the river cell to walk to next going upstream, within 80 m, at least 16 m off, not within 24 m of a spot
+# On this character's own map: the river cell to walk to next going upstream, within 80 m, at least 16 m off, not within 15 m of a spot
 # already walked to, not behind `heading`, and not clearly downstream (no lower than 12 m under the feet: map heights are rounded to the
 # Mapping skill's step, up to 10 m, so ties are many). The highest wins; among equal heights the one farthest along `heading` (or farthest from camp before a river is
 # followed). NAN when the map shows none.
@@ -708,7 +708,7 @@ func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 			var walked: bool = false
 
 			for b in been:
-				walked = walked or Vector2(spot.x - b.x, spot.z - b.z).length() < 24.0   # a bank spot is 16 to 23 m from its river cell
+				walked = walked or Vector2(spot.x - b.x, spot.z - b.z).length() < 15.0
 
 			var score: float = float(cell[1]) + 0.01 * off.dot(away)
 
@@ -716,26 +716,7 @@ func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 				best_score = score
 				best = spot
 
-	if is_nan(best.x):
-		return best
-
-	# Walk the bank, not the river (run 3, 28 Nov: in deep water it went under and drowned): the dry cell beside it nearest the robot.
-	var cell_at: Vector2i = Vector2i(int(floor(best.x / cell_m)), int(floor(best.z / cell_m)))
-	var bank: Vector3 = best
-	var bank_d: float = INF
-
-	for j in range(-1, 2):
-		for i in range(-1, 2):
-			var side: Array = map.cell_at(cell_at + Vector2i(i, j))
-
-			if side.size() >= 3 and int(side[2]) == MapCodec.WATER_NONE:
-				var spot2: Vector3 = Vector3((float(cell_at.x + i) + 0.5) * cell_m, float(side[1]), (float(cell_at.y + j) + 0.5) * cell_m)
-
-				if spot2.distance_to(here) < bank_d:
-					bank_d = spot2.distance_to(here)
-					bank = spot2
-
-	return bank
+	return best   # the river itself, as runs 1 and 2 walked it and found copper (run 4 walked banks and lost the river); _walk_dry keeps the head up
 
 
 # The way to the sea from `at` on this character's own map (the mean of the sea cells within 300 m, flat and unit); zero when it shows none.
