@@ -673,11 +673,12 @@ func _explore_for(item: String, limit_s: float) -> float:
 
 		if _flat(here) < 1.0:
 			await _stuck_note("exploring for %s" % item)
+			await r._wait(0.5)   # never a pass without a wait
 
 	return farthest
 
 
-# On this character's own map: the river cell to walk to next going upstream, within 80 m, at least 16 m off, not within 15 m of a spot
+# On this character's own map: the river cell to walk to next going upstream, within 80 m, at least 16 m off, not within 24 m of a spot
 # already walked to, not behind `heading`, and not clearly downstream (no lower than 12 m under the feet: map heights are rounded to the
 # Mapping skill's step, up to 10 m, so ties are many). The highest wins; among equal heights the one farthest along `heading` (or farthest from camp before a river is
 # followed). NAN when the map shows none.
@@ -707,7 +708,7 @@ func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 			var walked: bool = false
 
 			for b in been:
-				walked = walked or Vector2(spot.x - b.x, spot.z - b.z).length() < 15.0
+				walked = walked or Vector2(spot.x - b.x, spot.z - b.z).length() < 24.0   # a bank spot is 16 to 23 m from its river cell
 
 			var score: float = float(cell[1]) + 0.01 * off.dot(away)
 
@@ -755,7 +756,7 @@ func _sea_way(at: Vector3) -> Vector3:
 	return sum.normalized()
 
 
-# Walks toward `to` in 10 s steps; while swimming it holds jump (swims up), so the head stays above water as a player's does (the air runs
+# Walks toward `to` in 4 s steps; while swimming it holds jump (swims up), so the head stays above water as a player's does (the air runs
 # out only with the head under: vitals.json). Run 3 (28 Nov) went under in the river and in the sea and passed out three times.
 func _walk_dry(to: Vector3, limit_s: float) -> void:
 	var end: int = Time.get_ticks_msec() + int(limit_s * 1000.0)
@@ -766,7 +767,7 @@ func _walk_dry(to: Vector3, limit_s: float) -> void:
 		if wet:
 			r._key("jump", true)
 
-		await r._go_to(to, minf(10.0, float(end - Time.get_ticks_msec()) / 1000.0), 6.0)
+		await r._go_to(to, minf(4.0, float(end - Time.get_ticks_msec()) / 1000.0), 6.0)
 
 		if wet:
 			r._key("jump", false)
