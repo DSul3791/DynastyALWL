@@ -2449,8 +2449,8 @@ static func pillar(kind: String = "wood") -> Node3D:
 			_box(root, Vector3(0.4, 0.08, 0.4), Vector3(0.0, 2.56, 0.0), _frame)
 		"stone":
 			_box(root, Vector3(0.5, 0.25, 0.5), Vector3(0.0, 0.125, 0.0), _flag)
-			for k in 6:
-				_box(root, Vector3(0.4 if k % 2 == 0 else 0.36, 0.34, 0.36 if k % 2 == 0 else 0.4), Vector3(0.0, 0.42 + 0.34 * float(k), 0.0), _stone)
+			for k in 6:   # 0.25 to 2.47 m, up to the cap (0.34 m blocks stopped at 2.29 and left the cap floating)
+				_box(root, Vector3(0.4 if k % 2 == 0 else 0.36, 0.37, 0.36 if k % 2 == 0 else 0.4), Vector3(0.0, 0.435 + 0.37 * float(k), 0.0), _stone)
 			_box(root, Vector3(0.5, 0.14, 0.5), Vector3(0.0, 2.53, 0.0), _flag)
 		_:
 			_box(root, Vector3(0.5, 0.2, 0.5), Vector3(0.0, 0.1, 0.0), _flag)
@@ -2542,8 +2542,13 @@ const FENCE_SPEC := {
 }
 
 
+# The post reaches POST_FOOT_M into the ground: a piece stands at the ground under its middle, so on a slope the downhill post of a 2 m section
+# hung in the air (up to half of a fence's 1 m rise). Only the drawn post goes down; its solid starts at the ground as before.
+const POST_FOOT_M := 0.5
+
+
 static func _post(root: Node3D, x: float, radius: float, height: float, material: StandardMaterial3D) -> void:
-	_cyl(root, radius, height, Vector3(x, height * 0.5, 0.0), material, 8)
+	_cyl(root, radius, height + POST_FOOT_M, Vector3(x, (height - POST_FOOT_M) * 0.5, 0.0), material, 8)
 	_solid(root, Vector3(radius * 1.6, height, radius * 1.6), Vector3(x, height * 0.5, 0.0))
 
 
