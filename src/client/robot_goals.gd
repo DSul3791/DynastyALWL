@@ -651,13 +651,19 @@ func _explore_for(item: String, limit_s: float) -> float:
 			if leg == 0 or _flat(loop_to) < 10.0 or loop_tries >= 4:   # a loop leg's spot is kept until reached or four walks on it
 				leg += 1
 				loop_tries = 0
-				loop_to = centre + Vector3.FORWARD.rotated(Vector3.UP, float(leg) * 2.4) * (150.0 + 100.0 * float(leg))
+				var bearing: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, float(leg) * 2.4)
+				var sea: Vector3 = _sea_way(centre)
+
+				if bearing.dot(sea) > 0.3:   # run 3 (28 Nov): a loop leg walked into the sea and the robot drowned: a player goes inland
+					bearing = bearing - 2.0 * bearing.dot(sea) * sea   # mirrored to the land side
+
+				loop_to = centre + bearing * (150.0 + 100.0 * float(leg))
 
 			loop_tries += 1
 			up = loop_to
 			how = "loop leg %d" % leg
 
-		await r._go_to(up, minf(60.0 if how.begins_with("loop") else 30.0, float(until - Time.get_ticks_msec()) / 1000.0), 6.0)
+		await _walk_dry(up, minf(60.0 if how.begins_with("loop") else 30.0, float(until - Time.get_ticks_msec()) / 1000.0))
 		farthest = maxf(farthest, _flat(_home))
 		legs += 1
 
@@ -709,7 +715,61 @@ func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 				best_score = score
 				best = spot
 
-	return best
+	if is_nan(best.x):
+		return best
+
+	# Walk the bank, not the river (run 3, 28 Nov: in deep water it went under and drowned): the dry cell beside it nearest the robot.
+	var cell_at: Vector2i = Vector2i(int(floor(best.x / cell_m)), int(floor(best.z / cell_m)))
+	var bank: Vector3 = best
+	var bank_d: float = INF
+
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var side: Array = map.cell_at(cell_at + Vector2i(i, j))
+
+			if side.size() >= 3 and int(side[2]) == MapCodec.WATER_NONE:
+				var spot2: Vector3 = Vector3((float(cell_at.x + i) + 0.5) * cell_m, float(side[1]), (float(cell_at.y + j) + 0.5) * cell_m)
+
+				if spot2.distance_to(here) < bank_d:
+					bank_d = spot2.distance_to(here)
+					bank = spot2
+
+	return bank
+
+
+# The way to the sea from `at` on this character's own map (the mean of the sea cells within 300 m, flat and unit); zero when it shows none.
+func _sea_way(at: Vector3) -> Vector3:
+	var map = c.map_knowledge
+	var cell_m: float = float(map.cell_m)
+	var mid: Vector2i = Vector2i(int(floor(at.x / cell_m)), int(floor(at.z / cell_m)))
+	var reach: int = int(300.0 / cell_m)
+	var sum: Vector3 = Vector3.ZERO
+
+	for j in range(-reach, reach + 1, 2):   # every other cell: plenty to find the side the sea is on
+		for i in range(-reach, reach + 1, 2):
+			var cell: Array = map.cell_at(mid + Vector2i(i, j))
+
+			if cell.size() >= 3 and int(cell[2]) == MapCodec.WATER_SEA:
+				sum += Vector3(float(i), 0.0, float(j))
+
+	return sum.normalized()
+
+
+# Walks toward `to` in 10 s steps; while swimming it holds jump (swims up), so the head stays above water as a player's does (the air runs
+# out only with the head under: vitals.json). Run 3 (28 Nov) went under in the river and in the sea and passed out three times.
+func _walk_dry(to: Vector3, limit_s: float) -> void:
+	var end: int = Time.get_ticks_msec() + int(limit_s * 1000.0)
+
+	while Time.get_ticks_msec() < end and _flat(to) > 6.0:
+		var wet: bool = c.swimming
+
+		if wet:
+			r._key("jump", true)
+
+		await r._go_to(to, minf(10.0, float(end - Time.get_ticks_msec()) / 1000.0), 6.0)
+
+		if wet:
+			r._key("jump", false)
 
 
 # Walks back to camp and lays every stack of `item` there, as a player leaves a heavy find at home (copper ore weighs 1.5 kg a piece).
