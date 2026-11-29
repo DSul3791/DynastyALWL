@@ -2,7 +2,7 @@ extends SceneTree
 
 # The third body model, body_3 (Dave's Slayer Steve, Mesh_PlayerCharacter_SlayerSteve_01.glb, 28 Nov 2026), 1.45 m, the same 24 bones. His file holds 18 of his own clips
 # ("he has his own custom picked moves"); every game clip his file lacks is body_1's, carried onto his rig ("transplant the moves into him", dynasty_body.gd _transplant).
-# Checks: he is available and wears his own file; every game clip exists on him; the idle is his own Idle_9; the borrowed clips drive his own skeleton; in the idle, the
+# Checks: he is available and wears his own file; every game clip exists on him; his own swing, backward crawl and landing are used; the borrowed clips drive his own skeleton; in the idle, the
 # borrowed run and the borrowed crouch his hands hang below his shoulders, his feet are on the ground and his head stays at his height.
 # Run: godot --headless --path . --script res://src/worldgen/tools/test_dynasty_body_3.gd
 const Body := preload("res://src/client/character/dynasty_body.gd")
@@ -57,6 +57,12 @@ func _init() -> void:
 
 	for clip in ["Idle_9", "Archery_Shot", "Thrust_Slash", "idle_torch", "walk_bow_drawn"]:
 		_check(him.animation_player.has_animation(clip), "body_3 has " + clip)
+
+	# His own moves where the game has one (Dave: "he has his own custom picked moves"): the swing is his sword slash cut to 0.7 s, the backward crawl his own
+	# (0.97 s, not body_1's forward stride reversed), the landing his Regular_Jump's 0.6 s.
+	_check(absf(him.animation_player.get_animation("swing").length - 0.7) < 0.01, "his swing is his slash, 0.7 s (%.2f)" % him.animation_player.get_animation("swing").length)
+	_check(absf(him.animation_player.get_animation("crawl_back").length - him.animation_player.get_animation("Crawl_Backward_inplace").length) < 0.02, "his backward crawl is his own clip")
+	_check(absf(him.animation_player.get_animation("land").length - 0.6) < 0.01, "his landing is his own jump's, 0.6 s")
 
 	# The borrowed clips drive his own skeleton: every bone track of the run (body_1's RunFast) names a node of his file.
 	var run: Animation = him.animation_player.get_animation("run")

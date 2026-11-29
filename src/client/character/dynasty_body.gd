@@ -514,8 +514,8 @@ static func _make_library(own: Dictionary, skel: Skeleton3D, swap: Dictionary = 
 		library.add_animation(clip, _clip(own[clip], 0.0, -1.0, true, 1.0))
 
 	for game_name in CLIP_MAP:
-		var row: Array = CLIP_MAP[game_name]
-		var source: String = str(swap.get(game_name, row[0]))
+		var row: Array = _row(game_name, swap)
+		var source: String = str(row[0])
 
 		if not own.has(source):
 			continue        # a model whose file lacks the clip: the game's name is left out, play() skips it
@@ -525,7 +525,7 @@ static func _make_library(own: Dictionary, skel: Skeleton3D, swap: Dictionary = 
 		if game_name == "crawl" or game_name == "crawl_back":
 			_lower_hips(made, CRAWL_DROP_CM)
 
-		if game_name in REVERSED_CLIPS:
+		if game_name in REVERSED_CLIPS and not swap.has(game_name):     # a model's own backward clip plays as it is
 			made = _reversed(made)
 		elif game_name == "prone":
 			_hold_first(made)
@@ -564,6 +564,20 @@ static func _make_library(own: Dictionary, skel: Skeleton3D, swap: Dictionary = 
 	return library
 
 
+# CLIP_MAP's row for `game_name`, or the model's own (`swap`, body_models.gd "clips"): a whole row, or a clip name keeping CLIP_MAP's cut and timing.
+static func _row(game_name: String, swap: Dictionary) -> Array:
+	var row: Array = CLIP_MAP[game_name]
+	var mine: Variant = swap.get(game_name)
+
+	if mine is Array:
+		return mine
+
+	if mine is String:
+		return [mine] + row.slice(1)
+
+	return row
+
+
 # A model with a "borrow" row (body_models.gd; Dave 28 Nov 2026 of Slayer Steve: "transplant the moves into him. they should be the same hooks"): every source clip
 # the game plays that its own file lacks is taken from the other model's file and carried onto this rig (_transplant), added to `own` under its own name. Main thread.
 static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -> void:
@@ -576,7 +590,7 @@ static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -
 	var wanted: Array = []
 
 	for game_name in CLIP_MAP:
-		var source: String = str(swap.get(game_name, CLIP_MAP[game_name][0]))
+		var source: String = str(_row(game_name, swap)[0])
 
 		if not own.has(source) and not wanted.has(source):
 			wanted.append(source)

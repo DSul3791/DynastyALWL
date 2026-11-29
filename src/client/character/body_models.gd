@@ -22,7 +22,14 @@ const MODELS := {
 	# has a use for one ("clips": game name -> his clip, besides the ones named as in CLIP_MAP) and every other game clip is body_1's, carried onto his rig ("borrow",
 	# dynasty_body.gd _transplant). Not yet played.
 	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
-		"clips": {"idle": "Idle_9", "carry_idle": "Idle_9"}, "borrow": "body_1",
+		# His own moves, cut where his file shows them (read offline from his glb, 29 Nov 2026): Regular_Jump's feet leave the ground at 0.45 to 0.55 s
+		# (hips still near standing, so the game's own rise is not doubled) and come back down into the squat and up at 1.05 to 1.65 s; Fall2 is his air pose;
+		# Crawl_Backward_inplace is his own backward crawl (not reversed); Right_Hand_Sword_Slash's blade is fastest at 0.55 s (the impact).
+		"clips": {"idle": "Idle_9", "carry_idle": "Idle_9",
+			"jump": ["Regular_Jump", 0.45, 0.55, false, 1.0], "fall": ["Fall2", 0.0, -1.0, true, 1.0], "land": ["Regular_Jump", 1.05, 1.65, false, 1.0],
+			"crawl_back": ["Crawl_Backward_inplace", 0.0, -1.0, true, 1.0],
+			"swing": ["Right_Hand_Sword_Slash", 0.0, 1.4, false, 1.0, [0.55, 0.7, 0.37]], "swing_fp": ["Right_Hand_Sword_Slash", 0.0, 1.4, false, 1.0, [0.55, 0.95, 0.5]]},
+		"borrow": "body_1",
 		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
 }
 
@@ -39,7 +46,7 @@ static func label(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT])["label"])
 
 
-# The game clip -> this model's own clip, where it differs from CLIP_MAP's name (dynasty_body.gd).
+# The game clip -> this model's own clip, where it differs from CLIP_MAP's (dynasty_body.gd): a clip name (CLIP_MAP's cut and timing kept) or a whole CLIP_MAP row.
 static func clips(id: String) -> Dictionary:
 	return MODELS.get(id, MODELS[DEFAULT]).get("clips", {})
 
