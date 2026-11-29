@@ -17,6 +17,13 @@ const MODELS := {
 	"body_1": {"label": "Body A", "note": "sturdy build", "glb": DEFAULT_GLB, "parts_glb": DEFAULT_PARTS_GLB},
 	"body_2": {"label": "Body B", "note": "slender build", "glb": "res://assets/character/Humanoid/Playercharacter_Female_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
 		"hair_fit": {"scale": Vector3(0.9541, 0.9872, 1.0203), "offset": Vector3(-0.0002, 0.0217, -0.0303)}},
+	# body_3: Dave's Slayer Steve (Mesh_PlayerCharacter_SlayerSteve_01.glb, 28 Nov 2026: "add this to our models"), 1.45 m, the same 24 bones. His file holds 18 clips:
+	# "he has his own custom picked moves" and "or you can try to transplant the moves into him. they should be the same hooks". So he plays his own clips where the game
+	# has a use for one ("clips": game name -> his clip, besides the ones named as in CLIP_MAP) and every other game clip is body_1's, carried onto his rig ("borrow",
+	# dynasty_body.gd _transplant). Not yet played.
+	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
+		"clips": {"idle": "Idle_9", "carry_idle": "Idle_9"}, "borrow": "body_1",
+		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
 }
 
 
@@ -30,6 +37,16 @@ static func has(id: String) -> bool:
 
 static func label(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT])["label"])
+
+
+# The game clip -> this model's own clip, where it differs from CLIP_MAP's name (dynasty_body.gd).
+static func clips(id: String) -> Dictionary:
+	return MODELS.get(id, MODELS[DEFAULT]).get("clips", {})
+
+
+# The model whose clips fill in the game clips this model's file lacks ("" = none: a missing one is left out).
+static func borrow(id: String) -> String:
+	return str(MODELS.get(id, MODELS[DEFAULT]).get("borrow", ""))
 
 
 static func glb(id: String) -> String:

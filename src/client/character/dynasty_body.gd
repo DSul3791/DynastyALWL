@@ -419,12 +419,14 @@ func _build_animations() -> void:
 		for clip in own_library.get_animation_list():
 			own[String(clip)] = own_library.get_animation(clip)
 
+		_borrow_clips(own, model, skeleton)
+
 		if not clips_on_worker:
 			var t0: int = Time.get_ticks_msec()
-			_libraries[model] = _make_library(own, skeleton)
+			_libraries[model] = _make_library(own, skeleton, BodyModels.clips(model))
 			FreezeWatchScript.printer.line("dynasty body: %s clips for %s made in %d ms" % [_libraries[model].get_animation_list().size(), model, Time.get_ticks_msec() - t0])
 		else:
-			_start_library(model, own, _rest_copy(skeleton))   # the worker reads only bone rests, from its own copy: the body's skeleton is animated on the main thread meanwhile
+			_start_library(model, own, _rest_copy(skeleton), BodyModels.clips(model))   # the worker reads only bone rests, from its own copy: the body's skeleton is animated on the main thread meanwhile
 
 	if clips_on_worker and _failed.has(model):
 		return   # its worker made nothing (the error was printed once): the file's own clips stay on
@@ -439,15 +441,15 @@ func _build_animations() -> void:
 
 
 # Started from a static function, so the worker's Callable holds no body (one freed meanwhile is no matter).
-static func _start_library(model_id: String, own: Dictionary, rests: Skeleton3D) -> void:
+static func _start_library(model_id: String, own: Dictionary, rests: Skeleton3D, swap: Dictionary) -> void:
 	var out: Array = []
-	var job: int = WorkerThreadPool.add_task(_fill_library.bind(own, rests, out), true, "dynasty body clips")   # high priority: every body of this model waits on it, and the join's ground work fills the pool
+	var job: int = WorkerThreadPool.add_task(_fill_library.bind(own, rests, swap, out), true, "dynasty body clips")   # high priority: every body of this model waits on it, and the join's ground work fills the pool
 	_library_jobs[model_id] = {"job": job, "out": out, "rests": rests, "since": Time.get_ticks_msec()}
 
 
 # On the worker: the library, handed back in `out` (read on the main thread only after the task has finished).
-static func _fill_library(own: Dictionary, rests: Skeleton3D, out: Array) -> void:
-	out.append(_make_library(own, rests))
+static func _fill_library(own: Dictionary, rests: Skeleton3D, swap: Dictionary, out: Array) -> void:
+	out.append(_make_library(own, rests, swap))
 
 
 # Waits for any clip worker still running and takes its clips (the game's exit, terrain_client.gd _exit_tree): no task outlives the program and no bone
@@ -503,9 +505,9 @@ static func _rest_copy(skel: Skeleton3D) -> Skeleton3D:
 	return copy
 
 
-# The game's library from the file's own clips (`own`: clip name -> Animation, only read) and `skel`'s bone rests. Static and touching no node in the
-# tree, so it runs on a worker thread.
-static func _make_library(own: Dictionary, skel: Skeleton3D) -> AnimationLibrary:
+# The game's library from the file's own clips (`own`: clip name -> Animation, only read) and `skel`'s bone rests. `swap`: game name -> the model's own
+# clip to cut it from instead of CLIP_MAP's (body_models.gd "clips"). Static and touching no node in the tree, so it runs on a worker thread.
+static func _make_library(own: Dictionary, skel: Skeleton3D, swap: Dictionary = {}) -> AnimationLibrary:
 	var library: AnimationLibrary = AnimationLibrary.new()
 
 	for clip in own:
@@ -513,11 +515,12 @@ static func _make_library(own: Dictionary, skel: Skeleton3D) -> AnimationLibrary
 
 	for game_name in CLIP_MAP:
 		var row: Array = CLIP_MAP[game_name]
+		var source: String = str(swap.get(game_name, row[0]))
 
-		if not own.has(str(row[0])):
+		if not own.has(source):
 			continue        # a model whose file lacks the clip: the game's name is left out, play() skips it
 
-		var made: Animation = _clip(own[str(row[0])], float(row[1]), float(row[2]), bool(row[3]), float(row[4]), row[5] if row.size() > 5 else [])
+		var made: Animation = _clip(own[source], float(row[1]), float(row[2]), bool(row[3]), float(row[4]), row[5] if row.size() > 5 else [])
 
 		if game_name == "crawl" or game_name == "crawl_back":
 			_lower_hips(made, CRAWL_DROP_CM)
@@ -559,6 +562,83 @@ static func _make_library(own: Dictionary, skel: Skeleton3D) -> AnimationLibrary
 			library.add_animation(game_name + "_shield_up", guard)
 
 	return library
+
+
+# A model with a "borrow" row (body_models.gd; Dave 28 Nov 2026 of Slayer Steve: "transplant the moves into him. they should be the same hooks"): every source clip
+# the game plays that its own file lacks is taken from the other model's file and carried onto this rig (_transplant), added to `own` under its own name. Main thread.
+static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -> void:
+	var donor: String = BodyModels.borrow(model_id)
+
+	if donor == "" or donor == model_id or not available(donor) or own.is_empty():
+		return
+
+	var swap: Dictionary = BodyModels.clips(model_id)
+	var wanted: Array = []
+
+	for game_name in CLIP_MAP:
+		var source: String = str(swap.get(game_name, CLIP_MAP[game_name][0]))
+
+		if not own.has(source) and not wanted.has(source):
+			wanted.append(source)
+
+	if not own.has("Idle"):
+		wanted.append("Idle")      # the ground sit is shaped from Idle (_ground_sit)
+
+	var prefix: String = ""      # this file's skeleton path, as its own clips name it
+
+	for t in range((own.values()[0] as Animation).get_track_count()):
+		var path: String = String((own.values()[0] as Animation).track_get_path(t))
+
+		if path.contains(":" + P):
+			prefix = path.get_slice(":", 0)
+			break
+
+	if prefix == "":
+		return
+	var inst: Node = (_scenes[donor] as PackedScene).instantiate()
+	var from: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var player: AnimationPlayer = inst.find_children("*", "AnimationPlayer", true, false)[0]
+
+	for source in wanted:
+		if player.has_animation(source):
+			own[source] = _transplant(player.get_animation(source), from, skel, prefix)
+
+	inst.free()
+
+
+# `src` (on the `from` rig) carried onto the `to` rig, whose skeleton the clips name `prefix`. Each bone keeps its turn away from its own rest: to's rest * from's rest
+# inverse * the key, so a bone whose rest leans differently (his feet and toes, 11 to 26 degrees) keeps its own lean. The hips travel is scaled by the hips' rest
+# heights (his 0.82 of body_1's); every other bone keeps its own length (its position keys become its rest).
+static func _transplant(src: Animation, from: Skeleton3D, to: Skeleton3D, prefix: String) -> Animation:
+	var out: Animation = src.duplicate(true)
+	var hips_from: int = from.find_bone(P + "Hips")
+	var hips_to: int = to.find_bone(P + "Hips")
+	var hips_scale: float = 1.0
+
+	if hips_from >= 0 and hips_to >= 0 and from.get_bone_rest(hips_from).origin.length() > 0.0001:
+		hips_scale = to.get_bone_rest(hips_to).origin.length() / from.get_bone_rest(hips_from).origin.length()
+
+	for t in range(out.get_track_count()):
+		var bone: String = String(out.track_get_path(t)).get_slice(":", 1)
+		out.track_set_path(t, NodePath(prefix + ":" + bone))
+		var fi: int = from.find_bone(bone)
+		var ti: int = to.find_bone(bone)
+
+		if fi < 0 or ti < 0:
+			continue
+
+		var type: int = out.track_get_type(t)
+
+		if type == Animation.TYPE_ROTATION_3D:
+			var turn: Quaternion = to.get_bone_rest(ti).basis.get_rotation_quaternion() * from.get_bone_rest(fi).basis.get_rotation_quaternion().inverse()
+
+			for k in range(out.track_get_key_count(t)):
+				out.track_set_key_value(t, k, (turn * (out.track_get_key_value(t, k) as Quaternion)).normalized())
+		elif type == Animation.TYPE_POSITION_3D:
+			for k in range(out.track_get_key_count(t)):
+				out.track_set_key_value(t, k, (out.track_get_key_value(t, k) as Vector3) * hips_scale if ti == hips_to else to.get_bone_rest(ti).origin)
+
+	return out
 
 
 # A copy of `src` between `from` and `to` seconds, its time multiplied by `retime`, looping or not. The hips travel on the ground is replaced by its deviation from a straight line, so
