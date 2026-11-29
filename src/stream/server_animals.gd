@@ -42,6 +42,7 @@ const STAGGER := 4              # a quarter of the animals are looked at each ti
 
 var cfg: Dictionary = {}
 var _top_mps: Dictionary = {}     # species -> its top speed (RobotRules.top_speed), for _no_overstep
+var _overstep_said: Dictionary = {}   # "species step_by" -> true: each cut kind of step printed once
 var animals: Dictionary = {}       # id int -> {id, sp, num, pos Vector3, heading, state, target Vector3, timer, acc, home}
 var watched: Dictionary = {}       # id int -> true: watched by an admin through the spyglass (set by the server scene each send pass), kept living
 var ground_height: Callable        # (x, z) -> height
@@ -1053,10 +1054,10 @@ func keep_off_players(a: Dictionary, was: Vector3, players: Array) -> bool:
 
 # No step farther than the animal can run (Dave: no teleporting or sliding; robot run 4, 29 Nov 2026: a fleeing seal went 3.1 m in a
 # 0.13 s step, twice its flee speed, cause not found by reading): a step over its species' top speed (every *_mps in its row, the same
-# number the robot audit judges by) x dt x OVERSTEP_X is cut back to that along its line and printed once, with the branch that moved it
-# (step_by) and how far _step alone took it, so the next robot run names the cause. Birds, flocks, companions, packs, bandit camps,
+# number the robot audit judges by) x dt x OVERSTEP_X is cut back to that along its line and printed once per kind and branch, with the
+# branch that moved it (step_by), so the next robot run names the cause. Birds, flocks, companions, packs, bandit camps,
 # goblins in their caves and a dive into a burrow move by their own rules and are left alone. Cost: one distance a step.
-func _no_overstep(a: Dictionary, was: Vector3, dt: float, stepped: float) -> void:
+func _no_overstep(a: Dictionary, was: Vector3, dt: float) -> void:
 	if a.has("fly") or bool(a.get("perched", false)) or bool(a.get("in_cave", false)) or int(a.get("state", 0)) == HIDDEN or a.has("companion_id") or a.has("camp") or a.has("pack"):
 		return
 
@@ -1076,8 +1077,13 @@ func _no_overstep(a: Dictionary, was: Vector3, dt: float, stepped: float) -> voi
 	if flat.length() <= allowed:
 		return
 
-	print("ANIMAL overstep %d %s state %d by %s: %.2f m in %.3f s (its step %.2f m), top %.1f m/s, cut to %.2f m" % [int(a.get("id", -1)), sp, int(a.get("state", 0)),
-		str(a.get("step_by", "?")), flat.length(), dt, stepped, float(_top_mps[sp]), allowed])
+	var said: String = "%s %s" % [sp, str(a.get("step_by", "?"))]
+
+	if not _overstep_said.has(said):
+		_overstep_said[said] = true   # once per kind and branch: a step code that always runs over its row's speed does not print every tick
+		print("ANIMAL overstep %d %s state %d by%s: %.2f m in %.3f s, top %.1f m/s, cut to %.2f m" % [int(a.get("id", -1)), sp, int(a.get("state", 0)),
+			str(a.get("step_by", " ?")), flat.length(), dt, float(_top_mps[sp]), allowed])
+
 	var t: float = allowed / flat.length()
 	var to: Vector2 = Vector2(was.x, was.z) + flat * t
 	a["pos"] = Vector3(to.x, lerpf(was.y, a["pos"].y, t), to.y)
@@ -1452,7 +1458,10 @@ func tick(delta: float) -> void:
 		var was: Vector3 = a["pos"]
 		a.erase("step_by")
 		_step(a, dt, near_d, near_p, seen_d, seen_p)
-		var stepped: float = Vector2(a["pos"].x - was.x, a["pos"].z - was.z).length() if animals.has(id) else 0.0
+
+		if animals.has(id) and a["pos"] != was:
+			_no_overstep(a, was, dt)   # the walking code's own step only: keep_off and make_way below are bounded by the contact circle and their pace
+			a.erase("step_by")
 
 		if animals.has(id) and a["pos"] != was:
 			keep_off_players(a, was, players)   # never into a player's body (Dave 23 Nov 2026: "jumping right through us")
@@ -1463,8 +1472,6 @@ func tick(delta: float) -> void:
 			make_way(a, near_p, dt, players)   # a player walked into it standing: it steps aside (robot play-testers 23 Nov 2026: a dog 0.02 m from a player)
 
 		if animals.has(id) and a["pos"] != was:
-			_no_overstep(a, was, dt, stepped)
-			a.erase("step_by")
 			a["moved_ms"] = Time.get_ticks_msec()   # when it got here, sent with its row (rows_near) so the client draws it on the server's timeline
 			a["moving"] = true
 			note_past(a, was, int(dt * 1000.0))

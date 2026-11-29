@@ -121,11 +121,11 @@ func _init() -> void:
 	var at: Vector3 = Vector3(0.0, GROUND, 0.0)
 	var limit: float = 12.0 * 0.13 * AnimalsScript.OVERSTEP_X + AnimalsScript.OVERSTEP_M
 	seal["pos"] = at + Vector3(0.0, 0.0, 3.1)
-	g._no_overstep(seal, at, 0.13, 3.1)
+	g._no_overstep(seal, at, 0.13)
 	var cut: float = Vector2((seal["pos"] as Vector3).x, (seal["pos"] as Vector3).z).length()
 	check(absf(cut - limit) < 0.01 and absf((seal["pos"] as Vector3).x) < 0.001, "a 3.1 m seal step in 0.13 s is cut to %.2f m along its line (%.2f)" % [limit, cut])
 	seal["pos"] = at + Vector3(0.0, 0.0, 1.5)
-	g._no_overstep(seal, at, 0.13, 1.5)
+	g._no_overstep(seal, at, 0.13)
 	check(is_equal_approx((seal["pos"] as Vector3).z, 1.5), "a 1.5 m step, within its 12 m/s, is left alone")
 
 	print("test_animal_flee_way: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
