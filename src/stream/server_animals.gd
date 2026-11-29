@@ -1970,8 +1970,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["state"] == FLEE and a.get("wound", false) and _runs_on_hurt(a, def, speed, dt, ground_for, blocked_for, near_d):
 			return
 
-		if a["state"] == FLEE:
-			a["home"] = a["pos"]
+		if a["state"] == FLEE and not stays_wet(def):
+			a["home"] = a["pos"]   # the alligator keeps the home it was made at ("they won't go to far from there")
 
 		a["state"] = GRAZE
 		a["timer"] = _graze_time(def)
@@ -2792,7 +2792,7 @@ func _prey_in_reach(a: Dictionary, def: Dictionary) -> int:
 # with prey in reach hisses (big game's warning) and lunges out at it, as big game takes on a dog (foe_dog): the bite is defend.prey_damage.
 # True when it took one on.
 func _hunt(a: Dictionary, def: Dictionary) -> bool:
-	if big_game == null or int(a["state"]) != GRAZE or not def["water"].has("prey") or not in_water(def, a["pos"]):
+	if big_game == null or int(a["state"]) != GRAZE or float(a.get("cool", 0.0)) > 0.0 or not def["water"].has("prey") or not in_water(def, a["pos"]):
 		return false
 
 	var prey: int = _prey_in_reach(a, def)

@@ -113,7 +113,7 @@ func _init() -> void:
 
 	rec["pos"] = Vector3(3.0, 9.65, 0.0)   # up the bank after a fight
 	a.big_game._calm(rec, gator["defend"])
-	check(rec["home"].x < 0.0 and a.in_water(gator, rec["target"]), "after a fight it goes back into the water and keeps its home (home %s)" % str(rec["home"]))
+	check(rec["home"].x < 0.0 and a.in_water(gator, rec["target"]) and int(rec["state"]) == a.HOP, "after a fight it heads straight back into the water and keeps its home (home %s, state %d)" % [str(rec["home"]), int(rec["state"])])
 	rec["pos"] = Vector3(-3.0, 9.25, 0.0)
 	rec["home"] = rec["pos"]
 	rec["state"] = a.GRAZE

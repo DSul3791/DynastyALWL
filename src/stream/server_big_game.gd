@@ -685,7 +685,8 @@ func _calm(a: Dictionary, def: Dictionary) -> void:
 	a["alert"] = 0.0
 	a["cool"] = float(def.get("cool_s", 30.0))
 	if host.stays_wet(host.species_def(a["sp"])):
-		a["target"] = a["home"]   # the alligator goes back into its water and keeps its home there (Dave 29 Nov 2026)
+		a["state"] = host.HOP
+		a["target"] = a["home"]   # the alligator goes straight back into its water and keeps its home there (Dave 29 Nov 2026)
 		return
 
 	a["home"] = a["pos"]
