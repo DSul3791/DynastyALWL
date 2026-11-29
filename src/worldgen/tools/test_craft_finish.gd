@@ -180,5 +180,41 @@ func _init() -> void:
 	items.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
 	check(pack(stick) == 50 and items.craft_queue_of(1).is_empty(), "cancelling both gives every stick back (%d)" % pack(stick))
 
+	# 6. BugsList 192 (robot run 3, 28 Nov 2026): a hearth craft waiting while you are away from the hearth held the Twine queued behind it forever.
+	# Now the hand craft goes first, and the hearth craft is next again with the time it had worked.
+	reset()
+	var fibre: int = items.table.number_of("plant_fibre")
+	var twine: int = items.table.number_of("twine")
+	var twine_recipe: int = 0
+	var hearth_recipe: int = 0
+
+	for k in items.recipes.numbers():
+		var r: Dictionary = items.recipes.recipe(int(k))
+
+		if bool(r.get("retired", false)) or r.get("gives", []).is_empty():
+			continue
+
+		if int(r["gives"][0]) == twine and str(r.get("station", "")) == "" and twine_recipe == 0:
+			twine_recipe = int(k)
+		elif str(r.get("station", "")) == "clay_hearth" and hearth_recipe == 0:
+			hearth_recipe = int(k)
+
+	check(twine_recipe > 0 and hearth_recipe > 0, "a hand Twine recipe and a Clay hearth recipe are in the table")
+	var hearth_entry: Array = [hearth_recipe, 1, [[stick, 1]]]   # its inputs already taken; no hearth anywhere near
+	var q: Dictionary = items._craft_queues[items._peer_key[1]]
+	q["entries"] = [hearth_entry, [twine_recipe, 1, [[fibre, 3]]]]
+	q["elapsed"] = 4.0   # it was being worked when the player walked off
+	q["need_s"] = 9.0
+	items._craft_tick(0.1)
+	check(is_same(q["entries"][1], hearth_entry) and int(q["entries"][0][0]) == twine_recipe, "away from the hearth the Twine moves in front of the hearth craft")
+	items._craft_tick(30.0)
+	check(pack(twine) == 1 and q["entries"].size() == 1, "the Twine is made on the walk (%d in the pack, %d left queued)" % [pack(twine), q["entries"].size()])
+	said.clear()
+	items._craft_tick(0.1)
+	check(is_same(q["entries"][0], hearth_entry) and is_equal_approx(float(q["elapsed"]), 4.0) and is_equal_approx(float(q.get("need_s", 0.0)), 9.0), "the hearth craft is first again with its 4 s worked (%.1f of %.1f)" % [float(q["elapsed"]), float(q.get("need_s", 0.0))])
+	check(not said.is_empty() and str(said[said.size() - 1]).contains("go back to"), "and it still waits for the hearth: \"%s\"" % (str(said[said.size() - 1]) if not said.is_empty() else ""))
+	items.inventory_of(1).remove(twine, pack(twine))
+	q["entries"] = []
+
 	print("test_craft_finish: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

@@ -262,7 +262,8 @@ func _b2_run() -> void:
 			var node: Node3D = _build(look)
 			var box: AABB = _mesh_box(node)
 			var reach_x: float = 1.0 + radius + 0.05
-			check(box.position.x >= -reach_x and box.end.x <= reach_x and box.position.y >= -0.01 and box.end.y <= height + 0.06 and box.end.y >= height - 0.1
+			# the posts reach PieceLook.POST_FOOT_M into the ground (BugsList 193: no post hangs on a slope); nothing else goes below y 0
+			check(box.position.x >= -reach_x and box.end.x <= reach_x and box.position.y >= -PieceLook.POST_FOOT_M - 0.01 and box.end.y <= height + 0.06 and box.end.y >= height - 0.1
 				and box.position.z >= -half_depth and box.end.z <= (2.0 if open else half_depth), "%s: in its 2 m section, %.1f m high (%s)" % [look, height, box])
 			check(_solid_at(node, Vector3(-1.0, 0.3, 0.0)) and _solid_at(node, Vector3(1.0, 0.3, 0.0)), "%s: a post at each end, where the next section shares it" % look)
 

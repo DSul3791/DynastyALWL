@@ -9,6 +9,7 @@
 				"cat_walk": 1.7763693520941932,
 				"fox_mon_xiaohuli_01_idle1": 2.1511418578068566,
 				"gait_19": 0.9927748177709764,
+				"gait_swim": 1.0,
 				"leopard_dead": 1.8677579471164678,
 				"leopard_skill_feipu": 1.4881418764943506,
 				"leopard_skill_shuaiwei": 2.0959639165250397
@@ -213,9 +214,9 @@
 			"shares": {
 				"SKM_Calf|Alert": 0.9999997962970608,
 				"SKM_Calf|Idle": 1.000028925817365,
-				"SKM_Calf|IdleToLying": 1.0000035987519256,
 				"SKM_Calf|Idle_2": 1.0000468516760135,
 				"SKM_Calf|Idle_3": 0.9999794939041217,
+				"SKM_Calf|Lying": 0.32969198485971113,
 				"SKM_Calf|NeutralStand": 1.0000050925734798,
 				"SKM_Calf|Run_400": 0.8459157696494571,
 				"SKM_Calf|Walk_60": 0.90658909749277

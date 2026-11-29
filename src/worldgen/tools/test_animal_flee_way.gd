@@ -113,5 +113,20 @@ func _init() -> void:
 	var o: Dictionary = run(Vector3(0.0, GROUND, 0.0), Vector3(0.0, GROUND, -4.0), open_ground, 3.0)
 	check((o["end"] as Vector3).z > 20.0 and int(o["flips"]) == 0 and not bool(o["bay"]), "on open ground it runs straight away as before (%.1f m north)" % (o["end"] as Vector3).z)
 
+	# No step farther than it can run (robot run 4, 29 Nov 2026: a fleeing seal went 3.1 m in a 0.13 s step, 24 m/s; its top speed is 12):
+	# _no_overstep cuts it back along its line to top x dt x OVERSTEP_X, and leaves a step within that alone.
+	var g = _animals([Vector3(0.0, GROUND, -40.0)], open_ground)
+	var gid: int = g.spawn("seal", 0.0, 0.0)
+	var seal: Dictionary = g.animals[gid]
+	var at: Vector3 = Vector3(0.0, GROUND, 0.0)
+	var limit: float = 12.0 * 0.13 * AnimalsScript.OVERSTEP_X + AnimalsScript.OVERSTEP_M
+	seal["pos"] = at + Vector3(0.0, 0.0, 3.1)
+	g._no_overstep(seal, at, 0.13)
+	var cut: float = Vector2((seal["pos"] as Vector3).x, (seal["pos"] as Vector3).z).length()
+	check(absf(cut - limit) < 0.01 and absf((seal["pos"] as Vector3).x) < 0.001, "a 3.1 m seal step in 0.13 s is cut to %.2f m along its line (%.2f)" % [limit, cut])
+	seal["pos"] = at + Vector3(0.0, 0.0, 1.5)
+	g._no_overstep(seal, at, 0.13)
+	check(is_equal_approx((seal["pos"] as Vector3).z, 1.5), "a 1.5 m step, within its 12 m/s, is left alone")
+
 	print("test_animal_flee_way: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
