@@ -18,6 +18,7 @@ const RowParts := preload("res://src/shared/row_parts.gd")   # a batch over one 
 const HeadLookScript := preload("res://src/client/head_look.gd")       # the head turns to watch a player (docs/design/ANIMAL_GAIT.md "Head tracking")
 const BreathLook := preload("res://src/client/breath_look.gd")   # head_bone_of: where an animal breathes from in the cold
 const MotionBuffer := preload("res://src/client/motion_buffer.gd")   # drawn between sent points, a little behind (Dave 19 Nov 2026)
+const RobotRules := preload("res://src/shared/robot_rules.gd")   # top_speed: draw_top_mps
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # how near a body comes to the player (data/animals/contact.json)
 const AnimalGait := preload("res://src/client/animal_gait.gd")   # which leg clip and how fast, smoothed (Dave 21 Nov 2026: no running without moving the feet)
 const BanditLook := preload("res://src/client/bandit_look.gd")   # camp bandits (species 52) are drawn as the human ragdoll (docs/design/BANDIT_CAMPS.md)
@@ -465,6 +466,8 @@ const BITE_MAX_S := 1.2
 const BLOW_MAX_S := 2.0         # a strike or kick clip is cut here
 const HIT_AT := 0.45           # where in a strike or kick clip the blow lands, as a share of its length, when the model row gives no "hit_at"
 const ANIMALS_PATH := "res://data/animals/animals.json"
+static var _tops: Dictionary = {}      # kind -> its top speed x DRAW_TOP_X (draw_top_mps), read once
+const DRAW_TOP_X := 1.25
 static var _windups: Dictionary = {}   # kind -> {"strike": s, "kick": s}: each close blow's wind-up (animals.json defend rows), read once
 const DIE_MAX_S := 2.0         # how long a death clip holds off the state's own clip (a killed body is out of the rows by then: nothing else plays)
 
@@ -482,6 +485,24 @@ func _close_blow(b: Dictionary, state: int) -> void:
 
 	if not _play_once(b, role, BLOW_MAX_S, windup_s(str(b.get("kind", "")), how), float(_clock["late"])) and role == "strike2":
 		_play_once(b, "strike", BLOW_MAX_S, windup_s(str(b.get("kind", "")), how), float(_clock["late"]))
+
+
+# The fastest a body of this kind is drawn moving (smooth's speed, MotionBuffer.CARRY_MPS at most): its top speed in animals.json (every
+# *_mps of its row, the number the server's _no_overstep and the robots judge by) x DRAW_TOP_X, the room a body that fell behind has to
+# close on its point. A leg the rows show faster (robot run 4, 29 Nov 2026: a seal's 24 m/s step drawn at 15 m/s, a deer's at 27) is
+# eased in, not shown. A kind not in the file: CARRY_MPS.
+static func draw_top_mps(kind: String) -> float:
+	if _tops.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH)) if FileAccess.file_exists(ANIMALS_PATH) else null
+		var species: Dictionary = (parsed as Dictionary).get("species", {}) if parsed is Dictionary else {}
+		_tops["_read"] = true
+
+		for sp in species:
+			if species[sp] is Dictionary:
+				_tops[sp] = RobotRules.top_speed(species[sp]) * DRAW_TOP_X
+
+	var top: float = float(_tops.get(kind, 0.0))
+	return minf(top, MotionBuffer.CARRY_MPS) if top > 0.0 else MotionBuffer.CARRY_MPS
 
 
 # The wind-up of kind's close blow `how` ("strike" or "kick") from animals.json, 0.7 s when it has none.
@@ -909,7 +930,10 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 	if bool(step["new"]):
 		_report_rows = 0
 		_report_batches += 1
-		_settle_until = MotionBuffer.stall_until(now_s, _frame_s, _settle_until, get_process_delta_time(), STALL_S)
+		# Only the last frame's own length counts here, not the gap since the bodies were drawn: read part way through this frame, that gap
+		# holds the rest of the last frame too, and two 150 ms hitch frames read as a stall that dropped every body's correction at once
+		# (robot run 4, 29 Nov 2026: a deer drawn 3.1 m and a seal 6.1 m in one frame). The draw (_process_body) still measures its own gap.
+		_settle_until = MotionBuffer.stall_until(now_s, -1.0, _settle_until, get_process_delta_time(), STALL_S)
 		MotionBuffer.clock_note(_clock, now_s, server_ms, now_s <= _settle_until)   # once a batch: its parts share the server ms
 
 	_report_rows += rows.size()
@@ -959,7 +983,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 			var t_add: int = FrameProbe.start()
 			add_child(node)
 			FrameProbe.stop("animals: add a body to the scene", t_add)
-			_bodies[id] = {"node": node, "target": row[2], "heading": float(row[3]), "state": int(row[4]), "phase": float(id % 7), "deer": int(row[1]) >= 2 and not SMALL_SPECIES.has(int(row[1])), "wolf": int(row[1]) == 3 and not node.has_meta("model"), "quad": node.has_meta("quad"), "model": node.has_meta("model"), "kind": KIND_OF_SPECIES.get(int(row[1]), ""), "step_count": -1, "gulls": int(row[1]) == 13, "id": int(id), "samples": [], "contact_m": AnimalContact.contact_m(str(KIND_OF_SPECIES.get(int(row[1]), ""))), "turn_rad_s": AnimalContact.draw_turn_rad_s(str(KIND_OF_SPECIES.get(int(row[1]), "")))}
+			_bodies[id] = {"node": node, "target": row[2], "heading": float(row[3]), "state": int(row[4]), "phase": float(id % 7), "deer": int(row[1]) >= 2 and not SMALL_SPECIES.has(int(row[1])), "wolf": int(row[1]) == 3 and not node.has_meta("model"), "quad": node.has_meta("quad"), "model": node.has_meta("model"), "kind": KIND_OF_SPECIES.get(int(row[1]), ""), "step_count": -1, "gulls": int(row[1]) == 13, "id": int(id), "samples": [], "contact_m": AnimalContact.contact_m(str(KIND_OF_SPECIES.get(int(row[1]), ""))), "turn_rad_s": AnimalContact.draw_turn_rad_s(str(KIND_OF_SPECIES.get(int(row[1]), ""))), "draw_top_mps": draw_top_mps(str(KIND_OF_SPECIES.get(int(row[1]), "")))}
 
 		# Lane A r4 at 2578469a (26 Nov 2026): polls of 83-116 ms with only 10-15 ms of bodies in them; these pieces name the rest.
 		var t_said: int = FrameProbe.start()
@@ -1209,7 +1233,7 @@ func _process_body(delta: float) -> void:
 		if int(b["state"]) in LUNGE_STATES:
 			node.position = MotionBuffer.smooth(b, spot, MotionBuffer.LUNGE_MPS, clock_step, 1.05, 1.0)
 		else:
-			node.position = MotionBuffer.smooth(b, spot, MotionBuffer.speed_at(b["samples"], t_drawn), clock_step)
+			node.position = MotionBuffer.smooth(b, spot, minf(MotionBuffer.speed_at(b["samples"], t_drawn), float(b.get("draw_top_mps", MotionBuffer.CARRY_MPS))), clock_step)   # never drawn faster than its kind runs (draw_top_mps)
 		node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), clock_step)   # turned, never snapped
 		# The legs follow the drawn ground speed eased over a moment (AnimalGait.smooth), not each frame's own: that jumped at every sent point.
 		var spd: float = AnimalGait.smooth(float(b.get("spd", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(clock_step, 0.001), clock_step)

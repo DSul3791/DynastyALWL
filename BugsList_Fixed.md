@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 194. The alligator walks its crawl on the water instead of swimming
+
+**Found by:** the coordinator, 29 Nov 2026, against Dave's ruling that animals behave like the real animal: in water the alligator played its land walk (legs stepping at the surface), because its model has no swim clip. **Status: Fixed by PR #2063, merged to dev at b1099e68.** Not yet played. It now swims with a hand-made gait from its own bones (models.json gait "swim"): legs held back flat along the body, the tail sweeping side to side as a wave growing to the tip, the trunk and neck a little against it, whenever its body is below the water; on the bank it crawls as before, the change a 0.25 s blend on the server's smooth height. Test: test_swimmers.gd (every swimmer with a model has a swim look; the alligator's swim moves only its tail and spine). Design: docs/design/ALLIGATOR_SWIMMING.md.
+
 ## 193. The stone pillar's cap floats; a fence or gate post hangs in the air on a slope
 
 **Found by:** the picture checker's confirm run on the laptop (26 Nov 2026, piece_stone_pillar, piece_iron_gate_open): "The capital slab floats detached with a clear gap above the pillar shaft"; "The latch post hovers above the ground". **Status: Fixed by PR #2062, merged to dev at f68d9168.** Not yet played. The stone pillar's six 0.34 m blocks stopped at 2.29 m under a cap that starts at 2.46 m; they are now 0.37 m and meet it. A piece stands at the ground under its middle, so on a slope the downhill post of a 2 m fence or gate hung up to 0.5 m in the air; every fence and gate post is now drawn 0.5 m down into the ground (its solid is unchanged). Checked in pictures from tools/piece_view.gd.
