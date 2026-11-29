@@ -2,6 +2,14 @@
 
 All Fixed Bugs Go here.
 
+## 193. The stone pillar's cap floats; a fence or gate post hangs in the air on a slope
+
+**Found by:** the picture checker's confirm run on the laptop (26 Nov 2026, piece_stone_pillar, piece_iron_gate_open): "The capital slab floats detached with a clear gap above the pillar shaft"; "The latch post hovers above the ground". **Status: Fixed by PR #2062, merged to dev at f68d9168.** Not yet played. The stone pillar's six 0.34 m blocks stopped at 2.29 m under a cap that starts at 2.46 m; they are now 0.37 m and meet it. A piece stands at the ground under its middle, so on a slope the downhill post of a 2 m fence or gate hung up to 0.5 m in the air; every fence and gate post is now drawn 0.5 m down into the ground (its solid is unchanged). Checked in pictures from tools/piece_view.gd.
+
+## 192. A hand craft waits forever behind a station craft you walked away from
+
+**Found by:** robot, goals run 3 on Lane A (head 350332b9, 28 Nov 2026): Twine, a Bone - Needle and a wicker basket queued behind a Clay hearth craft never came; the game said "Your craft waits: go back to the clay hearth". **Status: Fixed by PR #2061, merged to dev at 8582a7e9.** Not yet played. The craft queue only ever worked its first craft, so a station craft waiting for its station held every craft behind it. Now, while the first craft waits for a station you are not at, the first craft behind it that can be made where you are (a hand craft, or one for a station you are at, with its parts in reach) moves in front and is made; the waiting craft is next again with the time it had already worked. A server restart in between starts the waiting craft over. Test: src/worldgen/tools/test_craft_finish.gd (case 6).
+
 ## 191. Baby deer have antlers
 
 **Found by:** Dave, play, 29 Nov 2026: "the baby deer have antlers is there any way to remove the antlers". **Status: Fixed by PR #2059, merged to dev at a479e370.** Not yet played. A fawn was drawn as its mother's species at half size, from a look picked by its id, and four of the deer's seven looks are stags, so most fawns were small stags. The moose and elk calves were the adult model shrunk, antlers and all, and the code-built stand-in (drawn while model files load) grew antlers on every second young one. Now a fawn is only ever one of the three hind looks (deer variants marked `antlers: true` are skipped for the young), the moose and elk calves have the adult's antler surface hidden (`young_hide` in data/animals/models.json), and the code-built young never grow antlers. Adults keep theirs. Horned young (bighorn, goats, buffalo, wildebeest, rhino) are not changed. Test: src/worldgen/tools/test_animal_model_load.gd.

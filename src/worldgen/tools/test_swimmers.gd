@@ -114,6 +114,31 @@ func _init() -> void:
 	check(bear_wet == 0, "a bear never picks a spot across the lake (%d of 60 did)" % bear_wet)
 	a.animals.erase(bear_id)
 
+	# Every swimmer with a model has a swim look: its own clip, or a hand-made gait (the alligator's file has none; without one it walked
+	# its crawl at the surface). The alligator's swim gait moves only bones its row already names (tail and spine), holding the rest.
+	var models: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
+
+	for sp in a.cfg["species"]:
+		var row: Dictionary = models.get(sp, {})
+
+		if a.swims(a.species_def(sp)) and not row.is_empty():
+			check((row.get("clips", {}) as Dictionary).has("swim") or (row.get("gait", {}) as Dictionary).has("swim"), "%s swims but has no swim clip or swim gait" % sp)
+
+	var gator_look: Dictionary = models["alligator"]
+	var swim: Dictionary = gator_look["gait"]["swim"]
+	var named: Array = (gator_look["tail_drag"] as Array) + (gator_look["crawl"]["spine"] as Array)
+	var tail_swings: Array = []
+
+	for bone in swim["bones"]:
+		check(named.has(bone), "the alligator's swim moves a bone its row names (%s)" % bone)
+		check(str(swim["bones"][bone][2]) == "y", "the alligator's swim turns %s side to side (about its up axis)" % bone)
+
+	for bone in gator_look["tail_drag"]:
+		tail_swings.append(float(swim["bones"].get(bone, [0.0, 0.0])[1]))
+
+	check(bool(swim.get("rest_all", false)) and tail_swings.min() > 0.0 and tail_swings[tail_swings.size() - 1] > tail_swings[0],
+		"the alligator swims with its legs at rest and every tail bone sweeping, more toward the tip (%s)" % str(tail_swings))
+
 	print("swimmers: %d checks failed" % failures)
 	print("Test done: ", "FAIL" if failures > 0 else "PASS")
 	quit(1 if failures > 0 else 0)
