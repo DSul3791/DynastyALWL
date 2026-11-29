@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 195. Animals jump a few metres in one moment
+
+**Found by:** robot, goals run 4 on Lane A (head 3c24395e, 29 Nov 2026), against Dave's rule of no teleporting or sliding: on the server a fleeing seal went 3.1 m in a 0.13 s step (24 m/s, twice its flee speed); on the robot's screen a rabbit, a deer and two seals were drawn 1.7 to 6.1 m on in one frame, with no freeze before them. **Status: Fixed by PR #2064, merged to dev at cf569501.** Not yet played. The server now cuts any walking animal's step to its kind's top speed (x 1.25) and prints which part of its step code moved it, as the seal's cause was not found by reading. On screen an animal is drawn no faster than its kind runs (x 1.25, the room to catch up), and two slow frames in a row no longer count as a stall that put every animal straight onto its point. Test: test_animal_flee_way.gd (the seal's step is cut, a normal one left alone).
+
 ## 194. The alligator walks its crawl on the water instead of swimming
 
 **Found by:** the coordinator, 29 Nov 2026, against Dave's ruling that animals behave like the real animal: in water the alligator played its land walk (legs stepping at the surface), because its model has no swim clip. **Status: Fixed by PR #2063, merged to dev at b1099e68.** Not yet played. It now swims with a hand-made gait from its own bones (models.json gait "swim"): legs held back flat along the body, the tail sweeping side to side as a wave growing to the tip, the trunk and neck a little against it, whenever its body is below the water; on the bank it crawls as before, the change a 0.25 s blend on the server's smooth height. Test: test_swimmers.gd (every swimmer with a model has a swim look; the alligator's swim moves only its tail and spine). Design: docs/design/ALLIGATOR_SWIMMING.md.
