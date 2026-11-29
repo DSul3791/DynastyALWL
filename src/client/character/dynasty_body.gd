@@ -238,6 +238,7 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	skeleton = inst.find_children("*", "Skeleton3D", true, false)[0]
 	body_mesh = inst.find_children("*", "MeshInstance3D", true, false)[0]
 	body_mesh.layers |= 1 << 19   # no ground decals on the body (piece_look.gd NO_DECAL_LAYER)
+	_wear_albedo()
 	animation_player = inst.find_children("*", "AnimationPlayer", true, false)[0]
 	Shapes.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)      # the width and face shapes, on a worker thread, ready before an NPC or a slider needs them (dynasty_shapes.gd)
 	WornShell.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)   # and the sleeved garments' fitted layers, ready before the first one is worn (worn_shell.gd)
@@ -399,6 +400,19 @@ func _worn_frames() -> Dictionary:
 		frames[old] = [P + str(row[0]), rest.affine_inverse() * frame]
 
 	return frames
+
+
+# A model's own recoloured texture (body_models.gd "albedo"), on this body's own copy of the material; dress() then tints that copy's copy.
+func _wear_albedo() -> void:
+	var path: String = BodyModels.albedo(model)
+	var painted: Material = body_mesh.get_active_material(0)
+
+	if path == "" or not (painted is BaseMaterial3D) or not ResourceLoader.exists(path):
+		return
+
+	var recoloured: BaseMaterial3D = painted.duplicate() as BaseMaterial3D
+	recoloured.albedo_texture = load(path) as Texture2D
+	body_mesh.set_surface_override_material(0, recoloured)
 
 
 func _rest_origin(bone: String) -> Vector3:

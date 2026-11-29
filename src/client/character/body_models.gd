@@ -30,6 +30,8 @@ const MODELS := {
 			"crawl_back": ["Crawl_Backward_inplace", 0.0, -1.0, true, 1.0],
 			"swing": ["Right_Hand_Sword_Slash", 0.0, 1.4, false, 1.0, [0.55, 0.7, 0.37]], "swing_fp": ["Right_Hand_Sword_Slash", 0.0, 1.4, false, 1.0, [0.55, 0.95, 0.5]]},
 		"borrow": "body_1",
+		# Dave 29 Nov 2026: "recolor him anything else. like as brown and black as possible": his painted colours (tools/character/recolor_brown.py), skin and face kept.
+		"albedo": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01_brown.png",
 		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
 }
 
@@ -54,6 +56,11 @@ static func clips(id: String) -> Dictionary:
 # The model whose clips fill in the game clips this model's file lacks ("" = none: a missing one is left out).
 static func borrow(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT]).get("borrow", ""))
+
+
+# A base-colour texture worn instead of the one painted in the glb ("" = as painted).
+static func albedo(id: String) -> String:
+	return str(MODELS.get(id, MODELS[DEFAULT]).get("albedo", ""))
 
 
 static func glb(id: String) -> String:

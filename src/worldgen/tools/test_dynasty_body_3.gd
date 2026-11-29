@@ -60,6 +60,10 @@ func _init() -> void:
 	for clip in Body.CLIP_MAP:
 		_check(him.animation_player.has_animation(clip), "body_3 has the game clip " + clip)
 
+	# Recoloured brown and black (Dave 29 Nov 2026): he wears the recoloured texture, not the one painted in his glb.
+	var worn: BaseMaterial3D = him.body_mesh.get_active_material(0) as BaseMaterial3D
+	_check(worn != null and worn.albedo_texture != null and worn.albedo_texture.resource_path == BodyModels.albedo("body_3"), "he wears the brown and black texture (%s)" % (worn.albedo_texture.resource_path if worn != null and worn.albedo_texture != null else "none"))
+
 	for clip in ["Idle_9", "Archery_Shot", "Thrust_Slash", "idle_torch", "walk_bow_drawn"]:
 		_check(him.animation_player.has_animation(clip), "body_3 has " + clip)
 
