@@ -1208,6 +1208,7 @@ func _set_widths(g: Dictionary) -> void:
 		body_mesh.mesh = shaped
 		WornShell.prewarm(shaped, body_mesh.skin, skeleton)      # the fitted clothing layers over the shaped mesh, on a worker, once for every body that shares it
 		_skin_material = null          # a new mesh drops the override: dress makes it again
+		_wear_albedo()                 # a recoloured model (body_models.gd "albedo") keeps its texture on the shaped mesh
 
 	for key in Shapes.NAMES:
 		var i: int = body_mesh.find_blend_shape_by_name(key)      # MeshInstance3D has the lookup; ArrayMesh does not

@@ -7,6 +7,7 @@ extends SceneTree
 # Run: godot --headless --path . --script res://src/worldgen/tools/test_dynasty_body_3.gd
 const Body := preload("res://src/client/character/dynasty_body.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
+const Generator := preload("res://src/client/character/body_generator.gd")
 
 var _fails: int = 0
 
@@ -98,6 +99,19 @@ func _init() -> void:
 		_check(toe > -0.08 and toe < 0.2, "%s: a foot is on the ground (lowest toe %.2f m)" % [name, toe])
 		_check(head > (0.7 if name == "crouch" else 1.15) and head < 1.65, "%s: his head is at his height (%.2f m)" % [name, head])
 
+	# Shaped and dressed (the creator's sliders and skin): he still wears the brown and black texture on the shaped mesh.
+	var shape: Dictionary = Generator.make_genome()
+	shape["build"] = 0.6
+	him.set_proportions(shape)
+	Body.Shapes.wait()
+
+	for n in range(4):
+		await process_frame
+
+	him.dress(shape["skin"], Color.BLACK, Color.BLACK)
+	var dressed: BaseMaterial3D = him.body_mesh.get_active_material(0) as BaseMaterial3D
+	_check(him.body_mesh.mesh.has_meta(Body.Shapes.SHAPED_KEY), "he wears the shaped copy of his mesh")
+	_check(dressed != null and dressed.albedo_texture != null and dressed.albedo_texture.resource_path == BodyModels.albedo("body_3"), "shaped and dressed, he still wears the brown and black texture")
 	him.queue_free()
 	await process_frame
 	print("dynasty body 3 tests: %d failures" % _fails)
