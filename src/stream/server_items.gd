@@ -29242,7 +29242,7 @@ func _cancel_craft(peer: int, index: int) -> void:
 		while at < queue["entries"].size():
 			var later: Array = queue["entries"][at]
 
-			if later.size() > 4 and int(later[4]) == int(entry[4]):
+			if later.size() > 4 and int(later[4]) == int(entry[4]) and not (queue.has("held") and is_same(later, queue["held"]["entry"])):   # a part that stood aside for this one is not waiting for it
 				queue["entries"].remove_at(at)
 				_refund_entry(peer, later)
 			else:
@@ -29273,6 +29273,7 @@ func _need_now(peer: int, recipe: Dictionary, variant: int) -> float:
 func _run_one_behind(peer: int, queue: Dictionary) -> bool:
 	var entries: Array = queue["entries"]
 	var stock: Dictionary = {}
+	var near: Dictionary = {}   # station and level -> served here (serving_station scans every item, so once a station a tick)
 
 	for j in range(1, entries.size()):
 		var entry: Array = entries[j]
@@ -29286,8 +29287,15 @@ func _run_one_behind(peer: int, queue: Dictionary) -> bool:
 
 		var station: String = str(recipe.get("station", ""))
 
-		if station != "" and serving_station(peer, station, int(recipe.get("station_level", 1))) < 0:
-			continue
+		if station != "":
+			var level: int = int(recipe.get("station_level", 1))
+			var where: String = "%s:%d" % [station, level]
+
+			if not near.has(where):
+				near[where] = serving_station(peer, station, level) >= 0
+
+			if not bool(near[where]):
+				continue
 
 		var parts_here: bool = true
 
