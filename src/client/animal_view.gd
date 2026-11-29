@@ -194,11 +194,11 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 
 	match number:
 		2:
-			return _make_deer(id)
+			return _make_deer(id, young)
 		3:
 			return _make_wolf()
 		4:
-			return _make_moose(id)
+			return _make_moose(id, young)
 		5:
 			return _make_fox()
 		6:
@@ -232,15 +232,15 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			black_bear.scale = Vector3.ONE * 0.8
 			return black_bear
 		19:
-			var elk: Node3D = _make_moose(id)
+			var elk: Node3D = _make_moose(id, young)
 			elk.scale = Vector3.ONE * 0.85
 			return elk
 		20:
-			var bighorn: Node3D = _make_deer(id)
+			var bighorn: Node3D = _make_deer(id, young)
 			bighorn.scale = Vector3.ONE * 0.75
 			return bighorn
 		21:
-			var mountain_goat: Node3D = _make_deer(id)
+			var mountain_goat: Node3D = _make_deer(id, young)
 			mountain_goat.scale = Vector3.ONE * 0.65
 			return mountain_goat
 		22:
@@ -248,7 +248,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			beaver.scale = Vector3.ONE * 0.6
 			return beaver
 		23:
-			var chamois: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var chamois: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			chamois.scale = Vector3.ONE * 0.6
 			return chamois
 		24:
@@ -280,7 +280,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			cow.scale = Vector3.ONE * 0.85
 			return cow
 		31:
-			var goat: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var goat: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			goat.scale = Vector3.ONE * 0.6
 			return goat
 		32:
@@ -296,7 +296,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			dog.scale = Vector3.ONE * 0.7
 			return dog
 		35:
-			var buffalo: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var buffalo: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			buffalo.scale = Vector3.ONE * 1.0
 			return buffalo
 		36:
@@ -304,7 +304,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			puma.scale = Vector3.ONE * 1.8
 			return puma
 		37:
-			var pronghorn: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var pronghorn: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			pronghorn.scale = Vector3.ONE * 0.7
 			return pronghorn
 		38:
@@ -316,7 +316,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			hyena.scale = Vector3.ONE * 0.85
 			return hyena
 		40:
-			var wildebeest: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var wildebeest: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			wildebeest.scale = Vector3.ONE * 0.7
 			return wildebeest
 		41:
@@ -328,11 +328,11 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			leopard.scale = Vector3.ONE * 1.6
 			return leopard
 		43:
-			var rhino: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var rhino: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			rhino.scale = Vector3.ONE * 1.2
 			return rhino
 		44:
-			var elephant: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var elephant: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			elephant.scale = Vector3.ONE * 1.9
 			return elephant
 		45:
@@ -348,11 +348,11 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			honey_badger.scale = Vector3.ONE * 0.8
 			return honey_badger
 		48:
-			var kangaroo: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var kangaroo: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			kangaroo.scale = Vector3.ONE * 0.75
 			return kangaroo
 		49:
-			var mammoth: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var mammoth: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			mammoth.scale = Vector3.ONE * 2.0
 			return mammoth
 		50:
@@ -1489,6 +1489,11 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 			var wild: Array = looks.filter(func(look: Variant) -> bool: return bool((look as Dictionary).get("wild", true)))
 			looks = wild if not wild.is_empty() else looks
 
+		# A young one is never drawn from a look with antlers (Dave 29 Nov 2026: the baby deer had antlers): a fawn is one of the hinds.
+		if young:
+			var bare: Array = looks.filter(func(look: Variant) -> bool: return not bool((look as Dictionary).get("antlers", false)))
+			looks = bare if not bare.is_empty() else looks
+
 		row = row.duplicate()
 		row.merge(looks[id % looks.size()], true)
 
@@ -1502,6 +1507,12 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		row.erase("ground_m")       # the adult's measured ground move is not the young model's: it has its own (tools/ground_check.gd), else none
 		row.erase("ground_clips")
 		row.merge(young_row, true)
+
+	# A young one drawn from the adult model loses the adult's antlers (young_hide: the moose and elk calves).
+	if young and not own_young and row.has("young_hide"):
+		var cut: Array = (row["young_hide"] as Array).map(func(text: Variant) -> Dictionary: return {"match": str(text), "hide": true})
+		row = row.duplicate()
+		row["materials"] = cut + (row.get("materials", []) as Array)
 
 	if row.has("height_m"):
 		var dice: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -3870,14 +3881,14 @@ func _make_bear() -> Node3D:
 
 
 # A moose (Mandy 2026-10-22): about 2.7 m long, 2.1 m at the shoulder hump, dark brown, long pale legs, big drooping muzzle; every second one is a bull with broad antlers.
-func _make_moose(id: int) -> Node3D:
-	return _make_quad({"leg_h": 1.15, "rb": 0.5, "len": 1.4, "neck": 0.8, "head": 0.65, "snout": 1.2, "coat": Color(0.2, 0.14, 0.1), "dark": Color(0.12, 0.09, 0.07), "pale": Color(0.4, 0.33, 0.27), "hump": true, "socks": true, "antlers": id % 2 == 0, "pale_belly": false, "bell": true})
+func _make_moose(id: int, young: bool = false) -> Node3D:
+	return _make_quad({"leg_h": 1.15, "rb": 0.5, "len": 1.4, "neck": 0.8, "head": 0.65, "snout": 1.2, "coat": Color(0.2, 0.14, 0.1), "dark": Color(0.12, 0.09, 0.07), "pale": Color(0.4, 0.33, 0.27), "hump": true, "socks": true, "antlers": id % 2 == 0 and not young, "pale_belly": false, "bell": true})
 
 
 # A deer (goal 2 batch A, Kathleen): the shared four-legged build, so it walks, grazes and watches like the others. About 1.5 m long, 1.2 m to the back, tan coat, pale belly and rump,
 # a stag's branched antlers on every second one (by id).
-func _make_deer(id: int = 0) -> Node3D:
-	return _make_quad({"leg_h": 0.62, "rb": 0.22, "len": 1.05, "neck": 0.42, "head": 0.32, "snout": 1.1, "pale_belly": false, "coat": Color(0.52, 0.38, 0.24), "dark": Color(0.32, 0.23, 0.15), "pale": Color(0.9, 0.85, 0.77), "rump": true, "tines": id % 2 == 0, "socks": false})
+func _make_deer(id: int = 0, young: bool = false) -> Node3D:
+	return _make_quad({"leg_h": 0.62, "rb": 0.22, "len": 1.05, "neck": 0.42, "head": 0.32, "snout": 1.1, "pale_belly": false, "coat": Color(0.52, 0.38, 0.24), "dark": Color(0.32, 0.23, 0.15), "pale": Color(0.9, 0.85, 0.77), "rump": true, "tines": id % 2 == 0 and not young, "socks": false})
 
 
 # Puts back the surfaces a hide entry cut away (a tethered camp horse's saddle, docs/design/BANDIT_CAMPS.md), once per body.
