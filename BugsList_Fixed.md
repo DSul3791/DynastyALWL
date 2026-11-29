@@ -2,6 +2,18 @@
 
 All Fixed Bugs Go here.
 
+## 191. Baby deer have antlers
+
+**Found by:** Dave, play, 29 Nov 2026: "the baby deer have antlers is there any way to remove the antlers". **Status: Fixed by PR #2059, merged to dev at a479e370.** Not yet played. A fawn was drawn as its mother's species at half size, from a look picked by its id, and four of the deer's seven looks are stags, so most fawns were small stags. The moose and elk calves were the adult model shrunk, antlers and all, and the code-built stand-in (drawn while model files load) grew antlers on every second young one. Now a fawn is only ever one of the three hind looks (deer variants marked `antlers: true` are skipped for the young), the moose and elk calves have the adult's antler surface hidden (`young_hide` in data/animals/models.json), and the code-built young never grow antlers. Adults keep theirs. Horned young (bighorn, goats, buffalo, wildebeest, rhino) are not changed. Test: src/worldgen/tools/test_animal_model_load.gd.
+
+## 190. Animal looks: the calf's lie froze half way down, the tiger's paws sank when grazing
+
+**Found by:** the every-look picture check (laptop, dev ee0ea9a2, 28 Nov 2026: 58 looks, adult and young, project files looks_*_report.txt, looks_ground_check.txt, looks_pictures_1..5.zip). Everything else stood on the ground and looked like its animal. **Status: Fixed by PR #2058, merged to dev at 9b4732f6.** Not yet played. (1) The calf (the cow's young) had no lying clip of its own, so it lay with its stand-to-lie step and froze bowed half way down; it now plays its own Lying clip (models.json cow young_model clips "19"). (2) The tiger's grazing clip (Eating_01-IP) put its paws 8.6 cm into the ground; that clip is now lifted 8.5 cm (ground_clips), as its Idle_2 already was.
+
+## 186. Resource layers: the richest ground was on the peaks, not at the mountain foot
+
+**Found by:** Dave, 27 Nov 2026, restating the resource design as a layered cake (R-RES-LAYERS): "we need to make sure that super rich layer is right around the bottom of the mountain or on the first plateau"; the coordinator's check against dev found three gaps and he said go. **Status: Fixed by PR #2034, merged to dev at 882f7310.** Not yet played. (1) Ore chances and sizes and source size rose with the journey all the way to the peaks; now they follow `rich` (RD-16 in docs/design/RESOURCE_DISTRIBUTION.md), highest at the foot and first plateau, still good above. (2) Copper and tin lay on dry land at 1% a try; now 2.5% inside their area. (3) The shore strip had no iron and iron sizes did not grow; now iron covers the whole island and is small by the shore, bigger going up. Takes effect on a server restart (scatter and sources are built from the seed at start, not baked or saved): no re-bake or world reset. Tests: test_resource_landscape (rich layer, iron to the shore), test_copper_rocks (iron sizes by height).
+
 ## 189. Iron and mail armour draws flat black
 
 **Found by:** the picture checker's worn-item sweep on the laptop, 26 Nov 2026: the iron helm, brigandine, breastplate, mail shirt, hauberk, coif and chausses showed as flat black shapes with no shading. **Status: Fixed by PR #2032, merged to dev at 23a0fb96.** They used the shiny metal look (85% metallic), which draws black wherever nothing bright is there to reflect. Iron and mail now have their own drab, matt grey look (R-ITEM-IRON-LOOK); steel and bronze keep the shiny one. The same pictures showed the steel half plate near black too (shiny metal at 85% and a mid-grey colour): steel now has a bright steel colour (#c0c6ce) and the metal look is smoother with 30% of its colour lit as paint, so steel reads bright and shiny beside the drab iron. Not yet played.

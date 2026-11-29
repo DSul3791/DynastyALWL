@@ -1,5 +1,5 @@
 {
-	"note": "Realistic animal models (Dave 6 Nov 2026: aim for photorealism; design/realistic_animals_plan.md, src/client/animal_view.gd _make_model). A species row here whose scene exists is drawn from that rigged, animated scene instead of the code-built body; no row or a missing file keeps the code body. Row: scene (res:// path of a .glb/.fbx/.tscn), scale, yaw_deg (turn so the animal faces -Z), walk_mps and run_mps (ground speeds the walk and run clips were made at), stride_m (metres per footstep), clips {state number or 'walk'/'run': clip name}; states 0 graze, 1 hop, 2 flee, 3 alert, 10 warn, 11 charge, 12 recover, 16 the jaw-pop warning (bears; falls back to 10). Example: \"bear\": {\"scene\": \"res://assets/animals/bear/bear.glb\", \"scale\": 1.0, \"yaw_deg\": 180, \"walk_mps\": 1.3, \"run_mps\": 9.0, \"stride_m\": 1.1, \"clips\": {\"0\": \"Eat\", \"3\": \"Idle\", \"10\": \"Roar\", \"11\": \"Run\", \"12\": \"Idle\", \"walk\": \"Walk\", \"run\": \"Run\"}}. clip_prefix (optional) is put before every clip name; without it a clip is found by its name after the armature ('Armature|Idle' answers 'Idle'). The model files are bought (WildMesh 3D Ultimate 3D Animal Pack, Dave 6 Nov 2026) and are NOT in git (/assets/animals/ is ignored): copy them from the pack into assets/animals/<kind>/ on a build machine. length_m: the model is scaled so its longest side is this long (any file units). materials: [{match, albedo, tint (optional [r, g, b] the texture is multiplied by)} or {match, hide: true}] colour textures set in code, first matching entry per surface (match '' = the rest). length_m values: design/wildmesh_scale_table.md (real adult length, nose to tail tip). Species added 7 Nov (deer, moose, boar, wolf, fox, rabbit): yaw, clip speeds and material matches are first guesses from the bear; the shot runner --shot-animals row checks them. pack (optional): the model's folder inside the bought pack; tools/install_animal_models.py copies it into the scene's folder (no .blend: headless import cannot read it). size_clip (optional): size and ground the model by its bones in that clip's first frame, for a file whose imported pose is not standing. bounds: mesh sizes by the skinned mesh instead of the bones. young_model (optional): a young animal of this species is drawn from this model at its own size (keys laid over the row like a variant) instead of the adult shrunk to half. flock_of [min, max] (optional): one record is a flock of that many birds built from the model, spread over spread_m, set sink_m into the surface. flat_share (optional, default 0.5): a clip is refused as flat below this share of the standing height; lower it for an upright animal that bends low to eat. bone_offsets (optional): {bone: [x, y, z] degrees in the bone's own axes} turned after every clip (src/client/bone_offsets.gd), to correct a pose the clips hold. clip_loop (optional): {role: [t0, t1, blend_s]} loops that window of the role's clip, its last blend_s seconds eased back to the first pose (tools/find_loop.gd finds the window). gait (optional): {role: {period_s, bones {bone: [phase, swing degrees, axis]}}} builds a looping clip for that role from the model's own bones (_gait_clip). sink_share (flock rows): sink by that share of the bird's height in its graze clip. strike, strike2, kick (optional clip roles, played once): a close blow (server_big_game STRIKE, two strikes taking turns) and a kick behind (KICK), each sped so its blow lands when the server's does (animals.json defend strike/kick windup_s); hit_at (optional, default 0.45): where in those clips the blow lands, as a share of the clip.",
+	"note": "Realistic animal models (Dave 6 Nov 2026: aim for photorealism; design/realistic_animals_plan.md, src/client/animal_view.gd _make_model). A species row here whose scene exists is drawn from that rigged, animated scene instead of the code-built body; no row or a missing file keeps the code body. Row: scene (res:// path of a .glb/.fbx/.tscn), scale, yaw_deg (turn so the animal faces -Z), walk_mps and run_mps (ground speeds the walk and run clips were made at), stride_m (metres per footstep), clips {state number or 'walk'/'run': clip name}; states 0 graze, 1 hop, 2 flee, 3 alert, 10 warn, 11 charge, 12 recover, 16 the jaw-pop warning (bears; falls back to 10). Example: \"bear\": {\"scene\": \"res://assets/animals/bear/bear.glb\", \"scale\": 1.0, \"yaw_deg\": 180, \"walk_mps\": 1.3, \"run_mps\": 9.0, \"stride_m\": 1.1, \"clips\": {\"0\": \"Eat\", \"3\": \"Idle\", \"10\": \"Roar\", \"11\": \"Run\", \"12\": \"Idle\", \"walk\": \"Walk\", \"run\": \"Run\"}}. clip_prefix (optional) is put before every clip name; without it a clip is found by its name after the armature ('Armature|Idle' answers 'Idle'). The model files are bought (WildMesh 3D Ultimate 3D Animal Pack, Dave 6 Nov 2026) and are NOT in git (/assets/animals/ is ignored): copy them from the pack into assets/animals/<kind>/ on a build machine. length_m: the model is scaled so its longest side is this long (any file units). materials: [{match, albedo, tint (optional [r, g, b] the texture is multiplied by)} or {match, hide: true}] colour textures set in code, first matching entry per surface (match '' = the rest). length_m values: design/wildmesh_scale_table.md (real adult length, nose to tail tip). Species added 7 Nov (deer, moose, boar, wolf, fox, rabbit): yaw, clip speeds and material matches are first guesses from the bear; the shot runner --shot-animals row checks them. pack (optional): the model's folder inside the bought pack; tools/install_animal_models.py copies it into the scene's folder (no .blend: headless import cannot read it). size_clip (optional): size and ground the model by its bones in that clip's first frame, for a file whose imported pose is not standing. bounds: mesh sizes by the skinned mesh instead of the bones. young_model (optional): a young animal of this species is drawn from this model at its own size (keys laid over the row like a variant) instead of the adult shrunk to half. antlers (optional, on a variant): true keeps that look off the young (a fawn is never drawn as a stag). young_hide (optional): match texts whose surfaces are hidden on a young animal drawn from the adult model (the moose and elk antlers). flock_of [min, max] (optional): one record is a flock of that many birds built from the model, spread over spread_m, set sink_m into the surface. flat_share (optional, default 0.5): a clip is refused as flat below this share of the standing height; lower it for an upright animal that bends low to eat. bone_offsets (optional): {bone: [x, y, z] degrees in the bone's own axes} turned after every clip (src/client/bone_offsets.gd), to correct a pose the clips hold. clip_loop (optional): {role: [t0, t1, blend_s]} loops that window of the role's clip, its last blend_s seconds eased back to the first pose (tools/find_loop.gd finds the window). gait (optional): {role: {period_s, bones {bone: [phase, swing degrees, axis]}}} builds a looping clip for that role from the model's own bones (_gait_clip). sink_share (flock rows): sink by that share of the bird's height in its graze clip. strike, strike2, kick (optional clip roles, played once): a close blow (server_big_game STRIKE, two strikes taking turns) and a kick behind (KICK), each sped so its blow lands when the server's does (animals.json defend strike/kick windup_s); hit_at (optional, default 0.45): where in those clips the blow lands, as a share of the clip.",
 	"species": {
 		"bear": {
 			"scene": "res://assets/animals/bear/SK_Bear.fbx",
@@ -193,7 +193,7 @@
 				"trot": "TrotFast_F",
 				"19": "Sitting_Breathing"
 			},
-			"note": "WildMesh Deer (Realistic Animals/Deer/SK_Deer.fbx, textures in its Textures folder). 113 clips. Alert stands breathing, head up. Seven looks picked by id (variants): four stags (deer, buck, red deer, second-rig stag) and three hinds (doe, doe second rig, hind), each with its own clips. Checked 7 Nov 2026.",
+			"note": "WildMesh Deer (Realistic Animals/Deer/SK_Deer.fbx, textures in its Textures folder). 113 clips. Alert stands breathing, head up. Seven looks picked by id (variants): four stags (deer, buck, red deer, second-rig stag) and three hinds (doe, doe second rig, hind), each with its own clips. Checked 7 Nov 2026. Looks with antlers true (the stags) are never drawn for a fawn (Dave 29 Nov 2026: baby deer had antlers): a young deer is one of the hinds.",
 			"length_m": 2.0,
 			"materials": [
 				{
@@ -237,7 +237,8 @@
 							"Idle_Breathing"
 						]
 					},
-					"ground_m": -0.1
+					"ground_m": -0.1,
+					"antlers": true
 				},
 				{
 					"scene": "res://assets/animals/deer_buck/SK_Buck.fbx",
@@ -280,7 +281,8 @@
 							"Idle_1"
 						]
 					},
-					"ground_m": 0.015
+					"ground_m": 0.015,
+					"antlers": true
 				},
 				{
 					"scene": "res://assets/animals/deer_red_stag/SK_RedDeerMale.fbx",
@@ -304,7 +306,8 @@
 					},
 					"size_clip": "Idle",
 					"note": "Red deer stag",
-					"ground_m": -0.094
+					"ground_m": -0.094,
+					"antlers": true
 				},
 				{
 					"scene": "res://assets/animals/deer_doe/SK_Doe.fbx",
@@ -427,7 +430,8 @@
 						"trot": "trot"
 					},
 					"note": "Stag (second rig): body texture alpha is not a cut-out (opaque)",
-					"ground_m": -0.09
+					"ground_m": -0.09,
+					"antlers": true
 				}
 			],
 			"trot_mps": 4.0,
@@ -548,7 +552,10 @@
 				]
 			},
 			"ground_m": -0.18,
-			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026).",
+			"young_hide": [
+				"Antler"
+			]
 		},
 		"boar": {
 			"scene": "res://assets/animals/boar/SK_WildBoar.fbx",
@@ -947,7 +954,10 @@
 			],
 			"pack": "WildMesh3D/Realistic Animals/Elk",
 			"trot_mps": 3.5,
-			"ground_m": 0.014
+			"ground_m": 0.014,
+			"young_hide": [
+				"Chifre"
+			]
 		},
 		"bighorn": {
 			"scene": "res://assets/animals/bighorn/SK_BighornSheep.fbx",
