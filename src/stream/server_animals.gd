@@ -6,6 +6,7 @@ extends RefCounted
 # shared Steering module with NPCs. Ticks by distance to the nearest player (10 / 3 / 0.5 Hz), so far animals cost almost nothing.
 
 const Steering := preload("res://src/shared/steering.gd")
+const RobotRules := preload("res://src/shared/robot_rules.gd")
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # how near an animal comes to a player (keep_off_players)
 const WolvesScript := preload("res://src/stream/server_wolves.gd")
 const BigGameScript := preload("res://src/stream/server_big_game.gd")
@@ -31,6 +32,8 @@ const PLAN_AHEAD_S := 0.5       # a detour's plan is this far on at the step's p
 const AIR_DRAWN := [15, 17]     # server_flight FLY and GLIDE: drawn a delay behind (judged_ms); every other state at the present
 const SNEAK := 13               # a thief creeping up on food, 14 running off with it (server_thieves.gd)
 const HIDDEN := 5               # in its burrow: never sent, never hunted
+const OVERSTEP_X := 1.25            # a step may run this much over its species' top speed (a lunge, a late tick) before _no_overstep cuts it
+const OVERSTEP_M := 0.05            # and this far (a settle onto the ground)
 const HIT_ZONES := ["body", "head", "chest", "hip", "leg"]   # animal_hit zone codes, the order of MikeW's animal_view HIT_ZONES (docs/design/hunt_feedback_server.md 3)
 const HUNCH := 20               # wire only: a grazer standing out the rain, still, head low (animals_in_weather_design.md 6; GRAZE on the server)
 const LIE := 19                 # wire only: a grazer bedded down outside its active hours, lying (the companions' LIE; protocol 148, docs/design/ANIMAL_RESTING.md)
@@ -38,6 +41,7 @@ const DRINK := 21               # wire only: a deer or stock animal at its drink
 const STAGGER := 4              # a quarter of the animals are looked at each tick
 
 var cfg: Dictionary = {}
+var _top_mps: Dictionary = {}     # species -> its top speed (RobotRules.top_speed), for _no_overstep
 var animals: Dictionary = {}       # id int -> {id, sp, num, pos Vector3, heading, state, target Vector3, timer, acc, home}
 var watched: Dictionary = {}       # id int -> true: watched by an admin through the spyglass (set by the server scene each send pass), kept living
 var ground_height: Callable        # (x, z) -> height
@@ -478,6 +482,7 @@ func _step_young(a: Dictionary, dt: float, near_d: float = INF, near_p: Vector3 
 	if r["moved"]:
 		a["pos"] = r["pos"]
 		a["heading"] = r["heading"]
+		a["step_by"] = str(a.get("step_by", "")) + " young"   # which branch moved it (_no_overstep)
 
 
 # One drop of blood where a wounded animal is (a trail: every_m apart, at most max_drops per animal, max_total on the map,
@@ -1046,6 +1051,38 @@ func keep_off_players(a: Dictionary, was: Vector3, players: Array) -> bool:
 	return kept
 
 
+# No step farther than the animal can run (Dave: no teleporting or sliding; robot run 4, 29 Nov 2026: a fleeing seal went 3.1 m in a
+# 0.13 s step, twice its flee speed, cause not found by reading): a step over its species' top speed (every *_mps in its row, the same
+# number the robot audit judges by) x dt x OVERSTEP_X is cut back to that along its line and printed once, with the branch that moved it
+# (step_by) and how far _step alone took it, so the next robot run names the cause. Birds, flocks, companions, packs, bandit camps,
+# goblins in their caves and a dive into a burrow move by their own rules and are left alone. Cost: one distance a step.
+func _no_overstep(a: Dictionary, was: Vector3, dt: float, stepped: float) -> void:
+	if a.has("fly") or bool(a.get("perched", false)) or bool(a.get("in_cave", false)) or int(a.get("state", 0)) == HIDDEN or a.has("companion_id") or a.has("camp") or a.has("pack"):
+		return
+
+	var def: Dictionary = species_def(str(a["sp"]))
+
+	if def.has("flock") or (companions != null and companions.handles(a)):
+		return
+
+	var sp: String = str(a["sp"])
+
+	if not _top_mps.has(sp):
+		_top_mps[sp] = RobotRules.top_speed(def)
+
+	var allowed: float = float(_top_mps[sp]) * dt * OVERSTEP_X + OVERSTEP_M
+	var flat: Vector2 = Vector2(a["pos"].x - was.x, a["pos"].z - was.z)
+
+	if flat.length() <= allowed:
+		return
+
+	print("ANIMAL overstep %d %s state %d by %s: %.2f m in %.3f s (its step %.2f m), top %.1f m/s, cut to %.2f m" % [int(a.get("id", -1)), sp, int(a.get("state", 0)),
+		str(a.get("step_by", "?")), flat.length(), dt, stepped, float(_top_mps[sp]), allowed])
+	var t: float = allowed / flat.length()
+	var to: Vector2 = Vector2(was.x, was.z) + flat * t
+	a["pos"] = Vector3(to.x, lerpf(was.y, a["pos"].y, t), to.y)
+
+
 # Whether `to` is inside one of `players` (closer than `m` on the ground, within 2 m up or down) and nearer them than `from` was.
 static func _deeper_in(to: Vector3, from: Vector3, players: Array, m: float) -> bool:
 	for p in players:
@@ -1413,7 +1450,9 @@ func tick(delta: float) -> void:
 		var dt: float = minf(a["acc"], 1.0)
 		a["acc"] = 0.0
 		var was: Vector3 = a["pos"]
+		a.erase("step_by")
 		_step(a, dt, near_d, near_p, seen_d, seen_p)
+		var stepped: float = Vector2(a["pos"].x - was.x, a["pos"].z - was.z).length() if animals.has(id) else 0.0
 
 		if animals.has(id) and a["pos"] != was:
 			keep_off_players(a, was, players)   # never into a player's body (Dave 23 Nov 2026: "jumping right through us")
@@ -1424,6 +1463,8 @@ func tick(delta: float) -> void:
 			make_way(a, near_p, dt, players)   # a player walked into it standing: it steps aside (robot play-testers 23 Nov 2026: a dog 0.02 m from a player)
 
 		if animals.has(id) and a["pos"] != was:
+			_no_overstep(a, was, dt, stepped)
+			a.erase("step_by")
 			a["moved_ms"] = Time.get_ticks_msec()   # when it got here, sent with its row (rows_near) so the client draws it on the server's timeline
 			a["moving"] = true
 			note_past(a, was, int(dt * 1000.0))
@@ -1841,6 +1882,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if r["moved"]:
 		var ran: float = a["pos"].distance_to(r["pos"])
 		a["pos"] = r["pos"]
+		a["step_by"] = str(a.get("step_by", "")) + " walk"   # which branch moved it (_no_overstep)
 		a["heading"] = r["heading"]
 
 		if a.get("wound", false) and a["pos"].distance_to(a.get("last_drop", a["pos"])) >= float(cfg.get("blood", {}).get("every_m", 2.5)):
@@ -1908,6 +1950,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 				if on["moved"]:
 					a["pos"] = on["pos"]
+					a["step_by"] = str(a.get("step_by", "")) + " leg_end"   # which branch moved it (_no_overstep)
 					a["heading"] = on["heading"]
 
 			return
@@ -2031,6 +2074,7 @@ func _runs_on_hurt(a: Dictionary, def: Dictionary, speed: float, dt: float, grou
 			if on["moved"]:
 				a["wound_run"] = run + a["pos"].distance_to(on["pos"])
 				a["pos"] = on["pos"]
+				a["step_by"] = str(a.get("step_by", "")) + " hurt"   # which branch moved it (_no_overstep)
 				a["heading"] = on["heading"]
 
 			return true
