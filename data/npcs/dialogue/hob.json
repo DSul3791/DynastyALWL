@@ -250,7 +250,7 @@
 			]
 		},
 		"quest_offer": {
-			"text": "My hearth is cold. Bring me three bolts of firewood.",
+			"text": "My hearth is cold. Bring me three firewood.",
 			"effects": [
 				{
 					"set_flag": "quest_firewood"
@@ -268,7 +268,7 @@
 			]
 		},
 		"quest_reminder": {
-			"text": "Three bolts of firewood, split. I am grateful.",
+			"text": "Three firewood, and I am grateful.",
 			"choices": [
 				{
 					"text": "On my way.",
@@ -277,7 +277,7 @@
 			]
 		},
 		"quest_done": {
-			"text": "Splendid! Take this for your trouble: two roast meals and five copper.",
+			"text": "Splendid! Take this for your trouble: two roasted forage and five copper coins.",
 			"effects": [
 				{
 					"take_item": [
@@ -341,7 +341,7 @@
 			]
 		},
 		"quest2_offer": {
-			"text": "Since you ask: bring me four logs. I will pay three bronze.",
+			"text": "Since you ask: bring me four logs. I will pay three bronze coins.",
 			"effects": [
 				{
 					"set_flag": "quest_logs"
@@ -359,7 +359,7 @@
 			]
 		},
 		"quest2_done": {
-			"text": "Fine logs. Three bronze, as I said. You are a help.",
+			"text": "Fine logs. Three bronze coins, as I said. You are a help.",
 			"effects": [
 				{
 					"take_item": [
@@ -388,7 +388,7 @@
 			]
 		},
 		"quest2_reminder": {
-			"text": "Four logs, and the pay is three bronze.",
+			"text": "Four logs, and the pay is three bronze coins.",
 			"choices": [
 				{
 					"text": "On my way.",
@@ -397,7 +397,7 @@
 			]
 		},
 		"friend_gift": {
-			"text": "You have been good to me. Take this knife, it was my father's.",
+			"text": "You have been good to me. Take this stone knife, it was my father's.",
 			"effects": [
 				{
 					"give_item": [

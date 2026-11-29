@@ -179,13 +179,7 @@ func _make_labels(one: Dictionary) -> Control:
 	name_label.text = str(one["name"])
 	name_label.add_theme_font_size_override("font_size", Style.FONT_SECTION)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(name_label)
-	var sub: Label = Label.new()
-	sub.name = "AboutLabel"
-	sub.text = Record.describe(one)
-	sub.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(sub)
+	box.add_child(name_label)      # the name only: no body name or frame under it (R-CHAR-CREATOR-PAGES)
 	return margin
 
 

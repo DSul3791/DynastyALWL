@@ -1,7 +1,7 @@
 extends RefCounted
 
 # The logic of the character creator (Sonny, plan 14 of CHARACTER_DESIGN_VISION.md Part 8; design in Part 5.7): a genome being edited, per-slider locks, a global dice
-# button and one per section, undo and redo, archetype presets and the share code. No screens here, so it can be tested without a window
+# button and one per section, undo and redo, a reset and the share code. No screens here, so it can be tested without a window
 # (tools/check_creator_logic.gd). The screen is scenes/creator_proto/creator_proto.gd.
 #
 # Dice are gentle by default: values are drawn from a bell-shaped spread around the neutral body (so results look like people); "wild" draws from the whole range.
@@ -24,6 +24,9 @@ const COLOR_NAMES := ["skin", "hair", "tunic", "trousers", "boots"]       # the 
 const UNDO_LIMIT := 60
 const GENTLE_SIGMA := 0.35
 const WILD_SIGMA := 0.75
+# Dave 28 Nov 2026 (R-CHAR-CREATOR-PAGES): "limit the size sliders to 3/4 of how far they adjust now". Every slider goes from -LIMIT to +LIMIT around its unchanged centre 0;
+# the bust keeps its -1 floor, which is "no bust" (Generator.BUST_NONE), not a size. Only the creator holds to this: a saved character or an old share code is drawn as it is.
+const LIMIT := 0.75
 
 var genome: Dictionary = {}
 var locks: Dictionary = {}          # slider or colour name -> true
@@ -58,9 +61,18 @@ func begin_edit() -> void:
 	_remember()
 
 
+# The lowest value a slider can take: -LIMIT, or the bust's "no bust".
+static func low(name: String) -> float:
+	return Generator.BUST_NONE if name == "bust" else -LIMIT
+
+
+static func limited(name: String, value: float) -> float:
+	return clampf(value, low(name), LIMIT)
+
+
 func set_slider_live(name: String, value: float) -> void:
 	if name in Generator.SLIDERS:
-		genome[name] = clampf(value, -1.0, 1.0)
+		genome[name] = limited(name, value)
 
 
 func set_color_live(name: String, color: Color) -> void:
@@ -76,7 +88,7 @@ func set_slider(name: String, value: float) -> void:
 		return
 
 	_remember()
-	genome[name] = clampf(value, -1.0, 1.0)
+	genome[name] = limited(name, value)
 
 
 func set_color(name: String, color: Color) -> void:
@@ -101,17 +113,14 @@ func is_locked(name: String) -> bool:
 	return locks.has(name)
 
 
-func apply_preset(preset: String) -> void:
-	if not Generator.PRESETS.has(preset):
-		return
-
+# The Reset button (Dave 28 Nov 2026): every slider, colour and the hair back to the plain body with this frame, locks off. One undo step.
+func reset(frame: String) -> void:
 	_remember()
-	var fresh: Dictionary = Generator.make_genome(preset, genome["skin"], genome["hair"])
+	genome = Generator.make_genome("average")
+	locks.clear()
 
-	# Locked sliders keep their value.
-	for key in Generator.SLIDERS:
-		if not locks.has(key):
-			genome[key] = fresh[key]
+	for key in Generator.FRAMES.get(frame, {}):
+		genome[key] = Generator.FRAMES[frame][key]
 
 
 # Forgets undo and redo (the starting frame of a new creator is not a step to undo).
@@ -141,8 +150,8 @@ func set_hair_model(id: String) -> void:
 	genome["hair_model"] = id
 
 
-func _draw() -> float:
-	return clampf(_rng.randfn(0.0, WILD_SIGMA if wild else GENTLE_SIGMA), -1.0, 1.0)
+func _draw(name: String) -> float:
+	return limited(name, _rng.randfn(0.0, WILD_SIGMA if wild else GENTLE_SIGMA))
 
 
 # One dice for one section ("Body", "Head and face", "Hands and feet", "Hair", "Skin"); unlocked values only. Returns the names that changed.
@@ -153,7 +162,7 @@ func dice_section(section: String) -> Array:
 	if SECTIONS.has(section):
 		for key in SECTIONS[section]:
 			if not locks.has(key):
-				genome[key] = _draw()
+				genome[key] = _draw(key)
 				changed.append(key)
 
 	if section == "Hair" and not locks.has("hair_model"):
@@ -245,6 +254,10 @@ func load_code(text: String) -> bool:
 
 	_remember()
 	genome = loaded
+
+	for key in Generator.SLIDERS:
+		if genome.has(key):
+			genome[key] = limited(key, float(genome[key]))
 
 	# Colours the code does not carry keep their current value.
 	for key in ["tunic", "trousers", "boots"]:

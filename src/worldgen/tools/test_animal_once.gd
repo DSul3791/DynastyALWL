@@ -217,6 +217,19 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	v.on_rows([[10, 2, Vector3.ZERO, 0.0, 0, 1900, Vector2(1.0, 1.0)]], 2100)   # a newer batch (2100) with an older row time: drawn, the row dropped
 	check(walker.get("plan", null) == Vector2(5.0, 5.0), "an older row out of order leaves the newer plan (%s)" % str(walker.get("plan", null)))
 
+	# A clip's ground lift goes through the drawing path (BugsList 190): the tiger's grazing clip, whose paws sank 8.6 cm, lifts its Rig by
+	# its models.json ground_clips amount. tools/ground_check.gd measures the mesh before this lift, so it still prints that clip's sink.
+	var grazer: Dictionary = body(v, 11, {"0": ["Eating_01-IP", 7.7]})
+	var rig: Node3D = Node3D.new()
+	rig.name = "Rig"
+	(grazer["node"] as Node3D).add_child(rig)
+	(grazer["node"] as Node3D).set_meta("model_row", v._model_rows().get("tiger", {}))
+
+	for _i in 120:
+		v._animate_model(grazer["node"], grazer, 0, 0.0, 0.05)
+
+	check(absf(rig.position.y - 0.085) < 0.002, "a grazing tiger's body is lifted by its grazing clip's ground lift (%.3f m)" % rig.position.y)
+
 	v.queue_free()
-	print("test_animal_once: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
+	print("test_animal_once: ","PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

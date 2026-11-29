@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Headless check of src/client/character/creator_logic.gd (Sonny, plan 14): locks, section dice, global dice, undo and redo, presets and the share code.
+# Headless check of src/client/character/creator_logic.gd (Sonny, plan 14): locks, section dice, global dice, undo and redo, the 3/4 slider range, reset and the share code.
 #   godot --headless --path . --script res://tools/check_creator_logic.gd
 # Exit code 1 on any failure.
 
@@ -16,7 +16,7 @@ func _initialize() -> void:
 	_check_locks_and_sections()
 	_check_ranges_and_wild()
 	_check_undo()
-	_check_presets()
+	_check_reset()
 	_check_code()
 	_check_seed()
 	_check_frames()
@@ -95,14 +95,21 @@ func _check_ranges_and_wild() -> void:
 		for key in Logic.SECTIONS["Body"]:
 			var gv: float = float(gentle.genome[key])
 			var wv: float = float(wild.genome[key])
-			_ok(gv >= -1.0 and gv <= 1.0 and wv >= -1.0 and wv <= 1.0, "dice values stay in -1 to 1")
+			_ok(gv >= Logic.low(key) and gv <= Logic.LIMIT and wv >= Logic.low(key) and wv <= Logic.LIMIT, "dice values stay inside the 3/4 slider range")
 			gentle_sum += absf(gv)
 			wild_sum += absf(wv)
 
 	_ok(gentle_sum < wild_sum * 0.7, "gentle dice stay closer to the neutral body than wild dice (%.0f vs %.0f)" % [gentle_sum, wild_sum])
 	var c: RefCounted = Logic.new({}, 4)
 	c.set_slider("height", 5.0)
-	_ok(is_equal_approx(float(c.genome["height"]), 1.0), "a slider value is clamped to 1")
+	_ok(is_equal_approx(float(c.genome["height"]), 0.75), "a slider value is clamped to 3/4 of the old reach (Dave 28 Nov 2026)")
+	c.set_slider("height", -5.0)
+	_ok(is_equal_approx(float(c.genome["height"]), -0.75), "and to -3/4 the other way")
+	c.set_slider("bust", -1.0)
+	_ok(float(c.genome["bust"]) == Generator.BUST_NONE, "the bust can still go to none")
+	var wide: Dictionary = Generator.make_genome("average")
+	wide["height"] = 1.0
+	_ok(c.load_code(Generator.encode(wide)) and float(c.genome["height"]) <= 0.75, "an old code's slider past the range loads at the range's end")
 	c.set_slider("no_such_slider", 0.3)
 	_ok(not c.genome.has("no_such_slider"), "an unknown slider name is ignored")
 
@@ -137,15 +144,17 @@ func _check_undo() -> void:
 	_ok(steps == Logic.UNDO_LIMIT, "the undo history is limited to %d steps (%d)" % [Logic.UNDO_LIMIT, steps])
 
 
-func _check_presets() -> void:
+func _check_reset() -> void:
 	var c: RefCounted = Logic.new({}, 6)
-	c.set_slider("height", -0.8)
+	c.apply_frame("feminine")
+	c.set_slider("height", -0.6)
 	c.set_lock("height", true)
-	c.apply_preset("broad")
-	_ok(is_equal_approx(float(c.genome["height"]), -0.8), "a preset keeps a locked slider")
-	_ok(float(c.genome["shoulders"]) > 0.5, "a preset sets the others (broad shoulders)")
-	c.apply_preset("no_such_preset")
-	_ok(float(c.genome["shoulders"]) > 0.5, "an unknown preset is ignored")
+	c.set_color("skin", Color(0.3, 0.2, 0.1))
+	c.reset("feminine")
+	_ok(float(c.genome["height"]) == 0.0 and float(c.genome["hips"]) == float(Generator.FRAMES["feminine"]["hips"]), "reset goes back to the plain body with the frame")
+	_ok(not c.is_locked("height") and (c.genome["skin"] as Color).is_equal_approx(Generator.make_genome("average")["skin"]), "reset clears the locks and the colours")
+	c.undo()
+	_ok(is_equal_approx(float(c.genome["height"]), -0.6), "reset is one undo step")
 
 
 func _check_code() -> void:
@@ -197,11 +206,11 @@ func _check_frames() -> void:
 		_ok(float(a.genome["hips"]) == 0.0 and float(a.genome["bust"]) == Generator.BUST_NONE, "undo takes frame %s back" % frame)
 
 		a.apply_frame(frame)
-		a.set_slider("hips", -0.9)
+		a.set_slider("hips", -0.7)
 		a.set_color("tunic", Color(0.1, 0.2, 0.3))
-		_ok(float(a.genome["hips"]) == -0.9 and (a.genome["tunic"] as Color).is_equal_approx(Color(0.1, 0.2, 0.3)), "after frame %s every slider and clothing colour can still be changed" % frame)
+		_ok(float(a.genome["hips"]) == -0.7 and (a.genome["tunic"] as Color).is_equal_approx(Color(0.1, 0.2, 0.3)), "after frame %s every slider and clothing colour can still be changed" % frame)
 		a.dice_section("Body")
-		_ok(float(a.genome["hips"]) != -0.9, "and the dice still work after frame %s" % frame)
+		_ok(float(a.genome["hips"]) != -0.7, "and the dice still work after frame %s" % frame)
 
 	var locked: RefCounted = Logic.new({}, 6)
 	locked.set_slider("hips", 0.2)

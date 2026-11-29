@@ -392,7 +392,7 @@ func dropped_line_part() -> void:
 	items.take_coins(1, coins())
 
 	# What he says against what happens: Hob's firewood job pays only for firewood still in the pack when the player says "I have your firewood."
-	check(choose(1, "hob", "Can I help with anything?") and str(said[1]["text"]).contains("three bolts of firewood"), "Hob asks for three bolts of firewood")
+	check(choose(1, "hob", "Can I help with anything?") and str(said[1]["text"]).contains("three firewood"), "Hob asks for three firewood")
 	items.give_to(1, "firewood", 3)
 	near(1, "hob")
 	talk._last_msec.clear()

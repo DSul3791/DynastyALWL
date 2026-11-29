@@ -14,8 +14,8 @@ const LAYER_M := 0.015
 # Builders whose pieces stand off the body (headwear, a cloak, a pack, a belt, sandal straps): the skin under them is not tucked in (attach, BugsList 187).
 # Builders worn on the torso, under a pack's straps (attach `under`).
 const TORSO_BUILDERS := ["tunic", "padded", "mailshirt", "jerkin", "cuirass"]
-const NO_COVER := ["cloak", "hood", "cap", "furhat", "sandals", "pack", "helm", "belt"]
-const BUILDERS := ["cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
+const NO_COVER := ["cloak", "hood", "cap", "furhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
+const BUILDERS := ["cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
 const HUMANOID_NAMES := {
 	"hips": "Hips", "chest": "Chest", "head": "Head",
 	"hand_r": "RightHand", "hand_l": "LeftHand", "forearm_r": "RightLowerArm", "forearm_l": "LeftLowerArm", "arm_r": "RightUpperArm", "arm_l": "LeftUpperArm",
@@ -75,6 +75,16 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 		if str(torso_row.get("builder", "")) in TORSO_BUILDERS:
 			under = maxf(under, float(int(torso_row.get("layer", 1)) + 1) * LAYER_M)
 
+	var on_pack: bool = false      # a backpack or bag is worn too: the bedroll rides on top of it
+	for item_id in item_ids:
+		on_pack = on_pack or str(table().get(str(item_id), {}).get("builder", "")) == "pack"
+
+	var layer_chest: bool = false      # a near garment's fitted layer is the chest on this body (worn_shell.gd LAYER_IS_CHEST): the shirt under it keeps no chest pieces
+
+	for item_id in item_ids:
+		var chest_row: Dictionary = table().get(str(item_id), {})
+		layer_chest = layer_chest or (not far and rig.has_meta("worn_shell") and str(chest_row.get("builder", "")) in WornShell.LAYER_IS_CHEST)
+
 	for item_id in item_ids:
 		var row: Dictionary = table().get(str(item_id), {})
 
@@ -87,10 +97,13 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 
 		var out: float = float(int(row.get("layer", 1))) * LAYER_M
 
-		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under)
+		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under, on_pack)
 
 		if rig.has_meta("worn_shell"):
-			parts = WornShell.fit_parts(str(row["builder"]), parts)      # fitted to Dave's body, over the layer (worn_shell.gd CHEST_TURN)
+			parts = WornShell.fit_parts(str(row["builder"]), parts, not far)      # fitted to Dave's body, over the layer (worn_shell.gd CHEST_TURN)
+
+		if layer_chest and str(row["builder"]) in WornShell.UNDER_CHEST:
+			parts = parts.filter(func(part: Dictionary) -> bool: return str(part["bone"]) != "chest")
 
 		for part in parts:
 			if far and bool(part.get("detail", false)):
@@ -246,12 +259,16 @@ static func _dome() -> ArrayMesh:
 # What each worn item is made of, from its id: hide and leather show a soft grain and a little sheen, wool and padded cloth a woven nap, linen a fine weave, fur strands,
 # grass and fibre plaited stems, bronze and steel are shiny metal, iron and mail a drab matt grey. The look follows Art_Direction.md: real stuff, no plastic (Kathreen, 3 Nov 2026).
 const STUFF_PREFIXES := [["hide", "hide"], ["leather", "hide"], ["quiver", "hide"], ["simple_backpack", "hide"], ["improved_backpack", "hide"], ["quality_backpack", "hide"],
-	["advanced_backpack", "hide"], ["wool", "wool"], ["gambeson", "wool"], ["linen", "linen"],
+	["advanced_backpack", "hide"], ["wool", "wool"], ["gambeson", "quilted"], ["linen", "linen"],
 	["fur", "fur"], ["grass", "fibre"], ["fibre", "fibre"], ["bronze", "metal"], ["iron", "iron"], ["steel", "metal"], ["mail", "iron"], ["plate", "metal"]]
-# stuff -> [weave scale (per metre), weave strength, roughness, specular, metallic, woven share]
+# stuff -> [weave scale (per metre), weave strength, roughness, specular, metallic, woven share, quilting channel width in metres (0 none)]
 const STUFF_LOOKS := {
-	"hide": [60.0, 0.16, 0.78, 0.3, 0.0, 0.1], "wool": [260.0, 0.22, 0.98, 0.1, 0.0, 0.7], "linen": [420.0, 0.12, 0.9, 0.18, 0.0, 0.9],
-	"fur": [380.0, 0.3, 0.95, 0.12, 0.0, 0.3], "fibre": [140.0, 0.34, 0.9, 0.2, 0.0, 0.9], "metal": [30.0, 0.1, 0.38, 0.5, 0.85, 0.0],
+	"hide": [60.0, 0.16, 0.78, 0.3, 0.0, 0.1], "wool": [260.0, 0.22, 0.98, 0.1, 0.0, 0.7],
+	# The gambeson (Dave, 28 Nov 2026: get it a shape of its own): wool with quilted channels 5 cm apart, each puffed between dark stitched seams, drawn on the cloth.
+	"quilted": [260.0, 0.2, 0.98, 0.1, 0.0, 0.7, 0.05], "linen": [420.0, 0.12, 0.9, 0.18, 0.0, 0.9],
+	# Steel and bronze shine (R-ITEM-IRON-LOOK, "steel will be shiny"): smoother (roughness 0.28), with a stronger highlight and 30% of its colour lit as paint, so
+	# a plate still reads bright where nothing bright is there to reflect; at 85% metallic and roughness 0.38 the steel half plate drew near black (iron_look_189 sheet).
+	"fur": [380.0, 0.3, 0.95, 0.12, 0.0, 0.3], "fibre": [140.0, 0.34, 0.9, 0.2, 0.0, 0.9], "metal": [30.0, 0.08, 0.28, 0.8, 0.7, 0.0],
 	# Iron and mail (Dave, 27 Nov 2026: "it should be a drab gray. steel will be shiny"; R-ITEM-IRON-LOOK; BugsList 189): a dull, matt dark grey with a faint sheen, as
 	# forge-blackened iron. As "metal" (85% metallic) it drew flat black wherever nothing bright was there to reflect.
 	"iron": [30.0, 0.14, 0.8, 0.35, 0.2, 0.0],
@@ -267,6 +284,7 @@ uniform float rough = 0.95;
 uniform float spec = 0.15;
 uniform float metal = 0.0;
 uniform float woven = 0.7;      // 1 all threads, 0 all grain (hide, metal)
+uniform float quilt = 0.0;     // quilting channel width in metres (0 none): channels across x, puffed in the middle and dark at the stitched seams
 uniform bool rest_custom = false;   // a fitted layer (worn_shell.gd): the weave from the skin's rest place in CUSTOM0, so it stays on the cloth as the body bends
 
 varying vec3 lp;
@@ -296,6 +314,12 @@ void fragment() {
 	float blotch = vnoise(lp * 9.0 + 3.0);                                                                  // wear, grease and sun fade
 	float grain = vnoise(q * 0.35);
 	float v = mix(1.0, 0.82 + 0.36 * mix(grain, threads, woven), depth) * (0.9 + 0.2 * blotch);
+
+	if (quilt > 0.0) {
+		float c = fract(lp.x / quilt);
+		float stitch = step(0.5, fract(lp.y / 0.012));                                     // running stitches down each seam
+		v *= mix(0.62 + 0.12 * stitch, 1.0, pow(sin(c * 3.14159), 0.45));
+	}
 	ALBEDO = tint * v;
 	ROUGHNESS = clamp(rough - 0.12 * blotch, 0.05, 1.0);
 	SPECULAR = spec;
@@ -331,6 +355,7 @@ static func _material(color: Color, stuff: String = "wool", fitted: bool = false
 		m.set_shader_parameter("spec", float(look[3]))
 		m.set_shader_parameter("metal", float(look[4]))
 		m.set_shader_parameter("woven", float(look[5]))
+		m.set_shader_parameter("quilt", float(look[6]) if look.size() > 6 else 0.0)
 		m.set_shader_parameter("rest_custom", fitted)
 		_materials[key] = m
 
@@ -342,8 +367,9 @@ static func _p(bone: String, shape: String, at: Vector3, size: Vector3, rot: Vec
 
 
 # The parts of one builder, in bone space; `o` is the outward offset of the layer. Sizes are full extents (the shared meshes have radius/edge 0.5).
+# `on_pack`: a pack is worn with it (the bedroll rides on top of the pack instead of on the back).
 # `under`: how far out the torso garments worn with it stand (attach: 0 on a bare chest), for the pack's straps to lie on them; below 0, the builder's own `o`.
-static func parts_of(builder: String, o: float, fringe: bool = false, under: float = -1.0) -> Array:
+static func parts_of(builder: String, o: float, fringe: bool = false, under: float = -1.0, on_pack: bool = false) -> Array:
 	var out: Array = []
 
 	match builder:
@@ -444,17 +470,16 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 			for side in [-1.0, 1.0]:
 				out.append(_p("chest", "sphl", Vector3(0.22 * side, 0.22, 0.0), Vector3(0.16, 0.1, 0.2 + o * 2.0), Vector3(0.0, 0.0, 0.3 * side), false, 0.03))
 		"padded":
-			# A quilted gambeson (refs: arming doublets): a thick sleeved torso with vertical quilting lines, a high collar, and long sleeves to the wrist.
+			# A quilted gambeson (refs: arming doublets): a thick sleeved torso, a high collar, and long sleeves to the wrist; its quilting is in its cloth ("quilted").
+			# On Dave's body its fitted layer is its chest instead of the tube (worn_shell.gd LAYER_IS_CHEST).
 			out.append(_p("chest", "cyl", Vector3(0.0, -0.04, 0.0), Vector3(0.41 + o * 2.0, 0.5, 0.3 + o * 2.0)))
 			out.append(_p("hips", "cyl", Vector3(0.0, -0.08, 0.0), Vector3(0.45 + o * 2.0, 0.3, 0.33 + o * 2.0), Vector3.ZERO, false, 0.03))
 			out.append(_p("chest", "cyl", Vector3(0.0, 0.26, 0.0), Vector3(0.2 + o * 2.0, 0.08, 0.2 + o * 2.0), Vector3.ZERO, true, 0.12))
 
-			for k in range(5):
-				out.append(_p("chest", "box", Vector3(-0.16 + 0.08 * float(k), -0.02, -0.15 - o), Vector3(0.01, 0.44, 0.012), Vector3.ZERO, true, 0.2))
-
 			for side in ["r", "l"]:
-				out.append(_p("arm_" + side, "cyl", Vector3(0.0, -0.15, 0.0), Vector3(0.14 + o * 2.0, 0.32, 0.14 + o * 2.0)))
-				out.append(_p("forearm_" + side, "cyl", Vector3(0.0, -0.12, 0.0), Vector3(0.115 + o * 2.0, 0.25, 0.115 + o * 2.0), Vector3.ZERO, false, 0.03))
+				# Puffed padded sleeves, wide enough that the 3 cm layer under them stays inside their flat faces.
+				out.append(_p("arm_" + side, "cyl", Vector3(0.0, -0.15, 0.0), Vector3(0.16 + o * 2.0, 0.32, 0.16 + o * 2.0)))
+				out.append(_p("forearm_" + side, "cyl", Vector3(0.0, -0.12, 0.0), Vector3(0.13 + o * 2.0, 0.25, 0.13 + o * 2.0), Vector3.ZERO, false, 0.03))
 		"trousers":
 			# Sewn hide trousers: a waistband with a cord, a seat and two full legs, a darker seam down the outside of each leg and a turned cuff at each ankle.
 			out.append(_p("hips", "cyl", Vector3(0.0, 0.03, 0.0), Vector3(0.38 + o * 2.0, 0.07, 0.27 + o * 2.0), Vector3.ZERO, false, 0.3))
@@ -507,15 +532,56 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 			# 4 cm wide from the pack's front face up over the top of the shoulder, sloping down onto the chest, and down the front of the chest. They were 26 cm deep
 			# slabs through the body. The front lies on what is worn under it (`under`): on the bare chest, or on a shirt or armour (laptop pictures 27 Nov: a strap
 			# sized for a shirt stood several cm off the bare chest).
-			var front_z: float = -0.105 - (o if under < 0.0 else under)
-
 			for side in [-1.0, 1.0]:
-				var x: float = 0.1 * side
-				out.append(_strap(Vector3(x, 0.27, 0.13), Vector3(x, 0.3, 0.0)))
-				out.append(_strap(Vector3(x, 0.3, 0.0), Vector3(x, 0.26, front_z)))
-				out.append(_p("chest", "box", Vector3(x, 0.11, front_z), Vector3(0.04, 0.32, 0.012), Vector3.ZERO, true, 0.25))
+				_front_strap(out, o, under, 0.1 * side)
+
+		"bedroll":
+			# The bedroll (BugsList 188 gap: it drew as the backpack box): a rolled blanket lying across the top of the back, two ties round it, and one strap over the
+			# right shoulder and down the front, lying on what is worn under it as the pack's straps do. Alone it lies across the upper back, touching it (laptop pictures
+			# 28 Nov: at 0.33 m it hung beside the head); with a pack it rides on top of the pack.
+			var roll_y: float = 0.33 if on_pack else 0.14
+			var roll_z: float = 0.18 + o
+			out.append(_p("chest", "cyls", Vector3(0.0, roll_y, roll_z), Vector3(0.46, 0.15, 0.15), Vector3(0.0, 0.0, PI * 0.5)))
+			for x in [-0.14, 0.14]:
+				out.append(_p("chest", "cyls", Vector3(x, roll_y, roll_z), Vector3(0.025, 0.16, 0.16), Vector3(0.0, 0.0, PI * 0.5), true, 0.35))
+			for x in [-0.23, 0.23]:
+				out.append(_p("chest", "sphs", Vector3(x, roll_y, roll_z), Vector3(0.03, 0.15, 0.15), Vector3.ZERO, true, 0.15))      # the rolled ends
+			_front_strap(out, o, under, 0.1)
+		"quiver":
+			# A quiver (BugsList 188 gap: it drew as the backpack box): a narrow leather tube slung slanting across the back, its mouth above the right shoulder with
+			# arrow fletchings showing, and a strap across the chest from the right shoulder to the left side.
+			var tilt: float = -0.4      # the mouth leans right (+x)
+			var axis: Vector3 = Vector3(-sin(tilt), cos(tilt), 0.0)
+			var centre: Vector3 = Vector3(0.02, 0.08, 0.17 + o)
+			out.append(_turned("cyls", centre, Vector3(0.11, 0.6, 0.11), tilt, 0.0, false))      # not a detail: far bodies keep the tube
+			out.append(_turned("cyls", centre + axis * 0.28, Vector3(0.125, 0.04, 0.125), tilt, 0.25))
+			out.append(_turned("sphs", centre - axis * 0.3, Vector3(0.11, 0.05, 0.11), tilt, 0.25))
+			for k in range(3):
+				var spread: Vector3 = Vector3(cos(tilt) * (float(k) - 1.0) * 0.025, sin(tilt) * (float(k) - 1.0) * 0.025, (float(k % 2) - 0.5) * 0.03)
+				out.append(_turned("cone", centre + axis * 0.38 + spread, Vector3(0.035, 0.12, 0.012), tilt, -0.6))
+			var front_z: float = -0.105 - (o if under < 0.0 else under)
+			var across: float = -0.62      # the chest strap's slant: its top at the right shoulder (+x), down to the left side
+			# Over a shirt the strap crosses the chest where the cloth stands out most: 2 cm further out, or it sank in and showed only a dark notch (laptop pictures 28 Nov).
+			out.append(_turned("box", Vector3(0.0, 0.08, front_z - (0.02 if under > 0.0 else 0.0)), Vector3(0.04, 0.5, 0.012), across, 0.25))
+			out.append(_strap(Vector3(0.12, 0.27, 0.13), Vector3(0.12, 0.3, 0.0)))
+			out.append(_strap(Vector3(0.12, 0.3, 0.0), Vector3(0.12, 0.26, front_z)))
 
 	return out + joint_caps(out)
+
+
+# One strap over the shoulder at x and down the front of the chest, on what is worn under it (`under`, as the pack's straps).
+static func _front_strap(out: Array, o: float, under: float, x: float) -> void:
+	var front_z: float = -0.105 - (o if under < 0.0 else under)
+	out.append(_strap(Vector3(x, 0.27, 0.13), Vector3(x, 0.3, 0.0)))
+	out.append(_strap(Vector3(x, 0.3, 0.0), Vector3(x, 0.26, front_z)))
+	out.append(_p("chest", "box", Vector3(x, 0.11, front_z), Vector3(0.04, 0.32, 0.012), Vector3.ZERO, true, 0.25))
+
+
+# A piece on the chest bone (a detail unless said, so far bodies leave it out) turned `angle` about the body's front-back axis, sized in its own axes (attach "basis", as _strap).
+static func _turned(shape: String, at: Vector3, size: Vector3, angle: float, dark: float = 0.0, detail: bool = true) -> Dictionary:
+	var part: Dictionary = _p("chest", shape, at, size, Vector3.ZERO, detail, dark)
+	part["basis"] = Basis(Vector3.BACK, angle) * Basis.from_scale(size)
+	return part
 
 
 # A flat strap 4 cm wide on the chest bone from `a` to `b` (both with the same x): a box along its own z, turned about x to run between them, 1 cm longer each
