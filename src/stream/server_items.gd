@@ -29266,6 +29266,81 @@ func _need_now(peer: int, recipe: Dictionary, variant: int) -> float:
 	return float(recipe.get("craft_s", 3.0)) * _wheel_slow(peer, recipe) * _saw_slow(peer, recipe) * SmithingRules.time_mult(variant) / _pace_factor(peer, "craft")   # skill, rest, cold
 
 
+# A station craft waits while you are away from its station (BugsList 192): the first craft behind it that can be made where you are (a hand craft,
+# or one for a station you are at) moves in front, so Twine queued behind a Clay - Pot at the hearth is made on the walk. The waiting craft is
+# next again and takes back the time it had worked (_resume_held). Only an entry with its inputs taken, or whose parts are in reach, moves up.
+# shortcut: the held time is kept in memory only, so a server restart starts the waiting craft over; revisit if players lose long crafts.
+func _run_one_behind(peer: int, queue: Dictionary) -> bool:
+	var entries: Array = queue["entries"]
+	var stock: Dictionary = {}
+
+	for j in range(1, entries.size()):
+		var entry: Array = entries[j]
+		var recipe: Dictionary = recipes.recipe(int(entry[0]))
+
+		if recipe.is_empty() or _variant_of(entry) != 0:
+			continue
+
+		if (entry[2] as Array).is_empty() and (entry.size() < 4 or (entry[3] as Array).is_empty()):
+			continue   # an admin-mode craft keeps its place (its own checks run at the head)
+
+		var station: String = str(recipe.get("station", ""))
+
+		if station != "" and serving_station(peer, station, int(recipe.get("station_level", 1))) < 0:
+			continue
+
+		var parts_here: bool = true
+
+		for need in (entry[3] if entry.size() > 3 else []):
+			if stock.is_empty():
+				stock = _stock_of(peer)
+
+			var inv = inventory_of(peer)
+
+			if inv == null or _stock_have(inv, int(need[0]), stock) < int(need[1]) * int(entry[1]):
+				parts_here = false
+				break
+
+		if not parts_here:
+			continue
+
+		if not queue.has("held"):
+			queue["held"] = {"entry": entries[0], "elapsed": float(queue["elapsed"]), "need_s": queue.get("need_s", -1.0)}
+
+		entries.remove_at(j)
+		entries.insert(0, entry)
+		_restart_head(queue)
+		_dirty = true
+		_sync_craft_queue(peer)
+		return true
+
+	return false
+
+
+# The craft that stood aside for one behind it is first again: its worked time comes back. A held craft that was cancelled is forgotten.
+func _resume_held(peer: int, queue: Dictionary) -> void:
+	if not queue.has("held"):
+		return
+
+	var held: Dictionary = queue["held"]
+
+	if is_same(queue["entries"][0], held["entry"]):
+		queue["elapsed"] = float(held["elapsed"])
+
+		if float(held["need_s"]) >= 0.0:
+			queue["need_s"] = float(held["need_s"])
+
+		queue.erase("held")
+		_sync_craft_queue(peer)   # the countdown shows the time it had left
+		return
+
+	for entry in queue["entries"]:
+		if is_same(entry, held["entry"]):
+			return
+
+	queue.erase("held")
+
+
 # The head craft starts over (a new head, or the next craft of the same entry): no time spent, its time worked out again when it next runs.
 func _restart_head(queue: Dictionary) -> void:
 	queue["elapsed"] = 0.0
@@ -29282,6 +29357,7 @@ func _craft_tick(spent: float) -> void:
 			continue
 
 		var head: Array = queue["entries"][0]
+		_resume_held(peer, queue)
 		var recipe: Dictionary = recipes.recipe(int(head[0]))
 
 		if _variant_of(head) != 0 and not recipe.is_empty():
@@ -29311,6 +29387,9 @@ func _craft_tick(spent: float) -> void:
 		var at_station: int = serving_station(peer, str(recipe["station"]), int(recipe.get("station_level", 1))) if not free_entry and str(recipe.get("station", "")) != "" else -1
 
 		if not free_entry and str(recipe.get("station", "")) != "" and at_station < 0:
+			if _run_one_behind(peer, queue):
+				continue   # a craft that can be made here goes first; the waiting one keeps its place and its time
+
 			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
 				_station_said[peer] = Time.get_ticks_msec()
 				if _broken_station_near(peer, str(recipe["station"]), int(recipe.get("station_level", 1))):
