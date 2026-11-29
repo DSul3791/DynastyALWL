@@ -287,7 +287,7 @@ func _process(delta: float) -> void:
 				if settled and step > thaw_allowed:
 					_fail("jump", "animal%d" % id, "drawn animal %d (species %d) moved %.1f m in one %.0f ms frame (top speed %.1f m/s)%s, %s -> %s" % [
 						id, num, step, frame_s * 1000.0, float(_top_mps.get(num, 0.0)), " %.0f ms after a %.0f ms freeze" % [float(now - (_thaw_ms - THAW_MS)), _thaw_s * 1000.0] if thawing else "",
-						str(was[0].round()), str(pos.round())])
+						str(was[0].round()), str(pos.round())] + _drawn_why(view, id))
 				elif settled and step > allowed:
 					_after_freeze += 1
 
@@ -5005,3 +5005,15 @@ func _tg_window(step: String) -> void:
 		_fail("together", "window:%s" % step, "no AUDIT chest line for basket %d in the server log: its contents never printed" % _tg_chest_id)
 	elif mine != server:
 		_fail("together", "window:%s" % step, "this robot's open basket window (%s) is not the server's (%s) once quiet" % [mine, server])
+
+
+# For a drawn jump (robot run 4, 29 Nov 2026: four with no freeze before them): whether the animal view was settling its bodies after a
+# stall (animal_view _settle_until: the correction dropped, each drawn at its point), the correction it still holds after this frame
+# (sm_err), and its leg's drawing ceiling (draw_top_mps).
+func _drawn_why(view: Node, id: int) -> String:
+	if view == null or not view._bodies.has(id):
+		return ""
+
+	var b: Dictionary = view._bodies[id]
+	return "; settling %s, correction %.2f m, drawn at most %.1f m/s" % [str(float(Time.get_ticks_usec()) / 1.0e6 <= float(view._settle_until)), (b.get("sm_err", Vector3.ZERO) as Vector3).length(), float(b.get("draw_top_mps", 0.0))]
+
