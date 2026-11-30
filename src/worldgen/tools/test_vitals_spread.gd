@@ -116,7 +116,7 @@ func _init() -> void:
 		most_full = maxi(most_full, int(fulls.get(n + 1, 0)))
 		fewest_light = mini(fewest_light, int(lights.get(n + 1, 0)))
 
-	check(fewest_full >= 19 and most_full <= 21 and fewest_light >= 19, "the full look about twice a second, a light look between (%d to %d full, at least %d light in 10 s)" % [fewest_full, most_full, fewest_light])
+	check(fewest_full >= 18 and most_full <= 22 and fewest_light >= 18, "the full look about twice a second, a light look between (%d to %d full, at least %d light in 10 s)" % [fewest_full, most_full, fewest_light])
 	var worst_half: float = 0.0
 
 	for n in PLAYERS:

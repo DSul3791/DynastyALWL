@@ -19473,7 +19473,7 @@ var _vit_lit_age: float = 0.0      # seconds since the lit-fire list was last dr
 # twice a second; breath and strain, which decide drowning and faints, keep every look (4 a second). The full look takes all the time since
 # the last one, so the drains total the same. Whole points of hunger, thirst and health change every 20 s or more, so the bars look the same.
 const VITALS_FULL_S := 0.5
-var vitals_full_s: float = VITALS_FULL_S   # tests set SLOW_TICK_S for the old every-look way
+var vitals_full_s: float = VITALS_FULL_S   # test_vitals_spread sets SLOW_TICK_S for the old every-look way
 var _vit_full: Dictionary = {}     # peer -> seconds since its last full vitals look (light looks between)
 
 
