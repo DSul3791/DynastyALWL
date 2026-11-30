@@ -365,6 +365,7 @@ func _step_steal(a: Dictionary, def: Dictionary, dt: float) -> bool:
 
 	if gifted.is_valid() and str(a.get("prize_by", "")) != "":
 		gifted.call(str(a["prize_by"]))
+
 	a["task"] = "carry"
 	a["state"] = CARRY
 	return true
