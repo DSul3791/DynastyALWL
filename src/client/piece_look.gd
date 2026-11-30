@@ -3342,13 +3342,12 @@ static func hand_pump(kind: String = "wood") -> Node3D:
 
 
 # The Handcart (Mission 001 phase 10, master s3.11), 1.2 x 2.0, pulled from +Z (server_carts: the puller stands hitch_m ahead on local +Z): a plank
-# box bed on an axle with two iron-tyred wheels, two shafts reaching forward to a hand bar, and two short legs under the front so it stands level.
+# box bed on an axle with two board wheels, two shafts reaching forward to a hand bar, and two short legs under the front so it stands level.
+# About 264 triangles, under the look table's 300 cap: 12-sided wheels, everything else boxes.
 static func handcart() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
-	var hollow: StandardMaterial3D = _tone_mat(Color(0.14, 0.1, 0.07))
 	_box(root, Vector3(0.9, 0.06, 1.3), Vector3(0.0, 0.45, -0.1), _planks)                # the bed's floor (crates ride at 0.55)
-	_box(root, Vector3(0.86, 0.01, 1.26), Vector3(0.0, 0.485, -0.1), hollow)
 
 	for x in [-0.43, 0.43]:
 		_box(root, Vector3(0.04, 0.26, 1.3), Vector3(x, 0.58, -0.1), _planks)              # the side boards
@@ -3356,18 +3355,16 @@ static func handcart() -> Node3D:
 	for z in [-0.73, 0.53]:
 		_box(root, Vector3(0.9, 0.26, 0.04), Vector3(0.0, 0.58, z), _planks)               # the end boards
 
-	_cyl(root, 0.035, 1.12, Vector3(0.0, 0.4, -0.2), _frame, 6).rotation = Vector3(0.0, 0.0, PI * 0.5)   # the axle
+	_box(root, Vector3(1.12, 0.06, 0.06), Vector3(0.0, 0.4, -0.2), _iron_mat())            # the axle
 
 	for x in [-0.52, 0.52]:
-		_cyl(root, 0.4, 0.06, Vector3(x, 0.4, -0.2), _iron_mat(), 14).rotation = Vector3(0.0, 0.0, PI * 0.5)   # the iron tyre
-		_cyl(root, 0.37, 0.075, Vector3(x, 0.4, -0.2), _planks, 14).rotation = Vector3(0.0, 0.0, PI * 0.5)     # the board wheel inside it
-		_cyl(root, 0.07, 0.12, Vector3(x, 0.4, -0.2), _iron_mat(), 8).rotation = Vector3(0.0, 0.0, PI * 0.5)    # the hub
+		_cyl(root, 0.4, 0.07, Vector3(x, 0.4, -0.2), _frame, 12).rotation = Vector3(0.0, 0.0, PI * 0.5)   # a board wheel
 
 	for x in [-0.36, 0.36]:
 		_box(root, Vector3(0.06, 0.06, 1.75), Vector3(x, 0.4, 0.1), _frame)                 # the shafts, under the bed and out in front
 		_box(root, Vector3(0.06, 0.4, 0.06), Vector3(x, 0.2, 0.5), _frame)                  # a leg under the front
 
-	_cyl(root, 0.03, 0.78, Vector3(0.0, 0.4, 0.96), _frame, 6).rotation = Vector3(0.0, 0.0, PI * 0.5)   # the hand bar
+	_box(root, Vector3(0.78, 0.05, 0.05), Vector3(0.0, 0.4, 0.96), _frame)                 # the hand bar
 	_solid(root, Vector3(1.16, 0.8, 1.3), Vector3(0.0, 0.4, -0.1))
 	return root
 
