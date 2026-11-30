@@ -163,9 +163,10 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("open_shop"):
 			if trade != null:
 				trade.open(peer, npc_id)
-		elif e.has("wanted_order"):   # the trader's order of the day (shops.json wanted_orders): fill it if the pack holds it, else hear what he wants
+		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
 			if trade != null:
-				items._say(peer, trade.wanted_order(peer, npc_id))
+				for said in trade.wanted_order(peer, npc_id):
+					items._say(peer, str(said))
 		elif e.has("bandit_camp"):   # a guard says where a bandit camp is (it wakes when a player comes near)
 			if bandit_camp.is_valid() and npcs.npcs.has(npc_id):
 				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), str(bandit_camp.call(npcs.npcs[npc_id]["pos"]))])
