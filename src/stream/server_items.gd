@@ -17446,7 +17446,7 @@ func carried_kg_of(peer: int) -> float:
 			_kg_keep_cfg = _carry_cfg
 			_kg_keep_table = table
 
-		print_now = [inv.numbers.hash(), inv.counts.hash(), inv.wear.hash(), inv.inst.hash(), _characters.get(_peer_key.get(peer, ""), {}).get("worn", []).hash()]
+		print_now = [hash(inv.numbers), hash(inv.counts), hash(inv.wear), hash(inv.inst), hash(_characters.get(_peer_key.get(peer, ""), {}).get("worn", []))]
 		var kept: Array = _kg_keep.get(peer, [])
 
 		if not kept.is_empty() and kept[0] == print_now:
