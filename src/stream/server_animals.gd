@@ -81,6 +81,7 @@ var send_hit: Callable             # (peer, animal id, zone, at): a hit, for eve
 var ticks_run: int = 0
 var trails = null                  # game trails (server_trails.gd): every step into a new cell wears the grass a little
 var snare_pass: Callable            # (id, species, from, to): a step by an animal near a player, for the set traps it comes up to (server_traps.gd on_pass)
+var bait_draw: Callable             # (species, at) -> the baited pit trap it smells and goes to (server_traps.gd bait_draw), Vector3.INF for none; unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
 var water_level: Callable          # (x, z) -> water surface height, NAN on dry land (flocks float on it)
@@ -1305,6 +1306,98 @@ func snare(id: int) -> bool:
 	return true
 
 
+# A pit trap closes on the animal (Dave 30 Nov 2026: big traps "to catch and kill, deer, moose, bears"): it drops into the hole at `at`
+# and is held there alive (a["held"]), pacing within hold_m of the middle until it is killed; one held past held_max_s game seconds dies
+# there. Its strikes reach only someone level with it (server_big_game.in_reach), so the rim is safe and the pit is not. `c`: the trap
+# kind's numbers (traps.json). False when this animal is not taken (a companion, a pup at a den, a bird).
+func hold(id: int, at: Vector3, c: Dictionary) -> bool:
+	if not animals.has(id):
+		return false
+
+	var a: Dictionary = animals[id]
+
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or species_def(str(a["sp"])).has("flock") or a.has("fly"):
+		return false
+
+	a["held"] = {"at": Vector2(at.x, at.z), "m": float(c.get("hold_m", 0.35)), "lift": float(c.get("lift_m", 0.0)), "level": float(c.get("level_m", 1.2)),
+		"since": float(game_seconds.call()) if game_seconds.is_valid() else 0.0, "max": float(c.get("held_max_s", 86400.0))}
+	if big_game != null and big_game.handles(a):
+		big_game._calm(a, species_def(str(a["sp"])).get("defend", {}))
+
+	a["state"] = HOP
+	a.erase("trip")
+	a.erase("lured")
+	a.erase("flee_mark")
+	a.erase("bay")
+	a["pos"] = _held_spot(a, Vector2(at.x, at.z))   # it falls in: the middle of the hole, on its floor
+	a["target"] = a["pos"]
+	a["home"] = a["pos"]
+	a["timer"] = 1.0
+	return true
+
+
+# Where a held animal stands at (x, z): kept within its hold's reach of the middle, on the ground there (the dug floor), lifted by lift_m.
+func _held_spot(a: Dictionary, at: Vector2) -> Vector3:
+	var h: Dictionary = a["held"]
+	var mid: Vector2 = h["at"]
+	var flat: Vector2 = mid + (at - mid).limit_length(float(h["m"]))
+	var y: float = float(ground_height.call(flat.x, flat.y)) if ground_height.is_valid() else float(a["pos"].y)
+	return Vector3(flat.x, (float(a["pos"].y) if is_nan(y) else y) + float(h["lift"]), flat.y)
+
+
+# One step of a held animal: it paces and struggles in the hole, faces a player near, strikes at one level with it in reach (a bear, a
+# moose's stomp: their defend rows), and dies once held past its max (its body lies in the trap).
+func _step_held(a: Dictionary, def: Dictionary, dt: float, near_d: float) -> void:
+	var h: Dictionary = a["held"]
+
+	if game_seconds.is_valid() and float(game_seconds.call()) - float(h["since"]) > float(h["max"]):
+		damage(int(a["id"]), float(a["hp"]) + 1.0, -1, "trap")   # left too long: it dies in the trap
+		return
+
+	if bleed(a, dt):
+		return
+
+	var defend: Dictionary = def.get("defend", {})
+
+	if big_game.handles(a):
+		var st: int = int(a["state"])
+
+		if st == big_game.STRIKE or st == big_game.KICK or st == big_game.RECOVER:
+			big_game.step(a, dt)   # a blow wound up lands or misses; its recovery ends calm
+		else:
+			big_game._calm(a, defend)   # no warning or charge from a hole: it cannot get at anyone
+
+		a["pos"] = _held_spot(a, Vector2(a["pos"].x, a["pos"].z))
+		return
+
+	var near: Dictionary = big_game._nearest(a["pos"]) if not defend.is_empty() else {}
+
+	if not near.is_empty() and float(a.get("cool", 0.0)) <= 0.0 and absf(float(near["pos"].y) - float(a["pos"].y)) < float(h["level"]) and big_game._close_attack(a, defend, near, Vector2(near["pos"].x - a["pos"].x, near["pos"].z - a["pos"].z).length()):
+		return   # someone climbed down to it: it swipes, bites or stomps
+
+	if near_d <= float(cfg.get("held_watch_m", 15.0)) and not near.is_empty():
+		a["heading"] = atan2(near["pos"].z - a["pos"].z, near["pos"].x - a["pos"].x)   # it watches the hunter
+
+	a["state"] = HOP
+	a["timer"] = float(a.get("timer", 0.0)) - dt
+
+	if float(a["timer"]) <= 0.0:
+		var angle: float = rng.randf() * TAU   # luck-exempt: where it tries the wall next
+		var mid: Vector2 = h["at"]
+		a["target"] = _held_spot(a, mid + Vector2(cos(angle), sin(angle)) * float(h["m"]))
+		a["timer"] = rng.randf_range(1.0, 3.0)   # luck-exempt: how long it tries one way
+
+	var to: Vector3 = a["target"] - a["pos"]
+	var step: float = minf(Vector2(to.x, to.z).length(), float(def.get("walk_mps", 1.5)) * 0.5 * dt)
+
+	if step > 0.01:
+		var flat: Vector2 = Vector2(to.x, to.z).normalized()
+		a["pos"] = _held_spot(a, Vector2(a["pos"].x, a["pos"].z) + flat * step)
+
+		if near_d > float(cfg.get("held_watch_m", 15.0)):
+			a["heading"] = flat.angle()
+
+
 # The starter island's level at a point, 0 to 1 (Dave 6 Nov 2026: low-level content near the starter town, rising as a gradient to
 # medium on the far side; DESIGN_IDEAS 4.13). 0 within island_level.town_m of the town point (the middle of the town's NPC markers,
 # docs/design/no_spawn_placement_design.md 3), 1 at far_m (about the far coast of tile 3,4) and beyond; 0 everywhere with no town. Off the
@@ -1421,16 +1514,17 @@ func tick(delta: float) -> void:
 			seen_d = near_d
 			seen_p = near_p
 
-		if near_d > despawn_m and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor
+		if near_d > despawn_m and not a.has("held") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
 			continue
 
 		# A companion stays with its owner (server_companions), and the animal an admin watches through the spyglass keeps living: never
 		# frozen, never sent off for the hour.
 		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp")   # a bandit camp's people and horses keep the camp's hours
+		var trapped: bool = a.has("held")   # never sent off for its hours: it is in a trap
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it.
-		if not kept and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(species_def(str(a["sp"]))) <= float(cfg.get("off_hours_chance", 0.05)):
+		if not kept and not trapped and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(species_def(str(a["sp"]))) <= float(cfg.get("off_hours_chance", 0.05)):
 			gone.append(id)
 			continue
 
@@ -1481,6 +1575,9 @@ func tick(delta: float) -> void:
 		elif animals.has(id) and near_d < AnimalContact.contact_m(str(a["sp"])):
 			make_way(a, near_p, dt, players)   # a player walked into it standing: it steps aside (robot play-testers 23 Nov 2026: a dog 0.02 m from a player)
 
+		if animals.has(id) and a.has("held"):
+			a["pos"] = _held_spot(a, Vector2(a["pos"].x, a["pos"].z))   # a player in the pit pushed it: still in the pit
+
 		if animals.has(id) and a["pos"] != was:
 			a["moved_ms"] = now_ms   # when it got here, sent with its row (rows_near) so the client draws it on the server's timeline
 			a["moving"] = true
@@ -1496,7 +1593,7 @@ func tick(delta: float) -> void:
 			trails.note(id, str(a["sp"]), a["pos"])
 
 		# Last, as it may take the animal out of the world: a set trap it walked up to (Dave 22 Nov 2026: traps cost nothing until an animal comes by).
-		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)):
+		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)):
 			snare_pass.call(id, str(a["sp"]), was, a["pos"])
 
 	sun_z = NAN   # the steps are done: what follows goes by the starter row's sun unless it says its own
@@ -1627,6 +1724,13 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 		if goblins.step(a, dt, seen_d, seen_p):
 			return
+
+	if a.has("held"):
+		if def.has("defend"):
+			big_game.cool_down(a, dt)
+
+		_step_held(a, def, dt, near_d)   # in a pit trap: it cannot get out
+		return
 
 	if def.has("defend"):
 		big_game.cool_down(a, dt)
@@ -1852,6 +1956,12 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			if a.has("den") or def.has("feeds"):
 				_ate(a, def)   # the meal it just had at its bush or fishing spot (a starving bear eats until it is fed)
 				a["target"] = _den_target(a, def)
+
+			if bait_draw.is_valid():
+				var bait: Vector3 = bait_draw.call(str(a["sp"]), a["pos"])   # a bear smells the meat in a pit trap and goes to it
+
+				if bait != Vector3.INF:
+					a["target"] = bait
 
 			if _fire_guard(a["target"]) != Vector3.INF:
 				a["target"] = a["pos"]   # never wanders into a fire's light
