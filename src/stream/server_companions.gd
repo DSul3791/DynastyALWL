@@ -30,6 +30,7 @@ var peer_key: Callable             # (peer) -> character key (server_items.key_o
 var game_seconds: Callable         # () -> game seconds (game_clock.seconds)
 var ground_items: Callable         # (centre Vector3, radius) -> [[world id, position, dropped by, kind, item id], ...] (server_items.stealable_near)
 var take_item: Callable            # (world id) -> [item number, 1] or [] (server_items.take_one): the dog eats one piece
+var goal_event: Callable           # (character key, event, species) -> the goals "Feed the stray dog" and "Make the stray dog your companion" (server_items.goal_event_of_key; may be invalid)
 var store_dir: String = ""         # "" = not saved (tests)
 var records: Dictionary = {}       # record id (String) -> {id, species, name, born_s, level, temper, bond, owner_key, home, fed_day, near_s, near_day, dead, history}
 var strays: Dictionary = {}        # character key -> {"trust", "day"}: how far a player has got with their stray (kept across the stray's despawns)
@@ -385,6 +386,9 @@ func _step_stray(a: Dictionary, dt: float) -> void:
 		strays[key] = row
 		_dirty = true
 
+		if goal_event.is_valid():
+			goal_event.call(key, "stray_fed", str(a["sp"]))
+
 		if float(row["trust"]) >= float(c.get("trust_to_follow", 3)):
 			_adopt(a, key, c)
 
@@ -459,6 +463,9 @@ func _adopt(a: Dictionary, key: String, c: Dictionary) -> void:
 
 	records[rid] = r
 	_history(r, "tamed", key)
+
+	if goal_event.is_valid():
+		goal_event.call(key, "companion_tamed", str(a["sp"]))
 
 	if a.has("stray_for"):
 		strays.erase(key)   # the stray's trust is spent (an orphan's trust lives in its den's record)
