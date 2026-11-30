@@ -163,9 +163,29 @@ func _init() -> void:
 
 	# 5. Killed while carrying, it drops the piece; bled out, the same.
 	dropped = []
+	var stopped: Array = []   # night jobs (30 Nov 2026): Hob pays for a thief caught in the act (server_trade.gd thief_stopped)
+	a.thief_stopped = func(peer, sp, _at): stopped.append([peer, sp])
 	g2["loot"] = [2, 1]
 	a.damage(int(g2["id"]), 1000.0, 1)
 	check(dropped.size() == 1 and int(dropped[0][0]) == 2, "a killed goblin drops what it carried (%s)" % str(dropped))
+	check(stopped.size() == 1 and int(stopped[0][0]) == 1 and str(stopped[0][1]) == "goblin", "a thief killed carrying loot is a thief stopped by that player (%s)" % str(stopped))
+
+	if gs.size() >= 3:
+		var idle: Dictionary = gs[2]
+		var hp: float = float(idle["hp"])
+		idle.erase("loot")
+		idle["task"] = ""
+		a.damage(int(idle["id"]), 0.1, 1)
+		check(stopped.size() == 1, "hurting a goblin that is not stealing is no thief stopped")
+		idle["task"] = "steal"
+		a.damage(int(idle["id"]), 0.1, 1)
+		a.damage(int(idle["id"]), 0.1, 1)
+		check(stopped.size() == 2, "hurting one creeping to steal counts once, however many blows")
+		idle["hp"] = hp
+		idle.erase("wound")
+		idle.erase("bleed")
+		idle.erase("thief_stopped")
+		idle["task"] = ""
 
 	if gs.size() >= 3:
 		var g3: Dictionary = gs[2]

@@ -1,6 +1,6 @@
 {
 	"npc": "hob",
-	"note": "Hob the shopkeeper. Trees are data: nodes {text, choices[{text, goto, if}], effects, end}. text may be a string, an array (one is picked, none repeated within the last five) or a bark token $greeting / $farewell / $idle. A choice with goto 'end' or no goto ends the talk. Conditions: min_rep [points], rank [Stranger, Known, Friend, Trusted: this rank or better] (data/npcs/reputation.json), flag, flag_not, hour_between [from, to], has_item [id, n], can_train [skill, max_level, item, n] (item and n optional). Effects: open_shop (opens the NPC's shop from data/npcs/shops.json), add_rep [points], set_flag, clear_flag, give_item [id, n], take_item [id, n], train_skill [skill, max_level, item, n]. roots: the first whose condition holds starts the talk. Lines keep to short sentences (12 words) for the voice.",
+	"note": "At most 9 answers show at once (the talk panel, coordinator 30 Nov 2026): a quest's hand-over sits under its reminder. Hob the shopkeeper. Trees are data: nodes {text, choices[{text, goto, if}], effects, end}. text may be a string, an array (one is picked, none repeated within the last five) or a bark token $greeting / $farewell / $idle. A choice with goto 'end' or no goto ends the talk. Conditions: min_rep [points], rank [Stranger, Known, Friend, Trusted: this rank or better] (data/npcs/reputation.json), flag, flag_not, hour_between [from, to], has_item [id, n], can_train [skill, max_level, item, n] (item and n optional). Effects: open_shop (opens the NPC's shop from data/npcs/shops.json), add_rep [points], set_flag, clear_flag, give_item [id, n], take_item [id, n], train_skill [skill, max_level, item, n]. roots: the first whose condition holds starts the talk. Lines keep to short sentences (12 words) for the voice.",
 	"barks": {
 		"greeting": [
 			"Good day to you.",
@@ -74,6 +74,20 @@
 		}
 	],
 	"nodes": {
+		"thieves": {
+			"text": "Goblins. Always goblins.",
+			"effects": [
+				{
+					"thief_reward": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Thank you.",
+					"goto": "bye"
+				}
+			]
+		},
 		"wanted": {
 			"text": "Let me look at my list.",
 			"effects": [
@@ -134,17 +148,6 @@
 					}
 				},
 				{
-					"text": "I have your firewood.",
-					"goto": "quest_done",
-					"if": {
-						"flag": "quest_firewood",
-						"has_item": [
-							"firewood",
-							3
-						]
-					}
-				},
-				{
 					"text": "About the firewood...",
 					"goto": "quest_reminder",
 					"if": {
@@ -176,17 +179,6 @@
 					}
 				},
 				{
-					"text": "I have your logs.",
-					"goto": "quest2_done",
-					"if": {
-						"flag": "quest_logs",
-						"has_item": [
-							"log",
-							4
-						]
-					}
-				},
-				{
 					"text": "About the logs...",
 					"goto": "quest2_reminder",
 					"if": {
@@ -205,6 +197,10 @@
 				{
 					"text": "Any orders for today?",
 					"goto": "wanted"
+				},
+				{
+					"text": "Any trouble with thieves?",
+					"goto": "thieves"
 				},
 				{
 					"text": "Goodbye.",
@@ -274,6 +270,17 @@
 		"quest_reminder": {
 			"text": "Three firewood, and I am grateful.",
 			"choices": [
+				{
+					"text": "I have your firewood.",
+					"goto": "quest_done",
+					"if": {
+						"flag": "quest_firewood",
+						"has_item": [
+							"firewood",
+							3
+						]
+					}
+				},
 				{
 					"text": "On my way.",
 					"goto": "bye"
@@ -407,6 +414,17 @@
 		"quest2_reminder": {
 			"text": "Four logs, and the pay is three bronze coins.",
 			"choices": [
+				{
+					"text": "I have your logs.",
+					"goto": "quest2_done",
+					"if": {
+						"flag": "quest_logs",
+						"has_item": [
+							"log",
+							4
+						]
+					}
+				},
 				{
 					"text": "On my way.",
 					"goto": "bye"
