@@ -57,7 +57,8 @@ frame each quarter second even when the average is fine.
 2. **Players found by grid.** Sending other players and the animal brains' "nearest player" look in nearby grid cells, not at
    every player. Removes the two players-x-players costs.
 3. **Spread the quarter-second work.** Vitals and goals run for a share of the players each frame instead of all at once. Same
-   total, no 100-400 ms frames.
+   total, no 100-400 ms frames. Vitals cut 1 (30 Nov 2026): the full vitals look runs about twice a second per player; breath and
+   strain (drowning, faints) still run 4 times a second. A cold faint or warning can come up to a quarter second later. Unmeasured.
 4. **World item sync by change.** A player is sent what changed near them, not a fresh look at every record near them each
    second. The biggest single cost when players crowd one town. First step (26 Nov 2026, test_sync_by_change): the records are
    filed in 20 m cells and each cell summed once a sync; a cell wholly near a player and unchanged since they last looked is skipped
