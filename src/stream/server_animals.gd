@@ -1518,7 +1518,7 @@ func tick(delta: float) -> void:
 		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
 		var seen_p: Vector3 = Vector3.INF
 		var def_s: Dictionary = species_def(a["sp"])
-		var reach_m: float = maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))
+		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
 
 		for pi in players.size():
 			var p: Vector3 = players[pi]
@@ -1764,7 +1764,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			big_game.step(a, dt)
 			return
 
-	if bandit_camps != null and a.has("camp") and bandit_camps.step(a, dt):
+	if bandit_camps != null and a.has("camp") and bandit_camps.step(a, dt, seen_d):
 		return
 
 	if bleed(a, dt):

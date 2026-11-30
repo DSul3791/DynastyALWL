@@ -410,6 +410,19 @@
 			"stage": "copper_bronze"
 		},
 		{
+			"id": "bandit_night",
+			"title": "Take a bandit from his camp at night",
+			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
+			"after": [
+				"bandit_bounty"
+			],
+			"check": {
+				"event": "bandit_night",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
 			"id": "goblin_trade",
 			"title": "Trade with the Ragtooth goblins",
 			"hint": "Ask Edda the guard: What about goblins? She tells you which way the Ragtooth camp lies and how far. Put your weapon away and walk up slowly: a blade in hand or running scares them off. Press E on Skritch, their trader, and buy or sell one thing.",

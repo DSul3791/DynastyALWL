@@ -11,6 +11,8 @@ extends SceneTree
 # - stage 5, clearing: a beaten bandit gives up, is tied with Rope or Twine, led to a guard for a bounty or slips free; the last one gone
 #   clears the camp, which dissolves and stays dormant;
 # - the server's hooks: road distance and buildings near read the world items, a player on a road, a hand path or off every path counts so.
+# - a raid at night: watchmen out on their posts, the rest asleep; a sleeper is tied with rope and nobody wakes; a watchman who senses a
+#   player wakes the camp and a woken one cannot be tied asleep; by day a blow brings the camp-mates at the striker;
 # - camps a guard names: Edda names the nearest standing camp or a candidate clear of the start area, saved; it wakes as a camp with no road
 #   when a player comes near, slides to a spot that fits, or is forgotten when none does;
 #   godot --headless --path . --script res://src/worldgen/tools/test_bandit_sites.gd
@@ -50,6 +52,7 @@ func _init() -> void:
 	_clearing_camp()
 	_tying_strike()
 	_surrender_kept()
+	_night_raid()
 	_captives_restart()
 	_claimed_horses()
 	_toll_switch()
@@ -973,6 +976,80 @@ func _surrender_kept() -> void:
 	animals.damage(int(again["id"]), float(again["hp"]) * 10.0, 9)
 	dropped.clear()
 	check(b.fallen("bandit", at) == cell and dropped == b.gear_of(1).slice(1) and (b.sites[cell]["disarmed"] as Array).is_empty(), "killed, he drops only his clothes (%s)" % str(dropped))
+
+
+# A raid at night (BANDIT-39..42): four bandits keep two on watch out on their posts and two asleep by the fire; one sleeper struck with rope
+# is tied with no fight, drops his weapon and counts for the goal, and nobody wakes; a watchman who senses a player wakes the camp, told to the
+# players near, and a woken bandit cannot be tied asleep; by day a blow at one brings his free camp-mates at the striker.
+func _night_raid() -> void:
+	clock[0] = 960000.0
+	var b: BanditsScript = _sites()
+	var animals = AnimalsScript.new()
+	animals.ground_height = func(_x, _z): return 50.0
+	animals.blocked = func(_x, _z): return false
+	animals.player_positions = func(): return []
+	animals.setup()
+	animals.traits = false
+	var hour: Array = [23.0]
+	animals.hour_now = func(): return hour[0]
+	b.animals = animals
+	animals.bandit_camps = b
+	var players: Array = []
+	animals.big_game.player_info = func(): return players
+	var cell: Vector2i = _cell_with_site(b, 190)
+	var spot: Vector2 = b.candidate(cell)
+	b.sites[cell] = {"x": spot.x, "z": spot.y, "woke": clock[0], "points": 40.0, "levels": [1, 1, 1, 1], "horses": 0}
+	var dropped: Array = []
+	var said: Array = []
+	var goals: Array = []
+	b.lay_camp = func(_camp_key, _camp_fire, _camp_lean_tos, _camp_old, _camp_tracks, _camp_tracks_at): return [600]
+	b.laid_still = func(_ids): return true
+	b.drop_gear = func(gear_key, _gear_at): dropped.append(gear_key)
+	b.tell = func(_peer, text): said.append(str(text))
+	b.goal_event = func(peer, event): goals.append([peer, event])
+	b.camp_tick(1.0, [Vector3(spot.x + 100.0, 50.0, spot.y)])
+	var bandits: Array = animals.animals.values().filter(func(a): return a["sp"] == "bandit")
+	check(bandits.size() == 4, "the camp's four bandits are there (%d)" % bandits.size())
+
+	for n in 80:
+		for a in bandits:
+			b.step(a, 0.25)
+
+	var watch: Array = bandits.filter(func(a): return a.has("night_post"))
+	var asleep: Array = bandits.filter(func(a): return int(a["state"]) == BanditsScript.LIE)
+	check(watch.size() == 2 and watch.all(func(a): return int(a["state"]) == AnimalsScript.ALERT and (a["pos"] as Vector3).distance_to(a["night_post"]) <= 0.5), "four bandits: two stand watch out on their posts at night")
+	check(watch.all(func(a): return Vector2(a["pos"].x, a["pos"].z).distance_to(spot) > float(b.cfg["camp"]["night"]["watch_m"]) - 0.6), "the posts are watch_m out from the fire")
+	check(asleep.size() == 2, "the other two sleep by the fire (%d)" % asleep.size())
+	check(not b.bind(int(watch[0]["id"]), 7), "a watchman cannot be tied: he is awake")
+
+	# A sleeper tied with rope: no fight, his weapon down, the goal counted, the other sleeper sleeps on.
+	var first: Dictionary = asleep[0]
+	var second: Dictionary = asleep[1]
+	check(b.bind(int(first["id"]), 7) and first.has("gave_up") and int(first["bound_by"]) == 7, "a sleeper struck with rope is tied")
+	check(dropped == [b.gear_of(1)[0]] and goals == [[7, "bandit_night"]], "his weapon lies where he slept and the goal counts (%s, %s)" % [str(dropped), str(goals)])
+	b.step(second, 0.25)
+	check(int(second["state"]) == BanditsScript.LIE and said.is_empty(), "nobody else wakes")
+
+	# A player the watch senses: the camp wakes, the players near are told, and a woken one cannot be tied asleep.
+	players.append({"peer": 7, "pos": watch[0]["pos"] + Vector3(15.0, 0.0, 0.0)})
+	b.step(watch[0], 0.25, 15.0)
+	b.step(second, 0.25)
+	check(int(second["state"]) == BanditsScript.SIT and said.any(func(t): return str(t).contains("camp is awake")), "a watchman who senses a player wakes the camp (%s)" % str(said))
+	check(not b.bind(int(second["id"]), 7), "a woken bandit cannot be tied asleep")
+	b.step(second, 0.25, 30.0)
+	check(int(second["state"]) == BanditsScript.SIT, "and he stays up")
+	clock[0] += float(b.cfg["camp"]["night"]["roused_game_hours"]) * 3600.0 + 10.0
+	b.step(second, 0.25)
+	check(int(second["state"]) == BanditsScript.LIE, "after roused_game_hours he sleeps again")
+	b.step(second, 0.25, 3.0)
+	check(int(second["state"]) == BanditsScript.SIT, "a player sensed within sleeper_wake_m wakes him")
+
+	# By day a blow at one brings his free camp-mates at the striker; the tied one stays out of it.
+	hour[0] = 12.0
+	players[0]["pos"] = second["pos"] + Vector3(3.0, 0.0, 0.0)
+	animals.damage(int(second["id"]), 1.0, 7)
+	check(watch.all(func(a): return animals.big_game.handles(a)), "by day a blow brings his camp-mates at the striker")
+	check(not animals.big_game.handles(first), "the tied one does not join")
 
 
 # A restart keeps the bandits who gave up (the coordinator, 23 Nov 2026: every restart lost them): one tied and led off, one sitting where he
