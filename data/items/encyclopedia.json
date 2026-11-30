@@ -6685,7 +6685,7 @@
 		"eel": {
 			"name": "Eel",
 			"kind": "food",
-			"description": "A long slippery river fish that bites only at night, in summer and autumn. Must be cooked: raw eel blood is toxic.",
+			"description": "A long slippery river fish that bites only at night. Raw eel blood is toxic, so cook it.",
 			"how_to_get": [
 				"Found in the world"
 			],
