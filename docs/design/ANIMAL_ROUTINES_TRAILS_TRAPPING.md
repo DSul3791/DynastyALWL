@@ -136,6 +136,13 @@ trails switch. Players' own paths keep only their puddles (their map is 4 m texe
 taking deer only on trails; a pit trap for boar and deer by trail crossings. Each a station or hammer/knife plus blueprint recipe
 with only that stage's tools and materials (no kits).
 
+**Pit trap (built 30 Nov 2026, Dave: bigger traps "to catch and kill, deer, moose, bears")**: a hole dug about 2 m deep with any shovel,
+and a Pit cover (10 sticks, 12 leaves, by hand) laid on its rim (refused over a shallow hole). Deer, elk, moose, boar and both bears that
+step onto it get one roll (better on their own trail, with food in the pit); a catch breaks the cover and the animal is held alive on the
+floor of the hole (server_animals.gd hold), killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
+there. Meat or other food in a pit draws a bear within 150 m. Starter goal "Catch big game in a pit trap". Numbers: traps.json
+kinds.pit_trap_set (PIT-1, provisional). Next: the tree net trap.
+
 **Stage 4 (live trapping and taming)**: a box trap (wood, nails) and a pen; a live catch stays alive in the trap, is fed and calmed,
 and can become a penned animal (rabbits, then goats, pigs); builds on the companion system (the stray dog befriended with food).
 

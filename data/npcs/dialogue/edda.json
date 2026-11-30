@@ -77,6 +77,10 @@
 					"goto": "bandits"
 				},
 				{
+					"text": "What about goblins?",
+					"goto": "goblins"
+				},
+				{
 					"text": "Can I keep watch tonight?",
 					"goto": "watch"
 				},
@@ -151,6 +155,24 @@
 			"effects": [
 				{
 					"bandit_camp": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"goblins": {
+			"text": "The Ragtooth trade if you come slow, blade away. Wild ones creep out at night. Leave them food in the dark and they warm to you.",
+			"effects": [
+				{
+					"goblin_camp": true
 				}
 			],
 			"choices": [

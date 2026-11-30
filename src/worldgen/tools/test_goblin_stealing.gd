@@ -14,9 +14,10 @@ const PATH := [Vector3(0.0, GROUND, 0.0), Vector3(20.0, 95.0, 0.0), Vector3(60.0
 var failures: int = 0
 var hour: float = 23.0
 var infos: Array = []
-var loose: Dictionary = {}     # world id -> {"pos", "count", "number"}
+var loose: Dictionary = {}     # world id -> {"pos", "count", "number", "by"?}
 var piles: Array = []          # [number, count, position, lifetime]
 var dropped: Array = []        # [number, count, position] from drop_loot
+var gifted: Array = []         # character keys the goblins.gifted hook was told (the goal "Leave a gift for wild goblins")
 var fires: Array = []          # [position, radius]
 var den_path: PackedVector3Array = PackedVector3Array(PATH)
 
@@ -56,7 +57,7 @@ func make():
 
 		for id in loose:
 			if int(loose[id]["count"]) > 0 and Vector2(loose[id]["pos"].x - centre.x, loose[id]["pos"].z - centre.z).length() <= r:
-				out.append([id, loose[id]["pos"]])
+				out.append([id, loose[id]["pos"], str(loose[id].get("by", ""))])
 
 		return out
 	a.goblins.take_one = func(id):
@@ -65,6 +66,7 @@ func make():
 
 		loose[id]["count"] = int(loose[id]["count"]) - 1
 		return [int(loose[id]["number"]), 1]
+	a.goblins.gifted = func(key): gifted.append(key)
 	a.goblins.hoard_drop = func(number, count, pos, life_s):
 		piles.append([number, count, pos, life_s])
 		return true
@@ -122,7 +124,7 @@ func _init() -> void:
 	check(a.goblins._may_take(Vector3(30.0, GROUND, 40.0), def), "a thing out in the dark may be taken")
 
 	# 2. It picks the unlit stack, creeps there, takes one stick and leaves the rest.
-	loose = {1: {"pos": Vector3(30.0, GROUND, 40.0), "count": 5, "number": 2}, 2: {"pos": Vector3(62.0, GROUND, 0.0), "count": 3, "number": 1}}
+	loose = {1: {"pos": Vector3(30.0, GROUND, 40.0), "count": 5, "number": 2, "by": "dave"}, 2: {"pos": Vector3(62.0, GROUND, 0.0), "count": 3, "number": 1}}
 	g["state"] = a.GRAZE
 	g["timer"] = 0.01
 	steps(a, g, 0.25)
@@ -130,6 +132,7 @@ func _init() -> void:
 	steps(a, g, 60.0)
 	check(int(loose[1]["count"]) == 4 and int(loose[2]["count"]) == 3, "one piece taken, the rest left, nothing from the lit pile (%d, %d)" % [int(loose[1]["count"]), int(loose[2]["count"])])
 	check(g.has("loot") or not piles.is_empty(), "it carries the stick")
+	check(gifted == ["dave"], "a thing a player dropped, once taken, counts for their goal Leave a gift for wild goblins (%s)" % str(gifted))
 
 	# 3. Home with it: into the cave and onto the den pile, at the den floor, kept a long time.
 	for _n in 400:

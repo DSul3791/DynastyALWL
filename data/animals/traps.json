@@ -76,6 +76,35 @@
 			"test_species": "pheasant",
 			"say_near": "A bird trap needs open ground, well away from buildings.",
 			"say_broke": "A bird trap broke on its catch."
+		},
+		"pit_trap_set": {
+			"note": "The Pit trap (Dave 30 Nov 2026: bigger traps \"to catch and kill, deer, moose, bears ... animals we couldn't normally fight with a spear or a bow\"; plan agreed by the coordinator the same day). A hole dug with any shovel (the usual digging), depth_min_m or more below the ground round its rim (rim_m out), and a Pit cover laid over it (struct kind pit_trap_set, set on the rim). An animal of species_weight that steps onto the cover (lure_m: the cover's half width) gets one roll: base_chance x the trail factor (a deer, elk or moose on its own trail walks on without looking) x bait (any food within bait_m of the cover) x night. A catch (hold): the cover breaks and falls in (gone; craft a new one) and the animal drops to the floor of the hole and is held there alive (server_animals.hold), pacing within hold_m of the middle. It strikes only at someone within level_m of its height, so it is killed from the rim with a spear or bow and is dangerous to anyone who climbs down to it; killed, it falls over in the pit like any kill. Held past held_max_s game seconds (a game day) it dies there. Too light to break the cover: rabbits, foxes and birds walk over it. bait_draw: the bears keep to no trails, so a bear within smell_m of a baited pit goes to the bait when it next picks where to wander (meat, fish or honey; any food counts as bait for now). All numbers provisional (PIT-1).",
+			"item": "pit_cover",
+			"hold": "pit",
+			"species_weight": {"deer": 1.0, "elk": 1.0, "moose": 1.0, "boar": 1.0, "black_bear": 1.0, "bear": 1.0},
+			"needs_trail": false,
+			"base_chance": 0.8,
+			"lure_m": 0.8,
+			"trail_factor": [[0.0, 0.5], [0.3, 1.0]],
+			"bait_m": 1.2,
+			"bait_mult": 1.5,
+			"night_mult": 1.2,
+			"storm_mult": 1.0,
+			"away_per_hour": 0.0,
+			"choke_mult": 1.0,
+			"depth_min_m": 1.5,
+			"depth_max_m": 2.0,
+			"depth_note": "Animals jump down at most animals.json ground_step.drop_m (2 m) where the ground is dug, so a deeper hole is one they walk round and never step onto the cover (gate review of #2069): the hole is 1.5 to 2 m.",
+			"rim_m": 1.2,
+			"hold_m": 0.3,
+			"level_m": 1.0,
+			"held_max_s": 86400.0,
+			"bait_draw": {"species": ["bear", "black_bear"], "smell_m": 150.0},
+			"test_species": "deer",
+			"say_near": "A pit trap needs open ground, well away from buildings.",
+			"say_shallow": "Dig the hole first: a pit trap needs a hole about 2 m deep under the cover, dug with a shovel.",
+			"say_deep": "That hole is too deep: animals walk round a drop of more than 2 m. Fill it back to about 2 m.",
+			"say_broke": ""
 		}
 	}
 }

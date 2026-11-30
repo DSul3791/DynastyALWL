@@ -4985,6 +4985,12 @@
    "size": 0.7,
    "placeholder": true
   },
+  "pit_cover": {
+   "shape": "kit",
+   "color": "#6f6a3a",
+   "size": 0.8,
+   "placeholder": true
+  },
   "iron_anvil_kit": {
    "shape": "kit",
    "color": "#6c6f75",
