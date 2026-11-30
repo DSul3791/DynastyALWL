@@ -236,6 +236,10 @@
 			],
 			"choices": [
 				{
+					"text": "Seen a stray dog about?",
+					"goto": "dog"
+				},
+				{
 					"text": "Anything else?",
 					"goto": "again"
 				},
@@ -320,6 +324,19 @@
 			"choices": [
 				{
 					"text": "Thank you.",
+					"goto": "bye"
+				}
+			]
+		},
+		"dog": {
+			"text": "A stray keeps near town by day. Crouch, drop it meat or fish, step back. Three days fed and it follows you.",
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "again"
+				},
+				{
+					"text": "Goodbye.",
 					"goto": "bye"
 				}
 			]

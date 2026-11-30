@@ -303,7 +303,7 @@
 		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
-			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
 			"after": [
 				"hunt"
 			],
@@ -313,6 +313,20 @@
 			},
 			"stage": "start",
 			"done": "You caught {what} in your pit trap"
+		},
+		{
+			"id": "net_trap",
+			"title": "Catch an animal in a net trap",
+			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "net_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your net trap"
 		},
 		{
 			"id": "sell",
@@ -443,6 +457,34 @@
 			],
 			"check": {
 				"event": "goblin_gift",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "dog_fed",
+			"title": "Feed the stray dog",
+			"hint": "A stray dog hangs about the town by day, 60 to 150 m out from Hob and Edda; ask Hob: Any news? then Seen a stray dog about? Crouch (C) and keep still and it comes closer. Drop raw or cooked meat or a fish within 15 m of it (open your pack with I, pick it, Drop one) and step at least 6 m back. It eats once a game day.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "stray_fed",
+				"what": "dog",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "dog_follows",
+			"title": "Make the stray dog your companion",
+			"hint": "Feed the stray dog on three different game days. Then it follows you, barks when bears, wolves or goblins come within 40 m once it knows you well, and stays yours while you keep it fed.",
+			"after": [
+				"dog_fed"
+			],
+			"check": {
+				"event": "companion_tamed",
+				"what": "dog",
 				"count": 1
 			},
 			"stage": "start"
