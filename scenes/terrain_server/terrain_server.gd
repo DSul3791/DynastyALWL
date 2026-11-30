@@ -815,6 +815,7 @@ func _ready() -> void:
 
 		return heads
 	animals.player_positions = npcs.player_positions
+	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
 	animals.wind = func(): return weather
 	items.rain_hours_at = _rain_hours_at   # the drink rule's hours since rain, where the player drinks
