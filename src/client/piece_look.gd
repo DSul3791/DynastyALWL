@@ -2209,8 +2209,8 @@ static func _masonry_gap(material: String, low: float, high: float, opening: Str
 	var arched: bool = _is_arched(opening)
 	var top: float = ARCH_SPRING if arched else high     # where the jamb ends and the lintel or arch begins
 
-	for s in [-1.0, 1.0]:
-		_box(root, Vector3(half, 2.3, 0.25), Vector3(s * gap * 0.75, 1.15, 0.0), body)
+	for s in [-1.0, 1.0]:      # 3 mm short of the piece's end: the corner blocks' end faces sat on the wall's and flickered in stripes
+		_box(root, Vector3(half - 0.003, 2.3, 0.25), Vector3(s * (gap * 0.75 - 0.0015), 1.15, 0.0), body)
 
 	_box(root, Vector3(gap, 2.3 - (ARCH_CROWN if arched else high), 0.25), Vector3(0.0, ((ARCH_CROWN if arched else high) + 2.3) * 0.5, 0.0), body)
 
@@ -2228,8 +2228,8 @@ static func _masonry_gap(material: String, low: float, high: float, opening: Str
 		for k in rows:   # dressed jamb blocks, alternately long and short into the wall
 			var y: float = low + 0.18 + 0.36 * float(k)
 			if y < top:
-				for s in [-1.0, 1.0]:
-					_box(root, Vector3(0.22 if k % 2 == 0 else 0.14, minf(0.34, top - y + 0.17), 0.28), Vector3(s * (half + (0.11 if k % 2 == 0 else 0.07)), y, 0.0), _mortar)
+				for s in [-1.0, 1.0]:      # 3 mm into the gap: a face shared with the wall's flickered in stripes (z-fighting)
+					_box(root, Vector3(0.22 if k % 2 == 0 else 0.14, minf(0.34, top - y + 0.17), 0.28), Vector3(s * (half - 0.003 + (0.11 if k % 2 == 0 else 0.07)), y, 0.0), _mortar)
 
 	if arched:
 		_arch_steps(root, gap, ARCH_FILL, 0.24, body)
@@ -3341,6 +3341,34 @@ static func hand_pump(kind: String = "wood") -> Node3D:
 	return root
 
 
+# The Handcart (Mission 001 phase 10, master s3.11), 1.2 x 2.0, pulled from +Z (server_carts: the puller stands hitch_m ahead on local +Z): a plank
+# box bed on an axle with two board wheels, two shafts reaching forward to a hand bar, and two short legs under the front so it stands level.
+# About 264 triangles, under the look table's 300 cap: 12-sided wheels, everything else boxes.
+static func handcart() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(0.9, 0.06, 1.3), Vector3(0.0, 0.45, -0.1), _planks)                # the bed's floor (crates ride at 0.55)
+
+	for x in [-0.43, 0.43]:
+		_box(root, Vector3(0.04, 0.26, 1.3), Vector3(x, 0.58, -0.1), _planks)              # the side boards
+
+	for z in [-0.73, 0.53]:
+		_box(root, Vector3(0.9, 0.26, 0.04), Vector3(0.0, 0.58, z), _planks)               # the end boards
+
+	_box(root, Vector3(1.12, 0.06, 0.06), Vector3(0.0, 0.4, -0.2), _iron_mat())            # the axle
+
+	for x in [-0.52, 0.52]:
+		_cyl(root, 0.4, 0.07, Vector3(x, 0.4, -0.2), _frame, 12).rotation = Vector3(0.0, 0.0, PI * 0.5)   # a board wheel
+
+	for x in [-0.36, 0.36]:
+		_box(root, Vector3(0.06, 0.06, 1.75), Vector3(x, 0.4, 0.1), _frame)                 # the shafts, under the bed and out in front
+		_box(root, Vector3(0.06, 0.4, 0.06), Vector3(x, 0.2, 0.5), _frame)                  # a leg under the front
+
+	_box(root, Vector3(0.78, 0.05, 0.05), Vector3(0.0, 0.4, 0.96), _frame)                 # the hand bar
+	_solid(root, Vector3(1.16, 0.8, 1.3), Vector3(0.0, 0.4, -0.1))
+	return root
+
+
 # A trough. "log": a hollowed log 1.6 x 0.5 x 0.5 on two chocks. "wood": a plank trough 2.0 x 0.6 x 0.5 on splayed legs. "stone": a carved stone trough
 # 2.0 x 0.7 x 0.6. The hollow is dark and empty; its water is the water code's.
 static func trough(kind: String = "wood") -> Node3D:
@@ -4129,23 +4157,28 @@ static func preserving_jar() -> Node3D:
 	return root
 
 
-# The Root cellar (#955), 2.0 x 2.0: a low turfed mound with a ring of kerb stones round its foot, and on its front slope a stone-lined
-# opening under a plank hatch, two battens and an iron pull across it.
+# The Root cellar (#955), 2.0 x 2.0: a low turfed mound with a ring of kerb stones round its foot, and high on its front slope a stone-lined
+# opening under a plank hatch, two battens and an iron pull across it. The stone collar is deep, its foot sunk into the mound, so no edge hangs
+# over the slope (laptop picture check, 30 Nov 2026); its top stands at least 3 cm over the mound's facets, at most about 14 cm on the downhill side.
 static func root_cellar() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
-	var tilt: Vector3 = Vector3(0.35, 0.0, 0.0)                                         # the front slope of the mound
+	var tilt: float = 0.2                                                               # the hatch leans with the slope just in front of the top
+	var up: Vector3 = Vector3(0.0, cos(tilt), sin(tilt))                                # out of the hatch
+	var down: Vector3 = Vector3(0.0, -sin(tilt), cos(tilt))                             # down the slope
+	var top: Vector3 = Vector3(0.0, 0.467, 0.3)                                         # the middle of the collar's top face
+	var turn: Vector3 = Vector3(tilt, 0.0, 0.0)
 	_dome(root, 0.95, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0), _tone_mat(Color(0.4, 0.44, 0.26)), 12, 4)   # the turfed mound
 
 	for i in 6:
 		var a: float = TAU * (float(i) + 0.5) / 6.0
 		_box_rot(root, Vector3(0.34, 0.2, 0.22), Vector3(cos(a) * 0.84, 0.1, sin(a) * 0.84), Vector3(0.0, -a + PI * 0.5, 0.0), _stone)   # a kerb stone
 
-	_box_rot(root, Vector3(0.76, 0.08, 0.7), Vector3(0.0, 0.38, 0.52), tilt, _stone)         # the stone lining round the opening
-	_box_rot(root, Vector3(0.6, 0.05, 0.55), Vector3(0.0, 0.441, 0.542), tilt, _planks)     # the plank hatch
-	_box_rot(root, Vector3(0.07, 0.03, 0.5), Vector3(-0.18, 0.479, 0.556), tilt, _frame)    # its battens
-	_box_rot(root, Vector3(0.07, 0.03, 0.5), Vector3(0.18, 0.479, 0.556), tilt, _frame)
-	_box_rot(root, Vector3(0.14, 0.04, 0.04), Vector3(0.0, 0.47, 0.72), tilt, _iron_mat())  # the iron pull
+	_box_rot(root, Vector3(0.76, 0.22, 0.7), top - up * 0.11, turn, _stone)              # the stone collar round the opening
+	_box_rot(root, Vector3(0.6, 0.05, 0.55), top + up * 0.025, turn, _planks)           # the plank hatch
+	_box_rot(root, Vector3(0.07, 0.03, 0.5), top + up * 0.065 + Vector3(-0.18, 0.0, 0.0), turn, _frame)   # its battens
+	_box_rot(root, Vector3(0.07, 0.03, 0.5), top + up * 0.065 + Vector3(0.18, 0.0, 0.0), turn, _frame)
+	_box_rot(root, Vector3(0.14, 0.04, 0.04), top + up * 0.07 + down * 0.16, turn, _iron_mat())   # the iron pull, on the hatch's downhill end
 	_solid(root, Vector3(1.8, 0.46, 1.8), Vector3(0.0, 0.23, 0.0))
 	return root
 
@@ -4814,10 +4847,13 @@ static func _hinge(leaf: Node3D, d: Dictionary, y: float, length: float, high: f
 
 
 # A pull handle at the free edge: a bar on a back plate, on the front face (`face` 1) or the back (-1) at z.
+# The back plate reaches back to the boards' face (t/2), so it never stands off the leaf: seen edge-on, an open leaf's handles hung in the doorway.
 static func _handle(leaf: Node3D, d: Dictionary, z: float, face: float, mat: StandardMaterial3D) -> void:
 	var u: float = d["lw"] - 0.11
-	_lbox(leaf, d, u - 0.035, u + 0.035, 0.84, 1.16, z, 0.016, mat)
-	_lbox(leaf, d, u - 0.015, u + 0.015, 0.88, 1.12, z + 0.025 * face, 0.03, mat)
+	var back: float = float(d["t"]) * 0.5 * face
+	var front: float = z + 0.008 * face
+	_lbox(leaf, d, u - 0.035, u + 0.035, 0.84, 1.16, (back + front) * 0.5, absf(front - back), mat)
+	_lbox(leaf, d, u - 0.015, u + 0.015, 0.88, 1.12, z + 0.023 * face, 0.03, mat)
 
 
 # The height of the top hinge: 1.7 m, lower where an arch comes down to the hinge edge.

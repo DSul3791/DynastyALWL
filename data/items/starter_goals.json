@@ -316,7 +316,7 @@
 		{
 			"id": "order",
 			"title": "Fill Hob's order",
-			"hint": "Talk to Hob with E and ask: Any order for today? Bring him what he asks for and he pays for it. He gives one order a day.",
+			"hint": "Talk to Hob with E and ask: Any orders for today? He has three a day: something to gather, something to hunt or fish, and something to make. Bring him any one and ask again; he pays for each.",
 			"after": [
 				"sell"
 			],
@@ -325,6 +325,61 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "order_hunt",
+			"title": "Fill Hob's hunting order",
+			"hint": "One of Hob's three orders each day is meat, hide, bone, sinew or fish. Ask him: Any orders for today? He says what he wants and how to get it. Hunt or fish for it, work the carcass with your knife, then ask him again.",
+			"after": [
+				"order",
+				"hunt"
+			],
+			"check": {
+				"event": "wanted_order",
+				"what": "hunt",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "order_make",
+			"title": "Fill Hob's making order",
+			"hint": "One of Hob's three orders each day is something made: clay pots, bricks, rope, radishes or copper ingots. Ask him: Any orders for today? He says how to make it. Bring it and ask again.",
+			"after": [
+				"order"
+			],
+			"check": {
+				"event": "wanted_order",
+				"what": "make",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bounty",
+			"title": "Claim a bounty from Edda",
+			"hint": "Talk to Edda the guard with E and ask: Any bounties? She wants two things a day from big or dangerous animals: claws, fur, boar tusks, antlers, or hide and meat. Kill the animal, work the carcass with your knife, then ask her again. Bounties pay well.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "bounty",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bandit_bounty",
+			"title": "Bring a bandit to Edda",
+			"hint": "Ask Edda the guard: What about bandits? She tells you which way their camp lies and how far. Fight one until he gives up and drops his weapon. Hold Rope or Twine and strike him to tie him; he follows you. Lead him within a few steps of Edda and she pays for him. Go armed, and not alone.",
+			"after": [
+				"bounty"
+			],
+			"check": {
+				"event": "bandit_bounty",
+				"count": 1
+			},
+			"stage": "copper_bronze"
 		}
 	]
 }

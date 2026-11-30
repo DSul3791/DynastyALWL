@@ -203,7 +203,7 @@
 					}
 				},
 				{
-					"text": "Any order for today?",
+					"text": "Any orders for today?",
 					"goto": "wanted"
 				},
 				{

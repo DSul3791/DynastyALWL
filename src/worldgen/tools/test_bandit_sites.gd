@@ -11,6 +11,8 @@ extends SceneTree
 # - stage 5, clearing: a beaten bandit gives up, is tied with Rope or Twine, led to a guard for a bounty or slips free; the last one gone
 #   clears the camp, which dissolves and stays dormant;
 # - the server's hooks: road distance and buildings near read the world items, a player on a road, a hand path or off every path counts so.
+# - camps a guard names: Edda names the nearest standing camp or a candidate clear of the start area, saved; it wakes as a camp with no road
+#   when a player comes near, slides to a spot that fits, or is forgotten when none does;
 #   godot --headless --path . --script res://src/worldgen/tools/test_bandit_sites.gd
 
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
@@ -52,6 +54,7 @@ func _init() -> void:
 	_claimed_horses()
 	_toll_switch()
 	_robbery()
+	_guard_names()
 	print("bandit sites: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -1570,3 +1573,87 @@ func _robbery() -> void:
 	var stuck: int = animals.animals.values().filter(func(w): return w.has("toll_peer")).size()
 	walk.call(150)
 	check(stuck > 0 and asked.size() == before_wall and animals.animals.values().all(func(w): return not w.has("toll_peer")), "bandits that cannot reach him go back without asking")
+
+
+# Camps a guard names (the coordinator 30 Nov 2026: a camp a player can find without road traffic).
+func _guard_names() -> void:
+	var dir: String = "user://test_bandit_named"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	clock[0] = 300000.0
+	var b: BanditsScript = _sites(dir)
+	b.town = Vector2.ZERO
+	b.road_distance = func(_at, _r): return INF   # no road anywhere: a road-woken camp never comes
+	var post: Vector2 = Vector2(30.0, -20.0)
+	var spot: Vector2 = b.point_out(post)
+	var far: float = float(b.cfg["seek"]["far_m"])
+	check(spot.x != INF and spot.distance_to(Vector2.ZERO) >= float(b.cfg["start_clear_m"]) and spot.distance_to(post) <= far, "the guard names a candidate outside the start area within reach (%s)" % str(spot))
+	check(b.sought.size() == 1 and b.candidate(b.sought.keys()[0]) == spot, "the named candidate is remembered")
+	check(b.point_out(post) == spot and b.sought.size() == 1, "asked again, the same camp")
+	var nearer: bool = true
+
+	for cx in range(-7, 8):
+		for cz in range(-7, 8):
+			var other: Vector2 = b.candidate(Vector2i(cx, cz))
+
+			if other.x != INF and other.distance_to(Vector2.ZERO) >= float(b.cfg["start_clear_m"]) and other.distance_to(post) < spot.distance_to(post) - 0.01:
+				nearer = false
+
+	check(nearer, "it is the nearest candidate outside the start area")
+	var cell: Vector2i = b.sought.keys()[0]
+	check(b.refusal(cell, spot, clock[0]) == "quiet road" and b.refusal(cell, spot, clock[0], true) == "", "a named site needs no busy road or road within reach")
+	var near_cell: Vector2i = Vector2i(2147483647, 0)
+
+	for cx in range(cell.x - 2, cell.x + 3):
+		for cz in range(cell.y - 2, cell.y + 3):
+			var other: Vector2 = b.candidate(Vector2i(cx, cz))
+
+			if Vector2i(cx, cz) != cell and other.x != INF and other.distance_to(spot) < float(b.cfg["spacing_m"]):
+				near_cell = Vector2i(cx, cz)
+
+	check(near_cell.x == 2147483647 or b.refusal(near_cell, b.candidate(near_cell), clock[0]) in ["another camp near", "start area"], "no road-woken site wakes within the spacing of a named one")
+	var again: BanditsScript = _sites(dir)
+	check(again.sought.has(cell) and again.sites.is_empty(), "the named site is saved and read back, still asleep")
+	var line: String = b.where_line(Vector3(post.x, 0.0, post.y))
+	check(line.begins_with("A bandit camp lies about ") and line.contains(" km "), "the guard says which way and how far (%s)" % line)
+
+	b.camp_tick(1.0, [Vector3(spot.x + 1000.0, 0.0, spot.y)])
+	check(b.sites.is_empty() and b.sought.has(cell), "nobody near: the named site sleeps on")
+	b.camp_tick(1.0, [Vector3(spot.x + 300.0, 0.0, spot.y)])
+	check(b.sites.has(cell) and int(b.sites[cell]["stage"]) == b.CAMP and b.sought.is_empty(), "a player within wake_m: it wakes as a camp at once")
+	check(Vector2(float(b.sites[cell]["x"]), float(b.sites[cell]["z"])) == spot and not (b.sites[cell]["levels"] as Array).is_empty(), "at its own spot, with its bandits")
+	check(b.point_out(post) == spot and b.sought.is_empty(), "the standing camp is the one named after")
+
+	var standing: BanditsScript = _sites()
+	standing.town = Vector2.ZERO
+	standing.sites[Vector2i(0, -3)] = {"x": 0.0, "z": -2600.0, "woke": 0.0, "points": 0.0, "levels": [1], "horses": 2, "stage": standing.CAMP, "staged": 0.0}
+	check(standing.where_line(Vector3.ZERO) == "A bandit camp lies about 2.5 km north of here. Look for their fire and their horses.", "a camp 2.6 km to -z is about 2.5 km north (%s)" % standing.where_line(Vector3.ZERO))
+	standing.sites[Vector2i(0, -3)]["stage"] = standing.SIGNS
+	check(standing.point_out(Vector2.ZERO) != Vector2(0.0, -2600.0) and standing.sought.size() == 1, "only a standing camp is named; a cold pit is not")
+
+	var wet: BanditsScript = _sites()
+	wet.town = Vector2.ZERO
+	var wet_spot: Vector2 = wet.point_out(post)
+	wet.in_water = func(x, z): return Vector2(x, z).distance_to(wet_spot) < 50.0
+	var wet_cell: Vector2i = wet.sought.keys()[0]
+
+	for _n in 6:
+		wet.camp_tick(1.0, [Vector3(wet_spot.x, 0.0, wet_spot.y)])
+
+	check(wet.sites.has(wet_cell) and Vector2(float(wet.sites[wet_cell]["x"]), float(wet.sites[wet_cell]["z"])).distance_to(wet_spot) >= 50.0
+		and Vector2(float(wet.sites[wet_cell]["x"]), float(wet.sites[wet_cell]["z"])).distance_to(wet_spot) <= 160.01, "a named spot in water slides to dry ground near it")
+
+	var drowned: BanditsScript = _sites()
+	drowned.town = Vector2.ZERO
+	var drowned_spot: Vector2 = drowned.point_out(post)
+	drowned.in_water = func(_x, _z): return true
+
+	for _n in 6:
+		drowned.camp_tick(1.0, [Vector3(drowned_spot.x, 0.0, drowned_spot.y)])
+
+	check(drowned.sites.is_empty() and drowned.sought.is_empty(), "with no spot that fits the named site is forgotten")
+	var renamed: Vector2 = drowned.point_out(post)
+	check(renamed.x != INF and renamed != drowned_spot, "and the guard names another one")

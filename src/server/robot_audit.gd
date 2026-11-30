@@ -53,7 +53,8 @@ var _animal_t: float = 0.0
 var _last: Dictionary = {}       # animal id -> [pos, unix ms]
 var _trail: Dictionary = {}      # animal id -> its last few looks "ms:x,z:state" (printed with a jump, and the looks after it)
 var _after: Dictionary = {}      # animal id -> looks still to print after a jump
-var _frame_max: float = 0.0      # the longest server frame since the last animal look
+var _frame_max: float = 0.0      # the longest server frame since the last animal look, by the wall clock (a stall's delta is clipped)
+var _frame_ms: int = -1          # the wall clock at the last frame
 var _top_mps: Dictionary = {}    # species number -> fastest _mps in animals.json
 var _names: Dictionary = {}      # species number -> name
 var _snares_seen: Dictionary = {}  # world item id -> true: each snare set is printed once with how much trail it sits on
@@ -134,7 +135,9 @@ func _process(delta: float) -> void:
 				print("AUDIT where %d %d %d %.2f %.2f %d" % [int(id), _where_sp, ms, (w["pos"] as Vector3).x, (w["pos"] as Vector3).z, int(w.get("state", 0))])
 
 	_animal_t += delta
-	_frame_max = maxf(_frame_max, delta)
+	var frame_ms: int = Time.get_ticks_msec()
+	_frame_max = maxf(_frame_max, maxf(delta, float(frame_ms - _frame_ms) / 1000.0 if _frame_ms >= 0 else 0.0))
+	_frame_ms = frame_ms
 
 	if animals == null or _animal_t < ANIMAL_EVERY_S:
 		return
