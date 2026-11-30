@@ -68,7 +68,7 @@ func validate(table) -> void:
 			check(nodes.has(str(root_row.get("node", ""))), "%s root node exists" % id)
 			queue.append(str(root_row.get("node", "")))
 
-			for key in root.get("if", {}):
+			for key in root_row.get("if", {}):
 				check(COND_KEYS.has(key), "%s root condition %s is known" % [id, key])
 
 		while not queue.is_empty():
