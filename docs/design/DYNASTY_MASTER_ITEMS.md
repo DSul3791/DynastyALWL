@@ -1539,7 +1539,7 @@ Already retired (1; numbers never reused): 67 `hide_leggings` Hide - Leggings.
 | 420 | `herring` | Herring |  |  | KEEP | A small oily silver sea fish that swims in shoals. |
 | 421 | `mackerel` | Mackerel |  |  | KEEP | A striped oily sea fish of summer. Spoils fast, so cook it soon. |
 | 422 | `smelt` | Smelt |  |  | KEEP | A tiny silver fish from shallow coastal water. Fry it whole. |
-| 423 | `eel` | Eel |  |  | KEEP | A long slippery river fish that bites only at night, in summer and autumn. Must be cooked: raw eel blood is toxic. |
+| 423 | `eel` | Eel |  |  | KEEP | A long slippery river fish that bites only at night. Raw eel blood is toxic, so cook it. |
 | 424 | `cod` | Cod |  |  | KEEP | A big white sea fish. Lean and flaky when cooked. |
 | 431 | `apple_early` | Early summer apple |  |  | KEEP | A small tart apple of July. Eat it soon: it keeps only 3 game days. |
 | 432 | `apple_summer` | Summer apple |  |  | KEEP | A sweet juicy apple of August. Keeps about 7 game days. |
