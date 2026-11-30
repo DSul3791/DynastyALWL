@@ -765,7 +765,7 @@ func allow_place(peer: int, spot: Vector3, kind: String = "") -> bool:
 
 
 # A pit cover goes only over a hole dug deep enough (traps.json depth_min_m): the ground under the middle at least that far below the
-# ground round its rim (rim_m out, eight points). It is said why when not. Kinds with no depth_min_m always pass.
+# ground round its rim (rim_m out, eight points), and no deeper than depth_max_m. It is said why when not. Kinds with no depth_min_m always pass.
 func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 	var c: Dictionary = of(kind)
 
@@ -776,6 +776,10 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 
 	if is_nan(rim) or rim - _ground(spot.x, spot.z) < float(c["depth_min_m"]):
 		host._say(peer, str(c.get("say_shallow", "")))
+		return false
+
+	if rim - _ground(spot.x, spot.z) > float(c.get("depth_max_m", INF)):
+		host._say(peer, str(c.get("say_deep", "")))   # animals will not jump down into it, so none would ever step onto the cover
 		return false
 
 	return true

@@ -21,6 +21,7 @@ var clock: float = 12.0 * 3600.0
 var player: Vector3 = Vector3(52.0, 10.0, 50.0)
 var hurt: Array = []
 var dead: Array = []
+var depth: float = 2.0
 
 
 func check(ok: bool, what: String) -> void:
@@ -33,7 +34,7 @@ func check(ok: bool, what: String) -> void:
 
 # The ground: flat at 10 m, with a hole 2 m deep and 0.9 m across the middle at PIT while `hole` is on.
 func ground(x: float, z: float) -> float:
-	return 8.0 if hole and Vector2(x - PIT.x, z - PIT.z).length() <= 0.9 else 10.0
+	return 10.0 - depth if hole and Vector2(x - PIT.x, z - PIT.z).length() <= 0.9 else 10.0
 
 
 func _init() -> void:
@@ -73,6 +74,10 @@ func _init() -> void:
 	var before: int = items._items.size()
 	items._place_structure(1, inv, -1, far, 0, def)
 	check(items._items.size() == before and said.has(str(traps.of("pit_trap_set")["say_shallow"])), "a cover on flat ground is refused: dig the hole first")
+	depth = 2.6
+	items._place_structure(1, inv, -1, Vector3(PIT.x, 7.4, PIT.z), 0, def)
+	check(_cover_at(items, PIT) == 0 and said.has(str(traps.of("pit_trap_set")["say_deep"])), "a hole deeper than an animal will jump down is refused")
+	depth = 2.0
 	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, def)
 	var cover: int = _cover_at(items, PIT)
 	check(cover != 0, "a cover over a hole 2 m deep is laid")

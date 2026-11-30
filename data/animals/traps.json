@@ -93,14 +93,17 @@
 			"away_per_hour": 0.0,
 			"choke_mult": 1.0,
 			"depth_min_m": 1.5,
+			"depth_max_m": 2.0,
+			"depth_note": "Animals jump down at most animals.json ground_step.drop_m (2 m) where the ground is dug, so a deeper hole is one they walk round and never step onto the cover (gate review of #2069): the hole is 1.5 to 2 m.",
 			"rim_m": 1.2,
 			"hold_m": 0.3,
-			"level_m": 1.2,
+			"level_m": 1.0,
 			"held_max_s": 86400.0,
 			"bait_draw": {"species": ["bear", "black_bear"], "smell_m": 150.0},
 			"test_species": "deer",
 			"say_near": "A pit trap needs open ground, well away from buildings.",
 			"say_shallow": "Dig the hole first: a pit trap needs a hole about 2 m deep under the cover, dug with a shovel.",
+			"say_deep": "That hole is too deep: animals walk round a drop of more than 2 m. Fill it back to about 2 m.",
 			"say_broke": ""
 		}
 	}
