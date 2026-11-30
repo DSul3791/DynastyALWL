@@ -164,6 +164,32 @@ func _initialize() -> void:
 
 	check(a._armour_kg(1) < 12.0 and a.comfort_target(4) < 5.0, "the change of clothes reached the kept rows (armour %.2f kg, comfort target %.1f undressed)" % [a._armour_kg(1), a.comfort_target(4)])
 
+	# 5. Vitals cut 2: the pack's weight is kept until the pack or what is worn changes (carried_kg_of's fingerprint), even when a slot
+	# is changed in place with no message: each turn the kept weight must equal the live one on the server without kept readings.
+	var stone: int = a.table.number_of("stone")
+
+	for turn in 5:
+		for s in [a, b]:
+			var inv = s.inventory_of(3)
+
+			if turn == 1:
+				inv.counts[inv.numbers.find(stone)] += 5   # more stones, in place
+			elif turn == 2:
+				var bucket: int = inv.numbers.find(s.table.number_of("bucket"))
+				inv.wear[bucket] = 900   # the bucket filled, in place (water in the wear field)
+			elif turn == 3:
+				inv.clear_slot(inv.numbers.find(stone))   # the stones gone
+			elif turn == 4:
+				s.give(3, stone, 40)   # picked up again, the usual way
+
+		check(is_equal_approx(a.carried_kg_of(3), b.carried_kg_of(3)) and a._kg_keep.has(3), "turn %d: the kept pack weight follows the pack (%.3f kept, %.3f live)" % [turn, a.carried_kg_of(3), b.carried_kg_of(3)])
+		a._vitals_tick(0.25)
+		b._vitals_tick(0.25)
+
+	for p in range(1, PLAYERS + 1):
+		var key: String = a._peer_key[p]
+		check(str(a._vitals.get(key, {})) == str(b._vitals.get(key, {})), "after the pack changes, player %d: the same vitals" % p)
+
 	print("vitals tick, %d players, 8 ticks: %.2f ms with the kept readings, %.2f ms without" % [PLAYERS, ms_a, ms_b])
 
 	print("test_vitals_tick_cost: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
