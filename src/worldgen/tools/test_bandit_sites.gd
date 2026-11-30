@@ -1027,6 +1027,7 @@ func _night_raid() -> void:
 	var second: Dictionary = asleep[1]
 	check(b.bind(int(first["id"]), 7) and first.has("gave_up") and int(first["bound_by"]) == 7, "a sleeper struck with rope is tied")
 	check(dropped == [b.gear_of(1)[0]] and goals == [[7, "bandit_night"]], "his weapon lies where he slept and the goal counts (%s, %s)" % [str(dropped), str(goals)])
+	said.clear()   # "You tie the bandit..." to the one who tied him
 	b.step(second, 0.25)
 	check(int(second["state"]) == BanditsScript.LIE and said.is_empty(), "nobody else wakes")
 
