@@ -193,6 +193,7 @@ const LOOKS := {
 	"fish_trap_set": {"builder": "fish_trap", "args": []},
 	"bird_trap_set": {"builder": "bird_trap", "args": []},
 	"pit_trap_set": {"builder": "pit_trap", "args": []},
+	"net_trap_set": {"builder": "net_trap", "args": []},
 	"iron_anvil": {"builder": "iron_anvil", "args": []},
 	"preserving_jar": {"builder": "preserving_jar", "args": []},
 	"root_cellar": {"builder": "root_cellar", "args": []},

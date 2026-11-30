@@ -515,6 +515,7 @@ var send_items_moved: Callable      # (peer, ids PackedInt32Array, positions Pac
 var send_logs_moved: Callable       # (peer, ids PackedInt32Array, positions PackedVector3Array, poses PackedVector3Array of [rot_y, pitch, spin] radians): loose logs that moved (protocol 125)
 var animals_near: Callable           # (point, radius) -> Array of {id, sp, pos}: the animals a snare can reach (set by the server)
 var animal_snare: Callable           # (animal id) -> bool: a snare closes on it, it leaves the world (set by the server)
+var animal_put: Callable             # (species, at) -> the id of an animal of that kind made there (server_animals.spawn), 0 when none; a pit's or net's catch while nobody was near
 var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
@@ -1028,6 +1029,7 @@ func peer_left(peer: int) -> void:
 	_waking.erase(peer)
 	_body_sent.erase(peer)
 	_moving.erase(peer)
+	_kg_keep.erase(peer)
 	_crawling.erase(peer)
 	_last_process.erase(peer)
 
@@ -17435,12 +17437,43 @@ func carried_kg_of(peer: int) -> float:
 		return float(_kg_cache[peer])
 
 	var inv = inventory_of(peer)
-	var kg: float = (_pack_kg(inv) + _shoulder_kg(peer) + _worn_bags_kg(peer)) if inv != null and not _carry_cfg.is_empty() else 0.0
+
+	if inv == null or _carry_cfg.is_empty():
+		return 0.0
+
+	# Vitals cut 2 (leaf soak 30 Nov 2026: the cold pack weight was the largest vitals reading, asked on every look): the weight is kept
+	# until the pack or what is worn changes. The fingerprint is the engine's own hash of the arrays the weight is summed from.
+	var print_now: Array = []
+
+	if vitals_memo:
+		if not is_same(_kg_keep_cfg, _carry_cfg) or not is_same(_kg_keep_table, table):
+			_kg_keep.clear()
+			_kg_keep_cfg = _carry_cfg
+			_kg_keep_table = table
+
+		print_now = [hash(inv.numbers), hash(inv.counts), hash(inv.wear), hash(inv.inst), hash(_characters.get(_peer_key.get(peer, ""), {}).get("worn", []))]
+		var kept: Array = _kg_keep.get(peer, [])
+
+		if not kept.is_empty() and kept[0] == print_now:
+			if _in_vitals:
+				_kg_cache[peer] = float(kept[1])
+
+			return float(kept[1])
+
+	var kg: float = _pack_kg(inv) + _shoulder_kg(peer) + _worn_bags_kg(peer)
+
+	if vitals_memo:
+		_kg_keep[peer] = [print_now, kg]
 
 	if _in_vitals:
 		_kg_cache[peer] = kg   # the carry notice and the load ratio both weigh the pack each tick (load test 23 Nov: 15 ms a second at 32 players)
 
 	return kg
+
+
+var _kg_keep: Dictionary = {}        # peer -> [fingerprint of the pack and worn list, carried kg] (carried_kg_of)
+var _kg_keep_cfg: Dictionary = {}    # the _carry_cfg and table _kg_keep was worked out with (a test may swap either)
+var _kg_keep_table = null
 
 
 # CarryRules.carried_kg with each item number's weight looked up once (weight_of walks the by_suffix list for most items): the same sum in the
@@ -17567,13 +17600,18 @@ func effort_of(peer: int) -> float:
 
 		level += float(_layers_cfg().get("heat_effort", 0.5)) * float(_overheat.get(peer, 0.0))   # too warmly dressed for the heat is work too
 
+	var moving: float = float(_moving.get(peer, 0.0))
+
+	if moving <= 0.0:
+		return level   # the armour, pack and cart terms below are all work on the move: nought standing still (vitals cut 2: no weighing then)
+
 	# Armour past effort_free_kg is work on the move (protection.json): plate tires; clothing and light leather never make a walk non-restful.
-	level += float(_moving.get(peer, 0.0)) * float(_protection_cfg.get("effort_per_kg", 0.0)) * maxf(_armour_kg(peer) - float(_protection_cfg.get("effort_free_kg", 0.0)), 0.0)
+	level += moving * float(_protection_cfg.get("effort_per_kg", 0.0)) * maxf(_armour_kg(peer) - float(_protection_cfg.get("effort_free_kg", 0.0)), 0.0)
 
 	# A pack past 80 percent of the limit is work for anyone on the move, even at a crawl: load_effort x fraction^power added.
 	if not _carry_cfg.is_empty():
-		level += float(_moving.get(peer, 0.0)) * float(_carry_cfg.get("load_effort", 0.45)) * pow(_load_ratio(peer), float(_carry_cfg.get("load_effort_power", 1.5)))
-		level += float(_moving.get(peer, 0.0)) * _carts.pull_effort(peer)   # a loaded cart in hand
+		level += moving * float(_carry_cfg.get("load_effort", 0.45)) * pow(_load_ratio(peer), float(_carry_cfg.get("load_effort_power", 1.5)))
+		level += moving * _carts.pull_effort(peer)   # a loaded cart in hand
 
 	return level
 
