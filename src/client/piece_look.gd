@@ -2209,8 +2209,8 @@ static func _masonry_gap(material: String, low: float, high: float, opening: Str
 	var arched: bool = _is_arched(opening)
 	var top: float = ARCH_SPRING if arched else high     # where the jamb ends and the lintel or arch begins
 
-	for s in [-1.0, 1.0]:
-		_box(root, Vector3(half, 2.3, 0.25), Vector3(s * gap * 0.75, 1.15, 0.0), body)
+	for s in [-1.0, 1.0]:      # 3 mm short of the piece's end: the corner blocks' end faces sat on the wall's and flickered in stripes
+		_box(root, Vector3(half - 0.003, 2.3, 0.25), Vector3(s * (gap * 0.75 - 0.0015), 1.15, 0.0), body)
 
 	_box(root, Vector3(gap, 2.3 - (ARCH_CROWN if arched else high), 0.25), Vector3(0.0, ((ARCH_CROWN if arched else high) + 2.3) * 0.5, 0.0), body)
 
