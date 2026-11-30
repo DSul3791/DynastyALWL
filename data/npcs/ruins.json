@@ -1,0 +1,66 @@
+{
+	"note": "Ghosts in ruins (Dave 30 Nov 2026: \"watching for ghosts or exploring ruins only at night to meet the ghostly inhabitants\"; docs/design/RUIN_GHOSTS.md, src/stream/server_ruins.gd). One chance of a ruin per cell_m square (share of the squares), fixed by the seed, kept start_clear_m from the starter town point. A ruin is laid from existing stone pieces when a player comes within lay_m, at its spot or the first spot on rings of slide_m that fits (dry, rise under rise_max_m across it, its walls clear of trunks, no cave mouth within cave_clear_m, no building within building_clear_m). Its ghost shows from night_from_hour to night_to_hour only. All numbers are first tries (GHOST-1..8), tune after play.",
+	"cell_m": 1500.0,
+	"share": 0.35,
+	"start_clear_m": 800.0,
+	"tribe_clear_m": 400.0,
+	"cave_clear_m": 60.0,
+	"building_clear_m": 60.0,
+	"lay_m": 400.0,
+	"slide_m": [30.0, 60.0, 90.0],
+	"tries_per_s": 8,
+	"rise_max_m": 1.2,
+	"far_m": 6000.0,
+	"night_from_hour": 20.5,
+	"night_to_hour": 5.0,
+	"glide_mps": 1.0,
+	"wait_m": 15.0,
+	"cache_m": [20.0, 50.0],
+	"find_m": 2.5,
+	"gone_s": 60.0,
+	"ghost_name": "Pale figure",
+	"stories": [
+		{
+			"who": "I was Aldric, the miller. Raiders came up the valley in the dry year and burned the house round me.",
+			"want": "I hid my savings before they came, in a pot under the earth. Nobody ever dug it up.",
+			"thing": "a clay pot of old coins",
+			"copper": 30,
+			"thanks": "So it was still there. Spend it on something warm. I can rest now."
+		},
+		{
+			"who": "My name was Wenna. I kept this house with my husband until the fever took us both in one winter.",
+			"want": "We buried our wedding money by the old stone, for our children. They never came back for it.",
+			"thing": "a rotted purse of coins",
+			"copper": 25,
+			"thanks": "Someone should have it, and better you than the worms. Thank you. I can rest now."
+		},
+		{
+			"who": "I was the shepherd here, Tobin. A storm caught me on the hill and I never came down.",
+			"want": "The wool money is still in the ground where I hid it from my brother. He was a thief.",
+			"thing": "a leather bag of coins",
+			"copper": 20,
+			"thanks": "Ha. My brother never found it. Keep it. I can rest now."
+		},
+		{
+			"who": "Hild, I was. I brewed ale for the travellers on the old road, before the road was lost.",
+			"want": "The takings of my last summer are buried out there. I meant to dig them up in the spring.",
+			"thing": "a small iron box of coins",
+			"copper": 35,
+			"thanks": "Spring came late, didn't it? Drink one for me. I can rest now."
+		},
+		{
+			"who": "I was Osric, a soldier. I came home from the war to find this place empty, and I waited here for them.",
+			"want": "My pay is buried by the house. I kept it for my family. They will not come now.",
+			"thing": "a soldier's coin pouch",
+			"copper": 40,
+			"thanks": "No more waiting. Use it well. I can rest now."
+		},
+		{
+			"who": "They called me old Marra. I lived here alone and the village said I was a witch.",
+			"want": "I was only a woman who saved her pennies. They lie in the ground still, where no one thought to look.",
+			"thing": "a cracked jar of coins",
+			"copper": 25,
+			"thanks": "Not a witch, you see. Only careful. I can rest now."
+		}
+	]
+}

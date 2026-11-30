@@ -46,6 +46,8 @@ static func _draw_kind(canvas: CanvasItem, base: String, at: Vector2, ink: Color
 			_tent(canvas, at, ink)
 		"ore_rock":
 			_rock(canvas, at, ink)
+		"ruin":
+			_ruin(canvas, at, ink)
 		_:
 			canvas.draw_arc(at, 5.0, 0.0, TAU, 14, ink, 1.4, true)
 			canvas.draw_line(at + Vector2(-3, -3), at + Vector2(3, 3), ink, 1.2, true)
@@ -159,3 +161,18 @@ static func _rock(c: CanvasItem, at: Vector2, ink: Color) -> void:
 	_hand(c, at, [Vector2(-7, 4), Vector2(-6, -1), Vector2(-3, -5), Vector2(2, -5), Vector2(6, -2), Vector2(7, 4), Vector2(-7, 4)], ink, 1.5)
 	_hand(c, at, [Vector2(0, -5), Vector2(-1, -1), Vector2(1, 1), Vector2(0, 4)], ink, 1.1)
 	_hand(c, at, [Vector2(8, -5), Vector2(10, -4), Vector2(9, -2)], Color(ink, ink.a * 0.8), 1.0)
+
+
+# A ruin (server_ruins.gd): a roofless house seen from the side, its walls broken off at uneven heights, a doorway arch in the middle.
+static func _ruin(c: CanvasItem, at: Vector2, ink: Color) -> void:
+	_hand(c, at, [Vector2(-8, 5), Vector2(8, 5)], ink, 1.3)
+	_hand(c, at, [Vector2(-7, 5), Vector2(-7, -5), Vector2(-5, -6), Vector2(-4, -3)], ink, 1.4)
+	_hand(c, at, [Vector2(7, 5), Vector2(7, -2), Vector2(5, -1)], ink, 1.4)
+	var arch: Array = [Vector2(-2, 5), Vector2(-2, 0)]
+
+	for k in 7:
+		var a: float = PI + PI * float(k) / 6.0
+		arch.append(Vector2(cos(a) * 2.0, sin(a) * 2.0))
+
+	arch.append(Vector2(2, 5))
+	_hand(c, at, arch, ink, 1.2)

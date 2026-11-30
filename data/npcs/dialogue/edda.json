@@ -85,6 +85,10 @@
 					"goto": "watch"
 				},
 				{
+					"text": "Any old ruins about?",
+					"goto": "ruins"
+				},
+				{
 					"text": "Teach me the sword.",
 					"goto": "teach",
 					"if": {
@@ -155,6 +159,24 @@
 			"effects": [
 				{
 					"bandit_camp": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"ruins": {
+			"text": "A few, out in the wilds. Nobody goes near them after dark. They say the dead walk there at night and talk to the living.",
+			"effects": [
+				{
+					"ruin_place": true
 				}
 			],
 			"choices": [
