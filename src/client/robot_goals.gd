@@ -1970,7 +1970,7 @@ func _smelt(item: String, want: int) -> String:
 	var said: int = r._notices.size()
 	var ores: Array = ["copper_ore", "tin_ore"] if item == "bronze_ingot" else [item.replace("_ingot", "_ore")]
 	var per: int = 2 if item == "bronze_ingot" else 1
-	var jobs: int = mini(ceili(float(want - _count(item)) / float(per)), 20 / ores.size())   # the input holds 20 ore
+	var jobs: int = mini(ceili(float(want - _count(item)) / float(per)), int(20.0 / float(ores.size())))   # the input holds 20 ore
 
 	if jobs <= 0:
 		return ""
