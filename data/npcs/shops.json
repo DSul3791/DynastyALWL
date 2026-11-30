@@ -107,7 +107,7 @@
 				{"kind": "forage", "needs": [["clay", 20], ["stone", 20]], "pay": 8},
 				{"kind": "hunt", "needs": [["raw_meat", 6], ["hide", 1]], "pay": 14, "how": "Hunt a deer or rabbits, then work the carcass with a knife."},
 				{"kind": "hunt", "needs": [["trout", 3]], "pay": 12, "how": "Trout swim in brooks and rivers. Spear them where the water is shallow."},
-				{"kind": "hunt", "needs": [["hide", 3]], "pay": 12, "how": "Every animal you work with a knife gives hide. Snares take rabbits."},
+				{"kind": "hunt", "needs": [["hide", 3]], "pay": 12, "how": "Deer, boar, wolves, foxes and rabbits give hide. Work the carcass with a knife."},
 				{"kind": "hunt", "needs": [["sinew", 4], ["bone", 6]], "pay": 10, "how": "Work a deer, boar or wolf carcass with a knife for sinew and bone."},
 				{"kind": "make", "needs": [["clay_pot", 2]], "pay": 10, "how": "Dig clay with a shovel. Six clay make a pot at your campfire."},
 				{"kind": "make", "needs": [["brick", 6]], "pay": 10, "how": "Dig clay with a shovel. Two clay make three bricks at your campfire."},

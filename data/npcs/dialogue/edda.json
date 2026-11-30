@@ -143,7 +143,7 @@
 			]
 		},
 		"bandits": {
-			"text": "Bandits camp far off the roads. Beat one till he yields. Strike with rope in hand to tie him. I pay for each brought here.",
+			"text": "Bandits camp a short way off the roads. Beat one till he yields. Strike with rope in hand to tie him. I pay for each brought here.",
 			"choices": [
 				{
 					"text": "Anything else?",

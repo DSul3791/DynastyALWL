@@ -205,6 +205,7 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 		items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
 		done.append(index)
 		paid += 1
+		items._goal_event(peer, str(cfg.get("event", "wanted_order")), str(order.get("kind", "forage")))   # goals: "Fill Hob's order", its hunt and make orders, Edda's bounty
 		lines.append("%s Here is %s for the %s." % [str(cfg.get("thanks", "Just what I wanted.")), items._coin_words(pay), " and ".join(words)])
 
 	if paid > 0:
@@ -214,9 +215,6 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 		jobs[npc_id][key] = {"day": day, "done": done}
 		_state["_jobs"] = jobs
 		save()
-
-		for _i in paid:
-			items._goal_event(peer, "wanted_order")   # the starter goal "Fill Hob's order"
 
 	if lines.is_empty():
 		lines.append("You did all my jobs today. Come back tomorrow.")
