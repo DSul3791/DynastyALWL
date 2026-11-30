@@ -19469,6 +19469,12 @@ var _vit_spent: Dictionary = {}    # peer -> seconds since its last vitals look
 var _vit_owed: float = 0.0         # looks owed, carried between frames
 var _vit_next: int = 0             # where the turn is in the player list
 var _vit_lit_age: float = 0.0      # seconds since the lit-fire list was last dropped
+# Vitals cut 1 (server scale, SERVER_SCALE.md item 3): the full look (drains, warmth, sickness, energy, comfort, regen, limp, the send) about
+# twice a second; breath and strain, which decide drowning and faints, keep every look (4 a second). The full look takes all the time since
+# the last one, so the drains total the same. Whole points of hunger, thirst and health change every 20 s or more, so the bars look the same.
+const VITALS_FULL_S := 0.5
+var vitals_full_s: float = VITALS_FULL_S   # test_vitals_spread sets SLOW_TICK_S for the old every-look way
+var _vit_full: Dictionary = {}     # peer -> seconds since its last full vitals look (light looks between)
 
 
 func _vitals_spread(delta: float) -> void:
@@ -19478,6 +19484,7 @@ func _vitals_spread(delta: float) -> void:
 	for peer in _vit_spent.keys():
 		if not _peer_key.has(peer):
 			_vit_spent.erase(peer)
+			_vit_full.erase(peer)
 
 	if peers.is_empty():
 		_vit_owed = 0.0
@@ -19511,12 +19518,13 @@ func _vitals_spread(delta: float) -> void:
 	if lit_fresh:
 		_vit_lit_age = 0.0
 
-	_vitals_tick(SLOW_TICK_S, due, spent_of, lit_fresh)
+	_vitals_tick(SLOW_TICK_S, due, spent_of, lit_fresh, true)
 
 
 # `only` (with `spent_of`, peer -> its own seconds since its last vitals): those players only, each by its own elapsed time (_vitals_spread).
-# Empty: every player by `spent`, as before (tests call it so).
-func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit_fresh: bool = true) -> void:
+# Empty: every player by `spent`, as before (tests call it so). `light_ok`: a player whose full look is not yet due (vitals_full_s) gets only
+# breath, strain and the death check this look (_vitals_spread); otherwise every look is a full one.
+func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit_fresh: bool = true, light_ok: bool = false) -> void:
 	var health_max: float = float(_vitals_cfg.get("health_max", 100))
 	var base_spent: float = spent
 	var game_s: float = spent * GAME_RATE
@@ -19534,12 +19542,33 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 		if not _peer_key.has(peer):
 			continue   # left since it was picked
 
-		spent = float(spent_of.get(peer, base_spent))
-		game_s = spent * GAME_RATE
+		var look_s: float = float(spent_of.get(peer, base_spent))   # this look's time (breath and strain)
 		var v: Dictionary = _vitals.get(_peer_key[peer], {})
 
 		if v.is_empty() or _parked.has(peer):
 			continue   # an absent player's body is out of the world: nothing drains or chills
+
+		spent = float(_vit_full.get(peer, 0.0)) + look_s   # the full look's time: everything since the last full look
+
+		if light_ok and spent < vitals_full_s - 0.001:
+			_vit_full[peer] = spent
+			_breath_tick(peer, v, look_s)
+
+			if float(v["health"]) <= 0.0:
+				_in_vitals = false
+				var died_light: bool = kill(peer, str(_death_cause.get(peer, "drowning")))
+				_in_vitals = true
+				_vitals_forget(peer)
+
+				if died_light:
+					_vit_full.erase(peer)
+					continue
+
+			_strain_tick(peer, look_s)
+			continue
+
+		_vit_full.erase(peer)
+		game_s = spent * GAME_RATE
 
 		var crow: Dictionary = _characters.get(_peer_key[peer], {})
 
@@ -19586,7 +19615,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 		_energy_tick(peer, v, spent, game_s)
 		_comfort_meter_tick(peer, v, spent)
-		_breath_tick(peer, v, spent)
+		_breath_tick(peer, v, look_s)
 
 		if float(v["health"]) <= 0.0:
 			_in_vitals = false   # a death empties the pack and the comfort meter: kill reads everything live, and this player's kept readings go
@@ -19599,7 +19628,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 		_limp_tick(peer, v, spent)
 		_sync_vitals(peer, false)
-		_strain_tick(peer, spent)
+		_strain_tick(peer, look_s)
 
 	_in_vitals = false
 
