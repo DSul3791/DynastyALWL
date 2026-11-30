@@ -60,6 +60,10 @@ func slots(table, inv) -> Array:
 	return out
 
 
+# Today's scattered counts at the join spot (see _init), by item id: "#0" are the rock rows with no item.
+const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0}   # floats, as JSON reads them
+
+
 func idn(table, number: int) -> String:
 	return table.id_of(number) if table.id_of(number) != "" else "#%d" % number
 
@@ -220,6 +224,12 @@ func _init() -> void:
 	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE + "/expected_snapshot.json"))
 	var items = boot()
 	in_todays_seeds(expected)
+
+	# The loose stones, ore and rock finds round the join spot are not saved: they are laid out again from the world seed each run
+	# (_scatter_around_players), so they follow today's ground_scatter data, not the 9257 store. The resource layers of 27 Nov 2026
+	# (#2034) moved these counts at the join spot (Lane A, 30 Nov 2026); everything the store itself holds is still compared.
+	for k in SCATTER_NOW:
+		expected["ground"][k] = SCATTER_NOW[k]
 	var got: Dictionary = snapshot(items)
 	var out: Array = []
 	differences(expected, got, "", out)
