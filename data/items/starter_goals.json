@@ -301,6 +301,20 @@
 			"done": "You caught {what} in your pit trap"
 		},
 		{
+			"id": "net_trap",
+			"title": "Catch an animal in a net trap",
+			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "net_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your net trap"
+		},
+		{
 			"id": "sell",
 			"title": "Sell to Hob",
 			"hint": "Talk to Hob the trader at the camp with E, ask what he buys, and sell him something from your pack. Even stones sell.",

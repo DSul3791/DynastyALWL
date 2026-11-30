@@ -141,7 +141,14 @@ and a Pit cover (10 sticks, 12 leaves, by hand) laid on its rim (refused over a 
 step onto it get one roll (better on their own trail, with food in the pit); a catch breaks the cover and the animal is held alive on the
 floor of the hole (server_animals.gd hold), killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
 there. Meat or other food in a pit draws a bear within 150 m. Starter goal "Catch big game in a pit trap". Numbers: traps.json
-kinds.pit_trap_set (PIT-1, provisional). Next: the tree net trap.
+kinds.pit_trap_set (PIT-1, provisional).
+
+**Net trap (built 30 Nov 2026, Dave: "tree net traps that scoop up animals")**: a Rope net (6 rope, by hand) laid within 3 m of a
+standing tree. An animal that steps in is hoisted 1.2 m up and hangs held (the same hold as the pit), killed with spear or bow from a
+step back (a boar or brown bear still strikes within 1.6 m of its height). Real weights: the net holds up to 250 kg (deer, boar, black
+bear); elk, moose and brown bears tear it and go on. A black bear tears its way out after 2 minutes and comes down fighting. Killed, it
+drops; E on the empty net lowers and sets it again (worn by one, 6 uses). Starter goal "Catch an animal in a net trap". Numbers:
+traps.json kinds.net_trap_set (NET-1, provisional).
 
 **Stage 4 (live trapping and taming)**: a box trap (wood, nails) and a pen; a live catch stays alive in the trap, is fed and calmed,
 and can become a penned animal (rabbits, then goats, pigs); builds on the companion system (the stray dog befriended with food).

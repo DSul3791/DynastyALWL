@@ -1238,6 +1238,11 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	var item: String = str(station_def.get("item", ""))
 
+	if item == "net_trap_set":   # a Net trap (Dave 30 Nov 2026): E lowers an empty sprung net and sets it again; the server says if it is set or still holds a live animal
+		return {"prompt": "Press E to lower and reset the net trap (hold E to take it down)", "tap": func():
+			clear_prompt()
+			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+
 	if item in TRAP_ITEMS:   # a snare or bird trap: one holding its catch offers it (Dave 25 Nov 2026: E collects the animal and resets the snare)
 		var trap_name: String = "snare" if item == "snare_trap" else "bird trap"
 		var held: int = catch_in(id)

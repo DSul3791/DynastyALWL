@@ -382,8 +382,8 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	var st: Dictionary = it["struct"]
 	var c: Dictionary = _of_item(it)
 
-	if _quiet(st) or host._items.has(int(st.get("catch", 0))):
-		return false   # sprung: its carcass still lies there
+	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)):
+		return false   # sprung: its carcass still lies there, or a net is up (reset with E)
 
 	if row.is_empty():
 		row = lured(it["pos"], c)
@@ -396,8 +396,20 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	if not host.fate(_owner_peer(st), "snare", clampf(chance_at(it["pos"], row, bait >= 0, c) * _choke_mult(st, c), 0.0, 1.0)):
 		return false
 
-	if c.has("hold"):   # a pit trap: the animal falls in alive and stays there (host.animal_hold); an imagined one (the smoke knob) is never held
-		if int(row["id"]) == 0 or not host.animal_hold.is_valid() or not bool(host.animal_hold.call(int(row["id"]), it["pos"], c)):
+	if c.has("hold") and float((c.get("mass_kg", {}) as Dictionary).get(str(row["sp"]), 0.0)) > float(c.get("max_kg", INF)):
+		host._items.erase(id)   # too heavy for it (a moose in a net): it tears, and the animal goes on
+		host._dirty = true
+
+		if _owner_peer(st) >= 0:
+			host._say(_owner_peer(st), str(c.get("say_torn", "")))
+
+		return true
+
+	if c.has("hold"):   # a pit or net trap: the animal is taken alive and stays there (host.animal_hold); an imagined one (the smoke knob) is never held
+		var held: Dictionary = c.duplicate()
+		held["trap_id"] = id   # a net it tears out of, or dies in, is told (trap_freed)
+
+		if int(row["id"]) == 0 or not host.animal_hold.is_valid() or not bool(host.animal_hold.call(int(row["id"]), it["pos"], held)):
 			return false
 	elif int(row["id"]) != 0 and (not host.animal_snare.is_valid() or not bool(host.animal_snare.call(int(row["id"])))):
 		return false
@@ -411,12 +423,17 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 			host._items.erase(bait)
 
 	if c.has("hold"):
-		host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
+		if str(c["hold"]) == "net":
+			st["sprung"] = true   # up in the tree with the animal in it: E sets it again once it is empty (collect)
+			st["full"] = true
+		else:
+			host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
+
 		host._dirty = true
 
 		if _owner_peer(st) >= 0:
 			host._goal_what[_owner_peer(st)] = str(row["sp"]).replace("_", " ")   # the done line names the animal
-			host._goal_event(_owner_peer(st), "pit_catch")   # Dave 30 Nov 2026: a goal for each big trap (starter goal "Catch big game in a pit trap")
+			host._goal_event(_owner_peer(st), str(c.get("goal_event", "pit_catch")))   # Dave 30 Nov 2026: a goal for each big trap (starter goals "Catch big game in a pit trap", "... in a net trap")
 
 		return true
 
@@ -578,6 +595,9 @@ func collect(peer: int, id: int) -> bool:
 	if not is_snare(it):
 		return false
 
+	if str(_of_item(it).get("hold", "")) == "net":
+		return _reset_net(peer, id)
+
 	var st: Dictionary = it["struct"]
 	var body: Dictionary = host._items.get(int(st.get("catch", 0)), {})
 
@@ -605,6 +625,47 @@ func collect(peer: int, id: int) -> bool:
 	host._dirty = true
 	host.give(peer, number, 1, {}, age)
 	return true
+
+
+# E on a net trap: one still up with a live animal in it waits ("kill it first"); an empty one that was sprung is lowered and set again,
+# worn by one (wear_per_catch), and breaks at its durability; a set one says so. Always true (E on a net does nothing else).
+func _reset_net(peer: int, id: int) -> bool:
+	var it: Dictionary = host._items[id]
+	var st: Dictionary = it["struct"]
+	var c: Dictionary = _of_item(it)
+
+	if not bool(st.get("sprung", false)):
+		host._say(peer, str(c.get("say_set", "")))
+		return true
+
+	if bool(st.get("full", false)):
+		host._say(peer, str(c.get("say_full", "")))
+		return true
+
+	st.erase("sprung")
+	it["wear"] = int(it.get("wear", 0)) + int(c.get("wear_per_catch", 1))
+	host._dirty = true
+
+	if int(it["wear"]) >= _durability(c):
+		host._items.erase(id)
+		host._say(peer, str(c.get("say_broke", "")))
+
+	return true
+
+
+# The animal held in trap `id` has died (it hangs empty now) or tore out of it (`torn`: the net is gone). From server_animals.
+func trap_freed(id: int, torn: bool) -> void:
+	var it: Dictionary = host._items.get(id, {})
+
+	if not is_snare(it):
+		return
+
+	if torn:
+		host._items.erase(id)
+	else:
+		it["struct"].erase("full")
+
+	host._dirty = true
 
 
 # How squarely a snare sits on a rabbit run, noted on the snare while a player is near (the places round it are worked out only then),
@@ -764,10 +825,14 @@ func allow_place(peer: int, spot: Vector3, kind: String = "") -> bool:
 	return true
 
 
-# A pit cover goes only over a hole dug deep enough (traps.json depth_min_m): the ground under the middle at least that far below the
+# A net trap goes only within tree_m of a standing tree (traps.json). A pit cover goes only over a hole dug deep enough (traps.json depth_min_m): the ground under the middle at least that far below the
 # ground round its rim (rim_m out, eight points), and no deeper than depth_max_m. It is said why when not. Kinds with no depth_min_m always pass.
 func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 	var c: Dictionary = of(kind)
+
+	if c.has("tree_m") and not _tree_near(spot, float(c["tree_m"])):
+		host._say(peer, str(c.get("say_tree", "")))   # a net trap hangs from a tree's branch
+		return false
 
 	if not c.has("depth_min_m"):
 		return true
@@ -810,6 +875,11 @@ func rim_height(spot: Vector3, c: Dictionary) -> float:
 		sum += h
 
 	return sum / 8.0
+
+
+func _tree_near(at: Vector3, m: float) -> bool:
+	var trees: Callable = host.trees_near_cached if host.trees_near_cached.is_valid() else host.trees_near
+	return trees.is_valid() and not (trees.call(at, m) as Array).is_empty()
 
 
 func _ground(x: float, z: float) -> float:

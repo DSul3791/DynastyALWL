@@ -81,6 +81,7 @@ var send_hit: Callable             # (peer, animal id, zone, at): a hit, for eve
 var ticks_run: int = 0
 var trails = null                  # game trails (server_trails.gd): every step into a new cell wears the grass a little
 var snare_pass: Callable            # (id, species, from, to): a step by an animal near a player, for the set traps it comes up to (server_traps.gd on_pass)
+var trap_freed: Callable            # (trap id, torn) when a held animal dies in its trap or tears out of it (server_traps.gd trap_freed); unset: none
 var bait_draw: Callable             # (species, at) -> the baited pit trap it smells and goes to (server_traps.gd bait_draw), Vector3.INF for none; unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
@@ -701,6 +702,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	if a["hp"] <= 0.0:
 		animals.erase(id)
 
+		if a.has("held") and trap_freed.is_valid():
+			trap_freed.call(int(a["held"]["trap"]), false)   # a net hangs empty now (E lowers and sets it); a pit's cover was gone already
+
 		if companions != null and companions.handles(a):
 			companions.died(a)   # a companion's record keeps its death; a stray's player can win another
 
@@ -1320,7 +1324,8 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 		return false
 
 	a["held"] = {"at": Vector2(at.x, at.z), "m": float(c.get("hold_m", 0.35)), "lift": float(c.get("lift_m", 0.0)), "level": float(c.get("level_m", 1.2)),
-		"since": float(game_seconds.call()) if game_seconds.is_valid() else 0.0, "max": float(c.get("held_max_s", 86400.0))}
+		"since": float(game_seconds.call()) if game_seconds.is_valid() else 0.0, "max": float(c.get("held_max_s", 86400.0)),
+		"trap": int(c.get("trap_id", 0)), "tear": float((c.get("tear_s", {}) as Dictionary).get(str(a["sp"]), -1.0))}
 	if big_game != null and big_game.handles(a):
 		big_game._calm(a, species_def(str(a["sp"])).get("defend", {}))
 
@@ -1358,6 +1363,26 @@ func _step_held(a: Dictionary, def: Dictionary, dt: float, near_d: float) -> voi
 		return
 
 	var defend: Dictionary = def.get("defend", {})
+
+	if float(h["tear"]) > 0.0:
+		h["tear"] = float(h["tear"]) - dt
+
+		if float(h["tear"]) <= 0.0:   # it has torn its way out (a bear's claws and teeth through a rope net): down, and it fights
+			a.erase("held")
+			var y: float = float(ground_height.call(a["pos"].x, a["pos"].z)) if ground_height.is_valid() else NAN
+			a["pos"] = Vector3(a["pos"].x, float(a["pos"].y) if is_nan(y) else y, a["pos"].z)
+			a["target"] = a["pos"]
+			a["home"] = a["pos"]
+
+			if trap_freed.is_valid():
+				trap_freed.call(int(h["trap"]), true)
+
+			var foe: Dictionary = big_game._nearest(a["pos"])
+
+			if not foe.is_empty() and not defend.is_empty():
+				big_game.warn(a, foe["pos"], -1.0, bool(defend.get("trapped_fights", false)))
+
+			return
 
 	if big_game.handles(a):
 		var st: int = int(a["state"])
