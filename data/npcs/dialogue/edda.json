@@ -81,6 +81,10 @@
 					"goto": "goblins"
 				},
 				{
+					"text": "Can I keep watch tonight?",
+					"goto": "watch"
+				},
+				{
 					"text": "Any old ruins about?",
 					"goto": "ruins"
 				},
@@ -191,6 +195,24 @@
 			"effects": [
 				{
 					"goblin_camp": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"watch": {
+			"text": "Let me see.",
+			"effects": [
+				{
+					"night_watch": true
 				}
 			],
 			"choices": [
