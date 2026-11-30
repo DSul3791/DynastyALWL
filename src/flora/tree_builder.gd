@@ -444,12 +444,16 @@ static func _fruit_finish(fruit: Acc, entry: Dictionary, share: float) -> void:
 		return
 
 	# Crab apples are green (Dave 2026-10-31): the wild apple row has a duller, smaller green than the cooking apple unless its flora.json row names a fruit_color of its own.
-	if str(entry.get("model", "")) == "wild_apple" and (entry.has("fruit_color") or str(entry.get("name", "")) == "wild_apple"):
+	# A cherry-model row with a fruit_color (the Night plum's dark purple, Dave 30 Nov 2026) recolours its cherry clusters the same way from CHERRY_TINT.
+	var model: String = str(entry.get("model", ""))
+
+	if (model == "wild_apple" and (entry.has("fruit_color") or str(entry.get("name", "")) == "wild_apple")) or (model == "wild_cherry" and entry.has("fruit_color")):
 		var want: Array = entry.get("fruit_color", CRAB_APPLE_GREEN)
+		var base: Color = CHERRY_TINT if model == "wild_cherry" else APPLE_TINT
 
 		for k in range(fruit.c.size()):
 			var col: Color = fruit.c[k]
-			fruit.c[k] = Color(col.r / APPLE_TINT.r * float(want[0]), col.g / APPLE_TINT.g * float(want[1]), col.b / APPLE_TINT.b * float(want[2]), col.a)
+			fruit.c[k] = Color(col.r / base.r * float(want[0]), col.g / base.g * float(want[1]), col.b / base.b * float(want[2]), col.a)
 
 	if share >= 0.999:
 		return
