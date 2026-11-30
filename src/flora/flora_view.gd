@@ -251,6 +251,8 @@ uniform bool wind_on = false;
 uniform float wind_k = 1.0;        // sway scale from the wind speed, k(u) = smoothstep(1.5, 3, u) * (u / 12)^2
 uniform float wind_flutter = 1.0;  // leaf flutter scale, 0.1 + 0.9 * smoothstep(2, 8, u)
 uniform vec2 wind_to = vec2(0.0);  // where the wind blows toward (x, z), unit length
+// Night flowers (tree_builder _night_look: petal alpha 0) are shut by day: set_day_sky sets shut 1 in daylight, 0 after dark.
+uniform float shut = 0.0;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -269,6 +271,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (COLOR.a < 0.5 && shut > 0.5) {
+		discard;
+	}
 	ALBEDO = COLOR.rgb;
 	BACKLIGHT = COLOR.rgb * 0.35;
 	ROUGHNESS = 0.75;
@@ -416,6 +421,9 @@ void fragment() {
 const FUNGUS_SHADER := """
 shader_type spatial;
 render_mode diffuse_burley;
+// A glowing kind (the Lumencap: its colours carry alpha 0, tree_builder MUSHROOM_LOOKS) shines its own colour by night_glow (set_day_sky: full at night,
+// none by day; Dave 30 Nov 2026, mushrooms that glow so you can find them at night). Every other mushroom has alpha 1 and no glow.
+uniform float night_glow = 0.0;
 varying vec3 lp;
 varying float up;
 
@@ -448,6 +456,7 @@ void fragment() {
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.3;
 	BACKLIGHT = c * 0.12;
+	EMISSION = COLOR.rgb * (1.0 - COLOR.a) * night_glow;
 }
 """
 
@@ -537,6 +546,7 @@ void fragment() {
 
 const KINDS := ["tree", "shrub", "plant"]
 const WITNESS_GLOW_NIGHT := 0.9   # the witness vein glow at night: under the glow threshold (1.2) and low enough that the tone map keeps it violet (1.4 read white, Lane A 25 Nov 2026)
+const MUSHROOM_GLOW_NIGHT := 0.9  # the Lumencap's glow at night: kept under the glow threshold like the witness veins, so it reads blue-green, not white
 const WITNESS_GLOW_DAY := 0.02    # and by day: barely seen (Dave's picture, left half; 0.08 still showed purple lines on Lane A's day picture)
 const GLOW_CELL_M := 24.0   # one glow light per this square of a glowing grove
 const GLOW_LIGHTS := 24     # at most this many glow lights per chunk
@@ -956,6 +966,10 @@ func set_day_sky(top: Color, horizon: Color, cloud_shadow: Color, daylight: floa
 	if _tree_materials.has("witness"):   # the witness veins: full at night, barely seen by day (Dave's picture, R-FLORA-WITNESS-GLOW)
 		var day_share: float = clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight), 0.0, 1.0)
 		(_tree_materials["witness"] as ShaderMaterial).set_shader_parameter("glow_energy", lerpf(WITNESS_GLOW_NIGHT, WITNESS_GLOW_DAY, day_share))
+	if _tree_materials.has("petal"):   # night flowers open after dark (Dave 30 Nov 2026)
+		(_tree_materials["petal"] as ShaderMaterial).set_shader_parameter("shut", 1.0 if inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) > 0.3 else 0.0)
+	if _tree_materials.has("fungus"):   # glowing mushrooms (the Lumencap): full at night, none by day
+		(_tree_materials["fungus"] as ShaderMaterial).set_shader_parameter("night_glow", MUSHROOM_GLOW_NIGHT * (1.0 - clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) * 3.0, 0.0, 1.0)))
 	if is_inside_tree():
 		get_tree().call_group("liquid_sheet", "set_daylight", daylight)   # the liquid sheets (chunks and the live window): no glowing foam at night
 

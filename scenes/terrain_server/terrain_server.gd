@@ -845,6 +845,7 @@ func _ready() -> void:
 	animals.sunrise_now = func(z): return WeatherScript.sunrise_hour(WeatherScript.year_phase(game_clock.seconds) * float(GameClockScript.DAYS_PER_YEAR), NAN if is_nan(z) else ClimateScript.latitude_of_row(ClimateScript.row_of_z(z, float(settings.tile_size_m)), settings.equator_tile_row))   # the sun the sky draws (weather.gd slope_breeze uses the same): animal periods and trips follow it. starter-calendar: the declination is the one sky's, the latitude the row's
 	animals.season_now = func(): return game_clock.season()   # starter-calendar: the fallback only (season_at)
 	items.night_skip = func(peers: Array) -> float: return _night_skip_real_s(peers)
+	items.sunrise_at = animals.sunrise_now   # the same sun: night plums are sweet and night flowers open only after it sets
 	animals.equator_row = settings.equator_tile_row
 	animals.season_at = items.season_at   # an animal's seasons (young, the rut's threat) where it is
 	flora.season_at = items.season_at   # bare winter broadleaves shelter nothing (docs/design/cover_by_season_design.md), by each spot's own season

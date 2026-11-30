@@ -147,6 +147,9 @@ func wild_part(seed_drops: Dictionary, harvest: Dictionary, by_species: Dictiona
 		check(FUNGI.has(species) or not seed_def.is_empty() or crops.has(species), "%s %s: it gives no seed in the wild and is no garden crop (Dave: all herbs and plants produce seeds)" % [kind, species])
 		n += 1
 
+		if str(entry.get("time_of_day", "")) == "night":
+			clock[0] = maxf(clock[0], floorf(clock[0] / 86400.0) * 86400.0 + 23.0 * 3600.0)   # a night flower opens only after dark (Dave 30 Nov 2026)
+
 		for s in seasons:
 			season[0] = str(s)
 			empty_pack()

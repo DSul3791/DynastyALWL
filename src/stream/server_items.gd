@@ -183,6 +183,7 @@ var dig_support: Callable       # (base, radius, depth) -> share 0..1 of the gro
 var ground_material: Callable   # (x, z) -> the surface material's name there ("loam", "clay", "sand", ... or "rock"); set by the server scene, feeds dig yields
 var rock_at: Callable          # (x, z) -> true when bare rock shows at the surface there (no soil cover); set by the server scene
 var game_seconds: Callable      # () -> game clock seconds
+var sunrise_at: Callable        # (z) -> today's sunrise hour at that ground row (animals.sunrise_now): night plums and night flowers go by the real sun
 var season_now: Callable        # () -> "spring" | "summer" | "autumn" | "winter"
 var season_at: Callable         # (position) -> the season there (Weather.season_at: half a year off across the equator); unset: season_now
 var skill_level: Callable         # (peer, skill id) -> level factor around 1.0; unset until the skill system exists, then every factor is 1.0
@@ -2871,8 +2872,14 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	if now_s - float(_picked.get(flora_key, -1.0e12)) < REGROW_GAME_S:
 		return false
 
+	var night_only: Dictionary = _flora_by_name.get(species_name, {})
+
+	if str(night_only.get("shape", "")) == "flower" and str(night_only.get("time_of_day", "")) == "night" and not sun_down_at(plant_position):
+		_say(peer, "The %s is shut by day. Its flowers open after sunset: come back with a torch." % str(night_only.get("display", species_name)))
+		return false   # Dave 30 Nov 2026: night flowers open only after dark (drawn shut by day: flora_view PETAL_SHADER shut)
+
 	if (_drops.get("fruit_tree", {}) as Dictionary).has(species_name):
-		return _gather_fruit_tree(peer, species_name, flora_key, plant_height, flora_id)
+		return _gather_fruit_tree(peer, species_name, flora_key, plant_height, flora_id, plant_position)
 
 	var berry: Dictionary = GatherRules.harvest_row(_drops, species_name)      # berries and every other harvest plant: one path
 
@@ -3015,7 +3022,7 @@ func fruit_left(species_name: String, flora_key: String, flora_id: int, plant_he
 
 # One press on a fruit tree: up to per_pick pieces, as many as the weight limit lets the player carry, from the tree's real store (shared by all players, saved).
 # Partial picks leave the rest on the tree; the last piece strips the tree (the existing bare-plant mark: no prompt, drawn bare) until the next season.
-func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plant_height: float, flora_id: int) -> bool:
+func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plant_height: float, flora_id: int, plant_position: Vector3 = Vector3.ZERO) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
 
@@ -3031,7 +3038,14 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 		return false
 
 	var item_row: Dictionary = GatherRules.harvest_row(_drops, species_name)
-	var number: int = table.number_of(str(item_row.get("item", "")))
+	var item_name: String = str(item_row.get("item", ""))
+	var day_item: String = str((_drops["fruit_tree"][species_name] as Dictionary).get("day_item", ""))
+	var sour: bool = day_item != "" and not sun_down_at(plant_position)
+
+	if sour:
+		item_name = day_item   # the Night plum (Dave 30 Nov 2026): sweet only picked after sunset, sour by day
+
+	var number: int = table.number_of(item_name)
 	var inv = inventory_of(peer)
 
 	if number == 0 or inv == null:
@@ -3050,7 +3064,10 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	if given <= 0:
 		return false
 
-	_goal_event(peer, "foraged_new", str(item_row["item"]), true)   # ADD-24: fruit picked from a tree by hand
+	_goal_event(peer, "foraged_new", item_name, true)   # ADD-24: fruit picked from a tree by hand
+
+	if sour:
+		_say(peer, "Picked in daylight, these are sour. Night plums are sweet only when picked after sunset.")
 
 	if not _fruit.has(parts[0]):
 		_fruit[parts[0]] = {}
@@ -26330,6 +26347,22 @@ func _worn_warmth(peer: int) -> float:
 
 func _game_hour() -> float:
 	return fmod(float(game_seconds.call()) if game_seconds.is_valid() else 0.0, 86400.0) / 3600.0
+
+
+# True while the sun is down at that spot (after its sunset, before its sunrise; sunset is as far after noon as sunrise is before it). Without a sun
+# (tests, a bare server) sunrise is 06:00. A polar day (sunrise near 0) is never dark, a polar night (near 12) always.
+func sun_down_at(at: Vector3) -> bool:
+	return is_sun_down(_game_hour(), float(sunrise_at.call(at.z)) if sunrise_at.is_valid() else 6.0)
+
+
+static func is_sun_down(hour: float, sunrise: float) -> bool:
+	if sunrise <= 0.05:
+		return false
+
+	if sunrise >= 11.95:
+		return true
+
+	return hour < sunrise or hour >= 24.0 - sunrise
 
 
 func note_talked(peer: int, npc_id: String) -> void:

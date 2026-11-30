@@ -6887,6 +6887,26 @@
 			],
 			"obtainable_now": true
 		},
+		"night_plums": {
+			"name": "Night plums",
+			"kind": "food",
+			"description": "Dark plums from the Night plum tree, sweet because they were picked after dark. Picked by day the same fruit is sour.",
+			"how_to_get": [
+				"Picked from night plum after sunset"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"sour_night_plums": {
+			"name": "Sour night plums",
+			"kind": "food",
+			"description": "Night plums picked in daylight: sour and hard. Pick them after sunset for sweet ones.",
+			"how_to_get": [
+				"Picked from night plum by day"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"damsons": {
 			"name": "Damsons",
 			"kind": "food",

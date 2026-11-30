@@ -189,7 +189,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"ground_berry":
 			_ground_berry(GROUND_LOOKS[str(entry["name"])], bark, leaves, rng, h, crown, far, _fruit_state(entry, season, stripped, ["spring"], mid), berries)
 		"wildflower":
-			_wildflower(WILDFLOWER_LOOKS[str(entry["name"])], bark, leaves, rng, h, crown, far, petals if materials.has("petal") else bark)
+			_wildflower(_night_look(entry, WILDFLOWER_LOOKS[str(entry["name"])]), bark, leaves, rng, h, crown, far, petals if materials.has("petal") else bark)
 		"leafy_herb":
 			_leafy_herb(HERB_LOOKS.get(str(entry["name"]), HERB_LOOKS["comfrey"]), greens, leaves, rng, h, crown, far)
 		"herb_nettle":
@@ -3136,6 +3136,19 @@ static func _daisy(acc: Acc, rng: RandomNumberGenerator, at: Vector3, size: floa
 	_bead(acc, at + normal * size * 0.12, Vector3(size * 0.4, size * 0.3, size * 0.4), centre)
 
 
+# A night flower (flora.json time_of_day "night": Owlpetal, Nightcrown, Mournbloom; Dave 30 Nov 2026) has its petal colour at alpha 0: the petal
+# shader (flora_view PETAL_SHADER shut) leaves those petals out by day, so the flower stands shut on its stems and opens after dark.
+# shortcut: the far flower dot (flora_view far_flower, a shared material) still shows the petal colour by day; revisit if it is noticed.
+static func _night_look(entry: Dictionary, look: Dictionary) -> Dictionary:
+	if str(entry.get("time_of_day", "")) != "night":
+		return look
+
+	var night: Dictionary = look.duplicate()
+	var petal: Color = look["petal"]
+	night["petal"] = Color(petal.r, petal.g, petal.b, 0.0)
+	return night
+
+
 static func _wildflower(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, far: bool, heads: Acc = null) -> void:
 	if heads == null:
 		heads = bark
@@ -3358,7 +3371,7 @@ const MUSHROOM_LOOKS := {
 	"puffball": {"type": "ball", "cap": Color(0.96, 0.94, 0.88), "stem": Color(0.9, 0.88, 0.8), "count": [1, 3], "cap_r": 0.5, "cap_h": 0.8, "stem_r": 0.0, "spots": null},
 	"tinder_fungus": {"type": "bracket", "cap": Color(0.50, 0.44, 0.38), "stem": Color(0.30, 0.22, 0.15), "count": [1, 2], "cap_r": 0.55, "cap_h": 0.3, "stem_r": 0.3, "spots": null},
 	"rimecap": {"type": "dome", "cap": Color(0.78, 0.88, 0.97), "stem": Color(0.94, 0.97, 1.0), "count": [2, 4], "cap_r": 0.55, "cap_h": 0.42, "stem_r": 0.12, "spots": Color(1.0, 1.0, 1.0)},
-	"lumencap": {"type": "dome", "cap": Color(0.45, 1.0, 0.85), "stem": Color(0.7, 1.0, 0.92), "count": [3, 5], "cap_r": 0.5, "cap_h": 0.45, "stem_r": 0.1, "spots": null},
+	"lumencap": {"type": "dome", "cap": Color(0.45, 1.0, 0.85, 0.0), "stem": Color(0.7, 1.0, 0.92, 0.0), "count": [3, 5], "cap_r": 0.5, "cap_h": 0.45, "stem_r": 0.1, "spots": null},   # alpha 0: glows at night (FUNGUS_SHADER night_glow)
 	"cinderfoot": {"type": "cone", "cap": Color(0.85, 0.28, 0.08), "stem": Color(0.12, 0.09, 0.08), "count": [2, 4], "cap_r": 0.4, "cap_h": 0.55, "stem_r": 0.14, "spots": null},
 	"mirrorcap": {"type": "dome", "cap": Color(0.72, 0.76, 0.82), "stem": Color(0.88, 0.9, 0.94), "count": [1, 3], "cap_r": 0.6, "cap_h": 0.22, "stem_r": 0.12, "spots": null},
 }
