@@ -189,7 +189,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"ground_berry":
 			_ground_berry(GROUND_LOOKS[str(entry["name"])], bark, leaves, rng, h, crown, far, _fruit_state(entry, season, stripped, ["spring"], mid), berries)
 		"wildflower":
-			_wildflower(_night_look(entry, WILDFLOWER_LOOKS[str(entry["name"])]), bark, leaves, rng, h, crown, far, petals if materials.has("petal") else bark)
+			_wildflower(_night_look(WILDFLOWER_LOOKS[str(entry["name"])]), bark, leaves, rng, h, crown, far, petals if materials.has("petal") else bark)
 		"leafy_herb":
 			_leafy_herb(HERB_LOOKS.get(str(entry["name"]), HERB_LOOKS["comfrey"]), greens, leaves, rng, h, crown, far)
 		"herb_nettle":
@@ -3103,7 +3103,7 @@ const WILDFLOWER_LOOKS := {
 	"wild_thyme": {"head": "spike", "stems": 9, "petal": Color(0.85, 0.45, 0.65), "size": 0.022, "beads": 6, "span": 0.15},
 	"sorrel": {"head": "spike", "stems": 5, "petal": Color(0.65, 0.3, 0.2), "size": 0.03, "beads": 9, "span": 0.4},
 	"watercress": {"head": "umbel", "stems": 4, "petal": Color(0.97, 0.98, 0.95), "size": 0.07, "rays": 4},
-	"owlpetal": {"head": "bell", "stems": 4, "petal": Color(0.78, 0.82, 0.95), "size": 0.035, "beads": 7, "span": 0.3},
+	"owlpetal": {"night": true, "head": "bell", "stems": 4, "petal": Color(0.78, 0.82, 0.95), "size": 0.035, "beads": 7, "span": 0.3},
 	"emberroot": {"head": "spike", "stems": 4, "petal": Color(0.95, 0.4, 0.1), "size": 0.045, "beads": 8, "span": 0.3},
 	"heartroot": {"head": "bell", "stems": 3, "petal": Color(0.75, 0.1, 0.2), "size": 0.05, "beads": 6, "span": 0.25},
 	"gloomthistle": {"head": "daisy", "stems": 4, "petal": Color(0.5, 0.25, 0.6), "centre": Color(0.3, 0.12, 0.35), "size": 0.08, "petals": 14},
@@ -3113,8 +3113,8 @@ const WILDFLOWER_LOOKS := {
 	"quenchbell": {"head": "bell", "stems": 4, "petal": Color(0.25, 0.4, 0.85), "size": 0.04, "beads": 6, "span": 0.3},
 	"duskmallow": {"head": "daisy", "stems": 5, "petal": Color(0.55, 0.35, 0.7), "centre": Color(0.95, 0.9, 0.7), "size": 0.07, "petals": 5},
 	"truthsage": {"head": "spike", "stems": 6, "petal": Color(0.6, 0.7, 0.85), "size": 0.04, "beads": 9, "span": 0.35},
-	"nightcrown": {"head": "daisy", "stems": 4, "petal": Color(0.2, 0.18, 0.5), "centre": Color(0.8, 0.85, 0.95), "size": 0.09, "petals": 8},
-	"mournbloom": {"head": "bell", "stems": 3, "petal": Color(0.18, 0.12, 0.25), "size": 0.045, "beads": 6, "span": 0.25},
+	"nightcrown": {"night": true, "head": "daisy", "stems": 4, "petal": Color(0.2, 0.18, 0.5), "centre": Color(0.8, 0.85, 0.95), "size": 0.09, "petals": 8},
+	"mournbloom": {"night": true, "head": "bell", "stems": 3, "petal": Color(0.18, 0.12, 0.25), "size": 0.045, "beads": 6, "span": 0.25},
 	"pilgrims_cup": {"head": "bell", "stems": 3, "petal": Color(0.7, 0.8, 0.35), "size": 0.06, "beads": 4, "span": 0.2},
 	"frostglass_orchid": {"head": "spike", "stems": 3, "petal": Color(0.8, 0.95, 1.0), "size": 0.05, "beads": 6, "span": 0.3},
 	"sevenyear_lily": {"head": "bell", "stems": 3, "petal": Color(0.95, 0.7, 0.8), "size": 0.06, "beads": 7, "span": 0.3},
@@ -3136,11 +3136,11 @@ static func _daisy(acc: Acc, rng: RandomNumberGenerator, at: Vector3, size: floa
 	_bead(acc, at + normal * size * 0.12, Vector3(size * 0.4, size * 0.3, size * 0.4), centre)
 
 
-# A night flower (flora.json time_of_day "night": Owlpetal, Nightcrown, Mournbloom; Dave 30 Nov 2026) has its petal colour at alpha 0: the petal
+# A night flower ("night" in its WILDFLOWER_LOOKS row, the flowers flora.json marks for night: Owlpetal, Nightcrown, Mournbloom; Dave 30 Nov 2026) has its petal colour at alpha 0: the petal
 # shader (flora_view PETAL_SHADER shut) leaves those petals out by day, so the flower stands shut on its stems and opens after dark.
 # shortcut: the far flower dot (flora_view far_flower, a shared material) still shows the petal colour by day; revisit if it is noticed.
-static func _night_look(entry: Dictionary, look: Dictionary) -> Dictionary:
-	if str(entry.get("time_of_day", "")) != "night":
+static func _night_look(look: Dictionary) -> Dictionary:
+	if not bool(look.get("night", false)):
 		return look
 
 	var night: Dictionary = look.duplicate()
