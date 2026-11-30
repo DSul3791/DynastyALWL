@@ -420,6 +420,34 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "dog_fed",
+			"title": "Feed the stray dog",
+			"hint": "A stray dog hangs about the town by day, 60 to 150 m out from Hob and Edda; ask Hob: Seen a stray dog about? Crouch (C) and keep still and it comes closer. Drop raw or cooked meat or a fish within 15 m of it (open your pack with I, pick it, Drop one) and step at least 6 m back. It eats once a game day.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "stray_fed",
+				"what": "dog",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "dog_follows",
+			"title": "Make the stray dog your companion",
+			"hint": "Feed the stray dog on three different game days. Then it follows you, barks when bears, wolves or goblins come within 40 m once it knows you well, and stays yours while you keep it fed.",
+			"after": [
+				"dog_fed"
+			],
+			"check": {
+				"event": "companion_tamed",
+				"what": "dog",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }
