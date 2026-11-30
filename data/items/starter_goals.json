@@ -357,7 +357,7 @@
 		{
 			"id": "bandit_bounty",
 			"title": "Bring a bandit to Edda",
-			"hint": "Bandits camp a short way off busy roads. Fight one until he gives up and drops his weapon. Hold Rope or Twine and strike him to tie him; he follows you. Lead him within a few steps of Edda and she pays for him. Go armed, and not alone.",
+			"hint": "Ask Edda the guard: What about bandits? She tells you which way their camp lies and how far. Fight one until he gives up and drops his weapon. Hold Rope or Twine and strike him to tie him; he follows you. Lead him within a few steps of Edda and she pays for him. Go armed, and not alone.",
 			"after": [
 				"bounty"
 			],
