@@ -8894,7 +8894,7 @@
 				"kind": "placeable",
 				"stack": 2,
 				"unstackable": true,
-				"value": 4,
+				"value": 12,
 				"look_alikes": []
 			},
 			"pit_trap_set": {
