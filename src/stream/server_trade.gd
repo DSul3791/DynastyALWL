@@ -20,6 +20,7 @@ var now: Callable               # () -> seconds; tests set it
 var refuse: Callable            # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of trading (server_tribes.gd refuse; may be invalid)
 var dealt: Callable             # (peer, npc id) after a completed purchase or sale (server_tribes.gd note_deal: standing with the tribe; may be invalid)
 var _shops: Dictionary = {}
+var _bounties: Dictionary = {}  # data/npcs/bounties.json: daily jobs from NPCs who do not trade (Edda's bounties)
 var _sold: Dictionary = {}      # "npc|item" -> [sales (float), time] the trader's weariness of that item
 var _state: Dictionary = {}     # npc id -> {"stock": {item id: float on the shelf}, "purse": float copper, "t": game seconds of the last refresh}
 var _path: String = ""
@@ -28,6 +29,8 @@ var _path: String = ""
 func setup(store_dir: String = "") -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/shops.json"))
 	_shops = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+	var bounties: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/bounties.json"))
+	_bounties = bounties if typeof(bounties) == TYPE_DICTIONARY else {}
 	_path = store_dir.path_join("trade_state.json") if store_dir != "" else ""
 
 	if _path != "":
@@ -117,57 +120,108 @@ func _refresh(npc_id: String) -> Dictionary:
 	return st
 
 
-# The daily wanted order (Dave 2 Nov 2026, QA sal-wanted-orders): shops.json <npc>.wanted_orders. One order a game day, the same for everyone;
-# each character can fill it once a day. Returns the line the trader says: what he wants today, or the payment.
-func order_of_day(npc_id: String) -> Dictionary:
-	var orders: Array = _shops.get(npc_id, {}).get("wanted_orders", {}).get("orders", [])
+# Daily jobs (Dave 2 Nov 2026, QA sal-wanted-orders; widened 30 Nov 2026, coordinator for Dave's "something fun to do"): an NPC's
+# wanted_orders (shops.json for a trader, bounties.json for anyone else) offers one order a game day for each entry of "slots", picked from
+# the orders of that kind, the same for everyone; each character fills each order once a day.
+func _orders_cfg(npc_id: String) -> Dictionary:
+	if has_shop(npc_id) and (_shops[npc_id] as Dictionary).has("wanted_orders"):
+		return _shops[npc_id]["wanted_orders"]
 
-	if orders.is_empty():
-		return {}
-
-	var day: int = int(floor(_game_s() / 86400.0))
-	return orders[posmod(day * 3 + 1, orders.size())]
+	return _bounties.get(npc_id, {}).get("wanted_orders", {})
 
 
-func wanted_order(peer: int, npc_id: String) -> String:
-	var order: Dictionary = order_of_day(npc_id)
+func _day() -> int:
+	return int(floor(_game_s() / 86400.0))
 
-	if order.is_empty():
-		return "I need nothing today."
 
+# Today's orders as indices into the order list: slot s takes its kind's orders in turn, one step a day, so a slot never repeats the day before.
+func orders_today(npc_id: String) -> Array:
+	var cfg: Dictionary = _orders_cfg(npc_id)
+	var orders: Array = cfg.get("orders", [])
+	var picked: Array = []
+	var slots: Array = cfg.get("slots", ["forage"])
+
+	for s in slots.size():
+		var of_kind: Array = []
+
+		for i in orders.size():
+			if str(orders[i].get("kind", "forage")) == str(slots[s]):
+				of_kind.append(i)
+
+		var at: int = posmod(_day() + 1 + s * 3, maxi(of_kind.size(), 1))
+
+		for _try in of_kind.size():   # two slots of one kind never offer the same order
+			if not picked.has(of_kind[at]):
+				picked.append(of_kind[at])
+				break
+
+			at = (at + 1) % of_kind.size()
+
+	return picked
+
+
+# Asked for today's jobs: every offered order the pack holds is taken and paid (once a day each); the rest are said with how to get them.
+# One line per order, for the player's notices.
+func wanted_order(peer: int, npc_id: String) -> Array:
+	var cfg: Dictionary = _orders_cfg(npc_id)
+	var today: Array = orders_today(npc_id)
 	var key: String = str(items._peer_key.get(peer, ""))
-	var day: int = int(floor(_game_s() / 86400.0))
-	var st: Dictionary = _refresh(npc_id)
-	var done: Dictionary = st.get("wanted_done", {})
 
-	if key == "" or int(done.get(key, -1)) == day:
-		return "You filled my order today. Come back tomorrow."
+	if today.is_empty() or key == "":
+		return ["I need nothing today."]
 
-	var words: Array = []
-	var short: bool = false
+	var day: int = _day()
+	var jobs: Dictionary = _state.get("_jobs", {})
+	var mine: Dictionary = jobs.get(npc_id, {}).get(key, {})
+	var done: Array = mine.get("done", []) if int(mine.get("day", -1)) == day else []
+	var lines: Array = []
+	var paid: int = 0
 
-	for need in order["needs"]:
-		var number: int = items.table.number_of(str(need[0]))
-		words.append("%d %s" % [int(need[1]), items.table.sentence_name(number)])
+	for index in today:
+		var order: Dictionary = cfg["orders"][index]
+		var pay: int = int(order.get("pay", 0))
 
-		if items.count_for(peer, str(need[0]), true) < int(need[1]):   # a Maturing stack is not what he asked for (master s3.14)
-			short = true
+		if done.has(index):
+			continue
 
-	var pay: int = int(order.get("pay", 0))
+		var words: Array = []
+		var short: bool = false
 
-	if short:
-		return "Today I want %s. I pay %s." % [" and ".join(words), items._coin_words(pay)]
+		for need in order["needs"]:
+			var number: int = items.table.number_of(str(need[0]))
+			words.append("%d %s" % [int(need[1]), items.table.sentence_name(number)])
 
-	for need in order["needs"]:
-		items.take_from(peer, str(need[0]), int(need[1]), true)
+			if items.count_for(peer, str(need[0]), true) < int(need[1]):   # a Maturing stack is not what was asked for (master s3.14)
+				short = true
 
-	items.add_coins(peer, pay, "trade")
-	items.add_rep(peer, npc_id, int(_shops[npc_id]["wanted_orders"].get("rep", 1)))
-	done[key] = day
-	st["wanted_done"] = done
-	save()
-	items._goal_event(peer, "wanted_order")   # the starter goal "Fill Hob's order"
-	return "Just what I wanted. Here is %s." % items._coin_words(pay)
+		if short:
+			lines.append(("I want %s. I pay %s. %s" % [" and ".join(words), items._coin_words(pay), str(order.get("how", ""))]).strip_edges())
+			continue
+
+		for need in order["needs"]:
+			items.take_from(peer, str(need[0]), int(need[1]), true)
+
+		items.add_coins(peer, pay, "trade")
+		items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
+		done.append(index)
+		paid += 1
+		lines.append("%s Here is %s for the %s." % [str(cfg.get("thanks", "Just what I wanted.")), items._coin_words(pay), " and ".join(words)])
+
+	if paid > 0:
+		if not jobs.has(npc_id):
+			jobs[npc_id] = {}
+
+		jobs[npc_id][key] = {"day": day, "done": done}
+		_state["_jobs"] = jobs
+		save()
+
+		for _i in paid:
+			items._goal_event(peer, "wanted_order")   # the starter goal "Fill Hob's order"
+
+	if lines.is_empty():
+		lines.append("You did all my jobs today. Come back tomorrow.")
+
+	return lines
 
 
 # shops.json buy_rules (Dave 2 Nov 2026, lumber): item id -> {lot, lot_value, per_day}. The trader pays lot_value copper (before his discount) for

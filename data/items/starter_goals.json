@@ -302,7 +302,7 @@
 		{
 			"id": "order",
 			"title": "Fill Hob's order",
-			"hint": "Talk to Hob with E and ask: Any order for today? Bring him what he asks for and he pays for it. He gives one order a day.",
+			"hint": "Talk to Hob with E and ask: Any orders for today? He has three a day: something to gather, something to hunt or fish, and something to make. Bring him any one and ask again; he pays for each.",
 			"after": [
 				"sell"
 			],

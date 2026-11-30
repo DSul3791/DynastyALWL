@@ -1,0 +1,17 @@
+{
+	"note": "Daily jobs from NPCs who do not trade (30 Nov 2026, coordinator for Dave's \"something fun to do\": bounties from Edda the guard). Same format as shops.json <npc>.wanted_orders, read by server_trade.gd: one order of each kind in slots a game day, the same for everyone, each filled once a day per player for pay in copper and rep with her. Asked with \"Any bounties?\". Only items that exist. Bandits handed over to a guard are paid by data/npcs/bandits.json clearing, not here.",
+	"edda": {
+		"wanted_orders": {
+			"rep": 1,
+			"thanks": "Good work.",
+			"slots": ["hunt", "hunt"],
+			"orders": [
+				{"kind": "hunt", "needs": [["claw", 2]], "pay": 30, "how": "Wolves and bears carry claws. Kill one and work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["fur", 2]], "pay": 30, "how": "Foxes, wolves and bears give fur. Work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["tusk", 2]], "pay": 35, "how": "Every boar carries two tusks. Work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["antler", 2]], "pay": 24, "how": "Grown deer, elk and moose carry antlers. Work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["hide", 2], ["raw_meat", 8]], "pay": 20, "how": "A deer or a boar gives about this. Work the carcass with a knife."}
+			]
+		}
+	}
+}

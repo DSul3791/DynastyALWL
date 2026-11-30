@@ -69,6 +69,14 @@
 					"goto": "sleep"
 				},
 				{
+					"text": "Any bounties?",
+					"goto": "bounty"
+				},
+				{
+					"text": "What about bandits?",
+					"goto": "bandits"
+				},
+				{
 					"text": "Teach me the sword.",
 					"goto": "teach",
 					"if": {
@@ -105,6 +113,37 @@
 				"Build a lean-to near a fire. Warmth matters.",
 				"A lean-to keeps the rain off. Set one by the pond."
 			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bounty": {
+			"text": "Let me see what is wanted.",
+			"effects": [
+				{
+					"wanted_order": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bandits": {
+			"text": "Bandits camp far off the roads. Beat one till he yields. Strike with rope in hand to tie him. I pay for each brought here.",
 			"choices": [
 				{
 					"text": "Anything else?",
