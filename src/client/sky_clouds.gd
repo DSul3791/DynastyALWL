@@ -33,6 +33,8 @@ uniform float sun_angle_max = 0.52;      // glow around the sun (radians)
 uniform float sun_curve = 0.15;
 uniform float gloom = 0.0;               // 0 clear, 1 storm: sky and clouds turn dark grey (weather_look.gd)
 uniform float night = 0.0;               // 0 day .. 1 night: stars (day_cycle.gd)
+uniform mat3 sky_turn = mat3(1.0);       // from the world to the star sphere (day_cycle.gd sky_turn, inverted): the stars turn round the sky's pole through the night
+uniform vec3 named_stars[7];             // the Southern Cross and its pointers on the star sphere (day_cycle.gd NAMED_STARS); brightness in the length
 uniform float flash = 0.0;               // lightning: lights the clouds from within (weather_look.gd)
 uniform float rainbow = 0.0;             // 0 none .. 1 a clear bow on a passing shower (weather_look.gd, art_weather_light.md 4)
 uniform float fog_veil = 0.0;            // share of the sky the fog hides (Environment.fog_sky_affect, weather_look.gd), for the faint disc
@@ -169,6 +171,19 @@ vec3 stars(vec3 dir) {
 	return vec3(0.85, 0.9, 1.0) * bright;
 }
 
+// The stars to steer by (day_cycle.gd NAMED_STARS): brighter and a little bigger than the field, so the Cross and its pointers stand out.
+vec3 named_star_light(vec3 dir) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 7; i++) {
+		float bright = length(named_stars[i]);
+		if (bright > 0.0) {
+			float d = length(dir - named_stars[i] / bright);
+			sum += vec3(0.9, 0.93, 1.0) * bright * 2.4 * (1.0 - smoothstep(0.0012, 0.0045, d));
+		}
+	}
+	return sum;
+}
+
 // A rainbow with the true geometry (art_weather_light.md 4): centred on the point opposite the sun, the primary bow from
 // violet at 40.6 degrees to red at 42.4, the secondary about 40 percent as bright with its colours reversed from red at 50.4
 // to violet at 53.4, the sky inside the primary a little brighter and Alexander's dark band between the two a little darker.
@@ -215,7 +230,8 @@ void sky() {
 		COLOR = weather_grade(mix(base_sky(EYEDIR, true), c.rgb, c.a), c.a);
 		COLOR = rainbow_on(COLOR, EYEDIR);
 		if (night > 0.0 && EYEDIR.y > 0.0) {
-			COLOR += stars(EYEDIR) * night * (1.0 - c.a) * (1.0 - gloom) * smoothstep(0.0, 0.12, EYEDIR.y);
+			vec3 on_sphere = sky_turn * EYEDIR;
+			COLOR += (stars(on_sphere) + named_star_light(on_sphere)) * night * (1.0 - c.a) * (1.0 - gloom) * smoothstep(0.0, 0.12, EYEDIR.y);
 		}
 		// Deep fog (Dave's fog instruction): the engine mixes the fog over the sky by fog_veil, so the sun or moon (this light) is
 		// drawn here as a soft disc bright enough to show faintly through it. Light below the horizon: none. Not in the lighting pass.

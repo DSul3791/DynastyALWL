@@ -1002,6 +1002,7 @@ func peer_left(peer: int) -> void:
 	shot_seen.erase(peer)
 	_last_mine.erase(peer)
 	_last_dig.erase(peer)
+	_stars_night.erase(peer)
 	_push_last.erase(peer)   # their last log push (ACT_PUSH_LOG)
 	_garden_jobs.erase(peer)
 	_roads.erase(peer)
@@ -1745,6 +1746,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		plant_grid(peer, inv, a, b, count, at)   # a: the held pack slot (the hoe), b: the item to plant, count: check * 10000000 + yaw * 10000 + width * 100 + length (protocol 128)
 	elif kind == Net.ACT_STUCK:
 		_stuck_rescue(peer, at)
+	elif kind == Net.ACT_STARS:
+		stars_read(peer)
 	elif kind == Net.ACT_DIG_TRENCH:
 		dig_trench(peer, inv, at, a, b)   # a: the held pack slot (the hoe), b: the way the player faces, whole degrees (protocol 135)
 	elif kind == Net.ACT_TILL:
@@ -21327,6 +21330,35 @@ func survive_cave_in(peer: int, to: Vector3, to_fire: bool = false) -> bool:
 const STUCK_REACH_M := 16.0        # the client's pocket floor is at most 12 m over the stuck point (rescue.gd POCKET_UP_M), and a step round
 const STUCK_COOLDOWN_MS := 20000
 var _stuck_msec: Dictionary = {}   # peer -> msec of the last ACT_STUCK looked at
+
+
+# The player read the Southern Cross (star_reading.gd, docs/design/STARS.md): counted for the goal stars_south once a game night, only when
+# it is night (STARS_NIGHT_H), the sky over them is clear enough for stars (cloud under STARS_CLOUD_MAX, weather_look STARS_GONE_COVER) and they
+# are out under it (not in a cave or tunnel). Anything else is ignored: the client's word alone counts for nothing.
+const STARS_NIGHT_H := Vector2(20.0, 5.0)
+const STARS_CLOUD_MAX := 0.55
+var _stars_night: Dictionary = {}   # peer -> the night (game day counted from noon) it was last counted
+
+
+func stars_read(peer: int) -> bool:
+	if not _peer_pos.has(peer):
+		return false
+
+	var hour: float = _game_hour()
+	var night_no: int = int(floor(_now_game_s() / 86400.0 + 0.5))
+
+	if (hour < STARS_NIGHT_H.x and hour >= STARS_NIGHT_H.y) or int(_stars_night.get(peer, -1)) == night_no:
+		return false
+
+	if float(_weather_here(_peer_pos[peer]).get("cloud", 0.0)) >= STARS_CLOUD_MAX:
+		return false
+
+	if player_under_rock.is_valid() and bool(player_under_rock.call(_peer_pos[peer])):
+		return false
+
+	_stars_night[peer] = night_no
+	_goal_event(peer, "stars_south")
+	return true
 
 
 func _stuck_rescue(peer: int, at: Vector3) -> void:

@@ -62,6 +62,14 @@ var sky_top: Color = DAY[0]
 var sky_horizon: Color = DAY[1]
 var ground_horizon: Color = DAY[2]
 var cloud_shadow: Color = DAY[3]
+var sky_turn: Basis = Basis.IDENTITY             # the star sphere: from the sky's own axes (x to the spring point, z to the north pole of the sky) to the world's
+
+# Stars a player can find their way by (Dave 30 Nov 2026, the night worth staying up for; docs/design/STARS.md): [right ascension hours,
+# declination degrees, brightness]. The Southern Cross (Acrux, Mimosa, Gacrux, Delta and Epsilon Crucis) and its two pointers (Alpha and
+# Beta Centauri), where they really are: at the starter island's 57 S the Cross never sets. Its long arm runs Gacrux to Acrux toward the sky's south pole.
+const NAMED_STARS := [[12.443, -63.10, 1.0], [12.795, -59.69, 0.9], [12.519, -57.11, 0.85], [12.252, -58.75, 0.55], [12.356, -60.40, 0.4],
+	[14.660, -60.83, 1.0], [14.064, -60.37, 0.9]]
+const CROSS_STARS := 5                           # the first five are the Cross
 
 
 # `days`: game days since the world began (game_clock seconds / SECONDS_PER_DAY), for the moon's phase; below 0 keeps a full moon.
@@ -80,6 +88,7 @@ func update(hour: float, day_of_year: int, days: float = -1.0) -> void:
 
 	var sun_up: float = smoothstep(-0.06, 0.02, up)
 	var by_day: bool = up > -0.07
+	sky_turn = star_sphere(phi, h + sun_right_ascension(year_phase))   # the local sidereal time: the sun's hour angle plus its right ascension
 	var moon_to: Vector3 = moon_on_ecliptic(phi, year_phase, h, moon_phase)
 	moon_elevation = moon_to.y
 	moon_light *= smoothstep(0.0, 0.12, moon_to.y)        # none below the horizon; it brightens as it climbs
@@ -131,6 +140,35 @@ static func sky_direction(phi: float, delta: float, h: float) -> Vector3:
 	var east: float = -cos(delta) * sin(h)
 	var north: float = sin(delta) * cos(phi) - cos(delta) * sin(phi) * cos(h)
 	return Vector3(east, up, -north)
+
+
+# The sun's right ascension (radians) at a year phase: its ecliptic longitude (2 pi x phase + pi, as moon_on_ecliptic) seen on the sky's equator.
+static func sun_right_ascension(year_phase: float) -> float:
+	var longitude: float = TAU * year_phase + PI
+	return atan2(cos(deg_to_rad(AXIAL_TILT_DEG)) * sin(longitude), cos(longitude))
+
+
+# The star sphere at latitude `phi` and local sidereal time `lst` (radians): the basis whose columns are where the sky's own x (right ascension 0
+# on the equator), y (6 hours) and z (the north pole of the sky) stand in the world. A star at (cos d cos a, cos d sin a, sin d) is at basis * that.
+static func star_sphere(phi: float, lst: float) -> Basis:
+	return Basis(sky_direction(phi, 0.0, lst), sky_direction(phi, 0.0, lst - PI / 2.0), sky_direction(phi, PI / 2.0, 0.0))
+
+
+# A star's place on the sky's own sphere (right ascension hours, declination degrees).
+static func on_sphere(ra_h: float, dec_deg: float) -> Vector3:
+	var a: float = ra_h / 24.0 * TAU
+	var d: float = deg_to_rad(dec_deg)
+	return Vector3(cos(d) * cos(a), cos(d) * sin(a), sin(d))
+
+
+# Where the middle of the Southern Cross is in the world now (unit vector from the ground).
+func cross_toward() -> Vector3:
+	var sum: Vector3 = Vector3.ZERO
+
+	for k in CROSS_STARS:
+		sum += on_sphere(float(NAMED_STARS[k][0]), float(NAMED_STARS[k][1]))
+
+	return (sky_turn * sum.normalized()).normalized()
 
 
 # The moon 360 x phase east of the sun along the ecliptic (its 5 degree orbit tilt left out; Sonny's A4).
