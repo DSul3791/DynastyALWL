@@ -173,7 +173,7 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 	var day: int = _day()
 	var jobs: Dictionary = _state.get("_jobs", {})
 	var mine: Dictionary = jobs.get(npc_id, {}).get(key, {})
-	var done: Array = mine.get("done", []) if int(mine.get("day", -1)) == day else []
+	var done: Array = (mine.get("done", []) as Array).map(func(v): return int(v)) if int(mine.get("day", -1)) == day else []   # JSON reads numbers back as floats, and Array.has(7) does not find 7.0
 	var lines: Array = []
 	var paid: int = 0
 
