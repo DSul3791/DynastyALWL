@@ -165,7 +165,7 @@
 			]
 		},
 		"goblins": {
-			"text": "The Ragtooth goblins trade, if you come slow with your blade put away. Wild ones keep to caves and creep out at night for anything left outside firelight. Leave them food in the dark and they warm to you.",
+			"text": "The Ragtooth trade if you come slow, blade away. Wild ones creep out at night. Leave them food in the dark and they warm to you.",
 			"effects": [
 				{
 					"goblin_camp": true
