@@ -64,9 +64,9 @@ func validate(table) -> void:
 		var seen: Dictionary = {}
 		var queue: Array = []
 
-		for root in tree.get("roots", []):
-			check(nodes.has(str(root.get("node", ""))), "%s root node exists" % id)
-			queue.append(str(root.get("node", "")))
+		for root_row in tree.get("roots", []):
+			check(nodes.has(str(root_row.get("node", ""))), "%s root node exists" % id)
+			queue.append(str(root_row.get("node", "")))
 
 			for key in root.get("if", {}):
 				check(COND_KEYS.has(key), "%s root condition %s is known" % [id, key])
@@ -190,7 +190,7 @@ func _init() -> void:
 	items.action(1, Net.ACT_ADMIN_GIVE, table.number_of("firewood"), 0, 3, Vector3.ZERO)
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
-	var top: Array = said.back()["choices"].map(func(t): return str(t))
+	var top: Array = Array(said.back()["choices"]).map(func(t): return str(t))   # the choices come as a PackedStringArray
 	check(not top.has("I have your firewood.") and top.size() <= 9, "the handing-over is not a top answer (%s)" % str(top))
 	talk._last_msec.clear()
 	talk.talk(1, "hob", top.find("About the firewood..."))
@@ -283,12 +283,12 @@ func _init() -> void:
 	check(router.shown_mode() == "unwell" and router.is_unwell(), "after the wait the NPCs are unwell")
 	var sick: Dictionary = router.open("hob", {"recent": [], "hour": 10.0, "rest_key": "hob|a"})
 	var complaints: Array = router.static_provider.trees["hob"]["barks"]["complaint"]
-	var said: bool = false
+	var complained: bool = false
 
 	for line_text in complaints:
-		said = said or str(sick["text"]).begins_with(str(line_text))
+		complained = complained or str(sick["text"]).begins_with(str(line_text))
 
-	check(said and bool(sick["end"]) and sick["choices"].is_empty(), "unwell: a complaint, no choices, the talk ends")
+	check(complained and bool(sick["end"]) and sick["choices"].is_empty(), "unwell: a complaint, no choices, the talk ends")
 	var again_line: Dictionary = router.open("hob", {"recent": [], "hour": 10.01, "rest_key": "hob|a"})
 	check(router.static_provider.trees["hob"]["barks"]["cooldown"].has(again_line["text"]), "and he rests before talking again")
 	var later: Dictionary = router.open("hob", {"recent": [], "hour": 10.2, "rest_key": "hob|a"})

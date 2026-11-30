@@ -371,7 +371,7 @@ func thief_stopped(peer: int, species: String, at: Vector3) -> void:
 	watch_kill(peer, species, at)
 
 	for npc_id in _shops:
-		if (_shops[npc_id] as Dictionary).has("thieves"):
+		if _shops[npc_id] is Dictionary and (_shops[npc_id] as Dictionary).has("thieves"):   # shops.json also holds its "note" string
 			items._say(peer, str(_shops[npc_id]["thieves"].get("say_stopped", "")))
 			break
 
