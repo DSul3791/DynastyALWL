@@ -1981,6 +1981,8 @@ func tick(delta: float) -> void:
 		_road_fresh = []
 		_road_near = []
 
+	_slow_mark("road-sync", t0)
+
 	if _sync_in <= 0.0:
 		_sync_in = SYNC_EVERY_S
 		_scatter_around_players()
@@ -1992,10 +1994,12 @@ func tick(delta: float) -> void:
 
 	_save_in -= delta
 	_save_sweep(_sweep_slice(delta))   # one pass of the save check per save interval (see _item_job)
+	_slow_mark("save-check", t0)   # the rolling world item check, apart from the save itself (soak ranking, 30 Nov 2026)
 
 	_reap_writer()
 
 	_retry_failed_saves()
+	_slow_mark("save-writer", t0)
 
 	_save_parts = []
 	_since_save += delta
@@ -2119,6 +2123,20 @@ func _event_save_due() -> bool:
 
 # The tick's save: the files are copied now and written off the tick (_start_writer).
 func _autosave() -> void:
+	var t0: int = Time.get_ticks_usec()
+	_autosave_body()
+	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	autosaves += 1
+	autosave_ms += ms
+	autosave_worst_ms = maxf(autosave_worst_ms, ms)
+
+
+var autosaves: int = 0              # tick saves so far, timer or event (soak: what one costs the tick)
+var autosave_ms: float = 0.0        # their time on the tick in all
+var autosave_worst_ms: float = 0.0
+
+
+func _autosave_body() -> void:
 	_save_in = SAVE_EVERY_S
 	_since_save = 0.0
 	_event_saves += 1 if _event_save else 0
