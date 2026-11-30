@@ -21,6 +21,7 @@ var trade                    # ServerTrade: {"open_shop": true} opens the NPC's 
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
+var bandit_camp: Callable   # (Vector3 the NPC's post) -> where the nearest bandit camp is, in words (server_bandits.gd where_line; may be invalid)
 
 var _dir: String = ""
 var _flags: Dictionary = {}     # player key -> npc id -> flag -> true
@@ -165,6 +166,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("wanted_order"):   # the trader's order of the day (shops.json wanted_orders): fill it if the pack holds it, else hear what he wants
 			if trade != null:
 				items._say(peer, trade.wanted_order(peer, npc_id))
+		elif e.has("bandit_camp"):   # a guard says where a bandit camp is (it wakes when a player comes near)
+			if bandit_camp.is_valid() and npcs.npcs.has(npc_id):
+				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), str(bandit_camp.call(npcs.npcs[npc_id]["pos"]))])
 		elif e.has("add_rep"):
 			items.add_rep(peer, npc_id, clampi(int(e["add_rep"]), -5, 5))
 		elif e.has("give_item"):

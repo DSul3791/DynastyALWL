@@ -63,6 +63,8 @@ var _dirty: Dictionary = {}      # stretches that gained points since the last c
 var _retry: Dictionary = {}      # candidate cells whose ground was not loaded at the last check: tried again at the next
 var _checked_at: float = -INF
 var dormant: Dictionary = {}     # Vector2i cell -> game seconds until a cleared site may wake again (stage 5, saved)
+var sought: Dictionary = {}      # Vector2i cell -> game seconds a guard first named its candidate (Edda, "What about bandits?"): it wakes as a camp when a player comes near (saved)
+var _seek_next: Dictionary = {}  # sought cell -> the next slide spot to try (seek slide_m): a spot that does not fit is not tried again this run
 var stash_left: Dictionary = {}  # Vector2i cell -> stolen pieces that could not be laid (an id gone from the catalog): kept and saved, never destroyed
 var _laid: Dictionary = {}       # site cell -> world ids of its camp pieces this run
 var _laid_stage: Dictionary = {}  # site cell -> the stage its laid pieces show (signs or the camp)
@@ -161,8 +163,22 @@ func points_near(spot: Vector2, now: float) -> float:
 	return total
 
 
-# Why a candidate cannot wake now ("" when it can). Cheap tests first; the ground and the world are asked last.
-func refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
+# Why a candidate cannot wake now ("" when it can). Cheap tests first; the ground and the world are asked last. A sought site (one a guard
+# named) needs no busy road and no road within reach, only none nearer than road_off_m[0].
+func refusal(cell: Vector2i, spot: Vector2, now: float, sought_one: bool = false) -> String:
+	var why: String = _place_refusal(cell, spot, now)
+
+	if why != "":
+		return why
+
+	if not sought_one and points_near(spot, now) < float(cfg.get("wake_points", 30.0)):
+		return "quiet road"
+
+	return _ground_refusal(cell, spot, sought_one)
+
+
+# The tests that read nothing from the world: the site's own state, the start area, other camps and goblin ground.
+func _place_refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
 	if sites.has(cell):
 		return "awake"
 
@@ -178,13 +194,19 @@ func refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
 		if spot.distance_to(Vector2(float(other["x"]), float(other["z"]))) < float(cfg.get("spacing_m", 3000.0)):
 			return "another camp near"
 
+	for named in sought:
+		if named != cell and spot.distance_to(candidate(named)) < float(cfg.get("spacing_m", 3000.0)):
+			return "another camp near"   # the camp a guard named keeps its ground until it wakes
+
 	for camp in (tribe_camps.call() if tribe_camps.is_valid() else []):
 		if spot.distance_to(camp) < float(cfg.get("tribe_clear_m", 1500.0)):
 			return "goblin camp near"   # a goblin tribe's ground is its own (the goblin camp thread, 20 Nov 2026)
 
-	if points_near(spot, now) < float(cfg.get("wake_points", 30.0)):
-		return "quiet road"
+	return ""
 
+
+# The tests that read the ground and the world round the spot.
+func _ground_refusal(cell: Vector2i, spot: Vector2, sought_one: bool) -> String:
 	var slope_step: float = float(cfg.get("slope_step_m", 5.0))
 
 	var around: Array = [Vector2(slope_step, 0.0), Vector2(-slope_step, 0.0), Vector2(0.0, slope_step), Vector2(0.0, -slope_step)]
@@ -224,7 +246,7 @@ func refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
 	var off: Array = cfg.get("road_off_m", [100.0, 300.0])
 	var road: float = float(road_distance.call(at, float(off[1]))) if road_distance.is_valid() else INF
 
-	if road < float(off[0]) or road > float(off[1]):
+	if road < float(off[0]) or (road > float(off[1]) and not sought_one):
 		return "not off a road"
 
 	if building_near.is_valid() and bool(building_near.call(at, float(cfg.get("building_clear_m", 150.0)))):
@@ -300,6 +322,121 @@ func tick() -> Array:
 		save()
 
 	return woke
+
+
+func _seek() -> Dictionary:
+	return cfg.get("seek", {})
+
+
+# Where a guard sends a player asking about bandits (Edda, "What about bandits?"; the coordinator 30 Nov 2026 for Dave: camps woken only by
+# road traffic are never met): the nearest standing camp within far_m, else the camp already named, else the nearest candidate within far_m
+# that the place tests allow, named now and saved. Vector2(INF, INF) for none.
+func point_out(from: Vector2) -> Vector2:
+	var far: float = float(_seek().get("far_m", 6000.0))
+	var best: Vector2 = Vector2(INF, INF)
+
+	for cell in sites:
+		var at: Vector2 = Vector2(float(sites[cell]["x"]), float(sites[cell]["z"]))
+
+		if int(sites[cell].get("stage", CAMP)) >= CAMP and not sites[cell].has("cleared_at") and at.distance_to(from) <= far and at.distance_to(from) < best.distance_to(from):
+			best = at
+
+	for cell in sought:
+		if candidate(cell).distance_to(from) < best.distance_to(from):
+			best = candidate(cell)
+
+	if best.x != INF:
+		return best
+
+	var now: float = _now()
+	var size: float = float(cfg.get("cell_m", 1000.0))
+	var pick: Vector2i = Vector2i(2147483647, 0)
+
+	for cx in range(floori((from.x - far) / size), floori((from.x + far) / size) + 1):
+		for cz in range(floori((from.y - far) / size), floori((from.y + far) / size) + 1):
+			var spot: Vector2 = candidate(Vector2i(cx, cz))
+
+			if spot.x != INF and spot.distance_to(from) <= far and spot.distance_to(from) < best.distance_to(from) and _place_refusal(Vector2i(cx, cz), spot, now) == "":
+				best = spot
+				pick = Vector2i(cx, cz)
+
+	if pick.x != 2147483647:
+		sought[pick] = now
+		save()
+		print("BANDIT site %d,%d named by a guard at %.0f, %.0f" % [pick.x, pick.y, best.x, best.y])
+
+	return best
+
+
+# What the guard tells: which way and about how far the camp is from `from` (her post), in plain words.
+func where_line(from: Vector3) -> String:
+	var here: Vector2 = Vector2(from.x, from.z)
+	var at: Vector2 = point_out(here)
+
+	if at.x == INF:
+		return "I know of no bandit camp within a day's walk."
+
+	var way: Vector2 = here.direction_to(at)
+	var compass: String = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][posmod(int(round(atan2(way.y, way.x) / (PI / 4.0))), 8)]   # +x east, +z south (trail_signs.gd compass)
+	return "A bandit camp lies about %s km %s of here. Look for their fire and their horses." % [String.num(maxf(roundf(here.distance_to(at) / 500.0) * 0.5, 0.5)), compass]
+
+
+# A named site wakes straight as a camp (no road, no warning stage) once a player is within wake_m of it: at its candidate spot or, when that does
+# not fit (steep, wet, a cave mouth, a wood), at the first spot that does on rings of slide_m round it, tries_per_s spots a second (the ground
+# under a player is loaded). With no spot that fits it is forgotten and kept dormant, and the guard names another next time.
+func _seek_tick(players: Array) -> void:
+	var row: Dictionary = _seek()
+	var now: float = _now()
+	var budget: int = int(row.get("tries_per_s", 8))
+
+	for cell in sought.keys():
+		var spot: Vector2 = candidate(cell)
+
+		if sites.has(cell) or float(dormant.get(cell, -INF)) > now or spot.x == INF:
+			sought.erase(cell)
+			_seek_next.erase(cell)
+			continue
+
+		if not players.any(func(p): return Vector2((p as Vector3).x, (p as Vector3).z).distance_to(spot) <= float(row.get("wake_m", 400.0))):
+			continue
+
+		var spots: Array = [spot]
+
+		for ring in row.get("slide_m", [40.0, 80.0, 120.0, 160.0]):
+			for k in 8:
+				spots.append(spot + Vector2.from_angle(PI / 4.0 * float(k)) * float(ring))
+
+		var n: int = int(_seek_next.get(cell, 0))
+
+		while n < spots.size() and budget > 0:
+			budget -= 1
+			var why: String = refusal(cell, spots[n], now, true)
+
+			if why == "unloaded":
+				break   # the same spot next second
+
+			if why == "":
+				var at: Vector2 = spots[n]
+				sites[cell] = {"x": at.x, "z": at.y, "woke": now, "points": 0.0, "levels": camp_levels(cell, at), "horses": int(_camp().get("horses", 2)), "stage": CAMP, "staged": now}
+				sought.erase(cell)
+				_seek_next.erase(cell)
+				save()
+				print("BANDIT site %d,%d woke as a camp at %.0f, %.0f (named by a guard)" % [cell.x, cell.y, at.x, at.y])
+				break
+
+			n += 1
+
+		if not sought.has(cell):
+			continue
+
+		_seek_next[cell] = n
+
+		if n >= spots.size():
+			sought.erase(cell)
+			_seek_next.erase(cell)
+			dormant[cell] = now + float(_clearing().get("quiet_game_days", 10.0)) * GAME_DAY_S   # not named again at once
+			save()
+			print("BANDIT site %d,%d named by a guard has no room for a camp: forgotten" % [cell.x, cell.y])
 
 
 # The warnings (stage 3): a site past stage_game_days at its stage moves on while its road keeps at least sleep_share of wake_points, and goes
@@ -428,19 +565,25 @@ func save() -> void:
 	for cell in dormant:
 		quiet["%d,%d" % [cell.x, cell.y]] = dormant[cell]
 
+	var named: Dictionary = {}
+
+	for cell in sought:
+		named["%d,%d" % [cell.x, cell.y]] = sought[cell]
+
 	var left_over: Dictionary = {}
 
 	for cell in stash_left:
 		left_over["%d,%d" % [cell.x, cell.y]] = stash_left[cell]
 
 	# Written whole to a .tmp and moved over the old file (server_items.gd _write_file): a crash mid-write never tears it, so a stash survives.
-	ItemsScript._write_file(_path, JSON.stringify({"version": 1, "stretches": rows, "sites": awake, "dormant": quiet, "stash_left": left_over, "seed_pinch": true}))
+	ItemsScript._write_file(_path, JSON.stringify({"version": 1, "stretches": rows, "sites": awake, "dormant": quiet, "sought": named, "stash_left": left_over, "seed_pinch": true}))
 
 
 func load_file() -> void:
 	stretches.clear()
 	sites.clear()
 	dormant.clear()
+	sought.clear()
 	stash_left.clear()
 
 	ItemsScript.restore_missing(_path)
@@ -510,6 +653,12 @@ func load_file() -> void:
 
 		if key.x != 2147483647:
 			dormant[key] = float(parsed["dormant"][name])
+
+	for name in parsed.get("sought", {}):
+		var key: Vector2i = _key_of(str(name))
+
+		if key.x != 2147483647:
+			sought[key] = float(parsed["sought"][name])
 
 	for name in parsed.get("stash_left", {}):
 		var key: Vector2i = _key_of(str(name))
@@ -799,6 +948,7 @@ func camp_tick(delta: float, players: Array) -> void:
 		return
 
 	_camp_acc = 0.0
+	_seek_tick(players)
 	var reach: float = float(_camp().get("spawn_m", 200.0))
 
 	for cell in sites:
