@@ -991,6 +991,7 @@ func _ready() -> void:
 	items.animals_near = func(point, radius): return animals.list_near(point, radius)
 	items.animal_snare = func(id): return animals.snare(id)
 	items.animal_hold = func(id, at, c): return animals.hold(id, at, c)
+	items.animal_put = func(sp, at): return animals.spawn(sp, at.x, at.z, true)
 	animals.trap_freed = func(trap_id, torn) -> void:
 		if items._traps != null:
 			items._traps.trap_freed(trap_id, torn)

@@ -396,49 +396,74 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	if not host.fate(_owner_peer(st), "snare", clampf(chance_at(it["pos"], row, bait >= 0, c) * _choke_mult(st, c), 0.0, 1.0)):
 		return false
 
-	if c.has("hold") and float((c.get("mass_kg", {}) as Dictionary).get(str(row["sp"]), 0.0)) > float(c.get("max_kg", INF)):
-		host._items.erase(id)   # too heavy for it (a moose in a net): it tears, and the animal goes on
+	if c.has("hold"):   # a pit or net trap: the animal is taken alive and stays there; an imagined one (the smoke knob) is never held
+		if int(row["id"]) == 0:
+			return false
+
+		var took: int = _hold(id, int(row["id"]), str(row["sp"]), c)
+
+		if took < 0:
+			return false
+
+		if took > 0:
+			_eat_bait(bait)
+
+		return true
+
+	if int(row["id"]) != 0 and (not host.animal_snare.is_valid() or not bool(host.animal_snare.call(int(row["id"])))):
+		return false
+
+	_eat_bait(bait)
+	_lay_catch(id, str(row["sp"]), c)
+	return true
+
+
+# A pit or net trap `id` takes animal `animal_id` of species `sp` alive. Too heavy for it (mass_kg over max_kg: a moose in a net), the
+# trap tears and is gone and the animal goes on (0). Taken: a pit's cover falls in (gone), a net goes up sprung and full, and the owner's
+# goal counts (1). Not taken (a companion, a pup): -1, nothing changes.
+func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
+	var st: Dictionary = host._items[id]["struct"]
+
+	if float((c.get("mass_kg", {}) as Dictionary).get(sp, 0.0)) > float(c.get("max_kg", INF)):
+		host._items.erase(id)
 		host._dirty = true
 
 		if _owner_peer(st) >= 0:
 			host._say(_owner_peer(st), str(c.get("say_torn", "")))
 
-		return true
+		return 0
 
-	if c.has("hold"):   # a pit or net trap: the animal is taken alive and stays there (host.animal_hold); an imagined one (the smoke knob) is never held
-		var held: Dictionary = c.duplicate()
-		held["trap_id"] = id   # a net it tears out of, or dies in, is told (trap_freed)
+	var held: Dictionary = c.duplicate()
+	held["trap_id"] = id   # a net it tears out of, or dies in, is told (trap_freed)
 
-		if int(row["id"]) == 0 or not host.animal_hold.is_valid() or not bool(host.animal_hold.call(int(row["id"]), it["pos"], held)):
-			return false
-	elif int(row["id"]) != 0 and (not host.animal_snare.is_valid() or not bool(host.animal_snare.call(int(row["id"])))):
-		return false
+	if not host.animal_hold.is_valid() or not bool(host.animal_hold.call(animal_id, host._items[id]["pos"], held)):
+		return -1
 
-	if bait >= 0:
-		var food: Dictionary = host._items.get(bait, {})
+	if str(c["hold"]) == "net":
+		st["sprung"] = true   # up in the tree with the animal in it: E sets it again once it is empty (collect)
+		st["full"] = true
+	else:
+		host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
 
-		if int(food.get("count", 1)) > 1:
-			food["count"] = int(food["count"]) - 1
-		else:
-			host._items.erase(bait)
+	host._dirty = true
 
-	if c.has("hold"):
-		if str(c["hold"]) == "net":
-			st["sprung"] = true   # up in the tree with the animal in it: E sets it again once it is empty (collect)
-			st["full"] = true
-		else:
-			host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
+	if _owner_peer(st) >= 0:
+		host._goal_what[_owner_peer(st)] = sp.replace("_", " ")   # the done line names the animal
+		host._goal_event(_owner_peer(st), str(c.get("goal_event", "pit_catch")))   # Dave 30 Nov 2026: a goal for each big trap
 
-		host._dirty = true
+	return 1
 
-		if _owner_peer(st) >= 0:
-			host._goal_what[_owner_peer(st)] = str(row["sp"]).replace("_", " ")   # the done line names the animal
-			host._goal_event(_owner_peer(st), str(c.get("goal_event", "pit_catch")))   # Dave 30 Nov 2026: a goal for each big trap (starter goals "Catch big game in a pit trap", "... in a net trap")
 
-		return true
+func _eat_bait(bait: int) -> void:
+	if bait < 0:
+		return
 
-	_lay_catch(id, str(row["sp"]), c)
-	return true
+	var food: Dictionary = host._items.get(bait, {})
+
+	if int(food.get("count", 1)) > 1:
+		food["count"] = int(food["count"]) - 1
+	else:
+		host._items.erase(bait)
 
 
 # Quiet after a catch until a game second ("quiet", saved with the trap: saved_state).
@@ -742,8 +767,8 @@ func check_away(id: int) -> bool:
 
 	st["away_at"] = float(st["away_at"]) + float(hours) * 3600.0   # the end of the time rolled for (the hours below run up to it)
 
-	if _quiet(st) or host._items.has(int(st.get("catch", 0))):
-		return false   # sprung: its catch still lies there
+	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)):
+		return false   # sprung: its catch still lies there, or a net is up
 
 	var sp: String = str(c.get("away_species", "rabbit"))
 	var on_run: float = float(st.get("run", 0.0))   # noted while someone was near (the places round it are only worked out then)
@@ -789,14 +814,16 @@ func check_away(id: int) -> bool:
 	if p_fox > 0.0 and host.fate(_owner_peer(st), "snare", p_fox / (p + p_fox)):   # which animal it was, in proportion to their chances (the bigger catch, so luck helps)
 		sp = "fox"
 
-	if bait >= 0:
-		var food: Dictionary = host._items.get(bait, {})
+	if c.has("hold"):   # a pit or net: the deer that came along its trail in the night is in it, alive (Dave 30 Nov 2026: night matters)
+		var animal: int = int(host.animal_put.call(sp, it["pos"])) if host.animal_put.is_valid() else 0
 
-		if int(food.get("count", 1)) > 1:
-			food["count"] = int(food["count"]) - 1
-		else:
-			host._items.erase(bait)
+		if animal == 0 or _hold(id, animal, sp, c) < 0:
+			return false
 
+		_eat_bait(bait)
+		return true
+
+	_eat_bait(bait)
 	_lay_catch(id, sp, c)
 	return true
 
