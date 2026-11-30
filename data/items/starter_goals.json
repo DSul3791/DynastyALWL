@@ -258,6 +258,20 @@
 			"stage": "start"
 		},
 		{
+			"id": "eel_night",
+			"title": "Catch an eel at night",
+			"hint": "Eels live in rivers and bite only after dark, from nine at night until five in the morning, in summer and autumn. Stand at a river at night and fish with a rod, the Fishing spear or a net, or leave a fish trap in the river overnight.",
+			"after": [
+				"fish"
+			],
+			"check": {
+				"event": "fish_kind_caught",
+				"what": "eel",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "hunt",
 			"title": "Hunt an animal and work the body",
 			"hint": "Crouch (C) to creep close to an animal (a rabbit is the easiest), then throw your spear: hold right click to aim, left click to throw. A wounded deer bleeds; follow its blood trail until it falls. Then hold your knife and work the body: meat, hide and bone. You need them for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
