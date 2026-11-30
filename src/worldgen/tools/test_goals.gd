@@ -128,6 +128,9 @@ func _init() -> void:
 	check(done("sell") and done("order") and items.coins_of(1) == coins_drunk + 10, "a sale and a filled order complete the sell and order goals out of order and pay 5 + 5 copper (%d)" % (items.coins_of(1) - coins_drunk))
 	items._goal_event(1, "sold")
 	check(items.coins_of(1) == coins_drunk + 10, "a second sale pays no goal again")
+	items._goal_event(1, "wanted_order", "hunt")   # server_trade.gd sends the order's kind; Edda's bounties send their own event (bounties.json)
+	items._goal_event(1, "bounty", "hunt")
+	check(done("order_hunt") and not done("order_make") and done("bounty"), "Hob's hunting order and Edda's bounty complete their own goals, the making order waits for its kind")
 
 	# Admin-given fibre does not count (GA-54); twine made from it does, before the fibre goal it is taught after (out of order, GA-40).
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("plant_fibre"), 0, 40, Vector3.ZERO)
