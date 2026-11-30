@@ -37,12 +37,24 @@ static func unit(h: int) -> float:
 	return float(h & 0xffff) / 65536.0
 
 
-# A species that lives in water of `kind` in `season`, by its weight (roll 0..1); "" when none does.
-func species_for(kind: String, season: String, roll: float) -> String:
-	return _species_for(kind, season, roll)
+# A species that lives in water of `kind` in `season`, by its weight (roll 0..1); "" when none does. night false: none that bites only after dark.
+func species_for(kind: String, season: String, roll: float, night: bool = true) -> String:
+	return _species_for(kind, season, roll, night)
 
 
-func _species_for(kind: String, season: String, roll: float) -> String:
+# Whether a species bites only after dark (fish_schools.json night_only: eels feed at night and lie in the mud by day).
+func night_only(species: String) -> bool:
+	return (cfg.get("night_only", []) as Array).has(species)
+
+
+# Whether the game hour of `game_s` is in the night_hours band (from evening past midnight to morning).
+func is_night(game_s: float) -> bool:
+	var band: Array = cfg.get("night_hours", [21.0, 5.0])
+	var hour: float = fposmod(game_s, 86400.0) / 3600.0
+	return hour >= float(band[0]) or hour < float(band[1])
+
+
+func _species_for(kind: String, season: String, roll: float, night: bool = true) -> String:
 	var rows: Array = []
 	var total: float = 0.0
 	var only_in: Dictionary = cfg.get("only_in", {})
@@ -51,6 +63,9 @@ func _species_for(kind: String, season: String, roll: float) -> String:
 		var name: String = str(row[0])
 
 		if only_in.has(name) and not (only_in[name] as Array).has(season):
+			continue
+
+		if not night and night_only(name):
 			continue
 
 		if has_item.is_valid() and not bool(has_item.call(name)):

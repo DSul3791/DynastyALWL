@@ -157,3 +157,9 @@ Dave, 21 Nov 2026: "As far as the goblin camp is concerned, couldn't we just mak
 - **Moving it, or more camps.** Moving the camp or adding a tribe's camp is a data change (`mouth`, `dig`, spots). Camps made by rule wherever goblins spawn are a later step: they need rules for picking a hill, like the bandit sites.
 - **What it needs.** The carved ground changes, so TERRAIN_VERSION went to 80 and the starter cache was rebuilt for stamp 80 (Lane B, 22 Nov 2026). After a server restart the cave is cut into the hill and the camp stands in front of it. Ground edits are kept, and nothing is left at spring cave 3,4#8006, which is a plain spring cave again (its own goblin band and wolf den by its id, as before 21 Nov). The mines keep 150 m off the camp's mouth and fire, so tile 3,4's mines must be compared again.
 - **GOBLIN-20:** the camp's own cave, its place and its size above, PROVISIONAL (21 Nov 2026).
+
+## Sending players there (30 Nov 2026)
+The coordinator, 30 Nov 2026, for Dave's "make sure to add something in the goals list for each of these as you build them" (project chat, 30 Nov 2026), so a player can find the goblins:
+- **Edda's "What about goblins?"** (`server_tribes.gd` `where_line`, effect `goblin_camp`): she names each tribe's camp ("The Ragtooth goblins camp in a cave about 0.5 km south of here.") and the nearest wild goblin cave mouth in the loaded tiles round her post within `hint_far_m` (8 km), or says she knows of none. Distances are from her post, to the nearest half km.
+- **Goals:** "Trade with the Ragtooth goblins" (event `goblin_trade`, every completed deal with a member, `note_deal`) and "Leave a gift for wild goblins" (event `goblin_gift`, when a band takes a thing the player dropped, `server_goblins.gd` `gifted`).
+- **GOBLIN-21:** the hint's 8 km and the goal wording, PROVISIONAL.

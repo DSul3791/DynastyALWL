@@ -624,6 +624,16 @@ func fish_checks() -> void:
 	check(ev("fish_kind_caught") == 1, "a second perch is not a new kind: still 1")
 	land("trout")
 	check(ev("fish_kind_caught") == 2, "a trout is a new kind: 2")
+	# Night jobs (30 Nov 2026): an eel bites only at night (fish_schools.json night_only); by day its school gives another fish.
+	var eel_key: String = "event:fish_kind_caught:eel"
+	var night_clock: Callable = items.game_seconds
+	items.game_seconds = func(): return 1000.0 * 86400.0 + 12.0 * 3600.0
+	items._fish_stock.erase("0,0")
+	land("eel")
+	check(int(items._goal_state_of(1)["goal_counts"].get(eel_key, 0)) == 0 and inv().count_of(items.table.number_of("eel")) == 0, "an eel school at noon gives no eel")
+	items.game_seconds = night_clock   # midnight
+	land("eel")
+	check(int(items._goal_state_of(1)["goal_counts"].get(eel_key, 0)) == 1, "an eel at midnight is caught and counts for Catch an eel at night")
 
 
 # --- ADD-26 ore_mined: a pick takes ore from an outcrop (one event per ore piece); a plain boulder or an axe gives none ---

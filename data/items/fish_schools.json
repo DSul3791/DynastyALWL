@@ -1,5 +1,5 @@
 {
-	"note": "Fish schools (plan C, design/FISH_AND_FISHING_PLAN.md section 2 and 4): computed from a hash of (cell, slot, game day), never saved, never an entity. count_weights = chance of 0, 1, 2, 3 schools in a 128 m cell that has water. A school is placed on a point whose water kind (server_fish_water.gd) suits its species, up to place_tries tries, else it does not exist. Radius 3 to 8 m. The centre drifts drift_m metres around its base over drift_period_game_s and is held at the base when the drift would leave suitable water. factor: 1.0 inside the radius, 0.5 within 2x, far (0.03) outside (balance plan 5b: 0.15 gave about 19 fish an hour at midday to a net hauler standing outside every school; the aim is 1 to 8). species_by_kind: species names must exist as items; one that does not (salmon until the fish items land) is left out. only_in: species -> seasons it appears in. cache_max: placements kept for cells, days and seasons; 20000 covers about 2,000 players spread apart (9 cells each) for a day and its season changes (gate review 26 Nov 2026: 2000 thrashed past about 220).",
+	"note": "Fish schools (plan C, design/FISH_AND_FISHING_PLAN.md section 2 and 4): computed from a hash of (cell, slot, game day), never saved, never an entity. count_weights = chance of 0, 1, 2, 3 schools in a 128 m cell that has water. A school is placed on a point whose water kind (server_fish_water.gd) suits its species, up to place_tries tries, else it does not exist. Radius 3 to 8 m. The centre drifts drift_m metres around its base over drift_period_game_s and is held at the base when the drift would leave suitable water. factor: 1.0 inside the radius, 0.5 within 2x, far (0.03) outside (balance plan 5b: 0.15 gave about 19 fish an hour at midday to a net hauler standing outside every school; the aim is 1 to 8). species_by_kind: species names must exist as items; one that does not (salmon until the fish items land) is left out. only_in: species -> seasons it appears in. night_only: species that bite only from night_hours[0] to night_hours[1] (eels feed at night; Dave 30 Nov 2026 night jobs): by day their school gives the water's other fish, by rod, spear, net or trap (server_items.gd _fish_species). cache_max: placements kept for cells, days and seasons; 20000 covers about 2,000 players spread apart (9 cells each) for a day and its season changes (gate review 26 Nov 2026: 2000 thrashed past about 220).",
 	"count_weights": [0.25, 0.35, 0.25, 0.15],
 	"place_tries": 6,
 	"radius_m": [3.0, 8.0],
@@ -36,5 +36,7 @@
 		"shadow_depth_max_m": 2.0,
 		"new_cells_usec": 4000
 	},
+	"night_only": ["eel"],
+	"night_hours": [21.0, 5.0],
 	"only_in": {"salmon": ["autumn"], "mackerel": ["summer"], "herring": ["spring", "autumn", "winter"], "smelt": ["spring", "winter"], "eel": ["summer", "autumn"]}
 }

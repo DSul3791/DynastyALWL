@@ -1,14 +1,14 @@
 extends Node
 
 # Talking to an NPC (protocol 45): "Press E to talk to <name>" through the interaction registry, then a panel at the bottom of the
-# screen with the NPC's name, their line and the choices (click, or keys 1 to 5). Esc or the last line closes it. The line carries
+# screen with the NPC's name, their line and the choices (click, or keys 1 to 9). Esc or the last line closes it. The line carries
 # a voice_id for text to voice (Mandy hooks that up through voice_line). Fonts are 20 px on the 1920x1080 canvas (26 on the old 2880x1620 one), readable on a 55 inch 4K.
 
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")   # the server's own price sums (server_trade.gd)
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const FONT_PX := 20
-const MAX_CHOICES := 5
+const MAX_CHOICES := 9   # keys 1 to 9; Hob's list reaches 8 with quests open, and a sixth answer used to be cut off
 
 var net
 var items                       # InventoryView (screen state and the registry)
@@ -193,7 +193,7 @@ func _key(event: InputEventKey) -> bool:
 
 		return true
 
-	if event.keycode >= KEY_1 and event.keycode <= KEY_5 and event.keycode - KEY_1 < _count:
+	if event.keycode >= KEY_1 and event.keycode <= KEY_9 and event.keycode - KEY_1 < _count:
 		_choose(event.keycode - KEY_1)
 		return true
 
