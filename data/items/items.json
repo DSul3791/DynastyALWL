@@ -8905,6 +8905,26 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 203."
 			},
+			"pit_cover": {
+				"number": 1550,
+				"name": "Pit cover",
+				"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
+				"kind": "placeable",
+				"stack": 2,
+				"unstackable": true,
+				"value": 12,
+				"look_alikes": []
+			},
+			"pit_trap_set": {
+				"number": 1551,
+				"name": "Pit trap",
+				"description": "A hole with a cover of sticks and leaves over it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 465."
+			},
 			"iron_anvil_kit": {
 				"number": 826,
 				"retired": true,
