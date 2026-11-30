@@ -128,5 +128,41 @@ func _init() -> void:
 	g._no_overstep(seal, at, 0.13)
 	check(is_equal_approx((seal["pos"] as Vector3).z, 1.5), "a 1.5 m step, within its 12 m/s, is left alone")
 
+	# After a server stall the frame deltas catch up faster than the wall clock (robot run 4, 29 Nov 2026: that seal's 3.1 m came in 0.13 s
+	# of wall time, while the frames gave it 0.26 s of running). Ticks of 0.1 s that the wall clock sees only 0.05 s of: no step is longer
+	# than its 12 m/s over the wall time since its last one, by the moved_ms its rows carry (what the client draws by).
+	var wall: Array = [100000]
+	var h = _animals([Vector3(0.0, GROUND, -4.0)], open_ground)
+	h.wall_ms = func() -> int: return int(wall[0])
+	var hid: int = h.spawn("seal", 0.0, 0.0)
+	var hs: Dictionary = h.animals[hid]
+	hs["pos"] = Vector3(0.0, GROUND, 0.0)
+	hs["temper"] = "passive"
+	hs["protective"] = false
+	h._bolt(hs, Vector3(0.0, GROUND, -4.0), h.species_def("seal"))
+	var h_was: Vector3 = hs["pos"]
+	var h_ms: int = -1
+	var worst: float = 0.0
+	var ran: float = 0.0
+
+	for i in 60:
+		wall[0] = int(wall[0]) + 50
+		h.tick(0.1)
+
+		if not h.animals.has(hid):
+			break
+
+		var moved: float = Vector2(hs["pos"].x - h_was.x, hs["pos"].z - h_was.z).length()
+
+		if moved > 0.0:
+			if h_ms >= 0:
+				worst = maxf(worst, moved / (float(int(hs["moved_ms"]) - h_ms) / 1000.0))
+
+			ran += moved
+			h_ms = int(hs["moved_ms"])
+			h_was = hs["pos"]
+
+	check(ran > 10.0 and worst <= 12.0 * 1.01, "a fleeing seal on frames that run ahead of the wall clock: %.1f m run, at most %.1f m/s by the wall clock (top 12)" % [ran, worst])
+
 	print("test_animal_flee_way: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
