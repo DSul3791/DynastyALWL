@@ -38,7 +38,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-BOULDER-HARM": ["test_boulder_fall"],
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
     "R-HUD-INVENTORY-WORN": ["test_you_column"],
-    "R-CHAR-CREATOR-PAGES": ["test_creator_preview"],
+    "R-CHAR-CREATOR-PAGES": ["test_creator_preview", "test_dynasty_body_3"],
 }
 
 results = []   # (key, ok, what)
