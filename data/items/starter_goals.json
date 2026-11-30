@@ -258,6 +258,20 @@
 			"stage": "start"
 		},
 		{
+			"id": "eel_night",
+			"title": "Catch an eel at night",
+			"hint": "Eels live in rivers and bite only after dark, from nine at night until five in the morning, in summer and autumn. Stand at a river at night and fish with a rod, the Fishing spear or a net, or leave a fish trap in the river overnight.",
+			"after": [
+				"fish"
+			],
+			"check": {
+				"event": "fish_kind_caught",
+				"what": "eel",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "hunt",
 			"title": "Hunt an animal and work the body",
 			"hint": "Crouch (C) to creep close to an animal (a rabbit is the easiest), then throw your spear: hold right click to aim, left click to throw. A wounded deer bleeds; follow its blood trail until it falls. Then hold your knife and work the body: meat, hide and bone. You need them for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
@@ -285,6 +299,34 @@
 			},
 			"stage": "start",
 			"done": "You worked {what} from your snare"
+		},
+		{
+			"id": "pit_trap",
+			"title": "Catch big game in a pit trap",
+			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "pit_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your pit trap"
+		},
+		{
+			"id": "net_trap",
+			"title": "Catch an animal in a net trap",
+			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "net_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your net trap"
 		},
 		{
 			"id": "sell",
@@ -366,6 +408,32 @@
 				"count": 1
 			},
 			"stage": "copper_bronze"
+		},
+		{
+			"id": "goblin_trade",
+			"title": "Trade with the Ragtooth goblins",
+			"hint": "Ask Edda the guard: What about goblins? She tells you which way the Ragtooth camp lies and how far. Put your weapon away and walk up slowly: a blade in hand or running scares them off. Press E on Skritch, their trader, and buy or sell one thing.",
+			"after": [
+				"sell"
+			],
+			"check": {
+				"event": "goblin_trade",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "goblin_gift",
+			"title": "Leave a gift for wild goblins",
+			"hint": "Ask Edda the guard: What about goblins? She tells you where the nearest wild goblin cave is. Wild goblins come out at night and take things left outside firelight. At night, drop some food a short way from their cave mouth, away from any fire or torch (open your pack with I, pick it, Drop one), and walk off. When a goblin takes it, that is your gift. Gifts on three nights and they stop running from you; on seven they stop stealing your things and leave gifts back.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "goblin_gift",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }

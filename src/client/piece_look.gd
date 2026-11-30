@@ -4102,6 +4102,42 @@ static func bird_trap() -> Node3D:
 	return root
 
 
+# The Pit trap (Dave 30 Nov 2026), 1.6 x 1.6, its y 0 the hole's rim: sticks laid across the hole one way and then the other, their ends on
+# the ground either side, and a mat of dead leaves over them in a few low heaps, so from a step away it reads as forest litter.
+static func pit_trap() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leaf: StandardMaterial3D = _tone_mat(Color(0.42, 0.34, 0.2))
+	var leaf_dark: StandardMaterial3D = _tone_mat(Color(0.33, 0.3, 0.17))
+
+	for k in 5:
+		_box(root, Vector3(1.9, 0.04, 0.04), Vector3(0.0, 0.02, -0.6 + 0.3 * float(k)), _log)        # the sticks across
+	for k in 4:
+		_box(root, Vector3(0.035, 0.035, 1.8), Vector3(-0.54 + 0.36 * float(k), 0.055, 0.0), _log)   # and over them the other way
+
+	_box(root, Vector3(1.5, 0.03, 1.5), Vector3(0.0, 0.085, 0.0), leaf)                            # the leaf mat
+	for at in [Vector3(-0.4, 0.09, -0.35), Vector3(0.35, 0.09, -0.2), Vector3(0.05, 0.09, 0.4), Vector3(-0.3, 0.09, 0.3), Vector3(0.45, 0.09, 0.45)]:
+		_dome(root, 0.3, at, Vector3(1.0, 0.18, 0.8), leaf_dark, 6, 2)                              # its heaps
+	return root
+
+
+# The Net trap (Dave 30 Nov 2026), 1.4 x 1.4: a square rope net laid flat on the ground, its four corners gathered to one rope that runs up
+# out of it toward the branch it hangs from, a coil of spare rope by it. A caught animal hangs in the tree; the net piece stays drawn here.
+static func net_trap() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var rope: StandardMaterial3D = _tone_mat(Color(0.62, 0.53, 0.36))
+
+	for k in 6:
+		var at: float = -0.6 + 0.24 * float(k)
+		_box(root, Vector3(1.3, 0.015, 0.015), Vector3(0.0, 0.01, at), rope)                       # the mesh one way
+		_box(root, Vector3(0.015, 0.015, 1.3), Vector3(at, 0.02, 0.0), rope)                       # and the other
+
+	_rod(root, Vector3(0.65, 0.02, 0.65), Vector3(0.0, 1.6, 0.0), 0.012, rope)                      # the lift rope, from a corner up to the branch
+	_cyl(root, 0.12, 0.05, Vector3(0.85, 0.025, 0.4), rope, 10)                                    # the coil
+	return root
+
+
 # The Iron - Anvil (#950), 0.6 x 0.4: the add-on beside the Brick - Forge for steel. The forges' anvil (building_look.gd _anvil: a foot, a waist,
 # the face with its horn to +X and the heel block) on a log stump bound with two iron bands, a hammer laid across the face.
 static func iron_anvil() -> Node3D:
