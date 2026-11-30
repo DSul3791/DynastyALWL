@@ -59,6 +59,7 @@ const PlayersScript := preload("res://src/stream/server_players.gd")
 const CuesScript := preload("res://src/stream/server_action_cues.gd")
 const FishSignsScript := preload("res://src/server/server_fish_signs.gd")
 const TribesScript := preload("res://src/stream/server_tribes.gd")
+const RuinsScript := preload("res://src/stream/server_ruins.gd")
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const EditedGroundScript := preload("res://src/stream/edited_ground.gd")
 const CoarseGroundScript := preload("res://src/stream/server_coarse_ground.gd")
@@ -148,6 +149,7 @@ var fish_signs                         # ServerFishSigns: fish jumps and shadows
 var tribes                             # ServerTribes: goblin tribes (data/creatures/goblin_tribes.json): standing, keeping off, anger
 var admin                              # ServerAdmin: who may place markers and NPCs
 var dialogue                           # ServerDialogue: talking to NPCs
+var ruins                              # ServerRuins: seeded ruins and their night ghosts (docs/design/RUIN_GHOSTS.md)
 var trade                              # ServerTrade: shops (coins)
 var _npc_sent_ms: Dictionary = {}
 var _animal_sent_ms: Dictionary = {}
@@ -1157,6 +1159,30 @@ func _ready() -> void:
 	for site_line in bandits.report():
 		print(site_line)
 
+	ruins = RuinsScript.new()   # ghosts in ruins (Dave 30 Nov 2026): the ground and world tests as the bandit sites read them
+	ruins.world_seed = items.world_seed
+	ruins.town = animals.town
+	ruins.game_seconds = func(): return game_clock.seconds
+	ruins.ground_height = bandits.ground_height
+	ruins.ground_ready = bandits.ground_ready
+	ruins.in_water = bandits.in_water
+	ruins.building_near = bandits.building_near
+	ruins.cave_mouths_at = bandits.cave_mouths_at
+	ruins.tribe_camps = tribes.camp_spots
+	ruins.trees_at = bandits.trees_at
+	ruins.lay_ruin = func(ruin_key, ruin_rows): return items.lay_ruin(ruin_key, ruin_rows)
+	ruins.npcs = npcs
+	ruins.dialogue = dialogue
+	ruins.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # a ghost joined the roster: every client hears it (rare: once per ruin per run)
+	ruins.tell = func(ruin_peer, ruin_text): items._say(ruin_peer, ruin_text)
+	ruins.key_of = func(ruin_peer): return items.key_of(ruin_peer)
+	ruins.player_at = func(ruin_peer): return items.position_of(ruin_peer)
+	ruins.pay = func(ruin_peer, ruin_copper): items.add_coins(ruin_peer, ruin_copper, "pickup")
+	ruins.goal_event = func(ruin_peer, ruin_event): items._goal_event(ruin_peer, ruin_event)
+	ruins.setup(store_dir)
+	dialogue.ruins = ruins
+	items.dug_at = ruins.dug
+
 	items.respawn_point = spawn
 	items.start_resources(world_dir + "/tiles", float(settings.tile_size_m), spawn, _resource_dangers())   # the island resource landscape, built on a worker thread before the first scatter
 	_world_dir = world_dir
@@ -1509,6 +1535,10 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 
 			if int(site.get("stage", 0)) >= 3 and Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))).distance_to(here) <= radius:
 				out.append(["bandit_camp", float(site["x"]), float(site["z"]), "Bandits"])
+
+	if ruins != null:
+		for ruin_at in ruins.ruins_near(here, radius):
+			out.append(["ruin", ruin_at.x, ruin_at.y, "Ruin"])
 
 	return out
 
@@ -3583,7 +3613,7 @@ func _send_npcs(delta: float) -> void:
 		if at == null:
 			continue
 
-		var rows: Array = npcs.rows_near(at)
+		var rows: Array = npcs.rows_near(at, ruins.rested(items.key_of(peer)) if ruins != null else {})   # a ghost at rest for this player is not sent to them
 		var signature: int = hash(rows)   # not str(rows): turning every player's rows into text 4 times a second was the dearest part (load test 23 Nov 2026)
 
 		# The rows ride an unreliable channel and an idle crowd never changes, so a lost first packet (or one that came before the
@@ -3761,6 +3791,8 @@ func _process(delta: float) -> void:
 	_events.mark("bandits")
 	bandits.tick()
 	bandits.camp_tick(delta, items.peer_positions())
+	_events.mark("ruins")
+	ruins.tick(delta, items.peer_positions())
 	_events.mark("map knowledge")
 	map_knowledge.tick(delta)   # the save interval only
 	_events.mark("send npcs")
@@ -4375,6 +4407,9 @@ func _exit_tree() -> void:
 
 	if bandits != null:
 		bandits.save()
+
+	if ruins != null:
+		ruins.save()
 
 	if map_knowledge != null:
 		map_knowledge.save()
