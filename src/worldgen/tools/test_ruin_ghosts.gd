@@ -52,7 +52,7 @@ func _ruins(flat: bool = true) -> RefCounted:
 	r.world_seed = 1234
 	r.town = Vector2(0.0, 0.0)
 	r.game_seconds = func(): return clock[0]
-	r.ground_height = func(x, z): return 10.0 if flat else x * 0.5
+	r.ground_height = func(x, _z): return 10.0 if flat else x * 0.5
 	r.in_water = func(_x, _z): return false
 	return r
 
