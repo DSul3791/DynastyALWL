@@ -87,6 +87,7 @@ var water_level: Callable          # (x, z) -> water surface height, NAN on dry 
 var fresh_water_m: Callable        # (x, z) -> distance (m) to perennial fresh water from the baked tile (Stage E), NAN when the tile has none
 var thieves = null                 # opportunists (fox; server_thieves.gd): smell loose food, creep up, take it and run
 var drop_loot: Callable            # (item number, count, position) when a thief is killed carrying food
+var thief_stopped: Callable        # (peer, species, position) when a player hurts a goblin creeping to steal or carrying loot
 var big_game = null                # defending big game (moose; server_big_game.gd): warn, dodgeable charge, recover
 var biome_at: Callable             # (x, z) -> biome name of the ground there ("" unknown); species rows may list "biomes" weights (0 or missing = never)
 var hour_now: Callable             # () -> hour of the game day 0..24 (the server's clock); species rows may list "active" {day, dusk, night} spawn chances 0..1
@@ -696,6 +697,10 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if goblins != null and a.has("lair"):
 		goblins.harm(a, source_peer)   # friendship: the band's trust in that player is gone, and it is wary of them
+
+		if source_peer >= 0 and thief_stopped.is_valid() and (a.has("loot") or str(a.get("task", "")) == "steal") and not a.has("thief_stopped"):
+			a["thief_stopped"] = true   # once a goblin: more blows on the same thief pay nothing more
+			thief_stopped.call(source_peer, str(a["sp"]), a["pos"])   # caught in the act: Hob pays for it (server_trade.gd thief_stopped)
 
 	if a["hp"] <= 0.0:
 		animals.erase(id)

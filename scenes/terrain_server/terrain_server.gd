@@ -1036,6 +1036,7 @@ func _ready() -> void:
 	trade.send_shop = func(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse): net.shop.rpc_id(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse)
 	dialogue.trade = trade
 	items.on_kill = trade.watch_kill   # the night watch pays for a wolf, bear or boar killed near the guard
+	animals.thief_stopped = trade.thief_stopped   # Hob pays for a goblin thief caught in the act
 	trade.refuse = tribes.refuse   # a goblin tribe member may refuse: angry, hidden, a weapon on show, rushed
 	trade.dealt = tribes.note_deal   # a deal with a member earns standing with its tribe
 	@warning_ignore("confusable_local_declaration")

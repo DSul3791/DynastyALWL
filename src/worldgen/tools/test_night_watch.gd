@@ -2,7 +2,7 @@ extends SceneTree
 
 # Night watch for Edda (Dave 30 Nov 2026, night jobs; bounties.json edda.watch, server_trade.gd start_watch, watch_tick, watch_kill):
 # only asked at night, once a night; hours kept on post pay, a wolf killed near her pays more, a deer does not; dawn pays and ends it;
-# walking off or falling asleep ends it with pay for the hours kept.
+# walking off or falling asleep ends it with pay for the hours kept. Goblin thieves (shops.json hob.thieves): Hob pays for each stopped.
 #   godot --headless --path . --script res://src/worldgen/tools/test_night_watch.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -120,6 +120,29 @@ func _init() -> void:
 	trade._watch_next_s = 0.0
 	trade.watch_tick()
 	check(not trade._watch.has(1), "leaving the game drops the watch")
+
+	# Goblin thieves (shops.json hob.thieves): nothing owed says how; each thief stopped is owed until Hob pays it, also after a restart.
+	items.report_position(1, Vector3(20.0, 10.0, 0.0))
+	var thieves: Dictionary = trade._shops["hob"]["thieves"]
+	var how: Array = trade.thief_reward(1, "hob")
+	check(how.size() == 1 and str(how[0]).contains("Goblins creep out") and not str(how[0]).contains("%"), "with no thief stopped Hob says how to catch one (%s)" % str(how))
+	trade.thief_stopped(1, "goblin", Vector3(900.0, 10.0, 0.0))
+	trade.thief_stopped(1, "goblin", Vector3(900.0, 10.0, 0.0))
+	trade = TradeScript.new()   # a restart keeps what is owed
+	trade.items = items
+	trade.npcs = {"npcs": {"edda": {"name": "Edda", "pos": Vector3(0.0, 10.0, 0.0)}}}
+	trade.setup(dir)
+	trade.game_seconds = func(): return game_s
+	start = items.coins_of(1)
+	var paid: Array = trade.thief_reward(1, "hob")
+	check(items.coins_of(1) - start == 2 * int(thieves["pay"]) and str(paid[0]).contains("2"), "two thieves stopped pay %d copper (%s)" % [2 * int(thieves["pay"]), str(paid)])
+	check(str(trade.thief_reward(1, "hob")[0]).contains("Goblins creep out") and items.coins_of(1) - start == 2 * int(thieves["pay"]), "paid once: asking again says how, no more pay")
+
+	# A thief stopped near Edda on watch counts as a watch kill.
+	game_s = day0 + 4.0 * 86400.0 + 21.0 * 3600.0
+	trade.start_watch(1, "edda")
+	trade.thief_stopped(1, "goblin", Vector3(100.0, 10.0, 0.0))
+	check(int(trade._watch[1]["kills"]) == 1, "a goblin thief stopped near Edda on watch counts for the watch")
 
 	print("Test done: %s" % ("pass" if failures == 0 else "%d fail" % failures))
 	quit(1 if failures > 0 else 0)

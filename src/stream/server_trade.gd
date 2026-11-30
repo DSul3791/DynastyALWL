@@ -352,6 +352,54 @@ func watch_kill(peer: int, species: String, at: Vector3) -> void:
 		items._say(peer, str(cfg.get("say_kill", "That one will not trouble the town.")))
 
 
+# --- Goblin thieves (Dave 30 Nov 2026, night jobs; shops.json <trader>.thieves) ---
+# Goblins steal only at night (server_goblins.gd). A player who hurts one creeping to a thing or carrying one off (it drops the loot) is owed
+# pay per thief by the trader; asked "Any trouble with thieves?", he pays what is owed, else says how to catch one. Kept in trade_state _jobs
+# _thieves per character, so it survives a restart. A thief stopped on night watch near the guard also counts as a watch kill.
+func thief_stopped(peer: int, species: String, at: Vector3) -> void:
+	var key: String = str(items._peer_key.get(peer, ""))
+
+	if key == "":
+		return
+
+	var jobs: Dictionary = _state.get("_jobs", {})
+	var owed: Dictionary = jobs.get("_thieves", {})
+	owed[key] = int(owed.get(key, 0)) + 1
+	jobs["_thieves"] = owed
+	_state["_jobs"] = jobs
+	save()
+	watch_kill(peer, species, at)
+
+	for npc_id in _shops:
+		if (_shops[npc_id] as Dictionary).has("thieves"):
+			items._say(peer, str(_shops[npc_id]["thieves"].get("say_stopped", "")))
+			break
+
+
+func thief_reward(peer: int, npc_id: String) -> Array:
+	var cfg: Dictionary = _shops.get(npc_id, {}).get("thieves", {})
+	var key: String = str(items._peer_key.get(peer, ""))
+	var owed: Dictionary = _state.get("_jobs", {}).get("_thieves", {})
+	var count: int = int(owed.get(key, 0))
+
+	if cfg.is_empty() or key == "":
+		return ["No trouble here."]
+
+	if count <= 0:
+		return [str(cfg.get("say_how", "%s")) % items._coin_words(int(cfg.get("pay", 10)))]
+
+	owed.erase(key)
+	save()
+	var pay: int = count * int(cfg.get("pay", 10))
+	items.add_coins(peer, pay, "trade")
+	items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
+
+	for n in count:
+		items._goal_event(peer, str(cfg.get("event", "thief_stopped")))
+
+	return [str(cfg.get("say_paid", "%s")) % [count, items._coin_words(pay)]]
+
+
 # shops.json buy_rules (Dave 2 Nov 2026, lumber): item id -> {lot, lot_value, per_day}. The trader pays lot_value copper (before his discount) for
 # each lot of `lot` units, and takes at most per_day units a game day; his want comes back over the day. Items without a rule sell as before.
 func _buy_rule(npc_id: String, item_id: String) -> Dictionary:

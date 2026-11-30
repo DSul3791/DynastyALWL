@@ -371,12 +371,25 @@
 		{
 			"id": "night_watch",
 			"title": "Keep the night watch",
-			"hint": "Talk to Edda the guard with E after eight in the evening and ask: Can I keep watch tonight? Stay awake and within 120 m of her until dawn at six. She pays copper for every hour you keep and more for each wolf, bear, boar, lynx or fox you kill near the town. Sleeping or walking away ends the watch. Keep at least six hours to finish this goal.",
+			"hint": "Talk to Edda the guard with E after eight in the evening and ask: Can I keep watch tonight? Stay awake and within 120 m of her until dawn at six. She pays copper for every hour you keep and more for each wolf, bear, boar, lynx or fox you kill near the town and each goblin thief you stop. Sleeping or walking away ends the watch. Keep at least six hours to finish this goal.",
 			"after": [
 				"bounty"
 			],
 			"check": {
 				"event": "night_watch",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "goblin_thief",
+			"title": "Stop a goblin thief",
+			"hint": "Goblins creep out of their caves at night and steal small things left on the ground away from a fire's light. Leave something small out in the dark near a goblin cave, wait out of sight, and hit the thief while it creeps up or runs off with it: it drops what it took. Then ask Hob: Any trouble with thieves? He pays for each one.",
+			"after": [
+				"sell"
+			],
+			"check": {
+				"event": "thief_stopped",
 				"count": 1
 			},
 			"stage": "start"

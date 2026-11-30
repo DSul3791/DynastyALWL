@@ -74,6 +74,20 @@
 		}
 	],
 	"nodes": {
+		"thieves": {
+			"text": "Goblins. Always goblins.",
+			"effects": [
+				{
+					"thief_reward": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Thank you.",
+					"goto": "bye"
+				}
+			]
+		},
 		"wanted": {
 			"text": "Let me look at my list.",
 			"effects": [
@@ -205,6 +219,10 @@
 				{
 					"text": "Any orders for today?",
 					"goto": "wanted"
+				},
+				{
+					"text": "Any trouble with thieves?",
+					"goto": "thieves"
 				},
 				{
 					"text": "Goodbye.",
