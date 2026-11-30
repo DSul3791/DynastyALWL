@@ -395,8 +395,7 @@ func dropped_line_part() -> void:
 	check(choose(1, "hob", "Can I help with anything?") and str(said[1]["text"]).contains("three firewood"), "Hob asks for three firewood")
 	items.give_to(1, "firewood", 3)
 	near(1, "hob")
-	talk._last_msec.clear()
-	talk.talk(1, "hob", -1)
+	check(choose(1, "hob", "About the firewood..."), "he reminds of the firewood")   # the hand-over sits under the reminder (Hob shows at most 9 answers at once)
 	var at: int = (said[1]["choices"] as Array).find("I have your firewood.")
 	check(at >= 0, "with the firewood in the pack he offers to take it")
 	items.take_from(1, "firewood", 3)   # dropped or sold while the talk stands open
@@ -404,7 +403,10 @@ func dropped_line_part() -> void:
 	talk.talk(1, "hob", at)
 	check(coins() == 0 and count("roast_forage") == 0, "picked after the firewood is gone, nothing is paid (%d copper, %d roasts)" % [coins(), count("roast_forage")])
 	items.give_to(1, "firewood", 3)
-	check(choose(1, "hob", "I have your firewood.") and count("firewood") == 0 and coins() == 5 and count("roast_forage") == 2, "with it in the pack: the three bolts taken, five copper and two roasts paid, as he says (%s)" % str(said[1]["text"]))
+	check(choose(1, "hob", "About the firewood..."), "asked again")
+	talk._last_msec.clear()
+	talk.talk(1, "hob", (said[1]["choices"] as Array).find("I have your firewood."))
+	check(count("firewood") == 0 and coins() == 5 and count("roast_forage") == 2, "with it in the pack: the three bolts taken, five copper and two roasts paid, as he says (%s)" % str(said[1]["text"]))
 	empty_pack()
 	items.take_coins(1, coins())
 

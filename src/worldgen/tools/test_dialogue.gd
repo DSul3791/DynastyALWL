@@ -166,7 +166,7 @@ func _init() -> void:
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
 	var again: Dictionary = said.back()
-	check(again["choices"].size() == 5 and str(again["choices"][2]).contains("help") and str(again["choices"][3]).contains("order"), "a known visitor is offered the quest and the order of the day")
+	check(again["choices"].size() == 6 and str(again["choices"][2]).contains("help") and str(again["choices"][3]).contains("order") and str(again["choices"][4]).contains("thieves"), "a known visitor is offered the quest, the order of the day and the thieves (%s)" % str(again["choices"]))
 	talk._last_msec.clear()
 	talk.talk(1, "hob", 2)
 	check(talk.flags_of("talk-key-000001", "hob").has("quest_firewood"), "taking the quest sets its flag")
@@ -180,13 +180,20 @@ func _init() -> void:
 		texts.append(str(choice))
 
 	check(texts.has("About the firewood...") and not texts.has("I have your firewood.") and not texts.has("Can I help with anything?"), "with the quest open and no wood he only reminds you (%s)" % str(texts))
+	talk._last_msec.clear()
+	talk.talk(1, "hob", texts.find("About the firewood..."))
+	check(not str(said.back()["choices"]).contains("I have your firewood."), "the reminder offers no handing-over without the wood")
+	talk._last_msec.clear()
+	talk.talk(1, "hob", said.back()["choices"].size() - 1)   # On my way.
 
-	# Hand over the wood.
+	# Hand over the wood: under "About the firewood..." (Hob shows at most 9 answers at once, coordinator 30 Nov 2026).
 	items.action(1, Net.ACT_ADMIN_GIVE, table.number_of("firewood"), 0, 3, Vector3.ZERO)
 	talk._last_msec.clear()
-	talk.talk(1, "hob", 0)
-	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
+	var top: Array = said.back()["choices"].map(func(t): return str(t))
+	check(not top.has("I have your firewood.") and top.size() <= 9, "the handing-over is not a top answer (%s)" % str(top))
+	talk._last_msec.clear()
+	talk.talk(1, "hob", top.find("About the firewood..."))
 	var idx: int = -1
 	var c: Array = said.back()["choices"]
 
@@ -194,7 +201,7 @@ func _init() -> void:
 		if str(c[i]) == "I have your firewood.":
 			idx = i
 
-	check(idx >= 0, "with three firewood the handing-over choice appears")
+	check(idx >= 0, "with three firewood the handing-over choice appears under About the firewood")
 	talk._last_msec.clear()
 	talk.talk(1, "hob", idx)
 	check(items.count_for(1, "firewood") == 0 and items.count_for(1, "roast_forage") == 2, "he takes three firewood and gives two Campfire Stew")
