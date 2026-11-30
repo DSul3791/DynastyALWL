@@ -138,7 +138,7 @@ func play(limit_s: float) -> void:
 		r._step = "goal " + id
 		_line("GOAL %s try %d at %.0f s: %s" % [id, int(_tries[id]), t, str(g.get("title", ""))])
 		_close_windows()
-		await _lighten()
+		await _lighten("", true)
 		var heard: int = r._notices.size()
 		_not_before.erase(id)   # a wait that is over: this visit sets a new one if it has to wait again
 		var why: String = await _play_goal(g)
@@ -222,7 +222,7 @@ func _waiting_until() -> int:
 
 
 # A player drops what weighs them down and no goal ahead needs: loose logs and seed stacks (the pack said "Too heavy").
-func _lighten(spare: String = "") -> void:   # spare: the item being gathered now, never dropped
+func _lighten(spare: String = "", cap: bool = false) -> void:   # spare: the item being gathered now, never dropped; cap: the weight cap too (between goals, not mid-gather)
 	var inv = c.items.inventory
 	var dropped: PackedStringArray = PackedStringArray()
 
@@ -253,7 +253,7 @@ func _lighten(spare: String = "") -> void:   # spare: the item being gathered no
 	# drop stuff until it get tin".
 	var guard: int = 0
 
-	while c.items.carried_kg() > 0.75 * c.items.carry_limit_kg() and guard < 12:
+	while cap and c.items.carried_kg() > 0.75 * c.items.carry_limit_kg() and guard < 12:
 		guard += 1
 		var heaviest: int = -1
 		var most_kg: float = 0.0
@@ -859,7 +859,7 @@ func _play_goal(g: Dictionary) -> String:
 			return await _eat_wild()
 		"copper_ore", "tin_ore":   # far inland by design (copper about 1.4 km by route, tin 2 km): a journey up a river, as the hint says
 			if id == "tin_ore":
-				await _lighten()   # light enough to walk first (run 5 was over the limit and could not get home to leave its copper)
+				await _lighten("", true)   # light enough to walk first (run 5 was over the limit and could not get home to leave its copper)
 				await _leave_at_camp("copper_ore")   # Dave 28 Nov 2026: drop the copper at camp, then go for tin light
 
 			if _nearest_boulder(id) == 0:
