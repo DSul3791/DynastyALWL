@@ -943,6 +943,7 @@ func _ready() -> void:
 	animals.companions.game_seconds = func(): return game_clock.seconds
 	animals.companions.ground_items = func(centre, r): return items.stealable_near(centre, r)   # food a player left for a stray, or for their dog
 	animals.companions.take_item = func(id): return items.take_one(id)
+	animals.companions.goal_event = func(key, event, sp): items.goal_event_of_key(key, event, sp)   # the stray dog goals
 	animals.companions.store_dir = store_dir
 	animals.companions.load_records()   # companions.json: each companion's name, bond, owner and life story (dog_companion_design.md)
 	animals.wolves.game_seconds = func(): return game_clock.seconds
