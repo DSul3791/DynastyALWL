@@ -6926,7 +6926,7 @@
 		"night_plums": {
 			"name": "Night plums",
 			"kind": "food",
-			"description": "Dark plums from the Night plum tree, sweet because they were picked after dark. Picked by day the same fruit is sour.",
+			"description": "Dark plums from the Night plum tree, sweet because they were picked after sunset.",
 			"how_to_get": [
 				"Picked from night plum after sunset"
 			],

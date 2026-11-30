@@ -4693,7 +4693,7 @@
 		"night_plums": {
 			"number": 1554,
 			"name": "Night plums",
-			"description": "Dark plums from the Night plum tree, sweet because they were picked after dark. Picked by day the same fruit is sour.",
+			"description": "Dark plums from the Night plum tree, sweet because they were picked after sunset.",
 			"kind": "food",
 			"stack": 20,
 			"value": 9,

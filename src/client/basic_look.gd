@@ -61,6 +61,8 @@ const ART_OVERRIDES := {
 	"pear_autumn": {"shape": "fruit", "color": "#c8b04a", "size": 1.05},
 	"pear_winter": {"shape": "fruit", "color": "#a08040", "size": 1.0},
 	"plums": {"shape": "fruit", "color": "#5a2a5a", "size": 0.7},
+	"night_plums": {"shape": "fruit", "color": "#33193f", "size": 0.6},
+	"sour_night_plums": {"shape": "fruit", "color": "#4a3550", "size": 0.6},
 	"damsons": {"shape": "fruit", "color": "#3a2a4a", "size": 0.55},
 	"sour_cherries": {"shape": "fruit", "color": "#a0182a", "size": 0.5},
 	"quince": {"shape": "fruit", "color": "#d0b830", "size": 1.2},
