@@ -1,6 +1,5 @@
      64 src/worldgen/tools/test_server_items.gd
      43 src/worldgen/tools/test_animal_spawn_wiring.gd
-     19 src/worldgen/tools/test_dialogue.gd
       9 src/worldgen/tools/test_worldgen.gd
       9 src/water2/water_field.gd
       8 src/worldgen/tools/test_wolves.gd

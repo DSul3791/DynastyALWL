@@ -93,6 +93,15 @@
 		"purse_cap": 300,
 		"purse_regen_per_day": 100,
 		"repairs": true,
+		"thieves": {
+			"note": "Goblin thieves (Dave 30 Nov 2026, night jobs; server_trade.gd thief_stopped, thief_reward): a player who hurts a goblin creeping to steal or carrying loot off (it drops the loot) is owed pay copper per thief and rep; asked \"Any trouble with thieves?\" Hob pays it, else says how to catch one. Each paid thief fires the goal event.",
+			"pay": 12,
+			"rep": 1,
+			"event": "thief_stopped",
+			"say_stopped": "You caught a goblin thief in the act: it dropped what it took. Tell Hob, he pays for that.",
+			"say_how": "Goblins creep out of their caves at night and steal small things left on the ground away from a fire's light. Leave something small out in the dark near a goblin cave, wait out of sight, and hit the thief while it creeps up or runs off with it. It drops what it took. Tell me and I pay %s a thief.",
+			"say_paid": "Goblin thieves you stopped: %d. Good work. Here is %s."
+		},
 		"wanted_orders": {
 			"note": "Hob's daily orders (Dave 2 Nov 2026, QA sal-wanted-orders A: a poor wage and 1 reputation; 30 Nov 2026, coordinator for Dave's \"something fun to do\": three at once). One order of each kind in slots a game day, the same for everyone; each player fills each once a day. Ask him with \"Any orders for today?\": he takes and pays every order the pack holds and says the rest. Slot s takes its kind's orders in turn: index (day + 1 + s x 3) mod count of that kind (server_trade.gd orders_today). how: the line that tells the player where to get it. Only items that exist; no new items.",
 			"rep": 1,

@@ -190,6 +190,7 @@ func _init() -> void:
 	say(choice_index("Can I help with anything?"))
 	say(0)
 	say(-1)
+	say(choice_index("About the firewood..."))   # the hand-over sits under the reminder (Hob shows at most 9 answers at once)
 	var give: int = choice_index("I have your firewood.")
 	check(give >= 0, "with the firewood in the pack the hand-over choice appears")
 	say(give)
