@@ -1,7 +1,7 @@
 extends RefCounted
 
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
-const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way(): how far and which way, in words
+const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words(): how far and which way, in words
 
 # Goblin tribes (Dave 19 Nov 2026: goblins "apprehensive but willing to communicate and trade/buy and sell"; later tribes "friendly, not friendly,
 # indifferent etc."). data/creatures/goblin_tribes.json holds every tribe, its attitude and every number; this file holds no tribe of its own.
@@ -86,7 +86,7 @@ func where_line(from: Vector3, wild: PackedVector2Array) -> String:
 	for tribe in tribes():
 		if (tribes()[tribe] as Dictionary).has("camp"):
 			var mouth: Vector3 = _mouth(str(tribe))
-			said.append("%s camp in a cave %s of here." % [_upper_first(str(tribes()[tribe].get("name", "the goblins"))), BanditsScript.way(here, Vector2(mouth.x, mouth.z))])
+			said.append("%s camp in a cave %s of here." % [_upper_first(str(tribes()[tribe].get("name", "the goblins"))), BanditsScript.way_words(here, Vector2(mouth.x, mouth.z))])
 
 	var best: Vector2 = Vector2(INF, INF)
 
@@ -94,7 +94,7 @@ func where_line(from: Vector3, wild: PackedVector2Array) -> String:
 		if here.distance_to(m) <= float(cfg.get("hint_far_m", 8000.0)) and here.distance_to(m) < here.distance_to(best):
 			best = m
 
-	said.append("Wild goblins den in a cave %s." % BanditsScript.way(here, best) if best.x != INF else "I know of no wild goblin cave within a day's walk.")
+	said.append("Wild goblins den in a cave %s." % BanditsScript.way_words(here, best) if best.x != INF else "I know of no wild goblin cave within a day's walk.")
 	return " ".join(said)
 
 

@@ -378,14 +378,15 @@ func where_line(from: Vector3) -> String:
 	if at.x == INF:
 		return "I know of no bandit camp within a day's walk."
 
-	return "A bandit camp lies %s of here. Look for their fire and their horses." % way(here, at)
+	return "A bandit camp lies %s of here. Look for their fire and their horses." % way_words(here, at)
 
 
 # "about 1.5 km south": how far and which way `at` lies from `here`, to the nearest half km (an NPC pointing a player somewhere).
-static func way(here: Vector2, at: Vector2) -> String:
+static func way_words(here: Vector2, at: Vector2) -> String:
 	var dir: Vector2 = here.direction_to(at)
 	var compass: String = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][posmod(int(round(atan2(dir.y, dir.x) / (PI / 4.0))), 8)]   # +x east, +z south (trail_signs.gd compass)
-	return "about %s km %s" % [String.num(maxf(roundf(here.distance_to(at) / 500.0) * 0.5, 0.5)), compass]
+	var km: float = maxf(roundf(here.distance_to(at) / 500.0) * 0.5, 0.5)
+	return "about %s km %s" % [str(int(km)) if km == floorf(km) else String.num(km), compass]   # "1 km", not "1.0 km"
 
 
 # A named site wakes straight as a camp (no road, no warning stage) once a player is within wake_m of it: at its candidate spot or, when that does

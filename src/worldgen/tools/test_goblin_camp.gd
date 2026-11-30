@@ -314,6 +314,7 @@ func _npcs() -> void:
 	check(items.rep_points(1, "rukz") == 5 and items.rank_of(items.rep_points(1, "snag")) == "Friend" and items.rep_points(1, "vrixa") == 5 and items.rep_points(1, "grikka") == 5, "standing earned with Skritch counts with Rukz, Snag, Vrixa and Grikka")
 	check(tribes.keep_from("skritch", near_p) <= float(att["trader_keep_m"]["Friend"]) + 0.01, "a friend of the tribe may come closer")
 	check(tribes.name_of_rep(tribes.rep_id("skritch")) == str(tribe["name"]), "the standing is named for the tribe")
+	items._goals = [{"id": "goblin_trade", "title": "Trade with the Ragtooth goblins", "hint": "", "after": [], "check": {"event": "goblin_trade", "count": 1}, "stage": "start"}]   # _items() leaves the goals out; this one is the goal under test
 	tribes.note_deal(1, "skritch")
 	tribes.note_deal(1, "rukz")
 	check(items.rep_points(1, "skritch") == 6, "a deal earns standing once a game day (%d)" % items.rep_points(1, "skritch"))
@@ -321,6 +322,7 @@ func _npcs() -> void:
 	tribes.note_deal(1, "skritch")
 	check(items.rep_points(1, "skritch") == 7, "and again the next day")
 	check(int(items._goal_state_of(1)["goal_counts"].get("event:goblin_trade", 0)) == 3, "each deal with a member counts for the goal Trade with the Ragtooth goblins (%s)" % str(items._goal_state_of(1)["goal_counts"]))
+	items._goals = []
 
 	# Edda's "What about goblins?" (where_line): the camp's way from her post, and the nearest wild goblin cave within hint_far_m.
 	var camp_mouth: Vector2 = Vector2(float(tribe["camp"]["mouth"]["x"]), float(tribe["camp"]["mouth"]["z"]))
