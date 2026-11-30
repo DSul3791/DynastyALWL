@@ -1689,6 +1689,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if def.has("dog") and _dog_react(a, def, seen_d):   # at its den too: a bear stands to a dog there
 		return
 
+	if stays_wet(def) and _hunt(a, def):
+		return
+
 	# Right up close (defend.close_fight_m; Dave 26 Nov 2026, a black bear walked up on to 2 m: "that close it should turn rear on its hind
 	# legs growl and fight"): a grown one fights whatever its temperament, and presses home (no bluff). The warning is the turn, the rear-up
 	# (state 10's clip) and the growl (creature_sounds "warn"), then the charge and its blow. Only one surprised, grazing or walking (bedded and
@@ -1831,6 +1834,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 				a["home"] = a["pos"]   # its home is out in the water or over it: where it stands is home now, and it stays this graze
 				a["target"] = a["pos"]
 
+			a["target"] = wet_goal(a, def, a["target"])   # the alligator roams its water only: up the river, out to sea and back
+
 			if a["herd"] != 0 and _groups_on():
 				a["target"] = _group_target(a, def)   # herd groups: the leader drifts, the rest keep their place round it
 
@@ -1965,8 +1970,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["state"] == FLEE and a.get("wound", false) and _runs_on_hurt(a, def, speed, dt, ground_for, blocked_for, near_d):
 			return
 
-		if a["state"] == FLEE:
-			a["home"] = a["pos"]
+		if a["state"] == FLEE and not stays_wet(def):
+			a["home"] = a["pos"]   # the alligator keeps the home it was made at ("they won't go to far from there")
 
 		a["state"] = GRAZE
 		a["timer"] = _graze_time(def)
@@ -2376,7 +2381,7 @@ func _top_up(players: Array, only: int) -> void:
 
 				too_near = too_near or no_spawn_at(cx, cz)
 
-				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
+				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
 
 				var weight: float = biome_weight(def, cx, cz)
@@ -2722,6 +2727,83 @@ func swims(def: Dictionary) -> bool:
 	return def.get("water", null) is Dictionary and bool(def["water"].get("swim", false))
 
 
+# A swimmer that never leaves the water but to fight (water.stays_in_water: the alligator; Dave 29 Nov 2026, R-ANIMAL-ALLIGATOR: "they never
+# leave the water unless fighting with someone or something").
+func stays_wet(def: Dictionary) -> bool:
+	return swims(def) and bool(def["water"].get("stays_in_water", false))
+
+
+# Where such a swimmer has its home: river water (not the sea) with the sea within water.mouth_m ("a spawn point in the river a little bit in
+# from the ocean but not far"), and never within water.town_keep_m of the starter town's markers (never the spawn): the game does not want
+# a new player dead.
+func river_mouth(def: Dictionary, x: float, z: float) -> bool:
+	var w: Dictionary = def["water"]
+
+	if not water_level.is_valid() or not biome_at.is_valid() or is_nan(float(water_level.call(x, z))) or str(biome_at.call(x, z)) == "ocean":
+		return false
+
+	if town.x != INF and Vector2(x - town.x, z - town.y).length() < float(w.get("town_keep_m", 0.0)):
+		return false
+
+	return _water_near(x, z, float(w.get("mouth_m", 250.0)), true)
+
+
+# A goal for such a swimmer that is in the water: the goal itself, else the same distance turned a little at a time either way, else its home.
+func wet_goal(a: Dictionary, def: Dictionary, goal: Vector3) -> Vector3:
+	if not stays_wet(def) or in_water(def, goal):
+		return goal
+
+	var off: Vector2 = Vector2(goal.x - a["pos"].x, goal.z - a["pos"].z)
+
+	for k in range(1, 7):
+		for side in [1.0, -1.0]:
+			var turned: Vector2 = off.rotated(side * float(k) * PI / 6.0)
+			var p: Vector3 = Vector3(a["pos"].x + turned.x, goal.y, a["pos"].z + turned.y)
+
+			if in_water(def, p):
+				return p
+
+	return a["home"]
+
+
+# The nearest animal of the swimmer's water.prey within water.hunt_m (0 for none): what comes into its water or to the edge of it. Never a
+# player's companion, a bird in the air, one in its burrow or one in a fire's light.
+func _prey_in_reach(a: Dictionary, def: Dictionary) -> int:
+	var prey: Array = def["water"].get("prey", [])
+	var best: int = 0
+	var best_d: float = float(def["water"].get("hunt_m", 8.0))
+
+	for id in animals:
+		var o: Dictionary = animals[id]
+
+		if not str(o["sp"]) in prey or int(o["state"]) == HIDDEN or o.has("companion_id") or o.has("fly"):
+			continue
+
+		var d: float = Vector2(o["pos"].x - a["pos"].x, o["pos"].z - a["pos"].z).length()
+
+		if d < best_d and _fire_guard(o["pos"]) == Vector3.INF:
+			best_d = d
+			best = int(id)
+
+	return best
+
+
+# A swimmer in its water hunts (Dave 29 Nov 2026: "they will attack other animals in their territory for food"): one grazing (lying in wait)
+# with prey in reach hisses (big game's warning) and lunges out at it, as big game takes on a dog (foe_dog): the bite is defend.prey_damage.
+# True when it took one on.
+func _hunt(a: Dictionary, def: Dictionary) -> bool:
+	if big_game == null or int(a["state"]) != GRAZE or float(a.get("cool", 0.0)) > 0.0 or not def["water"].has("prey") or not in_water(def, a["pos"]):
+		return false
+
+	var prey: int = _prey_in_reach(a, def)
+
+	if prey == 0 or not big_game.warn(a, animals[prey]["pos"], float(def.get("defend", {}).get("warn_s", 0.4)), true):
+		return false
+
+	a["foe_dog"] = prey
+	return true
+
+
 # Whether a spot is water a swimmer is in (a water surface there).
 func in_water(_def: Dictionary, pos: Vector3) -> bool:
 	return water_level.is_valid() and not is_nan(float(water_level.call(pos.x, pos.z)))
@@ -2760,8 +2842,11 @@ func _habitat_score(def: Dictionary, x: float, z: float, player_y: float) -> flo
 
 		return 2.0 if not is_nan(level) and blocked.is_valid() and bool(blocked.call(x, z)) else -1.0   # open deep water only
 
+	if stays_wet(def):
+		return 2.0 if river_mouth(def, x, z) else -1.0   # the alligator: only in a river just in from the sea (Dave 29 Nov 2026)
+
 	if swims(def):
-		# A swimmer lives in fresh water and on the bank within water.bank_m of it (the alligator, Dave 8 Nov 2026).
+		# A swimmer lives in fresh water and on the bank within water.bank_m of it (the beaver).
 		var level_here: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
 
 		if biome_at.is_valid() and str(biome_at.call(x, z)) == "ocean":
@@ -3099,6 +3184,7 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 
 		a["target"] = way
 
+	a["target"] = wet_goal(a, def, a["target"])   # the alligator flees through the water, never up the bank
 	_to_burrow(a, away, def)
 
 

@@ -305,6 +305,9 @@ def alligator():
     check("R-ANIMAL-ALLIGATOR", len(crawl.get("legs", [])) == 4 and "cat_walk" in crawl.get("clips", []), "the walk lets the body down with all four legs bent out (\"bend his legs more like a real alligator\")")
     walk = float(data("data/animals/animals.json")["species"]["alligator"]["walk_mps"])
     check("R-ANIMAL-ALLIGATOR", walk <= 0.5, f"it crawls at a real alligator's pace ({walk} m/s, \"slow down his walk\")")
+    water = data("data/animals/animals.json")["species"]["alligator"].get("water", {})
+    check("R-ANIMAL-ALLIGATOR", water.get("stays_in_water") is True and 0 < float(water.get("mouth_m", 0)) <= 500, f"it lives in a river a little way in from the sea and never leaves the water but to fight (mouth_m {water.get('mouth_m')}, stays_in_water {water.get('stays_in_water')}; Godot: test_swimmers.gd)")
+    check("R-ANIMAL-ALLIGATOR", len(water.get("prey", [])) > 0 and float(water.get("town_keep_m", 0)) > 0, "it hunts the animals in its water, and none lives by the starter town")
 
 
 def inventory_worn():

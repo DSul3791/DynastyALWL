@@ -58,7 +58,7 @@ const KINDS := {
 # and roar like the bear; the boar and warthog grunt and snort like the moose; the rhino, buffalo, elephant and mammoth snort and bellow like
 # it (Dave 23 Nov 2026: animals growl before attacking; coordinator's ruling: stand-ins until Dave's recordings, listed in docs/SOUND_MAP.md).
 const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger": "bear", "leopard": "bear", "puma": "bear", "lynx": "bear",
-	"hyena": "bear", "boar": "moose", "warthog": "moose", "rhino": "moose", "buffalo": "moose", "elephant": "moose", "mammoth": "moose"}
+	"hyena": "bear", "alligator": "bear", "boar": "moose", "warthog": "moose", "rhino": "moose", "buffalo": "moose", "elephant": "moose", "mammoth": "moose"}
 # Close by (Godot caps a voice's volume_db plus its distance gain at max_db, default 3): with 3 a wolf growl (-5 dB, unit 40 m) was
 # equally loud anywhere within 16 m and a bear roar within 7 m, so near and far could not be told apart. A call may now rise
 # NEAR_RISE_DB over its own level (the level stops rising at a quarter of its unit size: a wolf 10 m, a bear 4 m), never past
@@ -73,8 +73,8 @@ const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger":
 #   growl low (the stand-in for a huff or a hiss), the boar and warthog snort, not bellow;
 # - the black bear, lynx and puma never roar: their charge and blow are the low growl ("warn") too. The rest keep "threat".
 const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin"]
-const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog"]
-const NEVER_ROARS := ["black_bear", "lynx", "puma"]
+const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog", "alligator"]
+const NEVER_ROARS := ["black_bear", "lynx", "puma", "alligator"]   # the alligator: the low growl stands in for its hiss (Dave 29 Nov 2026) until a recording
 
 
 func mood_for(kind: String, state: int) -> String:

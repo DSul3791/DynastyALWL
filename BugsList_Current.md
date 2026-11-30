@@ -144,7 +144,3 @@ Dave requested this rewrite around the intended experience rather than a literal
 - HB-2 (entry 130): hunter chase_m / run_m: bear 25/50, black bear 15/35, puma 20/40, lion 25/50, leopard 15/35, tiger 25/45, hyena 15/60; a runner is one moving away at 5 m/s or more.
 - HB-3 (entry 130): stalk speeds 1.0 to 1.3 m/s; only aggressive hunters stalk, never into fire or torch light.
 - HB-4 (entry 130): rabbit groups 2 to 4, pull 8 m, spacing 2 m, alarm 0.1 to 0.6 s. Lying share by active chance (no new number).
-
-## 195. Animals jump a few metres in one moment
-
-**Found by:** robot, goals run 4 on Lane A (head 3c24395e, 29 Nov 2026), against Dave's rule of no teleporting or sliding: on the server a fleeing seal went 3.1 m in a 0.13 s step (24 m/s, twice its flee speed); on the robot's screen a rabbit, a deer and two seals were drawn 1.7 to 6.1 m on in one frame, with no freeze before them. **Status: Fix in PR - not yet played.** The server now cuts any walking animal's step to its kind's top speed (x 1.25) and prints which part of its step code moved it, as the seal's cause was not found by reading. On screen an animal is drawn no faster than its kind runs (x 1.25, the room to catch up), and two slow frames in a row no longer count as a stall that put every animal straight onto its point. Test: test_animal_flee_way.gd (the seal's step is cut, a normal one left alone).
