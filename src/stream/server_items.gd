@@ -516,6 +516,7 @@ var send_items_moved: Callable      # (peer, ids PackedInt32Array, positions Pac
 var send_logs_moved: Callable       # (peer, ids PackedInt32Array, positions PackedVector3Array, poses PackedVector3Array of [rot_y, pitch, spin] radians): loose logs that moved (protocol 125)
 var animals_near: Callable           # (point, radius) -> Array of {id, sp, pos}: the animals a snare can reach (set by the server)
 var animal_snare: Callable           # (animal id) -> bool: a snare closes on it, it leaves the world (set by the server)
+var animal_put: Callable             # (species, at) -> the id of an animal of that kind made there (server_animals.spawn), 0 when none; a pit's or net's catch while nobody was near
 var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)

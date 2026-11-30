@@ -638,6 +638,8 @@
 		"bird_trap_set": 0.8,
 		"pit_cover": 2.2,
 		"pit_trap_set": 2.2,
+		"rope_net": 2.4,
+		"net_trap_set": 2.4,
 		"fish_trap": 1.2,
 		"fish_trap_set": 1.2,
 		"campfire_pot_kit": 1.8,

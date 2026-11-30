@@ -4121,6 +4121,23 @@ static func pit_trap() -> Node3D:
 	return root
 
 
+# The Net trap (Dave 30 Nov 2026), 1.4 x 1.4: a square rope net laid flat on the ground, its four corners gathered to one rope that runs up
+# out of it toward the branch it hangs from, a coil of spare rope by it. A caught animal hangs in the tree; the net piece stays drawn here.
+static func net_trap() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var rope: StandardMaterial3D = _tone_mat(Color(0.62, 0.53, 0.36))
+
+	for k in 6:
+		var at: float = -0.6 + 0.24 * float(k)
+		_box(root, Vector3(1.3, 0.015, 0.015), Vector3(0.0, 0.01, at), rope)                       # the mesh one way
+		_box(root, Vector3(0.015, 0.015, 1.3), Vector3(at, 0.02, 0.0), rope)                       # and the other
+
+	_rod(root, Vector3(0.65, 0.02, 0.65), Vector3(0.0, 1.6, 0.0), 0.012, rope)                      # the lift rope, from a corner up to the branch
+	_cyl(root, 0.12, 0.05, Vector3(0.85, 0.025, 0.4), rope, 10)                                    # the coil
+	return root
+
+
 # The Iron - Anvil (#950), 0.6 x 0.4: the add-on beside the Brick - Forge for steel. The forges' anvil (building_look.gd _anvil: a foot, a waist,
 # the face with its horn to +X and the heel block) on a log stump bound with two iron bands, a hammer laid across the face.
 static func iron_anvil() -> Node3D:

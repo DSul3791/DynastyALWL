@@ -8925,6 +8925,33 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 465."
 			},
+			"rope_net": {
+				"number": 1552,
+				"name": "Rope net",
+				"description": "A rope net to lay by a tree. A deer, boar or black bear that steps in is hoisted up in it.",
+				"kind": "placeable",
+				"stack": 2,
+				"unstackable": true,
+				"durability": 6,
+				"repair": [
+					[
+						"rope",
+						1
+					]
+				],
+				"value": 40,
+				"look_alikes": []
+			},
+			"net_trap_set": {
+				"number": 1553,
+				"name": "Net trap",
+				"description": "A rope net laid on the ground, its rope over a branch.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 466."
+			},
 			"iron_anvil_kit": {
 				"number": 826,
 				"retired": true,

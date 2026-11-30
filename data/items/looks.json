@@ -4995,6 +4995,12 @@
    "size": 0.7,
    "placeholder": true
   },
+  "rope_net": {
+   "shape": "kit",
+   "color": "#9a8458",
+   "size": 0.7,
+   "placeholder": true
+  },
   "pit_cover": {
    "shape": "kit",
    "color": "#6f6a3a",
