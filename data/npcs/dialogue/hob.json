@@ -322,7 +322,7 @@
 			]
 		},
 		"dog": {
-			"text": "A stray hangs about the town by day, never close. Crouch and keep still and it creeps nearer. Drop it some meat or fish and step well back. Feed it three days and it will follow you.",
+			"text": "A stray keeps near town by day. Crouch, drop it meat or fish, step back. Three days fed and it follows you.",
 			"choices": [
 				{
 					"text": "Anything else?",
