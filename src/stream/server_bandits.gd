@@ -212,7 +212,9 @@ func _ground_refusal(cell: Vector2i, spot: Vector2, sought_one: bool) -> String:
 	var around: Array = [Vector2(slope_step, 0.0), Vector2(-slope_step, 0.0), Vector2(0.0, slope_step), Vector2(0.0, -slope_step)]
 
 	if ground_ready.is_valid():
-		for d in [Vector2.ZERO] + around:
+		var corners: Array = [Vector2(CAMP_REACH_M, CAMP_REACH_M), Vector2(-CAMP_REACH_M, CAMP_REACH_M), Vector2(CAMP_REACH_M, -CAMP_REACH_M), Vector2(-CAMP_REACH_M, -CAMP_REACH_M)]
+
+		for d in [Vector2.ZERO] + around + corners:   # the corners: the Lean-to ground (_lean_tos_level) is read up to 9 m out, never from disk
 			if not bool(ground_ready.call(spot.x + d.x, spot.y + d.y)):
 				return "unloaded"
 
