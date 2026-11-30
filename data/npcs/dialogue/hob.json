@@ -207,10 +207,6 @@
 					"goto": "wanted"
 				},
 				{
-					"text": "Seen a stray dog about?",
-					"goto": "dog"
-				},
-				{
 					"text": "Goodbye.",
 					"goto": "bye"
 				}
@@ -243,6 +239,10 @@
 				"The pond freezes hard in winter. Fish through the ice."
 			],
 			"choices": [
+				{
+					"text": "Seen a stray dog about?",
+					"goto": "dog"
+				},
 				{
 					"text": "Anything else?",
 					"goto": "again"

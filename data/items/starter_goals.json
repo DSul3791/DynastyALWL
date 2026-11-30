@@ -424,7 +424,7 @@
 		{
 			"id": "dog_fed",
 			"title": "Feed the stray dog",
-			"hint": "A stray dog hangs about the town by day, 60 to 150 m out from Hob and Edda; ask Hob: Seen a stray dog about? Crouch (C) and keep still and it comes closer. Drop raw or cooked meat or a fish within 15 m of it (open your pack with I, pick it, Drop one) and step at least 6 m back. It eats once a game day.",
+			"hint": "A stray dog hangs about the town by day, 60 to 150 m out from Hob and Edda; ask Hob: Any news? then Seen a stray dog about? Crouch (C) and keep still and it comes closer. Drop raw or cooked meat or a fish within 15 m of it (open your pack with I, pick it, Drop one) and step at least 6 m back. It eats once a game day.",
 			"after": [
 				"hunt"
 			],

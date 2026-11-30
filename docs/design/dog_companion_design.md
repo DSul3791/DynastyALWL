@@ -150,5 +150,5 @@ MikeW's plan (his branch `claude/mikew-eye-placement`, `docs/design/DOG_REACTION
 
 ## 12. Sending players to the stray (30 Nov 2026)
 The coordinator, 30 Nov 2026, for Dave's "make sure to add something in the goals list for each of these as you build them" (project chat, 30 Nov 2026):
-- **Hob's "Seen a stray dog about?"** (text only): where it hangs about and how to win it.
+- **Hob's "Any news?" then "Seen a stray dog about?"** (text only; under news, so his top list stays within the talk panel's 9 answers): where it hangs about and how to win it.
 - **Goals:** "Feed the stray dog" (event `stray_fed`, what `dog`, each counted meal) and "Make the stray dog your companion" (event `companion_tamed`, what the species, fired by `_adopt`). Both reach the goals through `server_companions.gd` `goal_event` and `ServerItems.goal_event_of_key`. PROVISIONAL wording.
