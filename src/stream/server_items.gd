@@ -4124,6 +4124,9 @@ func _punch(peer: int, direction: Vector3) -> void:
 	_note_work(peer, "")   # a punch tires like any blow (BUG-001)
 
 
+var on_kill: Callable   # (hunter peer, species, where) when a player's kill leaves a carcass; may be invalid
+
+
 # A carcass where an animal died (and for the admin test carcass): a struct the player works with a knife. Saved over a restart (_kept_transient), rots in 2 game days.
 # body: the animal that died (server_animals dead_body_of: its look, row number and heading), kept so the client draws that animal's own
 # model lying where it fell (animal_view dead_body); {} (the admin test carcass, a trap's catch, a bird of a flock) leaves the yaw to chance.
@@ -4132,6 +4135,9 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 		return 0
 
 	if hunter >= 0:
+		if on_kill.is_valid():
+			on_kill.call(hunter, species, pos)   # the night watch pays for a kill near the post (server_trade.gd watch_kill)
+
 		practice(hunter, "hunt", float(_carcass_cfg["species"][species].get("hunt_difficulty", 1.0)))
 		practice(hunter, "track", 0.5)   # following the game to the kill; Tracking also trains from the trail-reading event when it exists
 
