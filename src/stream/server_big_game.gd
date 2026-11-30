@@ -547,7 +547,9 @@ func _step_close(a: Dictionary, def: Dictionary, foe: Dictionary, dt: float) -> 
 func in_reach(a: Dictionary, row: Dictionary, p: Vector3) -> bool:
 	var to: Vector2 = Vector2(p.x - a["pos"].x, p.z - a["pos"].z)
 
-	if to.length() > AnimalContact.contact_m(str(a["sp"])) + float(row.get("reach_m", 1.0)) or absf(p.y - a["pos"].y) >= 2.5 or host.blow_blocked(a["pos"], p):
+	var level: float = float(a["held"].get("level", 1.2)) if a.has("held") else 2.5   # one held in a pit trap reaches only someone down in it with it
+
+	if to.length() > AnimalContact.contact_m(str(a["sp"])) + float(row.get("reach_m", 1.0)) or absf(p.y - a["pos"].y) >= level or host.blow_blocked(a["pos"], p):
 		return false
 
 	var facing: float = float(a.get("dir", a["heading"])) + (PI if str(a.get("attack", "")) == "kick" else 0.0)   # a kick's legs point away from where it looks

@@ -288,7 +288,7 @@ const LEGEND_ROW := 20.0
 
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
-	var rows: Array = [["you", "You"], ["snare_trap", "Snare"], ["bird_trap_set", "Bird trap"]]
+	var rows: Array = [["you", "You"], ["snare_trap", "Snare"], ["bird_trap_set", "Bird trap"], ["pit_trap_set", "Pit trap"]]
 
 	if _trails_on:
 		rows.append(["trail", "Game trail"])
@@ -339,6 +339,10 @@ func _draw_trap(spot: Vector2, kind: String) -> void:
 	if kind == "bird_trap_set":
 		draw_polyline(PackedVector2Array([spot + Vector2(-5, 4), spot + Vector2(0, -5), spot + Vector2(5, 4), spot + Vector2(-5, 4)]), ink, 1.6)
 		draw_line(spot + Vector2(0, -5), spot + Vector2(0, 4), ink, 1.2)
+	elif kind == "pit_trap_set":
+		draw_rect(Rect2(spot - Vector2(5, 5), Vector2(10, 10)), ink, false, 1.6)   # a square hole, crossed by its sticks
+		draw_line(spot + Vector2(-5, 0), spot + Vector2(5, 0), ink, 1.2)
+		draw_line(spot + Vector2(0, -5), spot + Vector2(0, 5), ink, 1.2)
 	else:
 		draw_arc(spot + Vector2(0, -2), 4.0, 0.0, TAU, 14, ink, 1.6)
 		draw_line(spot + Vector2(0, 2), spot + Vector2(0, 8), ink, 2.0)
