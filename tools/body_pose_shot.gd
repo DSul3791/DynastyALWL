@@ -9,6 +9,7 @@ extends SceneTree
 # --fist=ball draws the old ball fist round a held grip instead of his own hand closed on it (dynasty_grip.gd, BugsList 177: before and after pictures).
 # --turn=deg turns him on the spot after the pose (+ to his left): under 40 degrees the feet stay planted, more and they step round (the still, 7 frames
 # later, catches the step at whatever point it has reached).
+# --ghost draws him as a ruin's ghost (npc_view.gd ghost_look: pale, see-through, its own faint light) against a night sky (RUIN_GHOSTS.md).
 # yaw 180 looks at his front, 0 at his back, 90 at his side. Grid lines on the ground are 0.5 m apart.
 
 const WornShellScript := preload("res://src/client/worn_shell.gd")
@@ -19,6 +20,7 @@ const AvatarDriverScript := preload("res://src/client/character/avatar_driver.gd
 const PlayerViewScript := preload("res://src/client/player_view.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
+const NpcViewScript := preload("res://src/client/npc_view.gd")
 
 var clip: String = "sit"
 var out: String = "user://pose.png"
@@ -28,6 +30,7 @@ var frames: int = 0
 var dist: float = 1.8
 var body: Node3D
 var worn: Array = []
+var ghost: bool = false
 var move: Vector2 = Vector2.ZERO
 var hold: String = ""
 var held: Array = []        # [model, kind] from hold_in
@@ -53,6 +56,8 @@ func _init() -> void:
 			hold = a.trim_prefix("--hold=")
 		elif a.begins_with("--turn="):
 			turn_deg = float(a.trim_prefix("--turn="))
+		elif a == "--ghost":
+			ghost = true
 		elif a == "--fist=ball":
 			GripScript.closes = false   # the old ball fist round the grip, for a before picture (BugsList 177)
 
@@ -60,13 +65,14 @@ func _init() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.62, 0.74, 0.86)
-	env.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
+	env.environment.background_color = Color(0.04, 0.05, 0.09) if ghost else Color(0.62, 0.74, 0.86)
+	env.environment.ambient_light_color = Color(0.12, 0.13, 0.18) if ghost else Color(0.6, 0.6, 0.6)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	root.add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	sun.shadow_enabled = true
+	sun.light_energy = 0.12 if ghost else 1.0   # moonlight for the ghost
 	root.add_child(sun)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -117,6 +123,9 @@ func _process(_delta: float) -> bool:
 		body.set_meta("backward", backward)
 		body.leg_turn.angle = AvatarDriverScript.leg_turn(clip, move, backward)
 		print("legs turned %.1f degrees" % rad_to_deg(float(body.leg_turn.angle)))
+
+		if ghost:
+			NpcViewScript.ghost_look(body, 1.0)
 
 	# --turn=deg turns him on the spot after the pose (+ to his left), as the mouse does standing still: under 40 degrees the feet stay planted and the hips
 	# with them, the chest turns to the new facing (dynasty_leg_turn.gd _plant); more, and the feet step round over the next frames.

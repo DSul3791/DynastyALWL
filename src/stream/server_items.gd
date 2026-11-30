@@ -174,6 +174,7 @@ var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
+var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
 var dig_ground: Callable         # (centre, radius) -> void: cut a hole in the ground and tell everyone; set by the server scene
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
@@ -1981,6 +1982,8 @@ func tick(delta: float) -> void:
 		_road_fresh = []
 		_road_near = []
 
+	_slow_mark("road-sync", t0)
+
 	if _sync_in <= 0.0:
 		_sync_in = SYNC_EVERY_S
 		_scatter_around_players()
@@ -1992,10 +1995,12 @@ func tick(delta: float) -> void:
 
 	_save_in -= delta
 	_save_sweep(_sweep_slice(delta))   # one pass of the save check per save interval (see _item_job)
+	_slow_mark("save-check", t0)   # the rolling world item check, apart from the save itself (soak ranking, 30 Nov 2026)
 
 	_reap_writer()
 
 	_retry_failed_saves()
+	_slow_mark("save-writer", t0)
 
 	_save_parts = []
 	_since_save += delta
@@ -2119,6 +2124,20 @@ func _event_save_due() -> bool:
 
 # The tick's save: the files are copied now and written off the tick (_start_writer).
 func _autosave() -> void:
+	var t0: int = Time.get_ticks_usec()
+	_autosave_body()
+	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	autosaves += 1
+	autosave_ms += ms
+	autosave_worst_ms = maxf(autosave_worst_ms, ms)
+
+
+var autosaves: int = 0              # tick saves so far, timer or event (soak: what one costs the tick)
+var autosave_ms: float = 0.0        # their time on the tick in all
+var autosave_worst_ms: float = 0.0
+
+
+func _autosave_body() -> void:
 	_save_in = SAVE_EVERY_S
 	_since_save = 0.0
 	_event_saves += 1 if _event_save else 0
@@ -5185,6 +5204,10 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		return
 
 	_give_dig_yield(peer, at, _shovel_tier(inv, shovel), _shovel_pieces(inv, shovel))
+
+	if dug_at.is_valid():
+		dug_at.call(peer, at)
+
 	_open_pockets(peer, at, DIG_RADIUS_M * reach)
 	_note_bog_hole(at, DIG_RADIUS_M * reach)
 
@@ -8292,6 +8315,26 @@ func _tribe_piece_refuses(peer: int, id: int) -> bool:
 	var holds: String = str(tribe_stock_line.call(tribe, str(_items[id]["struct"].get("kind", "")))) if tribe_stock_line.is_valid() else ""
 	_say(peer, ("That belongs to %s." % NpcCamp.camp_name_of(tribe)) + (" " + holds if holds != "" else ""))
 	return true
+
+
+# A ruin (server_ruins.gd, docs/design/RUIN_GHOSTS.md): its stone pieces, rows [structure kind, Vector3, yaw degrees], laid as transient pieces
+# marked "ruin" (never saved or taken down; laid again each run when a player comes near). Returns the world ids laid.
+func lay_ruin(key: String, rows: Array) -> Array:
+	var ids: Array = []
+
+	for row in rows:
+		var def: Dictionary = _structures.get(str(row[0]), {})
+
+		if def.is_empty():
+			continue
+
+		var entry: Dictionary = {"number": table.number_of(str(def.get("item", row[0]))), "count": 1, "pos": row[1], "left": 1.0e9, "struct": {"kind": str(row[0]), "yaw": float(row[2]), "transient": true, "ruin": key}}
+		_items[_next_id] = entry
+		_grid_add(_next_id, entry)
+		ids.append(_next_id)
+		_next_id += 1
+
+	return ids
 
 
 # A bandit camp (server_bandits.gd stage 2, docs/design/BANDIT_CAMPS.md): its fire burns like Edda and Hob's (never saved, no wood, nobody tends
@@ -16088,6 +16131,10 @@ func _take_down(peer: int, inv, id: int) -> void:
 
 	if it["struct"].has("bandit"):
 		_say(peer, "That belongs to the bandits' camp.")
+		return
+
+	if it["struct"].has("ruin"):
+		_say(peer, "These old stones have stood for a hundred years. They will not come loose.")
 		return
 
 	if _tribe_piece_refuses(peer, id):

@@ -490,6 +490,33 @@
 			"stage": "start"
 		},
 		{
+			"id": "ghost_met",
+			"title": "Meet a ghost in a ruin at night",
+			"hint": "Ask Edda the guard: Any old ruins about? She tells you which way the nearest ruin lies and how far. Ruins are roofless stone houses out in the wilds, and they show on your map once you have seen one. Go at night, between dusk and dawn: a pale figure stands in the ruin. Walk up to it and press E to talk. It cannot hurt you. By day it is not there.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "ghost_met",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "ghost_dug",
+			"title": "Dig up what a ghost showed you",
+			"hint": "Talk to the pale figure in a ruin at night and ask what keeps it there. Pick Show me and follow it: it glides to where its thing is buried and fades there. Hold a shovel (Wooden - Shovel: 2 sticks) and dig on that spot until the buried coins come up. Then go back another night and tell it, so it can rest.",
+			"after": [
+				"ghost_met",
+				"hoe"
+			],
+			"check": {
+				"event": "ghost_dug",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "night_plums",
 			"title": "Pick sweet night plums",
 			"hint": "Night plum trees grow in woods and grassland and bear dark purple plums in late summer and autumn. Picked by day the plums are sour. Go back after sunset with a torch and press E on the tree: picked in the dark they are sweet.",
