@@ -4143,6 +4143,8 @@
 			"name": "Bandit",
 			"note": "Bandit camps stage 2 (Dave 19 Nov 2026, docs/design/BANDIT_CAMPS.md): only ever made at an awake camp by server_bandits.gd (target_per_player 0), levelled by the camp's distance from the town; its step is the camp's (server_bandits.step): it sits or stands by the fire, fights back when hit (this defend row, the big game charge, never lethal) and runs when badly hurt. No carcass; it drops its weapon and clothes. Drawn as the human ragdoll (bandit_look.gd). First values, tune after play (BANDIT-8..14).",
 			"target_per_player": 0,
+			"watch_m": 25.0,
+			"watch_note": "A camp bandit's own senses for the night (BANDIT_CAMPS.md BANDIT-40): how far off a watchman senses a player (crouching, crawling, wind and trees shrink it; server_animals reads players this far for him, server_bandits wakes the camp). His reactions row stays 0: by day he does not stare or run.",
 			"health": 40.0,
 			"protective_share": 0.0,
 			"walk_mps": 1.3,
