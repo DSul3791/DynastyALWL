@@ -222,6 +222,136 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 	return lines
 
 
+# --- Night watch (Dave 30 Nov 2026, night jobs: something worth staying up for; bounties.json <npc>.watch) ---
+# Asked at night, a guard takes a player on watch: stay awake within ring_m of her until dawn. Each game hour kept pays pay_per_h, each
+# kills animal a watcher kills within kill_m of her pays kill_pay more; she pays when the watch ends (dawn, asleep, or off post longer than
+# away_s real seconds). Reaching dawn with full_h hours kept fires the goal event. One watch a night per character.
+# shortcut: the watch and the once-a-night mark live in memory, so a server restart mid-watch drops it unpaid; revisit if players lose pay that way.
+const WATCH_TICK_S := 2.0
+var _watch: Dictionary = {}       # peer -> {"npc", "key", "night", "last": game s, "kept": game s on post, "away": _clock() first seen off post (0 on post), "kills"}
+var _watched: Dictionary = {}     # "npc|character key" -> the night (game day of its dusk) of the last watch taken
+var _watch_next_s: float = 0.0
+
+
+func _watch_cfg(npc_id: String) -> Dictionary:
+	return _bounties.get(npc_id, {}).get("watch", {})
+
+
+func _hour() -> float:
+	return fposmod(_game_s(), 86400.0) / 3600.0
+
+
+# The night a moment belongs to: the game day of the dusk before it (after midnight is still the night before).
+func _night_of(cfg: Dictionary) -> int:
+	return int(floor((_game_s() - float(cfg.get("dawn_h", 6.0)) * 3600.0) / 86400.0))
+
+
+func _post_of(npc_id: String) -> Vector3:
+	return npcs.npcs[npc_id]["pos"] if npcs != null and npcs.npcs.has(npc_id) else Vector3.INF
+
+
+# The guard's answer to "Can I keep watch tonight?".
+func start_watch(peer: int, npc_id: String) -> String:
+	var cfg: Dictionary = _watch_cfg(npc_id)
+	var key: String = str(items._peer_key.get(peer, ""))
+
+	if cfg.is_empty() or key == "" or not _post_of(npc_id).is_finite():
+		return "No."
+
+	if _watch.has(peer):
+		return "You are on watch already. Stay near me and stay awake until dawn."
+
+	var hour: float = _hour()
+
+	if hour < float(cfg.get("start_h", 20.0)) and hour >= float(cfg.get("last_start_h", 2.0)):
+		return str(cfg.get("say_not_yet", "Come back at dusk."))
+
+	var night: int = _night_of(cfg)
+
+	if int(_watched.get(npc_id + "|" + key, -1)) == night:
+		return str(cfg.get("say_done", "You kept watch tonight already. Come back tomorrow at dusk."))
+
+	_watched[npc_id + "|" + key] = night
+	_watch[peer] = {"npc": npc_id, "key": key, "night": night, "last": _game_s(), "kept": 0.0, "away": 0.0, "kills": 0}
+	return (str(cfg.get("say_start", "")) % [int(cfg.get("ring_m", 120.0)), items._coin_words(int(cfg.get("pay_per_h", 3))), items._coin_words(int(cfg.get("kill_pay", 8)))]).strip_edges()
+
+
+# Every frame from the server; looks at the watchers every WATCH_TICK_S.
+func watch_tick() -> void:
+	var now_s: float = _clock()
+
+	if _watch.is_empty() or now_s < _watch_next_s:
+		return
+
+	_watch_next_s = now_s + WATCH_TICK_S
+
+	for peer in _watch.keys():
+		var w: Dictionary = _watch[peer]
+		var cfg: Dictionary = _watch_cfg(str(w["npc"]))
+
+		if not items._peer_pos.has(peer) or str(items._peer_key.get(peer, "")) != str(w["key"]):
+			_watch.erase(peer)   # left the game: the watch is dropped
+			continue
+
+		var g: float = _game_s()
+		var spent: float = clampf(g - float(w["last"]), 0.0, 3600.0)
+		w["last"] = g
+		var post: Vector3 = _post_of(str(w["npc"]))
+		var at: Vector3 = items._peer_pos[peer]
+		var on_post: bool = post.is_finite() and Vector2(at.x - post.x, at.z - post.z).length() <= float(cfg.get("ring_m", 120.0))
+
+		if items.sleeping_of(peer):
+			_watch_end(peer, str(cfg.get("say_asleep", "You fell asleep on watch.")), false)
+			continue
+
+		if on_post:
+			w["kept"] = float(w["kept"]) + spent
+			w["away"] = 0.0
+		elif float(w["away"]) == 0.0:
+			w["away"] = now_s
+			items._say(peer, str(cfg.get("say_back", "Back to your post.")))
+		elif now_s - float(w["away"]) > float(cfg.get("away_s", 30.0)):
+			_watch_end(peer, str(cfg.get("say_left", "You left the watch.")), false)
+			continue
+
+		if _night_of(cfg) != int(w["night"]):   # dawn
+			_watch_end(peer, str(cfg.get("say_dawn", "Dawn. The watch is over.")), true)
+
+
+func _watch_end(peer: int, said: String, dawn: bool) -> void:
+	var w: Dictionary = _watch[peer]
+	_watch.erase(peer)
+	var npc_id: String = str(w["npc"])
+	var cfg: Dictionary = _watch_cfg(npc_id)
+	var hours: int = int(floor(float(w["kept"]) / 3600.0))
+	var pay: int = hours * int(cfg.get("pay_per_h", 3)) + int(w["kills"]) * int(cfg.get("kill_pay", 8))
+	var name: String = str(npcs.npcs[npc_id]["name"]) if npcs != null and npcs.npcs.has(npc_id) else "The guard"
+
+	if pay > 0:
+		items.add_coins(peer, pay, "trade")
+		items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
+		said += " Here is %s for %d hours kept." % [items._coin_words(pay), hours] if int(w["kills"]) == 0 else " Here is %s for %d hours kept and %d kills." % [items._coin_words(pay), hours, int(w["kills"])]
+
+	items._say(peer, "%s: %s" % [name, said])
+
+	if dawn and hours >= int(cfg.get("full_h", 4)):
+		items._goal_event(peer, str(cfg.get("event", "night_watch")))
+
+
+# An animal a player killed (server_items make_carcass): a watcher's kill near the post earns kill_pay at the end of the watch.
+func watch_kill(peer: int, species: String, at: Vector3) -> void:
+	if not _watch.has(peer):
+		return
+
+	var w: Dictionary = _watch[peer]
+	var cfg: Dictionary = _watch_cfg(str(w["npc"]))
+	var post: Vector3 = _post_of(str(w["npc"]))
+
+	if (cfg.get("kills", []) as Array).has(species) and post.is_finite() and Vector2(at.x - post.x, at.z - post.z).length() <= float(cfg.get("kill_m", 400.0)):
+		w["kills"] = int(w["kills"]) + 1
+		items._say(peer, str(cfg.get("say_kill", "That one will not trouble the town.")))
+
+
 # shops.json buy_rules (Dave 2 Nov 2026, lumber): item id -> {lot, lot_value, per_day}. The trader pays lot_value copper (before his discount) for
 # each lot of `lot` units, and takes at most per_day units a game day; his want comes back over the day. Items without a rule sell as before.
 func _buy_rule(npc_id: String, item_id: String) -> Dictionary:
