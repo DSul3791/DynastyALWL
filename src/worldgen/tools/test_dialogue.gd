@@ -13,7 +13,7 @@ const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 
 const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "min_rep", "rank"]
-const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp"]
+const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward"]
 const BARKS := ["greeting", "farewell", "idle", "complaint", "cooldown"]
 
 var failures: int = 0
@@ -64,11 +64,11 @@ func validate(table) -> void:
 		var seen: Dictionary = {}
 		var queue: Array = []
 
-		for root in tree.get("roots", []):
-			check(nodes.has(str(root.get("node", ""))), "%s root node exists" % id)
-			queue.append(str(root.get("node", "")))
+		for root_row in tree.get("roots", []):
+			check(nodes.has(str(root_row.get("node", ""))), "%s root node exists" % id)
+			queue.append(str(root_row.get("node", "")))
 
-			for key in root.get("if", {}):
+			for key in root_row.get("if", {}):
 				check(COND_KEYS.has(key), "%s root condition %s is known" % [id, key])
 
 		while not queue.is_empty():
@@ -166,7 +166,7 @@ func _init() -> void:
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
 	var again: Dictionary = said.back()
-	check(again["choices"].size() == 5 and str(again["choices"][2]).contains("help") and str(again["choices"][3]).contains("order"), "a known visitor is offered the quest and the order of the day")
+	check(again["choices"].size() == 6 and str(again["choices"][2]).contains("help") and str(again["choices"][3]).contains("order") and str(again["choices"][4]).contains("thieves"), "a known visitor is offered the quest, the order of the day and the thieves (%s)" % str(again["choices"]))
 	talk._last_msec.clear()
 	talk.talk(1, "hob", 2)
 	check(talk.flags_of("talk-key-000001", "hob").has("quest_firewood"), "taking the quest sets its flag")
@@ -180,13 +180,20 @@ func _init() -> void:
 		texts.append(str(choice))
 
 	check(texts.has("About the firewood...") and not texts.has("I have your firewood.") and not texts.has("Can I help with anything?"), "with the quest open and no wood he only reminds you (%s)" % str(texts))
+	talk._last_msec.clear()
+	talk.talk(1, "hob", texts.find("About the firewood..."))
+	check(not str(said.back()["choices"]).contains("I have your firewood."), "the reminder offers no handing-over without the wood")
+	talk._last_msec.clear()
+	talk.talk(1, "hob", said.back()["choices"].size() - 1)   # On my way.
 
-	# Hand over the wood.
+	# Hand over the wood: under "About the firewood..." (Hob shows at most 9 answers at once, coordinator 30 Nov 2026).
 	items.action(1, Net.ACT_ADMIN_GIVE, table.number_of("firewood"), 0, 3, Vector3.ZERO)
 	talk._last_msec.clear()
-	talk.talk(1, "hob", 0)
-	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
+	var top: Array = Array(said.back()["choices"]).map(func(t): return str(t))   # the choices come as a PackedStringArray
+	check(not top.has("I have your firewood.") and top.size() <= 9, "the handing-over is not a top answer (%s)" % str(top))
+	talk._last_msec.clear()
+	talk.talk(1, "hob", top.find("About the firewood..."))
 	var idx: int = -1
 	var c: Array = said.back()["choices"]
 
@@ -194,7 +201,7 @@ func _init() -> void:
 		if str(c[i]) == "I have your firewood.":
 			idx = i
 
-	check(idx >= 0, "with three firewood the handing-over choice appears")
+	check(idx >= 0, "with three firewood the handing-over choice appears under About the firewood")
 	talk._last_msec.clear()
 	talk.talk(1, "hob", idx)
 	check(items.count_for(1, "firewood") == 0 and items.count_for(1, "roast_forage") == 2, "he takes three firewood and gives two Campfire Stew")
@@ -276,12 +283,12 @@ func _init() -> void:
 	check(router.shown_mode() == "unwell" and router.is_unwell(), "after the wait the NPCs are unwell")
 	var sick: Dictionary = router.open("hob", {"recent": [], "hour": 10.0, "rest_key": "hob|a"})
 	var complaints: Array = router.static_provider.trees["hob"]["barks"]["complaint"]
-	var said: bool = false
+	var complained: bool = false
 
 	for line_text in complaints:
-		said = said or str(sick["text"]).begins_with(str(line_text))
+		complained = complained or str(sick["text"]).begins_with(str(line_text))
 
-	check(said and bool(sick["end"]) and sick["choices"].is_empty(), "unwell: a complaint, no choices, the talk ends")
+	check(complained and bool(sick["end"]) and sick["choices"].is_empty(), "unwell: a complaint, no choices, the talk ends")
 	var again_line: Dictionary = router.open("hob", {"recent": [], "hour": 10.01, "rest_key": "hob|a"})
 	check(router.static_provider.trees["hob"]["barks"]["cooldown"].has(again_line["text"]), "and he rests before talking again")
 	var later: Dictionary = router.open("hob", {"recent": [], "hour": 10.2, "rest_key": "hob|a"})
