@@ -366,6 +366,32 @@
 				"count": 1
 			},
 			"stage": "copper_bronze"
+		},
+		{
+			"id": "goblin_trade",
+			"title": "Trade with the Ragtooth goblins",
+			"hint": "Ask Edda the guard: What about goblins? She tells you which way the Ragtooth camp lies and how far. Put your weapon away and walk up slowly: a blade in hand or running scares them off. Press E on Skritch, their trader, and buy or sell one thing.",
+			"after": [
+				"sell"
+			],
+			"check": {
+				"event": "goblin_trade",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "goblin_gift",
+			"title": "Leave a gift for wild goblins",
+			"hint": "Ask Edda the guard: What about goblins? She tells you where the nearest wild goblin cave is. Wild goblins come out at night and take things left outside firelight. At night, drop some food a short way from their cave mouth, away from any fire or torch (open your pack with I, pick it, Drop one), and walk off. When a goblin takes it, that is your gift. Gifts on three nights and they stop running from you; on seven they stop stealing your things and leave gifts back.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "goblin_gift",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }

@@ -320,6 +320,15 @@ func _npcs() -> void:
 	clock[0] += TribesScript.DAY_S
 	tribes.note_deal(1, "skritch")
 	check(items.rep_points(1, "skritch") == 7, "and again the next day")
+	check(int(items._goal_state_of(1)["goal_counts"].get("event:goblin_trade", 0)) == 3, "each deal with a member counts for the goal Trade with the Ragtooth goblins (%s)" % str(items._goal_state_of(1)["goal_counts"]))
+
+	# Edda's "What about goblins?" (where_line): the camp's way from her post, and the nearest wild goblin cave within hint_far_m.
+	var mouth: Vector2 = Vector2(float(tribe["camp"]["mouth"]["x"]), float(tribe["camp"]["mouth"]["z"]))
+	var post: Vector3 = Vector3(mouth.x, 0.0, mouth.y - 1000.0)   # 1 km to -z (north) of the mouth: the camp lies south
+	var line: String = tribes.where_line(post, PackedVector2Array([Vector2(post.x + 9000.0, post.z), Vector2(post.x + 3000.0, post.z), Vector2(post.x - 20000.0, post.z)]))
+	check(line == "The Ragtooth goblins camp in a cave about 1 km south of here. Wild goblins den in a cave about 3 km east.", "Edda names the camp and the nearest wild cave (%s)" % line)
+	line = tribes.where_line(post, PackedVector2Array([Vector2(post.x + 9000.0, post.z)]))
+	check(line.ends_with("I know of no wild goblin cave within a day's walk."), "a wild cave past hint_far_m is not named (%s)" % line)
 
 	# A blow at a member: nobody is hurt, the tribe turns on that character, the members hide while they are near.
 	var origin: Vector3 = npc_s["pos"] + Vector3(-1.5, 1.0, 0.0)

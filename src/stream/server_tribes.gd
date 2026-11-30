@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
+const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way(): how far and which way, in words
 
 # Goblin tribes (Dave 19 Nov 2026: goblins "apprehensive but willing to communicate and trade/buy and sell"; later tribes "friendly, not friendly,
 # indifferent etc."). data/creatures/goblin_tribes.json holds every tribe, its attitude and every number; this file holds no tribe of its own.
@@ -74,6 +75,27 @@ func setup(store_dir: String = "") -> void:
 
 func tribes() -> Dictionary:
 	return cfg.get("tribes", {})
+
+
+# Where the goblins are, in words, from `from` (a guard's post; the coordinator 30 Nov 2026 for Dave, so a player can find them): each tribe's
+# camp, and the nearest wild goblin cave of `wild` (cave mouths, world x and z) within hint_far_m. Edda says it ("What about goblins?").
+func where_line(from: Vector3, wild: PackedVector2Array) -> String:
+	var here: Vector2 = Vector2(from.x, from.z)
+	var said: PackedStringArray = PackedStringArray()
+
+	for tribe in tribes():
+		if (tribes()[tribe] as Dictionary).has("camp"):
+			var mouth: Vector3 = _mouth(str(tribe))
+			said.append("%s camp in a cave %s of here." % [_upper_first(str(tribes()[tribe].get("name", "the goblins"))), BanditsScript.way(here, Vector2(mouth.x, mouth.z))])
+
+	var best: Vector2 = Vector2(INF, INF)
+
+	for m in wild:
+		if here.distance_to(m) <= float(cfg.get("hint_far_m", 8000.0)) and here.distance_to(m) < here.distance_to(best):
+			best = m
+
+	said.append("Wild goblins den in a cave %s." % BanditsScript.way(here, best) if best.x != INF else "I know of no wild goblin cave within a day's walk.")
+	return " ".join(said)
 
 
 # Where each tribe's camp stands (its fire, else its cave mouth), for the bandit sites kept off a tribe's ground (server_bandits.gd).
@@ -506,6 +528,7 @@ func note_deal(peer: int, npc_id: String) -> void:
 	if tribe == "" or key == "":
 		return
 
+	items._goal_event(peer, "goblin_trade")   # the goal "Trade with the Ragtooth goblins": every deal counts, standing or not
 	var gain: int = int(attitude(tribe).get("trade_rep", 0))
 	var day: int = int(floor(_now() / (DAY_S * maxf(float(cfg.get("trade_rep_every_game_days", 1.0)), 0.01))))
 	var row: Dictionary = _row(tribe, key)

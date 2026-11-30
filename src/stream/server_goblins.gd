@@ -29,6 +29,7 @@ var hoard_drop: Callable       # (item number, count, position, lifetime s) -> b
 var peer_key: Callable         # (peer) -> the player's character key (server_items.key_of); friendship is per character
 var item_number: Callable      # (item id) -> item number (the item table), for return gifts
 var gift_drop: Callable        # (item number, count, position, by) -> bool: lays a return gift, marked as the band's (server_items.drop_in_world)
+var gifted: Callable           # (character key) -> a band took a thing that player left: the goal "Leave a gift for wild goblins" (server_items.goal_event_of_key; may be invalid)
 var trust = TrustScript.new()  # friendship (docs/design/goblin_friendship_step1_design.md): per band and character
 
 
@@ -361,6 +362,9 @@ func _step_steal(a: Dictionary, def: Dictionary, dt: float) -> bool:
 
 	a["loot"] = taken
 	trust.gift(str(a.get("lair", "")), str(a.get("prize_by", "")))   # a thing a player left in the dark: a gift, once a night
+
+	if gifted.is_valid() and str(a.get("prize_by", "")) != "":
+		gifted.call(str(a["prize_by"]))
 	a["task"] = "carry"
 	a["state"] = CARRY
 	return true
