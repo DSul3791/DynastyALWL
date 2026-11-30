@@ -357,6 +357,8 @@ func _init() -> void:
 
 	print("soak: %d players, %d animals, %d NPCs, %d world records after %.0f s: tick avg %.2f ms, p99 %.2f ms, worst %.2f ms; heaviest on average: %s; memory +%.1f MB" % [players, animals.animals.size(), npcs.npcs.size(), items.world_item_count(), SPAN_S, mean, float(settled[int(settled.size() * 0.99)]), float(settled[settled.size() - 1]), worst_name, float(OS.get_static_memory_usage() - memory0) / 1048576.0])
 
+	print("soak: tick saves %d (%d brought forward by an event): %.2f ms each on average, worst %.2f ms" % [items.autosaves, items._event_saves, items.autosave_ms / maxf(items.autosaves, 1), items.autosave_worst_ms])
+	print("soak: save check: %d passes, %d items in all, %d of them in area files" % [items._sweep_passes, items._items.size(), items._save_sig.values().filter(func(v): return str(v[1]) != "").size()])
 	var ranked: Array = items.part_ms.keys()   # not "parts": the animal sends above keep a loop-local parts (Godot's confusable-local warning)
 	ranked.sort_custom(func(a, b): return float(items.part_ms[a]) > float(items.part_ms[b]))
 
