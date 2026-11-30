@@ -101,10 +101,8 @@ func pieces_of(cell: Vector2i, spot: Vector2, yaw: float) -> Array:
 	var out: Array = []
 	var turn: float = -deg_to_rad(yaw)   # as PlacementRules.steep turns a footprint
 	out.append(["stone_arched_doorway", spot + FRONT_DOOR.rotated(turn), yaw])
-	var h: int = _seed_of(cell, "walls")
-
 	for k in SIDES.size():
-		var kind: String = PICKS[(h >> (k * 3)) % PICKS.size()]   # 13 stretches, 3 bits each, from one 63-bit seed
+		var kind: String = PICKS[_seed_of(cell, "wall%d" % k) % PICKS.size()]   # each stretch its own seed (hash() is 32 bits)
 
 		if kind != "":
 			out.append([kind, spot + Vector2(float(SIDES[k][0]), float(SIDES[k][1])).rotated(turn), fposmod(yaw + float(SIDES[k][2]), 360.0)])
@@ -122,7 +120,9 @@ func refusal(cell: Vector2i, spot: Vector2, yaw: float) -> String:
 
 	if ground_ready.is_valid():
 		for c in corners:
-			if not bool(ground_ready.call(spot.x + c.x, spot.y + c.y)):
+			var turned: Vector2 = spot + (c as Vector2).rotated(-deg_to_rad(yaw))
+
+			if not bool(ground_ready.call(turned.x, turned.y)):
 				return "unloaded"
 
 	var low: float = INF
@@ -178,6 +178,9 @@ func cache_of(cell: Vector2i, spot: Vector2) -> Vector2:
 
 	for k in 8:
 		var at: Vector2 = spot + Vector2.from_angle(float((h >> 10) % 360) * PI / 180.0 + PI / 4.0 * float(k)) * r
+
+		if ground_ready.is_valid() and not bool(ground_ready.call(at.x, at.y)):
+			return at   # never read a tile from disk here: unread ground is taken as it is
 
 		if not (in_water.is_valid() and bool(in_water.call(at.x, at.y))) and not is_nan(float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0):
 			return at
@@ -305,6 +308,9 @@ func _lay(cell: Vector2i) -> void:
 	var spot: Vector2 = Vector2(float(row["x"]), float(row["z"]))
 	var rows: Array = []
 
+	if ground_ready.is_valid() and not bool(ground_ready.call(spot.x, spot.y)):
+		return   # a saved ruin waits for its ground to be read (tried again next second)
+
 	for piece in pieces_of(cell, spot, float(row["yaw"])):
 		var at: Vector2 = piece[1]
 		var h: float = float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
@@ -362,6 +368,12 @@ func lead(peer: int, id: String) -> void:
 	if not _ghost_of.has(id) or not npcs.npcs.has(id) or bool(npcs.npcs[id].get("hidden", false)):
 		return
 
+	if _leads.has(id) and int(_leads[id]["peer"]) != peer and player_at.is_valid() and player_at.call(int(_leads[id]["peer"])) != null:
+		if tell.is_valid():
+			tell.call(peer, "The pale figure is leading someone else. Ask it again when it comes back.")
+
+		return
+
 	_leads[id] = {"peer": peer}
 
 	if dialogue != null and key_of.is_valid():
@@ -382,6 +394,12 @@ func _step_leads(delta: float) -> void:
 
 		if npc.is_empty() or row.is_empty() or by == null:
 			_leads.erase(id)
+
+			if not npc.is_empty():   # its player left: back in its ruin, not stranded on the way
+				npc["placed"] = false
+				npc["dormant"] = true
+				npc["state"] = npcs.STAND
+
 			continue
 
 		var to: Vector2 = Vector2(float(row["cx"]), float(row["cz"]))
@@ -405,7 +423,7 @@ func _step_leads(delta: float) -> void:
 			continue
 
 		var step: Vector2 = at.move_toward(to, float(cfg.get("glide_mps", 1.0)) * delta)
-		var h: float = float(ground_height.call(step.x, step.y)) if ground_height.is_valid() else npc["pos"].y
+		var h: float = float(ground_height.call(step.x, step.y)) if ground_height.is_valid() and (not ground_ready.is_valid() or bool(ground_ready.call(step.x, step.y))) else npc["pos"].y
 		npc["pos"] = Vector3(step.x, npc["pos"].y if is_nan(h) else h, step.y)
 		npc["heading"] = (to - at).angle()
 		npc["state"] = npcs.WALK
@@ -452,8 +470,10 @@ func rested(key: String) -> Dictionary:
 	if dialogue == null:
 		return out
 
-	for id in _ghost_of:
-		if dialogue.flags_of(key, id).has("rest"):
+	var mine: Dictionary = dialogue._flags.get(key, {})   # this player's own NPCs only, not every ghost laid
+
+	for id in mine:
+		if str(id).begins_with("ghost_") and (mine[id] as Dictionary).has("rest"):
 			out[id] = true
 
 	return out
@@ -521,6 +541,9 @@ func save() -> void:
 
 func load_file() -> void:
 	placed.clear()
+
+	if _path != "":
+		ItemsScript.restore_missing(_path)   # a hard stop between the .tmp and the move
 
 	if _path == "" or not FileAccess.file_exists(_path):
 		return

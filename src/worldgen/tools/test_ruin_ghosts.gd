@@ -143,7 +143,7 @@ func _ghost_life() -> void:
 
 	player[0] = Vector3(spot.x + 1000.0, 10.0, spot.y)
 	r.tick(1.0, [player[0]])
-	check(laid.is_empty(), "nothing is laid with no player near")
+	check(not laid.any(func(l): return str(l[0]) == RuinsScript.ruin_key(cell)), "nothing is laid with no player near")
 
 	player[0] = Vector3(spot.x + 100.0, 10.0, spot.y)
 	r.tick(1.0, [player[0]])
@@ -216,7 +216,16 @@ func _ghost_life() -> void:
 	check(bool(npcs.npcs[id]["hidden"]), "at dawn it is gone")
 
 	var line_edda: String = r.where_line(Vector3(spot.x + 300.0, 0.0, spot.y))
-	check(line_edda.contains("km") and line_edda.contains("west"), "Edda says which way and how far (%s)" % line_edda)
+	var nearest_west: bool = true
+
+	for cx in range(cell.x - 5, cell.x + 6):   # another ruin nearer that point would be named instead
+		for cz in range(cell.y - 5, cell.y + 6):
+			var other: Vector2 = r.candidate(Vector2i(cx, cz))
+
+			if Vector2i(cx, cz) != cell and other.x != INF and other.distance_to(Vector2(spot.x + 300.0, spot.y)) < 300.0:
+				nearest_west = false
+
+	check(line_edda.contains("km") and (line_edda.contains("west") or not nearest_west), "Edda says which way and how far (%s)" % line_edda)
 
 	var saved: RefCounted = RuinsScript.new()
 	saved.setup("")

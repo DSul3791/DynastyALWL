@@ -38,4 +38,6 @@ Status: in a PR to dev, not yet played. Code `src/stream/server_ruins.gd`, numbe
 - The ghost walks with the body's walk clip while it glides; no floating pose.
 - A world reset that takes world items does not lay a ruin again until the next server start.
 - The ghost speaks in text only (no voice clips).
+- Edda names the nearest seeded spot; a spot whose ground turns out not to fit (water, steep, a wood on every ring) has no ruin, and she names it until someone has been near enough for the server to find that out. Then she names the next.
+- One player at a time is led: another player's "Show me" waits until the ghost comes back.
 - Hidden for a player at rest only once the next rows are sent (within a second).
