@@ -247,8 +247,47 @@ func _lighten(spare: String = "") -> void:   # spare: the item being gathered no
 			c.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, n, 0, int(inv.counts[n]) - keep, c.body.global_position + Vector3(0.6, 0.0, 0.0))
 			await r._wait(0.3)
 
+	# Still heavy: run 5 (29 Nov) sat over the 52.5 kg limit with stones, straw, flint and copper, moving 6 m a minute, so the tin search
+	# never left camp and the smithy's stones piled up behind it. A player puts down the heaviest thing that is not a tool, metal, ore or
+	# fuel until the pack is light enough to walk at full speed (CarryRules: free up to 80 percent of the limit). Dave 28 Nov 2026: "it can
+	# drop stuff until it get tin".
+	var guard: int = 0
+
+	while c.items.carried_kg() > 0.75 * c.items.carry_limit_kg() and guard < 12:
+		guard += 1
+		var heaviest: int = -1
+		var most_kg: float = 0.0
+
+		for n in range(inv.numbers.size()):
+			var item: String = c.items.table.id_of(int(inv.numbers[n])) if int(inv.numbers[n]) > 0 else ""
+
+			if item == "" or item == spare or _carried_always(item):
+				continue
+
+			var kg: float = CarryRules.weight_of(item, c.items._carry_cfg) * float(inv.counts[n])
+
+			if kg > most_kg:
+				most_kg = kg
+				heaviest = n
+
+		if heaviest < 0:
+			break
+
+		dropped.append("%s x%d" % [c.items.table.id_of(int(inv.numbers[heaviest])), int(inv.counts[heaviest])])
+		c.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, heaviest, 0, int(inv.counts[heaviest]), c.body.global_position + Vector3(0.6, 0.0, 0.0))
+		await r._wait(0.5)
+
 	if not dropped.is_empty():
 		_line("DROPPED %s" % ", ".join(dropped))
+
+
+# What the weight cap never puts down: tools, metal, ore (copper is left at camp by _leave_at_camp instead), fuel, clay and hides.
+func _carried_always(item: String) -> bool:
+	for end in ["_axe", "_hammer", "_pickaxe", "_knife", "_saw", "_shovel", "_hoe", "_spear", "_needle", "_ingot", "_ore"]:
+		if item.ends_with(end):
+			return true
+
+	return item in ["torch", "charcoal", "coal", "clay", "hide"]
 
 
 # When the game said "Too heavy" during a goal: the real load per item (CarryRules.weight_of, as the server weighs it), heaviest first.
@@ -820,6 +859,7 @@ func _play_goal(g: Dictionary) -> String:
 			return await _eat_wild()
 		"copper_ore", "tin_ore":   # far inland by design (copper about 1.4 km by route, tin 2 km): a journey up a river, as the hint says
 			if id == "tin_ore":
+				await _lighten()   # light enough to walk first (run 5 was over the limit and could not get home to leave its copper)
 				await _leave_at_camp("copper_ore")   # Dave 28 Nov 2026: drop the copper at camp, then go for tin light
 
 			if _nearest_boulder(id) == 0:
