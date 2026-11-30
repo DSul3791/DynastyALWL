@@ -19156,6 +19156,14 @@ func key_of(peer: int) -> String:
 	return str(_peer_key.get(peer, ""))
 
 
+# A goal event for a character by key, on each connection it is playing on now (an animal's act toward a player, such as a goblin taking their gift).
+# shortcut: a character not online when it happens misses the count; fine while these acts need the player near.
+func goal_event_of_key(key: String, name: String, what: String = "") -> void:
+	for peer in _peer_key.keys():
+		if key != "" and str(_peer_key[peer]) == key:
+			_goal_event(int(peer), name, what)
+
+
 # The Map's marks for the traps this peer's character has set (server_traps.gd marks_of, protocol 150): [[x, z, kind], ...].
 func trap_marks(peer: int) -> Array:
 	return _traps.marks_of(key_of(peer)) if _traps != null else []
@@ -22086,17 +22094,21 @@ func _fish_chance(peer: int, _cell: Vector2i, bait: bool, hit: Dictionary = {}) 
 # the water at `near` (the first water among the point and eight directions at half and full `reach`, as school_hit looks): fishing outside
 # every school in the sea, a river or a brook gave pond and lake fish (23 Nov 2026, the hunting and fishing loop test). With no hook or no
 # water found, the old stream/pond/lake roll by the cell's position.
-func _fish_species(cell: Vector2i, hit: Dictionary = {}, near: Vector3 = Vector3.INF, reach: float = 0.0) -> String:
+# at_s: the game time the fish bites (NAN: now). A fish that bites only after dark (eels, fish_schools.json night_only) is never caught by day:
+# its school gives the water's other fish (Dave 30 Nov 2026, night jobs: something worth staying up for).
+func _fish_species(cell: Vector2i, hit: Dictionary = {}, near: Vector3 = Vector3.INF, reach: float = 0.0, at_s: float = NAN) -> String:
 	var cfg: Dictionary = _fishing_data()
+	var schools = _fish_schools()
+	var night: bool = not schools.has_method("is_night") or schools.is_night(_now_game_s() if is_nan(at_s) else at_s)   # a test's stand-in school module may not have it
 
-	if str(hit.get("species", "")) != "":
+	if str(hit.get("species", "")) != "" and (night or not schools.night_only(str(hit["species"]))):
 		return str(hit["species"])   # the school the line or net is in or near
 
 	if near.is_finite() and water_kind_at.is_valid():
 		var kind: String = _water_kind_near(near, reach)
 
-		if kind != "" and _fish_schools().has_method("species_for"):   # a test's stand-in school module may not have it
-			var by_water: String = _fish_schools().species_for(kind, _season_of(near) if season_now.is_valid() or season_at.is_valid() else "summer", _fate_rng.randf())   # luck-exempt: the fate stream picks the fish species by the water (luck applies to the catch roll)
+		if kind != "" and schools.has_method("species_for"):   # a test's stand-in school module may not have it
+			var by_water: String = schools.species_for(kind, _season_of(near) if season_now.is_valid() or season_at.is_valid() else "summer", _fate_rng.randf(), night)   # luck-exempt: the fate stream picks the fish species by the water (luck applies to the catch roll)
 
 			if by_water != "":
 				return by_water
@@ -22483,7 +22495,8 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 	if whole_h <= 0:
 		return
 
-	st["rolled_s"] = float(st["rolled_s"]) + float(whole_h) * 3600.0
+	var from_s: float = float(st["rolled_s"])
+	st["rolled_s"] = from_s + float(whole_h) * 3600.0
 	_dirty = true
 
 	if _on_ice(it["pos"]):
@@ -22492,15 +22505,15 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 	var caught: int = 0
 
 	for h in mini(whole_h, int(cfg.get("catch_up_h", 24))):
-		if _fish_trap_roll(it["pos"], box, cfg):
+		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0):   # the hour it rolls for: eels go in only at night
 			caught += 1
 
 	if caught > 0:
 		_push_box(id, box)
 
 
-# One game hour of one trap: true when a fish went into it.
-func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary) -> bool:
+# One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it.
+func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN) -> bool:
 	var cell: Vector2i = _fish_cell(pos)
 
 	if fish_stock(cell) <= 0:
@@ -22512,7 +22525,7 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary) -> bool:
 	if _fate_rng.randf() >= chance:   # luck-exempt: nobody stands at a trap while it fishes
 		return false
 
-	var number: int = table.number_of(_fish_species(cell, {}, pos))
+	var number: int = table.number_of(_fish_species(cell, {}, pos, 0.0, at_s))
 
 	if number == 0:
 		return false
