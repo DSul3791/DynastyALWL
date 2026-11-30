@@ -9,7 +9,7 @@ extends RefCounted
 const BUCKET_M := 16.0
 # Traps never block spawning (23 Nov 2026, the robots: a snare set on a deer trail near its water stop settled the deer's place, so its
 # trails went and the snare read no trail; a trap is set for the animals and must not drive them off; a coordinator pick for Dave's review).
-const TRAP_KINDS := ["snare_trap", "bird_trap_set", "fish_trap_set", "pit_trap_set"]
+const TRAP_KINDS := ["snare_trap", "bird_trap_set", "fish_trap_set", "pit_trap_set", "net_trap_set"]
 
 var radius_m: float = 20.0
 var _buckets: Dictionary = {}   # Vector2i -> {id int: Vector2 (x, z)}

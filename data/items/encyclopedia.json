@@ -4893,6 +4893,24 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"rope_net": {
+			"name": "Rope net",
+			"kind": "placeable",
+			"description": "A rope net to lay by a tree. A deer, boar or black bear that steps in is hoisted up in it.",
+			"how_to_get": [
+				"Craft: 6 Rope"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"net_trap_set": {
+			"name": "Net trap",
+			"kind": "structure",
+			"description": "A rope net laid on the ground, its rope over a branch.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"pit_trap_set": {
 			"name": "Pit trap",
 			"kind": "structure",

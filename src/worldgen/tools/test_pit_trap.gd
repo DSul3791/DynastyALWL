@@ -177,9 +177,30 @@ func _init() -> void:
 	check(traps.bait_draw("deer", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "a deer is not drawn from afar")
 	check(traps.bait_draw("bear", PIT + Vector3(200.0, 0.0, 0.0)) == Vector3.INF, "200 m is past its nose")
 
+	# The night (Dave 30 Nov 2026): a pit on a deer trail that nobody was near overnight holds the deer that came along it, alive, when a
+	# player comes back; one off any deer trail holds nothing. Live catches go up at night.
+	check(float(traps.of("pit_trap_set")["night_mult"]) > 1.0 and str(traps.of("pit_trap_set").get("away_species", "")) == "deer", "pits catch more at night, and deer while nobody is near")
+	items.animal_put = func(sp, at): return a.spawn(sp, at.x, at.z, true)
+	traps.kinds_cfg["pit_trap_set"]["away_per_hour"] = 100.0   # a sure thing: the rule, not the odds
+	var st: Dictionary = items._items[second]["struct"]
+	st["run"] = 0.0
+	st["away_at"] = clock - 10.0 * 3600.0
+	check(not traps.check_away(second) and items._items.has(second), "off a deer trail the night brings nothing")
+	st["run"] = 1.0
+	st["away_at"] = clock - 10.0 * 3600.0
+	var before_ids: Array = a.animals.keys()
+	check(traps.check_away(second) and not items._items.has(second), "on a deer trail, a night away: the cover is down")
+	var caught: int = 0
+
+	for id in a.animals:
+		if not before_ids.has(id) and a.animals[id].has("held"):
+			caught = int(id)
+
+	check(caught != 0 and str(a.animals[caught]["sp"]) == "deer" and is_equal_approx(float(a.animals[caught]["pos"].y), 8.0), "and a live deer is in the pit")
+
 	# The server wires both ways.
 	var wire: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
-	check(wire.contains("items.animal_hold = func(id, at, c): return animals.hold(id, at, c)") and wire.contains("animals.bait_draw ="), "the server wires the pit trap to the animals")
+	check(wire.contains("items.animal_hold = func(id, at, c): return animals.hold(id, at, c)") and wire.contains("animals.bait_draw =") and wire.contains("items.animal_put = func(sp, at)"), "the server wires the pit trap to the animals")
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
