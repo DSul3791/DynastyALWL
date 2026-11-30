@@ -515,6 +515,7 @@ var send_items_moved: Callable      # (peer, ids PackedInt32Array, positions Pac
 var send_logs_moved: Callable       # (peer, ids PackedInt32Array, positions PackedVector3Array, poses PackedVector3Array of [rot_y, pitch, spin] radians): loose logs that moved (protocol 125)
 var animals_near: Callable           # (point, radius) -> Array of {id, sp, pos}: the animals a snare can reach (set by the server)
 var animal_snare: Callable           # (animal id) -> bool: a snare closes on it, it leaves the world (set by the server)
+var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
@@ -15001,8 +15002,11 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 				_say(peer, "There is a platter there already.")
 				return
 
-	if _traps.is_kind(str(def["kind"])) and not _traps.allow_place(peer, spot, str(def["kind"])):
+	if _traps.is_kind(str(def["kind"])) and (not _traps.allow_place(peer, spot, str(def["kind"])) or not _traps.pit_ok(peer, spot, str(def["kind"]))):
 		return
+
+	if _traps.is_kind(str(def["kind"])):
+		spot = _traps.placed_spot(spot, str(def["kind"]))   # a pit cover lies on its hole's rim
 
 	var here_chunk: Vector2i = _chunk_of(spot)
 	var of_kind: int = 0

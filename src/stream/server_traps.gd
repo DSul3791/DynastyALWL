@@ -396,7 +396,10 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	if not host.fate(_owner_peer(st), "snare", clampf(chance_at(it["pos"], row, bait >= 0, c) * _choke_mult(st, c), 0.0, 1.0)):
 		return false
 
-	if int(row["id"]) != 0 and (not host.animal_snare.is_valid() or not bool(host.animal_snare.call(int(row["id"])))):
+	if c.has("hold"):   # a pit trap: the animal falls in alive and stays there (host.animal_hold); an imagined one (the smoke knob) is never held
+		if int(row["id"]) == 0 or not host.animal_hold.is_valid() or not bool(host.animal_hold.call(int(row["id"]), it["pos"], c)):
+			return false
+	elif int(row["id"]) != 0 and (not host.animal_snare.is_valid() or not bool(host.animal_snare.call(int(row["id"])))):
 		return false
 
 	if bait >= 0:
@@ -406,6 +409,16 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 			food["count"] = int(food["count"]) - 1
 		else:
 			host._items.erase(bait)
+
+	if c.has("hold"):
+		host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
+		host._dirty = true
+
+		if _owner_peer(st) >= 0:
+			host._goal_what[_owner_peer(st)] = str(row["sp"]).replace("_", " ")   # the done line names the animal
+			host._goal_event(_owner_peer(st), "pit_catch")   # Dave 30 Nov 2026: a goal for each big trap (starter goal "Catch big game in a pit trap")
+
+		return true
 
 	_lay_catch(id, str(row["sp"]), c)
 	return true
@@ -749,6 +762,87 @@ func allow_place(peer: int, spot: Vector3, kind: String = "") -> bool:
 			return false
 
 	return true
+
+
+# A pit cover goes only over a hole dug deep enough (traps.json depth_min_m): the ground under the middle at least that far below the
+# ground round its rim (rim_m out, eight points), and no deeper than depth_max_m. It is said why when not. Kinds with no depth_min_m always pass.
+func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
+	var c: Dictionary = of(kind)
+
+	if not c.has("depth_min_m"):
+		return true
+
+	var rim: float = rim_height(spot, c)
+
+	if is_nan(rim) or rim - _ground(spot.x, spot.z) < float(c["depth_min_m"]):
+		host._say(peer, str(c.get("say_shallow", "")))
+		return false
+
+	if rim - _ground(spot.x, spot.z) > float(c.get("depth_max_m", INF)):
+		host._say(peer, str(c.get("say_deep", "")))   # animals will not jump down into it, so none would ever step onto the cover
+		return false
+
+	return true
+
+
+# Where a set trap of `kind` lies: a pit cover on its hole's rim, over the hole; any other kind where it was put.
+func placed_spot(spot: Vector3, kind: String) -> Vector3:
+	var c: Dictionary = of(kind)
+
+	if not c.has("depth_min_m"):
+		return spot
+
+	var rim: float = rim_height(spot, c)
+	return spot if is_nan(rim) else Vector3(spot.x, rim, spot.z)
+
+
+# The mean ground height round a pit's rim (rim_m from the middle, eight points); NAN where the ground is not known.
+func rim_height(spot: Vector3, c: Dictionary) -> float:
+	var sum: float = 0.0
+	var r: float = float(c.get("rim_m", 1.2))
+
+	for k in 8:
+		var h: float = _ground(spot.x + cos(TAU * k / 8.0) * r, spot.z + sin(TAU * k / 8.0) * r)
+
+		if is_nan(h):
+			return NAN
+
+		sum += h
+
+	return sum / 8.0
+
+
+func _ground(x: float, z: float) -> float:
+	var at: Callable = host.ground_now if host.ground_now.is_valid() else host.ground_height
+	return float(at.call(x, z)) if at.is_valid() else NAN
+
+
+# Bait in a pit trap draws the kinds that keep to no trails (traps.json bait_draw: the bears) from smell_m: the nearest baited pit trap
+# within reach of `at` for an animal of species `sp` picking where to wander next, or Vector3.INF. Costs a look at the trap grid round it.
+func bait_draw(sp: String, at: Vector3) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	var best_d: float = INF
+
+	for kind in kinds_cfg:
+		var c: Dictionary = kinds_cfg[kind]
+		var draw: Dictionary = c.get("bait_draw", {})
+
+		if not (draw.get("species", []) as Array).has(sp):
+			continue
+
+		_ensure_grid()
+
+		var smell: float = float(draw.get("smell_m", 150.0))
+
+		for id in _ids_in(at, smell):
+			var it: Dictionary = host._items[id]
+			var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+			if str(it["struct"].get("kind", "")) == kind and d <= smell and d < best_d and _bait_id(it["pos"], c) >= 0:
+				best = it["pos"]
+				best_d = d
+
+	return best
 
 
 # A trap has just been set by `peer`: stamps the owner. There is no limit on how many a player sets (Dave 22 Nov 2026): a set trap costs

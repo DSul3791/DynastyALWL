@@ -4883,6 +4883,24 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"pit_cover": {
+			"name": "Pit cover",
+			"kind": "placeable",
+			"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
+			"how_to_get": [
+				"Craft: 10 Stick, 12 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_trap_set": {
+			"name": "Pit trap",
+			"kind": "structure",
+			"description": "A hole with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"flint": {
 			"name": "Flint",
 			"kind": "material",

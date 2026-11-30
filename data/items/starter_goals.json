@@ -301,6 +301,20 @@
 			"done": "You worked {what} from your snare"
 		},
 		{
+			"id": "pit_trap",
+			"title": "Catch big game in a pit trap",
+			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "pit_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your pit trap"
+		},
+		{
 			"id": "sell",
 			"title": "Sell to Hob",
 			"hint": "Talk to Hob the trader at the camp with E, ask what he buys, and sell him something from your pack. Even stones sell.",
