@@ -4052,6 +4052,8 @@
 			"name": "Alligator",
 			"target_per_player": 1,
 			"spawn_share": 0.2,
+			"tries": 24,
+			"tries_note": "A river just in from the sea is a small share of the ground round a player: more spots are tried (each refused at once on dry land).",
 			"health": 110.0,
 			"protective_share": 0.0,
 			"defend": {"fair_dodge": true, 
@@ -4062,6 +4064,7 @@
 				"turn_rad_s": 0.35,
 				"hit_m": 1.8,
 				"damage": 30.0,
+				"prey_damage": 400.0,
 				"recover_s": 6.0,
 				"calm_m": 12.0,
 				"cool_s": 25.0,
@@ -4078,7 +4081,8 @@
 				10.0,
 				40.0
 			],
-			"wander_m": 20.0,
+			"wander_m": 150.0,
+			"wander_m_note": "Dave 29 Nov 2026: \"they won't go to far from there\"; it roams its water up to this far from its home: up the river, out to sea to fish and back.",
 			"flee_run_m": 40.0,
 			"alarm_s": [
 				0.2,
@@ -4109,7 +4113,7 @@
 				],
 				"lair": "den"
 			},
-			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"mangrove": 1.0},
+			"biomes_note": "Dave 29 Nov 2026: \"I would have alligators living near rivers where they meet the ocean\" (water.mouth_m): any river mouth in a warm or mild climate, as a real alligator (the Carolinas to the tropics); never in a cold one (boreal, tundra, alpine, snow, ice).", "biomes": {"mangrove": 1.0, "tropical_forest": 1.0, "savanna": 1.0, "dry_scrub": 1.0, "beach": 1.0, "marsh": 1.0, "temperate_grassland": 1.0, "temperate_forest": 1.0, "mixed_forest": 1.0, "heath": 1.0},
 			"active": {
 				"day": 0.7,
 				"dusk": 1.0,
@@ -4120,12 +4124,18 @@
 				"defensive": 0.5,
 				"aggressive": 0.1
 			},
-			"note": "Dave 8 Nov 2026 (docs/design/ALLIGATOR_SWIMMING.md): an alligator lives in the fresh water of marsh and slow rivers and on their banks, rides the surface, basks on the bank and ambushes: it attacks a swimming player and anyone at the water's edge (decided by the coordinator for Dave). Black bear defend rows reshaped for an ambush predator: short warning, long reach in water, one hard bite.",
+			"note": "Dave 29 Nov 2026 (R-ANIMAL-ALLIGATOR, docs/design/ALLIGATOR_SWIMMING.md): it lives in a river a little way in from the sea, roams its water out to sea and back, never leaves the water but to fight, and hunts the animals that come into its water or to its edge (water.prey within water.hunt_m: a hiss, the lunge and one killing bite, defend.prey_damage). It attacks a swimming player and anyone at the water's edge (coordinator for Dave, 8 Nov). Black bear defend rows reshaped for an ambush predator: short warning, long reach in water, one hard bite.",
 			"water": {
 				"swim": true,
 				"surface_sink_m": 0.25,
 				"bank_m": 6.0,
-				"swim_mps": 4.0
+				"swim_mps": 4.0,
+				"stays_in_water": true,
+				"mouth_m": 250.0,
+				"town_keep_m": 1500.0,
+				"hunt_m": 8.0,
+				"prey": ["deer", "boar", "rabbit", "raccoon", "beaver", "mink", "rat", "frog", "warthog", "wildebeest", "pronghorn"],
+				"note": "Dave 29 Nov 2026: \"they will probably have a spawn point in the river a little bit in from the ocean but not far\": its home is river water with the sea within mouth_m; never within town_keep_m of the starter town's markers (never the spawn; the game does not want a new player dead). stays_in_water: \"they never leave the water unless fighting\". prey within hunt_m of it in the water: \"they will attack other animals in their territory for food\"."
 			}
 		},
 		"bandit": {

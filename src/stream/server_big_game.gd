@@ -375,7 +375,8 @@ func step(a: Dictionary, dt: float) -> void:
 
 			if _off_path(dog_at, start, a["pos"]) <= float(def.get("hit_m", 2.2)) and not host.wall_between(a["pos"], dog_at):
 				a["hit"] = true
-				host.damage(int(near["dog"]), float(def.get("damage", 25.0)) * host.level_x(a, "damage"), -1, "charge")
+				var bite: float = float(def.get("damage", 25.0)) if host.animals[int(near["dog"])].has("companion_id") else float(def.get("prey_damage", def.get("damage", 25.0)))   # a hunt's bite on wild prey (the alligator)
+				host.damage(int(near["dog"]), bite * host.level_x(a, "damage"), -1, "charge")
 
 		if may_land and not bool(a["hit"]):
 			for info in (player_info.call() if player_info.is_valid() else []):
@@ -683,6 +684,11 @@ func _calm(a: Dictionary, def: Dictionary) -> void:
 	a["timer"] = host._graze_time(host.species_def(a["sp"]))
 	a["alert"] = 0.0
 	a["cool"] = float(def.get("cool_s", 30.0))
+	if host.stays_wet(host.species_def(a["sp"])):
+		a["state"] = host.HOP
+		a["target"] = a["home"]   # the alligator goes straight back into its water and keeps its home there (Dave 29 Nov 2026)
+		return
+
 	a["home"] = a["pos"]
 	a["target"] = a["pos"]   # the charge's or the warning's way is over: it grazes here (a kept one read as stuck in the robot audit, run 7, 26 Nov 2026)
 
