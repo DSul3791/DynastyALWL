@@ -64,7 +64,9 @@ func _reading() -> void:
 	check(r.step(1.0, cross, cross, 1.0, 11.2) or r.step(1.0, cross, cross, 1.0, 11.2), "again the next night")
 	var fresh = StarReading.new()
 	fresh.step(1.0, cross, cross, 1.0, 20.2)
-	check(not fresh.step(1.0, away, cross, 1.0, 20.2), "looking away starts again")
+	fresh.step(1.0, away, cross, 1.0, 20.2)
+	check(not fresh.step(1.0, cross, cross, 1.0, 20.2), "looking away starts the count again")
+	check(fresh.step(1.0, cross, cross, 1.0, 20.2), "then two whole seconds read it")
 	check(not StarReading.looking_at_cross(cross, cross, 0.2), "no reading through cloud")
 	check(not StarReading.looking_at_cross(Vector3(0.0, 0.02, 1.0), Vector3(0.0, 0.02, 1.0).normalized(), 1.0), "not with the Cross on the horizon")
 

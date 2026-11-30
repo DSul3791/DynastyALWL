@@ -10,6 +10,7 @@ const READ_S := 2.0              # how long the Cross must be looked at
 const LOOK_DEG := 10.0           # how near the middle of the view it must be
 const MIN_UP := 0.08             # and how high above the horizon (sin of its height)
 const SEEN_STARS := 0.5          # how bright the stars must be through the cloud (weather_look stars_through)
+const CLOUD_MAX := 0.5           # and the cloud under this (the server counts under 0.55: server_items STARS_CLOUD_MAX)
 const TEXT := "The Southern Cross. Follow its long arm four and a half times its length to the dark pole of the sky, then straight down to the ground: that way is south. North is behind you."
 
 var _looked_s: float = 0.0

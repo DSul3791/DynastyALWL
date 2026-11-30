@@ -21336,7 +21336,7 @@ var _stuck_msec: Dictionary = {}   # peer -> msec of the last ACT_STUCK looked a
 # it is night (STARS_NIGHT_H), the sky over them is clear enough for stars (cloud under STARS_CLOUD_MAX, weather_look STARS_GONE_COVER) and they
 # are out under it (not in a cave or tunnel). Anything else is ignored: the client's word alone counts for nothing.
 const STARS_NIGHT_H := Vector2(20.0, 5.0)
-const STARS_CLOUD_MAX := 0.55
+const STARS_CLOUD_MAX := 0.55   # the client reads under 0.5 (star_reading.gd CLOUD_MAX): this margin covers its weather differing a little from the server's
 var _stars_night: Dictionary = {}   # peer -> the night (game day counted from noon) it was last counted
 
 

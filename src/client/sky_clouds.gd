@@ -33,7 +33,7 @@ uniform float sun_angle_max = 0.52;      // glow around the sun (radians)
 uniform float sun_curve = 0.15;
 uniform float gloom = 0.0;               // 0 clear, 1 storm: sky and clouds turn dark grey (weather_look.gd)
 uniform float night = 0.0;               // 0 day .. 1 night: stars (day_cycle.gd)
-uniform mat3 sky_turn = mat3(1.0);       // from the world to the star sphere (day_cycle.gd sky_turn, inverted): the stars turn round the sky's pole through the night
+uniform mat3 sky_turn;       // from the world to the star sphere (day_cycle.gd sky_turn, inverted): the stars turn round the sky's pole through the night
 uniform vec3 named_stars[7];             // the Southern Cross and its pointers on the star sphere (day_cycle.gd NAMED_STARS); brightness in the length
 uniform float flash = 0.0;               // lightning: lights the clouds from within (weather_look.gd)
 uniform float rainbow = 0.0;             // 0 none .. 1 a clear bow on a passing shower (weather_look.gd, art_weather_light.md 4)
@@ -174,6 +174,9 @@ vec3 stars(vec3 dir) {
 // The stars to steer by (day_cycle.gd NAMED_STARS): brighter and a little bigger than the field, so the Cross and its pointers stand out.
 vec3 named_star_light(vec3 dir) {
 	vec3 sum = vec3(0.0);
+	if (dot(dir, normalize(named_stars[0])) < 0.93) {   // further than about 21 degrees from Acrux: none of the seven (the pointers are 16 degrees off), so most of the sky skips the loop
+		return sum;
+	}
 	for (int i = 0; i < 7; i++) {
 		float bright = length(named_stars[i]);
 		if (bright > 0.0) {
