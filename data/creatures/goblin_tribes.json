@@ -8,6 +8,8 @@
 		"hostile": {"trades": false, "watch_m": 40.0, "keep_m": {"Stranger": 15.0, "Known": 15.0, "Friend": 15.0, "Trusted": 15.0}, "trader_keep_m": {"Stranger": 15.0, "Known": 15.0, "Friend": 15.0, "Trusted": 15.0}, "spook_m": 20.0, "rush_mps": 3.0, "armed_keep_m": 6.0, "angry_keep_m": 30.0, "anger_game_days": 30.0, "trade_rep": 0, "attack_rep": 3}
 	},
 	"trade_rep_every_game_days": 1.0,
+	"hint_note": "Edda's \"What about goblins?\" (server_tribes.gd where_line; the coordinator 30 Nov 2026 for Dave, so a player can find them): every tribe's camp, and the nearest wild goblin cave (TileTerrainData.goblin_den_mouths in the loaded tiles round her post) within hint_far_m. PROVISIONAL.",
+	"hint_far_m": 8000.0,
 	"leash_m": 8.0,
 	"back_off_mps": 2.4,
 	"flee_mps": 4.0,

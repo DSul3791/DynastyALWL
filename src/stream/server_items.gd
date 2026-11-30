@@ -19155,6 +19155,14 @@ func key_of(peer: int) -> String:
 	return str(_peer_key.get(peer, ""))
 
 
+# A goal event for a character by key, on each connection it is playing on now (an animal's act toward a player, such as a goblin taking their gift).
+# shortcut: a character not online when it happens misses the count; fine while these acts need the player near.
+func goal_event_of_key(key: String, name: String, what: String = "") -> void:
+	for peer in _peer_key.keys():
+		if key != "" and str(_peer_key[peer]) == key:
+			_goal_event(int(peer), name, what)
+
+
 # The Map's marks for the traps this peer's character has set (server_traps.gd marks_of, protocol 150): [[x, z, kind], ...].
 func trap_marks(peer: int) -> Array:
 	return _traps.marks_of(key_of(peer)) if _traps != null else []

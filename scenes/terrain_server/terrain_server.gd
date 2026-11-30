@@ -935,6 +935,7 @@ func _ready() -> void:
 	animals.goblins.gift_drop = func(number, count, pos, by): return items.drop_world_made(number, count, pos, 0.0, by)
 	animals.goblins.item_number = func(id): return items.table.number_of(id)
 	animals.goblins.peer_key = func(peer): return items.key_of(peer)
+	animals.goblins.gifted = func(key): items.goal_event_of_key(key, "goblin_gift")   # the goal "Leave a gift for wild goblins"
 	animals.goblins.trust.game_seconds = func(): return game_clock.seconds
 	animals.goblins.trust.store_dir = store_dir
 	animals.goblins.trust.load_records()   # goblin_trust.json: friendship per band and character
@@ -1117,6 +1118,21 @@ func _ready() -> void:
 		items.add_coins(bandit_peer, bandit_copper, "trade")
 		items._goal_event(bandit_peer, "bandit_bounty")
 	dialogue.bandit_camp = bandits.where_line   # Edda says where a camp is; it wakes when a player comes near
+	dialogue.goblin_camp = func(post: Vector3) -> String:   # Edda says where the Ragtooth camp and the nearest wild goblin cave are
+		var wild: PackedVector2Array = PackedVector2Array()
+
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var x: float = post.x + float(dx) * generator.tile_size_m
+				var z: float = post.z + float(dz) * generator.tile_size_m
+
+				if generator.tile_cached(x, z):   # only tiles already loaded: no wait in a talk
+					var den_tile = generator.get_tile(generator.tile_of(x, z))
+
+					if not den_tile.placeholder:
+						wild.append_array(den_tile.goblin_den_mouths)
+
+		return tribes.where_line(post, wild)
 	bandits.captor_absent = items.is_absent   # a captive waits for a captor whose line dropped
 	bandits.guards_at = func():
 		var guard_spots: Array = []
