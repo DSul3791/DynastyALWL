@@ -33,6 +33,9 @@ const HUNT_WALK_S := 420.0                 # the window in which another walk-ou
 const STORY_FROM_H := 17.5                 # the game hour a player heads back to camp for Edda's evening story (it counts from 19 to 23)
 const FIRST_GOALS := ["copper_ore"]       # played as soon as they open, before the list order: 20 goals wait on copper (the runs kept ending first)
 const GATHER_S := 300.0                    # one gather's time at most
+const PILE_MIN := 6                        # server_items.gd PILE_MIN: a ground stack this big is a pile and lasts 7200 s, a smaller one 1200 s
+const SMELT_INGOTS := ["copper_ingot", "tin_ingot", "bronze_ingot"]   # made in a smelter's store (structures.json smelting), not a craft queue
+const EXPLORE_S := 2400.0                  # the longest walk out looking for copper or tin (1.4 to 2 km by route each way at a walk)
 
 var r                       # the robot (robot_play.gd)
 var c                       # its client (terrain_client.gd)
@@ -135,7 +138,7 @@ func play(limit_s: float) -> void:
 		r._step = "goal " + id
 		_line("GOAL %s try %d at %.0f s: %s" % [id, int(_tries[id]), t, str(g.get("title", ""))])
 		_close_windows()
-		await _lighten()
+		await _lighten("", true)
 		var heard: int = r._notices.size()
 		_not_before.erase(id)   # a wait that is over: this visit sets a new one if it has to wait again
 		var why: String = await _play_goal(g)
@@ -219,24 +222,72 @@ func _waiting_until() -> int:
 
 
 # A player drops what weighs them down and no goal ahead needs: loose logs and seed stacks (the pack said "Too heavy").
-func _lighten() -> void:
+func _lighten(spare: String = "", cap: bool = false) -> void:   # spare: the item being gathered now, never dropped; cap: the weight cap too (between goals, not mid-gather)
 	var inv = c.items.inventory
 	var dropped: PackedStringArray = PackedStringArray()
 
 	for n in range(inv.numbers.size() - 1, -1, -1):
+		if n >= inv.numbers.size():   # a drop above shrank the pack while it waited (run 1, 28 Nov: index 30 on a shorter pack)
+			continue
+
 		var item: String = c.items.table.id_of(int(inv.numbers[n])) if int(inv.numbers[n]) > 0 else ""
 
-		var keep: int = 20 if item in ["thatch", "reed_stems", "bedding", "samphire", "straw", "kindling"] else (40 if item == "stick" else 0)
-		keep = 10 if item.begins_with("apple_") or item.ends_with("berries") or item in ["cherries", "fiddleheads", "foxglove_leaves"] else keep
-		var junk: bool = item.begins_with("log_") or item.ends_with("_seed") or item.ends_with("_seeds") or item == "linseed" or keep > 0
+		if item == spare:
+			continue
+
+		var keep: int = 20 if item in ["reed_stems", "bedding", "samphire", "straw", "kindling", "stick"] else (32 if item in ["stone", "thatch"] else 0)   # a smoker takes 32 stones, a thatch roof 30
+		keep = 10 if item.begins_with("apple_") or item.ends_with("berries") or item in ["cherries", "fiddleheads", "foxglove_leaves", "leaves", "wild_carrot_roots"] else keep
+		keep = 4 if item in ["raw_meat", "bone", "plantain_leaves", "tanglewort_vines"] else keep
+		# Run 1 (28 Nov) sat at the 52.5 kg limit, walking at a third of the speed, with 38 stones, 49 sticks, soil and rotten food: it
+		# reached no tree in five walks and no clay line. A player leaves those at camp.
+		var junk: bool = item.begins_with("log_") or item.ends_with("_seed") or item.ends_with("_seeds") or item in ["linseed", "soil", "rotten_food", "antler", "sand", "gravel"] or keep > 0
 
 		if junk and int(inv.counts[n]) > keep:
 			dropped.append("%s x%d" % [item, int(inv.counts[n]) - keep])
 			c.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, n, 0, int(inv.counts[n]) - keep, c.body.global_position + Vector3(0.6, 0.0, 0.0))
 			await r._wait(0.3)
 
+	# Still heavy: run 5 (29 Nov) sat over the 52.5 kg limit with stones, straw, flint and copper, moving 6 m a minute, so the tin search
+	# never left camp and the smithy's stones piled up behind it. A player puts down the heaviest thing that is not a tool, metal, ore or
+	# fuel until the pack is light enough to walk at full speed (CarryRules: free up to 80 percent of the limit). Dave 28 Nov 2026: "it can
+	# drop stuff until it get tin".
+	var guard: int = 0
+
+	while cap and c.items.carried_kg() > 0.75 * c.items.carry_limit_kg() and guard < 12:
+		guard += 1
+		var heaviest: int = -1
+		var most_kg: float = 0.0
+
+		for n in range(inv.numbers.size()):
+			var item: String = c.items.table.id_of(int(inv.numbers[n])) if int(inv.numbers[n]) > 0 else ""
+
+			if item == "" or item == spare or _carried_always(item):
+				continue
+
+			var kg: float = CarryRules.weight_of(item, c.items._carry_cfg) * float(inv.counts[n])
+
+			if kg > most_kg:
+				most_kg = kg
+				heaviest = n
+
+		if heaviest < 0:
+			break
+
+		dropped.append("%s x%d" % [c.items.table.id_of(int(inv.numbers[heaviest])), int(inv.counts[heaviest])])
+		c.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, heaviest, 0, int(inv.counts[heaviest]), c.body.global_position + Vector3(0.6, 0.0, 0.0))
+		await r._wait(0.5)
+
 	if not dropped.is_empty():
 		_line("DROPPED %s" % ", ".join(dropped))
+
+
+# What the weight cap never puts down: tools, metal, ore (copper is left at camp by _leave_at_camp instead), fuel, clay and hides.
+func _carried_always(item: String) -> bool:
+	for end in ["_axe", "_hammer", "_pickaxe", "_knife", "_saw", "_shovel", "_hoe", "_spear", "_needle", "_ingot", "_ore"]:
+		if item.ends_with(end):
+			return true
+
+	return item in ["torch", "charcoal", "coal", "clay", "hide"]
 
 
 # When the game said "Too heavy" during a goal: the real load per item (CarryRules.weight_of, as the server weighs it), heaviest first.
@@ -597,79 +648,184 @@ func _stalk(sp: int) -> void:
 	_line("STALK %s: %s" % [str(r.SPECIES_NAME.get(sp, sp)), "within 40 m" if close else ("none seen in %.0f s" % STALK_S if seen < 0.0 else "nearest seen %.0f m, not reached" % seen)])
 
 
-# A player out looking for a rock: copper and tin lie along the rivers, bigger toward the mountains (boulders.json ore_rocks), so once its
-# own map shows a river the robot walks up it (the highest river cell it has drawn ahead of it); until then, or where the river ends, legs
-# of a widening loop round the camp. Stops when a rock of `item` is drawn within 400 m or `limit_s` is used; the farthest it got from camp.
+# A player out looking for a rock, as the copper goal's hint says: copper and tin lie inland along the rivers, more and bigger toward the
+# mountains, so follow a river upstream and watch for the stained stones (boulders.json ore_rocks). The robot reads only its own map (what
+# it has surveyed, map_knowledge.gd: cells within survey_radius_m 40 m of where it walked) and the rocks drawn round it. Once its map shows
+# a river it walks up it in short legs, always on from where it is; where the river drops off the map for a while (a stream narrower than a
+# map cell) it walks on the way the river ran; where it ends, or before any river is seen, legs of a widening loop round that spot (camp at
+# first). Stops when a rock of `item` is drawn within 400 m or `limit_s` is used; returns the farthest it got from camp.
 func _explore_for(item: String, limit_s: float) -> float:
 	var until: int = mini(Time.get_ticks_msec() + int(limit_s * 1000.0), _end_ms)
 	var leg: int = 0
 	var farthest: float = 0.0
-	var been: Array = []   # river cells walked to: never chosen again
+	var been: Array = []                 # river spots walked to: never chosen again
+	var heading: Vector3 = Vector3.ZERO  # the way the river ran up, flat and unit; zero before a river is followed
+	var lost: int = 0                    # legs walked on the heading with no river cell ahead
+	var centre: Vector3 = _home          # what the loop legs circle: camp, then where a followed river gave out
+	var legs: int = 0
+	var loop_to: Vector3 = centre        # the loop leg's spot
+	var loop_tries: int = 0              # walks on it so far
 
 	while Time.get_ticks_msec() < until and _nearest_boulder(item) == 0:
-		var up: Vector3 = _river_upstream(been)
+		var here: Vector3 = c.body.global_position
+		var up: Vector3 = _river_upstream(been, heading)
 		var how: String = "up the river"
 
-		if is_nan(up.x):
-			leg += 1
-			up = _home + Vector3.FORWARD.rotated(Vector3.UP, float(leg) * 2.4) * (250.0 + 150.0 * float(leg))
-			how = "loop leg %d" % leg
-		else:
+		if not is_nan(up.x):
+			lost = 0
+			heading = Vector3(up.x - here.x, 0.0, up.z - here.z).normalized()
 			been.append(up)
+		elif heading != Vector3.ZERO and lost < 4:
+			lost += 1
+			up = here + heading * 40.0
+			how = "on the river's line (%d)" % lost
+		else:
+			if heading != Vector3.ZERO:
+				centre = here   # the river gave out (its source, or it is lost): look round there, not back at camp
+				leg = 0
+				loop_tries = 0
+			heading = Vector3.ZERO
+			lost = 0
 
-		var from: Vector3 = c.body.global_position
-		await r._go_to(up, minf(90.0, float(until - Time.get_ticks_msec()) / 1000.0), 10.0)
+			if leg == 0 or _flat(loop_to) < 10.0 or loop_tries >= 4:   # a loop leg's spot is kept until reached or four walks on it
+				leg += 1
+				loop_tries = 0
+				var bearing: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, float(leg) * 2.4)
+				var sea: Vector3 = _sea_way(centre)
+
+				if bearing.dot(sea) > 0.3:   # run 3 (28 Nov): a loop leg walked into the sea and the robot drowned: a player goes inland
+					bearing = bearing - 2.0 * bearing.dot(sea) * sea   # mirrored to the land side
+
+				loop_to = centre + bearing * (150.0 + 100.0 * float(leg))
+
+			loop_tries += 1
+			up = loop_to
+			how = "loop leg %d" % leg
+
+		await _walk_dry(up, minf(60.0 if how.begins_with("loop") else 30.0, float(until - Time.get_ticks_msec()) / 1000.0))
 		farthest = maxf(farthest, _flat(_home))
-		_line("EXPLORE for %s: %s, moved %.0f m, %.0f m from camp, rock found %s" % [item, how, _flat(from), _flat(_home),
-			str(_nearest_boulder(item) != 0)])
+		legs += 1
 
-		if _flat(from) < 1.0:
+		if how.begins_with("loop") or legs % 5 == 0 or _nearest_boulder(item) != 0:   # one line in five while it follows a river
+			_line("EXPLORE for %s: %s, moved %.0f m, %.0f m from camp, height %.0f m, rock found %s" % [item, how, _flat(here), _flat(_home),
+				c.body.global_position.y, str(_nearest_boulder(item) != 0)])
+
+		if _flat(here) < 1.0:
 			await _stuck_note("exploring for %s" % item)
+			await r._wait(0.5)   # never a pass without a wait
 
 	return farthest
 
 
-# On this character's own map (what it has surveyed, map_knowledge.gd): the highest river cell within 200 m that is at least 30 m off and
-# not near one already walked to; NAN when the map shows none.
-func _river_upstream(been: Array) -> Vector3:
+# On this character's own map: the river cell to walk to next going upstream, within 80 m, at least 16 m off, not within 15 m of a spot
+# already walked to, not behind `heading`, and not clearly downstream (no lower than 12 m under the feet: map heights are rounded to the
+# Mapping skill's step, up to 10 m, so ties are many). The highest wins; among equal heights the one farthest along `heading` (or farthest from camp before a river is
+# followed). NAN when the map shows none.
+func _river_upstream(been: Array, heading: Vector3) -> Vector3:
 	var map = c.map_knowledge
 	var cell_m: float = float(map.cell_m)
 	var here: Vector3 = c.body.global_position
 	var at: Vector2i = Vector2i(int(floor(here.x / cell_m)), int(floor(here.z / cell_m)))
-	var reach: int = int(200.0 / cell_m)
+	var reach: int = int(ceil(80.0 / cell_m))
+	var away: Vector3 = heading if heading != Vector3.ZERO else Vector3(here.x - _home.x, 0.0, here.z - _home.z).normalized()
 	var best: Vector3 = Vector3(NAN, NAN, NAN)
-	var best_h: float = -INF
+	var best_score: float = -INF
 
 	for j in range(-reach, reach + 1):
 		for i in range(-reach, reach + 1):
 			var cell: Array = map.cell_at(at + Vector2i(i, j))
 
-			if cell.size() < 3 or int(cell[2]) != MapCodec.WATER_RIVER:
+			if cell.size() < 3 or int(cell[2]) != MapCodec.WATER_RIVER or float(cell[1]) < here.y - 12.0:
 				continue
 
 			var spot: Vector3 = Vector3((float(at.x + i) + 0.5) * cell_m, float(cell[1]), (float(at.y + j) + 0.5) * cell_m)
-			var d: float = Vector2(spot.x - here.x, spot.z - here.z).length()
+			var off: Vector3 = Vector3(spot.x - here.x, 0.0, spot.z - here.z)
 
-			if d < 30.0 or d > 200.0 or float(cell[1]) <= best_h:
+			if off.length() < 16.0 or off.length() > 80.0 or (heading != Vector3.ZERO and off.dot(heading) < 0.0):
 				continue
 
 			var walked: bool = false
 
 			for b in been:
-				walked = walked or Vector2(spot.x - b.x, spot.z - b.z).length() < 40.0
+				walked = walked or Vector2(spot.x - b.x, spot.z - b.z).length() < 15.0
 
-			if not walked:
-				best_h = float(cell[1])
+			var score: float = float(cell[1]) + 0.01 * off.dot(away)
+
+			if not walked and score > best_score:
+				best_score = score
 				best = spot
 
-	return best
+	return best   # the river itself, as runs 1 and 2 walked it and found copper (run 4 walked banks and lost the river); _walk_dry keeps the head up
+
+
+# The way to the sea from `at` on this character's own map (the mean of the sea cells within 300 m, flat and unit); zero when it shows none.
+func _sea_way(at: Vector3) -> Vector3:
+	var map = c.map_knowledge
+	var cell_m: float = float(map.cell_m)
+	var mid: Vector2i = Vector2i(int(floor(at.x / cell_m)), int(floor(at.z / cell_m)))
+	var reach: int = int(300.0 / cell_m)
+	var sum: Vector3 = Vector3.ZERO
+
+	for j in range(-reach, reach + 1, 2):   # every other cell: plenty to find the side the sea is on
+		for i in range(-reach, reach + 1, 2):
+			var cell: Array = map.cell_at(mid + Vector2i(i, j))
+
+			if cell.size() >= 3 and int(cell[2]) == MapCodec.WATER_SEA:
+				sum += Vector3(float(i), 0.0, float(j))
+
+	return sum.normalized()
+
+
+# Walks toward `to` in 4 s steps; while swimming it holds jump (swims up), so the head stays above water as a player's does (the air runs
+# out only with the head under: vitals.json). Run 3 (28 Nov) went under in the river and in the sea and passed out three times.
+func _walk_dry(to: Vector3, limit_s: float) -> void:
+	var end: int = Time.get_ticks_msec() + int(limit_s * 1000.0)
+
+	while Time.get_ticks_msec() < end and _flat(to) > 6.0:
+		var wet: bool = c.swimming
+
+		if wet:
+			r._key("jump", true)
+
+		await r._go_to(to, minf(4.0, float(end - Time.get_ticks_msec()) / 1000.0), 6.0)
+
+		if wet:
+			r._key("jump", false)
+
+
+# Walks back to camp and lays every stack of `item` there, as a player leaves a heavy find at home (copper ore weighs 1.5 kg a piece).
+# Only a pile of PILE_MIN or more (it lasts two hours, server_items PILE_LIFETIME_S), and only at camp: _smelt walks home and picks it up.
+func _leave_at_camp(item: String) -> void:
+	if _count(item) <= 0:
+		return
+
+	if _count(item) < PILE_MIN:   # fewer is a loose item, gone in 20 minutes (server_items WORLD_ITEM_LIFETIME_S): a player keeps a few
+		return
+
+	await _walk_home(240.0)
+
+	if _flat(_home) > 8.0:   # did not get home (the play's end): a pile far from camp is never found again
+		return
+
+	var inv = c.items.inventory
+	var left: int = 0
+
+	for n in range(inv.numbers.size() - 1, -1, -1):
+		if n < inv.numbers.size() and int(inv.numbers[n]) > 0 and c.items.table.id_of(int(inv.numbers[n])) == item:
+			left += int(inv.counts[n])
+			c.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, n, 0, int(inv.counts[n]), c.body.global_position + Vector3(0.6, 0.0, 0.0))
+			await r._wait(0.3)
+
+	_line("LEFT AT CAMP %s x%d, %.0f m from the start spot" % [item, left, _flat(_home)])
 
 
 # Back to the starter camp in 60 s legs; the seconds walked.
 func _walk_home(limit_s: float) -> float:
 	var leg_s: float = 0.0
 
-	while leg_s < limit_s and c.body.global_position.distance_to(_home) > 8.0:
+	limit_s = maxf(limit_s, _flat(_home) / 1.5)   # back from a far trip (copper is over a kilometre out) at a walk, not cut off half way
+
+	while leg_s < limit_s and Time.get_ticks_msec() < _end_ms and c.body.global_position.distance_to(_home) > 8.0:
 		await r._go_to(_home, 60.0, 6.0)
 		leg_s += 60.0
 
@@ -701,14 +857,23 @@ func _play_goal(g: Dictionary) -> String:
 			return await _fire()
 		"berries":
 			return await _eat_wild()
-		"copper_ore":
-			if _nearest_boulder("copper_ore") == 0:
-				var far: float = await _explore_for("copper_ore", 900.0)   # 20 goals wait on copper: worth a long walk
+		"copper_ore", "tin_ore":   # far inland by design (copper about 1.4 km by route, tin 2 km): a journey up a river, as the hint says
+			if id == "tin_ore":
+				await _lighten("", true)   # light enough to walk first (run 5 was over the limit and could not get home to leave its copper)
+				await _leave_at_camp("copper_ore")   # Dave 28 Nov 2026: drop the copper at camp, then go for tin light
 
-				if _nearest_boulder("copper_ore") == 0:
-					return "robot cannot find copper yet: no copper rock drawn after exploring up to %.0f m from camp (it walks up any river its map shows; the server's resources line gives the nearest by route)" % far
+			if _nearest_boulder(id) == 0:
+				var far: float = await _explore_for(id, EXPLORE_S)
 
-			return await _gather("copper_ore", int(check.get("count", 1)))
+				if _nearest_boulder(id) == 0:
+					return "robot cannot find %s yet: none drawn after exploring up to %.0f m from camp (it walks up any river its map shows; the server's resources line gives the nearest by route)" % [id, far]
+
+			var got_why: String = await _gather(id, _count(id) + int(check.get("count", 1)))
+
+			if got_why == "" and id == "copper_ore":
+				await _leave_at_camp("copper_ore")   # Dave 28 Nov 2026: "it should return and drop the copper"; the smelter picks it up there
+
+			return got_why
 		"path":
 			return await _path(int(check.get("count", 15)))
 		"sell":
@@ -793,6 +958,9 @@ func _count(item: String) -> int:
 # --- getting things -----------------------------------------------------------------------------------------------------------------
 # Have `n` of `item`: made from its hand recipe (its inputs got first), or gathered. `make` crafts even when the pack already holds it.
 func _have(item: String, n: int, make: bool) -> String:
+	if item in SMELT_INGOTS:
+		return await _smelt(item, (_count(item) + n) if make else n)
+
 	var recipe: Dictionary = _recipe_for(item)
 
 	if not make and _count(item) >= n:
@@ -1014,6 +1182,10 @@ func _gather(item: String, n: int) -> String:
 	if item in ["log", "leaves", "bark", "firewood"]:
 		return await _wood(item, n)
 
+	if item == "clay":   # clay is dug, not picked up (run 1, 28 Nov: the smelter's 17 clay sat at 0 with 0 presses)
+		var dug: String = await _dig_clay(n - _count(item))
+		return "" if _count(item) >= n else "for clay: " + dug
+
 	var start: int = _count(item)
 	var until: int = mini(Time.get_ticks_msec() + int(GATHER_S * 1000.0), _end_ms)   # never past the play's own end, so its end lines print
 	var said: int = r._notices.size()
@@ -1072,7 +1244,7 @@ func _gather(item: String, n: int) -> String:
 			await r._wait(0.2)
 
 		if str(r._notices.slice(maxi(heavy_from, r._notices.size() - 3))).contains("Too heavy"):   # a player stops and drops the straw and thatch a pick brought with it
-			await _lighten()
+			await _lighten(item)
 			heavy_from = r._notices.size()   # one notice, one lightening
 
 	var got: int = _count(item) - start
@@ -1789,6 +1961,96 @@ func _charcoal(want: int) -> String:
 	# Damp wood burns slower (cooking.json wet_burn_x): a visit that finds too few just waits again; a wait is not a try (see the main loop).
 	_not_before["charcoal"] = Time.get_ticks_msec() + int(float(want - have) * CHARCOAL_EACH_S * 1000.0) + 60000
 	return "waiting for the fire: %d of %d charcoal so far, back in about %.0f s" % [have, want, float(want - have) * CHARCOAL_EACH_S + 60.0]
+
+
+# --- smelting, as the copper_ingot and bronze_ingot hints say: ore in the Primitive smelter's input, charcoal or coal in its hopper (the
+# store sorts them: server_smelter.gd), then E to light it like a campfire. Each ore gives its ingot (a copper and a tin ore two bronze)
+# smelt.ingot_s 20 s apart, dropped on the ground in front (no rack), and picked up like any loose item. Until `want` ingots are in the pack.
+func _smelt(item: String, want: int) -> String:
+	var said: int = r._notices.size()
+	var ores: Array = ["copper_ore", "tin_ore"] if item == "bronze_ingot" else [item.replace("_ingot", "_ore")]
+	var per: int = 2 if item == "bronze_ingot" else 1
+	var jobs: int = mini(ceili(float(want - _count(item)) / float(per)), int(20.0 / float(ores.size())))   # the input holds 20 ore
+
+	if jobs <= 0:
+		return ""
+
+	await _walk_home(240.0)   # the smelter and the copper left there are at camp
+
+	for ore in ores:
+		var why_ore: String = await _have(ore, jobs, false)
+
+		if why_ore != "":
+			return "ore for %s: %s" % [item, why_ore]
+
+	var burn: int = jobs * ores.size()   # one charcoal or coal a unit of ore (structures.json smelting fuel_per_ore): a bronze job burns two
+
+	if _count("charcoal") + _count("coal") < burn:
+		var why_fuel: String = await _charcoal(burn)
+
+		if _count("charcoal") + _count("coal") < burn:
+			if _not_before.has("charcoal"):   # the main loop waits by goal id: this goal comes back when the fire's charcoal should be there
+				_not_before[item] = _not_before["charcoal"]
+
+			return "fuel for %s: %s" % [item, why_fuel]
+
+	await _walk_home(240.0)
+	var smelter: int = _smelter_near()
+
+	if smelter < 0:
+		return "no Primitive smelter of its own drawn within 60 m of camp%s" % _said(said)
+
+	await r._go_to(c.items._world[smelter]["pos"], 30.0, 1.6)
+	var store: Array = await _open_store(smelter)
+
+	if store[0] == null:
+		return "opened the smelter's store (world item %d): no contents came%s" % [smelter, _said(said)]
+
+	var fuel: String = "charcoal" if _count("charcoal") >= burn else "coal"
+
+	for put in [fuel] + ores:
+		var slot: int = r._slot_of(put)
+
+		if slot >= 0:
+			c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_PUT, slot, smelter, mini(burn if put == fuel else jobs, int(c.items.inventory.counts[slot])), Vector3.ZERO)
+			await r._wait(1.0)
+
+	c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_CLOSE, smelter, 0, 0, Vector3.ZERO)
+	c.net.chest_received.disconnect(store[1])
+	var heard: int = r._notices.size()
+	c.net.inventory_action.rpc_id(1, NetScript.ACT_USE_STRUCT, smelter, 0, 0, Vector3.ZERO)   # E on it, as its prompt does: lights it (server_smelter use())
+	await r._wait(1.5)
+
+	if str(r._notices.slice(heard)).contains("You put it out"):   # it was still lit from an earlier visit: E again lights it
+		c.net.inventory_action.rpc_id(1, NetScript.ACT_USE_STRUCT, smelter, 0, 0, Vector3.ZERO)
+		await r._wait(1.5)
+	await r._wait(float(jobs * per) * 20.0 + 10.0)
+	var number: int = c.items.table.number_of(item)
+
+	for w in c.items._world:   # the ingots land in one heap in front, where an earlier smelt's were taken: that spot may be tried again
+		if int(c.items._world[w].get("number", 0)) == number:
+			_taken.erase(_key(c.items._world[w]["pos"]))
+
+	var why: String = await _gather(item, want)
+	_line("SMELT %s: %d ore jobs at smelter %d with %s, pack has %d of %d%s" % [item, jobs, smelter, fuel, _count(item), want, _said(said)])
+	return why
+
+
+# The Primitive smelter (structures.json "smelter") nearest camp within 60 m, -1 when none is drawn.
+func _smelter_near() -> int:
+	var best: int = -1
+	var best_d: float = 60.0
+
+	for id in c.items._world:
+		var w: Dictionary = c.items._world[id]
+		var smelt: Variant = c.items._structure_by_state(int(w.get("state", -1))).get("smelt", null)
+		var d: float = (w["pos"] as Vector3).distance_to(_home)
+
+		if smelt is Dictionary and not (smelt as Dictionary).has("output") and d < best_d:
+			best_d = d
+			best = int(id)
+
+	return best
 
 
 # This character's own fire nearest the camp (not Edda and Hob's: their fire is marked camp), -1 when none is within 40 m.
