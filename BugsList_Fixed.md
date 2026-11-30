@@ -41,6 +41,8 @@ All Fixed Bugs Go here.
 
 **Acceptance:** run for a minute in open country. There should be no pauses beyond the first sight of new things.
 
+Not yet played.
+
 ## 195. Animals jump a few metres in one moment
 
 **Found by:** robot, goals run 4 on Lane A (head 3c24395e, 29 Nov 2026), against Dave's rule of no teleporting or sliding: on the server a fleeing seal went 3.1 m in a 0.13 s step (24 m/s, twice its flee speed); on the robot's screen a rabbit, a deer and two seals were drawn 1.7 to 6.1 m on in one frame, with no freeze before them. **Status: Fixed by PR #2064, merged to dev at cf569501.** Not yet played. The server now cuts any walking animal's step to its kind's top speed (x 1.25) and prints which part of its step code moved it, as the seal's cause was not found by reading. On screen an animal is drawn no faster than its kind runs (x 1.25, the room to catch up), and two slow frames in a row no longer count as a stall that put every animal straight onto its point. Test: test_animal_flee_way.gd (the seal's step is cut, a normal one left alone). The seal's cause (30 Nov 2026, PR follow-up): the server's frame times catch up faster than the clock after a stall, so the seal ran 0.26 s of steps in 0.13 s of real time (the robot audit's frame measure missed the stall, as it used the clipped frame time; it now reads the clock). Its step's time is now capped by the real time since its last step (server_animals tick), so the cap above was not what caught it. Test: test_animal_flee_way.gd (a fleeing seal on frames running ahead of the clock never goes over 12 m/s by the clock).
