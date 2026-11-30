@@ -61,6 +61,7 @@ var walls: Callable                # (x0, z0, x1, z1, margin) -> bool, a wall or
 var in_cave_at: Callable           # (Vector3) -> bool, inside a cave with rock over it (terrain_server._in_cave, CAVE_ROOF_M of rock); unset: never (not the goblins' a["in_cave"] flag)
 var crossing: Callable             # Steering's `cross`: every walker of this module stops at walls
 var player_positions: Callable     # () -> Array of Vector3
+var wall_ms: Callable              # () -> int, the wall clock in ms: the server sets Time.get_ticks_msec (a step is capped by it); unset, steps are not capped (tests tick faster than real time)
 var player_stances: Callable       # () -> Array of stances in player_positions order (0 stand, 1 crouch, 2 sit, 3 lie)
 var canopy: Callable               # (Vector3) -> bool, whether a spot is under a tree crown (forest for sight and habitat)
 var canopy_ready: Callable         # (x, z) -> bool, whether the tree crowns round a spot are known yet (the flora chunks are made; a missing one is started on a worker)
@@ -1455,6 +1456,15 @@ func tick(delta: float) -> void:
 
 		var dt: float = minf(a["acc"], 1.0)
 		a["acc"] = 0.0
+		# Never more running than the wall clock gave it since its last step (robot run 4, 29 Nov 2026: a fleeing seal went 3.1 m in 0.13 s,
+		# twice its 12 m/s). After a server stall the frame deltas catch up faster than real time, while its rows carry wall-clock moved_ms,
+		# so the client drew 0.26 s of running in 0.13 s: a jump. The catch-up's extra time is dropped, not run.
+		var now_ms: int = int(wall_ms.call()) if wall_ms.is_valid() else Time.get_ticks_msec()
+
+		if wall_ms.is_valid() and a.has("step_ms"):
+			dt = minf(dt, maxf(float(now_ms - int(a["step_ms"])) / 1000.0, 0.0))
+
+		a["step_ms"] = now_ms
 		var was: Vector3 = a["pos"]
 		a.erase("step_by")
 		_step(a, dt, near_d, near_p, seen_d, seen_p)
@@ -1472,7 +1482,7 @@ func tick(delta: float) -> void:
 			make_way(a, near_p, dt, players)   # a player walked into it standing: it steps aside (robot play-testers 23 Nov 2026: a dog 0.02 m from a player)
 
 		if animals.has(id) and a["pos"] != was:
-			a["moved_ms"] = Time.get_ticks_msec()   # when it got here, sent with its row (rows_near) so the client draws it on the server's timeline
+			a["moved_ms"] = now_ms   # when it got here, sent with its row (rows_near) so the client draws it on the server's timeline
 			a["moving"] = true
 			note_past(a, was, int(dt * 1000.0))
 			bend_plan(a, was, dt)
