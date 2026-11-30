@@ -3369,6 +3369,56 @@ static func handcart() -> Node3D:
 	return root
 
 
+# The Small log sled (TREE_WOOD_TOOLS_DESIGN.md W-14, W-24), 0.8 x 2.0, pulled from +Z: two pole runners turned up at the front and joined there by
+# a bar, four short posts holding a flat plank bed, and three cross bars on the bed for the logs to lie across. No crate bed (crate_spots empty).
+# 13 boxes, 156 triangles.
+static func small_log_sled() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var tip: float = 0.6                                                                    # how steeply the runners turn up at the front
+
+	for x in [-0.3, 0.3]:
+		_box(root, Vector3(0.08, 0.1, 1.7), Vector3(x, 0.05, -0.1), _frame)                # a runner
+		_box_rot(root, Vector3(0.08, 0.1, 0.25), Vector3(x, 0.05 + 0.125 * sin(tip), 0.75 + 0.125 * cos(tip)), Vector3(-tip, 0.0, 0.0), _frame)   # its turned-up tip
+
+		for z in [-0.75, 0.45]:
+			_box(root, Vector3(0.06, 0.15, 0.06), Vector3(x, 0.175, z), _frame)           # a post from the runner up to the bed
+
+	_box(root, Vector3(0.68, 0.05, 0.05), Vector3(0.0, 0.05 + 0.25 * sin(tip), 0.75 + 0.25 * cos(tip)), _frame)   # the bar across the tips
+	_box(root, Vector3(0.72, 0.04, 1.4), Vector3(0.0, 0.27, -0.15), _planks)               # the flat bed
+
+	for z in [-0.7, -0.15, 0.4]:
+		_box(root, Vector3(0.78, 0.06, 0.07), Vector3(0.0, 0.32, z), _frame)                # a cross bar the logs lie on
+
+	_solid(root, Vector3(0.76, 0.35, 1.9), Vector3(0.0, 0.175, -0.05))
+	return root
+
+
+# The Small wagon (TREE_WOOD_TOOLS_DESIGN.md W-14, W-24), 1.4 x 2.6, pulled from +Z: a boarded plank bed long enough for its two crates (crate_spots
+# at z -0.6 and 0.6, y 0.6), on two axle beams with four board wheels, and a draw pole out of the front under the bed. 8-sided wheels keep it under
+# the look table's 300 cap: 8 boxes and 4 wheels, about 288 triangles. The pole ends at the footprint's edge, so it stays short.
+static func small_wagon() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(1.1, 0.06, 2.14), Vector3(0.0, 0.5, 0.0), _planks)                   # the bed's floor
+
+	for x in [-0.55, 0.55]:
+		_box(root, Vector3(0.04, 0.3, 2.18), Vector3(x, 0.68, 0.0), _planks)                # the side boards
+
+	for z in [-1.07, 1.07]:
+		_box(root, Vector3(1.14, 0.3, 0.04), Vector3(0.0, 0.68, z), _planks)                # the end boards
+
+	for z in [-0.65, 0.65]:
+		_box(root, Vector3(1.3, 0.14, 0.1), Vector3(0.0, 0.4, z), _frame)                   # an axle beam under the bed
+
+		for x in [-0.63, 0.63]:
+			_cyl(root, 0.4, 0.07, Vector3(x, 0.4, z), _frame, 8).rotation = Vector3(0.0, 0.0, PI * 0.5)   # a board wheel
+
+	_box(root, Vector3(0.07, 0.07, 1.0), Vector3(0.0, 0.4, 0.83), _frame)                   # the draw pole, from the front axle out past the bed
+	_solid(root, Vector3(1.34, 0.85, 2.18), Vector3(0.0, 0.425, 0.0))
+	return root
+
+
 # A trough. "log": a hollowed log 1.6 x 0.5 x 0.5 on two chocks. "wood": a plank trough 2.0 x 0.6 x 0.5 on splayed legs. "stone": a carved stone trough
 # 2.0 x 0.7 x 0.6. The hollow is dark and empty; its water is the water code's.
 static func trough(kind: String = "wood") -> Node3D:
