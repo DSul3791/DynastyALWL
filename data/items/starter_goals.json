@@ -344,7 +344,7 @@
 		{
 			"id": "bounty",
 			"title": "Claim a bounty from Edda",
-			"hint": "Talk to Edda the guard with E and ask: Any bounties? She wants two things a day from big or dangerous animals: claws, fur, boar tusks, antlers, or hide and meat. Kill the animal, work the carcass with your knife, then ask her again. Bounties pay better than Hob.",
+			"hint": "Talk to Edda the guard with E and ask: Any bounties? She wants two things a day from big or dangerous animals: claws, fur, boar tusks, antlers, or hide and meat. Kill the animal, work the carcass with your knife, then ask her again. Bounties pay well.",
 			"after": [
 				"hunt"
 			],
