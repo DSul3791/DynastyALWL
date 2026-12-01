@@ -361,13 +361,25 @@ def ruling_lines():
     return out
 
 
+def station_open_quiet():
+    """R-SOUND-NO-STATION-OPEN: opening or shutting a fire's or a station's window makes no sound; chests keep theirs."""
+    inv = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    calls = [inv[i - 200:i] for i in (inv.index('chest_event.call("open"'), inv.index('chest_event.call("close"'))]
+    check("R-SOUND-NO-STATION-OPEN", all("not _station_store(" in c for c in calls), "the open and close sounds skip a fire's or a station's store")
+    body = inv[inv.index("func _station_store("):][:400]
+    check("R-SOUND-NO-STATION-OPEN", all(t in body for t in ("CAMPFIRE_STATES", '"station"', '"smelt", "kiln"', '"fuel"')), "campfires, stations, smelters, kilns and fuelled fires count as stations")
+    cues = (ROOT / "src/stream/server_action_cues.gd").read_text(encoding="utf-8")
+    check("R-SOUND-NO-STATION-OPEN", "if not lid and op <= STORE_CLOSE:\n\t\treturn" in cues, "others hear no station opening either")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal}
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet}
     for key, step in steps.items():
         try:
             step()

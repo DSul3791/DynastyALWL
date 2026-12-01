@@ -3145,7 +3145,7 @@ func _on_chest(id: int, bytes: PackedByteArray) -> void:
 		_refresh()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-		if chest_event.is_valid() and _world.has(id):
+		if chest_event.is_valid() and _world.has(id) and not _station_store(int(_world[id]["state"])):   # R-SOUND-NO-STATION-OPEN
 			chest_event.call("open", _world[id]["pos"])
 
 	_container_part.refresh()
@@ -3156,7 +3156,7 @@ func _close_chest() -> void:
 	_open_asked_msec = -100000   # contents still on their way (another player's change, sent before the close arrived) must not open the window again:
 	                             # the server has it closed, so that window would never be brought up to date (hands-on screens fuzz, 23 Nov 2026)
 
-	if chest_event.is_valid() and _world.has(chest_id):
+	if chest_event.is_valid() and _world.has(chest_id) and not _station_store(int(_world[chest_id]["state"])):
 		chest_event.call("close", _world[chest_id]["pos"])
 
 	chest_mode = false
@@ -5634,6 +5634,13 @@ func _addons_near(bench_id: int, station: String, reach: float) -> int:
 
 
 # A chest of any kind: the woven chest (state 6) or any structure with storage slots, such as the plank chest (BUG-021: only state 6 opened).
+# A fire's or a work station's store (campfire, kiln, smelter, forge, saw mill ...), not a storage container: opening or shutting its window makes no
+# sound (Dave 30 Nov 2026, R-SOUND-NO-STATION-OPEN). Putting in and taking out still sound; chests, barrels and baskets keep their open sound.
+func _station_store(state: int) -> bool:
+	var def: Dictionary = _structure_by_state(state)
+	return state in StructureLook.CAMPFIRE_STATES or str(def.get("station", "")) != "" or str(def.get("use", "")) in ["smelt", "kiln"] or def.has("fuel")
+
+
 func _is_chest(state: int) -> bool:
 	return state == 6 or int(_structure_by_state(state).get("slots", 0)) > 0
 
