@@ -392,8 +392,11 @@ func _build_hair_style(body: VBoxContainer) -> void:
 func _show_hair_model() -> void:
 	var id: String = str(logic.genome.get("hair_model", HairModels.NONE))
 
+	var own: bool = BodyModels.own_hair(_body_model)      # a body with its own sculpted hair wears no style (body_models.gd)
+
 	for key in _hair_buttons:
-		(_hair_buttons[key] as Button).set_pressed_no_signal(key == id)
+		(_hair_buttons[key] as Button).set_pressed_no_signal(key == id and not own)
+		(_hair_buttons[key] as Button).disabled = own
 
 
 func _lock_box(key: String) -> CheckBox:
@@ -636,6 +639,7 @@ func _use_dynasty() -> bool:
 func _pick_body(id: String) -> void:
 	_body_model = id
 	_rebuild_body()
+	_show_hair_model()
 
 
 # Reset: back to the plain body of the picked archetype and frame; the name stays. Undo brings the old look back.

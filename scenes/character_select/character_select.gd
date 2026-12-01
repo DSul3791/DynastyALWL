@@ -31,7 +31,7 @@ var _empty_note: Label
 
 func _ready() -> void:
 	load("res://src/client/title_music.gd").start(get_tree())   # the menu music, also back here after a death (title_music.gd)
-	if auto_creator and Store.count() == 0:
+	if auto_creator and Store.count() == 0 and Store.unreadable().is_empty():      # a file that cannot be read is said on this page, not jumped past
 		call_deferred("_to_creator")
 		return
 
@@ -105,6 +105,9 @@ func _build_ui() -> void:
 	add_child(_rename_dialog)
 
 
+var _lost: int = 0      # character files that could not be read
+
+
 # Rebuilds the list from the files. Keeps the selection when that character still exists, else selects the active one (or the first).
 func refresh() -> void:
 	for child in _rows.get_children():
@@ -129,6 +132,7 @@ func refresh() -> void:
 			(row as Button).button_pressed = true
 			selected_id = want
 
+	_lost = Store.unreadable().size()
 	_update_buttons()
 
 
@@ -223,6 +227,9 @@ func _update_buttons() -> void:
 	_delete.disabled = not has
 	var n: int = _rows.get_child_count()
 	_status.text = "%d character%s. Pick one and press Play, or make a new one." % [n, "" if n == 1 else "s"]
+
+	if _lost > 0:
+		_status.text += " Could not read %d saved character%s." % [_lost, "" if _lost == 1 else "s"]      # a damaged file, said plainly instead of skipped silently
 
 
 func _press_play() -> void:

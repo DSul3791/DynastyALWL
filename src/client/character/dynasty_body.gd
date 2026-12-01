@@ -23,6 +23,7 @@ const Breath := preload("res://src/client/character/dynasty_breath.gd")
 const LegTurn := preload("res://src/client/character/dynasty_leg_turn.gd")
 const Grip := preload("res://src/client/character/dynasty_grip.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
+const HairFit := preload("res://src/client/character/hair_fit.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # The game's clip name -> [Dave's clip, from s, to s (-1 = the end), loop, retime]. `retime` multiplies the clip's time: the gait clips are in place, so they are slowed or sped until the
@@ -1183,7 +1184,7 @@ func cover(groups: Array) -> void:
 
 # The width sliders (dynasty_shapes.gd): the shared shaped mesh is put on this body the first time a width is not 0, then each slider is a blend shape weight.
 func _set_widths(g: Dictionary) -> void:
-	var any: bool = not _covered.is_empty()
+	var any: bool = not _covered.is_empty() or _worn_hair(g) != HairModels.NONE      # worn hair needs the shaped mesh's head measure (hair_fit.gd)
 
 	for key in Shapes.NAMES:
 		if absf(Shapes.shape_weight(g, key)) > 0.001:
@@ -1224,6 +1225,8 @@ func _set_widths(g: Dictionary) -> void:
 
 	if WornShell.refresh(self):      # a worn garment's fitted layer takes the new mesh (made on a worker: until then it keeps the old one) and widths
 		wait_for_shells()
+
+	_fit_hair()      # the hair sized to the head as it now is (hair_fit.gd)
 
 
 # Skin colour (Kathreen 3 Nov 2026): Dave's texture has the skin and the loincloth painted in one map, in the same warm hue (the loincloth only darker), so the creator's skin colour
@@ -1267,13 +1270,19 @@ static func hair_tint(colour: Color) -> Color:
 	return Color(clampf(colour.r / DEFAULT_HAIR.r, 0.05, HAIR_TINT_MAX), clampf(colour.g / DEFAULT_HAIR.g, 0.05, HAIR_TINT_MAX), clampf(colour.b / DEFAULT_HAIR.b, 0.05, HAIR_TINT_MAX))
 
 
-func _set_hair(g: Dictionary) -> void:
+# The hair style this body wears for the genome: none for an unknown style, and none on a body with its own sculpted hair (body_models.gd own_hair).
+func _worn_hair(g: Dictionary) -> String:
 	var id: String = str(g.get("hair_model", HairModels.NONE))
-	id = id if HairModels.has(id) else HairModels.NONE
+	return id if HairModels.has(id) and not BodyModels.own_hair(model) else HairModels.NONE
+
+
+func _set_hair(g: Dictionary) -> void:
+	var id: String = _worn_hair(g)
 
 	if id != _hair_id:
 		_hair_id = id
 		_hair_material = null
+		_hair_fitted = ""      # a new hair node: fit it again
 
 		if hair != null:
 			skeleton.remove_child(hair)      # out of the tree now, so the new style's node keeps the plain name
@@ -1301,6 +1310,67 @@ func _set_hair(g: Dictionary) -> void:
 
 	if _hair_material != null and g.has("hair"):
 		_hair_material.albedo_color = hair_tint(g["hair"])
+
+	_fit_hair()
+
+
+# The worn hair sized to this body's head with its sliders (Dave 1 Dec 2026: "make the hair models just a little bigger than the heads dynamically so it doesnt matter if they
+# change their character build settings"): hair_fit.gd pushes every hair point the head would come through out to just above the head. Worked out from the sliders each
+# time, nothing saved, so every saved character is fitted the same way. Waits for the shaped mesh (dynasty_shapes.gd), which carries the head's measure.
+static var _hair_preps: Dictionary = {}      # "style|model|mesh index" -> hair_fit.gd prepare(), shared by every body
+var _hair_fitted: String = ""                # what the hair was last fitted to, so a repeat call does nothing
+
+
+func _fit_hair() -> void:
+	if hair == null or hair.get_child_count() == 0 or body_mesh == null or body_mesh.mesh == null or not body_mesh.mesh.has_meta(HairFit.META):
+		return
+
+	var room: Dictionary = body_mesh.mesh.get_meta(HairFit.META)
+	var weights: Dictionary = {}
+
+	for shape_name in room["moves"]:
+		var i: int = body_mesh.find_blend_shape_by_name(shape_name)
+
+		if i >= 0:
+			weights[shape_name] = snappedf(body_mesh.get_blend_shape_value(i), 0.001)
+
+	var fitted_to: String = "%s|%s|%s" % [_hair_id, model, weights]
+
+	if fitted_to == _hair_fitted:
+		return
+
+	_hair_fitted = fitted_to
+	var grid: PackedFloat32Array = HairFit.head_grid(room, weights)
+	var style: Node3D = hair.get_child(0) as Node3D
+	var meshes: Array = style.find_children("*", "MeshInstance3D", true, false)
+
+	for k in range(meshes.size()):
+		var instance: MeshInstance3D = meshes[k]
+		var key: String = "%s|%s|%d" % [_hair_id, model, k]
+
+		if not _hair_preps.has(key):
+			if not (instance.mesh is ArrayMesh):
+				continue
+
+			var xf: Transform3D = Transform3D.IDENTITY      # the mesh's place in the style's glb
+			var node: Node = instance
+
+			while node != style:
+				xf = (node as Node3D).transform * xf
+				node = node.get_parent()
+
+			var lods: Array = []
+
+			for s in range(instance.mesh.get_surface_count()):
+				lods.append(Shapes.source_lods(instance.mesh as ArrayMesh, s))
+
+			_hair_preps[key] = HairFit.prepare(instance.mesh as ArrayMesh, BodyModels.hair_fit(model) * xf, room["centre"], lods)
+
+		var paint: Material = instance.get_surface_override_material(0)
+		instance.mesh = HairFit.fitted(_hair_preps[key], grid)
+
+		if paint != null:
+			instance.set_surface_override_material(0, paint)      # the hair colour stays on the fitted copy
 
 
 func set_far(_on: bool) -> void:
