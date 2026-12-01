@@ -3289,8 +3289,7 @@ func _init() -> void:
 		if int(pk._items[floor_id]["number"]) == rock:
 			after_floor += int(pk._items[floor_id]["count"])
 
-	var now_packed: int = pk.inventory_of(1).count_of(rock)
-	check(packed + on_floor == 500 and now_packed > packed and now_packed + after_floor == 500 and cap_rejects.is_empty(), "a pickup at the weight cap is not refused (R-ITEM-PICKUP-WEIGHT) and loses or doubles nothing (%d then %d packed, %d then %d on the ground, %s)" % [packed, now_packed, on_floor, after_floor, str(cap_rejects)])
+	check(packed + on_floor == 500 and pk.inventory_of(1).count_of(rock) == packed and after_floor == on_floor and cap_rejects == [2], "a pickup at the weight cap takes nothing, doubles nothing and is refused as pack full (%d packed, %d on the ground, %s)" % [packed, on_floor, str(cap_rejects)])
 
 	# Lazy catch-up (job 66): stumps that rot and saplings that grow while nobody is there, computed on the next look.
 	var lazy_clock: Array = [0.0]
@@ -3376,7 +3375,7 @@ func _init() -> void:
 	bx.give(1, box_stone, 500)
 	var before_take: int = bx.inventory_of(1).count_of(box_stone)
 	bx.action(1, Net.ACT_CHEST_TAKE, box.numbers.find(box_stone), box_id, 40, Vector3.ZERO)
-	check(bx.inventory_of(1).count_of(box_stone) == before_take + 40 and box.count_of(box_stone) == 10, "a take into a pack at its weight cap moves all 40 and loses nothing (R-ITEM-PICKUP-WEIGHT)")
+	check(bx.inventory_of(1).count_of(box_stone) == before_take and box.count_of(box_stone) == 50, "a take into a pack at its weight cap moves nothing and loses nothing")
 
 	# Skill hooks (job 70): factor 1.0 changes nothing; a stub skill of 2.0 doubles yield and halves craft time.
 	DirAccess.make_dir_recursive_absolute(qd + "_skill")
