@@ -21,6 +21,9 @@ const InventoryLook := preload("res://src/client/ui/inventory/inventory_look.gd"
 const GoalBook := preload("res://src/client/ui/goals/goal_book.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const SkillTable := preload("res://src/client/ui/goals/skill_table.gd")
+const HintCard := preload("res://src/client/hint_card.gd")
+const NOTICES_ON := Color(0.35, 0.85, 0.4)   # the goal notices switch: green on, red off (Dave 1 Dec 2026)
+const NOTICES_OFF := Color(0.9, 0.3, 0.25)
 const INDEX := "index"
 const GOALS := "goals"
 const SKILLS := "skills"
@@ -396,6 +399,24 @@ func _show_goal_list() -> void:
 		_layer.get_tree().process_frame.connect(reveal, CONNECT_ONE_SHOT)   # after the rows are laid out
 
 	_left.add_child(_text("%d of %d done" % [_book.done_count(), _book.rows.size()], 18, ArtKit.DIM))
+	_left.add_child(notices_switch())
+
+
+# The goal notices switch under the list (R-HUD-GOAL-NOTICES-OFF): green on, red off; the same saved setting as the hint card's Shift+Enter.
+func notices_switch() -> CheckButton:
+	var switch: CheckButton = CheckButton.new()
+	switch.focus_mode = Control.FOCUS_NONE
+	switch.add_theme_font_size_override("font_size", _items.text_px(18) if _items != null else 18)
+	var paint: Callable = func(on: bool) -> void:
+		switch.text = "Goal notices: on" if on else "Goal notices: off"
+		switch.modulate = NOTICES_ON if on else NOTICES_OFF
+
+	switch.button_pressed = HintCard.notices_on()
+	paint.call(switch.button_pressed)
+	switch.toggled.connect(func(on: bool) -> void:
+		HintCard.set_notices(on)
+		paint.call(on))
+	return switch
 
 
 func _show_details() -> void:
