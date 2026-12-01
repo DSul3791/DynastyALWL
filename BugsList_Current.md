@@ -42,20 +42,6 @@ Not done: no stash chest (the stash is not seen until it drops); unattended cart
 
 Assumed on Dave's behalf (provisional, docs/design/BANDIT_CAMPS.md): BANDIT-34 at the floor after a refused toll, the 2 most valuable stacks, not the item in hand, a full bag or coins; BANDIT-35 the stash saved with the camp, dropped by the fire when it is cleared, dissolves or sleeps.
 
-## 197. Wet clothes: the number sits still while drying, then vanishes
-
-**Found by:** Dave, play on dev, 30 Nov 2026: "Im under cover near a fire and i was 40% wet. it dropped to 30% then did nothing for a few minutes then was gone. I should have been able to watch it dropping". **Status: Fix in PR #2095 to dev.**
-
-Cause (not from the 30 Nov vitals cuts, PR #2066 and #2076; the drying itself ran every full vitals look): the server sent the soak in steps of 10 percent (src/stream/server_items.gd `_sync_soak`), and the status strip hid the Soaked symbol below 30% (scenes/terrain_client/terrain_client.gd). Under cover the clothes dry 10% a game hour (2.5 real minutes), by a fire 40% a game hour (body_703 in data/items/warmth.json), so the number stood still for minutes, then the symbol went away at 20% while the clothes were still wet.
-
-**Fix:** the soak is sent in whole percent (still only when it changes, from the full vitals look, so no more server work than one tiny message every few seconds while drying), and the symbol shows while any wet is left, counting down to dry. Same wire, no protocol change.
-
-Dave's rulings the same night, in the same PR: under a tree or roof near any heat source (fire, Fireplace, brazier, lit kiln, smelter or large forge, or a smithy's forge station, which has no fire to light and always counts) soaked to dry takes at most 2 real minutes (R-SURV-DRYING: warmth.json dry_heat_cover_per_h 1.5, 100 real seconds); wet takes 2 comfort points until dry (R-COMFORT); no sleep while wet, with "You can't sleep, you are still wet. Stand by the fire to dry out." (R-SLEEP-WET). Lying down on a bed while wet is refused with the same line; lying on the ground is allowed.
-
-**Acceptance:** get wet in rain, stand under cover by a fire: the Soaked number drops a percent at a time and is gone within 2 minutes from 100%; comfort shows 2 lower while wet; lying down on a bed, or asking to sleep, while wet gives the line and no sleep.
-
-Not yet played.
-
 ## 157. Floating objects and water standing in walls; rivers show two water levels and the bed through the water
 
 **Priority** (Dave, 26 Nov 2026: "lets put it on the priority list"; R-CORE-GROUND-WATER-FIRST). Dave, 26 Nov 2026: "rivers looking like there are two different water levels and you can see right under them like there is no water", reported several times with pictures and coordinates (x 57864 z 71571, x 52986 z 68328, x 54101 z 69709). PR #1887 (in dev) changed the shallow bank fade; whether it covers this was never seen on screen. The river part is fixed by PR #2023 (merged at f559c1dc): a lake no longer lifts the river leaving it to its own level out to the chunk edge, which was the second, higher sheet with bare sand between at x 57864 z 71571. The hairline seam left along that chunk border (Dave 27 Nov: "in this case it has to be gone") is gone with PR #2026 (merged at 562cf561): each chunk sheet takes its drawn neighbour's edge, and the seam probe measured 0.000 m across the border. The 6 Nov spots (x 52986 z 68328, x 54101 z 69709) have no saved water on dev 27 Nov. The floating objects were not reproduced on dev (QA #17 below). Not yet played.
