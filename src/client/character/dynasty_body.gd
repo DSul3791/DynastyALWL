@@ -391,7 +391,9 @@ func _worn_frames() -> Dictionary:
 
 		match old:
 			"chest":
-				at = Vector3(neck.x, neck.y - 22.0, neck.z)        # the old chest joint stood 22 cm under the neck: the collar of a tunic lands at his neck
+				at = Vector3(neck.x, neck.y - 22.0, neck.z - back.z * 100.0 * BodyModels.worn_torso_forward(model))        # the old chest joint stood 22 cm under the neck: the collar of a tunic lands at his neck
+			"hips":
+				at.z -= back.z * 100.0 * BodyModels.worn_torso_forward(model)      # a body whose spine is set back in it (body_models.gd worn_torso_forward)
 			"head":
 				at = Vector3(rest.origin.x, top.y - 24.0, rest.origin.z)      # the old head's top was 27 cm over its joint; 24 here so a hood shell covers his crown in the idle pose, where his head dips
 			"foot_r", "foot_l":
@@ -1198,6 +1200,15 @@ func _set_widths(g: Dictionary) -> void:
 		_widths_later = true      # the shared shapes are still being made on a worker: wear the plain mesh until _process sees them done
 		set_process(true)
 		return
+
+	if not Shapes.has_made(body_mesh.mesh):   # another model's mesh (Edda's Body B among Body A NPCs, 1 Dec 2026) was never prewarmed: make it on the worker too, never here
+		Shapes.wait()
+		Shapes.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)
+
+		if not Shapes.ready():
+			_widths_later = true
+			set_process(true)
+			return
 
 	_widths_later = false
 	var shaped: ArrayMesh = Shapes.shaped(body_mesh.mesh, body_mesh.skin, skeleton)

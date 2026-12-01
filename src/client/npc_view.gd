@@ -25,6 +25,7 @@ const MotionBuffer := preload("res://src/client/motion_buffer.gd")   # goblins a
 const GeneratedBodyScript := preload("res://src/client/character/generated_body.gd")
 const BodyGenerator := preload("res://src/client/character/body_generator.gd")
 const DynastyBodyScript := preload("res://src/client/character/dynasty_body.gd")
+const BodyModels := preload("res://src/client/character/body_models.gd")
 const VARIANTS := 8                  # with --generated-body: this many body types, built once each and shared (see _make_body)
 const BuildingLook := preload("res://src/client/building_look.gd")
 const WornSync := preload("res://src/client/worn_sync.gd")
@@ -58,7 +59,18 @@ func _ready() -> void:
 	# Dave's body (the default): start reading its file on a loader thread, so the first NPC does not wait for it.
 	# (ResourceLoader.exists, not available(): available() loads the 28 MB file on this thread.)
 	if ResourceLoader.exists(DynastyBodyScript.GLB):
-		DynastyBodyScript.warm()
+		var models: Array = []
+		var hairs: Array = []
+
+		look_of("")   # reads the table
+
+		for look in _looks.values():
+			if not models.has(look.get("body", BodyModels.DEFAULT)):
+				models.append(look.get("body", BodyModels.DEFAULT))
+
+			hairs.append(look.get("hair", ""))
+
+		DynastyBodyScript.warm(models, hairs)   # an NPC's own body and hair too (npcs.json), so the first sight of her does not wait for the file
 	# The generated body (only when the glb is not there): start building the body types on worker threads now, so no NPC waits for its mesh when it first appears.
 	else:
 		for variant in range(VARIANTS):
@@ -388,13 +400,31 @@ func _worn_of(outfit: String) -> Array:
 # imported the NPCs wear the generated body (a few shared body types).
 static func genome_of(id: String) -> Dictionary:
 	var g: Dictionary = BodyGenerator.genome_from_seed(id.hash())
-	g["bust"] = BodyGenerator.BUST_NONE      # NPCs wear Body 1 (dynasty_body.gd); the bust slider drawn at random would give every man a bust now that it shows (20 Nov 2026)
+	g["bust"] = BodyGenerator.BUST_NONE      # no bust slider on an NPC: Body A has none, Body B's own mesh has her shape (20 Nov 2026)
+	g["hair_model"] = str(look_of(id).get("hair", ""))   # npcs.json "hair": a hair_models.gd style, fitted to the body as a player's is
 	return g
 
 
-func _make_rig(id: String) -> Node3D:
+const ROSTER_PATH := "res://data/npcs/npcs.json"
+static var _looks: Dictionary = {}       # npc id -> {"body", "hair"} from data/npcs/npcs.json (client only: the server never sends them)
+
+
+# An NPC's own body model and hair (Dave 1 Dec 2026: "We should change Edda's model to a female now"): npcs.json "body" (a body_models.gd id,
+# Body A when left out) and "hair" (none when left out).
+static func look_of(id: String) -> Dictionary:
+	if _looks.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ROSTER_PATH))
+		_looks[""] = {}
+
+		for row in (parsed as Dictionary).get("npcs", []) if parsed is Dictionary else []:
+			_looks[str(row.get("id", ""))] = {"body": str(row.get("body", BodyModels.DEFAULT)), "hair": str(row.get("hair", ""))}
+
+	return _looks.get(id, {})
+
+
+static func make_rig(id: String) -> Node3D:
 	if DynastyBodyScript.available():
-		var body: Node3D = DynastyBodyScript.new()
+		var body: Node3D = DynastyBodyScript.new(str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears Body A
 		body.set_proportions(genome_of(id))
 		return body
 
@@ -409,7 +439,7 @@ func _make_body(id: String) -> Node3D:
 		return goblin
 
 	var root: Node3D = Node3D.new()
-	var ragdoll: Node3D = _make_rig(id)
+	var ragdoll: Node3D = make_rig(id)
 	ragdoll.name = "Rig"
 	ragdoll.rotation.y = 0.0
 	root.add_child(ragdoll)
