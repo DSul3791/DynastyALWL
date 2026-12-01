@@ -19,7 +19,7 @@
         "Each week there is a prize pool of $35 CAD (about $25 USD).",
         "The pool is shared by everyone who entered that week, by their share of the week's entries. Example: two players send in 25 each, and each gets half. If three players send 50, 30 and 20, they get 50%, 30% and 20%.",
         "The week closes and winnings are tallied every Tuesday at 10 PM Halifax time. The first week ends Tuesday 8 December.",
-        "The table on this page shows this week's entries and each player's share of the week so far."
+        "The contest table on this page starts fresh each week and shows each player's share of the week so far. The all-time table below it keeps every bug and idea you have ever sent."
       ]],
       ["Your balance", [
         "Winnings stay on your Dynasty balance and build up week after week. Ask Dave for your balance any time.",

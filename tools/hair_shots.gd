@@ -2,7 +2,8 @@ extends SceneTree
 
 # Pictures of every hair style (hair_models.gd) on every body model, close on the head, in the idle pose: front, three-quarter, side and back. For checking the fit by eye
 # (Dave 20 Nov 2026: hair styles in the character creator). No world, no server. Needs a real renderer (a window on the PC).
-#   godot --path . --script res://tools/hair_shots.gd -- --out=C:/DynastyLane/logs/<job>/shots/hair_shots [--colour=0.7,0.55,0.25]
+#   godot --path . --script res://tools/hair_shots.gd -- --out=C:/DynastyLane/logs/<job>/shots/hair_shots [--colour=0.7,0.55,0.25] [--sliders=build:0.75,ears:0.75]
+# --sliders sets creator sliders on every body (hair_fit.gd: the hair is sized to the head with them, Dave 1 Dec 2026).
 # Writes <out>/hair_<body>_<style>_<view>.png at the window's size (the project's window settings win over root.size: 1920 x 1080 on the PC). --colour gives the hair colour (the creator's default leaves the hair as painted).
 
 const Body := preload("res://src/client/character/dynasty_body.gd")
@@ -16,6 +17,7 @@ const SETTLE_FRAMES := 8
 
 var _out: String = "user://hair_shots"
 var _colour: Variant = null
+var _sliders: Dictionary = {}
 var _jobs: Array = []        # [body id, style id]
 var _body: Node3D
 var _cam: Camera3D
@@ -31,6 +33,9 @@ func _init() -> void:
 		elif a.begins_with("--colour="):
 			var c: PackedStringArray = a.trim_prefix("--colour=").split(",")
 			_colour = Color(float(c[0]), float(c[1]), float(c[2]))
+		elif a.begins_with("--sliders="):
+			for pair in a.trim_prefix("--sliders=").split(","):
+				_sliders[pair.get_slice(":", 0)] = float(pair.get_slice(":", 1))
 
 	DirAccess.make_dir_recursive_absolute(_out)
 
@@ -68,11 +73,15 @@ func _next_job() -> bool:
 
 	_body = Body.new(str(_jobs[_job][0]))
 	root.add_child(_body)
+	Body.Shapes.wait()      # the shaped mesh, which carries the head's measure for the hair fit, before the sliders go on
 	var g: Dictionary = Generator.make_genome()
 	g["hair_model"] = str(_jobs[_job][1])
 
 	if _colour != null:
 		g["hair"] = _colour
+
+	for key in _sliders:
+		g[key] = _sliders[key]
 
 	_body.set_proportions(g)
 	_body.play("idle", 1.0, 0.0)

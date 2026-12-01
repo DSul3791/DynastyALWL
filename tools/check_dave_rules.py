@@ -47,6 +47,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
     "R-HUD-INVENTORY-WORN": ["test_you_column"],
     "R-CHAR-CREATOR-PAGES": ["test_creator_preview", "test_dynasty_body_3"],
+    "R-CHAR-HAIR-FIT": ["test_hair_styles"],
+    "R-CHAR-UPGRADE-OLD": ["check_character_store"],
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-COMFORT": ["test_comfort"],
@@ -178,7 +180,7 @@ def godot_guards():
     for key, tests in GODOT.items():
         check(key, f"**{key}**" in rulings, f"{key} is a live ruling")
         for t in tests:
-            check(key, (ROOT / f"src/worldgen/tools/{t}.gd").is_file(), f"guarded by {t}")
+            check(key, (ROOT / f"src/worldgen/tools/{t}.gd").is_file() or (ROOT / f"tools/{t}.gd").is_file(), f"guarded by {t}")
 
 
 def e_prompts():
