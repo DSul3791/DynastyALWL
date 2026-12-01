@@ -223,7 +223,7 @@ func _waiting_until() -> int:
 
 
 # A player drops what weighs them down and no goal ahead needs: loose logs and seed stacks (the pack said "Too heavy").
-func _lighten(spare: String = "", cap: bool = false) -> void:   # spare: the item being gathered now, never dropped; cap: the weight cap too (between goals, not mid-gather)
+func _lighten(spare: String = "", cap: bool = false, bare: bool = false) -> void:   # spare: the item being gathered now, never dropped; cap: the weight cap too (between goals, not mid-gather); bare: the cap keeps only spare, tools and ingots
 	var inv = c.items.inventory
 	var dropped: PackedStringArray = PackedStringArray()
 
@@ -262,7 +262,7 @@ func _lighten(spare: String = "", cap: bool = false) -> void:   # spare: the ite
 		for n in range(inv.numbers.size()):
 			var item: String = c.items.table.id_of(int(inv.numbers[n])) if int(inv.numbers[n]) > 0 else ""
 
-			if item == "" or item == spare or _carried_always(item):
+			if item == "" or item == spare or (_is_tool_or_ingot(item) if bare else _carried_always(item)):
 				continue
 
 			var kg: float = CarryRules.weight_of(item, c.items._carry_cfg) * float(inv.counts[n])
@@ -291,12 +291,28 @@ func _carried_always(item: String) -> bool:
 	return item in ["torch", "charcoal", "coal", "clay", "hide"]
 
 
+# Overloaded mid-gather, Dave 1 Dec 2026: "its also ok for the robot to drop everything in its inventory that is not the goal item or
+# tools". Ingots stay too: they are the goal's own earlier steps (bronze needs the copper ingots).
+func _is_tool_or_ingot(item: String) -> bool:
+	for end in ["_axe", "_hammer", "_pickaxe", "_knife", "_saw", "_shovel", "_hoe", "_spear", "_needle", "_ingot"]:
+		if item.ends_with(end):
+			return true
+
+	return false
+
+
+# The game says the pack is too full: "Too heavy" when a take is refused, "You carry more than you can" when a take goes over the limit
+# (server_items.gd; #2091 lets ground and chest takes go over with that notice instead of refusing).
+func _said_heavy(said) -> bool:
+	return str(said).contains("Too heavy") or str(said).contains("You carry more than you can")
+
+
 # When the game said "Too heavy" during a goal: the real load per item (CarryRules.weight_of, as the server weighs it), heaviest first.
 func _weigh_if_heavy(from: int) -> void:
 	var heavy: bool = false
 
 	for said in r._notices.slice(from):
-		heavy = heavy or str(said).contains("Too heavy")
+		heavy = heavy or _said_heavy(said)
 
 	if not heavy:
 		return
@@ -1216,7 +1232,7 @@ func _gather(item: String, n: int) -> String:
 					_line("ROCK %d: %s" % [rock, why_rock])
 
 				if item.ends_with("_ore") and c.items.carried_kg() > 0.75 * c.items.carry_limit_kg():
-					await _lighten(item, true)   # the rock's stones out of the pack, the ore kept (run 7, 1 Dec: 45 stones, faints from strain)
+					await _lighten(item, true, true)   # the rock's stones out of the pack, the ore kept (run 7, 1 Dec: 45 stones, faints from strain)
 
 				continue
 
@@ -1249,8 +1265,8 @@ func _gather(item: String, n: int) -> String:
 		while _count(item) == had and Time.get_ticks_msec() < wait_until:
 			await r._wait(0.2)
 
-		if str(r._notices.slice(maxi(heavy_from, r._notices.size() - 3))).contains("Too heavy"):   # a player stops and drops the straw and thatch a pick brought with it
-			await _lighten(item, item.ends_with("_ore"))   # breaking an ore rock fills the pack with its stones (run 7, 1 Dec: 45 stones and 9 copper, then faints from strain): those go
+		if _said_heavy(r._notices.slice(maxi(heavy_from, r._notices.size() - 3))):   # a player stops and drops the straw and thatch a pick brought with it
+			await _lighten(item, true, true)   # breaking an ore rock fills the pack with its stones (run 7, 1 Dec: 45 stones and 9 copper, then faints from strain): those go
 			heavy_from = r._notices.size()   # one notice, one lightening
 
 	var got: int = _count(item) - start
