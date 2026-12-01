@@ -44,7 +44,7 @@ fetch() {  # fetch <path inside deploy/testersite> <where to put it>
 fetch service/reports.py reports.py
 fetch service/compose.yaml compose.yaml
 mkdir -p pages
-for f in index.html bug.html idea.html css/dynasty.css js/tester.js; do fetch "site/$f" "pages/$f"; done
+for f in index.html bug.html idea.html css/dynasty.css js/tester.js js/contest.js art/logo.png art/contest_banner.jpg; do fetch "site/$f" "pages/$f"; done
 if command -v python3 >/dev/null; then
   python3 -c 'import ast; ast.parse(open("reports.py").read())' 2>/dev/null || die "reports.py did not download properly"
 else
@@ -92,7 +92,8 @@ if [ -f "$SITE/index.html" ] && ! grep -q 'id="scores"' "$SITE/index.html"; then
   echo "The old front page is kept as index.before-reports.html"
 fi
 cp -r pages/. "$SITE/"
-chown -R "$OWNER" "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js"
+chown -R "$OWNER" "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js" "$SITE/art"
+chmod -R a+rX "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js" "$SITE/art"
 echo "ok"
 
 say "6. Caddy: /api/ to the report service, and the login name on the pages"

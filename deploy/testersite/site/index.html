@@ -9,10 +9,27 @@
      (tools/make_testplayers_site.ps1); the login name and the scores from the report service at /api/. -->
 <link rel="stylesheet" href="/css/dynasty.css">
 <script src="/js/tester.js" defer></script>
+<script src="/js/contest.js" defer></script>
 </head>
 <body>
   <div class="who">{{placeholder "http.auth.user.id"}}</div>
-  <div class="hero"><img src="/images/hero.jpg" alt="Dynasty: A Life Well Lived" width="1330" height="760"></div>
+  <!-- The weekly contest banner (Dave 1 Dec 2026): the game's logo top left, the contest first. Pictures are cut from the site's own
+       hero.jpg (art/). The contest wording lives in js/contest.js only. -->
+  <header class="contest-hero">
+    <img class="bg" src="/art/contest_banner.jpg" alt="" width="1600" height="520">
+    <a class="logo" href="/"><img src="/art/logo.png" alt="Dynasty: A Life Well Lived" width="622" height="163"></a>
+    <div class="announce">
+      <p class="kicker">New &middot; every week</p>
+      <h1 data-contest="title">The Bug and Idea Contest</h1>
+      <p class="pot" data-contest="tagline">Prize money shared every week among everyone who sends in bugs and ideas.</p>
+      <button type="button" class="button contest-open" id="contest-open" autofocus>How the contest works</button>
+    </div>
+  </header>
+  <dialog class="contest" id="contest" aria-labelledby="contest-title">
+    <h2 id="contest-title" data-contest="title">The Bug and Idea Contest</h2>
+    <div data-contest="body"></div>
+    <form method="dialog"><button class="button small" type="submit">Got it</button></form>
+  </dialog>
 
   <main>
     <nav class="choices">
@@ -35,7 +52,7 @@
     </nav>
 
     <section class="panel">
-      <h2>High scores <small>Every bug and idea counts one point</small></h2>
+      <h2>This week&rsquo;s contest <small id="week-note">Each bug or idea is one entry</small></h2>
       <table class="scores" id="scores">
         <thead>
           <tr>
@@ -43,7 +60,7 @@
             <th scope="col" class="player" data-key="user"><button type="button">Player</button></th>
             <th scope="col" data-key="bugs"><button type="button">Bugs<span class="long"> reported</span></button></th>
             <th scope="col" data-key="ideas"><button type="button">Ideas</button></th>
-            <th scope="col" data-key="total"><button type="button"><span class="long">Total </span>Score</button></th>
+            <th scope="col" data-key="total"><button type="button"><span class="long">Share of </span>week</button></th>
             <th scope="col" class="barhead"></th>
           </tr>
         </thead>
