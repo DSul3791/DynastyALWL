@@ -17,6 +17,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-CORE-NO-DEATH": ["test_death"],
+    "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
     "R-CORE-COLD": ["test_cold_pass_out"],
