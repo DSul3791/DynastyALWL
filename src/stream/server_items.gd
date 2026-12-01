@@ -17509,7 +17509,11 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
-		_box_take(peer, inv, chest, a, count, id < 0)
+		var trap_fish: String = _trap_fish_at(id, chest, a)
+
+		if _box_take(peer, inv, chest, a, count, id < 0) > 0 and trap_fish != "":
+			_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
+			_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -17644,6 +17648,14 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_goal_event_act(peer, "platter_served")   # ADD-21: once per act; a food board set out on a Serving platter (it stands on a table, _place), by its owner (_platter_mine)
 
 	return amount - left
+
+
+# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"), or "" for anything else or another container.
+func _trap_fish_at(id: int, chest, a: int) -> String:
+	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not chest.inst_of(a).has("g"):
+		return ""
+
+	return table.id_of(chest.numbers[a]) if bool(_structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("fish_trap", false)) else ""
 
 
 # One take of up to `count` from container slot `a` into the pack (a large log onto the shoulder, one at a time, two at most), under the carry cap.

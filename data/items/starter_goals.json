@@ -231,10 +231,40 @@
 			"stage": "start"
 		},
 		{
+			"id": "hunt",
+			"title": "Hunt an animal and work the body",
+			"hint": "Crouch (C) to creep close to an animal (a rabbit is the easiest), then throw your spear: hold right click to aim, left click to throw. A wounded deer bleeds; follow its blood trail until it falls. Then hold your knife and work the body: meat, hide and bone. You need them for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
+			"after": [
+				"spear",
+				"knife"
+			],
+			"check": {
+				"event": "carcass_worked",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You worked {what} with your knife"
+		},
+		{
+			"id": "fish_trap",
+			"title": "Make a Fish trap",
+			"hint": "Open the inventory (I) and craft a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item": "fish_trap",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "fishing_spear",
 			"title": "Make a Fishing spear",
 			"hint": "With a knife in your pack, open the inventory (I) and craft a Fishing spear from 1 stick (the knife is kept). It spears fish in shallow water.",
 			"after": [
+				"fish_trap",
 				"knife"
 			],
 			"check": {
@@ -245,11 +275,28 @@
 			"stage": "start"
 		},
 		{
+			"id": "fishing_rod",
+			"title": "Make a Fishing rod",
+			"hint": "Carve a Hook from 1 bone in the inventory (I) (bone comes from working an animal's body with your knife), then craft a Fishing rod from 2 sticks, 2 twine and the Hook. Cast it at water, at any depth, and click again when something bites.",
+			"after": [
+				"fishing_spear",
+				"hunt"
+			],
+			"check": {
+				"made_item": "fishing_rod",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "fish",
 			"title": "Catch a fish",
-			"hint": "Hold the Fishing spear, stand still (not swimming) within reach of water between ankle and waist deep, and jab it in. Later a Fishing rod (2 sticks, 2 twine and a Hook carved from 1 bone) or a Fishing net (3 rope, 4 stones) catches more.",
+			"hint": "Catch one any way you like: jab the Fishing spear into water between ankle and waist deep where fish shadows show, cast the Fishing rod, or take a fish out of your Fish trap. Bigger fish live in deeper water.",
 			"after": [
-				"fishing_spear"
+				"fish_trap",
+				"fishing_spear",
+				"fishing_rod"
 			],
 			"check": {
 				"event": "fish_caught",
@@ -270,21 +317,6 @@
 				"count": 1
 			},
 			"stage": "start"
-		},
-		{
-			"id": "hunt",
-			"title": "Hunt an animal and work the body",
-			"hint": "Crouch (C) to creep close to an animal (a rabbit is the easiest), then throw your spear: hold right click to aim, left click to throw. A wounded deer bleeds; follow its blood trail until it falls. Then hold your knife and work the body: meat, hide and bone. You need them for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
-			"after": [
-				"spear",
-				"knife"
-			],
-			"check": {
-				"event": "carcass_worked",
-				"count": 1
-			},
-			"stage": "start",
-			"done": "You worked {what} with your knife"
 		},
 		{
 			"id": "snare",
