@@ -226,9 +226,8 @@ const LOOKS := {
 	"warehouse_crate": {"builder": "crate", "args": []},
 	"warehouse_desk": {"builder": "table", "args": []},
 	"handcart": {"builder": "handcart", "args": []},
-	# shortcut: the Small log sled and the Small wagon (TREE_WOOD_TOOLS_DESIGN.md W-14) borrow the wooden trough as an open bed, with no wheels, runners or handles, until Art draws them (NOT visually complete).
-	"small_log_sled": {"builder": "trough", "args": ["wood"]},
-	"small_wagon": {"builder": "trough", "args": ["wood"]},
+	"small_log_sled": {"builder": "small_log_sled", "args": []},
+	"small_wagon": {"builder": "small_wagon", "args": []},
 	"engineered_foundation": {"builder": "concrete_foundation", "args": [false]},
 	"engineered_wall": {"builder": "concrete_wall", "args": [false]},
 	"engineered_doorway": {"builder": "concrete_frame", "args": [false, "single"]},
