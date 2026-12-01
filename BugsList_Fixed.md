@@ -4,7 +4,7 @@ All Fixed Bugs Go here.
 
 ## 198. A felled tree plays the old generated falling sound as well as Dave's recording
 
-**Found by:** Dave, play on dev, 1 Dec 2026: "when a tree falls you added my falling tree sound but you forgot to get rid of the midi version of the tree falling sound." **Status: Fixed by PR #2098 (dev gate: independent review and Lane B before merge).** Not yet played.
+**Found by:** Dave, play on dev, 1 Dec 2026: "when a tree falls you added my falling tree sound but you forgot to get rid of the midi version of the tree falling sound." **Status: Fixed by PR #2099 (dev gate: independent review and Lane B before merge).** Not yet played.
 
 Cause: his recording (25 Nov, `assets/audio/recorded/trees/tree_crash_0.ogg`) replaced only the generated crash; `src/client/tree_sounds.gd` `fall()` still queued the generated `tree_creak` (as the trunk starts to go) and `tree_leaves` (0.8 s later) before it.
 
