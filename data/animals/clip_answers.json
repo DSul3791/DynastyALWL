@@ -907,6 +907,18 @@
 				"WhiteRhinoceros_M_001": false
 			}
 		},
+		"tawny_owl|res://assets/animals/tawny_owl/tawny_owl.glb": {
+			"shares": {
+				"Eating": 1.0485456127441972,
+				"Flying_Flapping": 0.9012065346044594,
+				"Flying_Gliding": 0.6540134298457863,
+				"Idle_Alert": 1.048545520641616,
+				"Idle_Breathing": 1.0485456127441972
+			},
+			"skins": {
+				"char1": false
+			}
+		},
 		"tiger|res://assets/animals/tiger/SK_Tiger.fbx": {
 			"shares": {
 				"Tiger_M|Attack_Bite_01-IP": 0.9999999160812988,
