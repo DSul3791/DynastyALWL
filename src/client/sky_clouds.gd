@@ -171,7 +171,7 @@ vec3 stars(vec3 dir) {
 	return vec3(0.85, 0.9, 1.0) * bright;
 }
 
-// The stars to steer by (day_cycle.gd NAMED_STARS): brighter and a little bigger than the field, so the Cross and its pointers stand out.
+// The stars to steer by (day_cycle.gd NAMED_STARS): clearly brighter and bigger than the field, with a faint halo, so the Cross and its pointers stand out.
 vec3 named_star_light(vec3 dir) {
 	vec3 sum = vec3(0.0);
 	if (dot(dir, normalize(named_stars[0])) < 0.93) {   // further than about 21 degrees from Acrux: none of the seven (the pointers are 16 degrees off), so most of the sky skips the loop
@@ -181,7 +181,7 @@ vec3 named_star_light(vec3 dir) {
 		float bright = length(named_stars[i]);
 		if (bright > 0.0) {
 			float d = length(dir - named_stars[i] / bright);
-			sum += vec3(0.9, 0.93, 1.0) * bright * 2.4 * (1.0 - smoothstep(0.0012, 0.0045, d));
+			sum += vec3(0.9, 0.93, 1.0) * bright * (3.0 * (1.0 - smoothstep(0.0022, 0.0065, d)) + 0.35 * exp(-d * 350.0));   // a hard core about three times a field star's width and a soft halo, so a player can pick them out
 		}
 	}
 	return sum;
