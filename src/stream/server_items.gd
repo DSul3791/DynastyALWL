@@ -566,6 +566,7 @@ var _slowest_hint: String = ""
 var _slowest_hint_usec: int = 0
 var _sync_detail: String = ""         # the last _sync_world_items' split (the slow-tick line)
 var sync_parts: Dictionary = {}       # while part_profile is on: the full syncs' split added up (soak_server.gd)
+var goal_parts: Dictionary = {}       # while part_profile is on: ms in all of the goals part's pieces and each hint trigger (soak_server.gd)
 var _throttle_path: String = "?"    # the container's cpu.stat when a CPU quota holds it (Linux), "" otherwise; "?" until first looked at
 var _bog_build_usec: int = 0       # time building bog fields (BogIron.field, main thread, once a square a run) since the sync began (the slow-tick line)
 var _bog_built: int = 0             # bog field squares built in that time
@@ -26890,6 +26891,9 @@ func _timed_trigger(peer: int, st: Dictionary, trigger: String) -> bool:
 	var out: bool = _hint_trigger_true(peer, st, trigger)
 	var spent: int = Time.get_ticks_usec() - t0
 
+	if part_profile:
+		goal_parts["hint " + trigger] = float(goal_parts.get("hint " + trigger, 0.0)) + float(spent) / 1000.0   # the soak's split of the goals part (1 Dec 2026: 31.5 ms a second at 64 players)
+
 	if spent > _slowest_hint_usec:
 		_slowest_hint_usec = spent
 		_slowest_hint = trigger
@@ -27666,6 +27670,10 @@ func _goals_tick(with_goals: bool = true) -> void:
 		nth += 1
 
 	# For the slow-tick line (lag run 5 Nov: goals 43 and 102 ms, no split). Goals: the spread looks since the last slow tick.
+	if part_profile:
+		for pair in [["night walk", float(t1 - t0) / 1000.0], ["goals spread", float(goals_usec) / 1000.0], ["hints", float(Time.get_ticks_usec() - th) / 1000.0]]:
+			goal_parts[pair[0]] = float(goal_parts.get(pair[0], 0.0)) + float(pair[1])
+
 	_goals_detail = "(night walk %.0f, goals %.0f spread, hints %.0f, slowest hint trigger %s %.0f)" % [float(t1 - t0) / 1000.0, float(goals_usec) / 1000.0,
 		float(Time.get_ticks_usec() - th) / 1000.0, _slowest_hint, float(_slowest_hint_usec) / 1000.0]
 	_lit_scope = false
