@@ -17066,7 +17066,11 @@ func _fire_apply_store(fire: Dictionary, box) -> void:
 		# A half-burnt piece taken back out comes back whole: so does the charcoal it had made (a debt on the next).
 		if _charcoal_classes().has(cls) and float(burnt.get(cls, 0.0)) < burnt_was:
 			var made: Dictionary = fire.get("cmade", {})
-			var keep: float = minf(_fire_piece_char(fire, box, cls), float(burnt.get(cls, 0.0)) / _fire_char_s())
+			var piece: float = _fire_piece_char(fire, box, cls)
+			var keep: float = minf(piece, float(burnt.get(cls, 0.0)) / _fire_char_s())
+
+			if float(made.get(cls, 0.0)) < 0.0:   # loaded and not lit since: what its burnt seconds had made before the save
+				made[cls] = minf(piece, burnt_was / _fire_char_s())
 
 			if float(made.get(cls, 0.0)) > keep:
 				fire["char"] = float(fire.get("char", 0.0)) - (float(made[cls]) - keep)

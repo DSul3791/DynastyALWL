@@ -190,7 +190,7 @@ func _init() -> void:
 
 	# 5. Save and load.
 	var kept: int = fire_at(HERE + Vector3(40.0, 0.0, 0.0), {"firewood": 2})
-	burn(lump_s * 2.5 + 0.5, 0.5)
+	burn(lump_s * 2.5, 0.5)   # 8 steps, 4 s: 2.67 lumps
 	var part: float = float(items._items[kept]["fire"].get("char", 0.0))
 	var had: int = charcoal_in(kept)
 	var kept_at: Vector3 = items._items[kept]["pos"]
