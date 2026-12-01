@@ -92,7 +92,8 @@ if [ -f "$SITE/index.html" ] && ! grep -q 'id="scores"' "$SITE/index.html"; then
   echo "The old front page is kept as index.before-reports.html"
 fi
 cp -r pages/. "$SITE/"
-chown -R "$OWNER" "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js"
+chown -R "$OWNER" "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js" "$SITE/art"
+chmod -R a+rX "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js" "$SITE/art"
 echo "ok"
 
 say "6. Caddy: /api/ to the report service, and the login name on the pages"

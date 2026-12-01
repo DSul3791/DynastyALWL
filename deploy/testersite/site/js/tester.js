@@ -47,6 +47,7 @@
     });
     var ranked = players.slice().sort(function (a, b) { return b.total - a.total; });
     var top = Math.max(1, ranked.length ? ranked[0].total : 1);
+    var weekTotal = players.reduce(function (n, p) { return n + p.total; }, 0);
     tbody.textContent = "";
     players.forEach(function (p) {
       var tr = el("tr", p.user === me ? "me" : "");
@@ -55,7 +56,7 @@
       tr.appendChild(el("td", "player", p.user));
       tr.appendChild(el("td", "", String(p.bugs)));
       tr.appendChild(el("td", "", String(p.ideas)));
-      tr.appendChild(el("td", "total", p.total ? (p.share != null ? p.share : 0) + "%" : "0%"));
+      tr.appendChild(el("td", "total", (weekTotal ? Math.round(1000 * p.total / weekTotal) / 10 : 0) + "%"));
       var bar = el("td", "bar"), track = el("div", "track");
       track.title = p.user + ": " + p.bugs + " bugs, " + p.ideas + " ideas this week";
       if (p.bugs) { var b = el("span", "b"); b.style.width = (p.bugs / top * 100) + "%"; track.appendChild(b); }

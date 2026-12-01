@@ -15,7 +15,7 @@ Python standard library only (no pip installs). Settings come from environment v
   DATA_DIR           where reports.db and pictures/ live (never inside the web site folder)
   SITE_URL           public address, used for picture links in issues
   TESTERS            comma-separated login names always shown on the high-score table, even at zero
-  ADMINS             comma-separated logins whose reports go to GitHub but never count or show (default HannibalSpecter, Dave)
+  ADMINS             comma-separated logins whose reports go to GitHub but never count or show (default HannibalSpecter)
   PORT               default 8080
 
 Commands (docker exec dynasty-reports python /app/reports.py <command>):
@@ -179,11 +179,14 @@ def send_one(row):
     for i in range(row["comments_sent"], len(comments)):
         github("POST", f"/repos/{REPO}/issues/{number}/comments", {"body": comments[i]})
         query("UPDATE reports SET comments_sent=? WHERE id=?", (i + 1, rid), commit=True)
-    query("UPDATE reports SET status='sent', last_error=NULL WHERE id=?", (rid,), commit=True)
+    # A report taken off the table (remove) still reaches GitHub and stays off the table.
+    query("UPDATE reports SET status=CASE WHEN status='removed' THEN 'removed' ELSE 'sent' END, last_error=NULL WHERE id=?",
+          (rid,), commit=True)
 
 
 def send_waiting():
-    rows, _ = query("SELECT * FROM reports WHERE status='waiting' ORDER BY id")
+    rows, _ = query("SELECT * FROM reports WHERE status='waiting' OR (status='removed' AND title IS NOT NULL "
+                    "AND (issue_number IS NULL OR comments_sent < json_array_length(COALESCE(comments, '[]')))) ORDER BY id")
     for row in rows:
         try:
             send_one(row)
@@ -193,8 +196,8 @@ def send_waiting():
                 detail = f"GitHub said {e.code}: {e.read()[:300].decode(errors='replace')}"
                 # GitHub refused this report itself (not the token, not busy): stop retrying it, carry on with the rest.
                 permanent = 400 <= e.code < 500 and e.code not in (401, 403, 408, 429)
-            query("UPDATE reports SET tries=tries+1, last_error=?, status=? WHERE id=?",
-                  (detail[:500], "failed" if permanent else "waiting", row["id"]), commit=True)
+            query("UPDATE reports SET tries=tries+1, last_error=?, status=CASE WHEN status='removed' THEN 'removed' ELSE ? END "
+                  "WHERE id=?", (detail[:500], "failed" if permanent else "waiting", row["id"]), commit=True)
             print(f"report {row['id']} {'refused by GitHub' if permanent else 'not sent yet'}: {detail}", flush=True)
             if not permanent:
                 return  # GitHub is down or the token is wrong; the rest wait too
