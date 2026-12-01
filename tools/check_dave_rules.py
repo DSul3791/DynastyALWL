@@ -27,7 +27,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-KEPT-TOOL": ["test_server_items"],
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
-    "R-FOOD-COOKED-FRESH": ["test_server_items"],
+    "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
     "R-HUNT-SNARE-CATCH": ["test_traps", "test_trap_collect_prompt"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
@@ -370,7 +370,11 @@ def cooked_fresh():
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     body = src[src.index("func _cooked_age("):].split("\n\n", 1)[0]
     check("R-FOOD-COOKED-FRESH", body.rstrip().endswith("return 0"), "a roast's age starts at 0 (server_items._cooked_age)")
-    check("R-FOOD-COOKED-FRESH", "cooked_life_mult" not in data("data/items/cooking.json"), "no cooked_life_mult carries the raw item's age over")
+    cook = data("data/items/cooking.json")
+    check("R-FOOD-COOKED-FRESH", "cooked_life_mult" not in cook, "no cooked_life_mult carries the raw item's age over")
+    heat = {"campfire", "campfire_pot", "clay_hearth", "griddle", "cooking_pot", "oven", "grill", "smoker"}
+    check("R-FOOD-COOKED-FRESH", heat <= set(cook["fresh_stations"]), f"every heat station makes fresh food ({sorted(heat - set(cook['fresh_stations']))} missing)")
+    check("R-FOOD-COOKED-FRESH", '_cooking.get("fresh_stations"' in src[src.index("func _made_age("):][:400], "crafted food at a fresh station starts at age 0 (server_items._made_age)")
 
 
 def ruling_lines():

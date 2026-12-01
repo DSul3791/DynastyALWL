@@ -30035,9 +30035,14 @@ func _stalest_input(entry: Array) -> float:
 # The age a made food starts at (master s3.14, crafted age): the age fraction of its stalest perishable input, so preparing old produce does not
 # make it fresh; 0 for an item that does not spoil. shortcut: one entry of several crafts gives every output the stalest input of all of them
 # (never fresher than it should be); per-craft inputs would need the rows split by craft, revisit if long mixed-age queues matter.
+# Cooked food (a recipe at a cooking.json fresh_stations heat station) starts fresh instead (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026).
 func _made_age(made: int, entry: Array) -> int:
 	var life: int = table.shelf_units(made)
-	return 0 if life <= 0 else int(round((1.0 - _stalest_input(entry)) * float(life)))
+
+	if life <= 0 or (_cooking.get("fresh_stations", []) as Array).has(str(recipes.recipe(int(entry[0])).get("station", ""))):
+		return 0
+
+	return int(round((1.0 - _stalest_input(entry)) * float(life)))
 
 
 # Where a sealed batch may go (master s3.14 bulk): the pack, then the player's own storage within the crafting reach, nearest first, each up to its

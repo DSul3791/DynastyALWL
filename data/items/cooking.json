@@ -314,5 +314,7 @@
 	},
 	"fire_slots": 30,
 	"feed_below_s": 20.0,
-	"box_cook_s": 8.0
+	"box_cook_s": 8.0,
+	"fresh_stations_note": "R-FOOD-COOKED-FRESH: food crafted at these heat stations starts 100 % fresh, whatever its inputs' freshness (server_items._made_age); other crafted food (the food preparation table, the drying rack, the preserving jar) keeps the age of its stalest input.",
+	"fresh_stations": ["campfire", "campfire_pot", "clay_hearth", "griddle", "cooking_pot", "oven", "grill", "smoker"]
 }
