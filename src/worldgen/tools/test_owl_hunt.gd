@@ -133,7 +133,7 @@ func _init() -> void:
 	var carcass: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/carcass.json"))["species"]
 	check(carcass.has("tawny_owl") and (carcass["tawny_owl"] as Dictionary).has("blows"), "the owl has a carcass row with its own blows")
 	var slots: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sound/batch1_slots.json"))
-	check(slots.has("tawny_owl_step"), "the owl has a step slot")
+	check((slots["slots"] as Dictionary).has("tawny_owl_step"), "the owl has a step slot")
 	var kind: Dictionary = CreatureSounds.KINDS["tawny_owl"]
 	check((kind["zones"] as Dictionary).is_empty(), "the owl makes no natural calls of its own (ambient_life's owl_hoot is the far hooting)")
 	var voices = CreatureSounds.new()
