@@ -21040,13 +21040,15 @@ func _update_soak(peer: int, game_s: float) -> void:
 		v["soak"] = soak   # saved with the vitals (vitals.json)
 
 
-# How soaked the clothes are, for the status strip (Dave 23 Nov 2026: the player is told why the cold bites): the soak in steps of 10 percent
-# and whether the wind cuts through it (_wet_wind), sent only when one of them changes, from the slow vitals tick.
+# How soaked the clothes are, for the status strip (Dave 23 Nov 2026: the player is told why the cold bites): the soak in whole percent
+# and whether the wind cuts through it (_wet_wind), sent only when one of them changes, from the full vitals look (twice a second at most).
+# Whole percent, not steps of 10 (Dave 30 Nov 2026, BugsList: drying by a fire the number sat at 30% for minutes and then vanished; he wants to
+# watch it drop): by a fire that is one small send every few seconds while drying, nothing once dry.
 func _sync_soak(peer: int, force: bool) -> void:
 	if not send_soak.is_valid():
 		return
 
-	var percent: int = int(round(clampf(float(_soak.get(peer, vitals_of(peer).get("soak", 0.0))), 0.0, 1.0) * 10.0)) * 10
+	var percent: int = int(ceil(clampf(float(_soak.get(peer, vitals_of(peer).get("soak", 0.0))), 0.0, 1.0) * 100.0 - 0.001))   # any wet left shows 1%, dry shows 0
 	var windy: bool = percent > 0 and bool(_wet_wind.get(peer, false))
 	var code: int = percent + (1000 if windy else 0)
 
