@@ -803,9 +803,11 @@ func _leave_at_camp(item: String) -> void:
 	if _count(item) < PILE_MIN:   # fewer is a loose item, gone in 20 minutes (server_items WORLD_ITEM_LIFETIME_S): a player keeps a few
 		return
 
+	await _lighten("", true)   # light enough to walk home: run 7 (1 Dec) carried 45 stones with its copper, fainted on the way and never got home
 	await _walk_home(240.0)
 
 	if _flat(_home) > 8.0:   # did not get home (the play's end): a pile far from camp is never found again
+		_line("LEFT AT CAMP nothing: %s x%d still carried, %.0f m from the start spot" % [item, _count(item), _flat(_home)])
 		return
 
 	var inv = c.items.inventory
@@ -1185,7 +1187,7 @@ func _gather(item: String, n: int) -> String:
 
 	if item == "clay":   # clay is dug, not picked up (run 1, 28 Nov: the smelter's 17 clay sat at 0 with 0 presses)
 		var dug: String = await _dig_clay(n - _count(item))
-		return "" if _count(item) >= n else "for clay: " + dug
+		return "" if _count(item) >= n else "for clay: %s" % (dug if dug != "" else "dug %d of %d" % [_count(item), n])
 
 	var start: int = _count(item)
 	var until: int = mini(Time.get_ticks_msec() + int(GATHER_S * 1000.0), _end_ms)   # never past the play's own end, so its end lines print
@@ -1212,6 +1214,9 @@ func _gather(item: String, n: int) -> String:
 
 				if why_rock != "":
 					_line("ROCK %d: %s" % [rock, why_rock])
+
+				if item.ends_with("_ore") and c.items.carried_kg() > 0.75 * c.items.carry_limit_kg():
+					await _lighten(item, true)   # the rock's stones out of the pack, the ore kept (run 7, 1 Dec: 45 stones, faints from strain)
 
 				continue
 
@@ -1245,7 +1250,7 @@ func _gather(item: String, n: int) -> String:
 			await r._wait(0.2)
 
 		if str(r._notices.slice(maxi(heavy_from, r._notices.size() - 3))).contains("Too heavy"):   # a player stops and drops the straw and thatch a pick brought with it
-			await _lighten(item)
+			await _lighten(item, item.ends_with("_ore"))   # breaking an ore rock fills the pack with its stones (run 7, 1 Dec: 45 stones and 9 copper, then faints from strain): those go
 			heavy_from = r._notices.size()   # one notice, one lightening
 
 	var got: int = _count(item) - start

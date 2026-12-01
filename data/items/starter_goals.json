@@ -438,7 +438,7 @@
 		{
 			"id": "bandit_night",
 			"title": "Take a bandit from his camp at night",
-			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
+			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits?, then And at night? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
 			"after": [
 				"bandit_bounty"
 			],
@@ -525,6 +525,19 @@
 			],
 			"check": {
 				"event": "ghost_dug",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "stars_south",
+			"title": "Find south by the Southern Cross",
+			"hint": "On a clear night, step out into the open, away from roofs and rock, and look up toward the south: by the hour it stands anywhere from a third of the way up the sky to nearly overhead. Find the small bright cross of four stars with two bright pointer stars beside it: the Southern Cross. Hold your view on it for a moment. Its long arm points to the sky's south pole; straight below that is south, and north is behind you. Clouds hide it.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "stars_south",
 				"count": 1
 			},
 			"stage": "start"
