@@ -15,3 +15,5 @@ assets/animals/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/animals/**/*.png filter=lfs diff=lfs merge=lfs -text
 # Dave's player character models from 28 Nov 2026 on (R-REPO-PUBLIC: models through Git LFS); the older Humanoid glbs stay plain files.
 assets/character/Humanoid/Mesh_PlayerCharacter_*.glb filter=lfs diff=lfs merge=lfs -text
+# Props Dave models himself (Hob's wagon, 1 Dec 2026): through Git LFS (R-REPO-PUBLIC).
+assets/props/**/*.glb filter=lfs diff=lfs merge=lfs -text
