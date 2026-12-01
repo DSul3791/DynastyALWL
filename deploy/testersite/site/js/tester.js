@@ -17,12 +17,20 @@
   }
 
   // Login name, top right. Caddy's templates may already have filled it in; otherwise ask the service.
+  // Login name and the player's own contest balance (Dave 1 Dec 2026: "Balance: $x.xx" by the name; admins have none).
   function showWho() {
     var who = $(".who");
     var filled = who && who.textContent.trim();
-    if (filled && filled.indexOf("{") < 0) { me = filled; return Promise.resolve(); }
-    if (who) who.textContent = "";
-    return getJSON("/api/me").then(function (j) { me = j.user || ""; if (who) who.textContent = me; }).catch(function () {});
+    if (filled && filled.indexOf("{") < 0) me = filled;
+    return getJSON("/api/me").then(function (j) {
+      me = j.user || me;
+      if (!who) return;
+      who.textContent = me;
+      if (me && !isAdmin(me)) {
+        var b = j.balance || { amount: "0.00", currency: "" };
+        who.appendChild(el("span", "bal", "Balance: $" + b.amount + (b.currency ? " " + b.currency : "")));
+      }
+    }).catch(function () { if (who && !filled) who.textContent = ""; });
   }
 
   // Latest build: the download box and the forms' Build boxes.

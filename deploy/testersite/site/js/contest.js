@@ -22,7 +22,7 @@
         "The contest table on this page starts fresh each week and shows each player's share of the week so far. The all-time table below it keeps every bug and idea you have ever sent."
       ]],
       ["Your balance", [
-        "Winnings stay on your Dynasty balance and build up week after week. Ask Dave for your balance any time.",
+        "Winnings stay on your Dynasty balance and build up week after week. Your balance shows by your name at the top of the page.",
         "Ask for a payout any time: cash by PayPal, or Steam or another online purchase that can be paid with PayPal."
       ]],
       ["How long", [
