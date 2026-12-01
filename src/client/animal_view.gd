@@ -149,7 +149,7 @@ const YOUNG_NUM := 100       # a young animal's species number + 100 (server_ani
 const YOUNG_SCALE := 0.5     # how big the young are drawn
 
 
-const FEATHERED := [6, 9, 11, 13]     # flock birds, songbirds, grouse, gulls: they take the feather coat while they build
+const FEATHERED := [6, 9, 11, 13, 53]     # flock birds, songbirds, grouse, gulls, the owl's stand-in: they take the feather coat while they build
 
 
 # A bird takes off when its row goes from the ground into flight (FLY); a glide climbing again (GLIDE to FLY) or a row sent again in
@@ -365,7 +365,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			alligator.scale = Vector3.ONE * 1.4
 			return alligator
 		53:
-			var owl: Node3D = _make_grouse()      # stand-in until the model file is there (Dave's tawny owl, assets/animals/tawny_owl)
+			var owl: Node3D = _make_grouse()      # stand-in only where the model file is missing (a clone without LFS); Dave's tawny owl is assets/animals/tawny_owl
 			owl.scale = Vector3.ONE * 1.0
 			return owl
 
