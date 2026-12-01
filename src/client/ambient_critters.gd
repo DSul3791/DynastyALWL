@@ -1,25 +1,28 @@
 extends Node3D
 
 # Visible ambient life (client only, no server state, no collision; flora session 2026-10-31): butterflies and bees over flowering meadows by day,
-# dragonflies at water, birds in the tree canopy, fireflies at warm dusk and night. Placeholder look: small camera-facing quads, one MultiMesh
-# per kind (5 draws in all); Kathleen can swap the meshes later. Density comes from the zone weights AmbientLife already measures (forest, meadow,
+# dragonflies at water, birds in the tree canopy, fireflies at warm dusk and night, moths at night and bats hunting from dusk (Dave 30 Nov 2026:
+# make the night worth staying up for). Placeholder look: small camera-facing quads, one MultiMesh
+# per kind (7 draws in all); Kathleen can swap the meshes later. Density comes from the zone weights AmbientLife already measures (forest, meadow,
 # water, highland), the season, the hour and the weather: density() is a pure function (tested headless). Each critter has a fixed anchor and
 # phase around the player and moves on a small loop; anchors that fall out of reach wrap round, so nothing is placed or freed per frame.
 #
 #   update(delta, player_pos, weights, season, hour, rain)   called every frame by the client; costs a few microseconds per critter.
 
-const KINDS := ["butterfly", "bee", "dragonfly", "bird", "firefly"]
-const MAX_COUNT := {"butterfly": 14, "bee": 10, "dragonfly": 6, "bird": 6, "firefly": 16}
+const KINDS := ["butterfly", "bee", "dragonfly", "bird", "firefly", "moth", "bat"]
+const MAX_COUNT := {"butterfly": 14, "bee": 10, "dragonfly": 6, "bird": 6, "firefly": 16, "moth": 12, "bat": 5}
 const REACH_M := 26.0                   # critters live inside this radius of the player
 const MIN_M := 2.5
-const SIZE_M := {"butterfly": 0.14, "bee": 0.05, "dragonfly": 0.16, "bird": 0.22, "firefly": 0.05}
-const SPEED := {"butterfly": 1.1, "bee": 2.2, "dragonfly": 2.6, "bird": 0.5, "firefly": 0.5}
+const SIZE_M := {"butterfly": 0.14, "bee": 0.05, "dragonfly": 0.16, "bird": 0.22, "firefly": 0.05, "moth": 0.06, "bat": 0.25}   # a pipistrelle spans 20-25 cm
+const SPEED := {"butterfly": 1.1, "bee": 2.2, "dragonfly": 2.6, "bird": 0.5, "firefly": 0.5, "moth": 1.6, "bat": 1.4}
 const COLOR := {
 	"butterfly": [Color(0.95, 0.82, 0.2), Color(0.95, 0.95, 0.9), Color(0.9, 0.45, 0.15), Color(0.45, 0.6, 0.95)],
 	"bee": [Color(0.9, 0.7, 0.1)],
 	"dragonfly": [Color(0.2, 0.6, 0.85), Color(0.15, 0.7, 0.55)],
 	"bird": [Color(0.25, 0.2, 0.17), Color(0.4, 0.3, 0.2)],
 	"firefly": [Color(0.8, 1.0, 0.35)],
+	"moth": [Color(0.82, 0.78, 0.68), Color(0.7, 0.64, 0.52)],
+	"bat": [Color(0.08, 0.07, 0.07)],
 }
 const SEASON_SHARE := {
 	"butterfly": {"spring": 0.6, "summer": 1.0, "autumn": 0.15, "winter": 0.0},
@@ -27,6 +30,8 @@ const SEASON_SHARE := {
 	"dragonfly": {"spring": 0.2, "summer": 1.0, "autumn": 0.4, "winter": 0.0},
 	"bird": {"spring": 1.0, "summer": 1.0, "autumn": 0.8, "winter": 0.4},
 	"firefly": {"spring": 0.0, "summer": 1.0, "autumn": 0.0, "winter": 0.0},
+	"moth": {"spring": 0.5, "summer": 1.0, "autumn": 0.5, "winter": 0.0},
+	"bat": {"spring": 0.6, "summer": 1.0, "autumn": 0.7, "winter": 0.0},   # bats hibernate in winter
 }
 
 var counts: Dictionary = {}             # kind -> critters shown now
@@ -48,6 +53,7 @@ static func density(weights: Dictionary, season: String, hour: float, rain: floa
 	elif hour >= 18.5:
 		night = clampf(hour - 18.5, 0.0, 1.0)
 
+	var dusk: float = clampf(hour - 18.0, 0.0, 1.0) if hour < 19.5 else 0.0
 	var wet: float = clampf(1.0 - rain * 3.0, 0.0, 1.0)
 	var meadow: float = float(weights.get("meadow", 0.0))
 	var forest: float = float(weights.get("forest", 0.0))
@@ -58,6 +64,9 @@ static func density(weights: Dictionary, season: String, hour: float, rain: floa
 		"dragonfly": day * wet * water,
 		"bird": clampf(day * 0.8 + 0.1, 0.0, 1.0) * wet * forest,
 		"firefly": night * wet * clampf(meadow * 0.8 + water * 0.8 + forest * 0.2, 0.0, 1.0),
+		"moth": night * wet * clampf(meadow * 0.7 + forest * 0.6 + water * 0.3, 0.0, 1.0),
+		# Bats leave the roost about half an hour after sunset and hunt all night, most over water and along wood edges.
+		"bat": maxf(night, dusk) * wet * clampf(water + meadow * 0.5 + forest * 0.5, 0.0, 1.0),
 	}
 	var result: Dictionary = {}
 
@@ -74,10 +83,11 @@ func _ready() -> void:
 
 	for kind in KINDS:
 		var quad: QuadMesh = QuadMesh.new()
-		quad.size = Vector2(float(SIZE_M[kind]), float(SIZE_M[kind]))
+		quad.size = Vector2(float(SIZE_M[kind]), float(SIZE_M[kind]) * (0.3 if kind == "bat" else 1.0))   # a bat is a wide dark wing span against the sky
 		var material: StandardMaterial3D = StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		material.billboard_keep_scale = true   # the moths' and bats' wingbeats scale the quad's width
 		material.vertex_color_use_as_albedo = true
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
@@ -111,6 +121,8 @@ func _ready() -> void:
 				height = rng.randf_range(4.0, 11.0)
 			elif kind == "firefly":
 				height = rng.randf_range(0.5, 2.2)
+			elif kind == "bat":
+				height = rng.randf_range(3.0, 8.0)
 
 			var colour_index: int = rng.randi() % (COLOR[kind] as Array).size()
 			list.append([Vector2(cos(angle), sin(angle)) * dist, rng.randf() * TAU, height, colour_index])
@@ -158,6 +170,16 @@ func update(delta: float, player_pos: Vector3, weights: Dictionary, season: Stri
 
 			if kind == "bird":
 				wobble = Vector3(sin(phase) * 2.0, sin(phase * 3.0) * 0.2, cos(phase * 0.8) * 2.0)
+			elif kind == "bat":
+				# Wide fast loops with sudden jinks after insects.
+				wobble = Vector3(sin(phase) * 7.0 + sin(phase * 4.3) * 0.8, sin(phase * 2.7) * 1.2, cos(phase * 1.1) * 7.0 + cos(phase * 3.9) * 0.8)
+			elif kind == "moth":
+				wobble += Vector3(sin(phase * 7.1), sin(phase * 5.3), cos(phase * 6.7)) * 0.25   # a moth's jittery flutter
 
 			var at: Vector3 = Vector3(player_pos.x + rel.x, player_pos.y - 1.7 + float(a[2]), player_pos.z + rel.y) + wobble
-			multi.set_instance_transform(n, Transform3D(Basis(), at))   # the node sits at the world origin (the client adds it to the root)
+			var flap: Basis = Basis()
+
+			if kind == "bat" or kind == "moth":
+				flap = Basis.from_scale(Vector3(0.35 + 0.65 * absf(sin(_time * (11.0 if kind == "bat" else 15.0) + float(a[1]))), 1.0, 1.0))   # wingbeats (the quad is a billboard, so only its width beats)
+
+			multi.set_instance_transform(n, Transform3D(flap, at))   # the node sits at the world origin (the client adds it to the root)

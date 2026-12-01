@@ -197,6 +197,8 @@
 		"pear_winter": 0.2,
 		"sour_cherries": 0.1,
 		"plums": 0.1,
+		"night_plums": 0.06,
+		"sour_night_plums": 0.06,
 		"damsons": 0.1,
 		"quince": 0.3,
 		"medlar": 0.1,

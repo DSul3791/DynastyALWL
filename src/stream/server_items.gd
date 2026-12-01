@@ -184,6 +184,7 @@ var dig_support: Callable       # (base, radius, depth) -> share 0..1 of the gro
 var ground_material: Callable   # (x, z) -> the surface material's name there ("loam", "clay", "sand", ... or "rock"); set by the server scene, feeds dig yields
 var rock_at: Callable          # (x, z) -> true when bare rock shows at the surface there (no soil cover); set by the server scene
 var game_seconds: Callable      # () -> game clock seconds
+var sunrise_at: Callable        # (z) -> today's sunrise hour at that ground row (animals.sunrise_now): night plums and night flowers go by the real sun
 var season_now: Callable        # () -> "spring" | "summer" | "autumn" | "winter"
 var season_at: Callable         # (position) -> the season there (Weather.season_at: half a year off across the equator); unset: season_now
 var skill_level: Callable         # (peer, skill id) -> level factor around 1.0; unset until the skill system exists, then every factor is 1.0
@@ -564,6 +565,7 @@ var _goals_detail: String = ""        # the last _goals_tick's split (the slow-t
 var _slowest_hint: String = ""
 var _slowest_hint_usec: int = 0
 var _sync_detail: String = ""         # the last _sync_world_items' split (the slow-tick line)
+var sync_parts: Dictionary = {}       # while part_profile is on: the full syncs' split added up (soak_server.gd)
 var _throttle_path: String = "?"    # the container's cpu.stat when a CPU quota holds it (Linux), "" otherwise; "?" until first looked at
 var _bog_build_usec: int = 0       # time building bog fields (BogIron.field, main thread, once a square a run) since the sync began (the slow-tick line)
 var _bog_built: int = 0             # bog field squares built in that time
@@ -2905,8 +2907,14 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	if now_s - float(_picked.get(flora_key, -1.0e12)) < REGROW_GAME_S:
 		return false
 
+	var night_only: Dictionary = _flora_by_name.get(species_name, {})
+
+	if str(night_only.get("shape", "")) == "flower" and str(night_only.get("time_of_day", "")) == "night" and not sun_down_at(plant_position):
+		_say(peer, "The %s is shut by day. Its flowers open after sunset: come back with a torch." % str(night_only.get("display", species_name)))
+		return false   # Dave 30 Nov 2026: night flowers open only after dark (drawn shut by day: flora_view PETAL_SHADER shut)
+
 	if (_drops.get("fruit_tree", {}) as Dictionary).has(species_name):
-		return _gather_fruit_tree(peer, species_name, flora_key, plant_height, flora_id)
+		return _gather_fruit_tree(peer, species_name, flora_key, plant_height, flora_id, plant_position)
 
 	var berry: Dictionary = GatherRules.harvest_row(_drops, species_name)      # berries and every other harvest plant: one path
 
@@ -3049,7 +3057,7 @@ func fruit_left(species_name: String, flora_key: String, flora_id: int, plant_he
 
 # One press on a fruit tree: up to per_pick pieces, as many as the weight limit lets the player carry, from the tree's real store (shared by all players, saved).
 # Partial picks leave the rest on the tree; the last piece strips the tree (the existing bare-plant mark: no prompt, drawn bare) until the next season.
-func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plant_height: float, flora_id: int) -> bool:
+func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plant_height: float, flora_id: int, plant_position: Vector3 = Vector3.ZERO) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
 
@@ -3065,7 +3073,14 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 		return false
 
 	var item_row: Dictionary = GatherRules.harvest_row(_drops, species_name)
-	var number: int = table.number_of(str(item_row.get("item", "")))
+	var item_name: String = str(item_row.get("item", ""))
+	var day_item: String = str((_drops["fruit_tree"][species_name] as Dictionary).get("day_item", ""))
+	var sour: bool = day_item != "" and not sun_down_at(plant_position)
+
+	if sour:
+		item_name = day_item   # the Night plum (Dave 30 Nov 2026): sweet only picked after sunset, sour by day
+
+	var number: int = table.number_of(item_name)
 	var inv = inventory_of(peer)
 
 	if number == 0 or inv == null:
@@ -3084,7 +3099,10 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	if given <= 0:
 		return false
 
-	_goal_event(peer, "foraged_new", str(item_row["item"]), true)   # ADD-24: fruit picked from a tree by hand
+	_goal_event(peer, "foraged_new", item_name, true)   # ADD-24: fruit picked from a tree by hand
+
+	if sour:
+		_say(peer, "Picked in daylight, these are sour. Night plums are sweet only when picked after sunset.")
 
 	if not _fruit.has(parts[0]):
 		_fruit[parts[0]] = {}
@@ -8681,6 +8699,8 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var sent: int = 0
 	var looked: int = 0     # records looked at one by one, for all players
 	var skipped: int = 0    # cells skipped whole, for all players
+	var cells_walked: int = 0   # cells looked at record by record, for all players (soak: sync_parts)
+	var info_usec: int = 0      # _cell_info time, while part_profile is on
 	var grid: Dictionary = {}
 	var fine: Dictionary = {}
 	var lit: Array = []
@@ -8783,8 +8803,10 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					info = infos.get(fc, [])
 
 					if info.is_empty():
+						var t_info: int = Time.get_ticks_usec() if part_profile else 0
 						info = _cell_info(ids, rec_memo)
 						infos[fc] = info
+						info_usec += Time.get_ticks_usec() - t_info if part_profile else 0
 
 					var dy: float = maxf(absf(float(info[2]) - here.y), absf(float(info[3]) - here.y))
 					inside = bool(info[1]) and far_x * far_x + far_z * far_z + dy * dy <= reach2
@@ -8800,6 +8822,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					cells_seen.erase(fc)
 
 				var got: Dictionary = held.get(fc, {})
+				cells_walked += 1
 
 				if got.is_empty():
 					held[fc] = got
@@ -8914,6 +8937,11 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_sync_detail = "(%d records, %d still: grid %.0f, scan %.0f (%d looked at, %d cells skipped), bog %.1f (built %d fields in %.1f), send %.0f for %d items; %d still moved unseen)" % [_items.size(), _still_at.size(),
 		float(t_scan - t_grid) / 1000.0, total_ms - float(t_scan - t_grid) / 1000.0 - float(send_usec) / 1000.0 - float(bog_usec) / 1000.0, looked, skipped,
 		float(bog_usec) / 1000.0, _bog_built, float(_bog_build_usec) / 1000.0, float(send_usec) / 1000.0, sent, _still_moved]
+
+	if part_profile:   # the soak's split of the full sync (30 Nov 2026: 34 ms a second at 64 players)
+		for pair in [["syncs", 1.0], ["grid ms", float(t_scan - t_grid) / 1000.0], ["scan ms", total_ms - float(t_scan - t_grid + send_usec + bog_usec) / 1000.0], ["cell sums ms", float(info_usec) / 1000.0],
+				["bog ms", float(bog_usec) / 1000.0], ["send ms", float(send_usec) / 1000.0], ["records looked at", float(looked)], ["cells skipped whole", float(skipped)], ["cells walked", float(cells_walked)], ["rows sent", float(sent)]]:
+			sync_parts[pair[0]] = float(sync_parts.get(pair[0], 0.0)) + float(pair[1])
 
 
 # Files the records made since the last full sync (all of them after a load or a reset): the still ones in their cells for good, the
@@ -26600,6 +26628,22 @@ func _worn_warmth(peer: int) -> float:
 
 func _game_hour() -> float:
 	return fmod(float(game_seconds.call()) if game_seconds.is_valid() else 0.0, 86400.0) / 3600.0
+
+
+# True while the sun is down at that spot (after its sunset, before its sunrise; sunset is as far after noon as sunrise is before it). Without a sun
+# (tests, a bare server) sunrise is 06:00. A polar day (sunrise near 0) is never dark, a polar night (near 12) always.
+func sun_down_at(at: Vector3) -> bool:
+	return is_sun_down(_game_hour(), float(sunrise_at.call(at.z)) if sunrise_at.is_valid() else 6.0)
+
+
+static func is_sun_down(hour: float, sunrise: float) -> bool:
+	if sunrise <= 0.05:
+		return false
+
+	if sunrise >= 11.95:
+		return true
+
+	return hour < sunrise or hour >= 24.0 - sunrise
 
 
 func note_talked(peer: int, npc_id: String) -> void:

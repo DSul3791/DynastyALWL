@@ -155,6 +155,9 @@ class Reach:
         for key, row in self.drops.get("berry_yield", {}).items():
             for r in row.get("by_season", {}).values() or [row]:
                 self.give(r.get("item"), "picked from %s" % key)
+        for key, row in self.drops.get("fruit_tree", {}).items():
+            if row.get("day_item"):   # the Night plum: picked by day its fruit is this item (server_items._gather_fruit_tree)
+                self.give(row["day_item"], "picked from %s by day" % key)
         for row in self.drops.get("stump", {}).get("chip", []) + self.drops.get("stump", {}).get("final", []):
             self.give(row[0], "chopped from a stump")
         for row in self.drops.get("shrub_work", {}).get("axe_gives", []):
