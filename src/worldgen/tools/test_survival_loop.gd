@@ -291,6 +291,10 @@ func _init() -> void:
 	v()["energy"] = 40.0
 	v()["health"] = 50.0
 	items.action(1, Net.ACT_STANCE, 3, 0, 0, Vector3.ZERO)
+	items._soak[1] = 0.03
+	items.action(1, Net.ACT_SLEEP, 1, 0, 0, Vector3.ZERO)
+	check(not items.sleeping_of(1) and int(items._stance.get(1, 0)) == 3, "still a little wet: lying down is fine but sleep is refused (R-SLEEP-WET, Dave 30 Nov 2026)")
+	items._soak[1] = 0.0
 	items.action(1, Net.ACT_SLEEP, 1, 0, 0, Vector3.ZERO)
 	check(items.sleeping_of(1), "lying down under cover, the player sleeps")
 	run(300.0, 10.0)
