@@ -198,7 +198,7 @@ func _skull_on_neck(body: Node3D) -> float:
 		var per: int = floori(float(bones.size()) / float(verts.size()))
 
 		for v in range(verts.size()):
-			if verts[v].y < joint.y + (top.y - joint.y) / 3.0 or Vector2(verts[v].x - joint.x, verts[v].z - joint.z).length() > 0.15:
+			if verts[v].y < joint.y + (top.y - joint.y) / 3.0 or Vector2(verts[v].x - joint.x, verts[v].z - joint.z).length() > (top.y - joint.y):
 				continue
 
 			var other: float = 0.0
