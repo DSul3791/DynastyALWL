@@ -158,7 +158,7 @@ func _server_side() -> void:
 	items._soak[1] = 0.620
 	items._sync_soak(1, false)
 	var count: int = sent.size()
-	items._soak[1] = 0.623
+	items._soak[1] = 0.617
 	items._sync_soak(1, false)
 	check(sent.size() == count and int(sent[-1][1]) == 62, "a change inside the same whole percent sends nothing (%s)" % str(sent.slice(-2)))
 	items._soak[1] = 0.61
