@@ -185,3 +185,4 @@ dialog.contest form { text-align: right; margin-top: 18px; }
 }
 .hero.short img { aspect-ratio: 1672 / 420; object-position: 30% 8%; }
 .scores.alltime th { padding: 8px 10px; }
+.who .bal { display: block; font-size: 0.85rem; color: var(--red); text-align: right; }

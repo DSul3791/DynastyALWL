@@ -38,6 +38,9 @@ func _check_bodies(view: Node3D) -> void:
 		var g: Dictionary = rig.genome
 		check(g == NpcViewScript.genome_of(id), "NPC %s has the genome drawn from its id" % id)
 		check(rig.proportions != null, "NPC %s has its bone lengths set" % id)
+		var look: Dictionary = NpcViewScript.look_of(str(id))
+		check(rig.model == str(look.get("body", "body_1")) or not DynastyBodyScript.available(str(look.get("body", "body_1"))), "NPC %s wears its own body model from npcs.json (%s)" % [id, rig.model])
+		check((rig.hair != null) == (str(look.get("hair", "")) != ""), "NPC %s wears the hair npcs.json gives it (%s)" % [id, str(look.get("hair", ""))])
 		var key: String = JSON.stringify([g.get("height"), g.get("build"), g.get("jaw"), g.get("nose"), g.get("skin")])
 		check(not seen.has(key), "NPC %s does not share its sliders with NPC %s" % [id, seen.get(key, "")])
 		seen[key] = id
@@ -62,8 +65,7 @@ func _check_chair_sit() -> void:
 	var node: Node3D = Node3D.new()
 	node.position = Vector3(53267.0, 29.9, 68073.0)
 	get_root().add_child(node)
-	var rig: Node3D = DynastyBodyScript.new()
-	rig.set_proportions(NpcViewScript.genome_of("edda"))
+	var rig: Node3D = NpcViewScript.make_rig("edda")   # her own body (Body B since 1 Dec 2026) on her own chair
 	node.add_child(rig)
 	check(NpcViewScript._sit_clip(rig) == "sit_chair", "a seated NPC plays the chair clip, not the ground sit")
 	var s: Skeleton3D = rig.skeleton
