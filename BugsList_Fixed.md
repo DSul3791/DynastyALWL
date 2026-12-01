@@ -2,6 +2,14 @@
 
 All Fixed Bugs Go here.
 
+## 199. A wide, slow river sounds like roaring rapids
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "im traversing a river that is low flow very wide and it is slow moving with little to no waves but it sounds like a grand rapids. roaring water sounds. its too much". **Status: Fixed by PR #PRNUM (dev gate: independent review and Lane B before merge).** Not yet played.
+
+Cause: `src/client/water_sounds.gd` counted any 0.5 m surface step between neighbouring 8 m squares as rapids and played it at the full fast-water level (plus up to 5 dB for the step), whatever the drawn current; a wide river's flat reaches are joined by such steps.
+
+**Fix:** a step is still heard, but at its drawn current's level (slow water about 18 dB down, as everywhere else), and the step boost scales with the current (`fast_share`); only fast water or an unknown current keeps the rapids level. Falls are unchanged.
+
 ## 198. A felled tree plays the old generated falling sound as well as Dave's recording
 
 **Found by:** Dave, play on dev, 1 Dec 2026: "when a tree falls you added my falling tree sound but you forgot to get rid of the midi version of the tree falling sound." **Status: Fixed by PR #2099 (dev gate: independent review and Lane B before merge).** Not yet played.
