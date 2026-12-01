@@ -887,7 +887,7 @@ func sweep_nothing() -> void:
 func _say_too_heavy(id: int) -> void:
 	_sweep_said = true
 	var number: int = int(_world[id]["number"]) if _world.has(id) else 0
-	_on_notice(CarryRules.logs_full_say(_carry_cfg) if _is_shoulder(number) and _logs_full() else "Too heavy to carry any more")
+	_on_notice(CarryRules.logs_full_say(_carry_cfg) if _is_shoulder(number) and _logs_full() else "Your pack is full")
 	refuse_cue("full_pack")
 
 
@@ -910,21 +910,13 @@ func sweep_reset() -> void:
 	_reticle_took_msec = -1
 
 
-# Whether the loose ground item `id` can be taken now, as the server will judge it: within the carry limit (data/items/weights.json, CarryRules) and,
-# for a large log, with fewer than two on the shoulder already. Not one the server refused this hold. Without a carry config (tests) everything can.
+# Whether the loose ground item `id` can be taken now, as the server will judge it: a large log only with fewer than two on the shoulder already.
+# Weight never stops a pick-up (R-ITEM-PICKUP-WEIGHT). Not one the server refused this hold.
 func liftable(id: int) -> bool:
 	if not _world.has(id) or int(_world[id]["state"]) != 0 or _sweep_refused.has(id):
 		return false
 
-	var number: int = int(_world[id]["number"])
-
-	if _is_shoulder(number) and _logs_full():
-		return false
-
-	if _carry_cfg.is_empty() or inventory == null:
-		return true
-
-	return CarryRules.fit_count(table.id_of(number), 1, carried_kg(), carry_body_kg(), _carry_cfg) > 0
+	return not (_is_shoulder(int(_world[id]["number"])) and _logs_full())
 
 
 func _is_shoulder(number: int) -> bool:
@@ -3145,7 +3137,7 @@ func _on_chest(id: int, bytes: PackedByteArray) -> void:
 		_refresh()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-		if chest_event.is_valid() and _world.has(id):
+		if chest_event.is_valid() and _world.has(id) and not _station_store(int(_world[id]["state"])):   # R-SOUND-NO-STATION-OPEN
 			chest_event.call("open", _world[id]["pos"])
 
 	_container_part.refresh()
@@ -3156,7 +3148,7 @@ func _close_chest() -> void:
 	_open_asked_msec = -100000   # contents still on their way (another player's change, sent before the close arrived) must not open the window again:
 	                             # the server has it closed, so that window would never be brought up to date (hands-on screens fuzz, 23 Nov 2026)
 
-	if chest_event.is_valid() and _world.has(chest_id):
+	if chest_event.is_valid() and _world.has(chest_id) and not _station_store(int(_world[chest_id]["state"])):
 		chest_event.call("close", _world[chest_id]["pos"])
 
 	chest_mode = false
@@ -5631,6 +5623,13 @@ func _addons_near(bench_id: int, station: String, reach: float) -> int:
 			kinds[int(_world[id]["state"])] = true
 
 	return kinds.size()
+
+
+# A fire's or a work station's store (campfire, kiln, smelter, forge, saw mill ...), not a storage container: opening or shutting its window makes no
+# sound (Dave 30 Nov 2026, R-SOUND-NO-STATION-OPEN). Putting in and taking out still sound; chests, barrels and baskets keep their open sound.
+func _station_store(state: int) -> bool:
+	var def: Dictionary = _structure_by_state(state)
+	return state in StructureLook.CAMPFIRE_STATES or str(def.get("station", "")) != "" or str(def.get("use", "")) in ["smelt", "kiln"] or def.has("fuel")
 
 
 # A chest of any kind: the woven chest (state 6) or any structure with storage slots, such as the plank chest (BUG-021: only state 6 opened).
