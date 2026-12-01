@@ -73,6 +73,8 @@ func _initialize() -> void:
 
 		if which != "first":
 			check(open_ms < OPEN_MS, "the window opens within %.0f ms (%.1f ms)" % [OPEN_MS, open_ms])
+		else:
+			check(open_ms < FIRST_TIME_MS, "the first open is up within %.0f ms (%.1f ms; R-CORE-FIRST-TIME)" % [FIRST_TIME_MS, open_ms])
 
 		await _catch_up(view, which, which != "first")
 		view.toggle()
