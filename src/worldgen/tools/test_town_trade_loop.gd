@@ -12,7 +12,7 @@ extends SceneTree
 #   6. a line dropped mid-trade and mid-talk: no deal is left half done, the player comes back to the same purse and pack;
 #   7. a restart keeps the trader's shelf and purse and the player's pack and coin;
 #   8. training (Dave: 1 to 24 by use, a trainer for 25 to 49, training before 25 jumps to 25): Hob's lesson takes its stones once and lifts
-#      Trades to 25; it is not offered again until it can be given; it is not offered without the stones; Edda's sword lesson waits for Fighting 15;
+#      Trades to 25; it is not offered again until it can be given; it is not offered without the stones; Edda offers the sword lesson from the start (R-SKILLS-OPEN);
 #      two players train at once; a restart keeps the lesson and its cooldown. The skill rules themselves are the survival thread's (test_skills).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_trade_loop.gd
 
@@ -441,15 +441,9 @@ func training_part() -> void:
 	var rec2: Dictionary = items._skill_records(1).get("trades", {})
 	check(int(rec2.get("t", 0)) == int(rec.get("t", -1)) and is_equal_approx(float(rec2.get("tlast", 0.0)), float(rec.get("tlast", 1.0))) and absf(trades.call(1) - 25.0) < 0.01, "a restart keeps the lesson, its time and Trades at 25")
 
-	# Edda's sword lesson waits for Fighting 15 (swordplay is locked till then).
+	# No skill but magic is locked (Dave 1 Dec 2026, R-SKILLS-OPEN): Swordplay is open at 1, so Edda offers the sword as Hob offers Trades.
 	var sword: String = "Teach me the sword."
-	check(not offered(1, "edda", sword), "Edda does not offer the sword to a new player")
-	var recs: Dictionary = items._skill_records(1)
-	var fighting: Dictionary = recs.get("fighting", {})
-	fighting["p"] = SkillWeb.units_for(cfg, "fighting", 16.0)
-	fighting["peak"] = fighting["p"]
-	recs["fighting"] = fighting
-	check(SkillWeb.unlocked(cfg, "swordplay", recs), "Fighting 16 unlocks Swordplay")
-	check(offered(1, "edda", sword), "now she offers the lesson")
+	check(SkillWeb.unlocked(cfg, "swordplay", items._skill_records(1)), "Swordplay is open to a new player")
+	check(offered(1, "edda", sword), "Edda offers the lesson")
 	check(choose(1, "edda", sword) and absf(SkillWeb.effective(cfg, "swordplay", items._skill_records(1)) - 25.0) < 0.01, "and Swordplay jumps to 25 (%.2f)" % SkillWeb.effective(cfg, "swordplay", items._skill_records(1)))
 	check(not offered(1, "edda", sword), "she does not offer it again")

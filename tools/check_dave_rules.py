@@ -364,6 +364,13 @@ def campfire_charcoal():
     check("R-CRAFT-CAMPFIRE-CHARCOAL", int(kilns["yield"]["log"]) // 2 >= 12, f"one log on a campfire covers bronze's 12 charcoal ({int(kilns['yield']['log']) // 2})")
 
 
+def skills_open():
+    """R-SKILLS-OPEN: no skill is locked except magic skills (and the unbuilt placeholder moves, hidden until built)."""
+    skills = data("data/items/skills.json")["skills"]
+    shut = [k for k, v in skills.items() if v.get("needs") and not v.get("magic") and not v.get("placeholder")]
+    check("R-SKILLS-OPEN", not shut, f"every non-magic skill starts open at 1 ({shut or 'all open'})")
+
+
 def ruling_lines():
     out = {}
     for line in (ROOT / "docs/RULINGS.md").read_text(encoding="utf-8").splitlines():
@@ -397,7 +404,7 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-SURV-DRYING": wet_rules}
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
     for key, step in steps.items():
         try:
             step()

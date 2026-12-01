@@ -58,8 +58,19 @@ func _init() -> void:
 	bad["skills"]["athletics"]["needs"] = [{"skill": "jumping", "value": 15}]
 	bad["skills"]["jumping"]["needs"] = [{"skill": "athletics", "value": 15}]
 	check(Web.validate(bad).any(func(p: String) -> bool: return p.contains("locked skill")), "an action whose skill and every parent are locked is reported (%s)" % str(Web.validate(bad)))
-	check(Web.trainable(cfg, "hand_to_hand", {}) == "athletics" and Web.trainable(cfg, "woodcutting", {}) == "woodcutting", "a locked skill trains its nearest unlocked parent; an open one itself")
-	bad = cfg.duplicate(true)
+	# Dave 1 Dec 2026 (R-SKILLS-OPEN): no skill is locked except magic ones; every shipped skill a player sees starts open at 1.
+	for id in cfg["skills"]:
+		if not bool(cfg["skills"][id].get("placeholder", false)) and not bool(cfg["skills"][id].get("magic", false)):
+			check(Web.unlocked(cfg, id, none), "%s is open at 1 from the start" % id)
+	check(Web.trainable(cfg, "hand_to_hand", {}) == "hand_to_hand" and Web.effective(cfg, "spear", {}) == 1.0, "hand to hand trains itself from the start; spear reads 1")
+	# The lock itself stays for magic skills: a skill given needs (as a magic one will be) trains its nearest open parent.
+	var lk: Dictionary = cfg.duplicate(true)
+	lk["skills"]["fighting"]["needs"] = [{"skill": "athletics", "value": 15}]
+	lk["skills"]["swordplay"]["needs"] = [{"skill": "fighting", "value": 15}]
+	lk["skills"]["rapier"]["needs"] = [{"skill": "swordplay", "value": 15}]
+	lk["skills"]["hand_to_hand"]["needs"] = [{"skill": "fighting", "value": 15}]
+	check(Web.validate(lk).is_empty() and Web.trainable(lk, "hand_to_hand", {}) == "athletics" and Web.trainable(lk, "woodcutting", {}) == "woodcutting", "a locked skill trains its nearest unlocked parent; an open one itself")
+	bad = lk.duplicate(true)
 	bad["skills"]["athletics"]["parents"] = {"hand_to_hand": 1.0}
 	bad["skills"]["athletics"]["needs"] = [{"skill": "jumping", "value": 15}]
 	check(Web.trainable(bad, "hand_to_hand", {}) == "", "a locked loop ends instead of recursing for ever")
@@ -171,11 +182,12 @@ func _init() -> void:
 	Web.practice(cfg, "jumping", {}, fam, 1.0, now + 86400.0)
 	check(Web.raw_value(cfg, "jumping", fam["jumping"]) >= 25.0, "practising jumping lifts its own record to the floor first")
 
-	# Unlocks: rapier waits for swordplay 15 (which waits for fighting 15, which waits for athletics 15).
+	# Unlocks (the test copy lk above): rapier waits for swordplay 15 (which waits for fighting 15, which waits for athletics 15).
 	var chain: Dictionary = {}
-	check(not Web.unlocked(cfg, "rapier", chain) and Web.practice(cfg, "rapier", {}, chain, 1.0, day0) == 0.0, "a locked skill cannot be practised")
+	check(not Web.unlocked(lk, "rapier", chain) and Web.practice(lk, "rapier", {}, chain, 1.0, day0) == 0.0, "a locked skill cannot be practised")
+	check(Web.unlocked(cfg, "rapier", chain) and Web.practice(cfg, "rapier", {}, {}, 1.0, day0) > 0.0, "shipped rapier is open and gains from its first use")
 	chain = {"athletics": {"p": Web.units_for(cfg, "athletics", 16.0)}, "fighting": {"p": Web.units_for(cfg, "fighting", 16.0)}, "swordplay": {"p": Web.units_for(cfg, "swordplay", 16.0)}}
-	check(Web.unlocked(cfg, "rapier", chain) and not Web.unlocked(cfg, "rapier_master", chain), "rapier opens, the master tier does not")
+	check(Web.unlocked(lk, "rapier", chain) and not Web.unlocked(cfg, "rapier_master", chain), "rapier opens, the master tier does not")
 	chain["rapier"] = {"p": Web.units_for(cfg, "rapier", 16.0)}
 
 	for s in ["parry", "strike", "sweep"]:
