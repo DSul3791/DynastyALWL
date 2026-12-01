@@ -169,7 +169,7 @@ func rows_text(rows: Array) -> String:
 
 
 
-# Burning wood leaves charcoal in the fire (Dave 17 Nov 2026; cooking.json charcoal_left): the fire burns (its own tick, a minute a step) until its
+# Burning wood leaves charcoal in the fire (Dave 17 Nov 2026, 1 Dec 2026; cooking.json charcoal_left): the fire burns (its own tick, a minute a step) until its
 # store holds `wanted` Charcoal, which is taken from the store (the F window).
 func charcoal_from_fire(fire: int, wanted: int) -> void:
 	var c: int = items.table.number_of("charcoal")
