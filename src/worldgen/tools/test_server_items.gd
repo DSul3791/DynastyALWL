@@ -641,7 +641,7 @@ func _init() -> void:
 	f._last_cook.clear()
 	f.action(1, Net.ACT_COOK, open_id, 0, 0, Vector3.ZERO)
 	check(f.inventory_of(1).count_of(f.table.number_of("stewed_berries")) == 0 and f.inventory_of(1).count_of(f.table.number_of("roast_forage")) == 0 and f.inventory_of(1).count_of(berries) == 2, "a campfire does not cook berries")
-	# Cooking: half-stale raw meat (half its life left) roasts into meat with twice that left (cooked_life_mult 2, never more than the roast's own life), and a hot meal warms.
+	# Cooking: half-stale raw meat roasts into half-stale roast meat (the same share of the roast's own life; Dave 1 Dec 2026), and a hot meal warms.
 	var ck_inv: Variant = f.inventory_of(1)
 	var ck_meat: int = f.table.number_of("raw_meat")
 	f.action(1, Net.ACT_ADMIN_GIVE, ck_meat, 0, 1, Vector3.ZERO)
@@ -652,19 +652,19 @@ func _init() -> void:
 			ck_mslot = sl
 
 	ck_inv.wear[ck_mslot] = int(f.table.shelf_units(ck_meat) / 2)
-	var ck_left: float = float(f.table.shelf_units(ck_meat) - int(ck_inv.wear[ck_mslot]))
+	var ck_raw_wear: int = int(ck_inv.wear[ck_mslot])
 	f._last_cook.clear()
 	f.action(1, Net.ACT_COOK, open_id, 0, 0, Vector3.ZERO)
 	var ck_roast_n: int = f.table.number_of("roast_meat")
 	var ck_life: int = f.table.shelf_units(ck_roast_n)
-	var ck_want: int = maxi(ck_life - int(minf(ck_left * 2.0, float(ck_life))), 0)
+	var ck_want: int = int(round(float(ck_raw_wear) / float(f.table.shelf_units(ck_meat)) * float(ck_life)))
 	var ck_aged: bool = false
 
 	for sl in range(ck_inv.slot_count):
 		if ck_inv.numbers[sl] == ck_roast_n:
 			ck_aged = ck_aged or absi(int(ck_inv.wear[sl]) - ck_want) <= 1
 
-	check(ck_aged, "a roast carries twice the raw life left (wear %d wanted)" % ck_want)
+	check(ck_aged, "a roast is as fresh as the raw meat was (wear %d wanted)" % ck_want)
 	# The same in the fire's store (it used to give a fresh roast, so meat near rotting came out with the roast's whole life).
 	var ck_fire: Dictionary = f._items[open_id]["fire"]
 	var ck_box = f._chests[int(ck_fire["uid"])]
@@ -680,7 +680,7 @@ func _init() -> void:
 		if ck_box.numbers[sl] == ck_roast_n:
 			ck_box_aged = ck_box_aged or absi(int(ck_box.wear[sl]) - ck_want) <= 1
 
-	check(ck_box.count_of(ck_roast_n) == ck_roasts_before + 1 and ck_box_aged, "the fire's store roasts half-stale meat with twice its life left, not a fresh roast (wear %d wanted, store %s)" % [ck_want, str(ck_box.wear)])
+	check(ck_box.count_of(ck_roast_n) == ck_roasts_before + 1 and ck_box_aged, "the fire's store roasts half-stale meat into a half-stale roast, not a fresh one (wear %d wanted, store %s)" % [ck_want, str(ck_box.wear)])
 
 	for sl in range(ck_box.slot_count):
 		if ck_box.numbers[sl] == ck_roast_n:

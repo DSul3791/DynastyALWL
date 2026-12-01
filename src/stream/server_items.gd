@@ -14507,13 +14507,19 @@ func _cook(peer: int, inv, id: int) -> void:
 		_say(peer, "The campfire cooks meat and fish. Plants go in a pot or on the clay hearth.")
 
 
-# Cooking: the roast keeps for cooked_life_mult times what the raw item had left (Tyler: 1.5 to 2.5 times, about 3 at most), never more than the
-# roast's own shelf life. Returns the roast's age (wear). Roasting by hand and in the fire store both use it, so meat near rotting in the store
-# does not come out as a fresh roast.
+# Cooking: the roast is as fresh as the raw item was (the same share of its own shelf life), so a fresh catch roasts into a fresh roast that
+# keeps the roast's full life (spoilage.json; a Roast fish 6 game days, as its description says) and meat near rotting does not come out fresh.
+# Before 1 Dec 2026 it kept cooked_life_mult (2) times the raw item's hours left, so a fresh Trout (2 game days) roasted at 67 % fresh and a
+# day-old one under half (Dave: "it says it lasts 6 game days ... still the same day and its below half fresh"). Roasting by hand and in the
+# fire store both use it. Returns the roast's age (wear).
 func _cooked_age(raw: Dictionary, cooked: int) -> int:
-	var left_units: float = float(table.shelf_units(int(raw["number"])) - int(raw.get("wear", 0))) if table.shelf_units(int(raw["number"])) > 0 else 1.0e9
+	var raw_life: int = table.shelf_units(int(raw["number"]))
 	var life: int = table.shelf_units(cooked)
-	return maxi(life - int(minf(left_units * float(_cooking.get("cooked_life_mult", 2.0)), float(life))), 0)
+
+	if raw_life <= 0 or life <= 0:
+		return 0
+
+	return clampi(int(round(float(int(raw.get("wear", 0))) / float(raw_life) * float(life))), 0, life - 1)
 
 
 # Food that should have been cooked (cooking.json raw_sick, hours of sickness by item id or id suffix; Tyler: raw meat 24 h,
