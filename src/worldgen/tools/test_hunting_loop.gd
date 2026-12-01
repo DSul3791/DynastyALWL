@@ -257,7 +257,7 @@ func _init() -> void:
 		check(not uses.call(part).is_empty(), "%s has a use (%s)" % [part, str(uses.call(part).slice(0, 3))])
 
 	var cooking: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/cooking.json"))
-	check(str(JSON.stringify(cooking)).contains("\"raw_meat\":\"roast_meat\"") and float(cooking.get("cooked_life_mult", 2.0)) > 1.0, "raw meat roasts to a roast that keeps longer")
+	check(str(JSON.stringify(cooking)).contains("\"raw_meat\":\"roast_meat\"") and items.table.shelf_units(items.table.number_of("roast_meat")) > items.table.shelf_units(items.table.number_of("raw_meat")), "raw meat roasts to a roast that keeps longer")
 
 	# Last, so the carcass ids above (each one's rolled parts) stay as they were. The animal's own body lies there (Dave 26 Nov 2026: not the hand-built one): its look, row number and the way it faced go with the carcass row and its save.
 	var shot: Dictionary = ServerAnimals.dead_body_of({"id": 4321, "num": 102, "heading": 0.5})
