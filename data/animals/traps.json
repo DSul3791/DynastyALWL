@@ -64,13 +64,14 @@
 	"say_broke": "A snare broke on its catch.",
 	"kinds": {
 		"bird_trap_set": {
-			"note": "The Bird trap (Part C plan 3, 10 Nov 2026): the bird_trap kit is set like a snare (struct kind bird_trap_set), with these numbers laid over the snare's. Dave 1 Dec 2026: \"without bait there should be zero chance\"; E sets it with one bait from the pack (bait_items in order, then any other seed), E takes a caught bird and E sets it again; a catch eats all the bait. \"bird traps should probably have a 5% chance of catching something if they are fare enough away from another bird trap\": no roll when a bird walks past (base_chance 0); each game hour (hourly, away_per_hour, near or not, up to away_max_hours, so a night slept through is rolled at dawn) a set trap has 5%. \"the closer they are to other bird traps or constructs like my campfire the lower the chance\": \"at 30m they get the full 5% per hour. if they are closer than 30m the chance drops by 1% per 5 meters\" (shy_full_m, shy_step_m, shy_step_drop; 25-30 m 4% ... under 10 m none), and placing one says how near the nearest made thing is.",
+			"note": "The Bird trap (Part C plan 3, 10 Nov 2026): the bird_trap kit is set like a snare (struct kind bird_trap_set), with these numbers laid over the snare's. Dave 1 Dec 2026: \"without bait there should be zero chance\"; E sets it with one bait from the pack (bait_items in order, then any other seed), E takes a caught bird and E sets it again; a catch eats all the bait. \"bird traps should probably have a 5% chance of catching something if they are fare enough away from another bird trap\": no roll when a bird walks past (base_chance 0); each game hour (hourly, away_per_hour, near or not, up to away_max_hours, so a night slept through is rolled at dawn) a set trap has 5%. \"the closer they are to other bird traps or constructs like my campfire the lower the chance\": \"at 30m they get the full 5% per hour. if they are closer than 30m the chance drops by 1% per 5 meters\" (shy_full_m, shy_step_m, shy_step_drop; 25-30 m 4% ... under 10 m none), and placing one says how near the nearest made thing is. \"no hard block... its a soft block\": it may go anywhere (gap_m 0), it just catches nothing under 10 m.",
 			"item": "bird_trap",
 			"species_weight": {"pheasant": 1.0, "grouse": 1.0},
 			"needs_trail": false,
 			"lure_m": 4.0,
 			"trail_factor": [[0.0, 1.0]],
 			"base_chance": 0.0,
+			"gap_m": 0.0,
 			"hourly": true,
 			"away_per_hour": 0.05,
 			"bait_mult": 1.0,

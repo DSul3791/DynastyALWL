@@ -326,12 +326,12 @@ func bird_checks(items) -> void:
 	check(catches(items, snare, 300) == 0, "a duck beside a snare is not caught")
 	near = []
 
-	# Its own words when refused.
+	# Near a building: not refused (a soft block, Dave 1 Dec 2026).
 	var wall: int = items._next_id
 	items._items[items._next_id] = {"number": 1, "count": 1, "pos": Vector3(70.0, 10.0, 70.0), "left": 1.0e9, "struct": {"kind": "wall", "yaw": 0.0}}
 	items._next_id += 1
 	said.clear()
-	check(not traps.allow_place(1, Vector3(72.0, 10.0, 70.0), "bird_trap_set") and said.has(str(bird_cfg["say_near"])), "a bird trap near a building is refused in its own words")
+	check(traps.allow_place(1, Vector3(72.0, 10.0, 70.0), "bird_trap_set"), "a bird trap near a building is not refused: no hard block, it just catches nothing under 10 m (Dave 1 Dec 2026)")
 
 	var birds: Array = [bird]
 
