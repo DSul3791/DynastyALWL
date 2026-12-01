@@ -44,7 +44,7 @@ Assumed on Dave's behalf (provisional, docs/design/BANDIT_CAMPS.md): BANDIT-34 a
 
 ## 196. Wet clothes: the number sits still while drying, then vanishes
 
-**Found by:** Dave, play on dev, 30 Nov 2026: "Im under cover near a fire and i was 40% wet. it dropped to 30% then did nothing for a few minutes then was gone. I should have been able to watch it dropping". **Status: Fix in a PR to dev (thread "Fix wetness not counting down").**
+**Found by:** Dave, play on dev, 30 Nov 2026: "Im under cover near a fire and i was 40% wet. it dropped to 30% then did nothing for a few minutes then was gone. I should have been able to watch it dropping". **Status: Fix in PR #2095 to dev.**
 
 Cause (not from the 30 Nov vitals cuts, PR #2066 and #2076; the drying itself ran every full vitals look): the server sent the soak in steps of 10 percent (src/stream/server_items.gd `_sync_soak`), and the status strip hid the Soaked symbol below 30% (scenes/terrain_client/terrain_client.gd). Under cover the clothes dry 10% a game hour (2.5 real minutes), by a fire 40% a game hour (body_703 in data/items/warmth.json), so the number stood still for minutes, then the symbol went away at 20% while the clothes were still wet.
 
