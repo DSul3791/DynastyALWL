@@ -33,6 +33,7 @@ static func prewarm() -> void:
 	if not _requested and not _failed and path != "" and ResourceLoader.exists(path):
 		_requested = ResourceLoader.load_threaded_request(path) == OK
 		_asked_msec = Time.get_ticks_msec()
+		_failed = not _requested   # a request refused: said once, never asked again
 		FreezeWatch.printer.line("hob wagon: model load %s (%s)" % ["started" if _requested else "FAILED to start", path])
 
 
