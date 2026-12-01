@@ -3,8 +3,8 @@ extends SceneTree
 # Mission 001 phase 6: cooking and preservation (master s3.12 [D12], s3.14 [D14, D17]; companion FOOD_PREPARATION_PRESERVATION_SERVING.md s1, s2, s5)
 # through the real server, recipes and blueprints. Amounts are read from the live data, so tuning keeps the test valid.
 #   1. the data: a log-and-twine Food preparation table, no food made in the pack alone, every prepared food cooks from itself only;
-#   2. pre-iron Flatbread: prepared at the built table, baked at a built Clay hearth (the ingredients are spent once); a cooked food inherits the age
-#      of what it was made from; a fish still roasts straight on the fire;
+#   2. pre-iron Flatbread: prepared at the built table, baked at a built Clay hearth (the ingredients are spent once); cooked food starts fresh
+#      (R-FOOD-COOKED-FRESH); a fish still roasts straight on the fire;
 #   3. the cooking stations (Dave 17 Nov 2026: "We dont use things like pots pans and griddles we use cooking stations"): no recipe keeps cookware;
 #      the built Griddle bakes the same dough and fries an omelette, the Grill grills skewers, the Cooking pot makes a big batch of stew;
 #   4. the Fireplace cooking crane cooks a stew only while its fireplace burns;
@@ -216,7 +216,7 @@ func _init() -> void:
 	inv.add(num("unbaked_flatbread"), dough, int(items.table.shelf_units(num("unbaked_flatbread")) * 0.5))
 	craft("cook_flatbread", 1, 30)
 	var bread_slot: int = slots_of("flatbread")[0] if not slots_of("flatbread").is_empty() else -1
-	check(bread_slot >= 0 and items.table.freshness(num("flatbread"), inv.wear[bread_slot]) == 1.0, "2e. bread from half-fresh dough comes out fresh (%.2f)" % (items.table.freshness(num("flatbread"), inv.wear[bread_slot]) if bread_slot >= 0 else -1.0))
+	check(bread_slot >= 0 and items.table.freshness(num("flatbread"), inv.wear[bread_slot]) > 0.97, "2e. bread from half-fresh dough comes out fresh, aged only by the bake (%.3f)" % (items.table.freshness(num("flatbread"), inv.wear[bread_slot]) if bread_slot >= 0 else -1.0))
 	inv.remove(num("flatbread"), have("flatbread"))
 
 	items._items.erase(hearth)
