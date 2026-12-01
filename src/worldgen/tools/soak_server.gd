@@ -359,6 +359,11 @@ func _init() -> void:
 
 	print("soak: tick saves %d (%d brought forward by an event): %.2f ms each on average, worst %.2f ms" % [items.autosaves, items._event_saves, items.autosave_ms / maxf(items.autosaves, 1), items.autosave_worst_ms])
 	print("soak: save check: %d passes, %d items in all, %d of them in area files" % [items._sweep_passes, items._items.size(), items._save_sig.values().filter(func(v): return str(v[1]) != "").size()])
+	var syncs: float = maxf(float(items.sync_parts.get("syncs", 0.0)), 1.0)
+
+	for part in items.sync_parts:
+		print("soak: world item sync %-20s %.2f a sync (%d syncs, %d records, %d players)" % [part, float(items.sync_parts[part]) / syncs, int(syncs), items._items.size(), items._known.size()])
+
 	var ranked: Array = items.part_ms.keys()   # not "parts": the animal sends above keep a loop-local parts (Godot's confusable-local warning)
 	ranked.sort_custom(func(a, b): return float(items.part_ms[a]) > float(items.part_ms[b]))
 

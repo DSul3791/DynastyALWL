@@ -2396,7 +2396,7 @@ var body_bpm: int = 0          # protocol 59: the heart in the ears, 0 awake
 var sleep_eta_s: int = 0       # real seconds until awake (asleep or fainted)
 var body_phase: int = 0        # 0 awake, 1 falling asleep, 2 out, 3 waking
 var limp_share: float = 1.0   # server: a crippling injury slows the walker (protocol 58); Mandy reads this for the limping gait
-var soak_percent: int = 0      # server (protocol 165): how rain-soaked the clothes are, in steps of 10 (warmth.json soak_*), for the status strip
+var soak_percent: int = 0      # server (protocol 165): how rain-soaked the clothes are, in whole percent (warmth.json soak_*), for the status strip
 var soak_wind: bool = false    # and soaked in the wind, the case that cools fastest (body_703 wet_wind_say_*)
 
 
@@ -3145,7 +3145,7 @@ func _on_chest(id: int, bytes: PackedByteArray) -> void:
 		_refresh()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-		if chest_event.is_valid() and _world.has(id):
+		if chest_event.is_valid() and _world.has(id) and not _station_store(int(_world[id]["state"])):   # R-SOUND-NO-STATION-OPEN
 			chest_event.call("open", _world[id]["pos"])
 
 	_container_part.refresh()
@@ -3156,7 +3156,7 @@ func _close_chest() -> void:
 	_open_asked_msec = -100000   # contents still on their way (another player's change, sent before the close arrived) must not open the window again:
 	                             # the server has it closed, so that window would never be brought up to date (hands-on screens fuzz, 23 Nov 2026)
 
-	if chest_event.is_valid() and _world.has(chest_id):
+	if chest_event.is_valid() and _world.has(chest_id) and not _station_store(int(_world[chest_id]["state"])):
 		chest_event.call("close", _world[chest_id]["pos"])
 
 	chest_mode = false
@@ -5631,6 +5631,13 @@ func _addons_near(bench_id: int, station: String, reach: float) -> int:
 			kinds[int(_world[id]["state"])] = true
 
 	return kinds.size()
+
+
+# A fire's or a work station's store (campfire, kiln, smelter, forge, saw mill ...), not a storage container: opening or shutting its window makes no
+# sound (Dave 30 Nov 2026, R-SOUND-NO-STATION-OPEN). Putting in and taking out still sound; chests, barrels and baskets keep their open sound.
+func _station_store(state: int) -> bool:
+	var def: Dictionary = _structure_by_state(state)
+	return state in StructureLook.CAMPFIRE_STATES or str(def.get("station", "")) != "" or str(def.get("use", "")) in ["smelt", "kiln"] or def.has("fuel")
 
 
 # A chest of any kind: the woven chest (state 6) or any structure with storage slots, such as the plank chest (BUG-021: only state 6 opened).

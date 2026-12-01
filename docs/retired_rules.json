@@ -1,6 +1,7 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "too heavy: you took", "replaced_by": "R-ITEM-PICKUP-WEIGHT", "since": "2026-12-01"},
 		{"phrase": "one charcoal for every 9600 game seconds", "replaced_by": "R-CRAFT-CAMPFIRE-CHARCOAL", "since": "2026-12-01"},
 		{"phrase": "a log leaves 27", "replaced_by": "R-CRAFT-CAMPFIRE-CHARCOAL", "since": "2026-12-01"},
 		{"phrase": "basks on the bank", "replaced_by": "R-ANIMAL-ALLIGATOR", "since": "2026-11-29"},

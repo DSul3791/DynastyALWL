@@ -1527,7 +1527,7 @@ func _build_warm_list() -> void:
 	for sound_name in ["flame_torch", "flame_lantern"]:
 		_warm.append([flame, sound_name])
 
-	for sound_name in ["tree_creak", "tree_leaves", "tree_crash", "stump_chips"]:
+	for sound_name in ["tree_crash", "stump_chips"]:
 		_warm.append([trees, sound_name])
 
 	for sound_name in ["item_pickup", "item_drop", "inv_open", "inv_close", "item_swap", "craft_done"]:

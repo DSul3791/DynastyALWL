@@ -17,7 +17,7 @@ const MAX_CRAFTS := 50
 # Returns {"ok", "steps", "msg", "ambiguous" (item number or 0), "made" ([[item, count]] the plan makes ahead of the target)}
 static func plan(recipes, table, recipe_number: int, times: int, ctx: Dictionary) -> Dictionary:
 	var state: Dictionary = {"reserved": {}, "steps": [], "crafts": 0, "msg": "", "ambiguous": 0, "made": {}}
-	var ok: bool = _make(recipes, table, recipe_number, times, ctx, state, [], 0)
+	var ok: bool = _make(recipes, table, recipe_number, times, ctx, state, [], 0) and _settle(recipes, table, ctx, state)
 	var made: Array = []
 
 	for item in state["made"]:
@@ -45,9 +45,10 @@ static func _make(recipes, table, number: int, times: int, ctx: Dictionary, stat
 		state["msg"] = "That is too many to queue at once"
 		return false
 
-	# Kept tools are never made for you.
+	# Kept tools are never made for you. A kept item only has to outlast the steps that run before this one (an ingredient the later
+	# steps use is taken when they start, _settle), so the Stone that sharpens the Wooden spear may be the one the Stone spear then uses.
 	for keep in r["keeps"]:
-		if _free(ctx, state, keep[0]) < keep[1]:
+		if int((ctx["have"] as Callable).call(keep[0])) - _used_before(state, keep[0]) < keep[1]:
 			state["msg"] = "You need a %s to make that" % table.sentence_name(keep[0])
 			return false
 
@@ -115,6 +116,71 @@ static func _make(recipes, table, number: int, times: int, ctx: Dictionary, stat
 	state["crafts"] = int(state["crafts"]) + times
 	state["steps"].append({"recipe": number, "count": times, "take": take, "deferred": deferred})
 	return true
+
+
+# What the steps planned so far take from the pack: they all run before the step being planned now.
+static func _used_before(state: Dictionary, item: int) -> int:
+	var used: int = 0
+
+	for step in state["steps"]:
+		for need in step["take"]:
+			if int(need[0]) == item:
+				used += int(need[1]) * int(step["count"])
+
+	return used
+
+
+# The server takes every step's `take` when it queues, but a step that keeps an item needs it still in the pack when it runs. Dave 30 Nov 2026:
+# the Stone spear with no Wooden spear failed, because the Stone the spear uses was taken at once and the Wooden spear made first then had no
+# Stone to sharpen with. So an ingredient an earlier step keeps is taken when its own step starts (deferred), and the queue is then walked
+# through once, in order, to be sure every step finds its parts and its kept tools. False (with the reason) when it would not.
+static func _settle(recipes, table, ctx: Dictionary, state: Dictionary) -> bool:
+	var kept: Dictionary = {}
+
+	for step in state["steps"]:
+		var take: Array = []
+
+		for need in step["take"]:
+			if kept.has(int(need[0])):
+				step["deferred"].append(need)
+			else:
+				take.append(need)
+
+		step["take"] = take
+
+		for keep in recipes.recipe(int(step["recipe"]))["keeps"]:
+			kept[int(keep[0])] = true
+
+	var pack: Dictionary = {}   # item -> count as the queue runs, filled from ctx.have on first use
+
+	for step in state["steps"]:
+		for need in step["take"]:
+			pack[int(need[0])] = _held(ctx, pack, int(need[0])) - int(need[1]) * int(step["count"])
+
+	for step in state["steps"]:
+		var r: Dictionary = recipes.recipe(int(step["recipe"]))
+
+		for need in step["deferred"]:
+			var left: int = _held(ctx, pack, int(need[0])) - int(need[1]) * int(step["count"])
+
+			if left < 0:
+				state["msg"] = "You do not have what that needs"
+				return false
+
+			pack[int(need[0])] = left
+
+		for keep in r["keeps"]:
+			if _held(ctx, pack, int(keep[0])) < int(keep[1]):
+				state["msg"] = "You need a %s to make that" % table.sentence_name(keep[0])
+				return false
+
+		pack[int(r["gives"][0])] = _held(ctx, pack, int(r["gives"][0])) + int(r["gives"][1]) * int(step["count"])
+
+	return true
+
+
+static func _held(ctx: Dictionary, pack: Dictionary, item: int) -> int:
+	return int(pack[item]) if pack.has(item) else int((ctx["have"] as Callable).call(item))
 
 
 # Known recipes that make an item. More than one means the player has to say which.
