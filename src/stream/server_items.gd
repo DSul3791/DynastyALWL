@@ -7722,8 +7722,8 @@ func _fires(delta: float) -> void:
 		var in_rain: bool = raining and not bool(fire["covered"])
 		var heavy: bool = rain_proof and in_rain and rain_v >= float(_coals_cfg().get("rain_burn_from", 0.6))
 		var pace: float = (float(_coals_cfg().get("rain_burn_x", 1.25)) if heavy else 1.0) / (maxf(float(table.wet_wood().get("wet_burn_x", 1.5)), 0.1) if damp else 1.0)
-		if float((fire.get("cmade", {}) as Dictionary).get("firewood", 0.0)) < 0.0:
-			_fire_make_charcoal(fire)   # loaded: what its burnt seconds made counts as made before this tick burns more
+		if _fire_charcoal_pending(fire):
+			_fire_charcoal_loaded(fire, _chests.get(int(fire.get("uid", 0))) if bool(fire.get("synced", false)) else null)
 
 		_fire_burn(fire, delta * pace)
 		_fire_make_charcoal(fire)
@@ -9784,7 +9784,8 @@ func _load_world_items() -> void:
 						burnt[["log", "firewood", "weak"][k]] = float(row[13][k])
 
 				entry["fire"]["burnt"] = burnt
-				entry["fire"]["cmade"] = {"log": -1.0, "firewood": -1.0}   # what its burnt seconds made was made before the save (_fire_make_charcoal)
+
+			entry["fire"]["cmade"] = {"log": -1.0, "firewood": -1.0}   # loaded: the piece burning gave its charcoal before the save (_fire_charcoal_loaded)
 
 			if row.size() > 14 and typeof(row[14]) == TYPE_ARRAY and (row[14] as Array).size() == 3:
 				var counted: Dictionary = {}
@@ -14193,15 +14194,14 @@ func _fire_make_charcoal(fire: Dictionary) -> void:
 		var was: float = float(made.get(cls, 0.0))
 		var due: float = float(burnt.get(cls, 0.0)) / _fire_char_s()
 
-		if was >= 0.0 and due <= was:
+		if due <= was:
 			continue   # nothing more to make yet (or this class is not burning)
 
 		var now: float = minf(_fire_piece_char(fire, box, cls), due)
 
-		if was >= 0.0 and now > was:
+		if now > was:
 			fire["char"] = float(fire.get("char", 0.0)) + now - was
-
-		made[cls] = maxf(now, was)
+			made[cls] = now
 
 	fire["cmade"] = made
 
@@ -14224,11 +14224,41 @@ func _fire_make_charcoal_unsynced(fire: Dictionary) -> void:
 			continue
 
 		var due: float = floorf(t / each) * piece + minf(piece, fmod(t, each) / _fire_char_s())
-		var was: float = maxf(float(made.get(cls, 0.0)), 0.0)
+		var was: float = float(made.get(cls, 0.0))
 
 		if due > was:
 			fire["char"] = float(fire.get("char", 0.0)) + due - was
 			made[cls] = due
+
+	fire["cmade"] = made
+
+
+# A loaded fire (cmade -1, set by the load and by _fire_unload_to_store) has not yet said what its pieces made: the piece it is burning gave its
+# charcoal before the save, so loading makes none (the coordinator, 1 Dec 2026: an old saved fire gained a charcoal on load, test_save_9257).
+# A piece of another class it had started (fire["burnt"]) made its share by its burnt seconds. Resolved before the fire burns or its store is counted.
+# shortcut: a fire saved in the 75 s a log's charcoal takes loses the rest of that log's 50 over a restart (rare; nothing is made twice).
+func _fire_charcoal_pending(fire: Dictionary) -> bool:
+	return float((fire.get("cmade", {}) as Dictionary).get("firewood", 0.0)) < 0.0
+
+
+func _fire_charcoal_loaded(fire: Dictionary, box) -> void:
+	var wood: Dictionary = _fire_wood(fire)
+	var burning: String = ""
+
+	for cls in ["log", "firewood", "weak"]:
+		if float(wood[cls]) > 0.0:
+			burning = cls
+			break
+
+	var burnt: Dictionary = fire.get("burnt", {})
+	var made: Dictionary = {}
+
+	for cls in _charcoal_classes():
+		if box == null:   # plain pieces (_fire_make_charcoal_unsynced): its burning is counted from the load
+			made[cls] = _fire_char_yield({"log": "log", "firewood": "firewood"}.get(cls, "")) if cls == burning else 0.0
+		else:
+			var piece: float = _fire_piece_char(fire, box, cls)
+			made[cls] = piece if cls == burning else minf(piece, float(burnt.get(cls, 0.0)) / _fire_char_s())
 
 	fire["cmade"] = made
 
@@ -17022,6 +17052,9 @@ func _fire_unload_to_store(fire: Dictionary, box) -> void:
 
 # The seconds and pieces of wood by class that a store holds (a log is left out under a pot), the stored-fuel cap applied, written onto the fire.
 func _fire_apply_store(fire: Dictionary, box) -> void:
+	if _fire_charcoal_pending(fire):
+		_fire_charcoal_loaded(fire, box)   # before the count changes the wood: the piece burning at the load is the one that gave its charcoal
+
 	var fuel: Dictionary = _cooking.get("fuel", {})
 	var seconds: Dictionary = {"log": 0.0, "firewood": 0.0, "weak": 0.0}
 	var pieces: Dictionary = {"log": 0, "firewood": 0, "weak": 0}
@@ -17068,9 +17101,6 @@ func _fire_apply_store(fire: Dictionary, box) -> void:
 			var made: Dictionary = fire.get("cmade", {})
 			var piece: float = _fire_piece_char(fire, box, cls)
 			var keep: float = minf(piece, float(burnt.get(cls, 0.0)) / _fire_char_s())
-
-			if float(made.get(cls, 0.0)) < 0.0:   # loaded and not lit since: what its burnt seconds had made before the save
-				made[cls] = minf(piece, burnt_was / _fire_char_s())
 
 			if float(made.get(cls, 0.0)) > keep:
 				fire["char"] = float(fire.get("char", 0.0)) - (float(made[cls]) - keep)

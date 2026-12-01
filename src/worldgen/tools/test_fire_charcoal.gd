@@ -11,7 +11,7 @@ extends SceneTree
 #   3. the charcoal outlasts the fire: coals, warm ash and cold ash keep it, the cold fire waits a day while it holds charcoal, goes once it is taken, or leaves it on the ground after the day;
 #   3b. a half-burnt piece taken back out owes back its charcoal;
 #   4. a store with no room: the charcoal lands on the ground beside the fire;
-#   5. save and load keep the store's charcoal and the part-made lump, and the piece burning does not make its charcoal again;
+#   5. save and load keep the store's charcoal and the part-made lump; loading makes none (the piece burning counts as done), the next piece gives its own;
 #   6. a lit Fireplace and a Stone brazier drop the same share at their foot over the fuel they burn; a Wall torch (sticks) drops none;
 #   7. the campfire charcoal recipe (341) is retired: nothing crafts charcoal at a campfire.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fire_charcoal.gd
@@ -206,7 +206,9 @@ func _init() -> void:
 
 	check(kept > 0 and charcoal_in(kept) == had and absf(float(items._items[kept]["fire"].get("char", 0.0)) - part) < 0.001, "save and load keep the store's Charcoal and the part-made lump")
 	burn(lump_s * per_firewood, 0.5)
-	check(charcoal_in(kept) == int(per_firewood), "after the load the firewood burning gives the rest of its %d, not %d again (%d)" % [int(per_firewood), int(per_firewood), charcoal_in(kept)])
+	check(charcoal_in(kept) == had, "loading makes no charcoal: the firewood burning at the save counts as having given its charcoal (%d, %d before)" % [charcoal_in(kept), had])
+	burn(firewood_s, 10.0)
+	check(charcoal_in(kept) == had + int(per_firewood), "the next firewood catches and gives its %d (%d)" % [int(per_firewood), charcoal_in(kept)])
 
 	# 6. Lights that burn wood.
 	var place: Vector3 = HERE + Vector3(60.0, 0.0, 0.0)
