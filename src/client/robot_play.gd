@@ -1502,7 +1502,7 @@ func _sleep() -> void:
 
 
 # Lying down: full energy cannot sleep (server_items _sleep, Dave 21 Oct 2026), so an admin robot is made tired first. True once the server
-# says it sleeps (items.asleep). A refusal without a reason is a FAIL only when the robot was tired.
+# says it sleeps (items.asleep). A refusal without a reason is a FAIL only when the robot was tired; wet clothes are a reason (R-SLEEP-WET).
 func _fall_asleep() -> bool:
 	if admin:
 		client.net.inventory_action.rpc_id(1, NetScript.ACT_ADMIN_ENERGY, 0, 0, 40, Vector3.ZERO)
@@ -1517,7 +1517,9 @@ func _fall_asleep() -> bool:
 
 		await get_tree().process_frame
 
-	if admin:
+	if str(_notices.slice(-3)).contains("still wet"):
+		_note("sleep", "refused while wet (R-SLEEP-WET): dry first")
+	elif admin:
 		_fail("sleep", "asleep", "lying, energy set to 40, asked to sleep: not asleep after 4 s (notices: %s)" % str(_notices.slice(-3)))
 	else:
 		_note("sleep", "not asleep after 4 s (full energy cannot sleep)")

@@ -100,7 +100,7 @@ static func carry_body_kg(weight_kg: float, worn_numbers, table, cfg: Dictionary
 	return weight_kg + carry_bonus_kg(worn_numbers, table) / maxf(float(cfg.get("carry_kg_per_body_kg", 0.7)), 0.01)
 
 
-# The most a body carries (the server refuses to pick up more).
+# The limit of a body's load: past it the walk is at its slowest. A pick-up from the ground is never refused for weight (R-ITEM-PICKUP-WEIGHT).
 static func cap_kg(body_kg: float, cfg: Dictionary) -> float:
 	return body_kg * float(cfg.get("carry_kg_per_body_kg", 0.7))
 

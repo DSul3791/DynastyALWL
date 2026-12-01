@@ -144,6 +144,11 @@ func _init() -> void:
 	items._soak[1] = 1.0
 	v["warmth"] = 30.0
 	m0 = items.comfort_meter(1)
+	items._comfort_meter_tick(1, v, 0.0)
+	check(absf(m0 - items.comfort_meter(1) - 2.0) < 0.001, "getting wet takes 2 points off at once (Dave 30 Nov 2026; %.2f to %.2f)" % [m0, items.comfort_meter(1)])
+	m0 = items.comfort_meter(1)
+	items._comfort_meter_tick(1, v, 0.0)
+	check(is_equal_approx(m0, items.comfort_meter(1)), "only once while the clothes stay wet")
 	items._comfort_meter_tick(1, v, 60.0)
 	var storm_fall: float = m0 - items.comfort_meter(1)
 	check(absf(storm_fall - 0.15 * 2.5 * 1.5 * 1.5) < 0.01, "running soaked in the cold, %.2f a minute (x2.5 x1.5 x1.5)" % storm_fall)
@@ -155,6 +160,33 @@ func _init() -> void:
 	v["warmth"] = 100.0
 	covered[0] = true
 	items._comfort_cache.clear()
+	# Wet takes 2 off the target until fully dry (Dave 30 Nov 2026), and the tooltip names it.
+	v["fed"] = 2400.0
+	v["wet"] = 2400.0
+	items._by_fire[1] = true
+	var dry_target: float = items.comfort_target(1)
+	items._soak[1] = 0.01
+	var wet_target: float = items.comfort_target(1)
+	var wet_tip: String = items.comfort_tip(1)
+	items._soak[1] = 0.0
+	check(wet_target == dry_target - 2.0 and items.comfort_target(1) == dry_target, "a trace of wet takes 2 off the target, dry gives them back (%.0f wet, %.0f dry)" % [wet_target, dry_target])
+	check(wet_tip.contains("-2  Wet clothes") and not items.comfort_tip(1).contains("Wet clothes"), "the tooltip lists the wet penalty only while wet")
+	# R-SLEEP-WET (Dave 30 Nov 2026): lying down on a bed while wet is refused; dry, it works.
+	var wet_bed: int = add_struct("rough_bed", Vector3(0.5, 10.0, 0.0))
+	items._stance[1] = 0
+	items._soak[1] = 0.2
+	items._set_stance(1, 3)
+	var wet_stance: int = int(items._stance.get(1, 0))
+	items._soak[1] = 0.0
+	items._set_stance(1, 3)
+	check(wet_stance == 0 and int(items._stance.get(1, 0)) == 3, "wet, lying down on a bed is refused; dry it is allowed (stance %d wet)" % wet_stance)
+	items._set_stance(1, 0)
+	items._items.erase(wet_bed)
+	items._bed_cache.clear()
+	items._comfort_meter_tick(1, v, 0.0)   # dry again: the next wetting takes the 2 off again
+	v["fed"] = 0.0
+	v["wet"] = 0.0
+	items._by_fire[1] = false
 	# The bonus on harm: at 10 a blow does half.
 	items._characters[items._peer_key[1]]["comfort"] = 10.0
 	v["health"] = 100.0

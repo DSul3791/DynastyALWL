@@ -2,6 +2,20 @@
 
 All Fixed Bugs Go here.
 
+## 197. Wet clothes: the number sits still while drying, then vanishes
+
+**Found by:** Dave, play on dev, 30 Nov 2026: "Im under cover near a fire and i was 40% wet. it dropped to 30% then did nothing for a few minutes then was gone. I should have been able to watch it dropping". **Status: Fixed by PR #2095, merged to dev 1 Dec 2026** (independent review PASS; Lane B on f98138de 361 pass, 1 fail test_fell_autosplit from dev's #2077, not this change; warnings 355).
+
+Cause (not from the 30 Nov vitals cuts, PR #2066 and #2076; the drying itself ran every full vitals look): the server sent the soak in steps of 10 percent (src/stream/server_items.gd `_sync_soak`), and the status strip hid the Soaked symbol below 30% (scenes/terrain_client/terrain_client.gd). Under cover the clothes dry 10% a game hour (2.5 real minutes), by a fire 40% a game hour (body_703 in data/items/warmth.json), so the number stood still for minutes, then the symbol went away at 20% while the clothes were still wet.
+
+**Fix:** the soak is sent in whole percent (still only when it changes, from the full vitals look, so no more server work than one tiny message every few seconds while drying), and the symbol shows while any wet is left, counting down to dry. Same wire, no protocol change.
+
+Dave's rulings the same night, in the same PR: under a tree or roof near any heat source (fire, Fireplace, brazier, lit kiln, smelter or large forge, or a smithy's forge station, which has no fire to light and always counts) soaked to dry takes at most 2 real minutes (R-SURV-DRYING: warmth.json dry_heat_cover_per_h 1.5, 100 real seconds); wet takes 2 comfort points until dry (R-COMFORT); no sleep while wet, with "You can't sleep, you are still wet. Stand by the fire to dry out." (R-SLEEP-WET). Lying down on a bed while wet is refused with the same line; lying on the ground is allowed.
+
+**Acceptance:** get wet in rain, stand under cover by a fire: the Soaked number drops a percent at a time and is gone within 2 minutes from 100%; comfort shows 2 lower while wet; lying down on a bed, or asking to sleep, while wet gives the line and no sleep.
+
+Not yet played.
+
 ## 108. The game lags or pauses while running
 
 **Status: Fixed by the PRs under "As built" and the 26 Nov notes below, all merged in dev; acceptance measured on Lane A, Low, dev 45027b55, 30 Nov 2026** (robot route at Low on 4 cores, 487 s, 13842 frames; the lane summary as relayed by the coordinator, log extract lowroute_45027b55.txt in project files). Running the route, no leg had a frame over 100 ms apart from two first-sight frames (109 and 124 ms, both "pipelines built", the renderer meeting a new look), which the acceptance allows. The slowest frames (184 to 3023 ms) all fall at the join, under the connection window, which stays up until the player has landed. The welcome frame is 3023 ms there (rain and snow 1296 ms, items 830 ms); that route skips the menus, so the looks made during them (look_warm.gd) were not ready. Join frames under the connection window are not play pauses; reopen if a player reports a pause in play. Dave, 21 Nov 2026 (05:26Z): "I find the game lags or pauses a lot when I am running. please try to find what is causing this and fix it."
