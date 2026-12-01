@@ -2448,7 +2448,7 @@
 				"Picked from old stump"
 			],
 			"used_for": [
-				"Burned on a fire, it leaves charcoal: 3 from each"
+				"Burned on a campfire, it leaves 5 charcoal within seconds of catching"
 			],
 			"obtainable_now": true
 		},
@@ -7858,9 +7858,9 @@
 			"kind": "material",
 			"description": "Wood burned slow and starved of air: a kiln makes a hundred from a log. The best fuel.",
 			"how_to_get": [
-				"Left in a fire as its wood burns: about 3 from each firewood, 27 from a log",
+				"Left in a campfire as each piece catches: 50 from a log within about a minute and a half, the quick way; 5 from a firewood, 8 from a wooden block; none from sticks or kindling",
 				"Left at the foot of a burning fireplace or brazier",
-				"Burned in a lit kiln: 100 from each log, 10 from a firewood, 5 from a stick; a Primitive kiln holds two logs' worth, an Improved four, an Advanced six"
+				"Burned in a lit kiln, the way to make it in bulk: 100 from each log, 10 from a firewood, 5 from a stick; a Primitive kiln holds two logs' worth, an Improved four, an Advanced six"
 			],
 			"used_for": [
 				"Used in Copper ingot",
@@ -13762,7 +13762,7 @@
 				},
 				{
 					"title": "Coal and charcoal",
-					"text": "Coal is rare, so you will not wait for it. Burn firewood or logs on a campfire and charcoal is left in it, ready to take from the fire (sticks and kindling leave none); a kiln makes far more. It burns hot and clean and fuels the forge just as well."
+					"text": "Coal is rare, so you will not wait for it. Put a log on a campfire and about a minute and a half later 50 charcoal are in it, ready to take from the fire; a firewood gives 5 (sticks and kindling give none). Each piece gives its charcoal as it catches, and the fire burns one piece at a time, so for large amounts build a kiln: it gives twice as much from the same wood. It burns hot and clean and fuels the forge just as well."
 				},
 				{
 					"title": "Salt",
