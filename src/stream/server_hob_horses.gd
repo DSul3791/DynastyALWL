@@ -58,13 +58,25 @@ func tick(delta: float, players: Array) -> void:
 	var have: int = ids.size()
 
 	for k in range(have, count):
-		var angle: float = TAU * float(k) / float(count) + 1.0   # spread round Hob, away from each other
 		var dist: float = float(row.get("spawn_m", 30.0))   # out of the camp fire's keep-off (20 m for its large fire), inside the circle
-		var x: float = at.x + cos(angle) * dist
-		var z: float = at.y + sin(angle) * dist
+		var x: float = INF
+		var z: float = INF
 
-		if ground_ready.is_valid() and not bool(ground_ready.call(x, z)):
-			return   # its ground is still being read: the next second tries again
+		for turn in 8:   # spread round Hob, away from each other; on dry land
+			var angle: float = TAU * float(k) / float(count) + 1.0 + float(turn) * TAU / 8.0
+			var try_x: float = at.x + cos(angle) * dist
+			var try_z: float = at.y + sin(angle) * dist
+
+			if ground_ready.is_valid() and not bool(ground_ready.call(try_x, try_z)):
+				return   # its ground is still being read: the next second tries again
+
+			if not (animals.blocked.is_valid() and bool(animals.blocked.call(try_x, try_z))):
+				x = try_x
+				z = try_z
+				break
+
+		if x == INF:
+			continue
 
 		var id: int = int(animals.spawn("horse", x, z, true))
 

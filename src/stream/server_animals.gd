@@ -2125,11 +2125,11 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			var pinned: bool = not r["moved"] and not r["arrived"]
 
 			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always.
-			if def.has("defend") and pinned and near_d <= float(def["defend"].get("corner_m", 7.0)) and big_game.warn(a, near_p, float(def["defend"].get("corner_warn_s", 1.2)), bool(def["defend"].get("trapped_fights", false))):
+			if def.has("defend") and pinned and not a.has("hob") and near_d <= float(def["defend"].get("corner_m", 7.0)) and big_game.warn(a, near_p, float(def["defend"].get("corner_warn_s", 1.2)), bool(def["defend"].get("trapped_fights", false))):
 				return
 
 			# One that will not fight lashes out once to get free when the player is on it (gap 3), then runs.
-			if def.has("defend") and pinned and big_game.break_away(a, near_p):
+			if def.has("defend") and pinned and not a.has("hob") and big_game.break_away(a, near_p):   # Hob's horses never kick
 				return
 
 			# Still too close: keep running away from the player, by a way it can go (_flee_target), or at bay when there is none.
@@ -2230,6 +2230,10 @@ func _run_down(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3, d
 		return false
 
 	a.erase("chased_s")
+
+	if a.has("hob"):
+		return false   # Hob's horses never turn on anyone: they run on
+
 	var fights: bool = bool(def["defend"].get("trapped_fights", false))
 
 	if (fights or may_attack(a)) and big_game.warn(a, near_p, float(def["defend"].get("corner_warn_s", 1.2)), fights):
@@ -2382,6 +2386,9 @@ func _hob_crosses_fire(from: Vector3, to: Vector3) -> bool:
 		var c: Vector2 = Vector2(f[0].x, f[0].z)
 		var a2: Vector2 = Vector2(from.x, from.z)
 		var b2: Vector2 = Vector2(to.x, to.z)
+
+		if a2.distance_to(c) < float(f[1]):
+			continue   # already inside (a bolt ended there): any walk out is allowed; a target inside is refused by _fire_guard
 		var t: float = clampf((c - a2).dot(b2 - a2) / maxf((b2 - a2).length_squared(), 0.0001), 0.0, 1.0)
 
 		if (a2 + (b2 - a2) * t).distance_to(c) < float(f[1]):

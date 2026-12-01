@@ -154,6 +154,8 @@ func _horses() -> void:
 	var id0: int = int(horses.ids[0])
 	var hp: float = float(animals.animals[id0]["hp"])
 	animals.animals[id0]["hob_back_s"] = [20.0, 20.0]
+	var p0: Vector3 = animals.animals[id0]["pos"]
+	animals.animals[id0]["heading"] = atan2(p0.z - centre.y, p0.x - centre.x)   # no striker known: it runs on the way it faces, here out from Hob
 	var killed: bool = animals.damage(id0, 500.0, -1)
 	check(not killed and animals.animals.has(id0), "a killing blow does not kill one of Hob's horses")
 	check(float(animals.animals[id0]["hp"]) == hp, "nor hurt it")
@@ -184,6 +186,22 @@ func _horses() -> void:
 	check(out_far > keep_m, "it runs out of its circle (%.0f m from Hob)" % out_far)
 	check(back_at >= 20.0, "and comes back inside it later (after %.0f s)" % back_at)
 	check(jump2 < run_mps, "running and walking back, no jump (%.1f m/s at most)" % jump2)
+	check(Vector2(was.x, was.z).distance_to(fire2) > 19.0, "and grazes out of the camp fire's keep-off again (%.1f m from it)" % Vector2(was.x, was.z).distance_to(fire2))
+
+	# A horse that a bolt left inside the fire's keep-off walks out of it (it is never stuck there).
+	var id1: int = int(horses.ids[1])
+	animals.animals[id1]["pos"] = Vector3(fire2.x - 8.0, 10.0, fire2.y)
+	animals.animals[id1]["home"] = animals.animals[id1]["pos"]
+	animals.animals[id1]["target"] = animals.animals[id1]["pos"]
+	animals.animals[id1]["state"] = AnimalsScript.GRAZE
+	animals.animals[id1]["timer"] = 1.0
+	animals.animals[id1].erase("hob_away")
+
+	for n in 6000:   # 5 minutes
+		animals.tick(0.05)
+
+	var left: Vector3 = animals.animals[id1]["pos"]
+	check(Vector2(left.x, left.z).distance_to(fire2) > 19.0, "a horse left by the fire walks out of its keep-off (%.1f m from it)" % Vector2(left.x, left.z).distance_to(fire2))
 
 	# No player for a long way off: they are kept, not despawned.
 	players[0] = Vector3(centre.x + 2000.0, 10.0, centre.y)

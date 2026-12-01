@@ -18,6 +18,8 @@ var ground_below: Callable   # (Vector3) -> ground height under the point, NAN w
 var _model: Node3D = null
 var _light: OmniLight3D = null
 var _loading: bool = false
+var _scene: PackedScene = null   # the loaded model, kept until it is set down (its ground may come in later than the load)
+static var _spots: Array = []   # clear_spots, worked out once
 
 
 static func cfg() -> Dictionary:
@@ -33,6 +35,9 @@ static func spot() -> Vector2:
 # a triangle grid 3 m apart to clear_m - 2 and a ring 2 m apart at clear_m - 1, so every point within clear_m is under 2 m from a spot (fully
 # cleared; worst 1.7 m at clear_m 10).
 static func clear_spots() -> Array:
+	if not _spots.is_empty():
+		return _spots
+
 	var at: Vector2 = spot()
 	var out: Array = []
 
@@ -60,6 +65,7 @@ static func clear_spots() -> Array:
 		var p: Vector2 = Vector2.from_angle(TAU * float(k) / float(around)) * ring_m
 		out.append(Vector3(snappedf(at.x + p.x, 0.01), 0.0, snappedf(at.y + p.y, 0.01)))
 
+	_spots = out
 	return out
 
 
@@ -78,6 +84,7 @@ func update(player: Vector3) -> void:
 			_model.queue_free()
 			_model = null
 			_light = null
+			_loading = false   # coming back loads it again
 		elif _light != null:
 			var t: float = float(Time.get_ticks_msec()) * 0.001
 			_light.light_energy = float(_light.get_meta("base_energy")) * (1.0 + 0.04 * sin(t * 4.0) + 0.02 * sin(t * 9.1))   # a gentle lamp flicker
@@ -96,16 +103,20 @@ func update(player: Vector3) -> void:
 		_loading = ResourceLoader.load_threaded_request(path) == OK
 		return
 
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
-		return
+	if _scene == null:
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+			return
 
-	_place(ResourceLoader.load_threaded_get(path) as PackedScene)
+		_scene = ResourceLoader.load_threaded_get(path) as PackedScene   # a load is fetched once: kept here while the ground comes in
+
+	if _place(_scene):
+		_scene = null
 
 
-# Sets the wagon down once the ground under all four wheels is there: level on their mean height, tilted to their slope.
-func _place(scene: PackedScene) -> void:
+# Sets the wagon down once the ground under all four wheels is there: level on their mean height, tilted to their slope. False while it waits.
+func _place(scene: PackedScene) -> bool:
 	if scene == null or not ground_below.is_valid():
-		return
+		return false
 
 	var row: Dictionary = cfg()
 	var at: Vector2 = spot()
@@ -120,7 +131,7 @@ func _place(scene: PackedScene) -> void:
 		var h: float = float(ground_below.call(Vector3(at.x + off.x, 0.0, at.y + off.z)))
 
 		if is_nan(h):
-			return   # its ground is not in yet: the next update tries again
+			return false   # its ground is not in yet: the next update tries again
 
 		heights.append(h)
 
@@ -189,3 +200,4 @@ func _place(scene: PackedScene) -> void:
 
 	add_child(root)
 	_model = root
+	return true
