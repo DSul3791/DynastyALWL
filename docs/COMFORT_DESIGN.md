@@ -89,6 +89,7 @@ Dave: "I like the way Valheim handles comfort. Comfort is a boost that gives you
 - **Rates (real minutes, tunable):** rises 1 a minute, x2 sitting, lying or asleep; above its target it falls 0.15 a minute walking about (about 1 point in 7 minutes), x0.4 resting, up to x2.5 running, x1.5 soaked, x1.5 cold.
 - **Full bonus at 10:** harm x0.5 (health counts double without changing saved health), exertion and tiredness build x0.5, food and water x0.5; health regeneration x1.35, work pace x1.05, skill gain x1.1, cold x0.92 carried over from the old top Rested tier. All in a straight line with the level; food effects still take the larger, never both.
 - **HUD:** one borderless flame with the level beside it, left of the hotbar (`src/client/ui/comfort_badge.gd`), warming from grey to amber, with a small arrow while it rises or falls; hover for what counts, what is missing and the bonus. The status strip beside the hotbar may take it into its row.
+- **Wet (R-COMFORT, Dave 30 Nov 2026):** while any wet is left in the clothes the target is 2 lower (`points.wet` -2) and the meter drops 2 at once when they get wet; dry again, it climbs back. Sleep is refused while wet (R-SLEEP-WET).
 - Death empties it. Sections 4 and 5 (timed Rested, the top-right line) are history.
 
 ## 12. Skipping the night (Dave, 24 Nov 2026)

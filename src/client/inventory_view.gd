@@ -2388,7 +2388,7 @@ var body_bpm: int = 0          # protocol 59: the heart in the ears, 0 awake
 var sleep_eta_s: int = 0       # real seconds until awake (asleep or fainted)
 var body_phase: int = 0        # 0 awake, 1 falling asleep, 2 out, 3 waking
 var limp_share: float = 1.0   # server: a crippling injury slows the walker (protocol 58); Mandy reads this for the limping gait
-var soak_percent: int = 0      # server (protocol 165): how rain-soaked the clothes are, in steps of 10 (warmth.json soak_*), for the status strip
+var soak_percent: int = 0      # server (protocol 165): how rain-soaked the clothes are, in whole percent (warmth.json soak_*), for the status strip
 var soak_wind: bool = false    # and soaked in the wind, the case that cools fastest (body_703 wet_wind_say_*)
 
 

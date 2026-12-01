@@ -41,6 +41,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
     "R-HUD-INVENTORY-WORN": ["test_you_column"],
     "R-CHAR-CREATOR-PAGES": ["test_creator_preview", "test_dynasty_body_3"],
+    "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
+    "R-SLEEP-WET": ["test_survival_loop"],
+    "R-COMFORT": ["test_comfort"],
 }
 
 results = []   # (key, ok, what)
@@ -76,6 +79,14 @@ def status_strip():
         check("R-HUD-STATUS", rows[rid].get("show_below") == 10, f"{rid} shows only below 10% (show_below {rows[rid].get('show_below')})")
     comfort = [r for r in rows.values() if "comfort" in r["id"]]
     check("R-HUD-STATUS", comfort and all(r.get("always") for r in comfort), "comfort is always shown")
+
+
+def wet_rules():
+    warm = data("data/items/warmth.json")
+    rate = float(warm["dry_heat_cover_per_h"])
+    check("R-SURV-DRYING", rate >= 1.25, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes (at most 2: dry_heat_cover_per_h {rate} >= 1.25 a game hour)")
+    check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
+    check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
 
 
 def tracking():
@@ -386,7 +397,7 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet}
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-SURV-DRYING": wet_rules}
     for key, step in steps.items():
         try:
             step()
