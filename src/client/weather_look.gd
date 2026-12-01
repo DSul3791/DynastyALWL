@@ -33,6 +33,7 @@ const SkyClouds := preload("res://src/client/sky_clouds.gd")
 const CanopyMapScript := preload("res://src/client/canopy_map.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")   # its printer: lines printed on a worker (D-LAG-1)
 const DayCycleScript := preload("res://src/client/day_cycle.gd")
+const StarReadingScript := preload("res://src/client/star_reading.gd")   # finding south by the Southern Cross (docs/design/STARS.md)
 const WaterMaterial := preload("res://src/client/water_material.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
 
@@ -253,7 +254,9 @@ var _flash_scale: float = 1.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var flash_level: float = 0.0            # 0..1, for the HUD and tests
 var gloom: float = 0.0
-var day = DayCycleScript.new()         # sun, moon and sky colours from the game clock (day_cycle.gd), refreshed twice a second
+var stars_read = StarReadingScript.new()
+var _named_set: bool = false     # the named stars are fixed on the star sphere: set on the sky once
+var day = DayCycleScript.new()         # sun, moon and sky colours from the game clock (day_cycle.gd), refreshed once a second
 var _day_next_msec: int = 0
 var _fire_next_msec: int = 0            # the fires' smoke and sparks take the wind once a second
 var _sky_next_msec: int = 0
@@ -786,6 +789,15 @@ func _process_body(delta: float) -> void:
 			_client._sun.basis = day.light_basis
 			_client._sun.light_color = day.light_color
 
+		var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+
+		if not clear_day and camera != null and stars_read.step(float(DAY_STEP_MSEC) / 1000.0, -camera.global_transform.basis.z, day.cross_toward(), _stars_seen(camera), float(_client.game_clock.seconds) / 86400.0):
+			if _client.get("items") != null:
+				_client.items.show_notice(StarReadingScript.TEXT)
+
+			if _client.get("net") != null:
+				_client.net.inventory_action.rpc_id(1, StarReadingScript.NetScript.ACT_STARS, 0, 0, 0, Vector3.ZERO)   # the server checks and counts it (goal stars_south)
+
 	if now_msec >= _fire_next_msec and _client.get("game_clock") != null:
 		_fire_next_msec = now_msec + 1000
 		var world_weather: Variant = _client.get("weather")
@@ -824,6 +836,10 @@ func _process_body(delta: float) -> void:
 			sky_material.set_shader_parameter("ground_horizon_color", day.ground_horizon)
 			sky_material.set_shader_parameter("cloud_shadow_color", day.cloud_shadow)
 			sky_material.set_shader_parameter("night", stars_through(day.stars, cloud_cover))   # the stars: brighter on a moonless night (day_cycle.gd), none through an overcast
+			sky_material.set_shader_parameter("sky_turn", day.sky_turn.transposed())   # the star sphere turned for the hour (shortcut: in sky steps, about 0.4 degrees each; revisit if a player sees the stars step)
+			if not _named_set:
+				sky_material.set_shader_parameter("named_stars", _named_stars())
+				_named_set = true
 
 		FrameProbe.stop("weather look: sea and sky colours", tq)
 
@@ -1395,10 +1411,37 @@ func _update_particles(rain: float, snow: float, wind: float) -> void:
 		(_snow.process_material as ParticleProcessMaterial).direction = Vector3(tilt * 0.8, -1.0, tilt * 0.3).normalized()
 
 
+# The Cross and its pointers on the star sphere, each scaled by its brightness (sky_clouds.gd named_stars).
+static func _named_stars() -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+
+	for row in DayCycleScript.NAMED_STARS:
+		out.append(DayCycleScript.on_sphere(float(row[0]), float(row[1])) * float(row[2]))
+
+	return out
+
+
 # The stars' brightness under this cloud cover: full in a clear sky or through the gaps of a broken one, none through the overcast that
 # rain or snow brings (weather round 2: "clear sky with stars" over a snowing night). The sky shader still thins them behind each cloud.
 static func stars_through(stars: float, cover: float) -> float:
 	return stars * (1.0 - smoothstep(STARS_GONE_COVER.x, STARS_GONE_COVER.y, cover))
+
+
+# How well the player sees the Cross's stars for reading them (star_reading.gd): none through cloud the server would refuse (server_items STARS_CLOUD_MAX,
+# a little stricter here as the client's cover counts rain too) or with rock, a roof or a trunk between the eye and the Cross.
+# Cost: one ray a second, at night only.
+func _stars_seen(camera: Camera3D) -> float:
+	if cloud_cover >= StarReadingScript.CLOUD_MAX:
+		return 0.0
+
+	var seen: float = stars_through(day.stars, cloud_cover)
+
+	if seen < StarReadingScript.SEEN_STARS:
+		return seen
+
+	var from: Vector3 = camera.global_position
+	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + day.cross_toward() * 300.0))
+	return 0.0 if not hit.is_empty() else seen
 
 
 # Flash level over time: a hard first pulse, a flicker, a softer return.
