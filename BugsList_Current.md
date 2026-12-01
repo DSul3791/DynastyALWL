@@ -50,7 +50,9 @@ Cause (not from the 30 Nov vitals cuts, PR #2066 and #2076; the drying itself ra
 
 **Fix:** the soak is sent in whole percent (still only when it changes, from the full vitals look, so no more server work than one tiny message every few seconds while drying), and the symbol shows while any wet is left, counting down to dry. Same wire, no protocol change.
 
-**Acceptance:** get wet in rain, stand under cover by a fire: the Soaked number drops a percent at a time, without long stalls, and the symbol leaves only at dry.
+Dave's rulings the same night, in the same PR: under a tree or roof near any heat source (fire, Fireplace, brazier, lit kiln, smelter or forge) soaked to dry takes at most 2 real minutes (R-SURV-DRYING: warmth.json dry_heat_cover_per_h 1.5, 100 real seconds); wet takes 2 comfort points until dry (R-COMFORT); no sleep while wet, with "You can't sleep, you are still wet. Stand by the fire to dry out." (R-SLEEP-WET). No forge station without a lit state (stone forge, blacksmithy, master forge) can dry you: they have no fire to light.
+
+**Acceptance:** get wet in rain, stand under cover by a fire: the Soaked number drops a percent at a time and is gone within 2 minutes from 100%; comfort shows 2 lower while wet; lying on a bed and asking to sleep while wet gives the line and no sleep.
 
 Not yet played.
 

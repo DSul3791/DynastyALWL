@@ -977,6 +977,7 @@ func peer_left(peer: int) -> void:
 	_soak_sent.erase(peer)
 	_overheat.erase(peer)
 	_by_fire.erase(peer)
+	_comfort_wet.erase(peer)
 	_comfort_goal.erase(peer)
 	_comfort_cache.erase(peer)
 	_comfort_sent.erase(peer)
@@ -18019,7 +18020,7 @@ func _use_energy_aid(peer: int, inv, slot: int, v: Dictionary, aid: Dictionary, 
 	_dirty = true
 
 
-# a = 1: fall asleep (lying, not fainted, not in rain on open ground); a = 0: wake.
+# a = 1: fall asleep (lying, not fainted, not in rain on open ground, not wet); a = 0: wake.
 func _sleep(peer: int, want: int) -> void:
 	if not _peer_key.has(peer) or _sleep_cfg.is_empty():
 		return
@@ -18043,6 +18044,10 @@ func _sleep(peer: int, want: int) -> void:
 
 	if _sleep_quality(peer) < 0.0:
 		_say(peer, "Rain falls on you: find cover to sleep")
+		return
+
+	if _is_wet(peer):   # R-SLEEP-WET (Dave 30 Nov 2026): no sleep, on a bed or anywhere, until the clothes are fully dry; lying down is still allowed
+		_say(peer, str(_sleep_cfg.get("say_wet", "You can't sleep, you are still wet. Stand by the fire to dry out.")))
 		return
 
 	# Dave 2026-10-21: with full energy you cannot sleep, unless exertion is high: then a short nap brings it down fast.
@@ -20581,6 +20586,7 @@ func _lit_rows() -> Array:
 	_coal_cache_rows = []
 	_guard_cache_rows = []
 	_heat_cache_rows = []
+	_work_heat_cache_rows = []
 
 	for id in _items:
 		var it: Dictionary = _items[id]
@@ -20597,6 +20603,8 @@ func _lit_rows() -> Array:
 
 			if lit_def.has("heat_tier"):   # a lit Fireplace or brazier warms as a campfire of that size (structures.json note_fire_lights)
 				_heat_cache_rows.append([it["pos"], str(lit_def["heat_tier"])])
+			elif lit_def.has("smelt") or str(lit_def.get("use", "")) == "kiln":   # a lit kiln, smelter or forge dries wet clothes (Dave 30 Nov 2026)
+				_work_heat_cache_rows.append(it["pos"])
 
 	if _in_vitals or _lit_scope:
 		_lit_cache_rows = found
@@ -20609,6 +20617,7 @@ func _lit_rows() -> Array:
 var _coal_cache_rows: Array = []
 var _guard_cache_rows: Array = []   # [position, protect_m] of every lit placed light whose structures.json row has protect_m (the same scan)
 var _heat_cache_rows: Array = []    # [position, fire_tiers class] of every lit placed light whose row has heat_tier (the same scan)
+var _work_heat_cache_rows: Array = []   # positions of every lit kiln, smelter or forge (the same scan): they dry wet clothes, not warm the body
 
 
 # [position, cooking.json fire_tiers row] of everything burning that warms a body: lit campfires by their tier, lit Fireplaces and braziers
@@ -20631,6 +20640,13 @@ func _guard_rows() -> Array:
 		_lit_rows()
 
 	return _guard_cache_rows
+
+
+func _work_heat_rows() -> Array:
+	if not ((_in_vitals or _lit_scope) and _lit_valid):
+		_lit_rows()
+
+	return _work_heat_cache_rows
 
 
 func _coal_rows() -> Array:
@@ -20995,7 +21011,8 @@ func cold_pace(peer: int) -> float:
 
 
 # Rain or snow on an uncovered player soaks them toward the rain's strength (soak_per_h), swimming soaks them through; out of it they dry only in shelter:
-# slowly under a tree or roof (dry_cover_per_h), fast within reach of a lit fire (dry_fire_per_h); in the open they stay wet, and in a cave
+# slowly under a tree or roof (dry_cover_per_h), within reach of a lit fire (dry_fire_per_h), and fastest under cover near any heat source, a lit kiln,
+# smelter or forge included (dry_heat_cover_per_h: soaked to dry in 2 real minutes at most, Dave 30 Nov 2026); in the open they stay wet, and in a cave
 # (cover from the rain, but air near saturated) only a fire dries them.
 func _update_soak(peer: int, game_s: float) -> void:
 	var cfg: Dictionary = _warmth_cfg
@@ -21018,13 +21035,23 @@ func _update_soak(peer: int, game_s: float) -> void:
 			break
 
 	_by_fire[peer] = by_fire   # the comfort meter's "warmed by a fire" point
+	var by_heat: bool = by_fire   # any heat source dries: a fire, a Fireplace or brazier, or a lit kiln, smelter or forge (Dave 30 Nov 2026)
+
+	if not by_heat:
+		for at in _work_heat_rows():
+			if (at as Vector3).distance_to(pos) <= float(cfg.get("fire_radius_m", 4.0)):
+				by_heat = true
+				break
 
 	if bool(_swimming.get(peer, false)):
 		soak = 1.0   # in the water: soaked through
 	elif precip > 0.05 and not covered:
 		var reaches: float = 1.0 - rain_shed(peer)   # an oilcloth cloak keeps most of the rain off: slower to soak, and less wet in the end
 		soak = minf(soak + float(cfg.get("soak_per_h", 4.0)) * reaches * hours, maxf(soak, minf(precip * 2.0, 1.0) * reaches))
-	elif by_fire:   # body_703 on: wool by a fire dries in hours, not minutes (docs/design/body_in_weather_design.md 2)
+	elif by_heat and covered:   # R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof and near any heat source, soaked to dry in 2 real minutes at most
+		var fire_rate: float = float(_body_cfg().get("dry_fire_per_h", cfg.get("dry_fire_per_h", 6.0)))
+		soak = maxf(soak - maxf(float(cfg.get("dry_heat_cover_per_h", 1.5)), fire_rate) * hours, 0.0)
+	elif by_heat:   # body_703 on: wool by a fire in the open dries in hours, not minutes (docs/design/body_in_weather_design.md 2)
 		soak = maxf(soak - float(_body_cfg().get("dry_fire_per_h", cfg.get("dry_fire_per_h", 6.0))) * hours, 0.0)
 	elif covered and not in_cave:
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * hours, 0.0)
@@ -26388,6 +26415,7 @@ func night_skip_finish() -> void:
 # action pace, skill gain, cold) reads the meter; hurt and strain read comfort_bonus. All per player, per slow tick, with no scan of the world
 # beyond comfort_at's own cached look (1.5 s).
 var _by_fire: Dictionary = {}           # peer -> within a lit fire's heat reach (_update_soak)
+var _comfort_wet: Dictionary = {}       # peer -> wet at the last comfort meter tick (the 2 points come off once, when the clothes get wet)
 var _comfort_goal: Dictionary = {}      # peer -> the target worked out on the last vitals tick
 
 
@@ -26467,7 +26495,13 @@ func comfort_points(peer: int) -> Array:
 	out.append(["Dressed in better than fibre", int(pts.get("dressed_fine", 1)), dressed and fine])
 	var most: int = int(pts.get("furniture_max", 2))
 	out.append(["Furniture nearby, sheltered" + (": " + ", ".join(names) if not names.is_empty() else " (a seat, a table, a rug, a lit torch)"), mini(furniture, most) if furniture > 0 else most, furniture > 0])
+	out.append(["Wet clothes, until dry", int(pts.get("wet", -2)), _is_wet(peer)])   # Dave 30 Nov 2026 (R-COMFORT): wet takes 2 points off
 	return out
+
+
+# Any wet left in the clothes (the Soaked symbol shows it to the percent): the comfort meter's wet penalty lasts until fully dry.
+func _is_wet(peer: int) -> bool:
+	return float(_soak.get(peer, vitals_of(peer).get("soak", 0.0))) > 0.0
 
 
 func comfort_target(peer: int) -> float:
@@ -26499,6 +26533,14 @@ func _comfort_meter_tick(peer: int, v: Dictionary, spent: float) -> void:
 		return
 
 	var m: float = comfort_meter(peer)
+	var wet: bool = _is_wet(peer)
+
+	# Getting wet takes the 2 points off at once, not by the slow fall (Dave 30 Nov 2026: "your comfort level should be reduced by 2 points until
+	# you get dry again"); once dry the target has them back and the meter climbs back at rise_per_min. A rejoin while wet takes nothing more.
+	if wet and _comfort_wet.has(peer) and not bool(_comfort_wet[peer]):
+		m = maxf(m + float(cfg.get("points", {}).get("wet", -2)), 0.0)
+
+	_comfort_wet[peer] = wet
 	var target: float = comfort_target(peer)
 	_comfort_goal[peer] = target   # the HUD tick reads it (no second cover look)
 	var minutes: float = spent / 60.0
@@ -26570,7 +26612,10 @@ func comfort_tip(peer: int) -> String:
 	var missing: PackedStringArray = PackedStringArray()
 
 	for row in comfort_points(peer):
-		(have if bool(row[2]) else missing).append("  +%d  %s" % [int(row[1]), str(row[0])])
+		if int(row[1]) < 0 and not bool(row[2]):
+			continue   # a penalty not in force is not "missing"
+
+		(have if bool(row[2]) else missing).append("  %s%d  %s" % ["+" if int(row[1]) >= 0 else "", int(row[1]), str(row[0])])
 
 	if not have.is_empty():
 		lines.append("You have:")
