@@ -438,7 +438,7 @@
 		{
 			"id": "bandit_night",
 			"title": "Take a bandit from his camp at night",
-			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
+			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits?, then And at night? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
 			"after": [
 				"bandit_bounty"
 			],
