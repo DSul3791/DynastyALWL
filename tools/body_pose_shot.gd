@@ -11,6 +11,7 @@ extends SceneTree
 # later, catches the step at whatever point it has reached).
 # --ghost draws him as a ruin's ghost (npc_view.gd ghost_look: pale, see-through, its own faint light) against a night sky (RUIN_GHOSTS.md).
 # --dist=m and --look-y=m move the camera back and aim it higher (defaults 1.8 and 0.4; --dist=3.4 --look-y=0.9 frames a whole standing body).
+# --model=<id> draws that body model (body_models.gd: body_1 Body A, body_2 Body B, body_3 Body C) with no sliders.
 # --npc=<id> draws that NPC's own body instead (npc_view.gd make_rig: data/npcs/npcs.json body, hair and sliders; Edda is Body B, 1 Dec 2026); dress her with --worn= (outfits.json).
 # yaw 180 looks at his front, 0 at his back, 90 at his side. Grid lines on the ground are 0.5 m apart.
 
@@ -38,6 +39,7 @@ var hold: String = ""
 var held: Array = []        # [model, kind] from hold_in
 var turn_deg: float = 0.0
 var npc: String = ""
+var model: String = "body_1"
 var look_y: float = 0.4
 
 
@@ -64,6 +66,8 @@ func _init() -> void:
 			dist = float(a.trim_prefix("--dist="))
 		elif a.begins_with("--look-y="):
 			look_y = float(a.trim_prefix("--look-y="))
+		elif a.begins_with("--model="):
+			model = a.trim_prefix("--model=")
 		elif a.begins_with("--npc="):
 			npc = a.trim_prefix("--npc=")
 		elif a == "--ghost":
@@ -102,7 +106,7 @@ func _init() -> void:
 			line.position = Vector3(0.0, 0.002, k * 0.5) if along else Vector3(k * 0.5, 0.002, 0.0)
 			root.add_child(line)
 
-	body = NpcViewScript.make_rig(npc) if npc != "" else DynastyBodyScript.new()
+	body = NpcViewScript.make_rig(npc) if npc != "" else DynastyBodyScript.new(model)
 	root.add_child(body)
 
 	if not worn.is_empty():
