@@ -28,6 +28,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-HUNT-SNARE-CATCH": ["test_traps", "test_trap_collect_prompt"],
+    "R-HUNT-TRAP-CATCH-UP": ["test_trap_catch_up", "test_fishing_loop"],
+    "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
     "R-ANIMAL-SEEN-FAR": ["test_animals"],

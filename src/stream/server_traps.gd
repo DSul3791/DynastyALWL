@@ -262,8 +262,8 @@ func _came_near(id: int, now: float) -> void:
 
 		check_away(id)
 
-	if not host._items.has(id):
-		return   # broke on its catch
+	if not host._items.has(id) or bool(_of_item(it).get("hourly", false)):
+		return   # broke on its catch; an hourly trap (the bird trap) keeps its own clock and rolls each game hour, near or not
 
 	st["away_at"] = now
 
@@ -272,7 +272,7 @@ func _came_near(id: int, now: float) -> void:
 # a run and by a fox earth or a choke, and its away clock and quiet time. The catch it holds is a carcass, saved itself; after_load
 # finds it again. The coordinator, 23 Nov 2026: a restart while the player was away lost the run
 # note, so the time away rolled as off a run and nothing was caught; a catch waiting in its snare was lost.
-const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet"]
+const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait"]   # bait: what a bird trap was set with (Dave 1 Dec 2026)
 
 
 func saved_state(it: Dictionary) -> String:
@@ -382,8 +382,8 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	var st: Dictionary = it["struct"]
 	var c: Dictionary = _of_item(it)
 
-	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)):
-		return false   # sprung: its carcass still lies there, or a net is up (reset with E)
+	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)) or _unbaited(st, c):
+		return false   # sprung: its carcass still lies there, or a net is up (reset with E); a bird trap not set with bait catches nothing
 
 	if row.is_empty():
 		row = lured(it["pos"], c)
@@ -393,7 +393,7 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 
 	var bait: int = _bait_id(it["pos"], c)
 
-	if not host.fate(_owner_peer(st), "snare", clampf(chance_at(it["pos"], row, bait >= 0, c) * _choke_mult(st, c), 0.0, 1.0)):
+	if not host.fate(_owner_peer(st), "snare", clampf(chance_at(it["pos"], row, bait >= 0 or st.has("bait"), c) * _choke_mult(st, c), 0.0, 1.0)):
 		return false
 
 	if c.has("hold"):   # a pit or net trap: the animal is taken alive and stays there; an imagined one (the smoke knob) is never held
@@ -414,6 +414,7 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 		return false
 
 	_eat_bait(bait)
+	st.erase("bait")   # Dave 1 Dec 2026: "any bird in the trap will eat all the bait"
 	_lay_catch(id, str(row["sp"]), c)
 	return true
 
@@ -625,11 +626,10 @@ func collect(peer: int, id: int) -> bool:
 
 	var st: Dictionary = it["struct"]
 	var body: Dictionary = host._items.get(int(st.get("catch", 0)), {})
+	var c: Dictionary = _of_item(it)
 
 	if str(body.get("struct", {}).get("kind", "")) != "carcass":
-		return false
-
-	var c: Dictionary = _of_item(it)
+		return _set_bait(peer, id) if bool(c.get("bait_needed", false)) else false
 
 	if int(body["struct"].get("blows", 0)) > 0:
 		host._say(peer, str(c.get("say_half_cut", "")))
@@ -649,6 +649,106 @@ func collect(peer: int, id: int) -> bool:
 	st.erase("catch")
 	host._dirty = true
 	host.give(peer, number, 1, {}, age)
+	return true
+
+
+# Dave 1 Dec 2026: "without bait there should be zero chance"; "when you place a trap you should have to set it and you need berries or seeds
+# in your inventory to set the trap. if you get a bird in the trap you press E to gather the bird. then you have to press E again to set the
+# trap and it will pull the preffered bait out of your inventory." A bait_needed trap (the bird trap) catches nothing until set.
+func _unbaited(st: Dictionary, c: Dictionary) -> bool:
+	return bool(c.get("bait_needed", false)) and not st.has("bait")
+
+
+# Dave 1 Dec 2026: "at 30m they get the full 5% per hour. if they are closer than 30m the chance drops by 1% per 5 meters". The nearest thing
+# a player made (another trap, a fire, a building piece; not a worn path or a catch) within shy_full_m of trap `id`: [metres, world id], or
+# [shy_full_m, 0] for none.
+func _nearest_made(id: int, c: Dictionary) -> Array:
+	var full: float = float(c.get("shy_full_m", 0.0))
+	var at: Vector3 = host._items[id]["pos"]
+	var best: Array = [full, 0]
+
+	for other in host._ids_near(at, full):
+		var o: Dictionary = host._items.get(other, {})
+
+		if int(other) == id or o.is_empty() or not (o.has("struct") or o.has("fire")) or str(o.get("struct", {}).get("kind", "")) in ["carcass", "path_patch"]:   # a worn path is walked, not built
+			continue
+
+		var d: float = Vector2(o["pos"].x - at.x, o["pos"].z - at.z).length()
+
+		if d < float(best[0]):
+			best = [d, int(other)]
+
+	return best
+
+
+# The share of its hourly chance a trap keeps for what is built near it: 1 at shy_full_m or more; nearer, shy_step_drop (1%) off the
+# chance for each shy_step_m (5 m) or part of it, so 25-30 m 4%, 20-25 m 3% ... under 10 m none. 1 for a kind without shy_full_m.
+func shy_factor(id: int, c: Dictionary) -> float:
+	var full: float = float(c.get("shy_full_m", 0.0))
+	var per_hour: float = float(c.get("away_per_hour", 0.0))
+
+	if full <= 0.0 or per_hour <= 0.0:
+		return 1.0
+
+	var d: float = float(_nearest_made(id, c)[0])
+
+	if d >= full:
+		return 1.0
+
+	var steps: float = ceilf((full - d) / maxf(float(c.get("shy_step_m", 5.0)), 0.1) - 0.0001)
+	return clampf(1.0 - steps * float(c.get("shy_step_drop", 0.01)) / per_hour, 0.0, 1.0)
+
+
+# Placing one: how near the nearest made thing is and the chance it leaves (Dave: "when you place them it should tell you how close the
+# closes player made thing is").
+func _say_nearest(peer: int, id: int, c: Dictionary) -> void:
+	var near: Array = _nearest_made(id, c)
+	var pct: int = int(round(float(c.get("away_per_hour", 0.0)) * shy_factor(id, c) * 100.0))
+
+	if int(near[1]) == 0:
+		host._say(peer, str(c.get("say_clear", "")) % pct)
+		return
+
+	var o: Dictionary = host._items[int(near[1])]
+	var what: String = "Fire" if o.has("fire") else host.table.name_of(int(o.get("number", 0)))
+	host._say(peer, str(c.get("say_nearest", "")) % [what, int(round(float(near[0]))), pct])
+
+
+# E on an empty bait_needed trap: set already says so; else one of the first bait in bait_items order the pack holds (any other seed last)
+# is taken and the trap is set, its away clock from now; no bait in the pack: said how. Always true (E did its job).
+func _set_bait(peer: int, id: int) -> bool:
+	var st: Dictionary = host._items[id]["struct"]
+	var c: Dictionary = _of_item(host._items[id])
+
+	if st.has("bait"):
+		host._say(peer, str(c.get("say_baited", "")))
+		return true
+
+	var inv = host.inventory_of(peer)
+
+	if inv == null:
+		return true
+
+	var order: Array = (c.get("bait_items", []) as Array).duplicate()
+
+	for i in inv.slot_count:   # any other seed in the pack, after the listed bait (sowing seeds are worth more than wild grain)
+		var key: String = str(host.table.id_of(inv.numbers[i])) if inv.numbers[i] != 0 else ""
+
+		if (key.ends_with("_seed") or key.ends_with("_seeds")) and not order.has(key):
+			order.append(key)
+
+	for key in order:
+		var number: int = host.table.number_of(str(key))
+
+		if number > 0 and inv.count_of(number) > 0 and host.take(peer, number, 1):
+			st["bait"] = str(key)
+			st["away_at"] = host._now_game_s()   # the hours before it was set are not rolled
+			host._dirty = true
+			host._say(peer, str(c.get("say_set_bait", "%s")) % host.table.in_sentence(host.table.name_of(number)))
+
+			return true
+
+	host._say(peer, str(c.get("say_no_bait", "")))
 	return true
 
 
@@ -696,6 +796,10 @@ func trap_freed(id: int, torn: bool) -> void:
 # How squarely a snare sits on a rabbit run, noted on the snare while a player is near (the places round it are worked out only then),
 # for its looks while nobody is.
 func _note_run(it: Dictionary) -> void:
+	if bool(_of_item(it).get("away_any_ground", false)):   # birds keep to no runs: a set bird trap anywhere fishes its hours away (Dave 1 Dec 2026)
+		it["struct"]["run"] = 1.0
+		return
+
 	if not host.run_distance.is_valid():
 		return
 
@@ -767,22 +871,28 @@ func check_away(id: int) -> bool:
 
 	st["away_at"] = float(st["away_at"]) + float(hours) * 3600.0   # the end of the time rolled for (the hours below run up to it)
 
-	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)):
-		return false   # sprung: its catch still lies there, or a net is up
+	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)) or _unbaited(st, c):
+		return false   # sprung: its catch still lies there, or a net is up; a bird trap not set with bait catches nothing
 
-	var sp: String = str(c.get("away_species", "rabbit"))
+	var shy: float = shy_factor(id, c)
+
+	if shy <= 0.0:
+		return false   # right beside something built: the birds keep away
+
+	var kinds: Variant = c.get("away_species", "rabbit")   # a list (the bird trap's pheasant and grouse): one of them, picked now
+	var sp: String = str(kinds[randi() % (kinds as Array).size()]) if kinds is Array else str(kinds)
 	var on_run: float = float(st.get("run", 0.0))   # noted while someone was near (the places round it are only worked out then)
 
 	if on_run <= 0.0:
 		return false
 
 	var worn: float = float(host.trail_strength.call(it["pos"].x, it["pos"].z)) if host.trail_strength.is_valid() else 0.0
-	var p: float = per_hour * trail_factor(maxf(on_run, worn), c)
+	var p: float = per_hour * trail_factor(maxf(on_run, worn), c) * shy
 	var fox_share: float = float(c.get("away_fox_share", 0.0)) if bool(st.get("fox", false)) else 0.0   # a fox hunting along the runs near its earth (stage 2b, TR-10)
 	var mult: float = _choke_mult(st, c)
-	var bait: int = _bait_id(it["pos"], c)
+	var bait: int = _bait_id(it["pos"], c) if not bool(c.get("bait_needed", false)) else -1   # a bird trap's bait is in it (st.bait)
 
-	if bait >= 0:
+	if bait >= 0 or st.has("bait"):
 		mult *= float(c.get("bait_mult", 2.0))
 
 	if host._rain_here(it["pos"]) >= float(c.get("storm_rain", 0.6)):   # the rain over the snare itself
@@ -798,7 +908,7 @@ func check_away(id: int) -> bool:
 
 	for h in n:
 		var hour: float = fmod((from_s + (float(h) + 0.5) * 3600.0) / 3600.0, 24.0)
-		var ph: float = p * _active_at(sp, hour, it["pos"].z) * mult
+		var ph: float = p * (_active_at(sp, hour, it["pos"].z) if not bool(c.get("hourly", false)) else 1.0) * mult
 		var pf: float = p * fox_share * _active_at("fox", hour, it["pos"].z) * mult if fox_share > 0.0 else 0.0
 		miss *= 1.0 - clampf(ph + pf, 0.0, 1.0)
 		sum_p += ph
@@ -824,6 +934,7 @@ func check_away(id: int) -> bool:
 		return true
 
 	_eat_bait(bait)
+	st.erase("bait")
 	_lay_catch(id, sp, c)
 	return true
 
@@ -963,6 +1074,9 @@ func on_placed(peer: int, id: int) -> void:
 
 	if str(st.get("kind", "")) == str(cfg.get("kind", "snare_trap")):
 		host._goal_event(peer, "snare_set")   # ADD-08: a snare, not the Bird trap kind
+
+	if float(_of_item(host._items[id]).get("shy_full_m", 0.0)) > 0.0:
+		_say_nearest(peer, id, _of_item(host._items[id]))
 
 
 # The Map's marks for the traps the character `key` has set: [[x, z, kind], ...], oldest first; [] for none or no character. Reads only

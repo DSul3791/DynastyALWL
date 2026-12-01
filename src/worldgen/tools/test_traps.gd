@@ -293,7 +293,7 @@ func bird_checks(items) -> void:
 	var traps = items._traps
 	var bird_cfg: Dictionary = traps.of("bird_trap_set")
 	check(traps.is_kind("bird_trap_set") and traps.is_kind("snare_trap") and not traps.is_kind("chest"), "a bird trap is a trap kind")
-	check(not bool(bird_cfg["needs_trail"]) and bool(traps.cfg["needs_trail"]) and float(bird_cfg["base_chance"]) == float(traps.cfg["base_chance"]), "it has its own numbers over the snare's (birds need no trail)")
+	check(not bool(bird_cfg["needs_trail"]) and bool(traps.cfg["needs_trail"]) and float(bird_cfg["base_chance"]) == 0.0, "it has its own numbers over the snare's (birds need no trail; no roll when one walks past, Dave 1 Dec 2026)")
 	var pheasant: Dictionary = {"id": 31, "sp": "pheasant", "pos": Vector3(51.0, 10.0, 1.0)}
 	var grouse: Dictionary = {"id": 32, "sp": "grouse", "pos": Vector3(51.0, 10.0, 1.0)}
 	var duck: Dictionary = {"id": 33, "sp": "duck", "pos": Vector3(1.0, 10.0, 1.0)}
@@ -306,21 +306,20 @@ func bird_checks(items) -> void:
 	check(catches(items, bird, 300) == 0, "a rabbit beside a bird trap is never caught")
 	near = [pheasant]
 	strength = 0.0
-	var open_ground: int = catches(items, bird, 2000)
-	check(absf(float(open_ground) / 2000.0 - float(bird_cfg["base_chance"])) < 0.04, "a bird trap catches at the data rate off any trail (%d of 2000)" % open_ground)
+	items._items[bird]["struct"]["bait"] = "seed_bundle"
+	check(catches(items, bird, 300) == 0, "a pheasant walking past a baited bird trap gets no roll: it catches on its hourly check")
 	strength = 0.6
-	var day_p: float = traps.chance_at(Vector3.ZERO, pheasant, false, bird_cfg)
-	items.game_seconds = func(): return 23.0 * 3600.0
-	check(traps.chance_at(Vector3.ZERO, pheasant, false, bird_cfg) < day_p, "birds roost at night: less likely")
-	items.game_seconds = func(): return 12.0 * 3600.0
 	taken.clear()
 	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 100.0
 	reset(items, bird)
+	items._items[bird]["struct"].erase("bait")
+	check(not traps.check_one(bird) and taken.is_empty(), "without bait a bird trap never catches (Dave 1 Dec 2026)")
+	items._items[bird]["struct"]["bait"] = "seed_bundle"
 	check(traps.check_one(bird) and taken == [31], "a sure catch takes the pheasant")
 	var carcass: int = int(items._items[bird]["struct"]["catch"])
 	check(items._items.has(carcass) and str(items._items[carcass]["struct"]["species"]) == "pheasant", "a pheasant carcass lies by the bird trap")
 	items._items.erase(carcass)
-	traps.kinds_cfg["bird_trap_set"]["base_chance"] = float(traps.cfg["base_chance"])
+	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 0.0
 	near = [duck]
 	var snare: int = lay(items, Vector3(60.0, 10.0, 0.0))
 	check(catches(items, snare, 300) == 0, "a duck beside a snare is not caught")
@@ -566,7 +565,7 @@ func away_checks() -> void:
 
 	check(off == 0, "a snare off any run catches nothing while nobody is near")
 	run_m[0] = 0.2
-	var bird: int = lay(items, Vector3(40.0, 10.0, 0.0), "bird_trap_set")
+	var bird: int = lay(items, Vector3(40.0, 10.0, -400.0), "bird_trap_set")
 	var birds: int = 0
 
 	for n in 200:
@@ -574,7 +573,18 @@ func away_checks() -> void:
 		items._items[bird]["struct"]["away_at"] = clock[0] - 12.0 * 3600.0
 		birds += 1 if traps.check_away(bird) else 0
 
-	check(birds == 0, "a Bird trap does not fish while away")
+	check(birds == 0, "a Bird trap with no bait catches nothing in 12 hours away")
+
+	for n in 400:
+		reset(items, bird)
+		items._items[bird]["struct"]["bait"] = "seed_bundle"
+		items._items[bird]["struct"]["away_at"] = clock[0] - 12.0 * 3600.0
+		birds += 1 if traps.check_away(bird) else 0
+
+	var bird_want: float = 1.0 - pow(0.95, 12.0)   # Dave 1 Dec 2026: 5% each game hour
+	check(absf(float(birds) / 400.0 - bird_want) < 0.08, "a baited Bird trap 30 m clear of anything built catches at 5%% a game hour: %d of 400 over 12 hours (want about %.0f)" % [birds, bird_want * 400.0])
+	items._items.erase(int(items._items[bird]["struct"].get("catch", 0)))
+	items._items.erase(bird)
 
 	# A fox earth near (stage 2b, TR-10): now and then the catch is a fox, at away_fox_share of the rabbit chance.
 	var earth_near: Array = [true]
@@ -914,11 +924,34 @@ func collect_checks() -> void:
 	items.report_position(1, Vector3(-20.0, 10.0, 0.0))
 	var bird: int = lay(items, Vector3(-20.0, 10.0, 0.0), "bird_trap_set")
 	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 100.0
+	items._items[bird]["struct"]["bait"] = "seed_bundle"
 	check(traps.check_one(bird), "collect: the bird trap catches")
+	check(not items._items[bird]["struct"].has("bait"), "the bird ate all the bait")
 	var pheasant: int = items.table.number_of("whole_pheasant")
 	check(bool(items._struct_extra(items._items[int(items._items[bird]["struct"]["catch"])]).get("whole", false)), "its pheasant can be taken whole")
 	items._use_struct(1, inv, bird)
-	check(pheasant > 0 and inv.count_of(pheasant) == 1 and not items._items[bird]["struct"].has("catch"), "E on the bird trap takes the pheasant whole and sets it again")
+	check(pheasant > 0 and inv.count_of(pheasant) == 1 and not items._items[bird]["struct"].has("catch"), "E on the bird trap takes the pheasant whole")
+	# Dave 1 Dec 2026: "then you have to press E again to set the trap and it will pull the preffered bait out of your inventory".
+	said.clear()
+
+	for i in inv.slot_count:   # no bait in the pack
+		var key: String = items.table.id_of(inv.numbers[i]) if inv.numbers[i] != 0 else ""
+
+		if key.ends_with("_seed") or key.ends_with("_seeds") or (traps.of("bird_trap_set")["bait_items"] as Array).has(key):
+			inv.take_from_slot(i, inv.counts[i])
+
+	items._use_struct(1, inv, bird)
+	check(not items._items[bird]["struct"].has("bait") and said.has(str(traps.of("bird_trap_set")["say_no_bait"])), "E again with no berries or seeds in the pack: not set, and told why")
+	var grain: int = items.table.number_of("seed_bundle")
+	var berries: int = items.table.number_of("berries")
+	inv.add(berries, 3)
+	inv.add(grain, 2)
+	var g0: int = inv.count_of(grain)
+	var b0: int = inv.count_of(berries)
+	items._use_struct(1, inv, bird)
+	check(str(items._items[bird]["struct"].get("bait", "")) == "seed_bundle" and inv.count_of(grain) == g0 - 1 and inv.count_of(berries) == b0, "E again sets it with one wild grain from the pack, before berries")
+	items._use_struct(1, inv, bird)
+	check(inv.count_of(grain) == g0 - 1 and said.has(str(traps.of("bird_trap_set")["say_baited"])), "E on a set trap says it is set and takes nothing more")
 
 	# A world saved before 25 Nov 2026 had the catch 0.7 m beside its snare: it is still that snare's catch after a load.
 	var old: int = lay(items, Vector3(40.0, 10.0, 0.0))
