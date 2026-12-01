@@ -47,12 +47,12 @@ func _init() -> void:
 	var kept: int = items.give(1, stone, 5000)
 	check(kept < 5000 and last().contains("dropped at your feet"), "too heavy to carry: the rest is dropped and said (%d kept, \"%s\")" % [kept, last()])
 
-	# Taking from a chest at the carry limit: nothing moves, and it says why.
+	# Taking from a chest at the carry limit: weight never refuses a take (R-ITEM-PICKUP-WEIGHT), it all comes out and nothing is said about weight.
 	var chest = InventoryScript.new(items.table)
-	chest.add(stone, 50)
+	chest.add(stone, 20)
 	said.clear()
-	var took: int = items._box_take(1, inv, chest, 0, 50)
-	check(took == 0 and chest.count_of(stone) == 50 and last().contains("Too heavy"), "a take past the limit is refused and said (\"%s\")" % last())
+	var took: int = items._box_take(1, inv, chest, 0, 20)
+	check(took == 20 and chest.count_of(stone) == 0 and not said.any(func(t): return str(t).contains("Too heavy")), "a take past the limit is not refused (%d, %s)" % [took, str(said)])
 
 	# A split with no free slot (the pack at its most slots, all full) says so.
 	inv.remove(stone, inv.count_of(stone))

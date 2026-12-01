@@ -1367,12 +1367,13 @@ func _give_shoulder(peer: int, number: int, count: int, item_inst: Dictionary = 
 		return 0
 
 	var before: Array = _snapshot(inv)
-	var took: int = 1 if _fit(peer, inv, number, 1, item_inst) > 0 and inv.add(number, 1, 0, item_inst) == 0 else 0
+	var weighs: bool = drop_rest   # a gain (give) is under the carry limit; a pick-up from the ground or a chest never is (R-ITEM-PICKUP-WEIGHT)
+	var took: int = 1 if (not weighs or _fit(peer, inv, number, 1, item_inst) > 0) and inv.add(number, 1, 0, item_inst) == 0 else 0
 	_send_changes(peer, inv, before)
 	_dirty = true
 
 	if took == 0:
-		_say(peer, "Too heavy to carry any more")
+		_say(peer, "Too heavy to carry any more" if weighs else "Your pack is full")
 
 	if count > took and drop_rest:
 		drop_in_world(number, count - took, here, 0, 0.0, NAN, NAN, "", item_inst)
@@ -8546,13 +8547,11 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 			_say(peer, CarryRules.logs_full_say(_carry_cfg))
 			return
 
-		if _fit(peer, inv, int(it["number"]), 1, it.get("inst", {})) == 0:
-			_say(peer, "Too heavy to carry any more")
-			return
-
 		var took: int = _give_shoulder(peer, int(it["number"]), 1, it.get("inst", {}), false)
 
-		if took > 0:
+		if took == 0:
+			_reject(peer, 2)   # held E passes it over rather than asking again
+		elif took > 0:
 			if int(it["count"]) > 1:
 				it["count"] = int(it["count"]) - 1
 			else:
@@ -8573,15 +8572,9 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		want = mini(want, wanted if wanted > 0 else int(table.entry(table.id_of(int(it["number"]))).get("pile", {}).get("handful", PILE_HANDFUL)))
 
 	want = mini(want, table.COUNT_MAX)   # one action moves at most a full stack's worth; the rest stays on the ground
-	var fits: int = _fit(peer, inv, int(it["number"]), want, it.get("inst", {}))
-
-	if fits == 0:
-		_say(peer, "Too heavy to carry any more")
-		_reject(peer, 2)
-		return
-
-	var over: int = inv.add(int(it["number"]), fits, int(it.get("wear", 0)), it.get("inst", {}))   # what the pack had no slot for (at MAX_SLOTS)
-	var got: int = fits - over
+	# Weight never refuses or cuts a pick-up from the ground (Dave 1 Dec 2026, R-ITEM-PICKUP-WEIGHT): an overload only slows the walk.
+	var over: int = inv.add(int(it["number"]), want, int(it.get("wear", 0)), it.get("inst", {}))   # what the pack had no slot for (at MAX_SLOTS)
+	var got: int = want - over
 
 	if got == 0:
 		_say(peer, "Your pack is full")
@@ -8590,8 +8583,6 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 
 	if over > 0:
 		_say(peer, "Your pack is full: you took %d of %d" % [got, want])
-	elif fits < want:   # the carry limit stops it part way: say so, as a take from a store does (weights loop, 23 Nov 2026)
-		_say(peer, "Too heavy: you took %d of %d" % [got, want])
 
 	var left: int = int(it["count"]) - got
 
@@ -8627,17 +8618,11 @@ func _take_from(id: int, n: int) -> void:
 
 # Sticks and leaves come up in batches (Dave 10 Nov 2026: "when you pick up the sticks and leaves by holding down the E key it picks them up in batches
 # of 10 or 20"): one E takes up to `batch` of the item, from the heap picked and then the nearest heaps of the same item within gather_m of it (and in
-# reach), as much as the carry limit and the pack allow. Refused (reason 2) only when none at all could be taken.
+# reach), as much as the pack's slots allow (weight never stops it, R-ITEM-PICKUP-WEIGHT). Refused (reason 2) only when none at all could be taken.
 func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	var it: Dictionary = _items[id]
 	var number: int = int(it["number"])
-	var fits: int = _fit(peer, inv, number, mini(batch, table.COUNT_MAX))
-
-	if fits == 0:
-		_say(peer, "Too heavy to carry any more")
-		_reject(peer, 2)
-		return
-
+	var fits: int = mini(batch, table.COUNT_MAX)
 	var gather_m: float = float(_batch_cfg.get("gather_m", 2.5))
 	var reach: float = Interact.server_reach_m()
 	var heaps: Array = [[0.0, id]]
@@ -8660,10 +8645,6 @@ func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	var wanted: int = fits
 	var taken: int = 0
 	var full: bool = false
-	var lying: int = 0   # how many lie in reach: more than `fits` there means the carry limit, not the heaps, cut the take
-
-	for heap in heaps:
-		lying += int(_items[heap[1]]["count"])
 
 	for heap in heaps:
 		if wanted <= 0:
@@ -8689,8 +8670,6 @@ func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 		_reject(peer, 2)
 	elif full:
 		_say(peer, "Your pack is full: you took %d" % taken)
-	elif fits < mini(batch, table.COUNT_MAX) and lying > fits:   # held E on sticks at the limit: say why it stopped, as a single pick-up does
-		_say(peer, "Too heavy: you took %d of %d" % [taken, mini(batch, mini(lying, table.COUNT_MAX))])
 
 
 # `fresh` empty: the full sync (every SYNC_EVERY_S), which files every record in the grid. Otherwise a road's quick sync (_road_tick, every
@@ -17427,7 +17406,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
-		_box_take(peer, inv, chest, a, count, id < 0)
+		_box_take(peer, inv, chest, a, count)
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -17564,9 +17543,9 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	return amount - left
 
 
-# One take of up to `count` from container slot `a` into the pack (a large log onto the shoulder, one at a time, two at most), under the carry cap.
-# The caller has already checked reach and access. Returns how many came out. `weighed`: out of a worn bag, whose load is carried already.
-func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false) -> int:
+# One take of up to `count` from container slot `a` into the pack (a large log onto the shoulder, one at a time, two at most). Weight never
+# refuses or cuts a take (R-ITEM-PICKUP-WEIGHT): an overload only slows the walk. The caller has already checked reach and access. Returns how many came out.
+func _box_take(peer: int, inv, chest, a: int, count: int) -> int:
 	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or count <= 0:
 		return 0
 
@@ -17584,12 +17563,6 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 			return 1
 
 		return 0
-
-	var asked: int = amount
-	amount = amount if weighed else _fit(peer, inv, number, amount, held_inst)   # a full bag weighs with its contents
-
-	if amount < asked:
-		_say(peer, "Too heavy to carry any more" if amount == 0 else "Too heavy: you took %d of %d" % [amount, asked])
 
 	var left: int = inv.add(number, amount, held_wear, held_inst)
 	chest.take_from_slot(a, amount - left)

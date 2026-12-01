@@ -4,7 +4,7 @@ extends SceneTree
 # storage has no weight limit, the carry limit goes by body weight):
 #   1. the data: every item a player can hold has its own weight (none falls to the default, none is zero), a seed is a few milligrams;
 #   2. a stack weighs count x one, and the load is the pack plus what worn bags hold;
-#   3. the limit: a pick-up stops at the limit ("Too heavy: you took k of n") and never goes over; the load reads the same fraction and speed the
+#   3. the limit: a pick-up from the ground is never refused or cut for weight and goes over; the load reads the same fraction and speed the
 #      client's CarryRules gives; going over by a craft or a trade says so once;
 #   4. dropping, crafting by hand, eating and water in a waterskin move the load by exactly their weight; a worn backpack raises the limit by its
 #      carry_bonus_kg and its contents count in full;
@@ -174,7 +174,8 @@ func _stack_and_limit() -> void:
 	var body: float = items._carry_body(1)
 	var cap: float = CarryRules.cap_kg(body, cfg)
 	check(near(cap, 75.0 * float(cfg["carry_kg_per_body_kg"])), "a 75 kg body carries %.1f kg" % cap)
-	# Fill to just under the limit with stones, then try to pick up 20 more from the ground.
+	# Fill to just under the limit with stones, then pick up 20 more from the ground: weight never refuses or cuts a pick-up (Dave 1 Dec 2026,
+	# R-ITEM-PICKUP-WEIGHT: "this makes no sense remove it"); the overload only slows the walk.
 	var room: int = int(floor((cap - load_of(1)) / kg("stone"))) - 3
 	items.give(1, n("stone"), room)
 	var before: float = load_of(1)
@@ -182,26 +183,25 @@ func _stack_and_limit() -> void:
 	said.clear()
 	act(Net.ACT_PICKUP, pile)
 	var took: int = int(round((load_of(1) - before) / kg("stone")))
-	check(load_of(1) <= cap + CarryRules.SLACK_KG and took == 3, "picking up 20 stones at the limit takes only what fits (%d)" % took)
-	check(said.any(func(t): return str(t) == "Too heavy: you took %d of 20" % took), "and says how many it took (%s)" % str(said))
-	said.clear()
-	act(Net.ACT_PICKUP, pile)
-	check(said.has("Too heavy to carry any more"), "at the limit it takes none and says so (%s)" % str(said))
-	check(near(items._load_ratio(1), CarryRules.load_fraction(load_of(1), body, cfg)) and CarryRules.speed_factor(load_of(1), body, cfg) <= float(cfg["min_speed"]) + EPS, "at the limit the server's load share is the client's, and the walk is at its slowest (%.2f)" % CarryRules.speed_factor(load_of(1), body, cfg))
-	# Held E on sticks (a batch of 10 from the heaps around, pickup_batch.json) at the limit says so too.
-	act(Net.ACT_DROP, items.inventory_of(1).numbers.find(n("stone")), 0, 1, 1, HERE + Vector3(-0.5, 0.0, -0.5))   # room for a few sticks, never none
+	check(took == 20 and load_of(1) > cap and not said.any(func(t): return str(t).contains("Too heavy")), "picking up 20 stones at the limit takes all 20 and says nothing about weight (%d, %s)" % [took, str(said)])
+	check(near(items._load_ratio(1), CarryRules.load_fraction(load_of(1), body, cfg)) and CarryRules.speed_factor(load_of(1), body, cfg) <= float(cfg["min_speed"]) + EPS and CarryRules.load_state(load_of(1), body, cfg) == 3, "over the limit the server's load share is the client's, the walk is at its slowest and it reads over (%.2f)" % CarryRules.speed_factor(load_of(1), body, cfg))
+	# Held E on sticks (a batch of 10 from the heaps around, pickup_batch.json) over the limit takes the full batch too.
 	var stick_pile: int = lay("stick", 20, HERE + Vector3(0.0, 0.0, 0.6))
-	var spare: int = int(floor((cap - load_of(1)) / kg("stick")))
 	said.clear()
 	before = load_of(1)
 	act(Net.ACT_PICKUP, stick_pile)
 	var sticks: int = int(round((load_of(1) - before) / kg("stick")))
-	check(sticks == spare and spare > 0 and spare < 10 and said.any(func(t): return str(t) == "Too heavy: you took %d of 10" % sticks), "a batch of sticks at the limit takes %d and says so (%s)" % [sticks, str(said)])
+	check(sticks == 10 and not said.any(func(t): return str(t).contains("Too heavy")), "a batch of sticks over the limit takes all 10 and says nothing about weight (%d, %s)" % [sticks, str(said)])
+	# A large log from the ground over the limit goes on the shoulder too (only the two-log count limits it).
+	var log_pile: int = lay("log_oak", 1, HERE + Vector3(0.6, 0.0, 0.0))
+	said.clear()
+	act(Net.ACT_PICKUP, log_pile)
+	check(items.shoulder_count(1) == 1 and not said.any(func(t): return str(t).contains("Too heavy")), "a log picked up over the limit goes on the shoulder (%d on it, %s)" % [items.shoulder_count(1), str(said)])
 	# How the load reads (CarryRules.load_state: the pack window's words; carry feel, 23 Nov 2026).
 	var comfort: float = CarryRules.comfort_kg(body, cfg)
 	check(CarryRules.load_state(comfort, body, cfg) == 0 and CarryRules.speed_factor(comfort, body, cfg) == 1.0, "up to the comfortable load: full pace, nothing said")
 	check(CarryRules.load_state(comfort + 1.0, body, cfg) == 1 and CarryRules.speed_factor(comfort + 1.0, body, cfg) < 1.0, "past it: slower, and it reads heavy")
-	check(CarryRules.load_state(load_of(1), body, cfg) == 2, "filled by pick-ups, it reads at the limit")
+	check(CarryRules.load_state(cap, body, cfg) == 2, "at the limit, it reads at the limit")
 	check(CarryRules.load_state(cap + 2.0, body, cfg) == 3, "over the limit, it reads over")
 	var steps: Array = []
 	var worst: float = 0.0

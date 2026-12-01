@@ -144,7 +144,7 @@ func _init() -> void:
 	check(int(view.sweep_target(2.0)[0]) == 0 and view._sweep_heavy != 0, "nothing to take, a too heavy one noted")
 	view._prompt.text = ""
 	view.sweep_nothing()
-	check(view._prompt.text == "Too heavy to carry any more", "then it says too heavy (%s)" % view._prompt.text)
+	check(view._prompt.text == "Your pack is full", "then it says the pack is full (%s)" % view._prompt.text)
 	view._prompt.text = ""
 	view.sweep_nothing()
 	check(view._prompt.text == "", "once a hold")
