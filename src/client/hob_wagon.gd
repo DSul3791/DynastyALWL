@@ -11,6 +11,7 @@ extends Node3D
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const FireWeather := preload("res://src/client/fire_weather.gd")
+const FreezeWatch := preload("res://src/debug/freeze_watch.gd")   # its printer: the client's log lines, written on a worker
 const LAMP_COLOR := Color(1.0, 0.66, 0.32)
 
 var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
@@ -19,6 +20,8 @@ var _model: Node3D = null
 var _light: OmniLight3D = null
 var _scene: PackedScene = null   # the loaded model, kept for the run (new players start at the camp; coming back draws it at once)
 static var _requested: bool = false   # the background load is asked for once, at connect (prewarm)
+static var _asked_msec: int = 0
+static var _failed: bool = false   # the load failed: said once, no wagon this run
 static var _spots: Array = []   # clear_spots, worked out once
 
 
@@ -27,8 +30,10 @@ static var _spots: Array = []   # clear_spots, worked out once
 static func prewarm() -> void:
 	var path: String = str(cfg().get("model", ""))
 
-	if not _requested and path != "" and ResourceLoader.exists(path):
+	if not _requested and not _failed and path != "" and ResourceLoader.exists(path):
 		_requested = ResourceLoader.load_threaded_request(path) == OK
+		_asked_msec = Time.get_ticks_msec()
+		FreezeWatch.printer.line("hob wagon: model load %s (%s)" % ["started" if _requested else "FAILED to start", path])
 
 
 # True when nothing is left to wait for at `player`: the wagon stands, or the player is out of its reach, or there is no model to load.
@@ -112,10 +117,22 @@ func update(player: Vector3) -> void:
 		prewarm()   # a game that skipped the connect (tests): asked for here
 		var path: String = str(cfg().get("model", ""))
 
-		if not _requested or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
-			return   # still loading on its worker, or a clone without the LFS model: no wagon
+		if not _requested:
+			return   # a clone without the LFS model: no wagon
+
+		var status: int = ResourceLoader.load_threaded_get_status(path)
+
+		if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			FreezeWatch.printer.line("hob wagon: model load FAILED (status %d)" % status)
+			_requested = false
+			_failed = true   # said once; no wagon this run
+			return
+
+		if status != ResourceLoader.THREAD_LOAD_LOADED:
+			return   # still loading on its worker
 
 		_scene = ResourceLoader.load_threaded_get(path) as PackedScene   # a load is fetched once: kept for the run
+		FreezeWatch.printer.line("hob wagon: model loaded %.1f s after the load started" % (float(Time.get_ticks_msec() - _asked_msec) / 1000.0))
 
 	_place(_scene)
 
@@ -207,4 +224,5 @@ func _place(scene: PackedScene) -> bool:
 
 	add_child(root)
 	_model = root
+	FreezeWatch.printer.line("hob wagon: set down at %s, %.1f s after the load started" % [str(root.position.snapped(Vector3.ONE * 0.01)), float(Time.get_ticks_msec() - _asked_msec) / 1000.0])
 	return true
