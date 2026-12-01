@@ -2,6 +2,14 @@
 
 All Fixed Bugs Go here.
 
+## 198. A felled tree plays the old generated falling sound as well as Dave's recording
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "when a tree falls you added my falling tree sound but you forgot to get rid of the midi version of the tree falling sound." **Status: Fixed by PR #2098 (dev gate: independent review and Lane B before merge).** Not yet played.
+
+Cause: his recording (25 Nov, `assets/audio/recorded/trees/tree_crash_0.ogg`) replaced only the generated crash; `src/client/tree_sounds.gd` `fall()` still queued the generated `tree_creak` (as the trunk starts to go) and `tree_leaves` (0.8 s later) before it.
+
+**Fix:** `fall()` queues only the crash, so his recording is the one falling-tree sound; the stump chips are unchanged.
+
 ## 197. Wet clothes: the number sits still while drying, then vanishes
 
 **Found by:** Dave, play on dev, 30 Nov 2026: "Im under cover near a fire and i was 40% wet. it dropped to 30% then did nothing for a few minutes then was gone. I should have been able to watch it dropping". **Status: Fixed by PR #2095, merged to dev 1 Dec 2026** (independent review PASS; Lane B on f98138de 361 pass, 1 fail test_fell_autosplit from dev's #2077, not this change; warnings 355).
