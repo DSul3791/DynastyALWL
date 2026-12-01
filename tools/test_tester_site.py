@@ -202,6 +202,8 @@ def main():
             subprocess.run([sys.executable, SERVICE, "remove", "1"], env=env, capture_output=True)
             code, j = call(port, "/api/scores")
             check(j["week"]["total"] == 2, "a removed entry leaves the week's count")
+            check([(p["user"], p["total"]) for p in j["alltime"]][:1] == [("alice", 1)] and sum(p["total"] for p in j["alltime"]) == 2
+                  and all(p["user"] != "HannibalSpecter" for p in j["alltime"]), "all-time table, admin left out")
             n_before = len(FakeGitHub.issues)
             call(port, "/api/idea", user="Zed", fields={"title": "REFUSE me", "idea": "x"})
             call(port, "/api/idea", user="Zed", fields={"idea": "After the refused one"})

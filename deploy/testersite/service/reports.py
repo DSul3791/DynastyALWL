@@ -354,12 +354,22 @@ def scores():
         p["total"] = p["bugs"] + p["ideas"]
         p["share"] = round(100.0 * p["total"] / week_total, 1) if week_total else 0.0
     players.sort(key=lambda p: (-p["total"], p["user"].lower()))
+    # All time (Dave 1 Dec): every bug and idea each player has ever sent, below the weekly table.
+    rows, _ = query("SELECT user, kind, COUNT(*) AS n FROM reports WHERE status != 'removed' GROUP BY user, kind")
+    ever = {t: {"user": t, "bugs": 0, "ideas": 0} for t in TESTERS if t.lower() not in ADMINS}
+    for r in rows:
+        if r["user"].lower() not in ADMINS:
+            ever.setdefault(r["user"], {"user": r["user"], "bugs": 0, "ideas": 0})["bugs" if r["kind"] == "bug" else "ideas"] += r["n"]
+    alltime = list(ever.values())
+    for p in alltime:
+        p["total"] = p["bugs"] + p["ideas"]
+    alltime.sort(key=lambda p: (-p["total"], p["user"].lower()))
     recent, _ = query("SELECT kind, user, created, title, issue_url FROM reports "
                       "WHERE status != 'removed' AND title IS NOT NULL ORDER BY id DESC LIMIT 40")
     recent = [dict(r) for r in recent if r["user"].lower() not in ADMINS][:8]
     waiting, _ = query("SELECT user FROM reports WHERE status='waiting'")
     return {"players": players, "recent": recent, "waiting": sum(1 for r in waiting if r["user"].lower() not in ADMINS),
-            "week": {"start": iso(start), "end": iso(end), "total": week_total}}
+            "week": {"start": iso(start), "end": iso(end), "total": week_total}, "alltime": alltime}
 
 
 # ---------------------------------------------------------------- the web side

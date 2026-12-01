@@ -13,25 +13,29 @@
 </head>
 <body>
   <div class="who">{{placeholder "http.auth.user.id"}}</div>
-  <!-- The weekly contest banner (Dave 1 Dec 2026): the game's logo top left, the contest first. Pictures are cut from the site's own
-       hero.jpg (art/). The contest wording lives in js/contest.js only. -->
-  <header class="contest-hero">
-    <img class="bg" src="/art/contest_banner.jpg" alt="" width="1600" height="520">
-    <a class="logo" href="/"><img src="/art/logo.png" alt="Dynasty: A Life Well Lived" width="622" height="163"></a>
-    <div class="announce">
-      <p class="kicker">New &middot; every week</p>
-      <h1 data-contest="title">The Bug and Idea Contest</h1>
-      <p class="pot" data-contest="tagline">Prize money shared every week among everyone who sends in bugs and ideas.</p>
-      <button type="button" class="button contest-open" id="contest-open" autofocus>How the contest works</button>
-    </div>
-  </header>
+  <!-- The landing picture (Dave 1 Dec 2026): his castle, dragon and wheat art fills the first screen, the game's logo is in the art,
+       top left. The contest banner lies on the wheat; a click opens the rules. Scroll down for the boxes, the forms and the high scores.
+       Contest wording lives in js/contest.js only. -->
+  <section class="landing">
+    <picture>
+      <source media="(max-aspect-ratio: 4/5)" srcset="/art/main_tall.jpg">
+      <img class="art" src="/art/main.jpg" alt="Dynasty: A Life Well Lived. A silver dragon asleep below a castle, above a field of wheat." width="1672" height="941">
+    </picture>
+    <button type="button" class="contest-banner" id="contest-open">
+      <span class="kicker">New &middot; every week</span>
+      <span class="title" data-contest="title">The Bug and Idea Contest</span>
+      <span class="tag" data-contest="tagline"></span>
+      <span class="cta">Click for the rules</span>
+    </button>
+    <a class="scroll-hint" href="#start">Downloads, reports and high scores <span aria-hidden="true">&#8595;</span></a>
+  </section>
   <dialog class="contest" id="contest" aria-labelledby="contest-title">
     <h2 id="contest-title" data-contest="title">The Bug and Idea Contest</h2>
     <div data-contest="body"></div>
     <form method="dialog"><button class="button small" type="submit">Got it</button></form>
   </dialog>
 
-  <main>
+  <main id="start">
     <nav class="choices">
       <a class="choice primary" href="/download/">
         <span class="icon" aria-hidden="true">&#8595;</span>
@@ -68,6 +72,22 @@
       </table>
       <div class="legend" aria-hidden="true"><span><i style="background:var(--bar-bug)"></i>Bugs</span><span><i style="background:var(--bar-idea)"></i>Ideas</span></div>
       <p class="note" id="scores-note"></p>
+    </section>
+
+    <section class="panel" id="alltime-panel" hidden>
+      <h2>All-time high scores <small>Every bug and idea ever sent</small></h2>
+      <table class="scores alltime" id="alltime">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr">#</span></th>
+            <th scope="col" class="player">Player</th>
+            <th scope="col">Bugs</th>
+            <th scope="col">Ideas</th>
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
     </section>
 
     <section class="panel" id="recent-panel" hidden>

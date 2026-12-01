@@ -71,6 +71,25 @@
     });
   }
 
+  // All-time table (Dave 1 Dec): every bug and idea ever sent, highest total first. Hidden when the service does not send it.
+  function drawAllTime(list) {
+    var tbody = $("#alltime tbody");
+    if (!tbody || !list) return;
+    list = list.filter(function (p) { return !isAdmin(p.user); });
+    tbody.textContent = "";
+    list.forEach(function (p) {
+      var tr = el("tr", p.user === me ? "me" : "");
+      var rank = list.filter(function (q) { return q.total > p.total; }).length + 1;
+      tr.appendChild(el("td", "rank", p.total > 0 ? String(rank) : "–"));
+      tr.appendChild(el("td", "player", p.user));
+      tr.appendChild(el("td", "", String(p.bugs)));
+      tr.appendChild(el("td", "", String(p.ideas)));
+      tr.appendChild(el("td", "total", String(p.total)));
+      tbody.appendChild(tr);
+    });
+    $("#alltime-panel").hidden = !list.length;
+  }
+
   function showScores() {
     var table = $("#scores");
     if (!table) return;
@@ -93,6 +112,7 @@
         catch (e) { when = end.toLocaleString(); }
         wk.textContent = "Week ends " + when + " Halifax time · " + j.week.total + " entries so far";
       }
+      drawAllTime(j.alltime);
       var list = $("#recent");
       if (list && j.recent && j.recent.length) {
         list.textContent = "";
