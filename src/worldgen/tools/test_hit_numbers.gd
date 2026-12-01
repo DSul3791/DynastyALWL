@@ -105,18 +105,11 @@ func _init() -> void:
 	var want: float = float(bare["damage"]) * items.blow_skill_mult(1, "punch")
 	check(punched.size() == 1 and is_equal_approx(float(punched[0][0]), float(bare["reach_m"])) and absf(float(punched[0][1]) - want) < 0.5 and float(punched[0][1]) > 0.0,
 			"an empty hand punches for bare_hand times the skill (%s, want about %.2f)" % [str(punched), want])
-	# Everyone starts at 1 in every skill and gains by doing (Dave 23 Nov 2026; SKILLS_WEB_DESIGN.md 1, 5): Hand to hand is the design's Brawling
-	# under Fighting, locked until Fighting 15 (and Fighting until Athleticism 15), so a new player's punch trains the nearest unlocked parent.
+	# Everyone starts at 1 in every skill and gains by doing (Dave 23 Nov 2026); no skill but magic is locked (Dave 1 Dec 2026, R-SKILLS-OPEN),
+	# so a new player's first punch trains Hand to hand itself.
 	var records: Dictionary = items._skill_records(1)
-	check(float(records.get("athletics", {}).get("p", 0.0)) > 0.0 and not records.has("hand_to_hand"), "a new player's punch trains Athleticism, which unlocks Fighting (%s)" % str(records.keys()))
+	check(float(records.get("hand_to_hand", {}).get("p", 0.0)) > 0.0, "a new player's punch trains Hand to hand itself (%s)" % str(records.keys()))
 	check(items.working_level(1, "hand_to_hand") >= skill_before, "and never lowers Hand to hand")
-	var web: Dictionary = items._skills_cfg
-	records["athletics"] = {"p": SkillWebScript.units_for(web, "athletics", 16.0)}
-	records["fighting"] = {"p": SkillWebScript.units_for(web, "fighting", 16.0)}
-	items._last_strike.clear()
-	items._last_practice.clear()
-	items.action(1, Net.ACT_STRIKE, -1, 0, 0, Vector3(0.0, 0.0, 1.0))
-	check(float(records.get("hand_to_hand", {}).get("p", 0.0)) > 0.0, "once Fighting is 15 a punch trains Hand to hand itself")
 	punched.clear()
 	items._last_strike.clear()
 	items._last_practice.clear()
