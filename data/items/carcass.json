@@ -659,6 +659,28 @@
 			"hunt_difficulty": 1.8,
 			"blows": 1
 		},
+		"tawny_owl": {
+			"size_kg": 0.45,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					1
+				],
+				[
+					"feather",
+					10,
+					18
+				],
+				[
+					"bone",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 2.2,
+			"blows": 1
+		},
 		"goose": {
 			"size_kg": 4.0,
 			"parts": [

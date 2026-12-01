@@ -301,6 +301,18 @@
    "status": "filled",
    "note": "borrowed from fox"
   },
+  "tawny_owl_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/fox_step_0.ogg",
+    "res://assets/audio/batch1/fox_step_1.ogg",
+    "res://assets/audio/batch1/fox_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -30,
+   "status": "filled",
+   "note": "borrowed from fox (an owl seldom walks: a hop on the ground after a vole)"
+  },
   "goose_step": {
    "group": "creature step",
    "files": [

@@ -2246,7 +2246,7 @@
 				1
 			],
 			"sighting_goal": {"event": "owl_seen", "within_m": 25.0, "night_only": true},
-			"note": "Dave 30 Nov 2026 night animals: Dave's own Meshy model (assets/animals/tawny_owl/tawny_owl.glb). A tawny owl roosts in woods by day and hunts at night: it sits up in a tree (perch_s), drops onto a vole on the ground (down_m off), eats it there (graze_s), and flies up to another tree (flight.hunts); its flight is silent (no take-off sound). It hoots after dusk (creature_sounds). A player within spook_m sends it off to another tree. 0.45 kg, 0.38 m long, wings 0.95 m."
+			"note": "Dave 30 Nov 2026 night animals: Dave's own Meshy model (assets/animals/tawny_owl/tawny_owl.glb). A tawny owl roosts in woods by day and hunts at night: it sits up in a tree (perch_s), drops onto a vole on the ground (down_m off), eats it there (graze_s), and flies up to another tree (flight.hunts); its flight is silent (no take-off sound). It gives its sharp ke-wick when it first sees a player (creature_sounds); the far hooting in the night woods is ambient_life.gd's owl_hoot. A player within spook_m sends it off to another tree. 0.45 kg, 0.38 m long, wings 0.95 m."
 		},
 		"pheasant": {
 			"group_spacing_m": 1.5,

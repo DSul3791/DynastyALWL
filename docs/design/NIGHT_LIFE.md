@@ -10,10 +10,15 @@ Dave, 30 Nov 2026: "can we come up with some that would require the night time .
 - **Goals**: Pick sweet night plums (5), Find a glowing Lumencap, Pick Owlpetals at night (starter_goals.json, after the fire goal).
 - Night animals already in the game with real models and night hours (animals.json `active`): fox, raccoon, rat, mink, lynx, puma, boar, beaver, frog, goblins. Their values already follow the real animal, so they are unchanged.
 
+## Tawny owl (Dave's own Meshy model, 30 Nov 2026)
+- Model: assets/animals/tawny_owl/tawny_owl.glb, slimmed from his 50.6 MB file to 4.4 MB (six owl clips kept, the human clips and metal map dropped, textures 1024; perch made upright and squat, glide level with flat wings). Species 53, models.json row.
+- Behaviour (animals.json `tawny_owl`, server_flight `perch` with `hunts`): one owl at a time per player, woods only. By day it roosts in a tree and stays up. At dusk and night it sits 6 m up, drops onto prey 8 to 25 m off, eats it on the ground and flies up to another tree by itself. A player within 9 m sends it off. Its flight is silent (not in the take-off sounds).
+- Sound: its sharp ke-wick when it first sees a player (creature_sounds `tawny_kewick`). The far hooting in the night woods stays ambient_life.gd's `owl_hoot`, so the owl makes no natural calls of its own and the two never double up.
+- Goal: Spot a tawny owl at night (within 25 m after sunset, `sighting_goal` -> terrain_server `_sighting_tick`, once a second per player). Test: test_owl_hunt.gd.
+
 ## Waiting for Dave's models (Meshy)
-1. Tawny owl, about 40 cm, 1 m wingspan; sit, head turn, flap, glide. About 5,000 triangles.
-2. European badger, about 75 cm long; walk, trot, run, sniff and dig, look, lie, die. About 8,000 triangles.
-3. Hedgehog, about 25 cm; walk, sniff, curl into a ball, die. About 4,000 triangles.
+1. European badger, about 75 cm long; walk, trot, run, sniff and dig, look, lie, die. About 8,000 triangles.
+2. Hedgehog, about 25 cm; walk, sniff, curl into a ball, die. About 4,000 triangles.
 All .glb, 2K textures at most. They join animals.json with night `active` rows when the models land through Lane A.
 
 ## Provisional choices (coordinator may change by play-test)

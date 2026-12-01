@@ -1485,6 +1485,33 @@
 				"Look2": 0.127
 			}
 		},
+		"tawny_owl": {
+			"scene": "res://assets/animals/tawny_owl/tawny_owl.glb",
+			"pack": "Dave's own (Meshy), clips refined and slimmed 1 Dec 2026",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.4,
+			"run_mps": 2.0,
+			"stride_m": 0.08,
+			"clips": {
+				"0": "Idle_Alert",
+				"3": "Idle_Alert",
+				"12": "Idle_Breathing",
+				"walk": "Idle_Breathing",
+				"run": "Flying_Flapping",
+				"15": "Flying_Flapping",
+				"17": "Flying_Gliding"
+			},
+			"idle_variants": {
+				"0": [
+					"Idle_Breathing",
+					"Eating"
+				]
+			},
+			"size_clip": "Idle_Breathing",
+			"length_m": 0.38,
+			"note": "Dave's tawny owl (Meshy, 1 Dec 2026; his animations adapted by ChatGPT, then the perch upright and stocky with folded wings, the glide flat and the flap downstroke below level, 50 MB slimmed to 4.4 MB: thread 'Add night animals and night plants'). Faces +Z in the file (yaw 180). Perched and on the ground it watches (Idle_Alert: head turns), breathes and eats its catch (idle variants); in the air it flaps (15) and glides (17). Sized by its perched height: 0.38 m, wings about 1 m."
+		},
 		"pheasant": {
 			"scene": "res://assets/animals/pheasant/SK_Pheasant.fbx",
 			"pack": "WildMesh3D/Realistic Animals/Pheasant",
