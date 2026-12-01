@@ -163,6 +163,23 @@
 			],
 			"choices": [
 				{
+					"text": "And at night?",
+					"goto": "bandits_night"
+				},
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bandits_night": {
+			"text": "By day they fight together. At night most sleep, one or two on watch toward the road. Creep in low from the far side and rope a sleeper.",
+			"choices": [
+				{
 					"text": "Anything else?",
 					"goto": "post"
 				},

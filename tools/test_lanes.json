@@ -25,6 +25,11 @@
 	},
 	"path_rules": [
 		{
+			"why": "NPC talk data (Lane B, 1 Dec 2026: an Edda line too long reached dev red, test_dialogue loads the folder by a built path the scan misses)",
+			"paths": ["data/npcs/dialogue/**"],
+			"tests": ["test_dialogue"]
+		},
+		{
 			"why": "drainage and live water code: the small fast tests that replaced the big tile tests",
 			"paths": ["src/worldgen/tile/tile_drainage.gd", "src/worldgen/tile/drainage_*.gd", "src/water/**", "data/water_settle.json", "data/water_flow.json", "data/water/**"],
 			"tests": ["test_drainage_small", "test_water_store", "test_water_settle_rules", "test_drainage_fill"]

@@ -141,7 +141,7 @@ func event_window(items, window_s: float, every_s: float, what: String) -> void:
 		items._since_save += dt
 		var before_save: int = Time.get_ticks_usec()
 
-		if items._save_in <= 0.0 or items._event_save_due():
+		if (items._save_in <= 0.0 and items._writer_idle()) or items._event_save_due():
 			items._autosave()
 			var spent: int = Time.get_ticks_usec() - before_save
 			saves += 1
