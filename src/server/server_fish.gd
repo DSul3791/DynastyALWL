@@ -88,8 +88,8 @@ func _species_for(kind: String, season: String, roll: float, night: bool = true)
 	return str(rows[rows.size() - 1][0])
 
 
-# Schools keep to water no deeper than shallow_m where they can (Dave 1 Dec 2026: fish jumped mid-river, too deep to fish, and no shadows
-# showed by the banks): there a spear or a rod from the bank reaches them and their shadows show (signs.shadow_depth_max_m).
+# Some schools sit in the shallows (Dave 1 Dec 2026, R-FISH-SHALLOWS: "there should also be some in the shallows"): a cell's first school
+# takes water no deeper than shallow_m where a try finds one, so a spear or a rod from the bank reaches it; the rest may be deep.
 func _shallow_m() -> float:
 	return float(cfg.get("shallow_m", 2.0))
 
@@ -147,6 +147,8 @@ func placements(cell: Vector2i, day: int, season: String) -> Array:
 			var placed: Dictionary = {}
 			var deep: Dictionary = {}   # the first suitable point deeper than shallow_m: used only when no try finds a shallow one
 
+			var want_shallow: bool = slot == 0   # the first school of a cell seeks the shallows; the others sit wherever they land, deep water too
+
 			for attempt in mini(int(cfg.get("place_tries", 6)), 16):
 				var x: float = (float(cell.x) + unit(mix(cell.x, cell.y, day, 200 + slot * 16 + attempt))) * cell_m
 				var z: float = (float(cell.y) + unit(mix(cell.x, cell.y, day, 300 + slot * 16 + attempt))) * cell_m
@@ -161,7 +163,7 @@ func placements(cell: Vector2i, day: int, season: String) -> Array:
 				if species != "":
 					var row: Dictionary = {"species": species, "base": Vector2(x, z), "radius": lerpf(float(radius_range[0]), float(radius_range[1]), unit(h0 >> 4)), "phase": unit(h0 >> 8) * TAU, "weight": 0.5 + unit(h0 >> 12)}
 
-					if float(water.get("depth", 0.0)) <= _shallow_m():
+					if not want_shallow or float(water.get("depth", 0.0)) <= _shallow_m():
 						placed = row
 						break
 
