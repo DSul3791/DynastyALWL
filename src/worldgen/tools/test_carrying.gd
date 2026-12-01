@@ -46,7 +46,14 @@ func make():
 	items.send_favourites = func(_p, _f): pass
 	items.send_worn = func(_p, _n, _i): pass
 	items.ground_height = func(_x, _z): return 10.0
-	items.setup(ItemTableScript.load_default(), DIR)
+	# No real bag takes anything any more: the Fibre - Backpack lost its 4 slots (Dave 13 Nov 2026: "no backpacks have slots", fixed for it
+	# 1 Dec 2026). The shared bag code is run here on a stand-in made from its row: a 4-slot shoulder bag that takes anything. The real row is
+	# checked in section 1 against a plain table.
+	var table = ItemTableScript.load_default()
+	var stand_in: Dictionary = table.entry("fibre_shoulder_bag")
+	stand_in.merge({"slot": "shoulder", "bag_slots": 4, "bag_takes": "any"}, true)
+	stand_in.erase("carry_bonus_kg")
+	items.setup(table, DIR)
 	items.admin_mode_on = func(_p): return false
 	items.peer_connected_hello(1, KEY)
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
@@ -155,6 +162,8 @@ func _init() -> void:
 			no_slots.append(id)
 
 	check(no_slots.is_empty(), "no back pack has slots, bag_takes or loaded_effort (Dave 13 Nov 2026: they only give carry weight) (%s)" % str(no_slots))
+	var real = ItemTableScript.load_default()
+	check(BagRules.slots_of(real, real.number_of("fibre_shoulder_bag")) == 0 and not real.entry("fibre_shoulder_bag").has("bag_takes") and float(real.entry("fibre_shoulder_bag").get("carry_bonus_kg", 0.0)) == 3.0 and str(real.entry("fibre_shoulder_bag").get("slot", "")) == "back", "the real Fibre - Backpack has no slots, is worn on the back and lets you carry 3 kg more (Dave 1 Dec 2026)")
 	check(BagRules.slots_of(table, n.call("fibre_shoulder_bag")) == 4 and BagRules.slots_of(table, n.call("quiver")) == 2 and int(table.entry("quiver").get("ammo_capacity", 0)) == 40, "volume: Fibre - Backpack 4 slots, Hide - Quiver 40 arrows")
 
 	# 2. A backpack and a quiver are worn together; the pack spreads the load (its carry_bonus_kg raises the limit, test_backpack_carry measures it).

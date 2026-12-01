@@ -100,6 +100,7 @@ One live line per subject. The line here beats any older text anywhere: designs,
 - **R-WATER-DRINK-FRESH** · 28 Nov 2026 · suggestion · "I told you to fix the drink at the water so it should say drink freshwater". The drink goal, its hint, the drink hint and the low-water words say "drink fresh water" (`starter_goals.json`, `hints.json`, `data/ui/status_strip.json`).
 - **R-FARM-GRID** · 24 Nov 2026 · suggestion · The till and plant grid has its bottom-left corner at the crosshair, Alt+Right and Alt+Forward grow it; one dot per seed, green if you have it, red if not. Sowing follows the real seasons. *(unverified: coordinator's note)*
 - **R-ITEM-IRON-LOOK** · 27 Nov 2026 · suggestion · Iron "should be a drab gray. steel will be shiny"; "or it could be blackened by using a treatment to keep it from rusting." Iron and mail are a dark, matt drab grey with a faint sheen, never a flat black shape; steel is shiny.
+- **R-ITEM-BACKPACKS** · 13 Nov 2026 · rule · "correct no backpacks have slots they only improve the weight you can carry due to ergonomics". 1 Dec 2026, of the Fibre - Backpack: "it just gives me more spaces. check how our documents say backpacks should work and fix it." Every backpack, the Fibre one included, has no slots and raises the carry limit (docs/design/BACKPACKS.md).
 - **R-NAME-FIBRE-BACKPACK** · 24 Nov 2026 · suggestion · "call it a FiberBackpack": the item is "Fibre - Backpack".
 
 ## Goals

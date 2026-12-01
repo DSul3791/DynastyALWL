@@ -117,3 +117,9 @@ Dave requested this rewrite around the intended experience rather than a literal
 **Found by:** Dave, play on dev, 1 Dec 2026 (picture of the Skills page: Broadswords, Daggers, Fighting, Hand to hand, Knives, Rapier, Spear, Swordplay "locked"): "no skill should ever be locked accept magic skills. you need training before you can even try a magic skill. all other skills always start at 1" (R-SKILLS-OPEN). **Status: fix in review (dev gate: independent review and Lane B before merge).** Not yet played.
 
 Cause: `data/items/skills.json` gave those eight skills `needs` (Athleticism or a parent at 15); a locked skill showed "locked", gained nothing, and its practice went to the nearest open parent (Edda's sword lesson waited too). Fix: the `needs` are gone, so every non-magic skill is open at 1 for new and existing characters (no save change); the lock stays only for magic skills (none yet) and the hidden, unbuilt rapier moves. Using a weapon was never weaker for it: a locked skill already read 1.
+
+## 201. The Fibre - Backpack gives more spaces instead of more carry weight
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "fibre backpack doesnt work like backpacks are suppose to. it just gives me more spaces. check how our documents say backpacks should work and fix it."
+
+**Status:** Fix in PR (not yet played). Cause: the Fibre - Shoulder bag was renamed Fibre - Backpack (entry 143, 24 Nov) but kept the shoulder bag's 4 slots and no carry bonus, against Dave's 13 Nov ruling that backpacks have no slots and only raise the carry weight (docs/design/BACKPACKS.md). Fix: no slots, worn on the back, +3 kg (below the Simple pack's +5; coordinator's pick). An older save's contents of a backpack are spilled at load into the same pack or chest, or beside it on the ground; a worn one's into the owner's pack, never lost.
