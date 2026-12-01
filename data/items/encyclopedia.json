@@ -10665,7 +10665,7 @@
 		"bird_trap": {
 			"name": "Bird trap",
 			"kind": "placeable",
-			"description": "A stick cage propped on a trigger. A ground bird that steps in for the bait brings it down.",
+			"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 			"how_to_get": [
 				"Craft: 8 Stick, 2 Twine"
 			],
