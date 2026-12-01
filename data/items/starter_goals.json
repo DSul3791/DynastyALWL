@@ -231,12 +231,58 @@
 			"stage": "start"
 		},
 		{
-			"id": "hunt",
-			"title": "Hunt an animal and work the body",
-			"hint": "Crouch (C) to creep close to an animal (a rabbit is the easiest), then throw your spear: hold right click to aim, left click to throw. A wounded deer bleeds; follow its blood trail until it falls. Then hold your knife and work the body: meat, hide and bone. You need them for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
+			"id": "snare",
+			"title": "Snare small game",
+			"hint": "Make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"event": "snare_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You worked {what} from your snare"
+		},
+		{
+			"id": "pit_trap",
+			"title": "Catch big game in a pit trap",
+			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
 			"after": [
 				"spear",
-				"knife"
+				"hoe"
+			],
+			"check": {
+				"event": "pit_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your pit trap"
+		},
+		{
+			"id": "net_trap",
+			"title": "Catch an animal in a net trap",
+			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"event": "net_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your net trap"
+		},
+		{
+			"id": "hunt",
+			"title": "Hunt an animal and work the body",
+			"hint": "Kill an animal and work its body with your knife: meat, hide and bone. The easiest is one your traps hold: a rabbit from your snare (lay it on the ground), or a deer, boar or bear held alive in your pit or net trap, killed with your spear or bow from a step back. You can also crouch (C), creep close and throw your spear: hold right click to aim, left click to throw; a wounded deer bleeds, so follow its blood trail. You need the meat, hide and bone for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
+			"after": [
+				"spear",
+				"knife",
+				"snare",
+				"pit_trap",
+				"net_trap"
 			],
 			"check": {
 				"event": "carcass_worked",
@@ -317,48 +363,6 @@
 				"count": 1
 			},
 			"stage": "start"
-		},
-		{
-			"id": "snare",
-			"title": "Snare small game",
-			"hint": "Make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
-			"after": [
-				"twine"
-			],
-			"check": {
-				"event": "snare_catch",
-				"count": 1
-			},
-			"stage": "start",
-			"done": "You worked {what} from your snare"
-		},
-		{
-			"id": "pit_trap",
-			"title": "Catch big game in a pit trap",
-			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
-			"after": [
-				"hunt"
-			],
-			"check": {
-				"event": "pit_catch",
-				"count": 1
-			},
-			"stage": "start",
-			"done": "You caught {what} in your pit trap"
-		},
-		{
-			"id": "net_trap",
-			"title": "Catch an animal in a net trap",
-			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
-			"after": [
-				"hunt"
-			],
-			"check": {
-				"event": "net_catch",
-				"count": 1
-			},
-			"stage": "start",
-			"done": "You caught {what} in your net trap"
 		},
 		{
 			"id": "sell",
