@@ -34,7 +34,7 @@ func add(items, rec: Dictionary) -> int:
 	return id
 
 
-# Every row sent this sync equals the row built for that player alone; returns how many rows were shared between players.
+# Every row sent this sync equals the row built for that player alone, and a building site's row is never shared; returns how many rows were shared.
 func agrees(items, sent: Dictionary, what: String) -> int:
 	var shared: int = 0
 	var first: Dictionary = {}   # id -> the first row sent for it this sync
@@ -43,6 +43,12 @@ func agrees(items, sent: Dictionary, what: String) -> int:
 		for id in sent[peer]:
 			var row: Array = sent[peer][id]
 			var it: Dictionary = items._items[id]
+
+			if it.has("struct") and it["struct"].has("site"):   # a building site's list is each player's own: never shared
+				check(not first.has(id) or not is_same(first[id], row), "%s: player %d's building site row %d is their own, not shared" % [what, peer, id])
+				first[id] = row
+				continue
+
 			var alone: Array = items._sync_row(peer, int(id), it, items._sync_record(int(id), it), [])
 			check(row == alone, "%s: player %d's row for record %d is the row built for them alone" % [what, peer, id])
 
@@ -82,12 +88,13 @@ func _initialize() -> void:
 	var chest: int = add(items, {"number": items.table.number_of(str(items._structures["chest"].get("item", "chest"))), "count": 1, "pos": Vector3(4.0, 10.0, 4.0), "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0, "uid": 0}})
 	items._items[chest]["struct"]["uid"] = chest
 	add(items, {"number": 1, "count": 1, "pos": Vector3(-6.0, 10.0, 0.0), "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0, "road": true}})
+	add(items, {"number": items.table.number_of("foundation_section_kit"), "count": 1, "pos": Vector3(10.0, 10.0, 10.0), "left": 1.0e9, "struct": {"kind": "foundation_section", "yaw": 0.0, "uid": 0, "site": {"have": {}}}})
 
 	for peer in [1, 2, 3]:
 		join(items, peer, Vector3(2.0, 11.7, 2.0))
 
 	items._sync_world_items()
-	check(sent.size() == 3 and (sent[1] as Dictionary).size() == stones.size() + 3, "each of three players gets every record near them (%d)" % ((sent[1] as Dictionary).size() if sent.has(1) else 0))
+	check(sent.size() == 3 and (sent[1] as Dictionary).size() == stones.size() + 4, "each of three players gets every record near them (%d)" % ((sent[1] as Dictionary).size() if sent.has(1) else 0))
 	check(agrees(items, sent, "first sync") > 0, "players near the same record share one row")
 
 	# Counts change, the chest moves, a stone is dropped, and a fourth player arrives beside them.
@@ -100,7 +107,7 @@ func _initialize() -> void:
 	join(items, 4, Vector3(3.0, 11.7, 3.0))
 	items._sync_world_items()
 	check(sent.has(1) and (sent[1] as Dictionary).size() == 4, "the three get only the four changed records (%d)" % ((sent[1] as Dictionary).size() if sent.has(1) else 0))
-	check(sent.has(4) and (sent[4] as Dictionary).size() == stones.size() + 3, "the newcomer gets every record near them")
+	check(sent.has(4) and (sent[4] as Dictionary).size() == stones.size() + 4, "the newcomer gets every record near them")
 	check(agrees(items, sent, "after changes") > 0, "the changed records' rows are shared, and the newcomer's equal theirs")
 
 	if failures == 0:
