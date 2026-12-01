@@ -183,6 +183,18 @@ func _init() -> void:
 	items._chest_of(1, trap_id)   # E: the hours since it was last looked at are fished now
 	check(_fish_in(box) == 2 and items.fish_stock(trap_cell) == 10, "the next whole hour does")
 
+	# Taking a caught fish out of the trap counts as a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS).
+	var key_caught: String = items._goal_count_key("fish_caught", "")
+	var caught_was: int = int(items._goal_state_of(1).get("goal_counts", {}).get(key_caught, 0))
+	var fish_slot: int = -1
+
+	for box_slot in box.slot_count:
+		if fish_slot < 0 and box.numbers[box_slot] != 0 and box.inst_of(box_slot).has("g"):
+			fish_slot = box_slot
+
+	items._chest_action(1, items.inventory_of(1), Net.ACT_CHEST_TAKE, fish_slot, trap_id, 1)
+	check(fish_slot >= 0 and _fish_in(box) == 1 and int(items._goal_state_of(1).get("goal_counts", {}).get(key_caught, 0)) == caught_was + 1, "a fish taken from the trap counts as caught (slot %d)" % fish_slot)
+
 	# Both slots taken: no catch, the stock stays.
 	var junk: int = _stand_in(items.table, "test_junk", 99985, {"name": "Junk", "kind": "kit", "unstackable": true})
 	_empty(box)

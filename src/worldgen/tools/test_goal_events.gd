@@ -9,6 +9,7 @@ extends SceneTree
 #   meal_effect, torch_placed, foraged_new, fish_kind_caught, ore_mined.
 #   godot --headless --path . --script res://src/worldgen/tools/test_goal_events.gd
 
+const CarryRulesScript := preload("res://src/shared/carry_rules.gd")
 const BuildingWear := preload("res://src/shared/building_wear.gd")
 const Carts := preload("res://src/stream/server_carts.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
@@ -624,6 +625,16 @@ func fish_checks() -> void:
 	check(ev("fish_kind_caught") == 1, "a second perch is not a new kind: still 1")
 	land("trout")
 	check(ev("fish_kind_caught") == 2, "a trout is a new kind: 2")
+	# R-FISH-WEIGHT (Dave 1 Dec 2026): every caught fish has its own weight, and it sets how many roasts it cooks into.
+	var weighed: int = 0
+
+	for slot in inv().slot_count:
+		if inv().numbers[slot] == items.table.number_of("trout") and int(inv().inst[slot].get("g", 0)) >= 250 and int(inv().inst[slot].get("g", 0)) <= 1100:
+			weighed += 1
+
+	check(weighed >= 1, "a landed trout carries its own weight, about the usual 0.5 kg (%d weighed)" % weighed)
+	check(items._fish_portions({"inst": {"g": 1600}}) == 4 and items._fish_portions({"inst": {"g": 100}}) == 1 and items._fish_portions({}) == 1, "a 1.6 kg fish cooks into 4 roasts, a small one into 1, an unweighed one into 1")
+	check(is_equal_approx(CarryRulesScript.fish_kg_delta({"g": 1600}, 1.5, 1), 0.1) and CarryRulesScript.fish_kg_delta({}, 1.5, 3) == 0.0, "a weighed fish weighs its own grams in the pack")
 	# Night jobs (30 Nov 2026): an eel bites only at night (fish_schools.json night_only); by day its school gives another fish.
 	var eel_key: String = "event:fish_kind_caught:eel"
 	var night_clock: Callable = items.game_seconds

@@ -468,6 +468,20 @@
 				}
 			]
 		},
+		"tawny_owl": {
+			"group": "bird",
+			"track": "pellets under a roost",
+			"signs": [
+				{
+					"kind": "droppings",
+					"hint": "Grey pellets of fur and tiny bones under an oak. An owl roosts above."
+				},
+				{
+					"kind": "feathers",
+					"hint": "A soft barred brown feather on the woodland floor. An owl's, silent in flight."
+				}
+			]
+		},
 		"goose": {
 			"group": "bird",
 			"track": "webbed prints",

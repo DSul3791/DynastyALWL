@@ -8,6 +8,7 @@ Dave's design, 15 Nov 2026 (project chat and thread "Review backpack plan agains
 - They replace the existing packs: Hide - Backpack, Leather - Backpack, Wicker - Pack basket and Traveller's rucksack are retired (the Wooden - Pack frame was already retired). A saved old pack loads as its new tier (`data/items/renames.json`): Hide and Wicker as Simple, Leather as Improved, Traveller's rucksack as Quality.
 - A pack is mounted in the Back slot beside the character picture on the inventory screen. Mounted, it shows on the character and raises carry weight; a pack in the inventory does nothing.
 - Lowest tier +5 kg, top tier +50 kg.
+- The Fibre - Backpack (the renamed fibre shoulder bag, 24 Nov 2026) is a backpack too (Dave, 1 Dec 2026: "it just gives me more spaces ... fix it"): no slots, worn on the back, +3 kg (coordinator's pick, below Simple). An older save's contents of any backpack are spilled at load, never lost.
 - Materials and stations:
 
 | Pack | Materials | Where |

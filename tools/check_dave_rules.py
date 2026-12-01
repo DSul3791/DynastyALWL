@@ -17,6 +17,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-CORE-NO-DEATH": ["test_death"],
+    "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
+    "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
     "R-CORE-COLD": ["test_cold_pass_out"],
     "R-HUD-STATUS": ["test_status_strip"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
@@ -26,7 +28,10 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-KEPT-TOOL": ["test_server_items"],
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
+    "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
     "R-HUNT-SNARE-CATCH": ["test_traps", "test_trap_collect_prompt"],
+    "R-HUNT-TRAP-CATCH-UP": ["test_trap_catch_up", "test_fishing_loop"],
+    "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
@@ -40,6 +45,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
     "R-HUD-INVENTORY-WORN": ["test_you_column"],
     "R-CHAR-CREATOR-PAGES": ["test_creator_preview", "test_dynasty_body_3"],
+    "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
+    "R-SLEEP-WET": ["test_survival_loop"],
+    "R-COMFORT": ["test_comfort"],
 }
 
 results = []   # (key, ok, what)
@@ -75,6 +83,14 @@ def status_strip():
         check("R-HUD-STATUS", rows[rid].get("show_below") == 10, f"{rid} shows only below 10% (show_below {rows[rid].get('show_below')})")
     comfort = [r for r in rows.values() if "comfort" in r["id"]]
     check("R-HUD-STATUS", comfort and all(r.get("always") for r in comfort), "comfort is always shown")
+
+
+def wet_rules():
+    warm = data("data/items/warmth.json")
+    rate = float(warm["dry_heat_cover_per_h"])
+    check("R-SURV-DRYING", rate >= 1.25, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes (at most 2: dry_heat_cover_per_h {rate} >= 1.25 a game hour)")
+    check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
+    check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
 
 
 def tracking():
@@ -352,6 +368,25 @@ def campfire_charcoal():
     check("R-CRAFT-CAMPFIRE-CHARCOAL", int(kilns["yield"]["log"]) // 2 >= 12, f"one log on a campfire covers bronze's 12 charcoal ({int(kilns['yield']['log']) // 2})")
 
 
+def cooked_fresh():
+    """R-FOOD-COOKED-FRESH: a roast starts 100 % fresh, whatever the raw item's freshness."""
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    body = src[src.index("func _cooked_age("):].split("\n\n", 1)[0]
+    check("R-FOOD-COOKED-FRESH", body.rstrip().endswith("return 0"), "a roast's age starts at 0 (server_items._cooked_age)")
+    cook = data("data/items/cooking.json")
+    check("R-FOOD-COOKED-FRESH", "cooked_life_mult" not in cook, "no cooked_life_mult carries the raw item's age over")
+    heat = {"campfire", "campfire_pot", "clay_hearth", "griddle", "cooking_pot", "oven", "grill", "smoker"}
+    check("R-FOOD-COOKED-FRESH", heat <= set(cook["fresh_stations"]), f"every heat station makes fresh food ({sorted(heat - set(cook['fresh_stations']))} missing)")
+    check("R-FOOD-COOKED-FRESH", '_cooking.get("fresh_stations"' in src[src.index("func _made_age("):][:400], "crafted food at a fresh station starts at age 0 (server_items._made_age)")
+
+
+def skills_open():
+    """R-SKILLS-OPEN: no skill is locked except magic skills (and the unbuilt placeholder moves, hidden until built)."""
+    skills = data("data/items/skills.json")["skills"]
+    shut = [k for k, v in skills.items() if v.get("needs") and not v.get("magic") and not v.get("placeholder")]
+    check("R-SKILLS-OPEN", not shut, f"every non-magic skill starts open at 1 ({shut or 'all open'})")
+
+
 def ruling_lines():
     out = {}
     for line in (ROOT / "docs/RULINGS.md").read_text(encoding="utf-8").splitlines():
@@ -361,13 +396,31 @@ def ruling_lines():
     return out
 
 
+def station_open_quiet():
+    """R-SOUND-NO-STATION-OPEN: opening or shutting a fire's or a station's window makes no sound; chests keep theirs."""
+    inv = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    calls = [inv[i - 200:i] for i in (inv.index('chest_event.call("open"'), inv.index('chest_event.call("close"'))]
+    check("R-SOUND-NO-STATION-OPEN", all("not _station_store(" in c for c in calls), "the open and close sounds skip a fire's or a station's store")
+    body = inv[inv.index("func _station_store("):][:400]
+    check("R-SOUND-NO-STATION-OPEN", all(t in body for t in ("CAMPFIRE_STATES", '"station"', '"smelt", "kiln"', '"fuel"')), "campfires, stations, smelters, kilns and fuelled fires count as stations")
+    rows = data("data/items/structures.json")["structures"]   # the same test as _station_store, on the data: which windows are quiet
+    quiet = lambda k: bool(rows[k].get("station")) or rows[k].get("use") in ("smelt", "kiln") or "fuel" in rows[k]
+    loud = [k for k in ("stone_forge", "large_forge", "kiln", "smelter", "saw_mill", "chopping_block") if not quiet(k)]
+    check("R-SOUND-NO-STATION-OPEN", not loud, f"forges, kilns, smelters and stations are quiet when opened ({loud or 'all'})")
+    lids = [k for k in ("chest", "plank_chest", "wooden_barrel", "storage_barrel", "wicker_basket", "wooden_crate") if quiet(k)]
+    check("R-SOUND-NO-STATION-OPEN", not lids, f"chests, barrels, baskets and crates keep their open sound ({lids or 'all'})")
+    cues = (ROOT / "src/stream/server_action_cues.gd").read_text(encoding="utf-8")
+    check("R-SOUND-NO-STATION-OPEN", "if not lid and op <= STORE_CLOSE:\n\t\treturn" in cues, "others hear no station opening either")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal}
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
     for key, step in steps.items():
         try:
             step()

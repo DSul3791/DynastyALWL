@@ -439,7 +439,7 @@ const C34_SIZES := {
 	"storage_jar": Vector3(0.5, 0.8, 0.5), "hide_sack": Vector3(0.5, 0.65, 0.4), "wicker_basket": Vector3(0.6, 0.55, 0.6),
 	"weapon_rack": Vector3(1.2, 1.6, 0.3), "armour_stand": Vector3(0.6, 1.8, 0.6), "sign": Vector3(0.6, 1.35, 0.1),
 	"tusk_mount": Vector3(0.44, 2.15, 0.3), "clay_bloomery": Vector3(1.2, 1.45, 1.2), "stonecutters_bench": Vector3(2.0, 1.15, 1.0),
-	"fish_trap_set": Vector3(0.8, 0.45, 0.5), "bird_trap_set": Vector3(0.6, 0.4, 0.6),
+	"fish_trap_set": Vector3(0.8, 0.45, 0.5), "bird_trap_set": Vector3(1.2, 0.8, 1.2),   # drawn at twice its 0.6 m footprint (Dave 1 Dec 2026, looks only)
 	"iron_anvil": Vector3(0.6, 0.85, 0.4), "preserving_jar": Vector3(0.5, 0.6, 0.5), "root_cellar": Vector3(2.0, 0.7, 2.0),
 	"log_shelf": Vector3(1.2, 1.25, 0.3), "iron_chest": Vector3(1.0, 0.65, 0.6), "wooden_crate": Vector3(0.8, 0.85, 0.8),
 	"engineered_pillar": Vector3(0.5, 2.6, 0.5), "fortified_pillar": Vector3(0.6, 2.6, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),

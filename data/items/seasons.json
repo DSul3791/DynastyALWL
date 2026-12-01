@@ -2425,6 +2425,13 @@
 			"months": "all year",
 			"note": "year round"
 		},
+		"tawny_owl": {
+			"seasons": [
+				"all"
+			],
+			"months": "all year",
+			"note": "year round; hoots most in autumn"
+		},
 		"goose": {
 			"seasons": [
 				"all"

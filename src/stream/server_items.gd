@@ -324,6 +324,7 @@ const CRAFT_QUEUE_MAX_COUNT := 20
 var _stance: Dictionary = {}        # peer -> 0 stand, 1 crouch, 2 sit, 3 lie
 var _moving: Dictionary = {}        # peer -> smoothed 0..1, 1 while walking about
 var _crawling: Dictionary = {}      # peer -> true while lying and moving (the stealthy crawl, Dave QA #10, 25 Nov 2026): work, not rest (crawling_of)
+var _worn_spill: Dictionary = {}   # player key -> bag rows from a worn bag that lost its slots, put in the pack at load (_clean_worn)
 var _characters: Dictionary = {}   # player key -> {luck: int 0..100, ...}, luck rolled once at first sight and never changed (job 77)
 var _luck_cfg: Dictionary = {}
 var _attr_cfg: Dictionary = {}      # data/items/attributes.json: the 0 to 100 scale and the graded creation roll
@@ -383,7 +384,7 @@ var rain_hours_at: Callable   # (pos, max_h) -> game hours since it last rained 
 var weather_at: Callable            # (pos) -> the weather over that spot, its own tile row and height, as the player's client works it out (terrain_server _weather_here); unset: weather_now
 var insulation_of: Callable         # (peer) -> 0..1 share of body heat clothes keep; unset, insulation_worn is used (tests set it)
 var send_warmth: Callable           # (peer, warmth percent 0..100)
-var send_soak: Callable             # (peer, soak percent in steps of 10, soaked in the wind) for the status strip (protocol 165)
+var send_soak: Callable             # (peer, soak in whole percent, soaked in the wind) for the status strip (protocol 165)
 var _soak_sent: Dictionary = {}     # peer -> the last soak code sent (percent, plus 1000 when windy)
 var _warmth_sent: Dictionary = {}
 var _cold_level: Dictionary = {}    # peer -> 0 fine, 1 cold, 2 freezing (the message that was last shown)
@@ -647,6 +648,7 @@ func setup(item_table, store_dir: String) -> void:
 	_load_characters()
 	_load_craft_queues()
 	_load_inventories()
+	_spill_worn_bags()
 	_load_chests()
 	_load_world_items()
 	var loaded_next: int = _next_id
@@ -979,6 +981,7 @@ func peer_left(peer: int) -> void:
 	_soak_sent.erase(peer)
 	_overheat.erase(peer)
 	_by_fire.erase(peer)
+	_comfort_wet.erase(peer)
 	_comfort_goal.erase(peer)
 	_comfort_cache.erase(peer)
 	_comfort_sent.erase(peer)
@@ -5170,7 +5173,85 @@ func _land_thrown(flight: Dictionary, at: Vector3) -> void:
 
 		return
 
+	if flight.has("peer") and str(entry.get("weapon_class", "")) in ["spear", "fish_spear"]:
+		_thrown_spear_fish(int(flight["peer"]), at)
+
 	drop_in_world(int(flight["number"]), 1, at, int(flight.get("wear", 0)), 0.0, NAN, NAN, "", flight.get("inst", {}))
+
+
+# A spear thrown into water where a school is (Dave 1 Dec 2026, R-FISH-SHALLOWS: "let me throw my spear into the deep for a chance to hit one"):
+# the cast's chance there times fishing.json throw.chance_mult; a hit takes one fish of the school into the thrower's pack. Deep water is fine.
+# shortcut: the spear lies where it fell, under the water too; revisit if players lose spears in deep water.
+func _thrown_spear_fish(peer: int, at: Vector3) -> void:
+	var cfg: Dictionary = _fishing_data().get("throw", {})
+	var inv = inventory_of(peer)
+
+	if cfg.is_empty() or inv == null or not water_kind_at.is_valid() or str((water_kind_at.call(at.x, at.z) as Dictionary).get("kind", "")) == "" or _on_ice(at):
+		return
+
+	var hit: Dictionary = school_hit(at, float(cfg.get("reach_m", 1.0)))
+
+	if float(hit.get("factor", 0.0)) < float(cfg.get("school_factor_min", 0.5)) or not bool(hit.get("active", false)):
+		return   # no school where it struck: nothing to hit
+
+	var cell: Vector2i = _fish_cell(at)
+
+	if fish_stock(cell) <= 0 or not fate(peer, "fish", _fish_chance(peer, cell, false, hit) * float(cfg.get("chance_mult", 0.4))):
+		_say(peer, str(cfg.get("say_miss", "")))
+		return
+
+	var key: String = "%d,%d" % [cell.x, cell.y]
+	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
+	var species: String = _fish_species(cell, hit, at)
+	var fish_inst: Dictionary = _fish_inst(species, at)
+	var before: Array = _snapshot(inv)   # a timed landing, outside any action: it sends its own changes
+	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
+	var was_quiet: bool = _gain_quiet
+	_gain_quiet = true   # the hit line below names the catch
+	_send_changes(peer, inv, before)
+	_gain_quiet = was_quiet
+	practice(peer, "fish")
+	_goal_event(peer, "fish_caught")
+	_goal_event(peer, "fish_kind_caught", species, true)
+	_say(peer, str(cfg.get("say_hit", "Your spear strikes %s.")) % _fish_words(species, fish_inst))
+	_dirty = true
+
+
+# A caught fish's weight (Dave 1 Dec 2026, R-FISH-WEIGHT: "deeper water should have slightly bigger fish ... its weight determines how many
+# fish steaks you get"): its kind's usual weight (weights.json) times a size roll, up to weight.deep_mult more in water weight.deep_m deep.
+func _fish_inst(species: String, at: Vector3) -> Dictionary:
+	var cfg: Dictionary = _fishing_data().get("weight", {})
+	var base: float = CarryRules.weight_of(species, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
+
+	if cfg.is_empty() or base <= 0.0:
+		return {}
+
+	var depth: float = 0.0
+
+	if at.is_finite() and water_kind_at.is_valid():
+		depth = float((water_kind_at.call(at.x, at.z) as Dictionary).get("depth", 0.0))
+
+	var size: Array = cfg.get("size", [0.6, 1.4])
+	var deep: float = clampf((depth - float(cfg.get("shallow_m", 2.0))) / maxf(float(cfg.get("deep_m", 10.0)) - float(cfg.get("shallow_m", 2.0)), 0.1), 0.0, 1.0)
+	var kg: float = base * lerpf(float(size[0]), float(size[1]), _fate_rng.randf()) * (1.0 + deep * (float(cfg.get("deep_mult", 1.5)) - 1.0))   # luck-exempt: the size of the fish
+	return {"g": maxi(int(round(kg * 1000.0)), 1)}
+
+
+# "640 g trout" or "1.20 kg pike" for a catch line ("a trout" when it has no weight).
+func _fish_words(species: String, fish_inst: Dictionary) -> String:
+	var name: String = table.sentence_name(table.number_of(species))
+	return name if not fish_inst.has("g") else "%s %s" % [CarryRules.weight_text(float(fish_inst["g"]) / 1000.0), name]
+
+
+# How many roasts a raw piece cooks into: a weighed fish one per weight.portion_g (at least 1, at most weight.most), anything else 1.
+func _fish_portions(raw: Dictionary) -> int:
+	var item_inst: Dictionary = raw.get("inst", {})
+
+	if not item_inst.has("g"):
+		return 1
+
+	var cfg: Dictionary = _fishing_data().get("weight", {})
+	return clampi(int(round(float(item_inst["g"]) / maxf(float(cfg.get("portion_g", 400.0)), 1.0))), 1, int(cfg.get("most", 8)))
 
 
 # The stone axe used as a pick (Dave: no stone pickaxe): a blow on bare rock gives a stone. The
@@ -8592,7 +8673,7 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if over > 0:
 		_say(peer, "Your pack is full: you took %d of %d" % [got, want])
 	elif fits < want:   # the carry limit stops it part way: say so, as a take from a store does (weights loop, 23 Nov 2026)
-		_say(peer, "Too heavy: you took %d of %d" % [got, want])
+		_say(peer, "Too heavy to carry any more")   # no count (R-ITEM-PICKUP-WEIGHT)
 
 	var left: int = int(it["count"]) - got
 
@@ -8691,7 +8772,7 @@ func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	elif full:
 		_say(peer, "Your pack is full: you took %d" % taken)
 	elif fits < mini(batch, table.COUNT_MAX) and lying > fits:   # held E on sticks at the limit: say why it stopped, as a single pick-up does
-		_say(peer, "Too heavy: you took %d of %d" % [taken, mini(batch, mini(lying, table.COUNT_MAX))])
+		_say(peer, "Too heavy to carry any more")
 
 
 # `fresh` empty: the full sync (every SYNC_EVERY_S), which files every record in the grid. Otherwise a road's quick sync (_road_tick, every
@@ -9442,6 +9523,19 @@ func _valid_key(key: String) -> bool:
 	return true
 
 
+# What a worn bag that lost its slots held (_clean_worn) goes into its owner's pack, which grows for it.
+func _spill_worn_bags() -> void:
+	for key in _worn_spill:
+		if not (_worn_spill[key] as Array).is_empty():
+			if not _inventories.has(key):
+				_inventories[key] = InventoryScript.pack(table)
+
+			for row in _inventories[key].take_spill(_worn_spill[key]):   # shortcut: only a pack at MAX_SLOTS (250) leaves any, said in the log; revisit if ever seen
+				push_warning("worn bag spill: %d of %s found no room in %s's pack" % [int(row[1]), table.id_of(int(row[0])), key])
+
+	_worn_spill.clear()
+
+
 func _load_inventories() -> void:
 	var parsed: Variant = _read_json_version("inventories.json", INVENTORY_VERSION, 1)
 
@@ -9571,6 +9665,7 @@ func _load_world_items() -> void:
 	_wide_piles.clear()
 	_wide_piles_built = false   # the first drop after the load files the loaded cone piles
 	var parsed: Variant = _read_json_version("world_items.json", VERSION, 1)
+	var ground_spill: Array = []   # [where, rows]: what a lying bag that lost its slots held (bag_spill_of)
 
 	if parsed == null:
 		return
@@ -9802,6 +9897,10 @@ func _load_world_items() -> void:
 
 		if row.size() > 9 and int(row[6]) == 0 and typeof(row[row.size() - 1]) == TYPE_DICTIONARY:
 			var row_inst: Dictionary = InventoryScript.clean_inst_of(table, int(entry["number"]), row[row.size() - 1])   # a non-bag drops an older save's `bag`
+			var spilled: Array = InventoryScript.bag_spill_of(table, int(entry["number"]), row[row.size() - 1])
+
+			if not spilled.is_empty():
+				ground_spill.append([entry["pos"], spilled])   # what it held lies beside it (dropped after the load)
 
 			if not row_inst.is_empty():
 				entry["inst"] = row_inst
@@ -9890,6 +9989,15 @@ func _load_world_items() -> void:
 		_items[_next_id] = entry
 		_zone_add(_next_id)   # a saved fire still blocks spawning round it
 		_next_id += 1
+
+	for spot in ground_spill:
+		for item_row in spot[1]:
+			drop_in_world(int(item_row[0]), int(item_row[1]), spot[0], int(item_row[2]), CLEARED_LIFETIME_S, NAN, NAN, "", item_row[4] if item_row.size() > 4 else {})
+
+		for corner in [Vector2(-3.0, -3.0), Vector2(-3.0, 3.0), Vector2(3.0, -3.0), Vector2(3.0, 3.0)]:   # the bag's area and any a pile it joined lies in
+			_area_recovered[area_key_of(spot[0].x + corner.x, spot[0].z + corner.y)] = true   # written again at the first save, as _clear_retired_pieces does
+
+		_dirty = true
 
 	_clear_retired_pieces()
 	_refresh_pots()   # a pot hangs over whatever fire shares its spot: nothing about it is saved
@@ -14520,7 +14628,7 @@ func _cook(peer: int, inv, id: int) -> void:
 			var age: int = _cooked_age(raw, cooked)
 			var was_src: String = _gain_source
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
-			_take_in(peer, inv, cooked, 1, age)
+			_take_in(peer, inv, cooked, _fish_portions(raw), age)
 			_gain_source = was_src
 			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (the campfire cooks only meat and fish, cooking.json cooks_into)
 
@@ -14532,13 +14640,12 @@ func _cook(peer: int, inv, id: int) -> void:
 		_say(peer, "The campfire cooks meat and fish. Plants go in a pot or on the clay hearth.")
 
 
-# Cooking: the roast keeps for cooked_life_mult times what the raw item had left (Tyler: 1.5 to 2.5 times, about 3 at most), never more than the
-# roast's own shelf life. Returns the roast's age (wear). Roasting by hand and in the fire store both use it, so meat near rotting in the store
-# does not come out as a fresh roast.
-func _cooked_age(raw: Dictionary, cooked: int) -> int:
-	var left_units: float = float(table.shelf_units(int(raw["number"])) - int(raw.get("wear", 0))) if table.shelf_units(int(raw["number"])) > 0 else 1.0e9
-	var life: int = table.shelf_units(cooked)
-	return maxi(life - int(minf(left_units * float(_cooking.get("cooked_life_mult", 2.0)), float(life))), 0)
+# Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
+# version at 100% fresh"): a roast starts fresh, whatever the raw item's freshness; rotten raw food is already Rotten food and does not cook.
+# Before 1 Dec it kept 2 times the raw item's hours left, so a fresh Trout roasted at 67 % fresh (Dave: "it says it lasts 6 game days ... still
+# the same day and its below half fresh"). Roasting by hand and in the fire store both use it. Returns the roast's age (wear).
+func _cooked_age(_raw: Dictionary, _cooked: int) -> int:
+	return 0
 
 
 # Food that should have been cooked (cooking.json raw_sick, hours of sickness by item id or id suffix; Tyler: raw meat 24 h,
@@ -17334,9 +17441,12 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 			fire["cook_t"] = 0.0
 			var raw: Dictionary = box.take_from_slot(slot, 1)
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
+			var portions: int = _fish_portions(raw)
+			var left: int = box.add(cooked, portions, _cooked_age(raw, cooked))
 
-			if box.add(cooked, 1, _cooked_age(raw, cooked)) > 0:
-				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)))
+			if left > 0:   # no room for every portion: what went in comes out again and the raw piece stays
+				box.remove(cooked, portions - left)
+				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)), raw.get("inst", {}))
 
 			_dirty = true
 			_push_box(id, box)
@@ -17453,7 +17563,11 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
-		_box_take(peer, inv, chest, a, count, id < 0)
+		var trap_fish: String = _trap_fish_at(id, chest, a)
+
+		if _box_take(peer, inv, chest, a, count, id < 0) > 0 and trap_fish != "":
+			_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
+			_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -17590,6 +17704,14 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	return amount - left
 
 
+# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"), or "" for anything else or another container.
+func _trap_fish_at(id: int, chest, a: int) -> String:
+	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not chest.inst_of(a).has("g"):
+		return ""
+
+	return table.id_of(chest.numbers[a]) if bool(_structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("fish_trap", false)) else ""
+
+
 # One take of up to `count` from container slot `a` into the pack (a large log onto the shoulder, one at a time, two at most), under the carry cap.
 # The caller has already checked reach and access. Returns how many came out. `weighed`: out of a worn bag, whose load is carried already.
 func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false) -> int:
@@ -17615,7 +17737,7 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 	amount = amount if weighed else _fit(peer, inv, number, amount, held_inst)   # a full bag weighs with its contents
 
 	if amount < asked:
-		_say(peer, "Too heavy to carry any more" if amount == 0 else "Too heavy: you took %d of %d" % [amount, asked])
+		_say(peer, "Too heavy to carry any more")
 
 	var left: int = inv.add(number, amount, held_wear, held_inst)
 	chest.take_from_slot(a, amount - left)
@@ -17685,12 +17807,12 @@ func _fit(peer: int, inv, number: int, count: int, item_inst: Dictionary = {}) -
 # Into the pack as many as the carry limit allows, the rest dropped at `at` (the player's feet when INF); returns how many went in. A pack grows
 # (protocol 116), so weight is what stops a gain: what a player gathers (litter, mining, boulders, fish, cooking) goes through here or give().
 # What the game hands back or awards (a piece taken down, a handcart taken apart, a goal reward) is given whatever the load, as before.
-func _take_in(peer: int, inv, number: int, count: int, item_wear: int = 0, at: Vector3 = Vector3.INF) -> int:
+func _take_in(peer: int, inv, number: int, count: int, item_wear: int = 0, at: Vector3 = Vector3.INF, item_inst: Dictionary = {}) -> int:
 	var fits: int = _fit(peer, inv, number, count)
-	var left: int = inv.add(number, fits, item_wear) + (count - fits)
+	var left: int = inv.add(number, fits, item_wear, item_inst) + (count - fits)
 
 	if left > 0:   # a cooked roast the pack cannot take never despawns, as give()'s crafted overflow
-		drop_in_world(number, left, _peer_pos.get(peer, Vector3.ZERO) if at == Vector3.INF else at, item_wear, CLEARED_LIFETIME_S if _gain_source == SRC_CRAFT else 0.0)
+		drop_in_world(number, left, _peer_pos.get(peer, Vector3.ZERO) if at == Vector3.INF else at, item_wear, CLEARED_LIFETIME_S if _gain_source == SRC_CRAFT else 0.0, NAN, NAN, "", item_inst)
 
 	if _gain_source == SRC_PICKUP:   # litter, mining, boulders, fish (goal got: counter); a cooked roast is tagged craft
 		_goal_got(peer, number, count)
@@ -17769,7 +17891,7 @@ func _pack_kg(inv) -> float:
 		if bool(unit[1]):
 			kg += float(inv.wear[slot]) / 1000.0
 
-		total += kg + CarryRules.bag_kg(inv.inst[slot], table, _carry_cfg)
+		total += kg + CarryRules.bag_kg(inv.inst[slot], table, _carry_cfg) + CarryRules.fish_kg_delta(inv.inst[slot], float(unit[0]), inv.counts[slot])
 
 	return total
 
@@ -17950,6 +18072,12 @@ func _set_stance(peer: int, wanted: int) -> void:
 	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer):
 		return
 
+	if wanted == 3 and int(_stance.get(peer, 0)) != 3 and _is_wet(peer) and _bed_near(peer):
+		# R-SLEEP-WET (Dave 30 Nov 2026): "if you are on a bed and try to lay down you get a warning saying you can't you are still wet"; lying on the ground stays allowed
+		_say(peer, str(_sleep_cfg.get("say_wet", "You can't sleep, you are still wet. Stand by the fire to dry out.")))
+		_strain_sent.erase(peer)   # the stance the client is sent stays what it was
+		return
+
 	if int(_strain.get(peer, {}).get("state", 0)) < 2 and not strain_going(peer):
 		_stance[peer] = wanted
 
@@ -18056,7 +18184,7 @@ func _use_energy_aid(peer: int, inv, slot: int, v: Dictionary, aid: Dictionary, 
 	_dirty = true
 
 
-# a = 1: fall asleep (lying, not fainted, not in rain on open ground); a = 0: wake.
+# a = 1: fall asleep (lying, not fainted, not in rain on open ground, not wet); a = 0: wake.
 func _sleep(peer: int, want: int) -> void:
 	if not _peer_key.has(peer) or _sleep_cfg.is_empty():
 		return
@@ -18080,6 +18208,10 @@ func _sleep(peer: int, want: int) -> void:
 
 	if _sleep_quality(peer) < 0.0:
 		_say(peer, "Rain falls on you: find cover to sleep")
+		return
+
+	if _is_wet(peer):   # R-SLEEP-WET (Dave 30 Nov 2026): no sleep, on a bed or anywhere, until the clothes are fully dry; lying down is still allowed
+		_say(peer, str(_sleep_cfg.get("say_wet", "You can't sleep, you are still wet. Stand by the fire to dry out.")))
 		return
 
 	# Dave 2026-10-21: with full energy you cannot sleep, unless exertion is high: then a short nap brings it down fast.
@@ -18414,6 +18546,23 @@ func _is_bed_kind(kind: String) -> bool:
 
 # The rough bed under a lying player (bed.json): the world id of the nearest placed rough_bed within reach, or 0. Looked up at most every
 # recheck_s; a bed that is gone (taken up, destroyed) is dropped from the cache at once, so nothing keeps a sleeper "in bed".
+# A bed within reach of where the player stands, whatever their stance (a lie-down request; _bed_of answers only once lying).
+func _bed_near(peer: int) -> bool:
+	if _bed_cfg.is_empty() or not _peer_pos.has(peer):
+		return false
+
+	var here: Vector3 = _peer_pos[peer]
+	var reach: float = float(_bed_cfg.get("reach_m", 1.2))
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and _is_bed_kind(str(it["struct"].get("kind", ""))) and Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length() <= reach and absf(it["pos"].y - here.y) < 3.0:
+			return true
+
+	return false
+
+
 func _bed_of(peer: int) -> int:
 	if _bed_cfg.is_empty() or int(_stance.get(peer, 0)) != 3 or not _peer_pos.has(peer):
 		_bed_cache.erase(peer)
@@ -20183,8 +20332,8 @@ static func _worn_entry(raw: Variant) -> Array:
 
 # A saved worn list, cleaned: each piece in its own position. An older save's eight columns are the first eight positions, so a piece there is
 # in its slot's base layer (a cloak in the old outer column in body outer); one whose layer is another (a helm saved in the head column) moves to
-# its own position when that is free. A piece that fits nowhere is left off, with a warning.
-func _clean_worn(raw: Variant) -> Array:
+# its own position when that is free. A piece that fits nowhere goes into `spill` (the pack), with a warning.
+func _clean_worn(raw: Variant, spill: Array = []) -> Array:
 	var places: Array = _worn_places()
 	var out: Array = []
 	var moved: Array = []
@@ -20200,6 +20349,7 @@ func _clean_worn(raw: Variant) -> Array:
 			continue
 
 		var piece: Array = [number, 1, int(entry[2]), InventoryScript.clean_inst_of(table, number, entry[3])]   # a worn non-bag drops an older save's `bag`
+		spill.append_array(InventoryScript.bag_spill_of(table, number, entry[3]))   # what it held goes into the pack (_load_inventories)
 		var own: int = _place_of(number)
 
 		if own == i:
@@ -20210,8 +20360,9 @@ func _clean_worn(raw: Variant) -> Array:
 	for row in moved:
 		if int(row[0]) >= 0 and int(out[int(row[0])][0]) == 0:
 			out[int(row[0])] = row[1]
-		else:
-			push_warning("characters.json: worn %s fits no free position, left off" % table.id_of(int(row[1][0])))
+		else:   # fits no free position (a Fibre - Backpack moved to the back beside another pack): it goes into the pack, never lost
+			push_warning("characters.json: worn %s fits no free position, put in the pack" % table.id_of(int(row[1][0])))
+			spill.append([int(row[1][0]), 1, int(row[1][2])] + ([0, row[1][3]] if not (row[1][3] as Dictionary).is_empty() else []))
 
 	return out
 
@@ -20618,6 +20769,8 @@ func _lit_rows() -> Array:
 	_coal_cache_rows = []
 	_guard_cache_rows = []
 	_heat_cache_rows = []
+	_work_heat_cache_rows = []
+	var smithies: Array = _warmth_cfg.get("dry_heat_stations", [])   # forge stations with no fire to light: they always count as heat (R-SURV-DRYING)
 
 	for id in _items:
 		var it: Dictionary = _items[id]
@@ -20634,6 +20787,10 @@ func _lit_rows() -> Array:
 
 			if lit_def.has("heat_tier"):   # a lit Fireplace or brazier warms as a campfire of that size (structures.json note_fire_lights)
 				_heat_cache_rows.append([it["pos"], str(lit_def["heat_tier"])])
+			elif lit_def.has("smelt") or str(lit_def.get("use", "")) == "kiln":   # a lit kiln, smelter or forge dries wet clothes (Dave 30 Nov 2026)
+				_work_heat_cache_rows.append(it["pos"])
+		elif not smithies.is_empty() and it.has("struct") and str(_structures.get(str(it["struct"].get("kind", "")), {}).get("station", "")) in smithies:
+			_work_heat_cache_rows.append(it["pos"])   # a smithy's forge (Dave 30 Nov 2026: "a smithy") has no lit state: always warm enough to dry by
 
 	if _in_vitals or _lit_scope:
 		_lit_cache_rows = found
@@ -20646,6 +20803,7 @@ func _lit_rows() -> Array:
 var _coal_cache_rows: Array = []
 var _guard_cache_rows: Array = []   # [position, protect_m] of every lit placed light whose structures.json row has protect_m (the same scan)
 var _heat_cache_rows: Array = []    # [position, fire_tiers class] of every lit placed light whose row has heat_tier (the same scan)
+var _work_heat_cache_rows: Array = []   # positions of every lit kiln, smelter or large forge and every smithy forge station (the same scan): they dry wet clothes, not warm the body
 
 
 # [position, cooking.json fire_tiers row] of everything burning that warms a body: lit campfires by their tier, lit Fireplaces and braziers
@@ -20668,6 +20826,13 @@ func _guard_rows() -> Array:
 		_lit_rows()
 
 	return _guard_cache_rows
+
+
+func _work_heat_rows() -> Array:
+	if not ((_in_vitals or _lit_scope) and _lit_valid):
+		_lit_rows()
+
+	return _work_heat_cache_rows
 
 
 func _coal_rows() -> Array:
@@ -21032,7 +21197,8 @@ func cold_pace(peer: int) -> float:
 
 
 # Rain or snow on an uncovered player soaks them toward the rain's strength (soak_per_h), swimming soaks them through; out of it they dry only in shelter:
-# slowly under a tree or roof (dry_cover_per_h), fast within reach of a lit fire (dry_fire_per_h); in the open they stay wet, and in a cave
+# slowly under a tree or roof (dry_cover_per_h), within reach of a lit fire (dry_fire_per_h), and fastest under cover near any heat source, a lit kiln,
+# smelter or forge included (dry_heat_cover_per_h: soaked to dry in 2 real minutes at most, Dave 30 Nov 2026); in the open they stay wet, and in a cave
 # (cover from the rain, but air near saturated) only a fire dries them.
 func _update_soak(peer: int, game_s: float) -> void:
 	var cfg: Dictionary = _warmth_cfg
@@ -21055,13 +21221,23 @@ func _update_soak(peer: int, game_s: float) -> void:
 			break
 
 	_by_fire[peer] = by_fire   # the comfort meter's "warmed by a fire" point
+	var by_heat: bool = by_fire   # any heat source dries: a fire, a Fireplace or brazier, or a lit kiln, smelter or forge (Dave 30 Nov 2026)
+
+	if not by_heat:
+		for at in _work_heat_rows():
+			if (at as Vector3).distance_to(pos) <= float(cfg.get("fire_radius_m", 4.0)):
+				by_heat = true
+				break
 
 	if bool(_swimming.get(peer, false)):
 		soak = 1.0   # in the water: soaked through
 	elif precip > 0.05 and not covered:
 		var reaches: float = 1.0 - rain_shed(peer)   # an oilcloth cloak keeps most of the rain off: slower to soak, and less wet in the end
 		soak = minf(soak + float(cfg.get("soak_per_h", 4.0)) * reaches * hours, maxf(soak, minf(precip * 2.0, 1.0) * reaches))
-	elif by_fire:   # body_703 on: wool by a fire dries in hours, not minutes (docs/design/body_in_weather_design.md 2)
+	elif by_heat and covered:   # R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof and near any heat source, soaked to dry in 2 real minutes at most
+		var fire_rate: float = float(_body_cfg().get("dry_fire_per_h", cfg.get("dry_fire_per_h", 6.0)))
+		soak = maxf(soak - maxf(float(cfg.get("dry_heat_cover_per_h", 1.5)), fire_rate) * hours, 0.0)
+	elif by_heat:   # body_703 on: wool by a fire in the open dries in hours, not minutes (docs/design/body_in_weather_design.md 2)
 		soak = maxf(soak - float(_body_cfg().get("dry_fire_per_h", cfg.get("dry_fire_per_h", 6.0))) * hours, 0.0)
 	elif covered and not in_cave:
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * hours, 0.0)
@@ -21077,13 +21253,15 @@ func _update_soak(peer: int, game_s: float) -> void:
 		v["soak"] = soak   # saved with the vitals (vitals.json)
 
 
-# How soaked the clothes are, for the status strip (Dave 23 Nov 2026: the player is told why the cold bites): the soak in steps of 10 percent
-# and whether the wind cuts through it (_wet_wind), sent only when one of them changes, from the slow vitals tick.
+# How soaked the clothes are, for the status strip (Dave 23 Nov 2026: the player is told why the cold bites): the soak in whole percent
+# and whether the wind cuts through it (_wet_wind), sent only when one of them changes, from the full vitals look (twice a second at most).
+# Whole percent, not steps of 10 (Dave 30 Nov 2026, BugsList: drying by a fire the number sat at 30% for minutes and then vanished; he wants to
+# watch it drop): by a fire that is one small send every few seconds while drying, nothing once dry.
 func _sync_soak(peer: int, force: bool) -> void:
 	if not send_soak.is_valid():
 		return
 
-	var percent: int = int(round(clampf(float(_soak.get(peer, vitals_of(peer).get("soak", 0.0))), 0.0, 1.0) * 10.0)) * 10
+	var percent: int = int(ceil(clampf(float(_soak.get(peer, vitals_of(peer).get("soak", 0.0))), 0.0, 1.0) * 100.0 - 0.001))   # any wet left shows 1%, dry shows 0
 	var windy: bool = percent > 0 and bool(_wet_wind.get(peer, false))
 	var code: int = percent + (1000 if windy else 0)
 
@@ -22608,8 +22786,9 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 		if fate(peer, "fish", chance):
 			_fish_stock[cell_key][0] = int(_fish_stock[cell_key][0]) - 1
 			var species: String = _fish_species(cell, hit, state.get("landed", state.get("spot", Vector3.INF)))
-			_take_in(peer, inv, table.number_of(species), 1)
-			caught.append(table.sentence_name(table.number_of(species)))
+			var fish_inst: Dictionary = _fish_inst(species, state.get("landed", state.get("spot", Vector3.INF)))
+			_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
+			caught.append(_fish_words(species, fish_inst))
 			_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 
 	var was_quiet: bool = _gain_quiet
@@ -22695,13 +22874,14 @@ func _spear_fish(peer: int, inv, slot: int, at: Vector3, fishing: Dictionary, fi
 		var key: String = "%d,%d" % [cell.x, cell.y]
 		_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 		var species: String = _fish_species(cell, hit, at)   # a jab into a school takes that school's fish
-		_take_in(peer, inv, table.number_of(species), 1, 0, pos)
+		var fish_inst: Dictionary = _fish_inst(species, at)
+		_take_in(peer, inv, table.number_of(species), 1, 0, pos, fish_inst)
 
 		practice(peer, "fish")
 		_goal_event(peer, "fish_caught")
 		_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25
 		_map_catch(peer, _peer_pos.get(peer, null))
-		_say(peer, str(cfg.get("say_hit", "")) % table.sentence_name(table.number_of(species)))
+		_say(peer, str(cfg.get("say_hit", "")) % _fish_words(species, fish_inst))
 		_dirty = true
 	else:
 		_say(peer, str(cfg.get("say_no_fish", "")) if no_school and cfg.has("say_no_fish") else str(cfg.get("say_miss", "")))
@@ -22865,7 +23045,7 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN) -> b
 
 	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
 
-	if box.add(number, 1) > 0:
+	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos)) > 0:
 		if int(eaten.get("number", 0)) != 0:
 			box.add(int(eaten["number"]), 1, int(eaten.get("wear", 0)))   # full: nothing caught, the bait stays
 
@@ -22887,12 +23067,13 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 
 	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	var species: String = _fish_species(cell, {"species": str(state.get("species", ""))}, state.get("spot", Vector3.INF), float(_fishing_data().get("reach_m", 8.0)))
-	_take_in(peer, inv, table.number_of(species), 1)
+	var fish_inst: Dictionary = _fish_inst(species, state.get("spot", Vector3.INF))
+	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 	practice(peer, "fish")
 	_goal_event(peer, "fish_caught")   # the fish goal counts a catch even after the fish is eaten
 	_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 	_map_catch(peer, state.get("spot", null))
-	var landed: String = "You land a %s." % table.sentence_name(table.number_of(species))
+	var landed: String = "You land a %s." % _fish_words(species, fish_inst)
 
 	if int(_fish_stock[key][0]) < int(_fishing_data().get("hint_below", 3)):
 		landed += " " + str(_fishing_data().get("say_still", "The water is still."))
@@ -26423,6 +26604,7 @@ func night_skip_finish() -> void:
 # action pace, skill gain, cold) reads the meter; hurt and strain read comfort_bonus. All per player, per slow tick, with no scan of the world
 # beyond comfort_at's own cached look (1.5 s).
 var _by_fire: Dictionary = {}           # peer -> within a lit fire's heat reach (_update_soak)
+var _comfort_wet: Dictionary = {}       # peer -> wet at the last comfort meter tick (the 2 points come off once, when the clothes get wet)
 var _comfort_goal: Dictionary = {}      # peer -> the target worked out on the last vitals tick
 
 
@@ -26502,7 +26684,13 @@ func comfort_points(peer: int) -> Array:
 	out.append(["Dressed in better than fibre", int(pts.get("dressed_fine", 1)), dressed and fine])
 	var most: int = int(pts.get("furniture_max", 2))
 	out.append(["Furniture nearby, sheltered" + (": " + ", ".join(names) if not names.is_empty() else " (a seat, a table, a rug, a lit torch)"), mini(furniture, most) if furniture > 0 else most, furniture > 0])
+	out.append(["Wet clothes, until dry", int(pts.get("wet", -2)), _is_wet(peer)])   # Dave 30 Nov 2026 (R-COMFORT): wet takes 2 points off
 	return out
+
+
+# Any wet left in the clothes (the Soaked symbol shows it to the percent): the comfort meter's wet penalty lasts until fully dry.
+func _is_wet(peer: int) -> bool:
+	return float(_soak.get(peer, vitals_of(peer).get("soak", 0.0))) > 0.0
 
 
 func comfort_target(peer: int) -> float:
@@ -26534,6 +26722,14 @@ func _comfort_meter_tick(peer: int, v: Dictionary, spent: float) -> void:
 		return
 
 	var m: float = comfort_meter(peer)
+	var wet: bool = _is_wet(peer)
+
+	# Getting wet takes the 2 points off at once, not by the slow fall (Dave 30 Nov 2026: "your comfort level should be reduced by 2 points until
+	# you get dry again"); once dry the target has them back and the meter climbs back at rise_per_min. A rejoin while wet takes nothing more.
+	if wet and _comfort_wet.has(peer) and not bool(_comfort_wet[peer]):
+		m = maxf(m + float(cfg.get("points", {}).get("wet", -2)), 0.0)
+
+	_comfort_wet[peer] = wet
 	var target: float = comfort_target(peer)
 	_comfort_goal[peer] = target   # the HUD tick reads it (no second cover look)
 	var minutes: float = spent / 60.0
@@ -26605,7 +26801,10 @@ func comfort_tip(peer: int) -> String:
 	var missing: PackedStringArray = PackedStringArray()
 
 	for row in comfort_points(peer):
-		(have if bool(row[2]) else missing).append("  +%d  %s" % [int(row[1]), str(row[0])])
+		if int(row[1]) < 0 and not bool(row[2]):
+			continue   # a penalty not in force is not "missing"
+
+		(have if bool(row[2]) else missing).append("  %s%d  %s" % ["+" if int(row[1]) >= 0 else "", int(row[1]), str(row[0])])
 
 	if not have.is_empty():
 		lines.append("You have:")
@@ -29996,9 +30195,14 @@ func _stalest_input(entry: Array) -> float:
 # The age a made food starts at (master s3.14, crafted age): the age fraction of its stalest perishable input, so preparing old produce does not
 # make it fresh; 0 for an item that does not spoil. shortcut: one entry of several crafts gives every output the stalest input of all of them
 # (never fresher than it should be); per-craft inputs would need the rows split by craft, revisit if long mixed-age queues matter.
+# Cooked food (a recipe at a cooking.json fresh_stations heat station) starts fresh instead (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026).
 func _made_age(made: int, entry: Array) -> int:
 	var life: int = table.shelf_units(made)
-	return 0 if life <= 0 else int(round((1.0 - _stalest_input(entry)) * float(life)))
+
+	if life <= 0 or (_cooking.get("fresh_stations", []) as Array).has(str(recipes.recipe(int(entry[0])).get("station", ""))):
+		return 0
+
+	return int(round((1.0 - _stalest_input(entry)) * float(life)))
 
 
 # Where a sealed batch may go (master s3.14 bulk): the pack, then the player's own storage within the crafting reach, nearest first, each up to its
@@ -30957,9 +31161,11 @@ func _load_characters() -> void:
 			push_warning("characters.json: the record of %s is not a record, skipped (the others are kept)" % str(key))
 			continue
 
+		var worn_spill: Array = []
+		_worn_spill[str(key)] = worn_spill   # filled by _clean_worn, emptied into the pack by _spill_worn_bags
 		_characters[str(key)] = {
 			"train": clampf(float(parsed["players"][key].get("train", 0.0)) * (float(Attributes.PER_OLD_POINT) if old_scale else 1.0), -float(Attributes.MAX), float(Attributes.MAX)),
-			"worn": _clean_worn(parsed["players"][key].get("worn", [])),
+			"worn": _clean_worn(parsed["players"][key].get("worn", []), worn_spill),
 			"shelter": parsed["players"][key].get("shelter", []) if typeof(parsed["players"][key].get("shelter", [])) == TYPE_ARRAY else [],
 			"skills": parsed["players"][key].get("skills", {}) if typeof(parsed["players"][key].get("skills", {})) == TYPE_DICTIONARY else {},
 			"purse": _clean_purse(parsed["players"][key]),

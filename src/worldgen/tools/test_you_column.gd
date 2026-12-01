@@ -10,10 +10,10 @@ const ArtKit := preload("res://src/client/ui/art_kit.gd")
 
 class FakeTable:
 	func id_of(number: int) -> String:
-		return {3: "linen_shirt", 7: "stone_axe", 8: "hide_cloak", 9: "hide_hood", 10: "iron_helm", 11: "simple_backpack", 12: "fibre_shoulder_bag"}.get(number, "")
+		return {3: "linen_shirt", 7: "stone_axe", 8: "hide_cloak", 9: "hide_hood", 10: "iron_helm", 11: "simple_backpack", 12: "leather_satchel"}.get(number, "")
 
 	func name_of(number: int) -> String:
-		return {3: "Linen shirt", 7: "Stone axe", 8: "Hide cloak", 9: "Hide hood", 10: "Iron helm", 11: "Simple - Backpack", 12: "Fibre - Backpack"}.get(number, "")
+		return {3: "Linen shirt", 7: "Stone axe", 8: "Hide cloak", 9: "Hide hood", 10: "Iron helm", 11: "Simple - Backpack", 12: "Leather - Satchel"}.get(number, "")
 
 	func shelf_units(_number: int) -> int:
 		return 0
@@ -37,7 +37,7 @@ class FakeInventory:
 		numbers.resize(SLOTS)
 		numbers[4] = 7
 		numbers[6] = 11   # a Simple - Backpack in the inventory
-		numbers[8] = 12   # a Fibre - Backpack (worn on the shoulder) in the inventory
+		numbers[8] = 12   # a Leather - Satchel (worn on the shoulder) in the inventory
 
 	func inst_of(_slot: int) -> Dictionary:   # protocol 106: no instance data here
 		return {}
@@ -139,7 +139,7 @@ func _initialize() -> void:
 	# Drop on the well the piece is worn in puts it on; a worn piece drags out as its worn position (the pack slot, Dave 15 Nov 2026).
 	var back_well = part.wells["back:base"]
 	check(back_well.can_drop.call({"slot": 6}) and not back_well.can_drop.call({"slot": 4}) and not back_well.can_drop.call({"slot": 8}) and not back_well.can_drop.call({"worn": 5}), "the Back well takes a backpack from the inventory, not an axe, a shoulder bag or a worn piece")
-	check(part.wells["shoulder:base"].can_drop.call({"slot": 8}) and not part.wells["head:base"].can_drop.call({"slot": 6}), "the Fibre - Backpack drops on the Shoulder well; a pack does not drop on Head")
+	check(part.wells["shoulder:base"].can_drop.call({"slot": 8}) and not part.wells["head:base"].can_drop.call({"slot": 6}), "the Leather - Satchel drops on the Shoulder well; a pack does not drop on Head")
 	check(back_well.drag_data.call() == null, "an empty Back well has nothing to drag")
 	back_well.on_drop.call({"slot": 6})
 	check(view.sent == [["wear", 6]], "dropping the backpack on the Back well puts it on (%s)" % str(view.sent))
@@ -151,7 +151,7 @@ func _initialize() -> void:
 	view.inventory.numbers[8] = 0
 	part.refresh()
 	check(back_well.tooltip_text.contains("Simple - Backpack") and back_well.drag_data.call() == {"worn": back_at}, "the worn backpack shows in the Back well and drags out as its worn position (%s)" % str(back_well.drag_data.call()))
-	check(part.wells["shoulder:base"].tooltip_text.contains("Fibre - Backpack") and part.wells["shoulder:base"].drag_data.call() == {"worn": shoulder_at}, "the Fibre - Backpack shows in its own Shoulder well beside the pack")
+	check(part.wells["shoulder:base"].tooltip_text.contains("Leather - Satchel") and part.wells["shoulder:base"].drag_data.call() == {"worn": shoulder_at}, "the Leather - Satchel shows in its own Shoulder well beside the pack")
 	check(part.wells["head:rigid"].drag_data.call() == {"worn": places.find("head:rigid")}, "any worn piece drags out as its worn position")
 	check(built.get_combined_minimum_size().x <= ArtKit.YOU.size.x - 2.0 * ArtKit.INSET + 1.0, "the wells fit the You column's 408 px (%d)" % int(built.get_combined_minimum_size().x))
 	built.queue_free()
