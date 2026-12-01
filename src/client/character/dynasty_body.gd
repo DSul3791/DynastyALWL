@@ -1198,6 +1198,15 @@ func _set_widths(g: Dictionary) -> void:
 		set_process(true)
 		return
 
+	if not Shapes.has_made(body_mesh.mesh):   # another model's mesh (Edda's Body B among Body A NPCs, 1 Dec 2026) was never prewarmed: make it on the worker too, never here
+		Shapes.wait()
+		Shapes.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)
+
+		if not Shapes.ready():
+			_widths_later = true
+			set_process(true)
+			return
+
 	_widths_later = false
 	var shaped: ArrayMesh = Shapes.shaped(body_mesh.mesh, body_mesh.skin, skeleton)
 
