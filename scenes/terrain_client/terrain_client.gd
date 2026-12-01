@@ -293,6 +293,7 @@ var _was_waiting: bool = false
 var arrival_protect_until_msec: int = 0   # no fall damage report until then (Dave 2026-10-21: arriving must not hurt)
 const ARRIVAL_HEIGHT_M := 0.5             # the body is set this far above the ground when the ground first appears
 const ARRIVAL_PROTECT_MS := 6000
+const WAGON_WAIT_S := 30          # the connect window waits at most this long (from the welcome) for Hob's wagon to stand (hob_wagon.gd settled)
 const LOAD_QUIET_MS := 3000      # placed-thing sounds stay quiet this long after landing and after the join window closes (_world_loading)
 var _load_quiet_until_msec: int = 0
 const FLY_LAND_PROTECT_MS := 60000   # Dave 2026-10-21: pressing G to land from flying hurts nothing for a minute
@@ -1021,7 +1022,9 @@ func _update_connect_window() -> void:
 			_connect_window.fail("The ground did not arrive", "The server welcomed this game, but after %d minutes the ground under you has still not loaded.\n\nGo back and join again, or quit and send these files from the game's user folder: telemetry_client.log and ground_mismatch.log." % floori(since / 60.0), func(): _finish(1))
 			return
 
-		if landed and since >= 3:   # never before the ground is there: a window closed at 120 s left a player looking at an empty world, and the ground watchdog's give-up (up to 180 s and more) then had no window to say it on
+		var wagon_ok: bool = hob_wagon == null or body == null or hob_wagon.settled(body.global_position) or since >= WAGON_WAIT_S   # a player starting at the camp sees Hob's wagon there at once
+
+		if landed and since >= 3 and wagon_ok:   # never before the ground is there: a window closed at 120 s left a player looking at an empty world, and the ground watchdog's give-up (up to 180 s and more) then had no window to say it on
 			_telemetry.event("connect window closed after %d s in the world" % since)
 
 			if landed:
@@ -1106,6 +1109,7 @@ func _connect() -> void:
 	FreezeWatchScript.printer.line("Terrain client: connecting to %s:%d" % [_host, _port])
 	GroundMaterialScript.start_early(quality)   # the ground photos are sized on a worker while the welcome is on its way
 	SoundStageScript.prewarm()   # every sound file starts loading now, not in the welcome frame (181 ms there in the 5 Nov lag run)
+	HobWagonScript.prewarm()   # Hob's wagon model loads on a worker from now, so it stands at the camp before the connect window closes
 
 
 # The server dropped this client or ended. A player sees a plain message with Retry and Quit and the world stays

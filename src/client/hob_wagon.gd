@@ -17,9 +17,24 @@ var ground_below: Callable   # (Vector3) -> ground height under the point, NAN w
 
 var _model: Node3D = null
 var _light: OmniLight3D = null
-var _loading: bool = false
-var _scene: PackedScene = null   # the loaded model, kept until it is set down (its ground may come in later than the load)
+var _scene: PackedScene = null   # the loaded model, kept for the run (new players start at the camp; coming back draws it at once)
+static var _requested: bool = false   # the background load is asked for once, at connect (prewarm)
 static var _spots: Array = []   # clear_spots, worked out once
+
+
+# Starts the model's background load as the game connects (terrain_client, beside the sounds' prewarm), so the wagon stands before the
+# connect window closes on a player who starts at the camp (coordinator 1 Dec 2026: no wagon popping in after the player arrives).
+static func prewarm() -> void:
+	var path: String = str(cfg().get("model", ""))
+
+	if not _requested and path != "" and ResourceLoader.exists(path):
+		_requested = ResourceLoader.load_threaded_request(path) == OK
+
+
+# True when nothing is left to wait for at `player`: the wagon stands, or the player is out of its reach, or there is no model to load.
+func settled(player: Vector3) -> bool:
+	var at: Vector2 = spot()
+	return _model != null or at.x == INF or not _requested or Vector2(player.x, player.z).distance_to(at) > float(cfg().get("draw_m", 250.0))
 
 
 static func cfg() -> Dictionary:
@@ -84,7 +99,6 @@ func update(player: Vector3) -> void:
 			_model.queue_free()
 			_model = null
 			_light = null
-			_loading = false   # coming back loads it again
 		elif _light != null:
 			var t: float = float(Time.get_ticks_msec()) * 0.001
 			_light.light_energy = float(_light.get_meta("base_energy")) * (1.0 + 0.04 * sin(t * 4.0) + 0.02 * sin(t * 9.1))   # a gentle lamp flicker
@@ -94,23 +108,16 @@ func update(player: Vector3) -> void:
 	if d > draw_m:
 		return
 
-	var path: String = str(cfg().get("model", ""))
-
-	if path == "" or not ResourceLoader.exists(path):
-		return   # a clone without the LFS model: no wagon
-
-	if not _loading:
-		_loading = ResourceLoader.load_threaded_request(path) == OK
-		return
-
 	if _scene == null:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
-			return
+		prewarm()   # a game that skipped the connect (tests): asked for here
+		var path: String = str(cfg().get("model", ""))
 
-		_scene = ResourceLoader.load_threaded_get(path) as PackedScene   # a load is fetched once: kept here while the ground comes in
+		if not _requested or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+			return   # still loading on its worker, or a clone without the LFS model: no wagon
 
-	if _place(_scene):
-		_scene = null
+		_scene = ResourceLoader.load_threaded_get(path) as PackedScene   # a load is fetched once: kept for the run
+
+	_place(_scene)
 
 
 # Sets the wagon down once the ground under all four wheels is there: level on their mean height, tilted to their slope. False while it waits.
