@@ -565,6 +565,7 @@ var _goals_detail: String = ""        # the last _goals_tick's split (the slow-t
 var _slowest_hint: String = ""
 var _slowest_hint_usec: int = 0
 var _sync_detail: String = ""         # the last _sync_world_items' split (the slow-tick line)
+var sync_parts: Dictionary = {}       # while part_profile is on: the full syncs' split added up (soak_server.gd)
 var _throttle_path: String = "?"    # the container's cpu.stat when a CPU quota holds it (Linux), "" otherwise; "?" until first looked at
 var _bog_build_usec: int = 0       # time building bog fields (BogIron.field, main thread, once a square a run) since the sync began (the slow-tick line)
 var _bog_built: int = 0             # bog field squares built in that time
@@ -8719,6 +8720,8 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var sent: int = 0
 	var looked: int = 0     # records looked at one by one, for all players
 	var skipped: int = 0    # cells skipped whole, for all players
+	var cells_walked: int = 0   # cells looked at record by record, for all players (soak: sync_parts)
+	var info_usec: int = 0      # _cell_info time, while part_profile is on
 	var grid: Dictionary = {}
 	var fine: Dictionary = {}
 	var lit: Array = []
@@ -8821,8 +8824,10 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					info = infos.get(fc, [])
 
 					if info.is_empty():
+						var t_info: int = Time.get_ticks_usec() if part_profile else 0
 						info = _cell_info(ids, rec_memo)
 						infos[fc] = info
+						info_usec += Time.get_ticks_usec() - t_info if part_profile else 0
 
 					var dy: float = maxf(absf(float(info[2]) - here.y), absf(float(info[3]) - here.y))
 					inside = bool(info[1]) and far_x * far_x + far_z * far_z + dy * dy <= reach2
@@ -8838,6 +8843,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					cells_seen.erase(fc)
 
 				var got: Dictionary = held.get(fc, {})
+				cells_walked += 1
 
 				if got.is_empty():
 					held[fc] = got
@@ -8952,6 +8958,11 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_sync_detail = "(%d records, %d still: grid %.0f, scan %.0f (%d looked at, %d cells skipped), bog %.1f (built %d fields in %.1f), send %.0f for %d items; %d still moved unseen)" % [_items.size(), _still_at.size(),
 		float(t_scan - t_grid) / 1000.0, total_ms - float(t_scan - t_grid) / 1000.0 - float(send_usec) / 1000.0 - float(bog_usec) / 1000.0, looked, skipped,
 		float(bog_usec) / 1000.0, _bog_built, float(_bog_build_usec) / 1000.0, float(send_usec) / 1000.0, sent, _still_moved]
+
+	if part_profile:   # the soak's split of the full sync (30 Nov 2026: 34 ms a second at 64 players)
+		for pair in [["syncs", 1.0], ["grid ms", float(t_scan - t_grid) / 1000.0], ["scan ms", total_ms - float(t_scan - t_grid + send_usec + bog_usec) / 1000.0], ["cell sums ms", float(info_usec) / 1000.0],
+				["bog ms", float(bog_usec) / 1000.0], ["send ms", float(send_usec) / 1000.0], ["records looked at", float(looked)], ["cells skipped whole", float(skipped)], ["cells walked", float(cells_walked)], ["rows sent", float(sent)]]:
+			sync_parts[pair[0]] = float(sync_parts.get(pair[0], 0.0)) + float(pair[1])
 
 
 # Files the records made since the last full sync (all of them after a load or a reset): the still ones in their cells for good, the
