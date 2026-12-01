@@ -364,6 +364,12 @@ func _init() -> void:
 	for part in items.sync_parts:
 		print("soak: world item sync %-20s %.2f a sync (%d syncs, %d records, %d players)" % [part, float(items.sync_parts[part]) / syncs, int(syncs), items._items.size(), items._known.size()])
 
+	var goal_ranked: Array = items.goal_parts.keys()
+	goal_ranked.sort_custom(func(a, b): return float(items.goal_parts[a]) > float(items.goal_parts[b]))
+
+	for piece in goal_ranked.slice(0, 12):
+		print("soak: goals piece %-36s %.2f ms a second" % [piece, float(items.goal_parts[piece]) / SPAN_S])
+
 	var ranked: Array = items.part_ms.keys()   # not "parts": the animal sends above keep a loop-local parts (Godot's confusable-local warning)
 	ranked.sort_custom(func(a, b): return float(items.part_ms[a]) > float(items.part_ms[b]))
 

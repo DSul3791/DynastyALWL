@@ -567,6 +567,7 @@ var _slowest_hint: String = ""
 var _slowest_hint_usec: int = 0
 var _sync_detail: String = ""         # the last _sync_world_items' split (the slow-tick line)
 var sync_parts: Dictionary = {}       # while part_profile is on: the full syncs' split added up (soak_server.gd)
+var goal_parts: Dictionary = {}       # while part_profile is on: ms in all of the goals part's pieces and each hint trigger (soak_server.gd)
 var _throttle_path: String = "?"    # the container's cpu.stat when a CPU quota holds it (Linux), "" otherwise; "?" until first looked at
 var _bog_build_usec: int = 0       # time building bog fields (BogIron.field, main thread, once a square a run) since the sync began (the slow-tick line)
 var _bog_built: int = 0             # bog field squares built in that time
@@ -8808,6 +8809,9 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var lit: Array = []
 	_site_memo = {}   # each player's on-hand counts for the sites' lists, worked out once this sync (_site_view)
 	var rec_memo: Dictionary = {}   # world id -> _sync_record, worked out once this sync for every player near it
+	var row_memo: Dictionary = {}   # world id -> its row, built once this sync for every player it goes to when it is the same for all (no site list, no bellows)
+	var rows_built: int = 0         # _sync_row calls this sync (soak: sync_parts)
+	var site_usec: int = 0          # _site_view time, while part_profile is on
 	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y], once this sync
 	var cell_ids: Dictionary = {}   # fine cell -> its ids, still and rest, once this sync
 	_site_cells_due = true   # filed at the first building site a player sees this sync (_site_memo_of), not every sync: a walk of every record
@@ -8952,13 +8956,22 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 						var plain: int = _plain_sig(it)   # loose things and rocks: the same signature, without _sync_record
 
 						if not known.has(id) or known[id] != plain:
-							var loose_rec: Array = rec_memo.get(id, [])
+							var loose_row: Array = row_memo.get(id, [])
 
-							if loose_rec.is_empty():
-								loose_rec = _sync_record(int(id), it)
-								rec_memo[id] = loose_rec
+							if loose_row.is_empty():
+								var loose_rec: Array = rec_memo.get(id, [])
 
-							added.append(_sync_row(peer, int(id), it, loose_rec, []))
+								if loose_rec.is_empty():
+									loose_rec = _sync_record(int(id), it)
+									rec_memo[id] = loose_rec
+
+								loose_row = _sync_row(peer, int(id), it, loose_rec, [])
+								rows_built += 1
+
+								if int(loose_rec[5]) < 0:
+									row_memo[id] = loose_row   # the same row for every player: the RPC serialises it at the call
+
+							added.append(loose_row)
 							known[id] = plain
 
 						continue
@@ -8976,15 +8989,28 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					if bellows_by >= 0:
 						signature += 523 * (2 if bellows_by == peer else 1)   # someone starts or stops working a smelter's bellows: sent again
 
+					var own: bool = bellows_by >= 0 or (it.has("struct") and it["struct"].has("site"))   # this record's row differs per player
+
 					if it.has("struct") and it["struct"].has("site"):
+						var t_site: int = Time.get_ticks_usec() if part_profile else 0
 						site_view = _site_view(peer, it)   # this player's own list: what is still needed and what they have to put in (Dave 5 Nov 2026)
+						site_usec += Time.get_ticks_usec() - t_site if part_profile else 0
 						signature += 37
 
 						for line in site_view:
 							signature += 101 * int(line[1]) + 7 * mini(int(line[2]), int(line[1]) + 1)   # a deposit, or having enough on hand, sends it again
 
 					if not known.has(id) or known[id] != signature:
-						added.append(_sync_row(peer, int(id), it, rec, site_view))
+						var row: Array = [] if own else row_memo.get(id, [])
+
+						if row.is_empty():
+							row = _sync_row(peer, int(id), it, rec, site_view)
+							rows_built += 1
+
+							if not own:
+								row_memo[id] = row
+
+						added.append(row)
 						known[id] = signature
 
 		var bog_started: int = Time.get_ticks_usec()
@@ -9042,7 +9068,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 	if part_profile:   # the soak's split of the full sync (30 Nov 2026: 34 ms a second at 64 players)
 		for pair in [["syncs", 1.0], ["grid ms", float(t_scan - t_grid) / 1000.0], ["scan ms", total_ms - float(t_scan - t_grid + send_usec + bog_usec) / 1000.0], ["cell sums ms", float(info_usec) / 1000.0],
-				["bog ms", float(bog_usec) / 1000.0], ["send ms", float(send_usec) / 1000.0], ["records looked at", float(looked)], ["cells skipped whole", float(skipped)], ["cells walked", float(cells_walked)], ["rows sent", float(sent)]]:
+				["bog ms", float(bog_usec) / 1000.0], ["send ms", float(send_usec) / 1000.0], ["records looked at", float(looked)], ["cells skipped whole", float(skipped)], ["cells walked", float(cells_walked)], ["rows sent", float(sent)], ["rows built", float(rows_built)], ["site lists ms", float(site_usec) / 1000.0], ["records worked out", float(rec_memo.size())]]:
 			sync_parts[pair[0]] = float(sync_parts.get(pair[0], 0.0)) + float(pair[1])
 
 
@@ -27064,6 +27090,9 @@ func _timed_trigger(peer: int, st: Dictionary, trigger: String) -> bool:
 	var out: bool = _hint_trigger_true(peer, st, trigger)
 	var spent: int = Time.get_ticks_usec() - t0
 
+	if part_profile:
+		goal_parts["hint " + trigger] = float(goal_parts.get("hint " + trigger, 0.0)) + float(spent) / 1000.0   # the soak's split of the goals part (1 Dec 2026: 31.5 ms a second at 64 players)
+
 	if spent > _slowest_hint_usec:
 		_slowest_hint_usec = spent
 		_slowest_hint = trigger
@@ -27840,6 +27869,10 @@ func _goals_tick(with_goals: bool = true) -> void:
 		nth += 1
 
 	# For the slow-tick line (lag run 5 Nov: goals 43 and 102 ms, no split). Goals: the spread looks since the last slow tick.
+	if part_profile:
+		for pair in [["night walk", float(t1 - t0) / 1000.0], ["goals spread", float(goals_usec) / 1000.0], ["hints", float(Time.get_ticks_usec() - th) / 1000.0]]:
+			goal_parts[pair[0]] = float(goal_parts.get(pair[0], 0.0)) + float(pair[1])
+
 	_goals_detail = "(night walk %.0f, goals %.0f spread, hints %.0f, slowest hint trigger %s %.0f)" % [float(t1 - t0) / 1000.0, float(goals_usec) / 1000.0,
 		float(Time.get_ticks_usec() - th) / 1000.0, _slowest_hint, float(_slowest_hint_usec) / 1000.0]
 	_lit_scope = false
