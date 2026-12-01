@@ -195,7 +195,11 @@ func _next(book) -> Dictionary:
 	return {}
 
 
-# Not done, under two tries, not given up on, not waiting, and its `after` goals done.
+# The trap goals the robot cannot play yet: the hunt goal follows them (R-FISH-GOALS), so the robot passes them by rather than never hunting.
+const TRAP_GOALS := ["snare", "pit_trap", "net_trap"]
+
+
+# Not done, under two tries, not given up on, not waiting, and its `after` goals done (the trap goals aside).
 func _open(book, row: Dictionary) -> bool:
 	var id: String = str(row["id"])
 
@@ -203,7 +207,7 @@ func _open(book, row: Dictionary) -> bool:
 		return false
 
 	for before in row.get("after", []):
-		if not bool(book.row(str(before)).get("done", true)):
+		if not bool(book.row(str(before)).get("done", true)) and not TRAP_GOALS.has(str(before)):
 			return false
 
 	return true
