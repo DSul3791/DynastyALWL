@@ -22,6 +22,9 @@ Commands (docker exec dynasty-reports python /app/reports.py <command>):
   list               the last 30 reports and whether each reached GitHub
   remove <id>        take a report off the high-score table (the GitHub issue is not touched); a junk, fake or repeated entry
   week [YYYY-MM-DD]  the contest week holding that day (default: this week): each player's entries and share, for the Tuesday review
+  tally YYYY-MM-DD   after that day's week has closed: split the prize by share and add it to each balance (once per week only)
+  payout <login> <CAD>  record a payout (subtracted from that player's balance)
+  balances           every player's balance, in CAD and in the currency their page shows
 Waiting reports are retried every two minutes, and at once after `docker restart dynasty-reports`.
 """
 
@@ -94,6 +97,9 @@ def db():
             id INTEGER PRIMARY KEY, kind TEXT, user TEXT, created TEXT, title TEXT, body TEXT,
             comments TEXT, comments_sent INTEGER DEFAULT 0, status TEXT DEFAULT 'waiting',
             issue_number INTEGER, issue_url TEXT, tries INTEGER DEFAULT 0, last_error TEXT)""")
+        # Contest money (Dave 1 Dec 2026): one row per prize or payout; a balance is the sum of a player's rows, in CAD.
+        _db.execute("""CREATE TABLE IF NOT EXISTS ledger (
+            id INTEGER PRIMARY KEY, user TEXT, created TEXT, kind TEXT, week_end TEXT, cad REAL, note TEXT)""")
         _db.commit()
     return _db
 
@@ -319,6 +325,25 @@ def _halifax_offset(local_or_utc, is_utc):
     return -3 if march <= t < nov else -4
 
 
+# Money (Dave 1 Dec 2026). Balances are kept in CAD; a player's page shows their own balance in their currency.
+PRIZE_CAD = 35.00
+CAD_PER_USD = 1.42
+USD_PLAYERS = ("slayervegeta", "shenan")   # lower case; a login starting with one of these sees USD. Everyone else sees CAD.
+
+
+def balance_cad(user):
+    rows, _ = query("SELECT COALESCE(SUM(cad), 0) AS c FROM ledger WHERE lower(user) = lower(?)", (user,))
+    return round(rows[0]["c"], 2)
+
+
+def shown_balance(user):
+    """The player's own balance as their page shows it: {"amount": "12.34", "currency": "CAD"}."""
+    cad = balance_cad(user)
+    if user.lower().startswith(USD_PLAYERS):
+        return {"amount": f"{cad / CAD_PER_USD:.2f}", "currency": "USD"}
+    return {"amount": f"{cad:.2f}", "currency": "CAD"}
+
+
 def week_bounds(at=None):
     """(start, end) in UTC of the contest week holding `at` (default now)."""
     at = at or datetime.now(timezone.utc)
@@ -404,7 +429,10 @@ class Handler(BaseHTTPRequestHandler):
         if not user:
             return self.answer(401, {"error": "No tester login came through."})
         if path == "/api/me":
-            return self.answer(200, {"user": user})
+            me = {"user": user}
+            if user.lower() not in ADMINS:
+                me["balance"] = shown_balance(user)
+            return self.answer(200, me)
         if path == "/api/scores":
             return self.answer(200, scores())
         m = re.fullmatch(r"/api/pictures/(\d+-\d\.(png|jpg|gif|webp))", path)
@@ -447,6 +475,63 @@ def command(args):
     elif args[0] == "remove" and len(args) == 2:
         query("UPDATE reports SET status='removed' WHERE id=?", (int(args[1]),), commit=True)
         print(f"Report {args[1]} is off the high-score table.")
+    elif args[0] == "tally" and len(args) == 2:
+        start, end = week_bounds(datetime.strptime(args[1], "%Y-%m-%d").replace(hour=12, tzinfo=timezone.utc))
+        if end > datetime.now(timezone.utc):
+            print(f"That week closes at {iso(end)} (UTC). Tally after it has closed.")
+            return
+        rows, _ = query("SELECT user, COUNT(*) AS n FROM reports WHERE status != 'removed' AND created >= ? AND created < ? "
+                        "GROUP BY user", (iso(start), iso(end)))
+        counted = sorted(((r["user"], r["n"]) for r in rows if r["user"].lower() not in ADMINS), key=lambda kv: (-kv[1], kv[0].lower()))
+        total = sum(n for _, n in counted)
+        pay = [(u, n, round(PRIZE_CAD * n / total, 2)) for u, n in counted] if total else []
+        if pay:  # the rounding remainder (a cent or two) goes to the top player, so the week pays exactly the prize
+            u, n, cad = pay[0]
+            pay[0] = (u, n, round(cad + PRIZE_CAD - sum(c for _, _, c in pay), 2))
+        with DB_LOCK:  # one transaction: a crash or a second run can never pay part of a week, or a week twice
+            con = db()
+            with con:
+                if con.execute("SELECT COUNT(*) FROM ledger WHERE kind='prize' AND week_end=?", (iso(end),)).fetchone()[0]:
+                    print(f"The week ending {iso(end)} was already tallied; nothing paid twice. See: balances")
+                    return
+                con.execute("INSERT INTO ledger (user, created, kind, week_end, cad, note) VALUES ('', ?, 'prize', ?, 0, ?)",
+                            (now(), iso(end), f"week tallied, {total} entries"))
+                for u, n, cad in pay:
+                    con.execute("INSERT INTO ledger (user, created, kind, week_end, cad, note) VALUES (?, ?, 'prize', ?, ?, ?)",
+                                (u, now(), iso(end), cad, f"{n} of {total} entries"))
+        if not total:
+            print("No entries that week; nothing to pay.")
+            return
+        print(f"Week {iso(start)} to {iso(end)}: {total} entries, prize ${PRIZE_CAD:.2f} CAD")
+        for u, n, cad in pay:
+            b = shown_balance(u)
+            print(f"  {u:<20} {n:>4} entries {100.0 * n / total:5.1f}%  +${cad:.2f} CAD   balance now ${b['amount']} {b['currency']}")
+    elif args[0] == "payout" and len(args) == 3:
+        try:
+            cad = round(float(args[2]), 2)
+        except ValueError:
+            cad = float("nan")
+        known, _ = query("SELECT 1 FROM reports WHERE lower(user)=lower(?) UNION SELECT 1 FROM ledger WHERE lower(user)=lower(?) LIMIT 1",
+                         (args[1], args[1]))
+        if not (cad > 0 and cad < 1e6):
+            print("The amount must be a positive number of CAD, like 12.50.")
+            return
+        if not known and args[1].lower() not in {t.lower() for t in TESTERS}:
+            print(f"No player called {args[1]}. Check the spelling with: balances")
+            return
+        if cad > balance_cad(args[1]) + 0.005:
+            print(f"{args[1]} has only ${balance_cad(args[1]):.2f} CAD.")
+            return
+        query("INSERT INTO ledger (user, created, kind, cad, note) VALUES (?, ?, 'payout', ?, 'paid out')",
+              (args[1], now(), -cad), commit=True)
+        b = shown_balance(args[1])
+        print(f"Paid {args[1]} ${cad:.2f} CAD. Balance now ${balance_cad(args[1]):.2f} CAD (shown as ${b['amount']} {b['currency']}).")
+    elif args[0] == "balances":
+        rows, _ = query("SELECT user FROM ledger WHERE user != '' GROUP BY lower(user)")
+        names = sorted({r["user"] for r in rows} | {t for t in TESTERS if t.lower() not in ADMINS}, key=str.lower)
+        for u in names:
+            b = shown_balance(u)
+            print(f"  {u:<20} ${balance_cad(u):>8.2f} CAD   shown as ${b['amount']} {b['currency']}")
     elif args[0] == "week" and len(args) <= 2:
         at = datetime.strptime(args[1], "%Y-%m-%d").replace(hour=12, tzinfo=timezone.utc) if len(args) == 2 else None
         start, end = week_bounds(at)

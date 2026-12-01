@@ -112,6 +112,38 @@ def check_weeks():
     return not bad
 
 
+def check_money():
+    """Tally pays the week's prize by share once, payout subtracts, USD players see USD (in-process, a past week)."""
+    import contextlib
+    import io
+    import reports
+    from datetime import datetime, timezone
+    with tempfile.TemporaryDirectory() as tmp:
+        reports.DATA_DIR, reports._db = tmp, None
+        reports.FIRST_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        reports.FIRST_END = datetime(2026, 1, 7, 2, 0, tzinfo=timezone.utc)
+        for user, n in (("DungeonMaster", 3), ("slayervegeta", 1), ("HannibalSpecter", 5)):
+            for _ in range(n):
+                reports.query("INSERT INTO reports (kind, user, created, status, title) VALUES ('bug', ?, '2026-01-03T12:00:00Z', 'sent', 't')",
+                              (user,), commit=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            reports.command(["tally", "2026-01-06"])
+            reports.command(["tally", "2026-01-06"])
+            reports.command(["payout", "DungeonMaster", "5"])
+            reports.command(["payout", "Nobody", "5"])
+            reports.command(["payout", "DungeonMaster", "-5"])
+            reports.command(["tally", "2099-01-06"])
+        dm, sv = reports.shown_balance("DungeonMaster"), reports.shown_balance("slayervegeta")
+        ok = (dm == {"amount": "21.25", "currency": "CAD"} and sv == {"amount": f"{8.75 / 1.42:.2f}", "currency": "USD"}
+              and "already tallied" in out.getvalue() and reports.balance_cad("HannibalSpecter") == 0
+              and "No player called Nobody" in out.getvalue() and "positive" in out.getvalue() and "Tally after it has closed" in out.getvalue())
+        print(("ok   " if ok else "FAIL ") + "tally pays by share once, payout subtracts, USD shown for USD players, admin gets nothing"
+              + ("" if ok else f" {dm} {sv} {out.getvalue()}"))
+        reports._db = None
+        return ok
+
+
 def main():
     gh_port, port = free_port(), free_port()
     gh = ThreadingHTTPServer(("127.0.0.1", gh_port), FakeGitHub)
@@ -202,6 +234,11 @@ def main():
             subprocess.run([sys.executable, SERVICE, "remove", "1"], env=env, capture_output=True)
             code, j = call(port, "/api/scores")
             check(j["week"]["total"] == 2, "a removed entry leaves the week's count")
+            code, j = call(port, "/api/me")
+            check(j.get("balance") == {"amount": "0.00", "currency": "USD"}, "a USD player's own balance starts at $0.00 USD")
+            code, j = call(port, "/api/me", user="HannibalSpecter")
+            check("balance" not in j, "the admin has no balance")
+            code, j = call(port, "/api/scores")
             check([(p["user"], p["total"]) for p in j["alltime"]][:1] == [("alice", 1)] and sum(p["total"] for p in j["alltime"]) == 2
                   and all(p["user"] != "HannibalSpecter" for p in j["alltime"]), "all-time table, admin left out")
             n_before = len(FakeGitHub.issues)
@@ -214,7 +251,7 @@ def main():
             check(FakeGitHub.issues[-1]["title"] == "[Idea] After the refused one",
                   "a report GitHub refuses (422) does not hold up the ones after it")
             code, j = call(port, "/api/me", user="DungeonMaster")
-            check(j == {"user": "DungeonMaster"}, "/api/me gives the login name")
+            check(j == {"user": "DungeonMaster", "balance": {"amount": "0.00", "currency": "CAD"}}, "/api/me gives the login name and own balance in CAD")
         finally:
             proc.terminate()
             out = proc.communicate(timeout=10)[0]
@@ -228,4 +265,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main() or (0 if check_weeks() else 1))
+    sys.exit(main() or (0 if check_weeks() and check_money() else 1))
