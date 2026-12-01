@@ -7,9 +7,10 @@
 <!-- The tester site's front page (deploy/testersite/INSTALL.md): the three choices Dave asked for on 23 Nov 2026 (Download latest with
      the build number, Submit a bug, Suggest an idea) and the high-score table under them. The build number comes from /latest.json
      (tools/make_testplayers_site.ps1); the login name and the scores from the report service at /api/. -->
-<link rel="stylesheet" href="/css/dynasty.css">
-<script src="/js/tester.js" defer></script>
-<script src="/js/contest.js" defer></script>
+<!-- ?v= makes browsers fetch the new file after an update: change it whenever css/ or js/ change. -->
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
+<script src="/js/tester.js?v=2026-12-01b" defer></script>
+<script src="/js/contest.js?v=2026-12-01b" defer></script>
 </head>
 <body>
   <div class="who">{{placeholder "http.auth.user.id"}}</div>
