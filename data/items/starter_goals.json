@@ -245,6 +245,20 @@
 			"done": "You worked {what} from your snare"
 		},
 		{
+			"id": "stick_trap",
+			"title": "Catch a rabbit or bird in a stick trap",
+			"hint": "Make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant or a grouse, so look after a night's sleep. Press E to take the catch, then E again to bait it again.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"event": "stick_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your stick trap"
+		},
+		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
 			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",

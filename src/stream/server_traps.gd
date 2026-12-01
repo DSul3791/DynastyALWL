@@ -587,6 +587,11 @@ func _lay_catch(id: int, sp: String, c: Dictionary) -> void:
 		host._items[int(st["catch"])]["struct"]["snared"] = true
 
 	st["quiet"] = host._now_game_s() + float(c.get("avoid_s", 600.0))
+
+	if c.has("goal_event") and _owner_peer(st) >= 0:   # the Stick trap's goal (Dave: every new thing gets a goal)
+		host._goal_what[_owner_peer(st)] = sp.replace("_", " ")
+		host._goal_event(_owner_peer(st), str(c["goal_event"]))
+
 	it["wear"] = int(it.get("wear", 0)) + int(c.get("wear_per_catch", 1))
 	host._dirty = true
 

@@ -81,6 +81,7 @@
 			"shy_step_m": 5.0,
 			"shy_step_drop": 0.01,
 			"bait_needed": true,
+			"goal_event": "stick_catch",
 			"bait_items": ["seed_bundle", "wheat", "barley", "oats", "rye", "berries", "dried_berries"],
 			"say_set_bait": "You bait the stick trap with %s and set it.",
 			"say_baited": "The stick trap is baited and set.",

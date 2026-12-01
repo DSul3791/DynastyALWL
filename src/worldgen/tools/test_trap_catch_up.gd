@@ -113,6 +113,8 @@ func _init() -> void:
 	check(items._items.has(int(st.get("catch", 0))), "at dawn the snare holds the night's catch")
 	var bt: Dictionary = items._items[trap]["struct"]
 	check(items._items.has(int(bt.get("catch", 0))), "at dawn the baited bird trap holds the night's catch")
+	var goals: Dictionary = items._goal_state_of(1)
+	check(not goals.is_empty() and int(goals["goal_counts"].get(items._goal_count_key("stick_catch", ""), 0)) >= 1, "the catch counts for the goal \"Catch a rabbit or bird in a stick trap\"")
 	check(not bt.has("bait"), "the bird ate all the bait")
 	check(not items._items.has(int(items._items[unbaited]["struct"].get("catch", 0))), "the bird trap with no bait caught nothing")
 	check(absf(float(st.get("away_at", 0.0)) - clock[0]) < 3600.0, "the snare's clock now stands at dawn: the night is not rolled twice")
