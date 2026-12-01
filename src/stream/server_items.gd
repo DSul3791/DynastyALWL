@@ -8591,7 +8591,7 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if over > 0:
 		_say(peer, "Your pack is full: you took %d of %d" % [got, want])
 	elif fits < want:   # the carry limit stops it part way: say so, as a take from a store does (weights loop, 23 Nov 2026)
-		_say(peer, "Too heavy: you took %d of %d" % [got, want])
+		_say(peer, "Too heavy to carry any more")   # no count (R-ITEM-PICKUP-WEIGHT)
 
 	var left: int = int(it["count"]) - got
 
@@ -8690,7 +8690,7 @@ func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	elif full:
 		_say(peer, "Your pack is full: you took %d" % taken)
 	elif fits < mini(batch, table.COUNT_MAX) and lying > fits:   # held E on sticks at the limit: say why it stopped, as a single pick-up does
-		_say(peer, "Too heavy: you took %d of %d" % [taken, mini(batch, mini(lying, table.COUNT_MAX))])
+		_say(peer, "Too heavy to carry any more")
 
 
 # `fresh` empty: the full sync (every SYNC_EVERY_S), which files every record in the grid. Otherwise a road's quick sync (_road_tick, every
@@ -17589,7 +17589,7 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 	amount = amount if weighed else _fit(peer, inv, number, amount, held_inst)   # a full bag weighs with its contents
 
 	if amount < asked:
-		_say(peer, "Too heavy to carry any more" if amount == 0 else "Too heavy: you took %d of %d" % [amount, asked])
+		_say(peer, "Too heavy to carry any more")
 
 	var left: int = inv.add(number, amount, held_wear, held_inst)
 	chest.take_from_slot(a, amount - left)
