@@ -9968,6 +9968,11 @@ func _load_world_items() -> void:
 		for item_row in spot[1]:
 			drop_in_world(int(item_row[0]), int(item_row[1]), spot[0], int(item_row[2]), CLEARED_LIFETIME_S, NAN, NAN, "", item_row[4] if item_row.size() > 4 else {})
 
+		for corner in [Vector2(-3.0, -3.0), Vector2(-3.0, 3.0), Vector2(3.0, -3.0), Vector2(3.0, 3.0)]:   # the bag's area and any a pile it joined lies in
+			_area_recovered[area_key_of(spot[0].x + corner.x, spot[0].z + corner.y)] = true   # written again at the first save, as _clear_retired_pieces does
+
+		_dirty = true
+
 	_clear_retired_pieces()
 	_refresh_pots()   # a pot hangs over whatever fire shares its spot: nothing about it is saved
 

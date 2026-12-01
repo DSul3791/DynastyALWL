@@ -612,9 +612,6 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	return out
 
 
-# clean_inst for the instance of item `number` as a save loads it: an item that is not a bag (items.json bag_slots 0 or absent) never carries a `bag`.
-# This is how an older save's backpack contents are dropped: the two backpacks lost their slots (Dave 13 Nov 2026, "Backpacks do not have slots.
-# The only thing they do is give you more carry weight."). A real bag keeps its contents. No table (a bare test inventory): nothing is dropped.
 # What an older save holds in a bag whose item no longer has bag slots (the Fibre - Backpack, Dave 1 Dec 2026: backpacks have no slots), as clean
 # rows to put back elsewhere (spilled, never lost); empty when there is nothing to spill. clean_inst_of then drops the `bag`.
 static func bag_spill_of(item_table, number: int, raw: Variant) -> Array:
@@ -627,6 +624,8 @@ static func bag_spill_of(item_table, number: int, raw: Variant) -> Array:
 		var row: Array = _clean_row(raw_row)
 
 		if int(row[0]) > 0:
+			row[1] = clampi(int(row[1]) * item_table.rename_count(int(row[0])), 0, 65535)   # a retired item comes back as its replacement, as from_json_array does
+			row[0] = item_table.current_number(int(row[0]))
 			rows.append(row)
 
 	return rows
@@ -647,6 +646,9 @@ func take_spill(rows: Array) -> Array:
 	return left
 
 
+# clean_inst for the instance of item `number` as a save loads it: an item that is not a bag (items.json bag_slots 0 or absent) never carries a `bag`.
+# The contents were spilled first (bag_spill_of): the two backpacks lost their slots (Dave 13 Nov 2026, "Backpacks do not have slots.
+# The only thing they do is give you more carry weight."). A real bag keeps its contents. No table (a bare test inventory): nothing is dropped.
 static func clean_inst_of(item_table, number: int, raw: Variant) -> Dictionary:
 	var out: Dictionary = clean_inst(raw)
 
