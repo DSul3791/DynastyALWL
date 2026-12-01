@@ -303,8 +303,7 @@ static func _compute(data: Dictionary) -> void:
 		var s_chest: PackedVector3Array = verts.duplicate()
 		var bust_verts: PackedInt32Array = PackedInt32Array()
 		var head_verts: PackedInt32Array = PackedInt32Array()
-		var room_verts: PackedInt32Array = PackedInt32Array()      # the head's and neck's, under the hair
-		var neck_verts: PackedInt32Array = PackedInt32Array()
+		var room_verts: PackedInt32Array = PackedInt32Array()      # the head's, under the hair
 		var cover_of: PackedInt32Array = PackedInt32Array()      # each vertex's cover group (COVERS index, -1 none) and where that shape puts it
 		cover_of.resize(verts.size())
 		cover_of.fill(-1)
@@ -343,11 +342,8 @@ static func _compute(data: Dictionary) -> void:
 				if bone.begins_with("Head") or bone == "headfront":
 					head_verts.append(v)
 
-				if bone.begins_with("Head") or bone == "headfront" or bone == "Neck":
+				if bone.begins_with("Head") or bone == "headfront":
 					room_verts.append(v)
-
-				if bone == "Neck":
-					neck_verts.append(v)
 
 				var thin: bool = bone.begins_with("Head") or bone.ends_with("Hand") or bone.ends_with("Foot") or bone.ends_with("ToeBase") or bone == "Neck" or bone == "headfront"
 				s_build[v] = p + radial * (0.04 if thin else 0.16)
@@ -395,7 +391,7 @@ static func _compute(data: Dictionary) -> void:
 		for n in range(NAMES.size()):
 			named[NAMES[n]] = shapes[n]
 
-		HairFit.room(verts, room_verts, neck_verts, named, head_mid, head_of[P + "Neck"] if head_of.has(P + "Neck") else head_of[P + "Head"], head_of[P + "Head"], hair_room)
+		HairFit.room(verts, room_verts, named, head_mid, hair_room)
 
 		for n in range(shapes.size()):
 			var one: Array = []

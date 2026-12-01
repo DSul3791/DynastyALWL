@@ -6,13 +6,13 @@ extends RefCounted
 # The hair glbs are fitted to Body 1's bare head (tools/hair/prepare_hair.py) and carried onto the other bodies by a box fit (body_models.gd hair_fit), so on Body B,
 # on Slayer Steve and under the Build, Ears, Brow and Jaw sliders the head came through the hair (measured 1 Dec 2026: up to 4 mm on Body B, 10 mm with the
 # ears and build sliders, 20 to 39 mm on Steve). Now each body measures its own head as it is drawn, with its sliders, and every hair point under that head is
-# pushed straight out from the head's middle to GAP above it. Hair already clear of the head is left exactly as made. Nothing is saved: the fit is worked out
+# moved straight out from the head's middle until it sits GAP above it. Hair already clear of the head is left exactly as made. Nothing is saved: the fit is worked out
 # again from the character's own sliders whenever the body is built or a slider moves, so old characters are fitted the same way.
 #
-# The head is kept as a grid of directions from the head's middle (BINS rows from the top down, 2 x BINS round): the furthest head or neck point in each direction.
-# dynasty_shapes.gd makes it on its worker with each shape's own reach (room()); head_grid() adds the body's slider weights; fitted() moves the hair.
+# The head is kept as a grid of directions from the head's middle (BINS rows from the top down, 2 x BINS round): the furthest head point in each direction.
+# dynasty_shapes.gd keeps the head's points and each shape's moves (room()); head_grid() moves them by the body's slider weights; fitted() moves the hair.
 
-const BINS := 48
+const BINS := 64        # about 2.8 degrees: 5 mm on a head (checked offline 1 Dec 2026 against a 128 grid, every body, style and the head sliders at 3/4: clear)
 const GAP := 0.005         # metres of air between the skin and the hair (the hair glbs were made 4 mm out from Body 1's scalp)
 const META := "hair_room"  # on the shaped body mesh (dynasty_shapes.gd _finish)
 
@@ -30,119 +30,64 @@ static func _empty() -> PackedFloat32Array:
 	return grid
 
 
-# On the shapes worker: the head's reach in each direction from `centre` for the head and neck vertices `picks` of `verts`, and for each shape (`shapes`: name ->
-# that shape's whole vertex copy) how far a weight of +1 reaches further out ("out") and -1 ("in"). The neck vertices (`neck`, a part of `picks`) also keep how far
-# they are from the neck's middle line (`neck_from` to `neck_to`), as the Neck slider thickens the neck round it ("neck_r", "neck_d"). `into` gathers several surfaces.
-static func room(verts: PackedVector3Array, picks: PackedInt32Array, neck: PackedInt32Array, shapes: Dictionary, centre: Vector3, neck_from: Vector3, neck_to: Vector3, into: Dictionary) -> void:
-	if not into.has("base"):
+# On the shapes worker: the head's points (`picks` of `verts`) as offsets from `centre`, and for each shape (`shapes`: name -> that shape's whole vertex copy) the
+# points it moves and by how much at a weight of 1. `into` gathers several surfaces. Only the head: the neck is not round about the head's middle (the jaw overhangs it,
+# a long style hangs beside it), and the hair glbs were made clear of Body A's and Body B's necks (tools/hair/prepare_hair.py).
+static func room(verts: PackedVector3Array, picks: PackedInt32Array, shapes: Dictionary, centre: Vector3, into: Dictionary) -> void:
+	if not into.has("off"):
 		into["centre"] = centre
-		into["base"] = _empty()
-		into["neck_r"] = _empty()
-		into["neck_d"] = _empty()
-		into["out"] = {}
-		into["in"] = {}
+		into["off"] = PackedVector3Array()
+		into["moves"] = {}
 
-	var base: PackedFloat32Array = into["base"]
+	var off: PackedVector3Array = into["off"]
+	var first: int = off.size()
 
 	for v in picks:
-		var off: Vector3 = verts[v] - centre
-		var r: float = off.length()
+		off.append(verts[v] - centre)
 
-		if r > 1e-6:
-			var b: int = bin_of(off / r)
-			base[b] = maxf(base[b], r)
-
-	into["base"] = base
-	var neck_r: PackedFloat32Array = into["neck_r"]
-	var neck_d: PackedFloat32Array = into["neck_d"]
-	var axis: Vector3 = neck_to - neck_from
-
-	for v in neck:
-		var off: Vector3 = verts[v] - centre
-		var r: float = off.length()
-
-		if r > 1e-6:
-			var b: int = bin_of(off / r)
-			var t: float = clampf((verts[v] - neck_from).dot(axis) / maxf(axis.length_squared(), 1e-9), 0.0, 1.0)
-			neck_r[b] = maxf(neck_r[b], r)
-			neck_d[b] = maxf(neck_d[b], (verts[v] - (neck_from + axis * t)).length())
-
-	into["neck_r"] = neck_r
-	into["neck_d"] = neck_d
+	into["off"] = off
 
 	for shape_name in shapes:
 		var moved: PackedVector3Array = shapes[shape_name]
-		var out: PackedFloat32Array = into["out"].get(shape_name, _empty())
-		var inn: PackedFloat32Array = into["in"].get(shape_name, _empty())
-		var any: bool = into["out"].has(shape_name)
+		var move: Dictionary = into["moves"].get(shape_name, {"at": PackedInt32Array(), "push": PackedVector3Array()})
+		var at: PackedInt32Array = move["at"]
+		var push: PackedVector3Array = move["push"]
 
-		for v in picks:
-			var push: Vector3 = moved[v] - verts[v]
+		for k in range(picks.size()):
+			var d: Vector3 = moved[picks[k]] - verts[picks[k]]
 
-			if push.length_squared() < 1e-12:
-				continue
+			if d.length_squared() > 1e-12:
+				at.append(first + k)
+				push.append(d)
 
-			var off: Vector3 = verts[v] - centre
-			var r: float = off.length()
-
-			if r < 1e-6:
-				continue
-
-			var b: int = bin_of(off / r)
-			# The point's own reach at weight +1 and at -1, past the base reach of its direction (the shapes are linear in the weight).
-			out[b] = maxf(out[b], (off + push).length() - base[b])
-			inn[b] = maxf(inn[b], (off - push).length() - base[b])
-			any = true
-
-		if any:
-			into["out"][shape_name] = out
-			into["in"][shape_name] = inn
+		if not at.is_empty():
+			into["moves"][shape_name] = {"at": at, "push": push}
 
 
-# The head's reach in each direction with these slider weights (shape name -> weight): each direction's base reach plus the furthest any weighted shape takes a
-# point past it, and the neck thickened by `neck_scale` (the Neck slider's scale over the Head slider's: the hair rides on the head), then widened by one direction
-# each way (a point a shape moves may cross into its neighbour, and the hair's points sit between the head's).
-static func head_grid(room_data: Dictionary, weights: Dictionary, neck_scale: float = 1.0) -> PackedFloat32Array:
-	var base: PackedFloat32Array = room_data["base"]
-	var reach: PackedFloat32Array = base.duplicate()
-
-	if neck_scale > 1.0:
-		var neck_r: PackedFloat32Array = room_data["neck_r"]
-		var neck_d: PackedFloat32Array = room_data["neck_d"]
-
-		for b in range(reach.size()):
-			if neck_r[b] > 0.0:
-				reach[b] = maxf(reach[b], neck_r[b] + (neck_scale - 1.0) * neck_d[b])
+# The head's reach in each direction from its middle with these slider weights (shape name -> weight): the furthest of its points, each moved by the weighted shapes.
+static func head_grid(room_data: Dictionary, weights: Dictionary) -> PackedFloat32Array:
+	var points: PackedVector3Array = (room_data["off"] as PackedVector3Array).duplicate()
 
 	for shape_name in weights:
 		var w: float = float(weights[shape_name])
 
-		if absf(w) < 0.001 or not room_data["out"].has(shape_name):
+		if absf(w) < 0.001 or not room_data["moves"].has(shape_name):
 			continue
 
-		var extra: PackedFloat32Array = room_data["out" if w > 0.0 else "in"][shape_name]
+		var at: PackedInt32Array = room_data["moves"][shape_name]["at"]
+		var push: PackedVector3Array = room_data["moves"][shape_name]["push"]
 
-		for b in range(reach.size()):
-			if base[b] > 0.0:
-				reach[b] += maxf(extra[b] * absf(w), 0.0)
+		for k in range(at.size()):
+			points[at[k]] += push[k] * w
 
-	var cols: int = 2 * BINS
-	var across: PackedFloat32Array = _empty()      # widened round first, then up and down
+	var grid: PackedFloat32Array = _empty()
 
-	for row in range(BINS):
-		for col in range(cols):
-			var at: int = row * cols
-			across[at + col] = maxf(reach[at + col], maxf(reach[at + posmod(col - 1, cols)], reach[at + posmod(col + 1, cols)]))
+	for p in points:
+		var r: float = p.length()
 
-	var grid: PackedFloat32Array = across.duplicate()
-
-	for row in range(BINS):
-		for col in range(cols):
-			if row > 0:
-				grid[row * cols + col] = maxf(grid[row * cols + col], across[(row - 1) * cols + col])
-
-			if row < BINS - 1:
-				grid[row * cols + col] = maxf(grid[row * cols + col], across[(row + 1) * cols + col])
+		if r > 1e-6:
+			var b: int = bin_of(p / r)
+			grid[b] = maxf(grid[b], r)
 
 	return grid
 
@@ -185,32 +130,56 @@ static func prepare(mesh: ArrayMesh, to_body: Transform3D, centre: Vector3, lods
 	return {"source": mesh, "to_body": to_body, "from_body": to_body.affine_inverse(), "centre": centre, "parts": parts}
 
 
-# The hair mesh with every point the head would come through pushed out to GAP above the head (`grid`, head_grid()); the made mesh itself when none is.
+# The hair mesh moved out wherever the head (`grid`, head_grid()) would come through it: in each direction the whole hair there moves out by what its innermost point
+# lacks to sit GAP above the head, so the dark cap stays under the curls and every lock keeps its shape and layers. The lift fades into the next directions
+# (SPREAD), so the hair has no step. The made mesh itself when nothing needs to move.
+const SPREAD := [0.7, 0.45, 0.2]       # a lift's share kept one, two and three directions away
+
+
 static func fitted(prep: Dictionary, grid: PackedFloat32Array) -> ArrayMesh:
-	var moves: Array = []        # per surface: point index -> its new place (hair mesh space)
+	var cols: int = 2 * BINS
+	var lift: PackedFloat32Array = _empty()
 	var any: bool = false
-	var centre: Vector3 = prep["centre"]
-	var from_body: Transform3D = prep["from_body"]
 
 	for part in prep["parts"]:
-		var move: Dictionary = {}
-
 		for b in part["inner"]:
-			var need: float = grid[b] + GAP
+			if grid[b] > 0.0:
+				var short: float = grid[b] + GAP - float(part["inner"][b])
 
-			if grid[b] <= 0.0 or float(part["inner"][b]) >= need:
-				continue
-
-			for v in part["by_bin"][b]:
-				if part["radius"][v] < need:
-					move[v] = from_body * (centre + (part["dirs"][v] as Vector3) * need)
-
-		any = any or not move.is_empty()
-		moves.append(move)
+				if short > lift[b]:
+					lift[b] = short
+					any = true
 
 	if not any:
 		return prep["source"]
 
+	var soft: PackedFloat32Array = lift.duplicate()
+
+	for row in range(BINS):
+		for col in range(cols):
+			var here: float = lift[row * cols + col]
+
+			if here <= 0.0:
+				continue
+
+			for step in range(SPREAD.size()):
+				var reach: int = step + 1
+
+				for dr in range(-reach, reach + 1):
+					var r2: int = row + dr
+
+					if r2 < 0 or r2 >= BINS:
+						continue
+
+					for dc in range(-reach, reach + 1):
+						if maxi(absi(dr), absi(dc)) != reach:
+							continue
+
+						var b2: int = r2 * cols + posmod(col + dc, cols)
+						soft[b2] = maxf(soft[b2], here * float(SPREAD[step]))
+
+	var centre: Vector3 = prep["centre"]
+	var from_body: Transform3D = prep["from_body"]
 	var out: ArrayMesh = ArrayMesh.new()
 
 	for s in range(prep["parts"].size()):
@@ -218,8 +187,12 @@ static func fitted(prep: Dictionary, grid: PackedFloat32Array) -> ArrayMesh:
 		var arrays: Array = (part["arrays"] as Array).duplicate()
 		var verts: PackedVector3Array = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
 
-		for v in moves[s]:
-			verts[v] = moves[s][v]
+		for b in part["by_bin"]:
+			if soft[b] <= 0.0:
+				continue
+
+			for v in part["by_bin"][b]:
+				verts[v] = from_body * (centre + (part["dirs"][v] as Vector3) * (float(part["radius"][v]) + soft[b]))
 
 		arrays[Mesh.ARRAY_VERTEX] = verts
 		out.add_surface_from_arrays(part["primitive"], arrays, [], part["lods"])

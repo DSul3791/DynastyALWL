@@ -88,8 +88,19 @@ func _measure(body: Node3D) -> Dictionary:
 	return out
 
 
-# How far the head and neck come through the hair at most, in metres (below 0: the hair is clear everywhere it is), in the body's mesh space, as the body wears its
-# sliders now: the head and neck points with the blend shapes' weights against the worn hair's points, direction by direction from the head's middle.
+# How far the head comes through the hair at most, in metres (below 0: the hair is clear everywhere it is), in the body's mesh space, as the body wears its sliders
+# now: the head's points with the blend shapes' weights against the worn hair's points, direction by direction from the head's middle, on a grid finer than
+# hair_fit.gd's own (CHECK_BINS), so the check does not just repeat the fit's sums. -INF when nothing was compared.
+const CHECK_BINS := 128
+
+
+func _cell(off: Vector3) -> int:
+	var dir: Vector3 = off.normalized()
+	var row: int = clampi(int(acos(clampf(dir.y, -1.0, 1.0)) / PI * CHECK_BINS), 0, CHECK_BINS - 1)
+	var col: int = clampi(int((atan2(dir.x, dir.z) + PI) / TAU * 2 * CHECK_BINS), 0, 2 * CHECK_BINS - 1)
+	return row * 2 * CHECK_BINS + col
+
+
 func _through(body: Node3D) -> float:
 	var mesh: ArrayMesh = body.body_mesh.mesh as ArrayMesh
 
@@ -98,7 +109,7 @@ func _through(body: Node3D) -> float:
 		return INF
 
 	var centre: Vector3 = mesh.get_meta(HairFit.META)["centre"]
-	var head: Dictionary = {}       # direction -> the furthest head or neck point
+	var head: Dictionary = {}       # direction -> the furthest head point
 	var skin: Skin = body.body_mesh.skin
 
 	for s in range(mesh.get_surface_count()):
@@ -107,7 +118,7 @@ func _through(body: Node3D) -> float:
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-		var per: int = bones.size() / verts.size()
+		var per: int = floori(float(bones.size()) / float(verts.size()))
 
 		for v in range(verts.size()):
 			var best: int = 0
@@ -118,7 +129,7 @@ func _through(body: Node3D) -> float:
 
 			var bone: String = String(skin.get_bind_name(bones[v * per + best]))
 
-			if not (bone.contains("Head") or bone.contains("Neck") or bone == "headfront"):
+			if not (bone.contains("Head") or bone == "headfront"):
 				continue
 
 			var p: Vector3 = verts[v]
@@ -129,9 +140,8 @@ func _through(body: Node3D) -> float:
 				if absf(w) > 0.0001:
 					p += ((shapes[i][Mesh.ARRAY_VERTEX] as PackedVector3Array)[v] - verts[v]) * w
 
-			var off: Vector3 = p - centre
-			var b: int = HairFit.bin_of(off.normalized())
-			head[b] = maxf(head.get(b, 0.0), off.length())
+			var b: int = _cell(p - centre)
+			head[b] = maxf(head.get(b, 0.0), (p - centre).length())
 
 	var worst: float = -INF
 	var style: Node3D = body.hair.get_child(0) as Node3D
@@ -148,7 +158,7 @@ func _through(body: Node3D) -> float:
 
 		for p in (instance as MeshInstance3D).mesh.get_faces():
 			var off: Vector3 = xf * p - centre
-			var b: int = HairFit.bin_of(off.normalized())
+			var b: int = _cell(off)
 
 			if head.has(b):
 				worst = maxf(worst, float(head[b]) - off.length())
@@ -255,10 +265,21 @@ func _init() -> void:
 	# No head through the hair (Dave 1 Dec 2026: "the head is still clipping through the hair ... make the hair models just a little bigger than the heads dynamically so it
 	# doesnt matter if they change their character build settings"): every style on every body, plain and with the sliders that move the head at their 3/4 limit.
 	Body.Shapes.wait()
-	var settings: Array = [{}, {"build": 0.75}, {"ears": 0.75}, {"brow": 0.75}, {"jaw": 0.75}, {"nose": 0.75}, {"build": 0.75, "ears": 0.75, "brow": 0.75, "jaw": 0.75}, {"build": -0.75, "ears": -0.75}, {"neck": 0.75, "head": -0.75}]
+	var slider_sets: Array = [{}, {"build": 0.75}, {"ears": 0.75}, {"brow": 0.75}, {"jaw": 0.75}, {"nose": 0.75}, {"build": 0.75, "ears": 0.75, "brow": 0.75, "jaw": 0.75}, {"build": -0.75, "ears": -0.75}, {"neck": 0.75, "head": -0.75}]
 
 	for model in BodyModels.ids():
 		if not Body.available(model):
+			continue
+
+		if BodyModels.own_hair(model):
+			# A body with its own sculpted hair (Steve) wears no style, but a saved style still loads on him and stays in his code.
+			var him: Node3D = Body.new(model)
+			root.add_child(him)
+			var with_style: Dictionary = Generator.make_genome()
+			with_style["hair_model"] = "medium_bob"
+			him.set_proportions(with_style)
+			_check(him.hair == null and str(him.genome.get("hair_model", "")) == "medium_bob", "%s: his own hair, no style worn, the saved style kept" % model)
+			him.queue_free()
 			continue
 
 		var body: Node3D = Body.new(model)
@@ -266,7 +287,7 @@ func _init() -> void:
 		Body.Shapes.wait()
 
 		for id in HairModels.STYLES:
-			for setting in settings:
+			for setting in slider_sets:
 				var g: Dictionary = Generator.make_genome()
 				g["hair_model"] = id
 

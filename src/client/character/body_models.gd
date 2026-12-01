@@ -32,6 +32,9 @@ const MODELS := {
 		"borrow": "body_1",
 		# Dave 29 Nov 2026: "recolor him anything else. like as brown and black as possible": his painted colours (tools/character/recolor_brown.py), skin and face kept.
 		"albedo": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01_brown.png",
+		# His spiky hair is sculpted into his own mesh, so a worn style perched on it or ballooned over it (laptop pictures of #2111, 1 Dec 2026): he keeps his own
+		# hair and wears no style (coordinator's call). A saved style on him still loads and is kept in the code; it just does not show on him.
+		"own_hair": true,
 		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
 }
 
@@ -65,6 +68,11 @@ static func albedo(id: String) -> String:
 
 static func glb(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT])["glb"])
+
+
+# True for a body whose hair is part of its own mesh: it wears no hair style (hair_models.gd).
+static func own_hair(id: String) -> bool:
+	return bool(MODELS.get(id, MODELS[DEFAULT]).get("own_hair", false))
 
 
 # This body's hair fit as a model-space transform (the identity for body_1).

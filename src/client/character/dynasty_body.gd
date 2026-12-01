@@ -1184,7 +1184,7 @@ func cover(groups: Array) -> void:
 
 # The width sliders (dynasty_shapes.gd): the shared shaped mesh is put on this body the first time a width is not 0, then each slider is a blend shape weight.
 func _set_widths(g: Dictionary) -> void:
-	var any: bool = not _covered.is_empty() or HairModels.has(str(g.get("hair_model", HairModels.NONE)))      # worn hair needs the shaped mesh's head measure (hair_fit.gd)
+	var any: bool = not _covered.is_empty() or _worn_hair(g) != HairModels.NONE      # worn hair needs the shaped mesh's head measure (hair_fit.gd)
 
 	for key in Shapes.NAMES:
 		if absf(Shapes.shape_weight(g, key)) > 0.001:
@@ -1270,9 +1270,14 @@ static func hair_tint(colour: Color) -> Color:
 	return Color(clampf(colour.r / DEFAULT_HAIR.r, 0.05, HAIR_TINT_MAX), clampf(colour.g / DEFAULT_HAIR.g, 0.05, HAIR_TINT_MAX), clampf(colour.b / DEFAULT_HAIR.b, 0.05, HAIR_TINT_MAX))
 
 
-func _set_hair(g: Dictionary) -> void:
+# The hair style this body wears for the genome: none for an unknown style, and none on a body with its own sculpted hair (body_models.gd own_hair).
+func _worn_hair(g: Dictionary) -> String:
 	var id: String = str(g.get("hair_model", HairModels.NONE))
-	id = id if HairModels.has(id) else HairModels.NONE
+	return id if HairModels.has(id) and not BodyModels.own_hair(model) else HairModels.NONE
+
+
+func _set_hair(g: Dictionary) -> void:
+	var id: String = _worn_hair(g)
 
 	if id != _hair_id:
 		_hair_id = id
@@ -1323,20 +1328,19 @@ func _fit_hair() -> void:
 	var room: Dictionary = body_mesh.mesh.get_meta(HairFit.META)
 	var weights: Dictionary = {}
 
-	for shape_name in room["out"]:
+	for shape_name in room["moves"]:
 		var i: int = body_mesh.find_blend_shape_by_name(shape_name)
 
 		if i >= 0:
 			weights[shape_name] = snappedf(body_mesh.get_blend_shape_value(i), 0.001)
 
-	var neck_scale: float = snappedf(Proportions.factor(genome, "neck") / Proportions.factor(genome, "head"), 0.001)      # the Neck slider thickens the neck under the hair
-	var fitted_to: String = "%s|%s|%s|%s" % [_hair_id, model, weights, neck_scale]
+	var fitted_to: String = "%s|%s|%s" % [_hair_id, model, weights]
 
 	if fitted_to == _hair_fitted:
 		return
 
 	_hair_fitted = fitted_to
-	var grid: PackedFloat32Array = HairFit.head_grid(room, weights, neck_scale)
+	var grid: PackedFloat32Array = HairFit.head_grid(room, weights)
 	var style: Node3D = hair.get_child(0) as Node3D
 	var meshes: Array = style.find_children("*", "MeshInstance3D", true, false)
 
