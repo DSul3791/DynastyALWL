@@ -406,6 +406,7 @@ static func _compute(data: Dictionary) -> void:
 			one[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
 			blend_arrays.append(one)
 
+		_rigid_skull(arrays, head_verts, bind_name, head_of, up)
 		surface["blend"] = blend_arrays
 		surface["lods"] = lods_of(surface["lods_raw"])
 		surface["flags"] = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0
@@ -583,3 +584,55 @@ static func _face(verts: PackedVector3Array, head_verts: PackedInt32Array, head_
 		s_ears[v] = p + lateral * signf(lat) * face_h * 0.08 * side_out
 
 	return [s_jaw, s_nose, s_brow, s_ears]
+
+
+# The skull moves with the head bone only (Dave 1 Dec 2026: on the crew cut "the bald spot would popup through the hair" "only visible when moving"). The glbs' skin gives the
+# skull above the ears a share of the Neck (Body A: 10 to 16% at the crew cut's edge, 5% at the crown), so when the head turns on the neck (40 to 60 degrees in the walks,
+# turns and the idle) the scalp slid up to 5 mm against the hair, which rides the head bone alone. From the head joint up, each head vertex's weights go over to the Head bone,
+# fully from SKULL_FULL of the head's height above the joint (Body A: 3.5 cm, below every style's edge); the neck below keeps its blend.
+const SKULL_FULL := 0.25
+
+
+static func _rigid_skull(arrays: Array, head_verts: PackedInt32Array, bind_name: Array, head_of: Dictionary, up: Vector3) -> void:
+	var head_bind: int = bind_name.find(P + "Head")
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+
+	if head_bind < 0 or head_verts.is_empty() or bones.size() != weights.size() or verts.is_empty():
+		return
+
+	var per: int = floori(float(bones.size()) / float(verts.size()))
+	var base: Vector3 = head_of[P + "Head"]
+	var full: float = maxf((head_of.get(P + "HeadTop_End", base + up * 0.14) - base).dot(up) * SKULL_FULL, 1e-4)
+
+	for v in head_verts:
+		var rigid: float = clampf((verts[v] - base).dot(up) / full, 0.0, 1.0)
+
+		if rigid <= 0.0:
+			continue
+
+		var slot: int = -1
+
+		for k in range(per):
+			if bones[v * per + k] == head_bind:
+				slot = k
+
+		if slot < 0:      # no Head slot: the lightest one becomes it
+			slot = 0
+
+			for k in range(per):
+				if weights[v * per + k] < weights[v * per + slot]:
+					slot = k
+
+			bones[v * per + slot] = head_bind
+			weights[v * per + slot] = 0.0
+
+		for k in range(per):
+			weights[v * per + k] *= 1.0 - rigid
+
+		weights[v * per + slot] += rigid
+
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+
