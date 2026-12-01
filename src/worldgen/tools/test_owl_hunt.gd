@@ -2,7 +2,8 @@ extends SceneTree
 
 # The tawny owl (Dave 30 Nov 2026, night animals; docs/design/NIGHT_LIFE.md): at night it sits up in a tree, drops onto prey 8 to 25 m off,
 # eats it on the ground and flies up to a tree again unasked; by day it roosts and does not come down; a player within 25 m at night is the
-# "Spot a tawny owl at night" sighting (ServerAnimals.sighted), 30 m off is not; its call is the ke-wick on a look-up, never a natural call
+# "Spot a tawny owl at night" sighting (ServerAnimals.sighting_spots, sighted_in), 30 m off is not; a player 15 m off makes it look up from
+# its perch (state 3); with no tree in reach it does not fly off, and over water it does not come down; its call is the ke-wick on that look-up, never a natural call
 # (the far night hooting is ambient_life.gd's owl_hoot); it has a goal, a carcass row and a step slot.
 #   godot --headless --path . --script res://src/worldgen/tools/test_owl_hunt.gd
 
@@ -77,14 +78,53 @@ func _init() -> void:
 
 	check(bool(owl.get("perched", false)) and not owl.has("fly") and float(owl["timer"]) > 20.0, "by day it roosts in its tree (timer %.0f s)" % float(owl["timer"]))
 
+	# 4b. A player 15 m off: it watches from its perch (state 3, the look-up the client gives its ke-wick on), and stays up.
+	var p15: Vector3 = owl["pos"] + Vector3(15.0, -6.0, 0.0)
+	a._step(owl, 0.1, 15.0, p15, 15.0, p15)
+	check(int(owl["state"]) == 3 and bool(owl.get("perched", false)), "a player 15 m off: it looks up from its perch (state %d)" % int(owl["state"]))
+	a._step(owl, 0.1, INF, Vector3.INF, INF, Vector3.INF)
+	check(int(owl["state"]) == 0, "the player gone, it sits back (state %d)" % int(owl["state"]))
+
 	# 5. The sighting goal: within 25 m, at night only.
 	var near: Vector3 = owl["pos"] + Vector3(20.0, 0.0, 0.0)
 	var far: Vector3 = owl["pos"] + Vector3(30.0, 0.0, 0.0)
-	check(a.sighted(near) == ["owl_seen", true], "a player 20 m off sees it (%s)" % str(a.sighted(near)))
-	check(a.sighted(far) == [], "a player 30 m off does not (%s)" % str(a.sighted(far)))
+	var spots: Array = a.sighting_spots()
+	check(spots.size() == 1, "one sighting spot, the owl's (%d)" % spots.size())
+	check(AnimalsScript.sighted_in(spots, near) == ["owl_seen", true], "a player 20 m off sees it (%s)" % str(AnimalsScript.sighted_in(spots, near)))
+	check(AnimalsScript.sighted_in(spots, far) == [], "a player 30 m off does not (%s)" % str(AnimalsScript.sighted_in(spots, far)))
 	var goals: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/starter_goals.json")) as Dictionary)["goals"]
 	var goal: Array = goals.filter(func(g: Dictionary) -> bool: return str(g.get("id", "")) == "tawny_owl")
 	check(goal.size() == 1 and str(goal[0].get("check", {}).get("event", "")) == "owl_seen", "the goals list has 'Spot a tawny owl at night' on the owl_seen event")
+
+	# 5b. On open ground with no tree in reach it stays and grazes on (no flights to nowhere); over water it does not come down.
+	var open_ground = AnimalsScript.new()
+	open_ground.ground_height = func(_x, _z): return GROUND
+	open_ground.blocked = func(_x, _z): return false
+	open_ground.hour_now = func(): return 23.0
+	open_ground.setup()
+	open_ground.traits = false
+	open_ground.canopy = func(_p): return false
+	var lone: Dictionary = open_ground.animals[open_ground.spawn("tawny_owl", 0.0, 0.0)]
+	lone["state"] = 0
+	lone["timer"] = 0.0
+	open_ground._step(lone, 0.1, INF, Vector3.INF, INF, Vector3.INF)
+	check(not lone.has("fly") and not bool(lone.get("perched", false)), "with no tree in reach it does not take off")
+	var wet = AnimalsScript.new()
+	wet.ground_height = func(_x, _z): return GROUND
+	wet.blocked = func(_x, _z): return false
+	wet.hour_now = func(): return 23.0
+	wet.setup()
+	wet.traits = false
+	wet.canopy = func(_p): return true
+	var over: Dictionary = wet.animals[wet.spawn("tawny_owl", 0.0, 0.0)]
+	over["state"] = 0
+	over["timer"] = 0.0
+	wet._step(over, 0.1, INF, Vector3.INF, INF, Vector3.INF)
+	fly_until_down(wet, over, 60.0)
+	wet.blocked = func(_x, _z): return true   # all water below now
+	over["timer"] = 0.0
+	wet._step(over, 0.1, INF, Vector3.INF, INF, Vector3.INF)
+	check(bool(over.get("perched", false)) and not over.has("fly"), "over water it stays on its perch")
 
 	# 6. Its client wiring: a species number, its own model row, a carcass row, a step slot, and only the alarm call near the player.
 	check(str(AnimalViewScript.KIND_OF_SPECIES.get(53, "")) == "tawny_owl", "species 53 draws as the tawny owl")

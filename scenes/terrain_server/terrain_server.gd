@@ -3752,9 +3752,14 @@ func _sighting_tick(delta: float) -> void:
 
 	_sighting_s = 0.0
 
+	var spots: Array = animals.sighting_spots()   # one walk over the animals (usually none to a few owls)
+
+	if spots.is_empty():
+		return
+
 	for peer in items._peer_pos:
 		var at: Vector3 = items._peer_pos[peer]
-		var seen: Array = animals.sighted(at)
+		var seen: Array = AnimalsScript.sighted_in(spots, at)
 
 		if not seen.is_empty() and str(seen[0]) != "" and (not bool(seen[1]) or items.sun_down_at(at)):
 			items._goal_event(int(peer), str(seen[0]), "", true)
@@ -3815,6 +3820,7 @@ func _process(delta: float) -> void:
 	bandits.camp_tick(delta, items.peer_positions())
 	_events.mark("ruins")
 	ruins.tick(delta, items.peer_positions())
+	_events.mark("sightings")
 	_sighting_tick(delta)
 	_events.mark("map knowledge")
 	map_knowledge.tick(delta)   # the save interval only
