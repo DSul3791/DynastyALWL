@@ -28,7 +28,7 @@ Dave, 23 Nov 2026: "All skills have a range from 1-100 so Basic 1-24, Advanced 2
 - **Each band past that needs a trainer:** 25 to 49 needs one training, 50 to 74 two, 75 to 100 three (`step` 25, caps 25, 50, 75, 100); there is no fourth. In the last class use slows to 100 itself, so Master reaches 100 (before 23 Nov 2026 it stopped under 100 like the other caps).
 - **A training visit can come at any value in the band.** It jumps the skill straight to the next band's floor (25, 50, 75), opens the next band, and makes later gains faster (`train_speed` x1.2 per level). Going at 10 jumps to 25; going at 24 also jumps to 25.
 - The floor covers the skill's family (it and its descendants read at least the floor), and decay never takes a skill under it.
-- Weapon skills and Hand to hand follow the same rule as every skill. Hand to hand, Spear, Swordplay and Knives open when Fighting reaches 15 (itself open at Athletics 15); Daggers, Rapier and the rest open from their own parent at 15. Until a skill opens, its practice goes up to the nearest open parent, so nothing is lost.
+- No skill is locked except magic skills, which need training before they can be tried (Dave 1 Dec 2026, R-SKILLS-OPEN). Weapon skills and Hand to hand start at 1 and rise by use like every skill.
 - Training a skill lifts its whole family: one Athletics training would put Fighting, Jumping and the weapon skills at 25 too (the family floor).
 
 ## Where it lives
