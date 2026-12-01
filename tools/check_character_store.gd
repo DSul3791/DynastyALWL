@@ -23,6 +23,7 @@ func _run() -> void:
 	Store.dir = TEST_DIR
 	_wipe()
 	_check_store()
+	_check_old_files()
 	await _check_page()
 	_wipe()
 	print("checked %d cases, %d failures" % [_checked, _fails])
@@ -120,6 +121,39 @@ func _check_identity() -> void:
 	_wipe()
 
 
+# Characters saved by older games load (Dave 1 Dec 2026: "if we change code that effects the characters then we need to have code in the new game that upgrades the old
+# characters", R-CHAR-UPGRADE-OLD): a file as build 10587 saved it (record version 3, share code version 5 with a hair style), a version 1 file (no frame, no body model,
+# a version 1 code) and a version 2 one (a gender instead of a body model). A damaged file is listed as unreadable, not skipped silently.
+const SAVED_10587 := "{\"version\":3,\"body\":\"body_2\",\"frame\":\"neutral\",\"name\":\"Build 10587\",\"ancestry\":\"\",\"genome_code\":\"BZnMpoCAgICAgICygIC/gMzfgIAz0Z56QCkXXHNMTD0uUjYfAAptZWRpdW1fYm9i8A==\",\"background\":\"\",\"fear\":1,\"method\":\"points\",\"roll_seed\":0,\"rerolls\":0,\"base\":{\"luck\":0,\"fitness\":0,\"strength\":0,\"dexterity\":0,\"memory\":0,\"wisdom\":0,\"courage\":0}}"
+const SAVED_V1 := "{\"version\":1,\"name\":\"Version one\",\"ancestry\":\"\",\"genome_code\":\"AZnMpoCAgICAgICygIC/gMzfgNGeekApF1xzTEw9LlI2H+s=\",\"background\":\"\",\"fear\":1,\"method\":\"points\",\"roll_seed\":0,\"rerolls\":0,\"base\":{\"luck\":0,\"fitness\":0,\"strength\":0,\"dexterity\":0,\"memory\":0,\"wisdom\":0,\"courage\":0}}"
+const SAVED_V2 := "{\"version\":2,\"gender\":\"male\",\"pronouns\":\"he\",\"frame\":\"masculine\",\"name\":\"Version two\",\"ancestry\":\"\",\"genome_code\":\"ApnMpoCAgICAgICygIC/gMzfgIDRnnpAKRdcc0xMPS5SNh8s\",\"background\":\"\",\"fear\":1,\"method\":\"points\",\"roll_seed\":0,\"rerolls\":0,\"base\":{\"luck\":0,\"fitness\":0,\"strength\":0,\"dexterity\":0,\"memory\":0,\"wisdom\":0,\"courage\":0}}"
+
+
+func _put(id: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(TEST_DIR)
+	var f: FileAccess = FileAccess.open("%s/%s.json" % [TEST_DIR, id], FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _check_old_files() -> void:
+	_wipe()
+	_put("1", SAVED_10587)
+	_put("2", SAVED_V1)
+	_put("3", SAVED_V2)
+	var now: Dictionary = Store.get_character("1")
+	_ok(not now.is_empty() and now["name"] == "Build 10587" and now["body"] == "body_2", "a character saved by build 10587 loads with its body model")
+	_ok(not now.is_empty() and str(now["genome"].get("hair_model", "")) == "medium_bob" and absf(float(now["genome"]["ears"]) - 0.75) < 0.01, "and keeps its hair style and sliders")
+	var one: Dictionary = Store.get_character("2")
+	_ok(not one.is_empty() and one["body"] == Store.BodyModels.DEFAULT and one["frame"] == "neutral" and str(one["genome"]["hair_model"]) == "", "a version 1 file loads with the first body, the even frame and no hair")
+	var two: Dictionary = Store.get_character("3")
+	_ok(not two.is_empty() and two["body"] == Store.BodyModels.DEFAULT and absf(float(two["genome"]["bust"])) < 0.01, "a version 2 file loads, its soft bump as the bust")
+	_ok(Store.list().size() == 3 and Store.unreadable().is_empty(), "all three are listed")
+	_put("4", "{\"version\":3,\"name\":\"Broken\",\"genome_code\":\"not a code\",\"base\":{}}")
+	_ok(Store.list().size() == 3 and Store.unreadable() == ["4"], "a damaged file is reported as unreadable")
+	_wipe()
+
+
 func _check_page() -> void:
 	var a: String = Store.add("Hob", _code("average"))
 	var b: String = Store.add("Wren", _code("lean"))
@@ -131,6 +165,12 @@ func _check_page() -> void:
 	_ok(page._rows.get_child_count() == 2, "the page lists two characters")
 	_ok(page._rows.get_child(1).find_child("AboutLabel", true, false) == null, "the page shows no body name or frame under the name (R-CHAR-CREATOR-PAGES)")
 	_ok(page.selected_id == b and not page._play.disabled, "the active character starts selected and Play is ready")
+	_ok(not page._status.text.contains("Could not read"), "no unreadable line when every file reads")
+	_put("9", "{}")
+	page.refresh()
+	_ok(page._status.text.contains("Could not read 1 saved character."), "a file that cannot be read is said plainly on the page (%s)" % page._status.text)
+	DirAccess.remove_absolute(TEST_DIR + "/9.json")
+	page.refresh()
 	(page._rows.get_child(0) as Button).button_pressed = true
 	(page._rows.get_child(0) as Button).pressed.emit()
 	_ok(page.selected_id == a, "picking a row selects that character")

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
+const HairFit := preload("res://src/client/character/hair_fit.gd")
 
 # Width sliders for Dave's body (Kathreen 3 Nov 2026): Build, Muscle, Belly, Hips and Chest as blend shapes made in code from the bind pose, because Dave's glb has none and a
 # non-uniform bone scale shears under animation (dynasty_proportions.gd does the lengths). Made once per run, shared by every Dynasty body, and set per body with
@@ -284,6 +285,9 @@ static func _compute(data: Dictionary) -> void:
 	var hips: Vector3 = data["hips"]
 	var navel: Vector3 = data["navel"]
 	var chest_c: Vector3 = data["chest_c"]
+	var hair_room: Dictionary = {}      # the head's reach for the hair (hair_fit.gd), from the middle of the head bone
+	var head_mid: Vector3 = (head_of[P + "Head"] + head_of.get(P + "HeadTop_End", tail_of[P + "Head"])) * 0.5
+	data["hair_room"] = hair_room
 
 	for surface in data["surfaces"]:
 		var arrays: Array = surface["arrays"]
@@ -299,6 +303,8 @@ static func _compute(data: Dictionary) -> void:
 		var s_chest: PackedVector3Array = verts.duplicate()
 		var bust_verts: PackedInt32Array = PackedInt32Array()
 		var head_verts: PackedInt32Array = PackedInt32Array()
+		var room_verts: PackedInt32Array = PackedInt32Array()      # the head's and neck's, under the hair
+		var neck_verts: PackedInt32Array = PackedInt32Array()
 		var cover_of: PackedInt32Array = PackedInt32Array()      # each vertex's cover group (COVERS index, -1 none) and where that shape puts it
 		cover_of.resize(verts.size())
 		cover_of.fill(-1)
@@ -336,6 +342,12 @@ static func _compute(data: Dictionary) -> void:
 				# build: fuller everywhere, a little on the head, hands and feet
 				if bone.begins_with("Head") or bone == "headfront":
 					head_verts.append(v)
+
+				if bone.begins_with("Head") or bone == "headfront" or bone == "Neck":
+					room_verts.append(v)
+
+				if bone == "Neck":
+					neck_verts.append(v)
 
 				var thin: bool = bone.begins_with("Head") or bone.ends_with("Hand") or bone.ends_with("Foot") or bone.ends_with("ToeBase") or bone == "Neck" or bone == "headfront"
 				s_build[v] = p + radial * (0.04 if thin else 0.16)
@@ -378,6 +390,12 @@ static func _compute(data: Dictionary) -> void:
 			s_cover.append(one_cover)
 
 		var shapes: Array = [s_build, s_muscle, s_belly, s_hips, s_chest, bust[0], face[0], face[1], face[2], face[3]] + s_cover     # the order of NAMES, then COVERS
+		var named: Dictionary = {}
+
+		for n in range(NAMES.size()):
+			named[NAMES[n]] = shapes[n]
+
+		HairFit.room(verts, room_verts, neck_verts, named, head_mid, head_of[P + "Neck"] if head_of.has(P + "Neck") else head_of[P + "Head"], head_of[P + "Head"], hair_room)
 
 		for n in range(shapes.size()):
 			var one: Array = []
@@ -494,6 +512,9 @@ static func _bust(verts: PackedVector3Array, normals: PackedVector3Array, indice
 static func _finish(data: Dictionary) -> ArrayMesh:
 	var out: ArrayMesh = ArrayMesh.new()
 	out.set_meta(SHAPED_KEY, true)
+
+	if not (data.get("hair_room", {}) as Dictionary).is_empty():
+		out.set_meta(HairFit.META, data["hair_room"])
 	out.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED      # the shapes hold whole positions (base + offset); RELATIVE would add them on top of the base and grow or shrink the whole body
 
 	for shape_name in NAMES:
