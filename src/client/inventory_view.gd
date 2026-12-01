@@ -1244,7 +1244,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	if item in TRAP_ITEMS:   # a snare or bird trap: one holding its catch offers it (Dave 25 Nov 2026: E collects the animal and resets the snare)
-		var trap_name: String = "snare" if item == "snare_trap" else "bird trap"
+		var trap_name: String = "snare" if item == "snare_trap" else "stick trap"
 		var held: int = catch_in(id)
 
 		if held != 0 and bool(_world[held].get("whole", false)):
@@ -1257,7 +1257,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 			return {"prompt": "Finish cutting the %s with your knife (hold E to take the %s down)" % [CarcassLook.dead_name(str(_world[held].get("sp", ""))).to_lower(), trap_name], "tap": func(): show_notice("Finish it with your knife"), "hold": take_down}
 
 		if item == "bird_trap_set":   # Dave 1 Dec 2026: E sets it with berries or seeds from the pack; the server says if it is already set or has no bait
-			return {"prompt": "Press E to bait and set the bird trap with berries or seeds (hold E to take it down)", "tap": func():
+			return {"prompt": "Press E to bait and set the stick trap with berries or seeds (hold E to take it down)", "tap": func():
 				clear_prompt()
 				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 

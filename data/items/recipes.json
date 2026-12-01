@@ -7402,7 +7402,7 @@
 		},
 		"bird_trap": {
 			"number": 391,
-			"name": "Bird trap",
+			"name": "Stick trap",
 			"category": "Tools",
 			"needs": [
 				[
