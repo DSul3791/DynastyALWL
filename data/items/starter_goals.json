@@ -528,6 +528,19 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "stars_south",
+			"title": "Find south by the Southern Cross",
+			"hint": "On a clear night, step out into the open, away from roofs and rock, and look up toward the south: by the hour it stands anywhere from a third of the way up the sky to nearly overhead. Find the small bright cross of four stars with two bright pointer stars beside it: the Southern Cross. Hold your view on it for a moment. Its long arm points to the sky's south pole; straight below that is south, and north is behind you. Clouds hide it.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "stars_south",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }
