@@ -703,6 +703,10 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	if companions != null and companions.owned_by(a, source_peer):
 		return false   # its owner's blow does nothing to their own companion
 
+	if a.has("hob"):
+		_hob_hurt(a, source_peer)   # one of Hob's horses (server_hob_horses.gd): the blow hurts nothing, it bolts and comes back later
+		return false
+
 	# A flock is one record: a hit that lands kills one bird (its carcass lies where it floats), the rest take off.
 	if species_def(a["sp"]).has("flock"):
 		a["birds"] = int(a.get("birds", 8)) - 1
@@ -1570,13 +1574,13 @@ func tick(delta: float) -> void:
 			seen_d = near_d
 			seen_p = near_p
 
-		if near_d > despawn_m and not a.has("held") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
+		if near_d > despawn_m and not a.has("held") and not a.has("hob") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
 			continue
 
 		# A companion stays with its owner (server_companions), and the animal an admin watches through the spyglass keeps living: never
 		# frozen, never sent off for the hour.
-		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp")   # a bandit camp's people and horses keep the camp's hours
+		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp") or a.has("hob")   # a bandit camp's people and horses keep the camp's hours, Hob's horses stay by him
 		var trapped: bool = a.has("held")   # never sent off for its hours: it is in a trap
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it.
@@ -1798,6 +1802,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if bandit_camps != null and a.has("camp") and bandit_camps.step(a, dt, seen_d):
 		return
 
+	if a.has("hob") and a["state"] != FLEE:
+		_hob_keep(a, dt)
+
 	if bleed(a, dt):
 		return
 
@@ -1851,7 +1858,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	# unless trapped; at its den too (Dave 25 Nov 2026: "fire keeps everything away from the players"; a bear at its den used to hold).
 	var fire_at: Vector3 = Vector3.INF if a.has("pack") else _fire_guard(a["pos"])
 
-	if fire_at != Vector3.INF and a["state"] != FLEE:
+	if fire_at != Vector3.INF and a["state"] != FLEE and not a.has("hob"):   # Hob's horses are used to his fire: _hob_keep walks them off it
 		_bolt(a, fire_at, def)
 		return
 
@@ -1963,7 +1970,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["timer"] <= 0.0 and a.has("bedded"):
 			a.erase("bedded")   # it gets up where it lay; still bleeding, it grazes on (gap 8)
 
-		if a["timer"] <= 0.0 and routine_trip(a):
+		if a["timer"] <= 0.0 and not a.has("hob") and routine_trip(a):
 			return   # its clock says it is time to go home or out: it walks the trail
 
 		if a["timer"] <= 0.0 and flight != null and bool(def.get("flight", {}).get("hunts", false)) and flight.hunt_up(a):
@@ -1973,13 +1980,13 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			a["timer"] = _graze_time(def) * float(cfg.get("rest", {}).get("graze_x", 3.0))   # out of its hours it beds down: stays put, longer
 			return
 
-		if a["timer"] <= 0.0 and _wind_goes_down(a, def):
+		if a["timer"] <= 0.0 and not a.has("hob") and _wind_goes_down(a, def):
 			return
 
-		if a["timer"] <= 0.0 and _weather_wander(a, def):
+		if a["timer"] <= 0.0 and not a.has("hob") and _weather_wander(a, def):
 			return
 
-		if a["timer"] <= 0.0 and _drink_wander(a, def):
+		if a["timer"] <= 0.0 and not a.has("hob") and _drink_wander(a, def):
 			return
 
 		if a["timer"] <= 0.0:
@@ -2022,12 +2029,12 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 				if bait != Vector3.INF:
 					a["target"] = bait
 
-			if _fire_guard(a["target"]) != Vector3.INF:
-				a["target"] = a["pos"]   # never wanders into a fire's light
+			if _fire_guard(a["target"]) != Vector3.INF or (a.has("hob") and _hob_crosses_fire(a["pos"], a["target"])):
+				a["target"] = a["pos"]   # never wanders into a fire's light (one of Hob's horses not even across its edge)
 				a.erase("feed_at")   # nor eats there
 
 			# A friendly horse is curious: it ambles toward a player it can see until it is stop_m away.
-			if _curious(a, def, seen_d) and seen_d > _stop_m(a, def):
+			if _curious(a, def, seen_d) and seen_d > _stop_m(a, def) and not a.has("hob"):   # Hob's horses keep to their circle, out of the camp fire's reach
 				var toward: Vector3 = Vector3(seen_p.x - a["pos"].x, 0.0, seen_p.z - a["pos"].z).normalized()
 				a["target"] = a["pos"] + toward * minf(wander, seen_d - _stop_m(a, def))
 				a["home"] = a["target"]
@@ -2338,6 +2345,64 @@ func _alarm_group(a: Dictionary, def: Dictionary) -> void:
 
 
 # The fire whose keep-off radius covers a point (a burning fire or a torch bearer this tick), or Vector3.INF.
+# One of Hob's horses (server_hob_horses.gd, Dave 1 Dec 2026: "stay within 40m of Hobb at all times unless something attacks them then they will
+# run away and return later"): its home is kept inside its circle, so its next graze or wander is there, short of wander_m from the edge. After
+# a bolt it grazes where it stopped for hob_back_s seconds, then its home is back inside and it walks there (never put there).
+func _hob_keep(a: Dictionary, dt: float) -> void:
+	if float(a.get("hob_away", 0.0)) > 0.0:
+		a["hob_away"] = float(a["hob_away"]) - dt
+		return
+
+	var c: Vector3 = a["hob"]
+	var keep: float = maxf(float(a.get("hob_m", 40.0)) - float(species_def(a["sp"]).get("wander_m", 12.0)) - 2.0, 4.0)
+	var off: Vector2 = Vector2(a["home"].x - c.x, a["home"].z - c.z)
+
+	var moved: bool = false
+
+	if off.length() > keep:
+		off = off.normalized() * keep * 0.85
+		a["home"] = Vector3(c.x + off.x, a["home"].y, c.z + off.y)
+		moved = true
+
+	for f in _fire_cache:   # and out of a fire's keep-off (the camp's large fire keeps animals 20 m off; Hob stands beside it)
+		var from_fire: Vector2 = Vector2(a["home"].x - f[0].x, a["home"].z - f[0].z)
+
+		if from_fire.length() < float(f[1]) + 3.0:
+			from_fire = (from_fire.normalized() if from_fire.length() > 0.01 else Vector2.RIGHT) * (float(f[1]) + 3.0)
+			a["home"] = Vector3(f[0].x + from_fire.x, a["home"].y, f[0].z + from_fire.y)
+			moved = true
+
+	if moved and a["state"] == GRAZE:
+		a["timer"] = minf(float(a["timer"]), 2.0)   # set off home soon, not after a whole graze out there
+
+
+# Whether the straight walk from `from` to `to` passes inside a fire's keep-off (Hob's horses graze round his camp fire, never through it).
+func _hob_crosses_fire(from: Vector3, to: Vector3) -> bool:
+	for f in _fire_cache:
+		var c: Vector2 = Vector2(f[0].x, f[0].z)
+		var a2: Vector2 = Vector2(from.x, from.z)
+		var b2: Vector2 = Vector2(to.x, to.z)
+		var t: float = clampf((c - a2).dot(b2 - a2) / maxf((b2 - a2).length_squared(), 0.0001), 0.0, 1.0)
+
+		if (a2 + (b2 - a2) * t).distance_to(c) < float(f[1]):
+			return true
+
+	return false
+
+
+# A blow on one of Hob's horses: no hurt, no blood; it bolts from whoever struck (or straight on) and stays off for a while.
+func _hob_hurt(a: Dictionary, source_peer: int) -> void:
+	var from: Vector3 = a["pos"] - Vector3(cos(float(a["heading"])), 0.0, sin(float(a["heading"])))   # no striker known: it runs on the way it faces
+
+	for info in (big_game.player_info.call() if big_game != null and big_game.player_info.is_valid() else []):
+		if int(info["peer"]) == source_peer:
+			from = info["pos"]
+
+	var span: Array = a.get("hob_back_s", [90.0, 180.0])
+	a["hob_away"] = rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: how long Hob's horse keeps off after a scare
+	_bolt(a, from, species_def(a["sp"]))
+
+
 func _fire_guard(p: Vector3) -> Vector3:
 	for f in _fire_cache:
 		var at: Vector3 = f[0]

@@ -1,0 +1,191 @@
+extends Node3D
+
+# Hob's wagon (Dave 1 Dec 2026: "I just made this model for Hobbs Wagon. I want it placed right behind Hob's Tree just behind the twon NPCs there.
+# I want it placed with the vendors baskets facing the tree. make it look like its there home ... the wagon should remove any grass in a 10m circle
+# around it. there is a lamp on that back that should glow and cast light appropriately"). data/npcs/camp.json "wagon"; Dave's model
+# assets/props/hobs_wagon/Hobbs_Wagon.glb (Git LFS). Scenery drawn by the client only, like the camp's tree: within draw_m it is loaded on a worker
+# thread, set on the ground (its wheels' ground, ray cast once the ground's collision is there), given one solid box round its body and a warm
+# shadowless lamp light (as the lanterns; fine on Low). The grass and small plants within clear_m are left out (clear_spots, terrain_client
+# _sync_cleared). Nothing is put down near it: it stands inside the camp's keep_m (npc_camp.gd). The wagon's own frame: +x its back (the lamp), -x
+# the shafts, -z the side with the vendor's baskets; yaw turns that side toward the tree.
+
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const FireWeather := preload("res://src/client/fire_weather.gd")
+const LAMP_COLOR := Color(1.0, 0.66, 0.32)
+
+var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
+
+var _model: Node3D = null
+var _light: OmniLight3D = null
+var _loading: bool = false
+
+
+static func cfg() -> Dictionary:
+	return NpcCamp.cfg().get("wagon", {})
+
+
+static func spot() -> Vector2:
+	var row: Dictionary = cfg()
+	return Vector2(float(row["x"]), float(row["z"])) if row.has("x") else Vector2(INF, INF)
+
+
+# Spots for the grass and plant clearing (terrain_client _sync_cleared, placed_clearing.json radius_m 3 round each, the last edge_m 1 thinning):
+# a triangle grid 3 m apart to clear_m - 2 and a ring 2 m apart at clear_m - 1, so every point within clear_m is under 2 m from a spot (fully
+# cleared; worst 1.7 m at clear_m 10).
+static func clear_spots() -> Array:
+	var at: Vector2 = spot()
+	var out: Array = []
+
+	if at.x == INF:
+		return out
+
+	var clear_m: float = float(cfg().get("clear_m", 10.0))
+	var reach: float = clear_m - 2.0
+	var step: float = 3.0
+	var rows: int = int(ceil(reach / (step * 0.866)))
+
+	for r in range(-rows, rows + 1):
+		var shift: float = step * 0.5 if posmod(r, 2) == 1 else 0.0
+
+		for c in range(-int(ceil(reach / step)) - 1, int(ceil(reach / step)) + 2):
+			var p: Vector2 = Vector2(float(c) * step + shift, float(r) * step * 0.866)
+
+			if p.length() <= reach:
+				out.append(Vector3(snappedf(at.x + p.x, 0.01), 0.0, snappedf(at.y + p.y, 0.01)))
+
+	var ring_m: float = clear_m - 1.0
+	var around: int = int(ceil(TAU * ring_m / 2.0))
+
+	for k in around:
+		var p: Vector2 = Vector2.from_angle(TAU * float(k) / float(around)) * ring_m
+		out.append(Vector3(snappedf(at.x + p.x, 0.01), 0.0, snappedf(at.y + p.y, 0.01)))
+
+	return out
+
+
+# Each frame or so: drawn within draw_m of the player, freed past it (with some slack so the edge does not flicker).
+func update(player: Vector3) -> void:
+	var at: Vector2 = spot()
+
+	if at.x == INF:
+		return
+
+	var d: float = Vector2(player.x, player.z).distance_to(at)
+	var draw_m: float = float(cfg().get("draw_m", 250.0))
+
+	if _model != null:
+		if d > draw_m + 30.0:
+			_model.queue_free()
+			_model = null
+			_light = null
+		elif _light != null:
+			var t: float = float(Time.get_ticks_msec()) * 0.001
+			_light.light_energy = float(_light.get_meta("base_energy")) * (1.0 + 0.04 * sin(t * 4.0) + 0.02 * sin(t * 9.1))   # a gentle lamp flicker
+
+		return
+
+	if d > draw_m:
+		return
+
+	var path: String = str(cfg().get("model", ""))
+
+	if path == "" or not ResourceLoader.exists(path):
+		return   # a clone without the LFS model: no wagon
+
+	if not _loading:
+		_loading = ResourceLoader.load_threaded_request(path) == OK
+		return
+
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+		return
+
+	_place(ResourceLoader.load_threaded_get(path) as PackedScene)
+
+
+# Sets the wagon down once the ground under all four wheels is there: level on their mean height, tilted to their slope.
+func _place(scene: PackedScene) -> void:
+	if scene == null or not ground_below.is_valid():
+		return
+
+	var row: Dictionary = cfg()
+	var at: Vector2 = spot()
+	var scale_m: float = float(row.get("scale", 1.0))
+	var yaw: float = deg_to_rad(float(row.get("yaw", 0.0)))
+	var turn: Basis = Basis(Vector3.UP, yaw)
+	var half: Array = row.get("wheels", [0.75, 0.45])   # the wheels' spread in the model's own units: x either side, z either side
+	var heights: Array = []
+
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var off: Vector3 = turn * (Vector3(corner.x * float(half[0]), 0.0, corner.y * float(half[1])) * scale_m)
+		var h: float = float(ground_below.call(Vector3(at.x + off.x, 0.0, at.y + off.z)))
+
+		if is_nan(h):
+			return   # its ground is not in yet: the next update tries again
+
+		heights.append(h)
+
+	var mean: float = (heights[0] + heights[1] + heights[2] + heights[3]) * 0.25
+	var len_x: float = 2.0 * float(half[0]) * scale_m
+	var len_z: float = 2.0 * float(half[1]) * scale_m
+	var pitch: float = atan2(((heights[1] + heights[3]) - (heights[0] + heights[2])) * 0.5, len_x)   # back end up when its ground is higher
+	var roll: float = atan2(((heights[2] + heights[3]) - (heights[0] + heights[1])) * 0.5, len_z)
+	var root: Node3D = Node3D.new()
+	root.name = "HobWagon"
+	root.position = Vector3(at.x, mean - float(row.get("foot_y", 0.0)) * scale_m, at.y)
+	root.basis = turn * Basis(Vector3.FORWARD, -pitch) * Basis(Vector3.RIGHT, -roll)   # its +z side down when its ground there is lower
+	var model: Node3D = scene.instantiate() as Node3D
+	model.scale = Vector3.ONE * scale_m
+	root.add_child(model)
+
+	var body_box: Array = row.get("solid", [[-0.95, -0.56, -0.55], [0.95, 0.56, 0.55]])   # its body and wheels in the model's units: walked round, not through
+	var lo: Vector3 = Vector3(float(body_box[0][0]), float(body_box[0][1]), float(body_box[0][2])) * scale_m
+	var hi: Vector3 = Vector3(float(body_box[1][0]), float(body_box[1][1]), float(body_box[1][2])) * scale_m
+	var solid: StaticBody3D = StaticBody3D.new()
+	solid.set_meta("placed_structure", true)   # not rock: the cave module's enclosure rays skip it (BUG-027)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = hi - lo
+	shape.shape = box
+	shape.position = (lo + hi) * 0.5
+	solid.add_child(shape)
+	root.add_child(solid)
+
+	var lamp: Dictionary = row.get("lamp", {})
+
+	if lamp.has("at"):
+		var lamp_at: Vector3 = Vector3(float(lamp["at"][0]), float(lamp["at"][1]), float(lamp["at"][2])) * scale_m
+		var glow: MeshInstance3D = MeshInstance3D.new()   # the flame behind the lamp's glass
+		var ball: SphereMesh = SphereMesh.new()
+		ball.radius = float(lamp.get("glow_m", 0.06))
+		ball.height = ball.radius * 2.0
+		ball.radial_segments = 8
+		ball.rings = 4
+		var hot: StandardMaterial3D = StandardMaterial3D.new()
+		hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hot.albedo_color = Color(1.0, 0.8, 0.45)
+		hot.emission_enabled = true
+		hot.emission = LAMP_COLOR
+		hot.emission_energy_multiplier = 3.0
+		ball.material = hot
+		glow.mesh = ball
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.position = lamp_at
+		root.add_child(glow)
+		_light = OmniLight3D.new()
+		_light.name = "Light"
+		_light.light_color = LAMP_COLOR
+		_light.omni_range = float(lamp.get("range_m", 9.0))
+		_light.light_energy = float(lamp.get("energy", 1.4))
+		_light.set_meta("base_energy", _light.light_energy)
+		_light.set_meta("base_range", _light.omni_range)   # FireWeather scales the reach in fog and snow from this
+		_light.omni_attenuation = 2.0   # the lanterns' falloff (building_look.gd LIGHT_FALLOFF)
+		_light.shadow_enabled = false   # as every lantern and lit fixture: no shadow cost, on Low too
+		_light.distance_fade_enabled = true
+		_light.distance_fade_begin = 120.0
+		_light.distance_fade_length = 30.0
+		_light.position = lamp_at
+		FireWeather.fog_light(_light)
+		root.add_child(_light)
+
+	add_child(root)
+	_model = root

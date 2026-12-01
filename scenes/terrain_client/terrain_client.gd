@@ -59,6 +59,7 @@ var _freeze_watch = FreezeWatchScript.new()   # its own thread: names a main-thr
 const CompassScript := preload("res://src/client/admin_compass.gd")
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
+const HobWagonScript := preload("res://src/client/hob_wagon.gd")
 const PlayerViewScript := preload("res://src/client/player_view.gd")
 const GroundDebugScript := preload("res://src/client/ground_debug.gd")
 const ShowroomScript := preload("res://src/client/showroom.gd")
@@ -130,6 +131,7 @@ const BuildStamp := preload("res://src/shared/build_stamp.gd")
 var BUILD: int = BuildStamp.number()   # the release stamp's build number, or build.gd NUMBER in an editor run (step A1)
 var rig_flora_hold: Dictionary = {}   # look rig (--shot-flora): chunks whose plants the rig drew itself; incoming server flora for them is dropped
 var _npc_view: Node3D = null            # NPC bodies, for the Ctrl+Shift+N shortcut
+var hob_wagon = null                     # HobWagon: Hob's wagon by the camp tree, drawn near (hob_wagon.gd)
 var _player_view: Node3D = null         # the other players (protocol 151, player_view.gd)
 var _npc_voice: Node = null             # NPC speech (npc_voice.gd), switched in Settings
 const AirBandsCheck := preload("res://src/client/air_bands.gd")
@@ -1794,6 +1796,10 @@ func _welcome_body(info: Dictionary) -> void:
 	_animal_view_node = animal_view
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
+	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
+	hob_wagon.name = "HobWagon"
+	hob_wagon.ground_below = func(p: Vector3) -> float: return _ground_below(Vector3(p.x, body.global_position.y + 60.0, p.z)) if body != null else NAN
+	add_child(hob_wagon)
 	animal_view.water_level = func(x: float, z: float) -> float: return flora.water_level_at(x, z) if flora != null else NAN      # swimmers play their swim clip in water
 	animal_view.player_at = func() -> Vector3: return body.global_position if body != null and body.is_inside_tree() else Vector3.INF   # the capsule's middle, about 1 m above the feet the server uses: only its xz matters (stop_toward's 2 m height gate is that much looser): a charge is never drawn inside the player
 	animal_view.look_points = func() -> Array: return _look_points()      # head tracking: an animal watches the nearest player (head_look.gd)
@@ -2521,6 +2527,11 @@ func _sync_cleared() -> void:
 		showroom.update(items.admin_craft, body.global_position)   # Admin mode on: the test rows at spawn, with the grass cleared under them
 
 		for spot in showroom.clear_spots():
+			spots.append(spot)
+			key = key ^ hash(Vector2(spot.x, spot.z))
+
+	if _switches.on("clearing"):
+		for spot in HobWagonScript.clear_spots():   # no grass within clear_m of Hob's wagon (Dave 1 Dec 2026)
 			spots.append(spot)
 			key = key ^ hash(Vector2(spot.x, spot.z))
 
@@ -6010,6 +6021,9 @@ func _step_player(delta: float) -> void:
 		_item_sync_left = 0.1
 		sound.itemfx.watch(items)
 		sound.breath.set_exertion(items.strain)   # the server's real strain replaces the stand-in
+		if hob_wagon != null and body != null:
+			hob_wagon.update(body.global_position)   # Hob's wagon drawn within its draw_m, ten times a second (its lamp's slow flicker too)
+
 		var cleared_t0: int = Time.get_ticks_usec()
 		_sync_cleared()
 		var cleared_ms: float = float(Time.get_ticks_usec() - cleared_t0) / 1000.0
