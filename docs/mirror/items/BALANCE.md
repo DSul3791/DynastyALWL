@@ -398,7 +398,7 @@ Warmth target in ordinary wind (0.4) on a dry day; the number in brackets is how
 
 Swimming (cold follows the water): 24 C air gives 20 C water and a warmth target of 72 naked; 10 C air gives 11 C water and a warmth target of 23 naked; -4 C air gives 1 C water and a warmth target of 0 naked. The body cools with a time constant of 0.7 game hours in water (2 real minutes), so a cold swim is dangerous within about an hour.
 
-Cooking: a roast keeps 2.0 times what the raw item had left, up to its own shelf life; roast forage up to 24 game days, roast meat 8, raw meat 3. A hot meal adds 10 warmth points when eaten (roast forage), tea 12. Raw meat, fiddleheads and beans make you sick for 12 to 24 hours, acorns and wild mushrooms for 6.
+Cooking: a roast is as fresh as the raw item was, as a share of its own shelf life; roast forage up to 24 game days, roast meat 8, raw meat 3. A hot meal adds 10 warmth points when eaten (roast forage), tea 12. Raw meat, fiddleheads and beans make you sick for 12 to 24 hours, acorns and wild mushrooms for 6.
 
 A game day, put together: food lasts 24 game hours of walking, water 36, energy 3 game days awake, then sleep (see Energy); cold is the only vital that can hurt a well-fed, rested character, and only in winter or in water without clothes. Sickness (6 to 24 hours at exertion 0.5) costs food and water but never health beyond what hunger already allows.
 
