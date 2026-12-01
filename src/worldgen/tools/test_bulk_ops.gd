@@ -223,7 +223,7 @@ func _init() -> void:
 	bulk(1)
 	check(total(pack(), stick) == 0 and total(pack(), clay) == 2, "Store all at a fire puts in the sticks and keeps the clay")
 
-	# 3. Take all: up to the carry limit.
+	# 3. Take all: everything, past the carry limit too (R-ITEM-PICKUP-WEIGHT: weight never refuses a take).
 	reset()
 	var take_chest: int = chest_at(2.0, 1)
 	box(take_chest).add(stone, 20)
@@ -232,7 +232,7 @@ func _init() -> void:
 	open(take_chest)
 	bulk(0)
 	var cap: float = CarryRules.cap_kg(10.0, items._carry_cfg)
-	check(items.carried_kg_of(1) <= cap + 0.01 and total(pack(), stone) > 0 and total(box(take_chest), stone) > 0, "Take all stops at the carry limit (%.1f of %.1f kg; %d stone left in the chest)" % [items.carried_kg_of(1), cap, total(box(take_chest), stone)])
+	check(items.carried_kg_of(1) > cap and total(pack(), stone) == 20 and total(pack(), clay) == 5 and total(box(take_chest), stone) == 0 and total(box(take_chest), clay) == 0, "Take all takes everything, past the carry limit (%.1f of %.1f kg; %d stone left in the chest)" % [items.carried_kg_of(1), cap, total(box(take_chest), stone)])
 	check(done.size() == 5 and int(done[1]) == 0 and ids_of_done() == [take_chest], "bulk_done: Take all, the chest's id")
 	items.vitals_of(1)["weight"] = 2000.0
 	bulk(0)
