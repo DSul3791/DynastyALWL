@@ -3,7 +3,7 @@ extends SceneTree
 # Fish you can see (src/server/server_fish_signs.gd and src/client/fish_signs_view.gd, protocol 169; Dave 24 Nov 2026: "are fish pools
 # actually a thing in the rivers yet because I have never seen any"), on the made-up map of test_fish_schools.gd: jumps happen near the
 # schools a player stands by, inside a school, on the water, at most one per 3 s a player, never far from water or on ice, fewer in a storm
-# and at night; shadows list only shallow schools within 40 m and are resent only on change; the client draws a pooled splash and the
+# and at night; shadows list the schools within 40 m at any depth and are resent only on change; the client draws a pooled splash and the
 # shadows, hidden at night, in rain and at Low; the wire is declared and wired at both ends. Prints the server cost of a pass.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fish_signs.gd      Prints "Test done: N pass, N fail".
 
@@ -155,7 +155,7 @@ func _init() -> void:
 	check(in_school, "every jump is inside a school")
 	check(worst_usec < 20000, "a pass for 4 players takes under 20 ms even with the first school lookups (%d us)" % worst_usec)
 
-	# Shadows: the brook players get shallow schools within 40 m; the dry and the deep-river players get none; resent only on change.
+	# Shadows: players by the water get the schools within 40 m at any depth; the dry player gets none; resent only on change.
 	var brook_rows: PackedFloat32Array = PackedFloat32Array()   # the fullest list it was sent (a drifting school's middle can sit on the bank, which has no surface to draw on)
 
 	for rows in shadows.get(1, []):
@@ -169,7 +169,12 @@ func _init() -> void:
 
 	check(near_ok, "a player by the brook is sent the schools within 40 m (%d values)" % brook_rows.size())
 	check(((shadows.get(3, [PackedFloat32Array()]) as Array).back() as PackedFloat32Array).is_empty(), "a player far from water is sent no shadows")
-	check(((shadows.get(4, [PackedFloat32Array()]) as Array).back() as PackedFloat32Array).is_empty(), "the river's 2.5 m of water hides its fish (no shadows deeper than 2 m)")
+	var deep_seen: bool = false   # Dave 1 Dec 2026, R-FISH-SHALLOWS: "fish shadows show no matter what the depth"
+
+	for rows in shadows.get(4, []):
+		deep_seen = deep_seen or not (rows as PackedFloat32Array).is_empty()
+
+	check(deep_seen or not by_peer.has(4), "the river's 2.5 m of water no longer hides its fish: a player there with schools near is sent shadows")
 	check((shadows.get(1, []) as Array).size() >= 2 and (shadows.get(1, []) as Array).size() <= 60, "shadows are resent only when they change: %d sends in 10 minutes of drift, not one every 2 s (300)" % (shadows.get(1, []) as Array).size())
 
 	# A tile not in memory: its cells are skipped and asked for, never read on the spot.

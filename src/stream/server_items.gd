@@ -5170,7 +5170,85 @@ func _land_thrown(flight: Dictionary, at: Vector3) -> void:
 
 		return
 
+	if flight.has("peer") and str(entry.get("weapon_class", "")) in ["spear", "fish_spear"]:
+		_thrown_spear_fish(int(flight["peer"]), at)
+
 	drop_in_world(int(flight["number"]), 1, at, int(flight.get("wear", 0)), 0.0, NAN, NAN, "", flight.get("inst", {}))
+
+
+# A spear thrown into water where a school is (Dave 1 Dec 2026, R-FISH-SHALLOWS: "let me throw my spear into the deep for a chance to hit one"):
+# the cast's chance there times fishing.json throw.chance_mult; a hit takes one fish of the school into the thrower's pack. Deep water is fine.
+# shortcut: the spear lies where it fell, under the water too; revisit if players lose spears in deep water.
+func _thrown_spear_fish(peer: int, at: Vector3) -> void:
+	var cfg: Dictionary = _fishing_data().get("throw", {})
+	var inv = inventory_of(peer)
+
+	if cfg.is_empty() or inv == null or not water_kind_at.is_valid() or str((water_kind_at.call(at.x, at.z) as Dictionary).get("kind", "")) == "" or _on_ice(at):
+		return
+
+	var hit: Dictionary = school_hit(at, float(cfg.get("reach_m", 1.0)))
+
+	if float(hit.get("factor", 0.0)) < float(cfg.get("school_factor_min", 0.5)) or not bool(hit.get("active", false)):
+		return   # no school where it struck: nothing to hit
+
+	var cell: Vector2i = _fish_cell(at)
+
+	if fish_stock(cell) <= 0 or not fate(peer, "fish", _fish_chance(peer, cell, false, hit) * float(cfg.get("chance_mult", 0.4))):
+		_say(peer, str(cfg.get("say_miss", "")))
+		return
+
+	var key: String = "%d,%d" % [cell.x, cell.y]
+	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
+	var species: String = _fish_species(cell, hit, at)
+	var fish_inst: Dictionary = _fish_inst(species, at)
+	var before: Array = _snapshot(inv)   # a timed landing, outside any action: it sends its own changes
+	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
+	var was_quiet: bool = _gain_quiet
+	_gain_quiet = true   # the hit line below names the catch
+	_send_changes(peer, inv, before)
+	_gain_quiet = was_quiet
+	practice(peer, "fish")
+	_goal_event(peer, "fish_caught")
+	_goal_event(peer, "fish_kind_caught", species, true)
+	_say(peer, str(cfg.get("say_hit", "Your spear strikes %s.")) % _fish_words(species, fish_inst))
+	_dirty = true
+
+
+# A caught fish's weight (Dave 1 Dec 2026, R-FISH-WEIGHT: "deeper water should have slightly bigger fish ... its weight determines how many
+# fish steaks you get"): its kind's usual weight (weights.json) times a size roll, up to weight.deep_mult more in water weight.deep_m deep.
+func _fish_inst(species: String, at: Vector3) -> Dictionary:
+	var cfg: Dictionary = _fishing_data().get("weight", {})
+	var base: float = CarryRules.weight_of(species, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
+
+	if cfg.is_empty() or base <= 0.0:
+		return {}
+
+	var depth: float = 0.0
+
+	if at.is_finite() and water_kind_at.is_valid():
+		depth = float((water_kind_at.call(at.x, at.z) as Dictionary).get("depth", 0.0))
+
+	var size: Array = cfg.get("size", [0.6, 1.4])
+	var deep: float = clampf((depth - float(cfg.get("shallow_m", 2.0))) / maxf(float(cfg.get("deep_m", 10.0)) - float(cfg.get("shallow_m", 2.0)), 0.1), 0.0, 1.0)
+	var kg: float = base * lerpf(float(size[0]), float(size[1]), _fate_rng.randf()) * (1.0 + deep * (float(cfg.get("deep_mult", 1.5)) - 1.0))   # luck-exempt: the size of the fish
+	return {"g": maxi(int(round(kg * 1000.0)), 1)}
+
+
+# "640 g trout" or "1.20 kg pike" for a catch line ("a trout" when it has no weight).
+func _fish_words(species: String, fish_inst: Dictionary) -> String:
+	var name: String = table.sentence_name(table.number_of(species))
+	return name if not fish_inst.has("g") else "%s %s" % [CarryRules.weight_text(float(fish_inst["g"]) / 1000.0), name]
+
+
+# How many roasts a raw piece cooks into: a weighed fish one per weight.portion_g (at least 1, at most weight.most), anything else 1.
+func _fish_portions(raw: Dictionary) -> int:
+	var item_inst: Dictionary = raw.get("inst", {})
+
+	if not item_inst.has("g"):
+		return 1
+
+	var cfg: Dictionary = _fishing_data().get("weight", {})
+	return clampi(int(round(float(item_inst["g"]) / maxf(float(cfg.get("portion_g", 400.0)), 1.0))), 1, int(cfg.get("most", 8)))
 
 
 # The stone axe used as a pick (Dave: no stone pickaxe): a blow on bare rock gives a stone. The
@@ -14495,7 +14573,7 @@ func _cook(peer: int, inv, id: int) -> void:
 			var age: int = _cooked_age(raw, cooked)
 			var was_src: String = _gain_source
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
-			_take_in(peer, inv, cooked, 1, age)
+			_take_in(peer, inv, cooked, _fish_portions(raw), age)
 			_gain_source = was_src
 			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (the campfire cooks only meat and fish, cooking.json cooks_into)
 
@@ -17309,9 +17387,12 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 			fire["cook_t"] = 0.0
 			var raw: Dictionary = box.take_from_slot(slot, 1)
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
+			var portions: int = _fish_portions(raw)
+			var left: int = box.add(cooked, portions, _cooked_age(raw, cooked))
 
-			if box.add(cooked, 1, _cooked_age(raw, cooked)) > 0:
-				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)))
+			if left > 0:   # no room for every portion: what went in comes out again and the raw piece stays
+				box.remove(cooked, portions - left)
+				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)), raw.get("inst", {}))
 
 			_dirty = true
 			_push_box(id, box)
@@ -17428,7 +17509,11 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
-		_box_take(peer, inv, chest, a, count, id < 0)
+		var trap_fish: String = _trap_fish_at(id, chest, a)
+
+		if _box_take(peer, inv, chest, a, count, id < 0) > 0 and trap_fish != "":
+			_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
+			_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -17565,6 +17650,14 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	return amount - left
 
 
+# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"), or "" for anything else or another container.
+func _trap_fish_at(id: int, chest, a: int) -> String:
+	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not chest.inst_of(a).has("g"):
+		return ""
+
+	return table.id_of(chest.numbers[a]) if bool(_structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("fish_trap", false)) else ""
+
+
 # One take of up to `count` from container slot `a` into the pack (a large log onto the shoulder, one at a time, two at most), under the carry cap.
 # The caller has already checked reach and access. Returns how many came out. `weighed`: out of a worn bag, whose load is carried already.
 func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false) -> int:
@@ -17660,12 +17753,12 @@ func _fit(peer: int, inv, number: int, count: int, item_inst: Dictionary = {}) -
 # Into the pack as many as the carry limit allows, the rest dropped at `at` (the player's feet when INF); returns how many went in. A pack grows
 # (protocol 116), so weight is what stops a gain: what a player gathers (litter, mining, boulders, fish, cooking) goes through here or give().
 # What the game hands back or awards (a piece taken down, a handcart taken apart, a goal reward) is given whatever the load, as before.
-func _take_in(peer: int, inv, number: int, count: int, item_wear: int = 0, at: Vector3 = Vector3.INF) -> int:
+func _take_in(peer: int, inv, number: int, count: int, item_wear: int = 0, at: Vector3 = Vector3.INF, item_inst: Dictionary = {}) -> int:
 	var fits: int = _fit(peer, inv, number, count)
-	var left: int = inv.add(number, fits, item_wear) + (count - fits)
+	var left: int = inv.add(number, fits, item_wear, item_inst) + (count - fits)
 
 	if left > 0:   # a cooked roast the pack cannot take never despawns, as give()'s crafted overflow
-		drop_in_world(number, left, _peer_pos.get(peer, Vector3.ZERO) if at == Vector3.INF else at, item_wear, CLEARED_LIFETIME_S if _gain_source == SRC_CRAFT else 0.0)
+		drop_in_world(number, left, _peer_pos.get(peer, Vector3.ZERO) if at == Vector3.INF else at, item_wear, CLEARED_LIFETIME_S if _gain_source == SRC_CRAFT else 0.0, NAN, NAN, "", item_inst)
 
 	if _gain_source == SRC_PICKUP:   # litter, mining, boulders, fish (goal got: counter); a cooked roast is tagged craft
 		_goal_got(peer, number, count)
@@ -17744,7 +17837,7 @@ func _pack_kg(inv) -> float:
 		if bool(unit[1]):
 			kg += float(inv.wear[slot]) / 1000.0
 
-		total += kg + CarryRules.bag_kg(inv.inst[slot], table, _carry_cfg)
+		total += kg + CarryRules.bag_kg(inv.inst[slot], table, _carry_cfg) + CarryRules.fish_kg_delta(inv.inst[slot], float(unit[0]), inv.counts[slot])
 
 	return total
 
@@ -22637,8 +22730,9 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 		if fate(peer, "fish", chance):
 			_fish_stock[cell_key][0] = int(_fish_stock[cell_key][0]) - 1
 			var species: String = _fish_species(cell, hit, state.get("landed", state.get("spot", Vector3.INF)))
-			_take_in(peer, inv, table.number_of(species), 1)
-			caught.append(table.sentence_name(table.number_of(species)))
+			var fish_inst: Dictionary = _fish_inst(species, state.get("landed", state.get("spot", Vector3.INF)))
+			_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
+			caught.append(_fish_words(species, fish_inst))
 			_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 
 	var was_quiet: bool = _gain_quiet
@@ -22724,13 +22818,14 @@ func _spear_fish(peer: int, inv, slot: int, at: Vector3, fishing: Dictionary, fi
 		var key: String = "%d,%d" % [cell.x, cell.y]
 		_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 		var species: String = _fish_species(cell, hit, at)   # a jab into a school takes that school's fish
-		_take_in(peer, inv, table.number_of(species), 1, 0, pos)
+		var fish_inst: Dictionary = _fish_inst(species, at)
+		_take_in(peer, inv, table.number_of(species), 1, 0, pos, fish_inst)
 
 		practice(peer, "fish")
 		_goal_event(peer, "fish_caught")
 		_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25
 		_map_catch(peer, _peer_pos.get(peer, null))
-		_say(peer, str(cfg.get("say_hit", "")) % table.sentence_name(table.number_of(species)))
+		_say(peer, str(cfg.get("say_hit", "")) % _fish_words(species, fish_inst))
 		_dirty = true
 	else:
 		_say(peer, str(cfg.get("say_no_fish", "")) if no_school and cfg.has("say_no_fish") else str(cfg.get("say_miss", "")))
@@ -22894,7 +22989,7 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN) -> b
 
 	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
 
-	if box.add(number, 1) > 0:
+	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos)) > 0:
 		if int(eaten.get("number", 0)) != 0:
 			box.add(int(eaten["number"]), 1, int(eaten.get("wear", 0)))   # full: nothing caught, the bait stays
 
@@ -22916,12 +23011,13 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 
 	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	var species: String = _fish_species(cell, {"species": str(state.get("species", ""))}, state.get("spot", Vector3.INF), float(_fishing_data().get("reach_m", 8.0)))
-	_take_in(peer, inv, table.number_of(species), 1)
+	var fish_inst: Dictionary = _fish_inst(species, state.get("spot", Vector3.INF))
+	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 	practice(peer, "fish")
 	_goal_event(peer, "fish_caught")   # the fish goal counts a catch even after the fish is eaten
 	_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 	_map_catch(peer, state.get("spot", null))
-	var landed: String = "You land a %s." % table.sentence_name(table.number_of(species))
+	var landed: String = "You land a %s." % _fish_words(species, fish_inst)
 
 	if int(_fish_stock[key][0]) < int(_fishing_data().get("hint_below", 3)):
 		landed += " " + str(_fishing_data().get("say_still", "The water is still."))

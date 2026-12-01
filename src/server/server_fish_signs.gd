@@ -170,7 +170,7 @@ func tick() -> void:
 
 
 # The schools of the 128 m cells round every player (3 x 3 cells each, each cell once), the players' own cells first.
-# A cell whose schools are not worked out for the day costs up to 18 water reads (place_tries per slot); once new_cells_usec of a pass is
+# A cell whose schools are not worked out for the day costs up to 36 water reads (place_tries per slot); once new_cells_usec of a pass is
 # spent on them, the rest wait for the next passes (at least one a pass), so a new game day (every real hour) or a crowd walking into new
 # water never stops the server for one long pass (Lane A 26 Nov 2026: 22 ms for 4 players' first pass; hundreds of players would be 100 times that).
 func _schools_near(peers: Dictionary) -> Array:
@@ -237,10 +237,9 @@ func _cell_ready(cell: Vector2i, cell_m: float) -> bool:
 	return ok
 
 
-# Each player's schools within shadow_m in water no deeper than shadow_depth_max_m, nearest first, at most shadow_max; sent when they changed.
+# Each player's schools within shadow_m at any depth (Dave 1 Dec 2026, R-FISH-SHALLOWS), nearest first, at most shadow_max; sent when they changed.
 func _send_shadows(peers: Dictionary, all: Array) -> void:
 	var near_m: float = float(cfg.get("shadow_m", 40.0))
-	var deep: float = float(cfg.get("shadow_depth_max_m", 2.0))
 	var most: int = int(cfg.get("shadow_max", 6))
 
 	for peer in peers:
@@ -262,11 +261,10 @@ func _send_shadows(peers: Dictionary, all: Array) -> void:
 
 			var s: Dictionary = row[1]
 			var centre: Vector2 = s["centre"]
-			var water: Dictionary = items.water_kind_at.call(centre.x, centre.y)
 			var y: float = float(surface_at.call(centre.x, centre.y)) if surface_at.is_valid() else NAN
 
-			if is_nan(y) or float(water.get("depth", 0.0)) > deep:
-				continue   # deep water hides its fish (plan 6.4)
+			if is_nan(y):
+				continue   # no water surface known there
 
 			rows.append_array(PackedFloat32Array([snappedf(centre.x, 2.0), snappedf(y, 0.1), snappedf(centre.y, 2.0), snappedf(float(s["radius"]), 0.1), float(size_class(int(s["size"])))]))
 
