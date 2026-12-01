@@ -170,7 +170,7 @@ func tick() -> void:
 
 
 # The schools of the 128 m cells round every player (3 x 3 cells each, each cell once), the players' own cells first.
-# A cell whose schools are not worked out for the day costs up to 18 water reads (place_tries per slot); once new_cells_usec of a pass is
+# A cell whose schools are not worked out for the day costs up to 36 water reads (place_tries per slot); once new_cells_usec of a pass is
 # spent on them, the rest wait for the next passes (at least one a pass), so a new game day (every real hour) or a crowd walking into new
 # water never stops the server for one long pass (Lane A 26 Nov 2026: 22 ms for 4 players' first pass; hundreds of players would be 100 times that).
 func _schools_near(peers: Dictionary) -> Array:

@@ -102,7 +102,7 @@ func _kind_at(x: float, z: float) -> String:
 	return str((kind_fn.call(x, z) as Dictionary).get("kind", "")) if kind_fn.is_valid() else ""
 
 
-# Whether the cell's schools for that day and season are worked out already (placements() then costs a lookup, not up to 18 water reads).
+# Whether the cell's schools for that day and season are worked out already (placements() then costs a lookup, not up to 36 water reads).
 func has_placements(cell: Vector2i, day: int, season: String) -> bool:
 	return _cache.has([cell, day, season])
 
