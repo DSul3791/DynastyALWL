@@ -342,7 +342,7 @@ func _initialize() -> void:
 	big._still_valid = false   # as _load_world_items and reset_world do
 	big._sync_world_items()
 	check(big._still_at.has(old_id) and agrees(big, "after a load"), "a record loaded under an old id is filed and sent after the load")
-	var code: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
+	var code: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd").replace("\r\n", "\n")   # a Windows checkout has CRLF line ends
 	var hand: int = big._next_id + 500   # a record put in by hand, with no id from _next_id (test_far_smoke does this)
 	big._items[hand] = {"number": stone, "count": 1, "pos": big._peer_pos[101] + Vector3(1.0, 0.0, 1.0), "left": 1.0e9}
 	big._sync_world_items()
