@@ -104,6 +104,11 @@ func _init() -> void:
 	var roof_kiln: float = soak_after(items, 0.8)
 	var roof_kiln_short: float = soak_after(items, 0.3)
 	items._items.erase(kiln_id)
+	items._items[kiln_id] = {"number": 0, "count": 1, "pos": Vector3(12.0, 0.0, 10.0), "left": 1.0e9, "struct": {"kind": "stone_forge"}}   # a smithy's forge: no lit state, always counts
+	items._lit_valid = false
+	var roof_forge: float = soak_after(items, 0.8)
+	items._items.erase(kiln_id)
+	check(roof_forge == 0.0, "under cover by a smithy's forge, soaked to dry within 2 real minutes too (%.2f)" % roof_forge)
 	items._lit_valid = false
 	items.cover_at = Callable()
 	check(tree_fire == 0.0 and roof_kiln == 0.0 and roof_kiln_short > 0.0, "under cover by a fire or a lit kiln, soaked to dry within 2 real minutes, drying as it goes (%.2f, %.2f, %.2f after 18 game minutes)" % [tree_fire, roof_kiln, roof_kiln_short])

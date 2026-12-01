@@ -171,6 +171,18 @@ func _init() -> void:
 	items._soak[1] = 0.0
 	check(wet_target == dry_target - 2.0 and items.comfort_target(1) == dry_target, "a trace of wet takes 2 off the target, dry gives them back (%.0f wet, %.0f dry)" % [wet_target, dry_target])
 	check(wet_tip.contains("-2  Wet clothes") and not items.comfort_tip(1).contains("Wet clothes"), "the tooltip lists the wet penalty only while wet")
+	# R-SLEEP-WET (Dave 30 Nov 2026): lying down on a bed while wet is refused; dry, it works.
+	var wet_bed: int = add_struct("rough_bed", Vector3(0.5, 10.0, 0.0))
+	items._stance[1] = 0
+	items._soak[1] = 0.2
+	items._set_stance(1, 3)
+	var wet_stance: int = int(items._stance.get(1, 0))
+	items._soak[1] = 0.0
+	items._set_stance(1, 3)
+	check(wet_stance == 0 and int(items._stance.get(1, 0)) == 3, "wet, lying down on a bed is refused; dry it is allowed (stance %d wet)" % wet_stance)
+	items._set_stance(1, 0)
+	items._items.erase(wet_bed)
+	items._bed_cache.clear()
 	items._comfort_meter_tick(1, v, 0.0)   # dry again: the next wetting takes the 2 off again
 	v["fed"] = 0.0
 	v["wet"] = 0.0

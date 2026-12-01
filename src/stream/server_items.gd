@@ -17914,6 +17914,12 @@ func _set_stance(peer: int, wanted: int) -> void:
 	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer):
 		return
 
+	if wanted == 3 and int(_stance.get(peer, 0)) != 3 and _is_wet(peer) and _bed_near(peer):
+		# R-SLEEP-WET (Dave 30 Nov 2026): "if you are on a bed and try to lay down you get a warning saying you can't you are still wet"; lying on the ground stays allowed
+		_say(peer, str(_sleep_cfg.get("say_wet", "You can't sleep, you are still wet. Stand by the fire to dry out.")))
+		_strain_sent.erase(peer)   # the stance the client is sent stays what it was
+		return
+
 	if int(_strain.get(peer, {}).get("state", 0)) < 2 and not strain_going(peer):
 		_stance[peer] = wanted
 
@@ -18382,6 +18388,23 @@ func _is_bed_kind(kind: String) -> bool:
 
 # The rough bed under a lying player (bed.json): the world id of the nearest placed rough_bed within reach, or 0. Looked up at most every
 # recheck_s; a bed that is gone (taken up, destroyed) is dropped from the cache at once, so nothing keeps a sleeper "in bed".
+# A bed within reach of where the player stands, whatever their stance (a lie-down request; _bed_of answers only once lying).
+func _bed_near(peer: int) -> bool:
+	if _bed_cfg.is_empty() or not _peer_pos.has(peer):
+		return false
+
+	var here: Vector3 = _peer_pos[peer]
+	var reach: float = float(_bed_cfg.get("reach_m", 1.2))
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and _is_bed_kind(str(it["struct"].get("kind", ""))) and Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length() <= reach and absf(it["pos"].y - here.y) < 3.0:
+			return true
+
+	return false
+
+
 func _bed_of(peer: int) -> int:
 	if _bed_cfg.is_empty() or int(_stance.get(peer, 0)) != 3 or not _peer_pos.has(peer):
 		_bed_cache.erase(peer)
@@ -20587,6 +20610,7 @@ func _lit_rows() -> Array:
 	_guard_cache_rows = []
 	_heat_cache_rows = []
 	_work_heat_cache_rows = []
+	var smithies: Array = _warmth_cfg.get("dry_heat_stations", [])   # forge stations with no fire to light: they always count as heat (R-SURV-DRYING)
 
 	for id in _items:
 		var it: Dictionary = _items[id]
@@ -20605,6 +20629,8 @@ func _lit_rows() -> Array:
 				_heat_cache_rows.append([it["pos"], str(lit_def["heat_tier"])])
 			elif lit_def.has("smelt") or str(lit_def.get("use", "")) == "kiln":   # a lit kiln, smelter or forge dries wet clothes (Dave 30 Nov 2026)
 				_work_heat_cache_rows.append(it["pos"])
+		elif not smithies.is_empty() and it.has("struct") and str(_structures.get(str(it["struct"].get("kind", "")), {}).get("station", "")) in smithies:
+			_work_heat_cache_rows.append(it["pos"])   # a smithy's forge (Dave 30 Nov 2026: "a smithy") has no lit state: always warm enough to dry by
 
 	if _in_vitals or _lit_scope:
 		_lit_cache_rows = found
@@ -20617,7 +20643,7 @@ func _lit_rows() -> Array:
 var _coal_cache_rows: Array = []
 var _guard_cache_rows: Array = []   # [position, protect_m] of every lit placed light whose structures.json row has protect_m (the same scan)
 var _heat_cache_rows: Array = []    # [position, fire_tiers class] of every lit placed light whose row has heat_tier (the same scan)
-var _work_heat_cache_rows: Array = []   # positions of every lit kiln, smelter or forge (the same scan): they dry wet clothes, not warm the body
+var _work_heat_cache_rows: Array = []   # positions of every lit kiln, smelter or large forge and every smithy forge station (the same scan): they dry wet clothes, not warm the body
 
 
 # [position, cooking.json fire_tiers row] of everything burning that warms a body: lit campfires by their tier, lit Fireplaces and braziers

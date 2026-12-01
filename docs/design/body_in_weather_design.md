@@ -31,7 +31,7 @@ The soak level stays the game's only wetness, from 0 to 1. Until clothing exists
 
 | Where | Today (per game hour) | New (per game hour) | Soaked to dry |
 |---|---|---|---|
-| Under a tree or roof within reach of any heat source (fire, Fireplace, brazier, lit kiln, smelter or forge; R-SURV-DRYING, Dave 30 Nov 2026) | - | `dry_heat_cover_per_h` 1.5 (flag on or off) | 40 game min (100 real s) |
+| Under a tree or roof within reach of any heat source (fire, Fireplace, brazier, lit kiln, smelter or large forge, any smithy forge station; R-SURV-DRYING, Dave 30 Nov 2026) | - | `dry_heat_cover_per_h` 1.5 (flag on or off) | 40 game min (100 real s) |
 | Within a lit fire's heat reach | 6.0 | `dry_fire_per_h` 0.4 | 2.5 game h |
 | On a coal bed's 1.5 m (#685) | none | the same 0.4, once #685 and this code are both on main | 2.5 game h |
 | Under a tree or roof, no fire | 1.0 | `dry_cover_per_h` 0.1 | 10 game h |
