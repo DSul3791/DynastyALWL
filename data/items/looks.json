@@ -3048,6 +3048,16 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "night_plums": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "sour_night_plums": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
   "damsons": {
    "shape": "chunk",
    "color": "#8a8a8a",

@@ -33,6 +33,7 @@ extends Node
 #                       body's hand, and a light under a hidden node gives no light: Dino's black lantern shots, 10 Nov 2026), the held light stays on beside a
 #                       fire light at Low, and each picture logs the flame's state. Without it a dark one given (--shot-give=wooden_lantern_dark) stays dark
 #   --shot-sway         let the drawn bow's sway turn the camera as in play (terrain_client shot_sway): the rig's shot_lock otherwise holds the view still
+#   --shot-flora-gap=M  metres between the plants of a --flora row (default 1.5; trees 15); a --flora row also hides the NPCs
 #   --shot-nograss      hide the grass; --shot-right puts the third-person camera on the body's right (look rig)
 #   --shot-ready=held   a held-item picture (look rig --give/--item): no fixed waits. The first shot starts once the ground under the player is in
 #                       (--shot-wait is only the most it waits); the item is given as soon as the pack arrives and held as soon as it is in
@@ -174,6 +175,7 @@ var _showroom_rows_chosen: Array = []
 var _showroom_tagged: bool = false
 var _showroom_tags: Array = []           # the Label3D name tags of the chosen rows (for the overlap count)
 var flora_scale: float = 1.0       # --shot-flora-scale=N: draw the row N times its natural size (a check that a small plant is only hard to see)
+var flora_gap_m: float = 1.5         # --shot-flora-gap=M: metres between the plants of a --flora row (trees need 10 to 15, or their crowns stack)
 var cam_above_m: float = -1.0       # --shot-cam-above=M: the camera stands M metres above the ground at the plant row (--flora); -1 keeps the --agl height
 var views: Array = []                # --shot-views="name:dist:pitch:above;...": extra pictures of the same scene (see _parse_views)
 var _view_i: int = 0
@@ -264,6 +266,8 @@ func setup(owner_client, args: Array) -> void:
 			views = _parse_views(argument.trim_prefix("--shot-views="))
 		elif argument.begins_with("--shot-flora-scale="):
 			flora_scale = float(argument.trim_prefix("--shot-flora-scale="))
+		elif argument.begins_with("--shot-flora-gap="):
+			flora_gap_m = maxf(0.1, float(argument.trim_prefix("--shot-flora-gap=")))
 		elif argument.begins_with("--shot-cam-above="):
 			cam_above_m = float(argument.trim_prefix("--shot-cam-above="))
 		elif argument.begins_with("--shot-showroom-height="):
@@ -1217,7 +1221,7 @@ func _show_flora(now: int) -> void:
 		if entry.is_empty():
 			continue
 
-		var x: float = p.x + (float(i) - float(n - 1) * 0.5) * 1.5
+		var x: float = p.x + (float(i) - float(n - 1) * 0.5) * flora_gap_m
 		var z: float = p.z - 2.4
 		var g: float = _ground(x, z)
 
@@ -1242,6 +1246,10 @@ func _show_flora(now: int) -> void:
 		client.add_child(tag)
 
 	client.flora.keep_all = true
+
+	if client._npc_view != null:
+		client._npc_view.visible = false      # the row is the picture: Hob and Edda at the spawn camp stood in the plum pictures (night life, 30 Nov 2026)
+
 	print("shot runner: flora row: cleared spots %d, lying logs %d, species known %d" % [client.flora.cleared.size(), client.flora.trunks.size(), client.flora._species.size()])
 	var here: Vector2i = Vector2i(int(floor(p.x / client.flora.chunk_m)), int(floor((p.z - 2.4) / client.flora.chunk_m)))
 	var empty: Dictionary = {"ids": PackedInt32Array(), "positions": PackedVector3Array(), "heights": PackedFloat32Array(), "yaws": PackedFloat32Array()}
@@ -2258,7 +2266,9 @@ func _ground(x: float, z: float, from_y: float = 1500.0) -> float:
 	var tool = client.terrain.get_voxel_tool()
 	tool.channel = VoxelBuffer.CHANNEL_SDF
 	var hit = tool.raycast(Vector3(x, from_y, z), Vector3.DOWN, from_y + 500.0)
-	return float(hit.position.y) if hit != null else NAN
+	# The hit's position is the whole voxel cell (up to 1 m under the drawn ground: at the spawn, ground 6.74, it read 6, so a flower row and a camera
+	# 0.6 m "above" it stood under the ground); its distance along the ray is the smooth surface.
+	return from_y - float(hit.distance) if hit != null else NAN
 
 
 const GUARD_ABOVE_M := 1.0

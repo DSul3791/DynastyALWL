@@ -541,6 +541,45 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "night_plums",
+			"title": "Pick sweet night plums",
+			"hint": "Night plum trees grow in woods and grassland and bear dark purple plums in late summer and autumn. Picked by day the plums are sour. Go back after sunset with a torch and press E on the tree: picked in the dark they are sweet.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "night_plums",
+				"count": 5
+			},
+			"stage": "start"
+		},
+		{
+			"id": "lumencap",
+			"title": "Find a glowing Lumencap",
+			"hint": "Lumencaps are small mushrooms that glow blue-green in the dark. They grow on damp forest floors and come up in autumn. Walk the woods at night, look for the glow on the ground and press E to pick them.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "lumencap_caps",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "owlpetal",
+			"title": "Pick Owlpetals at night",
+			"hint": "Owlpetal is a pale blue flower of the woods that opens only after sunset in summer. By day it stands shut on its stems and cannot be picked. Go into the woods at night with a torch and press E on it.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "owlpetals",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }

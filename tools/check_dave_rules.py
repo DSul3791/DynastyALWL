@@ -25,6 +25,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CTRL-E-CLOSEST": ["test_e_priority"],
     "R-CRAFT-KEPT-TOOL": ["test_server_items"],
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
+    "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-HUNT-SNARE-CATCH": ["test_traps", "test_trap_collect_prompt"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
@@ -339,6 +340,18 @@ def drink_fresh():
     check("R-WATER-DRINK-FRESH", all("drink fresh water" in w.lower() for w in words), f"the drink goal and hints say drink fresh water ({words})")
 
 
+def campfire_charcoal():
+    """R-CRAFT-CAMPFIRE-CHARCOAL: a campfire gives half a kiln's charcoal from firewood and logs, none from sticks or kindling, twice as fast."""
+    left = data("data/items/cooking.json")["charcoal_left"]
+    kilns = data("data/items/structures.json")["kilns"]
+    check("R-CRAFT-CAMPFIRE-CHARCOAL", float(left["share_of_kiln"]) == 0.5, f"a campfire gives half the kiln's amount (share_of_kiln {left['share_of_kiln']})")
+    check("R-CRAFT-CAMPFIRE-CHARCOAL", float(left["speed_of_kiln"]) == 2.0, f"a campfire makes it twice as fast as a kiln (speed_of_kiln {left['speed_of_kiln']})")
+    check("R-CRAFT-CAMPFIRE-CHARCOAL", sorted(left["classes"]) == ["firewood", "log"], f"only firewood and logs give a campfire charcoal (classes {left['classes']})")
+    weak = [w for w, c in data("data/items/cooking.json")["fuel_class"].items() if c == "weak"]
+    check("R-CRAFT-CAMPFIRE-CHARCOAL", "stick" in weak and "kindling" in weak, f"sticks and kindling are the weak class, which gives none ({weak})")
+    check("R-CRAFT-CAMPFIRE-CHARCOAL", int(kilns["yield"]["log"]) // 2 >= 12, f"one log on a campfire covers bronze's 12 charcoal ({int(kilns['yield']['log']) // 2})")
+
+
 def ruling_lines():
     out = {}
     for line in (ROOT / "docs/RULINGS.md").read_text(encoding="utf-8").splitlines():
@@ -354,7 +367,7 @@ def main():
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones}
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal}
     for key, step in steps.items():
         try:
             step()

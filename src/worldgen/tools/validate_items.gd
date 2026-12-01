@@ -428,6 +428,12 @@ func _init() -> void:
 			if int(harvest.get("count", 0)) < 1 or ceili(float(harvest.get("count", 0)) / float(harvest_stack)) > 3:
 				fail("drops.json harvest_yield.%s: count must be 1 or more and fit 3 slots (%s stacks to %d)" % [key, harvest_id, harvest_stack])
 
+		var day_item: String = String((drops.get("fruit_tree", {}) as Dictionary).get(key, {}).get("day_item", ""))
+
+		if day_item != "":
+			want_item.call(day_item, "drops.json fruit_tree.%s.day_item" % key)
+			obtainable[day_item] = true   # the Night plum: picked by day its fruit is this item (server_items._gather_fruit_tree)
+
 	for group in ["by_species", "by_kind"]:
 		for key in drops.get(group, {}):
 			if group == "by_species" and not species.has(key):
