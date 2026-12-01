@@ -2007,7 +2007,7 @@ func tick(delta: float) -> void:
 	_save_parts = []
 	_since_save += delta
 
-	if _save_in <= 0.0 or _event_save_due():
+	if (_save_in <= 0.0 and _writer_idle()) or _event_save_due():
 		_autosave()
 
 	_slow_mark("save" + (" (stringify %s)" % ", ".join(_save_parts) if not _save_parts.is_empty() else ""), t0)
@@ -2121,7 +2121,15 @@ func cut_felled_flora(flora) -> int:
 func _event_save_due() -> bool:
 	if not _event_save and ground_edits.is_valid() and int(ground_edits.call()) != _digs_written:
 		_event_save = true   # a dig or fill (a player's, an admin's, a tunnel's collapse, a reset): saved within seconds, so a hard stop drops seconds of them, not 30
-	return _event_save and _since_save >= EVENT_SAVE_GAP_S and _writer == null and _pending_writes.is_empty()
+	return _event_save and _since_save >= EVENT_SAVE_GAP_S and _writer_idle()
+
+
+# A timer or goal save (_save_in) also waits for the last save's writer: save() blocked the tick on it (_finish_writer), and goal completions
+# (_save_in = 0) came every second or two at 64 players, so each such save held the tick for the whole background write (Lane A soak 1 Dec 2026:
+# 45 tick saves a minute, 274 ms each, worst 1.4 s). Taken on the first tick the writer is idle, the snapshot is the one the blocked save took
+# when its wait ended (one tick later at most), so its files land as late as before and a hard stop loses nothing more.
+func _writer_idle() -> bool:
+	return _writer == null and _pending_writes.is_empty()
 
 
 # The tick's save: the files are copied now and written off the tick (_start_writer).
