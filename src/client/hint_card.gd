@@ -11,6 +11,7 @@ extends CanvasLayer
 # (journal_view.gd, green on, red off) turns them back on. On by default; saved on this PC (NOTICES_CONFIG). Off, the cards' lines are dropped.
 
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const SettingsRead := preload("res://src/client/settings_read.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const HINTS_PATH := "res://data/items/hints.json"
 const BOX_IDS := ["hotbar", "kit", "place_fire", "roof_panel"]   # steps of the guide with no goal of their own: using the axe, the campfire, the roof
@@ -41,7 +42,7 @@ var _off: Button
 static func notices_on() -> bool:
 	if _notices < 0:
 		var file: ConfigFile = ConfigFile.new()
-		_notices = 1 if file.load(notices_path) != OK or bool(file.get_value("goal_notices", "on", true)) else 0
+		_notices = 1 if file.load(notices_path) != OK or SettingsRead.flag(file, "goal_notices", "on", true) else 0
 
 	return _notices == 1
 
