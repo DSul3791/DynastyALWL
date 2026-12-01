@@ -9,12 +9,33 @@
      (tools/make_testplayers_site.ps1); the login name and the scores from the report service at /api/. -->
 <link rel="stylesheet" href="/css/dynasty.css">
 <script src="/js/tester.js" defer></script>
+<script src="/js/contest.js" defer></script>
 </head>
 <body>
   <div class="who">{{placeholder "http.auth.user.id"}}</div>
-  <div class="hero"><img src="/images/hero.jpg" alt="Dynasty: A Life Well Lived" width="1330" height="760"></div>
+  <!-- The landing picture (Dave 1 Dec 2026): his castle, dragon and wheat art fills the first screen, the game's logo is in the art,
+       top left. The contest banner lies on the wheat; a click opens the rules. Scroll down for the boxes, the forms and the high scores.
+       Contest wording lives in js/contest.js only. -->
+  <section class="landing">
+    <picture>
+      <source media="(max-aspect-ratio: 4/5)" srcset="/art/main_tall.jpg">
+      <img class="art" src="/art/main.jpg" alt="Dynasty: A Life Well Lived. A silver dragon asleep below a castle, above a field of wheat." width="1672" height="941">
+    </picture>
+    <button type="button" class="contest-banner" id="contest-open">
+      <span class="kicker">New &middot; every week</span>
+      <span class="title" data-contest="title">The Bug and Idea Contest</span>
+      <span class="tag" data-contest="tagline"></span>
+      <span class="cta">Click for the rules</span>
+    </button>
+    <a class="scroll-hint" href="#start">Downloads, reports and high scores <span aria-hidden="true">&#8595;</span></a>
+  </section>
+  <dialog class="contest" id="contest" aria-labelledby="contest-title">
+    <h2 id="contest-title" data-contest="title">The Bug and Idea Contest</h2>
+    <div data-contest="body"></div>
+    <form method="dialog"><button class="button small" type="submit">Got it</button></form>
+  </dialog>
 
-  <main>
+  <main id="start">
     <nav class="choices">
       <a class="choice primary" href="/download/">
         <span class="icon" aria-hidden="true">&#8595;</span>
@@ -35,7 +56,7 @@
     </nav>
 
     <section class="panel">
-      <h2>High scores <small>Every bug and idea counts one point</small></h2>
+      <h2>This week&rsquo;s contest <small id="week-note">Each bug or idea is one entry</small></h2>
       <table class="scores" id="scores">
         <thead>
           <tr>
@@ -43,7 +64,7 @@
             <th scope="col" class="player" data-key="user"><button type="button">Player</button></th>
             <th scope="col" data-key="bugs"><button type="button">Bugs<span class="long"> reported</span></button></th>
             <th scope="col" data-key="ideas"><button type="button">Ideas</button></th>
-            <th scope="col" data-key="total"><button type="button"><span class="long">Total </span>Score</button></th>
+            <th scope="col" data-key="total"><button type="button"><span class="long">Share of </span>week</button></th>
             <th scope="col" class="barhead"></th>
           </tr>
         </thead>
@@ -51,6 +72,22 @@
       </table>
       <div class="legend" aria-hidden="true"><span><i style="background:var(--bar-bug)"></i>Bugs</span><span><i style="background:var(--bar-idea)"></i>Ideas</span></div>
       <p class="note" id="scores-note"></p>
+    </section>
+
+    <section class="panel" id="alltime-panel" hidden>
+      <h2>All-time high scores <small>Every bug and idea ever sent</small></h2>
+      <table class="scores alltime" id="alltime">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr">#</span></th>
+            <th scope="col" class="player">Player</th>
+            <th scope="col">Bugs</th>
+            <th scope="col">Ideas</th>
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
     </section>
 
     <section class="panel" id="recent-panel" hidden>

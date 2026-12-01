@@ -97,6 +97,21 @@ def call(port, path, user="slayervegeta", fields=None, files=(), form_header=Tru
         return e.code, json.loads(e.read())
 
 
+def check_weeks():
+    """Contest weeks close Tuesdays 10 PM Halifax, daylight time included (no service needed)."""
+    sys.path.insert(0, os.path.dirname(SERVICE))
+    import reports
+    from datetime import datetime, timezone
+    w = lambda s: [reports.iso(t) for t in reports.week_bounds(datetime.fromisoformat(s).replace(tzinfo=timezone.utc))]
+    cases = [("2026-12-01T20:00:00", ["2026-12-01T19:57:00Z", "2026-12-09T02:00:00Z"]),
+             ("2026-12-09T02:00:00", ["2026-12-09T02:00:00Z", "2026-12-16T02:00:00Z"]),
+             ("2027-03-14T12:00:00", ["2027-03-10T02:00:00Z", "2027-03-17T01:00:00Z"]),
+             ("2027-11-09T12:00:00", ["2027-11-03T01:00:00Z", "2027-11-10T02:00:00Z"])]
+    bad = [(s, w(s), want) for s, want in cases if w(s) != want]
+    print(("ok   " if not bad else "FAIL ") + "contest weeks close Tuesdays 10 PM Halifax " + (str(bad) if bad else ""))
+    return not bad
+
+
 def main():
     gh_port, port = free_port(), free_port()
     gh = ThreadingHTTPServer(("127.0.0.1", gh_port), FakeGitHub)
@@ -132,7 +147,7 @@ def main():
                                                      "what": "It froze, ask @dave"},
                             files=[("files", "godot.log", log), ("files", "shot.png", PNG)])
             check(code == 200 and j["sent"] and j["issue_url"].endswith("/issues/1"), "bug filed straight away")
-            check(j["score"] == {"bugs": 1, "ideas": 0, "total": 1}, "the answer carries the tester's new score")
+            check(j["score"] == {"bugs": 1, "ideas": 0, "total": 1, "share": 100.0}, "the answer carries the tester's week score and share")
             issue = FakeGitHub.issues[0]
             check(issue["title"] == "[Bug] Froze in inventory" and issue["labels"] == ["bug", "tester-site"], "bug title and labels")
             check("**slayervegeta**" in issue["body"] and "### What happened?" in issue["body"]
@@ -172,6 +187,23 @@ def main():
             check("Screenshots" not in FakeGitHub.issues[1]["body"], "the idea form takes no files")
             code, j = call(port, "/api/scores")
             check(j["waiting"] == 0 and j["players"][0]["user"] == "alice" and len(j["recent"]) == 3, "scores and latest list")
+            check(j["week"]["total"] == 3 and [p["share"] for p in j["players"]][:3] == [33.3, 33.3, 33.3], "each player's share of the week")
+            n_admin = len(FakeGitHub.issues)
+            code, j = call(port, "/api/bug", user="HannibalSpecter", fields={"build": "1", "what": "admin test"})
+            for _ in range(40):
+                if len(FakeGitHub.issues) > n_admin:
+                    break
+                time.sleep(0.25)
+            code, j = call(port, "/api/scores")
+            check(len(FakeGitHub.issues) == n_admin + 1 and j["week"]["total"] == 3
+                  and all(p["user"] != "HannibalSpecter" for p in j["players"] + j["recent"]), "admin files to GitHub but never counts or shows")
+            out = subprocess.run([sys.executable, SERVICE, "week"], env=env, capture_output=True, text=True).stdout
+            check("Counted entries: 3." in out and "admin" in out, "week command lists the entries for the Tuesday review")
+            subprocess.run([sys.executable, SERVICE, "remove", "1"], env=env, capture_output=True)
+            code, j = call(port, "/api/scores")
+            check(j["week"]["total"] == 2, "a removed entry leaves the week's count")
+            check([(p["user"], p["total"]) for p in j["alltime"]][:1] == [("alice", 1)] and sum(p["total"] for p in j["alltime"]) == 2
+                  and all(p["user"] != "HannibalSpecter" for p in j["alltime"]), "all-time table, admin left out")
             n_before = len(FakeGitHub.issues)
             call(port, "/api/idea", user="Zed", fields={"title": "REFUSE me", "idea": "x"})
             call(port, "/api/idea", user="Zed", fields={"idea": "After the refused one"})
@@ -196,4 +228,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main() or (0 if check_weeks() else 1))
