@@ -580,6 +580,19 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "tawny_owl",
+			"title": "Spot a tawny owl at night",
+			"hint": "Tawny owls live in woods. By day they sleep up in the trees; after sunset they hunt, sitting on a branch and dropping onto mice. Listen for the hoot (hoo... hu-hoooo) or a sharp ke-wick, walk quietly toward it with a torch and look up. Get within about 25 m of the owl after dark.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "owl_seen",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }

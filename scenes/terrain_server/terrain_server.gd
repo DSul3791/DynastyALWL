@@ -3740,6 +3740,26 @@ func _store_writable(dir: String) -> bool:
 	return ok
 
 
+var _sighting_s: float = 0.0
+
+
+# Once a second: a player close to an animal with a sighting goal (the tawny owl at night) counts it (server_animals.sighted).
+func _sighting_tick(delta: float) -> void:
+	_sighting_s += delta
+
+	if _sighting_s < 1.0:
+		return
+
+	_sighting_s = 0.0
+
+	for peer in items._peer_pos:
+		var at: Vector3 = items._peer_pos[peer]
+		var seen: Array = animals.sighted(at)
+
+		if not seen.is_empty() and str(seen[0]) != "" and (not bool(seen[1]) or items.sun_down_at(at)):
+			items._goal_event(int(peer), str(seen[0]), "", true)
+
+
 func _process(delta: float) -> void:
 	if _refused_start:
 		return
@@ -3795,6 +3815,7 @@ func _process(delta: float) -> void:
 	bandits.camp_tick(delta, items.peer_positions())
 	_events.mark("ruins")
 	ruins.tick(delta, items.peer_positions())
+	_sighting_tick(delta)
 	_events.mark("map knowledge")
 	map_knowledge.tick(delta)   # the save interval only
 	_events.mark("send npcs")

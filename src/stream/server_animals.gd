@@ -249,6 +249,22 @@ func setup() -> void:
 	companions.host = self
 
 
+# A goal for seeing an animal (a row's sighting_goal, the tawny owl's "Spot a tawny owl at night"): [event, night_only] for the first such
+# animal within its within_m of `at` (out of its burrow, not in a trap), [] when there is none. terrain_server asks once a second per player.
+func sighted(at: Vector3) -> Array:
+	for id in animals:
+		var a: Dictionary = animals[id]
+		var row: Dictionary = species_def(str(a["sp"])).get("sighting_goal", {})
+
+		if row.is_empty() or int(a["state"]) == HIDDEN or a.has("held"):
+			continue
+
+		if (a["pos"] as Vector3).distance_to(at) <= float(row.get("within_m", 25.0)):
+			return [str(row.get("event", "")), bool(row.get("night_only", false))]
+
+	return []
+
+
 func species_def(sp: String) -> Dictionary:
 	return cfg.get("species", {}).get(sp, {})
 
@@ -1939,6 +1955,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 		if a["timer"] <= 0.0 and routine_trip(a):
 			return   # its clock says it is time to go home or out: it walks the trail
+
+		if a["timer"] <= 0.0 and flight != null and bool(def.get("flight", {}).get("hunts", false)):
+			flight.take_off(a, Vector3.INF)   # a hunting owl has eaten its catch on the ground (or it is day): it flies up to a tree to watch, or roost (server_flight)
+			return
 
 		if a["timer"] <= 0.0 and resting(def):
 			a["timer"] = _graze_time(def) * float(cfg.get("rest", {}).get("graze_x", 3.0))   # out of its hours it beds down: stays put, longer
