@@ -4126,6 +4126,10 @@ static func fish_trap() -> Node3D:
 
 # The Bird trap, 0.6 x 0.6 and 0.35 high: a square cage of sticks laid log-cabin fashion and lashed, two sticks across its top, its back edge on the
 # ground and its front edge propped up on a figure-4 trigger, a little heap of grain under it for the bait.
+# Dave 1 Dec 2026: "the bird trap looks good but scale it up 100% just for looks". Only the drawing: footprint, gap and catch numbers are unchanged.
+const BIRD_TRAP_LOOK_SCALE := 2.0
+
+
 static func bird_trap() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
@@ -4149,7 +4153,10 @@ static func bird_trap() -> Node3D:
 	_rod(root, Vector3(-0.12, 0.04, 0.24), Vector3(0.06, 0.16, 0.18), 0.02, _frame)                 # its diagonal
 	_rod(root, Vector3(0.0, 0.1, 0.2), Vector3(0.0, 0.09, 0.0), 0.02, _frame)                       # its bait stick, into the cage
 	_dome(root, 0.07, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.5, 1.0), _tone_mat(Color(0.82, 0.68, 0.36)), 6, 2)   # the grain
-	return root
+	root.scale = Vector3.ONE * BIRD_TRAP_LOOK_SCALE   # about y = 0, so it still stands on the ground; the caught bird lies at the trap's spot, under the cage
+	var holder: Node3D = Node3D.new()                 # the caller may set the returned node's own scale; the look's size lives one level down
+	holder.add_child(root)
+	return holder
 
 
 # The Pit trap (Dave 30 Nov 2026), 1.6 x 1.6, its y 0 the hole's rim: sticks laid across the hole one way and then the other, their ends on
