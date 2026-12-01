@@ -140,6 +140,19 @@ func _init() -> void:
 
 	check(seen_twine == 2 and count(items, "stone_axe") == 1, "the twine was made and then taken by the axe (most twine seen %d)" % seen_twine)
 
+	# The Stone spear with no Wooden spear and one Stone (Dave 30 Nov 2026): the Wooden spear is sharpened on the Stone first, then the
+	# spear uses that Stone. Before the fix the Stone was taken when queued and the Wooden spear was cancelled for want of it.
+	items = fresh("user://test_auto_craft")
+	give(items, "stone", 1)
+	give(items, "stick", 1)
+	give(items, "twine", 2)
+	queue(items, 3, 1)
+	rows = entries(items)
+	check(rows.size() == 2 and int(rows[0][0]) == 5 and int(rows[1][0]) == 3, "1 stone, no wooden spear: the queue is the wooden spear then the stone spear (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
+	check(count(items, "stone") == 1, "the stone stays in the pack while the wooden spear is sharpened on it")
+	run(items, 30.0)
+	check(count(items, "spear") == 1 and count(items, "wooden_spear") == 0 and count(items, "stone") == 0 and count(items, "twine") == 0 and entries(items).is_empty(), "the stone spear is made in one go (spear %d, wooden %d, stone %d)" % [count(items, "spear"), count(items, "wooden_spear"), count(items, "stone")])
+
 	# 5 fibre is not enough for 2 twine
 	items = fresh("user://test_auto_craft")
 	give(items, "stone", 2)
@@ -286,6 +299,16 @@ func _init() -> void:
 	fake.rows[4] = {"number": 4, "name": "kept", "needs": [[a, 1]], "keeps": [[d, 1]], "gives": [b, 1], "known": true, "station": ""}
 	var tool_missing: Dictionary = Planner.plan(fake, table, 4, 1, {"have": func(i): return 5 if i == a else 0, "station_ok": func(_r): return true, "free": false})
 	check(not bool(tool_missing["ok"]), "a missing kept tool is never made for you")
+
+	# A kept tool the top recipe then uses, listed before the part (the order in recipes.json must not matter): planned, the used one waits.
+	fake.rows = {}
+	fake.rows[1] = {"number": 1, "name": "Top", "needs": [[a, 1], [c, 1]], "keeps": [], "gives": [d, 1], "known": true, "station": ""}
+	fake.rows[2] = {"number": 2, "name": "Part", "needs": [[b, 1]], "keeps": [[a, 1]], "gives": [c, 1], "known": true, "station": ""}
+	var one_stone: Dictionary = Planner.plan(fake, table, 1, 1, {"have": func(i): return 1 if i == a or i == b else 0, "station_ok": func(_r): return true, "free": false})
+	var top_step: Dictionary = (one_stone["steps"] as Array).back() if bool(one_stone["ok"]) else {}
+	check(bool(one_stone["ok"]) and (top_step["take"] as Array).is_empty() and (top_step["deferred"] as Array).has([a, 1]), "the kept stone is taken when the top step starts, not when queued (%s)" % str(one_stone))
+	var two_tops: Dictionary = Planner.plan(fake, table, 1, 2, {"have": func(i): return 1 if i == a else (2 if i == b else 0), "station_ok": func(_r): return true, "free": false})
+	check(not bool(two_tops["ok"]), "two tops need two stones: one is refused")
 
 	# A locked recipe (Fish trap) pressed with its parts in the pack is refused out loud, never silently (the screens robot, 23 Nov 2026).
 	var lock_it = fresh("user://test_auto_craft_locked")
