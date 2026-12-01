@@ -3,7 +3,7 @@
 Run: python3 assets/audio/make_creatures.py   (needs numpy and ffmpeg)
 Writes assets/audio/creatures/<kind>_<call>_N (2 variants each): deer_grunt, deer_snort,
 rabbit_thump, rabbit_squeak, fox_bark, fox_scream, wolf_howl, wolf_growl, bear_growl, bear_roar,
-goblin_chitter, goblin_hiss. Names after the command write only those (python3 assets/audio/make_creatures.py goblin_chitter goblin_hiss).
+goblin_chitter, goblin_hiss, tawny_hoot, tawny_kewick. Names after the command write only those (python3 assets/audio/make_creatures.py goblin_chitter goblin_hiss).
 They are tone and noise sketches, good enough to test placement, distance and timing. Recordings
 go in assets/audio/recorded/creatures/ under the same names; the game prefers them.
 """
@@ -291,6 +291,45 @@ def goblin_hiss(rng):
     return finish(h / (np.max(np.abs(h)) + 1e-9) + 0.6 * g / (np.max(np.abs(g)) + 1e-9), 0.42, 0.05)   # peak about -7.5 dB, as the chitter
 
 
+def _hoo(rng, dur, f0, f1, trem=0.0):
+    """One owl hoot: a near-pure low whistle (a little second harmonic and breath), soft on and off, optional tremble."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = f0 + (f1 - f0) * (t / dur)
+
+    if trem:
+        f = f * (1.0 + 0.025 * np.sin(2 * np.pi * trem * t))
+
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph) + 0.18 * np.sin(2 * ph) + 0.05 * np.sin(3 * ph)
+    x *= (1.0 + (0.35 * np.sin(2 * np.pi * trem * t) if trem else 0.0))
+    x += 0.04 * noise(rng, n, lambda fr: band(fr, f0 * 2.0, 1.0)) * 4
+    return x * np.minimum(t / 0.08, 1.0) * np.minimum((dur - t) / 0.25, 1.0)
+
+
+def tawny_hoot(rng):
+    """The male tawny owl's song: a long hooo, a pause, a short hu, then the long tremulous huhuhoooo (Dave 30 Nov 2026, night animals)."""
+    k = rng.uniform(0.95, 1.05)
+    out = np.zeros(int(4.2 * SR))
+    add(out, _hoo(rng, 0.75, 430 * k, 395 * k), 0.0)
+    add(out, _hoo(rng, 0.14, 420 * k, 410 * k), 2.3)
+    add(out, _hoo(rng, 1.3, 440 * k, 385 * k, trem=18.0), 2.65)
+    return finish(out, 0.6, 0.05)
+
+
+def tawny_kewick(rng):
+    """The female tawny owl's sharp ke-wick contact call."""
+    k = rng.uniform(0.95, 1.05)
+    out = np.zeros(int(0.7 * SR))
+    ke = voiced(rng, 0.07, 1300 * k, 1250 * k, [(1300 * k, 1.0), (2600 * k, 0.5)], rough=0.3)
+    wick = voiced(rng, 0.26, 1500 * k, 2100 * k, [(1800 * k, 1.0), (3600 * k, 0.4)], rough=0.4, bend=0.6)
+    t = np.arange(len(wick)) / SR
+    wick *= np.minimum(t / 0.02, 1.0) * np.minimum((0.26 - t) / 0.1, 1.0)
+    add(out, ke, 0.02)
+    add(out, wick, 0.14)
+    return finish(shape(out, highpass(freqs(len(out)), 600)), 0.5, 0.02)
+
+
 SOUNDS = {
     "deer_grunt": deer_grunt, "deer_snort": deer_snort, "rabbit_thump": rabbit_thump, "rabbit_squeak": rabbit_squeak,
     "fox_bark": fox_bark, "fox_scream": fox_scream, "wolf_howl": wolf_howl, "wolf_growl": wolf_growl,
@@ -298,6 +337,7 @@ SOUNDS = {
     "moose_grunt": moose_grunt, "moose_snort": moose_snort, "moose_bellow": moose_bellow, "horse_snort": horse_snort,
     "horse_whinny": horse_whinny, "duck_quack": duck_quack,
     "goblin_chitter": goblin_chitter, "goblin_hiss": goblin_hiss,
+    "tawny_hoot": tawny_hoot, "tawny_kewick": tawny_kewick,
 }
 
 
