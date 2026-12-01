@@ -3,6 +3,9 @@
 (function () {
   "use strict";
   var me = "";
+  // Admins (Dave 1 Dec 2026): their reports still go to GitHub but never show or count on the high scores or the latest list.
+  var ADMINS = ["hannibalspecter"];
+  function isAdmin(name) { return ADMINS.indexOf(String(name || "").toLowerCase()) >= 0; }
 
   function $(sel) { return document.querySelector(sel); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -78,14 +81,14 @@
       });
     });
     getJSON("/api/scores").then(function (j) {
-      players = j.players || [];
+      players = (j.players || []).filter(function (p) { return !isAdmin(p.user); });
       drawScores();
       var note = $("#scores-note");
       if (note) note.textContent = j.waiting ? j.waiting + " report(s) saved and waiting to reach GitHub." : "";
       var list = $("#recent");
       if (list && j.recent && j.recent.length) {
         list.textContent = "";
-        j.recent.forEach(function (r) {
+        j.recent.filter(function (r) { return !isAdmin(r.user); }).forEach(function (r) {
           var li = el("li");
           li.appendChild(el("span", "tag", r.kind === "bug" ? "BUG" : "IDEA"));
           var t = el("span", "t");
@@ -95,7 +98,7 @@
           li.appendChild(el("span", "by", r.user));
           list.appendChild(li);
         });
-        $("#recent-panel").hidden = false;
+        $("#recent-panel").hidden = !list.children.length;
       }
     }).catch(function () {
       var tbody = $("#scores tbody");
@@ -124,7 +127,7 @@
         if (!j._ok) throw new Error(j.error || "Something went wrong.");
         out.className = "result ok";
         out.appendChild(el("strong", "", "Thank you, it is in!"));
-        if (j.score) out.appendChild(el("span", "big", "Your score: " + j.score.total));
+        if (j.score && !isAdmin(me)) out.appendChild(el("span", "big", "Your score: " + j.score.total));
         // Dave 23 Nov: three buttons, and no link to GitHub anywhere on the tester pages.
         var links = el("div", "after");
         [["Submit Bug", "/bug.html"], ["Suggest Idea", "/idea.html"], ["Home", "/"]].forEach(function (b) {

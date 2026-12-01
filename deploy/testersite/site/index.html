@@ -9,10 +9,27 @@
      (tools/make_testplayers_site.ps1); the login name and the scores from the report service at /api/. -->
 <link rel="stylesheet" href="/css/dynasty.css">
 <script src="/js/tester.js" defer></script>
+<script src="/js/contest.js" defer></script>
 </head>
 <body>
   <div class="who">{{placeholder "http.auth.user.id"}}</div>
-  <div class="hero"><img src="/images/hero.jpg" alt="Dynasty: A Life Well Lived" width="1330" height="760"></div>
+  <!-- The weekly contest banner (Dave 1 Dec 2026): the game's logo top left, the contest first. Pictures are cut from the site's own
+       hero.jpg (art/). The contest wording lives in js/contest.js only. -->
+  <header class="contest-hero">
+    <img class="bg" src="/art/contest_banner.jpg" alt="" width="1600" height="520">
+    <a class="logo" href="/"><img src="/art/logo.png" alt="Dynasty: A Life Well Lived" width="622" height="163"></a>
+    <div class="announce">
+      <p class="kicker">New &middot; every week</p>
+      <h1 data-contest="title">The Bug and Idea Contest</h1>
+      <p class="pot" data-contest="tagline">Real prize money for every bug and idea you send in.</p>
+      <button type="button" class="button contest-open" id="contest-open" autofocus>How the contest works</button>
+    </div>
+  </header>
+  <dialog class="contest" id="contest" aria-labelledby="contest-title">
+    <h2 id="contest-title" data-contest="title">The Bug and Idea Contest</h2>
+    <div data-contest="body"></div>
+    <form method="dialog"><button class="button small" type="submit">Got it</button></form>
+  </dialog>
 
   <main>
     <nav class="choices">
@@ -51,6 +68,11 @@
       </table>
       <div class="legend" aria-hidden="true"><span><i style="background:var(--bar-bug)"></i>Bugs</span><span><i style="background:var(--bar-idea)"></i>Ideas</span></div>
       <p class="note" id="scores-note"></p>
+    </section>
+
+    <section class="panel" id="balances-panel" hidden>
+      <h2>Contest balances <small id="balances-updated"></small></h2>
+      <ul class="recent" id="balances"></ul>
     </section>
 
     <section class="panel" id="recent-panel" hidden>
