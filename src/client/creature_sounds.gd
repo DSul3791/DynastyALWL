@@ -17,7 +17,7 @@ extends Node
 # Sounds: generated in assets/audio/creatures/ (make_creatures.py); recordings in
 # assets/audio/recorded/creatures/ win. Names: deer_grunt, deer_snort, rabbit_thump, rabbit_squeak,
 # fox_bark, fox_scream, wolf_howl, wolf_growl, bear_growl, bear_roar, moose_grunt/snort/bellow, horse_snort/whinny, duck_quack, goblin_chitter,
-# goblin_hiss (_N variants).
+# goblin_hiss, tawny_hoot, tawny_kewick (_N variants).
 
 const SoundStage := preload("res://src/client/sound_stage.gd")
 const GENERATED_DIR := "res://assets/audio/creatures/"
@@ -52,6 +52,11 @@ const KINDS := {
 	# no natural calls in the woods (zones empty, as the camp goblins), and mood_for below.
 	"bear": {"calls": {"idle": "bear_growl", "alert": "bear_growl", "threat": "bear_roar"}, "db": -4.0, "dist": [30.0, 130.0], "reach": 320.0, "unit": 15.0,
 		"zones": {}, "hours": [6.0, 20.0], "every": [420.0, 900.0], "cutoff": 5000.0},
+	# The tawny owl (Dave 30 Nov 2026, night animals): the male's hooo... hu-huhuhoooo and the female's sharp ke-wick, from dusk to dawn in the woods,
+	# most in autumn when they hold their ground and least in high summer. Only a real owl near the player calls (zones empty): the far hooting
+	# in the night woods is already ambient_life.gd's owl_hoot, so the two never double up.
+	"tawny_owl": {"calls": {"idle": "tawny_hoot", "alert": "tawny_kewick", "threat": "tawny_kewick"}, "db": -9.0, "dist": [40.0, 260.0], "reach": 600.0, "unit": 20.0,
+		"zones": {}, "hours": [18.5, 5.5], "every": [150.0, 360.0], "cutoff": 5000.0, "seasons": {"winter": 1.2, "autumn": 1.5, "spring": 1.0, "summer": 0.6}},
 }
 # Kinds with no clips of their own that sound like one that has (stand-ins until their own recordings): an American black bear growls
 # like a bear, an elk calls like a moose. Without these their warnings and charges were silent. The big cats, the hyena and the lynx growl
@@ -67,12 +72,12 @@ const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger":
 # 25 a close blow, 26 a kick); "" is silent. docs/design/ANIMAL_SCENARIOS.md gap 4 (research: flight is silent; the alarm call is the
 # species' own; cats hiss and growl, black bears huff and pop their jaws, neither roars):
 # - every flight is silent;
-# - a look-up (3) calls only for kinds with an alarm call of their own (deer snort, rabbit thump, fox bark, horse snort, duck quack, wolf),
+# - a look-up (3) calls only for kinds with an alarm call of their own (deer snort, rabbit thump, fox bark, horse snort, duck quack, wolf, the tawny owl's ke-wick),
 #   and animal_view plays it on an animal's first look only; a kind that borrows another's voice (CALL_AS) looks up in silence;
 # - warnings by kind ("warn": never dropped by a full voice budget, Dave 23 Nov 2026 "growl before attacking"): the bears and the cats
 #   growl low (the stand-in for a huff or a hiss), the boar and warthog snort, not bellow;
 # - the black bear, lynx and puma never roar: their charge and blow are the low growl ("warn") too. The rest keep "threat".
-const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin"]
+const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "tawny_owl"]   # the owl: its sharp ke-wick when it first sees you
 const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog", "alligator"]
 const NEVER_ROARS := ["black_bear", "lynx", "puma", "alligator"]   # the alligator: the low growl stands in for its hiss (Dave 29 Nov 2026) until a recording
 
@@ -333,14 +338,14 @@ func _main_zone() -> String:
 # (ambient_life.flush, medium wings; the big slow flaps only after a crow's alarm, Dave 3 Nov 2026), a crow caws its alarm and flaps off.
 # Birds with no flight of their own (ducks, geese, gulls, hens run) and every other animal: nothing. False when nothing played.
 # Heard within TAKE_OFF_REACH_M, while the voice budget has room, one kind at most every TAKE_OFF_EVERY_MS (a covey flushing together is one whirr).
-const TAKE_OFF := {"grouse": "medium", "pheasant": "medium", "guineafowl": "medium", "goose": "medium", "crow": "crow"}   # goose: its wings as it rises (25 Nov 2026, geese fly)
+const TAKE_OFF := {"grouse": "medium", "pheasant": "medium", "guineafowl": "medium", "goose": "medium", "crow": "crow", "tawny_owl": ""}   # goose: its wings as it rises (25 Nov 2026, geese fly); the tawny owl: "" (its soft feathers make no sound in flight)
 const TAKE_OFF_REACH_M := 80.0
 const TAKE_OFF_EVERY_MS := 1500
 var _take_off_until: Dictionary = {}     # kind -> msec before which its next take-off is not heard
 
 
 func took_off(kind: String, at: Vector3) -> bool:
-	if not TAKE_OFF.has(kind) or _stage == null or _stage.get("ambient") == null or not at.is_finite() or not _stage.has_room():
+	if str(TAKE_OFF.get(kind, "")) == "" or _stage == null or _stage.get("ambient") == null or not at.is_finite() or not _stage.has_room():
 		return false
 
 	var camera: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null

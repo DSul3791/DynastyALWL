@@ -249,6 +249,32 @@ func setup() -> void:
 	companions.host = self
 
 
+# A goal for seeing an animal (a row's sighting_goal, the tawny owl's "Spot a tawny owl at night"). terrain_server asks once a second:
+# sighting_spots() walks the animals once ([pos, event, within_m, night_only] for each one whose species has a sighting goal, out of its
+# burrow and not in a trap: usually none to a few owls), then sighted_in() checks each player against that short list, so the cost is the
+# animals plus players x spots, never players x animals (gate review of #2093).
+func sighting_spots() -> Array:
+	var spots: Array = []
+
+	for id in animals:
+		var a: Dictionary = animals[id]
+		var row: Dictionary = species_def(str(a["sp"])).get("sighting_goal", {})
+
+		if not row.is_empty() and int(a["state"]) != HIDDEN and not a.has("held"):
+			spots.append([a["pos"], str(row.get("event", "")), float(row.get("within_m", 25.0)), bool(row.get("night_only", false))])
+
+	return spots
+
+
+# [event, night_only] for the first spot within its within_m of `at`, [] when there is none.
+static func sighted_in(spots: Array, at: Vector3) -> Array:
+	for spot in spots:
+		if (spot[0] as Vector3).distance_to(at) <= float(spot[2]):
+			return [str(spot[1]), bool(spot[3])]
+
+	return []
+
+
 func species_def(sp: String) -> Dictionary:
 	return cfg.get("species", {}).get(sp, {})
 
@@ -1939,6 +1965,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 		if a["timer"] <= 0.0 and routine_trip(a):
 			return   # its clock says it is time to go home or out: it walks the trail
+
+		if a["timer"] <= 0.0 and flight != null and bool(def.get("flight", {}).get("hunts", false)) and flight.hunt_up(a):
+			return   # a hunting owl has eaten its catch on the ground (or it is day): it flies up to a tree to watch, or roost (server_flight); with no tree in reach it stays and grazes on
 
 		if a["timer"] <= 0.0 and resting(def):
 			a["timer"] = _graze_time(def) * float(cfg.get("rest", {}).get("graze_x", 3.0))   # out of its hours it beds down: stays put, longer

@@ -35,7 +35,7 @@ const SPEED_DB_PER_OCTAVE := 5.0        # per doubling of the current speed over
 # Dave 26 Nov 2026: "any moving water sounds like a windstorm"; "slow water should have no ripple sounds other than fish
 # jumping or splashing". Water slower than SILENT_MPS makes no sound (the fish splashes are ambient_life.gd's); from
 # there the level rises SLOW_DB over the octaves up to LOUD_MPS, and only faster water gets the old +3 dB at most.
-# A steep reach (a drop of RAPIDS_DROP_M or more to a neighbour) is fast water whatever the drawn current says.
+# A steep reach (a drop of RAPIDS_DROP_M or more to a neighbour) is heard, but at its drawn current's level (bug 199); only an unknown current there counts as fast.
 const SILENT_MPS := 0.4
 const LOUD_MPS := 1.0
 const SLOW_DB := 18.0
@@ -405,6 +405,13 @@ static func speed_db(speed_mps: float) -> float:
 	return clampf(SPEED_DB_PER_OCTAVE * log(s / LOUD_MPS) / log(2.0), 0.0, 3.0)
 
 
+# How much of the rapids boost a steep reach gets from its current: none under SILENT_MPS, all from LOUD_MPS, all when the current is unknown.
+# Dave 1 Dec 2026 (bug 199): a wide, slow river "sounds like a grand rapids": the surface steps between its flat reaches counted as rapids
+# and played at the full fast-water level whatever the drawn current. A slow step is now heard at its own slow level.
+static func fast_share(speed_mps: float) -> float:
+	return 1.0 if speed_mps < 0.0 else clampf((speed_mps - SILENT_MPS) / (LOUD_MPS - SILENT_MPS), 0.0, 1.0)
+
+
 # Flowing water near a lake stays quiet while the player is at the lake (a spring or an outlet next to a pond is not
 # the sound of the pond). `lakes` and `flowing` are candidate squares; returns the flowing ones that may play.
 func quiet_near_lakes(lakes: Array, flowing: Array, origin: Vector3) -> Array:
@@ -759,7 +766,7 @@ func _aim(slot: Dictionary, candidate: Dictionary, _from: Vector3) -> void:
 	if candidate["kind"] == "brook":
 		db += clampf(float(candidate["drop"]) / 0.5, 0.0, 1.0) * 2.0     # steeper babbles a little louder
 	elif candidate["kind"] == "river":
-		db += clampf((float(candidate["drop"]) - 0.1) / 0.5, 0.0, 1.0) * 5.0    # a steep reach (rapids) is louder; a calm one stays quiet
+		db += clampf((float(candidate["drop"]) - 0.1) / 0.5, 0.0, 1.0) * 5.0 * fast_share(float(candidate.get("speed", -1.0)))    # a steep reach of fast water (rapids) is louder; a slow one stays quiet
 		var wide: float = width_db(int(candidate.get("around", RIVER_AROUND)))
 		db += wide                                                              # a wider river, or two streams merged, is fuller
 		pitch -= WIDTH_PITCH * wide / WIDTH_MAX_DB
@@ -773,7 +780,7 @@ func _aim(slot: Dictionary, candidate: Dictionary, _from: Vector3) -> void:
 	var speed: float = float(candidate.get("speed", -1.0))
 
 	if candidate["kind"] in ["brook", "river"]:
-		var heard: float = maxf(speed, LOUD_MPS) if float(candidate["drop"]) >= RAPIDS_DROP_M else speed    # a steep reach is fast water
+		var heard: float = LOUD_MPS if speed < 0.0 and float(candidate["drop"]) >= RAPIDS_DROP_M else speed    # an unknown current on a steep reach is fast; a known one is what it is (bug 199)
 		db += speed_db(heard)                     # slow water is quiet, only fast water is loud (and silent under SILENT_MPS: _classify_row)
 
 		if speed >= 0.0:

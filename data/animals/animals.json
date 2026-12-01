@@ -2200,6 +2200,55 @@
 			"herd_pull_m": 4.0,
 			"note": "Dave 7 Nov 2026, batch 2. Crows walk and peck on open ground, field edges and the shore in small groups by day and flush when a player comes close. Grouse numbers; it does not fly in this version, it runs and flaps."
 		},
+		"tawny_owl": {
+			"group_spacing_m": 1.5,
+			"flight": {"kind": "perch", "hunts": true, "burst_s": 1.2, "climb_m": [2.0, 4.0], "fly_m": [30.0, 90.0], "fly_mps": 8.0, "glide_share": 0.5, "perch_up_m": 6.0, "perch_s": [60.0, 240.0], "down_m": [8.0, 25.0]},
+			"weather": "bird",
+			"number": 53,
+			"name": "Tawny owl",
+			"target_per_player": 1,
+			"health": 3.0,
+			"walk_mps": 0.6,
+			"flee_mps": 6.0,
+			"graze_s": [
+				6.0,
+				15.0
+			],
+			"wander_m": 2.0,
+			"flee_run_m": 15.0,
+			"alert_s": [
+				2.0,
+				4.0
+			],
+			"alert_m": 20.0,
+			"spook_m": 9.0,
+			"safe_m": 25.0,
+			"eye_m": 0.3,
+			"habitat": {
+				"slope_max": 0.6,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"temperate_forest": 1.0,
+				"mixed_forest": 1.0,
+				"boreal_forest": 0.5,
+				"temperate_grassland": 0.2
+			},
+			"active": {
+				"day": 0.05,
+				"dusk": 0.9,
+				"night": 1.0
+			},
+			"spawn_share": 0.5,
+			"herd": [
+				1,
+				1
+			],
+			"sighting_goal": {"event": "owl_seen", "within_m": 25.0, "night_only": true},
+			"note": "Dave 30 Nov 2026 night animals: Dave's own Meshy model (assets/animals/tawny_owl/tawny_owl.glb). A tawny owl roosts in woods by day and hunts at night: it sits up in a tree (perch_s), drops onto a vole on the ground (down_m off), eats it there (graze_s), and flies up to another tree (flight.hunts); its flight is silent (no take-off sound). It gives its sharp ke-wick when it first sees a player (creature_sounds); the far hooting in the night woods is ambient_life.gd's owl_hoot. A player within spook_m sends it off to another tree. 0.45 kg, 0.38 m long, wings 0.95 m."
+		},
 		"pheasant": {
 			"group_spacing_m": 1.5,
 			"flight": {"kind": "flush", "flush_m": 9.0, "burst_s": 1.5, "climb_m": [10.0, 15.0], "fly_m": [120.0, 300.0], "fly_mps": 18.0, "glide_share": 0.3, "run_m": 8.0},
@@ -4239,6 +4288,7 @@
 			"raccoon": [40.0, 18.0, 40.0],
 			"rat": [24.0, 8.0, 20.0],
 			"crow": [24.0, 16.0, 35.0],
+			"tawny_owl": [20.0, 9.0, 25.0],
 			"pheasant": [24.0, 14.0, 35.0],
 			"goose": [24.0, 20.0, 35.0],
 			"cow": [50.0, 8.0, 25.0],

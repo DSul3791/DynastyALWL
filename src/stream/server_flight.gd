@@ -5,6 +5,8 @@ extends RefCounted
 #   flush (pheasant, grouse, guineafowl): sits tight to flush_m, bursts straight up climb_m, flies away (bending to cover), glides the last
 #     glide_share down, lands and runs run_m into cover;
 #   perch (crow): flies to a spot under tree crowns fly_m off and sits perch_up_m up; comes down after perch_s once nobody is near;
+#     with "hunts" (the tawny owl) it comes down down_m off onto its prey only in its own hours, eats it there (graze_s) and flies up to
+#     another tree unasked (ServerAnimals: the end of its graze is a take_off with no threat);
 #   wary (goose; Dave 25 Nov 2026: geese "refusing to fly away"): stares first like a ground animal (ServerAnimals._startle), then flies
 #     as a flush does, without the sit-tight distance; a swimmer comes down on the water where it lands on water.
 # Flight is a list of straight segments followed by elapsed time, so a far bird ticked at 0.5 Hz is where it would be at 10 Hz. Every
@@ -141,6 +143,19 @@ func take_off(a: Dictionary, from: Vector3) -> void:
 	a["alarm"] = -1.0
 
 
+# A hunter (the tawny owl) flies up from the ground to a tree unasked: true when it found a perch and is on its way; with no tree within
+# its fly_m (open ground, or no canopy) it stays where it is and false is returned (it never ping-pongs across open ground; gate review of #2093).
+func hunt_up(a: Dictionary) -> bool:
+	take_off(a, Vector3.INF)
+
+	if bool(a["fly"]["perch"]):
+		return true
+
+	a.erase("fly")
+	a["state"] = 0
+	return false
+
+
 # One step of a bird in the air or on a perch. `seen_d` and `seen_p` are the nearest player as the bird senses them.
 func step(a: Dictionary, dt: float, seen_d: float, seen_p: Vector3) -> void:
 	if a.has("fly"):
@@ -157,14 +172,24 @@ func step(a: Dictionary, dt: float, seen_d: float, seen_p: Vector3) -> void:
 		return
 
 	a["timer"] = float(a["timer"]) - dt
-	a["state"] = 0
+	a["state"] = 3 if seen_d <= float(def.get("alert_m", 0.0)) else 0   # a row with alert_m (the owl) watches a player from its perch: the look-up the client calls on
 
 	if float(a["timer"]) > 0.0 or seen_d <= float(def.get("safe_m", 35.0)) or _stormy() or host.fog_grounded(a["pos"]):   # sits out thick fog (animals_in_fog_server.md 4.4)
 		return
 
+	if bool(row.get("hunts", false)) and host.resting(def):
+		a["timer"] = host.rng.randf_range(30.0, 60.0)   # luck-exempt: a hunter (the tawny owl) roosts out of its hours instead of hunting
+		return
+
+	var span: Array = row.get("down_m", [10.0, 30.0])   # a hunter drops onto its prey this far off; a crow comes down to feed
 	var angle: float = host.rng.randf() * TAU   # luck-exempt: where a crow comes down
-	var down: Vector3 = a["pos"] + Vector3(cos(angle), 0.0, sin(angle)) * host.rng.randf_range(10.0, 30.0)   # luck-exempt: as above
+	var down: Vector3 = a["pos"] + Vector3(cos(angle), 0.0, sin(angle)) * host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: as above
 	down.y = _ground(down.x, down.z)
+
+	if host.blocked.is_valid() and bool(host.blocked.call(down.x, down.z)):
+		a["timer"] = host.rng.randf_range(5.0, 15.0)   # luck-exempt: water or blocked ground below; it waits and looks again
+		return
+
 	a["fly"] = {"segs": _path(a["pos"], down, float(row.get("fly_mps", 12.0)) * 0.6, GLIDE, 10.0), "k": 0, "t": 0.0, "perch": false}
 	a.erase("perched")
 	a["state"] = GLIDE

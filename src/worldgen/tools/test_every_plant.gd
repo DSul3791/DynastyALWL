@@ -243,7 +243,9 @@ func trees_part(by_species: Dictionary) -> int:
 		check(items.dynamic_tree_info(home, sid).is_empty(), "tree %s: a sapling just planted can already be felled" % species)
 		clock[0] += items.SAPLING_GROWN_S + 60.0
 		check(not items.dynamic_tree_info(home, sid).is_empty(), "tree %s: grown from %s it is not a tree that can be felled" % [species, seed_id])
-		check(str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", "")) == species, "tree %s: its seed grows a %s" % [species, str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", ""))])
+		var grows: String = items.tree_seed_species(seed_id)   # its own tree, or the tree whose seed it shares (the night plum drops Plum seeds: a plum that sweetens at night, no item of its own)
+		check(grows != "" and (grows == species or by_species.keys().find(grows) < by_species.keys().find(species)), "tree %s: its seed is its own or an earlier tree's (%s)" % [species, grows])
+		check(str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", "")) == grows, "tree %s: its seed grows a %s" % [species, str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", ""))])
 
 	return n
 
