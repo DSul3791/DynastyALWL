@@ -262,7 +262,8 @@ func _b2_run() -> void:
 			var node: Node3D = _build(look)
 			var box: AABB = _mesh_box(node)
 			var reach_x: float = 1.0 + radius + 0.05
-			check(box.position.x >= -reach_x and box.end.x <= reach_x and box.position.y >= -0.01 and box.end.y <= height + 0.06 and box.end.y >= height - 0.1
+			# the posts reach PieceLook.POST_FOOT_M into the ground (BugsList 193: no post hangs on a slope); nothing else goes below y 0
+			check(box.position.x >= -reach_x and box.end.x <= reach_x and box.position.y >= -PieceLook.POST_FOOT_M - 0.01 and box.end.y <= height + 0.06 and box.end.y >= height - 0.1
 				and box.position.z >= -half_depth and box.end.z <= (2.0 if open else half_depth), "%s: in its 2 m section, %.1f m high (%s)" % [look, height, box])
 			check(_solid_at(node, Vector3(-1.0, 0.3, 0.0)) and _solid_at(node, Vector3(1.0, 0.3, 0.0)), "%s: a post at each end, where the next section shares it" % look)
 
@@ -438,7 +439,7 @@ const C34_SIZES := {
 	"storage_jar": Vector3(0.5, 0.8, 0.5), "hide_sack": Vector3(0.5, 0.65, 0.4), "wicker_basket": Vector3(0.6, 0.55, 0.6),
 	"weapon_rack": Vector3(1.2, 1.6, 0.3), "armour_stand": Vector3(0.6, 1.8, 0.6), "sign": Vector3(0.6, 1.35, 0.1),
 	"tusk_mount": Vector3(0.44, 2.15, 0.3), "clay_bloomery": Vector3(1.2, 1.45, 1.2), "stonecutters_bench": Vector3(2.0, 1.15, 1.0),
-	"fish_trap_set": Vector3(0.8, 0.45, 0.5), "bird_trap_set": Vector3(0.6, 0.4, 0.6),
+	"fish_trap_set": Vector3(0.8, 0.45, 0.5), "bird_trap_set": Vector3(1.2, 0.8, 1.2),   # drawn at twice its 0.6 m footprint (Dave 1 Dec 2026, looks only)
 	"iron_anvil": Vector3(0.6, 0.85, 0.4), "preserving_jar": Vector3(0.5, 0.6, 0.5), "root_cellar": Vector3(2.0, 0.7, 2.0),
 	"log_shelf": Vector3(1.2, 1.25, 0.3), "iron_chest": Vector3(1.0, 0.65, 0.6), "wooden_crate": Vector3(0.8, 0.85, 0.8),
 	"engineered_pillar": Vector3(0.5, 2.6, 0.5), "fortified_pillar": Vector3(0.6, 2.6, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),
@@ -446,9 +447,10 @@ const C34_SIZES := {
 	"chicken_coop": Vector3(1.6, 1.5, 1.2), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
 	"carpenters_bench": Vector3(2.0, 1.1, 1.0),
+	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.45, 2.0), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough
 }
 const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap"]   # hung on a wall, or a trap you can walk over (no blocks_walk)
-const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
+const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3, "small_log_sled": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
 
 
 func _c34_mesh_box(node: Node3D) -> AABB:

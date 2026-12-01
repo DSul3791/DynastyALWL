@@ -1,5 +1,5 @@
 {
-	"note": "Realistic animal models (Dave 6 Nov 2026: aim for photorealism; design/realistic_animals_plan.md, src/client/animal_view.gd _make_model). A species row here whose scene exists is drawn from that rigged, animated scene instead of the code-built body; no row or a missing file keeps the code body. Row: scene (res:// path of a .glb/.fbx/.tscn), scale, yaw_deg (turn so the animal faces -Z), walk_mps and run_mps (ground speeds the walk and run clips were made at), stride_m (metres per footstep), clips {state number or 'walk'/'run': clip name}; states 0 graze, 1 hop, 2 flee, 3 alert, 10 warn, 11 charge, 12 recover, 16 the jaw-pop warning (bears; falls back to 10). Example: \"bear\": {\"scene\": \"res://assets/animals/bear/bear.glb\", \"scale\": 1.0, \"yaw_deg\": 180, \"walk_mps\": 1.3, \"run_mps\": 9.0, \"stride_m\": 1.1, \"clips\": {\"0\": \"Eat\", \"3\": \"Idle\", \"10\": \"Roar\", \"11\": \"Run\", \"12\": \"Idle\", \"walk\": \"Walk\", \"run\": \"Run\"}}. clip_prefix (optional) is put before every clip name; without it a clip is found by its name after the armature ('Armature|Idle' answers 'Idle'). The model files are bought (WildMesh 3D Ultimate 3D Animal Pack, Dave 6 Nov 2026) and are NOT in git (/assets/animals/ is ignored): copy them from the pack into assets/animals/<kind>/ on a build machine. length_m: the model is scaled so its longest side is this long (any file units). materials: [{match, albedo} or {match, hide: true}] colour textures set in code, first matching entry per surface (match '' = the rest). length_m values: design/wildmesh_scale_table.md (real adult length, nose to tail tip). Species added 7 Nov (deer, moose, boar, wolf, fox, rabbit): yaw, clip speeds and material matches are first guesses from the bear; the shot runner --shot-animals row checks them. pack (optional): the model's folder inside the bought pack; tools/install_animal_models.py copies it into the scene's folder (no .blend: headless import cannot read it). size_clip (optional): size and ground the model by its bones in that clip's first frame, for a file whose imported pose is not standing. bounds: mesh sizes by the skinned mesh instead of the bones. young_model (optional): a young animal of this species is drawn from this model at its own size (keys laid over the row like a variant) instead of the adult shrunk to half. flock_of [min, max] (optional): one record is a flock of that many birds built from the model, spread over spread_m, set sink_m into the surface. flat_share (optional, default 0.5): a clip is refused as flat below this share of the standing height; lower it for an upright animal that bends low to eat. bone_offsets (optional): {bone: [x, y, z] degrees in the bone's own axes} turned after every clip (src/client/bone_offsets.gd), to correct a pose the clips hold. clip_loop (optional): {role: [t0, t1, blend_s]} loops that window of the role's clip, its last blend_s seconds eased back to the first pose (tools/find_loop.gd finds the window). gait (optional): {role: {period_s, bones {bone: [phase, swing degrees, axis]}}} builds a looping clip for that role from the model's own bones (_gait_clip). sink_share (flock rows): sink by that share of the bird's height in its graze clip. strike, strike2, kick (optional clip roles, played once): a close blow (server_big_game STRIKE, two strikes taking turns) and a kick behind (KICK), each sped so its blow lands when the server's does (animals.json defend strike/kick windup_s); hit_at (optional, default 0.45): where in those clips the blow lands, as a share of the clip.",
+	"note": "Realistic animal models (Dave 6 Nov 2026: aim for photorealism; design/realistic_animals_plan.md, src/client/animal_view.gd _make_model). A species row here whose scene exists is drawn from that rigged, animated scene instead of the code-built body; no row or a missing file keeps the code body. Row: scene (res:// path of a .glb/.fbx/.tscn), scale, yaw_deg (turn so the animal faces -Z), walk_mps and run_mps (ground speeds the walk and run clips were made at), stride_m (metres per footstep), clips {state number or 'walk'/'run': clip name}; states 0 graze, 1 hop, 2 flee, 3 alert, 10 warn, 11 charge, 12 recover, 16 the jaw-pop warning (bears; falls back to 10). Example: \"bear\": {\"scene\": \"res://assets/animals/bear/bear.glb\", \"scale\": 1.0, \"yaw_deg\": 180, \"walk_mps\": 1.3, \"run_mps\": 9.0, \"stride_m\": 1.1, \"clips\": {\"0\": \"Eat\", \"3\": \"Idle\", \"10\": \"Roar\", \"11\": \"Run\", \"12\": \"Idle\", \"walk\": \"Walk\", \"run\": \"Run\"}}. clip_prefix (optional) is put before every clip name; without it a clip is found by its name after the armature ('Armature|Idle' answers 'Idle'). The model files are bought (WildMesh 3D Ultimate 3D Animal Pack, Dave 6 Nov 2026) and are NOT in git (/assets/animals/ is ignored): copy them from the pack into assets/animals/<kind>/ on a build machine. length_m: the model is scaled so its longest side is this long (any file units). materials: [{match, albedo, tint (optional [r, g, b] the texture is multiplied by)} or {match, hide: true}] colour textures set in code, first matching entry per surface (match '' = the rest). length_m values: design/wildmesh_scale_table.md (real adult length, nose to tail tip). Species added 7 Nov (deer, moose, boar, wolf, fox, rabbit): yaw, clip speeds and material matches are first guesses from the bear; the shot runner --shot-animals row checks them. pack (optional): the model's folder inside the bought pack; tools/install_animal_models.py copies it into the scene's folder (no .blend: headless import cannot read it). size_clip (optional): size and ground the model by its bones in that clip's first frame, for a file whose imported pose is not standing. bounds: mesh sizes by the skinned mesh instead of the bones. young_model (optional): a young animal of this species is drawn from this model at its own size (keys laid over the row like a variant) instead of the adult shrunk to half. antlers (optional, on a variant): true keeps that look off the young (a fawn is never drawn as a stag). young_hide (optional): match texts whose surfaces are hidden on a young animal drawn from the adult model (the moose and elk antlers). flock_of [min, max] (optional): one record is a flock of that many birds built from the model, spread over spread_m, set sink_m into the surface. flat_share (optional, default 0.5): a clip is refused as flat below this share of the standing height; lower it for an upright animal that bends low to eat. bone_offsets (optional): {bone: [x, y, z] degrees in the bone's own axes} turned after every clip (src/client/bone_offsets.gd), to correct a pose the clips hold. clip_loop (optional): {role: [t0, t1, blend_s]} loops that window of the role's clip, its last blend_s seconds eased back to the first pose (tools/find_loop.gd finds the window). gait (optional): {role: {period_s, bones {bone: [phase, swing degrees, axis]}}} builds a looping clip for that role from the model's own bones (_gait_clip). sink_share (flock rows): sink by that share of the bird's height in its graze clip. strike, strike2, kick (optional clip roles, played once): a close blow (server_big_game STRIKE, two strikes taking turns) and a kick behind (KICK), each sped so its blow lands when the server's does (animals.json defend strike/kick windup_s); hit_at (optional, default 0.45): where in those clips the blow lands, as a share of the clip.",
 	"species": {
 		"bear": {
 			"scene": "res://assets/animals/bear/SK_Bear.fbx",
@@ -13,7 +13,7 @@
 				"0": "Idle",
 				"1": "Walk",
 				"3": "IdleHind_Idle_01",
-				"10": "IdleAngry_Breathing_01",
+				"10": "IdleHind_Idle_01",
 				"11": "Sprint",
 				"12": "Idle_Breathing_01",
 				"walk": "Walk",
@@ -21,7 +21,7 @@
 				"16": "Attack_IdleAngry_01_Low",
 				"trot": "Trot"
 			},
-			"note": "WildMesh BrownBear (Realistic Animals/BrownBear/SK_Bear.fbx, textures in its Textures folder): 7508 triangles, 35 bones, 81 clips; faces +Z, so yaw 180. Alert stands up on its hind legs; warn is the angry breathing stance; charge sprints. Jaw-pop (state 16, Steve #600): Attack_IdleAngry_01_Low, a low angry swat. The black bear's file has no such clip: it falls back to its warning pose.",
+			"note": "WildMesh BrownBear (Realistic Animals/BrownBear/SK_Bear.fbx, textures in its Textures folder): 7508 triangles, 35 bones, 81 clips; faces +Z, so yaw 180. Alert stands up on its hind legs; warn stands up on its hind legs too (Dave 25 Nov 2026: a threatened bear stands its ground and rears up first, then attacks with claws or bite; it was the angry breathing stance); charge sprints. Jaw-pop (state 16, Steve #600): Attack_IdleAngry_01_Low, a low angry swat. The black bear is drawn from this model, darkened (its own file has no stand-up or attack clips; see its row).",
 			"length_m": 2.0,
 			"materials": [
 				{
@@ -39,37 +39,8 @@
 				}
 			],
 			"pack": "WildMesh3D/Realistic Animals/BrownBear",
+			"variants_note": "Coordinator 26 Nov 2026, Lane A pictures pr_bearclose_rear at 96ec6be0: the bear_2 look (WildMesh Bear) has no clip that stands on its hind legs in time (its warn Attack_StandAngry_01_Low is a low crouch; its StandHind clips sit on the haunches, as the black bear's pictures of 25 Nov showed), so it is no longer drawn: Dave 26 Nov 2026, up close a bear should \"turn rear on its hind legs growl and fight\". Every brown bear is this look, which rears (IdleHind_Idle_01), jaw-pops (16) and has its strikes and bite. A look's clips replace the row's whole clips, so each look names every role it plays.",
 			"variants": [
-				{
-					"scene": "res://assets/animals/bear_2/SK_Bear.fbx",
-					"pack": "WildMesh3D/Realistic Animals/Bear",
-					"materials": [
-						{
-							"match": "",
-							"albedo": "res://assets/animals/bear_2/Textures/T_Bear_Body.png"
-						}
-					],
-					"clips": {
-						"0": "Idle",
-						"3": "Idle_Breathing_01",
-						"10": "Attack_StandAngry_01_Low",
-						"11": "Sprint",
-						"12": "Idle_Breathing_01",
-						"walk": "Walk",
-						"run": "Run",
-						"trot": "Trot",
-						"hit": "Hit_Stand_F01",
-						"die": "Death_Stand_R01",
-						"bite": "Attack_BiteForward",
-						"strike": "Attack_MeleeLeft",
-						"strike2": "Attack_SwingForward"
-					},
-					"idle_variants": {
-						"0": [
-							"Idle_02"
-						]
-					}
-				},
 				{
 					"scene": "res://assets/animals/bear/SK_Bear.fbx",
 					"materials": [
@@ -91,9 +62,10 @@
 						"0": "Idle",
 						"1": "Walk",
 						"3": "IdleHind_Idle_01",
-						"10": "IdleAngry_Breathing_01",
+						"10": "IdleHind_Idle_01",
 						"11": "Sprint",
 						"12": "Idle_Breathing_01",
+						"16": "Attack_IdleAngry_01_Low",
 						"walk": "Walk",
 						"run": "Run",
 						"trot": "Trot",
@@ -109,7 +81,8 @@
 							"Idle_2",
 							"IdleHind_Idle_01"
 						]
-					}
+					},
+					"ground_m": -0.091
 				}
 			],
 			"trot_mps": 3.5
@@ -217,9 +190,10 @@
 				"walk": "WalkMedium_F",
 				"run": "RunFast_F",
 				"10": "Idle_Breathing",
-				"trot": "TrotFast_F"
+				"trot": "TrotFast_F",
+				"19": "Sitting_Breathing"
 			},
-			"note": "WildMesh Deer (Realistic Animals/Deer/SK_Deer.fbx, textures in its Textures folder). 113 clips. Alert stands breathing, head up. Seven looks picked by id (variants): four stags (deer, buck, red deer, second-rig stag) and three hinds (doe, doe second rig, hind), each with its own clips. Checked 7 Nov 2026.",
+			"note": "WildMesh Deer (Realistic Animals/Deer/SK_Deer.fbx, textures in its Textures folder). 113 clips. Alert stands breathing, head up. Seven looks picked by id (variants): four stags (deer, buck, red deer, second-rig stag) and three hinds (doe, doe second rig, hind), each with its own clips. Checked 7 Nov 2026. Looks with antlers true (the stags) are never drawn for a fawn (Dave 29 Nov 2026: baby deer had antlers): a young deer is one of the hinds.",
 			"length_m": 2.0,
 			"materials": [
 				{
@@ -253,7 +227,8 @@
 						"run": "RunFast_F",
 						"10": "Idle_Breathing",
 						"trot": "TrotFast_F",
-						"hit": "HitInRunHead_F"
+						"hit": "HitInRunHead_F",
+						"19": "Sitting_Breathing"
 					},
 					"idle_variants": {
 						"0": [
@@ -261,7 +236,9 @@
 							"GrazingOnSpotB_3",
 							"Idle_Breathing"
 						]
-					}
+					},
+					"ground_m": -0.1,
+					"antlers": true
 				},
 				{
 					"scene": "res://assets/animals/deer_buck/SK_Buck.fbx",
@@ -303,7 +280,9 @@
 						"0": [
 							"Idle_1"
 						]
-					}
+					},
+					"ground_m": 0.015,
+					"antlers": true
 				},
 				{
 					"scene": "res://assets/animals/deer_red_stag/SK_RedDeerMale.fbx",
@@ -326,7 +305,9 @@
 						"die": "Death_Stand_R01"
 					},
 					"size_clip": "Idle",
-					"note": "Red deer stag"
+					"note": "Red deer stag",
+					"ground_m": -0.094,
+					"antlers": true
 				},
 				{
 					"scene": "res://assets/animals/deer_doe/SK_Doe.fbx",
@@ -365,7 +346,8 @@
 						"0": [
 							"Idle_1"
 						]
-					}
+					},
+					"ground_m": 0.003
 				},
 				{
 					"scene": "res://assets/animals/deer_doe_1/SK_Doe_1.fbx",
@@ -391,7 +373,8 @@
 						"trot": "trot"
 					},
 					"length_m": 1.8,
-					"note": "Hind (second rig): body texture alpha is not a cut-out (opaque)"
+					"note": "Hind (second rig): body texture alpha is not a cut-out (opaque)",
+					"ground_m": -0.098
 				},
 				{
 					"scene": "res://assets/animals/deer_female/SK_FemaleDeer.fbx",
@@ -420,7 +403,8 @@
 						"0": [
 							"Idle_Breathing_01"
 						]
-					}
+					},
+					"ground_m": -0.085
 				},
 				{
 					"scene": "res://assets/animals/deer_1/SK_Deer_1.fbx",
@@ -445,10 +429,13 @@
 						"10": "alerted",
 						"trot": "trot"
 					},
-					"note": "Stag (second rig): body texture alpha is not a cut-out (opaque)"
+					"note": "Stag (second rig): body texture alpha is not a cut-out (opaque)",
+					"ground_m": -0.09,
+					"antlers": true
 				}
 			],
-			"trot_mps": 4.0
+			"trot_mps": 4.0,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"moose": {
 			"scene": "res://assets/animals/moose/SK_Moose.fbx",
@@ -466,7 +453,8 @@
 				"run": "RunFast_F",
 				"swim": "WalkSlow_F",
 				"trot": "TrotSlow_F",
-				"hit": "HitLegFL2RunFast_F"
+				"hit": "HitLegFL2RunFast_F",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Moose (Realistic Animals/Moose/SK_Moose.fbx, textures in its Textures folder). 99 clips. Body texture is 4096: set its import size limit to 2048 (art budget). Swim clip (8 Nov 2026): its file has no swim clip: the slow walk, mostly under water. gait_fallback swim: a hand-made paddling walk with the neck and head lifted out of the water; rename to gait to use it instead of the slow walk (axes a first guess until a creature check).",
 			"length_m": 3.0,
@@ -562,7 +550,12 @@
 					"GrazingOnSpotB_1",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.18,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026).",
+			"young_hide": [
+				"Antler"
+			]
 		},
 		"boar": {
 			"scene": "res://assets/animals/boar/SK_WildBoar.fbx",
@@ -623,7 +616,8 @@
 							"idle_eat_look_around_01",
 							"idle_eat_look_up_short"
 						]
-					}
+					},
+					"ground_m": -0.063
 				}
 			],
 			"trot_mps": 3.0
@@ -662,7 +656,8 @@
 					"Idle_2",
 					"Idle_3"
 				]
-			}
+			},
+			"ground_m": -0.099
 		},
 		"fox": {
 			"scene": "res://assets/animals/fox_1/SK_Fox 1.fbx",
@@ -701,7 +696,8 @@
 					"Idle_3",
 					"Idle_4"
 				]
-			}
+			},
+			"ground_m": -0.052
 		},
 		"rabbit": {
 			"scene": "res://assets/animals/rabbit/SK_Rabbit.fbx",
@@ -727,7 +723,8 @@
 					"albedo": "res://assets/animals/rabbit/Textures/T_Rabbit.png"
 				}
 			],
-			"pack": "WildMesh3D/Realistic Animals/Rabbit"
+			"pack": "WildMesh3D/Realistic Animals/Rabbit",
+			"ground_m": -0.013
 		},
 		"horse": {
 			"scene": "res://assets/animals/horse/SK_Horse.fbx",
@@ -777,7 +774,8 @@
 					"Idle_Fidget_05",
 					"Idle_03"
 				]
-			}
+			},
+			"ground_m": -0.135
 		},
 		"donkey": {
 			"scene": "res://assets/animals/donkey_2/SK_Donkey.fbx",
@@ -798,7 +796,7 @@
 				"strike": "front leg kick",
 				"kick": "rear leg kick"
 			},
-			"note": "WildMesh Donkey (Realistic Animals/Donkey/SK_Donkey.fbx, textures in its Textures folder): the dark donkey with its own clips, the only donkey look since 23 Nov 2026 (Dave: \"make sure to use models that have the actions we need\"): a front leg kick in front (strike) and a rear leg kick behind (kick). The Donkey_1 look had no attack and is no longer drawn.",
+			"note": "WildMesh Donkey (Realistic Animals/Donkey/SK_Donkey.fbx, textures in its Textures folder): the dark donkey with its own clips, the only donkey look since 23 Nov 2026 (Dave: \"make sure to use models that have the actions we need\"): a front leg kick in front (strike) and a rear leg kick behind (kick). The Donkey_1 look had no attack and is no longer drawn. T_Donkey_1_Body.png's alpha is not a cut-out (no pixel fully opaque, 98% in between: a gloss map, measured 26 Nov 2026), so the body is drawn opaque; cut out, it showed white specks on its back (Lane A, pr1959_donkey_cow.png). Its Hair texture is a real cut-out.",
 			"length_m": 2.0,
 			"materials": [
 				{
@@ -807,11 +805,13 @@
 				},
 				{
 					"match": "",
-					"albedo": "res://assets/animals/donkey_2/Textures/T_Donkey_1_Body.png"
+					"albedo": "res://assets/animals/donkey_2/Textures/T_Donkey_1_Body.png",
+					"opaque": true
 				}
 			],
 			"pack": "WildMesh3D/Realistic Animals/Donkey",
-			"trot_mps": 3.0
+			"trot_mps": 3.0,
+			"ground_m": -0.104
 		},
 		"lynx": {
 			"scene": "res://assets/animals/lynx/SK_Lynx.fbx",
@@ -849,44 +849,70 @@
 					"idle_shake_01",
 					"idle_stretching_01"
 				]
-			}
+			},
+			"ground_m": -0.048
 		},
 		"black_bear": {
-			"scene": "res://assets/animals/black_bear/SK_BlackBear.fbx",
+			"scene": "res://assets/animals/bear/SK_Bear.fbx",
 			"scale": 1.0,
 			"yaw_deg": 180,
-			"walk_mps": 1.2,
-			"run_mps": 8.0,
-			"stride_m": 1.0,
+			"clip_prefix": "RigRoot|",
+			"walk_mps": 1.3,
+			"run_mps": 9.0,
+			"stride_m": 1.1,
 			"clips": {
-				"0": "GrazingOnSpotA_1",
-				"3": "Sniffing",
-				"10": "Idle_Breathing",
-				"11": "RunFast_F",
-				"12": "Idle",
-				"walk": "WalkMedium_F",
-				"run": "RunFast_F",
-				"trot": "TrotFast_F",
-				"hit": "A_HitHead2Frighten_F"
+				"0": "Idle",
+				"1": "Walk",
+				"3": "Idle_Breathing_01",
+				"10": "IdleHind_Idle_01",
+				"11": "Sprint",
+				"12": "Idle_Breathing_01",
+				"16": "Attack_IdleAngry_01_Low",
+				"walk": "Walk",
+				"run": "Run",
+				"trot": "Trot",
+				"hit": "Hit_Idle_F01",
+				"die": "Death_Idle_R01",
+				"bite": "Attack_Run_01_AttackF",
+				"strike": "Attack_IdleAngry_01_High",
+				"strike2": "Attack_IdleAngry_02_High"
 			},
-			"note": "WildMesh BlackBear (Realistic Animals/BlackBear/SK_BlackBear.fbx). 136 clips; units are centimetres (rescaled by length_m).",
+			"note": "Dave 25 Nov 2026 play test: a threatened bear stands its ground, rears up on its hind legs, then attacks with claws or bite. The WildMesh BlackBear file (SK_BlackBear.fbx) has the pack's grazer rig and no hind-leg stand, swipe or bite, so the black bear is drawn from the base brown bear model (bear/SK_Bear.fbx, RigRoot clips, the same clips as the bear row) at black bear size (length_m 1.7) with its fur darkened by tint. The bear_2 model was tried first and dropped: Lane A pictures (25 Nov 2026) showed its idles lying flat and its StandHind clips sitting on the haunches. Warn: IdleHind_Idle_01, up on its hind legs; jaw-pop: Attack_IdleAngry_01_Low; strikes and the charge-end bite as the bear row. The old row is in git history if a black bear model with attacks is bought.",
 			"length_m": 1.7,
 			"materials": [
 				{
+					"match": "Teeth",
+					"albedo": "res://assets/animals/bear/Textures/T_Bear_Teeth.png",
+					"roughness": 0.4
+				},
+				{
+					"match": "Head",
+					"albedo": "res://assets/animals/bear/Textures/T_Bear_Head.png",
+					"tint": [
+						0.22,
+						0.2,
+						0.19
+					]
+				},
+				{
 					"match": "",
-					"albedo": "res://assets/animals/black_bear/Textures/T_BlackBear.png"
+					"albedo": "res://assets/animals/bear/Textures/T_Bear_Body.png",
+					"tint": [
+						0.22,
+						0.2,
+						0.19
+					]
 				}
 			],
-			"pack": "WildMesh3D/Realistic Animals/BlackBear",
+			"pack": "WildMesh3D/Realistic Animals/BrownBear",
 			"trot_mps": 3.5,
 			"idle_variants": {
 				"0": [
-					"GrazingOnSpotA_2",
-					"GrazingOnSpotB_1",
-					"Idle_Breathing",
-					"A_BrownBear_Sniffing5x"
+					"Idle_1",
+					"Idle_2"
 				]
-			}
+			},
+			"ground_m": -0.077
 		},
 		"elk": {
 			"scene": "res://assets/animals/elk/SK_Elk.fbx",
@@ -927,7 +953,11 @@
 				}
 			],
 			"pack": "WildMesh3D/Realistic Animals/Elk",
-			"trot_mps": 3.5
+			"trot_mps": 3.5,
+			"ground_m": 0.014,
+			"young_hide": [
+				"Chifre"
+			]
 		},
 		"bighorn": {
 			"scene": "res://assets/animals/bighorn/SK_BighornSheep.fbx",
@@ -946,7 +976,8 @@
 				"21": "GrazingOnSpotA_1",
 				"trot": "TrotFast_F",
 				"hit": "HitLegFL2RunFast_F",
-				"strike": "Stomping_1"
+				"strike": "Stomping_1",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Bighorn Sheep (Realistic Animals/BighornSheep/SK_BighornSheep.fbx). 114 clips; units are centimetres. Idle_Breathing lies down, so alert and recover stand in Idle (creature check, 7 Nov 2026).",
 			"length_m": 1.6,
@@ -969,7 +1000,9 @@
 					"Idle_Breathing",
 					"bleat"
 				]
-			}
+			},
+			"ground_m": -0.082,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"mountain_goat": {
 			"scene": "res://assets/animals/mountain_goat/SK_MountainGoat.fbx",
@@ -986,7 +1019,8 @@
 				"run": "RunFast_F",
 				"10": "Idle_Breathing",
 				"trot": "TrotFast_F",
-				"hit": "HitInRunHead_F"
+				"hit": "HitInRunHead_F",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Mountain Goat (Realistic Animals/MountainGoat/SK_MountainGoat.fbx). 116 clips; units are centimetres. Horn surface is called MountainGoat_Antle.",
 			"length_m": 1.4,
@@ -1009,7 +1043,9 @@
 					"Idle_Breathing",
 					"Idle_SecondaryMoveCalm_1"
 				]
-			}
+			},
+			"ground_m": -0.07,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"beaver": {
 			"scene": "res://assets/animals/beaver/SK_Beaver.fbx",
@@ -1125,7 +1161,8 @@
 				"0": [
 					"Idle"
 				]
-			}
+			},
+			"ground_m": -0.04
 		},
 		"chamois": {
 			"scene": "res://assets/animals/chamois/SK_ChamoisMale.fbx",
@@ -1161,7 +1198,8 @@
 					"Idle",
 					"Idle_2"
 				]
-			}
+			},
+			"ground_m": -0.061
 		},
 		"mink": {
 			"scene": "res://assets/animals/mink/SK_AmericanMink.fbx",
@@ -1181,7 +1219,7 @@
 				"19": "rest_idle_01",
 				"hit": "hit_chest_front_01"
 			},
-			"note": "WildMesh American Mink (Realistic Animals/AmericanMink/SK_AmericanMink.fbx). Checked 7 Nov 2026: the file has no looping walk or run, only start clips; starttrot_fwd_01 and startsprint_fwd_01 loop as walk and run. Alert stands up on its hind legs. clip_loop (8 Nov 2026, Dave: give it a walk): its walk loops starttrot_fwd_01 from 0.133 to 0.600 s and its run startsprint_fwd_01 from 0.183 to 0.483 s, the windows tools/find_loop.gd found with the closest ends (7 and 12 degrees per bone), eased together over the last 0.12 and 0.1 s. gait_fallback: a hand-made walk (four-beat) and run (bound) from its own bones, kept ready; rename it to gait to use it in place of the clip_loop walk and run (the axes are a first guess until a creature check).",
+			"note": "WildMesh American Mink (Realistic Animals/AmericanMink/SK_AmericanMink.fbx). Checked 7 Nov 2026: the file has no looping walk or run, only start clips; starttrot_fwd_01 and startsprint_fwd_01 loop as walk and run. Alert stands up on its hind legs. clip_loop (8 Nov 2026, Dave: give it a walk): its walk loops starttrot_fwd_01 from 0.133 to 0.600 s (its run once looped startsprint_fwd_01 from 0.183 to 0.483 s: see gait_note), the windows tools/find_loop.gd found with the closest ends (7 and 12 degrees per bone), eased together over the last 0.12 and 0.1 s. gait_fallback: a hand-made walk (four-beat) from its own bones, kept ready; its hand-made run (bound) is now the gait run (the axes are a first guess until a creature check).",
 			"length_m": 0.6,
 			"materials": [
 				{
@@ -1194,11 +1232,6 @@
 					0.133,
 					0.6,
 					0.12
-				],
-				"run": [
-					0.183,
-					0.483,
-					0.1
 				]
 			},
 			"gait_fallback": {
@@ -1271,7 +1304,15 @@
 							"y"
 						]
 					}
-				},
+				}
+			},
+			"idle_variants": {
+				"0": [
+					"idle_shake_01"
+				]
+			},
+			"ground_m": -0.029,
+			"gait": {
 				"run": {
 					"period_s": 0.3,
 					"bones": {
@@ -1318,11 +1359,7 @@
 					}
 				}
 			},
-			"idle_variants": {
-				"0": [
-					"idle_shake_01"
-				]
-			}
+			"gait_note": "BugsList 179 (picture sweep, 26 Nov 2026): the run looped from startsprint_fwd_01 is a leap, the whole body a body's height off the ground, which loops as gliding hops at 5 m/s; the run is the hand-made bound (gait run) instead. The walk stays the clip_loop walk; gait_fallback keeps the hand-made walk."
 		},
 		"raccoon": {
 			"scene": "res://assets/animals/raccoon/SK_Racoon.fbx",
@@ -1361,7 +1398,8 @@
 					"idle eat 2",
 					"idle stretch"
 				]
-			}
+			},
+			"ground_m": -0.039
 		},
 		"rat": {
 			"scene": "res://assets/animals/rat/SK_Rat.fbx",
@@ -1388,7 +1426,8 @@
 					"match": "",
 					"albedo": "res://assets/animals/rat/Textures/T_Rat.png"
 				}
-			]
+			],
+			"ground_m": -0.025
 		},
 		"crow": {
 			"scene": "res://assets/animals/crow/SK_Crow.fbx",
@@ -1440,7 +1479,39 @@
 				"0": [
 					"Look2"
 				]
+			},
+			"ground_m": 0.005,
+			"ground_clips": {
+				"Look2": 0.127
 			}
+		},
+		"tawny_owl": {
+			"scene": "res://assets/animals/tawny_owl/tawny_owl.glb",
+			"pack": "Dave's own (Meshy), clips refined and slimmed 1 Dec 2026",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.4,
+			"run_mps": 2.0,
+			"stride_m": 0.08,
+			"clips": {
+				"0": "Idle_Alert",
+				"3": "Idle_Alert",
+				"12": "Idle_Breathing",
+				"walk": "Idle_Breathing",
+				"run": "Flying_Flapping",
+				"15": "Flying_Flapping",
+				"17": "Flying_Gliding"
+			},
+			"idle_variants": {
+				"0": [
+					"Idle_Breathing",
+					"Eating"
+				]
+			},
+			"size_clip": "Idle_Breathing",
+			"length_m": 0.38,
+			"note": "Dave's tawny owl (Meshy, 1 Dec 2026; his animations adapted by ChatGPT, then the perch upright and stocky with folded wings, the glide flat and the flap downstroke below level, 50 MB slimmed to 4.4 MB: thread 'Add night animals and night plants'). Faces +Z in the file (yaw 180). Perched and on the ground it watches (Idle_Alert: head turns), breathes and eats its catch (idle variants); in the air it flaps (15) and glides (17). Sized by its perched height: 0.38 m, wings about 1 m.",
+			"ground_m": 0.009
 		},
 		"pheasant": {
 			"scene": "res://assets/animals/pheasant/SK_Pheasant.fbx",
@@ -1470,7 +1541,8 @@
 					"StandGrazingB",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.042
 		},
 		"goose": {
 			"scene": "res://assets/animals/goose/SK_Goose.fbx",
@@ -1486,9 +1558,11 @@
 				"12": "Idle",
 				"walk": "WalkMedium",
 				"run": "RunFast",
-				"swim": "SwimMoveMedium"
+				"swim": "SwimMoveMedium",
+				"15": "FlyFlapping",
+				"17": "FlyGliding"
 			},
-			"note": "WildMesh Goose (Realistic Animals/Goose/SK_Goose.fbx). Swim clip (8 Nov 2026): SwimMoveMedium from its own swim clips.",
+			"note": "WildMesh Goose (Realistic Animals/Goose/SK_Goose.fbx). Swim clip (8 Nov 2026): SwimMoveMedium from its own swim clips. Flight clips (25 Nov 2026, geese fly when startled): its own FlyFlapping (15, flying) and FlyGliding (17, gliding).",
 			"length_m": 0.9,
 			"materials": [
 				{
@@ -1502,7 +1576,8 @@
 					"StandGrazingB",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.031
 		},
 		"cow": {
 			"scene": "res://assets/animals/cow/SK_Cow.fbx",
@@ -1540,6 +1615,7 @@
 					"0": "Idle",
 					"3": "Alert",
 					"12": "NeutralStand",
+					"19": "Lying",
 					"walk": "Walk_60",
 					"run": "Run_400"
 				},
@@ -1549,7 +1625,8 @@
 						"albedo": "res://assets/animals/calf/Textures/T_Calf.png"
 					}
 				],
-				"note": "WildMesh Calf (Realistic Animals/Calf/SK_Calf.fbx): the cow's young."
+				"note": "WildMesh Calf (Realistic Animals/Calf/SK_Calf.fbx): the cow's young.",
+				"ground_m": -0.064
 			},
 			"trot_mps": 3.0,
 			"idle_variants": {
@@ -1557,7 +1634,8 @@
 					"Idle_2",
 					"Idle_3"
 				]
-			}
+			},
+			"ground_m": -0.127
 		},
 		"goat": {
 			"scene": "res://assets/animals/goat/SK_Goat.fbx",
@@ -1592,7 +1670,8 @@
 				"0": [
 					"idle"
 				]
-			}
+			},
+			"ground_m": -0.068
 		},
 		"chicken": {
 			"scene": "res://assets/animals/chicken/SK_Chicken.fbx",
@@ -1621,7 +1700,8 @@
 			],
 			"variants": [
 				{
-					"scene": "res://assets/animals/chicken/SK_Chicken.fbx"
+					"scene": "res://assets/animals/chicken/SK_Chicken.fbx",
+					"ground_m": -0.021
 				},
 				{
 					"scene": "res://assets/animals/rooster/SK_Rooster.fbx",
@@ -1647,7 +1727,8 @@
 							"Idle_4",
 							"Oneleg01"
 						]
-					}
+					},
+					"ground_m": -0.023
 				}
 			]
 		},
@@ -1684,7 +1765,8 @@
 					"Idle02",
 					"Idle03"
 				]
-			}
+			},
+			"ground_m": -0.03
 		},
 		"dog": {
 			"scene": "res://assets/animals/dog/SK_Labrador.fbx",
@@ -1713,7 +1795,8 @@
 			],
 			"variants": [
 				{
-					"scene": "res://assets/animals/dog/SK_Labrador.fbx"
+					"scene": "res://assets/animals/dog/SK_Labrador.fbx",
+					"ground_m": -0.065
 				},
 				{
 					"scene": "res://assets/animals/bloodhound/SK_Bloodhund.fbx",
@@ -1737,7 +1820,8 @@
 						"0": [
 							"idle shake"
 						]
-					}
+					},
+					"ground_m": -0.053
 				}
 			],
 			"trot_mps": 2.5,
@@ -1766,7 +1850,8 @@
 				"walk": "WalkMedium_F",
 				"run": "RunFast_F",
 				"trot": "TrotFast_F",
-				"hit": "HitInRunHead_F"
+				"hit": "HitInRunHead_F",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Wild ox (Realistic Animals/Buffalo/SK_Buffalo.fbx).",
 			"length_m": 3.0,
@@ -1787,7 +1872,9 @@
 					"GrazingOnSpotB_1",
 					"Standstraight_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.137,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"duck": {
 			"scene": "res://assets/animals/duck/SK_Duck.fbx",
@@ -1856,7 +1943,8 @@
 				}
 			],
 			"size_clip": "idle pose",
-			"trot_mps": 3.0
+			"trot_mps": 3.0,
+			"ground_m": -0.089
 		},
 		"pronghorn": {
 			"scene": "res://assets/animals/pronghorn/SK_Pronghorn.fbx",
@@ -1893,7 +1981,8 @@
 					"albedo": "res://assets/animals/pronghorn/Textures/T_Pronghorn_Body.png"
 				}
 			],
-			"trot_mps": 3.5
+			"trot_mps": 3.5,
+			"ground_m": 0.007
 		},
 		"warthog": {
 			"scene": "res://assets/animals/warthog/SK_Warthog.fbx",
@@ -1915,7 +2004,8 @@
 				],
 				"run": "RunFast_F",
 				"trot": "TrotFast_F",
-				"hit": "HitLegFL2RunFast_F"
+				"hit": "HitLegFL2RunFast_F",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Warthog (Realistic Animals/Warthog/SK_Warthog.fbx). Imported mid-run: sized by its Idle (size_clip). GrazingOnSpotA2IdleThreat drops onto its haunches, so warn stands in Idle_Breathing. Checked 7 Nov 2026.",
 			"length_m": 1.4,
@@ -1937,7 +2027,9 @@
 					"GrazingOnSpotB_1",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.07,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"hyena": {
 			"scene": "res://assets/animals/hyena/SK_Hyena.fbx",
@@ -1959,7 +2051,8 @@
 				],
 				"run": "RunFast_F",
 				"trot": "TrotFast_F",
-				"hit": "HitInRunHead_F"
+				"hit": "HitInRunHead_F",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Hyena (Realistic Animals/Hyena/SK_Hyena.fbx). Laughs when it warns. Checked 7 Nov 2026.",
 			"length_m": 1.5,
@@ -1976,7 +2069,9 @@
 					"GrazingOnSpotB_1",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.068,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"wildebeest": {
 			"scene": "res://assets/animals/wildebeest/SK_Wildebeest.fbx",
@@ -1998,7 +2093,8 @@
 				],
 				"run": "RunFast_F",
 				"trot": "TrotFast_F",
-				"hit": "HitInRunHead_F"
+				"hit": "HitInRunHead_F",
+				"19": "Sitting_Breathing"
 			},
 			"note": "WildMesh Wildebeest (Realistic Animals/Wildebeest/SK_Wildebeest.fbx). Checked 7 Nov 2026.",
 			"length_m": 2.3,
@@ -2019,7 +2115,9 @@
 					"GrazingOnSpotB_1",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.111,
+			"lie_note": "Lie (role 19, BugsList 178): this pack's LyingBreathing/Lying_Breathing/Lying is where WalkSlowWounded2Lying ends, the wounded lie (flat on its side, head down or legs up, like a dead animal; the warthog's stands walking); a healthy animal beds down in Sitting_Breathing (the bedded breathing loop every look of this pack has; Sitting_1 to _3 are its idles) (picture sweep, 26 Nov 2026)."
 		},
 		"lion": {
 			"scene": "res://assets/animals/lion/SK_Lion.fbx",
@@ -2082,7 +2180,8 @@
 							"idle_stretching_01",
 							"idle_smell_01"
 						]
-					}
+					},
+					"ground_m": -0.136
 				},
 				{
 					"scene": "res://assets/animals/lioness_1/SK_Lioness 1.fbx",
@@ -2123,7 +2222,8 @@
 							"idle_stretching_01",
 							"idle_smell_01"
 						]
-					}
+					},
+					"ground_m": -0.125
 				}
 			],
 			"size_clip": "Idle",
@@ -2159,7 +2259,11 @@
 					"albedo": "res://assets/animals/leopard/Textures/T_Leopard_Body.png"
 				}
 			],
-			"trot_mps": 3.0
+			"trot_mps": 3.0,
+			"ground_m": -0.069,
+			"ground_clips": {
+				"Idle_2": 0.023
+			}
 		},
 		"rhino": {
 			"scene": "res://assets/animals/rhino/SK_Rhinoceros.fbx",
@@ -2178,7 +2282,11 @@
 				"walk": "Walk-IP",
 				"run": "Run-IP",
 				"trot": "Trot-IP",
-				"hit": ["Hit_HeadR_Heavy-IP", "Hit_ChestR_Heavy-IP", "Hit_ChestL_Heavy-IP"],
+				"hit": [
+					"Hit_HeadR_Heavy-IP",
+					"Hit_ChestR_Heavy-IP",
+					"Hit_ChestL_Heavy-IP"
+				],
 				"die": "Death_01-IP",
 				"bite": "Attack_HornR-IP",
 				"strike": "Attack_HornL-IP",
@@ -2198,7 +2306,8 @@
 					"Idle_2",
 					"Idle_3"
 				]
-			}
+			},
+			"ground_m": -0.186
 		},
 		"elephant": {
 			"scene": "res://assets/animals/elephant/SK_AfricanElephant.fbx",
@@ -2216,7 +2325,11 @@
 				"12": "Stand_00-IP",
 				"walk": "Walk-IP",
 				"run": "Run-IP",
-				"hit": ["Hit_Head_Right-IP", "Hit_Chest_Right-IP", "Hit_Chest_Left-IP"],
+				"hit": [
+					"Hit_Head_Right-IP",
+					"Hit_Chest_Right-IP",
+					"Hit_Chest_Left-IP"
+				],
 				"die": "Death_01-IP",
 				"bite": "Attack_Head_01-IP",
 				"strike": "Attack_Head_01-IP",
@@ -2243,7 +2356,8 @@
 					"Idle_2",
 					"Idle_3"
 				]
-			}
+			},
+			"ground_m": -0.293
 		},
 		"camel": {
 			"scene": "res://assets/animals/camel/SK_Camel.fbx",
@@ -2275,7 +2389,8 @@
 					"albedo": "res://assets/animals/camel/Textures/T_Camel_Body.png"
 				}
 			],
-			"size_clip": "Idle"
+			"size_clip": "Idle",
+			"ground_m": -0.138
 		},
 		"guineafowl": {
 			"scene": "res://assets/animals/guineafowl/SK_Guineafowl.fbx",
@@ -2307,7 +2422,8 @@
 					"StandGrazingB_1",
 					"Idle_Breathing"
 				]
-			}
+			},
+			"ground_m": -0.095
 		},
 		"honey_badger": {
 			"scene": "res://assets/animals/honey_badger/SK_HoneyBadger.fbx",
@@ -2345,7 +2461,8 @@
 					"GrazingOnSpotA_2",
 					"GrazingOnSpotB_1"
 				]
-			}
+			},
+			"ground_m": -0.013
 		},
 		"kangaroo": {
 			"scene": "res://assets/animals/kangaroo/SK_Kangaroo.fbx",
@@ -2392,7 +2509,8 @@
 					"idle_eat_search_01",
 					"idle_eat_look_around_01"
 				]
-			}
+			},
+			"ground_m": -0.069
 		},
 		"mammoth": {
 			"scene": "res://assets/animals/mammoth/SK_Mammoth.fbx",
@@ -2431,7 +2549,8 @@
 					"match": "",
 					"albedo": "res://assets/animals/mammoth/Textures/Mammoth_Body.png"
 				}
-			]
+			],
+			"ground_m": -0.326
 		},
 		"tiger": {
 			"scene": "res://assets/animals/tiger/SK_Tiger.fbx",
@@ -2467,40 +2586,140 @@
 					"albedo": "res://assets/animals/tiger/Textures/T_Tiger_Body.png"
 				}
 			],
-			"trot_mps": 3.0
+			"trot_mps": 3.0,
+			"ground_m": -0.135,
+			"ground_clips": {
+				"Idle_2": 0.04,
+				"Eating_01-IP": 0.085
+			}
 		},
 		"alligator": {
-			"scene": "res://assets/animals/alligator/SK_AmericanAligator.fbx",
-			"pack": "WildMesh3D/Realistic Animals/AmericanAligator",
+			"scene": "res://assets/animals/alligator/Alligator_Al.glb",
+			"pack": "Dave's own model (Alligator_Al.glb, 27 Nov 2026)",
 			"scale": 1.0,
 			"yaw_deg": 180,
 			"walk_mps": 0.8,
+			"trot_mps": 3.0,
 			"run_mps": 6.0,
 			"swim_mps": 2.0,
 			"stride_m": 0.8,
 			"clips": {
-				"0": "Idle",
-				"3": "Low pose",
-				"10": "Idle call shared",
-				"11": "Sprint fwd",
-				"12": "Idle",
-				"walk": "Walk fwd",
-				"run": "Sprint fwd",
-				"swim": "Swim fwd surface"
+				"0": "fox_mon_xiaohuli_01_idle1",
+				"3": "fox_mon_xiaohuli_01_idle1",
+				"10": "fox_mon_xiaohuli_01_idle1",
+				"11": "Running",
+				"12": "fox_mon_xiaohuli_01_idle1",
+				"walk": "cat_walk",
+				"run": "Running",
+				"bite": "leopard_skill_feipu",
+				"strike": "leopard_skill_shuaiwei",
+				"die": "leopard_dead"
 			},
-			"note": "WildMesh American Alligator (Realistic Animals/AmericanAligator/SK_AmericanAligator.fbx). In the water it plays its swim clip (role swim, client water level). Clips checked 8 Nov 2026; it lies low, so its walk and call clips read under half its imported height: flat_share 0.3.",
-			"length_m": 3.8,
-			"materials": [
-				{
-					"match": "Eye",
-					"albedo": "res://assets/animals/alligator/Textures/T_American_Alligator_Eye.png"
-				},
-				{
-					"match": "",
-					"albedo": "res://assets/animals/alligator/Textures/T_American_Alligator.png"
-				}
+			"idle_variants": {
+				"0": [
+					"cat_idle2"
+				]
+			},
+			"tail_drag": [
+				"tail_01",
+				"tail1",
+				"tail2",
+				"tail3",
+				"tail_05",
+				"tail4",
+				"tail_07",
+				"tail_08"
 			],
-			"flat_share": 0.3
+			"note": "Dave's Alligator_Al.glb (27 Nov 2026): its clips are borrowed from cats, a dog, a fox and a leopard. Dave: \"ignore the dog walk its terrible\", so Walking is never used: walk is cat_walk, the run and charge the dog's Running, the bite the leopard's pounce (feipu), the strike its tail swipe (shuaiwei), the death leopard_dead; stand, alert and warn the fox idle (cat_idle2 is 3.04 times its flat rest height, over TALL_SHARE, so only an idle variant if ever). The lie is its own rest pose, belly and tail flat (gait 19 rest_all; the cat sleep curled it into a ball, Lane A 27 Nov). No hit clip. tail_drag (src/client/tail_drag.gd) lays the tail on the ground over every clip (Dave: \"all the actions need to let the tail drag on the ground\"). crawl (src/client/crawl.gd) lets the body down level to its rest height and bends the legs out to the sides with the feet where the clip put them, in the idle, walk, bite and strike (Dave 27 Nov: \"bend his legs more like a real alligator and slow down his walk so he crawls\"; the run stays a high walk); the bite and strike (flat) also lay the spine from the hips to the head at its rest slope and keep the feet on the ground (28 Nov: the leopard's pounce and tail swipe hunched it like a cat); the server walks it at 0.4 m/s (animals.json), cat_walk's feet move 0.47 m/s. ground_m and ground_clips come from skinning the file off line with the tail laid down and the body let down (thread, 27 Nov): tools/ground_check.gd poses the raw clips, whose cat and fox tails dip through the ground, so its lowest points for this model are the tail's, not the feet's. Swim (29 Nov 2026, coordinator for Dave's \"behave like the real animal\"): the file has no swim clip, so gait \"swim\" holds the rest pose (legs back flat along the body, belly level) and sweeps the tail side to side as a wave growing to the tip, the trunk and neck a little against it; the client plays it whenever the body is below the water (animal_view.gd), the crawl is off in it.",
+			"length_m": 3.8,
+			"flat_share": 0.3,
+			"ground_m": -0.07,
+			"ground_clips": {
+				"gait_19": -0.12,
+				"cat_walk": -0.06,
+				"Running": -0.06
+			},
+			"gait": {
+				"swim": {
+					"period_s": 1.6,
+					"rest_all": true,
+					"bones": {
+						"tail_01": [-0.00, 4.0, "y"],
+						"tail1": [-0.07, 5.0, "y"],
+						"tail2": [-0.14, 6.0, "y"],
+						"tail3": [-0.21, 7.0, "y"],
+						"tail_05": [-0.28, 8.0, "y"],
+						"tail4": [-0.35, 9.0, "y"],
+						"tail_07": [-0.42, 10.0, "y"],
+						"tail_08": [-0.49, 11.0, "y"],
+						"spine2": [0.50, 2.0, "y"],
+						"neck_01": [0.00, 1.5, "y"]
+					}
+				},
+				"19": {
+					"period_s": 4.0,
+					"rest_all": true,
+					"bones": {
+						"neck_01": [
+							0.0,
+							1.5,
+							"x"
+						],
+						"chest": [
+							0.25,
+							0.8,
+							"x"
+						]
+					}
+				}
+			},
+			"crawl": {
+				"hips": "hips",
+				"chest": "chest",
+				"legs": [
+					[
+						"frontUpr.L",
+						"frontLwr.L",
+						"frontFoot.L"
+					],
+					[
+						"frontUpr.R",
+						"frontLwr.R",
+						"frontFoot.R"
+					],
+					[
+						"rearLeg.L_01",
+						"rearLwr.L",
+						"rearLeg.L_04"
+					],
+					[
+						"rearLeg.R_01",
+						"rearLwr.R",
+						"rearLeg.R_04"
+					]
+				],
+				"clips": [
+					"fox_mon_xiaohuli_01_idle1",
+					"cat_idle2",
+					"cat_walk",
+					"leopard_skill_feipu_once",
+					"leopard_skill_shuaiwei_once"
+				],
+				"flat": [
+					"leopard_skill_feipu_once",
+					"leopard_skill_shuaiwei_once"
+				],
+				"spine": [
+					"hips",
+					"spine2",
+					"spine_03",
+					"chest",
+					"neck_01",
+					"neck1",
+					"neck2",
+					"head"
+				]
+			}
 		}
 	}
 }

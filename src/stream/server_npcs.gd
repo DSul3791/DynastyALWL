@@ -207,6 +207,9 @@ func package_of(npc: Dictionary, hour: float) -> String:
 	if str(npc.get("tribe", "")) != "":
 		return OWN   # a tribe member keeps its camp spot, AI or not
 
+	if npc.has("ghost"):
+		return ""   # a ruin's ghost stands in its ruin (server_ruins.gd moves it while it leads), AI or not
+
 	if unwell:
 		return "sit" if hour >= 6.0 and hour < 21.0 else "sleep"
 
@@ -502,21 +505,29 @@ func roster() -> Array:
 	return rows
 
 
-# Rows [id, position, heading radians, state] for the placed, active NPCs within send_radius_m of a point.
-func rows_near(point: Vector3) -> Array:
+# Rows [id, position, heading radians, state] for the placed, active NPCs within send_radius_m of a point, but those in `leave_out` (ids: the
+# ghosts at rest for that player, server_ruins.gd rested).
+func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 	var rows: Array = []
 	var radius: float = float(cfg.get("send_radius_m", 120.0))
 
 	for id in npcs:
 		var npc: Dictionary = npcs[id]
 
-		if npc["dormant"] or not npc["placed"] or bool(npc.get("hidden", false)) or bool(npc.get("away", false)):
+		if npc["dormant"] or not npc["placed"] or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or leave_out.has(id):
 			continue
 
 		if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
 			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"])])
 
 	return rows
+
+
+# A ruin's ghost (server_ruins.gd, docs/design/RUIN_GHOSTS.md): an NPC with no schedule standing at `home`, drawn pale and see-through
+# (outfit "ghost", npc_view.gd), hidden by day. Never saved here: the ruin adds it again each run when a player comes near.
+func add_ghost(id: String, name: String, home: Vector3) -> void:
+	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost"}, home)
+	npcs[id]["ghost"] = true
 
 
 # --- Admin additions (the server checks the admin key before calling these) ---
@@ -558,7 +569,7 @@ func _save_admin() -> void:
 	var homes: Array = []
 
 	for id in npcs:
-		if npcs[id]["home"] != Vector3.INF:
+		if npcs[id]["home"] != Vector3.INF and not npcs[id].has("ghost"):   # a ghost is laid again with its ruin
 			homes.append({"id": id, "x": npcs[id]["home"].x, "z": npcs[id]["home"].z})
 
 	ItemsScript._write_file(_dir + "/npc_admin.json", JSON.stringify({"version": 1, "markers": rows, "npc_homes": homes}), false)   # whole to a .tmp, then moved over

@@ -100,7 +100,7 @@ def unknown_ids(r):
             for k in ["made_item", "got_item", "have_item"]:
                 if ch.get(k) and ch[k] not in ids:
                     out.append("goal %s %s names %s" % (g.get("id"), k, ch[k]))
-            for k in ["made_item_any", "have_item_any", "stored_item_any"]:
+            for k in ["made_item_any", "made_item_all", "have_item_any", "stored_item_any"]:
                 for iid in ch.get(k, []):
                     if iid not in ids:
                         out.append("goal %s %s names %s" % (g.get("id"), k, iid))
@@ -350,6 +350,9 @@ def yields(r):
         for k, row in d.get(key, {}).items():
             for rr in row.get("by_season", {}).values() or [row]:
                 add(rr.get("item"), float(rr.get("count", 0)) * scale, "%s %s" % (key.split("_")[0], k))
+    for k, row in d.get("fruit_tree", {}).items():
+        if row.get("day_item"):   # the Night plum: picked by day its fruit is this item (server_items._gather_fruit_tree)
+            add(row["day_item"], float(d.get("harvest_yield", {}).get(k, {}).get("count", 0)) * scale, "fruit %s by day" % k)
     for k, row in d.get("seed_drops", {}).items():
         if isinstance(row, dict):
             for rr in row.get("rows", []):

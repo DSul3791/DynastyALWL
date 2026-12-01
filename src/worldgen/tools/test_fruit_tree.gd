@@ -2,7 +2,7 @@ extends SceneTree
 
 # Fruit trees with a real fruit store (Dave 2026-10-31; drops.json "fruit_tree", server_items.gd _gather_fruit_tree): a tree holds a stable amount by its id and size; a press takes
 # up to per_pick pieces, as many as the weight limit allows; partial picks leave the rest on the tree; the player can come back until the tree is empty; an empty tree is bare and
-# gives nothing; out of season nothing can be picked; the store is saved and refills the next season.
+# gives nothing; out of season nothing can be picked; the store is saved and refills the next season; night plums are sweet only after sunset, night flowers open only after dark.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fruit_tree.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -182,6 +182,38 @@ func _init() -> void:
 			bad.append("%s season %d of 4" % [species_name, in_count])
 
 	check(bad.is_empty() and drops["fruit_tree"].size() >= 19, "every fruit tree variety (%d) has a flora row, its item, a store and a limited season %s" % [drops["fruit_tree"].size(), str(bad)])
+	# The Night plum (Dave 30 Nov 2026, the night worth staying up for): picked by day its plums are sour, after sunset sweet; a night flower (Owlpetal) is shut by
+	# day and can be picked only after dark. The sun here rises at 06:30 and sets at 17:30.
+	var night = make(dir + "_b")
+	night.peer_connected_hello(3, "abcdef123458")
+	night.report_position(3, Vector3(500.0, 70.0, 500.0))
+	night.season_now = func(): return "summer"
+	night.season_stamp = func(): return stamp[0]
+	night.send_notice = func(_p, text): notices.append(text)
+	night._carry_cfg = {}
+	var clock: Array = [12.0 * 3600.0]
+	night.game_seconds = func(): return clock[0]
+	night.sunrise_at = func(_z): return 6.5
+	var sweet: int = night.table.number_of("night_plums")
+	var sour: int = night.table.number_of("sour_night_plums")
+	notices.clear()
+	night._last_gather.clear()
+	night.gather(3, "night_plum", "tree", "0,0,808", 808, tree_at, 7.0)
+	check(sweet > 0 and sour > 0 and night.inventory_of(3).count_of(sour) > 0 and night.inventory_of(3).count_of(sweet) == 0, "night plums picked at noon are sour (%d sour)" % night.inventory_of(3).count_of(sour))
+	check(notices.any(func(t): return str(t).contains("sweet only when picked after sunset")), "the player is told why they are sour")
+	clock[0] = 22.0 * 3600.0
+	night._last_gather.clear()
+	night.gather(3, "night_plum", "tree", "0,0,808", 808, tree_at, 7.0)
+	check(night.inventory_of(3).count_of(sweet) > 0, "night plums picked at 22:00 are sweet (%d)" % night.inventory_of(3).count_of(sweet))
+	check(ItemsScript.is_sun_down(5.0, 6.5) and not ItemsScript.is_sun_down(12.0, 6.5) and ItemsScript.is_sun_down(18.0, 6.5) and not ItemsScript.is_sun_down(12.0, 0.0) and ItemsScript.is_sun_down(12.0, 12.0), "the sun is down before sunrise and after sunset, never in a polar day, always in a polar night")
+	var petals: int = night.table.number_of("owlpetals")
+	clock[0] = 12.0 * 3600.0
+	notices.clear()
+	night._last_gather.clear()
+	check(not night.gather(3, "owlpetal", "plant", "0,0,909", 909, tree_at, 0.3) and night.inventory_of(3).count_of(petals) == 0 and notices.any(func(t): return str(t).contains("shut by day")), "an Owlpetal is shut at noon: nothing picked, and the player is told")
+	clock[0] = 23.0 * 3600.0
+	night._last_gather.clear()
+	check(night.gather(3, "owlpetal", "plant", "0,0,909", 909, tree_at, 0.3) and night.inventory_of(3).count_of(petals) > 0, "an Owlpetal picked at 23:00 gives its petals (%d)" % night.inventory_of(3).count_of(petals))
 	# Drawn fruit follows the store in five levels (Kathleen's fruit shader: INSTANCE_CUSTOM.a = share picked): 100, 66, 33, 10 and 0 percent left.
 	var view_script = load("res://src/flora/flora_view.gd")
 	check(view_script.fruit_level(0.0) == 0.0 and view_script.fruit_level(0.2) == 0.34 and view_script.fruit_level(0.6) == 0.67 and view_script.fruit_level(0.85) == 0.9 and view_script.fruit_level(1.0) == 1.0, "picked share maps to the five fruit levels (0, 0.34, 0.67, 0.9, 1.0)")

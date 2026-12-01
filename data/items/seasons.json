@@ -2425,6 +2425,13 @@
 			"months": "all year",
 			"note": "year round"
 		},
+		"tawny_owl": {
+			"seasons": [
+				"all"
+			],
+			"months": "all year",
+			"note": "year round; hoots most in autumn"
+		},
 		"goose": {
 			"seasons": [
 				"all"
@@ -2917,6 +2924,17 @@
 			"keeps": "days",
 			"source": "exists: fruit tree in flora.json (flora session, 31 Oct)",
 			"biomes": "temperate_forest, temperate_grassland"
+		},
+		"night_plums": {
+			"name": "Night plums",
+			"months": [
+				"August",
+				"September"
+			],
+			"season": "summer/autumn",
+			"keeps": "days",
+			"source": "Night plum tree in flora.json (Dave 30 Nov 2026); sweet only when picked after sunset",
+			"biomes": "temperate_forest, mixed_forest, temperate_grassland"
 		},
 		"damsons": {
 			"name": "Damsons",

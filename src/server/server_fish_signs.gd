@@ -31,6 +31,7 @@ var cfg: Dictionary = {}
 var jumps_sent: int = 0            # fish_jump messages sent (one per receiver), for checks
 var shadows_sent: int = 0          # fish_shadows messages sent, for checks
 var last_tick_usec: int = 0        # how long the last pass took, for the cost check
+var cells_deferred: int = 0        # cells left to a later pass because new_cells_usec was spent (a new game day, a player in new water)
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _next_ms: int = 0
@@ -168,14 +169,22 @@ func tick() -> void:
 	last_tick_usec = Time.get_ticks_usec() - started
 
 
-# The schools of the 128 m cells round every player (3 x 3 cells each, each cell once).
+# The schools of the 128 m cells round every player (3 x 3 cells each, each cell once), the players' own cells first.
+# A cell whose schools are not worked out for the day costs up to 36 water reads (place_tries per slot); once new_cells_usec of a pass is
+# spent on them, the rest wait for the next passes (at least one a pass), so a new game day (every real hour) or a crowd walking into new
+# water never stops the server for one long pass (Lane A 26 Nov 2026: 22 ms for 4 players' first pass; hundreds of players would be 100 times that).
 func _schools_near(peers: Dictionary) -> Array:
+	var budget: int = int(cfg.get("new_cells_usec", 4000))
 	var fish = items._fish_schools()
 	var cell_m: float = float(fish.cell_m)
 	var day: int = int(floor(items._now_game_s() / 86400.0))
 	var cells: Dictionary = {}
 	var reach: float = float(cfg.get("reach_m", 100.0))
 	var span: int = int(ceil(reach / cell_m))
+
+	for peer in peers:
+		var p: Vector2 = peers[peer]
+		cells[Vector2i(int(floor(p.x / cell_m)), int(floor(p.y / cell_m)))] = true
 
 	for peer in peers:
 		var p: Vector2 = peers[peer]
@@ -186,13 +195,30 @@ func _schools_near(peers: Dictionary) -> Array:
 				cells[home + Vector2i(dx, dz)] = true
 
 	var out: Array = []
+	var fresh: int = 0
+	var fresh_usec: int = 0
 
 	for cell in cells:
 		if not _cell_ready(cell, cell_m):
 			continue   # its tile is being read: no schools there this pass (never an empty placement cached for the day)
 
 		var middle: Vector3 = Vector3((float(cell.x) + 0.5) * cell_m, 0.0, (float(cell.y) + 0.5) * cell_m)
-		out.append_array(fish.schools(cell, day, items._season_of(middle), int(items.fish_stock(cell)), items._now_game_s()))
+		var season: String = items._season_of(middle)
+
+		var is_fresh: bool = not fish.has_placements(cell, day, season)
+
+		if is_fresh:
+			if fresh > 0 and fresh_usec > budget:
+				cells_deferred += 1
+				continue   # worked out in a later pass: its schools are missing for a second or two
+
+			fresh += 1
+
+		var cell_started: int = Time.get_ticks_usec()
+		out.append_array(fish.schools(cell, day, season, int(items.fish_stock(cell)), items._now_game_s()))
+
+		if is_fresh:
+			fresh_usec += Time.get_ticks_usec() - cell_started   # only new cells' work counts: a busy steady pass never starves them (gate review)
 
 	return out
 
@@ -211,10 +237,9 @@ func _cell_ready(cell: Vector2i, cell_m: float) -> bool:
 	return ok
 
 
-# Each player's schools within shadow_m in water no deeper than shadow_depth_max_m, nearest first, at most shadow_max; sent when they changed.
+# Each player's schools within shadow_m at any depth (Dave 1 Dec 2026, R-FISH-SHALLOWS), nearest first, at most shadow_max; sent when they changed.
 func _send_shadows(peers: Dictionary, all: Array) -> void:
 	var near_m: float = float(cfg.get("shadow_m", 40.0))
-	var deep: float = float(cfg.get("shadow_depth_max_m", 2.0))
 	var most: int = int(cfg.get("shadow_max", 6))
 
 	for peer in peers:
@@ -236,11 +261,10 @@ func _send_shadows(peers: Dictionary, all: Array) -> void:
 
 			var s: Dictionary = row[1]
 			var centre: Vector2 = s["centre"]
-			var water: Dictionary = items.water_kind_at.call(centre.x, centre.y)
 			var y: float = float(surface_at.call(centre.x, centre.y)) if surface_at.is_valid() else NAN
 
-			if is_nan(y) or float(water.get("depth", 0.0)) > deep:
-				continue   # deep water hides its fish (plan 6.4)
+			if is_nan(y):
+				continue   # no water surface known there
 
 			rows.append_array(PackedFloat32Array([snappedf(centre.x, 2.0), snappedf(y, 0.1), snappedf(centre.y, 2.0), snappedf(float(s["radius"]), 0.1), float(size_class(int(s["size"])))]))
 

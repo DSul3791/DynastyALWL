@@ -13,6 +13,7 @@ tools/robots.sh 2 watch --delay-ms 120 --jitter-ms 30 --loss 0.03   # one robot 
 tools/robots.sh 2 wolves_alone     # the wolf battle ring: one robot with raw meat far from town, an admin pack; about 3 min
 tools/robots.sh 2 wolves           # the same, and the second robot comes in 3 s into the rush
 ROBOT_S=540 tools/robots.sh 1 snares   # snares on a game trail, beside it, along it and off it; the server prints each one's trail share
+ROBOT_BODIES=deer,goose ROBOT_S=120 tools/robots.sh 1 bodies   # a dead body of each kind placed ahead and looked at with inspection on: each must be named "Dead <animal>" (pictures: the client on a real renderer with --robot-admin --robot-plan=bodies)
 ROBOT_S=300 tools/robots.sh 3 bear # an admin bear 20 m from the spawn, every robot hunts it with a spear (inside and jump checks); about 4 min
 ROBOT_S=200 tools/robots.sh 3 bear_group   # the hunters stand in a tight group (pairs about 1 m apart) and jab a bear set 2 m off
 ROBOT_S=200 tools/robots.sh 1 fight_goblin   # (or fight_bandit) every warning, charge and landed blow as the robot drew it; AUDIT enemy_hit on the server
@@ -71,13 +72,31 @@ ROBOT_SHARE: `cold <peer>` turns the weather (weather_now and weather_at, which 
 wind and starts that peer at health 6, warmth 15; `warm <peer>` gives the world's own weather back; `health <peer> <value>` sets health
 (at least 1). Each is printed as `AUDIT control`. The robot stands in the frost and must never read health 0 or die, pass out with words,
 be moved to a rescue spot (the client gets died "passed out", no death), wake with the traveler's words and health 10 or more, keep every
-item and walk after. Then, warm again and 60 m out of town at health 1, it fights a goblin for 40 s: at least one blow must land (the
+item, lie with no control until the waking stage is over (R-CORE-PASS-OUT: up only once the sight is back), then stand and walk. Then, warm again and 60 m out of town at health 1, it fights a goblin for 40 s: at least one blow must land (the
 server's `AUDIT enemy_hit`, result "maimed" at low health), health must read 1 and stay there, no death. No goblin, no blow or no server
 log is a FAIL: the floor was not tested.
 
 Plans `fight_goblin` / `fight_bandit`: the shield goes up at the drawn warning on odd charges (sent as the held_item RPC: headless cannot
 capture the mouse) and is lowered if the warning never becomes a charge; even charges are a side-step (every other one at run speed). Each
 blow prints `ENEMY hit|miss` (warning lead, gap, dodge, shield, facing); the server prints `AUDIT enemy_hit` with its own gap and shield.
+
+Plan `goals` (one robot, Dave 25 Nov 2026 "try to improve the goals playthrough"; `ROBOT_S=2700 ROBOT_GOALS_S=2450 tools/robots.sh 1 goals`,
+about 45 minutes; `src/client/robot_goals.gd`): a fresh character with no gifts plays the starter goal book in order, as a player would: it aims
+(body yaw and camera pitch) and presses E to gather and drink, left-clicks the axe at trees, bushes and rocks, crafts through the craft queue, places
+blueprints and hammers them, lights a campfire, treads a path with the hoe and sells to Hob (closing his shop window after). Each goal prints
+`GOAL <id> try|done|stuck`, with GATHER, MADE, FELL, ROCK, BUSHES, BUILT, PATH, SOLD and DROPPED lines on the way, and a WEIGHT line (each item's
+real kg, heaviest first) after a goal where the game said "Too heavy" or "You carry more than you can". Full while gathering, or after breaking an ore rock, it drops everything but the item it gathers, its tools and ingots until the pack is at 75% of the limit (Dave 1 Dec). It hunts with a spear (a rabbit, then a deer; before each chase it stands and looks for up to 45 s and walks, not runs, to within
+40 m, a deer seen to 200 m: STALK lines; with none by the camp it walks
+out up to four 300 m legs and chases again) and works the carcass with the knife (HUNT, HUNTWALK, CARCASS lines). When gathering or sweeping up it never presses E on a "talk" prompt, and shuts a talk that opens anyway. For copper and tin it does what the copper hint says: it walks up a river its own map shows in short legs, always on from where it is, in the river itself with its head kept up when it swims,
+keeps to the river's line where a narrow stream drops off the map, and where the river gives out loops round that spot (round camp before any river is seen), for up to 40 minutes,
+then walks home however far that is and leaves the copper ore at camp as a pile (6 or more) before setting out for tin (Dave 28 Nov). It smelts as the hints say: ore and charcoal into the Primitive smelter, E to light it, the ingots picked up from the ground in front (EXPLORE, LEFT AT CAMP and SMELT lines; it reads only its own map and the rocks drawn round it, never the server's ore list). It digs clay with the Wooden - Shovel: one dig 1.8 m ahead, a step 1.8 m sideways, so the holes lie side by side;
+a row starts 12 m out from the camp and the next one another way and 25 m further after 8 digs with no clay; a click that brings
+nothing in is aimed again closer and steeper (CLAY lines). For charcoal it keeps firewood or a log burning in its camp fire, takes the charcoal out of the fire's store and
+comes back when the rest should be there (R-CRAFT-CAMPFIRE-CHARCOAL: each piece leaves its charcoal as it catches, one every 1.5 s; a log 50, a
+firewood 5, and the next firewood's 5 only once it catches, 20 minutes on; CHARCOAL lines). A visit that ends waiting is not one of the goal's two
+tries (at most 5 visits). With a log the charcoal is there in about a minute and a half. It fishes with the Fishing spear: still at the water's edge, a jab every 2 s, 15 jabs a spot, then 12 m along the shore
+(FISH lines). For the story it heads back to camp from game hour 17.5, waits for 7 o'clock, walks up to Edda and presses E on her talk prompt, then shuts the talk (STORY lines); before that hour the goal waits, and a wait is not a try. It hunts as a player can with the first spear: it walks up to 45 m and creeps on crouched to throwing range, throws, waits up to 3 s to hear whether the spear struck, picks the spear up again once it has landed and follows a hurt animal at a walk until it bleeds out (HUNTTHROW lines). A hunt that finds nothing by day goes out once more at dusk, when rabbits feed. The story comes first whenever the clock is in its evening, and a goal whose wait is over comes before the rest. It lights its fire 14 m out from the camp fire, makes what a campfire makes there (the clay pot, cooking), waiting for wood on the coals to catch, hangs the campfire pot over it (lit again if it has burned down) and takes charcoal from it. A deer is thrown at from 30 m, a rabbit from 14 m, aimed ahead of a walking animal. Finding copper comes as soon as it opens (20 goals wait on it). Clay digs never stand twice on one spot or dig from inside a hollow, and the robot jumps out of a hollow it is in (the 26 Nov run slid 5 m down its own hole). A goal still waiting on the clock when the run ends is not a FAIL. When ten or more stones are wanted it strikes boulders first. A goal it cannot play yet says "robot cannot" (snare, order, night walk and fur for winter); any other stuck goal is a FAIL line to read: game fault or robot gap, checked against the real numbers before it goes on the bug list.
+Between goals it drops what a player would leave behind (logs, seed stacks, spare food over 10, straw and reeds over 20, sticks over 40).
 
 Plan `kind_<species>` (two robots, animal thread 23 Nov 2026; `ROBOT_S=260 tools/robots.sh 2 kind_moose --delay-ms 120 --jitter-ms 30
 --loss 0.03`, any species name in data/animals/animals.json; a wolf is a pack: `kind_wolf` is one robot with `ROBOT_S=360`, run 380 m out of town and
@@ -105,7 +124,7 @@ and the total must be the old one plus what went in. After each step each robot'
 each with part of its cost (exactly 5 lumber and 8 nails must go in), and both use one rustic door at once (it toggles twice and ends as
 it began), then each in turn: both must draw the site and the door the same. Last, Robot 1 watches Robot 2: Robot 2 swings 4 times and
 Robot 1's rows must show its swing count change; then Robot 2 is passed out by the cold (`cold <peer>` to the server control file) and
-Robot 1 must draw it lying (stance 3) and standing again after it wakes. While a robot is passed out its own stance stays standing, so
+Robot 1 must draw it lying (stance 3) and, once its waking stage is over and it stands up, standing again. While a robot is passed out, before the rescue, its own stance stays standing, so
 robot_check does not count it drawn lying in the 20 s before the rescue as a wrong stance; the rescued robot writes `rescued.txt` in
 ROBOT_SHARE so the watcher's jump check takes the rescue's move as deliberate. robot_check also fails a held step when link.log has no
 `LINK hold` line with a client held. robots.sh runs this plan with exactly 2 robots.

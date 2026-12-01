@@ -7,6 +7,7 @@ extends Node
 # Hold right click to aim a throw; then left click throws. Letting go of right click returns to
 # the normal stance. The weapon is drawn as a simple first-person model until real art exists.
 
+const GripScript := preload("res://src/client/character/dynasty_grip.gd")
 const FeelKicks := preload("res://src/client/feel_kicks.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
@@ -32,6 +33,7 @@ const BOW_IDLE_LEAN_DEG := 30.0     # lowered at the side: the upper limb leans 
 const BOW_DRAW_MAX_M := 0.7         # the nock point comes back at most this far from the braced string (a 28 inch draw)
 const BOW_NOCK_ABOVE_M := 0.03      # the arrow sits on the bow hand, this far above the middle of the grip; the string's nock point is level with it
 const BOW_ARROW_SIDE_M := 0.006     # the shaft lies along the stave's left side, this far from the bow's plane, straight ahead (Dave 10 Nov 2026: the arrow lines up with the crosshair)
+const BOW_SIGHT_RIGHT_M := 0.06     # first person, the bow in hand: the arms (and so the bow, the string hand and the arrow) sit this far right of the eye, so the upper limb passes about 8.5 degrees right of the crosshair and the target stays in sight (Dave 26 Nov 2026, BugsList 180: "the bow should be slightly to the right of the crosshairs so the player can actually see the target"); the nocked arrow stays parallel to the view, about 5 cm right of the eye line, so on screen it runs in toward the crosshair; a loosed arrow flies from the eye along the crosshair as before
 const ARROW_NOCK_M := 0.355         # the arrow mesh's nock end lies this far back from its origin (basic_look.gd "arrow")
 # First-person arms (Art's ragdoll rig, assets/character/README.md): rooted at the chest a little below and behind the camera,
 # pitched forward so a tool in the hand points ahead instead of hanging down. The tool goes to the hand on the viewer's right
@@ -57,12 +59,29 @@ const SPEAR_GRIP_Z := 0.3
 const THIRD_LEAN_DEG := -17.0    # third person: head forward and 45 degrees down, as in first person (Dave 2026-10-25: first person hung down about 45 degrees but third person pointed up; the tool lies along the fingers there, the hand-mount's +Y is forward, so -17 turns the head forward and a little down; Dave: all held items point only slightly down)
 const HELD_HOE_ROLL_DEG := 60.0       # first person: the hoe is rolled about its haft so the blade shows instead of hiding edge-on
 const THIRD_ROD_PITCH_DEG := 22.0     # third person: a carried fishing rod points forward and up about 30 degrees (it lay horizontal and a little down at the default lean)
-const THIRD_SHOVEL_PITCH_DEG := -56.0   # third person: a carried shovel points its blade down, 40 degrees from vertical in the hand frame (about 30 as seen: review 2026-10-25 said 60 read steeper than 30)
-const THIRD_HOE_PITCH_DEG := -50.0     # third person: a hoe carried blade-down, haft about 50 degrees below horizontal (review 2026-10-25: it was nearly horizontal)
 const THIRD_SAW_PITCH_DEG := -120.0   # third person: a saw carried by the handle, blade pointing down and back about 30 degrees
 const THIRD_TORCH_RAISE_DEG := 35.0   # third person: a torch in the left hand points forward and 35 degrees up, its flame clear of the body (Dave 5 Nov: it lay along the arm by the hip)
 const THIRD_CHOKE := 0.6         # the hand takes the handle this share of the way from the middle to the end, so less of the tool stands above the hand
 const THIRD_FULL_GRIP := ["saw"]   # held right on the grip point, no choke: a saw's handle is its last third or less, so the choke put the hand on the blade (Dave 17 Nov 2026: "it is stabbed right through his hand")
+# Third person, how a one-handed tool hangs from the hand at the side (picture checker, 26 Nov 2026, BugsList 181: axes, hammers, picks, swords,
+# knives and sickles all lay level at the hip pointing forward, through the thigh). Mount frame: +Y forward, +Z up, +X to the body's right
+# (outward for the right hand). An axe, hammer, pick, adze or mace hangs head-down along the outside of the leg, THIRD_HANG_FWD_DEG forward of
+# straight down and THIRD_OUT_DEG out from the thigh, as a carried axe is held by the haft. A long one tips further forward so its head comes
+# no more than THIRD_HANG_DROP_M below the hand (clear of the ground and the knee), at most to the old forward lean (a great axe, a maul).
+# A blade (knife, chisel, sword, sickle) keeps the forward and slightly down lean (Dave 25 Oct 2026: "all held items point only slightly
+# down") turned THIRD_OUT_DEG outward, clear of the thigh.
+const THIRD_HANG_FWD_DEG := 15.0
+const THIRD_OUT_DEG := 10.0
+const THIRD_HANG_DROP_M := 0.5
+const THIRD_HANG_CARRIES := ["axe", "hammer", "pick", "adze", "mace", "shovel"]
+# A hoe (1.25 m) is carried upright like a staff along the open hand (copper hoe "misses the hand", parked 27 Nov, fixed 28 Nov): its haft lay 50 degrees below
+# horizontal, 31 degrees off the hand's line and 34 out of the palm's plane (shot_held --measure, laptop 28 Nov), so it crossed the hand at one point and showed
+# beside it; the hammer, 8 degrees off, reads as held. It now hangs on the hammer's line, the hand down the haft on its leather wrap so the blade's far end is
+# THIRD_STAFF_REACH_M from the hand (clear of the ground), the blade turned forward, away from the shins.
+const THIRD_STAFF_CARRIES := ["hoe"]
+const THIRD_STAFF_REACH_M := 0.7
+const THIRD_EDGE_CARRIES := ["knife", "chisel", "sword", "sickle"]
+const THIRD_SHAPE_CARRY := {"axe": "axe", "hammer": "hammer", "pick": "pick", "mace": "mace", "club": "mace", "bone": "mace", "sword": "sword", "knife": "knife", "sickle": "sickle"}
 # A tool with a stage-one look (data/items/looks.json) is held as the same mesh that lies on the ground (Dave 2026-10-24: the held tools
 # looked like old placeholders). BasicLook tool meshes run handle to head along +X; HELD_LOOK_TURN turns that to the held convention
 # (+Y handle to head, +Z up in hand) with the blade's cutting side down (axe, pick, hoe, knife) or the flat of a shovel facing up.
@@ -833,7 +852,7 @@ func _right_held() -> bool:
 
 
 func _update_bow(delta: float) -> void:
-	if _draw_t >= 0.0 and (not _is_bow() or not _right_held()):
+	if _draw_t >= 0.0 and (not _is_bow() or not _right_held() or _body_out()):   # passing out lowers it too (QA #19)
 		_draw_t = -1.0   # the bow put away, or right let go outside the game window
 
 	if rig_drawing and _draw_t < 0.0 and _is_bow() and holding and has_arrow() and _camera != null:
@@ -849,8 +868,14 @@ func _update_bow(delta: float) -> void:
 		_hud_layer.add_child(_reticle)
 
 	if _reticle != null:
-		_reticle.visible = _draw_t >= 0.0 or (holding and _is_spear() and _model != null and _model.visible)   # a spear in hand shows the cross by itself, for the throw and jab (Dave 22 Nov 2026); put away, it goes
+		_reticle.visible = aim_cross_shown()
 		_reticle.point = _reticle.global_position + _reticle.size * 0.5   # always the middle of the screen: the view moves, not the cross
+
+
+# Whether the bow or spear cross is up: a drawn bow, or a spear in hand shows it by itself, for the throw and jab (Dave 22 Nov 2026); put away,
+# it goes. The inspection + reads this too and hides while it is true (inspect_reticle.gd), worked out here so both agree in the same frame.
+func aim_cross_shown() -> bool:
+	return _draw_t >= 0.0 or (holding and _is_spear() and _model != null and _model.visible)
 
 
 func _is_spear() -> bool:
@@ -1108,8 +1133,17 @@ func tool_busy() -> bool:
 	return _swing_t >= 0.0 or _pause_t > 0.0 or _stop_t > 0.0
 
 
+# Passing out, fainted or waking (inventory_view.body_out): the hands are not the player's (Dave 25 Nov 2026, QA #19). A test's stand-in
+# view without it is never out.
+func _body_out() -> bool:
+	return _inv != null and _inv.has_method("body_out") and _inv.body_out()
+
+
 # One chop of an axe or pick. Holding the left button chains them (see _process): the next starts as the last one ends.
 func _start_swing() -> void:
+	if _body_out():
+		return   # passing out, fainted or waking: no swing (Dave 25 Nov 2026, QA #19)
+
 	_swing_t = 0.0
 	_swing_hit = false
 	_pause_t = 0.0
@@ -1740,6 +1774,13 @@ func _process_body(delta: float) -> void:
 		if _stop_t <= 0.0 and _arms != null:
 			_arms.animation_player.speed_scale = 1.0
 
+	if _swing_t >= 0.0 and _body_out():
+		_swing_t = -1.0   # a swing under way when the player passes out never lands (Dave 25 Nov 2026, QA #19: "they must stop the second ...")
+		_stop_t = 0.0
+
+		if _arms != null:
+			_arms.animation_player.speed_scale = 1.0
+
 	if _swing_t >= 0.0 and _stop_t <= 0.0:
 		_swing_t += delta
 
@@ -1900,6 +1941,9 @@ func _place_arms(delta: float) -> void:
 	var working: bool = _swing_t >= 0.0 or _jab_t >= 0.0 or aiming or _bow_up or _arms.is_one_shot_playing()
 	_arm_up = ArmsView.next_arm_up(_arm_up, working, ARMS_FOLLOW_K, delta)
 	_arms.transform = ArmsView.arms_transform(_camera.global_transform, _camera.global_rotation.y, _arm_up, REST_PITCH_DEG, REST_DOWN_M, REST_BACK_M, ARMS_POS, ARMS_PITCH_DEG, ARMS_SCALE)
+
+	if _bow_up:
+		_arms.transform.origin += Vector3(BOW_SIGHT_RIGHT_M * _arm_up, 0.0, 0.0)   # the bow off the line of sight, to the right (BugsList 180); _pose_bow places the bow at this hand
 
 
 # The bow in the hands (Dave 10 Nov 2026: "have art department fix how its held because it isnt right"). A right-handed archer: the LEFT hand holds the grip, the right
@@ -2504,7 +2548,7 @@ func _hoe_repeat(delta: float) -> void:
 			_hoe_menu_t = 0.0
 			_hoe_menu_refresh()
 
-	if _hoe_menu_open or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or hoe_mode != "smooth":
+	if _hoe_menu_open or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or hoe_mode != "smooth" or _body_out():   # passing out stops the levelling (QA #19)
 		_hoe_t = 0.0
 		return
 
@@ -3671,6 +3715,25 @@ func _mount_model() -> void:
 	_model.position = tilt * grip / ARMS_SCALE
 
 
+# Head-down along the outside of the leg (pitch about the mount's X, then roll about its forward +Y): the model's +Y (handle to head) points down, THIRD_HANG_FWD_DEG forward (more for a head reach metres
+# from the hand longer than THIRD_HANG_DROP_M, never past the forward lean, 90 + THIRD_LEAN_DEG) and THIRD_OUT_DEG out (+X).
+static func third_hang_turn(reach: float) -> Basis:
+	var forward: float = THIRD_HANG_FWD_DEG
+
+	if reach > THIRD_HANG_DROP_M:
+		forward = clampf(rad_to_deg(acos(THIRD_HANG_DROP_M / reach)), THIRD_HANG_FWD_DEG, 90.0 + THIRD_LEAN_DEG)
+
+	return Basis(Vector3.UP, deg_to_rad(-THIRD_OUT_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(forward - 90.0))
+
+
+# The carry class third_hold reads: the item's tool_class, or for a weapon without one, its look's shape (a sword, mace or war hammer).
+static func third_carry(item_id: String, tool_class: String) -> String:
+	if tool_class != "":
+		return tool_class
+
+	return str(THIRD_SHAPE_CARRY.get(str(BasicLook.entry(item_id).get("shape", "")), ""))
+
+
 # The share of the grip distance (middle to grip point) the third-person hand takes on a tool of this tool_class.
 static func third_choke(tool_class: String) -> float:
 	return 1.0 if tool_class in THIRD_FULL_GRIP else THIRD_CHOKE
@@ -3684,7 +3747,7 @@ func _mount_model_third(kind: String) -> void:
 		_aim_spear()
 		return
 
-	third_hold(_model, kind, str(_inv.table.entry(held_id()).get("tool_class", "")))
+	third_hold(_model, kind, third_carry(held_id(), str(_inv.table.entry(held_id()).get("tool_class", ""))))
 
 	if kind != "kit":
 		_third_fist().visible = true
@@ -3695,12 +3758,17 @@ func _mount_model_third(kind: String) -> void:
 static func third_hold(model: Node3D, kind: String, carried: String) -> void:
 	var turn: Basis = Basis(Vector3.RIGHT, deg_to_rad(THIRD_LEAN_DEG))
 	var grip: Vector3 = Vector3(0.0, float(model.get_meta("grip_y", GRIP_ALONG_Y.get(kind, 0.0))) * third_choke(carried), 0.0)   # the hand sits grip below the model middle, on the handle end (Dave 2026-10-22: it was held by the head)
+	var reach: float = grip.y + float(model.get_meta("head_m", 0.0))   # hand to the head's far end
 
-	if carried == "shovel":
-		turn = Basis(Vector3.RIGHT, deg_to_rad(THIRD_SHOVEL_PITCH_DEG))
-	elif carried == "hoe":
-		turn = Basis(Vector3.RIGHT, deg_to_rad(THIRD_HOE_PITCH_DEG))
-	elif carried == "saw":
+	if carried in THIRD_STAFF_CARRIES and model.has_meta("head_m"):
+		grip.y = clampf(THIRD_STAFF_REACH_M - float(model.get_meta("head_m")), 0.03, grip.y / maxf(third_choke(carried), 0.01))   # on the haft, never past its grip end
+		turn = third_hang_turn(0.0) * Basis(Vector3.UP, PI)   # the blade (model -Z) turned to face forward
+	elif carried in THIRD_HANG_CARRIES and model.has_meta("head_m"):
+		turn = third_hang_turn(reach)
+	elif carried in THIRD_HANG_CARRIES or carried in THIRD_EDGE_CARRIES:
+		turn = Basis(Vector3.BACK, deg_to_rad(-THIRD_OUT_DEG)) * turn   # about the mount's up axis: the head turns out to +X
+
+	if carried == "saw":
 		turn = Basis(Vector3.RIGHT, deg_to_rad(THIRD_SAW_PITCH_DEG))
 	elif carried == "rod":
 		turn = Basis(Vector3.RIGHT, deg_to_rad(THIRD_ROD_PITCH_DEG))
@@ -3791,7 +3859,38 @@ static func third_fist_on(model: Node3D, skin_color: Color) -> MeshInstance3D:
 		model.add_child(fist)
 
 	fist.transform = model.transform.affine_inverse() * Transform3D(Basis.from_scale(THIRD_FIST_SCALE), Vector3.ZERO)
+
+	if not fist.has_meta("ball"):
+		fist.set_meta("ball", fist.mesh)
+
+	var on: Node = model.get_parent()
+
+	if on != null and int(fist.get_meta("closes_on", 0)) != on.get_instance_id():
+		fist.set_meta("closes_on", on.get_instance_id())   # looked up once per hand the model is on (the spear refits its fist every frame; a model can move from the arms to the body)
+		fist.set_meta("hand_closes", hand_closes(model))
+
+	var mesh: Mesh = null if bool(fist.get_meta("hand_closes", false)) else fist.get_meta("ball")   # a body that closes its own hand on the grip (dynasty_grip.gd, BugsList 177) needs no ball
+
+	if fist.mesh != mesh:
+		fist.mesh = mesh
 	return fist
+
+
+# Whether the body holding `model` closes its own hand round the grip (dynasty_body.gd's Grip modifier, BugsList 177), so the ball fist is not drawn. A body
+# without one (no glb, the old bodies) keeps the ball. The model must be on its hand mount already.
+static func hand_closes(model: Node3D) -> bool:
+	if not GripScript.closes:
+		return false
+
+	var at: Node = model.get_parent()
+
+	while at != null:
+		if at.get("grip") is SkeletonModifier3D:
+			return true
+
+		at = at.get_parent()
+
+	return false
 
 
 # The third-person fist's colour (Dino's #488 look, 6 Nov 2026: the grip read as a pale blob): the body's painted skin, not the first-person arms' FIST_COLOR.
@@ -4117,6 +4216,19 @@ static func look_grip_y(held: Mesh, def: Dictionary, held_scale: float) -> float
 	return maxf(-held.get_aabb().position.x * held_scale - float(def.get("grip_from_end_m", HELD_GRIP_FROM_END_M)), 0.03)
 
 
+# A tool or weapon whose look has no hand pose of its own (HELD_LOOK_TURN: a crossbow, a sling, a whetstone, a griddle, a needle,
+# a bone club) is held as its own ground look, length along the hand's +Y like an axe's haft, near its -x end. Before, it got the grey box on a
+# stick (_make_other_model's last resort), which read as a hammer: the picture checker's held sweep, 26 Nov 2026 (10 items). A grey placeholder
+# look (BasicLook._is_placeholder) keeps the old stick: it is no better.
+const PLAIN_HELD_TURN := Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1))
+const PLAIN_HELD_KINDS := ["tool", "weapon"]   # not containers: a pot, bucket or skin stands up along its mesh +Y, and the own hand draws them as _make_container_model
+
+
+static func holds_plain_look(item_id: String, kind: String) -> bool:
+	var def: Dictionary = BasicLook.entry(item_id)
+	return kind in PLAIN_HELD_KINDS and not def.is_empty() and not HELD_LOOK_TURN.has(str(def.get("shape", ""))) and not BasicLook._is_placeholder(def)
+
+
 # A held look tool's model: its ground mesh turned and sized for the hand, the grip distance in the "grip_y" meta (see _mount_model). Static so
 # tools/shot_held.gd builds the same model; the bow and the net add their own parts in _make_look_tool_model.
 static func look_tool_node(item_id: String) -> Node3D:
@@ -4128,9 +4240,10 @@ static func look_tool_node(item_id: String) -> Node3D:
 	var node: Node3D = Node3D.new()
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	mesh.mesh = held
-	mesh.basis = (HELD_LOOK_TURN[shape] as Basis) * Basis.from_scale(Vector3(1.0, 2.0, 2.0) * held_scale if shape == "arrow" else Vector3.ONE * held_scale)   # an arrow's shaft is drawn twice as thick in hand, or it is a hairline on screen
+	mesh.basis = (HELD_LOOK_TURN.get(shape, PLAIN_HELD_TURN) as Basis) * Basis.from_scale(Vector3(1.0, 2.0, 2.0) * held_scale if shape == "arrow" else Vector3.ONE * held_scale)   # an arrow's shaft is drawn twice as thick in hand, or it is a hairline on screen
 	node.add_child(mesh)
 	node.set_meta("grip_y", look_grip_y(held, def, held_scale))
+	node.set_meta("head_m", maxf(held.get_aabb().end.x, 0.0) * held_scale)   # model origin to the head's far end along the hand (third_hold: how low a hanging head comes)
 	return node
 
 
@@ -4197,6 +4310,9 @@ func _make_other_model() -> Node3D:
 
 	if look != null:
 		return look
+
+	if holds_plain_look(held_id(), str(_inv.table.entry(held_id()).get("kind", ""))):
+		return look_tool_node(held_id())
 
 	var tool_class: String = str(_inv.table.entry(held_id()).get("tool_class", ""))
 	var node: Node3D = Node3D.new()

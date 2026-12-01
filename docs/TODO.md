@@ -4,7 +4,7 @@
 
 This file is the one home for work that is **not built yet**. Other records keep their own jobs:
 
-- [BugsList_Current.md](../BugsList_Current.md): Dave's play-test problems and requests. An entry stays there until Dave has played the fix, then moves to [BugsList_Fixed.md](../BugsList_Fixed.md).
+- [BugsList_Current.md](../BugsList_Current.md): the one bug list, whoever finds the bug (Dave, testers, robots, tests, rule checks). A bug found here moves there.
 - [Design_Ideas_Approved.md](../Design_Ideas_Approved.md): approved designs. This file only says whether they are built.
 - The coordinator's Library logs (`/mnt/project-files/coordinator-log/`): the play-test notes and the day's merge log.
 
@@ -91,6 +91,7 @@ Grouped so that each piece can be one thread. Order is a suggestion (section 4).
 - First-sight shader builds on d3d12 (0.5 to 0.9 s a new thing). **Decided, D-TODO-1** (coordinator, 21 Nov): keep d3d12 and warm up the materials near the spawn once, behind the "preparing graphics" note (BugsList 93). Step 1 is in dev: the FREEZE and HITCH lines name what is first shown in a slow frame, and log lines are written off the main thread (#1491). Still to do: the warm-up itself.
   - **Superseded 22 Nov (coordinator, reverses D-TODO-1):** the Windows renderer is Vulkan with the d3d12 fallback, and the Windows package bakes its shaders (#1544, dev 8fd7dd8c). Lane A, six interleaved cold plays on e0c1ef58: longest FREEZE median 7959 ms on Vulkan against 23910 ms on d3d12, ground ready +22.6 s against +48.7 s, worst running frame 144-150 ms on both, picture normal (drivers_cmp.png). Left: the 8 s on Vulkan after "held item" (FREEZE lines now name the pipelines built, #1554), measured next in a cold play of the exported package.
 - Single physics steps of 44 to 51 ms; clock and weather at 31 to 37 ms.
+- Scatter cells (BugsList 127, closed 26 Nov 2026): still on the locking path, the settle step, rock_near, bank stones, stones and sticks; the few ms a cell under load is not yet proven.
 - Server pauses in cheap code while the PC loads new ground tiles (thread counts).
 - Done: the server's periodic checks and the position report no longer read a ground tile on the tick (#1503). Check whether any other server call still waits for an unloaded tile.
 - ~~The bog iron field scan is untimed~~ Done: bog field builds are timed apart from the sync scan (#1486).
@@ -154,7 +155,7 @@ Large systems; each needs a plan thread before code. Nothing for aging, estate d
 - 11d Death and rescue: compare the approved record with what is built and list the gaps.
 
 ### Piece 12. Smaller gaps from the old queues
-- Sound: the loudness limit holds (`assets/audio/loudness_report.py --check`, 23 Nov 2026: 622 slots, 0 over; the goblin calls were the last, 1e6add07; no file clips in itself, the loudest peak is rain_light at -0.1 dBFS; Dave's rule: creatures near -14 peak). **Decided, D-TODO-6:** no background music for now; later only as an option that is off by default.
+- Sound: the loudness limit holds (`assets/audio/loudness_report.py --check`, 23 Nov 2026: 622 slots, 0 over; the goblin calls were the last, 1e6add07; no file clips in itself, the loudest peak is rain_light at -0.1 dBFS; Dave's rule: creatures near -14 peak). Menu music: Dave's own song on the pages before a world (R-SOUND-MENU-MUSIC); none in the world.
 - Fauna data gaps: passed to the animal thread on 21 Nov. Rabbits now keep loose groups (#1471); animals rest, follow the sun and keep their ranges (#1467, #1504).
 - **Decided, D-TODO-7:** fig, olive and pomegranate stay as possible warm-coast trees (models still needed); mango, orange and lemon are hidden, keeping their numbers (#1474). Fruit by month: **held** (coordinator, 23 Nov): it would shorten every fruit's picking window to its real months, against Dave's 23 Nov "we are not gate keeping by limiting resources"; put to Dave as a question.
 

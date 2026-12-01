@@ -11,7 +11,7 @@ signal block_changed(block: Vector2i)
 signal traps_changed
 signal trails_changed
 
-const TRAP_KINDS := ["snare_trap", "bird_trap_set"]   # the kinds the Map page has a mark for (data/animals/traps.json)
+const TRAP_KINDS := ["snare_trap", "bird_trap_set", "pit_trap_set", "net_trap_set"]   # the kinds the Map page has a mark for (data/animals/traps.json)
 
 var cell_m: float = 16.0
 var block_cells: int = 32

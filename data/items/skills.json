@@ -1,6 +1,6 @@
 {
 	"version": 2,
-	"note": "Skills web (Dave 2026-10-21; design items/SKILLS_WEB_DESIGN.md, approved by Steve). Every skill is 1 to 100; everyone starts at 1. A skill's practice (xp, 'p' in the record) maps to a value by value = 1 + ln(1 + xp/generation_mult^depth x (growth-1)/base_cost) / ln(growth), so the cost of the next point is base_cost x growth^(value-1) x generation_mult^depth (depth = generations below the trait roots). Untrained cap 25; each training level adds step (25): caps 25, 50, 75, 100. Training (Dave 23 Nov 2026: 1 to 24 by use alone, a trainer is needed for 25 to 49; a trainer visit before 25 jumps the skill straight to 25, and so on for every band; docs/design/SKILL_TRAINING.md) can be done at any value in a band (train_near_cap = step) and sets a family floor at the old cap (floor_over_cap 0: 25, 50, 75): a skill's effective value is max(own value, the floor from training of itself or any ancestor), read at use, never written into descendants; the first time a skill is practised below its floor its xp is lifted to the floor (lazy catch-up). Gain slows to zero in the last slow_last points under the cap; training gives train_speed per level. A skill with `needs` is locked until every entry {skill, value} holds (effective values); locked skills cannot be practised. parents: weighted links (side links welcome); practice goes specific_share to the skill and the rest up the parents, feed_ratio per generation; the working value adds parent_bonus x the weighted parents above 1. traits: weighted trait roots; they change learning speed (trait_speed per point) and effectiveness (trait_effect per point), never the cap. factor = 1 + (max_factor-1) x (working-1)/(max_value-1), times (1 + trait_effect x weighted trait points), never under min_factor: 1.0 exactly for a fresh average character. Decay is as before (lazy, floor at floor_share of the peak, regain x). The graph also drives the family-tree screen (depth = row, order = place among siblings). Every number is data so Dave can tune in playtest.",
+	"note": "Skills web (Dave 2026-10-21; design items/SKILLS_WEB_DESIGN.md, approved by Steve). Every skill is 1 to 100; everyone starts at 1. A skill's practice (xp, 'p' in the record) maps to a value by value = 1 + ln(1 + xp/generation_mult^depth x (growth-1)/base_cost) / ln(growth), so the cost of the next point is base_cost x growth^(value-1) x generation_mult^depth (depth = generations below the trait roots). Untrained cap 25; each training level adds step (25): caps 25, 50, 75, 100. Training (Dave 23 Nov 2026: 1 to 24 by use alone, a trainer is needed for 25 to 49; a trainer visit before 25 jumps the skill straight to 25, and so on for every band; docs/design/SKILL_TRAINING.md) can be done at any value in a band (train_near_cap = step) and sets a family floor at the old cap (floor_over_cap 0: 25, 50, 75): a skill's effective value is max(own value, the floor from training of itself or any ancestor), read at use, never written into descendants; the first time a skill is practised below its floor its xp is lifted to the floor (lazy catch-up). Gain slows to zero in the last slow_last points under the cap; training gives train_speed per level. A skill with `needs` is locked until every entry {skill, value} holds (effective values); locked skills cannot be practised. Only magic skills (none yet) and the unbuilt placeholder moves may have `needs`: every other skill is open at 1 from the start (Dave 1 Dec 2026, R-SKILLS-OPEN). parents: weighted links (side links welcome); practice goes specific_share to the skill and the rest up the parents, feed_ratio per generation; the working value adds parent_bonus x the weighted parents above 1. traits: weighted trait roots; they change learning speed (trait_speed per point) and effectiveness (trait_effect per point), never the cap. factor = 1 + (max_factor-1) x (working-1)/(max_value-1), times (1 + trait_effect x weighted trait points), never under min_factor: 1.0 exactly for a fresh average character. Decay is as before (lazy, floor at floor_share of the peak, regain x). The graph also drives the family-tree screen (depth = row, order = place among siblings). Every number is data so Dave can tune in playtest.",
 	"system": {
 		"max_value": 100,
 		"step": 25,
@@ -307,13 +307,7 @@
 				"fitness": 0.3
 			},
 			"max_factor": 1.5,
-			"order": 1,
-			"needs": [
-				{
-					"skill": "athletics",
-					"value": 15
-				}
-			]
+			"order": 1
 		},
 		"hand_to_hand": {
 			"name": "Hand to hand",
@@ -327,12 +321,6 @@
 			},
 			"max_factor": 2.0,
 			"order": 0,
-			"needs": [
-				{
-					"skill": "fighting",
-					"value": 15
-				}
-			],
 			"_note": "The design's Brawling node (SKILLS_WEB_DESIGN.md: Fighting -> Brawling, Swordplay, Axe handling, Spear, Throwing); Dave 23 Nov 2026 calls it hand to hand."
 		},
 		"spear": {
@@ -346,13 +334,7 @@
 				"fitness": 0.2
 			},
 			"max_factor": 1.5,
-			"order": 3,
-			"needs": [
-				{
-					"skill": "fighting",
-					"value": 15
-				}
-			]
+			"order": 3
 		},
 		"swordplay": {
 			"name": "Swordplay",
@@ -365,13 +347,7 @@
 				"fitness": 0.3
 			},
 			"max_factor": 1.5,
-			"order": 1,
-			"needs": [
-				{
-					"skill": "fighting",
-					"value": 15
-				}
-			]
+			"order": 1
 		},
 		"knives": {
 			"name": "Knives",
@@ -383,13 +359,7 @@
 				"fitness": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 2,
-			"needs": [
-				{
-					"skill": "fighting",
-					"value": 15
-				}
-			]
+			"order": 2
 		},
 		"daggers": {
 			"name": "Daggers",
@@ -402,13 +372,7 @@
 				"fitness": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 1,
-			"needs": [
-				{
-					"skill": "knives",
-					"value": 15
-				}
-			]
+			"order": 1
 		},
 		"rapier": {
 			"name": "Rapier",
@@ -421,13 +385,7 @@
 				"fitness": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 1,
-			"needs": [
-				{
-					"skill": "swordplay",
-					"value": 15
-				}
-			]
+			"order": 1
 		},
 		"broadswords": {
 			"name": "Broadswords",
@@ -440,13 +398,7 @@
 				"fitness": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 2,
-			"needs": [
-				{
-					"skill": "swordplay",
-					"value": 15
-				}
-			]
+			"order": 2
 		},
 		"parry": {
 			"name": "Parry",

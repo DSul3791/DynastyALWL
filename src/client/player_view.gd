@@ -60,8 +60,8 @@ const CARRY_LOG_RADIUS_M := 0.14
 const LOG_COLOR := Color(0.32, 0.23, 0.15)
 const NAME_HEIGHT_M := 2.05
 const NO_NAME := "Traveller"
-const STEP_M := [1.2, 3.0]               # terrain_client.gd STEP_M: metres per step walking, running
-const RUN_FROM_MPS := 6.0                # drawn pace from which a player counts as running (walk 3.2, run 9.0 m/s)
+const STEP_M := [1.2, 1.7]               # terrain_client.gd STEP_M: metres per step walking, running (the clips' own steps, R-MOVE-RUN-FEET)
+const RUN_FROM_MPS: float = AvatarDriver.RUN_FROM   # drawn pace from which the run clip plays (5 m/s), so its footsteps take the run step: they follow the feet drawn
 const STEP_FROM_MPS := 1.0               # slower than this makes no steps (terrain_client.gd _update_bob)
 const FALL_FROM_MPS := 3.0              # sinking this fast, and steeper than the flat pace (no walk down a slope does both), is a fall
 const GRAVITY_MPS2 := 9.8
@@ -77,6 +77,7 @@ const STALL_S := 0.25                    # animal_view.gd STALL_S: a frame this 
 
 var table                            # the client's item table (id_of, entry), for worn and held items
 var _frame_s: float = -1.0           # when _process last drew the bodies (s, the ticks clock)
+var frame_dts: Vector2 = Vector2.ZERO   # the last _process: (the engine's delta, the ticks clock's step it drew by), for test_remote_players
 var _settle_until: float = -1.0      # after this computer's own stall: until then bodies are drawn where their points are (as animal_view, #1765)
 var _looks: Dictionary = {}          # peer -> {"name", "body", "code", "worn"}
 var _bodies: Dictionary = {}         # peer -> {"node", "rig", "samples", "row_ms", "state", "held", "path_p", "sm_err", ...}
@@ -249,6 +250,12 @@ func _process(delta: float) -> void:
 	var now_s: float = float(Time.get_ticks_usec()) / 1.0e6
 	_settle_until = MotionBuffer.stall_until(now_s, _frame_s, _settle_until, delta, STALL_S)   # this computer's own stall (#1765, as animal_view)
 	var settle: bool = now_s <= _settle_until
+	# The drawn path is sampled on the ticks clock (drawn_at), so its steps, its speed, the easing and the footsteps use the same clock's step, not
+	# the engine's delta: on uneven frames (Lane A on Dave's PC, a slow machine) or delta smoothing the two differ, and a body eased by a delta
+	# longer than its real frame jumped (0.2 to 0.47 m in one 60 fps frame) and rushed (up to 9.9 m/s for a 3 m/s walk); with --fixed-fps, a
+	# delta longer than the real frame read a walk as standing and played idle (test_remote_players, 26 Nov 2026).
+	var clock_step: float = clampf(now_s - _frame_s, 0.0, STALL_S) if _frame_s >= 0.0 else delta
+	frame_dts = Vector2(delta, clock_step)
 	_frame_s = now_s
 	var drawn_at: float = now_s - draw_delay(_clock)
 	_light_pass()
@@ -266,21 +273,21 @@ func _process(delta: float) -> void:
 			var at: Array = MotionBuffer.at(b["samples"], drawn_at, carry_for(b["samples"]))   # through a hole of lost batches a player walks on (two legs at most), then the easing takes the rest
 			b["path_p"] = at[0]
 			# A late batch or a lost one never jumps the body: the step beyond a normal one is eased in (MotionBuffer.smooth, as the animals).
-			node.position = MotionBuffer.smooth(b, at[0], MotionBuffer.speed_at(b["samples"], drawn_at), delta, SMOOTH_ROOM_X, SMOOTH_CATCH_X, SMOOTH_CATCH_MIN_MPS)
+			node.position = MotionBuffer.smooth(b, at[0], MotionBuffer.speed_at(b["samples"], drawn_at), clock_step, SMOOTH_ROOM_X, SMOOTH_CATCH_X, SMOOTH_CATCH_MIN_MPS)
 			node.rotation.y = lerp_angle(node.rotation.y, float(at[1]), clampf(delta * 12.0, 0.0, 1.0))
 
 		# The legs follow the path's own speed, not the easing (a correction slid in is not a step).
-		var path_v: Vector3 = ((b.get("path_p", node.position) as Vector3) - before) / maxf(delta, 0.001)   # the drawn path's own speed, uncapped
-		var path_dt: float = drawn_at - float(b.get("fall_t", drawn_at - delta))   # how far the drawn moment moved on (a late batch steps it back)
+		var path_v: Vector3 = ((b.get("path_p", node.position) as Vector3) - before) / maxf(clock_step, 0.001)   # the drawn path's own speed, uncapped
+		var path_dt: float = drawn_at - float(b.get("fall_t", drawn_at - clock_step))   # how far the drawn moment moved on (a late batch steps it back)
 		b["fall_t"] = drawn_at
 		var moved: Vector3 = path_v.limit_length(MotionBuffer.CARRY_MPS)   # a carried-on point taken back is not a sprint
-		var velocity: Vector3 = (b.get("velocity", Vector3.ZERO) as Vector3).lerp(moved, clampf(delta * 8.0, 0.0, 1.0))
+		var velocity: Vector3 = (b.get("velocity", Vector3.ZERO) as Vector3).lerp(moved, clampf(clock_step * 8.0, 0.0, 1.0))
 		b["velocity"] = velocity
 		var distance: float = eye.distance_to(node.global_position)
-		_count_steps(b, velocity, delta, distance)
+		_count_steps(b, velocity, clock_step, distance)
 		var samples: Array = b["samples"]
-		var carried: bool = fall_carried(samples, drawn_at, path_dt, delta) or settle
-		_count_fall(b, path_v * delta / maxf(path_dt, 0.001), carried, delta, distance)   # the fall by the drawn moment's own steps
+		var carried: bool = fall_carried(samples, drawn_at, path_dt, clock_step) or settle
+		_count_fall(b, path_v * clock_step / maxf(path_dt, 0.001), carried, clock_step, distance)   # the fall by the drawn moment's own steps
 		_far_check(b, distance, delta)
 		_show_held(b)
 		_show_left(b, distance)
@@ -297,16 +304,21 @@ func _process(delta: float) -> void:
 		if every == 0:
 			b["owed"] = 0.0
 			b["swing_due"] = false   # a blow far off is not played when the body comes near later
-			var pose: int = int(b["state"]) & (3 | ASLEEP | SWIM)
+			var rest: bool = lie_rest(b, delta)
+			rig.set_meta("lie_rest", rest)
+			var pose: int = (int(b["state"]) & (3 | ASLEEP | SWIM)) | (FAR_REST if rest else 0)
 
 			if int(b.get("far_pose", -1)) != pose:   # far off the body is not animated, but it still lies, sits or swims when the player does (robots 23 Nov 2026: a far player lying down was drawn standing)
-				b["far_pose"] = pose
 				var far_stance: int = pose & 3
-				var far_clip: String = "swim_idle" if (pose & SWIM) != 0 else AvatarDriver.choose_clip(far_stance, 0.0, "", (int(b["state"]) & CARRY) != 0 and far_stance == StanceScript.STAND)
+				var far_clip: String = "swim_idle" if (pose & SWIM) != 0 else AvatarDriver.far_lie_clip(rig, AvatarDriver.choose_clip(far_stance, 0.0, "", (int(b["state"]) & CARRY) != 0 and far_stance == StanceScript.STAND))
 
 				if rig.has_method("play") and player.has_animation(far_clip):
+					b["far_pose"] = pose   # kept only once its clip is on: a body whose clips are still being made (dynasty_body.gd _clips_later) tries again next frame
 					rig.play(far_clip, 1.0, 0.0)   # no one-shot (a wake-up would hold its first frame): the resting pose
 					player.advance(0.0)
+
+				if str(b.get("held_kind", "")) == "spear":
+					aim_spear(b["held_node"] as Node3D, rig)   # the hand is in the resting pose now: a spear aimed at the last stride (or at the bind pose of a body just drawn) would stick out of the body (bug 169)
 
 			continue
 
@@ -424,6 +436,7 @@ func _animate(b: Dictionary, velocity: Vector3, step: float) -> void:
 	var pace: float = flat.length()
 	rig.set_meta("torch_in_hand", str(b.get("held_kind", "")) == "torch")
 	rig.set_meta("torch_left", str(b.get("left_kind", "")) == "torch")
+	rig.set_meta("lie_rest", lie_rest(b, step))   # lying: asleep or on a bed the sleep pose, else the crawl (avatar_driver.gd)
 	rig.set_meta("bow_pose", arm_pose(b))   # the bow raised or drawn (162): both arms in the aim (dynasty_body.gd _bow_aim)   # the arm carries it up in front (dynasty_body.gd _torch_carry), as held_item.gd torch_in_left
 	var clip: String = AvatarDriver.clip_for(rig, stance, flat, node.global_transform.basis, true, pace, rig.current(), carrying, step)
 	var hook: String = AvatarDriver.hook_clip(rig, {"swimming": swimming, "asleep": (state & ASLEEP) != 0, "stance": stance, "drink_stamp": 1 + (int(b.get("more", 0)) >> MORE_MEAL_SHIFT)}, pace, step)
@@ -725,6 +738,31 @@ func _show_left(b: Dictionary, distance: float) -> void:
 
 
 var lit_most: Callable = func() -> int: return LIT_MOST
+var bed_near: Callable = Callable()   # (feet position) -> true when a bed is under them (terrain_client.gd: inventory_view.gd bed_near); unset: no beds known
+const BED_LOOK_S := 1.0               # how often a lying body looks for a bed under it
+const FAR_REST := 64                  # the far pose's own bit (not on the wire): lying at rest, drawn asleep
+
+
+# Another player lying at rest, drawn in the sleep pose: asleep (the state's bit), or on a bed. Lying any other way is the stealthy crawl (Dave, QA #10,
+# 25 Nov 2026). The bed is looked for once a second while the body lies, never while it stands.
+func lie_rest(b: Dictionary, delta: float) -> bool:
+	var state: int = int(b["state"])
+
+	if (state & 3) != StanceScript.LIE:
+		b.erase("bed_t")
+		b.erase("on_bed")
+		return false
+
+	if (state & ASLEEP) != 0:
+		return true
+
+	b["bed_t"] = float(b.get("bed_t", 0.0)) - delta
+
+	if float(b["bed_t"]) <= 0.0:
+		b["bed_t"] = BED_LOOK_S
+		b["on_bed"] = bed_near.is_valid() and bool(bed_near.call((b["node"] as Node3D).global_position - Vector3(0.0, FEET_M, 0.0)))
+
+	return bool(b.get("on_bed", false))
 var _maker = null   # one HeldItem, never in the tree, for its torch, lantern and shield makers (they read only _inv.table and _root)
 
 
@@ -852,7 +890,8 @@ static func hold_in(rig: Node3D, number: int, item_table) -> Array:
 	if kind == "spear":
 		aim_spear(model, rig)
 	else:
-		HeldItem.third_hold(model, kind if kind != "bow" else "other", str(item_table.entry(item_table.id_of(number)).get("tool_class", "")))
+		var held_id: String = item_table.id_of(number)
+		HeldItem.third_hold(model, kind if kind != "bow" else "other", HeldItem.third_carry(held_id, str(item_table.entry(held_id).get("tool_class", ""))))
 
 	if kind != "kit" and kind != "bow":
 		var skin: Variant = rig.get("_skin_material")
@@ -919,7 +958,9 @@ static func held_model(number: int, item_table) -> Node3D:
 	var id: String = item_table.id_of(number)
 	var shape: String = str(HeldItem.BasicLook.entry(id).get("shape", ""))
 
-	if id == "" or not HeldItem.BasicLook.has_look(id) or not HeldItem.HELD_LOOK_TURN.has(shape):
+	var plain: bool = HeldItem.holds_plain_look(id, str(item_table.entry(id).get("kind", ""))) and held_kind(number, item_table) != "spear"   # a spear's mesh must lie point to -Z (aim_spear), not along the plain turn
+
+	if id == "" or not HeldItem.BasicLook.has_look(id) or not (HeldItem.HELD_LOOK_TURN.has(shape) or plain):
 		return null
 
 	var node: Node3D = HeldItem.look_tool_node(id)

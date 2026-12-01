@@ -1,5 +1,22 @@
 {
 	"note": "Fishing (Items refill 12, Tyler's model). No fish entities: a cast is a server roll. Click with the rod at water within reach_m; after a wait (wait_s) something may bite for window_s seconds and a second click lands it. chance = base x fishing skill x time of day x weather x bait x stock; all through fate() so luck applies. Each 'cell' (cell_m square) of water holds a hidden stock that a catch uses up and that comes back one fish per regrow_s (a game day is 3600 real seconds), so a camper cannot empty a pond. The water type of a cell (stream, pond or lake, by its position) picks the species. Raw fish is raw_sick and spoils quickly. Not built: ice holes (frozen water gives no catch yet), spear fishing, bait items beyond the list, fish drawn in the water.",
+	"weight": {
+		"note": "Dave 1 Dec 2026 (R-FISH-WEIGHT): \"deeper water should have slightly bigger fish. this way when you get a fish it should have a weight and its weight determines how many fish steaks you get from it.\" Every caught fish (rod, net, spear, thrown spear, trap) carries its own weight in grams (instance g): its kind's usual weight (weights.json) times a size roll between size[0] and size[1], times up to deep_mult in water deep_m deep (1.0 at shallow_m or less, straight between). It weighs that much in the pack and cooks into one roast fish per portion_g (at least 1, at most most): the steaks, using the Roast fish that exists (no new item). Each weighed fish keeps its own slot.",
+		"size": [0.6, 1.4],
+		"shallow_m": 2.0,
+		"deep_m": 10.0,
+		"deep_mult": 1.5,
+		"portion_g": 400.0,
+		"most": 8
+	},
+	"throw": {
+		"note": "Dave 1 Dec 2026: \"let me throw my spear into the deep for a chance to hit one\". A thrown spear or fishing spear that lands in water within reach_m of a school (factor at least school_factor_min) has the rod's chance there times chance_mult to take one fish of it, any depth. The spear lies where it fell.",
+		"reach_m": 1.5,
+		"school_factor_min": 0.5,
+		"chance_mult": 0.4,
+		"say_hit": "Your spear strikes a %s.",
+		"say_miss": "Your spear splashes in among the fish and misses."
+	},
 	"reach_m": 8.0,
 	"wait_s": [
 		6.0,

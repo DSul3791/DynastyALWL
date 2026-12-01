@@ -33,6 +33,9 @@ const HeldItem := preload("res://src/client/held_item.gd")   # look_tool_node: t
 const GOBLIN_SPEAR := "wooden_spear"
 const SPEAR_STAFF_DEG := 90.0     # a goblin at rest or at work holds its spear upright, butt down, like a staff
 const SPEAR_HOLD_M := 0.3         # the hand holds it this far below the spear's middle (toward the butt)
+const GHOST_ALPHA := 0.35          # a ruin's ghost (outfit "ghost", docs/design/RUIN_GHOSTS.md): pale and see-through at its fullest
+const GHOST_IN_S := 3.0            # it fades in over this when it is first sent (dusk, or back in its ruin)
+const GHOST_OUT_S := 10.0          # and out over this when it stops being sent (dawn, or where it led a player)
 const FULL_M := 15.0
 const HALF_M := 40.0
 const QUARTER_M := 70.0
@@ -40,7 +43,8 @@ const QUARTER_M := 70.0
 var roster: Dictionary = {}      # id -> {name, role, outfit}
 var _outfits: Dictionary = {}    # outfit name -> item ids worn on top of the ragdoll (data/npcs/outfits.json)
 var _bodies: Dictionary = {}     # id -> {node, target Vector3, heading, state}
-signal goblin_called(at: Vector3, mood: String)   # a camp goblin's angry call (creature_sounds.gd "goblin"): chitter on guard, hiss as it starts
+var _fading: Dictionary = {}     # ghost id -> {node, fade}: a ghost no longer sent, fading out before it is freed
+signal goblin_called(at: Vector3, mood: String, body: Node3D)   # a camp goblin (its drawn body: the call moves with it)'s angry call (creature_sounds.gd "goblin"): chitter on guard, hiss as it starts
 var goblin_maker: Callable       # (variant, look_seed) -> Node3D or null: a goblin tribe member's body (AnimalView.make_goblin), set by the client
 var _gap: float = 0.25           # recent seconds between rows, for MotionBuffer
 var _rows_at: float = -1.0       # when the last rows came
@@ -82,6 +86,10 @@ func on_rows(rows: Array) -> void:
 		var id: String = str(row[0])
 		seen[id] = true
 
+		if not _bodies.has(id) and _fading.has(id):   # a ghost sent again while it faded: it fades back in from where it was
+			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": [], "fade": float(_fading[id]["fade"])}
+			_fading.erase(id)
+
 		if not _bodies.has(id):
 			if _bodies.size() >= MAX_DRAWN:
 				continue
@@ -89,7 +97,7 @@ func on_rows(rows: Array) -> void:
 			var node: Node3D = _make_body(id)
 			node.position = row[1]
 			add_child(node)
-			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": []}
+			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": [], "fade": 0.0}
 
 		_bodies[id]["target"] = row[1]
 		_bodies[id]["heading"] = float(row[2])
@@ -98,7 +106,11 @@ func on_rows(rows: Array) -> void:
 
 	for id in _bodies.keys():
 		if not seen.has(id):
-			_bodies[id]["node"].queue_free()
+			if (_bodies[id]["node"] as Node3D).has_meta("ghost"):
+				_fading[id] = {"node": _bodies[id]["node"], "fade": float(_bodies[id].get("fade", 1.0))}
+			else:
+				_bodies[id]["node"].queue_free()
+
 			_bodies.erase(id)
 
 
@@ -162,7 +174,35 @@ func _process(delta: float) -> void:
 	FrameProbe.stop("npcs", t)
 
 
+# A ghost's look: every mesh of its body drawn with its one pale see-through material, no shadow; `fade` 0..1 of GHOST_ALPHA.
+static func ghost_look(root: Node3D, fade: float) -> void:
+	var mat: StandardMaterial3D = root.get_meta("ghost_mat") if root.has_meta("ghost_mat") else null
+
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # its own faint light: seen in the dark, as a ghost is
+		mat.albedo_color = Color(0.82, 0.88, 1.0, 0.0)
+		root.set_meta("ghost_mat", mat)
+
+	mat.albedo_color.a = GHOST_ALPHA * clampf(fade, 0.0, 1.0)
+
+	for mesh in root.find_children("*", "MeshInstance3D", true, false):
+		if (mesh as MeshInstance3D).material_override != mat:
+			(mesh as MeshInstance3D).material_override = mat
+			(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _process_body(delta: float) -> void:
+	for id in _fading.keys():
+		_fading[id]["fade"] = float(_fading[id]["fade"]) - delta / GHOST_OUT_S
+
+		if float(_fading[id]["fade"]) <= 0.0:
+			_fading[id]["node"].queue_free()
+			_fading.erase(id)
+		else:
+			ghost_look(_fading[id]["node"], float(_fading[id]["fade"]))
+
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var eye: Vector3 = camera.global_position if camera != null else Vector3.ZERO
 	var frame: int = Engine.get_process_frames()
@@ -175,6 +215,11 @@ func _process_body(delta: float) -> void:
 		if node.has_meta("goblin"):
 			_process_goblin(node, body, delta)
 			continue
+
+		if node.has_meta("ghost") and float(body.get("fade", 1.0)) < 1.0:
+			body["fade"] = minf(float(body.get("fade", 0.0)) + delta / GHOST_IN_S, 1.0)
+			ghost_look(node, float(body["fade"]))
+
 		var before: Vector3 = node.position
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
 		node.rotation.y = lerp_angle(node.rotation.y, -float(body["heading"]) - PI * 0.5, clampf(delta * 8.0, 0.0, 1.0))
@@ -209,6 +254,9 @@ func _process_body(delta: float) -> void:
 				ragdoll.set_far(far)
 
 			WornSync.apply(ragdoll, _worn_of(str(roster.get(id, {}).get("outfit", ""))), far)
+
+			if node.has_meta("ghost"):
+				ghost_look(node, float(body.get("fade", 1.0)))   # a far or near swap may have made new meshes
 
 		var every: int = 1 if distance <= FULL_M else (2 if distance <= HALF_M else (4 if distance <= QUARTER_M else 0))
 		body["owed"] = float(body.get("owed", 0.0)) + delta
@@ -270,14 +318,14 @@ func _chitter(node: Node3D, body: Dictionary, state: int, delta: float) -> void:
 
 		if now - float(body.get("hissed", -INF)) >= HISS_GAP_S:   # one hiss as it squares up, not one per flicker at the edge of spook_m
 			body["hissed"] = now
-			goblin_called.emit(node.global_position, "threat")
+			goblin_called.emit(node.global_position, "threat", node)
 
 		wait = randf_range(CHITTER_S[0], CHITTER_S[1])
 
 	wait -= delta
 
 	if wait <= 0.0:
-		goblin_called.emit(node.global_position, "alert")
+		goblin_called.emit(node.global_position, "alert", node)
 		wait = randf_range(CHITTER_S[0], CHITTER_S[1])
 
 	body["chitter"] = wait
@@ -395,6 +443,12 @@ func _make_body(id: String) -> Node3D:
 	label.modulate = Color(1.0, 0.95, 0.8)
 	label.outline_size = 8
 	root.add_child(label)
+
+	if outfit == "ghost":
+		root.set_meta("ghost", true)
+		label.modulate = Color(0.85, 0.9, 1.0, 0.6)
+		ghost_look(root, 0.0)
+
 	return root
 
 

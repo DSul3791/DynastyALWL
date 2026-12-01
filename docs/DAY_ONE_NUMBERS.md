@@ -14,7 +14,7 @@ Worked out from `data/items/vitals.json`, `sickness.json`, `spoilage.json` and `
 | Body fat | 7,700 kcal per kg, so a day's 800 kcal shortfall is about 0.1 kg |
 | Water cap | 2,400 ml |
 | Water burn | 1,000 ml/day rest + 1,200 ml/day x exertion |
-| One drink at the water edge | 300 ml; filling a container 500 ml |
+| One drink of fresh water, at its edge | 300 ml; filling a container 500 ml |
 
 So a player needs about one full meal set a day (about 2,250 kcal at light work) and about 3 to 6 drinks.
 

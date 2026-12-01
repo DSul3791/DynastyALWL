@@ -4,7 +4,7 @@ extends SceneTree
 # storage has no weight limit, the carry limit goes by body weight):
 #   1. the data: every item a player can hold has its own weight (none falls to the default, none is zero), a seed is a few milligrams;
 #   2. a stack weighs count x one, and the load is the pack plus what worn bags hold;
-#   3. the limit: a pick-up stops at the limit ("Too heavy: you took k of n") and never goes over; the load reads the same fraction and speed the
+#   3. the limit: a pick-up stops at the limit (says "Too heavy to carry any more", no count) and never goes over; the load reads the same fraction and speed the
 #      client's CarryRules gives; going over by a craft or a trade says so once;
 #   4. dropping, crafting by hand, eating and water in a waterskin move the load by exactly their weight; a worn backpack raises the limit by its
 #      carry_bonus_kg and its contents count in full;
@@ -183,7 +183,7 @@ func _stack_and_limit() -> void:
 	act(Net.ACT_PICKUP, pile)
 	var took: int = int(round((load_of(1) - before) / kg("stone")))
 	check(load_of(1) <= cap + CarryRules.SLACK_KG and took == 3, "picking up 20 stones at the limit takes only what fits (%d)" % took)
-	check(said.any(func(t): return str(t) == "Too heavy: you took %d of 20" % took), "and says how many it took (%s)" % str(said))
+	check(said.has("Too heavy to carry any more"), "and says too heavy, with no count (%s)" % str(said))
 	said.clear()
 	act(Net.ACT_PICKUP, pile)
 	check(said.has("Too heavy to carry any more"), "at the limit it takes none and says so (%s)" % str(said))
@@ -196,7 +196,7 @@ func _stack_and_limit() -> void:
 	before = load_of(1)
 	act(Net.ACT_PICKUP, stick_pile)
 	var sticks: int = int(round((load_of(1) - before) / kg("stick")))
-	check(sticks == spare and spare > 0 and spare < 10 and said.any(func(t): return str(t) == "Too heavy: you took %d of 10" % sticks), "a batch of sticks at the limit takes %d and says so (%s)" % [sticks, str(said)])
+	check(sticks == spare and spare > 0 and spare < 10 and said.has("Too heavy to carry any more"), "a batch of sticks at the limit takes %d and says so (%s)" % [sticks, str(said)])
 	# How the load reads (CarryRules.load_state: the pack window's words; carry feel, 23 Nov 2026).
 	var comfort: float = CarryRules.comfort_kg(body, cfg)
 	check(CarryRules.load_state(comfort, body, cfg) == 0 and CarryRules.speed_factor(comfort, body, cfg) == 1.0, "up to the comfortable load: full pace, nothing said")
@@ -276,8 +276,8 @@ func _moves() -> void:
 	act(Net.ACT_WEAR, inv.numbers.find(n(pack_id)))
 	var bonus: float = float(items.table.entry(pack_id).get("carry_bonus_kg", 0.0))
 	check(near(CarryRules.cap_kg(items._carry_body(1), cfg) - CarryRules.cap_kg(body0, cfg), bonus), "a worn %s lets you carry %.0f kg more" % [items.table.sentence_name(n(pack_id)), bonus])
-	# A worn bag (a Fibre - Backpack, worn on the shoulder): what it holds counts in full.
-	var bag_id: String = "fibre_shoulder_bag"
+	# A worn bag (a Leather - Satchel, worn on the shoulder): what it holds counts in full.
+	var bag_id: String = "leather_satchel"
 	items.give(1, n(bag_id), 1)
 	act(Net.ACT_WEAR, inv.numbers.find(n(bag_id)))
 	var worn_at: int = -1
@@ -287,7 +287,7 @@ func _moves() -> void:
 		if typeof(worn[i]) == TYPE_ARRAY and (worn[i] as Array).size() > 0 and int(worn[i][0]) == n(bag_id):
 			worn_at = i
 
-	check(worn_at >= 0, "the Fibre - Backpack is worn")
+	check(worn_at >= 0, "the Leather - Satchel is worn")
 	items.give(1, n("stone"), 6)
 	before = load_of(1)
 	said.clear()

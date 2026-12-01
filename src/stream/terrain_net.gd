@@ -40,12 +40,13 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 170  # 170 (24 Nov 2026, Dave: skip the night when everyone sleeps): game_time(game_seconds) tells every client the clock after a night skip, and their copy jumps to it (sky, sun, weather). Client and server must be updated together.
+const PROTOCOL_VERSION := 171  # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
+# 170 (24 Nov 2026, Dave: skip the night when everyone sleeps): game_time(game_seconds) tells every client the clock after a night skip, and their copy jumps to it (sky, sun, weather). Client and server must be updated together.
 # 169 (24 Nov 2026, Dave: "are fish pools actually a thing in the rivers yet because I have never seen any"): fish_jump(at, kind, seed), server to client, unreliable: a fish of a school jumped there (kind = size class * 4 + group); fish_shadows(rows), server to client, reliable: the schools within 40 m in shallow water, [x, y, z, radius, size class] per school (src/server/server_fish_signs.gd). Client and server must be updated together.
 # 168 (24 Nov 2026, Dave: "give as much control to the client as it takes to make them feel natural"): a moving animal's row carries its plan, a Vector2 (x, z) of where it is walking to, after the six fixed fields and a dog foe, before the health share (server_animals plan, rows_near); the client draws every animal on the ground at the present, carried on along its way but never past its plan, and the server judges blows on all of them at present_ms (docs/design/ANIMAL_NETCODE.md "Plans"). Client and server must be updated together.
 # 167 (23 Nov 2026, Dave: "not all animals charge they actually have actions built in to them"): animal rows may carry states 25 (STRIKE, a blow up close) and 26 (KICK, a kick behind) from server_big_game, each wound up where it stands; the client plays the model's own attack clip timed to land with the server's blow. Client and server must be updated together.
 # 166 (23 Nov 2026, Dave's play test of the Map: "it needs to show the important stuff"): map_blocks(block_x, block_z, bytes, marks, paths): a block's landmarks seen by this character ([kind, x, z, label] rows, server_map.gd look_round) and its path cells (index * 4 + 1 path or 2 road); a cell's water may be 3 river or 4 marsh. Client and server must be updated together.
-# 165 (23 Nov 2026, the status strip beside the hotbar: a player slowed or chilled saw nothing saying why): soak(percent, windy), how rain-soaked the clothes are in steps of 10 and whether the wind cuts through them, at hello and when either changes. Client and server must be updated together.
+# 165 (23 Nov 2026, the status strip beside the hotbar: a player slowed or chilled saw nothing saying why): soak(percent, windy), how rain-soaked the clothes are in percent (steps of 10 until 30 Nov 2026, whole percent since; same wire) and whether the wind cuts through them, at hello and when either changes. Client and server must be updated together.
 # 164 (23 Nov 2026, Dave: the comfort meter): comfort(tenths, target, trend, tip) replaces comfort(level, rested level, rested minutes, tip): the always-on meter 0..10 in tenths, the level it heads for, rising or falling, and the tooltip ("" = unchanged). Client and server must be updated together.
 # 162 (23 Nov 2026, what players see of each other: an angler and an archer looked idle to the others): players rows gain `cast` (PlayersScript.cast_code: the rod float's spot from the body in decimetres, 0 none), so the others draw the line and the float; the client now sends the bow raised and drawn hand flags, drawn on the body. Client and server must be updated together. 161 (23 Nov 2026, a build 9257 client on a newer server had every call land on the wrong method and was never told why): the join handshake opens with the client's hi and its protocol (server_auth.gd); a server of another protocol answers old with the reason and drops it, and its ok and challenge carry its protocol, so a client on an older server says so. A client from before 161 hears nothing and says, after 15 s, that the server runs another build. Client and server must be updated together.
 # 160 (23 Nov 2026, two players see the same world): ground_taken(kind, points, days): a dead branch picked, a tide-line node used or a bird nest robbed shows gone to the others too, and to a player walking in later; a pick at a branch taken today gives no stick; branches grow back the next game day. Client and server must be updated together.
@@ -161,7 +162,7 @@ signal fish_shadows_received(rows: PackedFloat32Array)
 signal players_received(ids: PackedInt32Array, positions: PackedVector3Array, yaws: PackedFloat32Array, states: PackedByteArray, held: PackedInt32Array, times: PackedInt32Array, left: PackedInt32Array, more: PackedByteArray, cast: PackedInt32Array)
 signal flight_seen_received(number: int, from: Vector3, velocity: Vector3, fire: bool)
 signal ground_taken_received(kind: int, points: PackedVector3Array, days: PackedInt32Array)
-signal animals_received(rows: Array, server_ms: int)
+signal animals_received(rows: Array, server_ms: int, part: int, parts: int)
 signal animal_info_received(id: int, info: Dictionary)
 signal blood_received(points: PackedVector3Array)
 signal burrows_received(points: PackedVector3Array)
@@ -245,6 +246,7 @@ const ACT_PLANT_GRID := 82   # a = the held pack slot (the hoe), b = the item to
 const ACT_DIG_TRENCH := 83   # a = the held pack slot (the hoe), b = the way the player faces in whole degrees, at = the ground point: dig one 2 m irrigation trench piece there, turned that way (135)
 const ACT_ADMIN_SKILL := 85   # admin only, tests and the look rig (--shot-skill): a = the skill's place in skills.json "skills", count = the value it is set to (no protocol change)
 const ACT_STUCK := 87   # at = where the body was stuck inside rock (feet, middle and eyes in solid ground) when the client stood it on a cave's or tunnel's floor near by (rescue.gd): the server, finding that point inside rock under the ground, carries the player to the nearest campfire out of the rock (Dave 23 Nov 2026); no protocol change: an older server ignores it and the client's own rescue stands
+const ACT_STARS := 88   # the player looked at the Southern Cross on a clear night (star_reading.gd): the server counts it for the goal stars_south when it is night, the sky over them is clear and they are out under it (docs/design/STARS.md); no protocol change: an older server ignores it
 const ACT_SEEN := 86   # b = the server ms this screen showed the animals at, count = the same for a committed charge (the row clock, as ACT_STRIKE's b and count), sent just before ACT_SHOOT or ACT_THROW: the arrow or spear is judged against the animals where this player saw them, at most rewind_max_ms back (protocol 157)
 const ACT_AUTOLOAD := 84   # a = a storage container's world id, b = the item number (0: stop its standing autoload), count = 1: keep loading it every 10 minutes: the container takes that item from the ground within 30 m of it, nearest first, as much as it holds (139); answered with autoload_info and a notice
 # 51 was ACT_SOW (E on a bed sowed a seed from the pack), retired 19 Nov 2026 (Dave play test: seeds went in without the hoe in hand); sowing is ACT_PLANT_GRID only. A server ignores an unknown kind, so no protocol bump.
@@ -774,10 +776,11 @@ func npcs(rows: Array) -> void:
 
 # Animals (protocol 48, data/animals/animals.json): the animals within 120 m as [[id, species number, position, heading radians,
 # state 0 graze / 1 hop / 2 flee / 3 alert, server ms it reached that position (protocol 147)], ...], nearest 30, about four times a second
-# when something near changed; server_ms is the server's clock as it sends them.
+# when something near changed; server_ms is the server's clock as it sends them. A batch over one packet comes in parts (protocol 171,
+# src/shared/row_parts.gd): part 0 to parts - 1, each with the same server_ms.
 @rpc("authority", "call_remote", "unreliable")
-func animals(rows: Array, server_ms: int) -> void:
-	animals_received.emit(rows, server_ms)
+func animals(rows: Array, server_ms: int, part: int, parts: int) -> void:
+	animals_received.emit(rows, server_ms, part, parts)
 
 
 # The admin spyglass (protocol 102, docs/design/spyglass_design.md): the watched animal's {name, young, level, hp, hp_max, state, temper, group,
@@ -885,8 +888,8 @@ func limp(percent: int) -> void:
 	limp_received.emit(percent)
 
 
-# Rain-soaked clothes (protocol 165, warmth.json soak_*, for the status strip): the soak in steps of 10 percent and whether the wind
-# cuts through it (body_703 wet_wind_say_*). At hello and on change, from the server's slow vitals tick.
+# Rain-soaked clothes (protocol 165, warmth.json soak_*, for the status strip): the soak in whole percent and whether the wind
+# cuts through it (body_703 wet_wind_say_*). At hello and on change, from the server's full vitals look.
 @rpc("authority", "call_remote", "reliable")
 func soak(percent: int, windy: bool) -> void:
 	soak_received.emit(percent, windy)

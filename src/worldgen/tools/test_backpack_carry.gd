@@ -287,8 +287,7 @@ func _init() -> void:
 	# 9. An older save: backpacks that still carry `bag` rows load plain (a pack row, a worn one and one on the ground), their contents add no
 	# weight, and a real bag with contents keeps them through the same load.
 	var wicker: int = table.number_of("quality_backpack")
-	var real_bag: int = table.number_of("fibre_shoulder_bag")
-	var kg_stone: float = CarryRules.weight_of("stone", cfg)
+	var real_bag: int = table.number_of("leather_satchel")   # the Fibre - Backpack lost its slots too (Dave 1 Dec 2026)
 	empty(back_inv)
 	back.give(1, hide, 1)
 	back.give(1, wicker, 1)
@@ -313,6 +312,7 @@ func _init() -> void:
 
 	back._items[on_ground]["inst"] = {"bag": [[stone, 6, 0]]}
 	var kg_with_bags: float = back.carried_kg_of(1)
+	var loose_stones: int = back_inv.count_of(stone)
 	back._dirty = true
 	back.save()
 	back._finish_writer()
@@ -327,12 +327,19 @@ func _init() -> void:
 		if int(older._items[id].get("number", 0)) == hide:
 			older_ground = older._items[id].get("inst", {})
 
+	var stones_by_ground: int = 0
+
+	for id in older._items:
+		if int(older._items[id].get("number", 0)) == stone and (older._items[id]["pos"] as Vector3).distance_to(Vector3(1.0, 10.0, 0.0)) < 1.5:
+			stones_by_ground += int(older._items[id]["count"])
+
+	check(older_inv.count_of(stone) == loose_stones + 11 and stones_by_ground == 6, "what the old backpacks held is spilled, never lost: 11 stones into the pack, 6 beside the one on the ground (%d in the pack, %d on the ground)" % [older_inv.count_of(stone) - loose_stones, stones_by_ground])
 	check(older_hide >= 0 and not older_inv.inst_of(older_hide).has("bag"), "an older save's Simple - Backpack in the pack loads with no bag contents")
 	check(older.worn_of(1)[back_place(older)] == leather and not older.worn_slots_of(1)[back_place(older)][3].has("bag"), "an older save's worn Improved - Backpack loads with no bag contents")
 	check(on_ground >= 0 and not older_ground.has("bag"), "an older save's Simple - Backpack on the ground loads with no bag contents")
 	check(older_wicker >= 0 and not older_inv.inst_of(older_wicker).has("bag"), "an older save's Quality - Backpack (no slots now) loads with no bag contents")
-	check(absf(kg_with_bags - older.carried_kg_of(1) - 11.0 * kg_stone) < 0.001, "the dropped contents leave no invisible weight (%.2f kg before, %.2f after: the 11 kg of the Simple pack, the worn backpack and the Quality pack are gone)" % [kg_with_bags, older.carried_kg_of(1)])
-	check(older_real >= 0 and older_inv.inst_of(older_real).get("bag", []) == [[stone, 2, 0]], "a real bag (the Fibre - Backpack) keeps its contents through the same load")
+	check(absf(kg_with_bags - older.carried_kg_of(1)) < 0.001, "the spilled stones weigh what they did in the bags (%.2f kg before, %.2f after)" % [kg_with_bags, older.carried_kg_of(1)])
+	check(older_real >= 0 and older_inv.inst_of(older_real).get("bag", []) == [[stone, 2, 0]], "a real bag (the Leather - Satchel) keeps its contents through the same load")
 
 	# 10. A save from before the four tiers (Dave 15 Nov 2026): the retired packs it holds, in the pack and worn, load as their new tiers
 	# (renames.json), and the worn one raises the limit by its new tier's bonus.

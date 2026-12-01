@@ -147,6 +147,9 @@ func wild_part(seed_drops: Dictionary, harvest: Dictionary, by_species: Dictiona
 		check(FUNGI.has(species) or not seed_def.is_empty() or crops.has(species), "%s %s: it gives no seed in the wild and is no garden crop (Dave: all herbs and plants produce seeds)" % [kind, species])
 		n += 1
 
+		if str(entry.get("time_of_day", "")) == "night":
+			clock[0] = maxf(clock[0], floorf(clock[0] / 86400.0) * 86400.0 + 23.0 * 3600.0)   # a night flower opens only after dark (Dave 30 Nov 2026)
+
 		for s in seasons:
 			season[0] = str(s)
 			empty_pack()
@@ -240,7 +243,9 @@ func trees_part(by_species: Dictionary) -> int:
 		check(items.dynamic_tree_info(home, sid).is_empty(), "tree %s: a sapling just planted can already be felled" % species)
 		clock[0] += items.SAPLING_GROWN_S + 60.0
 		check(not items.dynamic_tree_info(home, sid).is_empty(), "tree %s: grown from %s it is not a tree that can be felled" % [species, seed_id])
-		check(str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", "")) == species, "tree %s: its seed grows a %s" % [species, str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", ""))])
+		var grows: String = items.tree_seed_species(seed_id)   # its own tree, or the tree whose seed it shares (the night plum drops Plum seeds: a plum that sweetens at night, no item of its own)
+		check(grows != "" and (grows == species or by_species.keys().find(grows) < by_species.keys().find(species)), "tree %s: its seed is its own or an earlier tree's (%s)" % [species, grows])
+		check(str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", "")) == grows, "tree %s: its seed grows a %s" % [species, str(items._flora_by_id.get(int(sapling["species"]), {}).get("name", ""))])
 
 	return n
 

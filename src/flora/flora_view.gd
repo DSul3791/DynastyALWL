@@ -27,6 +27,7 @@ const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const TreeTrunks := preload("res://src/flora/tree_trunks.gd")
 const GatherRules := preload("res://src/shared/gather_rules.gd")
 const CoverScript := preload("res://src/shared/cover.gd")
+const DayCycleScript := preload("res://src/client/day_cycle.gd")
 const IceScript := preload("res://src/shared/ice.gd")
 const Probe := preload("res://src/debug/frame_probe.gd")
 const FILTER_CELL_M := 8.0   # cell of the obstacle grid _filter_cleared looks plants up in
@@ -55,10 +56,18 @@ uniform float flutter = 0.06;
 // Leaves are not opaque: about 40% of the sunlight comes through, so a crown
 // glows when the sun is behind it (owner, 2026-10-18: autumn leaves shine).
 uniform float backlight = 0.4;      // 0.3 to 0.4 (Kathleen 3 Nov, Art_Direction.md: crowns read near-black at noon; more sun through the leaves)
-// Leaves that glow (the witness tree): EMISSION = glow times the instance
-// custom alpha (how strongly this tree glows; young ones weakly). Black for
-// every other species. Faint by day, plain at night.
+// Leaves that glow (the witness tree): only the veins (R-FLORA-WITNESS-GLOW; Dave's picture,
+// art/references/witness_tree_dave_2026-11-25.jpg: near-black leaves at night, each with a midrib and side veins
+// glowing bright violet, almost white at the centre of each line). veins is the glow mask painted with the leaf
+// texture (leaf_witness_veins.png: 1 at the centre of a vein line, 0 on the blade); EMISSION = the mask x the colour
+// (glow, turning to glow_core on the line centres) x glow_energy x the instance custom alpha (how strongly this tree
+// glows; young ones weakly). glow_energy is 0 for every other species (no glow, no texture read) and follows the
+// daylight for the witness (set_day_sky: barely seen by day, full at night).
+uniform sampler2D veins : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec3 glow : source_color = vec3(0.0);
+uniform vec3 glow_core : source_color = vec3(0.0);
+uniform float glow_energy = 0.0;
+uniform float core_boost = 1.0;     // how much brighter the line centres glow than the violet round them
 // Snow lying on the crown (art_weather_light.md 8.2.2), 0 none .. 1 full: the ground's snow memory (weather_look.gd, set_snow).
 uniform float snow = 0.0;
 varying vec3 tint;
@@ -106,7 +115,14 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, vec3(0.86, 0.88, 0.92), snowed * 0.9);
 	BACKLIGHT = ALBEDO * backlight * (1.0 - snowed);
 	ROUGHNESS = 1.0;
-	EMISSION = glow * glow_amount * (0.6 + 0.4 * t.r);
+	if (glow_energy > 0.0) {
+		float vein_mask = texture(veins, UV).r;
+		// Far off, a pixel covers many texels and the thin lines blur into an even violet: fade toward a third so the crown stays dark
+		// with flecks (Lane A 25 Nov 2026: at 60 m a purple speckled mass).
+		float texels_per_px = max(length(dFdx(UV)), length(dFdy(UV))) * 256.0;
+		float far_fade = 1.0 - 0.65 * smoothstep(1.5, 6.0, texels_per_px);
+		EMISSION = mix(glow, glow_core * core_boost, smoothstep(0.75, 1.0, vein_mask)) * vein_mask * glow_energy * glow_amount * far_fade;
+	}
 }
 """
 
@@ -235,6 +251,9 @@ uniform bool wind_on = false;
 uniform float wind_k = 1.0;        // sway scale from the wind speed, k(u) = smoothstep(1.5, 3, u) * (u / 12)^2
 uniform float wind_flutter = 1.0;  // leaf flutter scale, 0.1 + 0.9 * smoothstep(2, 8, u)
 uniform vec2 wind_to = vec2(0.0);  // where the wind blows toward (x, z), unit length
+// Night flowers (tree_builder _night_look: petal alpha 0) are shut by day: set_day_sky sets shut 1 in daylight, 0 after dark.
+uniform float shut = 0.0;
+uniform float night_sheen = 0.0;   // a night flower's petals (alpha 0) catch a faint pale moonlit sheen after dark, so the dark Nightcrown and Mournbloom can be found
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -253,9 +272,13 @@ void vertex() {
 }
 
 void fragment() {
+	if (COLOR.a < 0.5 && shut > 0.5) {
+		discard;
+	}
 	ALBEDO = COLOR.rgb;
 	BACKLIGHT = COLOR.rgb * 0.35;
 	ROUGHNESS = 0.75;
+	EMISSION = mix(COLOR.rgb, vec3(0.78, 0.8, 0.95), 0.6) * (1.0 - step(0.5, COLOR.a)) * night_sheen;
 }
 """
 
@@ -400,6 +423,9 @@ void fragment() {
 const FUNGUS_SHADER := """
 shader_type spatial;
 render_mode diffuse_burley;
+// A glowing kind (the Lumencap: its colours carry alpha 0, tree_builder MUSHROOM_LOOKS) shines its own colour by night_glow (set_day_sky: full at night,
+// none by day; Dave 30 Nov 2026, mushrooms that glow so you can find them at night). Every other mushroom has alpha 1 and no glow.
+uniform float night_glow = 0.0;
 varying vec3 lp;
 varying float up;
 
@@ -432,6 +458,7 @@ void fragment() {
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.3;
 	BACKLIGHT = c * 0.12;
+	EMISSION = COLOR.rgb * (1.0 - COLOR.a) * night_glow;
 }
 """
 
@@ -520,6 +547,10 @@ void fragment() {
 """
 
 const KINDS := ["tree", "shrub", "plant"]
+const WITNESS_GLOW_NIGHT := 0.9   # the witness vein glow at night: under the glow threshold (1.2) and low enough that the tone map keeps it violet (1.4 read white, Lane A 25 Nov 2026)
+const PETAL_SHEEN_NIGHT := 0.35   # the night flowers' faint sheen after dark (PETAL_SHADER night_sheen): the Nightcrown's indigo and the Mournbloom's near-black petals were invisible at 23:00 (Lane A, 1 Dec 2026)
+const MUSHROOM_GLOW_NIGHT := 0.9  # the Lumencap's glow at night: kept under the glow threshold like the witness veins, so it reads blue-green, not white
+const WITNESS_GLOW_DAY := 0.02    # and by day: barely seen (Dave's picture, left half; 0.08 still showed purple lines on Lane A's day picture)
 const GLOW_CELL_M := 24.0   # one glow light per this square of a glowing grove
 const GLOW_LIGHTS := 24     # at most this many glow lights per chunk
 const PART_M := [256.0, 128.0, 128.0]
@@ -541,6 +572,7 @@ const SHAPES_PER_BODY := 64  # trunk colliders per body
 const IMPOSTOR_M := [100.0, 150.0, 180.0, 210.0]
 const IMPOSTOR_TILE_PX := [Vector2i(64, 128), Vector2i(128, 256), Vector2i(128, 256), Vector2i(128, 256)]   # one view; the atlas holds two
 const MAX_DROPS_PER_UPDATE := 2
+const SLOW_FREE_MS := 50.0   # one old drawing slower than this to free is named in the log
 # Load speed (Dave, 2 Nov 2026: flying back to spawn took far too long to load). At most this many chunk plans run on the worker pool at once,
 # nearest chunk first, so the pool also serves the ground meshing and the chunk under the player is not queued behind the far forest.
 const MAX_PLAN_TASKS := 6
@@ -727,6 +759,8 @@ func _draw_liquid(chunk: Vector2i, entry: Dictionary, water: Dictionary) -> void
 			sheet.queue_free()
 			entry["liquid"] = null
 
+		entry.erase("liquid_image_drawn")
+
 		return
 
 	if sheet == null:
@@ -739,6 +773,13 @@ func _draw_liquid(chunk: Vector2i, entry: Dictionary, water: Dictionary) -> void
 		sheet.set_live(_liquid_live)
 		sheet.set_fine_holes(_liquid_fine_holes)
 		sheet.set_mud(maxf(_liquid_flow_mud, 0.7 * _liquid_storm))
+
+	# The shared borders take the edge of each neighbour already drawn, so the two sheets meet without a seam (LiquidSurface.stitch).
+	if im.get_width() > 1 and im.get_width() == im.get_height():
+		for side in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			im = LiquidSurface.stitch(im, side, _chunks.get(chunk + side, {}).get("liquid_image_drawn"))
+
+	entry["liquid_image_drawn"] = im
 
 	# The image may be finer than the grid (running water laid on the ground at 2 m, LiquidSurface._lay_fine): the same span, more texels.
 	var span_m: float = float(water.get("spacing", 8.0)) * float(int(water.get("count", 2)) - 1)
@@ -925,6 +966,14 @@ func set_wet(level: float, wind_toward: Vector2) -> void:
 # The sky colours of the day cycle for the land water (weather_look.gd).
 func set_day_sky(top: Color, horizon: Color, cloud_shadow: Color, daylight: float) -> void:
 	WaterMaterial.apply_day(_water_material, top, horizon, cloud_shadow, daylight)
+	if _tree_materials.has("witness"):   # the witness veins: full at night, barely seen by day (Dave's picture, R-FLORA-WITNESS-GLOW)
+		var day_share: float = clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight), 0.0, 1.0)
+		(_tree_materials["witness"] as ShaderMaterial).set_shader_parameter("glow_energy", lerpf(WITNESS_GLOW_NIGHT, WITNESS_GLOW_DAY, day_share))
+	if _tree_materials.has("petal"):   # night flowers open after dark (Dave 30 Nov 2026)
+		(_tree_materials["petal"] as ShaderMaterial).set_shader_parameter("shut", 1.0 if inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) > 0.3 else 0.0)
+		(_tree_materials["petal"] as ShaderMaterial).set_shader_parameter("night_sheen", PETAL_SHEEN_NIGHT * (1.0 - clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) * 3.0, 0.0, 1.0)))
+	if _tree_materials.has("fungus"):   # glowing mushrooms (the Lumencap): full at night, none by day
+		(_tree_materials["fungus"] as ShaderMaterial).set_shader_parameter("night_glow", MUSHROOM_GLOW_NIGHT * (1.0 - clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) * 3.0, 0.0, 1.0)))
 	if is_inside_tree():
 		get_tree().call_group("liquid_sheet", "set_daylight", daylight)   # the liquid sheets (chunks and the live window): no glowing foam at night
 
@@ -1396,7 +1445,11 @@ func _make_tree_materials() -> void:
 	_tree_materials["grass"].set_shader_parameter("flutter", 0.01)
 	_tree_materials["grass"].set_shader_parameter("backlight", 0.3)
 	_tree_materials["twig"].set_shader_parameter("backlight", 0.0)   # bare twigs are solid wood
-	_tree_materials["witness"].set_shader_parameter("glow", Color(0.42, 0.26, 0.7))   # soft lavender night glow
+	_tree_materials["witness"].set_shader_parameter("veins", _load_texture("res://assets/trees/leaf_witness_veins.png"))
+	_tree_materials["witness"].set_shader_parameter("glow", Color(0.6, 0.04, 1.0))         # violet vein lines: on screen 0.5, 0.06 measured 254 degrees and 0.72, 0.05 measured 276; Dave's picture 269 (tools/score_witness_night.py)
+	_tree_materials["witness"].set_shader_parameter("glow_core", Color(0.92, 0.78, 1.0))   # near white at the very centre: Dave's line cores measure saturation 0.24, brightness 0.93
+	_tree_materials["witness"].set_shader_parameter("core_boost", 1.6)                     # line centres measured 0.65 to 0.69 bright against Dave's 0.93 (the mask's core was under a texel wide until 26 Nov)
+	_tree_materials["witness"].set_shader_parameter("glow_energy", WITNESS_GLOW_NIGHT)   # set_day_sky turns it down by day
 
 
 # A painted texture, imported by the editor or else read straight from the file.
@@ -3073,11 +3126,19 @@ func _free_trash(budget_usec: int) -> void:
 
 		if not is_instance_valid(node):
 			_trash.pop_front()
-		elif node.get_child_count() > 0:
-			node.get_child(node.get_child_count() - 1).free()
 		else:
-			node.free()
-			_trash.pop_front()
+			var last: bool = node.get_child_count() == 0
+			var gone: Node = node if last else node.get_child(node.get_child_count() - 1)
+			var what: String = "%s %s" % [gone.get_class(), gone.name]
+			var t_one: int = Time.get_ticks_usec()
+			gone.free()
+			var one_ms: float = float(Time.get_ticks_usec() - t_one) / 1000.0
+
+			if last:
+				_trash.pop_front()
+
+			if one_ms > SLOW_FREE_MS:   # Lane A 25 Nov 2026: one free held the main thread 101 ms; this names what it was
+				_log_off_main("flora: freeing %s took %.0f ms" % [what, one_ms])
 
 
 func _exit_tree() -> void:
@@ -3271,8 +3332,8 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 				if log_size.x > 0.0:
 					shapes.append([species_id, log_size.x, p + Vector3(0.0, log_size.x, 0.0), log_size.y, float(items["yaws"][n])])
 
-	# Glowing trees (everember, witness tree) light the ground around them, near the player
-	# only: one warm light per GLOW_CELL_M square, at most GLOW_LIGHTS per chunk.
+	# Glowing bark (everember) lights the ground around it, near the player only: one warm light per GLOW_CELL_M square, at most
+	# GLOW_LIGHTS per chunk. The witness tree sends no light (only its leaf veins glow: R-FLORA-WITNESS-GLOW).
 	if (level & 8) != 0:
 		var lit: Dictionary = {}
 

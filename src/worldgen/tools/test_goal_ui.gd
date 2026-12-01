@@ -60,7 +60,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	var changes: Array = [0]
 	book.achieved.connect(func(r, copper): heard.append([r["id"], copper]))
 	book.changed.connect(func(): changes[0] += 1)
-	book.on_goals([row("drink", "Drink at the water", true), row("fibre", "Gather plant fibre", false), row("twine", "Twist twine", false, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
+	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", false), row("twine", "Twist twine", false, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
 	check(book.rows.size() == 4 and heard.is_empty() and changes[0] == 1, "the join's list fills the book silently, done goals included")
 	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "the box shows the first two unfinished goals in the authored order (%s)" % str(GoalsHud.titles(book)))
 	Bindings.use_path("user://test_goal_ui_keys.json")   # no saved file here: the defaults
@@ -71,7 +71,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Make a Stone - Axe"]), "and the box moves on to the next unfinished one (%s)" % str(GoalsHud.titles(book)))
 	book.on_done("twine", 0)
 	check(heard.size() == 1, "a repeated goal_done is not announced again")
-	book.on_goals([row("drink", "Drink at the water", true), row("fibre", "Gather plant fibre", true), row("twine", "Twist twine", true, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
+	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", true), row("twine", "Twist twine", true, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
 	check(heard.size() == 1 and GoalsHud.titles(book) == PackedStringArray(["Make a Stone - Axe"]), "a rejoin's list replays nothing; one goal left shows one title")
 	check(GoalsHud.howto_line(book) == "", "the how-to line goes once the first three goals are done")
 	book.on_done("axe", 5)
@@ -135,7 +135,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	view._layer = layer
 	var coins: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/coins.json"))
 	view._coins_cfg = coins
-	book.on_goals([row("drink", "Drink at the water", true), row("fibre", "Gather plant fibre", false, [], 3, 12, 4), row("twine", "Twist twine", false, ["fibre"], 0),
+	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", false, [], 3, 12, 4), row("twine", "Twist twine", false, ["fibre"], 0),
 		row("axe", "Make a Stone - Axe", false, ["twine"], 5)])
 	var journal = Journal.new()
 	journal.setup(view, layer, book)
@@ -197,8 +197,22 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	journal.show_page(Journal.INDEX)
 	text.clear()
 	_collect(layer, text)
-	check(text.has("Skills") and text.has("Best: Mining 80, Master."), "the Index lists Skills and names the best skill with its class")
-	check(text.any(func(t): return str(t).begins_with("J  Index      G  Goals      M  Map")), "the Index's key line names the bound keys")
+	check(text.has("Skills      O") and text.has("Best: Mining 80, Master."), "the Index lists Skills with its key and names the best skill with its class")
+	check(text.any(func(t): return str(t).begins_with("J  Index      G  Goals      O  Skills      M  Map")), "the Index's key line names the bound keys")
+	# The book's tabs (Dave 28 Nov 2026, R-HUD-JOURNAL-BOOK): one per page with its key, the open one marked; page-turn buttons at the ends.
+	var tab_row: Array = journal._tabs.get_children().map(func(b): return [str(b.text), b.disabled])
+	check(tab_row.map(func(t): return t[0]) == ["<  Page back", "Contents   J", "Goals   G", "Skills   O", "Map   M", "Page on  >"], "the book shows a tab per page with its key, between the page-turn buttons (%s)" % str(tab_row))
+	check(tab_row[0][1] and not tab_row[5][1], "on the first page only Page on can turn")
+	journal.turn(1)
+	check(journal.page == Journal.GOALS, "Page on turns from the Contents to Goals")
+	journal.turn(1)
+	journal.turn(1)
+	journal.turn(1)
+	check(journal.page == Journal.MAP and journal._tabs.get_child(5).disabled and not journal._tabs.get_child(0).disabled, "the book stops at its last page, the Map")
+	journal.turn(-1)
+	check(journal.page == Journal.SKILLS, "Page back turns from the Map to Skills")
+	journal._tabs.get_child(1).pressed.emit()
+	check(journal.page == Journal.INDEX, "a tab goes to its page")
 	journal.show_page(Journal.SKILLS)
 	await process_frame
 	check(journal.page == Journal.SKILLS and layer.get_children().filter(func(c): return c.name == "Journal").size() == 1, "the Index opens the Skills page in the same window")
@@ -225,7 +239,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 
 	check(by["gathering"].slice(1, 4) == ["Gathering", "10", "Basic"] and by["athletics"].slice(1, 4) == ["Athleticism", "30", "Advanced"] and by["woodcutting"].slice(1, 4) == ["Woodcutting", "60", "Expert"] and by["mining"].slice(1, 4) == ["Mining", "80", "Master"], "each row shows Name, Skill level and Class")
 	check(by["trades"].slice(1, 4) == ["Trades", "24", "Basic"] and str(by["trades"][4]).contains("Needs training to go further (ask Hob"), "a skill at the top of Basic says it needs training, and who teaches it")
-	check(by["broadswords"][2] == "locked" and by["broadswords"][3] == "" and str(by["broadswords"][4]).contains("needs Swordplay 15"), "a locked skill says so and what opens it")
+	check(by["broadswords"].slice(1, 4) == ["Broadswords", "1", "Basic"] and by["spear"][2] == "1" and by["fighting"][2] != "locked", "no skill but magic is locked: an unpractised weapon skill shows 1, Basic (R-SKILLS-OPEN)")
 	check(not by.has("parry"), "a planned skill waiting on a locked need is left out")
 	var heads: Array = layer.find_children("SkillHeadings", "HBoxContainer", true, false)[0].get_children().map(func(b): return str(b.text))
 	check(heads == ["Name ▲", "Skill level", "Class"], "the headings, the sorted one marked (%s)" % str(heads))

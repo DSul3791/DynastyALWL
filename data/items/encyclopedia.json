@@ -2213,7 +2213,8 @@
 			"kind": "placeable",
 			"description": "Stones and sticks for a fire. Set it down, put wood on it, then press E to light it.",
 			"how_to_get": [
-				"Craft: 6 Stick, 16 Stone"
+				"Craft: 6 Stick, 16 Stone",
+				"Build with a hammer (press R): 6 Stick, 16 Stone"
 			],
 			"used_for": [
 				"Placed on the ground as a laid fire. Press E with plant fibre, kindling, tinder, birch bark, tinder fungus or amadou in your pack to light it, then put wood in with F. Cooks, warms, lights."
@@ -2447,7 +2448,7 @@
 				"Picked from old stump"
 			],
 			"used_for": [
-				"Burned on a fire, it leaves charcoal: 3 from each"
+				"Burned on a campfire, it leaves 5 charcoal within seconds of catching"
 			],
 			"obtainable_now": true
 		},
@@ -4882,6 +4883,42 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"pit_cover": {
+			"name": "Pit cover",
+			"kind": "placeable",
+			"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
+			"how_to_get": [
+				"Craft: 10 Stick, 12 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"rope_net": {
+			"name": "Rope net",
+			"kind": "placeable",
+			"description": "A rope net to lay by a tree. A deer, boar or black bear that steps in is hoisted up in it.",
+			"how_to_get": [
+				"Craft: 6 Rope"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"net_trap_set": {
+			"name": "Net trap",
+			"kind": "structure",
+			"description": "A rope net laid on the ground, its rope over a branch.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_trap_set": {
+			"name": "Pit trap",
+			"kind": "structure",
+			"description": "A hole with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"flint": {
 			"name": "Flint",
 			"kind": "material",
@@ -6684,7 +6721,7 @@
 		"eel": {
 			"name": "Eel",
 			"kind": "food",
-			"description": "A long slippery fish. Must be cooked: raw eel blood is toxic.",
+			"description": "A long slippery river fish that bites only at night. Raw eel blood is toxic, so cook it.",
 			"how_to_get": [
 				"Found in the world"
 			],
@@ -6884,6 +6921,26 @@
 				"Used in Plum jam",
 				"Used in Fruit juice"
 			],
+			"obtainable_now": true
+		},
+		"night_plums": {
+			"name": "Night plums",
+			"kind": "food",
+			"description": "Dark plums from the Night plum tree, sweet because they were picked after sunset.",
+			"how_to_get": [
+				"Picked from night plum after sunset"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"sour_night_plums": {
+			"name": "Sour night plums",
+			"kind": "food",
+			"description": "Night plums picked in daylight: sour and hard. Pick them after sunset for sweet ones.",
+			"how_to_get": [
+				"Picked from night plum by day"
+			],
+			"used_for": [],
 			"obtainable_now": true
 		},
 		"damsons": {
@@ -7821,9 +7878,9 @@
 			"kind": "material",
 			"description": "Wood burned slow and starved of air: a kiln makes a hundred from a log. The best fuel.",
 			"how_to_get": [
-				"Left in a fire as its wood burns: about 3 from each firewood, 27 from a log",
+				"Left in a campfire as each piece catches: 50 from a log within about a minute and a half, the quick way; 5 from a firewood, 8 from a wooden block; none from sticks or kindling",
 				"Left at the foot of a burning fireplace or brazier",
-				"Burned in a lit kiln: 100 from each log, 10 from a firewood, 5 from a stick; a Primitive kiln holds two logs' worth, an Improved four, an Advanced six"
+				"Burned in a lit kiln, the way to make it in bulk: 100 from each log, 10 from a firewood, 5 from a stick; a Primitive kiln holds two logs' worth, an Improved four, an Advanced six"
 			],
 			"used_for": [
 				"Used in Copper ingot",
@@ -10608,7 +10665,7 @@
 		"bird_trap": {
 			"name": "Bird trap",
 			"kind": "placeable",
-			"description": "A stick cage propped on a trigger. A ground bird that steps in for the bait brings it down.",
+			"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 			"how_to_get": [
 				"Craft: 8 Stick, 2 Twine"
 			],
@@ -13725,7 +13782,7 @@
 				},
 				{
 					"title": "Coal and charcoal",
-					"text": "Coal is rare, so you will not wait for it. Burn firewood or logs on a campfire and charcoal is left in it, ready to take from the fire (sticks and kindling leave none); a kiln makes far more. It burns hot and clean and fuels the forge just as well."
+					"text": "Coal is rare, so you will not wait for it. Put a log on a campfire and about a minute and a half later 50 charcoal are in it, ready to take from the fire; a firewood gives 5 (sticks and kindling give none). Each piece gives its charcoal as it catches, and the fire burns one piece at a time, so for large amounts build a kiln: it gives twice as much from the same wood. It burns hot and clean and fuels the forge just as well."
 				},
 				{
 					"title": "Salt",

@@ -247,6 +247,7 @@ func _init() -> void:
 	var keep: int = mine[mine.size() - 1]
 	var bird_keep: int = lay(items, Vector3(500.0, 10.0, 500.0), "bird_trap_set")
 	items._items[keep]["wear"] = 3
+	items._items[bird_keep]["struct"]["bait"] = "seed_bundle"   # set with bait (Dave 1 Dec 2026): kept over a restart
 	items._dirty = true
 	items.save()
 	items._finish_writer()
@@ -261,9 +262,9 @@ func _init() -> void:
 
 	for sid in again._items:
 		if str(again._items[sid].get("struct", {}).get("kind", "")) == "bird_trap_set" and (again._items[sid]["pos"] as Vector3).distance_to(items._items[bird_keep]["pos"]) < 0.1:
-			bird_found = str(again._items[sid]["struct"]["owner"]) == "trap-key-00000001"
+			bird_found = str(again._items[sid]["struct"]["owner"]) == "trap-key-00000001" and str(again._items[sid]["struct"].get("bait", "")) == "seed_bundle"
 
-	check(bird_found, "a set bird trap saves and reloads with its owner")
+	check(bird_found, "a set bird trap saves and reloads with its owner and its bait")
 	check(found >= 0 and int(again._items[found].get("wear", 0)) == 3 and str(again._items[found]["struct"]["owner"]) == "trap-key-00000001" and float(again._items[found]["struct"]["seq"]) == float(items._items[keep]["struct"]["seq"]), "a set snare saves and reloads with its wear and owner")
 	traps.cfg["marks_refresh_s"] = 0.0   # every ask reads the list afresh (in play at most every 2 s)
 	marks_checks(items, again, mine, bird_keep)
@@ -283,6 +284,7 @@ func _init() -> void:
 	sign_checks()
 	sent_trail_checks()
 	gap_checks()
+	collect_checks()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -292,7 +294,7 @@ func bird_checks(items) -> void:
 	var traps = items._traps
 	var bird_cfg: Dictionary = traps.of("bird_trap_set")
 	check(traps.is_kind("bird_trap_set") and traps.is_kind("snare_trap") and not traps.is_kind("chest"), "a bird trap is a trap kind")
-	check(not bool(bird_cfg["needs_trail"]) and bool(traps.cfg["needs_trail"]) and float(bird_cfg["base_chance"]) == float(traps.cfg["base_chance"]), "it has its own numbers over the snare's (birds need no trail)")
+	check(not bool(bird_cfg["needs_trail"]) and bool(traps.cfg["needs_trail"]) and float(bird_cfg["base_chance"]) == 0.0, "it has its own numbers over the snare's (birds need no trail; no roll when one walks past, Dave 1 Dec 2026)")
 	var pheasant: Dictionary = {"id": 31, "sp": "pheasant", "pos": Vector3(51.0, 10.0, 1.0)}
 	var grouse: Dictionary = {"id": 32, "sp": "grouse", "pos": Vector3(51.0, 10.0, 1.0)}
 	var duck: Dictionary = {"id": 33, "sp": "duck", "pos": Vector3(1.0, 10.0, 1.0)}
@@ -305,32 +307,31 @@ func bird_checks(items) -> void:
 	check(catches(items, bird, 300) == 0, "a rabbit beside a bird trap is never caught")
 	near = [pheasant]
 	strength = 0.0
-	var open_ground: int = catches(items, bird, 2000)
-	check(absf(float(open_ground) / 2000.0 - float(bird_cfg["base_chance"])) < 0.04, "a bird trap catches at the data rate off any trail (%d of 2000)" % open_ground)
+	items._items[bird]["struct"]["bait"] = "seed_bundle"
+	check(catches(items, bird, 300) == 0, "a pheasant walking past a baited bird trap gets no roll: it catches on its hourly check")
 	strength = 0.6
-	var day_p: float = traps.chance_at(Vector3.ZERO, pheasant, false, bird_cfg)
-	items.game_seconds = func(): return 23.0 * 3600.0
-	check(traps.chance_at(Vector3.ZERO, pheasant, false, bird_cfg) < day_p, "birds roost at night: less likely")
-	items.game_seconds = func(): return 12.0 * 3600.0
 	taken.clear()
 	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 100.0
 	reset(items, bird)
+	items._items[bird]["struct"].erase("bait")
+	check(not traps.check_one(bird) and taken.is_empty(), "without bait a bird trap never catches (Dave 1 Dec 2026)")
+	items._items[bird]["struct"]["bait"] = "seed_bundle"
 	check(traps.check_one(bird) and taken == [31], "a sure catch takes the pheasant")
 	var carcass: int = int(items._items[bird]["struct"]["catch"])
 	check(items._items.has(carcass) and str(items._items[carcass]["struct"]["species"]) == "pheasant", "a pheasant carcass lies by the bird trap")
 	items._items.erase(carcass)
-	traps.kinds_cfg["bird_trap_set"]["base_chance"] = float(traps.cfg["base_chance"])
+	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 0.0
 	near = [duck]
 	var snare: int = lay(items, Vector3(60.0, 10.0, 0.0))
 	check(catches(items, snare, 300) == 0, "a duck beside a snare is not caught")
 	near = []
 
-	# Its own words when refused.
+	# Near a building: not refused (a soft block, Dave 1 Dec 2026).
 	var wall: int = items._next_id
 	items._items[items._next_id] = {"number": 1, "count": 1, "pos": Vector3(70.0, 10.0, 70.0), "left": 1.0e9, "struct": {"kind": "wall", "yaw": 0.0}}
 	items._next_id += 1
 	said.clear()
-	check(not traps.allow_place(1, Vector3(72.0, 10.0, 70.0), "bird_trap_set") and said.has(str(bird_cfg["say_near"])), "a bird trap near a building is refused in its own words")
+	check(traps.allow_place(1, Vector3(72.0, 10.0, 70.0), "bird_trap_set"), "a bird trap near a building is not refused: no hard block, it just catches nothing under 10 m (Dave 1 Dec 2026)")
 
 	var birds: Array = [bird]
 
@@ -565,7 +566,7 @@ func away_checks() -> void:
 
 	check(off == 0, "a snare off any run catches nothing while nobody is near")
 	run_m[0] = 0.2
-	var bird: int = lay(items, Vector3(40.0, 10.0, 0.0), "bird_trap_set")
+	var bird: int = lay(items, Vector3(40.0, 10.0, -400.0), "bird_trap_set")
 	var birds: int = 0
 
 	for n in 200:
@@ -573,7 +574,18 @@ func away_checks() -> void:
 		items._items[bird]["struct"]["away_at"] = clock[0] - 12.0 * 3600.0
 		birds += 1 if traps.check_away(bird) else 0
 
-	check(birds == 0, "a Bird trap does not fish while away")
+	check(birds == 0, "a Bird trap with no bait catches nothing in 12 hours away")
+
+	for n in 400:
+		reset(items, bird)
+		items._items[bird]["struct"]["bait"] = "seed_bundle"
+		items._items[bird]["struct"]["away_at"] = clock[0] - 12.0 * 3600.0
+		birds += 1 if traps.check_away(bird) else 0
+
+	var bird_want: float = 1.0 - pow(0.95, 12.0)   # Dave 1 Dec 2026: 5% each game hour
+	check(absf(float(birds) / 400.0 - bird_want) < 0.08, "a baited Bird trap 30 m clear of anything built catches at 5%% a game hour: %d of 400 over 12 hours (want about %.0f)" % [birds, bird_want * 400.0])
+	items._items.erase(int(items._items[bird]["struct"].get("catch", 0)))
+	items._items.erase(bird)
 
 	# A fox earth near (stage 2b, TR-10): now and then the catch is a fox, at away_fox_share of the rabbit chance.
 	var earth_near: Array = [true]
@@ -833,3 +845,118 @@ func gap_checks() -> void:
 		rows.append({"pos": Vector3(1.0 + float(n % 8), 10.0, 1.0 + float(n >> 3)), "state": state, "yaw": 0.0})
 
 	check(PlacementRules.blocked(cfg, "snare", Vector3(9.0, 10.0, 9.0), rows) == "", "forty snares in one chunk, and room for another (%s)" % PlacementRules.blocked(cfg, "snare", Vector3(9.0, 10.0, 9.0), rows))
+
+
+# Dave 25 Nov 2026: "they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the
+# snare". The catch lies in the snare; E takes it whole into the pack and the snare is set again; laid down it is the carcass again, which E
+# takes back up; a catch begun with the knife, or a hunted kill, is worked where it lies.
+func collect_checks() -> void:
+	strength = 0.6
+	rain = 0.0
+	var items = make("user://test_traps_collect", true)
+	var traps = items._traps
+	near = [{"id": 7, "sp": "rabbit", "pos": Vector3(1.0, 10.0, 1.0)}]
+	base_up(items)
+	var id: int = lay(items, Vector3(0.5, 10.0, 0.0))
+	check(traps.check_one(id), "collect: a sure catch is made")
+	var carcass: int = int(items._items[id]["struct"]["catch"])
+	var at: Vector3 = items._items[carcass]["pos"]
+	check(Vector2(at.x - 0.5, at.z).length() < 0.01, "the catch lies in the snare itself (%s)" % str(at))
+	check(bool(items._struct_extra(items._items[carcass]).get("whole", false)) and not items._struct_extra(items._items[id]).has("whole"), "the client is told the catch can be taken whole (and nothing extra for the snare)")
+	var inv = items.inventory_of(1)
+	var whole: int = items.table.number_of("whole_rabbit")
+	check(whole > 0, "a whole rabbit item exists")
+	check(int(items._struct_extra(items._items[id]).get("catch", 0)) == carcass, "the client is told which carcass the snare holds")
+	var sig_full: int = int(items._sync_record(id, items._items[id])[1])
+
+	# Too heavy: said, and the catch stays in the snare.
+	var stone: int = items.table.number_of("stone")
+	inv.add(stone, 2000)
+	said.clear()
+	items._use_struct(1, inv, id)
+	check(items._items.has(carcass) and int(items._items[id]["struct"].get("catch", 0)) == carcass and inv.count_of(whole) == 0 and not said.is_empty(), "an overloaded pack leaves the catch in the snare and says why (%s)" % str(said))
+	inv.remove(stone, 2000)
+	items._use_struct(1, inv, id)
+	check(not items._items.has(carcass) and inv.count_of(whole) == 1, "E on the snare takes the rabbit whole into the pack")
+	check(items._items.has(id) and not items._items[id]["struct"].has("catch"), "and the snare is still set where it stood")
+	check(int(items._sync_record(id, items._items[id])[1]) != sig_full and not items._struct_extra(items._items[id]).has("catch"), "the emptied snare is sent again, holding nothing")
+	var slot: int = inv.numbers.find(whole)
+	check(slot >= 0 and int(inv.wear[slot]) <= 1, "a fresh catch goes in fresh (age %d)" % (int(inv.wear[slot]) if slot >= 0 else -1))
+	items._items[id]["struct"]["quiet"] = 0.0
+	check(traps.check_one(id), "the reset snare catches again")
+
+	# Half cut: it stays for the knife.
+	var second: int = int(items._items[id]["struct"]["catch"])
+	var sig_whole: int = int(items._sync_record(second, items._items[second])[1])
+	items._items[second]["struct"]["blows"] = 1
+	check(int(items._sync_record(second, items._items[second])[1]) != sig_whole and not items._struct_extra(items._items[second]).has("whole"), "a cut catch is sent again, no longer whole")
+	said.clear()
+	items._use_struct(1, inv, id)
+	check(items._items.has(second) and inv.count_of(whole) == 1 and said.has(str(traps.cfg["say_half_cut"])), "a catch begun with the knife stays in the snare (%s)" % str(said))
+	items._items.erase(second)
+	items._items[id]["struct"].erase("catch")
+
+	# Laid on the ground the whole rabbit is the carcass again, as old as it was; E takes it back up.
+	items._items.erase(carcass)
+	items._drop(1, inv, slot, 1, Vector3(1.0, 10.0, 1.0))
+	var laid: int = 0
+
+	for n in items._items:
+		if str(items._items[n].get("struct", {}).get("kind", "")) == "carcass":
+			laid = n
+
+	check(laid != 0 and inv.count_of(whole) == 0 and str(items._items[laid]["struct"]["species"]) == "rabbit" and bool(items._items[laid]["struct"].get("snared", false)), "a whole rabbit put down lies as a snared rabbit carcass")
+	check(laid != 0 and float(items._items[laid]["left"]) > 7000.0, "and keeps its freshness (%.0f s left)" % (float(items._items[laid]["left"]) if laid != 0 else -1.0))
+	items._pickup(1, inv, laid)
+	check(not items._items.has(laid) and inv.count_of(whole) == 1, "E on it takes it back up whole")
+
+	# Age carries both ways: a carcass a day gone is a whole rabbit half gone, and back.
+	var age: int = items.whole_age(whole, items.CARCASS_LIFE_S * 0.5)
+	var shelf: int = items.table.shelf_units(whole)
+	check(shelf > 0 and absi(age - int(shelf / 2.0)) <= 1, "a carcass half rotten goes in half spoiled (%d of %d)" % [age, shelf])
+
+	# A hunted kill is not taken whole.
+	var kill: int = items.make_carcass("rabbit", Vector3(1.0, 10.0, -1.0), -1)
+	items._pickup(1, inv, kill)
+	check(items._items.has(kill) and inv.count_of(whole) == 1, "a hunted carcass is worked where it lies, not picked up")
+
+	# A bird trap's pheasant is collected the same way.
+	near = [{"id": 31, "sp": "pheasant", "pos": Vector3(-20.0, 10.0, 1.0)}]
+	items.report_position(1, Vector3(-20.0, 10.0, 0.0))
+	var bird: int = lay(items, Vector3(-20.0, 10.0, 0.0), "bird_trap_set")
+	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 100.0
+	items._items[bird]["struct"]["bait"] = "seed_bundle"
+	check(traps.check_one(bird), "collect: the bird trap catches")
+	check(not items._items[bird]["struct"].has("bait"), "the bird ate all the bait")
+	var pheasant: int = items.table.number_of("whole_pheasant")
+	check(bool(items._struct_extra(items._items[int(items._items[bird]["struct"]["catch"])]).get("whole", false)), "its pheasant can be taken whole")
+	items._use_struct(1, inv, bird)
+	check(pheasant > 0 and inv.count_of(pheasant) == 1 and not items._items[bird]["struct"].has("catch"), "E on the bird trap takes the pheasant whole")
+	# Dave 1 Dec 2026: "then you have to press E again to set the trap and it will pull the preffered bait out of your inventory".
+	said.clear()
+
+	for i in inv.slot_count:   # no bait in the pack
+		var key: String = items.table.id_of(inv.numbers[i]) if inv.numbers[i] != 0 else ""
+
+		if key.ends_with("_seed") or key.ends_with("_seeds") or (traps.of("bird_trap_set")["bait_items"] as Array).has(key):
+			inv.take_from_slot(i, inv.counts[i])
+
+	items._use_struct(1, inv, bird)
+	check(not items._items[bird]["struct"].has("bait") and said.has(str(traps.of("bird_trap_set")["say_no_bait"])), "E again with no berries or seeds in the pack: not set, and told why")
+	var grain: int = items.table.number_of("seed_bundle")
+	var berries: int = items.table.number_of("berries")
+	inv.add(berries, 3)
+	inv.add(grain, 2)
+	var g0: int = inv.count_of(grain)
+	var b0: int = inv.count_of(berries)
+	items._use_struct(1, inv, bird)
+	check(str(items._items[bird]["struct"].get("bait", "")) == "seed_bundle" and inv.count_of(grain) == g0 - 1 and inv.count_of(berries) == b0, "E again sets it with one wild grain from the pack, before berries")
+	items._use_struct(1, inv, bird)
+	check(inv.count_of(grain) == g0 - 1 and said.has(str(traps.of("bird_trap_set")["say_baited"])), "E on a set trap says it is set and takes nothing more")
+
+	# A world saved before 25 Nov 2026 had the catch 0.7 m beside its snare: it is still that snare's catch after a load.
+	var old: int = lay(items, Vector3(40.0, 10.0, 0.0))
+	var body: int = items.make_carcass("rabbit", Vector3(40.7, 10.0, 0.0), -1)
+	items._items[body]["struct"]["snared"] = true
+	traps.after_load()
+	check(int(items._items[old]["struct"].get("catch", 0)) == body, "an older world's catch 0.7 m beside its snare is re-linked to it")

@@ -12,11 +12,12 @@ extends Node
 #
 # Kinds: deer, rabbit, fox, wolf, bear, and "bird" (a songbird by day, crow alarm when alert or
 # threat, played by ambient_life.gd). Moods: "idle" (a normal call), "alert" (it noticed something),
-# "threat" (angry or hurt: a danger cue, always allowed even when the voice budget is full).
+# "threat" (angry or hurt: a danger cue, always allowed even when the voice budget is full), "warn" (the low warning before an attack:
+# the kind's "warn" call, else its "alert" one, allowed like a threat so a warning is never lost to a full budget).
 # Sounds: generated in assets/audio/creatures/ (make_creatures.py); recordings in
 # assets/audio/recorded/creatures/ win. Names: deer_grunt, deer_snort, rabbit_thump, rabbit_squeak,
 # fox_bark, fox_scream, wolf_howl, wolf_growl, bear_growl, bear_roar, moose_grunt/snort/bellow, horse_snort/whinny, duck_quack, goblin_chitter,
-# goblin_hiss (_N variants).
+# goblin_hiss, tawny_hoot, tawny_kewick (_N variants).
 
 const SoundStage := preload("res://src/client/sound_stage.gd")
 const GENERATED_DIR := "res://assets/audio/creatures/"
@@ -46,19 +47,57 @@ const KINDS := {
 		"zones": {"water": 1.0}, "hours": [5.0, 21.0], "every": [300.0, 700.0], "cutoff": 7000.0},
 	"goblin": {"calls": {"idle": "goblin_chitter", "alert": "goblin_chitter", "threat": "goblin_hiss"}, "db": -9.0, "dist": [10.0, 40.0], "reach": 90.0, "unit": 6.0,
 		"zones": {}, "hours": [0.0, 24.0], "every": [600.0, 1200.0], "cutoff": 7000.0},   # camp goblins at a weapon in hand (npc_view.gd goblin_called, Dave 20 Nov 2026): never a natural call
+	# Bears are near silent (Dave 25 Nov 2026: "the bear roaring constantly in the woods is unrealistic"; NPS, bear.org "Harmless Bluster",
+	# NH Fish and Game "Bear talk": a bear that is not bothered makes no calls, a nervous one huffs, blows and pops its jaws, a roar is a fight):
+	# no natural calls in the woods (zones empty, as the camp goblins), and mood_for below.
 	"bear": {"calls": {"idle": "bear_growl", "alert": "bear_growl", "threat": "bear_roar"}, "db": -4.0, "dist": [30.0, 130.0], "reach": 320.0, "unit": 15.0,
-		"zones": {"forest": 1.0, "highland": 0.6}, "hours": [6.0, 20.0], "every": [420.0, 900.0], "cutoff": 5000.0},
+		"zones": {}, "hours": [6.0, 20.0], "every": [420.0, 900.0], "cutoff": 5000.0},
+	# The tawny owl (Dave 30 Nov 2026, night animals): the male's hooo... hu-huhuhoooo and the female's sharp ke-wick, from dusk to dawn in the woods,
+	# most in autumn when they hold their ground and least in high summer. Only a real owl near the player calls (zones empty): the far hooting
+	# in the night woods is already ambient_life.gd's owl_hoot, so the two never double up.
+	"tawny_owl": {"calls": {"idle": "tawny_hoot", "alert": "tawny_kewick", "threat": "tawny_kewick"}, "db": -9.0, "dist": [40.0, 260.0], "reach": 600.0, "unit": 20.0,
+		"zones": {}, "hours": [18.5, 5.5], "every": [150.0, 360.0], "cutoff": 5000.0, "seasons": {"winter": 1.2, "autumn": 1.5, "spring": 1.0, "summer": 0.6}},
 }
 # Kinds with no clips of their own that sound like one that has (stand-ins until their own recordings): an American black bear growls
 # like a bear, an elk calls like a moose. Without these their warnings and charges were silent. The big cats, the hyena and the lynx growl
 # and roar like the bear; the boar and warthog grunt and snort like the moose; the rhino, buffalo, elephant and mammoth snort and bellow like
 # it (Dave 23 Nov 2026: animals growl before attacking; coordinator's ruling: stand-ins until Dave's recordings, listed in docs/SOUND_MAP.md).
 const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger": "bear", "leopard": "bear", "puma": "bear", "lynx": "bear",
-	"hyena": "bear", "boar": "moose", "warthog": "moose", "rhino": "moose", "buffalo": "moose", "elephant": "moose", "mammoth": "moose"}
+	"hyena": "bear", "alligator": "bear", "boar": "moose", "warthog": "moose", "rhino": "moose", "buffalo": "moose", "elephant": "moose", "mammoth": "moose"}
 # Close by (Godot caps a voice's volume_db plus its distance gain at max_db, default 3): with 3 a wolf growl (-5 dB, unit 40 m) was
 # equally loud anywhere within 16 m and a bear roar within 7 m, so near and far could not be told apart. A call may now rise
 # NEAR_RISE_DB over its own level (the level stops rising at a quarter of its unit size: a wolf 10 m, a bear 4 m), never past
 # NEAR_MAX_DB (the clips peak near -14 dBFS, so -5 dBFS at most).
+# Which call an animal's drawn state gives (animal_view state_changed: 2 flee, 3 alert, 7 a wolf's attack, 10 warn, 11 charge, 16 the jaw-pop,
+# 25 a close blow, 26 a kick); "" is silent. docs/design/ANIMAL_SCENARIOS.md gap 4 (research: flight is silent; the alarm call is the
+# species' own; cats hiss and growl, black bears huff and pop their jaws, neither roars):
+# - every flight is silent;
+# - a look-up (3) calls only for kinds with an alarm call of their own (deer snort, rabbit thump, fox bark, horse snort, duck quack, wolf, the tawny owl's ke-wick),
+#   and animal_view plays it on an animal's first look only; a kind that borrows another's voice (CALL_AS) looks up in silence;
+# - warnings by kind ("warn": never dropped by a full voice budget, Dave 23 Nov 2026 "growl before attacking"): the bears and the cats
+#   growl low (the stand-in for a huff or a hiss), the boar and warthog snort, not bellow;
+# - the black bear, lynx and puma never roar: their charge and blow are the low growl ("warn") too. The rest keep "threat".
+const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "tawny_owl"]   # the owl: its sharp ke-wick when it first sees you
+const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog", "alligator"]
+const NEVER_ROARS := ["black_bear", "lynx", "puma", "alligator"]   # the alligator: the low growl stands in for its hiss (Dave 29 Nov 2026) until a recording
+
+
+func mood_for(kind: String, state: int) -> String:
+	if state == 2:
+		return ""
+
+	if state == 3:
+		return "alert" if kind in ALARM_KINDS else ""
+
+	if (state == 10 or state == 16) and kind in LOW_WARN:
+		return "warn"
+
+	if kind in NEVER_ROARS:
+		return "warn"
+
+	return "threat"
+
+
 const NEAR_RISE_DB := 12.0
 const NEAR_MAX_DB := 9.0
 # A pack rushing in sends every wolf to attack in one row: threat calls skip the voice budget and are never shed, so at most
@@ -105,7 +144,10 @@ func kinds_in(zone: String) -> Array:
 
 # One call by `kind` at `at` in `mood`. False when nothing played (unknown kind, no sound,
 # too far to be heard, or the voice budget is full and the call is not a threat).
-func call_at(kind: String, at: Vector3, mood: String = "idle") -> bool:
+# `follow`: the animal's drawn body. The call then moves with it for its whole length (_process; Dave 25 Nov 2026, the live server: a
+# running bear's growl stayed where it started, "I ran right past the growling while I could see the bear way out infront of me").
+# Without one (an idle call somewhere round the player) it stays where it was made.
+func call_at(kind: String, at: Vector3, mood: String = "idle", follow: Node3D = null) -> bool:
 	var listener: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() != null else Vector3.ZERO
 
 	if kind == "bird":
@@ -124,10 +166,12 @@ func call_at(kind: String, at: Vector3, mood: String = "idle") -> bool:
 
 	_prune()
 
-	if mood != "threat" and (_voices.size() >= int(_stage.preset["creature_voices"]) or not _stage.has_room()):
+	var danger: bool = mood == "threat" or mood == "warn"   # a danger cue: never lost to a full budget
+
+	if not danger and (_voices.size() >= int(_stage.preset["creature_voices"]) or not _stage.has_room()):
 		return false
 
-	if mood == "threat":
+	if danger:
 		var now: int = Time.get_ticks_msec()
 		var threats: int = _voices.filter(func(v) -> bool: return is_instance_valid(v) and v.has_meta("keep")).size()
 
@@ -136,7 +180,7 @@ func call_at(kind: String, at: Vector3, mood: String = "idle") -> bool:
 
 		_threat_until[kind] = now + THREAT_EVERY_MS
 
-	var sound_name: String = str(info["calls"].get(mood, info["calls"]["idle"]))
+	var sound_name: String = str(info["calls"].get(mood, info["calls"].get("alert", info["calls"]["idle"]) if mood == "warn" else info["calls"]["idle"]))
 	var list: Array = _variants(sound_name)
 
 	if list.is_empty():
@@ -156,10 +200,15 @@ func call_at(kind: String, at: Vector3, mood: String = "idle") -> bool:
 	add_child(player)
 	player.add_to_group("world_sounds")
 
-	if mood == "threat":
+	if danger:
 		player.set_meta("keep", true)                            # a danger cue: never shed
 
 	player.global_position = at
+
+	if follow != null and is_instance_valid(follow) and follow.is_inside_tree():
+		player.global_position = follow.global_position
+		player.set_meta("follow", follow.get_instance_id())
+
 	player.finished.connect(player.queue_free)
 	player.play()
 	_voices.append(player)
@@ -207,6 +256,21 @@ func call_nearby(kind: String, mood: String = "idle", distance_m: float = -1.0) 
 	at.y = float(hit["position"].y) + 1.0 if not hit.is_empty() else origin.y
 
 	return call_at(kind, at, mood)
+
+
+# Each frame a call that follows an animal is put where its body is drawn now. A body gone (out of range, killed) leaves the call where
+# it was last, to finish there.
+func _process(_delta: float) -> void:
+	for voice in _voices:
+		if not is_instance_valid(voice) or not voice.has_meta("follow"):
+			continue
+
+		var body: Object = instance_from_id(int(voice.get_meta("follow")))
+
+		if body is Node3D and is_instance_valid(body) and (body as Node3D).is_inside_tree():
+			voice.global_position = (body as Node3D).global_position
+		else:
+			voice.remove_meta("follow")
 
 
 func voices_playing() -> int:
@@ -274,14 +338,14 @@ func _main_zone() -> String:
 # (ambient_life.flush, medium wings; the big slow flaps only after a crow's alarm, Dave 3 Nov 2026), a crow caws its alarm and flaps off.
 # Birds with no flight of their own (ducks, geese, gulls, hens run) and every other animal: nothing. False when nothing played.
 # Heard within TAKE_OFF_REACH_M, while the voice budget has room, one kind at most every TAKE_OFF_EVERY_MS (a covey flushing together is one whirr).
-const TAKE_OFF := {"grouse": "medium", "pheasant": "medium", "guineafowl": "medium", "crow": "crow"}
+const TAKE_OFF := {"grouse": "medium", "pheasant": "medium", "guineafowl": "medium", "goose": "medium", "crow": "crow", "tawny_owl": ""}   # goose: its wings as it rises (25 Nov 2026, geese fly); the tawny owl: "" (its soft feathers make no sound in flight)
 const TAKE_OFF_REACH_M := 80.0
 const TAKE_OFF_EVERY_MS := 1500
 var _take_off_until: Dictionary = {}     # kind -> msec before which its next take-off is not heard
 
 
 func took_off(kind: String, at: Vector3) -> bool:
-	if not TAKE_OFF.has(kind) or _stage == null or _stage.get("ambient") == null or not at.is_finite() or not _stage.has_room():
+	if str(TAKE_OFF.get(kind, "")) == "" or _stage == null or _stage.get("ambient") == null or not at.is_finite() or not _stage.has_room():
 		return false
 
 	var camera: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null

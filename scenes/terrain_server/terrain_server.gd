@@ -31,6 +31,7 @@ extends Node
 const FishWaterScript := preload("res://src/server/server_fish_water.gd")
 const WaterAreas := preload("res://src/shared/water_areas.gd")
 const FineWaterSend := preload("res://src/shared/fine_water_send.gd")
+const RowParts := preload("res://src/shared/row_parts.gd")   # unreliable rows in parts that each fit one packet (protocol 171)
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # a blow reaches an animal's body, not its middle (hit_animal)
 const SelfTimeoutScript := preload("res://src/shared/self_timeout.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
@@ -58,6 +59,7 @@ const PlayersScript := preload("res://src/stream/server_players.gd")
 const CuesScript := preload("res://src/stream/server_action_cues.gd")
 const FishSignsScript := preload("res://src/server/server_fish_signs.gd")
 const TribesScript := preload("res://src/stream/server_tribes.gd")
+const RuinsScript := preload("res://src/stream/server_ruins.gd")
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const EditedGroundScript := preload("res://src/stream/edited_ground.gd")
 const CoarseGroundScript := preload("res://src/stream/server_coarse_ground.gd")
@@ -147,6 +149,7 @@ var fish_signs                         # ServerFishSigns: fish jumps and shadows
 var tribes                             # ServerTribes: goblin tribes (data/creatures/goblin_tribes.json): standing, keeping off, anger
 var admin                              # ServerAdmin: who may place markers and NPCs
 var dialogue                           # ServerDialogue: talking to NPCs
+var ruins                              # ServerRuins: seeded ruins and their night ghosts (docs/design/RUIN_GHOSTS.md)
 var trade                              # ServerTrade: shops (coins)
 var _npc_sent_ms: Dictionary = {}
 var _animal_sent_ms: Dictionary = {}
@@ -413,6 +416,7 @@ func _ready() -> void:
 	if flora_pack.chunks() > 0 or flora_pack.stale > 0:
 		print("server flora: prebuilt plants for %d chunks in %d tiles%s" % [flora_pack.chunks(), flora_pack.tiles, ("; %d tile files were made from other tiles, data or placer code and are not used (build them again)" % flora_pack.stale) if flora_pack.stale > 0 else ""])
 	items = ItemsScript.new()
+	items.park_quiet_players = true   # a game not heard from for 15 s of real time leaves the world (server_items.gd ABSENT_MS)
 	@warning_ignore("confusable_local_declaration")
 	items.send_full = func(peer, bytes): net.inventory_full.rpc_id(peer, bytes)
 	@warning_ignore("confusable_local_declaration")
@@ -813,6 +817,7 @@ func _ready() -> void:
 
 		return heads
 	animals.player_positions = npcs.player_positions
+	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
 	animals.wind = func(): return weather
 	items.rain_hours_at = _rain_hours_at   # the drink rule's hours since rain, where the player drinks
@@ -842,6 +847,7 @@ func _ready() -> void:
 	animals.sunrise_now = func(z): return WeatherScript.sunrise_hour(WeatherScript.year_phase(game_clock.seconds) * float(GameClockScript.DAYS_PER_YEAR), NAN if is_nan(z) else ClimateScript.latitude_of_row(ClimateScript.row_of_z(z, float(settings.tile_size_m)), settings.equator_tile_row))   # the sun the sky draws (weather.gd slope_breeze uses the same): animal periods and trips follow it. starter-calendar: the declination is the one sky's, the latitude the row's
 	animals.season_now = func(): return game_clock.season()   # starter-calendar: the fallback only (season_at)
 	items.night_skip = func(peers: Array) -> float: return _night_skip_real_s(peers)
+	items.sunrise_at = animals.sunrise_now   # the same sun: night plums are sweet and night flowers open only after it sets
 	animals.equator_row = settings.equator_tile_row
 	animals.season_at = items.season_at   # an animal's seasons (young, the rut's threat) where it is
 	flora.season_at = items.season_at   # bare winter broadleaves shelter nothing (docs/design/cover_by_season_design.md), by each spot's own season
@@ -932,6 +938,7 @@ func _ready() -> void:
 	animals.goblins.gift_drop = func(number, count, pos, by): return items.drop_world_made(number, count, pos, 0.0, by)
 	animals.goblins.item_number = func(id): return items.table.number_of(id)
 	animals.goblins.peer_key = func(peer): return items.key_of(peer)
+	animals.goblins.gifted = func(key): items.goal_event_of_key(key, "goblin_gift")   # the goal "Leave a gift for wild goblins"
 	animals.goblins.trust.game_seconds = func(): return game_clock.seconds
 	animals.goblins.trust.store_dir = store_dir
 	animals.goblins.trust.load_records()   # goblin_trust.json: friendship per band and character
@@ -939,6 +946,7 @@ func _ready() -> void:
 	animals.companions.game_seconds = func(): return game_clock.seconds
 	animals.companions.ground_items = func(centre, r): return items.stealable_near(centre, r)   # food a player left for a stray, or for their dog
 	animals.companions.take_item = func(id): return items.take_one(id)
+	animals.companions.goal_event = func(key, event, sp): items.goal_event_of_key(key, event, sp)   # the stray dog goals
 	animals.companions.store_dir = store_dir
 	animals.companions.load_records()   # companions.json: each companion's name, bond, owner and life story (dog_companion_design.md)
 	animals.wolves.game_seconds = func(): return game_clock.seconds
@@ -956,7 +964,8 @@ func _ready() -> void:
 		if sp == "bandit" or sp == "horse":
 			bandits.fallen(sp, pos)   # a camp's bandit leaves its site's row and drops its gear; a camp horse is one fewer (docs/design/BANDIT_CAMPS.md)
 
-		items.make_carcass(sp, pos, peer)
+		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of)
+		animals.last_dead = {}
 	@warning_ignore("confusable_local_declaration")
 	animals.send_hit = func(peer, id, zone, at): net.animal_hit.rpc_id(peer, id, zone, at)
 	items.hit_animal_path = func(shooter, from, to, amount, lag) -> Dictionary:
@@ -986,6 +995,15 @@ func _ready() -> void:
 	items.nests_near = func(point, reach): return animals.nests_near(point, reach)
 	items.animals_near = func(point, radius): return animals.list_near(point, radius)
 	items.animal_snare = func(id): return animals.snare(id)
+	items.animal_hold = func(id, at, c): return animals.hold(id, at, c)
+	items.animal_put = func(sp, at): return animals.spawn(sp, at.x, at.z, true)
+	animals.trap_freed = func(trap_id, torn) -> void:
+		if items._traps != null:
+			items._traps.trap_freed(trap_id, torn)
+	animals.bait_draw = func(sp, at): return items._traps.bait_draw(sp, at) if items._traps != null else Vector3.INF
+	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
+		if animals.animals.has(id):
+			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
 	items.run_distance = func(x, z, kind): return ranges.route_distance(x, z, kind)
@@ -1028,6 +1046,8 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	trade.send_shop = func(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse): net.shop.rpc_id(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse)
 	dialogue.trade = trade
+	items.on_kill = trade.watch_kill   # the night watch pays for a wolf, bear or boar killed near the guard
+	animals.thief_stopped = trade.thief_stopped   # Hob pays for a goblin thief caught in the act
 	trade.refuse = tribes.refuse   # a goblin tribe member may refuse: angry, hidden, a weapon on show, rushed
 	trade.dealt = tribes.note_deal   # a deal with a member earns standing with its tribe
 	@warning_ignore("confusable_local_declaration")
@@ -1104,7 +1124,26 @@ func _ready() -> void:
 	bandits.drop_stash = func(stash_id, stash_count, stash_wear, stash_inst, stash_at): return items.drop_in_world(items.table.number_of(stash_id), stash_count, stash_at, stash_wear, 2.0e8, NAN, NAN, "", stash_inst)   # a lifetime over 1e8 never ages away
 	bandits.flush_world = func(): items.save()
 	animals.big_game.struck = func(struck_animal, struck_peer, struck_result): bandits.struck(struck_animal, struck_peer, struck_result)   # a landed charge (it changes nothing about the blow)
-	bandits.pay_bounty = func(bandit_peer, bandit_copper): items.add_coins(bandit_peer, bandit_copper, "trade")   # the guard pays for a tied bandit (stage 5)
+	bandits.goal_event = func(bandit_peer, bandit_event): items._goal_event(bandit_peer, bandit_event)   # the goal "Take a bandit from his camp at night"
+	bandits.pay_bounty = func(bandit_peer, bandit_copper):   # the guard pays for a tied bandit (stage 5); the goal "Bring a bandit to Edda"
+		items.add_coins(bandit_peer, bandit_copper, "trade")
+		items._goal_event(bandit_peer, "bandit_bounty")
+	dialogue.bandit_camp = bandits.where_line   # Edda says where a camp is; it wakes when a player comes near
+	dialogue.goblin_camp = func(post: Vector3) -> String:   # Edda says where the Ragtooth camp and the nearest wild goblin cave are
+		var wild: PackedVector2Array = PackedVector2Array()
+
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var x: float = post.x + float(dx) * generator.tile_size_m
+				var z: float = post.z + float(dz) * generator.tile_size_m
+
+				if generator.tile_cached(x, z):   # only tiles already loaded: no wait in a talk
+					var den_tile = generator.get_tile(generator.tile_of(x, z))
+
+					if not den_tile.placeholder:
+						wild.append_array(den_tile.goblin_den_mouths)
+
+		return tribes.where_line(post, wild)
 	bandits.captor_absent = items.is_absent   # a captive waits for a captor whose line dropped
 	bandits.guards_at = func():
 		var guard_spots: Array = []
@@ -1121,6 +1160,30 @@ func _ready() -> void:
 
 	for site_line in bandits.report():
 		print(site_line)
+
+	ruins = RuinsScript.new()   # ghosts in ruins (Dave 30 Nov 2026): the ground and world tests as the bandit sites read them
+	ruins.world_seed = items.world_seed
+	ruins.town = animals.town
+	ruins.game_seconds = func(): return game_clock.seconds
+	ruins.ground_height = bandits.ground_height
+	ruins.ground_ready = bandits.ground_ready
+	ruins.in_water = bandits.in_water
+	ruins.building_near = bandits.building_near
+	ruins.cave_mouths_at = bandits.cave_mouths_at
+	ruins.tribe_camps = tribes.camp_spots
+	ruins.trees_at = bandits.trees_at
+	ruins.lay_ruin = func(ruin_key, ruin_rows): return items.lay_ruin(ruin_key, ruin_rows)
+	ruins.npcs = npcs
+	ruins.dialogue = dialogue
+	ruins.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # a ghost joined the roster: every client hears it (rare: once per ruin per run)
+	ruins.tell = func(ruin_peer, ruin_text): items._say(ruin_peer, ruin_text)
+	ruins.key_of = func(ruin_peer): return items.key_of(ruin_peer)
+	ruins.player_at = func(ruin_peer): return items.position_of(ruin_peer)
+	ruins.pay = func(ruin_peer, ruin_copper): items.add_coins(ruin_peer, ruin_copper, "pickup")
+	ruins.goal_event = func(ruin_peer, ruin_event): items._goal_event(ruin_peer, ruin_event)
+	ruins.setup(store_dir)
+	dialogue.ruins = ruins
+	items.dug_at = ruins.dug
 
 	items.respawn_point = spawn
 	items.start_resources(world_dir + "/tiles", float(settings.tile_size_m), spawn, _resource_dangers())   # the island resource landscape, built on a worker thread before the first scatter
@@ -1474,6 +1537,10 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 
 			if int(site.get("stage", 0)) >= 3 and Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))).distance_to(here) <= radius:
 				out.append(["bandit_camp", float(site["x"]), float(site["z"]), "Bandits"])
+
+	if ruins != null:
+		for ruin_at in ruins.ruins_near(here, radius):
+			out.append(["ruin", ruin_at.x, ruin_at.y, "Ruin"])
 
 	return out
 
@@ -3548,7 +3615,7 @@ func _send_npcs(delta: float) -> void:
 		if at == null:
 			continue
 
-		var rows: Array = npcs.rows_near(at)
+		var rows: Array = npcs.rows_near(at, ruins.rested(items.key_of(peer)) if ruins != null else {})   # a ghost at rest for this player is not sent to them
 		var signature: int = hash(rows)   # not str(rows): turning every player's rows into text 4 times a second was the dearest part (load test 23 Nov 2026)
 
 		# The rows ride an unreliable channel and an idle crowd never changes, so a lost first packet (or one that came before the
@@ -3564,7 +3631,9 @@ func _send_npcs(delta: float) -> void:
 		# "spyglass"; a spyglass item: its tier in data/items/spyglass.json), and the watched animal's readout (admin, or a tier with one).
 		var spy: int = int(items.spyglass.get(peer, 0)) if items.spyglass.has(peer) else -2
 		var reach: Array = items.spyglass_reach(peer, animals.cfg.get("spyglass", {}))
-		var beasts: Array = animals.rows_near(at, float(reach[0]), int(reach[1])) if spy >= 0 else animals.rows_near(at)
+		# Big game past send_radius_m (out to 200 m, R-ANIMAL-SEEN-FAR) standing still goes in every other batch to this player (one on the
+		# move in every batch, rows_near): each player is looked at every fifth round, so round % 10 below 5 turns over once a visit.
+		var beasts: Array = animals.rows_near(at, float(reach[0]), int(reach[1])) if spy >= 0 else animals.rows_near(at, -1.0, -1, _send_round % 10 < 5)
 		var sig: int = hash(beasts)
 
 		if spy == -1:
@@ -3576,7 +3645,11 @@ func _send_npcs(delta: float) -> void:
 		if not _animal_sent.has(peer) or int(_animal_sent[peer]) != sig or now_ms - int(_animal_sent_ms.get(peer, 0)) > 2000:
 			_animal_sent[peer] = sig
 			_animal_sent_ms[peer] = now_ms
-			net.animals.rpc_id(peer, beasts, Time.get_ticks_msec())   # with the server clock the row times are on (protocol 147)
+			var parts: Array = RowParts.split(beasts)   # each part fits one packet (protocol 171): over the MTU, a lost fragment lost the whole batch
+			var sent_ms: int = Time.get_ticks_msec()   # with the server clock the row times are on (protocol 147), the same for every part
+
+			for i in parts.size():
+				net.animals.rpc_id(peer, parts[i], sent_ms, i, parts.size())
 
 		for block in trails.updates_for(peer, at, now_ms):
 			net.trails.rpc_id(peer, block[0], block[1], block[2], block[3])
@@ -3667,6 +3740,31 @@ func _store_writable(dir: String) -> bool:
 	return ok
 
 
+var _sighting_s: float = 0.0
+
+
+# Once a second: a player close to an animal with a sighting goal (the tawny owl at night) counts it (server_animals.sighted).
+func _sighting_tick(delta: float) -> void:
+	_sighting_s += delta
+
+	if _sighting_s < 1.0:
+		return
+
+	_sighting_s = 0.0
+
+	var spots: Array = animals.sighting_spots()   # one walk over the animals (usually none to a few owls)
+
+	if spots.is_empty():
+		return
+
+	for peer in items._peer_pos:
+		var at: Vector3 = items._peer_pos[peer]
+		var seen: Array = AnimalsScript.sighted_in(spots, at)
+
+		if not seen.is_empty() and str(seen[0]) != "" and (not bool(seen[1]) or items.sun_down_at(at)):
+			items._goal_event(int(peer), str(seen[0]), "", true)
+
+
 func _process(delta: float) -> void:
 	if _refused_start:
 		return
@@ -3704,6 +3802,7 @@ func _process(delta: float) -> void:
 	npcs.unwell = dialogue.router.is_unwell()
 	tribes.tick(delta)
 	npcs.tick(delta)
+	trade.watch_tick()
 	_events.mark("animals")
 	_refresh_fire_spots()
 	animals.tick(delta)
@@ -3719,6 +3818,10 @@ func _process(delta: float) -> void:
 	_events.mark("bandits")
 	bandits.tick()
 	bandits.camp_tick(delta, items.peer_positions())
+	_events.mark("ruins")
+	ruins.tick(delta, items.peer_positions())
+	_events.mark("sightings")
+	_sighting_tick(delta)
 	_events.mark("map knowledge")
 	map_knowledge.tick(delta)   # the save interval only
 	_events.mark("send npcs")
@@ -4333,6 +4436,9 @@ func _exit_tree() -> void:
 
 	if bandits != null:
 		bandits.save()
+
+	if ruins != null:
+		ruins.save()
 
 	if map_knowledge != null:
 		map_knowledge.save()

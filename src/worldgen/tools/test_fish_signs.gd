@@ -3,7 +3,7 @@ extends SceneTree
 # Fish you can see (src/server/server_fish_signs.gd and src/client/fish_signs_view.gd, protocol 169; Dave 24 Nov 2026: "are fish pools
 # actually a thing in the rivers yet because I have never seen any"), on the made-up map of test_fish_schools.gd: jumps happen near the
 # schools a player stands by, inside a school, on the water, at most one per 3 s a player, never far from water or on ice, fewer in a storm
-# and at night; shadows list only shallow schools within 40 m and are resent only on change; the client draws a pooled splash and the
+# and at night; shadows list the schools within 40 m at any depth and are resent only on change; the client draws a pooled splash and the
 # shadows, hidden at night, in rain and at Low; the wire is declared and wired at both ends. Prints the server cost of a pass.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fish_signs.gd      Prints "Test done: N pass, N fail".
 
@@ -155,7 +155,7 @@ func _init() -> void:
 	check(in_school, "every jump is inside a school")
 	check(worst_usec < 20000, "a pass for 4 players takes under 20 ms even with the first school lookups (%d us)" % worst_usec)
 
-	# Shadows: the brook players get shallow schools within 40 m; the dry and the deep-river players get none; resent only on change.
+	# Shadows: players by the water get the schools within 40 m at any depth; the dry player gets none; resent only on change.
 	var brook_rows: PackedFloat32Array = PackedFloat32Array()   # the fullest list it was sent (a drifting school's middle can sit on the bank, which has no surface to draw on)
 
 	for rows in shadows.get(1, []):
@@ -169,7 +169,12 @@ func _init() -> void:
 
 	check(near_ok, "a player by the brook is sent the schools within 40 m (%d values)" % brook_rows.size())
 	check(((shadows.get(3, [PackedFloat32Array()]) as Array).back() as PackedFloat32Array).is_empty(), "a player far from water is sent no shadows")
-	check(((shadows.get(4, [PackedFloat32Array()]) as Array).back() as PackedFloat32Array).is_empty(), "the river's 2.5 m of water hides its fish (no shadows deeper than 2 m)")
+	var deep_seen: bool = false   # Dave 1 Dec 2026, R-FISH-SHALLOWS: "fish shadows show no matter what the depth"
+
+	for rows in shadows.get(4, []):
+		deep_seen = deep_seen or not (rows as PackedFloat32Array).is_empty()
+
+	check(deep_seen or not by_peer.has(4), "the river's 2.5 m of water no longer hides its fish: a player there with schools near is sent shadows")
 	check((shadows.get(1, []) as Array).size() >= 2 and (shadows.get(1, []) as Array).size() <= 60, "shadows are resent only when they change: %d sends in 10 minutes of drift, not one every 2 s (300)" % (shadows.get(1, []) as Array).size())
 
 	# A tile not in memory: its cells are skipped and asked for, never read on the spot.
@@ -216,6 +221,51 @@ func _init() -> void:
 
 	print("fish signs: 20 players, average pass %d us (once a second)" % int(total_usec / 60.0))
 	check(total_usec / 60.0 < 5000.0, "20 players cost under 5 ms a second on average (%d us)" % int(total_usec / 60.0))
+
+	var steady_usec: int = 0
+
+	for k in range(760, 770):
+		clock[0] = k * 1000
+		signs.tick()
+		steady_usec += signs.last_tick_usec
+
+	print("fish signs: 20 players, steady pass %d us (every cell worked out; the average above includes working them out)" % int(steady_usec / 10.0))
+
+	# A new game day (every real hour) or a crowd in new water: every cell's schools are new at once. A pass works them out for at most
+	# new_cells_usec (at least one cell), the rest in the next passes, so no pass is long (Lane A 26 Nov 2026: 22 ms for 4 players' first).
+	var fresh_fish = Fish.new(items.water_kind_at, func(_s: String) -> bool: return true)
+	items.fish = fresh_fish
+	var budget_was: Variant = signs.cfg.get("new_cells_usec", 4000)
+	signs.cfg["new_cells_usec"] = 0
+	var deferred_before: int = signs.cells_deferred
+	clock[0] = 770 * 1000
+	signs.tick()
+	check(fresh_fish._cache.size() == 1 and signs.cells_deferred > deferred_before, "with no time to spare a pass works out one new cell and leaves the rest (%d cells, %d left)" % [fresh_fish._cache.size(), signs.cells_deferred - deferred_before])
+	var k_day: int = 771
+
+	while signs.cells_deferred > deferred_before and k_day < 1200:
+		deferred_before = signs.cells_deferred
+		clock[0] = k_day * 1000
+		signs.tick()
+		k_day += 1
+
+	check(k_day < 1200 and fresh_fish._cache.size() > 20, "the rest come one a pass until every cell is in (%d cells in %d passes)" % [fresh_fish._cache.size(), k_day - 770])
+	signs.cfg["new_cells_usec"] = budget_was
+	var all_at_once = Fish.new(items.water_kind_at, func(_s: String) -> bool: return true)   # the same cells worked out with no budget
+	var same_schools: bool = true
+
+	for key in fresh_fish._cache:
+		if all_at_once.placements(key[0], int(key[1]), str(key[2])) != fresh_fish._cache[key]:
+			same_schools = false
+
+	check(same_schools, "spread over passes, every cell's schools are the ones worked out all at once")
+	var tiny = Fish.new(items.water_kind_at, func(_s: String) -> bool: return true)
+	tiny.cfg["cache_max"] = 3
+	tiny.placements(Vector2i(0, 0), 1, "summer")
+	tiny.placements(Vector2i(1, 0), 2, "summer")
+	tiny.placements(Vector2i(2, 0), 2, "summer")
+	tiny.placements(Vector2i(3, 0), 2, "summer")   # full: the other day's entry goes, today's stay
+	check(tiny._cache.size() == 3 and not tiny._cache.has([Vector2i(0, 0), 1, "summer"]) and tiny._cache.has([Vector2i(1, 0), 2, "summer"]), "a full cache drops other days' cells first, never today's while others are there")
 
 	# The client view: a jump draws a pooled splash with rings and a fish, then clears; the pool stays within its cap; shadows drawn by day,
 	# hidden at night, in rain and at Low.

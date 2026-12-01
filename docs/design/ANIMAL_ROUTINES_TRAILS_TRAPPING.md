@@ -20,7 +20,7 @@ recorded). Values marked TR-n are provisional and live in data files.
   it away. Sent to clients (protocol 65), drawn by `grass_view.gd` as lower, paler grass.
 - `server_traps.gd` (25 Oct): the Snare (twine 3, stick 2, by hand) is set as `snare_trap`; while a player is within 150 m it looks
   every 30 s for a rabbit or fox within 2.5 m (or draws one from 30 m) and rolls 0.35 x the worn-trail factor x night x bait x
-  storm. A catch lays a carcass. The Bird trap is a second kind. The fish trap is separate.
+  storm. A catch lays a carcass in the trap; E on the trap takes it whole into the pack and sets the trap again (Dave 25 Nov 2026; traps.json collect_note). The Bird trap is a second kind. The fish trap is separate.
 - Changed 22 Nov 2026 (Dave: "the server doesn't have to do any work once a trap is put out"): no looks and no draw. A catchable
   animal stepping within lure_m of a set snare (animals step only near players) gets one roll for that pass. A snare off any animal
   trail never catches. With nobody near nothing runs; when a player comes back within 200 m (the animals' own active radius) the time away is rolled once, by the
@@ -135,6 +135,20 @@ trails switch. Players' own paths keep only their puddles (their map is 4 m texe
 **Stage 3 (larger game)**: a deadfall for fox, raccoon, mink and the like; heavier snares (wire, from the smithy) on deer trails,
 taking deer only on trails; a pit trap for boar and deer by trail crossings. Each a station or hammer/knife plus blueprint recipe
 with only that stage's tools and materials (no kits).
+
+**Pit trap (built 30 Nov 2026, Dave: bigger traps "to catch and kill, deer, moose, bears")**: a hole dug about 2 m deep with any shovel,
+and a Pit cover (10 sticks, 12 leaves, by hand) laid on its rim (refused over a shallow hole). Deer, elk, moose, boar and both bears that
+step onto it get one roll (better on their own trail, with food in the pit); a catch breaks the cover and the animal is held alive on the
+floor of the hole (server_animals.gd hold), killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
+there. Meat or other food in a pit draws a bear within 150 m. Starter goal "Catch big game in a pit trap". Numbers: traps.json
+kinds.pit_trap_set (PIT-1, provisional).
+
+**Net trap (built 30 Nov 2026, Dave: "tree net traps that scoop up animals")**: a Rope net (6 rope, by hand) laid within 3 m of a
+standing tree. An animal that steps in is hoisted 1.2 m up and hangs held (the same hold as the pit), killed with spear or bow from a
+step back (a boar or brown bear still strikes within 1.6 m of its height). Real weights: the net holds up to 250 kg (deer, boar, black
+bear); elk, moose and brown bears tear it and go on. A black bear tears its way out after 2 minutes and comes down fighting. Killed, it
+drops; E on the empty net lowers and sets it again (worn by one, 6 uses). Starter goal "Catch an animal in a net trap". Numbers:
+traps.json kinds.net_trap_set (NET-1, provisional).
 
 **Stage 4 (live trapping and taming)**: a box trap (wood, nails) and a pen; a live catch stays alive in the trap, is fed and calmed,
 and can become a penned animal (rabbits, then goats, pigs); builds on the companion system (the stray dog befriended with food).

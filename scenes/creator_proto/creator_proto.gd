@@ -1,7 +1,10 @@
 extends Control
 
 # PROTOTYPE (Sonny, 2026-10-30), plan 14 of CHARACTER_DESIGN_VISION.md Part 8: the character creator screen. Sliders for the 18 body and face values, colours for skin and hair,
-# a lock on every value, a dice for everything and one per section, undo and redo, archetype presets, a share code box and a preview of the body that turns only when dragged and zooms to the part being changed.
+# a lock on every value, a dice for everything and one per section, undo and redo, a reset, a share code box and a preview of the body that turns only when dragged and zooms to the part being changed.
+# Dave 28 Nov 2026 (R-CHAR-CREATOR-PAGES): "start with a different page that say pick your Archtype and show all our Base Player Character models for people to choose", "remove the preset
+# button. make a reset button and remove the body drop down". So the page opens on Pick your Archetype (one card per body_models.gd row, each its own turning-free preview); picking one
+# opens the editor on that body, and the editor's Archetype button goes back to the cards. The sliders reach 3/4 as far as before (creator_logic.gd LIMIT).
 # Not connected to the game, the server or any account: it only edits a genome and shows the body. The rules live in src/client/character/creator_logic.gd.
 #   godot --path . res://scenes/creator_proto/creator_proto.tscn        (a window opens)
 
@@ -57,8 +60,8 @@ var _wild: CheckBox
 var _body_model: String = BodyModels.DEFAULT
 var _frame: String = Record.DEFAULT_FRAME
 var _name_field: LineEdit
-var _body_pick: OptionButton
-var _frame_buttons: Dictionary = {}
+var _editor: Control            # the creator itself
+var _archetypes: Control        # the first page: Pick your Archetype
 var _hair_buttons: Dictionary = {}      # hair_models.gd id -> its lineup Button
 var _name_dialog: ConfirmationDialog
 var _name_message: Label
@@ -79,11 +82,14 @@ var _watched: Node3D
 
 
 func _ready() -> void:
+	load("res://src/client/title_music.gd").start(get_tree())   # keeps the menu music going (title_music.gd)
 	logic.apply_frame(_frame)       # the even frame to start with; not an undo step
 	logic.clear_history()
 	_build_ui()
+	_build_archetypes()
 	_refresh_controls()
 	_rebuild_body()
+	show_archetypes(true)
 
 
 # Esc goes back to the title page (Dave 5 Nov 2026), which then shows the next painting of the story.
@@ -106,7 +112,10 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- screen
 
 func _build_ui() -> void:
-	var page: VBoxContainer = Style.page(self)
+	theme = Style.make_theme()      # the name box (a child of this page) keeps the page's look
+	_editor = Control.new()
+	var page: VBoxContainer = Style.page(_editor)      # anchored before it joins the tree, so it fills the window (anchoring a control in the tree keeps its size, here 0)
+	add_child(_editor)
 	_build_bar(page)
 	var split: HBoxContainer = HBoxContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -134,10 +143,6 @@ func _build_ui() -> void:
 
 	for section in Logic.SECTIONS:
 		var body: VBoxContainer = _add_accordion(column, section)
-
-		if section == "Body":
-			_build_presets(body)
-
 		_build_sliders(body, section)
 
 		if section == "Hair":
@@ -157,7 +162,7 @@ func _build_ui() -> void:
 	_preview = SubViewport.new()
 	_preview.own_world_3d = true
 	_preview.size = Vector2i(900, 800)
-	_preview.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_preview.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE      # not drawn while the Archetype page is up
 	holder.add_child(_preview)
 	_build_preview_world()
 
@@ -176,17 +181,9 @@ func _build_bar(page: VBoxContainer) -> void:
 	title.add_theme_font_size_override("font_size", Style.FONT_TITLE)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(title)
-
-	if Store.count() > 0:
-		var back_button: Button = Style.big_button("Back to my characters", Style.FONT_BUTTON, Style.NEUTRAL)
-		back_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(SELECT_SCENE))
-		row.add_child(back_button)
-	elif Engine.has_meta("title_done"):
-		# Came from New Game on the title page with no character yet: Back returns there.
-		var title_button: Button = Style.big_button("Back", Style.FONT_BUTTON, Style.NEUTRAL)
-		title_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/title/title.tscn"))
-		row.add_child(title_button)
-
+	var archetype_button: Button = Style.big_button("Archetype", Style.FONT_BUTTON, Style.NEUTRAL)
+	archetype_button.pressed.connect(func() -> void: show_archetypes(true))
+	row.add_child(archetype_button)
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -208,6 +205,9 @@ func _build_bar(page: VBoxContainer) -> void:
 		if logic.redo():
 			_changed("Redone"))
 	row.add_child(_redo_button)
+	var reset: Button = Style.big_button("Reset", Style.FONT_BUTTON, Style.DANGER)
+	reset.pressed.connect(press_reset)
+	row.add_child(reset)
 	var info: HBoxContainer = HBoxContainer.new()
 	box.add_child(info)
 	_status = Label.new()
@@ -221,8 +221,8 @@ func _build_bar(page: VBoxContainer) -> void:
 	info.add_child(_wild)
 
 
-# The About you section: name, body model and frame. The character has no gender (Dave 17 Nov 2026); the frame is a starting point, and every slider and colour
-# below stays editable. No gameplay number depends on these.
+# The About you section: the name (the body model is picked on the Archetype page). The character has no gender (Dave 17 Nov 2026). No Frame buttons (Dave 28 Nov 2026:
+# "get ride of the frame buttons"): every character starts on the even frame (Record.DEFAULT_FRAME), and the archetype is the starting shape.
 func _build_about(body: VBoxContainer) -> void:
 	var name_row: HBoxContainer = HBoxContainer.new()
 	body.add_child(name_row)
@@ -236,66 +236,13 @@ func _build_about(body: VBoxContainer) -> void:
 	_name_field.custom_minimum_size = Vector2(0, 44)
 	_name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(_name_field)
-	var body_row: HBoxContainer = HBoxContainer.new()
-	body.add_child(body_row)
-	var body_label: Label = Label.new()
-	body_label.text = "Body"
-	body_label.custom_minimum_size = Vector2(120, 0)
-	body_row.add_child(body_label)
-	_body_pick = OptionButton.new()
-	_body_pick.custom_minimum_size = Vector2(0, 44)
-	_body_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var models: Array = BodyModels.ids()
-
-	for id in models:
-		_body_pick.add_item(BodyModels.choice(id))
-
-	_body_pick.select(models.find(_body_model))
-	_body_pick.item_selected.connect(func(index: int) -> void: _pick_body(str(models[index])))
-	body_row.add_child(_body_pick)
-	var frame_row: HBoxContainer = HBoxContainer.new()
-	body.add_child(frame_row)
-	var frame_label: Label = Label.new()
-	frame_label.text = "Frame"
-	frame_label.custom_minimum_size = Vector2(120, 0)
-	frame_row.add_child(frame_label)
-
-	for f in Record.FRAMES:
-		var b: Button = Button.new()
-		b.text = Record.FRAME_LABELS[f]
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 44)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void: set_frame(f))
-		frame_row.add_child(b)
-		_frame_buttons[f] = b
-
-	_show_frame()
 	var note: Label = Label.new()
-	note.text = "The frame only sets a starting shape and clothes. Every slider and colour can still be changed."
 
 	if _use_dynasty():      # Dave's body (3 Nov 2026): say plainly what it does not show yet, so a slider that does nothing does not read as a bug
-		note.text += "\nThis body is still being finished: height, limbs, build, muscle, belly, hips, chest, bust, jaw, nose, brow, ears, skin colour, hair style and hair colour show now."
+		note.text = "This body is still being finished: height, limbs, build, muscle, belly, hips, chest, bust, jaw, nose, brow, ears, skin colour, hair style and hair colour show now."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color(0.75, 0.8, 0.7))
 	body.add_child(note)
-
-
-func set_frame(frame: String) -> void:
-	if not Record.FRAMES.has(frame):
-		return
-
-	_frame = frame
-	logic.apply_frame(frame)
-	_show_frame()
-
-	if _status != null:
-		_changed("%s frame: a starting point, change anything you like" % Record.FRAME_LABELS[frame])
-
-
-func _show_frame() -> void:
-	for f in _frame_buttons:
-		(_frame_buttons[f] as Button).button_pressed = f == _frame
 
 
 # Save and play: a name typed in the About you section is used; without one the name box is asked for.
@@ -372,23 +319,6 @@ func _open_section(title: String) -> void:
 	look_at_part(str(SECTION_PART.get(title, "")))     # closing every section shows the whole body again
 
 
-func _build_presets(body: VBoxContainer) -> void:
-	var presets: HBoxContainer = HBoxContainer.new()
-	body.add_child(presets)
-	var label: Label = Label.new()
-	label.text = "Body type:"
-	presets.add_child(label)
-
-	for preset in ["average", "broad", "lean", "stocky"]:
-		var b: Button = Button.new()
-		b.text = String(preset).capitalize()
-		b.custom_minimum_size = Vector2(0, 44)
-		b.pressed.connect(func() -> void:
-			logic.apply_preset(preset)
-			_changed("Body type: " + preset))
-		presets.add_child(b)
-
-
 func _build_sliders(body: VBoxContainer, section: String) -> void:
 	var dice: Button = Button.new()
 	dice.text = "Dice: " + section
@@ -406,8 +336,8 @@ func _build_sliders(body: VBoxContainer, section: String) -> void:
 		name_label.custom_minimum_size = Vector2(120, 0)
 		row.add_child(name_label)
 		var slider: HSlider = HSlider.new()
-		slider.min_value = -1.0
-		slider.max_value = 1.0
+		slider.min_value = Logic.low(key)
+		slider.max_value = Logic.LIMIT
 		slider.step = 0.01
 		slider.custom_minimum_size = Vector2(180, 32)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -702,10 +632,116 @@ func _use_dynasty() -> bool:
 	return DynastyBody.available()
 
 
-# The Body pick: the preview changes to that model at once, keeping the sliders.
+# The body model: the preview changes to it at once, keeping the sliders.
 func _pick_body(id: String) -> void:
 	_body_model = id
 	_rebuild_body()
+
+
+# Reset: back to the plain body of the picked archetype and frame; the name stays. Undo brings the old look back.
+func press_reset() -> void:
+	logic.reset(_frame)
+	_changed("Reset to the plain body")
+
+
+# ---------------------------------------------------------------- Pick your Archetype
+
+# Back from the first page: to the character list when there are characters, else to the title page.
+func _add_back(row: HBoxContainer) -> void:
+	if Store.count() > 0:
+		var back_button: Button = Style.big_button("Back to my characters", Style.FONT_BUTTON, Style.NEUTRAL)
+		back_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(SELECT_SCENE))
+		row.add_child(back_button)
+	elif Engine.has_meta("title_done"):
+		# Came from New Game on the title page with no character yet: Back returns there.
+		var title_button: Button = Style.big_button("Back", Style.FONT_BUTTON, Style.NEUTRAL)
+		title_button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/title/title.tscn"))
+		row.add_child(title_button)
+
+
+# One card per body model: its preview standing facing the viewer and a Choose button under it; a click on either picks it. No name on the card (Dave 28 Nov 2026:
+# "dont put names on them. they or body a or body b leave them blank").
+func _build_archetypes() -> void:
+	_archetypes = Control.new()
+	var page: VBoxContainer = Style.page(_archetypes)
+	add_child(_archetypes)
+	var bar: PanelContainer = PanelContainer.new()
+	page.add_child(bar)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bar.add_child(row)
+	var title: Label = Label.new()
+	title.text = "Pick your Archetype"
+	title.add_theme_font_size_override("font_size", Style.FONT_TITLE)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(title)
+	_add_back(row)
+	var cards: HBoxContainer = HBoxContainer.new()
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation", 16)
+	page.add_child(cards)
+
+	for id in BodyModels.ids():
+		cards.add_child(_archetype_card(str(id)))
+
+
+func _archetype_card(id: String) -> Control:
+	var card: VBoxContainer = VBoxContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(300, 0)
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var holder: SubViewportContainer = SubViewportContainer.new()
+	holder.stretch = true
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.custom_minimum_size = Vector2(0, 420)
+	holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	holder.gui_input.connect(func(event: InputEvent) -> void:      # a click on the body picks it
+		var click: InputEventMouseButton = event as InputEventMouseButton
+
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			pick_archetype(id))
+	card.add_child(holder)
+	var view: SubViewport = SubViewport.new()
+	view.own_world_3d = true
+	view.size = Vector2i(400, 700)
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	holder.add_child(view)
+	Style.add_preview_world(view)
+	var cam: Camera3D = Camera3D.new()
+	cam.fov = 30.0
+	view.add_child(cam)
+	var tall: float = float(FULL_VIEW["tall"])
+	var back: float = tall / (2.0 * tan(deg_to_rad(cam.fov) * 0.5))
+	cam.look_at_from_position(Vector3(0.0, float(FULL_VIEW["y"]) + back * 0.0093, back), Vector3(0.0, float(FULL_VIEW["y"]), 0.0))
+
+	if DynastyBody.available(id):
+		var body: Node3D = DynastyBody.new(id)
+		view.add_child(body)
+		body.rotation_degrees.y = 180.0
+		body.play("idle", 1.0, 0.0)
+
+	var pick: Button = Style.big_button("Choose", Style.FONT_BUTTON, Style.PRIMARY)      # no body name on the card (Dave 28 Nov 2026: "dont put names on them")
+	pick.pressed.connect(func() -> void: pick_archetype(id))
+	card.add_child(pick)
+	return card
+
+
+# Picking a card opens the editor on that body.
+func pick_archetype(id: String) -> void:
+	if not BodyModels.has(id):
+		return
+
+	if id != _body_model:
+		_pick_body(id)
+
+	show_archetypes(false)
+	_status.text = "Open a section and drag a slider, or press Randomise everything."
+
+
+func show_archetypes(on: bool) -> void:
+	_archetypes.visible = on
+	_editor.visible = not on
 
 
 func _rebuild_body() -> void:

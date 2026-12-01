@@ -4,15 +4,21 @@ const FrameProbe := preload("res://src/debug/frame_probe.gd")
 
 # Animals on the client (protocol 48): a simple rabbit until Art makes a real one (brown body, head, two ears, white
 # tail). The server sends rows about four times a second; the view draws each between the sent points (motion_buffer.gd), faces the way it goes and hops while moving
-# (higher and quicker when it bolts). At most MAX_DRAWN are drawn, the nearest ones (the server already sends only 30 within 120 m).
+# (higher and quicker when it bolts). At most MAX_DRAWN are drawn, the nearest ones (the server already sends only 30: within 120 m, big game within 200 m).
 
 const MAX_DRAWN := 30
+const FAR_KEEP_M := 110.0       # big game past the 120 m send radius comes in every other batch (R-ANIMAL-SEEN-FAR, terrain_server): a body this
+const FAR_KEEP_MS := 1200       # far off that a batch left out is kept this long since its last row, not freed and drawn again
 const SPYGLASS_DRAWN := 60      # while an admin looks through the spyglass the server sends up to 60 within 300 m (animals.json "spyglass")
 const MODELS_PATH := "res://data/animals/models.json"
 const BoneOffsetsScript := preload("res://src/client/bone_offsets.gd")
+const TailDragScript := preload("res://src/client/tail_drag.gd")         # a tail laid on the ground over every clip (the alligator)
+const CrawlScript := preload("res://src/client/crawl.gd")                 # body let down level, legs bent out to the sides (the alligator)
+const RowParts := preload("res://src/shared/row_parts.gd")   # a batch over one packet comes in parts (protocol 171)
 const HeadLookScript := preload("res://src/client/head_look.gd")       # the head turns to watch a player (docs/design/ANIMAL_GAIT.md "Head tracking")
 const BreathLook := preload("res://src/client/breath_look.gd")   # head_bone_of: where an animal breathes from in the cold
 const MotionBuffer := preload("res://src/client/motion_buffer.gd")   # drawn between sent points, a little behind (Dave 19 Nov 2026)
+const RobotRules := preload("res://src/shared/robot_rules.gd")   # top_speed: draw_top_mps
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # how near a body comes to the player (data/animals/contact.json)
 const AnimalGait := preload("res://src/client/animal_gait.gd")   # which leg clip and how fast, smoothed (Dave 21 Nov 2026: no running without moving the feet)
 const BanditLook := preload("res://src/client/bandit_look.gd")   # camp bandits (species 52) are drawn as the human ragdoll (docs/design/BANDIT_CAMPS.md)
@@ -27,14 +33,14 @@ const LUNGE_STATES := [11, 12]         # charge and recover: a lunge that came a
 const DRINK := 21                     # server_animals.DRINK: standing at the bank drinking (docs/design/animals_at_water_server.md)
 const DRINK_SLOT_S := 17.0            # drinking, the head comes up once a slot: after 6 to 14 s, for 1.5 to 3 s (so 6 to 24 s between looks)
 
-signal state_changed(kind: String, state: int, at: Vector3)     # an animal alerts, flees, warns or charges (sounds listen)
+signal state_changed(kind: String, state: int, at: Vector3, body: Node3D)     # an animal alerts, flees, warns or charges (sounds listen; the call follows its body)
 signal took_off(kind: String, at: Vector3)                       # a bird bursts up into flight (server_flight.FLY): its wings, where it rose (creature_sounds.took_off)
 signal stepped(kind: String, at: Vector3)                       # a hoof or paw lands (each whole count of the gait; a rabbit hop lands): the step sounds listen
 signal fell(kind: String, at: Vector3, small: bool)            # an animal went down from a hit: it vanished right after a hit landed on it (sounds listen)
 
 # Species numbers 8 to 13 were missing, so their voices and footsteps never fired (Kathreen, 2 Nov 2026). The sound side (creature_sounds.gd KINDS, the `<kind>_step` slots in
 # data/sound/batch1_slots.json) skips a kind it has no clip for, so these stay silent until Jason adds the clips; the names here are the ones to use.
-const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit"}
+const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl"}
 const FELL_WINDOW_MS := 1500             # a body gone this soon after a hit near it fell from that hit
 const FELL_M := 3.0                      # how near the hit (the hit is placed at the chest; rows move up to a few metres between updates)
 const SMALL_FALL_KINDS := ["rabbit", "songbird", "frog", "grouse", "seabird", "duck", "fox"]   # fall softly
@@ -53,7 +59,7 @@ const AHEAD_STATES := [10, 11, 12, 16, 25, 26]
 const PINNED_MS := 2500                       # held at bodies this long on end while walking, the walker goes through (walker_stop): never shut in
 const HELD_GAP_MS := 400                      # a hold broken for longer than this starts again
 const STALL_S := 0.25                         # a frame this long is this computer's own stall, not the line's (MotionBuffer.stall_until)
-const AIR_STATES := [15]                      # a flock in the air (takes off, flies): its own clip, never walk or run
+const AIR_STATES := [15, 17]                  # in the air (a flock or a bird flying, a bird gliding): its own clip where the model row has one, never walk or run
 # Drawn a delay behind, on the row clock: a bird in the air (FLY, GLIDE). Every other animal is drawn at the present (protocol 168, Dave 24 Nov
 # 2026: "give as much control to the client as it takes to make them feel natural"; docs/design/ANIMAL_NETCODE.md "Plans"): a moving one carried
 # on along its way past its newest point, never past where its row's plan says it stops (MotionBuffer.at_plan). server_animals AIR_DRAWN.
@@ -77,6 +83,17 @@ var _scenes_of: Dictionary = {}   # species number -> its model files that exist
 var _scene_held: Dictionary = {}  # model file path -> its scene or texture, loaded on a worker (_scenes_ready) and kept so load() finds it cached
 var _model_notes: Dictionary = {}  # log lines already printed by _model_note
 var _alpha_of: Dictionary = {}     # texture path -> has see-through pixels (_has_alpha)
+const REPORT_MS := 30000         # how often the log gets the animals line (_report; QA #12)
+var _report_ms: int = 0           # clock_ms of the last animals line
+var _report_rows: int = 0         # rows in the newest batch
+var _report_batches: int = 0      # batches since the last line
+var _batch: Dictionary = {}       # the newest batch's parts and ids so far (RowParts.note)
+var _report_held: int = 0         # rows held undrawn for model files since the last line
+const SCENE_WAIT_MS := 8000      # the longest a kind is held undrawn while its model files load on a worker (_waited_out; QA #12)
+var _wait_since: Dictionary = {}  # species number -> clock_ms when it was first held undrawn for its files (_waited_out)
+var _code_body_only: bool = false # set while an animal past SCENE_WAIT_MS is made: _make_model gives null, so the code-built body is drawn
+var clock_ms: Callable = func() -> int: return Time.get_ticks_msec()   # the clock for the wait (tests set it)
+var files_ready: Callable          # (species number) -> bool: stands in for _scenes_ready (tests: headless always loads at once); unset in the game
 var _alpha_tasks: Dictionary = {}  # texture path -> the worker task finding its alpha (_scenes_ready)
 var _alpha_done: Dictionary = {}   # texture path -> its alpha, written by _alpha_job under _alpha_mutex
 var _alpha_mutex: Mutex = Mutex.new()
@@ -132,7 +149,7 @@ const YOUNG_NUM := 100       # a young animal's species number + 100 (server_ani
 const YOUNG_SCALE := 0.5     # how big the young are drawn
 
 
-const FEATHERED := [6, 9, 11, 13]     # flock birds, songbirds, grouse, gulls: they take the feather coat while they build
+const FEATHERED := [6, 9, 11, 13, 53]     # flock birds, songbirds, grouse, gulls, the owl's stand-in: they take the feather coat while they build
 
 
 # A bird takes off when its row goes from the ground into flight (FLY); a glide climbing again (GLIDE to FLY) or a row sent again in
@@ -178,11 +195,11 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 
 	match number:
 		2:
-			return _make_deer(id)
+			return _make_deer(id, young)
 		3:
 			return _make_wolf()
 		4:
-			return _make_moose(id)
+			return _make_moose(id, young)
 		5:
 			return _make_fox()
 		6:
@@ -216,15 +233,15 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			black_bear.scale = Vector3.ONE * 0.8
 			return black_bear
 		19:
-			var elk: Node3D = _make_moose(id)
+			var elk: Node3D = _make_moose(id, young)
 			elk.scale = Vector3.ONE * 0.85
 			return elk
 		20:
-			var bighorn: Node3D = _make_deer(id)
+			var bighorn: Node3D = _make_deer(id, young)
 			bighorn.scale = Vector3.ONE * 0.75
 			return bighorn
 		21:
-			var mountain_goat: Node3D = _make_deer(id)
+			var mountain_goat: Node3D = _make_deer(id, young)
 			mountain_goat.scale = Vector3.ONE * 0.65
 			return mountain_goat
 		22:
@@ -232,7 +249,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			beaver.scale = Vector3.ONE * 0.6
 			return beaver
 		23:
-			var chamois: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var chamois: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			chamois.scale = Vector3.ONE * 0.6
 			return chamois
 		24:
@@ -264,7 +281,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			cow.scale = Vector3.ONE * 0.85
 			return cow
 		31:
-			var goat: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var goat: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			goat.scale = Vector3.ONE * 0.6
 			return goat
 		32:
@@ -280,7 +297,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			dog.scale = Vector3.ONE * 0.7
 			return dog
 		35:
-			var buffalo: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var buffalo: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			buffalo.scale = Vector3.ONE * 1.0
 			return buffalo
 		36:
@@ -288,7 +305,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			puma.scale = Vector3.ONE * 1.8
 			return puma
 		37:
-			var pronghorn: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var pronghorn: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			pronghorn.scale = Vector3.ONE * 0.7
 			return pronghorn
 		38:
@@ -300,7 +317,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			hyena.scale = Vector3.ONE * 0.85
 			return hyena
 		40:
-			var wildebeest: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var wildebeest: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			wildebeest.scale = Vector3.ONE * 0.7
 			return wildebeest
 		41:
@@ -312,11 +329,11 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			leopard.scale = Vector3.ONE * 1.6
 			return leopard
 		43:
-			var rhino: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var rhino: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			rhino.scale = Vector3.ONE * 1.2
 			return rhino
 		44:
-			var elephant: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var elephant: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			elephant.scale = Vector3.ONE * 1.9
 			return elephant
 		45:
@@ -332,11 +349,11 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			honey_badger.scale = Vector3.ONE * 0.8
 			return honey_badger
 		48:
-			var kangaroo: Node3D = _make_deer(id)      # stand-in until the model files are there
+			var kangaroo: Node3D = _make_deer(id, young)      # stand-in until the model files are there
 			kangaroo.scale = Vector3.ONE * 0.75
 			return kangaroo
 		49:
-			var mammoth: Node3D = _make_moose(id)      # stand-in until the model files are there
+			var mammoth: Node3D = _make_moose(id, young)      # stand-in until the model files are there
 			mammoth.scale = Vector3.ONE * 2.0
 			return mammoth
 		50:
@@ -347,13 +364,23 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			var alligator: Node3D = _make_seal()      # stand-in until the model files are there
 			alligator.scale = Vector3.ONE * 1.4
 			return alligator
+		53:
+			var owl: Node3D = _make_grouse()      # stand-in only where the model file is missing (a clone without LFS); Dave's tawny owl is assets/animals/tawny_owl
+			owl.scale = Vector3.ONE * 1.0
+			return owl
 
 
 	return null   # a species number with no model is not drawn (it used to be drawn as a rabbit)
 
 
+# Whether a body missing from a batch is kept: far off (past FAR_KEEP_M from the player, whose rows carry far big game every other time)
+# and its last row within FAR_KEEP_MS. One that really left (past 200 m, gone, dead) goes within FAR_KEEP_MS.
+static func far_kept(at: Vector3, me: Vector3, row_at_ms: int, now_ms: int) -> bool:
+	return me != Vector3.INF and Vector2(at.x - me.x, at.z - me.z).length() > FAR_KEEP_M and now_ms - row_at_ms <= FAR_KEEP_MS
+
+
 # Whether a body that left the rows at `at` was standing on its blood trail: a wounded animal that bleeds out dies where it is,
-# at the end of its trail, with no hit near. Bodies leave the rows only past send_radius_m (120 m), far beyond the 30 m a
+# at the end of its trail, with no hit near. Bodies leave the rows only past send_radius_m (120 m; big game 200 m, animals.json big_game), far beyond the 30 m a
 # one-shot is played at, so a wounded animal running out of range is never heard falling.
 static func near_blood(at: Vector3, points: PackedVector3Array) -> bool:
 	for p in points:
@@ -443,9 +470,10 @@ const BITE_MAX_S := 1.2
 const BLOW_MAX_S := 2.0         # a strike or kick clip is cut here
 const HIT_AT := 0.45           # where in a strike or kick clip the blow lands, as a share of its length, when the model row gives no "hit_at"
 const ANIMALS_PATH := "res://data/animals/animals.json"
+static var _tops: Dictionary = {}      # kind -> its top speed x DRAW_TOP_X (draw_top_mps), read once
+const DRAW_TOP_X := 1.25
 static var _windups: Dictionary = {}   # kind -> {"strike": s, "kick": s}: each close blow's wind-up (animals.json defend rows), read once
-const DIE_MAX_S := 2.0         # short: the carcass is already on the ground there (carcass_look.gd), so the falling body goes soon
-const DIE_HOLD_S := 0.3        # the last pose of a death clip is held this long before the body goes
+const DIE_MAX_S := 2.0         # how long a death clip holds off the state's own clip (a killed body is out of the rows by then: nothing else plays)
 
 
 # A strike or kick begins (server_big_game _close_attack): the model's own attack clip plays once, sped so its blow (hit_at of the clip) lands
@@ -461,6 +489,24 @@ func _close_blow(b: Dictionary, state: int) -> void:
 
 	if not _play_once(b, role, BLOW_MAX_S, windup_s(str(b.get("kind", "")), how), float(_clock["late"])) and role == "strike2":
 		_play_once(b, "strike", BLOW_MAX_S, windup_s(str(b.get("kind", "")), how), float(_clock["late"]))
+
+
+# The fastest a body of this kind is drawn moving (smooth's speed, MotionBuffer.CARRY_MPS at most): its top speed in animals.json (every
+# *_mps of its row, the number the server's _no_overstep and the robots judge by) x DRAW_TOP_X, the room a body that fell behind has to
+# close on its point. A leg the rows show faster (robot run 4, 29 Nov 2026: a seal's 24 m/s step drawn at 15 m/s, a deer's at 27) is
+# eased in, not shown. A kind not in the file: CARRY_MPS.
+static func draw_top_mps(kind: String) -> float:
+	if _tops.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH)) if FileAccess.file_exists(ANIMALS_PATH) else null
+		var species: Dictionary = (parsed as Dictionary).get("species", {}) if parsed is Dictionary else {}
+		_tops["_read"] = true
+
+		for sp in species:
+			if species[sp] is Dictionary:
+				_tops[sp] = RobotRules.top_speed(species[sp]) * DRAW_TOP_X
+
+	var top: float = float(_tops.get(kind, 0.0))
+	return minf(top, MotionBuffer.CARRY_MPS) if top > 0.0 else MotionBuffer.CARRY_MPS
 
 
 # The wind-up of kind's close blow `how` ("strike" or "kick") from animals.json, 0.7 s when it has none.
@@ -514,19 +560,266 @@ func _play_once(b: Dictionary, role: String, cap_s: float, land_in_s: float = 0.
 	return true
 
 
-# A killed animal with a death clip falls where it is drawn and goes after the clip: true when it does (the caller then drops it
-# from the rows without freeing it), false when it has none (it goes at once, as before).
+# Dead bodies (Dave 26 Nov 2026: "animals have nice models but when they die they fall over and become these strange low poly homemade
+# models. I think each model should have a die or death action ... if they dont lets find a way to just make the model fall over and die").
+# A killed model body stays where it fell and becomes the dead body: the carcass row the server puts there takes this very node
+# (dead_body, from inventory_view _make_carcass), so nothing is swapped and nothing jumps. A model with a death clip plays it and keeps its
+# last pose; one without tips onto its side about the edge it falls on (_tip_over), never sliding. A body whose carcass row never comes
+# (one shot beyond the item rows) waits while the player is far and goes once they are near and still no carcass came.
+const DEAD_WAIT_S := 10.0      # a fallen body near the player is kept this long for its carcass row
+const DEAD_FAR_S := 600.0      # one the player is far from (no carcass rows reach out there) at most this long
+const DEAD_NEAR_M := 80.0      # within this of the player the carcass row has come (the item rows reach 100 m)
+const DEAD_TAKE_M := 2.5       # a carcass row takes a fallen body of its kind this near it
+const TIP_S := 0.7             # a model with no death clip tips over in this long, faster as it goes (a fall, not a turn)
+var _fallen: Array = []        # [{"node", "kind", "until"}]: killed bodies lying where they fell, for their carcass rows
+
+
+# A killed body falls where it is drawn: true when it does (the caller drops it from the rows without freeing it; it is on _fallen), false
+# for a code-built body or a flock (it goes at once: the carcass row draws its own body).
 func _die(b: Dictionary) -> bool:
-	if not is_inside_tree() or not _play_once(b, "die", DIE_MAX_S):
+	var node: Node3D = b.get("node", null)
+
+	if not is_inside_tree() or node == null or not is_instance_valid(node) or not node.has_meta("model") or node.has_meta("flock_birds"):
 		return false
 
+	_fallen.append({"node": _fall(b), "kind": str(b["kind"]), "until": _t + DEAD_WAIT_S})
+	return true
+
+
+# The body's own death clip plays once and keeps its last pose; with none, the clip it was in stops and the body tips onto its side.
+# The node that now holds the body (the tipping pivot, or the body itself).
+func _fall(b: Dictionary) -> Node3D:
 	var node: Node3D = b["node"]
 
 	if node.has_meta("head_look"):
-		(node.get_meta("head_look") as SkeletonModifier3D).active = false      # the death clip's own head (head tracking stops)
+		(node.get_meta("head_look") as SkeletonModifier3D).active = false      # a dead head watches nobody
 
-	get_tree().create_timer(float(b["once_until"]) - _t + DIE_HOLD_S).timeout.connect(node.queue_free)
-	return true
+	if _play_once(b, "die", DIE_MAX_S):
+		return node
+
+	if node.has_meta("player"):
+		(node.get_meta("player") as AnimationPlayer).pause()      # the pose it was in when it died (a running deer falls mid-stride)
+
+	return _tip_over(node, TIP_S)
+
+
+# How far the body's right side lies from its middle, in its rig's space: the bones in the lower SIDE_BONES_SHARE of its height (body and
+# legs; antlers, horns and a raised head reach far out sideways and held the moose and an elk in the air: Lane A at c2643634), plus
+# SIDE_SKIN_SHARE of its height for the flesh over them. 0.2 with no skeleton; the mesh box's right edge with no bones in it.
+const SIDE_BONES_SHARE := 0.65
+const SIDE_SKIN_SHARE := 0.1
+
+func _side_m(node: Node3D) -> float:
+	var rig: Node3D = node.get_node_or_null("Rig")
+
+	if rig == null:
+		return 0.2
+
+	var skeletons: Array = rig.find_children("*", "Skeleton3D", true, false)
+
+	if skeletons.is_empty():
+		var box: AABB = _model_bounds(rig, rig.find_children("*", "MeshInstance3D", true, false), true)
+		return box.end.x if box.size.x > 0.01 else 0.2
+
+	var sk: Skeleton3D = skeletons[0]
+	var to_rig: Transform3D = _to_ancestor(sk, rig)
+	var points: Array = []
+
+	for i in sk.get_bone_count():
+		points.append(to_rig * sk.get_bone_global_pose(i).origin)
+
+	if points.is_empty():
+		return 0.2
+
+	var low: float = INF
+	var high: float = -INF
+
+	for p in points:
+		low = minf(low, (p as Vector3).y)
+		high = maxf(high, (p as Vector3).y)
+
+	var cut: float = low + (high - low) * SIDE_BONES_SHARE
+	var side: float = 0.0
+
+	for p in points:
+		if (p as Vector3).y <= cut:
+			side = maxf(side, (p as Vector3).x)
+
+	return side + (high - low) * SIDE_SKIN_SHARE
+
+
+# Puts a standing model on its side: a pivot at the right-hand edge of its box on the ground turns it a quarter turn about the line it
+# faces along, so that side ends on the ground and the body never slides. Over `seconds` (a fall that speeds up) or at once (0).
+# Returns the pivot, which takes the body's place under its parent.
+func _tip_over(node: Node3D, seconds: float) -> Node3D:
+	var edge: float = _side_m(node)
+	var pivot: Node3D = Node3D.new()
+	pivot.name = "Fallen"
+	pivot.set_meta("model", true)
+	pivot.transform = node.transform * Transform3D(Basis(), Vector3(edge, 0.0, 0.0))   # the body's own turn and size go to the pivot
+	var parent: Node = node.get_parent()
+
+	if parent != null:
+		parent.remove_child(node)
+		parent.add_child(pivot)
+
+	pivot.add_child(node)
+	node.transform = Transform3D(Basis(), Vector3(-edge, 0.0, 0.0))
+
+	if seconds <= 0.0 or not pivot.is_inside_tree():
+		pivot.rotation.z = -PI * 0.5
+	else:
+		pivot.create_tween().tween_property(pivot, "rotation:z", -PI * 0.5, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	return pivot
+
+
+# The dead body a carcass row is drawn with (inventory_view _make_carcass): the fallen body of its kind lying within DEAD_TAKE_M of `at`
+# when there is one (it moves under the returned node as it enters the tree, where it is), else the animal's own model (look: its id, num:
+# its row number, from the server's make_carcass) already lying in its last pose. null when there is no model to draw (the caller draws
+# the old hand-built body).
+func dead_body(kind: String, look: int, num: int, at: Vector3) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = "DeadBody"
+	root.set_meta("dead_body", true)   # the name can change when many are added under one parent (shot runner: DeadBody2 ...)
+	var fallen: Node3D = _take_fallen(kind, at)
+
+	if fallen != null:
+		root.tree_entered.connect(_take_in.bind(root, fallen), CONNECT_ONE_SHOT)
+		return root
+
+	var number: int = -1
+
+	for n in KIND_OF_SPECIES:
+		if str(KIND_OF_SPECIES[n]) == kind:
+			number = int(n)
+
+	var model: Node3D = _make_model(number, maxi(look, 0), num >= YOUNG_NUM) if number > 0 else null
+
+	if model == null:
+		root.free()
+		return null
+
+	if num >= YOUNG_NUM and not model.has_meta("young_model"):
+		model.scale = Vector3.ONE * YOUNG_SCALE
+
+	_lay_dead(root, model)
+	return root
+
+
+# A fresh model put under its dead body's root, out of the tree: one with no death clip is tipped now (Lane A at 840c6068: tipping it in its
+# ready failed, "Parent node is busy adding/removing children", and it stood grazing); its pose is set once it is in the tree (_lie_dead).
+func _lay_dead(root: Node3D, model: Node3D) -> void:
+	root.add_child(model)
+
+	if not _death_clip(model):
+		_tip_over(model, 0.0)
+
+	model.request_ready()   # a body drawn before (it was in the tree once) gets its ready again
+	model.ready.connect(_lie_dead.bind(model), CONNECT_ONE_SHOT)   # once its skeleton and player are in the tree too
+
+
+# Whether a model's player has its death clip (role "die").
+static func _death_clip(model: Node3D) -> bool:
+	var player: AnimationPlayer = model.get_meta("player") if model.has_meta("player") else null
+	return player != null and str((player.get_meta("roles", {}) as Dictionary).get("die", "")) != "" and player.has_animation(str(player.get_meta("roles")["die"]))
+
+
+# The fallen body moves under its carcass row's node where it is, as it is: the row owns it from now on.
+static func _take_in(root: Node3D, fallen: Node3D) -> void:
+	if not is_instance_valid(fallen) or not is_instance_valid(root):
+		return
+
+	if fallen.is_inside_tree():
+		fallen.reparent(root, true)
+	else:
+		root.add_child(fallen)
+
+
+# A dead body drawn fresh (walked back to, a rejoin): its death clip's last pose, or its standing pose (already tipped by _lay_dead).
+# No node is moved here: its parent is still adding children.
+func _lie_dead(model: Node3D) -> void:
+	if not is_instance_valid(model):
+		return
+
+	if model.has_meta("head_look"):
+		(model.get_meta("head_look") as SkeletonModifier3D).active = false
+
+	var player: AnimationPlayer = model.get_meta("player") if model.has_meta("player") else null
+	var roles: Dictionary = player.get_meta("roles", {}) if player != null else {}
+	var clip: String = str(roles.get("die", ""))
+
+	if player != null and clip != "" and player.has_animation(clip):
+		player.play(clip)
+		player.seek(player.get_animation(clip).length, true)   # its last pose, kept (the copy does not loop)
+		return
+
+	if player != null and str(roles.get("0", "")) != "" and player.has_animation(str(roles["0"])):
+		player.play(str(roles["0"]))
+		player.seek(0.0, true)
+
+	if player != null:
+		player.pause()
+
+
+# The fallen body of `kind` within DEAD_TAKE_M of `at`, taken off _fallen; or a live body there whose row has not yet gone although a hit
+# landed by it (the carcass row came first): it falls now. null when there is none.
+func _take_fallen(kind: String, at: Vector3) -> Node3D:
+	for i in range(_fallen.size() - 1, -1, -1):
+		var f: Dictionary = _fallen[i]
+
+		if not is_instance_valid(f["node"]):
+			_fallen.remove_at(i)
+			continue
+
+		var p: Vector3 = (f["node"] as Node3D).global_position
+
+		if str(f["kind"]) == kind and Vector2(p.x - at.x, p.z - at.z).length() <= DEAD_TAKE_M:
+			_fallen.remove_at(i)
+			return f["node"]
+
+	var now: int = Time.get_ticks_msec()
+	var best: Variant = null
+	var best_m: float = DEAD_TAKE_M
+
+	for id in _bodies.keys():   # the nearest one only: a herd mate beside the kill is not the one that died
+		var b: Dictionary = _bodies[id]
+
+		if str(b["kind"]) != kind or not is_instance_valid(b["node"]) or not (b["node"] as Node3D).is_inside_tree():
+			continue
+
+		var p: Vector3 = (b["node"] as Node3D).global_position
+		var d: float = Vector2(p.x - at.x, p.z - at.z).length()
+
+		if d <= best_m and killed_by_hit(p, _hits, now):
+			best_m = d
+			best = id
+
+	if best == null:
+		return null
+
+	var shot: Dictionary = _bodies[best]
+	_bodies.erase(best)
+	fell.emit(kind, (shot["node"] as Node3D).global_position, kind in SMALL_FALL_KINDS)
+
+	if _die(shot):
+		return _fallen.pop_back()["node"]
+
+	(shot["node"] as Node3D).queue_free()
+	return null
+
+
+# Fallen bodies no carcass row took: near the player after DEAD_WAIT_S, else after DEAD_FAR_S.
+func _clear_fallen(me: Vector3) -> void:
+	for i in range(_fallen.size() - 1, -1, -1):
+		var f: Dictionary = _fallen[i]
+		var node: Node3D = f["node"]
+
+		if not is_instance_valid(node):
+			_fallen.remove_at(i)
+		elif _t >= float(f["until"]) and (_t >= float(f["until"]) + DEAD_FAR_S or me == Vector3.INF or node.global_position.distance_to(me) <= DEAD_NEAR_M):
+			node.queue_free()
+			_fallen.remove_at(i)
 
 
 # The kind and place of the nearest animal attacking or charging within `max_m` of `at` ({} when none): who bit you, for its snarl.
@@ -545,7 +838,7 @@ func attacker_near(at: Vector3, max_m: float) -> Dictionary:
 
 		if d <= best_m:
 			best_m = d
-			best = {"kind": str(b["kind"]), "at": where}
+			best = {"kind": str(b["kind"]), "at": where, "node": b["node"]}   # node: the snarl follows the body
 
 	return best
 
@@ -629,15 +922,30 @@ func seen_server_ms() -> Array:
 	return [int(round((now_s - MotionBuffer.clock_delay(_clock) - off) * 1000.0)), int(round((now_s - float(_clock["late"]) - off) * 1000.0))]
 
 
-func on_rows(rows: Array, server_ms: int) -> void:
-	var seen: Dictionary = {}
+# One part of a batch (protocol 171: a batch over one packet comes in parts with the same server_ms; one part, 0 of 1, nearly always).
+func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void:
+	var step: Dictionary = RowParts.note(_batch, server_ms, part, parts, rows)
+
+	if bool(step["stale"]):
+		return   # a late part of an older batch: newer rows are drawn already
+
 	var now_s: float = float(Time.get_ticks_usec()) / 1.0e6
-	_settle_until = MotionBuffer.stall_until(now_s, _frame_s, _settle_until, get_process_delta_time(), STALL_S)
-	MotionBuffer.clock_note(_clock, now_s, server_ms, now_s <= _settle_until)
+
+	if bool(step["new"]):
+		_report_rows = 0
+		_report_batches += 1
+		# Only the last frame's own length counts here, not the gap since the bodies were drawn: read part way through this frame, that gap
+		# holds the rest of the last frame too, and two 150 ms hitch frames read as a stall that dropped every body's correction at once
+		# (robot run 4, 29 Nov 2026: a deer drawn 3.1 m and a seal 6.1 m in one frame). The draw (_process_body) still measures its own gap.
+		_settle_until = MotionBuffer.stall_until(now_s, -1.0, _settle_until, get_process_delta_time(), STALL_S)
+		MotionBuffer.clock_note(_clock, now_s, server_ms, now_s <= _settle_until)   # once a batch: its parts share the server ms
+
+	_report_rows += rows.size()
+
+	var now_ms: int = Time.get_ticks_msec()
 
 	for row in rows:
 		var id: int = int(row[0])
-		seen[id] = true
 
 		# A young animal (calf, cub, fawn, piglet, foal: Dave 6 Nov 2026) comes as its species number + 100 (ServerAnimals.YOUNG_NUM);
 		# it is drawn as its species, smaller.
@@ -651,11 +959,22 @@ func on_rows(rows: Array, server_ms: int) -> void:
 			if _bodies.size() >= max_drawn:
 				continue
 
-			# The first of a kind waits, undrawn, while its model files load on a worker; its next rows draw it.
-			if not _scenes_ready(int(row[1])):
+			# The first of a kind waits, undrawn, while its model files load on a worker; its next rows draw it. Never longer than
+			# SCENE_WAIT_MS (QA #12, 25 Nov 2026: a tester on a slow 2-core PC saw no animals at all): past it, the animal is drawn with
+			# its code-built body, and later ones of its kind get the model once it is in.
+			var t_files: int = FrameProbe.start()
+			var files_in: bool = bool(files_ready.call(int(row[1]))) if files_ready.is_valid() else _scenes_ready(int(row[1]))
+			FrameProbe.stop("animals: files ready", t_files)
+
+			if not files_in and not _waited_out(int(row[1])):
+				_report_held += 1
 				continue
 
+			_code_body_only = not files_in
+			var t_make: int = FrameProbe.start()
 			var node: Node3D = _make_for_species(int(row[1]), id, young)
+			FrameProbe.stop("animals: make a body", t_make)
+			_code_body_only = false
 
 			if node == null:
 				continue
@@ -665,11 +984,19 @@ func on_rows(rows: Array, server_ms: int) -> void:
 			if young and not node.has_meta("young_model"):
 				node.scale = Vector3.ONE * YOUNG_SCALE
 
+			var t_add: int = FrameProbe.start()
 			add_child(node)
-			_bodies[id] = {"node": node, "target": row[2], "heading": float(row[3]), "state": int(row[4]), "phase": float(id % 7), "deer": int(row[1]) >= 2 and not SMALL_SPECIES.has(int(row[1])), "wolf": int(row[1]) == 3 and not node.has_meta("model"), "quad": node.has_meta("quad"), "model": node.has_meta("model"), "kind": KIND_OF_SPECIES.get(int(row[1]), ""), "step_count": -1, "gulls": int(row[1]) == 13, "id": int(id), "samples": [], "contact_m": AnimalContact.contact_m(str(KIND_OF_SPECIES.get(int(row[1]), ""))), "turn_rad_s": AnimalContact.draw_turn_rad_s(str(KIND_OF_SPECIES.get(int(row[1]), "")))}
+			FrameProbe.stop("animals: add a body to the scene", t_add)
+			_bodies[id] = {"node": node, "target": row[2], "heading": float(row[3]), "state": int(row[4]), "phase": float(id % 7), "deer": int(row[1]) >= 2 and not SMALL_SPECIES.has(int(row[1])), "wolf": int(row[1]) == 3 and not node.has_meta("model"), "quad": node.has_meta("quad"), "model": node.has_meta("model"), "kind": KIND_OF_SPECIES.get(int(row[1]), ""), "step_count": -1, "gulls": int(row[1]) == 13, "id": int(id), "samples": [], "contact_m": AnimalContact.contact_m(str(KIND_OF_SPECIES.get(int(row[1]), ""))), "turn_rad_s": AnimalContact.draw_turn_rad_s(str(KIND_OF_SPECIES.get(int(row[1]), ""))), "draw_top_mps": draw_top_mps(str(KIND_OF_SPECIES.get(int(row[1]), "")))}
 
-		if int(row[4]) != int(_bodies[id]["state"]) and int(row[4]) in VOICED_STATES and KIND_OF_SPECIES.has(int(row[1])):
-			state_changed.emit(KIND_OF_SPECIES[int(row[1])], int(row[4]), row[2])
+		# Lane A r4 at 2578469a (26 Nov 2026): polls of 83-116 ms with only 10-15 ms of bodies in them; these pieces name the rest.
+		var t_said: int = FrameProbe.start()
+
+		if int(row[4]) == 3 and int(row[4]) != int(_bodies[id]["state"]) and bool(_bodies[id].get("alarmed", false)):
+			pass   # one alarm call: an animal gives it the first time it looks up, not each look (ANIMAL_SCENARIOS gap 4)
+		elif int(row[4]) != int(_bodies[id]["state"]) and int(row[4]) in VOICED_STATES and KIND_OF_SPECIES.has(int(row[1])):
+			_bodies[id]["alarmed"] = _bodies[id].get("alarmed", false) or int(row[4]) == 3
+			state_changed.emit(KIND_OF_SPECIES[int(row[1])], int(row[4]), row[2], _bodies[id]["node"])
 		elif takes_off(int(_bodies[id]["state"]), int(row[4])) and KIND_OF_SPECIES.has(int(row[1])):
 			took_off.emit(KIND_OF_SPECIES[int(row[1])], row[2])
 
@@ -679,8 +1006,12 @@ func on_rows(rows: Array, server_ms: int) -> void:
 		elif int(row[4]) in CLOSE_STATES and int(row[4]) != int(_bodies[id]["state"]):
 			_close_blow(_bodies[id], int(row[4]))
 
+		FrameProbe.stop("animals: calls, bites and blows", t_said)
+		var t_move: int = FrameProbe.start()
+
 		_bodies[id]["target"] = row[2]
 		_bodies[id]["heading"] = float(row[3])
+		_bodies[id]["row_at_ms"] = now_ms
 
 		# When the server moved it, on this clock; a repeat is skipped. No pause guess (gap INF): since protocol 154 a standing animal's
 		# row carries the send time, so every leg between two points is one the animal really made.
@@ -689,10 +1020,20 @@ func on_rows(rows: Array, server_ms: int) -> void:
 		if int(_bodies[id].get("row_ms", -1)) == int(row[5]):
 			_bodies[id]["plan"] = plan_of(row)   # an older row out of order (dropped by push_row) leaves the newer plan
 		_bodies[id]["state"] = int(row[4])
+		FrameProbe.stop("animals: rows to plans", t_move)
 
-	var now: int = Time.get_ticks_msec()
+	if not bool(step["done"]):
+		return   # bodies missing from the rows are taken away once every part of this batch came (a lost part: by the next batch)
+
+	var seen: Dictionary = _batch["seen"]
+	var t_gone: int = FrameProbe.start()
+	var now: int = now_ms
+	var me: Vector3 = player_at.call() if player_at.is_valid() else Vector3.INF
 
 	for id in _bodies.keys():
+		if not seen.has(id) and far_kept(_bodies[id]["target"], me, int(_bodies[id].get("row_at_ms", now)), now):
+			continue   # far big game left out of this batch: it comes in the next one
+
 		if not seen.has(id):
 			var killed: bool = killed_by_hit(_bodies[id]["target"], _hits, now) or (str(_bodies[id]["kind"]) not in BURROW_KINDS and near_blood(_bodies[id]["target"], _blood_points))
 
@@ -703,6 +1044,8 @@ func on_rows(rows: Array, server_ms: int) -> void:
 				_bodies[id]["node"].queue_free()
 
 			_bodies.erase(id)
+
+	FrameProbe.stop("animals: gone bodies", t_gone)
 
 
 # The blood trail (protocol 55): dark red flat spots on the ground where a wounded animal ran, a pooled MeshInstance3D each,
@@ -831,14 +1174,25 @@ func _process(delta: float) -> void:
 
 func _process_body(delta: float) -> void:
 	_t += delta
+	_take_strides()
 	var now_s: float = float(Time.get_ticks_usec()) / 1.0e6
 	_settle_until = MotionBuffer.stall_until(now_s, _frame_s, _settle_until, delta, STALL_S)   # this computer's own stall: rows read now came late because nobody read them
 	var settle: bool = now_s <= _settle_until
+	# The animals are drawn on the ticks clock (drawn_at, present), so their feet, easing, speed and gait step by that clock's own step, not the engine's
+	# delta, which differs from it on uneven frames (BugsList 174: other players jumped and rushed by it on Dave's PC; player_view.gd does the same).
+	var clock_step: float = clampf(now_s - _frame_s, 0.0, STALL_S) if _frame_s >= 0.0 else delta
 	_frame_s = now_s
 	var drawn_at: float = now_s - MotionBuffer.clock_delay(_clock)
 	var present: float = now_s - float(_clock["late"])   # where the newest rows say it is now: every animal on the ground is drawn there (protocol 168), a committed charge too (AHEAD_STATES)
 	var me: Vector3 = player_at.call() if player_at.is_valid() else Vector3.INF
 	_frame += 1
+
+	if int(clock_ms.call()) - _report_ms >= REPORT_MS:
+		_report_ms = int(clock_ms.call())
+		_report(me)
+
+	if not _fallen.is_empty():
+		_clear_fallen(me)
 
 	for id in _bodies:
 		var b: Dictionary = _bodies[id]
@@ -869,24 +1223,24 @@ func _process_body(delta: float) -> void:
 		var spot: Vector3 = drawn[0]
 
 		if not ahead:
-			spot = MotionBuffer.follow(b, spot, delta)   # its own feet: eased starts and stops, a curve at a corner (Dave: "more freedom client side")
+			spot = MotionBuffer.follow(b, spot, clock_step)   # its own feet: eased starts and stops, a curve at a corner (Dave: "more freedom client side")
 
 		if me != Vector3.INF:
 			# Never drawn into the local player: a charge (carried on past its newest point) waits on its own side; an animal that went past them is drawn going round
 			# them at no more than its drawing's own room a frame (MotionBuffer.smooth), never held at their edge and then snapped on.
-			var reach: float = clampf(MotionBuffer.speed_at(b["samples"], t_drawn), 2.0, MotionBuffer.CARRY_MPS) * delta * 1.05
+			var reach: float = clampf(MotionBuffer.speed_at(b["samples"], t_drawn), 2.0, MotionBuffer.CARRY_MPS) * clock_step * 1.05
 			spot = AnimalContact.stop_toward(me, b.get("sm_p", before), spot, float(b["contact_m"]) - AnimalContact.WALK_INTO_M - 0.02, reach, int(b["state"]) != CHARGE)   # inside where the walker stops (walker_stop): their pressing never shoves it on
 
 		if ahead:
-			MotionBuffer.follow_hold(b, spot, delta)   # a committed charge runs its locked line; the feet pick up from here after it
+			MotionBuffer.follow_hold(b, spot, clock_step)   # a committed charge runs its locked line; the feet pick up from here after it
 
 		if int(b["state"]) in LUNGE_STATES:
-			node.position = MotionBuffer.smooth(b, spot, MotionBuffer.LUNGE_MPS, delta, 1.05, 1.0)
+			node.position = MotionBuffer.smooth(b, spot, MotionBuffer.LUNGE_MPS, clock_step, 1.05, 1.0)
 		else:
-			node.position = MotionBuffer.smooth(b, spot, MotionBuffer.speed_at(b["samples"], t_drawn), delta)
-		node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), delta)   # turned, never snapped
+			node.position = MotionBuffer.smooth(b, spot, minf(MotionBuffer.speed_at(b["samples"], t_drawn), float(b.get("draw_top_mps", MotionBuffer.CARRY_MPS))), clock_step)   # never drawn faster than its kind runs (draw_top_mps)
+		node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), clock_step)   # turned, never snapped
 		# The legs follow the drawn ground speed eased over a moment (AnimalGait.smooth), not each frame's own: that jumped at every sent point.
-		var spd: float = AnimalGait.smooth(float(b.get("spd", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), delta)
+		var spd: float = AnimalGait.smooth(float(b.get("spd", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(clock_step, 0.001), clock_step)
 		b["spd"] = spd
 		if node.has_meta("bandit"):
 			BanditLook.animate(node, state, spd)
@@ -900,9 +1254,9 @@ func _process_body(delta: float) -> void:
 				var birds: Array = node.get_meta("flock_birds")
 
 				for bird in birds:
-					_animate_model(bird, b, state, model_speed, delta, bird == birds[0])      # the flock's gait (footsteps) counts once, not once a bird
+					_animate_model(bird, b, state, model_speed, clock_step, bird == birds[0])      # the flock's gait (footsteps) counts once, not once a bird
 			else:
-				_animate_model(node, b, state, model_speed, delta)
+				_animate_model(node, b, state, model_speed, clock_step)
 			_emit_steps(b, node, state, model_speed)
 			continue
 
@@ -913,14 +1267,14 @@ func _process_body(delta: float) -> void:
 		# Wolf idle (protocol states 8 roll in the grass, 9 play): placeholder motion until Mandy animates it.
 		var roll: float = PI * 0.5 if state == 8 else 0.0
 		# Big game (protocol states 10 warn: head down and stamping, 11 charge: gallop, 12 recover): placeholder motion until Mandy animates it.
-		rig.rotation.x = lerp_angle(rig.rotation.x, 0.28 if state == 10 or state == 13 else (0.12 if state == 11 or state == 15 else 0.0), clampf(delta * 8.0, 0.0, 1.0))
-		rig.rotation.z = lerp_angle(rig.rotation.z, roll, clampf(delta * 6.0, 0.0, 1.0))
+		rig.rotation.x = lerp_angle(rig.rotation.x, 0.28 if state == 10 or state == 13 else (0.12 if state == 11 or state == 15 else 0.0), clampf(clock_step * 8.0, 0.0, 1.0))
+		rig.rotation.z = lerp_angle(rig.rotation.z, roll, clampf(clock_step * 6.0, 0.0, 1.0))
 		if bool(b.get("wolf", false)):
-			_animate_wolf(node, b, state, spd, delta)
+			_animate_wolf(node, b, state, spd, clock_step)
 		elif bool(b.get("quad", false)):
-			_animate_quad(node, b, state, spd, delta)
+			_animate_quad(node, b, state, spd, clock_step)
 		else:
-			rig.position.y = lerp(rig.position.y, lift + (0.25 * absf(sin(_t * 7.0 + float(b["phase"]))) if state == 9 else 0.0), clampf(delta * 20.0, 0.0, 1.0))
+			rig.position.y = lerp(rig.position.y, lift + (0.25 * absf(sin(_t * 7.0 + float(b["phase"]))) if state == 9 else 0.0), clampf(clock_step * 20.0, 0.0, 1.0))
 
 		if bool(b.get("gulls", false)):
 			_animate_gulls(rig, state == 15)
@@ -932,6 +1286,21 @@ func _process_body(delta: float) -> void:
 # data/animals/models.json with a scene that exists is drawn from that scene (a rigged, animated mesh) instead of the code-built
 # body; a missing file falls back to the code body, so a model can be added one species at a time. The row gives the scene, its
 # scale and yaw (to face -Z), the clip for each protocol state, and the ground speed its walk and run clips were made at.
+const ALPHA_PATH := "res://data/animals/texture_alpha.json"
+var _alpha_known: Variant = null   # texture path -> see-through, from ALPHA_PATH (read once)
+
+func _alpha_table() -> Dictionary:
+	if _alpha_known == null:
+		_alpha_known = {}
+
+		if FileAccess.file_exists(ALPHA_PATH):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ALPHA_PATH))
+			var textures: Variant = (parsed as Dictionary).get("textures", {}) if parsed is Dictionary else {}
+			_alpha_known = textures if textures is Dictionary else {}
+
+	return _alpha_known
+
+
 func _model_rows() -> Dictionary:
 	if _models == null:
 		_models = {}
@@ -1002,10 +1371,76 @@ func _scenes_ready(number: int) -> bool:
 		if _scene_held.get(path) is Texture2D and not _alpha_ready(path, _scene_held[path]):
 			all_in = false
 
+	if all_in:
+		_wait_since.erase(number)
+
 	return all_in
 
 
-# A colour texture's see-through test (_has_alpha) reads its pixels back and unpacks them. The unpacking of a 4096 texture is the slow
+# The log line every REPORT_MS (QA #12, 25 Nov 2026: Dave saw no animals on the live server though bodies were built): how many rows the
+# last batch had and how many batches came, how many bodies are drawn and how many rows were held for model files, and the nearest drawn
+# body: its kind, distance, drawn height, the height the server sent, the first thing under it (one ray down from 60 m above: the ground, or a
+# tree or roof over it) and whether it is shown. One line, so the log says
+# whether the server sends none near, or the client holds, hides or misplaces them.
+func _report(me: Vector3) -> void:
+	var near_id: int = -1
+	var near_d: float = INF
+
+	for id in _bodies:
+		var at: Vector3 = (_bodies[id]["node"] as Node3D).global_position if (_bodies[id]["node"] as Node3D).is_inside_tree() else (_bodies[id]["node"] as Node3D).position
+		var d: float = Vector2(at.x - me.x, at.z - me.z).length() if me != Vector3.INF else 0.0
+
+		if d < near_d:
+			near_d = d
+			near_id = int(id)
+
+	var nearest: String = "none"
+
+	if near_id >= 0:
+		var node: Node3D = _bodies[near_id]["node"]
+		var at: Vector3 = node.global_position if node.is_inside_tree() else node.position
+		var ground: float = _ground_under(at)
+		var sent_y: float = float((_bodies[near_id]["target"] as Vector3).y)
+		nearest = "%s %.0f m off, drawn at y %.1f, sent at y %.1f, first hit below it %s, %s" % [str(_bodies[near_id]["kind"]), near_d, at.y, sent_y, "%.1f" % ground if not is_nan(ground) else "none", "shown" if node.is_visible_in_tree() else "hidden"]
+
+	FreezeWatchScript.printer.line("Animals: %d rows in the last batch, %d batches in %.0f s, %d drawn, %d held for model files; nearest drawn %s; player at %s" % [_report_rows, _report_batches, REPORT_MS / 1000.0, _bodies.size(), _report_held, nearest, "%.0f %.0f" % [me.x, me.z] if me != Vector3.INF else "unknown"])
+	_report_batches = 0
+	_report_held = 0
+
+
+# The drawn ground's height under a point (one ray from 60 m above to 200 m below), NAN when nothing is hit or there is no world.
+func _ground_under(at: Vector3) -> float:
+	if not is_inside_tree() or get_world_3d() == null:
+		return NAN
+
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+
+	if space == null:
+		return NAN
+
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 60.0, at + Vector3.DOWN * 200.0))
+	return float((hit["position"] as Vector3).y) if not hit.is_empty() else NAN
+
+
+# Whether a kind has waited SCENE_WAIT_MS (clock_ms, tests) for its model files since it was first sent: then it is drawn anyway, with the
+# code-built body, and the log says so once per kind ("animal model <kind>: still loading after N s ..."). Its files all in (_scenes_ready),
+# the wait is forgotten. Bodies already drawn with the code-built body keep it until they leave; the next ones get the model.
+func _waited_out(number: int) -> bool:
+	var now: int = int(clock_ms.call())
+
+	if not _wait_since.has(number):
+		_wait_since[number] = now
+		return false
+
+	if now - int(_wait_since[number]) < SCENE_WAIT_MS:
+		return false
+
+	_model_note(str(KIND_OF_SPECIES.get(number, number)), "still loading after %.0f s: drawn with the code-built body until its files are in" % (SCENE_WAIT_MS / 1000.0))
+	return true
+
+
+# A colour texture's see-through test (_has_alpha) reads its pixels back and unpacks them, for a texture whose answer is not kept with the
+# models (data/animals/texture_alpha.json, taken first). The unpacking of a 4096 texture is the slow
 # part: it is done on a worker, before the animal is drawn (_scenes_ready). The read back stays here, on the main thread, so the worker
 # only touches its own Image (no renderer call to wait on, so _exit_tree can wait for it). `source` is the Texture2D, or its Image
 # (tests). False until the answer is in _alpha_of; the first call starts the worker.
@@ -1013,8 +1448,16 @@ func _alpha_ready(path: String, source: Variant) -> bool:
 	if _alpha_of.has(path):
 		return true
 
+	# The answer kept with the models (tools/texture_alpha.gd): reading a texture back from the graphics card held the frame 23 ms on
+	# average and up to 170 ms (Lane A r4 at Low, 26 Nov 2026, 38 times on the route). A texture not in the table is read back as before.
+	if _alpha_table().has(path):
+		_alpha_of[path] = bool(_alpha_table()[path])
+		return true
+
 	if not _alpha_tasks.has(path):
+		var t_back: int = FrameProbe.start()
 		var img: Image = source as Image if source is Image else (source as Texture2D).get_image()
+		FrameProbe.stop("animals: texture read back", t_back)
 		_alpha_tasks[path] = WorkerThreadPool.add_task(_alpha_job.bind(img, path), false, "animal texture alpha")
 		return false
 
@@ -1041,16 +1484,24 @@ func _alpha_job(img: Image, path: String) -> void:
 	_alpha_mutex.unlock()
 
 
-# Alpha tests still running on a worker are waited for: their bound calls hold this view.
+# Alpha tests and foot measurements still running on a worker are waited for: their bound calls hold this view.
 func _exit_tree() -> void:
 	for path in _alpha_tasks:
 		WorkerThreadPool.wait_for_task_completion(int(_alpha_tasks[path]))
 
 	_alpha_tasks.clear()
 
+	_take_strides(true)   # the feet still being measured on a worker (_stride_later)
+
 
 func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool = false) -> Node3D:
 	_clip_maps.clear()      # the last model's rig is drawn now, or freed: its maps are not wanted
+	_track_nodes.clear()
+	_track_bones.clear()
+
+	if _code_body_only:
+		return null      # its files are still loading past SCENE_WAIT_MS: no load() on the main thread, the code-built body instead
+
 	var kind: String = str(KIND_OF_SPECIES.get(number, ""))
 	var row: Dictionary = _model_rows().get(kind, {})
 
@@ -1066,6 +1517,11 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 			var wild: Array = looks.filter(func(look: Variant) -> bool: return bool((look as Dictionary).get("wild", true)))
 			looks = wild if not wild.is_empty() else looks
 
+		# A young one is never drawn from a look with antlers (Dave 29 Nov 2026: the baby deer had antlers): a fawn is one of the hinds.
+		if young:
+			var bare: Array = looks.filter(func(look: Variant) -> bool: return not bool((look as Dictionary).get("antlers", false)))
+			looks = bare if not bare.is_empty() else looks
+
 		row = row.duplicate()
 		row.merge(looks[id % looks.size()], true)
 
@@ -1076,7 +1532,15 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		var young_row: Dictionary = row["young_model"]
 		row = row.duplicate()
 		row.erase("variants")
+		row.erase("ground_m")       # the adult's measured ground move is not the young model's: it has its own (tools/ground_check.gd), else none
+		row.erase("ground_clips")
 		row.merge(young_row, true)
+
+	# A young one drawn from the adult model loses the adult's antlers (young_hide: the moose and elk calves).
+	if young and not own_young and row.has("young_hide"):
+		var cut: Array = (row["young_hide"] as Array).map(func(text: Variant) -> Dictionary: return {"match": str(text), "hide": true})
+		row = row.duplicate()
+		row["materials"] = cut + (row.get("materials", []) as Array)
 
 	if row.has("height_m"):
 		var dice: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -1092,6 +1556,8 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		_model_note(kind, "no file at %s: the code-built body is drawn" % str(row.get("scene", "")))
 		return null
 
+	# Lane A 26 Nov 2026: one body cost 50-73 ms of the main thread ("animals: make a body"); its steps are named pieces below.
+	var t_part: int = FrameProbe.start()
 	var packed: PackedScene = load(str(row["scene"])) as PackedScene
 
 	if packed == null:
@@ -1100,14 +1566,21 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 
 	var inst: Node = packed.instantiate()
 	var meshes: Array = inst.find_children("*", "MeshInstance3D", true, false)
+	FrameProbe.stop("animal body: load and instance", t_part)
+	t_part = FrameProbe.start()
 
 	if not (inst is Node3D) or meshes.is_empty():
 		_model_note(kind, "%s has no mesh: the code-built body is drawn" % str(row["scene"]))
 		inst.free()
 		return null
 
+	var skin_answers: String = "%s|%s" % [kind, str(row["scene"])]
+
 	for m in meshes:
-		_fit_skin(m as MeshInstance3D, inst, kind)
+		_fit_skin(m as MeshInstance3D, inst, kind, skin_answers)
+
+	FrameProbe.stop("animal body: fit skin", t_part)
+	t_part = FrameProbe.start()
 
 	var root: Node3D = Node3D.new()
 	root.set_meta("model", true)
@@ -1117,6 +1590,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		root.set_meta("young_model", true)
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
+	rig.set_meta("scene", str(row["scene"]))   # the key of its clip boxes (_box_key)
 	root.add_child(rig)
 	rig.add_child(inst)
 	var body: Node3D = inst as Node3D
@@ -1155,7 +1629,16 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 	var k: float = float(row.get("length_m", longest)) / longest * float(row.get("scale", 1.0))
 	body.scale *= k
 	body.position.y -= box.position.y * k
+	# Feet on the ground (Lane A 26 Nov 2026, pr1959_donkey_cow.png: the donkey floated 10 cm, 44 of 57 looks floated, the mammoth 33 cm):
+	# the box above is grown by 6% for sizing, so its floor lies below the hooves. "ground_m" is each look's measured lowest foot in its
+	# graze or stand clip, put on the ground (tools/ground_check.gd on a PC, written by tools/ground_offsets.py). A move only: no clip,
+	# bone box or clip answer depends on it.
+	body.position.y += float(row.get("ground_m", 0.0))
+	FrameProbe.stop("animal body: size", t_part)
+	t_part = FrameProbe.start()
 	_model_materials(meshes, row)
+	FrameProbe.stop("animal body: materials", t_part)
+	t_part = FrameProbe.start()
 
 	# Bone corrections laid over every clip (bone_offsets.gd: the crow stands up and folds its wings).
 	if row.has("bone_offsets"):
@@ -1169,6 +1652,34 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 			if not missing.is_empty():
 				_model_note(kind, "bone_offsets: no bone %s" % ", ".join(missing))
 
+	# The body let down and its legs bent out (crawl.gd, the alligator's borrowed clips stand it tall): before the tail, which lies on the
+	# ground from wherever the body ends up.
+	if row.has("crawl"):
+		var crawl_sks: Array = inst.find_children("*", "Skeleton3D", true, false)
+
+		if not crawl_sks.is_empty():
+			var crawl: SkeletonModifier3D = CrawlScript.new()
+			var no_crawl: PackedStringArray = crawl.setup(crawl_sks[0], row["crawl"])
+			var crawl_players: Array = inst.find_children("*", "AnimationPlayer", true, false)
+			crawl.player = crawl_players[0] if not crawl_players.is_empty() else null
+			(crawl_sks[0] as Skeleton3D).add_child(crawl)
+
+			if not no_crawl.is_empty():
+				_model_note(kind, "crawl: no bone %s" % ", ".join(no_crawl))
+
+	# A tail dragged on the ground over every clip (tail_drag.gd: the alligator's borrowed cat, dog and fox clips hold it up).
+	if row.has("tail_drag"):
+		var tail_sks: Array = inst.find_children("*", "Skeleton3D", true, false)
+
+		if not tail_sks.is_empty():
+			var drag: SkeletonModifier3D = TailDragScript.new()
+			var no_bones: PackedStringArray = drag.setup(tail_sks[0], row["tail_drag"])
+			drag.ground = root
+			(tail_sks[0] as Skeleton3D).add_child(drag)
+
+			if not no_bones.is_empty():
+				_model_note(kind, "tail_drag: no bone %s" % ", ".join(no_bones))
+
 	# The head turns to watch a player (head_look.gd); a row with "head_look": false keeps its clip's head.
 	var head_bone: Array = BreathLook.head_bone_of(inst) if bool(row.get("head_look", true)) else []
 
@@ -1177,6 +1688,8 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		look.setup(head_bone[0], int(head_bone[1]), root)
 		(head_bone[0] as Skeleton3D).add_child(look)
 		root.set_meta("head_look", look)
+	FrameProbe.stop("animal body: bone fixes and head look", t_part)
+	t_part = FrameProbe.start()
 	var players: Array = inst.find_children("*", "AnimationPlayer", true, false)
 
 	if not players.is_empty():
@@ -1187,6 +1700,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		# names first, then a clip whose name says the role), and those clips loop. A clip whose bone positions are in other
 		# units than the skeleton (the bear lay flat as a legless tube, 7 Nov 2026) is rescaled to it (_fit_clip_units).
 		var roles: Dictionary = {}
+		var t_step: int = FrameProbe.start()   # the clip steps are named pieces ("clips: ..."; Lane A r4 at 2578469a: 49-58 ms left in a first body's clips)
 
 		# Hand-made gait clips (gait {role: spec}): a model with no usable clip for a role gets one built from its own bones
 		# (_gait_clip). They are added under the name "gait_<role>" and the row's clips point at it.
@@ -1206,15 +1720,19 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 
 			(row["clips"] as Dictionary)[str(gait_role)] = gait_name
 
+		FrameProbe.stop("clips: hand-made gaits", t_step)
 		# A refused clip (it lays the model flat) does not leave the role empty: the next clip that names the role is tried (the elk's
 		# file has two clips called Walk, one of them shrinking the rig to a hundredth; MikeW, 7 Nov 2026).
-		var rest_h: float = _clip_height(player, null, rig)
+		var answers: String = "%s|%s" % [kind, str(row["scene"])]   # this model's kept clip answers (_height_share)
+		var rest: Array = []   # the standing height, measured only when a clip's answer is not kept
 
 		for key in _ROLE_WORDS.keys() + (row.get("clips", {}) as Dictionary).keys():
 			var refused: Dictionary = {}
 
 			for attempt in 6:
+				t_step = FrameProbe.start()
 				var anim_name: String = _role_clip(player, row, str(key), refused)
+				FrameProbe.stop("clips: pick by name", t_step)
 
 				if anim_name == "":
 					if (row.get("clips", {}) as Dictionary).has(key) and refused.is_empty():
@@ -1240,24 +1758,30 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 					anim = player.get_animation(anim_name)
 					_model_note(kind, "role %s loops %s from %.3f to %.3f s" % [str(key), anim_name, float(loop_spec[0]), float(loop_spec[1])])
 
-				if not _fit_clip_units(player, anim, kind, anim_name):
+				t_step = FrameProbe.start()
+				var units_ok: bool = _fit_clip_units(player, anim, kind, anim_name)
+				FrameProbe.stop("clips: fit units", t_step)
+
+				if not units_ok:
 					refused[refuse_as] = true
 					continue
 
 				# A clip that lays the animal flat (the bear drew as a legless tube on the ground, 7 Nov 2026) is not used: its pose is
 				# measured against the rest pose, and the next clip for the role is tried; with none, the model keeps its rest pose.
-				var clip_h: float = _clip_height(player, anim, rig)
+				t_step = FrameProbe.start()
+				var clip_share: float = _height_share(player, anim, rig, answers, anim_name, rest)
+				FrameProbe.stop("clips: heights", t_step)
 
 				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused.
-				if rest_h > 0.0001 and clip_h < rest_h * (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
-					_model_note(kind, "clip %s lays the model flat (height %.2f against %.2f standing): not used" % [anim_name, clip_h, rest_h])
+				if clip_share >= 0.0 and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
+					_model_note(kind, "clip %s lays the model flat (%.2f of its standing height): not used" % [anim_name, clip_share])
 					refused[refuse_as] = true
 					continue
 
 				# A clip that throws the model far taller than it stands (the elephant's Hit_Head_Right-IP stood 4 times its height and
 				# drew nothing on screen: Lane A one-shot check, 23 Nov 2026) is broken the other way: the next clip for the role is tried.
-				if rest_h > 0.0001 and clip_h > rest_h * TALL_SHARE:
-					_model_note(kind, "clip %s throws the model up (height %.2f against %.2f standing): not used" % [anim_name, clip_h, rest_h])
+				if clip_share >= 0.0 and clip_share > TALL_SHARE:
+					_model_note(kind, "clip %s throws the model up (%.2f times its standing height): not used" % [anim_name, clip_share])
 					refused[refuse_as] = true
 					continue
 
@@ -1266,10 +1790,12 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 					var once_name: String = anim_name.get_slice("|", anim_name.count("|")) + "_once"
 
 					if player.has_animation_library("") and not player.has_animation(once_name):
+						t_step = FrameProbe.start()
 						var once: Animation = anim.duplicate() as Animation
 						once.loop_mode = Animation.LOOP_NONE
 						_strip_root_drift(player, once, rig, kind, once_name)
 						player.get_animation_library("").add_animation(once_name, once)
+						FrameProbe.stop("clips: copies played once", t_step)
 
 					if player.has_animation(once_name):
 						roles[str(key)] = once_name
@@ -1277,22 +1803,25 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 					break
 
 				anim.loop_mode = Animation.LOOP_LINEAR
+				t_step = FrameProbe.start()
 				_strip_root_drift(player, anim, rig, kind, anim_name)
+				FrameProbe.stop("clips: take out travel", t_step)
 
 				# An in-place walk, trot or run (no travel in the clip) gets its speed from its feet: docs/design/FOOT_SLIDING.md.
 				if (str(key) == "walk" or str(key) == "trot" or str(key) == "run") and not anim.has_meta("travel_mps") and not anim.has_meta("stride_measured"):
 					anim.set_meta("stride_measured", true)
-					var stride_mps: float = _measure_stride(player, anim, rig)
-
 					var typed_mps: float = float(row.get(str(key) + "_mps", 0.0))   # walk_mps, trot_mps or run_mps: the speed the row says this clip was made at
 
-					if stride_mps >= 0.2 and stride_mps <= 25.0 and AnimalGait.stride_ok(stride_mps, typed_mps):
-						anim.set_meta("travel_mps", stride_mps)
-						_model_note(kind, "clip %s: feet move %.2f m/s on the ground, played at speed / %.2f" % [anim_name, stride_mps, stride_mps])
-					elif stride_mps > 0.0:
-						# The lynx walk measured 0.26 m/s and the guineafowl run 0.20 (Dave's log, 21 Nov 2026): played at a fifth of the ground
-						# speed their legs hardly moved. A measurement that far off the row's speed is a failed one.
-						_model_note(kind, "clip %s: feet measured %.2f m/s, too far from the row's %.2f: played at speed / %.2f" % [anim_name, stride_mps, typed_mps, typed_mps])
+					# In the game the feet are measured on a worker (_stride_later: 41 samples of every bone were most of a kind's first
+					# body); a tool's view, out of the tree, has no frames to collect it in and measures here.
+					t_step = FrameProbe.start()
+
+					if is_inside_tree():
+						_stride_later(_clip_pose(player, anim, rig), anim, kind, anim_name, typed_mps)
+					else:
+						_take_stride(anim, kind, anim_name, typed_mps, _measure_stride(player, anim, rig))
+
+					FrameProbe.stop("clips: feet measure started", t_step)
 				roles[str(key)] = anim_name
 				break
 
@@ -1302,6 +1831,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 		# Idle life: the row's idle_variants {role: [clip...]} are the other idle or graze clips of the file, each played once now and then
 		# between spells of the role's own clip (_idle_life). Checked like a role clip: one that lays the model flat is left out.
 		var idle: Dictionary = {}
+		t_step = FrameProbe.start()
 
 		for idle_key in (row.get("idle_variants", {}) as Dictionary):
 			if not roles.has(str(idle_key)):
@@ -1319,9 +1849,9 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 				if not _fit_clip_units(player, idle_anim, kind, idle_full):
 					continue
 
-				var idle_h: float = _clip_height(player, idle_anim, rig)
+				var idle_share: float = _height_share(player, idle_anim, rig, answers, idle_full, rest)
 
-				if rest_h > 0.0001 and (idle_h < rest_h * float(row.get("flat_share", 0.5)) or idle_h > rest_h * TALL_SHARE):
+				if idle_share >= 0.0 and (idle_share < float(row.get("flat_share", 0.5)) or idle_share > TALL_SHARE):
 					_model_note(kind, "idle clip %s lays the model flat or throws it up: not used" % idle_full)
 					continue
 
@@ -1333,8 +1863,10 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 				idle[str(idle_key)] = idle_list
 
 		player.set_meta("idle", idle)
+		FrameProbe.stop("clips: idle variants", t_step)
 		_model_note(kind, "role 21 plays %s" % (str(roles["21"]) if roles.has("21") else "none (the drink falls back to role 0); the file's clips: %s" % _clip_names(player)))
 
+	FrameProbe.stop("animal body: clips", t_part)
 	_model_note(kind, "drawn from %s: %d meshes, %.2f m long (file size %.2f, scale x%.4f)" % [str(row["scene"]), meshes.size(), longest * k, longest, k])
 	return root
 
@@ -1429,17 +1961,28 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 						_model_note(str(row.get("scene", "")).get_file(), "surface %d of %s [%s] hidden" % [surface, str(mi.name), name_text.strip_edges()])
 						break
 
+					# The two named pieces (Lane A 26 Nov 2026: a kind's first materials took 15-29 ms now and then) say which step that is.
+					var t_tex: int = FrameProbe.start()
 					var tex: Texture2D = load(str(entry.get("albedo", ""))) as Texture2D if ResourceLoader.exists(str(entry.get("albedo", ""))) else null
+					FrameProbe.stop("animal body: materials: load texture", t_tex)
 
 					if tex != null:
 						var mat: StandardMaterial3D = StandardMaterial3D.new()
 						mat.albedo_texture = tex
 						mat.roughness = float(entry.get("roughness", 0.9))
+						var tint: Array = entry.get("tint", [])
+
+						if tint.size() == 3:
+							mat.albedo_color = Color(float(tint[0]), float(tint[1]), float(tint[2]))   # one model as a darker kind (the black bear, from the brown bear model)
 
 						# Fur cards (the ruff round a bear's neck, lashes, lips) are cut out by the texture's alpha: drawn solid,
 						# their cut-away parts show as black bands. Cut them, and draw both sides of the cards.
 						# "opaque": a texture whose alpha holds something else (the goat's is nearly all zero) is drawn solid.
-						if (_has_alpha(tex) or bool(entry.get("alpha", false))) and not bool(entry.get("opaque", false)):
+						t_tex = FrameProbe.start()
+						var see_through: bool = _has_alpha(tex)
+						FrameProbe.stop("animal body: materials: alpha test", t_tex)
+
+						if (see_through or bool(entry.get("alpha", false))) and not bool(entry.get("opaque", false)):
 							mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 							mat.alpha_scissor_threshold = float(entry.get("alpha_cut", 0.5))
 							mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1454,6 +1997,9 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 # Whether a texture has see-through pixels (checked once per texture).
 func _has_alpha(tex: Texture2D) -> bool:
 	var key: String = tex.resource_path
+
+	if not _alpha_of.has(key) and _alpha_table().has(key):
+		_alpha_of[key] = bool(_alpha_table()[key])   # kept with the models (tools/texture_alpha.gd): no read back
 
 	if not _alpha_of.has(key):
 		var img: Image = tex.get_image()
@@ -1576,8 +2122,15 @@ static func names_word(name_text: String, word: String) -> bool:
 # spread of rest * bind across bones is measured at the mesh's own box corners against that box's size under C (unitless,
 # so a file's scale never triggers it). Over 5%, every bind is rebuilt as inverse(rest) * C on a copy of the skin, C being
 # the transform most binds agree with, and a log line says so.
-func _fit_skin(mi: MeshInstance3D, top: Node, kind: String) -> void:
+func _fit_skin(mi: MeshInstance3D, top: Node, kind: String, answers: String = "") -> void:
 	if mi.skin == null or mi.mesh == null or mi.skin.get_bind_count() < 2:
+		return
+
+	# Kept with the models (CLIP_ANSWERS_PATH, _height_share): a skin whose binds agree needs no measuring (16-23 ms for a kind's first
+	# body, Lane A r4 at Low, 26 Nov 2026). One that is rebuilt is measured, as the rebuild needs the binds' shared map.
+	var skins: Variant = _answers_for(answers).get("skins", {}) if answers != "" else {}
+
+	if skins is Dictionary and (skins as Dictionary).has(str(mi.name)) and not bool(skins[str(mi.name)]):
 		return
 
 	var sk: Skeleton3D = mi.get_node_or_null(mi.skeleton) as Skeleton3D
@@ -1603,6 +2156,7 @@ func _fit_skin(mi: MeshInstance3D, top: Node, kind: String) -> void:
 			maps.append([b, sk.get_bone_global_rest(bone) * mi.skin.get_bind_pose(b)])
 
 	if maps.size() < 2:
+		_record(answers, "skins", str(mi.name), false)
 		return
 
 	# C: the map most binds agree with (the one nearest the rest, over an even sample of at most 24, so big rigs stay cheap).
@@ -1627,7 +2181,10 @@ func _fit_skin(mi: MeshInstance3D, top: Node, kind: String) -> void:
 		worst = maxf(worst, _map_gap(m[1], shared, probes))
 
 	if scale_ref <= 0.0 or worst <= scale_ref * 0.05:
+		_record(answers, "skins", str(mi.name), false)
 		return
+
+	_record(answers, "skins", str(mi.name), true)
 
 	var skin: Skin = mi.skin.duplicate() as Skin
 
@@ -1651,19 +2208,99 @@ func _map_gap(x: Transform3D, y: Transform3D, probes: Array) -> float:
 
 # How tall the skeleton stands in the rig's space (the height of its bones' box) in a clip's first frame, or in its imported pose with no clip.
 # Worked out from the clip's own tracks and the bone rests, so it needs no running player.
+# A clip's height in its first frame as a share of the model's standing height (its imported pose), -1 when the model has no standing
+# height (nothing is refused then). The answer is the same for every body of a kind and file (the share does not change with the body's
+# size), so it is kept in CLIP_ANSWERS_PATH, made by tools/clip_answers.gd: measuring it was the largest step of a kind's first body
+# (Lane A r4 at Low, 26 Nov 2026: "clips: heights" 25-38 ms, idle variants up to 41). A clip with no kept answer is measured, as before;
+# `rest` holds the standing height once measured. _recording (the tool and its test) collects every answer measured.
+const CLIP_ANSWERS_PATH := "res://data/animals/clip_answers.json"
+var _kept_answers: Variant = null   # "kind|scene" -> {"shares": {clip: share}, "skins": {mesh: rebuilt}}, read once
+var _recording: Variant = null      # the same shape, filled with the answers measured here (tools/clip_answers.gd); null in the game
+var _measure_all: bool = false      # the tool and its test: kept answers are not used
+var _conflicts: PackedStringArray = PackedStringArray()   # shares recorded twice with different values (_record)
+
+func _answers_for(answers: String) -> Dictionary:
+	if _kept_answers == null:
+		_kept_answers = {}
+
+		if FileAccess.file_exists(CLIP_ANSWERS_PATH):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CLIP_ANSWERS_PATH))
+			var models: Variant = (parsed as Dictionary).get("models", {}) if parsed is Dictionary else {}
+			_kept_answers = models if models is Dictionary else {}
+
+	var found: Variant = (_kept_answers as Dictionary).get(answers, {}) if not _measure_all else {}
+	return found if found is Dictionary else {}
+
+
+func _record(answers: String, part: String, name_text: String, value: Variant) -> void:
+	if _recording is Dictionary:
+		var model: Dictionary = (_recording as Dictionary).get_or_add(answers, {"shares": {}, "skins": {}})
+		var known: Dictionary = model[part]
+
+		# Two meshes of one name: a skin is kept as fine only when both are (else it is measured every time, as before). Two different
+		# shares for one clip of one model (two looks with their own clip_loop or gait) cannot be kept under one name: listed in _conflicts.
+		if part == "shares" and known.has(name_text) and absf(float(known[name_text]) - float(value)) > 0.000001:
+			_conflicts.append("%s %s: %.6f and %.6f" % [answers, name_text, float(known[name_text]), float(value)])
+
+		known[name_text] = (bool(known[name_text]) or bool(value)) if part == "skins" and known.has(name_text) else value
+
+
+func _height_share(player: AnimationPlayer, anim: Animation, rig: Node3D, answers: String, clip_name: String, rest: Array) -> float:
+	var shares: Variant = _answers_for(answers).get("shares", {})
+
+	if shares is Dictionary and (shares as Dictionary).has(clip_name):
+		return float(shares[clip_name])
+
+	if rest.is_empty():
+		rest.append(_clip_height(player, null, rig))
+
+	var share: float = _clip_height(player, anim, rig) / float(rest[0]) if float(rest[0]) > 0.0001 else -1.0
+	_record(answers, "shares", clip_name, share)
+	return share
+
+
 func _clip_height(player: AnimationPlayer, anim: Animation, rig: Node3D) -> float:
 	return _clip_box(player, anim, rig).size.y
 
 
 # The box of the skeleton's bones in the rig's space in a clip's first frame (or the imported pose with no clip).
+# Kept per model file, model transform and clip (_box_memo): every body of a kind measured each of its role clips again, resolving the clip's
+# tracks for its new rig (_clip_map) each time, at every animal coming into range (Lane A r4 route, 26 Nov 2026).
 func _clip_box(player: AnimationPlayer, anim: Animation, rig: Node3D) -> AABB:
+	var memo_key: String = _box_key(anim, rig)
+
+	if memo_key != "" and _box_memo.has(memo_key):
+		return _box_memo[memo_key]
+
 	var bones: PackedVector3Array = _clip_bones(player, anim, rig, 0.0)
 	var box: AABB = AABB()
 
 	for i in bones.size():
 		box = AABB(bones[i], Vector3.ZERO) if i == 0 else box.expand(bones[i])
 
+	if memo_key != "":
+		if _box_memo.size() >= BOX_MEMO_MAX:
+			_box_memo.clear()
+
+		_box_memo[memo_key] = box
+
 	return box
+
+
+# The memo key of a clip's box: the model file (the rig's "scene" meta, set by _make_model), the model's transform in the rig (its turn,
+# size and lift), the clip (its resource, shared by every body of the file; 0 for the imported pose) and how far the clip's own keys have
+# been fitted. "" when the rig has no file.
+const BOX_MEMO_MAX := 4096
+var _box_memo: Dictionary = {}
+
+func _box_key(anim: Animation, rig: Node3D) -> String:
+	if rig == null or not rig.has_meta("scene") or rig.get_child_count() == 0 or not (rig.get_child(0) is Node3D):
+		return ""
+
+	# A clip's keys change once each when its units are fitted and its drift is taken out (_fit_clip_units, _strip_root_drift): each state
+	# keeps its own box, so every body gets the box it got before.
+	var stage: int = (1 if anim != null and anim.has_meta("units_fitted") else 0) + (2 if anim != null and anim.has_meta("drift_stripped") else 0)
+	return "%s|%s|%d|%d" % [str(rig.get_meta("scene")), str((rig.get_child(0) as Node3D).transform), anim.get_instance_id() if anim != null else 0, stage]
 
 
 # Which of a clip's tracks move which bone of the rig's skeleton, and which move the nodes between the skeleton and the rig, worked out
@@ -1680,6 +2317,8 @@ func _clip_map(player: AnimationPlayer, anim: Animation, rig: Node3D) -> Diction
 
 	if _clip_maps.size() >= 64:
 		_clip_maps.clear()      # one model's clips at a time are all that is wanted; an old rig's nodes may be freed
+		_track_nodes.clear()
+		_track_bones.clear()
 
 	var skeletons: Array = rig.find_children("*", "Skeleton3D", true, false)
 	var map: Dictionary = {}
@@ -1699,10 +2338,10 @@ func _clip_map(player: AnimationPlayer, anim: Animation, rig: Node3D) -> Diction
 
 				var path: NodePath = anim.track_get_path(t)
 
-				if base == null or base.get_node_or_null(NodePath(str(path.get_concatenated_names()))) != sk:
+				if base == null or _track_node(base, path) != sk:
 					continue
 
-				var bone: int = sk.find_bone(str(path.get_concatenated_subnames()))
+				var bone: int = _track_bone(sk, path)
 
 				if bone < 0 or anim.track_get_key_count(t) == 0:
 					continue
@@ -1719,7 +2358,7 @@ func _clip_map(player: AnimationPlayer, anim: Animation, rig: Node3D) -> Diction
 					for t in anim.get_track_count():
 						var tp: NodePath = anim.track_get_path(t)
 
-						if tp.get_subname_count() > 0 or anim.track_get_key_count(t) == 0 or base == null or base.get_node_or_null(NodePath(str(tp.get_concatenated_names()))) != up:
+						if tp.get_subname_count() > 0 or anim.track_get_key_count(t) == 0 or base == null or _track_node(base, tp) != up:
 							continue
 
 						var kind: int = anim.track_get_type(t)
@@ -1737,22 +2376,84 @@ func _clip_map(player: AnimationPlayer, anim: Animation, rig: Node3D) -> Diction
 	return map
 
 
+# A track's node and bone, looked up once per rig (_track_nodes, cleared with _clip_maps): a file's clips name the same few hundred paths, and
+# a kind's first body resolved each path again for every clip it measured (Lane A r4 at 2fd16cff, 26 Nov 2026: "clips: heights" 20-39 ms).
+var _track_nodes: Dictionary = {}   # base instance id -> {a track's node path: its node}
+var _track_bones: Dictionary = {}   # skeleton instance id -> {a track's bone name: its bone}
+
+func _track_node(base: Node, path: NodePath) -> Node:
+	var names: String = str(path.get_concatenated_names())
+	var id: int = base.get_instance_id()
+
+	if not _track_nodes.has(id):
+		_track_nodes[id] = {}
+
+	var known: Dictionary = _track_nodes[id]
+
+	if not known.has(names):
+		known[names] = base.get_node_or_null(NodePath(names))
+
+	var node: Variant = known[names]
+	return node as Node if is_instance_valid(node) else null
+
+
+func _track_bone(sk: Skeleton3D, path: NodePath) -> int:
+	var bone_name: String = str(path.get_concatenated_subnames())
+	var id: int = sk.get_instance_id()
+
+	if not _track_bones.has(id):
+		_track_bones[id] = {}
+
+	var known: Dictionary = _track_bones[id]
+
+	if not known.has(bone_name):
+		known[bone_name] = sk.find_bone(bone_name)
+
+	return int(known[bone_name])
+
+
 # The bones of the skeleton in the rig's space at `time` into a clip (or the imported pose with no clip), from the clip's own tracks
 # and the bone rests: no running player needed.
 func _clip_bones(player: AnimationPlayer, anim: Animation, rig: Node3D, time: float = 0.0) -> PackedVector3Array:
+	return _pose_bones(_clip_pose(player, anim, rig), anim, time)
+
+
+# What _pose_bones needs of a rig, read from its nodes once: the bones' parents and imported poses, the clip's bone tracks and the nodes
+# between the skeleton and the rig (their transforms and their tracks). Plain values, so a worker can sample the clip from it while the
+# rig is drawn (_stride_later). Empty with no skeleton.
+func _clip_pose(player: AnimationPlayer, anim: Animation, rig: Node3D) -> Dictionary:
 	var map: Dictionary = _clip_map(player, anim, rig)
 
 	if map.is_empty():
-		return PackedVector3Array()
+		return {}
 
 	var sk: Skeleton3D = map["sk"]
+	var parents: PackedInt32Array = PackedInt32Array()
 	var local: Array = []
 
 	for i in sk.get_bone_count():
+		parents.append(sk.get_bone_parent(i))
 		local.append(sk.get_bone_pose(i))      # the pose as imported (the bear stands in it on the animal sheet)
 
+	var chain: Array = []
+
+	for link in (map["chain"] as Array):      # [node, [[track, track type]]], from the skeleton up to the rig
+		chain.append([(link[0] as Node3D).transform, link[1], link[0] == sk])
+
+	# "bones" and each link's track list are _clip_maps' own arrays: built once and never changed, so a worker may read them.
+	return {"parents": parents, "local": local, "bones": map["bones"], "chain": chain}
+
+
+# The bones in the rig's space at `time` into a clip, from a _clip_pose. Touches no node: it is also run on a worker (_stride_job).
+static func _pose_bones(pose: Dictionary, anim: Animation, time: float) -> PackedVector3Array:
+	if pose.is_empty():
+		return PackedVector3Array()
+
+	var parents: PackedInt32Array = pose["parents"]
+	var local: Array = (pose["local"] as Array).duplicate()
+
 	if anim != null:
-		for entry in (map["bones"] as Array):      # [track, bone, track type]
+		for entry in (pose["bones"] as Array):      # [track, bone, track type]
 			var t: int = entry[0]
 			var bone: int = entry[1]
 			var kind: int = entry[2]
@@ -1771,11 +2472,10 @@ func _clip_bones(player: AnimationPlayer, anim: Animation, rig: Node3D, time: fl
 	# shrinks it to a hundredth).
 	var to_rig: Transform3D = Transform3D.IDENTITY
 
-	for link in (map["chain"] as Array):      # [node, [[track, track type]]], from the skeleton up to the rig
-		var up: Node3D = link[0]
-		var xf: Transform3D = up.transform
+	for link in (pose["chain"] as Array):      # [node transform, [[track, track type]], is the skeleton], from the skeleton up to the rig
+		var xf: Transform3D = link[0]
 
-		if anim != null and up != sk:
+		if anim != null and not bool(link[2]):
 			var origin: Vector3 = xf.origin
 			var turn: Quaternion = xf.basis.get_rotation_quaternion()
 			var size: Vector3 = xf.basis.get_scale()
@@ -1793,21 +2493,22 @@ func _clip_bones(player: AnimationPlayer, anim: Animation, rig: Node3D, time: fl
 
 		to_rig = xf * to_rig
 
+	var count: int = parents.size()
 	var world: Array = []
-	world.resize(sk.get_bone_count())
+	world.resize(count)
 	var out: PackedVector3Array = PackedVector3Array()
-	out.resize(sk.get_bone_count())
+	out.resize(count)
 
-	for i in sk.get_bone_count():
+	for i in count:
 		var chain: Array = []
 		var b: int = i
 
 		while b >= 0 and world[b] == null:
 			chain.push_front(b)
-			b = sk.get_bone_parent(b)
+			b = parents[b]
 
 		for c in chain:
-			var parent: int = sk.get_bone_parent(c)
+			var parent: int = parents[c]
 			world[c] = (world[parent] as Transform3D) * (local[c] as Transform3D) if parent >= 0 else local[c]
 
 		out[i] = to_rig * (world[i] as Transform3D).origin
@@ -2048,7 +2749,12 @@ func _track_at(anim: Animation, t: int, kind: int, time: float) -> Variant:
 # ground, call a bone planted while it is within 3% of the standing height of that ground, and return the middle horizontal speed
 # of planted bones between neighbouring samples. 0 when nothing is planted long enough to tell.
 func _measure_stride(player: AnimationPlayer, anim: Animation, rig: Node3D) -> float:
-	if anim.length <= 0.0:
+	return _stride_from(_clip_pose(player, anim, rig), anim)
+
+
+# _measure_stride from a _clip_pose: touches no node, so it also runs on a worker (_stride_later).
+static func _stride_from(pose: Dictionary, anim: Animation) -> float:
+	if anim.length <= 0.0 or pose.is_empty():
 		return 0.0
 
 	var samples: int = 40
@@ -2057,7 +2763,7 @@ func _measure_stride(player: AnimationPlayer, anim: Animation, rig: Node3D) -> f
 	var high: float = -INF
 
 	for i in samples + 1:
-		var bones: PackedVector3Array = _clip_bones(player, anim, rig, anim.length * float(i) / float(samples))
+		var bones: PackedVector3Array = _pose_bones(pose, anim, anim.length * float(i) / float(samples))
 		frames.append(bones)
 
 		for p in bones:
@@ -2100,6 +2806,45 @@ func _measure_stride(player: AnimationPlayer, anim: Animation, rig: Node3D) -> f
 	return float(speeds[int(speeds.size() / 2.0)])
 
 
+# A walk, trot or run's measured foot speed taken as its playing speed (travel_mps), or refused when it is far off the row's.
+func _take_stride(anim: Animation, kind: String, anim_name: String, typed_mps: float, stride_mps: float) -> void:
+	if stride_mps >= 0.2 and stride_mps <= 25.0 and AnimalGait.stride_ok(stride_mps, typed_mps):
+		anim.set_meta("travel_mps", stride_mps)
+		_model_note(kind, "clip %s: feet move %.2f m/s on the ground, played at speed / %.2f" % [anim_name, stride_mps, stride_mps])
+	elif stride_mps > 0.0:
+		# The lynx walk measured 0.26 m/s and the guineafowl run 0.20 (Dave's log, 21 Nov 2026): played at a fifth of the ground
+		# speed their legs hardly moved. A measurement that far off the row's speed is a failed one.
+		_model_note(kind, "clip %s: feet measured %.2f m/s, too far from the row's %.2f: played at speed / %.2f" % [anim_name, stride_mps, typed_mps, typed_mps])
+
+
+# The feet of a kind's first walk, trot and run are measured on a worker (Lane A r4 route at Low, 26 Nov 2026: a kind's first body took
+# 50-73 ms, 40-57 of it in its clips, most of that in sampling each gait 41 times). The pose is plain values read from the rig now, and the
+# clip is only read (its units and drift were fitted before). Until the answer is in (_take_strides, a frame or two), the clip plays at
+# speed / the row's speed, as it does when a measurement fails.
+var _stride_jobs: Array = []   # [task id, job {pose, anim, kind, name, typed, mps}]
+
+func _stride_later(pose: Dictionary, anim: Animation, kind: String, anim_name: String, typed_mps: float) -> void:
+	if pose.is_empty():
+		return      # no skeleton: nothing to measure, as _measure_stride's 0
+
+	var job: Dictionary = {"pose": pose, "anim": anim, "kind": kind, "name": anim_name, "typed": typed_mps, "mps": 0.0}
+	_stride_jobs.append([WorkerThreadPool.add_task(_stride_job.bind(job), false, "animal clip stride"), job])
+
+
+# On a worker: only this job's own "mps" key is written (it is there already, so the dictionary does not grow).
+func _stride_job(job: Dictionary) -> void:
+	job["mps"] = _stride_from(job["pose"], job["anim"])
+
+
+# Each frame (_process): the measurements done are taken, in the order they were started; every one, waited for, when the view leaves.
+func _take_strides(every: bool = false) -> void:
+	while not _stride_jobs.is_empty() and (every or WorkerThreadPool.is_task_completed(int(_stride_jobs[0][0]))):
+		var entry: Array = _stride_jobs.pop_front()
+		WorkerThreadPool.wait_for_task_completion(int(entry[0]))
+		var job: Dictionary = entry[1]
+		_take_stride(job["anim"], str(job["kind"]), str(job["name"]), float(job["typed"]), float(job["mps"]))
+
+
 # How far a bird of a model flock sits into the surface: "sink_share" of its height in its graze clip (its swim pose: the legs
 # paddle below the body, and about a third of the body rides under the water line), else the fixed "sink_m".
 func _flock_sink(bird: Node3D, row: Dictionary) -> float:
@@ -2136,6 +2881,18 @@ func _gait_clip(player: AnimationPlayer, rig: Node3D, spec: Dictionary, kind: St
 	var sk_path: String = str(base.get_path_to(sk))
 	var steps: int = 16
 	var missing: PackedStringArray = PackedStringArray()
+
+	# "rest_all": every bone not in "bones" is held at its rest (the alligator lies in its rest pose, belly and tail flat: its only lie
+	# clip curls it up like a sleeping cat, Lane A 27 Nov 2026).
+	if bool(spec.get("rest_all", false)):
+		for bone in sk.get_bone_count():
+			if not (spec.get("bones", {}) as Dictionary).has(sk.get_bone_name(bone)):
+				var held: int = out.add_track(Animation.TYPE_ROTATION_3D)
+				out.track_set_path(held, NodePath("%s:%s" % [sk_path, sk.get_bone_name(bone)]))
+				out.track_insert_key(held, 0.0, sk.get_bone_rest(bone).basis.get_rotation_quaternion())
+				var placed: int = out.add_track(Animation.TYPE_POSITION_3D)
+				out.track_set_path(placed, NodePath("%s:%s" % [sk_path, sk.get_bone_name(bone)]))
+				out.track_insert_key(placed, 0.0, sk.get_bone_rest(bone).origin)
 
 	for bone_name in (spec.get("bones", {}) as Dictionary):
 		var bone: int = sk.find_bone(str(bone_name))
@@ -2212,7 +2969,7 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		_steer_head(node, b, state, speed, once, delta)
 
 	if once:
-		return      # a bite, hit or death clip is playing once (_play_once)
+		return      # a bite, hit or death clip is playing once (_play_once); a ground_clips lift is held through it (a few cm at most)
 
 	var roles: Dictionary = player.get_meta("roles", {})
 	var role: String = str(state) if roles.has(str(state)) else "0"
@@ -2260,10 +3017,23 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 	if clip != "" and player.current_animation != clip:
 		player.play(clip, 0.25)
 
+	# A standing clip whose lowest foot stands apart from the graze clip's (the crow's Look2 13 cm; never a walk: its lowest point is one toe's dip) is put on the
+	# ground too: "ground_clips" (tools/ground_offsets.py), eased over the clip's own blend.
+	var lift: Dictionary = row.get("ground_clips", {})
+
+	if not lift.is_empty() and node.has_node("Rig"):
+		var rig_node: Node3D = node.get_node("Rig")
+		rig_node.position.y = lerpf(rig_node.position.y, ground_lift(lift, clip), clampf(delta * 8.0, 0.0, 1.0))
+
 	if ref > 0.0 and clip != "" and player.has_animation(clip):
 		ref = float(player.get_animation(clip).get_meta("travel_mps", ref))      # the speed the clip's feet were made for (_strip_root_drift)
 
 	player.speed_scale = AnimalGait.rate(speed, ref)
+
+
+# How far a clip is moved to stand on the ground (models.json "ground_clips", by the clip's own name after its armature): 0 for any other.
+static func ground_lift(lift: Dictionary, clip: String) -> float:
+	return float(lift.get(clip.get_slice("|", clip.count("|")), 0.0))
 
 
 # Idle life (Dave 23 Nov 2026: animals "like really bad animatronics"): a grazing or standing animal played one clip for minutes. Now it
@@ -3139,14 +3909,14 @@ func _make_bear() -> Node3D:
 
 
 # A moose (Mandy 2026-10-22): about 2.7 m long, 2.1 m at the shoulder hump, dark brown, long pale legs, big drooping muzzle; every second one is a bull with broad antlers.
-func _make_moose(id: int) -> Node3D:
-	return _make_quad({"leg_h": 1.15, "rb": 0.5, "len": 1.4, "neck": 0.8, "head": 0.65, "snout": 1.2, "coat": Color(0.2, 0.14, 0.1), "dark": Color(0.12, 0.09, 0.07), "pale": Color(0.4, 0.33, 0.27), "hump": true, "socks": true, "antlers": id % 2 == 0, "pale_belly": false, "bell": true})
+func _make_moose(id: int, young: bool = false) -> Node3D:
+	return _make_quad({"leg_h": 1.15, "rb": 0.5, "len": 1.4, "neck": 0.8, "head": 0.65, "snout": 1.2, "coat": Color(0.2, 0.14, 0.1), "dark": Color(0.12, 0.09, 0.07), "pale": Color(0.4, 0.33, 0.27), "hump": true, "socks": true, "antlers": id % 2 == 0 and not young, "pale_belly": false, "bell": true})
 
 
 # A deer (goal 2 batch A, Kathleen): the shared four-legged build, so it walks, grazes and watches like the others. About 1.5 m long, 1.2 m to the back, tan coat, pale belly and rump,
 # a stag's branched antlers on every second one (by id).
-func _make_deer(id: int = 0) -> Node3D:
-	return _make_quad({"leg_h": 0.62, "rb": 0.22, "len": 1.05, "neck": 0.42, "head": 0.32, "snout": 1.1, "pale_belly": false, "coat": Color(0.52, 0.38, 0.24), "dark": Color(0.32, 0.23, 0.15), "pale": Color(0.9, 0.85, 0.77), "rump": true, "tines": id % 2 == 0, "socks": false})
+func _make_deer(id: int = 0, young: bool = false) -> Node3D:
+	return _make_quad({"leg_h": 0.62, "rb": 0.22, "len": 1.05, "neck": 0.42, "head": 0.32, "snout": 1.1, "pale_belly": false, "coat": Color(0.52, 0.38, 0.24), "dark": Color(0.32, 0.23, 0.15), "pale": Color(0.9, 0.85, 0.77), "rump": true, "tines": id % 2 == 0 and not young, "socks": false})
 
 
 # Puts back the surfaces a hide entry cut away (a tethered camp horse's saddle, docs/design/BANDIT_CAMPS.md), once per body.

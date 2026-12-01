@@ -6,13 +6,15 @@ signal landed(at: Vector3, size: float)   # a felled tree reaches the ground: th
 # falls) and its logs, which swing down round the stump in 1.5 s (inventory_view._swing_down); this module hears the stump appear:
 #
 #   sound.trees.watch(items._world)           call about 4 times a second (terrain_client does)
-#   sound.trees.fall(at, length_m, radius_m)  the whole fall by hand: creak, leaves, crash at 1.5 s
+#   sound.trees.fall(at, length_m, radius_m)  the whole fall by hand: the crash at 1.5 s (Dave's recording; no generated creak or leaves since bug 198)
 #   sound.trees.chips(at, radius_m)           the stump spray (last blow)
 #
 # A stump present when the world first settles (SETTLE_MSEC), or one no longer fresh (the tree landed long ago), makes no
 # sound. The axe blows on the standing tree are `sound.hits` (held_item.gd). Bigger trees (length, radius) are louder, lower
 # and heard farther; the crash lands when the logs reach the ground (FALL_S matches inventory_view FALL_S).
-# Sounds: generated in assets/audio/trees/ (make_trees.py); recordings in assets/audio/recorded/trees/ win.
+# Sounds: generated in assets/audio/trees/ (make_trees.py); recordings in assets/audio/recorded/trees/ win. The crash is Dave's Pixabay
+# falling tree (25 Nov 2026, assets/audio/README.md): its peak limit leaves it 4 dB under the placeholder, so tree_crash went from -2 to 0 dB
+# (not the full 4: its peak would then be 3 dB over the old one close to a big tree, and nothing limits the Foley bus).
 
 const SoundStage := preload("res://src/client/sound_stage.gd")
 const GENERATED_DIR := "res://assets/audio/trees/"
@@ -20,7 +22,7 @@ const RECORDED_DIR := "res://assets/audio/recorded/trees/"
 
 const FALL_S := 1.5
 const SETTLE_MSEC := 6000
-const BASE_DB := {"tree_creak": -9.0, "tree_leaves": -14.0, "tree_crash": -2.0, "stump_chips": -10.0}
+const BASE_DB := {"tree_crash": 0.0, "stump_chips": -10.0}
 const MAX_DISTANCE_M := 260.0
 const REF_HEIGHT_M := 20.0
 const SEEN_CAP := 20000                 # trees remembered as already felled (ids are small ints; far more than a world holds)
@@ -93,14 +95,7 @@ func forget() -> void:
 
 func fall(at: Vector3, length_m: float, radius_m: float, left_s: float = FALL_S) -> void:   # left_s: the fall's seconds still to come (a stump seen late)
 	var size: float = clampf(length_m / REF_HEIGHT_M, 0.2, 1.6)
-	var gone: float = FALL_S - left_s
-
-	if gone < 0.2:
-		_queue.append([0.0, "tree_creak", at, size])
-
-	if gone < FALL_S * 0.55:
-		_queue.append([FALL_S * 0.55 - gone, "tree_leaves", at + Vector3(0.0, length_m * 0.4, 0.0), size])
-
+	# Only Dave's recorded crash plays (bug 198, 1 Dec 2026): the generated creak and leaves rush sounded like a midi tree falling on top of it.
 	_queue.append([left_s, "tree_crash", at + Vector3(0.0, 0.5, 0.0), clampf(size * (0.6 + radius_m), 0.2, 1.6)])
 	falls_played += 1
 

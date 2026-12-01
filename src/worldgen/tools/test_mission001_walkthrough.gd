@@ -476,9 +476,10 @@ func make_charcoal(wanted: int) -> void:
 	if have("charcoal") >= wanted:
 		return
 
-	# Burning wood leaves charcoal in the fire (Dave 17 Nov 2026; cooking.json charcoal_left): firewood on the forge yard fire, burned, the charcoal taken from its store.
+	# Burning wood leaves charcoal in the fire (Dave 1 Dec 2026, R-CRAFT-CAMPFIRE-CHARCOAL; cooking.json charcoal_left): firewood on the forge yard fire,
+	# each piece leaving its charcoal as it catches, the charcoal taken from its store.
 	var fire: int = int(fires.get("forge yard", -1))
-	var per: float = float(items._cooking["fuel"]["firewood"]) / float(items._cooking["charcoal_left"]["game_s_each"])
+	var per: float = items._fire_char_yield("firewood")
 	feed("forge yard", ceili(float(wanted - have("charcoal")) / per) + 1)
 	var store = items._fire_store(items._items[fire]["fire"])
 

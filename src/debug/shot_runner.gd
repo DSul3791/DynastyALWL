@@ -20,7 +20,9 @@ extends Node
 #   --shot-skill=SKILL:VALUE  an admin skill set 6 s after connecting (look rig --skill): e.g. tracking:5 to see the trail signs (data/look/trail_signs.json)
 #   --shot-animals=bear,deer[,young_bear]  one animal of each in a row 4 m ahead of the player, built by the game's own animal view (a realistic
 #                       model from data/animals/models.json when its files are there, else the code body; a young_ prefix draws it at young size), standing in its graze clip
-#   --shot-animal-role=R  the --shot-animals row plays role R's clip instead (21: the drink, docs/design/animals_drink_client_design.md; 3: alert), and logs which clip each played
+#   --shot-animal-at=S  the --shot-animals row's clip held at S seconds in (a once clip otherwise ends on its last pose before the picture)
+#   --shot-animal-role=R  (dead: each lies as its own dead body; carcass: the old hand-built body) the --shot-animals row plays role R's clip instead (21: the drink, docs/design/animals_drink_client_design.md; 3: alert; 10 the warn, 16 the jaw-pop;
+#                       walk, trot or run: the gait clip a moving or fleeing animal plays), and logs which clip each played. The row hides grass and plants
 #   --shot-bow=STATE[:DRAW]  hold a given bow in this pose: idle (ready to shoot, the string at rest), raised[:0 to 1] (the string drawn that far) or drawn (at the jaw);
 #                       first person keeps the arms on and ten stone arrows are given too (the nocked arrow shows only with arrows in the pack);
 #                       look rig --cam left|right shows the body with the bow at its side
@@ -31,6 +33,7 @@ extends Node
 #                       body's hand, and a light under a hidden node gives no light: Dino's black lantern shots, 10 Nov 2026), the held light stays on beside a
 #                       fire light at Low, and each picture logs the flame's state. Without it a dark one given (--shot-give=wooden_lantern_dark) stays dark
 #   --shot-sway         let the drawn bow's sway turn the camera as in play (terrain_client shot_sway): the rig's shot_lock otherwise holds the view still
+#   --shot-flora-gap=M  metres between the plants of a --flora row (default 1.5; trees 15); a --flora row also hides the NPCs
 #   --shot-nograss      hide the grass; --shot-right puts the third-person camera on the body's right (look rig)
 #   --shot-ready=held   a held-item picture (look rig --give/--item): no fixed waits. The first shot starts once the ground under the player is in
 #                       (--shot-wait is only the most it waits); the item is given as soon as the pack arrives and held as soon as it is in
@@ -136,8 +139,11 @@ var _spin_i: int = 0
 var _spin_next_msec: int = 0
 var _selected: bool = false
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
+const CarcassLookScript := preload("res://src/client/carcass_look.gd")
+const AnimalGait := preload("res://src/client/animal_gait.gd")
 var animal_names: PackedStringArray = PackedStringArray()   # --shot-animals=bear,deer: one animal of each in a row (_show_animals)
 var animal_role: String = "0"     # --shot-animal-role=R: the row plays that role's clip (21 the drink), falling back to role 0 as the game does
+var animal_at: float = -1.0       # --shot-animal-at=S: the row's clip held at S seconds in (mid-bite), not played on
 var _animals_t: int = 0
 var flora_names: PackedStringArray = PackedStringArray()    # --shot-flora=raspberry,bramble: one plant of each in a row with name tags
 var _flora_t: int = 0
@@ -157,7 +163,7 @@ var _pieces_regrounded: bool = false
 var piece_names: PackedStringArray = PackedStringArray()    # --shot-pieces=wall_section,chest: one building piece of each in a row with name tags (structures.json keys)
 var pieces_yaw_deg: float = 0.0    # --shot-pieces-yaw=N: the whole row turned N degrees
 var shadow_bias: Vector2 = Vector2(-1.0, -1.0)   # --shot-shadow-bias=B,N: the sun's shadow bias and normal bias for the piece pictures (outdoors 0.3 and 3.0 pull a thin thing's shadow off it)
-var piece_extra: Dictionary = {}   # --shot-piece-extra=forge:2,lit:1: the pieces drawn as placed with these row extras (a smithy's coals or flare, a lit kiln), not as the cold ghost
+var piece_extra: Dictionary = {}   # --shot-piece-extra=forge:2,lit:1,site:1: the pieces drawn as placed with these row extras (a smithy's coals or flare, a lit kiln, a blue blueprint site), not as the cold ghost
 var _pieces_t: int = 0
 var showroom_rows: PackedStringArray = PackedStringArray()   # --shot-showroom=all or row labels: one picture per admin showroom row (data/items/showroom.json)
 var showroom_cam_height: float = -1.0    # --shot-showroom-height=M: the --showroom camera stands M m above the ground (default 1.6 + 0.25 x row length)
@@ -169,6 +175,7 @@ var _showroom_rows_chosen: Array = []
 var _showroom_tagged: bool = false
 var _showroom_tags: Array = []           # the Label3D name tags of the chosen rows (for the overlap count)
 var flora_scale: float = 1.0       # --shot-flora-scale=N: draw the row N times its natural size (a check that a small plant is only hard to see)
+var flora_gap_m: float = 1.5         # --shot-flora-gap=M: metres between the plants of a --flora row (trees need 10 to 15, or their crowns stack)
 var cam_above_m: float = -1.0       # --shot-cam-above=M: the camera stands M metres above the ground at the plant row (--flora); -1 keeps the --agl height
 var views: Array = []                # --shot-views="name:dist:pitch:above;...": extra pictures of the same scene (see _parse_views)
 var _view_i: int = 0
@@ -259,6 +266,8 @@ func setup(owner_client, args: Array) -> void:
 			views = _parse_views(argument.trim_prefix("--shot-views="))
 		elif argument.begins_with("--shot-flora-scale="):
 			flora_scale = float(argument.trim_prefix("--shot-flora-scale="))
+		elif argument.begins_with("--shot-flora-gap="):
+			flora_gap_m = maxf(0.1, float(argument.trim_prefix("--shot-flora-gap=")))
 		elif argument.begins_with("--shot-cam-above="):
 			cam_above_m = float(argument.trim_prefix("--shot-cam-above="))
 		elif argument.begins_with("--shot-showroom-height="):
@@ -290,8 +299,12 @@ func setup(owner_client, args: Array) -> void:
 				views = [{"name": "wide", "dist": 9.0, "pitch": -8.0, "above": 1.5}, {"name": "close", "dist": 4.0, "pitch": -10.0, "above": 1.2}]
 		elif argument.begins_with("--shot-animals="):
 			animal_names = argument.trim_prefix("--shot-animals=").split(",", false)
+			no_grass = true      # a subject shot: grass and plants hidden so the row is not lost in tall grass (Lane A, #1990 bear pictures)
+			no_plants = true
 		elif argument.begins_with("--shot-animal-role="):
 			animal_role = argument.trim_prefix("--shot-animal-role=")
+		elif argument.begins_with("--shot-animal-at="):
+			animal_at = float(argument.trim_prefix("--shot-animal-at="))
 		elif argument.begins_with("--shot-flora="):
 			flora_names = argument.trim_prefix("--shot-flora=").split(",", false)
 		elif argument == "--shot-summer":
@@ -1117,7 +1130,16 @@ func _show_animals(now: int) -> void:
 			drawn.append("%s unknown" % name_text)
 			continue
 
-		var node: Node3D = view._make_for_species(int(number), 900000 + i, young)
+		# Dead bodies (BugsList 187): "dead" draws the animal's own dead body as a carcass row seen later does (animal_view dead_body: the
+		# death clip's last pose, or tipped onto its side); "carcass" the old hand-built body (carcass_look.gd), for before-and-after pictures.
+		var node: Node3D
+
+		if animal_role == "dead":
+			node = view.dead_body(kind, 900000 + i, int(number) + (AnimalViewScript.YOUNG_NUM if young else 0), Vector3.INF)
+		elif animal_role == "carcass":
+			node = CarcassLookScript.build(kind)
+		else:
+			node = view._make_for_species(int(number), 900000 + i, young)
 
 		if node == null:
 			drawn.append("%s not drawn" % name_text)
@@ -1125,29 +1147,48 @@ func _show_animals(now: int) -> void:
 
 		var x: float = p.x + (float(i) - float(n - 1) * 0.5) * spacing
 		var z: float = p.z - 4.0
-		var g: float = _ground(x, z)
+		# The ground as drawn and walked on (a physics ray, client._ground_below, from 20 m over the player's height), not the voxel
+		# reading: that is a whole cell at floor(x, z) and stood the row's first animal half under the ground in every picture (Lane A,
+		# PR #1906, 25 Nov 2026: the sinking followed the left spot, not the animal). The voxel reading stays as the fallback, and says so.
+		var g: float = client._ground_below(Vector3(x, p.y + 18.0, z)) if client.body != null and client.body.is_inside_tree() else NAN
+		var voxel: bool = is_nan(g)
+
+		if voxel:
+			g = _ground(x, z)
 
 		if is_nan(g):
 			g = p.y - 1.5
 
 		node.position = Vector3(x, g, z)
 		node.rotation.y = PI * 0.5       # side on to the camera
-		if young and not node.has_meta("young_model"):
+		if young and not node.has_meta("young_model") and not animal_role in ["dead", "carcass"]:
 			node.scale = Vector3.ONE * AnimalViewScript.YOUNG_SCALE
 
 		view.add_child(node)
 
+		if animal_role in ["dead", "carcass"]:
+			drawn.append("%s %s" % [name_text, "dead body (own model)" if node.has_meta("dead_body") else "hand-built body"])
+			middle += node.position
+			count += 1
+			continue
+
 		if node.has_meta("player"):
 			var player: AnimationPlayer = node.get_meta("player")
 			var roles: Dictionary = player.get_meta("roles", {})
-			var clip: String = str(roles.get(animal_role, roles.get("0", "")))     # the role the animal view resolved (graze unless --shot-animal-role)
+			# The role the animal view resolved (graze unless --shot-animal-role). A moving state (1 walk, 2 flee, 11 charge) has no role of its
+			# own: the game picks its gait clip by pace (AnimalGait.moving_clip), so pass the gait (walk, trot or run) for those.
+			var clip: String = AnimalGait.moving_clip(roles, animal_role) if animal_role in ["walk", "trot", "run"] else str(roles.get(animal_role, roles.get("0", "")))
 
 			if clip != "" and player.has_animation(clip):
 				player.play(clip)
 
-			drawn.append("%s model, role %s plays %s" % [name_text, animal_role if roles.has(animal_role) else "0", clip])
+				if animal_at >= 0.0:
+					player.seek(minf(animal_at, player.get_animation(clip).length), true)
+					player.pause()
+
+			drawn.append("%s model, role %s plays %s%s" % [name_text, animal_role if roles.has(animal_role) or animal_role in ["walk", "trot", "run"] else "0 (no role %s)" % animal_role, clip, " (voxel ground)" if voxel else ""])
 		else:
-			drawn.append("%s %s" % [name_text, "model" if node.has_meta("model") else "code"])
+			drawn.append("%s %s%s" % [name_text, "model" if node.has_meta("model") else "code", " (voxel ground)" if voxel else ""])
 		middle += node.position
 		count += 1
 
@@ -1180,7 +1221,7 @@ func _show_flora(now: int) -> void:
 		if entry.is_empty():
 			continue
 
-		var x: float = p.x + (float(i) - float(n - 1) * 0.5) * 1.5
+		var x: float = p.x + (float(i) - float(n - 1) * 0.5) * flora_gap_m
 		var z: float = p.z - 2.4
 		var g: float = _ground(x, z)
 
@@ -1205,6 +1246,10 @@ func _show_flora(now: int) -> void:
 		client.add_child(tag)
 
 	client.flora.keep_all = true
+
+	if client._npc_view != null:
+		client._npc_view.visible = false      # the row is the picture: Hob and Edda at the spawn camp stood in the plum pictures (night life, 30 Nov 2026)
+
 	print("shot runner: flora row: cleared spots %d, lying logs %d, species known %d" % [client.flora.cleared.size(), client.flora.trunks.size(), client.flora._species.size()])
 	var here: Vector2i = Vector2i(int(floor(p.x / client.flora.chunk_m)), int(floor((p.z - 2.4) / client.flora.chunk_m)))
 	var empty: Dictionary = {"ids": PackedInt32Array(), "positions": PackedVector3Array(), "heights": PackedFloat32Array(), "yaws": PackedFloat32Array()}
@@ -1292,6 +1337,9 @@ func _show_pieces(now: int) -> void:
 
 			if lamp is OmniLight3D and float(def.get("light_m", 0.0)) > 0.0:
 				(lamp as OmniLight3D).omni_range = float(def["light_m"])
+
+		if int(piece_extra.get("site", 0)) >= 1:
+			client.items._make_site_look(model)   # a blueprint site waiting for materials, drawn as the game draws one (inventory_view world rows)
 
 		client.add_child(model)
 		model.set_meta("piece_name", str(piece_name))
@@ -2218,7 +2266,9 @@ func _ground(x: float, z: float, from_y: float = 1500.0) -> float:
 	var tool = client.terrain.get_voxel_tool()
 	tool.channel = VoxelBuffer.CHANNEL_SDF
 	var hit = tool.raycast(Vector3(x, from_y, z), Vector3.DOWN, from_y + 500.0)
-	return float(hit.position.y) if hit != null else NAN
+	# The hit's position is the whole voxel cell (up to 1 m under the drawn ground: at the spawn, ground 6.74, it read 6, so a flower row and a camera
+	# 0.6 m "above" it stood under the ground); its distance along the ray is the smooth surface.
+	return from_y - float(hit.distance) if hit != null else NAN
 
 
 const GUARD_ABOVE_M := 1.0
@@ -2303,6 +2353,9 @@ func _measure_frames(delta: float) -> void:
 		print("shot runner: frametime build %s quality %s spot %.0f,%.0f y %.1f (%s m above the ground) frames %d avg %.1f p95 %.1f p99 %.1f max %.1f ms over50 %d over100 %d [%s] machine: %s, %s, window %dx%d, vsync off" % [
 			build_label, client.QUALITY_NAMES[client.quality], spot.x, spot.z, spot.y, "?" if is_nan(spot_ground) else "%.1f" % (spot.y - spot_ground), sorted.size(), total / float(sorted.size()), p95, p99, sorted[sorted.size() - 1], over_50, over_100, verdict,
 			RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_driver_name(), get_window().size.x, get_window().size.y])
+		# What the last frame drew (primitives include the shadow passes): steadier than milliseconds for comparing two builds at one camera.
+		print("shot runner: frametime draws %d calls, %d k primitives, %d objects" % [int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+			roundi(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))])
 
 
 func _on_surface(x: float, z: float, y: float) -> void:

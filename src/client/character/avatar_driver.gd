@@ -13,11 +13,13 @@ const JOG_FROM := 2.2                   # walk to jog (m/s); 1.8 when already jo
 const JOG_HOLD := 1.8
 const RUN_FROM := 5.0                   # jog to run; 4.4 when already running
 const RUN_HOLD := 4.4
-const RUN_CLIP_PACE := 6.0              # the pace the run clip was retimed for; running faster (9 m/s) does not play it faster
+const RUN_CLIP_PACE := 6.0              # the pace the run clip was retimed for (dynasty_body.gd CLIP_MAP); faster it plays faster, so the feet keep up at 9 m/s (R-MOVE-RUN-FEET)
 const JUMP_UP := 1.0                    # vertical speed (m/s) above which the airborne clip is the jump (rising); below it the fall
 const AIR_DELAY := 0.15                 # seconds without a floor before the body counts as in the air
 const LAND_AFTER := 0.4                 # a fall at least this long ends in the land clip
-const LAND_HOLD := 0.36                 # how long the land clip is asked for (a little under its length, so it is not restarted when it ends)
+const LAND_HOLD := 0.3                  # how long the land clip is asked for (a little under its length, 0.35 s, so it is not restarted when it ends)
+const LAND_MAX_PACE := 1.5              # QA #15 (25 Nov 2026, "no running jump"): landing faster than this the gait goes on at once; the land clip keeps both feet
+                                        # planted, so at a walk or a run it slid them along the ground and stopped the run for a third of a second
 const SKIN := Color(0.78, 0.62, 0.5)
 const COAT := Color(0.4, 0.34, 0.28)
 const TROUSERS := Color(0.25, 0.22, 0.2)
@@ -67,13 +69,19 @@ static func choose_clip_moving(stance: int, velocity_local: Vector2, vertical: f
 
 # Plan 20: the one call the client makes each frame. A body that has the plan 19 clips (a generated body) gets choose_clip_moving with its local velocity, the air time
 # (the floor must be lost for AIR_DELAY seconds before it counts as in the air, so steps and slope edges do not flicker) and a landing: after a fall of LAND_AFTER
-# seconds or more the `land` clip is asked for until it is over. Any other body (the old ragdoll) gets exactly choose_clip. The timers live in meta on the avatar.
+# seconds or more, at LAND_MAX_PACE or slower, the `land` clip is asked for until it is over (faster, even off a high drop, the gait goes on: the land clip
+# plants both feet, so moving it slid them). The jump clip (0.15 s) starts after AIR_DELAY and ends near the top of a 7 m/s jump, where the fall takes over. Any other body (the old ragdoll) gets exactly choose_clip. The timers live in meta on the avatar.
 static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_floor: bool, pace: float, current: String, carrying: bool, delta: float) -> String:
 	var player: AnimationPlayer = avatar.get("animation_player") as AnimationPlayer
 
 	# The Dynasty body (dynasty_body.gd) has crouched walking clips and the air clips (jump, fall, land) but not the sideways and backward ones (the generated body's set): crouched and moving it
 	# walks bent, in the direction of the velocity.
 	var dynasty: bool = player != null and player.has_animation("crouch_walk_back")
+
+	# Its legs turn toward the travel (dynasty_leg_turn.gd reads this): the horizontal velocity in the body's own frame (x right, y the world z, so forward is -y).
+	if dynasty:
+		var leg_local: Vector3 = basis.inverse() * velocity
+		avatar.set_meta("leg_local", Vector2(leg_local.x, leg_local.z))
 
 	if dynasty and stance == StanceScript.CROUCH and pace > WALK_MIN_PACE:
 		var crouch_local: Vector3 = basis.inverse() * velocity
@@ -84,6 +92,11 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 			return crouch_clip + "_torch"
 
 		return crouch_clip
+
+	# Lying off a bed and awake (meta `lie_rest` false, set by the client and player_view): the low stealthy crawl, not the sleep pose (Dave, QA #10, 25 Nov 2026).
+	if stance == StanceScript.LIE and player != null and player.has_animation("prone") and not bool(avatar.get_meta("lie_rest", false)):
+		var crawl_local: Vector3 = basis.inverse() * velocity
+		return crawl_clip(Vector2(crawl_local.x, crawl_local.z))
 
 	if player == null or not player.has_animation("jump"):
 		return choose_clip(stance, pace, current, carrying)
@@ -100,7 +113,7 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 	var land_t: float = maxf(float(avatar.get_meta("land_t", 0.0)) - delta, 0.0)
 
 	if on_floor:
-		if air_t >= LAND_AFTER and stance == StanceScript.STAND:
+		if air_t >= LAND_AFTER and stance == StanceScript.STAND and pace <= LAND_MAX_PACE:
 			land_t = LAND_HOLD
 
 		air_t = 0.0
@@ -110,7 +123,7 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 	avatar.set_meta("air_t", air_t)
 	avatar.set_meta("land_t", land_t)
 
-	if land_t > 0.0 and stance == StanceScript.STAND and not carrying:
+	if land_t > 0.0 and stance == StanceScript.STAND and not carrying and pace <= LAND_MAX_PACE:
 		return "land"
 
 	# The Dynasty body has the air clips but no walk_back or strafe clips: standing on the floor it gets the plain clip. Moving backwards (more back than
@@ -186,6 +199,30 @@ static func hook_clip(avatar, ctx: Dictionary, pace: float, delta: float) -> Str
 	return held if left > 0.0 else ""
 
 
+# How far Dave's body turns its legs toward the travel (dynasty_leg_turn.gd; foot slide, 26 Nov 2026): the angle in radians, + to the body's left, between the
+# playing clip's own direction (forward; backward when the gait plays in reverse, `backward`; each crouched walk its own way) and the velocity in the body's frame
+# (`velocity_local`, as crouch_walk_clip), at most LEG_TURN_MAX standing and LEG_TURN_CROUCH_MAX crouched. 0 standing still and in every other clip.
+const LEG_TURN_MAX := deg_to_rad(80.0)          # sideways: further would twist the waist past 80 degrees (offline: 17 cm of slide left a step at 80, 62 at none)
+const LEG_TURN_CROUCH_MAX := deg_to_rad(60.0)   # a crouched walk is never more than 60 degrees off its clip (crouch_walk_clip)
+const LEG_CLIP_WAY := {"crouch_walk": 0.0, "crouch_walk_left": PI * 0.5, "crouch_walk_right": -PI * 0.5, "crouch_walk_back": PI}
+
+
+static func leg_turn(clip: String, velocity_local: Vector2, backward: bool) -> float:
+	if velocity_local.length() <= WALK_MIN_PACE:
+		return 0.0
+
+	var way: float = atan2(-velocity_local.x, -velocity_local.y)      # the travel, + to the left of forward
+	var gait: String = gait_of(clip).trim_suffix("_torch")
+
+	if gait in ["walk", "jog", "run"]:
+		return clampf(wrapf(way - (PI if backward else 0.0), -PI, PI), -LEG_TURN_MAX, LEG_TURN_MAX)
+
+	if LEG_CLIP_WAY.has(gait):
+		return clampf(wrapf(way - float(LEG_CLIP_WAY[gait]), -PI, PI), -LEG_TURN_CROUCH_MAX, LEG_TURN_CROUCH_MAX)
+
+	return 0.0
+
+
 # Which crouched walking clip for a velocity in the body's own frame (x right, y the world z, so forward is -y): back, sideways or forward.
 static func crouch_walk_clip(velocity_local: Vector2) -> String:
 	var pace: float = velocity_local.length()
@@ -198,6 +235,33 @@ static func crouch_walk_clip(velocity_local: Vector2) -> String:
 		return "crouch_walk_right" if velocity_local.x > 0.0 else "crouch_walk_left"
 
 	return "crouch_walk"
+
+
+# The crawl for a velocity in the body's own frame (x right, y the world z, so forward is -y): still ("prone", flat on the belly: dynasty_body.gd CLIP_MAP), backward
+# ("crawl_back", more back than forward) or forward ("crawl", also sideways: the rig has no sideways crawl).
+const CRAWL_MIN_PACE := 0.1            # below this the crawler lies still (the crawl is 0.4 m/s, stance.gd CRAWL_MPS)
+
+
+static func crawl_clip(velocity_local: Vector2) -> String:
+	var pace: float = velocity_local.length()
+
+	if pace <= CRAWL_MIN_PACE:
+		return "prone"
+
+	return "crawl_back" if -velocity_local.y < -0.5 * pace else "crawl"
+
+
+# The far pose of a body (player_view.gd far off: not animated, held in its stance's clip): a crawler lies prone, a sleeper or a body on a bed lies asleep.
+static func far_lie_clip(avatar, clip: String) -> String:
+	if clip != "lie" or avatar == null:
+		return clip
+
+	var player: AnimationPlayer = avatar.get("animation_player") as AnimationPlayer
+
+	if player != null and player.has_animation("prone") and not bool(avatar.get_meta("lie_rest", false)):
+		return "prone"
+
+	return clip
 
 
 # The AnimationPlayer's speed scale that keeps the stride on the ground (natural speeds 1.4, 3.2 and 6.0 m/s, see ragdoll_body.gd).
@@ -235,6 +299,9 @@ static func speed_scale(clip: String, pace: float) -> float:
 	if clip.begins_with("crouch_walk"):   # includes the _torch variants
 		return clampf(pace / 0.9, 0.5, 1.6)
 
+	if clip == "crawl" or clip == "crawl_back":   # retimed to the crawl's pace (dynasty_body.gd CLIP_MAP), so the hands and knees stay put
+		return clampf(pace / StanceScript.CRAWL_MPS, 0.5, 1.6)
+
 	if clip == "carry_walk":
 		return clampf(pace / 1.1, 0.6, 1.5)
 
@@ -245,7 +312,7 @@ static func speed_scale(clip: String, pace: float) -> float:
 		return clampf(pace / 3.2, 0.8, 1.6)
 
 	if clip == "run":
-		return clampf(minf(pace, RUN_CLIP_PACE) / RUN_CLIP_PACE, 0.8, 1.0)   # BUG-011: running is faster than the clip, the cadence is not
+		return clampf(pace / RUN_CLIP_PACE, 0.8, 1.6)   # 1.5x at the 9 m/s run: about 5.3 steps a second of 1.7 m, the planted foot stays put (Dave 26 Nov 2026)
 
 	return 1.0
 

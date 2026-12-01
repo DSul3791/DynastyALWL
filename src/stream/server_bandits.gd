@@ -46,6 +46,7 @@ var captor_absent: Callable    # (peer) -> bool: that player's line dropped and 
 var guards_at: Callable        # () -> Array of Vector3: where the guards (role guard: Edda) stand; a tied bandit led within guard_m of one is handed over
 var pay_bounty: Callable       # (peer, copper) -> void: the bounty for a bandit handed over
 var tell: Callable             # (peer, text) -> void: a notice to one player
+var goal_event: Callable       # (peer, event) -> void: a starter goal's event (bandit_night: a sleeping bandit tied)
 var ask: Callable              # (peer, talk id, name, text, choices Array) -> void: a talk window with choices (the NPC talk window; text "" closes it)
 var take_coins: Callable       # (peer, copper) -> bool: coins leave the player's purse (stage 4 toll, only while robbery.enabled)
 var key_of: Callable           # (peer) -> character key, "" for none
@@ -63,6 +64,8 @@ var _dirty: Dictionary = {}      # stretches that gained points since the last c
 var _retry: Dictionary = {}      # candidate cells whose ground was not loaded at the last check: tried again at the next
 var _checked_at: float = -INF
 var dormant: Dictionary = {}     # Vector2i cell -> game seconds until a cleared site may wake again (stage 5, saved)
+var sought: Dictionary = {}      # Vector2i cell -> game seconds a guard first named its candidate (Edda, "What about bandits?"): it wakes as a camp when a player comes near (saved)
+var _seek_next: Dictionary = {}  # sought cell -> the next slide spot to try (seek slide_m): a spot that does not fit is not tried again this run
 var stash_left: Dictionary = {}  # Vector2i cell -> stolen pieces that could not be laid (an id gone from the catalog): kept and saved, never destroyed
 var _laid: Dictionary = {}       # site cell -> world ids of its camp pieces this run
 var _laid_stage: Dictionary = {}  # site cell -> the stage its laid pieces show (signs or the camp)
@@ -161,8 +164,22 @@ func points_near(spot: Vector2, now: float) -> float:
 	return total
 
 
-# Why a candidate cannot wake now ("" when it can). Cheap tests first; the ground and the world are asked last.
-func refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
+# Why a candidate cannot wake now ("" when it can). Cheap tests first; the ground and the world are asked last. A sought site (one a guard
+# named) needs no busy road and no road within reach, only none nearer than road_off_m[0].
+func refusal(cell: Vector2i, spot: Vector2, now: float, sought_one: bool = false) -> String:
+	var why: String = _place_refusal(cell, spot, now)
+
+	if why != "":
+		return why
+
+	if not sought_one and points_near(spot, now) < float(cfg.get("wake_points", 30.0)):
+		return "quiet road"
+
+	return _ground_refusal(cell, spot, sought_one)
+
+
+# The tests that read nothing from the world: the site's own state, the start area, other camps and goblin ground.
+func _place_refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
 	if sites.has(cell):
 		return "awake"
 
@@ -178,19 +195,27 @@ func refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
 		if spot.distance_to(Vector2(float(other["x"]), float(other["z"]))) < float(cfg.get("spacing_m", 3000.0)):
 			return "another camp near"
 
+	for named in sought:
+		if named != cell and spot.distance_to(candidate(named)) < float(cfg.get("spacing_m", 3000.0)):
+			return "another camp near"   # the camp a guard named keeps its ground until it wakes
+
 	for camp in (tribe_camps.call() if tribe_camps.is_valid() else []):
 		if spot.distance_to(camp) < float(cfg.get("tribe_clear_m", 1500.0)):
 			return "goblin camp near"   # a goblin tribe's ground is its own (the goblin camp thread, 20 Nov 2026)
 
-	if points_near(spot, now) < float(cfg.get("wake_points", 30.0)):
-		return "quiet road"
+	return ""
 
+
+# The tests that read the ground and the world round the spot.
+func _ground_refusal(cell: Vector2i, spot: Vector2, sought_one: bool) -> String:
 	var slope_step: float = float(cfg.get("slope_step_m", 5.0))
 
 	var around: Array = [Vector2(slope_step, 0.0), Vector2(-slope_step, 0.0), Vector2(0.0, slope_step), Vector2(0.0, -slope_step)]
 
 	if ground_ready.is_valid():
-		for d in [Vector2.ZERO] + around:
+		var corners: Array = [Vector2(CAMP_REACH_M, CAMP_REACH_M), Vector2(-CAMP_REACH_M, CAMP_REACH_M), Vector2(CAMP_REACH_M, -CAMP_REACH_M), Vector2(-CAMP_REACH_M, -CAMP_REACH_M)]
+
+		for d in [Vector2.ZERO] + around + corners:   # the corners: the Lean-to ground (_lean_tos_level) is read up to 9 m out, never from disk
 			if not bool(ground_ready.call(spot.x + d.x, spot.y + d.y)):
 				return "unloaded"
 
@@ -224,7 +249,7 @@ func refusal(cell: Vector2i, spot: Vector2, now: float) -> String:
 	var off: Array = cfg.get("road_off_m", [100.0, 300.0])
 	var road: float = float(road_distance.call(at, float(off[1]))) if road_distance.is_valid() else INF
 
-	if road < float(off[0]) or road > float(off[1]):
+	if road < float(off[0]) or (road > float(off[1]) and not sought_one):
 		return "not off a road"
 
 	if building_near.is_valid() and bool(building_near.call(at, float(cfg.get("building_clear_m", 150.0)))):
@@ -300,6 +325,127 @@ func tick() -> Array:
 		save()
 
 	return woke
+
+
+func _seek() -> Dictionary:
+	return cfg.get("seek", {})
+
+
+# Where a guard sends a player asking about bandits (Edda, "What about bandits?"; the coordinator 30 Nov 2026 for Dave: camps woken only by
+# road traffic are never met): the nearest standing camp within far_m, else the camp already named, else the nearest candidate within far_m
+# that the place tests allow, named now and saved. Vector2(INF, INF) for none.
+func point_out(from: Vector2) -> Vector2:
+	var far: float = float(_seek().get("far_m", 6000.0))
+	var best: Vector2 = Vector2(INF, INF)
+
+	for cell in sites:
+		var at: Vector2 = Vector2(float(sites[cell]["x"]), float(sites[cell]["z"]))
+
+		if int(sites[cell].get("stage", CAMP)) >= CAMP and not sites[cell].has("cleared_at") and at.distance_to(from) <= far and at.distance_to(from) < best.distance_to(from):
+			best = at
+
+	for cell in sought:
+		if candidate(cell).distance_to(from) < best.distance_to(from):
+			best = candidate(cell)
+
+	if best.x != INF:
+		return best
+
+	var now: float = _now()
+	var size: float = float(cfg.get("cell_m", 1000.0))
+	var pick: Vector2i = Vector2i(2147483647, 0)
+
+	for cx in range(floori((from.x - far) / size), floori((from.x + far) / size) + 1):
+		for cz in range(floori((from.y - far) / size), floori((from.y + far) / size) + 1):
+			var spot: Vector2 = candidate(Vector2i(cx, cz))
+
+			if spot.x != INF and spot.distance_to(from) <= far and spot.distance_to(from) < best.distance_to(from) and _place_refusal(Vector2i(cx, cz), spot, now) == "":
+				best = spot
+				pick = Vector2i(cx, cz)
+
+	if pick.x != 2147483647:
+		sought[pick] = now
+		save()
+		print("BANDIT site %d,%d named by a guard at %.0f, %.0f" % [pick.x, pick.y, best.x, best.y])
+
+	return best
+
+
+# What the guard tells: which way and about how far the camp is from `from` (her post), in plain words.
+func where_line(from: Vector3) -> String:
+	var here: Vector2 = Vector2(from.x, from.z)
+	var at: Vector2 = point_out(here)
+
+	if at.x == INF:
+		return "I know of no bandit camp within a day's walk."
+
+	return "A bandit camp lies %s of here. Look for their fire and their horses." % way_words(here, at)
+
+
+# "about 1.5 km south": how far and which way `at` lies from `here`, to the nearest half km (an NPC pointing a player somewhere).
+static func way_words(here: Vector2, at: Vector2) -> String:
+	var dir: Vector2 = here.direction_to(at)
+	var compass: String = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][posmod(int(round(atan2(dir.y, dir.x) / (PI / 4.0))), 8)]   # +x east, +z south (trail_signs.gd compass)
+	var km: float = maxf(roundf(here.distance_to(at) / 500.0) * 0.5, 0.5)
+	return "about %s km %s" % [str(int(km)) if km == floorf(km) else String.num(km), compass]   # "1 km", not "1.0 km"
+
+
+# A named site wakes straight as a camp (no road, no warning stage) once a player is within wake_m of it: at its candidate spot or, when that does
+# not fit (steep, wet, a cave mouth, a wood), at the first spot that does on rings of slide_m round it, tries_per_s spots a second (the ground
+# under a player is loaded). With no spot that fits it is forgotten and kept dormant, and the guard names another next time.
+func _seek_tick(players: Array) -> void:
+	var row: Dictionary = _seek()
+	var now: float = _now()
+	var budget: int = int(row.get("tries_per_s", 8))
+
+	for cell in sought.keys():
+		var spot: Vector2 = candidate(cell)
+
+		if sites.has(cell) or float(dormant.get(cell, -INF)) > now or spot.x == INF:
+			sought.erase(cell)
+			_seek_next.erase(cell)
+			continue
+
+		if not players.any(func(p): return Vector2((p as Vector3).x, (p as Vector3).z).distance_to(spot) <= float(row.get("wake_m", 400.0))):
+			continue
+
+		var spots: Array = [spot]
+
+		for ring in row.get("slide_m", [40.0, 80.0, 120.0, 160.0]):
+			for k in 8:
+				spots.append(spot + Vector2.from_angle(PI / 4.0 * float(k)) * float(ring))
+
+		var n: int = int(_seek_next.get(cell, 0))
+
+		while n < spots.size() and budget > 0:
+			budget -= 1
+			var why: String = refusal(cell, spots[n], now, true)
+
+			if why == "unloaded":
+				break   # the same spot next second
+
+			if why == "":
+				var at: Vector2 = spots[n]
+				sites[cell] = {"x": at.x, "z": at.y, "woke": now, "points": 0.0, "levels": camp_levels(cell, at), "horses": int(_camp().get("horses", 2)), "stage": CAMP, "staged": now}
+				sought.erase(cell)
+				_seek_next.erase(cell)
+				save()
+				print("BANDIT site %d,%d woke as a camp at %.0f, %.0f (named by a guard)" % [cell.x, cell.y, at.x, at.y])
+				break
+
+			n += 1
+
+		if not sought.has(cell):
+			continue
+
+		_seek_next[cell] = n
+
+		if n >= spots.size():
+			sought.erase(cell)
+			_seek_next.erase(cell)
+			dormant[cell] = now + float(_clearing().get("quiet_game_days", 10.0)) * GAME_DAY_S   # not named again at once
+			save()
+			print("BANDIT site %d,%d named by a guard has no room for a camp: forgotten" % [cell.x, cell.y])
 
 
 # The warnings (stage 3): a site past stage_game_days at its stage moves on while its road keeps at least sleep_share of wake_points, and goes
@@ -428,19 +574,25 @@ func save() -> void:
 	for cell in dormant:
 		quiet["%d,%d" % [cell.x, cell.y]] = dormant[cell]
 
+	var named: Dictionary = {}
+
+	for cell in sought:
+		named["%d,%d" % [cell.x, cell.y]] = sought[cell]
+
 	var left_over: Dictionary = {}
 
 	for cell in stash_left:
 		left_over["%d,%d" % [cell.x, cell.y]] = stash_left[cell]
 
 	# Written whole to a .tmp and moved over the old file (server_items.gd _write_file): a crash mid-write never tears it, so a stash survives.
-	ItemsScript._write_file(_path, JSON.stringify({"version": 1, "stretches": rows, "sites": awake, "dormant": quiet, "stash_left": left_over, "seed_pinch": true}))
+	ItemsScript._write_file(_path, JSON.stringify({"version": 1, "stretches": rows, "sites": awake, "dormant": quiet, "sought": named, "stash_left": left_over, "seed_pinch": true}))
 
 
 func load_file() -> void:
 	stretches.clear()
 	sites.clear()
 	dormant.clear()
+	sought.clear()
 	stash_left.clear()
 
 	ItemsScript.restore_missing(_path)
@@ -510,6 +662,12 @@ func load_file() -> void:
 
 		if key.x != 2147483647:
 			dormant[key] = float(parsed["dormant"][name])
+
+	for name in parsed.get("sought", {}):
+		var key: Vector2i = _key_of(str(name))
+
+		if key.x != 2147483647:
+			sought[key] = float(parsed["sought"][name])
 
 	for name in parsed.get("stash_left", {}):
 		var key: Vector2i = _key_of(str(name))
@@ -799,6 +957,7 @@ func camp_tick(delta: float, players: Array) -> void:
 		return
 
 	_camp_acc = 0.0
+	_seek_tick(players)
 	var reach: float = float(_camp().get("spawn_m", 200.0))
 
 	for cell in sites:
@@ -1208,6 +1367,9 @@ func _people(cell: Vector2i, plan: Dictionary) -> void:
 		a["seat"] = a["pos"]
 		a["camp_fire"] = Vector3(fire.x, a["pos"].y, fire.y)
 		a["lookout"] = n == 0   # one keeps watch standing; the rest sit by the fire
+
+		if not lookout and n < _watch_count(site["levels"].size()):
+			a["night_post"] = _night_post(cell, plan, n, a["pos"].y)   # at night he stands out here; the rest sleep by the fire
 		var armed: bool = not unarmed.has(int(a["level"]))
 
 		if not armed:
@@ -1243,7 +1405,8 @@ func _people(cell: Vector2i, plan: Dictionary) -> void:
 
 
 # The step of a camp bandit or horse (server_animals._step asks it after the big game charge): true when it handled the animal.
-func step(a: Dictionary, dt: float) -> bool:
+# seen_d: how far off the nearest player seems to this bandit (server_animals: wind, stance, cover, rustling and loud work), for the night.
+func step(a: Dictionary, dt: float, seen_d: float = INF) -> bool:
 	if not a.has("camp") or not sites.has(a["camp"]):
 		return false
 
@@ -1302,13 +1465,111 @@ func step(a: Dictionary, dt: float) -> bool:
 
 			return true
 
+	var night: bool = _night()
+	var fire: Vector3 = a["camp_fire"]
+
+	if night and a.has("night_post"):   # on watch: he stands out on his post facing away from the fire, and shouts at a player he senses
+		if seen_d <= float(animals.species_def("bandit").get("watch_m", 25.0)):
+			rouse(a["camp"])
+
+		if _walk(a, a["night_post"], float(row.get("walk_mps", 1.3)), dt, 0.4, animals.HOP):
+			a["heading"] = atan2(a["pos"].z - fire.z, a["pos"].x - fire.x)
+			a["state"] = animals.ALERT
+
+		return true
+
+	var sleeping: bool = night and not bool(a.get("lookout", false)) and not _roused(a)
+
+	if sleeping and seen_d <= float(_night_row().get("sleeper_wake_m", 4.0)):
+		rouse(a["camp"])   # a player close enough to be heard or seen wakes him, and he wakes the rest
+		sleeping = false
+
 	if _walk(a, seat, float(row.get("walk_mps", 1.3)), dt, 0.4, animals.HOP):
-		var fire: Vector3 = a["camp_fire"]
 		a["heading"] = atan2(fire.z - a["pos"].z, fire.x - a["pos"].x)
-		var night: bool = animals.hour_now.is_valid() and animals.period_of(float(animals.hour_now.call())) == "night"
-		a["state"] = animals.ALERT if bool(a.get("lookout", false)) else (LIE if night else SIT)
+		a["state"] = animals.ALERT if bool(a.get("lookout", false)) else (LIE if sleeping else SIT)
 
 	return true
+
+
+func _night_row() -> Dictionary:
+	return _camp().get("night", {})
+
+
+func _night() -> bool:
+	return animals != null and animals.hour_now.is_valid() and animals.period_of(float(animals.hour_now.call())) == "night"
+
+
+# How many of a camp's bandits keep watch at night (BANDIT-39): one, two from watch_two_from bandits up.
+func _watch_count(bandits: int) -> int:
+	return 2 if bandits >= int(_night_row().get("watch_two_from", 4)) else 1
+
+
+# Where watchman n stands at night: watch_m out from the fire toward the road (the seed's turn with no road), the second a quarter turn round.
+func _night_post(cell: Vector2i, plan: Dictionary, n: int, y: float) -> Vector3:
+	var fire: Vector2 = plan["fire"]
+	var way: Vector2 = fire.direction_to(plan["road"]) if plan.has("road") and (plan["road"] as Vector2) != fire else Vector2.from_angle(deg_to_rad(_seeded_turn(cell)))
+	var at: Vector2 = fire + way.rotated(PI * 0.5 * float(n)) * float(_night_row().get("watch_m", 10.0))
+	return Vector3(at.x, y, at.y)
+
+
+# Woken (a shout, a blow, a player too close) and not yet back to sleep: roused_game_hours after it.
+func _roused(a: Dictionary) -> bool:
+	return a.has("roused") and _now() - float(a["roused"]) < float(_night_row().get("roused_game_hours", 1.0)) * 3600.0
+
+
+# The camp wakes (BANDIT-40): every bandit of it still free is awake for roused_game_hours; a player near is told once, when a sleeper wakes.
+func rouse(cell: Vector2i) -> void:
+	var woke: bool = false
+
+	for id in _members.get(cell, {}):
+		if animals == null or not animals.animals.has(id) or bool(_members[cell][id]["horse"]):
+			continue
+
+		var m: Dictionary = animals.animals[id]
+
+		if m.has("gave_up"):
+			continue
+
+		woke = woke or (int(m["state"]) == LIE and not _roused(m))
+		m["roused"] = _now()
+
+		if int(m["state"]) == LIE:
+			m["state"] = SIT
+
+	if not woke or not sites.has(cell):
+		return
+
+	var fire: Vector2 = layout(cell)["fire"]
+
+	for info in (animals.big_game.player_info.call() if animals.big_game.player_info.is_valid() else []):
+		if Vector2((info["pos"] as Vector3).x, (info["pos"] as Vector3).z).distance_to(fire) <= float(_night_row().get("tell_m", 60.0)):
+			_tell(int(info["peer"]), "A bandit shouts. The camp is awake.")
+
+
+# A blow at a camp bandit (BANDIT-41): he cries out, the camp wakes, and every one of his camp-mates still free within rally_m comes at the
+# player who struck (the big game provoke: a short warning, then the charge).
+func _rally(a: Dictionary, peer: int) -> void:
+	var cell: Vector2i = a["camp"]
+	rouse(cell)
+	var at: Vector3 = Vector3.INF
+
+	for info in (animals.big_game.player_info.call() if animals.big_game.player_info.is_valid() else []):
+		if int(info["peer"]) == peer:
+			at = info["pos"]
+
+	if at == Vector3.INF:
+		return
+
+	for id in _members.get(cell, {}):
+		if id == int(a["id"]) or not animals.animals.has(id) or bool(_members[cell][id]["horse"]):
+			continue
+
+		var m: Dictionary = animals.animals[id]
+
+		if m.has("gave_up") or (m["pos"] as Vector3).distance_to(a["pos"]) > float(_night_row().get("rally_m", 40.0)):
+			continue
+
+		animals.big_game.provoke(m, at, float(animals.species_def("bandit").get("defend", {}).get("provoked_warn_s", 0.6)))
 
 
 # True when any player stands within reach_m of `at` (the same player list the wolves and the big game read).
@@ -1412,9 +1673,19 @@ func hurt(a: Dictionary, peer: int) -> bool:
 	if a.has("gave_up"):
 		return true
 
+	if sites.has(a["camp"]):
+		_rally(a, peer)
+
 	if float(a["hp"]) >= float(a.get("hp_max", a["hp"])) * float(_clearing().get("surrender_share", 0.15)):
 		return false
 
+	_give_up(a)
+	_tell(peer, "The bandit gives up. Strike him with rope or twine in hand to tie him.")
+	return true
+
+
+# He gives up: sits, throws down his weapon (remembered with the camp) and is a captive (stage 5).
+func _give_up(a: Dictionary) -> void:
 	a["gave_up"] = _now()
 	a["state"] = SIT
 	var cell: Vector2i = a["camp"]
@@ -1433,8 +1704,6 @@ func hurt(a: Dictionary, peer: int) -> bool:
 
 	_note_captive(a)
 	save()   # his weapon down and he a captive (_captives_of): both kept over a crash
-	_tell(peer, "The bandit gives up. Strike him with rope or twine in hand to tie him.")
-	return true
 
 
 # A strike with Rope or Twine in hand at a camp bandit who gave up (server_items._strike): he is tied and follows that player. True when tied.
@@ -1444,8 +1713,19 @@ func bind(id: int, peer: int) -> bool:
 
 	var a: Dictionary = animals.animals[id]
 
-	if not a.has("camp") or not a.has("gave_up") or a.has("bound_by"):
+	if not a.has("camp") or a.has("bound_by"):
 		return false
+
+	var asleep: bool = not a.has("gave_up") and str(a["sp"]) == "bandit" and int(a["state"]) == LIE and sites.has(a["camp"]) and _night() and not _roused(a)
+
+	if not a.has("gave_up") and not asleep:
+		return false
+
+	if asleep:
+		_give_up(a)   # taken in his sleep (BANDIT-42): no fight, nobody else wakes; his weapon lies where he slept
+
+		if goal_event.is_valid():
+			goal_event.call(peer, "bandit_night")
 
 	a["bound_by"] = peer
 	a["bound_key"] = str(key_of.call(peer)) if key_of.is_valid() else ""   # who tied him, by character: kept over a restart (_captives_of)

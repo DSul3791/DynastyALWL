@@ -24,6 +24,18 @@
 	"slope_step_m": 5.0,
 	"check_s": 3600.0,
 	"drop_points": 0.05,
+	"seek": {
+		"note": "Camps a guard names (docs/design/BANDIT_CAMPS.md, BANDIT-36..38; the coordinator 30 Nov 2026 for Dave, so a player can find a camp without road traffic): asked \"What about bandits?\", Edda names the nearest standing camp within far_m, else the nearest candidate within far_m clear of the start area, goblin ground and other camps. It wakes as a camp (no road needed, no warning stage) when a player comes within wake_m, at its spot or the first spot that fits on rings of slide_m round it, tries_per_s spots a second.",
+		"far_m": 6000.0,
+		"wake_m": 400.0,
+		"slide_m": [
+			40.0,
+			80.0,
+			120.0,
+			160.0
+		],
+		"tries_per_s": 8
+	},
 	"robbery": {
 		"note": "Stage 4 (docs/design/BANDIT_CAMPS.md, BANDIT-30..35) switch: enabled false means bandits ask no toll, charge no one for refusing and take nothing from a player. Turning it on is Dave's decision alone.",
 		"enabled": false,
@@ -62,7 +74,7 @@
 		"track_max": 32
 	},
 	"camp": {
-		"note": "Stage 2 (Dave 19 Nov 2026: a campfire, a couple of tamed horses with saddles, a tent or two (a Lean-to for now: he agreed the default), 1 to 5 bandits levelled for the area). The camp is laid again from the site row at every start and never saved in the world (bandit_sites.json is its record). Bandits are made while a player is within spawn_m and fight back only when hit (stage 4 adds the toll).",
+		"note": "Stage 2 (Dave 19 Nov 2026: a campfire, a couple of tamed horses with saddles, a tent or two (a Lean-to for now: he agreed the default), 1 to 5 bandits levelled for the area). The camp is laid again from the site row at every start and never saved in the world (bandit_sites.json is its record). Bandits are made while a player is within spawn_m and fight back only when hit, his camp-mates with him (night.rally_m; stage 4 adds the toll).",
 		"bands": [
 			{
 				"to_m": 3000.0,
@@ -124,6 +136,15 @@
 		"lean_to_rise_m": 1.0,
 		"sit_m": 2.2,
 		"horses": 2,
+		"night": {
+			"note": "A raid at night (docs/design/BANDIT_CAMPS.md BANDIT-39..42; the coordinator 30 Nov 2026 for Dave's 'make the night worth staying up for'): at night one bandit keeps watch watch_m out from the fire toward the road (two from watch_two_from bandits, the second a quarter turn round) and the rest sleep by the fire. A watchman who senses a player within the bandit's watch_m (animals.json, 25 m standing; crouching, crawling, wind and trees count) shouts and the camp wakes; a sleeper wakes himself on a player sensed within sleeper_wake_m. Woken, they stay up roused_game_hours. A blow at any bandit, day or night, wakes the camp and brings his camp-mates within rally_m at the striker. A sleeping bandit struck with Rope or Twine is tied with no fight and nobody wakes. tell_m: players this near the fire hear the shout.",
+			"watch_m": 10.0,
+			"watch_two_from": 4,
+			"sleeper_wake_m": 4.0,
+			"roused_game_hours": 1.0,
+			"rally_m": 40.0,
+			"tell_m": 60.0
+		},
 		"horse_m": 9.0,
 		"tether_m": 1.5,
 		"spawn_m": 200.0,

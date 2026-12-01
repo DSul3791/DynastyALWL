@@ -1,5 +1,5 @@
 {
-	"note": "Cooked food (Items refill 11): a roast keeps for cooked_life_mult times what the raw item had left (Tyler: 1.5 to 2.5 times, 3 at most), never more than the roast's own shelf life (spoilage.json), and a hot meal or drink adds the warms points to body warmth when eaten. raw_sick: eating these uncooked still feeds you but makes you sick for that many game hours (by item id or id suffix; raw meat 24, fiddleheads and beans 12, acorns and wild mushrooms a mild 6). Cooking placeholder (until the cook and food systems exist): at a lit fire, one raw forage item becomes Roasted forage (cooks_into maps others). A gathered item cooks when its id ends with one of the cookable words. Fire store (Dave 2026-10-22, F beside a fire): fire_slots slots for wood and food; wood in it feeds the fire when burn_left falls under feed_below_s seconds (or loads a cold fire), and one raw item cooks every box_cook_s seconds while it burns.",
+	"note": "Cooked food (Items refill 11): a roast starts 100 % fresh whatever the raw item's freshness (R-FOOD-COOKED-FRESH; it lasts the roast's own shelf life, spoilage.json), and a hot meal or drink adds the warms points to body warmth when eaten. raw_sick: eating these uncooked still feeds you but makes you sick for that many game hours (by item id or id suffix; raw meat 24, fiddleheads and beans 12, acorns and wild mushrooms a mild 6). Cooking placeholder (until the cook and food systems exist): at a lit fire, one raw forage item becomes Roasted forage (cooks_into maps others). A gathered item cooks when its id ends with one of the cookable words. Fire store (Dave 2026-10-22, F beside a fire): fire_slots slots for wood and food; wood in it feeds the fire when burn_left falls under feed_below_s seconds (or loads a cold fire), and one raw item cooks every box_cook_s seconds while it burns.",
 	"cookable_suffixes": [],
 	"gives": "roast_forage",
 	"tinder": "plant_fibre",
@@ -11,7 +11,6 @@
 		"amadou"
 	],
 	"pace_ms": 1200,
-	"cooked_life_mult": 2.0,
 	"warms": {
 		"roast_forage": 10,
 		"herbal_tea": 12,
@@ -307,12 +306,15 @@
 		}
 	},
 	"charcoal_left": {
-		"note": "Charcoal left by burning wood (Dave 17 Nov 2026: \"I shouldn't have to craft charcoal, it should just automatically get left in the campfire as wood burns\"; \"anything that burns wood should leave behind charcoal\"). Wood of the classes listed (fuel_class firewood and log; sticks, driftwood, kindling and tinder leave none) leaves one Charcoal for each game_s_each game seconds of its burning time: a Firewood 3, a Wooden block 6, a log 27 (part-made lumps carry over, saved with the fire). Clearly less than a kiln for the same wood (Dave 17 Nov 2026, kiln: a log about 100, firewood about 10, a stick about 5, kindling none). A fire puts its charcoal in its own store (fire_slots); what does not fit lands beside it. A light that burns wood (structures.json leaves_charcoal: the Fireplace and the braziers) drops it at its foot. Charcoal is not a campfire fuel (no fuel or fuel_class row), so what a fire leaves is never burned; a cold fire holding charcoal waits keep_s real seconds (a day) for it to be taken, then leaves it on the ground beside it and goes. A half-burnt piece taken back out of a fire takes back the charcoal it had made. PROVISIONAL (docs/design/fire_coals_design.md, For Dave CH-1..CH-6). The Kiln (100 a log) stays the far better source.",
-		"game_s_each": 9600.0,
+		"note": "Charcoal left by burning wood (Dave 17 Nov 2026: \"anything that burns wood should leave behind charcoal\"). Dave 1 Dec 2026 (R-CRAFT-CAMPFIRE-CHARCOAL): \"campfires should make charcoal regularly at about half the quanity and much faster than the kiln. the kiln does it slower but keeps large amounts so its good for the long term. the campfire gives you half the coal amount from firewood and logs and none from sticks or kindling but it does it twice as fast as a kiln due to the open air supply.\" A piece of firewood or a log (fuel_class firewood and log; sticks, driftwood, kindling and tinder leave none) leaves share_of_kiln of what a kiln makes of it (structures.json kilns.yield, whole lumps rounded down): a Firewood 5, a Wooden block 8, a log 50. It comes speed_of_kiln times as fast as a kiln (kilns.piece_s 3 s a lump, so 1.5 s), from the moment the piece catches; only the piece now burning makes charcoal (a fire burns its pieces one after another: a Firewood 20 real minutes, a log 3 hours), so a log on the campfire is the quick way and the kiln, which holds logs' worth at once, is for bulk (coordinator's reading, 1 Dec 2026). A fire puts its charcoal in its own store (fire_slots); what does not fit lands beside it. A light that burns wood (structures.json leaves_charcoal: the Fireplace and the braziers) leaves the same share of each fuel item at its foot, over that item's burn. Charcoal is not a campfire fuel (no fuel or fuel_class row), so what a fire leaves is never burned; a cold fire holding charcoal waits keep_s real seconds (a day) for it to be taken, then leaves it on the ground beside it and goes. A half-burnt piece taken back out of a fire takes back the charcoal it had made.",
+		"share_of_kiln": 0.5,
+		"speed_of_kiln": 2.0,
 		"classes": ["log", "firewood"],
 		"keep_s": 86400.0
 	},
 	"fire_slots": 30,
 	"feed_below_s": 20.0,
-	"box_cook_s": 8.0
+	"box_cook_s": 8.0,
+	"fresh_stations_note": "R-FOOD-COOKED-FRESH: food crafted at these heat stations starts 100 % fresh, whatever its inputs' freshness (server_items._made_age); other crafted food (the food preparation table, the drying rack, the preserving jar) keeps the age of its stalest input.",
+	"fresh_stations": ["campfire", "campfire_pot", "clay_hearth", "griddle", "cooking_pot", "oven", "grill", "smoker"]
 }

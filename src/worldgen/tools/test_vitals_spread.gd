@@ -1,8 +1,9 @@
 extends SceneTree
 
-# Vitals and goals spread over frames (load test 23 Nov 2026, docs/design/SERVER_SCALE.md): each player is looked at about 4 times a
+# Vitals and goals spread over frames (load test 23 Nov 2026, docs/design/SERVER_SCALE.md; the goals once a second since 25 Nov 2026): each player is looked at about 4 times a
 # second with its own elapsed time, a share of the players each frame. The drains come out the same as the old all-at-once quarter-second
-# tick, no frame looks at more than its share, and a long frame (tests' tick(1.0)) looks at everyone with the whole time.
+# tick, no frame looks at more than its share, and a long frame (tests' tick(1.0)) looks at everyone with the whole time. Vitals cut 1:
+# the full look twice a second, breath and strain on every look.
 #   godot --headless --path . --script res://src/worldgen/tools/test_vitals_spread.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -85,6 +86,48 @@ func _init() -> void:
 
 	check(worst_fed < 2.0 and worst_wet < 2.0, "the drains match the all-at-once tick within a quarter second's worth (fed %.3f kcal, wet %.3f ml apart)" % [worst_fed, worst_wet])
 
+	# Vitals cut 1: the full look about twice a second, breath and strain every look. Against a server that does the full look every time
+	# (vitals_full_s = SLOW_TICK_S), the drains end within half a second's worth and the breath under water is the same.
+	var every = make("user://test_vitals_spread_every")
+	every.vitals_full_s = ItemsScript.SLOW_TICK_S
+	var half = make("user://test_vitals_spread_half")
+	every._head_under[1] = true
+	half._head_under[1] = true
+	var fulls: Dictionary = {}
+	var lights: Dictionary = {}
+
+	for _frame in 600:
+		every._vitals_spread(1.0 / 60.0)
+		half._vitals_spread(1.0 / 60.0)
+
+		for peer in half._vit_spent:
+			if float(half._vit_spent[peer]) == 0.0:   # looked at this frame
+				if half._vit_full.has(peer):
+					lights[peer] = int(lights.get(peer, 0)) + 1
+				else:
+					fulls[peer] = int(fulls.get(peer, 0)) + 1
+
+	var fewest_full: int = 1 << 30
+	var most_full: int = 0
+	var fewest_light: int = 1 << 30
+
+	for n in PLAYERS:
+		fewest_full = mini(fewest_full, int(fulls.get(n + 1, 0)))
+		most_full = maxi(most_full, int(fulls.get(n + 1, 0)))
+		fewest_light = mini(fewest_light, int(lights.get(n + 1, 0)))
+
+	check(fewest_full >= 18 and most_full <= 22 and fewest_light >= 18, "the full look about twice a second, a light look between (%d to %d full, at least %d light in 10 s)" % [fewest_full, most_full, fewest_light])
+	var worst_half: float = 0.0
+
+	for n in PLAYERS:
+		worst_half = maxf(worst_half, absf(float(_vitals(every, n + 1)["fed"]) - float(_vitals(half, n + 1)["fed"])))
+		worst_half = maxf(worst_half, absf(float(_vitals(every, n + 1)["wet"]) - float(_vitals(half, n + 1)["wet"])))
+
+	check(worst_half < 1.0, "the drains of the twice-a-second look match the every-look one within half a second's worth (%.3f apart)" % worst_half)
+	var air_every: float = float(every._breath.get(1, -1.0))
+	var air_half: float = float(half._breath.get(1, -1.0))
+	check(air_half > 0.0 and is_equal_approx(air_every, air_half), "breath under water drains on every look, the same as before (%.2f and %.2f s left)" % [air_every, air_half])
+
 	# A long frame looks at everyone with the whole time, as the slow tick did.
 	var long = make("user://test_vitals_spread_long")
 	var long_old = make("user://test_vitals_spread_long_old")
@@ -102,7 +145,7 @@ func _init() -> void:
 	long._vitals_spread(0.25)
 	check(not long._vit_spent.has(3), "a player who left is dropped from the vitals turn")
 
-	# The goals: a share each frame, every player about 4 times a second.
+	# The goals: a share each frame, every player once a second (GOAL_POLL_S; coordinator 25 Nov 2026, the events check their own goals).
 	var goals = make("user://test_vitals_spread_goals")
 
 	var goal_looks: Dictionary = {}
@@ -117,7 +160,12 @@ func _init() -> void:
 	for n in PLAYERS:
 		fewest_goals = mini(fewest_goals, int(goal_looks.get(n + 1, 0)))
 
-	check(goal_looks.size() == PLAYERS and fewest_goals >= 15, "every player's goals looked at about 4 times a second (fewest %d in 4 s)" % fewest_goals)
+	var most_goals: int = 0
+
+	for n in PLAYERS:
+		most_goals = maxi(most_goals, int(goal_looks.get(n + 1, 0)))
+
+	check(goal_looks.size() == PLAYERS and fewest_goals >= 3 and most_goals <= 5, "every player's goals looked at about once a second (%d to %d in 4 s)" % [fewest_goals, most_goals])
 
 	# Someone who joins mid-run joins the vitals turn from then on.
 	spread.peer_connected_hello(PLAYERS + 1, "spreadkeylate")
@@ -129,7 +177,7 @@ func _init() -> void:
 	check(goals._goal_turn >= 0 and goals._goal_turn <= PLAYERS, "the goals turn stays within the players")
 	check(real_owed < 1.0, "no goal looks left owed past a frame (%.2f)" % real_owed)
 
-	for dir in ["old", "new", "long", "long_old", "goals"]:
+	for dir in ["old", "new", "long", "long_old", "goals", "every", "half"]:
 		var path: String = "user://test_vitals_spread_" + dir
 
 		for file in DirAccess.get_files_at(path):

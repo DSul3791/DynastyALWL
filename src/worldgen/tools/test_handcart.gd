@@ -481,7 +481,7 @@ func _init() -> void:
 	for s in inv.slot_count:
 		inv.clear_slot(s)
 
-	var bag_n: int = items.table.number_of("fibre_shoulder_bag")
+	var bag_n: int = items.table.number_of("leather_satchel")
 	var bag_inst: Dictionary = {"bag": [[stone, 3, 0]]}
 	box(cart).add(bag_n, 1, 0, bag_inst)   # a Phase 5 bag with its contents in the cart's store
 	var birch: int = items.table.number_of("log_birch")

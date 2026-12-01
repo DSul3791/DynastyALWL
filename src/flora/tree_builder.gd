@@ -189,7 +189,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"ground_berry":
 			_ground_berry(GROUND_LOOKS[str(entry["name"])], bark, leaves, rng, h, crown, far, _fruit_state(entry, season, stripped, ["spring"], mid), berries)
 		"wildflower":
-			_wildflower(WILDFLOWER_LOOKS[str(entry["name"])], bark, leaves, rng, h, crown, far, petals if materials.has("petal") else bark)
+			_wildflower(_night_look(WILDFLOWER_LOOKS[str(entry["name"])]), bark, leaves, rng, h, crown, far, petals if materials.has("petal") else bark)
 		"leafy_herb":
 			_leafy_herb(HERB_LOOKS.get(str(entry["name"]), HERB_LOOKS["comfrey"]), greens, leaves, rng, h, crown, far)
 		"herb_nettle":
@@ -444,12 +444,16 @@ static func _fruit_finish(fruit: Acc, entry: Dictionary, share: float) -> void:
 		return
 
 	# Crab apples are green (Dave 2026-10-31): the wild apple row has a duller, smaller green than the cooking apple unless its flora.json row names a fruit_color of its own.
-	if str(entry.get("model", "")) == "wild_apple" and (entry.has("fruit_color") or str(entry.get("name", "")) == "wild_apple"):
+	# A cherry-model row with a fruit_color (the Night plum's dark purple, Dave 30 Nov 2026) recolours its cherry clusters the same way from CHERRY_TINT.
+	var model: String = str(entry.get("model", ""))
+
+	if (model == "wild_apple" and (entry.has("fruit_color") or str(entry.get("name", "")) == "wild_apple")) or (model == "wild_cherry" and entry.has("fruit_color")):
 		var want: Array = entry.get("fruit_color", CRAB_APPLE_GREEN)
+		var base: Color = CHERRY_TINT if model == "wild_cherry" else APPLE_TINT
 
 		for k in range(fruit.c.size()):
 			var col: Color = fruit.c[k]
-			fruit.c[k] = Color(col.r / APPLE_TINT.r * float(want[0]), col.g / APPLE_TINT.g * float(want[1]), col.b / APPLE_TINT.b * float(want[2]), col.a)
+			fruit.c[k] = Color(col.r / base.r * float(want[0]), col.g / base.g * float(want[1]), col.b / base.b * float(want[2]), col.a)
 
 	if share >= 0.999:
 		return
@@ -1651,7 +1655,7 @@ static func _hazel(smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenera
 # with violet veins (leaf_witness.png) that glow soft purple at night (the
 # "witness" leaf material); pale purple flower clusters in spring; violet,
 # burgundy and crimson in autumn; bare in winter. Young trees (4 to 8 m) are
-# slim and pale.
+# slim and pale. Dave's picture of the look (25 Nov 2026): art/references/witness_tree_dave_2026-11-25.jpg (R-FLORA-WITNESS-GLOW).
 # Variants: 0 and 1 mature, 2 and 3 young (young_below_m picks them).
 static func _witness(smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, variant: int, far: bool, season: String) -> void:
 	var bare: bool = season == "winter"
@@ -3103,7 +3107,7 @@ const WILDFLOWER_LOOKS := {
 	"wild_thyme": {"head": "spike", "stems": 9, "petal": Color(0.85, 0.45, 0.65), "size": 0.022, "beads": 6, "span": 0.15},
 	"sorrel": {"head": "spike", "stems": 5, "petal": Color(0.65, 0.3, 0.2), "size": 0.03, "beads": 9, "span": 0.4},
 	"watercress": {"head": "umbel", "stems": 4, "petal": Color(0.97, 0.98, 0.95), "size": 0.07, "rays": 4},
-	"owlpetal": {"head": "bell", "stems": 4, "petal": Color(0.78, 0.82, 0.95), "size": 0.035, "beads": 7, "span": 0.3},
+	"owlpetal": {"night": true, "head": "bell", "stems": 4, "petal": Color(0.78, 0.82, 0.95), "size": 0.035, "beads": 7, "span": 0.3},
 	"emberroot": {"head": "spike", "stems": 4, "petal": Color(0.95, 0.4, 0.1), "size": 0.045, "beads": 8, "span": 0.3},
 	"heartroot": {"head": "bell", "stems": 3, "petal": Color(0.75, 0.1, 0.2), "size": 0.05, "beads": 6, "span": 0.25},
 	"gloomthistle": {"head": "daisy", "stems": 4, "petal": Color(0.5, 0.25, 0.6), "centre": Color(0.3, 0.12, 0.35), "size": 0.08, "petals": 14},
@@ -3113,8 +3117,8 @@ const WILDFLOWER_LOOKS := {
 	"quenchbell": {"head": "bell", "stems": 4, "petal": Color(0.25, 0.4, 0.85), "size": 0.04, "beads": 6, "span": 0.3},
 	"duskmallow": {"head": "daisy", "stems": 5, "petal": Color(0.55, 0.35, 0.7), "centre": Color(0.95, 0.9, 0.7), "size": 0.07, "petals": 5},
 	"truthsage": {"head": "spike", "stems": 6, "petal": Color(0.6, 0.7, 0.85), "size": 0.04, "beads": 9, "span": 0.35},
-	"nightcrown": {"head": "daisy", "stems": 4, "petal": Color(0.2, 0.18, 0.5), "centre": Color(0.8, 0.85, 0.95), "size": 0.09, "petals": 8},
-	"mournbloom": {"head": "bell", "stems": 3, "petal": Color(0.18, 0.12, 0.25), "size": 0.045, "beads": 6, "span": 0.25},
+	"nightcrown": {"night": true, "head": "daisy", "stems": 4, "head_min": 0.14, "petal": Color(0.2, 0.18, 0.5), "centre": Color(0.8, 0.85, 0.95), "size": 0.09, "petals": 8},   # head_min: its open blooms were dots on the stem tips (coordinator, laptop pictures 1 Dec 2026)
+	"mournbloom": {"night": true, "head": "bell", "stems": 3, "petal": Color(0.18, 0.12, 0.25), "size": 0.045, "beads": 6, "span": 0.25},
 	"pilgrims_cup": {"head": "bell", "stems": 3, "petal": Color(0.7, 0.8, 0.35), "size": 0.06, "beads": 4, "span": 0.2},
 	"frostglass_orchid": {"head": "spike", "stems": 3, "petal": Color(0.8, 0.95, 1.0), "size": 0.05, "beads": 6, "span": 0.3},
 	"sevenyear_lily": {"head": "bell", "stems": 3, "petal": Color(0.95, 0.7, 0.8), "size": 0.06, "beads": 7, "span": 0.3},
@@ -3134,6 +3138,19 @@ static func _daisy(acc: Acc, rng: RandomNumberGenerator, at: Vector3, size: floa
 		_bead(acc, at + (Vector3(cos(a), 0.0, sin(a)) * size * 0.7).rotated(tilt_axis, tilt), Vector3(size * 0.6, size * 0.08, size * 0.32).rotated(Vector3.UP, 0.0), petal)
 
 	_bead(acc, at + normal * size * 0.12, Vector3(size * 0.4, size * 0.3, size * 0.4), centre)
+
+
+# A night flower ("night" in its WILDFLOWER_LOOKS row, the flowers flora.json marks for night: Owlpetal, Nightcrown, Mournbloom; Dave 30 Nov 2026) has its petal colour at alpha 0: the petal
+# shader (flora_view PETAL_SHADER shut) leaves those petals out by day, so the flower stands shut on its stems and opens after dark.
+# shortcut: the far flower dot (flora_view far_flower, a shared material) still shows the petal colour by day; revisit if it is noticed.
+static func _night_look(look: Dictionary) -> Dictionary:
+	if not bool(look.get("night", false)):
+		return look
+
+	var night: Dictionary = look.duplicate()
+	var petal: Color = look["petal"]
+	night["petal"] = Color(petal.r, petal.g, petal.b, 0.0)
+	return night
 
 
 static func _wildflower(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, far: bool, heads: Acc = null) -> void:
@@ -3358,7 +3375,7 @@ const MUSHROOM_LOOKS := {
 	"puffball": {"type": "ball", "cap": Color(0.96, 0.94, 0.88), "stem": Color(0.9, 0.88, 0.8), "count": [1, 3], "cap_r": 0.5, "cap_h": 0.8, "stem_r": 0.0, "spots": null},
 	"tinder_fungus": {"type": "bracket", "cap": Color(0.50, 0.44, 0.38), "stem": Color(0.30, 0.22, 0.15), "count": [1, 2], "cap_r": 0.55, "cap_h": 0.3, "stem_r": 0.3, "spots": null},
 	"rimecap": {"type": "dome", "cap": Color(0.78, 0.88, 0.97), "stem": Color(0.94, 0.97, 1.0), "count": [2, 4], "cap_r": 0.55, "cap_h": 0.42, "stem_r": 0.12, "spots": Color(1.0, 1.0, 1.0)},
-	"lumencap": {"type": "dome", "cap": Color(0.45, 1.0, 0.85), "stem": Color(0.7, 1.0, 0.92), "count": [3, 5], "cap_r": 0.5, "cap_h": 0.45, "stem_r": 0.1, "spots": null},
+	"lumencap": {"type": "dome", "cap": Color(0.45, 1.0, 0.85, 0.0), "stem": Color(0.7, 1.0, 0.92, 0.0), "count": [3, 5], "cap_r": 0.5, "cap_h": 0.45, "stem_r": 0.1, "spots": null},   # alpha 0: glows at night (FUNGUS_SHADER night_glow)
 	"cinderfoot": {"type": "cone", "cap": Color(0.85, 0.28, 0.08), "stem": Color(0.12, 0.09, 0.08), "count": [2, 4], "cap_r": 0.4, "cap_h": 0.55, "stem_r": 0.14, "spots": null},
 	"mirrorcap": {"type": "dome", "cap": Color(0.72, 0.76, 0.82), "stem": Color(0.88, 0.9, 0.94), "count": [1, 3], "cap_r": 0.6, "cap_h": 0.22, "stem_r": 0.12, "spots": null},
 }

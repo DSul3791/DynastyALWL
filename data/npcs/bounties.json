@@ -1,0 +1,41 @@
+{
+	"note": "Daily jobs from NPCs who do not trade (30 Nov 2026, coordinator for Dave's \"something fun to do\": bounties from Edda the guard). Same format as shops.json <npc>.wanted_orders, read by server_trade.gd: one order of each kind in slots a game day, the same for everyone, each filled once a day per player for pay in copper and rep with her; event: the goal event a fill sends (with the order's kind), \"wanted_order\" when left out. Asked with \"Any bounties?\". Only items that exist. Bandits handed over to a guard are paid by data/npcs/bandits.json clearing, not here.",
+	"edda": {
+		"watch": {
+			"note": "Night watch (Dave 30 Nov 2026, night jobs: \"something worth staying up for\"; server_trade.gd start_watch, watch_tick). Asked \"Can I keep watch tonight?\" from start_h until last_start_h (game hours), once a night. Stay awake within ring_m of Edda until dawn_h. Each game hour kept pays pay_per_h copper; each animal in kills a watcher kills within kill_m of her pays kill_pay more (a goblin: one stopped stealing, server_trade.gd thief_stopped). Off post longer than away_s real seconds, or asleep, ends the watch with pay for the hours kept. Reaching dawn with full_h hours kept fires the goal event. Wolves keep out of the town's 300 m (animals.json wolves.town_keep_m), so the kills are out at the edge of the night.",
+			"start_h": 20.0,
+			"last_start_h": 2.0,
+			"dawn_h": 6.0,
+			"ring_m": 120.0,
+			"away_s": 30.0,
+			"pay_per_h": 3,
+			"kill_pay": 8,
+			"kill_m": 500.0,
+			"kills": ["wolf", "bear", "black_bear", "boar", "lynx", "puma", "fox", "goblin"],
+			"full_h": 6,
+			"rep": 1,
+			"event": "night_watch",
+			"say_start": "Good. Stay awake and within %d m of me until dawn. I pay %s for each hour you keep, and %s for each wolf, bear, boar, lynx or fox you kill near the town tonight, and each goblin thief you stop.",
+			"say_not_yet": "The watch starts at dusk. Come back after eight in the evening and stand with me until dawn.",
+			"say_done": "You kept watch tonight already. Come back tomorrow at dusk.",
+			"say_back": "Edda: Back to your post! Come within sight of me or the watch is over.",
+			"say_asleep": "You fell asleep on watch. That ends it.",
+			"say_left": "You left your post. That ends the watch.",
+			"say_dawn": "Dawn. The watch is over. Well kept.",
+			"say_kill": "Edda: Good. That one will not trouble the town tonight."
+		},
+		"wanted_orders": {
+			"rep": 1,
+			"thanks": "Good work.",
+			"event": "bounty",
+			"slots": ["hunt", "hunt"],
+			"orders": [
+				{"kind": "hunt", "needs": [["claw", 2]], "pay": 30, "how": "Wolves and bears carry claws. Kill one and work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["fur", 2]], "pay": 30, "how": "Foxes, wolves and bears give fur. Work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["tusk", 2]], "pay": 35, "how": "Every boar carries two tusks. Work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["antler", 2]], "pay": 24, "how": "Grown deer, elk and moose carry antlers. Work the carcass with a knife."},
+				{"kind": "hunt", "needs": [["hide", 2], ["raw_meat", 8]], "pay": 20, "how": "A deer or a boar gives about this. Work the carcass with a knife."}
+			]
+		}
+	}
+}

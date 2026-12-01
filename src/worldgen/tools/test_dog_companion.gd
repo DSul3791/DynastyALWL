@@ -19,6 +19,7 @@ var hour: float = 12.0
 var infos: Array = []
 var loose: Dictionary = {}   # world id -> [position, dropped by, item id]
 var next_loose: int = 1
+var goal_events: Array = []   # [key, event, species] the companions told the goals
 
 
 func check(ok: bool, what: String) -> void:
@@ -59,6 +60,7 @@ func make():
 
 		loose.erase(id)
 		return [5, 1]
+	a.companions.goal_event = func(key, event, sp): goal_events.append([key, event, sp])
 	a.rng.seed = 23
 	return a
 
@@ -140,6 +142,7 @@ func _init() -> void:
 	food = drop(s["pos"] + Vector3(2.0, 0.0, 0.0), "dave")
 	step_n(a, s, 20)
 	check(int(a.companions.strays["dave"]["trust"]) == 1, "a second meal the same game day does not count")
+	check(goal_events == [["dave", "stray_fed", "dog"]], "the meal counts once for Dave's goal Feed the stray dog (%s)" % str(goal_events))
 
 	# 4. Days two and three: it becomes Dave's dog, with a record.
 	for _day in 2:
@@ -148,6 +151,7 @@ func _init() -> void:
 		step_n(a, s, 20)
 
 	check(s.has("companion_id") and not s.has("stray_for"), "three days of meals make it Dave's dog")
+	check(goal_events.back() == ["dave", "companion_tamed", "dog"], "and count for his goal Make the stray dog your companion (%s)" % str(goal_events))
 	var rid: String = str(s.get("companion_id", ""))
 	var r: Dictionary = a.companions.records.get(rid, {})
 	check(not r.is_empty() and r["owner_key"] == "dave" and is_equal_approx(float(r["bond"]), 0.1) and str(r["name"]) != "", "the record: owner, bond 0.1, a name")

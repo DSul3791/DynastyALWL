@@ -1,11 +1,13 @@
 {
-	"note": "Animals, step B (Radar; Steve-approved plan 2026-10-21, design items/ANIMALS_DESIGN.md): one species, the rabbit. Server-owned records, no physics; they walk with the shared steering module (src/shared/steering.gd). Each player keeps up to target_per_player of a species within active_radius_m; new ones appear spawn_min_m to spawn_max_m from the player (out of sight) and never within never_within_m of any player; none are saved. Beyond active_radius_m from every player an animal is frozen (not ticked); beyond despawn_m it is dropped. Tick rates by distance to the nearest player: hz_near within near_m, hz_mid within mid_m, hz_far beyond. AI work per server tick is capped at tick_budget_ms (a quarter of the animals are looked at each tick, the rest wait). Caps: per_player_cap animals counted near one player, server_cap in all. Rabbit: grazes, hops a few metres, bolts away from a player within spook_m until safe_m, then settles. No hunting yet (damage and carcass come next). Deer (species 2, build 478): live in herds of 3 to 6; when one bolts the others follow after alarm_s seconds (the first to see a player is the sentinel). Health 20: three spear jabs. Build 480 (Tyler report 16): an animal that notices a player within alert_m (but not yet spook_m) freezes and watches for alert_s, then relaxes or bolts; a bolt zigzags (zig_deg every zig_leg_m), sprints for burst_s and then trots at trot_share of the sprint speed; herd members that stray beyond herd_pull_m graze back toward the herd centre. Build 492: senses block. A player is perceived at distance / factor: downwind of the player (the wind carries scent to the animal) factor up to 1 + scent_gain x wind, upwind down to 0.5; crouch 0.6, sit 0.8, lying 0.5; with terrain between the animal's eye and the player (sampled every los_step_m) and the player beyond always_notice_m the factor is multiplied by blind_factor. Rabbits own a burrow (their spawn spot): a bolt within burrow_m and away from the threat runs for it, the rabbit goes to ground for hide_s and is neither sent nor huntable until it comes out. Blood trail (build 493): a wounded animal drops blood every every_m while it runs (at most max_drops each, max_total on the map, dry after life_s seconds); the server sends the drops near each player as protocol 55 blood points. Habitat (build 495): a new animal tries habitat_tries spots; a spot is refused when steeper than slope_max (rise over run_m in four directions), more than above_player_m higher than the player, or within water_edge_m of deep water; a deer prefers a spot under trees when tree data is loaded there. Forest sight: a line of sight under tree crowns loses up to forest_block of its visibility (trees do not fully block it). Bleeding out (build 508): a wounded animal loses blood.bleed_hp_per_s health a second and dies where it is when it runs out (the carcass lies at the end of its trail; a deer hit once for 8 of its 20 health has about 80 s), so a hunter can follow the drops to it. Wolves (build 509, items/WOLF_CARD.md decisions): species wolf is a pack animal (pack_size); server_wolves.gd owns its brain and the wolves block here is every number. natural false = admin spawn only until Dave wants wild packs (one home per cell_m square, cell_share of cells, respawn_s after a wipe, never inside exclude [x, z, radius]).",
+	"note": "Animals, step B (Radar; Steve-approved plan 2026-10-21, design items/ANIMALS_DESIGN.md): one species, the rabbit. Server-owned records, no physics; they walk with the shared steering module (src/shared/steering.gd). Each player keeps up to target_per_player of a species within active_radius_m; new ones appear spawn_min_m to spawn_max_m from the player (out of sight) and never within never_within_m of any player; none are saved. Beyond active_radius_m from every player an animal is frozen (not ticked); beyond despawn_m it is dropped. Tick rates by distance to the nearest player: hz_near within near_m, hz_mid within mid_m, hz_far beyond. AI work per server tick is capped at tick_budget_ms (a quarter of the animals are looked at each tick, the rest wait). Caps: per_player_cap animals counted near one player, server_cap in all. Rabbit: grazes, hops a few metres, bolts away from a player within spook_m until safe_m, then settles. No hunting yet (damage and carcass come next). Deer (species 2, build 478): live in herds of 3 to 6; when one bolts the others follow after alarm_s seconds (the first to see a player is the sentinel). Health 20: three spear jabs. Build 480 (Tyler report 16): an animal that notices a player within alert_m (but not yet spook_m) freezes and watches for alert_s, then relaxes or bolts; a bolt zigzags (zig_deg every zig_leg_m), sprints for burst_s and then trots at trot_share of the sprint speed; herd members that stray beyond herd_pull_m graze back toward the herd centre. Build 492: senses block. A player is perceived at distance / factor: downwind of the player (the wind carries scent to the animal) factor up to 1 + scent_gain x wind, upwind down to 0.5; crouch, sit and lying by crouch_factor, sit_factor and lie_factor (stealth_note); with terrain between the animal's eye and the player (sampled every los_step_m) and the player beyond always_notice_m the factor is multiplied by blind_factor. Rabbits own a burrow (their spawn spot): a bolt within burrow_m and away from the threat runs for it, the rabbit goes to ground for hide_s and is neither sent nor huntable until it comes out. Blood trail (build 493): a wounded animal drops blood every every_m while it runs (at most max_drops each, max_total on the map, dry after life_s seconds); the server sends the drops near each player as protocol 55 blood points. Habitat (build 495): a new animal tries habitat_tries spots; a spot is refused when steeper than slope_max (rise over run_m in four directions), more than above_player_m higher than the player, or within water_edge_m of deep water; a deer prefers a spot under trees when tree data is loaded there. Forest sight: a line of sight under tree crowns loses up to forest_block of its visibility (trees do not fully block it). Bleeding out (build 508): a wounded animal bleeds by its hit (blood.note_wounded) and dies where it is when it runs out (the carcass lies at the end of its trail; a deer hit once for 8 of its 20 health has about 90 s), so a hunter can follow the drops to it. Wolves (build 509, items/WOLF_CARD.md decisions): species wolf is a pack animal (pack_size); server_wolves.gd owns its brain and the wolves block here is every number. natural false = admin spawn only until Dave wants wild packs (one home per cell_m square, cell_share of cells, respawn_s after a wipe, never inside exclude [x, z, radius]).",
 	"active_radius_m": 200.0,
 	"rest": {
 		"note": "MikeW 2026-11-02: an animal outside its active hours (active chance at or under below) beds down: no wandering, grazes graze_x times longer, and wakes at spook_share of its spook distance.",
 		"below": 0.1,
 		"graze_x": 3.0,
-		"spook_share": 0.6
+		"spook_share": 0.6,
+		"midday_hours": [11.0, 15.0],
+		"midday_note": "ANIMAL_SCENARIOS gap 15 (25 Nov 2026): between midday_hours of a day an \"active\" row's midday value replaces its day value: bears and the cats 0.1 nap (rest; above off_hours_chance 0.05, so they are not despawned); elk 0.1 lies up; bighorn, chamois, mountain goat and warthog 0.3 (most of the herd bedded)."
 	},
 	"despawn_m": 300.0,
 	"near_m": 60.0,
@@ -14,6 +16,9 @@
 	"hz_mid": 3.0,
 	"hz_far": 0.5,
 	"send_radius_m": 120.0,
+	"big_game_send_m": 200.0,
+	"big_game": ["deer", "elk", "moose", "bear", "black_bear", "boar", "pronghorn", "horse"],
+	"big_game_note": "Dave 26 Nov 2026 (R-ANIMAL-SEEN-FAR), asked whether big game should be sent out to 250 m: \"Let's try 200 m.\" These kinds are sent to players out to big_game_send_m (server_animals rows_near); every other kind to send_radius_m. Players saw almost no animals (QA #12): the animals were kept out to 250 m but only those within 120 m were sent.",
 	"tick_budget_ms": 1.0,
 	"spawn_min_m": 150.0,
 	"spawn_max_m": 250.0,
@@ -109,7 +114,8 @@
 			"target_per_player": 5,
 			"health": 20.0,
 			"walk_mps": 1.8,
-			"flee_mps": 12.0,
+			"flee_mps": 13.0,
+			"lope_mps": 10.5,
 			"graze_s": [
 				5.0,
 				20.0
@@ -184,7 +190,7 @@
 					"threat_x": 1.5
 				}
 			},
-			"young": {
+			"young": {"bluff_share": 0.8, "hides": true, 
 				"share": 0.25,
 				"count": [
 					1,
@@ -234,7 +240,8 @@
 			"sprint_mps": 10.5,
 			"sprint_s": 5.0,
 			"chase_mps": 7.0,
-			"flee_mps": 7.0,
+			"flee_mps": 13.0,
+			"lope_mps": 11.0,
 			"graze_s": [
 				4.0,
 				10.0
@@ -263,7 +270,8 @@
 			"spawn_share": 0.2,
 			"health": 90.0,
 			"walk_mps": 1.6,
-			"flee_mps": 10.0,
+			"flee_mps": 12.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				8.0,
 				25.0
@@ -370,6 +378,7 @@
 			"health": 12.0,
 			"walk_mps": 1.4,
 			"flee_mps": 11.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -446,7 +455,7 @@
 		},
 		"duck": {
 			"number": 6,
-			"name": "Ducks",
+			"name": "Ducks", "one": "Duck",
 			"target_per_player": 1,
 			"spawn_share": 0.5,
 			"health": 3.0,
@@ -506,6 +515,7 @@
 			"health": 60.0,
 			"walk_mps": 1.6,
 			"flee_mps": 13.7,
+			"lope_mps": 11.0,
 			"graze_s": [
 				6.0,
 				22.0
@@ -623,7 +633,8 @@
 				"threat_warn_s": 0.6
 			},
 			"walk_mps": 1.6,
-			"flee_mps": 8.0,
+			"flee_mps": 11.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				5.0,
 				20.0
@@ -949,11 +960,12 @@
 			}
 		},
 		"bear": {
+			"hunger": {"seasons": {"spring": 0.4}, "days": [0, 30], "meals": 3, "note": "Dave 25 Nov 2026: a bear eats berries and fish until it is not starving, so the only dangerous time is early spring: born starving only in the first days of its row's spring (day 0 the equinox), and fed again after meals meals at a berry bush or fishing spot (server_animals _born_starving, _ate)."},
 			"dog": {"notice_m": 30.0, "reaction": "stand", "attack_m": 10.0},
 			"number": 14,
 			"weather": "hunter",
 			"name": "Brown bear",
-			"note": "Dave 6 Nov 2026: a brown bear wanders round the river near its den, spends most of its time fishing, foraging berries or sleeping, keeps away from fire unless trapped (a torch does not protect you at its den), runs from a player at spook_m but charges one who gets within threat_m, and anyone who walks into its den (den.threat_m). Far side of the starter island only (level). FAUNA_BY_BIOME: rarity 4, temperate, mixed and boreal forest; ANIMAL_SPEC carcass 200 kg. Hibernation: later (no winter yet).",
+			"note": "Dave 6 Nov 2026: a brown bear wanders round the river near its den, spends most of its time fishing, foraging berries or sleeping, keeps away from fire unless trapped (at its den too, Dave 25 Nov 2026), runs from a player at spook_m but charges one who gets within threat_m, and anyone who walks into its den (den.threat_m). Far side of the starter island only (level). FAUNA_BY_BIOME: rarity 4, temperate, mixed and boreal forest; ANIMAL_SPEC carcass 200 kg. Hibernation: later (no winter yet).",
 			"target_per_player": 1,
 			"spawn_share": 0.3,
 			"health": 120.0,
@@ -962,9 +974,10 @@
 				"den_m": 15.0,
 				"threat_m": 15.0,
 				"range_m": 80.0,
-				"fish_share": 0.5
+				"fish_share": 0.5,
+				"berry_share": 0.8
 			},
-			"defend": {"strike": {"start_m": 1.0, "reach_m": 1.2, "windup_s": 0.7, "damage_x": 0.8, "arc_deg": 60, "recover_s": 1.5}, "fair_dodge": true, 
+			"defend": {"close_fight_m": 3.0, "close_fight_note": "Dave 26 Nov 2026 (asked about a black bear walked up on to 2 m): \"that close it should turn rear on its hind legs growl and fight\" and \"if its a baby it should run\". Within close_fight_m a bear fights whatever its temperament, with no bluff; its cubs run (young.close_run_m).", "trapped_fights": true, "trapped_fights_note": "Dave 25 Nov 2026: a bear runs from a player unless it is walked up on within close_fight_m (Dave 26 Nov 2026), trapped (cornered, at bay with the player within corner_m) or threatened (chased down and hurt within provoked_m): then it fights whatever its temperament, a shy one too (server_animals.gd damage, _flee_target; server_big_game provoke). Starving: the hunger rows (gap 10). Run down by a chase (a player within run_down.corner_m for corner_s) counts as trapped too (gap 11). A later trapping step: a bear held in a trap is trapped, so it fights anyone who comes within corner_m.", "strike": {"start_m": 1.0, "reach_m": 1.2, "windup_s": 0.7, "damage_x": 0.8, "arc_deg": 60, "recover_s": 1.5}, "fair_dodge": true,
 				"warn_m": 0.0,
 				"warn_s": 1.5,
 				"charge_mps": 12.0,
@@ -993,7 +1006,7 @@
 				40.0
 			],
 			"wander_m": 20.0,
-			"flee_run_m": 40.0,
+			"flee_run_m": 120.0,
 			"alarm_s": [
 				0.2,
 				0.9
@@ -1002,12 +1015,13 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
-			"trot_share": 0.5,
-			"zig_deg": 20.0,
-			"zig_leg_m": 15.0,
+			"burst_s": 10.0,
+			"trot_share": 0.85,
+			"zig_deg": 10.0,
+			"zig_leg_m": 40.0,
 			"eye_m": 1.1,
-			"flee_mps": 9.0,
+			"flee_mps": 14.0,
+			"note_flee": "Dave 25 Nov 2026 play test: a bear \"should be able to out run me\", he chased one down on foot and stabbed it (flee 9.0 m/s, the player runs 9.0, and after its 6 s burst it trotted at half). Bears run 48 to 56 km/h in bursts (NPS Staying Safe Around Bears; North American Bear Center): flee_mps 13 to 14, a 10 s burst, then a lope (trot_share 0.85) still faster than the player's 9 m/s run, in long straight legs (zig 10 degrees, 40 m: a bear crashes off through the brush, it does not jink like a deer), and it keeps going 120 m. The way to take one is to learn to trap it (Dave).",
 			"herd_pull_m": 0.0,
 			"habitat": {
 				"slope_max": 0.6,
@@ -1022,7 +1036,7 @@
 				"mixed_forest": 1.0,
 				"boreal_forest": 1.0
 			},
-			"active": {
+			"active": {"midday": 0.1, 
 				"day": 1.0,
 				"dusk": 1.0,
 				"night": 0.05
@@ -1049,7 +1063,7 @@
 					"spook_x": 1.2
 				}
 			},
-			"young": {
+			"young": {"close_run_m": 3.0, "run_till_m": 20.0,
 				"share": 0.3,
 				"count": [
 					1,
@@ -1212,6 +1226,7 @@
 			"health": 45.0,
 			"walk_mps": 1.3,
 			"flee_mps": 11.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				6.0,
 				22.0
@@ -1302,6 +1317,7 @@
 			"note_temperament": "Dave 7 Nov 2026: donkeys added (MikeW, first values copied from the horse, calmer and slower)."
 		},
 		"lynx": {
+			"hunger": {"seasons": {"winter": 0.2, "spring": 0.1, "summer": 0.05, "autumn": 0.05}},
 			"number": 17,
 			"weather": "hunter",
 			"name": "Lynx",
@@ -1310,6 +1326,7 @@
 			"health": 30.0,
 			"walk_mps": 1.5,
 			"flee_mps": 12.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -1340,7 +1357,7 @@
 				"temperate_forest": 0.5,
 				"alpine_meadow": 0.5
 			},
-			"active": {
+			"active": {"midday": 0.1, 
 				"day": 0.15,
 				"dusk": 0.9,
 				"night": 1.0
@@ -1372,6 +1389,7 @@
 			"note": "Dave 7 Nov 2026 (add all the animals we have models for), batch 1. A lynx is a shy night hunter of boreal and mixed forest and alpine meadow (FAUNA_BY_BIOME rarity 4): it keeps well away from a player, bites one who corners it. Fox movement numbers, bigger and rarer."
 		},
 		"black_bear": {
+			"hunger": {"seasons": {"spring": 0.4}, "days": [0, 30], "meals": 3, "note": "Dave 25 Nov 2026: a bear eats berries and fish until it is not starving, so the only dangerous time is early spring: born starving only in the first days of its row's spring (day 0 the equinox), and fed again after meals meals at a berry bush or fishing spot (server_animals _born_starving, _ate)."},
 			"dog": {"notice_m": 30.0, "reaction": "stand", "attack_m": 10.0},
 			"number": 18,
 			"weather": "hunter",
@@ -1380,7 +1398,8 @@
 			"spawn_share": 0.3,
 			"health": 90.0,
 			"protective_share": 0.0,
-			"defend": {"fair_dodge": true, 
+			"feeds": {"range_m": 80.0, "fish_share": 0.3, "berry_share": 0.8, "note": "Dave 25 Nov 2026: bears spend most of their time eating berries and go to the streams and rivers to fish. A black bear has no den: it feeds round its home (server_animals _den_target)."},
+			"defend": {"close_fight_m": 3.0, "close_fight_note": "Dave 26 Nov 2026 (asked about a black bear walked up on to 2 m): \"that close it should turn rear on its hind legs growl and fight\" and \"if its a baby it should run\". Within close_fight_m a bear fights whatever its temperament, with no bluff; its cubs run (young.close_run_m).", "trapped_fights": true, "trapped_fights_note": "Dave 25 Nov 2026: a bear runs from a player unless it is walked up on within close_fight_m (Dave 26 Nov 2026), trapped (cornered, at bay with the player within corner_m) or threatened (chased down and hurt within provoked_m): then it fights whatever its temperament, a shy one too (server_animals.gd damage, _flee_target; server_big_game provoke). Starving: the hunger rows (gap 10). Run down by a chase (a player within run_down.corner_m for corner_s) counts as trapped too (gap 11). A later trapping step: a bear held in a trap is trapped, so it fights anyone who comes within corner_m.", "fair_dodge": true,
 				"warn_m": 0.0,
 				"warn_s": 1.5,
 				"charge_mps": 10.0,
@@ -1409,7 +1428,7 @@
 				40.0
 			],
 			"wander_m": 20.0,
-			"flee_run_m": 40.0,
+			"flee_run_m": 120.0,
 			"alarm_s": [
 				0.2,
 				0.9
@@ -1418,12 +1437,13 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
-			"trot_share": 0.5,
-			"zig_deg": 20.0,
-			"zig_leg_m": 15.0,
+			"burst_s": 10.0,
+			"trot_share": 0.85,
+			"zig_deg": 10.0,
+			"zig_leg_m": 40.0,
 			"eye_m": 1.1,
-			"flee_mps": 9.0,
+			"flee_mps": 13.0,
+			"note_flee": "Dave 25 Nov 2026 play test: a bear \"should be able to out run me\", he chased one down on foot and stabbed it (flee 9.0 m/s, the player runs 9.0, and after its 6 s burst it trotted at half). Bears run 48 to 56 km/h in bursts (NPS Staying Safe Around Bears; North American Bear Center): flee_mps 13 to 14, a 10 s burst, then a lope (trot_share 0.85) still faster than the player's 9 m/s run, in long straight legs (zig 10 degrees, 40 m: a bear crashes off through the brush, it does not jink like a deer), and it keeps going 120 m. The way to take one is to learn to trap it (Dave).",
 			"herd_pull_m": 0.0,
 			"habitat": {
 				"slope_max": 0.6,
@@ -1437,7 +1457,7 @@
 				"mixed_forest": 1.0,
 				"boreal_forest": 0.8
 			},
-			"active": {
+			"active": {"midday": 0.1, 
 				"day": 1.0,
 				"dusk": 1.0,
 				"night": 0.05
@@ -1463,7 +1483,7 @@
 					"spook_x": 1.2
 				}
 			},
-			"young": {
+			"young": {"close_run_m": 3.0, "run_till_m": 20.0, "bluff_share": 0.8,
 				"share": 0.3,
 				"count": [
 					1,
@@ -1492,7 +1512,8 @@
 			"spawn_share": 0.35,
 			"health": 70.0,
 			"walk_mps": 1.6,
-			"flee_mps": 13.0,
+			"flee_mps": 14.0,
+			"lope_mps": 11.0,
 			"graze_s": [
 				8.0,
 				25.0
@@ -1550,7 +1571,7 @@
 				"boreal_forest": 0.5,
 				"alpine_meadow": 0.4
 			},
-			"active": {
+			"active": {"midday": 0.1, 
 				"day": 0.6,
 				"dusk": 1.0,
 				"night": 0.3
@@ -1567,7 +1588,7 @@
 					"threat_x": 1.5
 				}
 			},
-			"young": {
+			"young": {"hides": true, 
 				"share": 0.3,
 				"count": [
 					1,
@@ -1630,7 +1651,7 @@
 				"tundra": 0.5,
 				"heath": 0.3
 			},
-			"active": {
+			"active": {"midday": 0.3, 
 				"day": 1.0,
 				"dusk": 0.5,
 				"night": 0.05
@@ -1727,7 +1748,7 @@
 				"alpine_meadow": 0.9,
 				"tundra": 0.4
 			},
-			"active": {
+			"active": {"midday": 0.3, 
 				"day": 1.0,
 				"dusk": 0.5,
 				"night": 0.05
@@ -1875,7 +1896,7 @@
 				"bare_rock": 0.8,
 				"boreal_forest": 0.2
 			},
-			"active": {
+			"active": {"midday": 0.3, 
 				"day": 1.0,
 				"dusk": 0.5,
 				"night": 0.05
@@ -2179,6 +2200,55 @@
 			"herd_pull_m": 4.0,
 			"note": "Dave 7 Nov 2026, batch 2. Crows walk and peck on open ground, field edges and the shore in small groups by day and flush when a player comes close. Grouse numbers; it does not fly in this version, it runs and flaps."
 		},
+		"tawny_owl": {
+			"group_spacing_m": 1.5,
+			"flight": {"kind": "perch", "hunts": true, "burst_s": 1.2, "climb_m": [2.0, 4.0], "fly_m": [30.0, 90.0], "fly_mps": 8.0, "glide_share": 0.5, "perch_up_m": 6.0, "perch_s": [60.0, 240.0], "down_m": [8.0, 25.0]},
+			"weather": "bird",
+			"number": 53,
+			"name": "Tawny owl",
+			"target_per_player": 1,
+			"health": 3.0,
+			"walk_mps": 0.6,
+			"flee_mps": 6.0,
+			"graze_s": [
+				6.0,
+				15.0
+			],
+			"wander_m": 2.0,
+			"flee_run_m": 15.0,
+			"alert_s": [
+				2.0,
+				4.0
+			],
+			"alert_m": 20.0,
+			"spook_m": 9.0,
+			"safe_m": 25.0,
+			"eye_m": 0.3,
+			"habitat": {
+				"slope_max": 0.6,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"temperate_forest": 1.0,
+				"mixed_forest": 1.0,
+				"boreal_forest": 0.5,
+				"temperate_grassland": 0.2
+			},
+			"active": {
+				"day": 0.05,
+				"dusk": 0.9,
+				"night": 1.0
+			},
+			"spawn_share": 0.5,
+			"herd": [
+				1,
+				1
+			],
+			"sighting_goal": {"event": "owl_seen", "within_m": 25.0, "night_only": true},
+			"note": "Dave 30 Nov 2026 night animals: Dave's own Meshy model (assets/animals/tawny_owl/tawny_owl.glb). A tawny owl roosts in woods by day and hunts at night: it sits up in a tree (perch_s), drops onto a vole on the ground (down_m off), eats it there (graze_s), and flies up to another tree (flight.hunts); its flight is silent (no take-off sound). It gives its sharp ke-wick when it first sees a player (creature_sounds); the far hooting in the night woods is ambient_life.gd's owl_hoot. A player within spook_m sends it off to another tree. 0.45 kg, 0.38 m long, wings 0.95 m."
+		},
 		"pheasant": {
 			"group_spacing_m": 1.5,
 			"flight": {"kind": "flush", "flush_m": 9.0, "burst_s": 1.5, "climb_m": [10.0, 15.0], "fly_m": [120.0, 300.0], "fly_mps": 18.0, "glide_share": 0.3, "run_m": 8.0},
@@ -2277,7 +2347,8 @@
 				8
 			],
 			"herd_pull_m": 4.0,
-			"note": "Dave 7 Nov 2026, batch 2. Geese graze marsh, lake shores and grassland in flocks by day, honk and walk off from a player, and hiss at one who corners them. Grouse numbers, bigger; it does not fly in this version. Swims (water row, 8 Nov 2026): floats high, body mostly above the water; grazes lakeside meadows by its own habitat rules.",
+			"note": "Dave 7 Nov 2026, batch 2. Geese graze marsh, lake shores and grassland in flocks by day, honk and walk off from a player, and hiss at one who corners them. Grouse numbers, bigger. Flight (Dave 25 Nov 2026, live server: \"two large ducks or geese waddling around and they are refusing to fly away\"): the wary kind in server_flight.gd: it stares and honks first (the usual startle), takes off when it bolts, flies 150 to 400 m, and comes down on the water where it lands on water. Swims (water row, 8 Nov 2026): floats high, body mostly above the water; grazes lakeside meadows by its own habitat rules.",
+			"flight": {"kind": "wary", "burst_s": 2.0, "climb_m": [8.0, 15.0], "fly_m": [150.0, 400.0], "fly_mps": 16.0, "glide_share": 0.35},
 			"water": {
 				"swim": true,
 				"surface_sink_m": 0.1,
@@ -2677,7 +2748,8 @@
 			"spawn_share": 0.2,
 			"health": 110.0,
 			"walk_mps": 1.6,
-			"flee_mps": 10.0,
+			"flee_mps": 12.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				8.0,
 				25.0
@@ -2770,6 +2842,7 @@
 			"note": "Batch 3. A wild ox (the pack's buffalo model) grazes open grassland in small herds, stands its ground and charges one who comes close (protective). FAUNA_BY_BIOME has no wild cattle yet: grassland, rarity like the moose."
 		},
 		"puma": {
+			"hunger": {"seasons": {"winter": 0.2, "spring": 0.1, "summer": 0.05, "autumn": 0.05}},
 			"number": 36,
 			"weather": "hunter",
 			"name": "Puma",
@@ -2778,6 +2851,7 @@
 			"health": 60.0,
 			"walk_mps": 1.4,
 			"flee_mps": 13.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -2809,7 +2883,7 @@
 				"boreal_forest": 0.5,
 				"temperate_forest": 0.4
 			},
-			"active": {
+			"active": {"midday": 0.1, 
 				"day": 0.15,
 				"dusk": 1.0,
 				"night": 0.9
@@ -2855,7 +2929,8 @@
 			"target_per_player": 3,
 			"health": 22.0,
 			"walk_mps": 1.6,
-			"flee_mps": 16.0,
+			"flee_mps": 22.0,
+			"lope_mps": 18.0,
 			"graze_s": [
 				5.0,
 				20.0
@@ -2887,12 +2962,7 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"temperate_grassland": 1.0,
-				"heath": 0.8,
-				"savanna": 0.6,
-				"alpine_meadow": 0.3
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\"): kept to its own climate, the North American prairie and sagebrush (temperate grassland, dry scrub, heath); no savanna or alpine rows", "biomes": {"temperate_grassland": 1.0, "dry_scrub": 0.8, "heath": 0.5},
 			"active": {
 				"day": 1.0,
 				"dusk": 0.7,
@@ -2927,7 +2997,7 @@
 					"threat_x": 1.5
 				}
 			},
-			"young": {
+			"young": {"bluff_share": 0.6, "hides": true, 
 				"share": 0.25,
 				"count": [
 					1,
@@ -3002,11 +3072,8 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_grassland": 0.4
-			},
-			"active": {
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "dry_scrub": 0.3},
+			"active": {"midday": 0.3, 
 				"day": 1.0,
 				"dusk": 0.4,
 				"night": 0.05
@@ -3040,6 +3107,7 @@
 			"note": "Batch 4, savanna (Dave 7 Nov 2026: add every animal we own). A warthog grazes savanna and open grassland in small family groups by day, trots off with its tail up and fights with its tusks when cornered. Boar numbers, lighter, open ground."
 		},
 		"hyena": {
+			"hunger": {"seasons": {"winter": 0.15, "spring": 0.15, "summer": 0.15, "autumn": 0.15}},
 			"number": 39,
 			"weather": "hunter",
 			"name": "Hyena",
@@ -3048,6 +3116,7 @@
 			"health": 45.0,
 			"walk_mps": 1.3,
 			"flee_mps": 11.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -3075,10 +3144,7 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_grassland": 0.3
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "dry_scrub": 0.5},
 			"active": {
 				"day": 0.2,
 				"dusk": 1.0,
@@ -3125,6 +3191,7 @@
 			"health": 60.0,
 			"walk_mps": 1.4,
 			"flee_mps": 13.0,
+			"lope_mps": 11.0,
 			"graze_s": [
 				5.0,
 				20.0
@@ -3156,10 +3223,7 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_grassland": 0.4
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0},
 			"active": {
 				"day": 1.0,
 				"dusk": 0.6,
@@ -3213,6 +3277,7 @@
 			"spawn_share": 0.35
 		},
 		"lion": {
+			"hunger": {"seasons": {"winter": 0.1, "spring": 0.1, "summer": 0.1, "autumn": 0.1}},
 			"number": 41,
 			"weather": "hunter",
 			"name": "Lion",
@@ -3221,6 +3286,7 @@
 			"health": 110.0,
 			"walk_mps": 1.5,
 			"flee_mps": 12.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -3248,11 +3314,8 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_grassland": 0.3
-			},
-			"active": {
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "dry_scrub": 0.4},
+			"active": {"midday": 0.1, 
 				"day": 0.4,
 				"dusk": 1.0,
 				"night": 0.9
@@ -3290,6 +3353,7 @@
 			}
 		},
 		"leopard": {
+			"hunger": {"seasons": {"winter": 0.1, "spring": 0.1, "summer": 0.1, "autumn": 0.1}},
 			"number": 42,
 			"weather": "hunter",
 			"name": "Leopard",
@@ -3298,6 +3362,7 @@
 			"health": 55.0,
 			"walk_mps": 1.3,
 			"flee_mps": 13.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -3322,12 +3387,8 @@
 				"water_edge_m": 3.0,
 				"forest": true
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_forest": 0.4,
-				"mixed_forest": 0.3
-			},
-			"active": {
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "tropical_forest": 0.6, "dry_scrub": 0.4},
+			"active": {"midday": 0.1, 
 				"day": 0.15,
 				"dusk": 1.0,
 				"night": 1.0
@@ -3519,10 +3580,7 @@
 				"threat_m": 8.0,
 				"threat_warn_s": 0.8
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_grassland": 0.2
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "tropical_forest": 0.4},
 			"active": {
 				"day": 1.0,
 				"dusk": 0.8,
@@ -3566,7 +3624,8 @@
 			"spawn_share": 0.15,
 			"health": 70.0,
 			"walk_mps": 1.1,
-			"flee_mps": 9.0,
+			"flee_mps": 12.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				6.0,
 				22.0
@@ -3608,11 +3667,7 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"savanna": 0.8,
-				"bare_rock": 0.4,
-				"heath": 0.3
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"hot_desert": 1.0, "dry_scrub": 0.6},
 			"active": {
 				"day": 1.0,
 				"dusk": 0.4,
@@ -3689,10 +3744,7 @@
 				"above_player_m": 250.0,
 				"water_edge_m": 3.0
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"temperate_grassland": 0.3
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "dry_scrub": 0.5},
 			"active": {
 				"day": 1.0,
 				"dusk": 0.6,
@@ -3748,10 +3800,7 @@
 				"run_m": 70.0,
 				"again_s": 20.0
 			},
-			"biomes": {
-				"savanna": 1.0,
-				"heath": 0.3
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"savanna": 1.0, "dry_scrub": 0.5},
 			"active": {
 				"day": 0.3,
 				"dusk": 0.9,
@@ -3790,6 +3839,7 @@
 			"health": 40.0,
 			"walk_mps": 1.8,
 			"flee_mps": 12.0,
+			"lope_mps": 10.5,
 			"graze_s": [
 				5.0,
 				20.0
@@ -3821,10 +3871,7 @@
 				"water_edge_m": 3.0,
 				"forest": false
 			},
-			"biomes": {
-				"savanna": 0.8,
-				"temperate_grassland": 0.4
-			},
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"dry_scrub": 1.0, "savanna": 0.8},
 			"active": {
 				"day": 0.4,
 				"dusk": 1.0,
@@ -3976,6 +4023,7 @@
 			}
 		},
 		"tiger": {
+			"hunger": {"seasons": {"winter": 0.2, "spring": 0.1, "summer": 0.05, "autumn": 0.05}},
 			"number": 50,
 			"weather": "hunter",
 			"name": "Tiger",
@@ -3984,6 +4032,7 @@
 			"health": 120.0,
 			"walk_mps": 1.3,
 			"flee_mps": 13.0,
+			"lope_mps": 10.0,
 			"graze_s": [
 				4.0,
 				14.0
@@ -4008,13 +4057,8 @@
 				"water_edge_m": 3.0,
 				"forest": true
 			},
-			"biomes": {
-				"temperate_forest": 1.0,
-				"mixed_forest": 0.8,
-				"marsh": 0.5,
-				"boreal_forest": 0.4
-			},
-			"active": {
+			"biomes_note": "Coordinator 26 Nov 2026 (Dave: only his explicit rules are rules; \"behave like the real animal\" over \"add every animal we own\"): kept to its own climate, no temperate rows. The kind stays in the game.", "biomes": {"tropical_forest": 1.0, "mangrove": 0.8},
+			"active": {"midday": 0.1, 
 				"day": 0.15,
 				"dusk": 1.0,
 				"night": 1.0
@@ -4057,6 +4101,8 @@
 			"name": "Alligator",
 			"target_per_player": 1,
 			"spawn_share": 0.2,
+			"tries": 24,
+			"tries_note": "A river just in from the sea is a small share of the ground round a player: more spots are tried (each refused at once on dry land).",
 			"health": 110.0,
 			"protective_share": 0.0,
 			"defend": {"fair_dodge": true, 
@@ -4067,6 +4113,7 @@
 				"turn_rad_s": 0.35,
 				"hit_m": 1.8,
 				"damage": 30.0,
+				"prey_damage": 400.0,
 				"recover_s": 6.0,
 				"calm_m": 12.0,
 				"cool_s": 25.0,
@@ -4077,12 +4124,14 @@
 				"threat_m": 4.0,
 				"threat_warn_s": 0.3
 			},
-			"walk_mps": 0.8,
+			"walk_mps": 0.4,
+			"walk_mps_note": "Dave 27 Nov 2026: \"slow down his walk so he crawls like a real alligator\". A real alligator walks at about 0.3 to 0.5 m/s.",
 			"graze_s": [
 				10.0,
 				40.0
 			],
-			"wander_m": 20.0,
+			"wander_m": 150.0,
+			"wander_m_note": "Dave 29 Nov 2026: \"they won't go to far from there\"; it roams its water up to this far from its home: up the river, out to sea to fish and back.",
 			"flee_run_m": 40.0,
 			"alarm_s": [
 				0.2,
@@ -4113,10 +4162,7 @@
 				],
 				"lair": "den"
 			},
-			"biomes": {
-				"marsh": 1.0,
-				"temperate_forest": 0.2
-			},
+			"biomes_note": "Dave 29 Nov 2026: \"I would have alligators living near rivers where they meet the ocean\" (water.mouth_m): any river mouth in a warm or mild climate, as a real alligator (the Carolinas to the tropics); never in a cold one (boreal, tundra, alpine, snow, ice).", "biomes": {"mangrove": 1.0, "tropical_forest": 1.0, "savanna": 1.0, "dry_scrub": 1.0, "beach": 1.0, "marsh": 1.0, "temperate_grassland": 1.0, "temperate_forest": 1.0, "mixed_forest": 1.0, "heath": 1.0},
 			"active": {
 				"day": 0.7,
 				"dusk": 1.0,
@@ -4127,12 +4173,18 @@
 				"defensive": 0.5,
 				"aggressive": 0.1
 			},
-			"note": "Dave 8 Nov 2026 (docs/design/ALLIGATOR_SWIMMING.md): an alligator lives in the fresh water of marsh and slow rivers and on their banks, rides the surface, basks on the bank and ambushes: it attacks a swimming player and anyone at the water's edge (decided by the coordinator for Dave). Black bear defend rows reshaped for an ambush predator: short warning, long reach in water, one hard bite.",
+			"note": "Dave 29 Nov 2026 (R-ANIMAL-ALLIGATOR, docs/design/ALLIGATOR_SWIMMING.md): it lives in a river a little way in from the sea, roams its water out to sea and back, never leaves the water but to fight, and hunts the animals that come into its water or to its edge (water.prey within water.hunt_m: a hiss, the lunge and one killing bite, defend.prey_damage). It attacks a swimming player and anyone at the water's edge (coordinator for Dave, 8 Nov). Black bear defend rows reshaped for an ambush predator: short warning, long reach in water, one hard bite.",
 			"water": {
 				"swim": true,
 				"surface_sink_m": 0.25,
 				"bank_m": 6.0,
-				"swim_mps": 4.0
+				"swim_mps": 4.0,
+				"stays_in_water": true,
+				"mouth_m": 250.0,
+				"town_keep_m": 1500.0,
+				"hunt_m": 8.0,
+				"prey": ["deer", "boar", "rabbit", "raccoon", "beaver", "mink", "rat", "frog", "warthog", "wildebeest", "pronghorn"],
+				"note": "Dave 29 Nov 2026: \"they will probably have a spawn point in the river a little bit in from the ocean but not far\": its home is river water with the sea within mouth_m; never within town_keep_m of the starter town's markers (never the spawn; the game does not want a new player dead). stays_in_water: \"they never leave the water unless fighting\". prey within hunt_m of it in the water: \"they will attack other animals in their territory for food\"."
 			}
 		},
 		"bandit": {
@@ -4140,6 +4192,8 @@
 			"name": "Bandit",
 			"note": "Bandit camps stage 2 (Dave 19 Nov 2026, docs/design/BANDIT_CAMPS.md): only ever made at an awake camp by server_bandits.gd (target_per_player 0), levelled by the camp's distance from the town; its step is the camp's (server_bandits.step): it sits or stands by the fire, fights back when hit (this defend row, the big game charge, never lethal) and runs when badly hurt. No carcass; it drops its weapon and clothes. Drawn as the human ragdoll (bandit_look.gd). First values, tune after play (BANDIT-8..14).",
 			"target_per_player": 0,
+			"watch_m": 25.0,
+			"watch_note": "A camp bandit's own senses for the night (BANDIT_CAMPS.md BANDIT-40): how far off a watchman senses a player (crouching, crawling, wind and trees shrink it; server_animals reads players this far for him, server_bandits wakes the camp). His reactions row stays 0: by day he does not stare or run.",
 			"health": 40.0,
 			"protective_share": 0.0,
 			"walk_mps": 1.3,
@@ -4234,6 +4288,7 @@
 			"raccoon": [40.0, 18.0, 40.0],
 			"rat": [24.0, 8.0, 20.0],
 			"crow": [24.0, 16.0, 35.0],
+			"tawny_owl": [20.0, 9.0, 25.0],
 			"pheasant": [24.0, 14.0, 35.0],
 			"goose": [24.0, 20.0, 35.0],
 			"cow": [50.0, 8.0, 25.0],
@@ -4264,9 +4319,12 @@
 	"senses": {
 		"far_factor": 1.5,
 		"scent_gain": 0.5, "scent_loss": 0.25, "run_ms": 5.0, "run_x": 1.5, "reactions_note": "PROVISIONAL RX-2 and RX-3 (Dave 19 Nov 2026): scent_loss is how much an animal upwind of a player loses (was the same 0.5 as scent_gain, which halved its eyes and ears too); a player moving at run_ms or faster (running; the walk is 3.2 m/s) is sensed run_x farther, by eye and ear.",
-		"crouch_factor": 0.6,
+		"stealth_note": "Crouching and crawling (Dave, QA #10, 25 Nov 2026: \"Crouching and Crawling should drastically reduce your visibility and sound that you make.\"). The numbers are the coordinator's picks for Dave, 25 Nov 2026 (were crouch 0.6, lie 0.5): a deer that notices a standing player at 60 m and runs at 35 m notices a crouching one at 24 m (runs at 14) and a crawling or lying one at 15 m (runs at about 9); within always_notice_m every animal notices. An animal looks for a crouching player low_eye_m off the ground and a lying or crawling one lie_eye_m off it (standing 1.6), so a rise or a log hides a crawler. Pushing through undergrowth, a crouching player rustles brush_crouch_share and a crawling one brush_crawl_share of a standing one.",
+		"crouch_factor": 0.4,
 		"sit_factor": 0.8,
-		"lie_factor": 0.5,
+		"lie_factor": 0.25,
+		"low_eye_m": 1.0,
+		"lie_eye_m": 0.6,
 		"bed_mult": 0.7,
 		"hidden_mult": 0.05,
 		"blind_factor": 0.35,
@@ -4275,10 +4333,17 @@
 		"forest_block": 0.45,
 		"brush_noise_per_ms": 0.04,
 		"brush_crouch_share": 0.5,
+		"brush_crawl_share": 0.25,
 		"brush_moving_ms": 0.5,
 		"noise_sample_s": 0.25,
 		"action_heard_x": {"blow": 1.4, "hurt": 1.25, "dig": 1.25, "craft": 1.1},
 		"action_heard_note": "Hearing-range pass (23 Nov 2026, docs/SOUND_MAP.md 'Who hears what, how far'): for LOUD_HOLD_MS (5 s) after an axe or pick blow, a cry of pain, a shovel dig or a craft's work (server_action_cues.gd loud_kinds) an animal senses that player this many times farther, whatever their stance or cover (it never makes them nearer than they would seem anyway). Kept at or under far_factor, past which no player is sensed. A deer (notice 60, flee 35) notices a woodcutter at 84 m and runs from 49 m; a rabbit (24, 14) at 34 and 20."
+	},
+	"run_down": {"note": "ANIMAL_SCENARIOS gap 11 (25 Nov 2026): a player who keeps within corner_m of a fleeing big animal for corner_s has cornered it: one that may fight, or a bear, turns and warns, then fights; one that will not lashes out once if the player is on it, else runs on (server_animals._run_down). Never at a player in a fire's or a torch's light.", "corner_m": 10.0, "corner_s": 5.0},
+	"hunger": {
+		"note": "ANIMAL_SCENARIOS gap 10 (25 Nov 2026; Dave: a bear \"should have run away unless it was starving or trapped\"): a species with a hunger row is born starving at its row's season chance (bears: early spring only, and a starving bear is fed after its hunger.meals meals at berries or fish, Dave 25 Nov 2026; winter for the northern cats). A starving one does not run from a player: it stands its ground and warns by the ladder at threat_x its threat range, whatever its temperament; it comes for food left out (this thief row: it is not put off by a player beyond scare_m) and takes it away to eat. It never comes into a fire's or a torch's light. A poor food year is not modelled yet.",
+		"threat_x": 1.5,
+		"thief": {"smell_m": 80.0, "look_s": 4.0, "scare_m": 6.0, "fire_m": 10.0, "sneak_mps": 2.0, "run_mps": 6.0, "run_m": 60.0, "again_s": 30.0}
 	},
 	"blood": {
 		"note_drops": "max_drops 40 -> 400 and max_total 200 -> 600 (coordinator for Dave, 23 Nov 2026: \"I love the idea the animal is bleeding and if they bleed enough they die eventually\"; test_animal_fights.gd): an elk hurt by one spear blow walked on 21 m past its fortieth drop before it died, so its trail stopped short of the body. Each drop still fades after life_s, so the trail is the last few minutes of its walk.",
@@ -4287,7 +4352,12 @@
 		"max_total": 600,
 		"life_s": 240.0,
 		"max_sent": 80,
-		"bleed_hp_per_s": 0.15
+		"bleed_s": 60.0,
+		"bleed_max_s": 900.0,
+		"wounded_speed_x": 0.7,
+		"bed_m": [100.0, 200.0],
+		"bed_s": [300.0, 600.0],
+		"note_wounded": "ANIMAL_SCENARIOS gap 8 (25 Nov 2026): each wound bleeds its own damage again over bleed_s, so a hit of half its health ends it in about a minute and a graze in many, and never slower than its whole health over bleed_max_s (the old flat 0.15 a second killed a deer of 20 in 2 minutes and an elephant of 300 in 33, whatever the hit); hurt, its lope after the burst is wounded_speed_x as fast (a deer 10 m/s becomes 7, a player can keep up); once no player is within safe_m it runs on bed_m[0] metres, and up to bed_m[1] looking for trees, then lies up for bed_s (server_animals._runs_on_hurt). A player within its flee distance pushes it on."
 	},
 	"wall_margin_m": 0.3,
 	"ground_step": {"note": "Provisional GS-1 (Dave 19 Nov 2026 play test, animals in dug ground): the most an animal jumps down (drop_m) or scrambles up (climb_m) in one step, whatever the slope, so a dug hole's steep rim is not a wall (server_animals.walk_step). Only where a dig or fill touches the step; natural ground keeps the slope rule. Deeper holes stay pits.", "climb_m": 1.0, "drop_m": 2.0},
@@ -4329,7 +4399,7 @@
 		"town_keep_m": 300.0, "town_keep_note": "Coordinator for Dave, 22 Nov 2026: within town_keep_m of the starter town's markers (server_npcs.gd town_point, never the spawn) packs do not stalk, rush or hunt, and a rush breaks off. Behaviour only: no den is moved.",
 		"dog_prey": true, "dog_bite": 25.0, "dog_bite_s": 1.0, "dog_note": "MikeW's DOG_REACTIONS.md (dog_companion_design.md 11): a pack goes for a player's dog within distract_m before any deer, and bites it dog_bite every dog_bite_s through the damage hook.",
 		"pups": {
-			"note": "Dave 8 Nov 2026, decisions 3 and 4 (docs/design/wolf_packs_and_pups_design.md). A natural pack made between day-of-year days[0] and days[1] has count pups at its den (sent as young, hp_x of a wolf's health). They stay within play_m of the den and play by day; a player within hide_m who stands or moves sends them into the den. A player within guard_m of the den while the pack is alive: the pack comes home and warns for warn_s, then rushes one still within rush_m, torch or not (a campfire and a second player still hold it). A killed pack's pups are orphans for orphan_days game days (the den gets no new pack meanwhile). (The old den keep-out is gone; wolves.town_keep_m is now behaviour only: no stalk, rush or hunt near the town markers.)",
+			"note": "Dave 8 Nov 2026, decisions 3 and 4 (docs/design/wolf_packs_and_pups_design.md). A natural pack made between day-of-year days[0] and days[1] has count pups at its den (sent as young, hp_x of a wolf's health). They stay within play_m of the den and play by day; a player within hide_m who stands or moves sends them into the den. A player within guard_m of the den while the pack is alive: the pack comes home and warns for warn_s, then rushes one still within rush_m (a torch, a campfire and a second player hold it, Dave 25 Nov 2026). A killed pack's pups are orphans for orphan_days game days (the den gets no new pack meanwhile). (The old den keep-out is gone; wolves.town_keep_m is now behaviour only: no stalk, rush or hunt near the town markers.)",
 			"days": [60, 150],
 			"count": [2, 5],
 			"hp_x": 0.25,

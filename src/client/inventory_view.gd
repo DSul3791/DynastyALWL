@@ -5,6 +5,7 @@ const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const CraftStock := preload("res://src/shared/craft_stock.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # how long a dug-under rock takes to drop (boulders step 2)
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
 const CraftPlanner := preload("res://src/shared/craft_planner.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")
@@ -80,7 +81,7 @@ const GoalsHudScript := preload("res://src/client/ui/goals/goals_hud.gd")       
 const GoalPlacardScript := preload("res://src/client/ui/goals/goal_placard.gd")     # the Goal Achieved placard
 const JournalScript := preload("res://src/client/ui/goals/journal_view.gd")         # the Journal: Index, Goals, Skills, Map (J, G, M)
 const InventoryFrameScript := preload("res://src/client/ui/inventory/inventory_frame.gd")   # the redesign's three panels (step 3a)
-const YouColumnScript := preload("res://src/client/ui/inventory/you_column.gd")             # the gear wells and the live character (step 3d)
+const YouColumnScript := preload("res://src/client/ui/inventory/you_column.gd")             # the worn wells (R-HUD-INVENTORY-WORN)
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
 var _recipe_part: RecipeListScript             # the Make column: search, tabs, recipes, the chosen recipe and Craft
 var _pack_part: PackGridScript                 # the pack column: weight, sort, the slot grid and the action row
@@ -103,12 +104,12 @@ func _init() -> void:
 
 var _panel: PanelContainer
 var _frame: InventoryFrameScript       # the window's frame: backdrop, the three panels and their title plates (inventory_frame.gd)
-var _you_box: VBoxContainer            # the You column's gear, live character and stats
+var _you_box: VBoxContainer            # the You column's worn wells and stats
 var _craft_root: Control               # the Craft column's recipes and card (recipe_list.gd); an open container shows in its place (4.4)
 var _craft_tabs: Array = []            # the Chest and Craft tabs on the Craft panel's title row, shown while a container is open
 var _text_buttons: Array = []          # Text - and Text + on the same row, hidden while the tabs are there
 var chest_tab: bool = true             # with a container open: true shows the container, false the recipes (Craft still works with it open)
-var _you_part: YouColumnScript         # the gear wells and the live character (you_column.gd)
+var _you_part: YouColumnScript         # the worn wells (you_column.gd)
 var _panel_values: Dictionary = {}     # stat name -> its value label in the You column
 var _grid: GridContainer
 var _buttons: Array = []
@@ -138,6 +139,17 @@ const BOG_LUMPS := 4                      # ore lumps on a full patch
 var _boulders: Dictionary = {}            # boulder world id -> {node, shape, lump, pos, left, total, radius, now, shrink (the running ease, if any)}
 var crown_landed: Callable = Callable()   # (centre Vector3, radius m): a felled crown hit the ground there; the client flattens the grass (Dave 10 Nov 2026)
 var _boulder_mesh: ArrayMesh
+var _skirt_meshes: Array = []        # the rocky ground's talus skirts (_skirt_mesh), SKIRT_VARIANTS of them, made once
+var _skirt_hulls_made: Dictionary = {}   # their chunks' convex hulls by variant and size (_skirt_hulls)
+var _rock_cells: Dictionary = {}    # 32 m cell -> {id: true}: the server rocks lying there
+var _rock_draws: Dictionary = {}    # drawing block (ROCK_BLOCK cells a side) -> its MultiMeshInstance3D nodes (_rock_refill)
+var _rock_dirty: Dictionary = {}    # blocks to draw again
+var _field_rock: ShaderMaterial = null
+var _rock_low: bool = false         # Low quality: lighter rocks (set_rock_quality)
+var _rock_near: Dictionary = {}     # ids of the rocks with a body of their own (a server boulder without one has node, shape and lump null)
+var _rock_added_frame: int = 0      # collision shapes made this frame (ROCK_SHAPES_PER_FRAME)
+var _rock_look_msec: int = 0
+var _rock_look_more: bool = false   # the last look ran out of its frame budget
 var _boulder_rock: ShaderMaterial
 var _boulder_cracks: ShaderMaterial   # the cracks drawn over a worked boulder (BugsList entry 3), one material, its depth per boulder (instance uniforms)
 var _outcrop_rock: Dictionary = {}       # the boulder row's "ore" -> its own ShaderMaterial (OUTCROP_LOOK)
@@ -224,8 +236,10 @@ var _path_cells: Dictionary = {}        # Vector2i (1 m ground cell) -> how many
 var strain: float = 0.0
 var strain_state: int = 0
 var strain_fade: float = 0.0
+var passing_out: bool = false                # the server's strain stance bit 16: past the faint threshold, falling (body_out)
 var stance_confirmed: int = 0                # the server's answer: 0 stand, 1 crouch, 2 sit, 3 lie (fainting forces 3)
 var notice_event: Callable = Callable()      # (text) every notice line, for the sounds that follow a server line (the shore net)
+var hint_card = null                         # terrain_client's hint card (hint_card.gd): a guide hint goes on it, not on the passing line
 var stance_event: Callable = Callable()      # (stance) when the server confirms or changes it
 var lie_on_bed: Callable = Callable()        # (bed position, yaw degrees, structures.json row) after E on a bed: the client lays the player along it
 var on_bed: Callable = Callable()            # () -> true while the player lies on a bed (E then gets them up)
@@ -311,9 +325,13 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	_root = world_root
 	_player_position = player_position
 	_ground_below = ground_below
+	var ts_table: int = FrameProbe.start()
 	table = ItemTableScript.load_default()
+	FrameProbe.stop("items setup: item table", ts_table)
+	var ts_recipes: int = FrameProbe.start()
 	inventory = InventoryScript.pack(table)
 	recipes = RecipeTableScript.load_default(table)
+	FrameProbe.stop("items setup: inventory and recipe table", ts_recipes)
 	net.inventory_full_received.connect(func(...args): _timed("_on_full", _on_full, args))
 	net.inventory_slots_received.connect(func(...args): _timed("_on_slots", _on_slots, args))
 	net.world_items_received.connect(func(...args): _timed("_queue_world_items", _queue_world_items, args))
@@ -357,6 +375,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 		if _weight_label != null:
 			_refresh_weight())
 	net.reputation_received.connect(func(_ids, names, points): rep_names = names; rep_points = points)
+	var ts_goals: int = FrameProbe.start()
 	_setup_goals()
 	var coins_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/coins.json"))
 	_coins_cfg = coins_parsed if typeof(coins_parsed) == TYPE_DICTIONARY else {}
@@ -373,11 +392,17 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	_path_cfg = path_parsed if typeof(path_parsed) == TYPE_DICTIONARY else {}
 	_vitals_cfg = VitalsRules.load_config()
 	_carry_cfg = CarryRules.load_config()
+	FrameProbe.stop("items setup: goals and rule files", ts_goals)
+	var ts_inter: int = FrameProbe.start()
 	_register_builtin_interactables()
+	FrameProbe.stop("items setup: interactables", ts_inter)
+	var ts_warm: int = FrameProbe.start()
 	if DisplayServer.get_name() == "headless":
 		_prewarm_loose_meshes()   # tests and headless runs: all at once, as before
 	else:
 		_start_loose_prewarm()    # a window: a few meshes each frame while the ground loads
+	FrameProbe.stop("items setup: loose mesh prewarm start", ts_warm)
+	var ts_labels: int = FrameProbe.start()
 	auto_pickup = AutoPickupScript.new()
 	_auto_label = Label.new()
 	_auto_label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -448,6 +473,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	_thought_label.add_theme_color_override("font_color", Color(0.78, 0.86, 1.0))
 	_thought_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_thought_label)
+	FrameProbe.stop("items setup: labels", ts_labels)
 	net.hello.rpc_id(1, _player_key(), BuildStamp.stamped_build())   # a stamped server refuses another build (protocol 133)
 	var me: Dictionary = CharacterStore.active()
 	net.my_look.rpc_id(1, str(me.get("name", "")), str(me.get("body", "")), str(me.get("code", "")))   # protocol 151: how the other players see this character
@@ -521,9 +547,6 @@ func toggle() -> void:
 
 	if not open:
 		_end_drag()
-
-	if _you_part != null:
-		_you_part.set_active(open)
 
 
 # Esc in the search box (while it has focus and holds text) empties it instead of closing the menu. True when it did.
@@ -1199,7 +1222,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {"prompt": "Press E to drink, or to fill what you hold (hold E to take it down)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_DRINK, held_container_slot(), 0, 0, Vector3.ZERO), "hold": take_down}
 
 	if str(station_def.get("station", "")) != "":
-		return {"prompt": "Press F to use the %s%s" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": _open_station.bind(id), "hold": take_down}
+		return {"prompt": "Press E or F to use the %s%s" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": _open_station.bind(id), "hold": take_down}
 
 	# A light (a torch stuck in the ground or on a wall, a wall torch, a chandelier): E lights it with its fuel from the pack (a stick for a torch), hold E takes it down.
 	if str(station_def.get("use", "")) == "light":
@@ -1212,6 +1235,39 @@ func _probe_structure_for(id: int) -> Dictionary:
 				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO)
 
 		return {"prompt": ("Hold E to take %s back" % what) if burning else ("Press E to light %s with a %s (hold E to take it back)" % [what, table.sentence_name(table.number_of(str(station_def.get("fuel", "stick"))))]), "tap": tap, "hold": take_down}
+
+	var item: String = str(station_def.get("item", ""))
+
+	if item == "net_trap_set":   # a Net trap (Dave 30 Nov 2026): E lowers an empty sprung net and sets it again; the server says if it is set or still holds a live animal
+		return {"prompt": "Press E to lower and reset the net trap (hold E to take it down)", "tap": func():
+			clear_prompt()
+			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+
+	if item in TRAP_ITEMS:   # a snare or bird trap: one holding its catch offers it (Dave 25 Nov 2026: E collects the animal and resets the snare)
+		var trap_name: String = "snare" if item == "snare_trap" else "bird trap"
+		var held: int = catch_in(id)
+
+		if held != 0 and bool(_world[held].get("whole", false)):
+			var after: String = "" if item == "bird_trap_set" else " and reset the %s" % trap_name   # a bird trap is set again with bait (E again)
+			return {"prompt": "Press E to collect the %s%s (hold E to take the %s down)" % [CarcassLook.dead_name(str(_world[held].get("sp", ""))).to_lower(), after, trap_name], "tap": func():
+				clear_prompt()
+				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+
+		if held != 0:
+			return {"prompt": "Finish cutting the %s with your knife (hold E to take the %s down)" % [CarcassLook.dead_name(str(_world[held].get("sp", ""))).to_lower(), trap_name], "tap": func(): show_notice("Finish it with your knife"), "hold": take_down}
+
+		if item == "bird_trap_set":   # Dave 1 Dec 2026: E sets it with berries or seeds from the pack; the server says if it is already set or has no bait
+			return {"prompt": "Press E to bait and set the bird trap with berries or seeds (hold E to take it down)", "tap": func():
+				clear_prompt()
+				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+
+	if state == CARCASS_STATE:   # a carcass: a trap's catch put down again is taken whole; anything else is cut with a knife where it lies
+		if bool(_world[id].get("whole", false)):
+			return {"prompt": "Press E to pick up the %s" % CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower(), "tap": func():
+				clear_prompt()
+				net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)}
+
+		return {"prompt": "Cut the %s with a knife" % CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower(), "tap": func(): show_notice("Cut it with a knife")}
 
 	return {"prompt": "Hold E to take down the %s" % table.sentence_name(_world[id]["number"]), "tap": func(): show_notice("Hold E to take it down"), "hold": take_down}
 
@@ -1445,6 +1501,10 @@ func release_e() -> void:
 	if _e_active.is_empty():
 		return
 
+	if body_out():
+		_e_active = {}   # passing out, fainted or waking: an E begun before does not go off (QA #19)
+		return
+
 	var found: Dictionary = _e_active
 	_e_active = {}
 	found["tap"].call()
@@ -1452,6 +1512,10 @@ func release_e() -> void:
 
 func _hold_e_check() -> void:
 	if _e_active.is_empty() or not KeyBindings.held("interact"):
+		return
+
+	if body_out():
+		_e_active = {}   # passing out: a hold E begun before does not finish (QA #19)
 		return
 
 	if Time.get_ticks_msec() - _e_start_msec < int(HOLD_E_S * 1000.0):
@@ -1623,6 +1687,11 @@ func _process_body(_delta: float) -> void:
 		_hull_step()
 		FrameProbe.stop("inventory: rock hull prewarm", th)
 
+	if not _rock_dirty.is_empty() or not _rock_near.is_empty() or not _rock_cells.is_empty():
+		var t_rocks: int = FrameProbe.start()
+		_rock_tick()
+		FrameProbe.stop("inventory: rocks near and drawn", t_rocks)
+
 	var t: int = FrameProbe.start()
 	_drain_world_backlog()
 	FrameProbe.stop("inventory: world items", t)   # the pieces of a 65 ms "inventory view" in the 5 Nov lag run's one HITCH
@@ -1669,7 +1738,7 @@ func _process_body(_delta: float) -> void:
 		_site_list.visible = _site_list.text != ""
 	FrameProbe.stop("inventory: prompt", t)
 
-	if _prompt.text == "" and stance_confirmed == 3 and not asleep and strain_state < 2:
+	if _prompt.text == "" and stance_confirmed == 3 and not asleep and not body_out():
 		_prompt.text = KeyBindings.localize("Hold Z to sleep")
 
 
@@ -1723,7 +1792,54 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and here.distance_to(reach_pos(id, here)) <= PIECE_REACH_M:
 			ids.append(id)
 
-	return _aimed_or_nearest(_unframed(ids), here)
+	return _aimed_or_nearest(_untrapped(_unframed(ids)), here)
+
+
+# A trap's catch lies in the trap (Dave 25 Nov 2026): E works the trap (collect the catch and set it again), so the carcass a trap among the
+# candidates holds (its row's "catch", from the server) is left out.
+const TRAP_ITEMS := ["snare_trap", "bird_trap_set"]   # traps.json kinds (as map_knowledge.gd TRAP_KINDS)
+const CARCASS_STATE := 19
+
+
+func _untrapped(ids: Array) -> Array:
+	var held: Dictionary = {}
+
+	for id in ids:
+		if int(_world[id].get("catch", 0)) != 0:
+			held[int(_world[id]["catch"])] = true
+
+	if held.is_empty():
+		return ids
+
+	var out: Array = []
+
+	for id in ids:
+		if not held.has(int(id)):
+			out.append(id)
+
+	return out
+
+
+# A structure row's trap and carcass extras (server_items _struct_extra): a trap's "catch" (absent: it holds none), a carcass's animal and
+# whether E takes it whole. Kept on the row's entry when it is first drawn and each time it is re-sent.
+func _note_catch(id: int, extra: Variant, state: int) -> void:
+	if typeof(extra) != TYPE_DICTIONARY:
+		return
+
+	if (extra as Dictionary).has("catch"):
+		_world[id]["catch"] = int(extra["catch"])
+	else:
+		_world[id].erase("catch")
+
+	if state == CARCASS_STATE:
+		_world[id]["sp"] = str(extra.get("sp", ""))
+		_world[id]["whole"] = bool(extra.get("whole", false))
+
+
+# The carcass lying in trap `trap` (the server's link), 0 for none.
+func catch_in(trap: int) -> int:
+	var c: int = int(_world[trap].get("catch", 0))
+	return c if _world.has(c) else 0
 
 
 # Where a world piece is reached from `here`: a laid pipe run's nearest point (PLUMBING_DESIGN s9: a 30 m run is taken down from anywhere along it),
@@ -1854,7 +1970,7 @@ func carcass_near(point: Vector3) -> int:
 	for id in _world:
 		var entry: Dictionary = _world[id]
 
-		if entry["state"] == 19 and is_instance_valid(entry["node"]):
+		if entry["state"] == CARCASS_STATE and is_instance_valid(entry["node"]):
 			var d: float = point.distance_to(entry["pos"])
 
 			if d < best_d:
@@ -1932,6 +2048,9 @@ func has_tool_class(tool_class: String) -> bool:
 func _on_notice(text: String) -> void:
 	if notice_event.is_valid():
 		notice_event.call(text)
+
+	if hint_card != null and hint_card.offer(text):
+		return   # it waits for its OK box (R-HUD-HINT-BOX)
 
 	_prompt.text = KeyBindings.localize(text)
 	_prompt.move_to_front()   # over the inventory window, which is built later on the same layer: a refusal while crafting was hidden under it (Dave 23 Nov 2026)
@@ -2166,6 +2285,7 @@ const DISPOSABLE_BREAK_WEAR := 10   # one heavy use: rock wear 5 (drops.json too
 
 func _on_slots(bytes: PackedByteArray) -> void:
 	var n: int = mini(bytes[0], floori(float(bytes.size() - 1) / 9.0)) if not bytes.is_empty() else 0
+	var t: int = FrameProbe.start()
 	var insts: Dictionary = InventoryScript.inst_from_bytes(bytes, 1 + n * 9)
 
 	for k in n:
@@ -2183,6 +2303,7 @@ func _on_slots(bytes: PackedByteArray) -> void:
 			inventory.inst[slot] = insts.get(slot, {}) if inventory.numbers[slot] != 0 else {}
 			_tool_cue(slot, was_number, was_wear, was_broken, was_most)
 
+	FrameProbe.stop("inventory: slots and their sounds", t)   # Lane A r4: one slot message took 134 ms with no chest open; named to find which step
 	_after_slots()
 
 
@@ -2201,15 +2322,16 @@ func _tool_cue(slot: int, was_number: int, was_wear: int, was_broken: bool, was_
 		tool_event.call("broke")
 
 
+# Lag fix (26 Nov 2026, Lane A Low route): opening a chest sent three slot messages in one poll and each redrew the chest screen, the
+# storage window and the hotbar on the spot (185, 98 and 109 ms). They now wait with the window for the end of the frame and redraw once.
 func _after_slots() -> void:
+	_slots_dirty = true
 	_queue_refresh()
-	_container_part.refresh()
-	_storage_ui.refresh_view()   # the storage window's pack list follows the pack
-	refresh_hotbar()
 
 
 # Slot updates that arrive together (a pickup, a craft, a sale send several) rebuild the window once, at the end of the frame.
 var _refresh_queued: bool = false
+var _slots_dirty: bool = false   # a slot message came: the chest screen, the storage window and the hotbar redraw too
 
 
 func _queue_refresh() -> void:
@@ -2222,7 +2344,23 @@ func _queue_refresh() -> void:
 
 func _flush_refresh() -> void:
 	_refresh_queued = false
+	var t: int = FrameProbe.start()
 	_refresh()
+	FrameProbe.stop("inventory: window after slots", t)
+
+	if not _slots_dirty:
+		return
+
+	_slots_dirty = false
+	t = FrameProbe.start()
+	_container_part.refresh()
+	FrameProbe.stop("inventory: chest screen after slots", t)
+	t = FrameProbe.start()
+	_storage_ui.refresh_view()   # the storage window's pack list follows the pack
+	FrameProbe.stop("inventory: storage window after slots", t)
+	t = FrameProbe.start()
+	refresh_hotbar()
+	FrameProbe.stop("inventory: hotbar after slots", t)
 
 
 # --- The chest screen: the chest on the left, the pack on the right; a click moves a whole stack ---
@@ -2264,7 +2402,7 @@ var body_bpm: int = 0          # protocol 59: the heart in the ears, 0 awake
 var sleep_eta_s: int = 0       # real seconds until awake (asleep or fainted)
 var body_phase: int = 0        # 0 awake, 1 falling asleep, 2 out, 3 waking
 var limp_share: float = 1.0   # server: a crippling injury slows the walker (protocol 58); Mandy reads this for the limping gait
-var soak_percent: int = 0      # server (protocol 165): how rain-soaked the clothes are, in steps of 10 (warmth.json soak_*), for the status strip
+var soak_percent: int = 0      # server (protocol 165): how rain-soaked the clothes are, in whole percent (warmth.json soak_*), for the status strip
 var soak_wind: bool = false    # and soaked in the wind, the case that cools fastest (body_703 wet_wind_say_*)
 
 
@@ -2526,6 +2664,7 @@ func _on_strain(strain_pm: int, state: int, fade_pm: int, stance: int) -> void:
 	stance_confirmed = stance & 3
 	asleep = (stance & 4) != 0
 	forced_sleep = (stance & 8) != 0
+	passing_out = (stance & 16) != 0
 	_update_panel_bars()
 
 	if _character != null:
@@ -2548,9 +2687,15 @@ func request_sleep(want: int) -> void:
 	net.inventory_action.rpc_id(1, Net.ACT_SLEEP, want, 0, 0, Vector3.ZERO)
 
 
-# Movement the over-exertion allows: -1 none (fainted or waking), else a speed cap in m/s (0 = no cap).
+# The body is out of the player's hands: passing out, fainted or waking (Dave 25 Nov 2026, QA #19: "they must stop the second the
+# game determines its time to pass out"). No movement, no tool, no E, no stance key until the faint is over.
+func body_out() -> bool:
+	return strain_state >= 2 or passing_out
+
+
+# Movement the over-exertion allows: -1 none (passing out, fainted or waking), else a speed cap in m/s (0 = no cap).
 func move_cap() -> float:
-	if strain_state >= 2 or forced_sleep:
+	if body_out() or forced_sleep:
 		return -1.0
 
 	# Over-exerted is only a slow-down (over_speed_factor, see over_pace_factor); running on is allowed until the blackout.
@@ -3003,13 +3148,10 @@ func _on_chest(id: int, bytes: PackedByteArray) -> void:
 		_container_part.build()
 		_show_tab()
 
-		if _you_part != null:
-			_you_part.set_active(true)
-
 		_refresh()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-		if chest_event.is_valid() and _world.has(id):
+		if chest_event.is_valid() and _world.has(id) and not _station_store(int(_world[id]["state"])):   # R-SOUND-NO-STATION-OPEN
 			chest_event.call("open", _world[id]["pos"])
 
 	_container_part.refresh()
@@ -3020,7 +3162,7 @@ func _close_chest() -> void:
 	_open_asked_msec = -100000   # contents still on their way (another player's change, sent before the close arrived) must not open the window again:
 	                             # the server has it closed, so that window would never be brought up to date (hands-on screens fuzz, 23 Nov 2026)
 
-	if chest_event.is_valid() and _world.has(chest_id):
+	if chest_event.is_valid() and _world.has(chest_id) and not _station_store(int(_world[chest_id]["state"])):
 		chest_event.call("close", _world[chest_id]["pos"])
 
 	chest_mode = false
@@ -3028,9 +3170,6 @@ func _close_chest() -> void:
 	_station_screen = 0
 	_recipe_part.stop()   # the window shut: a half-worked recipe list is dropped
 	_show_tab()
-
-	if _you_part != null:
-		_you_part.set_active(false)
 
 	if _panel != null:
 		_panel.visible = false
@@ -3181,6 +3320,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])
 
+			if _world[id]["state"] == state and state >= 5 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("yaw"):
+				_note_catch(id, row[5], state)   # a trap that caught or was emptied, a catch cut with the knife: re-sent with the same state
+
 			var pipe_moved: bool = row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("len") and (absf(float(row[5]["len"]) - float(_world[id].get("len", 0.0))) > 0.001 or (row[3] as Vector3).distance_to(_world[id]["pos"]) > 0.001)   # a run split by a junction: drawn again
 
 			if _world[id]["state"] == state and not pipe_moved:
@@ -3217,7 +3359,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state >= 5 and not StructureLook.is_unlit_fire(state) and not _lit_state(state):   # 8 is a burnt-out fire, 9 a loaded one, 76 coals, 77 warm ash: the campfire model without flames
 			var yaw: float = deg_to_rad(float(row[5].get("yaw", 0.0))) if row.size() > 5 else 0.0
 			var t_c: int = Time.get_ticks_usec()
-			node = _model_for_state(state, row[5] if row.size() > 5 else {})
+			node = _model_for_state(state, ((row[5] as Dictionary).merged({"at": row[3]}) if state == CARCASS_STATE else row[5]) if row.size() > 5 else {})   # a carcass: where it lies (animal_view dead_body)
 			prof["model"] = int(prof.get("model", 0)) + Time.get_ticks_usec() - t_c
 			node.position = row[3] - Vector3(0.0, SINK_M * float(row[5].get("age", 0.0)), 0.0) if (state == 11 or state == 12) and row.size() > 5 else row[3]
 			node.rotation.y = yaw
@@ -3262,6 +3404,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
 				_world[id]["len"] = float(row[5]["len"])   # a pipe run (PLUMBING_DESIGN s9): its ends are PipeRules.ends(pos, yaw, pitch, len)
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))
+
+			if row.size() > 5:
+				_note_catch(id, row[5], state)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])   # a barrel's water: E drinks from it instead of opening it
@@ -3702,10 +3847,47 @@ func _show_boulder(id: int, row: Array) -> void:
 	var left: int = int(row[2])
 
 	if _boulders.has(id):
-		_boulders[id]["left"] = left
-		_boulders[id]["node"].position = row[3]   # a boulder dug under comes down (server settle_loose_near)
-		_boulders[id]["pos"] = row[3]
-		_size_boulder(_boulders[id])
+		var known: Dictionary = _boulders[id]
+		var was_worked: bool = int(known["left"]) < int(known["total"])
+		var from: Vector3 = known["pos"]
+		var moved: bool = not from.is_equal_approx(row[3])
+		var skirt_now: Array = extra.get("skirt", [])
+		var reskirt: bool = skirt_now != (known["skirt"] as Array)   # the server took a talus field off under a new building, or kept it where it lay as the rock fell
+
+		if moved:
+			_rock_cell_dirty(id)   # the cell it lay in draws again without it
+
+		known["left"] = left
+		known["pos"] = row[3]   # a boulder dug under comes down (server settle_loose_near)
+
+		var had_body: bool = known["node"] != null
+
+		if reskirt:
+			known["skirt"] = skirt_now
+			known["variant"] = int(absi(id)) % SKIRT_VARIANTS + (SKIRT_VARIANTS if skirt_now.size() >= 4 else 0)
+			_rock_unbody(id)   # its body's chunk shapes are made again from the new talus (never changed in the tree)
+
+		# Dug under (boulders step 2, Dave 27 Nov 2026 "if you dig out under them they should fall on your head or in the hole"): it drops into the
+		# hole as a falling rock, never a jump (no teleporting); out of its block's MultiMesh while it falls.
+		var to: Vector3 = row[3]
+		var drop: float = from.y - to.y
+		var falls: bool = moved and drop > 0.05 and Vector2(from.x - to.x, from.z - to.z).length() < 0.3
+
+		if known["node"] == null and (left < int(known["total"]) or falls or (reskirt and had_body)):
+			_rock_body(id)   # first blow on a rock that was only drawn (a blow is struck from near, so this is rare), a rock that falls, a new talus
+		elif known["node"] != null:
+			(known["node"] as Node3D).position = row[3]
+			(known["lump"] as MeshInstance3D).visible = left < int(known["total"])   # a worked rock draws itself, cracks and all
+			_size_boulder(known)
+
+		if falls and known["node"] != null:
+			_rock_fall(id, from, drop)
+
+		if moved or reskirt or was_worked != (left < int(known["total"])):
+			_rock_cell_dirty(id)
+			_rock_dirty.erase(_rock_block_of(_rock_cell_of(known)))
+			_rock_refill(_rock_block_of(_rock_cell_of(known)))   # at once: the whole rock of the MultiMesh must not hide the worked one under it
+
 		return
 
 	if _boulder_mesh == null:
@@ -3732,24 +3914,505 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		_boulder_rock.set_shader_parameter("fade_start", 100000.0)
 		_boulder_rock.set_shader_parameter("fade_end", 100001.0)
 
+	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", "")))   # copper, tin and iron: Dave's photos
+	var ang: float = float(extra.get("ang", -1.0))   # how broken the rock is (the resource landscape, Dave 21 Nov 2026): round by the shore, jagged inland
+	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
+	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
+		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
+		"mesh": OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or field or OreRockLook.shape_of(ang) == 2 else _boulder_mesh,
+		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field else _boulder_material(str(extra.get("ore", "")))),
+		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
+		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
+		"variant": int(absi(id)) % SKIRT_VARIANTS + (SKIRT_VARIANTS if (extra.get("skirt", []) as Array).size() >= 4 else 0)}   # 4 values: the foot band's boulder field
+	_boulders[id] = entry
+	_rock_cell_dirty(id)
+
+	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
+	# scene) every rock gets its body at once, as before.
+	if not _player_position.is_valid() or left < int(entry["total"]) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
+		_rock_body(id)
+
+
+# Big rocks the way the Godot community draws many of them (PR #1988, boulders/PLAN_big_boulders.md, Dave 27 Nov 2026 "yes"): a server boulder
+# is drawn in its ROCK_BLOCK_M block's MultiMeshes, one draw a mesh and material a block (rocks8 at 32 m cells: about 13 meshes a cell, several
+# hundred draws in range, +2.2 ms at Low), refilled only when a rock of the block comes, goes, moves or is first worked (ROCK_REFILL_PER_FRAME
+# blocks a frame); rocks are listed by 32 m cell for the near look; collision only near the player: a rock within ROCK_NEAR_M gets a StaticBody3D of its own (its hull and
+# its talus chunks' convex hulls, made before it enters the tree and never changed in it, at most ROCK_SHAPES_PER_FRAME shapes a frame), freed again past
+# ROCK_FAR_M. A worked rock keeps its body and draws itself (cracks, shrinking). Drawn to ROCK_DRAW_M; past it the ground's rock texture carries
+# the mountain.
+const ROCK_NEAR_M := 40.0
+const ROCK_FAR_M := 50.0
+const ROCK_DRAW_M := 160.0
+const ROCK_CELL_M := 32.0
+const ROCK_BLOCK := 3        # cells a side of a drawing block (96 m)
+const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than the rocks
+const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
+const ROCK_LOW_SMALL_R := 0.8      # Low: rocks smaller than this radius drawn only to ROCK_FULL_M
+const ROCK_FULL_M := 70.0          # nearer than this (block middle) whole rocks are drawn full (320 faces) with shadows; farther, 80 faces and none
+# (rocks10: +1.5 ms at Low against dev, with every rocky-ground rock at 320 faces and casting shadows to 160 m)
+const FIELD_TALL := 1.4      # a rocky-ground rock stands taller than the flat ore-rock mesh (coordinator on rocks8: "tall not flat")
+const ROCK_SHAPES_PER_FRAME := 64   # collision shapes made a frame (rocks14: a run into a foot field built up to 6 rocks of 37 shapes a frame, 7 frames over 50 ms)
+const ROCK_REFILL_PER_FRAME := 4
+const ROCK_LOOK_S := 0.25
+
+
+# The cell a rock is drawn in.
+func _rock_cell_of(entry: Dictionary) -> Vector2i:
+	var p: Vector3 = entry["pos"]
+	return Vector2i(int(floor(p.x / ROCK_CELL_M)), int(floor(p.z / ROCK_CELL_M)))
+
+
+# Quality change (terrain_client _apply_quality): at Low every rock is the light 80-face copy, rocks under ROCK_LOW_SMALL_R radius are drawn
+# only near, and the talus only round the nearest blocks; the big boulders keep their full reach. Every block draws again.
+func set_rock_quality(quality: int) -> void:
+	if _rock_low == (quality == 0):
+		return
+
+	_rock_low = quality == 0
+
+	for cell in _rock_cells:
+		_rock_dirty[_rock_block_of(cell)] = true
+
+
+func _rock_block_of(cell: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(cell.x) / ROCK_BLOCK), floori(float(cell.y) / ROCK_BLOCK))
+
+
+# Lists a rock in the cell it lies in and marks that cell's block to draw again (its old cell drops it at the old block's refill).
+func _rock_cell_dirty(id: int) -> void:
+	var cell: Vector2i = _rock_cell_of(_boulders[id])
+
+	if not _rock_cells.has(cell):
+		_rock_cells[cell] = {}
+
+	_rock_cells[cell][id] = true
+	_rock_dirty[_rock_block_of(cell)] = true
+
+
+# The rocky ground's rock: the granite with a little moss on its tops only (rocks8: the boulder granite's moss turned every rock seen from above
+# into a dark green pad), a lighter grey.
+func _field_rock_material() -> ShaderMaterial:
+	if _field_rock == null:
+		_field_rock = _boulder_rock.duplicate() as ShaderMaterial
+		_field_rock.set_shader_parameter("stone_color", Vector3(0.40, 0.39, 0.37))
+		_field_rock.set_shader_parameter("mossiness", 0.28)
+
+	return _field_rock
+
+
+# The rock's own place and turn: at its spot, turned by its yaw, leaning with a steep face when it is a crag.
+func _rock_basis(entry: Dictionary) -> Basis:
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(entry["yaw"])))
+	var tilt: Array = entry["tilt"]
+
+	if tilt.size() >= 2:   # a crag on a steep mountainside leans with the face (PR #1988): its up is the ground's normal, from its fall per metre along x and z
+		return Basis(Quaternion(Vector3.UP, Vector3(-float(tilt[0]), 1.0, -float(tilt[1])).normalized())) * turn
+
+	return turn
+
+
+# A whole rock's drawn mesh within its place: scaled to its radius and sunk a fifth, as _size_boulder sizes the lump.
+func _rock_lump_xf(entry: Dictionary) -> Transform3D:
+	var box: AABB = (entry["mesh"] as Mesh).get_aabb()
+	var size_k: float = float(entry["radius"]) / maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
+	var tall_k: float = size_k * float(entry["tall"])
+	return Transform3D(Basis.from_scale(Vector3(size_k, tall_k, size_k)), Vector3(0.0, -(box.position.y + box.size.y * 0.2) * tall_k, 0.0))
+
+
+# The talus skirt's place: on the ground under the rock's middle, lying with the slope.
+func _rock_skirt_xf(entry: Dictionary) -> Transform3D:
+	var skirt: Array = entry["skirt"]
+	var up: Vector3 = Vector3(-float(skirt[0]), 1.0, -float(skirt[1])).normalized()   # the ground's normal from its fall per metre
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)), (entry["pos"] as Vector3) + Vector3(0.0, float(skirt[2]), 0.0))
+
+
+# Gives a rock its body: its hull (sized by _size_boulder), its lump (drawn only once worked) and its talus chunks' hulls, all made before the body
+# enters the tree.
+func _rock_body(id: int) -> void:
+	var entry: Dictionary = _boulders[id]
+
+	if entry["node"] != null:
+		return
+
+	_rock_added_frame += 1 + ((_skirt_mesh(int(entry["variant"]))[1] as Array).size() if (entry["skirt"] as Array).size() >= 3 else 0)
 	var body: StaticBody3D = StaticBody3D.new()
 	body.set_meta("boulder", true)   # the look label names it (terrain_client _inspect_target: it showed the soil under it, TEST-013)
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.shape = ConvexPolygonShape3D.new()   # the drawn rock's own hull (_size_boulder)
 	body.add_child(shape)
 	var lump: MeshInstance3D = MeshInstance3D.new()
-	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", "")))   # copper, tin and iron: Dave's photos
-	var ang: float = float(extra.get("ang", -1.0))   # how broken the rock is (the resource landscape, Dave 21 Nov 2026): round by the shore, jagged inland
-	lump.mesh = OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or OreRockLook.shape_of(ang) == 2 else _boulder_mesh
-	lump.material_override = OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else _boulder_material(str(extra.get("ore", "")))
-	lump.material_overlay = _crack_material()
-	body.add_child(lump)
-	body.position = row[3]
-	body.rotation.y = deg_to_rad(float(extra.get("yaw", 0.0)))
-	_root.add_child(body)
-	var entry: Dictionary = {"node": body, "shape": shape, "lump": lump, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5))}
-	_boulders[id] = entry
+	lump.mesh = entry["mesh"]
+	lump.material_override = entry["material"]
+	lump.visible = int(entry["left"]) < int(entry["total"])   # a whole rock is drawn by its cell; a worked one draws itself
+	body.add_child(lump)   # the crack overlay comes with the first blow (_size_boulder)
+	body.transform = Transform3D(_rock_basis(entry), entry["pos"])
+	# A shape that would come into being round the player (a rock that turns solid where the player already stands: a join, a teleport, a
+	# body made late) is left open until the player is clear of it, so nobody is ever shut inside a rock or pushed down through the ground by
+	# it (rocks15: a run that began inside a boulder field fell 1.4 m under the ground). [shape, middle, reach] in entry "open".
+	var player: Vector3 = _player_position.call() if _player_position.is_valid() else Vector3.INF
+	var left_open: Array = []
+	var radius: float = float(entry["radius"])
+
+	if _rock_round_player((entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1, player):
+		shape.disabled = true
+		left_open.append([shape, (entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1])
+
+	if (entry["skirt"] as Array).size() >= 3:
+		var skirt_xf: Transform3D = _rock_skirt_xf(entry)
+		var local: Transform3D = body.transform.affine_inverse() * skirt_xf
+		var r: float = snappedf(radius, 0.1)
+		var spheres: Array = _skirt_mesh(int(entry["variant"]))[3]
+		var hulls: Array = _skirt_hulls(int(entry["variant"]), radius)
+
+		for n in hulls.size():
+			var chunk: CollisionShape3D = CollisionShape3D.new()
+			chunk.shape = hulls[n]
+			chunk.transform = local
+			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r)
+
+			if _rock_round_player(middle, float(spheres[n][1]) * r, player):
+				chunk.disabled = true
+				left_open.append([chunk, middle, float(spheres[n][1]) * r])
+
+			body.add_child(chunk)
+
+	if not left_open.is_empty():
+		entry["open"] = left_open
+
+	entry["node"] = body
+	entry["shape"] = shape
+	entry["lump"] = lump
+	entry.erase("now")
 	_size_boulder(entry)
+	_root.add_child(body)
+	_rock_near[id] = true
+
+
+# A dug-under rock drops from `from` onto its new spot (its node is already there) as a falling body does, in BoulderFall.fall_s.
+func _rock_fall(id: int, from: Vector3, drop: float) -> void:
+	var entry: Dictionary = _boulders[id]
+	var body: Node3D = entry["node"]
+	var to: Vector3 = entry["pos"]
+
+	if entry.get("fall") is Tween and (entry["fall"] as Tween).is_valid():
+		(entry["fall"] as Tween).kill()   # a second dig while it still falls: it drops on from the last spot
+
+	(entry["lump"] as MeshInstance3D).visible = true   # it draws itself while it falls
+	body.position = from
+
+	if not body.is_inside_tree():
+		body.position = to
+		return
+
+	var fall: Tween = body.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_property(body, "position", to, BoulderFall.fall_s(drop))
+	fall.tween_callback(_rock_landed.bind(id))
+	entry["fall"] = fall
+
+
+# The fall is over: a whole rock goes back into its block's MultiMesh.
+func _rock_landed(id: int) -> void:
+	var entry: Dictionary = _boulders.get(id, {})
+
+	if entry.is_empty():
+		return
+
+	entry.erase("fall")
+
+	if entry["lump"] != null:
+		(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) < int(entry["total"])
+
+	_rock_cell_dirty(id)
+
+
+# True when the player's capsule (its middle `player`, about 1 m round it) reaches into a sphere of `reach` round `middle`.
+func _rock_round_player(middle: Vector3, reach: float, player: Vector3) -> bool:
+	return player.is_finite() and player.distance_to(middle) < reach + 1.0
+
+
+func _rock_unbody(id: int) -> void:
+	var entry: Dictionary = _boulders[id]
+	_rock_near.erase(id)
+
+	if entry["node"] == null:
+		return
+
+	(entry["node"] as Node).queue_free()
+	entry["node"] = null
+	entry["shape"] = null
+	entry["lump"] = null
+	entry.erase("now")
+	entry.erase("open")
+
+	if entry.has("fall"):   # freed while it fell (its tween goes with it): drawn by its block again
+		entry.erase("fall")
+		_rock_cell_dirty(id)
+
+
+# Each frame: a few dirty cells drawn again; every ROCK_LOOK_S the rocks round the player get their bodies (at most ROCK_SHAPES_PER_FRAME shapes a frame;
+# a full talus round a player arriving at a run takes three frames) and the whole ones gone past ROCK_FAR_M lose theirs. Only the cells within
+# reach of the player and the rocks with bodies are looked at, never every rock.
+func _rock_tick() -> void:
+	_rock_added_frame = 0
+	var refilled: int = 0
+
+	for cell in _rock_dirty.keys():
+		if refilled >= ROCK_REFILL_PER_FRAME:
+			break
+
+		_rock_dirty.erase(cell)
+		_rock_refill(cell)
+		refilled += 1
+
+	if not _player_position.is_valid():
+		return
+
+	var now: int = Time.get_ticks_msec()
+
+	if now - _rock_look_msec < int(ROCK_LOOK_S * 1000.0) and not _rock_look_more:
+		return
+
+	_rock_look_msec = now
+	_rock_look_more = false
+	var at: Vector3 = _player_position.call()
+
+	for id in _rock_near.keys():
+		var entry: Dictionary = _boulders.get(id, {})
+
+		if entry.is_empty():
+			_rock_near.erase(id)
+		elif int(entry["left"]) >= int(entry["total"]) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:
+			_rock_unbody(id)
+		elif entry.has("open"):
+			var still: Array = []
+
+			for gap in entry["open"]:   # a shape left open round the player turns solid once the player is clear of it
+				if _rock_round_player(gap[1], float(gap[2]), at):
+					still.append(gap)
+				elif is_instance_valid(gap[0]):
+					(gap[0] as CollisionShape3D).disabled = false
+
+			if still.is_empty():
+				entry.erase("open")
+			else:
+				entry["open"] = still
+
+	var mid: Vector2i = Vector2i(int(floor(at.x / ROCK_CELL_M)), int(floor(at.z / ROCK_CELL_M)))
+	var reach: int = int(ceil(ROCK_NEAR_M / ROCK_CELL_M))
+
+	for dx in range(-reach, reach + 1):
+		for dz in range(-reach, reach + 1):
+			for id in _rock_cells.get(mid + Vector2i(dx, dz), {}):
+				var entry: Dictionary = _boulders.get(id, {})
+
+				if entry.is_empty() or entry["node"] != null or (entry["pos"] as Vector3).distance_to(at) >= ROCK_NEAR_M:
+					continue
+
+				if _rock_added_frame >= ROCK_SHAPES_PER_FRAME:
+					_rock_look_more = true   # the rest next frame
+					return
+
+				_rock_body(id)
+
+
+# Draws a block's whole rocks and talus skirts again: one MultiMeshInstance3D per mesh and material, the block's old ones freed. A rock gone or
+# moved out of a cell of the block is dropped from that cell's list here.
+func _rock_refill(block: Vector2i) -> void:
+	for node in _rock_draws.get(block, []):
+		(node as Node).queue_free()
+
+	var groups: Dictionary = {}   # [mesh, material, shadows, range] key -> [mesh, material, shadows, range, transforms]
+
+	for bx in ROCK_BLOCK:
+		for bz in ROCK_BLOCK:
+			var cell: Vector2i = block * ROCK_BLOCK + Vector2i(bx, bz)
+
+			if not _rock_cells.has(cell):
+				continue
+
+			var ids: Dictionary = _rock_cells[cell]
+
+			for id in ids.keys():
+				if not _boulders.has(id) or _rock_cell_of(_boulders[id]) != cell:
+					ids.erase(id)
+					continue
+
+				var entry: Dictionary = _boulders[id]
+
+				if (entry["skirt"] as Array).size() >= 3:
+					var skirt: Array = _skirt_mesh(int(entry["variant"]))
+					var skirt_place: Transform3D = _rock_skirt_xf(entry) * Transform3D(Basis.from_scale(Vector3.ONE * snappedf(float(entry["radius"]), 0.1)), Vector3.ZERO)   # the size its collision has
+
+					if int(entry["variant"]) >= SKIRT_VARIANTS:   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
+						_rock_group(groups, skirt[0], _field_rock_material(), not _rock_low, ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M).append(skirt_place)
+						_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M).append(skirt_place)
+					else:
+						_rock_group(groups, skirt[0], _field_rock_material(), false, ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M).append(skirt_place)
+
+				if int(entry["left"]) >= int(entry["total"]) and not entry.has("fall"):   # a worked or falling rock draws itself
+					var place: Transform3D = Transform3D(_rock_basis(entry), entry["pos"]) * _rock_lump_xf(entry)
+					if _rock_low:   # every rock light (Low has no sun shadows anyway); the small ones only near, the big ones as far as ever
+						_rock_group(groups, OreRockLook.low_of(entry["mesh"]), entry["material"], false, ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M).append(place)
+					else:
+						_rock_group(groups, entry["mesh"], entry["material"], true, ROCK_FULL_M).append(place)
+						_rock_group(groups, OreRockLook.low_of(entry["mesh"]), entry["material"], false, ROCK_DRAW_M, ROCK_FULL_M).append(place)
+
+			if ids.is_empty():
+				_rock_cells.erase(cell)
+
+	var nodes: Array = []
+
+	for key in groups:
+		var group: Array = groups[key]
+		var transforms: Array = group[4]
+		var multi: MultiMesh = MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = group[0]
+		multi.instance_count = transforms.size()
+
+		for n in range(transforms.size()):
+			multi.set_instance_transform(n, transforms[n])
+
+		var drawn: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		drawn.multimesh = multi
+		drawn.material_override = group[1]
+		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(group[2]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		drawn.visibility_range_end = float(group[3]) + ROCK_CELL_M * ROCK_BLOCK * 0.5   # measured from the block's middle
+
+		if float(group[5]) > 0.0:
+			drawn.visibility_range_begin = float(group[5]) + ROCK_CELL_M * ROCK_BLOCK * 0.5   # the far copy takes over where the full one ends
+			drawn.visibility_range_begin_margin = 10.0
+		drawn.visibility_range_end_margin = 10.0   # hysteresis, no alpha fade (an alpha fade draws transparent: the HLOD docs' cost warning)
+		_root.add_child(drawn)
+		nodes.append(drawn)
+
+	if nodes.is_empty():
+		_rock_draws.erase(block)
+	else:
+		_rock_draws[block] = nodes
+
+
+func _rock_group(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float = 0.0) -> Array:
+	var key: String = "%d:%d:%s:%.0f:%.0f" % [mesh.get_instance_id(), material.get_instance_id(), str(shadows), from, reach]   # reach too: at Low small and big rocks share a mesh but not a reach
+
+	if not groups.has(key):
+		groups[key] = [mesh, material, shadows, reach, [], from]
+
+	return groups[key][4]
+
+
+
+const SKIRT_VARIANTS := 4   # talus variants; the next SKIRT_VARIANTS are the foot band's boulder fields
+const FOOT_CHUNKS := 36     # big broken boulders in a foot field round a rock (Dave 27 Nov 2026: "multiply the boulders numbers by like 30 and make them bigger the lower they go")
+const SKIRT_STONES := 16   # small broken stones in a skirt, SKIRT_NEAR to SKIRT_FAR radii out
+const SKIRT_CHUNKS := 14   # broken chunks round the rock (Dave 27 Nov 2026: "broken rocks and smaller 1-3m chunks in between and on the ground around them")
+
+
+# The talus round a big mountain rock of radius 1 (PR #1988): SKIRT_CHUNKS angular chunks 0.25 to 0.7 radii in size, 1.1 to 2.6 radii out, packed
+# against the rock and each other without overlapping, set a third into the ground, with SKIRT_STONES small broken stones between them; all on
+# the ground plane (y 0). Seeded by `variant`, so every skirt of a variant is the same mesh. [mesh, each chunk's points at unit radius (its convex
+# hull, scaled per rock by _skirt_hulls)]. Two chunks either touch or leave a gap of half a radius or more: a gap a foot could stick in is not made
+# (the physics engines' advice on walking over rubble, boulders/PLAN_big_boulders.md).
+# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: a building put up inside one takes that rock's talus
+# off (server_items _bare_skirts_near), and the client draws and builds it again without.
+func _skirt_mesh(variant: int) -> Array:
+	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
+		var foot: bool = _skirt_meshes.size() >= SKIRT_VARIANTS   # a foot field: FOOT_CHUNKS chunks 0.35 to 0.95 radii, out to 4.5 radii
+		var chunks: int = FOOT_CHUNKS if foot else SKIRT_CHUNKS
+		var pebble: ArrayMesh = load("res://src/client/grass_view.gd")._make_pebble()
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 9100 + _skirt_meshes.size()
+		var tool: SurfaceTool = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var far: SurfaceTool = SurfaceTool.new()   # the same chunks of 20 faces, drawn past the near blocks
+		far.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var hulls: Array = []
+		var spheres: Array = []
+		var low: Array = []   # three small-chunk shapes of 80 faces (rocks8: 9 chunks of 320 faces a skirt drew over a million triangles in range)
+
+		var lowest: Array = []
+
+		for k in 3:
+			low.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, 1))
+			lowest.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, 0))
+
+		var placed: Array = [[0.0, 0.0, 1.0]]   # [x, z, size]: the rock itself, then each chunk
+
+		for n in range(chunks * 8):   # tries: a chunk that would overlap another is left out
+			if placed.size() > chunks:
+				break
+
+			var angle: float = rng.randf() * TAU
+			var size: float = lerpf(0.35, 0.95, pow(rng.randf(), 1.2)) if foot else lerpf(0.25, 0.7, pow(rng.randf(), 1.4))
+			var out: float = (lerpf(1.1, 4.5, sqrt(rng.randf())) if foot else lerpf(1.1, 2.6, rng.randf())) + size * 0.5
+			var at: Vector2 = Vector2(cos(angle), sin(angle)) * out
+			var clear: bool = true
+
+			for q in placed:
+				var gap: float = at.distance_to(Vector2(float(q[0]), float(q[1]))) - size - float(q[2])
+				if foot:   # a field hard to cross: packed, touching or a gap of at least 0.2 radii (0.4 m at the smallest foot rock)
+					clear = clear and gap > -(size + float(q[2])) * 0.25 and (gap < 0.0 or gap >= 0.2)
+				else:
+					clear = clear and gap > -(size + float(q[2])) * 0.15 and (gap < 0.0 or gap >= 0.5)   # a little into each other, or well apart
+
+			if not clear:
+				continue
+
+			placed.append([at.x, at.y, size])
+			var pick: int = rng.randi() % low.size()
+			var chunk: ArrayMesh = low[pick]   # fresh, angular
+			var box: AABB = chunk.get_aabb()
+			var unit: float = maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
+			var place: Transform3D = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3(1.0, 0.0, 0.0), rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * (size / unit)),
+				Vector3(at.x, -(box.position.y + box.size.y * 0.35) * (size / unit), at.y))   # a third set into the ground
+			tool.append_from(chunk, 0, place)
+			far.append_from(lowest[pick], 0, place)
+			var points: PackedVector3Array = PackedVector3Array()
+
+			for v in chunk.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				points.append(place * v)
+
+			hulls.append(points)
+			var bounds: AABB = AABB(points[0], Vector3.ZERO)
+
+			for v in points:
+				bounds = bounds.expand(v)
+
+			spheres.append([bounds.get_center(), bounds.size.length() * 0.5])   # a sphere round the chunk (the open-round-the-player test)
+
+		for n in range(SKIRT_STONES):
+			var angle: float = rng.randf() * TAU
+			var out: float = lerpf(1.05, 3.0, pow(rng.randf(), 1.3))
+			var size: float = lerpf(0.06, 0.18, rng.randf())
+			tool.append_from(pebble, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(cos(angle) * out, -0.25 * size, sin(angle) * out)))
+
+		_skirt_meshes.append([tool.commit(), hulls, far.commit(), spheres])
+
+	return _skirt_meshes[variant]
+
+
+# The collision of a skirt's chunks at `radius` (a talus field to climb over, not walk through): a convex hull a chunk (cheaper than one concave
+# mesh for Jolt), one set a variant and size, shared by every rock of that size (to 0.1 m).
+func _skirt_hulls(variant: int, radius: float) -> Array:
+	var r: float = snappedf(radius, 0.1)
+	var key: String = "%d:%.1f" % [variant, r]
+
+	if not _skirt_hulls_made.has(key):
+		var made: Array = []
+
+		for points in _skirt_mesh(variant)[1]:
+			var scaled: PackedVector3Array = PackedVector3Array()
+
+			for v in points:
+				scaled.append(v * r)
+
+			var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+			hull.points = scaled
+			made.append(hull)
+
+		_skirt_hulls_made[key] = made
+
+	return _skirt_hulls_made[key]
 
 
 # The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once.
@@ -3821,7 +4484,8 @@ func _size_boulder(entry: Dictionary) -> void:
 	var scale: float = radius / unit
 	var was: float = float(entry.get("now", -1.0))
 	entry["now"] = radius
-	var lump_at: Vector3 = Vector3(0.0, -(box.position.y + box.size.y * 0.2) * scale, 0.0)
+	var sizes: Vector3 = Vector3(scale, scale * float(entry.get("tall", 1.0)), scale)
+	var lump_at: Vector3 = Vector3(0.0, -(box.position.y + box.size.y * 0.2) * sizes.y, 0.0)
 	var lump_node: MeshInstance3D = entry["lump"]
 
 	# A blow eases the rock down to its new size over SHRINK_EASE_S (smooth motion; a small rock loses a big share a blow). The first draw sets it.
@@ -3832,11 +4496,11 @@ func _size_boulder(entry: Dictionary) -> void:
 			(entry["shrink"] as Tween).kill()   # a quick second blow starts from where the last ease had got to
 
 		var shrink: Tween = lump_node.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		shrink.tween_property(lump_node, "scale", Vector3.ONE * scale, SHRINK_EASE_S)
+		shrink.tween_property(lump_node, "scale", sizes, SHRINK_EASE_S)
 		shrink.tween_property(lump_node, "position", lump_at, SHRINK_EASE_S)
 		entry["shrink"] = shrink
 	else:
-		lump_node.scale = Vector3.ONE * scale
+		lump_node.scale = sizes
 		lump_node.position = lump_at
 
 	# The collider is the drawn rock's hull at its new size (world audit 23 Nov 2026: a sphere of 0.85 x the radius half a radius up stood 0.65 of a
@@ -3856,7 +4520,7 @@ func _size_boulder(entry: Dictionary) -> void:
 			points.resize(hull.size())
 
 			for k in hull.size():
-				points[k] = hull[k] * scale + lump_at
+				points[k] = hull[k] * sizes + lump_at
 
 			var convex: ConvexPolygonShape3D = entry["shape"].shape as ConvexPolygonShape3D
 
@@ -3866,7 +4530,9 @@ func _size_boulder(entry: Dictionary) -> void:
 				entry["shape"].position = Vector3.ZERO
 
 			convex.points = points
-	lump_node.set_instance_shader_parameter("crack", BoulderWear.crack(int(entry["left"]), int(entry["total"])))   # cracks from the first blow, more and wider as the rock is used up
+	var crack: float = BoulderWear.crack(int(entry["left"]), int(entry["total"]))
+	lump_node.material_overlay = _crack_material() if crack >= 0.01 else null   # the overlay draws nothing under 0.01 (CRACK_SHADER discards): a whole rock skips that second pass
+	lump_node.set_instance_shader_parameter("crack", crack)   # cracks from the first blow, more and wider as the rock is used up
 	lump_node.set_instance_shader_parameter("crack_scale", 1.0 / unit)
 
 
@@ -3917,6 +4583,9 @@ func _crack_material() -> ShaderMaterial:
 # A boulder worked down to its last stones breaks apart where it stood (BugsList entry 3): a few fragments of its rock fly out and shrink away in under a
 # second. Drawing only; the server has already taken the rock out of the world. PLACEHOLDER look: not visually checked.
 func _crumble_boulder(entry: Dictionary) -> void:
+	if entry["node"] == null:
+		return   # only drawn in its cell (never worked here): nothing to break apart
+
 	var lump: MeshInstance3D = entry["lump"]
 	var at: Vector3 = (entry["node"] as Node3D).global_position + Vector3(0.0, float(entry.get("now", 0.3)) * 0.5, 0.0)
 
@@ -3935,8 +4604,12 @@ func _crumble_boulder(entry: Dictionary) -> void:
 		tween.chain().tween_callback(bit.queue_free)
 
 
-# The boulder a strike at this point landed on (0 when none): within its radius and a little.
+# The boulder a strike at this point landed on (0 when none): within its radius and a little; of rocks lying together (scree, rocky ground)
+# the one whose edge is nearest the point, so a blow lands on the rock struck, not on a neighbour listed first.
 func boulder_near(point: Vector3) -> int:
+	var best: int = 0
+	var best_gap: float = INF
+
 	for id in _boulders:
 		var entry: Dictionary = _boulders[id]
 		var flat: float = Vector2(point.x - entry["pos"].x, point.z - entry["pos"].z).length()
@@ -3944,10 +4617,11 @@ func boulder_near(point: Vector3) -> int:
 		var now: float = float(entry.get("now", entry["radius"]))
 
 		# A small copper rock gets a small margin, so a blow at a trunk or the ground beside it is not taken as a blow on the rock.
-		if flat <= now + minf(0.7, 0.2 + now * 2.0) and absf(point.y - entry["pos"].y) < 2.5 + float(entry["radius"]):
-			return id
+		if flat <= now + minf(0.7, 0.2 + now * 2.0) and absf(point.y - entry["pos"].y) < 2.5 + float(entry["radius"]) and flat - now < best_gap:
+			best = id
+			best_gap = flat - now
 
-	return 0
+	return best
 
 
 # Loose items roll a little when walked over (Dave 2026-10-23, keep-item-roll): a few times a second the loose singles within ROLL_TRIGGER_M of a
@@ -4029,7 +4703,8 @@ func _forget(id: int) -> void:
 		if int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
 			_crumble_boulder(gone)   # mined out, not just out of range
 
-		gone["node"].queue_free()
+		_rock_cell_dirty(id)   # its cell draws again without it
+		_rock_unbody(id)
 		_boulders.erase(id)
 		return
 
@@ -4964,6 +5639,13 @@ func _addons_near(bench_id: int, station: String, reach: float) -> int:
 	return kinds.size()
 
 
+# A fire's or a work station's store (campfire, kiln, smelter, forge, saw mill ...), not a storage container: opening or shutting its window makes no
+# sound (Dave 30 Nov 2026, R-SOUND-NO-STATION-OPEN). Putting in and taking out still sound; chests, barrels and baskets keep their open sound.
+func _station_store(state: int) -> bool:
+	var def: Dictionary = _structure_by_state(state)
+	return state in StructureLook.CAMPFIRE_STATES or str(def.get("station", "")) != "" or str(def.get("use", "")) in ["smelt", "kiln"] or def.has("fuel")
+
+
 # A chest of any kind: the woven chest (state 6) or any structure with storage slots, such as the plank chest (BUG-021: only state 6 opened).
 func _is_chest(state: int) -> bool:
 	return state == 6 or int(_structure_by_state(state).get("slots", 0)) > 0
@@ -4992,6 +5674,26 @@ func seat_near(at: Vector3, reach: float) -> Dictionary:
 	return best
 
 
+# A bed (a structure that sets the spawn: rough, straw, feather or canopy bed) under a body whose feet are at `feet`: its middle within BED_UNDER_M
+# across and a little height of them. Another player lying there is drawn asleep, not crawling (player_view.gd lie_rest).
+const BED_UNDER_M := 1.2   # bed.json reach_m: the server's "lying on a bed" reach
+
+
+func bed_near(feet: Vector3) -> bool:
+	for id in _world:
+		var row: Dictionary = _world[id]
+
+		if not (row.get("pos") is Vector3) or str(_structure_by_state(int(row.get("state", -1))).get("use", "")) != "set_spawn":
+			continue
+
+		var pos: Vector3 = row["pos"]
+
+		if Vector2(pos.x - feet.x, pos.z - feet.z).length() <= BED_UNDER_M and absf(pos.y - feet.y) < 1.5:
+			return true
+
+	return false
+
+
 var _def_by_state: Dictionary = {}   # structure state -> its structures.json row, built once (the craft list asks for every world row, per recipe)
 
 
@@ -5014,13 +5716,18 @@ func _make_chest() -> Node3D:
 	return BuildingLook.chest()
 
 
+# The animal's own model lying dead (animal_view dead_body: the body that fell there, or its look drawn in its last pose; Dave 26 Nov 2026,
+# the hand-built body "look terrible"); the hand-built body (carcass_look.gd) only where no model file is there. `at`: where the row lies.
+var dead_body: Callable            # (kind, look, num, at) -> Node3D or null (terrain_client: animal_view.dead_body)
+
+func _make_carcass(extra: Dictionary) -> Node3D:
+	var species: String = str(extra.get("sp", ""))
+	var body: Node3D = dead_body.call(species, int(extra.get("look", -1)), int(extra.get("num", 0)), extra.get("at", Vector3.INF)) if dead_body.is_valid() and species != "" else null
+	return body if body != null else CarcassLook.build(species)
+
+
 # Remains (protocol 34, placeholder look until Art draws it): a low dark body and its pack, greying to bone over the seven days.
 # `age` is 0 fresh to 1 gone; the server sends it when the row is first seen or changes state.
-# A dead animal lying on its side: a brown ellipsoid sized by species (rabbit 0.45 m).
-func _make_carcass(species: String) -> Node3D:
-	return CarcassLook.build(species)
-
-
 func _make_remains(age: float) -> Node3D:
 	return BuildingLook.remains(age)
 
@@ -5167,7 +5874,7 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		"primitive_kiln":
 			return _make_primitive_kiln(bool(extra.get("lit", false)))
 		"carcass":
-			return _make_carcass(str(extra.get("sp", "")))
+			return _make_carcass(extra)
 
 	return _make_block()   # the chopping block (and any name nobody drew yet) is a plain block
 
@@ -5439,6 +6146,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 # the one freeze left at the join. In a window they are built a few each frame instead (WARM_BUDGET_USEC), in the order below, while the ground
 # is still loading (2 s or more after the welcome). A mesh wanted before its turn is built on the spot by _mesh_for, as before any prewarm.
 const WARM_BUDGET_USEC := 6000
+const SLOW_WARM_MS := 50.0         # a single loose mesh slower than this is named in the log
 var _warm_queue: Array = []        # item numbers still to build
 var _warm_usec: int = 0            # time spent building them so far
 var _warm_frames: int = 0
@@ -5453,34 +6161,77 @@ func _loose_prewarm_numbers() -> Array:
 		if item == "stone" or item == "flint" or item == "stick" or item == "firewood" or item == "plant_fibre" or item == "driftwood" or item == "log" or item.begins_with("log_"):
 			out.append(table.number_of(item))
 
-	for drop in _trunk_drop_ids():
+	for drop in _trunk_drop_ids() + _rock_drop_ids():
 		if table.number_of(drop) > 0 and not out.has(table.number_of(drop)):
 			out.append(table.number_of(drop))
 
 	return out
 
 
+# What lies loose by the rivers or comes off a broken rock (boulders.json ore items, finds and rocks: copper, tin and iron ore, iron chunks,
+# coal, salt, limestone, the pocket finds). Lane A r4 Low route (26 Nov 2026): the first copper ore, iron ore and iron chunk seen in play
+# each took 57 to 64 ms to build, inside a world items message.
+func _rock_drop_ids() -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/boulders.json"))
+	var ore: Variant = (parsed as Dictionary).get("ore", {}) if parsed is Dictionary else {}
+	var out: Array = []
+
+	if not ore is Dictionary:
+		return out
+
+	for part in ["items", "finds", "rocks"]:
+		var names: Variant = (ore as Dictionary).get(part, {})
+
+		if names is Dictionary:
+			for item in (names as Dictionary).values():
+				if not out.has(str(item)):
+					out.append(str(item))
+
+	return out
+
+
 func _start_loose_prewarm() -> void:
+	var tq_rocks: int = FrameProbe.start()
 	_queue_rock_hulls()
+	FrameProbe.stop("loose prewarm start: rock shapes", tq_rocks)
 	var t0: int = Time.get_ticks_usec()
+
+	var tq_pick: int = FrameProbe.start()
 
 	for group in PICKUP_FILES:
 		_pickup_group(group)
 
+	FrameProbe.stop("loose prewarm start: pickup models", tq_pick)
+	var tq_nums: int = FrameProbe.start()
 	_warm_queue = _loose_prewarm_numbers()
+	FrameProbe.stop("loose prewarm start: item list", tq_nums)
+	var tq_models: int = FrameProbe.start()
 	BasicLook.warm_models()   # the handsaw models' files, on a loader thread
+	FrameProbe.stop("loose prewarm start: model loads asked", tq_models)
 	_warm_usec = Time.get_ticks_usec() - t0
 	_warm_frames = 0
+	var tq_piece: int = FrameProbe.start()
 	PieceLook.prewarm()
+	FrameProbe.stop("loose prewarm start: piece pictures", tq_piece)
+	var tq_felled: int = FrameProbe.start()
 	_prewarm_felled()
+	FrameProbe.stop("loose prewarm start: stump", tq_felled)
+	var tq_fires: int = FrameProbe.start()
 	_prewarm_fires()
+	FrameProbe.stop("loose prewarm start: fires", tq_fires)
 
 
 func _warm_step() -> void:
 	var t0: int = Time.get_ticks_usec()
 
 	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC:
-		_mesh_for(int(_warm_queue.pop_front()))
+		var number: int = int(_warm_queue.pop_front())
+		var t_one: int = Time.get_ticks_usec()
+		_mesh_for(number)
+		var one_ms: float = float(Time.get_ticks_usec() - t_one) / 1000.0
+
+		if one_ms > SLOW_WARM_MS:   # Lane A 25 Nov 2026: one warm-up step held the main thread 896 ms; this names the item
+			FreezeWatchScript.printer.line("client prewarm: loose mesh %s took %.0f ms" % [table.id_of(number), one_ms])
 
 	_warm_usec += Time.get_ticks_usec() - t0
 	_warm_frames += 1
@@ -5509,7 +6260,7 @@ func _prewarm_loose_meshes() -> void:
 
 	# What a felled trunk breaks into besides its logs (drops.json "trunk": branch sticks and leaves, small-blow kindling, bark, thatch, seeds, roots,
 	# each species' own). Built on the first split otherwise, a pause of about a second as the trunk came apart (Dave 2 Nov: "it paused for about 1 second").
-	for item_key in _trunk_drop_ids():
+	for item_key in _trunk_drop_ids() + _rock_drop_ids():
 		if table.number_of(item_key) > 0:
 			_mesh_for(table.number_of(item_key))
 
@@ -5632,12 +6383,41 @@ const PICKUP_GLOW := Color(0.02, 0.02, 0.02)
 var _pickup_meshes: Dictionary = {}   # group -> Array of Mesh (empty when the files are not there)
 
 
+# The natural pickup models (stones, sticks, driftwood...) start loading on loader threads as the client starts (terrain_client.gd _ready), so the
+# welcome only takes the finished files: Lane A Low (26 Nov 2026) read them on the main thread in the welcome's one frame, 406 ms
+# ("loose prewarm start: pickup models"). Headless loads them on the main thread at the welcome, as before (the dummy renderer's stores
+# are not thread safe, dynasty_body.gd warm).
+static func warm_pickups() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+
+	for group in PICKUP_FILES:
+		for file in PICKUP_FILES[group]:
+			var path: String = PICKUP_DIR + file + ".glb"
+
+			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				ResourceLoader.load_threaded_request(path, "", true)
+
+
+# A pickup file: the loader thread's, when warm_pickups started it (waiting only if it is still loading), else read here.
+static func _pickup_file(path: String) -> Resource:
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
+		var got: Resource = ResourceLoader.load_threaded_get(path)
+
+		if got != null:
+			return got
+
+	return load(path)
+
+
 func _pickup_group(group: String) -> Array:
 	if not _pickup_meshes.has(group):
 		var meshes: Array = []
 
 		for file in PICKUP_FILES[group]:
-			var packed: Variant = load(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+			var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
 
 			if packed is PackedScene:
 				var instance: Node = packed.instantiate()
@@ -5768,9 +6548,6 @@ func set_text_scale(scale: float) -> void:
 
 			_refresh()
 
-			if _you_part != null:
-				_you_part.set_active(true)
-
 
 func text_px(size: int) -> int:
 	return _px(size)
@@ -5883,7 +6660,9 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 	if cause == "cave-in survived":
 		return   # dug out alive: the cave-in sequence plays and the server says what happened (death.json stop_at_1)
 
-	if cause != "cave-in":   # the cave-in has its own long sequence (cavein_death.gd)
+	# The cave-in has its own long sequence (cavein_death.gd). Passed out from cold or water: the server's waking stage brings the sight
+	# back (strain state 3, R-CORE-PASS-OUT), so no fade of its own here.
+	if cause != "cave-in" and cause != "passed out":
 		_death_msec = Time.get_ticks_msec()
 
 	if cause != "passed out" and cause != "rescued":   # rescued from a cave's rock (server_items _stuck_rescue), or passed out from cold (server_items.gd _cold_out_tick): the same fade, and the server says where they woke
@@ -6020,7 +6799,10 @@ func world_item_name_near(point: Vector3, r: float) -> String:
 		if d < best and int(_world[id]["number"]) > 0:
 			best = d
 			var number: int = int(_world[id]["number"])
-			label = "Your remains" if StructureLook.look_of(int(_world[id]["state"])) == "remains" else _fire_label(_world[id], number)
+			if int(_world[id]["state"]) == CARCASS_STATE:   # named for the animal it was (Dave 25 Nov 2026: "it should say Dead WhateverAnimalItwas")
+				label = CarcassLook.dead_name(str(_world[id].get("sp", "")))
+			else:
+				label = "Your remains" if StructureLook.look_of(int(_world[id]["state"])) == "remains" else _fire_label(_world[id], number)
 
 	return label
 
@@ -6305,7 +7087,7 @@ func _build_panel() -> void:
 
 	_frame.set_title(1, _you_title())
 
-	# You: the gear wells and the live character, an ornament rule, then the six stats.
+	# You: the worn wells, an ornament rule, then the six stats.
 	_you_box = VBoxContainer.new()
 	_you_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_you_box.add_theme_constant_override("separation", 6)   # with the gear wells 6 apart, the stats fit the column at text 1.2 (was 12: 43 px over)

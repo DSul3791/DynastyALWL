@@ -21,6 +21,10 @@ var trade                    # ServerTrade: {"open_shop": true} opens the NPC's 
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
+var bandit_camp: Callable   # (Vector3 the NPC's post) -> where the nearest bandit camp is, in words (server_bandits.gd where_line; may be invalid)
+var goblin_camp: Callable   # (Vector3 the NPC's post) -> where the goblin camps and the nearest wild goblin cave are, in words (server_tribes.gd where_line; may be invalid)
+var ruins = null            # ServerRuins: where the nearest ruin is (effect ruin_place), a ghost met (ghost_met) and leading (ghost_lead); may be null
+var static_provider         # the static provider: a ruin's ghost gets its talk tree here (add_tree)
 
 var _dir: String = ""
 var _flags: Dictionary = {}     # player key -> npc id -> flag -> true
@@ -31,7 +35,7 @@ var _last_msec: Dictionary = {}
 
 func setup(store_dir: String) -> void:
 	_dir = store_dir
-	var static_provider = StaticProvider.new()
+	static_provider = StaticProvider.new()
 	static_provider.load_dir()
 	router = Router.new()
 	router.setup(static_provider)
@@ -51,6 +55,27 @@ func flags_of(key: String, npc_id: String) -> Dictionary:
 	return _flags.get(key, {}).get(npc_id, {})
 
 
+# A talk tree made at run time (a ruin's ghost, server_ruins.gd tree_of), in the static provider's format.
+func add_tree(npc_id: String, tree: Dictionary) -> void:
+	if static_provider != null:
+		static_provider.trees[npc_id] = tree
+
+
+# Sets a player's flag with an NPC (as a line's set_flag effect does), for the server's own steps (a ghost's cache dug up).
+func set_flag(key: String, npc_id: String, flag: String) -> void:
+	if key == "" or flags_of(key, npc_id).has(flag) or flags_of(key, npc_id).size() >= MAX_FLAGS:
+		return
+
+	if not _flags.has(key):
+		_flags[key] = {}
+
+	if not _flags[key].has(npc_id):
+		_flags[key][npc_id] = {}
+
+	_flags[key][npc_id][flag] = true
+	_save()
+
+
 func peer_left(peer: int) -> void:
 	_sessions.erase(peer)
 	_last_msec.erase(peer)
@@ -67,7 +92,7 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 
 	var npc: Dictionary = npcs.npcs[npc_id]
 
-	if npc["dormant"] or not npc["placed"] or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > TALK_RANGE_M:
+	if npc["dormant"] or not npc["placed"] or (npc.has("ghost") and bool(npc.get("hidden", false))) or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > TALK_RANGE_M:   # a ghost by day is not there
 		_sessions.erase(peer)
 		return
 
@@ -162,9 +187,32 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("open_shop"):
 			if trade != null:
 				trade.open(peer, npc_id)
-		elif e.has("wanted_order"):   # the trader's order of the day (shops.json wanted_orders): fill it if the pack holds it, else hear what he wants
+		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
 			if trade != null:
-				items._say(peer, trade.wanted_order(peer, npc_id))
+				for said in trade.wanted_order(peer, npc_id):
+					items._say(peer, str(said))
+		elif e.has("thief_reward"):   # a trader pays for goblin thieves the player caught (server_trade.gd thief_reward)
+			if trade != null:
+				for said in trade.thief_reward(peer, npc_id):
+					items._say(peer, str(said))
+		elif e.has("night_watch"):   # a guard takes the player on night watch (server_trade.gd start_watch)
+			if trade != null and npcs.npcs.has(npc_id):
+				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), trade.start_watch(peer, npc_id)])
+		elif e.has("bandit_camp"):   # a guard says where a bandit camp is (it wakes when a player comes near)
+			if bandit_camp.is_valid() and npcs.npcs.has(npc_id):
+				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), str(bandit_camp.call(npcs.npcs[npc_id]["pos"]))])
+		elif e.has("goblin_camp"):   # a guard says where the goblins are
+			if goblin_camp.is_valid() and npcs.npcs.has(npc_id):
+				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), str(goblin_camp.call(npcs.npcs[npc_id]["pos"]))])
+		elif e.has("ruin_place"):   # a guard says where the nearest ruin is
+			if ruins != null and npcs.npcs.has(npc_id):
+				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), str(ruins.where_line(npcs.npcs[npc_id]["pos"]))])
+		elif e.has("ghost_met"):   # the goal "Meet a ghost in a ruin at night"
+			if ruins != null:
+				ruins.met(peer)
+		elif e.has("ghost_lead"):   # the ghost glides to where its thing is buried, this player following
+			if ruins != null:
+				ruins.lead(peer, npc_id)
 		elif e.has("add_rep"):
 			items.add_rep(peer, npc_id, clampi(int(e["add_rep"]), -5, 5))
 		elif e.has("give_item"):

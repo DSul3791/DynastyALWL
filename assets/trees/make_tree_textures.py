@@ -2,7 +2,7 @@
 
 Run: python3 assets/trees/make_tree_textures.py
 Writes leaf_broad.png, leaf_conifer.png, leaf_palm.png, bark.png, bark_birch.png
-twig_birch.png, leaf_oak.png, bark_smooth.png, leaf_willow.png, leaf_rowan.png, leaf_maple.png and leaf_witness.png next to this file.
+twig_birch.png, leaf_oak.png, bark_smooth.png, leaf_willow.png, leaf_rowan.png, leaf_maple.png, leaf_witness.png and its glow mask leaf_witness_veins.png next to this file.
 Foliage and bark are painted in light neutral values; the tree shader multiplies
 them by a per-tree color (autumn leaf color, species green, bark brown).
 Replace with real hand-painted art under the same names and sizes any time.
@@ -373,9 +373,14 @@ def twig_birch(name, size, seed):
     finish(rgb, alpha, name, size)
 
 
-def witness_leaf(rd, ad, cx, cy, length, width, angle, shade, rng):
-    # Witness tree (owner, 2026-10-18): an oval, finely toothed leaf with
-    # violet veins; now and then a faint eye-shaped mark.
+def witness_leaf(rd, ad, md, cx, cy, length, width, angle, shade, rng, mid=0.06, side_w=0.04, pairs=4):
+    # Witness tree (owner, 2026-10-18; Dave's picture 25 Nov 2026, art/references/witness_tree_dave_2026-11-25.jpg):
+    # an oval, finely toothed leaf whose veins are barely seen by day and glow at night as a clear feather: one
+    # midrib and four pairs of thin side veins on a big dark blade (numbers from tools/score_witness_night.py). The albedo vein is only a
+    # shade paler than the blade; md (leaf_witness_veins.png) is the glow: 255 on a thin core at the centre of a
+    # vein line, 150 over the rest of the line (violet, not white), and a faint 5 over the blade inside a dark rim, so at
+    # night each leaf still reads as a broad dark shape round its veins, not only a skeleton (Lane A, 25 Nov 2026).
+    # Each leaf covers the mask under it, so a leaf in front hides the veins of the leaves behind.
     ca, sa = math.cos(angle), math.sin(angle)
     def at(x, y):
         return (cx + x * ca - y * sa, cy + x * sa + y * ca)
@@ -391,36 +396,44 @@ def witness_leaf(rd, ad, cx, cy, length, width, angle, shade, rng):
         pts.append(at(t * length, w))
     rd.polygon(pts, fill=grey(shade))
     ad.polygon(pts, fill=255)
-    vein = (int(min(255, shade * 1.05)), int(shade * 0.72), int(min(255, shade * 1.2)))
-    rd.line([at(0, 0), at(length, 0)], fill=vein, width=max(1, int(width * 0.06)))
-    for k in range(1, 6):
-        x = length * k / 6.5
-        w = math.sin(x / length * math.pi) ** 0.7 * width * 0.42
+    md.polygon(pts, fill=5, outline=0, width=max(1, int(width * 0.05)))   # a dark rim parts it from the leaves behind
+    vein = (int(min(255, shade * 1.06)), int(min(255, shade * 1.02)), int(min(255, shade * 1.08)))   # a shade paler: barely seen by day
+    lines = [(at(length * 0.04, 0), at(length * 0.88, 0), mid)]
+    step = 0.68 / pairs
+    for k in range(1, pairs + 1):   # side veins swept toward the tip, thin lines on a big dark blade (scored against Dave's picture)
+        x = length * (0.06 + step * k)
+        w = math.sin(min(0.95, x / length + 0.12) * math.pi) ** 0.7 * width * 0.38
         for side in (-1, 1):
-            rd.line([at(x, 0), at(x + length * 0.12, side * w)], fill=vein, width=max(1, int(width * 0.03)))
-    if rng.random() < 0.06:
-        ex, ey = at(length * 0.5, 0)
-        r = width * 0.16
-        rd.ellipse([ex - r * 1.6, ey - r, ex + r * 1.6, ey + r], outline=grey(shade * 0.6), width=max(1, int(r * 0.25)))
-        rd.ellipse([ex - r * 0.45, ey - r * 0.45, ex + r * 0.45, ey + r * 0.45], fill=grey(shade * 0.5))
+            lines.append((at(x - length * 0.02, 0), at(x + length * 0.18, side * w), side_w))
+    for a, b, frac in lines:
+        rd.line([a, b], fill=vein, width=max(1, int(width * frac)))
+    for a, b, frac in lines:   # the glow: the violet line, then a thin bright core
+        md.line([a, b], fill=150, width=max(1, int(width * frac * 1.4)))
+    for a, b, frac in lines:
+        md.line([a, b], fill=255, width=max(SS, int(width * frac * 0.5)))   # wide enough to stay near white after the shrink to 256
 
 
-def witness(name, size, seed):
+def witness(name, size, seed, leaves=4, span=(0.52, 0.58), mid=0.05, side_w=0.022, pairs=4):
+    # A spray of a few big leaves fanning out from the card's centre, with dark gaps between them (scored against
+    # Dave's picture by tools/score_witness_night.py, 26 Nov 2026: 48 small leaves per card made the crown one
+    # lit mesh, about twice as many leaves across the crown and twice the lit share of the picture).
     rng = random.Random(seed)
     w, h = size[0] * SS, size[1] * SS
     rgb = Image.new("RGB", (w, h), grey(150))
     alpha = Image.new("L", (w, h), 0)
-    rd, ad = ImageDraw.Draw(rgb), ImageDraw.Draw(alpha)
-    for n in range(170):
-        r = rng.random() ** 0.55 * 0.44
-        a = rng.uniform(0, math.tau)
-        cx, cy = w * (0.5 + r * math.cos(a)), h * (0.5 + r * math.sin(a))
-        length = w * rng.uniform(0.15, 0.22)
-        width = length * rng.uniform(0.5, 0.62)
-        angle = rng.uniform(0, math.tau)
-        shade = rng.uniform(130, 235) * (1.0 - 0.3 * r)
-        witness_leaf(rd, ad, cx - math.cos(angle) * length / 2, cy - math.sin(angle) * length / 2, length, width, angle, shade, rng)
+    mask = Image.new("L", (w, h), 0)
+    rd, ad, md = ImageDraw.Draw(rgb), ImageDraw.Draw(alpha), ImageDraw.Draw(mask)
+    turn = math.pi / 4   # toward the corners, where a long leaf has room
+    for n in range(leaves):
+        angle = turn + math.tau * n / leaves + rng.uniform(-0.15, 0.15)
+        start = w * rng.uniform(0.02, 0.06)
+        cx, cy = w * 0.5 + math.cos(angle) * start, h * 0.5 + math.sin(angle) * start
+        length = w * rng.uniform(*span)
+        width = length * rng.uniform(0.5, 0.58)
+        shade = rng.uniform(150, 240)
+        witness_leaf(rd, ad, md, cx, cy, length, width, angle, shade, rng, mid, side_w, pairs)
     finish(rgb, alpha, name, size)
+    mask.resize(size, Image.LANCZOS).save(os.path.join(HERE, name.replace(".png", "_veins.png")))
 
 
 if __name__ == "__main__":

@@ -428,6 +428,12 @@ func _init() -> void:
 			if int(harvest.get("count", 0)) < 1 or ceili(float(harvest.get("count", 0)) / float(harvest_stack)) > 3:
 				fail("drops.json harvest_yield.%s: count must be 1 or more and fit 3 slots (%s stacks to %d)" % [key, harvest_id, harvest_stack])
 
+		var day_item: String = String((drops.get("fruit_tree", {}) as Dictionary).get(key, {}).get("day_item", ""))
+
+		if day_item != "":
+			want_item.call(day_item, "drops.json fruit_tree.%s.day_item" % key)
+			obtainable[day_item] = true   # the Night plum: picked by day its fruit is this item (server_items._gather_fruit_tree)
+
 	for group in ["by_species", "by_kind"]:
 		for key in drops.get(group, {}):
 			if group == "by_species" and not species.has(key):
@@ -738,6 +744,22 @@ func _init() -> void:
 			want_item.call(String(row[0]), "carcass.json %s" % species_id)
 			obtainable[String(row[0])] = true
 
+	# Trapping (Dave 25 Nov 2026): E on a trap holding its catch gives the whole animal (traps.json whole_items); each names an item whose
+	# carcass_of is that species, which has a carcass.json row (laid down it is that carcass again).
+	var traps_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/traps.json"))
+	var whole_items: Dictionary = (traps_parsed as Dictionary).get("whole_items", {}) if typeof(traps_parsed) == TYPE_DICTIONARY else {}
+
+	for species_id in whole_items:
+		var whole_id: String = String(whole_items[species_id])
+		want_item.call(whole_id, "traps.json whole_items")
+		obtainable[whole_id] = true
+
+		if all.has(whole_id) and String(all[whole_id].get("carcass_of", "")) != String(species_id):
+			fail("traps.json whole_items: %s does not say carcass_of %s" % [whole_id, species_id])
+
+		if not _read("carcass.json").get("species", {}).has(species_id):
+			fail("traps.json whole_items: %s has no carcass.json row" % species_id)
+
 	# Cooking.
 	want_item.call(String(cooking.get("gives", "")), "cooking.json gives")
 	obtainable[String(cooking.get("gives", ""))] = true
@@ -1026,7 +1048,7 @@ func _init() -> void:
 	for kind in structures:
 		var def: Dictionary = structures[kind]
 
-		if not bool(def.get("take_only", false)) and not def.has("hand_laid"):   # remains have no kit (nobody takes them down); pipes and fittings are laid from the hand (PLUMBING_DESIGN s9)
+		if not bool(def.get("take_only", false)) and not def.has("hand_laid") and not bool(def.get("fire_site", false)):   # a campfire site has no kit: it is the Campfire blueprint's site (blueprints.json lays); remains have no kit (nobody takes them down); pipes and fittings are laid from the hand (PLUMBING_DESIGN s9)
 			if String(def.get("kit", "")) != "" or not bool(def.get("walkover", false)):
 				want_item.call(String(def.get("kit", "")), "structures.json %s kit" % kind)
 

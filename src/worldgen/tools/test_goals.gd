@@ -128,6 +128,9 @@ func _init() -> void:
 	check(done("sell") and done("order") and items.coins_of(1) == coins_drunk + 10, "a sale and a filled order complete the sell and order goals out of order and pay 5 + 5 copper (%d)" % (items.coins_of(1) - coins_drunk))
 	items._goal_event(1, "sold")
 	check(items.coins_of(1) == coins_drunk + 10, "a second sale pays no goal again")
+	items._goal_event(1, "wanted_order", "hunt")   # server_trade.gd sends the order's kind; Edda's bounties send their own event (bounties.json)
+	items._goal_event(1, "bounty", "hunt")
+	check(done("order_hunt") and not done("order_make") and done("bounty"), "Hob's hunting order and Edda's bounty complete their own goals, the making order waits for its kind")
 
 	# Admin-given fibre does not count (GA-54); twine made from it does, before the fibre goal it is taught after (out of order, GA-40).
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("plant_fibre"), 0, 40, Vector3.ZERO)
@@ -200,7 +203,7 @@ func _init() -> void:
 
 	check(str(live["fish"].get("event", "")) == "fish_caught" and int(live["fish"].get("count", 0)) == 1 and not live["fish"].has("have_item_any") and not live["fish"].has("or_event")
 		and str(live["workbench"].get("what", "")) == "workbench" and not live["workbench"].has("what_any"), "the fish goal counts only a catch and the workbench goal only the workbench (corrected catalog, GA-47)")
-	check((live["hammer"].get("made_item_any", []) as Array).has("stone_hammer") and not (live["hammer"].get("made_item_any", []) as Array).has("wooden_hammer") and str(live["hoe"].get("made_item", "")) == "wooden_hoe" and not JSON.stringify(live).contains("wooden_hammer_soft"), "the hammer goal counts a made Stone - Hammer (the Wooden one retired 18 Nov 2026) and the hoe goal a Wooden - Hoe; no wooden_hammer_soft item is named")
+	check((live["hammer"].get("made_item_any", []) as Array).has("stone_hammer") and not (live["hammer"].get("made_item_any", []) as Array).has("wooden_hammer") and (live["hoe"].get("made_item_all", []) as Array).has("wooden_hoe") and not JSON.stringify(live).contains("wooden_hammer_soft"), "the hammer goal counts a made Stone - Hammer (the Wooden one retired 18 Nov 2026) and the hoe goal a Wooden - Hoe; no wooden_hammer_soft item is named")
 
 	# Axe, then fell a tree.
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone"), 0, 19, Vector3.ZERO)   # axe 1 and campfire 16 (Dave 20 Nov 2026: "campfire 16 stones"), 2 to spare as before
@@ -274,6 +277,12 @@ func _init() -> void:
 		items.action(1, Net.ACT_HIT, 7, 0, 0, HeldTool.at_axe(items))
 
 	check(standing.is_empty() and done("fell") and count("kindling") == kindling_fell and said.slice(fell_lines).any(func(t): return t.begins_with("Goal done: Fell a tree") and t.contains("You earn 5 copper.")), "felling a tree completes the fell goal and pays 5 copper, no kindling (coins only)")
+	# QA #9 (Dave 25 Nov 2026, a bear): the hunt goal's done line names the animal really worked, not a rabbit.
+	var hunt_lines: int = said.size()
+	var hunt_was_done: bool = done("hunt")
+	items._goal_what[1] = "black bear"
+	items._goal_event(1, "carcass_worked")
+	check(hunt_was_done or (done("hunt") and said.slice(hunt_lines).any(func(t): return t.begins_with("Goal done: You worked a black bear with your knife."))), "working a bear completes the hunt goal and its line names the bear (%s)" % str(said.slice(hunt_lines).slice(0, 1)))
 	# What a felled tree breaks into as it falls is its feller's gathering, once; the record clients get does not name the feller.
 	var stump_id: int = -1
 
@@ -512,6 +521,30 @@ func _init() -> void:
 	check(not camp._goal_met(1, camp._goal_state_of(1), blocks_check, "chop_log_blocks"), "one block made: still open (count 2)")
 	camp._goal_made(1, camp.table.number_of("firewood"))
 	check(camp._goal_met(1, camp._goal_state_of(1), blocks_check, "chop_log_blocks"), "a block and a firewood made: met")
+	# made_item_all (Dave 25 Nov 2026, a tier's tool set): one of each id, the same one twice is still one; admin-given ones count nothing.
+	var set_check := {"made_item_all": ["stone_pickaxe", "stone_saw"], "or_have": true}
+	var set_state: Dictionary = camp._goal_state_of(1)
+	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("stone_saw"), 0, 1, Vector3.ZERO)
+	check(camp._goal_progress(1, set_state, set_check) == Vector2i(0, 2), "an admin-given saw: the set is 0 of 2 (%s)" % str(camp._goal_progress(1, set_state, set_check)))
+	camp._goal_made(1, camp.table.number_of("stone_pickaxe"))
+	camp._goal_made(1, camp.table.number_of("stone_pickaxe"))
+	check(camp._goal_progress(1, set_state, set_check) == Vector2i(1, 2) and not camp._goal_met(1, set_state, set_check, "stone_tools"), "two pickaxes made: the set is 1 of 2, still open")
+	camp._goal_made(1, camp.table.number_of("stone_saw"))
+	check(camp._goal_met(1, set_state, set_check, "stone_tools"), "a pickaxe and a saw made: the set is met")
+	# The spread's once-a-second look (_goals_poll, coordinator 25 Nov 2026): a have goal completes through it, admin-given units do not count, and
+	# a look with nothing moved since the last is skipped.
+	var poll_state: Dictionary = camp._goal_state_of(1)
+	poll_state["goals_done"].erase("charcoal")
+	camp._goal_poll_sig.erase(1)
+	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("charcoal"), 0, 4, Vector3.ZERO)
+	camp._goals_poll(1)
+	check(not poll_state["goals_done"].has("charcoal") or camp._goals_paused(1), "4 admin-given charcoal: the poll leaves the charcoal goal open")
+	var sig_was: int = int(camp._goal_poll_sig.get(1, 0))
+	camp._goals_poll(1)
+	check(int(camp._goal_poll_sig.get(1, 0)) == sig_was, "nothing moved: the next look keeps the same signature (skipped)")
+	camp.inventory_of(1).add(camp.table.number_of("charcoal"), 4)
+	camp._goals_poll(1)
+	check(poll_state["goals_done"].has("charcoal") or camp._goals_paused(1), "4 more charcoal of its own: the poll completes the charcoal goal")
 	camp.trees_near = func(_p, _r): return [[Vector2i.ZERO, 1]]
 	check(camp._tool_slot(camp.inventory_of(1), "axe") < 0 or camp._hint_trigger_true(1, camp._goal_state_of(1), "axe_held_near_tree"), "an axe on the hotbar beside a tree fires the fell hint")
 	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("campfire_kit"), 0, 1, Vector3.ZERO)
@@ -578,7 +611,7 @@ func _init() -> void:
 	w._goal_state_of(1)["goals_done"]["drink"] = true
 	var lists_before: int = lists_sent.size()
 	w.report_position(1, Vector3(600.0, 10.0, 600.0))
-	check(lists_sent.size() == lists_before and not str(w.goals_rows(1)[0][2]).contains("fresh water"), "once drunk the hint is the plain one and is not sent again")
+	check(lists_sent.size() == lists_before and str(w.goals_rows(1)[0][2]) == str(w._goals_data()[0]["hint"]), "once drunk the hint is the plain one and is not sent again")
 
 	# The search itself on a small made-up tile (8 m samples): a one-sample-wide river 100 m away is found; marsh, sea and a seasonal pond
 	# nearer are not drinking water for the hint; nothing in reach is INF; a tile with no water map is INF.

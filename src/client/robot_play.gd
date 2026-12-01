@@ -18,8 +18,8 @@ extends Node
 # screen a tester opens, every lit Craft button pressed through the screen, split and drop, quit with a screen open; then rejoin), rejoin (join, check
 # the pack against the one saved at quit, look around, quit), light (the live server: walk, stances, watch animals and players; changes
 # nothing in the world), together (two robots on one basket, stack, crate site and door at once, a 20 s hold, one watching the other pass
-# out; docs/ROBOT_PLAYTESTERS.md), trail (crouched along a game trail under trees), seen (one robot raises and draws a bow, then fishes; the other checks what it draws), wiggle (one robot runs back and forth across a spot; the other measures how far off its path it draws it), cold, fights, kind_<species>, roam (an hour from place to place, standing at each, for the server's stuck-animal count), pack_fuzz (two robots at random in the pack and one
-# shared basket: src/client/robot_pack_fuzz.gd). --robot-admin lets it ask for starting materials (the server needs --open-admin; never on a live server).
+# out; docs/ROBOT_PLAYTESTERS.md), trail (crouched along a game trail under trees), bodies (one dead body of each kind placed ahead and looked at with inspection on: checks the "Dead <animal>" look name; pictures need a client on a real renderer), seen (one robot raises and draws a bow, then fishes; the other checks what it draws), wiggle (one robot runs back and forth across a spot; the other measures how far off its path it draws it), cold, fights, kind_<species>, roam (an hour from place to place, standing at each, for the server's stuck-animal count), pack_fuzz (two robots at random in the pack and one
+# shared basket: src/client/robot_pack_fuzz.gd), measure (the Measure this machine table, src/debug/machine_probe.gd). --robot-admin lets it ask for starting materials (the server needs --open-admin; never on a live server).
 # Testing only: nothing here runs unless --robot= is given.
 
 const NetScript := preload("res://src/stream/terrain_net.gd")
@@ -31,6 +31,7 @@ const KeyBindings := preload("res://src/client/key_bindings.gd")
 const RobotRules := preload("res://src/shared/robot_rules.gd")   # the pack signature the server prints too
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
+const RobotGoalsScript := preload("res://src/client/robot_goals.gd")
 const PackFuzz := preload("res://src/client/robot_pack_fuzz.gd")
 
 const QUIET_S := 3.0             # a pack check waits until no pack message came for this long
@@ -192,7 +193,7 @@ func _hook() -> void:
 	client.net.notice_received.connect(func(t): _notice_msec = Time.get_ticks_msec(); _notices.append(str(t)))
 	client.net.reject_received.connect(func(r): _rejects.append([int(r), Time.get_ticks_msec(), _step]))
 	client.net.craft_queue_received.connect(func(entries, _ms): _queue_left = entries.size(); _queue_msec = Time.get_ticks_msec())
-	client.net.animals_received.connect(func(rows, _ms):
+	client.net.animals_received.connect(func(rows, _ms, _part, _parts):
 		for r in rows:
 			_species[int(r[0])] = RobotRules.species_of(int(r[1]))
 
@@ -286,7 +287,7 @@ func _process(delta: float) -> void:
 				if settled and step > thaw_allowed:
 					_fail("jump", "animal%d" % id, "drawn animal %d (species %d) moved %.1f m in one %.0f ms frame (top speed %.1f m/s)%s, %s -> %s" % [
 						id, num, step, frame_s * 1000.0, float(_top_mps.get(num, 0.0)), " %.0f ms after a %.0f ms freeze" % [float(now - (_thaw_ms - THAW_MS)), _thaw_s * 1000.0] if thawing else "",
-						str(was[0].round()), str(pos.round())])
+						str(was[0].round()), str(pos.round())] + _drawn_why(view, id))
 				elif settled and step > allowed:
 					_after_freeze += 1
 
@@ -494,6 +495,22 @@ func _stance_to(want: int) -> void:
 		await _wait(0.3)
 
 
+# After a faint or a pass-out the body lies, out of the player's hands, until the sight is back (strain state 3, exertion.json wake_s;
+# R-CORE-PASS-OUT, Dave 27 Nov 2026): wait for that, then stand up as a player would.
+func _up_after_faint() -> void:
+	var t0: int = Time.get_ticks_msec()
+
+	while int(client.items.strain_state) != 0 and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+
+	if int(client.items.stance_confirmed) != 0:
+		client.items.request_stance(0)
+		t0 = Time.get_ticks_msec()
+
+		while int(client.items.stance_confirmed) != 0 and Time.get_ticks_msec() - t0 < 3000:
+			await get_tree().process_frame
+
+
 # Holds W toward `dir` for `s` seconds; returns the ground distance moved.
 func _walk_for(dir: Vector3, s: float) -> float:
 	_face(dir)
@@ -633,14 +650,21 @@ func run() -> void:
 		await _wiggle()
 	elif plan.begins_with("kind_"):
 		await _kind(plan.trim_prefix("kind_"))
+	elif plan == "bodies":
+		await _bodies()
 	elif plan == "route":
 		await _route()
+	elif plan == "measure":
+		await _measure()
 	elif plan == "moves":
 		await _moves()
 	elif plan == "moves_built":
 		await _moves_built()
 	elif plan == "roam":
 		await _roam()
+	elif plan == "goals":
+		# A new player through the goal list, no gifts (robot_goals.gd); GOALS_S short of the client's --timeout (tools/robots.sh ROBOT_S).
+		await RobotGoalsScript.new(self).play(float(OS.get_environment("ROBOT_GOALS_S")) if OS.get_environment("ROBOT_GOALS_S") != "" else 2450.0)
 	else:
 		if admin:
 			await _craft_chain()
@@ -767,10 +791,10 @@ func _drop_pickup() -> void:
 		FreezeWatchScript.printer.line("ROBOT %s step pickup: dropped and picked up a stick" % robot_name)
 
 
-# Every stance that walks, each way: keys held, the body must move. Crouched next to nothing while standing moves = the fault.
+# Every stance that walks, each way: keys held, the body must move (lying off a bed crawls, Dave QA #10). Crouched next to nothing while standing moves = the fault.
 func _stances() -> void:
-	for st in [StanceScript.STAND, StanceScript.CROUCH]:
-		_step = "stance %s" % ["stand", "crouch"][st]
+	for st in [StanceScript.STAND, StanceScript.CROUCH, StanceScript.LIE]:
+		_step = "stance %s" % ["stand", "crouch", "sit", "crawl"][st]
 		await _stance_to(st)
 
 		for k in range(4):
@@ -779,11 +803,14 @@ func _stances() -> void:
 			var moved: float = await _walk_for(dir, s)
 			var expected: float = client.WALK_SPEED * float(StanceScript.SPEED[st]) * s
 
-			if moved < 0.25 * expected:
+			if st == StanceScript.LIE and client.stance.stance != StanceScript.LIE:
+				_fail("stances", "crawl", "lying off a bed, W stood the player up instead of crawling")
+				await _stance_to(StanceScript.LIE)
+			elif moved < 0.25 * expected:
 				if st == StanceScript.CROUCH:
 					await _compare_crouch(dir, moved, s)
 				else:
-					_note("obstacle", "standing, W held %.0f s, moved %.2f m of about %.1f (%s)" % [s, moved, expected, last_touch])
+					_note("obstacle", "%s, W held %.0f s, moved %.2f m of about %.1f (%s)" % ["standing" if st == StanceScript.STAND else "crawling", s, moved, expected, last_touch])
 
 	await _stance_to(StanceScript.STAND)
 	FreezeWatchScript.printer.line("ROBOT %s step stances: done" % robot_name)
@@ -1193,7 +1220,7 @@ func _hunt(sp: int, s: float) -> bool:
 		if d > 1.6:
 			_face(to.normalized())
 			_key("move_forward", true)
-			_key("run", d > 6.0)
+			_key("run", d > 6.0 and int(client.items.strain_state) == 0)   # over-exerted (the heartbeat): a player stops running before they faint (26 Nov run: fainted mid-chase)
 			await _wait(0.25)
 			continue
 
@@ -1475,7 +1502,7 @@ func _sleep() -> void:
 
 
 # Lying down: full energy cannot sleep (server_items _sleep, Dave 21 Oct 2026), so an admin robot is made tired first. True once the server
-# says it sleeps (items.asleep). A refusal without a reason is a FAIL only when the robot was tired.
+# says it sleeps (items.asleep). A refusal without a reason is a FAIL only when the robot was tired; wet clothes are a reason (R-SLEEP-WET).
 func _fall_asleep() -> bool:
 	if admin:
 		client.net.inventory_action.rpc_id(1, NetScript.ACT_ADMIN_ENERGY, 0, 0, 40, Vector3.ZERO)
@@ -1490,7 +1517,9 @@ func _fall_asleep() -> bool:
 
 		await get_tree().process_frame
 
-	if admin:
+	if str(_notices.slice(-3)).contains("still wet"):
+		_note("sleep", "refused while wet (R-SLEEP-WET): dry first")
+	elif admin:
 		_fail("sleep", "asleep", "lying, energy set to 40, asked to sleep: not asleep after 4 s (notices: %s)" % str(_notices.slice(-3)))
 	else:
 		_note("sleep", "not asleep after 4 s (full energy cannot sleep)")
@@ -1859,7 +1888,7 @@ func _screens() -> void:
 		await _check_pack("given")
 
 	# Each screen opens on its key and closes on Esc, and nothing is left open.
-	for id in ["inventory", "character", "journal", "goals", "map"]:
+	for id in ["inventory", "character", "journal", "goals", "skills", "map"]:
 		_step = "screen " + id
 		await _tap(id)
 		await _wait(1.0)
@@ -2264,7 +2293,7 @@ func _worn_round(view) -> void:
 	else:
 		_note("drag", "not tried: fibre in slot %d, first empty slot past the hotbar %d" % [from, to])
 
-	if bag_at >= 0:
+	if bag_at >= 0 and BagRules.slots_of(client.items.table, _num("fibre_shoulder_bag")) > 0:   # a backpack has no slots (Dave 1 Dec 2026): nothing to open
 		_step = "worn bag"
 		var fibre: int = _count("plant_fibre")
 		var outside: int = 0
@@ -3331,6 +3360,7 @@ func _cold() -> void:
 	if _pack_counts() != counts:
 		_fail("cold", "pack", "the pack before the cold held %s; after waking %s" % [counts, _pack_counts()])
 
+	await _up_after_faint()
 	var from: Vector3 = client.body.global_position
 	var m: float = await _walk_for(Vector3.FORWARD, 2.0)
 
@@ -3434,6 +3464,38 @@ func _quit_at_once() -> void:
 
 	FreezeWatchScript.printer.line("ROBOT %s done: plan %s, %d fails, %d notes, %d drawn-animal ids seen, %d remote held items measured, lowest health %d (quit mid-craft)" % [robot_name, plan, _fails, _notes, _species.size(), _held_looks, _lowest_health])
 	client.frames_left = 1
+
+
+# The "Measure this machine" table (src/debug/machine_probe.gd) from the command line: Low, Medium and High standing in place, slowly
+# turning; the table goes to the log and user://machine_run.txt. For lane runs that stand in for a slower machine (cores capped).
+func _measure() -> void:
+	_step = "measure"
+	# VSync off for the run (not saved): with it on, a 60 Hz screen holds every frame between 17 and 33 ms at exactly 30 fps, so the
+	# tiers cannot be told apart (Lane A, 25 Nov 2026: Low, Medium and High all 30.0 fps).
+	var vsync_was: int = DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	client._machine_probe.toggle()
+
+	while client._machine_probe.running():
+		await get_tree().process_frame
+
+	# Then the GPU breakdown (src/debug/gpu_probe.gd) at Low: what each piece of the picture costs there (user://gpu_probe.txt).
+	var quality_was: int = client.quality
+	client.quality = 0
+	client._apply_quality()
+	await _wait(8.0)
+	client._gpu_probe.toggle()
+	await get_tree().process_frame
+
+	while client._gpu_probe._at >= 0:
+		await get_tree().process_frame
+
+	client.quality = quality_was
+	client._apply_quality()
+	client.hud.visible = true   # the GPU table hides the HUD while it is up
+	DisplayServer.window_set_vsync_mode(vsync_was)
+
+	FreezeWatchScript.printer.line("ROBOT %s step measure: done" % robot_name)
 
 
 # Plan route (lag lane 23 Nov 2026, coordinator: "hitches while moving, which is how people really play"): a fixed route a new player takes,
@@ -4177,6 +4239,44 @@ static func _wiggle_at(pts: Array, ms: int) -> Vector2:
 	return Vector2(float(pts[lo][1]), float(pts[lo][2])).lerp(Vector2(float(pts[hi][1]), float(pts[hi][2])), t)
 
 
+# --- plan bodies (26 Nov 2026, the dead-animal looks and names; pictures only from a client on a real renderer, not tools/robots.sh): with --robot-admin, one dead body of each kind in BODIES_KINDS
+# (or the comma list in ROBOT_BODIES) is placed BODIES_M ahead (admin_place "carcass", server_items make_carcass, as a kill leaves it), the
+# view pitched down onto it with inspection on, and held BODIES_HOLD_S for the lane's picture. Each prints
+# ROBOT n step bodies: <kind> named '<the look name>' (Dave 25 Nov 2026, R-HUNT-DEAD-NAME: "Dead deer", never "Carcass"). Turns BODIES_TURN
+# between kinds so the bodies lie apart.
+const BODIES_KINDS := ["deer", "black_bear", "rabbit", "fox", "elk", "goose", "pheasant", "boar"]
+const BODIES_M := 3.5
+const BODIES_PITCH := -0.43   # radians: atan(1.6 / 3.5), from eye height (about 1.6 m) straight onto a body lying 3.5 m ahead
+const BODIES_HOLD_S := 4.0
+const BODIES_TURN := 0.8
+
+func _bodies() -> void:
+	_step = "bodies"
+
+	if not admin:
+		_fail("bodies", "admin", "placing a body needs --robot-admin (and the server --open-admin): nothing placed")
+		return
+
+	var kinds: Array = Array(OS.get_environment("ROBOT_BODIES").split(",", false)) if OS.get_environment("ROBOT_BODIES") != "" else BODIES_KINDS
+	client.inspecting = true
+
+	for kind in kinds:
+		var ahead: Vector3 = -client.body.global_transform.basis.z
+		client.net.admin_place.rpc_id(1, "carcass", client.body.global_position + Vector3(ahead.x, 0.0, ahead.z).normalized() * BODIES_M, str(kind))
+		client.pitch = BODIES_PITCH
+		await _wait(BODIES_HOLD_S)
+		var named: String = str(client._inspect_label.text) if client._inspect_label != null else ""
+		FreezeWatchScript.printer.line("ROBOT %s step bodies: %s named '%s'" % [robot_name, str(kind), named])
+
+		if not named.begins_with("Dead "):
+			_fail("bodies", str(kind), "the body is named '%s', not Dead ..." % named)
+
+		client.body.rotation.y += BODIES_TURN
+
+	client.pitch = 0.0
+	client.inspecting = false
+
+
 # --- plan kind_<species> (animal thread, 23 Nov 2026): every animal kind in a fight, drawn by two robots over the lossy link ---------------
 # Robot 1 places one of the kind (a wolf is a pack) 15 m ahead of itself; both robots take a spear and hunt it for up to KIND_S, then Robot 1
 # places another, KIND_ROUNDS times. Each frame, for the kind's drawn bodies: the step since the last frame against the kind's top speed
@@ -4599,7 +4699,7 @@ func _tg_seen() -> void:
 			await get_tree().process_frame
 
 		_write(_share(SERVER_CONTROL), "warm %d" % client.multiplayer.get_unique_id())
-		await _wait(1.0)
+		await _up_after_faint()   # lying until the sight is back, then up
 		_write(_share("tg_woke.txt"), "%s %.1f %.1f %.1f" % [str(_woke_at != null), client.body.global_position.x, client.body.global_position.y, client.body.global_position.z])
 		var _done: String = await _tg_read("tg_seen_done.txt", 30.0)   # stay in the world while Robot 1 looks
 		return
@@ -4907,3 +5007,15 @@ func _tg_window(step: String) -> void:
 		_fail("together", "window:%s" % step, "no AUDIT chest line for basket %d in the server log: its contents never printed" % _tg_chest_id)
 	elif mine != server:
 		_fail("together", "window:%s" % step, "this robot's open basket window (%s) is not the server's (%s) once quiet" % [mine, server])
+
+
+# For a drawn jump (robot run 4, 29 Nov 2026: four with no freeze before them): whether the animal view was settling its bodies after a
+# stall (animal_view _settle_until: the correction dropped, each drawn at its point), the correction it still holds after this frame
+# (sm_err), and its leg's drawing ceiling (draw_top_mps).
+func _drawn_why(view: Node, id: int) -> String:
+	if view == null or not view._bodies.has(id):
+		return ""
+
+	var b: Dictionary = view._bodies[id]
+	return "; settling %s, correction %.2f m, drawn at most %.1f m/s" % [str(float(Time.get_ticks_usec()) / 1.0e6 <= float(view._settle_until)), (b.get("sm_err", Vector3.ZERO) as Vector3).length(), float(b.get("draw_top_mps", 0.0))]
+

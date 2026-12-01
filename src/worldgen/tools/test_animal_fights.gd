@@ -400,7 +400,7 @@ func chases(kinds: Array) -> void:
 # apart, at most max_drops an animal and gone after life_s, so the trail must still be there, end to end, by the time a walker gets along it.
 func bleeding() -> void:
 	var bcfg: Dictionary = animals.cfg.get("blood", {})
-	print("\nBLEEDING (one spear blow, %.0f damage; bleeding %.2f health a second, a drop every %.0f m, at most %d, each lasting %.0f s)" % [8.0, float(bcfg.get("bleed_hp_per_s", 0.0)), float(bcfg.get("every_m", 3.0)), int(bcfg.get("max_drops", 40)), float(bcfg.get("life_s", 240.0))])
+	print("\nBLEEDING (one spear blow, %.0f damage; bleeding its hit again over %.0f s, a drop every %.0f m, at most %d, each lasting %.0f s)" % [8.0, float(bcfg.get("bleed_s", 60.0)), float(bcfg.get("every_m", 3.0)), int(bcfg.get("max_drops", 40)), float(bcfg.get("life_s", 240.0))])
 	print("  kind           health | dies after  away  | drops  trail ends short of the body | followable")
 	var deaths: Array = []
 	animals.died = func(sp, pos, _peer): deaths.append([sp, pos, clock])
@@ -502,8 +502,9 @@ func wolf_fights() -> void:
 		var next_blow: float = 0.0
 		var reach: float = melee_reach(weapon)
 		var gone: String = "still on the player"
+		var rush_at: float = -1.0   # a pack may stalk long before it rushes (the seeded draws shift with every earlier case): the rush gets its own 60 s
 
-		while clock - start < 120.0:
+		while clock - start < 120.0 or (rush_at >= 0.0 and clock - rush_at < 60.0 and clock - start < 300.0):
 			clock += DT
 			var now: Dictionary = {}
 
@@ -520,6 +521,9 @@ func wolf_fights() -> void:
 
 			var phase: String = str(animals.wolves.packs[pid]["phase"]) if animals.wolves.packs.has(pid) else "gone"
 			rushed = rushed or phase == "rush"
+
+			if rushed and rush_at < 0.0:
+				rush_at = clock
 
 			if rushed and phase != "rush":
 				gone = "left (%s) after %.0f s" % [phase, clock - start]
@@ -551,7 +555,7 @@ func wolf_fights() -> void:
 
 			animals.tick(DT)
 
-		print("  %-14s | %5d  %10.0f  | %s | %s" % [weapon if weapon != "" else "bare hands", landed.size(), float(v["health"]), ("after %d bites, %.0f s" % [bites_before, first_blow]) if first_blow >= 0.0 else "never", gone])
+		print("  %-14s | %5d  %10.0f  | %s | %s (rush at %.0f s)" % [weapon if weapon != "" else "bare hands", landed.size(), float(v["health"]), ("after %d bites, %.0f s" % [bites_before, first_blow]) if first_blow >= 0.0 else "never", gone, (rush_at - start) if rush_at >= 0.0 else -1.0])
 		check(rushed or first_blow >= 0.0, "a pack rushes a lone player at half health, or is struck first while it stalks (%s)" % weapon)
 		check(first_blow >= 0.0 and bites_before <= 3, "a player facing the pack with %s lands a blow within three bites" % (weapon if weapon != "" else "bare hands"))
 

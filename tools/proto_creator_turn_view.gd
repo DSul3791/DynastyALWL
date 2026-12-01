@@ -29,6 +29,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	var screen: Control = Scene.instantiate()
 	root.add_child(screen)
+	screen.show_archetypes(false)      # straight to the editor (the Pick your Archetype page comes first)
 	await _frames(10)
 	screen._open_section("Head and face")
 	var angles: Dictionary = {"front": 180.0, "side": 90.0, "back": 0.0, "back_left": 35.0}

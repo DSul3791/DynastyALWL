@@ -4,7 +4,7 @@ extends SceneTree
 # the art kit draws and words for each tone; symbols show and hide from their reads, line up right-aligned against the hotbar, never reach
 # its tray or leave the canvas even with every symbol at once; the hover words fill in their numbers; a symbol that appears names itself,
 # but not in the first seconds after joining; food and water only below 10%; the older add_icon still works. On the server, soak (protocol 165) is sent at hello, again
-# when the clothes get wetter in steps of 10, and not while nothing changes.
+# when the clothes get wetter or drier by a whole percent, and not while nothing changes; drying by a fire counts down in small steps to dry.
 #   godot --headless --path . --script res://src/worldgen/tools/test_status_strip.gd
 
 const StatusIcons := preload("res://src/client/status_icons.gd")
@@ -62,7 +62,7 @@ func _client_side() -> void:
 	strip.tick(0.0, true)
 	check(strip.shown() == ["hunger", "thirst"], "at first only hunger and thirst show (%s)" % str(strip.shown()))
 	check(strip.get_children().filter(func(n: Node) -> bool: return n is Label).is_empty(), "the first look after joining names nothing")
-	check(strip.tip_of("thirst") == "Water 5%: you are low on water. Drink soon.", "the hover words take the tone and the number ('%s')" % strip.tip_of("thirst"))
+	check(strip.tip_of("thirst") == "Water 5%: you are low on water. Drink fresh water soon.", "the hover words take the tone and the number ('%s')" % strip.tip_of("thirst"))
 	check(strip.cell_of("hunger").tooltip_text == "Food 8%: you are low on food. Eat soon.", "and are the symbol's tooltip")
 	var thirst_cell: Control = strip.cell_of("thirst")
 	check(is_equal_approx(thirst_cell.position.x + thirst_cell.size.x, strip.size.x) and is_equal_approx(thirst_cell.size.y, float(ArtKit.HOT)), "thirst sits next to the hotbar at full height")
@@ -154,10 +154,32 @@ func _server_side() -> void:
 	check(sent.size() == 1, "nothing more while nothing changes")
 	weather[0] = {"temp_c": 15.0, "wind": 0.0, "rain": 1.0, "snow": 0.0}
 	items._warmth_tick(1, v, 60.0, 600.0)
-	check(sent.size() == 2 and int(sent[1][1]) > 0 and int(sent[1][1]) % 10 == 0, "rain on an open player sends a wetter soak in steps of 10 (%s)" % str(sent))
-	items._soak[1] = 0.62
+	check(sent.size() == 2 and int(sent[1][1]) > 0, "rain on an open player sends a wetter soak (%s)" % str(sent))
+	items._soak[1] = 0.620
 	items._sync_soak(1, false)
 	var count: int = sent.size()
-	items._soak[1] = 0.64
+	items._soak[1] = 0.617
 	items._sync_soak(1, false)
-	check(sent.size() == count and int(sent[-1][1]) == 60, "a change inside the same step of 10 sends nothing")
+	check(sent.size() == count and int(sent[-1][1]) == 62, "a change inside the same whole percent sends nothing (%s)" % str(sent.slice(-2)))
+	items._soak[1] = 0.61
+	items._sync_soak(1, false)
+	check(sent.size() == count + 1 and int(sent[-1][1]) == 61, "one percent drier is sent (Dave 30 Nov 2026: watch it drop)")
+	items._soak[1] = 0.004
+	items._sync_soak(1, false)
+	check(int(sent[-1][1]) == 1, "a last trace of wet still shows 1%, not dry (%s)" % str(sent[-1]))
+	items._soak[1] = 0.0
+	items._sync_soak(1, false)
+	check(int(sent[-1][1]) == 0, "dry sends 0")
+	# Drying by a fire (Dave 30 Nov 2026): from 40% the shown number steps down a little at a time, never jumping 10 at once, down to 0.
+	weather[0] = {"temp_c": 15.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	items._soak[1] = 0.40
+	items._sync_soak(1, false)
+	var shown: Array = [40]
+	for _i in 400:
+		items._soak[1] = maxf(float(items._soak[1]) - 0.4 * (0.5 * 24.0 / 3600.0), 0.0)   # body_703 dry_fire_per_h 0.4, one full look (0.5 s real)
+		items._sync_soak(1, false)
+		shown.append(int(sent[-1][1]))
+	var biggest: int = 0
+	for i in range(1, shown.size()):
+		biggest = maxi(biggest, shown[i - 1] - shown[i])
+	check(shown[-1] == 0 and biggest <= 1, "drying from 40% counts down a percent at a time to dry (largest step %d, last %d)" % [biggest, shown[-1]])

@@ -52,6 +52,8 @@ const OceanMesh := preload("res://src/sullivan_water/ocean/ocean_mesh.gd")
 const GroundWatchdogScript := preload("res://src/client/ground_watchdog.gd")
 const Probe := preload("res://src/debug/frame_probe.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
+const ProcessEndMarkScript := preload("res://src/debug/process_end_mark.gd")
+const NetPollScript := preload("res://src/debug/net_poll.gd")
 const DynastyArmsScript := preload("res://src/client/character/dynasty_arms.gd")
 var _freeze_watch = FreezeWatchScript.new()   # its own thread: names a main-thread stall while it lasts, and tells a whole-game stop apart (Dave 2 Nov 2026)
 const CompassScript := preload("res://src/client/admin_compass.gd")
@@ -63,6 +65,8 @@ const ShowroomScript := preload("res://src/client/showroom.gd")
 const CaveinDeathScript := preload("res://src/client/cavein_death.gd")
 const DeathScreenScript := preload("res://src/client/death_screen.gd")
 const CharacterStoreScript := preload("res://src/client/character/character_store.gd")
+const WelcomeCardScript := preload("res://src/client/welcome_card.gd")
+const HintCardScript := preload("res://src/client/hint_card.gd")
 const DripViewScript := preload("res://src/client/drip_view.gd")
 const ThunderScript := preload("res://src/shared/thunder.gd")
 const GameMenuScript := preload("res://src/client/game_menu.gd")
@@ -117,6 +121,7 @@ const GpuProbeScript := preload("res://src/debug/gpu_probe.gd")
 const WeatherLookScript := preload("res://src/client/weather_look.gd")
 const FaintEffectScript := preload("res://src/client/faint_effect.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
+const LookWarm := preload("res://src/client/look_warm.gd")
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
 const FallGrowthScript := preload("res://src/client/fall_growth.gd")
 # Shown on the HUD. Owner (2026-10-19): raise it by one with every push.
@@ -141,6 +146,7 @@ const BasicLookScript := preload("res://src/client/basic_look.gd")
 const SkyClouds := preload("res://src/client/sky_clouds.gd")
 const LookSettings := preload("res://src/client/look_settings.gd")
 const KnowledgeScript := preload("res://src/client/inspection_knowledge.gd")
+const InspectReticleScript := preload("res://src/client/inspect_reticle.gd")
 const StreamScript := preload("res://src/stream/network_voxel_stream.gd")
 const BlockLinkScript := preload("res://src/stream/block_link.gd")
 const CacheScript := preload("res://src/stream/client_block_cache.gd")
@@ -222,13 +228,13 @@ const STILL_MSEC := 3000              # flying: ground loads again after staying
 const SPACE_WAKE_S := 1.0               # hold Space this long to wake from sleep early
 const WALK_SPEED := 3.2               # the old jog speed (the old walk was 1.4)
 const FAST := 3.0                     # flying: Shift multiplier
-const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run animation and stride rate stay at the old 6 m/s cadence: STEP_M[2] and avatar_driver RUN_CLIP_PACE
+const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run clip plays faster to keep up (R-MOVE-RUN-FEET, avatar_driver RUN_CLIP_PACE) and the footsteps follow its feet: STEP_M[1]
 # Walking camera (all tuning is here; each list is [walk, run], the walk taking the old jog's numbers). A footfall
 # is the lowest point of the bob and the far end of the sway: left foot, camera
 # down and leaning left; midway it rises back to the middle; right foot, down
 # and leaning right. The bob therefore repeats every step and the sway every
 # two steps.
-const STEP_M := [1.2, 3.0]               # metres per step: about 2.7 and 3.0 steps a second at the natural speeds (the run stride was 2.0 m at 6 m/s, now 3.0 m at 9 m/s, same cadence)
+const STEP_M := [1.2, 1.7]               # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 1.7 m, so at 9 m/s about 5.3 steps a second (R-MOVE-RUN-FEET)
 const BOB_M := [0.052, 0.064]            # how far the camera dips at a footfall
 const SWAY_M := [0.016, 0.020]           # sideways shift at a footfall
 const SWAY_DEG := [0.13, 0.16]           # roll toward the stepping side at a footfall
@@ -298,6 +304,7 @@ var _water_label: Label             # the water flow rate readout, shown for 3 s
 var _water_label_until_msec: int = 0
 var _inspect_label: Label            # what the player is looking at (inspection mode)
 var inspecting: bool = false
+var _inspect_plus: Control = null     # the red + at the middle while inspection is on (inspect_reticle.gd)
 var test_clear: bool = false          # --test-clear: press Clear saved ground 12 s after the welcome
 var _test_clear_done: bool = false
 var test_start: Vector3 = Vector3.INF   # --start=x,y,z: put the player there (tests)
@@ -464,6 +471,9 @@ var test_spear: bool = false
 var test_chop: bool = false
 var lag_run: Node = null               # --lag-run: the scripted early-game lag run (src/client/lag_run.gd, tools/lag_run.sh)
 var motion_audit = null                 # --motion-audit or a robot: the walk measured against the keys (src/client/motion_audit.gd)
+var welcome_card = null                # the welcome card, once per character on this computer (welcome_card.gd)
+var hint_card = null                   # the guide hints' OK box (hint_card.gd, R-HUD-HINT-BOX)
+var _hurt_msec: int = -100000          # the last blow that landed on this player (the hint card waits a while after it)
 var robot: Node = null                 # --robot=NAME: a robot play-tester drives this client by key presses (src/client/robot_play.gd, tools/robots.sh)
 var _block_port_override: int = 0      # --block-port=N: the block line connects here instead of the port the server named (a test relay, tools/lossy_link.py)
 var test_shoot: bool = false            # --shoot: draw and loose one arrow with no key presses (SHOOT TEST lines)
@@ -545,6 +555,7 @@ var _flora_check_msec: int = 0
 var link = null                       # direct block line (block_link.gd)
 var quitting: bool = false            # the game is closing, not changing scene (death screen, Retry): _ends_at_exit_tree
 var _in_queue: Array = []             # chunks from the server being unpacked, in arrival order
+var _flow_jobs: Array = []            # [task id, job] of the live water windows being unpacked on a worker, in arrival order (_on_water_flow)
 var _in_mutex: Mutex = Mutex.new()
 var _in_generation: int = 0           # raised when the plants are dropped (a bake): older chunks are ignored
 var under_cover: float = 0.0          # 1 under a tree's canopy, else 0 (Cover.at at the player, once a second)
@@ -577,9 +588,14 @@ var _remote: bool = false                 # a client-only build joining someone'
 
 
 func _ready() -> void:
+	load("res://src/client/title_music.gd").stop(get_tree())   # the menu music fades out: it never plays over the world
 	var my_model: String = MyCharacter.body_model()
 	_avatar_glb = DynastyBodyScript.BodyModels.glb(my_model)
 	DynastyBodyScript.warm([my_model], [MyCharacter.genome().get("hair_model", "")])   # the body and arm files (and the player's own body model and hair style) load on loader threads now, not on the main thread at the welcome (a 3 s freeze)
+	DynastyBodyScript.clips_on_worker = not DynastyBodyScript.headless()   # in a window the first body's 143 clips are made on a worker thread, not in the join's first-body frame (276 ms, Lane A Low route 26 Nov 2026)
+	OceanMesh.start()   # the sea's 148 thousand vertex grid, on a worker while the client connects (about 400 ms of the welcome's frame on Lane A Low)
+	LookWarm.start(get_tree())   # the mist, rain and snow looks, one a frame while the client waits for the welcome, when the menus did not make them
+	InventoryViewScript.warm_pickups()   # the stone, stick and driftwood models, on loader threads while the client connects (406 ms of the welcome's frame on Lane A Low)
 
 	# Ground loading threads (Dave 2026-10-21, settling after a fast fly-over took 61 s): each ground block a worker asks for
 	# waits for the server's answer, so with the engine's default pool (half the cores: 2 on a 4 core machine) only two
@@ -600,6 +616,9 @@ func _ready() -> void:
 			_previous_run_note_until_msec = Time.get_ticks_msec() + 90000
 
 	net = $TerrainNet
+	process_physics_priority = 1000   # _physics_process notes the start of the physics engine's step
+	add_child(ProcessEndMarkScript.new())   # stamps the end of every frame's scripts (diagnostics: HITCH lines' "scripts" and "deferred and engine")
+	add_child(NetPollScript.new(net))   # polls the network itself from process_frame, timed as "net poll" (diagnostics: what a slow poll held)
 	display.load_saved()
 	SelfTimeoutScript.install(self, OS.get_cmdline_user_args(), func(why: String):   # testing only: --timeout=S / --watch-parent=PID
 		_telemetry.event("EXIT: %s" % why)
@@ -1008,6 +1027,7 @@ func _update_connect_window() -> void:
 			_connect_window.close()
 			_connect_window = null
 			_load_quiet_until_msec = maxi(_load_quiet_until_msec, now + LOAD_QUIET_MS)
+			_offer_welcome()   # landed, also on the warm-cache first step that never logs "ground ready"
 			return
 
 		var silent_server: bool = waiting_for_ground and stream != null and _ground_received() == 0 and stream.pending() == 0 and _ground_watchdog.tries == 0
@@ -1237,6 +1257,7 @@ func _cannot_reach(text: String) -> void:
 # Every server runs the join handshake (server_auth.gd); it must be attached before the connection opens. A server with a password asks for it:
 # --password= answers once (tests); a player gets the password popup (password_box.gd): 3 tries (Dave 19 Nov 2026), then "You got it wrong
 # 3 times..." and back to the server pick page. A password the player chose to remember is tried first (only its salted hash is kept).
+# A password typed this run is reused on every new connection to that server, so the box asks once (R-JOIN-PASSWORD-ONCE, server_auth.gd).
 func _attach_auth() -> void:
 	if _auth != null:
 		_auth.new_connection()
@@ -1245,6 +1266,7 @@ func _attach_auth() -> void:
 	_password_arg = AppConfig.get_command_line_value("password", "")
 	_auth = ServerAuthScript.new()
 	_auth.protocol = NetScript.PROTOCOL_VERSION   # said first in the handshake (161): a server of another protocol answers with why
+	_auth.session_address = "%s:%d" % [_host, _port]
 	_auth.outdated.connect(func(text: String) -> void:
 		_on_join_refused(text, "Update required")
 
@@ -1260,10 +1282,13 @@ func _attach_auth() -> void:
 		var rows: Array = ServerListScript.load_rows()
 		var index: int = ServerListScript.find(rows, "%s:%d" % [_host, _port])
 
-		if index >= 0 and _remember_password:
+		if index >= 0 and (_remember_password or ServerAuthScript.session_keeps("%s:%d" % [_host, _port])):   # Remember ticked before a Retry
 			rows[index]["password"] = {"salt": salt_hex, "hash": hash_hex}
 			ServerListScript.save_rows(rows))
 	_auth.refused.connect(func(reason: String) -> void:
+		if _auth.remembered_was_wrong:
+			_forget_password()   # a remembered password the guard refused (busy) would be tried, and refused, again
+
 		var words: String = "You got it wrong 3 times. Check your Caps Lock, and take a minute to recompose."
 
 		if reason == "busy":
@@ -1295,11 +1320,12 @@ func _on_password_needed(tries_left: int, wrong: bool) -> void:
 		_password_box = PasswordBoxScript.new()
 		_password_box.on_ok = func(typed: String, keep: bool) -> void:
 			_remember_password = keep
-			_auth.submit(typed)
+			_auth.submit(typed, keep)
 		_password_box.on_cancel = _back_to_servers
 		_password_box.setup(self)
 
-	_password_box.ask(_server_label(), tries_left, wrong and not _auth.remembered_was_wrong, _auth.remembered_was_wrong)
+	var saved_failed: bool = _auth.remembered_was_wrong or _auth.kept_was_wrong   # sent by itself, not typed now: "the saved password no longer works"
+	_password_box.ask(_server_label(), tries_left, wrong and not saved_failed, saved_failed)
 
 
 func _forget_password() -> void:
@@ -1384,9 +1410,16 @@ func _on_join_refused(text: String, title: String = "Update required") -> void:
 
 
 func _on_welcome(info: Dictionary) -> void:
+	Probe.joined()   # the JOIN slow frame lines follow the 30 frames from here
 	var tw: int = Probe.start()
 	_welcome_body(info)
 	Probe.stop("welcome", tw)
+	var welcome_ms: float = float(Time.get_ticks_usec() - tw) / 1000.0
+
+	# Lane A r4 Low at 35dcde90: a 3.5 s welcome with its steps never printed (the freeze watch starts part way through it, so the frame's
+	# own lines miss the start). Its named steps, once, at the join.
+	if welcome_ms > Probe.JOIN_SLOW_MS:
+		FreezeWatchScript.printer.line("JOIN welcome %.0f ms: %s" % [welcome_ms, Probe._top_text(32)])
 
 
 func _welcome_body(info: Dictionary) -> void:
@@ -1436,13 +1469,14 @@ func _welcome_body(info: Dictionary) -> void:
 		# One folder per terrain version and set of tile files, so older blocks are never mixed in.
 		cache_dir = "user://terrain_cache/%s/v%d_%s" % [str(info["world_name"]).validate_filename(), int(info.get("terrain_version", 1)), str(info.get("tiles_stamp", ""))]
 
+	var tw_cache: int = Probe.start()
 	cache = CacheScript.new()
 	if cache_mb <= 0:
 		cache_mb = QUALITY_CACHE_MB[quality]
 		cache_mb_from_quality = true
 
 	if clear_cache:
-		var folder: String = ProjectSettings.globalize_path(cache_dir)
+		var folder: String = CacheScript.base_path(cache_dir)
 
 		for file in DirAccess.get_files_at(folder):
 			DirAccess.remove_absolute(folder + "/" + file)
@@ -1450,6 +1484,10 @@ func _welcome_body(info: Dictionary) -> void:
 		FreezeWatchScript.printer.line("Terrain client: cleared the saved ground cache")
 
 	cache.setup(cache_dir, info, info["revisions"], cache_mb)
+
+	if cache.fell_back != "":
+		FreezeWatchScript.printer.line("Terrain client: the ground cache folder %s could not be made; using %s" % [cache.fell_back, CacheScript.FALLBACK_DIR])
+
 	var seeded: int = cache.seed_starter("res://worlds/base_world/starter_cache", str(world.get("starter_stamp", "")))
 	_starter_seeded = seeded
 
@@ -1457,6 +1495,8 @@ func _welcome_body(info: Dictionary) -> void:
 		cache.set_revisions(info["revisions"])
 		FreezeWatchScript.printer.line("Terrain client: first run, copied the starter ground for the spawn (%d tile)" % seeded)
 
+	Probe.stop("welcome: ground cache and starter ground", tw_cache)
+	var tw_line: int = Probe.start()
 	_ask_catch_up()
 	stream = StreamScript.new()
 	stream.cache = cache
@@ -1467,6 +1507,7 @@ func _welcome_body(info: Dictionary) -> void:
 	var block_port: int = _block_port_override if _block_port_override > 0 else int(info.get("block_port", 0))   # --block-port: a test relay's port (tools/lossy_link.py)
 	link.open(_host, 0 if OS.get_cmdline_user_args().has("--no-block-line") else block_port, multiplayer.get_unique_id())
 	stream.link = link
+	Probe.stop("welcome: catch-up ask and block line", tw_line)
 	var root: Node3D = Node3D.new()
 	root.name = "World"
 	add_child(root)
@@ -1474,6 +1515,7 @@ func _welcome_body(info: Dictionary) -> void:
 	_tables = TableSetScript.new()
 	_tables.load_directory()
 	Probe.stop("welcome: tables", t1)
+	var tw_ground: int = Probe.start()
 	terrain = VoxelLodTerrain.new()
 	terrain.format = Layout.make_format()
 	terrain.stream = stream
@@ -1493,11 +1535,14 @@ func _welcome_body(info: Dictionary) -> void:
 	# Not the clipbox streaming system (tried in build 61): it loads the fine ground under the
 	# player first, but makes no collision until every coarser level is loaded too, so the
 	# player had no ground to stand on for most of a minute (owner, 2026-10-20).
+	Probe.stop("welcome: ground node", tw_ground)
 	var t2: int = Probe.start()
 	terrain.material = GroundMaterialScript.make(_tables, quality)
 	Probe.stop("welcome: ground material", t2)
 	_ground_quality = quality
+	var tw_ground_add: int = Probe.start()
 	root.add_child(terrain)
+	Probe.stop("welcome: ground added", tw_ground_add)
 	var tp0: int = Probe.start()
 	_make_player(root, test_start if test_start.is_finite() else info["spawn"] + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0))
 
@@ -1509,28 +1554,46 @@ func _welcome_body(info: Dictionary) -> void:
 	var t3: int = Probe.start()
 	flora.setup(_tables, TileHeightScript.load_rules("res://worlds/base_world/plan/tile_rules.json", []))
 	Probe.stop("welcome: flora setup", t3)
+	var tw_flora_add: int = Probe.start()
 	root.add_child(flora)
 	flora.ground_ready = func(x: float, z: float) -> bool: return stream != null and stream.column_loaded(x, z)
 	_freeze_watch.start()
 	Probe.context = func() -> String: return "%s; ground blocks waiting %d; at %s" % [flora.load_state() if flora != null else "no flora", stream.pending() if stream != null else -1, str(body.global_position) if body != null else "?"]
+	Probe.stop("welcome: flora added", tw_flora_add)
+	var tw_ice: int = Probe.start()
+	var tq_sub0_oceanice: int = Probe.start()
 	ocean_ice = OceanIceScript.new()
 	ocean_ice.name = "OceanIce"
 	ocean_ice.seed_value = int(info.get("master_seed", 0))
 	ocean_ice.ground_below = _ground_below
 	root.add_child(ocean_ice)
+	Probe.stop("welcome: ocean ice", tq_sub0_oceanice)
+	var tq_sub1_shoreprops: int = Probe.start()
 	shore_props = ShoreProps.new()
 	shore_props.name = "ShoreProps"
 	root.add_child(shore_props)
-	fall_mist = FallMistScript.new()
-	fall_mist.name = "FallMist"
-	fall_mist.setup(quality)
+	Probe.stop("welcome: shore props", tq_sub1_shoreprops)
+	var tq_sub2_fallmist: int = Probe.start()
+	fall_mist = LookWarm.take("fall_mist") as Node3D   # made in the menus or while waiting for the welcome (look_warm.gd)
+
+	if fall_mist != null:
+		fall_mist.set_quality(quality)
+	else:
+		fall_mist = FallMistScript.new()
+		fall_mist.name = "FallMist"
+		fall_mist.setup(quality)
 	root.add_child(fall_mist)
+	Probe.stop("welcome: fall mist", tq_sub2_fallmist)
+	var tq_sub3_fallgrowth: int = Probe.start()
 	fall_growth = FallGrowthScript.new()
 	fall_growth.name = "FallGrowth"
 	fall_growth.setup(terrain, flora, quality)
 	root.add_child(fall_growth)
+	Probe.stop("welcome: fall growth", tq_sub3_fallgrowth)
 	_flora_view_full = flora.view_m.duplicate()
 	_flora_near_full = flora.near_m.duplicate()
+	Probe.stop("welcome: ice, shore, mist and fall growth", tw_ice)
+	var tw_grass: int = Probe.start()
 	grass = GrassViewScript.new()
 	grass.third_person = third_person
 	grass.name = "Grass"
@@ -1540,14 +1603,16 @@ func _welcome_body(info: Dictionary) -> void:
 	root.add_child(critters)
 	grass.setup(terrain, flora, _tables)
 	grass.brook_spots = _brook_spots
+	Probe.stop("welcome: grass and critters", tw_grass)
+	var tw_signs: int = Probe.start()
 	trail_signs = TrailSignsScript.new()   # signs along the trails (stage 2d): latrines, scrapes, deer prints, droppings, beds and rubbed trees, for everyone
 	trail_signs.name = "TrailSigns"
 	trail_signs.ground_height = func(x, z): return _ground_below(Vector3(x, body.global_position.y + 40.0, z)) if body != null else NAN
 	trail_signs.wet = func(x, z): return _wet_near(x, z, float(trail_signs.cfg.get("wet_m", 3.0)))
 	trail_signs.trunks_near = func(point: Vector3, radius: float) -> Array: return _trunks_round(point, radius) if flora != null else []   # rubbed trees by deer trails
 	trail_signs.patches_changed.connect(grass.set_sign_patches)   # the grass short round latrines, droppings and warrens (Lane A 23 Nov: unseen in tall grass)
-	trail_signs.on_spot = func(_kind: String, at: Vector3) -> void:   # a sign spotted (153): the slight sound there, and the server trains Tracking
-		if sound != null:
+	trail_signs.on_spot = func(_kind: String, at: Vector3) -> void:   # a sign spotted (153): the server trains Tracking; the sound only with hunting gear in hand (QA #20)
+		if sound != null and held != null and TrailSignsScript.sounds_with(trail_signs.cfg, [held.held_id(), held.off_id()]):
 			sound.slots.play("sign_spot", at)
 
 		if net != null and multiplayer.has_multiplayer_peer():
@@ -1557,6 +1622,8 @@ func _welcome_body(info: Dictionary) -> void:
 	fresh_tracks.name = "FreshTracks"
 	fresh_tracks.player_at = func() -> Vector3: return body.global_position if body != null else Vector3.INF
 	root.add_child(fresh_tracks)
+	Probe.stop("welcome: trail signs and fresh tracks", tw_signs)
+	var tw_probes: int = Probe.start()
 	_jitter_test = JitterTestScript.new()
 	add_child(_jitter_test)
 	_jitter_test.setup(self)
@@ -1566,10 +1633,14 @@ func _welcome_body(info: Dictionary) -> void:
 	_gpu_probe = GpuProbeScript.new()
 	add_child(_gpu_probe)
 	_gpu_probe.setup(self)
+	Probe.stop("welcome: jitter, machine and gpu probes", tw_probes)
+	var tw_weather: int = Probe.start()
 	weather_look = WeatherLookScript.new()
 	add_child(weather_look)
 	weather_look.setup(self)
 	weather_look.set_quality(quality)
+	Probe.stop("welcome: weather look", tw_weather)
+	var tw_sound_add: int = Probe.start()
 	sound = SoundStageScript.new()
 	sound.name = "Sound"
 	root.add_child(sound)
@@ -1577,6 +1648,7 @@ func _welcome_body(info: Dictionary) -> void:
 	sound.under_land = _under_land   # no sea under the island: a deep tunnel has dry steps (Dave 20 Nov 2026)
 	sound.floor_under = _floor_under
 	sound.loading = true   # the world's sounds stay silent until it is ready, then fade in (Dave 24 Nov 2026, the static at load)
+	Probe.stop("welcome: sound added", tw_sound_add)
 	var t4: int = Probe.start()
 	sound.setup(terrain, flora, grass)
 	sound.puddles = weather_look.puddles          # steps splash where a puddle is drawn (puddles.gd)
@@ -1613,12 +1685,17 @@ func _welcome_body(info: Dictionary) -> void:
 		return "tier %s: ground view %d, flora view trees %.0f shrubs %.0f plants %.0f m, impostors from %.0f m, shadows %.0f m, grass %d m density %.2f" % [
 			QUALITY_NAMES[quality], terrain.view_distance, flora.view_m[0], flora.view_m[1], flora.view_m[2], flora.impostor_m,
 			float(QUALITY_SHADOW_M[quality]), int(grass.radius_m), grass.density])
+	var tw_env: int = Probe.start()
 	_make_environment(root)
+	Probe.stop("welcome: environment made", tw_env)
+	var tw_quality: int = Probe.start()
 	_apply_quality()
+	Probe.stop("welcome: quality applied", tw_quality)
 
 	if OS.get_cmdline_user_args().has("--print-tier"):
 		FreezeWatchScript.printer.line("Terrain client: " + str(debug_hud.text()))
 	Probe.stop("welcome: environment", t5)
+	var tw_layers: int = Probe.start()
 	get_window().size_changed.connect(_apply_render_scale)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var layer: CanvasLayer = CanvasLayer.new()
@@ -1672,6 +1749,8 @@ func _welcome_body(info: Dictionary) -> void:
 	_inspect_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
 	_inspect_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_inspect_label)
+	_inspect_plus = InspectReticleScript.new()
+	layer.add_child(_inspect_plus)
 	_water_label = Label.new()
 	_water_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_water_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1684,6 +1763,7 @@ func _welcome_body(info: Dictionary) -> void:
 	layer.add_child(_water_label)
 	sound_tests.setup(self)
 	ground_debug.setup(self)
+	Probe.stop("welcome: hud layers, labels and tests", tw_layers)
 	var tq_menu: int = Probe.start()
 	_build_menu()
 	Probe.stop("welcome: menu", tq_menu)
@@ -1712,14 +1792,17 @@ func _welcome_body(info: Dictionary) -> void:
 	animal_view.name = "Animals"
 	add_child(animal_view)
 	_animal_view_node = animal_view
-	npc_view.goblin_called.connect(func(at: Vector3, mood: String) -> void: sound.creatures.call_at("goblin", at, mood))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
+	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	animal_view.water_level = func(x: float, z: float) -> float: return flora.water_level_at(x, z) if flora != null else NAN      # swimmers play their swim clip in water
 	animal_view.player_at = func() -> Vector3: return body.global_position if body != null and body.is_inside_tree() else Vector3.INF   # the capsule's middle, about 1 m above the feet the server uses: only its xz matters (stop_toward's 2 m height gate is that much looser): a charge is never drawn inside the player
 	animal_view.look_points = func() -> Array: return _look_points()      # head tracking: an animal watches the nearest player (head_look.gd)
 	net.animals_received.connect(animal_view.on_rows)
-	animal_view.state_changed.connect(func(kind: String, state: int, at: Vector3) -> void:
-		sound.creatures.call_at(kind, at, "alert" if state == 3 or state == 2 else "threat"))      # an animal noticing, bolting, warning or charging calls (rate limited by the voice budget)
+	animal_view.state_changed.connect(func(kind: String, state: int, at: Vector3, who: Node3D) -> void:
+		var mood: String = sound.creatures.mood_for(kind, state)   # an animal noticing, bolting, warning or charging calls (rate limited by the voice budget); a bear stays quiet till it warns
+
+		if mood != "":
+			sound.creatures.call_at(kind, at, mood, who))   # the call moves with the animal (Dave 25 Nov 2026: a running bear's growl stayed behind)
 	animal_view.took_off.connect(func(kind: String, at: Vector3) -> void:
 		if sound != null and sound.creatures != null:
 			sound.creatures.took_off(kind, at))      # a grouse, pheasant or guineafowl bursts up with a whirr of wings, a crow caws and flaps off
@@ -1795,13 +1878,22 @@ func _welcome_body(info: Dictionary) -> void:
 	items = InventoryViewScript.new()
 	items.name = "Items"
 	add_child(items)   # its _ready prewarms the loose item meshes
+	items.set_rock_quality(quality)   # _apply_quality ran before the view existed
+	items.dead_body = func(kind: String, look: int, num: int, at: Vector3) -> Node3D: return _animal_view_node.dead_body(kind, look, num, at) if _animal_view_node != null else null   # a dead animal is its own model (animal_view dead_body)
 	Probe.stop("welcome: items view ready", tq_items_ready)
 	var tq_items_view: int = Probe.start()
+	var tw_items_setup: int = Probe.start()
 	items.setup(net, layer, root, func(): return body.global_position, _ground_below)
+	Probe.stop("welcome: items setup", tw_items_setup)
+	_setup_hint_card()
+	var tw_strip: int = Probe.start()
 	_setup_status_strip(layer)   # after items.setup: its reads use the vitals data the view loads there
+	Probe.stop("welcome: status strip", tw_strip)
+	var tw_players: int = Probe.start()
 	_player_view = PlayerViewScript.new()   # the other players (protocol 151)
 	_player_view.name = "Players"
 	_player_view.table = items.table
+	_player_view.bed_near = items.bed_near   # another player lying on a bed is drawn asleep, not crawling
 	add_child(_player_view)
 	net.player_look_received.connect(_player_view.on_look)
 	net.players_received.connect(_player_view.on_rows)
@@ -1823,6 +1915,7 @@ func _welcome_body(info: Dictionary) -> void:
 	_player_view.landed.connect(func(at: Vector3, drop_m: float) -> void:
 		if sound != null and sound.landing != null:
 			sound.landing.land_at(at, drop_m))   # and their landing from a fall, where their feet came down
+	Probe.stop("welcome: player view", tw_players)
 	items.journal.map_knowledge = map_knowledge   # the Journal's Map page draws what this character surveyed (protocol 120)
 	Probe.stop("welcome: items view", tq_items_view)
 	# The 4 Nov freeze watch said the welcome was stuck 1.5 s "after welcome: items view" and before "welcome: held item": these three pieces were not timed.
@@ -1843,6 +1936,7 @@ func _welcome_body(info: Dictionary) -> void:
 	game_menu.refresh()
 	Probe.stop("welcome: game menu", tq_gmenu)
 
+	var tw_hooks: int = Probe.start()
 	dialogue_view.voice_line = func(voice_id: String, text: String):
 		var talker: Dictionary = npc_view.nearest(body.global_position, npc_voice.hear_m)
 
@@ -1883,6 +1977,7 @@ func _welcome_body(info: Dictionary) -> void:
 			sound.gear.dress(str(changed[0]))   # one sound for a change (a swap sends both pieces in one list)
 	items.skill_up_event = func() -> void: sound.slots.play("skill_tock", body.global_position + Vector3(0.0, 1.5, 0.0))   # a skill rises: a soft wooden tock (the skill group cools down 20 s)
 	items.hurt_event = func(lost: int) -> void:
+		_hurt_msec = Time.get_ticks_msec()
 		sound.slots.play("player_hurt", body.global_position + Vector3(0.0, 1.5, 0.0), Vector3.INF, clampf(float(lost) / 25.0, 0.4, 1.0))   # a blow lands on you: a sharp breath, louder for a bigger hit
 		_attacker_snarl()
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
@@ -1907,14 +2002,16 @@ func _welcome_body(info: Dictionary) -> void:
 	harvest = HarvestScript.new()
 	harvest.setup(self, items, net)
 	items.register_interactable("drink", 35, func():
-		if _water_ahead() and items.held_container_has_room():
-			return {"prompt": "Press E to fill", "tap": items.drink}
+		var water: Vector3 = _water_ahead_point()   # its point lets it compete for the reticle with a reed or plant beside it (current_interaction)
+
+		if not is_nan(water.x) and items.held_container_has_room():
+			return {"kind": "water", "point": water, "prompt": "Press E to fill", "tap": items.drink}
 
 		if items.thirst >= 100:
 			return {}
 
-		if _water_ahead():
-			return {"prompt": "Press E to drink", "tap": items.drink}
+		if not is_nan(water.x):
+			return {"kind": "water", "point": water, "prompt": "Press E to drink", "tap": items.drink}
 
 		# The record's water where the settled water shows none (docs/design/drink_prompt_design.md (a); Kathleen: name what is there).
 		var source: String = _record_drink_here()
@@ -1967,6 +2064,7 @@ func _welcome_body(info: Dictionary) -> void:
 	held = HeldItemScript.new()
 	held.name = "Held"
 	add_child(held)
+	Probe.stop("welcome: item hooks, harvest and interactables", tw_hooks)
 	var tq_held_item: int = Probe.start()
 	held.setup(items, net, camera, root, layer, _ground_below, sound, _tree_trunk_near, _cover_here)
 	held.trunks_round = _trunks_round
@@ -2774,10 +2872,15 @@ func _bed_in_reach(x: float, z: float) -> bool:
 	return not is_nan(bed) and not DrinkRules.too_far_below(bed, body.global_position.y)
 
 
-func _water_ahead() -> bool:
+# The drinkable spot ahead (at the feet, 1 m and 2 m forward) best centred on the reticle, on the water's surface; NAN when none. The drink probe gives
+# it as its point, so E at the water's edge drinks when the reticle is on the water and gathers a reed only when the reticle is on the reed (robot
+# goals run 25 Nov 2026: looking down at the water among reeds, E offered "gather"; Dave 21 Nov 2026: E acts on what is closest to the reticle).
+func _water_ahead_point() -> Vector3:
 	var forward: Vector3 = -camera.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized() if forward.length() > 0.01 else Vector3.ZERO
+	var best: Vector3 = Vector3(NAN, NAN, NAN)
+	var best_cos: float = -2.0
 
 	for step in [0.0, 1.0, 2.0]:
 		var spot: Vector3 = body.global_position + forward * step
@@ -2793,9 +2896,14 @@ func _water_ahead() -> bool:
 			continue   # no ground read yet (its collision not built) is no answer: depth() would take the whole surface height for the depth
 
 		if WaterVolume.depth(surface, ground) >= WaterVolume.DRINK_DEPTH_M:   # shallow reed water too (BUG-015)
-			return true
+			var at: Vector3 = Vector3(spot.x, surface, spot.z)
+			var aim: float = items.aim_cos_of(at) if items != null else 0.0
 
-	return false
+			if aim > best_cos:
+				best_cos = aim
+				best = at
+
+	return best
 
 
 # The world is still loading round the player (Dave 21 Nov 2026: at login "it makes the sounds of building everything really fast ... it can mute
@@ -2805,12 +2913,93 @@ func _world_loading() -> bool:
 	return connected_msec == 0 or waiting_for_ground or _connect_window != null or Time.get_ticks_msec() < _load_quiet_until_msec
 
 
+var _welcome_offered: bool = false
+
+
+# The welcome card once this join, when the player is in the world: a robot or the screen audit never stops for it (the audit shows it as one of
+# its screens).
+func _offer_welcome() -> void:
+	if _welcome_offered or robot != null or test_screen_audit:
+		return
+
+	_welcome_offered = true
+	var build: int = int(world.get("server_build", 0)) if bool(world.get("server_stamped", false)) else 0   # a release server: a new build is a new world (QA #13)
+	_welcome().offer(CharacterStoreScript.active_id(), str(world.get("world_name", "")), build)
+
+
+# The hint card (R-HUD-HINT-BOX) for a real player: robots and the test runs keep the passing line they read.
+func _setup_hint_card() -> void:
+	if robot != null or test_screen_audit or DisplayServer.get_name() == "headless" or items == null:
+		return
+
+	hint_card = HintCardScript.new()
+	add_child(hint_card)
+	items.hint_card = hint_card
+
+
+func _tick_hint_card() -> void:
+	if hint_card != null:
+		hint_card.tick(_hint_safe(), Time.get_ticks_msec(), menu_open or items.screen_open() or (held != null and held.blueprints.is_open))
+
+
+const HINT_CALM_MS := 10000     # no blow landed on the player this long
+const HINT_THREAT_M := 30.0     # and no animal attacking or charging within this
+
+
+# Safe for a card that takes the mouse: nothing else on screen, the mouse on the camera, no fight or danger, and no mouse button held (a held
+# swing would lose its release). The game does not pause, so a card waits for this and steps aside the moment it is false.
+func _hint_safe() -> bool:
+	if body == null or menu_open or shot_lock or swimming or (welcome_card != null and welcome_card.showing):
+		return false
+
+	if items.screen_open() or items.body_out() or (held != null and (held.blueprints.is_open or held.tool_busy())):
+		return false
+
+	if hint_card.showing == "" and (Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+		return false
+
+	if Time.get_ticks_msec() - _hurt_msec < HINT_CALM_MS:
+		return false
+
+	return _animal_view_node == null or (_animal_view_node.attacker_near(body.global_position, HINT_THREAT_M) as Dictionary).is_empty()
+
+
+var _audit_card = null
+
+
+# The screen audit's own hint card (the audit run has none of its own): it never touches the mouse.
+func _audit_hint_card():
+	if _audit_card == null:
+		_audit_card = HintCardScript.new()
+		_audit_card.mouse_free = false
+		add_child(_audit_card)
+
+	return _audit_card
+
+
+# The longest card the guide gives: a goal done with the copper journey next.
+func _audit_hint_line() -> String:
+	var copper: Dictionary = items.goal_book.row("copper_ore") if items.goal_book != null else {}
+	return "Goal done: Make every stone tool. You earn 10 copper. Next: %s. %s" % [str(copper.get("title", "Find copper ore")), str(copper.get("howto", ""))]
+
+
+func _welcome():
+	if welcome_card == null:
+		welcome_card = WelcomeCardScript.new()
+		add_child(welcome_card)
+
+	return welcome_card
+
+
 # The body glides high above the spawn until the ground under it has collision. When it does, set it down just above the
 # surface and protect it for a few seconds, so arriving is not a fall (Dave 2026-10-21: damage and a faint every landing).
 func _arrive_on_ground() -> void:
 	if connected_msec > 0 and not _ground_logged:
 		_ground_logged = true
 		_join_log("JOIN: ground ready after %d retries, test drops %d, player %s, viewer y %s" % [_ground_watchdog.tries, stream.drops_made if stream != null else 0, str(body.global_position), _viewer_y_text()])
+
+		if _connect_window == null:
+			_offer_welcome()   # no join window up (it offers the card when it closes, so the card is never under it)
 
 	var ground: float = _ground_below(body.global_position)
 	var water: Dictionary = _water_here()
@@ -3064,6 +3253,11 @@ func _drain_incoming() -> void:
 			WorkerThreadPool.wait_for_task_completion(job["task"])
 
 	_in_queue.clear()
+
+	for entry in _flow_jobs:
+		WorkerThreadPool.wait_for_task_completion(int(entry[0]))
+
+	_flow_jobs.clear()
 
 
 func _apply_incoming() -> void:
@@ -3449,7 +3643,7 @@ func _warmth_cfg() -> Dictionary:
 	return _warmth_cfg_cache
 
 
-# A bite or a charge lands: the animal doing it snarls where it is (a wolf's growl, a bear's roar), so a fight is heard from the attacker,
+# A bite or a charge lands: the animal doing it snarls where it is (a wolf's growl, a brown bear's roar, a black bear's growl: creature_sounds.mood_for), so a fight is heard from the attacker,
 # at most once every SNARL_EVERY_MS. Nothing when the blow came from no attacking animal (a fall, a bandit).
 const SNARL_M := 5.0
 const SNARL_EVERY_MS := 1500
@@ -3481,7 +3675,7 @@ func _attacker_snarl() -> void:
 		return
 
 	_snarl_ms = Time.get_ticks_msec() + SNARL_EVERY_MS
-	sound.creatures.call_at(str(who["kind"]), who["at"], "threat")
+	sound.creatures.call_at(str(who["kind"]), who["at"], sound.creatures.mood_for(str(who["kind"]), 11), who.get("node", null))   # the attack's own call: a black bear, lynx or puma growls, never roars
 
 
 # The footstep and ice tier (sound_stage, gear_sounds, ice_feel: 0 walk, 1 the middle step a jump push-off uses, 2 run).
@@ -3619,18 +3813,52 @@ func _on_cave_streams(tile: Vector2i, streams: PackedFloat32Array) -> void:
 		sound.cavewater.set_tile(tile, streams)       # the water inside the cave makes its sound (cave_water_sounds.gd)
 
 
+# Lane A 26 Nov 2026 (r4 route at Low on 4 cores, PR #1953's NET slow lines): this message took 41-47 ms of the main thread 25 times in a
+# 10-minute run, almost all of it tuck_dry_edges, a GDScript pass over the window's 128 x 128 texels. The unpacking and the tuck now run on
+# a worker; _apply_flow shows the newest finished window the next frame (twice a second, a newer window replaces any older one waiting).
 func _on_water_flow(origin: Vector2, w: int, h: int, cell_m: float, raw_size: int, bytes: PackedByteArray) -> void:
+	if flora == null or flora.water_material() == null:
+		return
+
+	# Every key is set before the task starts, the worker writes only "image", and the main thread reads the job only once the task is done.
+	var job: Dictionary = {"origin": origin, "w": w, "h": h, "cell_m": cell_m, "raw_size": raw_size, "bytes": bytes, "image": null}
+	_flow_jobs.append([WorkerThreadPool.add_task(_unpack_flow.bind(job)), job])
+
+
+func _unpack_flow(job: Dictionary) -> void:
+	var im: Image = FlowTexture.unpack(int(job["w"]), int(job["h"]), int(job["raw_size"]), job["bytes"])
+
+	if im != null:
+		FlowTexture.tuck_dry_edges(im)   # the sheet runs flat into the bank instead of up it (water_flow_texture.gd)
+
+	job["image"] = im
+
+
+# Each frame: the finished windows in arrival order are taken off (their tasks waited on, which returns at once), the newest one is shown.
+func _apply_flow() -> void:
+	var newest: Dictionary = {}
+
+	while not _flow_jobs.is_empty() and WorkerThreadPool.is_task_completed(int(_flow_jobs[0][0])):
+		var entry: Array = _flow_jobs.pop_front()
+		WorkerThreadPool.wait_for_task_completion(int(entry[0]))
+		newest = entry[1]
+
+	if newest.is_empty() or newest["image"] == null:
+		return
+
+	var t: int = Probe.start()
+	_show_flow(newest["image"], newest["origin"], float(newest["cell_m"]))
+	Probe.stop("water flow in", t)
+
+
+func _show_flow(im: Image, origin: Vector2, cell_m: float) -> void:
 	var material: Material = flora.water_material() if flora != null else null
 
 	if material == null:
 		return
 
-	var im: Image = FlowTexture.unpack(w, h, raw_size, bytes)
-
-	if im == null:
-		return
-
-	FlowTexture.tuck_dry_edges(im)   # the sheet runs flat into the bank instead of up it (water_flow_texture.gd)
+	var w: int = im.get_width()
+	var h: int = im.get_height()
 
 	# Protocol 85: the liquid sheet draws the live window (src/water2/liquid_surface.gd), the grid look steps aside there.
 	if _liquid == null:
@@ -4315,6 +4543,9 @@ func _apply_quality() -> void:
 		_sun.directional_shadow_split_1 = 0.3 if quality >= 3 else 0.1      # Ultra: two cascades (0 to 27 m, then to 90 m), not four (build 453)
 		RenderingServer.directional_shadow_atlas_set_size(2048 if quality <= 1 else 4096, true)
 
+	if items != null:
+		items.set_rock_quality(quality)   # Low draws the rocky ground lighter (PR #1988)
+
 	if terrain != null and quality != _ground_quality:
 		_ground_quality = quality
 		GroundMaterialScript.apply_quality(terrain.material as ShaderMaterial, quality)
@@ -4425,7 +4656,7 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons.add("cart", func() -> Dictionary: return {} if items.pulling_id == 0 else {"vars": {"n": snappedf(items.pull_pace_mps, 0.1)}})
 	status_icons.add("snow", func() -> Dictionary: return {} if _snow_pace_now >= 0.999 or flying else {"vars": {"n": int(round(_snow_pace_now * 100.0))}})
 	status_icons.add("cover", func() -> Dictionary: return {"tone": 0} if under_cover > 0.0 else {})
-	status_icons.add("soaked", func() -> Dictionary: return {} if items.soak_percent < 30 else {"value": "%d%%" % items.soak_percent, "tone": 1 if items.soak_wind else 0})
+	status_icons.add("soaked", func() -> Dictionary: return {} if items.soak_percent <= 0 else {"value": "%d%%" % items.soak_percent, "tone": 1 if items.soak_wind else 0})
 	status_icons.add("cold", func() -> Dictionary:
 		var w: float = float(items.warmth)
 
@@ -4519,6 +4750,8 @@ func _run_screen_audit() -> void:
 		items.set_text_scale(display.TEXT_SCALES[text_index])
 		var scale_name: String = display.TEXT_NAMES[text_index]
 		var shows: Array = [["HUD", func() -> void: pass, func() -> void: pass],
+			["welcome card", func() -> void: _welcome().show_card(), func() -> void: _welcome().close()],
+			["hint card, copper goal", func() -> void: _audit_hint_card().show_text(_audit_hint_line()), func() -> void: _audit_hint_card().ok()],
 			["inventory", func() -> void: items.toggle(), func() -> void: items.toggle()],
 			["character", func() -> void: items.toggle_character(), func() -> void: items.toggle_character()],
 			["character, everything shown", func() -> void:
@@ -4529,6 +4762,16 @@ func _run_screen_audit() -> void:
 
 		for journal_page in [items.journal.INDEX, items.journal.GOALS, items.journal.SKILLS, items.journal.MAP]:
 			shows.append(["journal " + journal_page, func() -> void: items.journal.show_page(journal_page), func() -> void: items.journal.close()])
+
+		shows.append(["journal goals, longest how-to", func() -> void:   # the goal with the most words, so its wrapping is seen
+			var longest: String = ""
+
+			for row in items.goal_book.rows:
+				if longest == "" or str(row["howto"]).length() > str(items.goal_book.row(longest)["howto"]).length():
+					longest = str(row["id"])
+
+			items.journal.selected = longest
+			items.journal.show_page(items.journal.GOALS), func() -> void: items.journal.close()])
 
 		shows.append(["journal skills, everything shown", func() -> void:   # every skill listed, each at a class top with every note
 			_fill_character_worst()
@@ -4671,7 +4914,7 @@ K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise an
 Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
-J: Journal   G: goals   M: map   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
+J: Journal   G: goals   O: skills   M: map   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
 /: inspection mode
 Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
 Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
@@ -5000,7 +5243,9 @@ func _make_environment(root: Node3D) -> void:
 	root.add_child(sun)
 	var environment: Environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
+	var te_sky: int = Probe.start()
 	environment.sky = SkyClouds.make_sky(quality)
+	Probe.stop("environment: sky", te_sky)
 	environment.fog_enabled = true
 	environment.fog_density = 0.0004
 	# The fog used to paint the whole sky grey (owner, 2026-10-19: "the sky has nothing");
@@ -5011,10 +5256,14 @@ func _make_environment(root: Node3D) -> void:
 	var world_environment: WorldEnvironment = WorldEnvironment.new()
 	world_environment.environment = environment
 	root.add_child(world_environment)
+	var te_sea: int = Probe.start()
 	sea = MeshInstance3D.new()
-	sea.mesh = OceanMesh.make()   # 12 km, 1 m vertices at the centre: the swell lifts it near the camera (M5)
+	sea.mesh = OceanMesh.take()   # its arrays were made on a worker since _ready (OceanMesh.start); 12 km, 1 m vertices at the centre: the swell lifts it near the camera (M5)
+	Probe.stop("environment: sea mesh", te_sea)
+	var te_water: int = Probe.start()
 	sea.material_override = WaterMaterial.make_sea()   # the rivers' shader with the sea look on (swell, depth colours, surf)
 	root.add_child(sea)
+	Probe.stop("environment: sea material", te_water)
 
 
 
@@ -5258,6 +5507,7 @@ func _update_view(delta: float) -> void:
 		var pace: float = Vector2(body.velocity.x, body.velocity.z).length() if debug_pace < 0.0 else debug_pace
 		# Clip, playback speed and slope tilt come from src/client/character/avatar_driver.gd (moved there unchanged).
 		var carrying: bool = items != null and items.shoulder_id != "" and stance.stance == StanceScript.STAND
+		_avatar.set_meta("lie_rest", lying_at_rest())   # lying: the sleep pose at rest, the crawl otherwise (avatar_driver.gd crawl_clip; a --shot-stance=lie picture shows the crawl's still pose)
 		var clip: String = AvatarDriver.clip_for(_avatar, stance.stance if shot_stance < 0 else shot_stance, body.velocity, body.global_transform.basis, body.is_on_floor(), pace, _avatar.current(), carrying, delta)
 
 		if not _seat.is_empty() and stance.stance == StanceScript.SIT and _avatar.animation_player != null and _avatar.animation_player.has_animation("sit_chair"):
@@ -5504,6 +5754,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if body == null:
 		return
 
+	if welcome_card != null and event is InputEventKey and welcome_card.take_key(event):
+		return   # Enter or Esc closes the welcome card first (Esc does not open the menu under it)
+
+	if hint_card != null and event is InputEventKey and hint_card.take_key(event):
+		return   # Enter is the hint card's OK
+
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if spyglass.active:
 			_toggle_spyglass()   # Esc lowers the spyglass first
@@ -5537,7 +5793,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		items.toggle_character()
 		return
 
-	# The Journal (docs/design/PLAYER_JOURNAL_GOALS_UI.md): J the index, G goals, M map, from the world or inside the Journal. With the inventory up
+	# The Journal (docs/design/PLAYER_JOURNAL_GOALS_UI.md): J the index, G goals, O skills, M map, from the world or inside the Journal. With the inventory up
 	# these keys stay the inventory's (plain G is Store all there); I and Tab above swap the Journal for their own screen.
 	if event is InputEventKey and event.pressed and not event.echo and items != null and items.journal != null and (items.journal.open or not items.screen_open()):
 		if KeyBindings.matches(event, "journal"):
@@ -5546,6 +5802,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		if KeyBindings.matches(event, "goals"):
 			items.journal.show_page("goals")
+			return
+
+		if KeyBindings.matches(event, "skills"):
+			items.journal.show_page("skills")
 			return
 
 		if KeyBindings.matches(event, "map"):
@@ -5559,6 +5819,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo:
 			items.quick_key(event)
 
+		return
+
+	# Passing out, fainted or waking: the body is not the player's (Dave 25 Nov 2026, QA #19: "they must stop the second the game determines
+	# its time to pass out"). No tool, E, stance or other key press reaches the world; looking round, the menu and screens above, and key
+	# and button releases (so nothing stays held) still do.
+	if items != null and items.body_out() and not (event is InputEventMouseMotion) and event.is_pressed():
 		return
 
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not shot_lock and photo.active:
@@ -5581,7 +5847,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_scroll_view(event.button_index == MOUSE_BUTTON_WHEEL_DOWN)
 	elif event is InputEventMouseButton and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and held != null and held.mouse_button(event.button_index, event.pressed):
 		pass
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and not (hint_card != null and hint_card.showing != ""):   # a click beside the hint card's OK keeps the mouse free for it
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shot_lock else Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and KeyBindings.released(event, "interact") and items != null:
 		items.release_e()
@@ -5919,6 +6185,18 @@ func _lie_on_bed(bed_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 		_bed_hold = {"at": at, "off": off, "yaw": body.rotation.y}
 
 
+# Lying at rest, drawn in the sleep pose (dynasty_body.gd "lie"): on a bed, asleep (held Z, or collapsed) or fainted. Lying any other way is the stealthy
+# crawl (Dave, QA #10, 25 Nov 2026: "right now when you lay down its always like you are sleeping. that should only be when you are lying on a bed or when
+# you hold Z to go to sleep. otherwise you should first drop like you are being stealthy and crawling").
+func lying_at_rest() -> bool:
+	return stance.stance == StanceScript.LIE and (not _bed_hold.is_empty() or (items != null and (items.asleep or items.strain_state >= 2)))
+
+
+# Lying off a bed and awake: the movement keys crawl (StanceScript.CRAWL_MPS) instead of standing the player up.
+func crawling() -> bool:
+	return stance.stance == StanceScript.LIE and not lying_at_rest()
+
+
 # Holds a player lying on a bed there (true while held: no gravity, no sliding off). A stance the server changed ends it.
 func _hold_bed() -> bool:
 	if _bed_hold.is_empty():
@@ -6026,7 +6304,8 @@ func _move_player(delta: float) -> void:
 	if photo.active and input != Vector3.ZERO:   # in the photo view the character walks facing where it goes (the mouse never turns it)
 		body.rotation.y = lerp_angle(body.rotation.y, photo.facing_for(direction, body.rotation.y), clampf(delta * 10.0, 0.0, 1.0))
 
-	# Any movement key stands the player up from sitting or lying; those stances do not move.
+	# Any movement key stands the player up from sitting, and from lying at rest (on a bed, asleep or fainted); lying off a bed the keys crawl
+	# (Dave, QA #10, 25 Nov 2026). Space stands up from a crawl too.
 	var sleeping_now: bool = items != null and items.asleep
 
 	if sleeping_now and KeyBindings.held("jump") and input == Vector3.ZERO:   # waking works with a screen open too (Dave 2026-10-21: hold Space to wake)
@@ -6039,7 +6318,8 @@ func _move_player(delta: float) -> void:
 	else:
 		_space_wake_s = 0.0
 
-	if input != Vector3.ZERO or (_move_held("jump") and not sleeping_now):
+	# A crawler who reaches deep water stands up to swim (review of PR #1939: a lying swimmer crept along at the crawl's pace).
+	if ((input != Vector3.ZERO and (not crawling() or swimming)) or (_move_held("jump") and not sleeping_now)) and not (items != null and items.body_out()):   # no stand-up asks while passing out (QA #19)
 		if stance.stance >= StanceScript.SIT:
 			_set_stance(StanceScript.STAND)
 
@@ -6265,7 +6545,7 @@ func _show_tunnel_buttons() -> void:
 
 # On a placed ladder (ladder_climb.gd): W climbs, S descends, Space lets go. True while holding on (that frame does no walking).
 func _climb_ladder(delta: float, strain_cap: float) -> bool:
-	if items == null or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()):
+	if items == null or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
 		ladder.let_go()
 		return false
 
@@ -6513,8 +6793,11 @@ func _update_bob(delta: float) -> void:
 	var pace: float = Vector2(body.velocity.x, body.velocity.z).length()
 	var moving: bool = body.is_on_floor() and pace > 1.0
 	_bob_amount = move_toward(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
-	var stride: int = 1 if running else 0   # STEP_M, BOB_M, SWAY_M, SWAY_DEG
+	var stride: int = 1 if pace > AvatarDriver.RUN_FROM else 0   # STEP_M, BOB_M, SWAY_M, SWAY_DEG: by the clip the pace plays (run above 5 m/s), so the steps follow the feet even when a runner is slowed
 	var gait: int = _gait()                  # the footstep tier
+
+	if moving and items != null and items.body_out():
+		moving = false   # passing out, fainted or waking: no footsteps, whatever the body is doing (Dave 25 Nov 2026, QA #19)
 
 	if moving:
 		# One full turn of the phase is one step (a footfall at 0, then at TAU).
@@ -6615,9 +6898,19 @@ func send_position_now() -> void:
 	_aim_msec = now
 	_aim_pos = here
 
+# Runs last among the physics callbacks (process_physics_priority, set in _ready): a FREEZE gap after this note was in the physics engine's own
+# step (colliders added or moved); one after "drawn" was in the window's present (Lane A 25 Nov 2026: a 1.1 s gap after "drawn" running into new ground).
+func _physics_process(_delta: float) -> void:
+	FreezeWatchScript.physics_mark()
+
+
 func _process(delta: float) -> void:
 	FreezeWatchScript.beat()
+	# Right after the beat, so the frame just ended is judged with its own timed pieces (they were all stopped since the last call), its wall
+	# time and its monitors; called later in this function it saw the next frame's first pieces instead (PR #1952 review).
+	Probe.frame(delta)
 	_note_after_welcome(delta)
+	_tick_hint_card()
 	_log_frame(delta)
 	if _water_spam_per_s > 0.0 and flora != null and Time.get_ticks_msec() >= _dig_spam_next_msec and Time.get_ticks_msec() - connected_msec > 8000:
 		_dig_spam_next_msec = Time.get_ticks_msec() + int(1000.0 / _water_spam_per_s)
@@ -6705,7 +6998,7 @@ func _process(delta: float) -> void:
 	tp = Probe.start()
 
 	if harvest != null:
-		harvest.update(delta, KeyBindings.held("interact") and not _screen_up())   # no harvest under any screen (the Journal, Tab), not only the inventory
+		harvest.update(delta, KeyBindings.held("interact") and not _screen_up() and not (items != null and items.body_out()))   # no harvest under any screen (the Journal, Tab), not only the inventory
 
 	Probe.stop("harvest", tp)
 	tp = Probe.start()
@@ -6731,7 +7024,6 @@ func _process(delta: float) -> void:
 		_water_label.text = ""
 
 	_frame_ms.append(delta * 1000.0)
-	Probe.frame(delta)
 
 	var tq_arms: int = Probe.start()
 	DynastyArmsScript.prebuild()   # the first-person arms are cut out and skinned on a worker once their file is loaded (2 s on the main thread at the welcome); arms made before that get their meshes here
@@ -6855,6 +7147,7 @@ func _process(delta: float) -> void:
 	var ti: int = Probe.start()
 	_send_water_request(now)
 	_apply_incoming()
+	_apply_flow()
 	Probe.stop("incoming", ti)
 
 	if now >= _flora_check_msec:
@@ -7863,6 +8156,9 @@ func _process(delta: float) -> void:
 	if inspecting:
 		_update_inspect()
 
+	if _inspect_plus != null:
+		_inspect_plus.show_if(InspectReticleScript.shown(inspecting, held != null and held.aim_cross_shown(), not photo.active and not spyglass.active and (shot_lock or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)))
+
 	if waiting_for_ground and not flying:
 		mode = (mode + " (building the ground around you, the first visit takes longer)").strip_edges()
 	if Time.get_ticks_msec() < _bake_alert_until:
@@ -8688,8 +8984,11 @@ func _finish_cache_task() -> void:
 func _exit_tree() -> void:
 	_telemetry.event("EXIT: game closed (exit_tree)")
 	_freeze_watch.stop()
+	OceanMesh.finish()   # a sea grid worker still running at a quit before the welcome
+	DynastyBodyScript.finish_clips()   # the body's clip worker still running at a quick quit (dynasty_body.gd), before the drain so its line is logged
 	FreezeWatchScript.printer.drain()   # the diagnostic lines still queued reach the log before the game closes
 	DynastyArmsScript.settle()   # an arms prebuild still running at a quick quit: let it finish rather than hang the quit
+	DynastyBodyScript.clips_on_worker = false   # the menus after the game (death screen, launcher) make a body's clips at once again
 
 	if crash_report != null:
 		crash_report.mark_clean()

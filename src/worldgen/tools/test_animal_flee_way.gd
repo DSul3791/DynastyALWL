@@ -113,5 +113,56 @@ func _init() -> void:
 	var o: Dictionary = run(Vector3(0.0, GROUND, 0.0), Vector3(0.0, GROUND, -4.0), open_ground, 3.0)
 	check((o["end"] as Vector3).z > 20.0 and int(o["flips"]) == 0 and not bool(o["bay"]), "on open ground it runs straight away as before (%.1f m north)" % (o["end"] as Vector3).z)
 
+	# No step farther than it can run (robot run 4, 29 Nov 2026: a fleeing seal went 3.1 m in a 0.13 s step, 24 m/s; its top speed is 12):
+	# _no_overstep cuts it back along its line to top x dt x OVERSTEP_X, and leaves a step within that alone.
+	var g = _animals([Vector3(0.0, GROUND, -40.0)], open_ground)
+	var gid: int = g.spawn("seal", 0.0, 0.0)
+	var seal: Dictionary = g.animals[gid]
+	var at: Vector3 = Vector3(0.0, GROUND, 0.0)
+	var limit: float = 12.0 * 0.13 * AnimalsScript.OVERSTEP_X + AnimalsScript.OVERSTEP_M
+	seal["pos"] = at + Vector3(0.0, 0.0, 3.1)
+	g._no_overstep(seal, at, 0.13)
+	var cut: float = Vector2((seal["pos"] as Vector3).x, (seal["pos"] as Vector3).z).length()
+	check(absf(cut - limit) < 0.01 and absf((seal["pos"] as Vector3).x) < 0.001, "a 3.1 m seal step in 0.13 s is cut to %.2f m along its line (%.2f)" % [limit, cut])
+	seal["pos"] = at + Vector3(0.0, 0.0, 1.5)
+	g._no_overstep(seal, at, 0.13)
+	check(is_equal_approx((seal["pos"] as Vector3).z, 1.5), "a 1.5 m step, within its 12 m/s, is left alone")
+
+	# After a server stall the frame deltas catch up faster than the wall clock (robot run 4, 29 Nov 2026: that seal's 3.1 m came in 0.13 s
+	# of wall time, while the frames gave it 0.26 s of running). Ticks of 0.1 s that the wall clock sees only 0.05 s of: no step is longer
+	# than its 12 m/s over the wall time since its last one, by the moved_ms its rows carry (what the client draws by).
+	var wall: Array = [100000]
+	var h = _animals([Vector3(0.0, GROUND, -4.0)], open_ground)
+	h.wall_ms = func() -> int: return int(wall[0])
+	var hid: int = h.spawn("seal", 0.0, 0.0)
+	var hs: Dictionary = h.animals[hid]
+	hs["pos"] = Vector3(0.0, GROUND, 0.0)
+	hs["temper"] = "passive"
+	hs["protective"] = false
+	h._bolt(hs, Vector3(0.0, GROUND, -4.0), h.species_def("seal"))
+	var h_was: Vector3 = hs["pos"]
+	var h_ms: int = -1
+	var worst: float = 0.0
+	var ran: float = 0.0
+
+	for i in 60:
+		wall[0] = int(wall[0]) + 50
+		h.tick(0.1)
+
+		if not h.animals.has(hid):
+			break
+
+		var moved: float = Vector2(hs["pos"].x - h_was.x, hs["pos"].z - h_was.z).length()
+
+		if moved > 0.0:
+			if h_ms >= 0:
+				worst = maxf(worst, moved / (float(int(hs["moved_ms"]) - h_ms) / 1000.0))
+
+			ran += moved
+			h_ms = int(hs["moved_ms"])
+			h_was = hs["pos"]
+
+	check(ran > 10.0 and worst <= 12.0 * 1.01, "a fleeing seal on frames that run ahead of the wall clock: %.1f m run, at most %.1f m/s by the wall clock (top 12)" % [ran, worst])
+
 	print("test_animal_flee_way: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)

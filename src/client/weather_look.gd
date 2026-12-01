@@ -33,6 +33,7 @@ const SkyClouds := preload("res://src/client/sky_clouds.gd")
 const CanopyMapScript := preload("res://src/client/canopy_map.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")   # its printer: lines printed on a worker (D-LAG-1)
 const DayCycleScript := preload("res://src/client/day_cycle.gd")
+const StarReadingScript := preload("res://src/client/star_reading.gd")   # finding south by the Southern Cross (docs/design/STARS.md)
 const WaterMaterial := preload("res://src/client/water_material.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
 
@@ -253,7 +254,9 @@ var _flash_scale: float = 1.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var flash_level: float = 0.0            # 0..1, for the HUD and tests
 var gloom: float = 0.0
-var day = DayCycleScript.new()         # sun, moon and sky colours from the game clock (day_cycle.gd), refreshed twice a second
+var stars_read = StarReadingScript.new()
+var _named_set: bool = false     # the named stars are fixed on the star sphere: set on the sky once
+var day = DayCycleScript.new()         # sun, moon and sky colours from the game clock (day_cycle.gd), refreshed once a second
 var _day_next_msec: int = 0
 var _fire_next_msec: int = 0            # the fires' smoke and sparks take the wind once a second
 var _sky_next_msec: int = 0
@@ -286,6 +289,7 @@ static func visibility_of_density(density: float) -> float:
 
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const LookWarm := preload("res://src/client/look_warm.gd")
 const WindCueScript := preload("res://src/client/wind_cue.gd")
 const FireWeather := preload("res://src/client/fire_weather.gd")
 const FogLook := preload("res://src/client/fog_look.gd")
@@ -320,12 +324,30 @@ func setup(client) -> void:
 	_client = client
 	_rng.seed = 5150
 	canopy = CanopyMapScript.new()
-	_rain = _make_rain()
-	_snow = _make_snow()
+	var tq_sub0_rainandsno: int = FrameProbe.start()
+	_rain = LookWarm.take("rain") as GPUParticles3D       # made in the menus when there were any (look_warm.gd)
+	_snow = LookWarm.take("snow") as GPUParticles3D
+
+	if _rain != null:
+		_rain_material = (_rain.draw_pass_1 as ArrayMesh).surface_get_material(0) as ShaderMaterial
+		_rain_material.set_shader_parameter("canopy", canopy.texture)   # this look's own canopy map
+	else:
+		_rain = _make_rain()
+
+	if _snow != null:
+		_snow_material = (_snow.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+	else:
+		_snow = _make_snow()
+
 	add_child(_rain)
 	add_child(_snow)
+	FrameProbe.stop("weather setup: rain and snow", tq_sub0_rainandsno)
 
-	_make_splash()
+	var tq_sub1_splash: int = FrameProbe.start()
+	var splash_parts: Node3D = LookWarm.take("splash") as Node3D   # made in the menus when there were any
+	_make_splash(splash_parts if splash_parts != null else make_splash_parts())
+	FrameProbe.stop("weather setup: splash", tq_sub1_splash)
+	var tq_sub2_drips: int = FrameProbe.start()
 	var drip_material: ShaderMaterial = ShaderMaterial.new()
 	var drip_shader: Shader = Shader.new()
 	drip_shader.code = RAIN_SHADER_LIT      # lit like the streaks; no canopy map, so nothing hides them under the crowns they fall from
@@ -334,20 +356,31 @@ func setup(client) -> void:
 	drips = RainDripsScript.new()
 	drips.setup(self, drip_material)
 	drips.set_quality(_quality)
+	FrameProbe.stop("weather setup: drips", tq_sub2_drips)
+	var tq_sub3_windcue: int = FrameProbe.start()
 	wind_cue = WindCueScript.new()
 	add_child(wind_cue)
 	wind_cue.setup()
+	FrameProbe.stop("weather setup: wind cue", tq_sub3_windcue)
+	var tq_sub4_breath: int = FrameProbe.start()
 	breath = BreathLookScript.new()
 	add_child(breath)
 	breath.setup(client)
+	FrameProbe.stop("weather setup: breath", tq_sub4_breath)
+	var tq_sub5_fogbody: int = FrameProbe.start()
 	fog_body = FogVolumeScript.new(self)
+	FrameProbe.stop("weather setup: fog body", tq_sub5_fogbody)
+	var tq_sub6_puddles: int = FrameProbe.start()
 	puddles = PuddlesScript.new()
 	add_child(puddles)
 	puddles.setup(client)
+	FrameProbe.stop("weather setup: puddles", tq_sub6_puddles)
+	var tq_sub7_summitsand: int = FrameProbe.start()
 	summits = SummitsScript.new()
 	cap_cloud = CapCloudScript.new()
 	add_child(cap_cloud)
 	cap_cloud.setup(client)
+	FrameProbe.stop("weather setup: summits and cap cloud", tq_sub7_summitsand)
 	_bolt_material = StandardMaterial3D.new()
 	_bolt_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_bolt_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -390,6 +423,15 @@ func set_quality(quality: int) -> void:
 
 	if wind_cue != null:
 		wind_cue.set_quality(_quality)
+
+
+# The rain or the snow made by look_warm.gd ahead of the welcome, on a WeatherLook that is never set up: the same _make_rain and _make_snow
+# as setup's, with this node's default quality (setup's too: set_quality follows it).
+func make_particles(step: String) -> GPUParticles3D:
+	if canopy == null:
+		canopy = CanopyMapScript.new()
+
+	return _make_rain() if step == "rain" else _make_snow()
 
 
 func _make_rain() -> GPUParticles3D:
@@ -453,15 +495,19 @@ func _update_rain_look(eye: Vector3, hard: float, heading: float) -> void:
 	_rain_material.set_shader_parameter("size_scale", Vector2(lerpf(0.55, 1.7, hard), speed * RAIN_LOOK_STREAK_S / MESH_STREAK_M))
 
 
-func _make_splash() -> void:
-	_splash = GPUParticles3D.new()
-	_splash.name = "RainSplash"
-	_splash.amount = SPLASH_AMOUNT
-	_splash.lifetime = 0.25
-	_splash.local_coords = false
-	_splash.visibility_aabb = AABB(Vector3(-40.0, -40.0, -40.0), Vector3(80.0, 80.0, 80.0))
-	_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_splash.visible = false
+# The splash look (drops kicked up where rain meets the ground) and its height field, in one holder node: setup's own when nothing was made
+# ahead, or look_warm.gd's "splash" step in the menus (Lane A Low route 98617e37: this took 1307 ms in the welcome's one frame).
+func make_splash_parts() -> Node3D:
+	var holder: Node3D = Node3D.new()
+	holder.name = "SplashParts"
+	var splash: GPUParticles3D = GPUParticles3D.new()
+	splash.name = "RainSplash"
+	splash.amount = SPLASH_AMOUNT
+	splash.lifetime = 0.25
+	splash.local_coords = false
+	splash.visibility_aabb = AABB(Vector3(-40.0, -40.0, -40.0), Vector3(80.0, 80.0, 80.0))
+	splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	splash.visible = false
 	var process: ParticleProcessMaterial = ParticleProcessMaterial.new()
 	process.direction = Vector3(0.0, 1.0, 0.0)
 	process.spread = 55.0
@@ -470,7 +516,7 @@ func _make_splash() -> void:
 	process.gravity = Vector3(0.0, -9.8, 0.0)
 	process.scale_min = 0.6
 	process.scale_max = 1.2
-	_splash.process_material = process
+	splash.process_material = process
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(0.012, 0.012)
 	var drop: StandardMaterial3D = StandardMaterial3D.new()
@@ -480,15 +526,30 @@ func _make_splash() -> void:
 	drop.roughness = 1.0
 	drop.specular_mode = BaseMaterial3D.SPECULAR_DISABLED    # lit by the scene like the streaks, never self-lit
 	quad.material = drop
-	_splash_material = drop
-	_splash.draw_pass_1 = quad
-	add_child(_splash)
-	_splash_field = GPUParticlesCollisionHeightField3D.new()
-	_splash_field.size = Vector3(SPLASH_FIELD_M, 60.0, SPLASH_FIELD_M)
-	_splash_field.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256
-	_splash_field.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
-	_splash_field.follow_camera_enabled = true
-	add_child(_splash_field)
+	splash.draw_pass_1 = quad
+	holder.add_child(splash)
+	var field: GPUParticlesCollisionHeightField3D = GPUParticlesCollisionHeightField3D.new()
+	field.name = "SplashField"
+	field.size = Vector3(SPLASH_FIELD_M, 60.0, SPLASH_FIELD_M)
+	field.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256
+	field.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
+	field.follow_camera_enabled = true
+	field.visible = false   # set_quality shows it from SPLASH_FROM_QUALITY up
+	holder.add_child(field)
+	return holder
+
+
+# Moves the splash and its field from `holder` (made here or ahead) under this node and links the rain to them.
+func _make_splash(holder: Node3D) -> void:
+	_splash = holder.get_node("RainSplash") as GPUParticles3D
+	_splash_field = holder.get_node("SplashField") as GPUParticlesCollisionHeightField3D
+	_splash_material = (_splash.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+
+	for part in [_splash, _splash_field]:
+		holder.remove_child(part)
+		add_child(part)
+
+	holder.free()
 	_rain.collision_base_size = 0.02
 	_rain.sub_emitter = _rain.get_path_to(_splash)
 	var rain_process: ParticleProcessMaterial = _rain.process_material as ParticleProcessMaterial
@@ -497,7 +558,6 @@ func _make_splash() -> void:
 	set_quality(_quality)
 
 
-# The splash flecks on the ground and the splash sheet's strength: how hard it rains on open ground now (none in a cave).
 func _update_splash(rain: float, open_sky: float) -> void:
 	var on_ground: float = snappedf(rain * open_sky, 0.02)
 	var material: ShaderMaterial = _client.terrain.material as ShaderMaterial
@@ -729,6 +789,15 @@ func _process_body(delta: float) -> void:
 			_client._sun.basis = day.light_basis
 			_client._sun.light_color = day.light_color
 
+		var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+
+		if not clear_day and camera != null and stars_read.step(float(DAY_STEP_MSEC) / 1000.0, -camera.global_transform.basis.z, day.cross_toward(), _stars_seen(camera), float(_client.game_clock.seconds) / 86400.0):
+			if _client.get("items") != null:
+				_client.items.show_notice(StarReadingScript.TEXT)
+
+			if _client.get("net") != null:
+				_client.net.inventory_action.rpc_id(1, StarReadingScript.NetScript.ACT_STARS, 0, 0, 0, Vector3.ZERO)   # the server checks and counts it (goal stars_south)
+
 	if now_msec >= _fire_next_msec and _client.get("game_clock") != null:
 		_fire_next_msec = now_msec + 1000
 		var world_weather: Variant = _client.get("weather")
@@ -767,6 +836,10 @@ func _process_body(delta: float) -> void:
 			sky_material.set_shader_parameter("ground_horizon_color", day.ground_horizon)
 			sky_material.set_shader_parameter("cloud_shadow_color", day.cloud_shadow)
 			sky_material.set_shader_parameter("night", stars_through(day.stars, cloud_cover))   # the stars: brighter on a moonless night (day_cycle.gd), none through an overcast
+			sky_material.set_shader_parameter("sky_turn", day.sky_turn.transposed())   # the star sphere turned for the hour (shortcut: in sky steps, about 0.4 degrees each; revisit if a player sees the stars step)
+			if not _named_set:
+				sky_material.set_shader_parameter("named_stars", _named_stars())
+				_named_set = true
 
 		FrameProbe.stop("weather look: sea and sky colours", tq)
 
@@ -1338,10 +1411,37 @@ func _update_particles(rain: float, snow: float, wind: float) -> void:
 		(_snow.process_material as ParticleProcessMaterial).direction = Vector3(tilt * 0.8, -1.0, tilt * 0.3).normalized()
 
 
+# The Cross and its pointers on the star sphere, each scaled by its brightness (sky_clouds.gd named_stars).
+static func _named_stars() -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+
+	for row in DayCycleScript.NAMED_STARS:
+		out.append(DayCycleScript.on_sphere(float(row[0]), float(row[1])) * float(row[2]))
+
+	return out
+
+
 # The stars' brightness under this cloud cover: full in a clear sky or through the gaps of a broken one, none through the overcast that
 # rain or snow brings (weather round 2: "clear sky with stars" over a snowing night). The sky shader still thins them behind each cloud.
 static func stars_through(stars: float, cover: float) -> float:
 	return stars * (1.0 - smoothstep(STARS_GONE_COVER.x, STARS_GONE_COVER.y, cover))
+
+
+# How well the player sees the Cross's stars for reading them (star_reading.gd): none through cloud the server would refuse (server_items STARS_CLOUD_MAX,
+# a little stricter here as the client's cover counts rain too) or with rock, a roof or a trunk between the eye and the Cross.
+# Cost: one ray a second, at night only.
+func _stars_seen(camera: Camera3D) -> float:
+	if cloud_cover >= StarReadingScript.CLOUD_MAX:
+		return 0.0
+
+	var seen: float = stars_through(day.stars, cloud_cover)
+
+	if seen < StarReadingScript.SEEN_STARS:
+		return seen
+
+	var from: Vector3 = camera.global_position
+	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + day.cross_toward() * 300.0))
+	return 0.0 if not hit.is_empty() else seen
 
 
 # Flash level over time: a hard first pulse, a flicker, a softer return.

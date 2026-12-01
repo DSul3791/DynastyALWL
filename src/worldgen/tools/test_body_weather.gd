@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The body in weather (docs/design/body_in_weather_design.md; Jamie #703): with the flags off nothing changes; with warmth.json body_703 on,
-# soaked wool dries 0.4 an hour by a fire and 0.1 under a roof, wet plus wind bites harder than wet alone and strips the clothes, moderate and
+# soaked wool dries 0.4 an hour by a fire and 0.1 under a roof, soaked to dry in 2 real minutes under cover near any heat source (a kiln too), wet plus wind bites harder than wet alone and strips the clothes, moderate and
 # severe cold slow actions and severe doubles the drain (never below 1, no shivering); with sickness.json infection on, raw meat rolls once,
 # a hit waits 1 to 3 game days, then sickens with a line naming it and is learned, a miss teaches nothing, the wait survives a save, cooked
 # food never rolls and fiddleheads still sicken at once.
@@ -91,6 +91,27 @@ func _init() -> void:
 	items.cover_at = Callable()
 	check(is_equal_approx(roof_5h, 0.5), "under a roof, 0.1 an hour (%.2f after 5 game hours)" % roof_5h)
 	check(soak_after(items, 3.0) == 1.0, "in the open without rain, no drying")
+	# R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof near any heat source, soaked to dry in 2 real minutes at most (48 game minutes).
+	items.cover_at = func(_p): return 1.0
+	items._items[778] = fire
+	items._lit_valid = false
+	var tree_fire: float = soak_after(items, 0.8)
+	items._items.erase(778)
+	var kiln_id: int = items._next_id
+	items._next_id += 1
+	items._items[kiln_id] = {"number": 0, "count": 1, "pos": Vector3(12.0, 0.0, 10.0), "left": 1.0e9, "struct": {"kind": "kiln", "lit": true}}
+	items._lit_valid = false
+	var roof_kiln: float = soak_after(items, 0.8)
+	var roof_kiln_short: float = soak_after(items, 0.3)
+	items._items.erase(kiln_id)
+	items._items[kiln_id] = {"number": 0, "count": 1, "pos": Vector3(12.0, 0.0, 10.0), "left": 1.0e9, "struct": {"kind": "stone_forge"}}   # a smithy's forge: no lit state, always counts
+	items._lit_valid = false
+	var roof_forge: float = soak_after(items, 0.8)
+	items._items.erase(kiln_id)
+	check(roof_forge == 0.0, "under cover by a smithy's forge, soaked to dry within 2 real minutes too (%.2f)" % roof_forge)
+	items._lit_valid = false
+	items.cover_at = Callable()
+	check(tree_fire == 0.0 and roof_kiln == 0.0 and roof_kiln_short > 0.0, "under cover by a fire or a lit kiln, soaked to dry within 2 real minutes, drying as it goes (%.2f, %.2f, %.2f after 18 game minutes)" % [tree_fire, roof_kiln, roof_kiln_short])
 
 	# 3. Wet in wind.
 	items._soak[1] = 0.0

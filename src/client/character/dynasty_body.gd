@@ -16,16 +16,19 @@ const ARMS_GLB := BodyModels.DEFAULT_PARTS_GLB   # dynasty_arms.gd PARTS_GLB, wa
 const P := "mixamorig_"
 static var _loaded_here: Dictionary = {}   # path -> Resource: the files warm() read on the main thread (headless only)
 const WornLook := preload("res://src/client/worn_look.gd")
+const WornShell := preload("res://src/client/worn_shell.gd")
 const Proportions := preload("res://src/client/character/dynasty_proportions.gd")
 const Shapes := preload("res://src/client/character/dynasty_shapes.gd")
 const Breath := preload("res://src/client/character/dynasty_breath.gd")
+const LegTurn := preload("res://src/client/character/dynasty_leg_turn.gd")
+const Grip := preload("res://src/client/character/dynasty_grip.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # The game's clip name -> [Dave's clip, from s, to s (-1 = the end), loop, retime]. `retime` multiplies the clip's time: the gait clips are in place, so they are slowed or sped until the
 # planted foot moves at the game's natural walk, jog and run speeds (1.4, 3.2, 6.0 m/s, avatar_driver.gd `speed_scale`); tools/dynasty_gait.gd measures the clips' real speeds.
 const CLIP_MAP := {
-	"idle": ["Idle", 0.0, -1.0, true, 1.0],
+	"idle": ["Idle", 0.0, -1.0, true, 1.0],   # QA #15 (25 Nov 2026, "character still looking around too much"): Dave's Idle looks back over each shoulder in turn every 4 s (the head turns 56 degrees on the neck, the hips 55); it is now held on its first frame, still, and breathes (dynasty_breath.gd). Its hands are the pose every held tool was fitted to; Idle_02 (upright, calm) hangs a bow 38 cm lower, Idle_10 is a low wide stance. Coordinator's call, Dave may ask for the old idle back
 	"walk": ["Walking", 0.0, -1.0, true, 0.82],         # 1.15 m/s in place, 1.4 wanted
 	"jog": ["Running", 0.0, -1.0, true, 1.22],           # 3.9 m/s in place, 3.2 wanted
 	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # 7.3 m/s in place, 6.0 wanted
@@ -41,15 +44,30 @@ const CLIP_MAP := {
 	"crouch_walk_right_torch": ["Crouch_Walk_Right_with_Torch", 0.0, -1.0, true, 1.23],
 	# Jumping (bug 10, 2 Nov 2026): Dave's only jump is Jump_Run (2.03 s; hips 0.0-0.3 s the take-off squat, 0.3-0.5 s the spring, 0.5-0.8 s in the air, then a run). Cut into the game's three air clips:
 	# jump = the spring and the top (played once when the body is rising), fall = the air pose held as a short loop, land = the squat and recovery (played after a fall of 0.4 s or more).
-	# Cut points read from the hips height in the glb; not yet seen in the game, rate by picture.
-	"jump": ["Jump_Run", 0.3, 0.7, false, 1.0],
-	"fall": ["Jump_Run", 0.55, 0.8, true, 1.0],
-	"land": ["Jump_Run", 0.1, 0.5, false, 1.0],
+	# QA #15 (25 Nov 2026, "jumping animation odd"): read again from the hips and both feet in the glb (cm, model space): 0.0 s standing (hips 99.5), 0.05-0.25 s down
+	# into the squat (hips 64 at 0.2 s, both feet on the ground), 0.3-0.5 s the spring, 0.5-0.6 s the only time both feet are off the ground (hips 96.7, the
+	# feet 32-43 cm up), then from 0.65 s a run. The old cuts put the squat's rise in the air (the body bent low mid-jump), looped 0.55-0.8 s (the legs ran in
+	# the air four times a second) and landed with 0.1-0.5 s (down into the squat and up into a second spring). Now: jump = the feet leaving the ground,
+	# fall = the air pose held still (_hold_first), land = down into the squat and back up, feet on the ground.
+	"jump": ["Jump_Run", 0.4, 0.55, false, 1.0],
+	"fall": ["Jump_Run", 0.55, 0.6, true, 1.0],
+	"land": ["Jump_Run", 0.0, 0.35, false, 1.0],
 	"sit": ["Chair_Sit_Idle_M", 0.0, -1.0, true, 1.0],   # post-processed into cross-legged ground sitting by _ground_sit (BUG-020: there is no floor-sit clip)
 	# Sitting ON a seat (E on a chair, stool, log seat or bench; Dave 5 Nov 2026 "we need a sitting on a chair action"): the same chair clip held on its first frame
 	# (_hold_first), not turned into the ground sit. Its hips are 0.51 m up, about 0.28 m behind the feet, hands on the thighs: the seats are all 0.45 m high (piece_look.gd).
 	"sit_chair": ["Chair_Sit_Idle_M", 0.0, -1.0, true, 1.0],
-	"lie": ["Sleep_Normally", 0.0, -1.0, true, 1.0],
+	"lie": ["Sleep_Normally", 0.0, -1.0, true, 1.0],     # lying at rest only: on a bed, asleep or fainted (avatar_driver.gd lie_rest)
+	# The stealthy crawl, lying off a bed (Dave, QA #10, 25 Nov 2026). Dave's set has no low belly crawl and no prone idle; both glbs hold only Crawl_Backward and
+	# Crawl_and_Look_Back, both on hands and knees. Checked offline (bone positions from the files, tools/clip_slide.py): Crawl_Backward's hands and left knee barely move
+	# against the body while it travels 0.3 m a loop, so it slides and is not used. Crawl_and_Look_Back between 0.83 and 1.63 s is one stride (the looking back left out);
+	# retimed 1.4 its planted hand moves at about the crawl's 0.4 m/s (stance.gd CRAWL_MPS; avatar_driver.gd speed_scale follows the real pace); backwards is the same stride
+	# played backwards (REVERSED_CLIPS). Lying still ("prone") is the last frame of Dead: flat on the belly, head toward the facing, arms and legs on the ground. Lane A's
+	# picture of the first prone (Crawl_Backward's first frame, 25 Nov 2026) floated, arms raised; Dead's last frame also sits 12 cm up (its lowest joint, a foot), so its
+	# hips are lowered PRONE_DROP_CM to put that joint 3 cm up, as the standing Idle's toes are. Dave, 26 Nov 2026, told there is no low or belly crawl in his files:
+	# "use those". The crawl stride also floats (its wrists never below 12 cm), so it is lowered CRAWL_DROP_CM; its feet still move 10 to 28 cm while low.
+	"crawl": ["Crawl_and_Look_Back", 0.833, 1.633, true, 1.4],
+	"crawl_back": ["Crawl_and_Look_Back", 0.833, 1.633, true, 1.4],
+	"prone": ["Dead", 2.95, -1.0, true, 1.0],
 	# Heavy_Hammer_Swing is 1.83 s and holds ONE blow, read from the hand's height in the playing clip (1 Nov 2026): the stance dips at 0.46 s, the hands rise from 0.5 s to the top at 1.2 s, and
 	# the strike comes down from 1.4 s, fastest at 1.53 s, hands lowest at 1.73 s; the clip ends at 1.83 s. (The speed peak at 0.73 s is the rise, not a blow.) The game wants the blow at 0.5 s
 	# of 0.95 s (0.52 of 1.0 for the pick, held_item.gd HIT_AT), so the rise is squeezed before the impact (taken at 1.68 s, the hands nearly at their lowest) and the short follow-through is
@@ -75,9 +93,16 @@ const CLIP_MAP := {
 	"wake_up": ["Wake_Up_and_Look_Up", 0.0, -1.0, false, 1.0],
 }
 
+const CRAWL_DROP_CM := 8.0   # the crawl stride lowered so the planted wrists sit about 4 cm up (CLIP_MAP "crawl"; Dave's body: wrists 12 cm at their lowest, toes 14.5)
+const PRONE_DROP_CM := 9.4   # Dead's last frame lowered to the ground (CLIP_MAP "prone"; both glbs: lowest joint 12.4 cm up, the standing Idle's 3 cm)
+const REVERSED_CLIPS := ["crawl_back"]   # game clips made by playing their source backwards (crawling backwards: the forward stride reversed)
+
 static var _scenes: Dictionary = {}            # model id -> its PackedScene, once available() found it usable
 static var _checked: Dictionary = {}           # model id -> false (the glb cannot be used) or true; missing: not tried yet
 static var force_unavailable: bool = false     # tests: pretend the glb is not imported
+static var clips_on_worker: bool = false       # the game client in a window turns it on (terrain_client.gd): the clips are made on a worker; headless runs, tools and menus make them at once
+static var _failed: Dictionary = {}            # model id -> true: its clip worker made nothing this run
+static var _library_jobs: Dictionary = {}      # model id -> {job, out, rests, since}: its clips being made on a worker (_build_animations)
 static var _libraries: Dictionary = {}         # model id -> AnimationLibrary of the game's names and the file's own names, built once per run and shared by that model's bodies
 
 var model: String = BodyModels.DEFAULT        # body_models.gd id this body wears
@@ -98,6 +123,9 @@ var _log_two: MeshInstance3D   # the second log, beside it
 var _model: Node3D
 var proportions: SkeletonModifier3D           # dynasty_proportions.gd, made by set_proportions
 var breath: SkeletonModifier3D               # dynasty_breath.gd, made with the body
+var leg_turn: SkeletonModifier3D             # dynasty_leg_turn.gd, made with the body
+var grip: SkeletonModifier3D                 # dynasty_grip.gd, made with the body: a hand closed on what it holds
+var _mount_base: Dictionary = {}              # Marker3D -> its transform with the creator's hand scale taken back (dynasty_grip.gd scales it on from here)
 var _mount_rest: Dictionary = {}              # Marker3D -> its transform before set_proportions scaled the body
 
 
@@ -210,16 +238,30 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	skeleton = inst.find_children("*", "Skeleton3D", true, false)[0]
 	body_mesh = inst.find_children("*", "MeshInstance3D", true, false)[0]
 	body_mesh.layers |= 1 << 19   # no ground decals on the body (piece_look.gd NO_DECAL_LAYER)
+	_wear_albedo()
 	animation_player = inst.find_children("*", "AnimationPlayer", true, false)[0]
 	Shapes.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)      # the width and face shapes, on a worker thread, ready before an NPC or a slider needs them (dynasty_shapes.gd)
+	WornShell.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)   # and the sleeved garments' fitted layers, ready before the first one is worn (worn_shell.gd)
 	_build_mounts()
 	set_meta("worn_frames", _worn_frames())      # worn clothing (worn_look.gd) hangs on these frames, so nothing is skipped any more (docs/DYNASTY_BODY.md gap 1)
+	set_meta("worn_shell", true)                 # and a sleeved garment adds a fitted layer skinned like body_mesh (worn_shell.gd, QA #15)
 	_build_animations()
 	var b := Breath.new()       # breathing on the still sit frame (dynasty_breath.gd)
 	b.name = "Breath"
 	b.player = animation_player
 	skeleton.add_child(b)
 	breath = b
+	var legs := LegTurn.new()   # the legs turned toward the travel, the chest kept on the look (dynasty_leg_turn.gd)
+	legs.name = "LegTurn"
+	legs.player = animation_player
+	legs.body = self
+	skeleton.add_child(legs)
+	leg_turn = legs
+	var hold := Grip.new()      # a hand closed on what it holds, instead of the ball fist (dynasty_grip.gd, BugsList 177)
+	hold.name = "Grip"
+	hold.body = self
+	skeleton.add_child(hold)
+	grip = hold
 
 
 # A mount on a bone, in the bone's rest frame turned so that its -Z points out along the bone (the fingers) and its +Y points to the front of the body, the same grip the old
@@ -241,6 +283,23 @@ func _mount(bone: String, mount_name: String, offset_m: Vector3, along: Vector3,
 	return marker
 
 
+# A mount's transform before dynasty_grip.gd closes the hand: as built, or as set_proportions scaled it back.
+func mount_base(marker: Marker3D) -> Transform3D:
+	if not _mount_base.has(marker):
+		_mount_base[marker] = marker.transform
+
+	return _mount_base[marker]
+
+
+# The hand bone's own scale from the creator's sliders (dynasty_proportions.gd writes hands / arms on it), 1 with none.
+func hand_scale() -> float:
+	if proportions == null or (proportions.get("factors") as Dictionary).is_empty():
+		return 1.0
+
+	var f: Dictionary = proportions.get("factors")
+	return float(f["hands"]) / float(f["arms"])
+
+
 func _bone_dir(bone: String, child: String) -> Vector3:
 	var a: Vector3 = skeleton.get_bone_global_rest(skeleton.find_bone(P + bone)).origin
 	var b: Vector3 = skeleton.get_bone_global_rest(skeleton.find_bone(P + child)).origin
@@ -251,6 +310,10 @@ func _bone_dir(bone: String, child: String) -> Vector3:
 # 7 cm put the handle across the wrist, above the hanging hand, so the axe seemed to float by the hip (PC shot 5 Nov, axe_right.png). 11 cm is where the fingers meet the
 # palm; the hand has no finger bones, so it cannot close round the handle, but the handle now runs through it.
 const GRIP_FROM_WRIST_M := 0.11
+# And off the hand's line onto the palm (Dave, 27 Nov 2026: "the tools should be on the inside of the hand on the palm. same orientation"). Read from the glb's skin: the
+# palm faces the hand bone's rest +Z, its skin 3.5 to 4.5 cm off the bone's line at the grip, so a handle (about 1.5 cm thick) centred 5 cm off lies on the palm.
+const GRIP_PALM_M := 0.05
+const GRIP_BONE := Grip.GRIP_BONE   # P + side + this: the bone each hand mount hangs on (dynasty_grip.gd)
 
 
 func _build_mounts() -> void:
@@ -258,9 +321,26 @@ func _build_mounts() -> void:
 	var front: Vector3 = Vector3(0.0, 0.0, 1.0)
 	var right_dir: Vector3 = _bone_dir("RightForeArm", "RightHand")
 	var left_dir: Vector3 = _bone_dir("LeftForeArm", "LeftHand")
-	hand_mount_r = _mount("RightHand", "HandMount_R", right_dir * GRIP_FROM_WRIST_M, right_dir, front)
-	hand_mount_l = _mount("LeftHand", "HandMount_L", left_dir * GRIP_FROM_WRIST_M, left_dir, front)
+	# Each hand mount hangs on a bone of its own under the hand (GRIP_BONE, at the wrist, no turn of its own): dynasty_grip.gd draws the hand shorter while it
+	# holds and undoes that scale on this bone, so the mount never carries it, even when code reads the hand before the frame's modifiers ran (player_view follow_hand).
+	for side in ["Right", "Left"]:
+		if skeleton.find_bone(P + side + GRIP_BONE) < 0:
+			var grip_bone: int = skeleton.get_bone_count()
+			skeleton.add_bone(P + side + GRIP_BONE)
+			skeleton.set_bone_parent(grip_bone, skeleton.find_bone(P + side + "Hand"))
+			skeleton.set_bone_rest(grip_bone, Transform3D.IDENTITY)
+
+	skeleton.force_update_all_bone_transforms()   # the new bones' global rests are read at once (_mount)
+
+	var right_palm: Vector3 = skeleton.get_bone_global_rest(skeleton.find_bone(P + "RightHand")).basis.z.normalized()
+	var left_palm: Vector3 = skeleton.get_bone_global_rest(skeleton.find_bone(P + "LeftHand")).basis.z.normalized()
+	hand_mount_r = _mount("Right" + GRIP_BONE, "HandMount_R", right_dir * GRIP_FROM_WRIST_M + right_palm * GRIP_PALM_M, right_dir, front)
+	hand_mount_l = _mount("Left" + GRIP_BONE, "HandMount_L", left_dir * GRIP_FROM_WRIST_M + left_palm * GRIP_PALM_M, left_dir, front)
 	head_mount = _mount("Head", "HeadMount", Vector3(0.0, 0.1, 0.0), Vector3(0.0, -1.0, 0.0), front)
+
+	for marker in [hand_mount_r, hand_mount_l, head_mount]:   # as built, before dynasty_grip.gd or set_proportions turns them
+		_mount_rest[marker] = marker.transform
+		_mount_base[marker] = marker.transform
 
 
 # Worn clothing on Dave's body (Kathreen, 3 Nov 2026; docs/DYNASTY_BODY.md gap 1). worn_look.gd writes its pieces in the old ragdoll's bone frames: every frame upright and
@@ -322,69 +402,273 @@ func _worn_frames() -> Dictionary:
 	return frames
 
 
+# A model's own recoloured texture (body_models.gd "albedo"), on this body's own copy of the material; dress() then tints that copy's copy.
+func _wear_albedo() -> void:
+	var path: String = BodyModels.albedo(model)
+	var painted: Material = body_mesh.get_active_material(0)
+
+	if path == "" or not (painted is BaseMaterial3D) or not ResourceLoader.exists(path):
+		return
+
+	var recoloured: BaseMaterial3D = painted.duplicate() as BaseMaterial3D
+	recoloured.albedo_texture = load(path) as Texture2D
+	body_mesh.set_surface_override_material(0, recoloured)
+
+
 func _rest_origin(bone: String) -> Vector3:
 	var index: int = skeleton.find_bone(P + bone)
 	return skeleton.get_bone_global_rest(index).origin if index >= 0 else Vector3.ZERO
 
 
 # The game's names and the file's own names, shared by every body of this model. Hips travel is taken out of every clip (the game moves the body), see _clip.
+# They are made once per model per run (CLIP_MAP with the torch, bow and shield copies). In a window the
+# first body hands the making to a worker thread (Lane A Low route 26 Nov 2026: 143 clips took 276 ms on the main thread in the join's first-body
+# frame); that body and any made meanwhile wear the clips a frame or a few later, in _process (_clips_later). Headless runs, the picture tools
+# and the menus (clips_on_worker off) make them here, as before.
 func _build_animations() -> void:
-	if not _libraries.has(model):
-		var t0: int = Time.get_ticks_msec()
-		var library: AnimationLibrary = AnimationLibrary.new()
+	if not _libraries.has(model) and not _library_jobs.has(model) and not (clips_on_worker and _failed.has(model)):
 		var own_library: AnimationLibrary = animation_player.get_animation_library(animation_player.get_animation_library_list()[0])
 		var own: Dictionary = {}       # clip name -> its source Animation, on this rig
 
 		for clip in own_library.get_animation_list():
 			own[String(clip)] = own_library.get_animation(clip)
 
-		for clip in own:
-			library.add_animation(clip, _clip(own[clip], 0.0, -1.0, true, 1.0))
+		_borrow_clips(own, model, skeleton)
 
-		for game_name in CLIP_MAP:
-			var row: Array = CLIP_MAP[game_name]
+		if not clips_on_worker:
+			var t0: int = Time.get_ticks_msec()
+			_libraries[model] = _make_library(own, skeleton, BodyModels.clips(model))
+			FreezeWatchScript.printer.line("dynasty body: %s clips for %s made in %d ms" % [_libraries[model].get_animation_list().size(), model, Time.get_ticks_msec() - t0])
+		else:
+			_start_library(model, own, _rest_copy(skeleton), BodyModels.clips(model))   # the worker reads only bone rests, from its own copy: the body's skeleton is animated on the main thread meanwhile
 
-			if not own.has(str(row[0])):
-				continue        # a model whose file lacks the clip: the game's name is left out, play() skips it
+	if clips_on_worker and _failed.has(model):
+		return   # its worker made nothing (the error was printed once): the file's own clips stay on
 
-			var made: Animation = _clip(own[str(row[0])], float(row[1]), float(row[2]), bool(row[3]), float(row[4]), row[5] if row.size() > 5 else [])
+	if not _libraries.has(model):
+		animation_player.stop()   # nothing of the file's own plays meanwhile (its clips travel the hips)
+		_clips_later = true
+		set_process(true)
+		return
 
-			if game_name == "sit":
-				_hold_first(made)
-				_ground_sit(made, own.get("Idle", made), skeleton)
-			elif game_name == "sit_chair":
-				_hold_first(made)
+	_wear_library()
 
-			library.add_animation(game_name, made)
 
-			# Carrying a torch in the left hand (Dave's infographic, 6 Nov 2026): the same gait with the left arm held up in the carry pose; the legs, the body and the
-			# right arm keep the clip, so the right arm still swings opposite the legs.
-			if game_name in TORCH_CARRY_CLIPS:
-				var carry: Animation = made.duplicate(true)
-				_torch_carry(carry, skeleton)
-				library.add_animation(game_name + "_torch", carry)
+# Started from a static function, so the worker's Callable holds no body (one freed meanwhile is no matter).
+static func _start_library(model_id: String, own: Dictionary, rests: Skeleton3D, swap: Dictionary) -> void:
+	var out: Array = []
+	var job: int = WorkerThreadPool.add_task(_fill_library.bind(own, rests, swap, out), true, "dynasty body clips")   # high priority: every body of this model waits on it, and the join's ground work fills the pool
+	_library_jobs[model_id] = {"job": job, "out": out, "rests": rests, "since": Time.get_ticks_msec()}
 
-			# The bow raised and drawn (protocol 162, other players' archers looked idle): the same gait, both arms held in the aim.
-			if game_name in BOW_AIM_CLIPS:
-				for pose in ["bow_raised", "bow_drawn"]:
-					var aim: Animation = made.duplicate(true)
-					_bow_aim(aim, skeleton, pose == "bow_drawn")
-					library.add_animation(game_name + "_" + pose, aim)
 
-			# The shield raised (B held, the more byte's shield flag): the same gait, the left forearm across before the chest (Lane A S3, 23 Nov 2026: it hung at the hip).
-			if game_name in SHIELD_UP_CLIPS:
-				var guard: Animation = made.duplicate(true)
-				_shield_up(guard, skeleton)
-				library.add_animation(game_name + "_shield_up", guard)
+# On the worker: the library, handed back in `out` (read on the main thread only after the task has finished).
+static func _fill_library(own: Dictionary, rests: Skeleton3D, swap: Dictionary, out: Array) -> void:
+	out.append(_make_library(own, rests, swap))
 
-		_libraries[model] = library
-		FreezeWatchScript.printer.line("dynasty body: %s clips for %s made in %d ms" % [library.get_animation_list().size(), model, Time.get_ticks_msec() - t0])
+
+# Waits for any clip worker still running and takes its clips (the game's exit, terrain_client.gd _exit_tree): no task outlives the program and no bone
+# copy is left over.
+static func finish_clips() -> void:
+	for model_id in _library_jobs.keys():
+		_finish_library(model_id)
+
+
+# True once the clips of `model_id` are made: no worker is making them (made, or never started).
+static func clips_ready(model_id: String) -> bool:
+	return not _library_jobs.has(model_id) or WorkerThreadPool.is_task_completed(int(_library_jobs[model_id]["job"]))
+
+
+# Takes the worker's finished clips into _libraries (waiting only if it has not finished).
+static func _finish_library(model_id: String) -> void:
+	if not _library_jobs.has(model_id):
+		return
+
+	var row: Dictionary = _library_jobs[model_id]
+	WorkerThreadPool.wait_for_task_completion(int(row["job"]))
+	_library_jobs.erase(model_id)
+	(row["rests"] as Skeleton3D).free()
+	var out: Array = row["out"]
+
+	if out.is_empty() or out[0] == null:
+		push_error("dynasty body: the clip worker for %s made nothing" % model_id)
+		_failed[model_id] = true   # no retry for every later body of this model
+		return
+
+	_libraries[model_id] = out[0]
+	FreezeWatchScript.printer.line("dynasty body: %s clips for %s made on a worker, in %d ms" % [(out[0] as AnimationLibrary).get_animation_list().size(), model_id, Time.get_ticks_msec() - int(row["since"])])
+
+
+func _wear_library() -> void:
+	_clips_later = false
 
 	for library_name in animation_player.get_animation_library_list():
 		animation_player.remove_animation_library(library_name)
 
 	animation_player.add_animation_library("", _libraries[model])
 	animation_player.play("idle")
+
+
+# A bare skeleton with `skel`'s bone names and rests, for a worker thread to read (_make_library reads only find_bone and get_bone_rest).
+static func _rest_copy(skel: Skeleton3D) -> Skeleton3D:
+	var copy: Skeleton3D = Skeleton3D.new()
+
+	for i in range(skel.get_bone_count()):
+		copy.add_bone(skel.get_bone_name(i))
+		copy.set_bone_rest(i, skel.get_bone_rest(i))
+
+	return copy
+
+
+# The game's library from the file's own clips (`own`: clip name -> Animation, only read) and `skel`'s bone rests. `swap`: game name -> the model's own
+# clip to cut it from instead of CLIP_MAP's (body_models.gd "clips"). Static and touching no node in the tree, so it runs on a worker thread.
+static func _make_library(own: Dictionary, skel: Skeleton3D, swap: Dictionary = {}) -> AnimationLibrary:
+	var library: AnimationLibrary = AnimationLibrary.new()
+
+	for clip in own:
+		library.add_animation(clip, _clip(own[clip], 0.0, -1.0, true, 1.0))
+
+	for game_name in CLIP_MAP:
+		var row: Array = _row(game_name, swap)
+		var source: String = str(row[0])
+
+		if not own.has(source):
+			continue        # a model whose file lacks the clip: the game's name is left out, play() skips it
+
+		var made: Animation = _clip(own[source], float(row[1]), float(row[2]), bool(row[3]), float(row[4]), row[5] if row.size() > 5 else [])
+
+		if game_name == "crawl" or game_name == "crawl_back":
+			_lower_hips(made, CRAWL_DROP_CM)
+
+		if game_name in REVERSED_CLIPS and not swap.has(game_name):     # a model's own backward clip plays as it is
+			made = _reversed(made)
+		elif game_name == "prone":
+			_hold_first(made)
+			_lower_hips(made, PRONE_DROP_CM)
+
+		if game_name == "sit":
+			_hold_first(made)
+			_ground_sit(made, own.get("Idle", made), skel)
+		elif game_name == "sit_chair":
+			_hold_first(made)
+		elif game_name == "fall" or game_name == "idle" or game_name == "carry_idle":
+			_hold_first(made, false)   # held whole, head too: the air pose; Idle's first frame (QA #15)
+
+		library.add_animation(game_name, made)
+
+		# Carrying a torch in the left hand (Dave's infographic, 6 Nov 2026): the same gait with the left arm held up in the carry pose; the legs, the body and the
+		# right arm keep the clip, so the right arm still swings opposite the legs.
+		if game_name in TORCH_CARRY_CLIPS:
+			var carry: Animation = made.duplicate(true)
+			_torch_carry(carry, skel)
+			library.add_animation(game_name + "_torch", carry)
+
+		# The bow raised and drawn (protocol 162, other players' archers looked idle): the same gait, both arms held in the aim.
+		if game_name in BOW_AIM_CLIPS:
+			for pose in ["bow_raised", "bow_drawn"]:
+				var aim: Animation = made.duplicate(true)
+				_bow_aim(aim, skel, pose == "bow_drawn")
+				library.add_animation(game_name + "_" + pose, aim)
+
+		# The shield raised (B held, the more byte's shield flag): the same gait, the left forearm across before the chest (Lane A S3, 23 Nov 2026: it hung at the hip).
+		if game_name in SHIELD_UP_CLIPS:
+			var guard: Animation = made.duplicate(true)
+			_shield_up(guard, skel)
+			library.add_animation(game_name + "_shield_up", guard)
+
+	return library
+
+
+# CLIP_MAP's row for `game_name`, or the model's own (`swap`, body_models.gd "clips"): a whole row, or a clip name keeping CLIP_MAP's cut and timing.
+static func _row(game_name: String, swap: Dictionary) -> Array:
+	var row: Array = CLIP_MAP[game_name]
+	var mine: Variant = swap.get(game_name)
+
+	if mine is Array:
+		return mine
+
+	if mine is String:
+		return [mine] + row.slice(1)
+
+	return row
+
+
+# A model with a "borrow" row (body_models.gd; Dave 28 Nov 2026 of Slayer Steve: "transplant the moves into him. they should be the same hooks"): every source clip
+# the game plays that its own file lacks is taken from the other model's file and carried onto this rig (_transplant), added to `own` under its own name. Main thread.
+static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -> void:
+	var donor: String = BodyModels.borrow(model_id)
+
+	if donor == "" or donor == model_id or not available(donor) or own.is_empty():
+		return
+
+	var swap: Dictionary = BodyModels.clips(model_id)
+	var wanted: Array = []
+
+	for game_name in CLIP_MAP:
+		var source: String = str(_row(game_name, swap)[0])
+
+		if not own.has(source) and not wanted.has(source):
+			wanted.append(source)
+
+	if not own.has("Idle"):
+		wanted.append("Idle")      # the ground sit is shaped from Idle (_ground_sit)
+
+	var prefix: String = ""      # this file's skeleton path, as its own clips name it
+
+	for t in range((own.values()[0] as Animation).get_track_count()):
+		var path: String = String((own.values()[0] as Animation).track_get_path(t))
+
+		if path.contains(":" + P):
+			prefix = path.get_slice(":", 0)
+			break
+
+	if prefix == "":
+		return
+	var inst: Node = (_scenes[donor] as PackedScene).instantiate()
+	var from: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var player: AnimationPlayer = inst.find_children("*", "AnimationPlayer", true, false)[0]
+
+	for source in wanted:
+		if player.has_animation(source):
+			own[source] = _transplant(player.get_animation(source), from, skel, prefix)
+
+	inst.free()
+
+
+# `src` (on the `from` rig) carried onto the `to` rig, whose skeleton the clips name `prefix`. Each bone keeps its turn away from its own rest: to's rest * from's rest
+# inverse * the key, so a bone whose rest leans differently (his feet and toes, 11 to 26 degrees) keeps its own lean. The hips travel is scaled by the hips' rest
+# heights (his 0.82 of body_1's); every other bone keeps its own length (its position keys become its rest).
+static func _transplant(src: Animation, from: Skeleton3D, to: Skeleton3D, prefix: String) -> Animation:
+	var out: Animation = src.duplicate(true)
+	var hips_from: int = from.find_bone(P + "Hips")
+	var hips_to: int = to.find_bone(P + "Hips")
+	var hips_scale: float = 1.0
+
+	if hips_from >= 0 and hips_to >= 0 and from.get_bone_rest(hips_from).origin.length() > 0.0001:
+		hips_scale = to.get_bone_rest(hips_to).origin.length() / from.get_bone_rest(hips_from).origin.length()
+
+	for t in range(out.get_track_count() - 1, -1, -1):
+		var bone: String = String(out.track_get_path(t)).get_slice(":", 1)
+		var fi: int = from.find_bone(bone)
+		var ti: int = to.find_bone(bone)
+
+		if fi < 0 or ti < 0:
+			out.remove_track(t)      # not a bone both rigs have (or a node track): left out, so nothing else moves
+			continue
+
+		out.track_set_path(t, NodePath(prefix + ":" + bone))
+
+		var type: int = out.track_get_type(t)
+
+		if type == Animation.TYPE_ROTATION_3D:
+			var turn: Quaternion = to.get_bone_rest(ti).basis.get_rotation_quaternion() * from.get_bone_rest(fi).basis.get_rotation_quaternion().inverse()
+
+			for k in range(out.track_get_key_count(t)):
+				out.track_set_key_value(t, k, (turn * (out.track_get_key_value(t, k) as Quaternion)).normalized())
+		elif type == Animation.TYPE_POSITION_3D:
+			for k in range(out.track_get_key_count(t)):
+				out.track_set_key_value(t, k, (out.track_get_key_value(t, k) as Vector3) * hips_scale if ti == hips_to else to.get_bone_rest(ti).origin)
+
+	return out
 
 
 # A copy of `src` between `from` and `to` seconds, its time multiplied by `retime`, looping or not. The hips travel on the ground is replaced by its deviation from a straight line, so
@@ -457,6 +741,31 @@ static func _clip(src: Animation, from: float, to: float, loop: bool, retime: fl
 	return out
 
 
+# A copy of `anim` played backwards: every key at time t moves to length - t (the hips travel was already taken out by _clip, so the copy stays on the spot; a hand
+# planted on the ground then moves forward under the body, as it must going backwards).
+static func _reversed(anim: Animation) -> Animation:
+	var out: Animation = Animation.new()
+	out.length = anim.length
+	out.loop_mode = anim.loop_mode
+
+	for t in range(anim.get_track_count()):
+		var type: int = anim.track_get_type(t)
+		var track: int = out.add_track(type)
+		out.track_set_path(track, anim.track_get_path(t))
+
+		for k in range(anim.track_get_key_count(t)):
+			var when: float = anim.length - anim.track_get_key_time(t, k)
+
+			if type == Animation.TYPE_POSITION_3D:
+				out.position_track_insert_key(track, when, anim.track_get_key_value(t, k))
+			elif type == Animation.TYPE_ROTATION_3D:
+				out.rotation_track_insert_key(track, when, anim.track_get_key_value(t, k))
+			else:
+				out.scale_track_insert_key(track, when, anim.track_get_key_value(t, k))   # _clip makes only position, rotation and scale tracks
+
+	return out
+
+
 # Turns the chair clip into sitting cross-legged on the ground (Dave QA BUG-020: X sat him as if on a chair). Dave's set has no floor-sit clip, so the chair pose is changed in place:
 # the hips drop to about 14 cm off the ground, each thigh swings out sideways (the model faces +Z, its right is -X) and each shin folds back under the other leg. The turns are
 # made in the parent bone's frame, which for this Mixamo rig is close to the model's own axes. Angles are a first guess, not yet seen in the game: rate by picture (--shot-stance=sit).
@@ -473,14 +782,22 @@ const SIT_SPINE_BACK_DEG := 0.3       # each of Spine, Spine1 and Spine2 leans b
 const SIT_LOOK_KEEP := 0.5
 
 
-static func _hold_first(anim: Animation) -> void:
+# The hips moved down `cm` centimetres (the skeleton is in centimetres) in every key: a held pose that sits above the ground put on it.
+static func _lower_hips(anim: Animation, cm: float) -> void:
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) == Animation.TYPE_POSITION_3D and String(anim.track_get_path(t)).ends_with(P + "Hips"):
+			for k in range(anim.track_get_key_count(t)):
+				anim.track_set_key_value(t, k, (anim.track_get_key_value(t, k) as Vector3) - Vector3(0.0, cm, 0.0))
+
+
+static func _hold_first(anim: Animation, keep_look: bool = true) -> void:
 	for t in range(anim.get_track_count()):
 		if anim.track_get_key_count(t) < 2:
 			continue
 
 		var bone: String = String(anim.track_get_path(t)).get_slice(":", 1)
 		var first: Variant = anim.track_get_key_value(t, 0)
-		var look: bool = anim.track_get_type(t) == Animation.TYPE_ROTATION_3D and (bone == P + "Neck" or bone == P + "Head")
+		var look: bool = keep_look and anim.track_get_type(t) == Animation.TYPE_ROTATION_3D and (bone == P + "Neck" or bone == P + "Head")
 
 		for k in range(1, anim.track_get_key_count(t)):
 			var v: Variant = (first as Quaternion).slerp(anim.track_get_key_value(t, k) as Quaternion, SIT_LOOK_KEEP) if look else first
@@ -735,6 +1052,7 @@ static func _bow_aim(anim: Animation, skel: Skeleton3D, drawn: bool) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		Shapes.wait()          # the prewarm task (started by the first body) never outlives the bodies
+		WornShell.wait()       # nor the fitted clothing layers' (worn_shell.gd)
 
 
 func _make_empty() -> void:
@@ -782,6 +1100,12 @@ func set_proportions(g: Dictionary) -> void:
 		if breath != null:
 			skeleton.move_child(breath, -1)      # breathing after the reshape
 
+		if leg_turn != null:
+			skeleton.move_child(leg_turn, -1)    # and the legs' turn last
+
+		if grip != null:
+			skeleton.move_child(grip, -1)        # the hands after the Proportions hand scale, which grip writes again whole
+
 	proportions.set_genome(g)
 	_set_widths(g)
 	dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)       # the skin colour of the genome; the other colours are unused on this body
@@ -799,33 +1123,74 @@ func set_proportions(g: Dictionary) -> void:
 
 		var rest: Transform3D = _mount_rest[marker]
 		marker.transform = Transform3D(rest.basis * (1.0 / float(spec[1])), rest.origin)
+		_mount_base[marker] = marker.transform
 
 
 var _widths_later: bool = false     # the widths wait for the shapes worker (dynasty_shapes.gd ready)
+var _clips_later: bool = false      # the clips wait for their worker (_build_animations)
+var _shells_later: bool = false     # a worn garment's fitted layer waits for its worker (worn_shell.gd)
 
 
 func _ready() -> void:
-	set_process(_widths_later)      # the engine turns _process on at the ready; only a body still waiting for its shapes needs it
+	set_process(_widths_later or _shells_later or _clips_later)      # the engine turns _process on at the ready; only a body still waiting for its shapes or layers needs it
+
+
+# worn_shell.gd hang: a layer was hung before its worker finished; it is filled in here, a frame or a few later.
+func wait_for_shells() -> void:
+	_shells_later = true
+	set_process(true)
 
 
 func _process(_delta: float) -> void:
-	if not _widths_later or not Shapes.ready():
+	if _clips_later and clips_ready(model):
+		_finish_library(model)
+
+		if _libraries.has(model):
+			_wear_library()
+		else:
+			_clips_later = false   # the worker failed (its error is printed): this body keeps the file's own clips
+
+	if _shells_later:
+		_shells_later = WornShell.refresh(self)
+
+	if _widths_later and Shapes.ready():
+		_set_widths(genome)
+		dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)      # a new mesh drops the skin colour override (_set_widths); put it back
+
+	if not _widths_later and not _shells_later and not _clips_later:
+		set_process(false)
+
+
+var _covered: Array = []      # the cover groups (dynasty_shapes.gd COVERS) whose skin sits in under worn clothes
+
+
+# worn_look.gd attach: tuck the skin in under the worn pieces on these bone groups (dynasty_shapes.gd COVERS, BugsList 187); [] when nothing is worn.
+func cover(groups: Array) -> void:
+	if groups == _covered:
 		return
 
-	set_process(false)
+	_covered = groups.duplicate()
+
+	if _model == null or skeleton == null or body_mesh == null or body_mesh.mesh == null:
+		return
+
+	var was: Mesh = body_mesh.mesh
 	_set_widths(genome)
-	dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)      # a new mesh drops the skin colour override (_set_widths); put it back
+
+	if body_mesh.mesh != was:
+		dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)      # a new mesh drops the skin colour override (_set_widths); put it back
 
 
 # The width sliders (dynasty_shapes.gd): the shared shaped mesh is put on this body the first time a width is not 0, then each slider is a blend shape weight.
 func _set_widths(g: Dictionary) -> void:
-	var any: bool = false
+	var any: bool = not _covered.is_empty()
 
 	for key in Shapes.NAMES:
 		if absf(Shapes.shape_weight(g, key)) > 0.001:
 			any = true
 
 	if not any and not body_mesh.mesh.has_meta(Shapes.SHAPED_KEY):
+		_widths_later = false      # nothing left to wait for (a cover or width taken off before the shapes were ready)
 		return       # the plain body keeps Dave's own mesh
 
 	if not Shapes.ready():
@@ -841,13 +1206,24 @@ func _set_widths(g: Dictionary) -> void:
 
 	if body_mesh.mesh != shaped:
 		body_mesh.mesh = shaped
+		WornShell.prewarm(shaped, body_mesh.skin, skeleton)      # the fitted clothing layers over the shaped mesh, on a worker, once for every body that shares it
 		_skin_material = null          # a new mesh drops the override: dress makes it again
+		_wear_albedo()                 # a recoloured model (body_models.gd "albedo") keeps its texture on the shaped mesh
 
 	for key in Shapes.NAMES:
 		var i: int = body_mesh.find_blend_shape_by_name(key)      # MeshInstance3D has the lookup; ArrayMesh does not
 
 		if i >= 0:
 			body_mesh.set_blend_shape_value(i, Shapes.shape_weight(g, key))
+
+	for group in Shapes.COVERS:
+		var i: int = body_mesh.find_blend_shape_by_name("cover_" + group)
+
+		if i >= 0:
+			body_mesh.set_blend_shape_value(i, 1.0 if group in _covered else 0.0)
+
+	if WornShell.refresh(self):      # a worn garment's fitted layer takes the new mesh (made on a worker: until then it keeps the old one) and widths
+		wait_for_shells()
 
 
 # Skin colour (Kathreen 3 Nov 2026): Dave's texture has the skin and the loincloth painted in one map, in the same warm hue (the loincloth only darker), so the creator's skin colour

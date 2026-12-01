@@ -3,8 +3,8 @@
 	"goals": [
 		{
 			"id": "drink",
-			"title": "Drink at the water",
-			"hint": "Walk to the water's edge and press E to drink.",
+			"title": "Drink fresh water",
+			"hint": "Drink fresh water from a river, stream, lake or spring: stand at its edge and press E. Sea water is too salty to drink.",
 			"after": [],
 			"check": {
 				"event": "drink",
@@ -39,7 +39,7 @@
 		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
-			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Put it on the hotbar to use it.",
+			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. Put the axe on the hotbar to use it.",
 			"after": [
 				"twine"
 			],
@@ -66,7 +66,7 @@
 		{
 			"id": "hammer",
 			"title": "Make a Stone - Hammer",
-			"hint": "Make a Stone - Hammer from a stone, a stick and a twine. You build and repair with it, and it breaks stone and ore from boulders.",
+			"hint": "Make a Stone - Hammer from a stone, a stick and a twine. You build and repair with it, and it breaks stones, copper ore, tin ore and coal from boulders (iron needs a bronze or better pick).",
 			"after": [
 				"fell"
 			],
@@ -82,7 +82,7 @@
 		{
 			"id": "fire",
 			"title": "Light a fire",
-			"hint": "Make a Campfire (6 sticks, 16 stones) and place it. Put sticks on it with F, then press E near it to light it.",
+			"hint": "Craft a Campfire in the inventory (I) from 6 sticks and 16 stones, then hold it and click the ground to place it. Put sticks on it with F, then press E near it to light it. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"fell"
 			],
@@ -94,14 +94,16 @@
 		},
 		{
 			"id": "hoe",
-			"title": "Make a hoe",
-			"hint": "A hoe treads paths and breaks ground for beds. Craft one in the inventory (I): a Wooden - Hoe is 2 sticks and a twine (keep a stone in your pack).",
+			"title": "Make the wooden tools",
+			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
 			"after": [
 				"fire"
 			],
 			"check": {
-				"made_item": "wooden_hoe",
-				"count": 1,
+				"made_item_all": [
+					"wooden_hoe",
+					"wooden_shovel"
+				],
 				"or_have": true
 			},
 			"stage": "start"
@@ -109,7 +111,7 @@
 		{
 			"id": "path",
 			"title": "Tread a path from camp to the water",
-			"hint": "Hold the hoe and left click along the ground from your fire towards the water. Or Shift + right click to drop survey markers as you walk and the road builds itself. Paths are faster to walk.",
+			"hint": "Hold the hoe and left click along the ground from your fire towards the water. Or hold Shift and right click at one end (point A), then at the other (point B): the ground between is levelled and the path laid by itself. Paths are faster to walk. Each stroke on fresh ground lays one patch; a stroke on ground already trodden adds none.",
 			"after": [
 				"hoe"
 			],
@@ -135,7 +137,7 @@
 		{
 			"id": "shelter",
 			"title": "Build a lean-to",
-			"hint": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you.",
+			"hint": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
 			"after": [
 				"fire",
 				"hammer"
@@ -150,7 +152,7 @@
 		{
 			"id": "bed",
 			"title": "Make a bed",
-			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed with the hammer. Any bed counts.",
+			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, press R and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
 			"after": [
 				"shelter"
 			],
@@ -169,7 +171,7 @@
 		{
 			"id": "workbench",
 			"title": "Build a Workbench",
-			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the flint scraper and more.",
+			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -182,8 +184,8 @@
 		},
 		{
 			"id": "spear",
-			"title": "Make a spear",
-			"hint": "A Wooden - Spear (1 stick, keep a stone) then 2 twine and a stone for a Stone - Spear.",
+			"title": "Make a Stone - Spear",
+			"hint": "Open the inventory (I) and craft a Wooden - Spear from 1 stick (keep a stone in your pack). Then craft a Stone - Spear from the Wooden - Spear, 2 twine and 1 stone.",
 			"after": [
 				"twine"
 			],
@@ -196,7 +198,7 @@
 		{
 			"id": "knife",
 			"title": "Make a Stone - Knife",
-			"hint": "Open the inventory (I) and craft a Stone - Knife: 2 stones and a stick. You carve, skin and cut with it.",
+			"hint": "Open the inventory (I) and craft a Stone - Knife: 2 stones and a stick. You carve, skin and cut with it. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"spear"
 			],
@@ -208,10 +210,107 @@
 			"stage": "start"
 		},
 		{
+			"id": "stone_tools",
+			"title": "Make every stone tool",
+			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal, and a Stone - Saw (2 stones, 1 stick, 1 twine) cuts logs into boards by hand. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all five.",
+			"after": [
+				"axe",
+				"hammer",
+				"knife"
+			],
+			"check": {
+				"made_item_all": [
+					"stone_axe",
+					"stone_hammer",
+					"stone_knife",
+					"stone_pickaxe",
+					"stone_saw"
+				],
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "snare",
+			"title": "Snare small game",
+			"hint": "Make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"event": "snare_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You worked {what} from your snare"
+		},
+		{
+			"id": "pit_trap",
+			"title": "Catch big game in a pit trap",
+			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"after": [
+				"spear",
+				"hoe"
+			],
+			"check": {
+				"event": "pit_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your pit trap"
+		},
+		{
+			"id": "net_trap",
+			"title": "Catch an animal in a net trap",
+			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"event": "net_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your net trap"
+		},
+		{
+			"id": "hunt",
+			"title": "Hunt an animal and work the body",
+			"hint": "Kill an animal and work its body with your knife: meat, hide and bone. The easiest is one your traps hold: a rabbit from your snare (lay it on the ground), or a deer, boar or bear held alive in your pit or net trap, killed with your spear or bow from a step back. You can also crouch (C), creep close and throw your spear: hold right click to aim, left click to throw; a wounded deer bleeds, so follow its blood trail. You need the meat, hide and bone for jerky, warm clothes and a fishing hook; bigger animals such as deer, boar and badger also give fat for candles.",
+			"after": [
+				"spear",
+				"knife",
+				"snare",
+				"pit_trap",
+				"net_trap"
+			],
+			"check": {
+				"event": "carcass_worked",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You worked {what} with your knife"
+		},
+		{
+			"id": "fish_trap",
+			"title": "Make a Fish trap",
+			"hint": "Open the inventory (I) and craft a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item": "fish_trap",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "fishing_spear",
 			"title": "Make a Fishing spear",
-			"hint": "With your knife in your pack, craft a Fishing spear from a stick (the knife is kept). It spears fish in shallow water.",
+			"hint": "With a knife in your pack, open the inventory (I) and craft a Fishing spear from 1 stick (the knife is kept). It spears fish in shallow water.",
 			"after": [
+				"fish_trap",
 				"knife"
 			],
 			"check": {
@@ -222,11 +321,28 @@
 			"stage": "start"
 		},
 		{
+			"id": "fishing_rod",
+			"title": "Make a Fishing rod",
+			"hint": "Carve a Hook from 1 bone in the inventory (I) (bone comes from working an animal's body with your knife), then craft a Fishing rod from 2 sticks, 2 twine and the Hook. Cast it at water, at any depth, and click again when something bites.",
+			"after": [
+				"fishing_spear",
+				"hunt"
+			],
+			"check": {
+				"made_item": "fishing_rod",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "fish",
 			"title": "Catch a fish",
-			"hint": "Hold the Fishing spear, stand still (not swimming) within reach of water between ankle and waist deep, and jab it in. Later a fishing rod (2 sticks, 2 twine and a hook carved from a bone) or a fishing net (3 rope, 4 stones) catches more.",
+			"hint": "Catch one any way you like: jab the Fishing spear into water between ankle and waist deep where fish shadows show, cast the Fishing rod, or take a fish out of your Fish trap. Bigger fish live in deeper water.",
 			"after": [
-				"fishing_spear"
+				"fish_trap",
+				"fishing_spear",
+				"fishing_rod"
 			],
 			"check": {
 				"event": "fish_caught",
@@ -235,28 +351,15 @@
 			"stage": "start"
 		},
 		{
-			"id": "hunt",
-			"title": "Hunt a rabbit and work the body",
-			"hint": "Strike a rabbit with your spear, then hold your knife and work the body: meat, hide and bone. You need them for jerky, warm clothes and a fishing hook; bigger animals also give fat for candles.",
+			"id": "eel_night",
+			"title": "Catch an eel at night",
+			"hint": "Eels live in rivers and bite only after dark, from nine at night until five in the morning, in summer and autumn. Stand at a river at night and fish with a rod, the Fishing spear or a net, or leave a fish trap in the river overnight.",
 			"after": [
-				"spear",
-				"knife"
+				"fish"
 			],
 			"check": {
-				"event": "carcass_worked",
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
-			"id": "snare",
-			"title": "Snare a rabbit",
-			"hint": "Make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Work the catch with a knife.",
-			"after": [
-				"twine"
-			],
-			"check": {
-				"event": "snare_catch",
+				"event": "fish_kind_caught",
+				"what": "eel",
 				"count": 1
 			},
 			"stage": "start"
@@ -264,7 +367,7 @@
 		{
 			"id": "sell",
 			"title": "Sell to Hob",
-			"hint": "Hob the trader buys what you pick. Talk to him with E, ask what he sells, and sell him a lot of stones.",
+			"hint": "Talk to Hob the trader at the camp with E, ask what he buys, and sell him something from your pack. Even stones sell.",
 			"after": [
 				"fibre"
 			],
@@ -277,12 +380,252 @@
 		{
 			"id": "order",
 			"title": "Fill Hob's order",
-			"hint": "Ask Hob: Any order for today? Pick what he wants and bring it back. He pays once a day.",
+			"hint": "Talk to Hob with E and ask: Any orders for today? He has three a day: something to gather, something to hunt or fish, and something to make. Bring him any one and ask again; he pays for each.",
 			"after": [
 				"sell"
 			],
 			"check": {
 				"event": "wanted_order",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "order_hunt",
+			"title": "Fill Hob's hunting order",
+			"hint": "One of Hob's three orders each day is meat, hide, bone, sinew or fish. Ask him: Any orders for today? He says what he wants and how to get it. Hunt or fish for it, work the carcass with your knife, then ask him again.",
+			"after": [
+				"order",
+				"hunt"
+			],
+			"check": {
+				"event": "wanted_order",
+				"what": "hunt",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "order_make",
+			"title": "Fill Hob's making order",
+			"hint": "One of Hob's three orders each day is something made: clay pots, bricks, rope, radishes or copper ingots. Ask him: Any orders for today? He says how to make it. Bring it and ask again.",
+			"after": [
+				"order"
+			],
+			"check": {
+				"event": "wanted_order",
+				"what": "make",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bounty",
+			"title": "Claim a bounty from Edda",
+			"hint": "Talk to Edda the guard with E and ask: Any bounties? She wants two things a day from big or dangerous animals: claws, fur, boar tusks, antlers, or hide and meat. Kill the animal, work the carcass with your knife, then ask her again. Bounties pay well.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "bounty",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "night_watch",
+			"title": "Keep the night watch",
+			"hint": "Talk to Edda the guard with E after eight in the evening and ask: Can I keep watch tonight? Stay awake and within 120 m of her until dawn at six. She pays copper for every hour you keep and more for each wolf, bear, boar, lynx or fox you kill near the town and each goblin thief you stop. Sleeping or walking away ends the watch. Keep at least six hours to finish this goal.",
+			"after": [
+				"bounty"
+			],
+			"check": {
+				"event": "night_watch",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "goblin_thief",
+			"title": "Stop a goblin thief",
+			"hint": "Goblins creep out of their caves at night and steal small things left on the ground away from a fire's light. Leave something small out in the dark near a goblin cave, wait out of sight, and hit the thief while it creeps up or runs off with it: it drops what it took. Then ask Hob: Any trouble with thieves? He pays for each one.",
+			"after": [
+				"sell"
+			],
+			"check": {
+				"event": "thief_stopped",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bandit_bounty",
+			"title": "Bring a bandit to Edda",
+			"hint": "Ask Edda the guard: What about bandits? She tells you which way their camp lies and how far. Fight one until he gives up and drops his weapon. Hold Rope or Twine and strike him to tie him; he follows you. Lead him within a few steps of Edda and she pays for him. Go armed, and not alone.",
+			"after": [
+				"bounty"
+			],
+			"check": {
+				"event": "bandit_bounty",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "bandit_night",
+			"title": "Take a bandit from his camp at night",
+			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits?, then And at night? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
+			"after": [
+				"bandit_bounty"
+			],
+			"check": {
+				"event": "bandit_night",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "goblin_trade",
+			"title": "Trade with the Ragtooth goblins",
+			"hint": "Ask Edda the guard: What about goblins? She tells you which way the Ragtooth camp lies and how far. Put your weapon away and walk up slowly: a blade in hand or running scares them off. Press E on Skritch, their trader, and buy or sell one thing.",
+			"after": [
+				"sell"
+			],
+			"check": {
+				"event": "goblin_trade",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "goblin_gift",
+			"title": "Leave a gift for wild goblins",
+			"hint": "Ask Edda the guard: What about goblins? She tells you where the nearest wild goblin cave is. Wild goblins come out at night and take things left outside firelight. At night, drop some food a short way from their cave mouth, away from any fire or torch (open your pack with I, pick it, Drop one), and walk off. When a goblin takes it, that is your gift. Gifts on three nights and they stop running from you; on seven they stop stealing your things and leave gifts back.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "goblin_gift",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "dog_fed",
+			"title": "Feed the stray dog",
+			"hint": "A stray dog hangs about the town by day, 60 to 150 m out from Hob and Edda; ask Hob: Any news? then Seen a stray dog about? Crouch (C) and keep still and it comes closer. Drop raw or cooked meat or a fish within 15 m of it (open your pack with I, pick it, Drop one) and step at least 6 m back. It eats once a game day.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "stray_fed",
+				"what": "dog",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "dog_follows",
+			"title": "Make the stray dog your companion",
+			"hint": "Feed the stray dog on three different game days. Then it follows you, barks when bears, wolves or goblins come within 40 m once it knows you well, and stays yours while you keep it fed.",
+			"after": [
+				"dog_fed"
+			],
+			"check": {
+				"event": "companion_tamed",
+				"what": "dog",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "ghost_met",
+			"title": "Meet a ghost in a ruin at night",
+			"hint": "Ask Edda the guard: Any old ruins about? She tells you which way the nearest ruin lies and how far. Ruins are roofless stone houses out in the wilds, and they show on your map once you have seen one. Go at night, between dusk and dawn: a pale figure stands in the ruin. Walk up to it and press E to talk. It cannot hurt you. By day it is not there.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "ghost_met",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "ghost_dug",
+			"title": "Dig up what a ghost showed you",
+			"hint": "Talk to the pale figure in a ruin at night and ask what keeps it there. Pick Show me and follow it: it glides to where its thing is buried and fades there. Hold a shovel (Wooden - Shovel: 2 sticks) and dig on that spot until the buried coins come up. Then go back another night and tell it, so it can rest.",
+			"after": [
+				"ghost_met",
+				"hoe"
+			],
+			"check": {
+				"event": "ghost_dug",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "stars_south",
+			"title": "Find south by the Southern Cross",
+			"hint": "On a clear night, step out into the open, away from roofs and rock, and look up toward the south: by the hour it stands anywhere from a third of the way up the sky to nearly overhead. Find the small bright cross of four stars with two bright pointer stars beside it: the Southern Cross. Hold your view on it for a moment. Its long arm points to the sky's south pole; straight below that is south, and north is behind you. Clouds hide it.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "stars_south",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "night_plums",
+			"title": "Pick sweet night plums",
+			"hint": "Night plum trees grow in woods and grassland and bear dark purple plums in late summer and autumn. Picked by day the plums are sour. Go back after sunset with a torch and press E on the tree: picked in the dark they are sweet.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "night_plums",
+				"count": 5
+			},
+			"stage": "start"
+		},
+		{
+			"id": "lumencap",
+			"title": "Find a glowing Lumencap",
+			"hint": "Lumencaps are small mushrooms that glow blue-green in the dark. They grow on damp forest floors and come up in autumn. Walk the woods at night, look for the glow on the ground and press E to pick them.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "lumencap_caps",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "owlpetal",
+			"title": "Pick Owlpetals at night",
+			"hint": "Owlpetal is a pale blue flower of the woods that opens only after sunset in summer. By day it stands shut on its stems and cannot be picked. Go into the woods at night with a torch and press E on it.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "owlpetals",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "tawny_owl",
+			"title": "Spot a tawny owl at night",
+			"hint": "Tawny owls live in woods. By day they sleep up in the trees; after sunset they hunt, sitting on a branch and dropping onto mice. Listen for the hoot (hoo... hu-hoooo) or a sharp ke-wick, walk quietly toward it with a torch and look up. Get within about 25 m of the owl after dark.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "owl_seen",
 				"count": 1
 			},
 			"stage": "start"

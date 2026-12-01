@@ -1,6 +1,6 @@
 # Bandit camps
 
-Status: stages 1 to 3, 5, 5b, 4a and 4b are in dev and not yet played; the toll and robbery (stage 4) are switched off (`robbery.enabled` false) until Dave turns them on. Full plan: Library `bandit-camps/PLAN.md`.
+Status: stages 1 to 3, 5, 5b, 4a and 4b and the camps a guard names are in dev and not yet played; the toll and robbery (stage 4) are switched off (`robbery.enabled` false) until Dave turns them on. Full plan: Library `bandit-camps/PLAN.md`.
 
 ## What Dave asked for (19 Nov 2026, project chat)
 
@@ -224,3 +224,36 @@ The switch is Dave's (the coordinator, 20 Nov 2026). Stages 4a and 4b ship off; 
 
 ## Camp layout clear of trees (world audit, 23 Nov 2026)
 `world_audit.gd --camps` laid every bandit candidate site on the baked tiles: Lean-tos stood in tree trunks and on hillsides, and every Lean-to's open side faced away from the fire. Now (`server_bandits.gd _turn_of`, `_fitting_turn`, `_camp_fits`): the open side faces the fire; the camp is turned in 30 degree steps from the seed's turn until its Lean-tos (their roof, back to ridge), seats, tether and fire miss every trunk (`trees_at`: terrain_server's standing trunks, null until the flora round the fire is made) and each Lean-to stands out of water on ground rising no more than `lean_to_rise_m` (data/npcs/bandits.json, 1.0 m, the player's own rule for a Lean-to) across it. The turn must fit the camp and every smaller camp its kills leave (fewer seats, one Lean-to less), so it stays clear after a death. The camp is laid only once the turn is found, and its people sit at that camp's seats. The turn is kept for the run, not saved: the same trees give the same turn after a restart, but trees felled since or changed water can turn the camp at the next start (its Lean-tos are laid again each start anyway). A candidate where no turn fits is refused ("cluttered"); one whose flora is not made yet waits ("unloaded") like unloaded ground. The camp does not see boulders yet.
+
+## Camps a guard names (`server_bandits.gd` point_out, where_line, _seek_tick; `data/npcs/bandits.json` seek; no protocol change)
+The coordinator, 30 Nov 2026, for Dave's list of more to do ("Bandit camps you can find"; Dave: "I like these. make sure to add something in the goals list for each of these as you build them"). Camps woke only from traffic on player-built roads, so a world without roads never had one.
+
+- Asked "What about bandits?", Edda (`edda.json` effect `bandit_camp`) also says which way and about how far a camp lies from her post: "A bandit camp lies about 2.5 km north-east of here. Look for their fire and their horses." She names the nearest standing camp within `far_m`, else the camp she named before, else the nearest candidate within `far_m` that the place tests allow (start area, goblin ground, other camps, dormant). The named site is saved (`bandit_sites.json` `sought`) and keeps its ground: no road-woken site wakes within `spacing_m` of it.
+- A named site wakes straight as a camp (no busy road, no road within reach needed, no warning stage) when a player comes within `wake_m`, after the usual ground tests (dry, gentle, no cave mouth, no building, its camp clear of trees). If its spot does not fit it slides to the first spot that does on rings of `slide_m` round it; with none it is forgotten (dormant like a cleared site) and Edda names another next time.
+- Goal "Bring a bandit to Edda" (starter_goals.json `bandit_bounty`, from the jobs change #2068): its hint sends the player to ask Edda.
+
+| # | Choice | Value |
+|---|---|---|
+| BANDIT-36 | How far Edda knows | 6 km from her post |
+| BANDIT-37 | Wakes | a player within 400 m of the named spot |
+| BANDIT-38 | Sliding | rings 40, 80, 120 and 160 m round it, 8 spots each, 8 tried a second |
+
+Known limits: the direction and distance are from Edda's post, in eight compass words and half kilometres; the map shows nothing until the camp stands (as before). The named camp is the near band's (under 3 km: 1 or 2 bandits at level 1) only when the nearest fitting candidate is that near.
+
+## A raid at night (`server_bandits.gd` step, rouse, _rally, bind; `data/npcs/bandits.json` camp.night; no protocol change)
+The coordinator, 30 Nov 2026, for Dave's "make the night worth staying up for" ("all of them but prioritize"): "Raid a bandit camp while they sleep. Fewer are awake at night, so one player can take a camp that needs three by day." Text only; no new item, skill, model or pose (the sleepers use the existing lie state 24).
+
+- **By day** a blow at any camp bandit wakes the camp and brings every camp-mate still free within `rally_m` at the striker (the big game provoke: a short warning, then the charge), so a camp fights together. Before this only the bandit struck fought back.
+- **At night** (the animals' night, 21:00 to 05:00) one bandit keeps watch, two from `watch_two_from` bandits, standing `watch_m` out from the fire toward the road (the second a quarter turn round) and facing out; the rest lie asleep by the fire.
+- **Waking.** A watchman who senses a player within the bandit's `watch_m` (animals.json, 25 m standing) shouts and the whole camp wakes. Senses are the animals' own: crouching (0.4) or crawling (0.25) shrink it, wind carries scent, trees hide, rustling and loud work carry. A sleeper wakes the camp himself when he senses a player within `sleeper_wake_m` (4 m standing, about 1.6 m crouched). A blow at any bandit wakes the camp. Players within `tell_m` of the fire are told "A bandit shouts. The camp is awake." Woken bandits stay up `roused_game_hours`, sitting as by day.
+- **Taken asleep.** A sleeping bandit struck with Rope or Twine in hand is tied at once: no fight, nobody else wakes, his weapon lies where he slept, and he is a captive as in stage 5 (follows, slips free, Edda's bounty). It is the goal "Take a bandit from his camp at night" (starter_goals.json `bandit_night`). Edda says how when asked "What about bandits?" then "And at night?".
+- A watchman cannot be tied asleep: beaten, he rallies the camp like any bandit.
+
+| # | Choice | Value |
+|---|---|---|
+| BANDIT-39 | Night watch | 1 watchman, 2 from 4 bandits; 10 m out toward the road |
+| BANDIT-40 | Waking | watchman senses a player within 25 m; a sleeper within 4 m; any blow; up 1 game hour |
+| BANDIT-41 | Fighting together | a blow brings camp-mates within 40 m at the striker, day and night |
+| BANDIT-42 | Tied asleep | Rope or Twine at a sleeper: tied with no fight, nobody wakes |
+
+Known limits: fire light does not help the watch see; a watchman faces out but sees all round (the animals' senses have no facing); the night is the animals' fixed hours, not the sun's; a rallied bandit charges once per blow (charge_m) and goes back to his seat when it ends.

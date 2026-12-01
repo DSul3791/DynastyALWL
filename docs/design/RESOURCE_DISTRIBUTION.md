@@ -20,13 +20,22 @@ The existing geology (tile ore bodies, coal layers, gem lenses) stays as it is: 
 
 1. **Journey** (RD-1): `0.5 x inland + 0.25 x height share + 0.25 x high ground share`, each 0..1 against the island's own widest inland distance (at least 1,500 m) and its peak (at least 150 m); high ground = the highest ground within 768 m. Not absolute height alone, not world-origin distance.
 2. **Areas, the paint** (RD-2): per metal, `journey + 0.55 x (warped value noise - 0.5)` (waves 3.2 km, warped by 1.6 km), cut at the island's own quantile so iron covers 90%, copper 60% and tin 40% of a large island, blended over a narrow band. Different noise per metal, so the areas overlap irregularly and are not rings. Small islands get less (none below about 400 m inland width; iron never under 60% of its share). Dave's 80%/60% were examples; these shares are tuning values.
-   On the starting island (96 km², peak 1,375 m): iron 90%, copper 60%, tin 40%; inside the tin area iron is present in 99.8% and copper in 96%; inside copper, iron in 96%.
+   On the starting island (96 km², peak 1,375 m): iron 90% (100% since RD-16), copper 60%, tin 40%; inside the tin area iron is present in 99.8% and copper in 96%; inside copper, iron in 96%.
 3. **Sources** (RD-3): one candidate per metal per 384 m square, a source with chance `base x field x (0.4 + 0.6 x journey)`, base iron 0.10, copper 0.22, tin 0.22. Size 0..1 grows with journey; radius 8 to 30 m. Never in the sea, a lake or a river cell. Starting island today (cloud mirror of the code, not a lane run): about 130 iron, 200 copper, 150 tin sources over the nine baked tiles.
 4. **Starting-island check** (RD-4, handoff 13): walking cost from spawn over the island (`64 m x (1 + 8 x slope²)`, +150 m per river cell, slopes over 0.7 refused, ground above 60% of the island peak refused). If no source of a metal lies within its budget (iron 3 km, copper 3 km, tin 6 km), the best reachable cell of its area becomes an assured source. Today: nearest iron 0.6 km, copper 1.4 km, tin 2.0 km by route from spawn, highest ground on the tin route about 140 m (peak 1,375 m), so nothing is assured. Logged at server start ("resources: ...").
 5. **River clues** (RD-5): from each source down its own drainage; strength 1 at the source, falling by `exp(-step / transport)` along a channel (iron 3 km, copper 1.8 km, tin 1.2 km) and `exp(-step / 300 m)` down a hillside; a lake ends it; nothing runs up another tributary. Copper and tin rocks by water count the clue like their area; their size shrinks with the clue (down to 0.4) so finds get smaller downstream.
 6. **Copper, tin and iron rocks** (RD-6): the shared `ore_rocks` rule stays (Dave 21 Nov: rivers, more and bigger toward the mountains, a little on land, very many over their own ore body), with three changes: `upland` is the journey, not height; every chance is scaled by the metal's area (by water: by area or river clue, whichever is higher); a mountain-foot boulder needs the area. Outside its area and away from its clues an ore does not appear. **This supersedes the 21 Nov "both should be there [near the ocean] ... small chance almost anywhere" for copper and tin where they conflict**: the handoff is Dave's later direction ("copper and tin should retain their inland identity"; tin by the sea only as a source-linked river find). Iron stays almost everywhere. Meteorites unchanged.
 7. **Sources on the ground** (RD-7): at a source, 2 to 8 angular outcrop boulders inside its radius (0.5 to 1.4 m radius by size), grade 0.4 to 0.8 by size; below it 4 to 14 broken fragments strewn down the slope up to 40 to 120 m, smaller the farther, the smaller ones loose ore to pick up by hand. Same rules for iron (its outcrops still need a bronze or better pick). Keys: cell slots 64 and up.
 8. **Rock form** (RD-8): every boulder row gets `ang` 0..1 (journey plus a little jitter, water-worn rocks x 0.45). The client draws ore rocks rounded under 0.35, broken (the photos' shape, unchanged) up to 0.7, jagged above; plain boulders keep their rounded mesh unless jagged. Plain boulders: chance x 0.6 at the shore to x 1.5 at the headwaters, radius x 0.55 to x 1.25 (so the biggest common boulder is about 3 m across at the headwaters, provisional against Dave's open choice "3 m common, 5 m landmarks").
+
+## The layered cake (Dave 27 Nov 2026, R-RES-LAYERS, BugsList 186)
+
+Dave restated the paint as a tiered cake seen from above: iron as small rocks everywhere; then bigger iron and small copper; then bigger iron and copper and small tin; the top layer everything big (boulders, veins, surface and underground), with that rich layer "right around the bottom of the mountain or on the first plateau", and still good resources farther up. What changed (RD-16, provisional):
+- **Rich** (`distribution.rich_*`): per 64 m cell, `smooth(0, 0.55, journey) x (1 - 0.25 x smooth(0.25, 0.5, height / island peak))`: 0 at the shore, 1 at the mountain's foot and on the first plateau, 0.75 high on the mountain. Ore rocks (by-water chance from 30% to 80% a try, sizes) and sources (chance x0.4 to x1, size) read rich in place of the journey, and so do ore rocks' shapes. The areas, plain boulders, rock fields and pockets keep the journey.
+- **Copper and tin on dry land**: 2.5% a try inside their area (was 1%), so small rocks lie across the whole layer, not only by water. Still none outside the area (no copper on the beach).
+- **Iron**: area 100% of the island (was 90%), so small iron lies by the shore too; iron stones are one-ore by the shore and come in two- and three-ore sizes going up (50/30/20 at full rich).
+- **Danger inland** (his words): bears, wolves and foxes may den in caves (`animals.json` cave_den_claim) and goblins live in river-side caves; nothing scales danger with distance inland yet (goblins are the NPC stage).
+- **Gold, silver, gems** (R-RES-PRECIOUS; Dave's go 28 Nov 2026): the dig pockets below (item 10) and, since RD-17, gold and silver veins with gems deeper down ("Gold and silver veins" below).
 
 ## Stage 2: coal seams and finds revealed by digging
 
@@ -53,7 +62,7 @@ The existing geology (tile ore bodies, coal layers, gem lenses) stays as it is: 
     - Tin: 788 to 3,935 m (median 1,639) against its 6 km budget; never needed an assured source; at least 5 tin sources within budget. Worst seed 128.
     - Copper: 246 to 3,219 m (median 1,272); seed 92 needs an assured one.
     - Iron: 64 to 4,269 m (median 1,197); seeds 31 and 64 need an assured one.
-    - Area shares are the same every seed (cut at the island's own quantile: iron 90%, copper 60%, tin 40%). The share of ground within the tin budget that lies in the tin area runs 32% to 64% (median 47%).
+    - Area shares are the same every seed (cut at the island's own quantile: iron 90% then, 100% since RD-16; copper 60%, tin 40%). The share of ground within the tin budget that lies in the tin area runs 32% to 64% (median 47%).
     - Not covered by the mirror: dangers and the new rules 15 to 19 (they are in the code and its test).
 
 ## Where each ore is findable by game stage (for the goals thread)
@@ -78,10 +87,20 @@ Nothing is regenerated and no world is reset. Two save fields are added to `worl
 
 ## Not done yet (tracked)
 
-- Pockets do not read the geology's own gold, silver and gem bodies: they follow the sources. Coal districts read the host rock only at each seam's centre (item 19).
+- Pockets and veins do not read the geology's own gold, silver and gem bodies (baked fault veins, gem scatters): they follow the sources. Veins on the real tiles (how many, nearest by route from spawn) and a picture of a vein outcrop: NOT MEASURED (Lane A). Coal districts read the host rock only at each seam's centre (item 19).
 - Pictures (Lane A) of a coal seam's outcrops and an opened pocket rock.
 - Build time: 7.9 s on Lane B (worker thread). Not yet measured on Dave's PC. Scatter cost per cell: NOT MEASURED.
 - Pictures (Lane A): rounded, broken and jagged rocks; a source with its outcrops and fragments; a river with clues.
 - Handoff 13 (stage 4, items 15 to 20): checked in code and its test, and measured in the cloud mirror. Lane runs still to do: the server log lines and resource_map.gd on the real tiles; seam coal through an Improved smelter in one test; how many seams the host rock keeps.
 - Region boundaries and reloads with other seeds: lane work.
 - A danger ring round spawn itself would refuse every route ("NO reachable ..." in the log, no assured source); no known camp is that close today.
+
+## Gold and silver veins (RD-17, PROVISIONAL, 28 Nov 2026)
+Dave 27 Nov 2026, go 28 Nov (R-RES-PRECIOUS): veins "along side the deeper iron, tin veins under the mountains or up in the mountains", spread "to entice the players to travel, make roads, build caravans and enterprise around building mines", gems "discovered by a percentage chance as you mine deeper". `resource_context._veins`, settings `boulders.json` distribution `veins`:
+- Where: an iron or tin source at journey 0.5 or farther in (the rich layer at the mountain foot, the first plateau and the mountains) starts a vein with chance 0.35 x (0.5 + its size); no vein starts within 1,500 m of another, so they lie far apart. Silver 55%, gold 45%.
+- Shape: from the source's edge it runs uphill, under the mountain, 120 to 300 m: a pocket every 10 m. The first 3 lie on the ground as outcrop rocks (0.5 to 0.8 m, 20 to 40 stones, grade x 0.3), laid with the cell with no dig and saved like a dug pocket. The rest are buried, 0.6 m down at the shallow end to 3.5 m at the deep end; a dig within 2 m that reaches the depth opens one as any pocket (item 10).
+- Gems: 0.8 m under each buried pocket, a gem with chance 0.06 x the pocket's depth (1 m down 6%, 3 m down 18%): agate, amethyst or clear quartz (Crystal lens), garnet too at journey 0.75 and over.
+- Mining: as every pocket rock, any pick or the Stone Hammer. Finds are sell value only (D-ORE-1): no recipes, coins or trade yet.
+- Map check: the look lines name the nearest `gold vein outcrop`, `silver vein`, gem and pocket of each find by route (Lane A).
+No terrain version change, no bake, no world reset: veins are worked out at server start like the pockets.
+

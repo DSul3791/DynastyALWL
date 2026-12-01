@@ -69,6 +69,26 @@
 					"goto": "sleep"
 				},
 				{
+					"text": "Any bounties?",
+					"goto": "bounty"
+				},
+				{
+					"text": "What about bandits?",
+					"goto": "bandits"
+				},
+				{
+					"text": "What about goblins?",
+					"goto": "goblins"
+				},
+				{
+					"text": "Can I keep watch tonight?",
+					"goto": "watch"
+				},
+				{
+					"text": "Any old ruins about?",
+					"goto": "ruins"
+				},
+				{
 					"text": "Teach me the sword.",
 					"goto": "teach",
 					"if": {
@@ -104,6 +124,113 @@
 			"text": [
 				"Build a lean-to near a fire. Warmth matters.",
 				"A lean-to keeps the rain off. Set one by the pond."
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bounty": {
+			"text": "Let me see what is wanted.",
+			"effects": [
+				{
+					"wanted_order": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bandits": {
+			"text": "Bandits camp out in the wilds. Beat one till he yields. Strike with rope in hand to tie him. I pay for each brought here.",
+			"effects": [
+				{
+					"bandit_camp": true
+				}
+			],
+			"choices": [
+				{
+					"text": "And at night?",
+					"goto": "bandits_night"
+				},
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bandits_night": {
+			"text": "By day they fight together. At night most sleep, one or two on watch toward the road. Creep in low from the far side and rope a sleeper.",
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"ruins": {
+			"text": "A few, out in the wilds. Nobody goes near them after dark. They say the dead walk there at night and talk to the living.",
+			"effects": [
+				{
+					"ruin_place": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"goblins": {
+			"text": "The Ragtooth trade if you come slow, blade away. Wild ones creep out at night. Leave them food in the dark and they warm to you.",
+			"effects": [
+				{
+					"goblin_camp": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"watch": {
+			"text": "Let me see.",
+			"effects": [
+				{
+					"night_watch": true
+				}
 			],
 			"choices": [
 				{

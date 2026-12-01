@@ -20,6 +20,7 @@ var now: Callable               # () -> seconds; tests set it
 var refuse: Callable            # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of trading (server_tribes.gd refuse; may be invalid)
 var dealt: Callable             # (peer, npc id) after a completed purchase or sale (server_tribes.gd note_deal: standing with the tribe; may be invalid)
 var _shops: Dictionary = {}
+var _bounties: Dictionary = {}  # data/npcs/bounties.json: daily jobs from NPCs who do not trade (Edda's bounties)
 var _sold: Dictionary = {}      # "npc|item" -> [sales (float), time] the trader's weariness of that item
 var _state: Dictionary = {}     # npc id -> {"stock": {item id: float on the shelf}, "purse": float copper, "t": game seconds of the last refresh}
 var _path: String = ""
@@ -28,6 +29,8 @@ var _path: String = ""
 func setup(store_dir: String = "") -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/shops.json"))
 	_shops = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+	var bounties: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/bounties.json"))
+	_bounties = bounties if typeof(bounties) == TYPE_DICTIONARY else {}
 	_path = store_dir.path_join("trade_state.json") if store_dir != "" else ""
 
 	if _path != "":
@@ -117,57 +120,284 @@ func _refresh(npc_id: String) -> Dictionary:
 	return st
 
 
-# The daily wanted order (Dave 2 Nov 2026, QA sal-wanted-orders): shops.json <npc>.wanted_orders. One order a game day, the same for everyone;
-# each character can fill it once a day. Returns the line the trader says: what he wants today, or the payment.
-func order_of_day(npc_id: String) -> Dictionary:
-	var orders: Array = _shops.get(npc_id, {}).get("wanted_orders", {}).get("orders", [])
+# Daily jobs (Dave 2 Nov 2026, QA sal-wanted-orders; widened 30 Nov 2026, coordinator for Dave's "something fun to do"): an NPC's
+# wanted_orders (shops.json for a trader, bounties.json for anyone else) offers one order a game day for each entry of "slots", picked from
+# the orders of that kind, the same for everyone; each character fills each order once a day.
+func _orders_cfg(npc_id: String) -> Dictionary:
+	if has_shop(npc_id) and (_shops[npc_id] as Dictionary).has("wanted_orders"):
+		return _shops[npc_id]["wanted_orders"]
 
-	if orders.is_empty():
-		return {}
-
-	var day: int = int(floor(_game_s() / 86400.0))
-	return orders[posmod(day * 3 + 1, orders.size())]
+	return _bounties.get(npc_id, {}).get("wanted_orders", {})
 
 
-func wanted_order(peer: int, npc_id: String) -> String:
-	var order: Dictionary = order_of_day(npc_id)
+func _day() -> int:
+	return int(floor(_game_s() / 86400.0))
 
-	if order.is_empty():
-		return "I need nothing today."
 
+# Today's orders as indices into the order list: slot s takes its kind's orders in turn, one step a day, so a slot never repeats the day before.
+func orders_today(npc_id: String) -> Array:
+	var cfg: Dictionary = _orders_cfg(npc_id)
+	var orders: Array = cfg.get("orders", [])
+	var picked: Array = []
+	var slots: Array = cfg.get("slots", ["forage"])
+
+	for s in slots.size():
+		var of_kind: Array = []
+
+		for i in orders.size():
+			if str(orders[i].get("kind", "forage")) == str(slots[s]):
+				of_kind.append(i)
+
+		var at: int = posmod(_day() + 1 + s * 3, maxi(of_kind.size(), 1))
+
+		for _try in of_kind.size():   # two slots of one kind never offer the same order
+			if not picked.has(of_kind[at]):
+				picked.append(of_kind[at])
+				break
+
+			at = (at + 1) % of_kind.size()
+
+	return picked
+
+
+# Asked for today's jobs: every offered order the pack holds is taken and paid (once a day each); the rest are said with how to get them.
+# One line per order, for the player's notices.
+func wanted_order(peer: int, npc_id: String) -> Array:
+	var cfg: Dictionary = _orders_cfg(npc_id)
+	var today: Array = orders_today(npc_id)
 	var key: String = str(items._peer_key.get(peer, ""))
-	var day: int = int(floor(_game_s() / 86400.0))
-	var st: Dictionary = _refresh(npc_id)
-	var done: Dictionary = st.get("wanted_done", {})
 
-	if key == "" or int(done.get(key, -1)) == day:
-		return "You filled my order today. Come back tomorrow."
+	if today.is_empty() or key == "":
+		return ["I need nothing today."]
 
-	var words: Array = []
-	var short: bool = false
+	var day: int = _day()
+	var jobs: Dictionary = _state.get("_jobs", {})
+	var mine: Dictionary = jobs.get(npc_id, {}).get(key, {})
+	var done: Array = (mine.get("done", []) as Array).map(func(v): return int(v)) if int(mine.get("day", -1)) == day else []   # JSON reads numbers back as floats, and Array.has(7) does not find 7.0
+	var lines: Array = []
+	var paid: int = 0
 
-	for need in order["needs"]:
-		var number: int = items.table.number_of(str(need[0]))
-		words.append("%d %s" % [int(need[1]), items.table.sentence_name(number)])
+	for index in today:
+		var order: Dictionary = cfg["orders"][index]
+		var pay: int = int(order.get("pay", 0))
 
-		if items.count_for(peer, str(need[0]), true) < int(need[1]):   # a Maturing stack is not what he asked for (master s3.14)
-			short = true
+		if done.has(index):
+			continue
 
-	var pay: int = int(order.get("pay", 0))
+		var words: Array = []
+		var short: bool = false
 
-	if short:
-		return "Today I want %s. I pay %s." % [" and ".join(words), items._coin_words(pay)]
+		for need in order["needs"]:
+			var number: int = items.table.number_of(str(need[0]))
+			words.append("%d %s" % [int(need[1]), items.table.sentence_name(number)])
 
-	for need in order["needs"]:
-		items.take_from(peer, str(need[0]), int(need[1]), true)
+			if items.count_for(peer, str(need[0]), true) < int(need[1]):   # a Maturing stack is not what was asked for (master s3.14)
+				short = true
 
-	items.add_coins(peer, pay, "trade")
-	items.add_rep(peer, npc_id, int(_shops[npc_id]["wanted_orders"].get("rep", 1)))
-	done[key] = day
-	st["wanted_done"] = done
+		if short:
+			lines.append(("I want %s. I pay %s. %s" % [" and ".join(words), items._coin_words(pay), str(order.get("how", ""))]).strip_edges())
+			continue
+
+		for need in order["needs"]:
+			items.take_from(peer, str(need[0]), int(need[1]), true)
+
+		items.add_coins(peer, pay, "trade")
+		items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
+		done.append(index)
+		paid += 1
+		items._goal_event(peer, str(cfg.get("event", "wanted_order")), str(order.get("kind", "forage")))   # goals: "Fill Hob's order", its hunt and make orders, Edda's bounty
+		lines.append("%s Here is %s for the %s." % [str(cfg.get("thanks", "Just what I wanted.")), items._coin_words(pay), " and ".join(words)])
+
+	if paid > 0:
+		if not jobs.has(npc_id):
+			jobs[npc_id] = {}
+
+		jobs[npc_id][key] = {"day": day, "done": done}
+		_state["_jobs"] = jobs
+		save()
+
+	if lines.is_empty():
+		lines.append("You did all my jobs today. Come back tomorrow.")
+
+	return lines
+
+
+# --- Night watch (Dave 30 Nov 2026, night jobs: something worth staying up for; bounties.json <npc>.watch) ---
+# Asked at night, a guard takes a player on watch: stay awake within ring_m of her until dawn. Each game hour kept pays pay_per_h, each
+# kills animal a watcher kills within kill_m of her pays kill_pay more; she pays when the watch ends (dawn, asleep, or off post longer than
+# away_s real seconds). Reaching dawn with full_h hours kept fires the goal event. One watch a night per character.
+# shortcut: the watch and the once-a-night mark live in memory, so a server restart mid-watch drops it unpaid; revisit if players lose pay that way.
+const WATCH_TICK_S := 2.0
+var _watch: Dictionary = {}       # peer -> {"npc", "key", "night", "last": game s, "kept": game s on post, "away": _clock() first seen off post (0 on post), "kills"}
+var _watched: Dictionary = {}     # "npc|character key" -> the night (game day of its dusk) of the last watch taken
+var _watch_next_s: float = 0.0
+
+
+func _watch_cfg(npc_id: String) -> Dictionary:
+	return _bounties.get(npc_id, {}).get("watch", {})
+
+
+func _hour() -> float:
+	return fposmod(_game_s(), 86400.0) / 3600.0
+
+
+# The night a moment belongs to: the game day of the dusk before it (after midnight is still the night before).
+func _night_of(cfg: Dictionary) -> int:
+	return int(floor((_game_s() - float(cfg.get("dawn_h", 6.0)) * 3600.0) / 86400.0))
+
+
+func _post_of(npc_id: String) -> Vector3:
+	return npcs.npcs[npc_id]["pos"] if npcs != null and npcs.npcs.has(npc_id) else Vector3.INF
+
+
+# The guard's answer to "Can I keep watch tonight?".
+func start_watch(peer: int, npc_id: String) -> String:
+	var cfg: Dictionary = _watch_cfg(npc_id)
+	var key: String = str(items._peer_key.get(peer, ""))
+
+	if cfg.is_empty() or key == "" or not _post_of(npc_id).is_finite():
+		return "No."
+
+	if _watch.has(peer):
+		return "You are on watch already. Stay near me and stay awake until dawn."
+
+	var hour: float = _hour()
+
+	if hour < float(cfg.get("start_h", 20.0)) and hour >= float(cfg.get("last_start_h", 2.0)):
+		return str(cfg.get("say_not_yet", "Come back at dusk."))
+
+	var night: int = _night_of(cfg)
+
+	if int(_watched.get(npc_id + "|" + key, -1)) == night:
+		return str(cfg.get("say_done", "You kept watch tonight already. Come back tomorrow at dusk."))
+
+	_watched[npc_id + "|" + key] = night
+	_watch[peer] = {"npc": npc_id, "key": key, "night": night, "last": _game_s(), "kept": 0.0, "away": 0.0, "kills": 0}
+	return (str(cfg.get("say_start", "")) % [int(cfg.get("ring_m", 120.0)), items._coin_words(int(cfg.get("pay_per_h", 3))), items._coin_words(int(cfg.get("kill_pay", 8)))]).strip_edges()
+
+
+# Every frame from the server; looks at the watchers every WATCH_TICK_S.
+func watch_tick() -> void:
+	var now_s: float = _clock()
+
+	if _watch.is_empty() or now_s < _watch_next_s:
+		return
+
+	_watch_next_s = now_s + WATCH_TICK_S
+
+	for peer in _watch.keys():
+		var w: Dictionary = _watch[peer]
+		var cfg: Dictionary = _watch_cfg(str(w["npc"]))
+
+		if not items._peer_pos.has(peer) or str(items._peer_key.get(peer, "")) != str(w["key"]):
+			_watch.erase(peer)   # left the game: the watch is dropped
+			continue
+
+		var g: float = _game_s()
+		var spent: float = clampf(g - float(w["last"]), 0.0, 3600.0)
+		w["last"] = g
+		var post: Vector3 = _post_of(str(w["npc"]))
+		var at: Vector3 = items._peer_pos[peer]
+		var on_post: bool = post.is_finite() and Vector2(at.x - post.x, at.z - post.z).length() <= float(cfg.get("ring_m", 120.0))
+
+		if items.sleeping_of(peer):
+			_watch_end(peer, str(cfg.get("say_asleep", "You fell asleep on watch.")), false)
+			continue
+
+		if on_post:
+			w["kept"] = float(w["kept"]) + spent
+			w["away"] = 0.0
+		elif float(w["away"]) == 0.0:
+			w["away"] = now_s
+			items._say(peer, str(cfg.get("say_back", "Back to your post.")))
+		elif now_s - float(w["away"]) > float(cfg.get("away_s", 30.0)):
+			_watch_end(peer, str(cfg.get("say_left", "You left the watch.")), false)
+			continue
+
+		if _night_of(cfg) != int(w["night"]):   # dawn
+			_watch_end(peer, str(cfg.get("say_dawn", "Dawn. The watch is over.")), true)
+
+
+func _watch_end(peer: int, said: String, dawn: bool) -> void:
+	var w: Dictionary = _watch[peer]
+	_watch.erase(peer)
+	var npc_id: String = str(w["npc"])
+	var cfg: Dictionary = _watch_cfg(npc_id)
+	var hours: int = int(floor(float(w["kept"]) / 3600.0))
+	var pay: int = hours * int(cfg.get("pay_per_h", 3)) + int(w["kills"]) * int(cfg.get("kill_pay", 8))
+	var name: String = str(npcs.npcs[npc_id]["name"]) if npcs != null and npcs.npcs.has(npc_id) else "The guard"
+
+	if pay > 0:
+		items.add_coins(peer, pay, "trade")
+		items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
+		said += " Here is %s for %d hours kept." % [items._coin_words(pay), hours] if int(w["kills"]) == 0 else " Here is %s for %d hours kept and %d kills." % [items._coin_words(pay), hours, int(w["kills"])]
+
+	items._say(peer, "%s: %s" % [name, said])
+
+	if dawn and hours >= int(cfg.get("full_h", 4)):
+		items._goal_event(peer, str(cfg.get("event", "night_watch")))
+
+
+# An animal a player killed (server_items make_carcass): a watcher's kill near the post earns kill_pay at the end of the watch.
+func watch_kill(peer: int, species: String, at: Vector3) -> void:
+	if not _watch.has(peer):
+		return
+
+	var w: Dictionary = _watch[peer]
+	var cfg: Dictionary = _watch_cfg(str(w["npc"]))
+	var post: Vector3 = _post_of(str(w["npc"]))
+
+	if (cfg.get("kills", []) as Array).has(species) and post.is_finite() and Vector2(at.x - post.x, at.z - post.z).length() <= float(cfg.get("kill_m", 400.0)):
+		w["kills"] = int(w["kills"]) + 1
+		items._say(peer, str(cfg.get("say_kill", "That one will not trouble the town.")))
+
+
+# --- Goblin thieves (Dave 30 Nov 2026, night jobs; shops.json <trader>.thieves) ---
+# Goblins steal only at night (server_goblins.gd). A player who hurts one creeping to a thing or carrying one off (it drops the loot) is owed
+# pay per thief by the trader; asked "Any trouble with thieves?", he pays what is owed, else says how to catch one. Kept in trade_state _jobs
+# _thieves per character, so it survives a restart. A thief stopped on night watch near the guard also counts as a watch kill.
+func thief_stopped(peer: int, species: String, at: Vector3) -> void:
+	var key: String = str(items._peer_key.get(peer, ""))
+
+	if key == "":
+		return
+
+	var jobs: Dictionary = _state.get("_jobs", {})
+	var owed: Dictionary = jobs.get("_thieves", {})
+	owed[key] = int(owed.get(key, 0)) + 1
+	jobs["_thieves"] = owed
+	_state["_jobs"] = jobs
 	save()
-	items._goal_event(peer, "wanted_order")   # the starter goal "Fill Hob's order"
-	return "Just what I wanted. Here is %s." % items._coin_words(pay)
+	watch_kill(peer, species, at)
+
+	for npc_id in _shops:
+		if _shops[npc_id] is Dictionary and (_shops[npc_id] as Dictionary).has("thieves"):   # shops.json also holds its "note" string
+			items._say(peer, str(_shops[npc_id]["thieves"].get("say_stopped", "")))
+			break
+
+
+func thief_reward(peer: int, npc_id: String) -> Array:
+	var cfg: Dictionary = _shops.get(npc_id, {}).get("thieves", {})
+	var key: String = str(items._peer_key.get(peer, ""))
+	var owed: Dictionary = _state.get("_jobs", {}).get("_thieves", {})
+	var count: int = int(owed.get(key, 0))
+
+	if cfg.is_empty() or key == "":
+		return ["No trouble here."]
+
+	if count <= 0:
+		return [str(cfg.get("say_how", "%s")) % items._coin_words(int(cfg.get("pay", 10)))]
+
+	owed.erase(key)
+	save()
+	var pay: int = count * int(cfg.get("pay", 10))
+	items.add_coins(peer, pay, "trade")
+	items.add_rep(peer, npc_id, int(cfg.get("rep", 1)))
+
+	for n in count:
+		items._goal_event(peer, str(cfg.get("event", "thief_stopped")))
+
+	return [str(cfg.get("say_paid", "%s")) % [count, items._coin_words(pay)]]
 
 
 # shops.json buy_rules (Dave 2 Nov 2026, lumber): item id -> {lot, lot_value, per_day}. The trader pays lot_value copper (before his discount) for

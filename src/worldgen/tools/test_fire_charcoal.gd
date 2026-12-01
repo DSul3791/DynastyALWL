@@ -1,14 +1,18 @@
 extends SceneTree
 
 # Charcoal left by burning wood (Dave 17 Nov 2026: "I shouldn't have to craft charcoal it should just automatically get left in the campfire as wood
-# burns"; "anything that burns wood should leave behind charcoal"; cooking.json charcoal_left, server_items.gd _fire_leave_charcoal):
-#   1. a lit campfire's firewood leaves charcoal_left Charcoal a piece (by burn time) in its own store, a log its share; sticks leave none;
+# burns"; "anything that burns wood should leave behind charcoal"; 1 Dec 2026, R-CRAFT-CAMPFIRE-CHARCOAL: "the campfire gives you half the coal amount
+# from firewood and logs and none from sticks or kindling but it does it twice as fast as a kiln"; cooking.json charcoal_left, server_items.gd
+# _fire_make_charcoal, _fire_leave_charcoal):
+#   0. a piece leaves half a kiln's yield (whole lumps: Firewood 5, Wooden block 8, log 50), sticks, kindling and driftwood none, one lump every
+#      half a kiln lump's time (1.5 s);
+#   1. a lit campfire's piece now burning leaves its charcoal in its own store as it catches; the next piece only once it catches; sticks leave none;
 #   2. charcoal is no campfire fuel: a store of only charcoal has no burn time, the store refuses it, and the charcoal left is never burned;
 #   3. the charcoal outlasts the fire: coals, warm ash and cold ash keep it, the cold fire waits a day while it holds charcoal, goes once it is taken, or leaves it on the ground after the day;
 #   3b. a half-burnt piece taken back out owes back its charcoal;
 #   4. a store with no room: the charcoal lands on the ground beside the fire;
-#   5. save and load keep the store's charcoal and the part-made lump;
-#   6. a lit Fireplace and a Stone brazier drop charcoal at their foot by the fuel they burn; a Wall torch (sticks) drops none;
+#   5. save and load keep the store's charcoal and the part-made lump; loading makes none (the piece burning counts as done), the next piece gives its own;
+#   6. a lit Fireplace and a Stone brazier drop the same share at their foot over the fuel they burn; a Wall torch (sticks) drops none;
 #   7. the campfire charcoal recipe (341) is retired: nothing crafts charcoal at a campfire.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fire_charcoal.gd
 
@@ -100,22 +104,34 @@ func _init() -> void:
 
 	items = make_server()
 	var cfg: Dictionary = items._cooking["charcoal_left"]
-	var each_s: float = float(cfg["game_s_each"])
-	var per_firewood: float = float(items._cooking["fuel"]["firewood"]) / each_s
-	var per_log: float = float(items._cooking["fuel"]["log_oak"]) / each_s
+	var kiln: Dictionary = items._structures_cfg["kilns"]
+	var per_firewood: float = items._fire_char_yield("firewood")
+	var per_log: float = items._fire_char_yield("log_oak")
+	var lump_s: float = items._fire_char_s()
 	var firewood_s: float = float(items._cooking["fuel"]["firewood"]) / ItemsScript.GAME_RATE
-	check(is_equal_approx(per_firewood, 3.0) and is_equal_approx(per_log, 27.0) and not (cfg["classes"] as Array).has("weak"), "charcoal_left: a Firewood leaves %.1f, a log %.1f, sticks and kindling none" % [per_firewood, per_log])
+	check(per_firewood == floorf(float(kiln["yield"]["firewood"]) / 2.0) and per_log == floorf(float(kiln["yield"]["log"]) / 2.0) and items._fire_char_yield("wooden_block") == floorf(float(kiln["yield"]["wooden_block"]) / 2.0),
+		"a campfire gives half a kiln's charcoal: a Firewood %d, a log %d, a Wooden block %d" % [int(per_firewood), int(per_log), int(items._fire_char_yield("wooden_block"))])
+	check(items._fire_char_yield("stick") == 0.0 and items._fire_char_yield("kindling") == 0.0 and items._fire_char_yield("driftwood") == 0.0 and not (cfg["classes"] as Array).has("weak"), "sticks, kindling and driftwood give a campfire no charcoal")
+	check(is_equal_approx(lump_s, float(kiln["piece_s"]) / 2.0), "a campfire makes a lump twice as fast as a kiln: %.2f s against %.2f s" % [lump_s, float(kiln["piece_s"])])
 
-	# 1. Three firewood on a medium fire, burned through.
+	# 1. Three firewood on a medium fire: the first piece's charcoal comes as it catches, the next only once it catches.
 	var a: int = fire_at(HERE + Vector3(2.0, 0.0, 0.0), {"firewood": 3})
 	check(int(items._items[a]["fire"]["state"]) == 1, "three firewood light a medium fire")
+	burn(lump_s * 2.0 + 0.25, 0.25)
+	check(charcoal_in(a) == 2, "two lumps' time after it catches: 2 Charcoal already in the store (%d)" % charcoal_in(a))
+	burn(lump_s * per_firewood, 0.25)
+	check(charcoal_in(a) == int(per_firewood), "within %.1f s the first firewood's %d Charcoal are in the store (%d)" % [lump_s * per_firewood + 0.25, int(per_firewood), charcoal_in(a)])
 	burn(firewood_s * 0.5)
-	check(charcoal_in(a) == int(floor(per_firewood * 0.5 + 0.0001)), "half a firewood burned: %d Charcoal already in the store" % charcoal_in(a))
-	burn(firewood_s * 2.5 + 20.0)
+	check(charcoal_in(a) == int(per_firewood), "only the piece burning makes charcoal: still %d half way through it (%d)" % [int(per_firewood), charcoal_in(a)])
+	burn(firewood_s * 0.5 + 20.0, 1.0)
+	check(charcoal_in(a) == int(per_firewood * 2.0), "the second firewood catches and gives its %d (%d)" % [int(per_firewood), charcoal_in(a)])
+	burn(firewood_s * 2.0 + 30.0)
 	check(charcoal_in(a) == int(round(per_firewood * 3.0)) and store(a).count_of(n("firewood")) == 0, "three firewood burned leave %d Charcoal in the fire's store and no firewood (%d)" % [int(round(per_firewood * 3.0)), charcoal_in(a)])
-	var log_fire: int = fire_at(HERE + Vector3(6.0, 0.0, 0.0), {"log_oak": 1})
-	burn(float(items._cooking["fuel"]["log_oak"]) / ItemsScript.GAME_RATE + 30.0, 60.0)
-	check(charcoal_in(log_fire) == int(round(per_log)), "one oak log burned leaves %d Charcoal (%d)" % [int(round(per_log)), charcoal_in(log_fire)])
+	var log_fire: int = fire_at(HERE + Vector3(6.0, 0.0, 0.0), {"log_oak": 2})
+	burn(lump_s * per_log + 2.0, 1.0)
+	check(charcoal_in(log_fire) == int(per_log), "one oak log on a fire leaves its %d Charcoal within %.0f s (%d)" % [int(per_log), lump_s * per_log + 2.0, charcoal_in(log_fire)])
+	burn(600.0, 60.0)
+	check(charcoal_in(log_fire) == int(per_log), "the second log waits its turn: still %d ten minutes on (%d)" % [int(per_log), charcoal_in(log_fire)])
 	var sticks: int = fire_at(HERE + Vector3(10.0, 0.0, 0.0), {"stick": 6, "kindling": 4})
 	burn(1200.0)
 	check(not ItemsScript.fire_is_lit(int(items._items[sticks]["fire"]["state"])) and charcoal_in(sticks) == 0, "a fire of sticks and kindling burns out and leaves no charcoal")
@@ -168,17 +184,17 @@ func _init() -> void:
 	var slots_was: int = int(items._cooking["fire_slots"])
 	items._cooking["fire_slots"] = 2
 	var full: int = fire_at(HERE + Vector3(30.0, 0.0, 0.0), {"firewood": 2, "stone": 1})   # one firewood stays in its slot while the first burns
-	burn(firewood_s + 30.0)
+	burn(firewood_s * 0.5)
 	check(charcoal_in(full) == 0 and charcoal_near(items._items[full]["pos"]) == int(round(per_firewood)), "a full store: the %d Charcoal land on the ground beside the fire (%d)" % [int(round(per_firewood)), charcoal_near(items._items[full]["pos"])])
 	items._cooking["fire_slots"] = slots_was
 
 	# 5. Save and load.
 	var kept: int = fire_at(HERE + Vector3(40.0, 0.0, 0.0), {"firewood": 2})
-	burn(firewood_s * 0.5)
+	burn(lump_s * 2.5, 0.5)   # 8 steps, 4 s: 2.67 lumps
 	var part: float = float(items._items[kept]["fire"].get("char", 0.0))
 	var had: int = charcoal_in(kept)
 	var kept_at: Vector3 = items._items[kept]["pos"]
-	check(part > 0.0 and had == 1, "half a firewood: one Charcoal made and %.2f of the next" % part)
+	check(part > 0.0 and had == 2, "a firewood just caught: %d Charcoal made and %.2f of the next" % [had, part])
 	items.save()
 	items._finish_writer()
 	items = make_server()
@@ -189,6 +205,10 @@ func _init() -> void:
 			kept = int(id)
 
 	check(kept > 0 and charcoal_in(kept) == had and absf(float(items._items[kept]["fire"].get("char", 0.0)) - part) < 0.001, "save and load keep the store's Charcoal and the part-made lump")
+	burn(lump_s * per_firewood, 0.5)
+	check(charcoal_in(kept) == had, "loading makes no charcoal: the firewood burning at the save counts as having given its charcoal (%d, %d before)" % [charcoal_in(kept), had])
+	burn(firewood_s + 20.0, 10.0)
+	check(charcoal_in(kept) == had + int(per_firewood), "the next firewood catches and gives its %d (%d)" % [int(per_firewood), charcoal_in(kept)])
 
 	# 6. Lights that burn wood.
 	var place: Vector3 = HERE + Vector3(60.0, 0.0, 0.0)

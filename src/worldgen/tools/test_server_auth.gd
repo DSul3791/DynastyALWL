@@ -23,13 +23,14 @@ func check(ok: bool, what: String) -> void:
 
 # One join: a server (open when password is "") and a client that answers each ask from `answers` in turn. Returns what happened.
 # Both sides speak protocol `server_protocol` / `client_protocol` (server_auth.gd 161; 0 is the handshake from before 161, as a 9257 build).
-func join(password: String, answers: Array, server_auth = null, server_protocol: int = Net.PROTOCOL_VERSION, client_protocol: int = Net.PROTOCOL_VERSION) -> Dictionary:
+# `session`: the client's session_address (a game joining that server; "" as a bot or a test with no address).
+func join(password: String, answers: Array, server_auth = null, server_protocol: int = Net.PROTOCOL_VERSION, client_protocol: int = Net.PROTOCOL_VERSION, session: String = "") -> Dictionary:
 	port += 1
 	var server_mp: SceneMultiplayer = SceneMultiplayer.new()
 	var client_mp: SceneMultiplayer = SceneMultiplayer.new()
 	var server_peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	var client_peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
-	var result: Dictionary = {"connected": false, "asked": [], "refused": "", "accepted": "", "outdated": "", "heard": false}
+	var result: Dictionary = {"connected": false, "asked": [], "refused": "", "accepted": "", "outdated": "", "heard": false, "kept_wrong": false}
 
 	if server_auth == null:
 		server_auth = ServerAuth.new()
@@ -42,13 +43,15 @@ func join(password: String, answers: Array, server_auth = null, server_protocol:
 	server_auth.protocol = server_protocol
 	var client_auth = ServerAuth.new()
 	client_auth.protocol = client_protocol
+	client_auth.session_address = session
 	client_auth.outdated.connect(func(text: String) -> void: result["outdated"] = text)
 	client_auth.password_needed.connect(func(left: int, wrong: bool) -> void:
 		result["asked"].append([left, wrong])
+		result["kept_wrong"] = client_auth.kept_was_wrong
 		var index: int = result["asked"].size() - 1
 
 		if index < answers.size():
-			client_auth.submit(str(answers[index])))
+			client_auth.submit(str(answers[index]), true))
 	client_auth.refused.connect(func(reason: String) -> void: result["refused"] = reason)
 	client_auth.accepted.connect(func(_salt: String, hash_hex: String) -> void: result["accepted"] = hash_hex)
 	server_auth.attach_server(server_mp)
@@ -100,6 +103,41 @@ func _initialize() -> void:
 	var fifth: Dictionary = await join("", [], guard)
 	check(not fifth["connected"] and fifth["refused"] == "busy" and fifth["asked"].is_empty(), "the next join from that address is refused at once, before any ask")
 
+	# R-JOIN-PASSWORD-ONCE (Dave 25 Nov 2026: "it should only ever ask once"): a typed password answers by itself on every new connection.
+	# Each join below is a fresh client, as after a dropped join and Retry (the scene reloads) or a re-join.
+	var address: String = "127.0.0.1:%d" % port
+	ServerAuth.session_forget(address)
+	var host = ServerAuth.new()
+	var typed: Dictionary = await join("Hannibal", ["Hannibal"], host, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, address)
+	check(typed["connected"] and typed["asked"] == [[3, false]], "the first join asks once and gets in")
+	var retry: Dictionary = await join("", [], host, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, address)
+	check(retry["connected"] and retry["asked"].is_empty(), "after the connection drops, Retry gets in without asking again")
+	var third: Dictionary = await join("", [], host, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, address)
+	check(third["connected"] and third["asked"].is_empty(), "and so does every try after that")
+	check(ServerAuth.session_keeps(address), "a ticked Remember is carried to the next connection")
+	var wrong_first: Dictionary = await join("", ["hannibal"], host, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, "127.0.0.1:1")
+	check(wrong_first["asked"] == [[3, false], [2, true]] and ServerAuth.session_key("127.0.0.1:1", host.salt.hex_encode()) == "", "a typed password the server calls wrong is not kept")
+	var changed = ServerAuth.new()
+	changed.salt = host.salt
+	changed.password_hash = ServerAuth.hash_password(host.salt, "Carthage")   # the server's password changed while the game was running
+	var stale: Dictionary = await join("", ["Carthage"], changed, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, address)
+	check(stale["connected"] and stale["asked"] == [[2, true]], "a kept password the server calls wrong: the box asks then, the only other time")
+	check(stale["kept_wrong"], "and the box says the saved password no longer works, not that the player typed it wrong")
+	ServerAuth.session_remember(address, host.salt.hex_encode(), ServerAuth.hash_password(host.salt, "Hannibal").hex_encode(), false)
+	var guarded = ServerAuth.new()
+	guarded.salt = host.salt
+	guarded.password_hash = changed.password_hash
+	var now: int = Time.get_ticks_msec()
+	guarded._fails["127.0.0.1"] = [now, now, now, now]   # four wrong from this address this minute: the kept key's wrong proof is the fifth
+	var busy: Dictionary = await join("", [], guarded, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, address)
+	check(busy["refused"] == "busy" and busy["asked"].is_empty() and ServerAuth.session_key(address, host.salt.hex_encode()) == "", "a kept key the guard refuses (busy) is not kept: it would burn a try after the wait too")
+	var bot: Dictionary = await join("", [], host, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, "")
+	check(not bot["connected"] and bot["asked"] == [[3, false]], "a client with no address keeps nothing")
+	ServerAuth.session_forget(address)
+	ServerAuth.session_forget("127.0.0.1:1")
+	var client_code: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
+	check(client_code.contains("_auth.session_address = ") and client_code.contains("_auth.submit(typed, keep)"), "the game gives its server address to the handshake")
+
 	# Protocol 161: a game and a server of different versions say so at the first word, before any call either would misread (a build 9257
 	# client on a newer server, 23 Nov 2026: every call landed on the wrong method and the player was never told).
 	var p: int = Net.PROTOCOL_VERSION
@@ -113,7 +151,7 @@ func _initialize() -> void:
 	check(not old_server["connected"] and old_server["outdated"].contains("newer than the server") and old_server["outdated"].contains("before version 161"), "this game on a server from before 161: told the server is older")
 	var locked_old: Dictionary = await join("Hannibal", [], null, 0, p)
 	check(not locked_old["connected"] and locked_old["outdated"] != "" and locked_old["asked"].is_empty(), "and never asked for that older server's password")
-	check(ServerAuth.outdated_text(150, 161).contains("Your character and world are kept"), "the update words say nothing is lost")
+	check(ServerAuth.outdated_text(150, 161).contains("A new version is a new world") and not ServerAuth.outdated_text(150, 161).contains("kept"), "the update words say a new version is a new world (R-RELEASE-CLEAN, QA #13), never that the character is kept")
 	for path in ["res://scenes/terrain_client/terrain_client.gd", "res://scenes/bot/bot_main.gd"]:   # every client that joins says its protocol (gate review: the bots were left out)
 		var code: String = FileAccess.get_file_as_string(path)
 		check(code.contains("attach_client") and code.contains("_auth.protocol = NetScript.PROTOCOL_VERSION"), "%s says its protocol in the handshake" % path.get_file())

@@ -44,7 +44,7 @@
 			]
 		},
 		"wants": {
-			"text": ["Cooked meat. Salt. Good iron knives. Skritch pays.", "Food that is already cooked. Hides. Rope. Bring those."],
+			"text": ["Roast meat. Salt. Iron knives. Skritch pays.", "Food that is already cooked. Hides. Rope. Bring those."],
 			"choices": [
 				{"text": "Anything else?", "goto": "again"},
 				{"text": "Goodbye.", "goto": "bye"}
