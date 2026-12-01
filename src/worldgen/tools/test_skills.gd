@@ -70,7 +70,7 @@ func _init() -> void:
 	lk["skills"]["rapier"]["needs"] = [{"skill": "swordplay", "value": 15}]
 	lk["skills"]["hand_to_hand"]["needs"] = [{"skill": "fighting", "value": 15}]
 	check(Web.validate(lk).is_empty() and Web.trainable(lk, "hand_to_hand", {}) == "athletics" and Web.trainable(lk, "woodcutting", {}) == "woodcutting", "a locked skill trains its nearest unlocked parent; an open one itself")
-	bad = cfg.duplicate(true)
+	bad = lk.duplicate(true)
 	bad["skills"]["athletics"]["parents"] = {"hand_to_hand": 1.0}
 	bad["skills"]["athletics"]["needs"] = [{"skill": "jumping", "value": 15}]
 	check(Web.trainable(bad, "hand_to_hand", {}) == "", "a locked loop ends instead of recursing for ever")
