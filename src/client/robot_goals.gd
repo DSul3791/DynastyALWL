@@ -1265,7 +1265,7 @@ func _gather(item: String, n: int) -> String:
 		while _count(item) == had and Time.get_ticks_msec() < wait_until:
 			await r._wait(0.2)
 
-		if _said_heavy(r._notices.slice(maxi(heavy_from, r._notices.size() - 3))):   # a player stops and drops the straw and thatch a pick brought with it
+		if _said_heavy(r._notices.slice(heavy_from)):   # a player stops and drops the straw and thatch a pick brought with it
 			await _lighten(item, true, true)   # breaking an ore rock fills the pack with its stones (run 7, 1 Dec: 45 stones and 9 copper, then faints from strain): those go
 			heavy_from = r._notices.size()   # one notice, one lightening
 
