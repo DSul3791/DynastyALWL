@@ -7,7 +7,7 @@ extends Node3D
 #   rings spreading for about 3 s, and a positional splash (fish_splash, 3 variants) on the Nature bus, panned like every world sound
 #   (sound_3d.gd; Dave's rule: directional and easy to pinpoint), louder and deeper for a big school or a big fish, muffled in rain.
 #   Pooled: at most SPLASHES[quality] alive; a new one takes the oldest.
-# - set_shadows(rows): the schools within 40 m in shallow water: a few dark fish shapes per school just under the surface, slowly circling
+# - set_shadows(rows): the schools within 40 m at any depth (R-FISH-SHALLOWS): a few dark fish shapes per school just under the surface, slowly circling
 #   inside it. One MultiMesh draw for all of them. Hidden at night, in rain and at Low quality (plan 6.4).
 # Cost (plan 6.3): at most 8 splashes (each a few meshes and one CPU particle burst of DROPS drops), and at most SHADOW_SCHOOLS x 5 fish
 # transforms a frame; nothing at all with no school near.

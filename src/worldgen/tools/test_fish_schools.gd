@@ -131,6 +131,29 @@ func _init() -> void:
 	check(eel_day == 0 and eel_night > 0, "no eel by day, eels at night (%d of 200)" % eel_night)
 	check(fish.is_night(23.0 * 3600.0) and fish.is_night(86400.0 * 3.0 + 4.0 * 3600.0) and not fish.is_night(12.0 * 3600.0) and not fish.is_night(5.5 * 3600.0), "night is 21:00 to 05:00")
 
+	# Some schools sit in the shallows (Dave 1 Dec 2026, R-FISH-SHALLOWS): the sea shelves 1 m per 15 m out from x = 0, so in cell -1 a cell's
+	# first school sits within 2 m of depth, where a spear or a rod from the shore reaches, and does not drift out deeper.
+	var sea_all: int = 0
+	var sea_shallow: int = 0
+	var drifted_deep: int = 0
+
+	for day in range(0, 60):
+		for cz in range(0, 7):
+			var placed: Array = fish.placements(Vector2i(-1, cz), day, "summer")
+
+			if not placed.is_empty():   # the cell's first school seeks the shallows; the others may sit deep
+				sea_all += 1
+				sea_shallow += 1 if float(kind_fn.call((placed[0]["base"] as Vector2).x, (placed[0]["base"] as Vector2).y)["depth"]) <= 2.0 else 0
+
+			for k in 8:
+				for s in fish.schools(Vector2i(-1, cz), day, "summer", 9, float(day) * 86400.0 + float(k) * 3000.0):
+					var c: Vector2 = s["centre"]
+					var b: Vector2 = s["base"]
+					drifted_deep += 1 if float(kind_fn.call(c.x, c.y)["depth"]) > 2.0 and float(kind_fn.call(b.x, b.y)["depth"]) <= 2.0 else 0
+
+	check(sea_all > 0 and float(sea_shallow) / float(sea_all) > 0.8, "a cell's first sea school sits in water 2 m deep or less (%d of %d)" % [sea_shallow, sea_all])
+	check(drifted_deep == 0, "a school placed in the shallows never drifts out deeper than 2 m (%d)" % drifted_deep)
+
 	var no_salmon = Fish.new(kind_fn, func(s: String) -> bool: return s != "salmon")
 	var any_salmon: int = 0
 

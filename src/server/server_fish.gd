@@ -88,11 +88,21 @@ func _species_for(kind: String, season: String, roll: float, night: bool = true)
 	return str(rows[rows.size() - 1][0])
 
 
+# Some schools sit in the shallows (Dave 1 Dec 2026, R-FISH-SHALLOWS: "there should also be some in the shallows"): a cell's first school
+# takes water no deeper than shallow_m where a try finds one, so a spear or a rod from the bank reaches it; the rest may be deep.
+func _shallow_m() -> float:
+	return float(cfg.get("shallow_m", 2.0))
+
+
+func _water_at(x: float, z: float) -> Dictionary:
+	return kind_fn.call(x, z) if kind_fn.is_valid() else {}
+
+
 func _kind_at(x: float, z: float) -> String:
 	return str((kind_fn.call(x, z) as Dictionary).get("kind", "")) if kind_fn.is_valid() else ""
 
 
-# Whether the cell's schools for that day and season are worked out already (placements() then costs a lookup, not up to 18 water reads).
+# Whether the cell's schools for that day and season are worked out already (placements() then costs a lookup, not up to 36 water reads).
 func has_placements(cell: Vector2i, day: int, season: String) -> bool:
 	return _cache.has([cell, day, season])
 
@@ -135,11 +145,15 @@ func placements(cell: Vector2i, day: int, season: String) -> Array:
 		for slot in count:
 			var h0: int = mix(cell.x, cell.y, day, 100 + slot)
 			var placed: Dictionary = {}
+			var deep: Dictionary = {}   # the first suitable point deeper than shallow_m: used only when no try finds a shallow one
 
-			for attempt in int(cfg.get("place_tries", 6)):
+			var want_shallow: bool = slot == 0   # the first school of a cell seeks the shallows; the others sit wherever they land, deep water too
+
+			for attempt in mini(int(cfg.get("place_tries", 6)), 16):
 				var x: float = (float(cell.x) + unit(mix(cell.x, cell.y, day, 200 + slot * 16 + attempt))) * cell_m
 				var z: float = (float(cell.y) + unit(mix(cell.x, cell.y, day, 300 + slot * 16 + attempt))) * cell_m
-				var kind: String = _kind_at(x, z)
+				var water: Dictionary = _water_at(x, z)
+				var kind: String = str(water.get("kind", ""))
 
 				if kind == "":
 					continue
@@ -147,8 +161,17 @@ func placements(cell: Vector2i, day: int, season: String) -> Array:
 				var species: String = _species_for(kind, season, unit(h0))
 
 				if species != "":
-					placed = {"species": species, "base": Vector2(x, z), "radius": lerpf(float(radius_range[0]), float(radius_range[1]), unit(h0 >> 4)), "phase": unit(h0 >> 8) * TAU, "weight": 0.5 + unit(h0 >> 12)}
-					break
+					var row: Dictionary = {"species": species, "base": Vector2(x, z), "radius": lerpf(float(radius_range[0]), float(radius_range[1]), unit(h0 >> 4)), "phase": unit(h0 >> 8) * TAU, "weight": 0.5 + unit(h0 >> 12)}
+
+					if not want_shallow or float(water.get("depth", 0.0)) <= _shallow_m():
+						placed = row
+						break
+
+					if deep.is_empty():
+						deep = row
+
+			if placed.is_empty():
+				placed = deep
 
 			if not placed.is_empty():
 				raw.append(placed)
@@ -180,12 +203,13 @@ func schools(cell: Vector2i, day: int, season: String, stock: int, now_s: float)
 		var period: float = maxf(float(cfg.get("drift_period_game_s", 21600.0)), 1.0)
 		var angle: float = now_s / period * TAU + float(p["phase"])
 		var centre: Vector2 = base + Vector2(sin(angle), cos(angle * 0.7)) * float(cfg.get("drift_m", 12.0))
-		var kind_there: String = _kind_at(centre.x, centre.y)
+		var there: Dictionary = _water_at(centre.x, centre.y)
+		var kind_there: String = str(there.get("kind", ""))
 
-		if kind_there == "" or _species_for(kind_there, season, 0.0) == "" or not _lives_in(str(p["species"]), kind_there):
-			centre = base
+		if kind_there == "" or _species_for(kind_there, season, 0.0) == "" or not _lives_in(str(p["species"]), kind_there) or (float(there.get("depth", 0.0)) > _shallow_m() and float(_water_at(base.x, base.y).get("depth", 0.0)) <= _shallow_m()):
+			centre = base   # never drifts off suitable water, nor from the shallows a player can fish and see out into deep water
 
-		out.append({"species": p["species"], "size": size, "centre": centre, "radius": p["radius"]})
+		out.append({"species": p["species"], "size": size, "centre": centre, "radius": p["radius"], "base": base})
 
 	return out
 
