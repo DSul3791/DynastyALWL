@@ -14585,13 +14585,12 @@ func _cook(peer: int, inv, id: int) -> void:
 		_say(peer, "The campfire cooks meat and fish. Plants go in a pot or on the clay hearth.")
 
 
-# Cooking: the roast keeps for cooked_life_mult times what the raw item had left (Tyler: 1.5 to 2.5 times, about 3 at most), never more than the
-# roast's own shelf life. Returns the roast's age (wear). Roasting by hand and in the fire store both use it, so meat near rotting in the store
-# does not come out as a fresh roast.
-func _cooked_age(raw: Dictionary, cooked: int) -> int:
-	var left_units: float = float(table.shelf_units(int(raw["number"])) - int(raw.get("wear", 0))) if table.shelf_units(int(raw["number"])) > 0 else 1.0e9
-	var life: int = table.shelf_units(cooked)
-	return maxi(life - int(minf(left_units * float(_cooking.get("cooked_life_mult", 2.0)), float(life))), 0)
+# Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
+# version at 100% fresh"): a roast starts fresh, whatever the raw item's freshness; rotten raw food is already Rotten food and does not cook.
+# Before 1 Dec it kept 2 times the raw item's hours left, so a fresh Trout roasted at 67 % fresh (Dave: "it says it lasts 6 game days ... still
+# the same day and its below half fresh"). Roasting by hand and in the fire store both use it. Returns the roast's age (wear).
+func _cooked_age(_raw: Dictionary, _cooked: int) -> int:
+	return 0
 
 
 # Food that should have been cooked (cooking.json raw_sick, hours of sickness by item id or id suffix; Tyler: raw meat 24 h,
@@ -30132,9 +30131,14 @@ func _stalest_input(entry: Array) -> float:
 # The age a made food starts at (master s3.14, crafted age): the age fraction of its stalest perishable input, so preparing old produce does not
 # make it fresh; 0 for an item that does not spoil. shortcut: one entry of several crafts gives every output the stalest input of all of them
 # (never fresher than it should be); per-craft inputs would need the rows split by craft, revisit if long mixed-age queues matter.
+# Cooked food (a recipe at a cooking.json fresh_stations heat station) starts fresh instead (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026).
 func _made_age(made: int, entry: Array) -> int:
 	var life: int = table.shelf_units(made)
-	return 0 if life <= 0 else int(round((1.0 - _stalest_input(entry)) * float(life)))
+
+	if life <= 0 or (_cooking.get("fresh_stations", []) as Array).has(str(recipes.recipe(int(entry[0])).get("station", ""))):
+		return 0
+
+	return int(round((1.0 - _stalest_input(entry)) * float(life)))
 
 
 # Where a sealed batch may go (master s3.14 bulk): the pack, then the player's own storage within the crafting reach, nearest first, each up to its
