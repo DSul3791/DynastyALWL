@@ -342,7 +342,7 @@
 		{
 			"id": "charcoal",
 			"title": "Save some charcoal",
-			"hint": "Burn firewood or logs on your campfire: the wood leaves charcoal in the fire. Take it out and keep it. Smelters and smithies burn charcoal or coal. Coal shows as dark outcrops on hillsides beside rivers, lakes and wet ground.",
+			"hint": "Put a log on your lit campfire: in about a minute and a half it leaves a good pile of charcoal in the fire, plenty for smelting (a firewood leaves a little, sticks none). Take it out with F and keep it. For large amounts, a kiln gives twice as much from the same wood. Smelters and smithies burn charcoal or coal. Coal shows as dark outcrops on hillsides beside rivers, lakes and wet ground.",
 			"after": [
 				"fire"
 			],

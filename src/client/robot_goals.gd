@@ -23,7 +23,8 @@ const StanceScript := preload("res://src/client/stance.gd")
 const LOOK_UP := Vector3(0.0, 0.6, 0.0)   # harvest.gd AIM_UP: a plant is aimed at this far above its root
 const SEARCH_M := 70.0                     # how far the robot looks round for a thing it needs before it walks on
 const GOAL_S := 240.0                      # no goal starts with less than this left, so the end lines print before the client's timeout
-const CHARCOAL_EACH_S := 400.0             # real seconds of wood burning a fire takes to leave one Charcoal (9600 game s at 24 game s a second)
+const CHARCOAL_EACH_S := 1.5               # real seconds a fire takes to make one Charcoal from the piece it is burning (cooking.json charcoal_left: twice a kiln's 3 s)
+const FIREWOOD_BURN_S := 1200.0            # real seconds a Firewood burns before the next piece catches (cooking.json fuel 28800 game s at 24 game s a second)
 const STALK_S := 45.0                      # how long a hunter stands, looks and walks up before the chase
 const FISH_S := 240.0                      # the most time the fish goal spends at the water
 const WAIT_VISITS := 5                     # a goal that waits on time (charcoal) is visited at most this often
@@ -1881,8 +1882,9 @@ func _path(strokes: int) -> String:
 	return ""
 
 
-# --- charcoal, the game's way (cooking.json charcoal_left): wood burning in a fire leaves one Charcoal for every 9600 game seconds of
-# burning, about 400 real seconds at 24 game seconds a second, in the fire's own store. A player keeps a log or firewood burning in the
+# --- charcoal, the game's way (cooking.json charcoal_left, Dave 1 Dec 2026): each piece of wood a fire catches leaves half a kiln's charcoal
+# (a log 50, a Firewood 5), one every 1.5 real seconds, in the fire's own store; the fire burns one piece at a time (a Firewood 20 minutes,
+# a log 3 hours), so a log is the quick way. A player keeps a log or firewood burning in the
 # camp fire, takes the charcoal out of its store (the fire's window: ACT_CHEST_OPEN on the fire, as F beside it) and comes back for more.
 func _charcoal(want: int) -> String:
 	var said: int = r._notices.size()
@@ -1914,11 +1916,11 @@ func _charcoal(want: int) -> String:
 	var fed: String = "none"
 
 	if wood == 0:
-		for item in ["log", "firewood"]:   # a log leaves 27 Charcoal, a Firewood 3 (cooking.json fuel: 259200 and 28800 game s)
+		for item in ["log", "firewood"]:   # a log leaves 50 Charcoal in about 75 s, a Firewood 5 (and the next Firewood's 5 only once it catches)
 			var slot: int = r._slot_of(item) if item != "log" else _log_slot()
 
 			if slot >= 0:
-				var pieces: int = 1 if item == "log" else mini(ceili(float(want - _count("charcoal")) / 3.0), int(c.items.inventory.counts[slot]))
+				var pieces: int = 1 if item == "log" else mini(ceili(float(want - _count("charcoal")) / 5.0), int(c.items.inventory.counts[slot]))
 				c.net.inventory_action.rpc_id(1, NetScript.ACT_CHEST_PUT, slot, fire, pieces, Vector3.ZERO)
 				await r._wait(1.0)
 				fed = c.items.table.id_of(int(c.items.inventory.numbers[slot])) if int(c.items.inventory.numbers[slot]) > 0 else item
@@ -1962,10 +1964,13 @@ func _charcoal(want: int) -> String:
 		_not_before.erase("charcoal")
 		return ""
 
-	# The fire makes one about every CHARCOAL_EACH_S: the robot plays other goals and comes back when the rest should be there.
-	# Damp wood burns slower (cooking.json wet_burn_x): a visit that finds too few just waits again; a wait is not a try (see the main loop).
-	_not_before["charcoal"] = Time.get_ticks_msec() + int(float(want - have) * CHARCOAL_EACH_S * 1000.0) + 60000
-	return "waiting for the fire: %d of %d charcoal so far, back in about %.0f s" % [have, want, float(want - have) * CHARCOAL_EACH_S + 60.0]
+	# The piece burning makes one every CHARCOAL_EACH_S; with only firewood, each further 5 waits for the next piece to catch (FIREWOOD_BURN_S).
+	# The robot plays other goals and comes back when the rest should be there. Damp wood burns slower (cooking.json wet_burn_x): a visit that
+	# finds too few just waits again; a wait is not a try (see the main loop).
+	var log_in: bool = fed.begins_with("log") or _store_count(store[0], ["log"]) > 0   # a log in the fire, already or just put in
+	var wait_s: float = float(want - have) * CHARCOAL_EACH_S + 60.0 if log_in else float(ceili(float(want - have) / 5.0)) * FIREWOOD_BURN_S + 60.0
+	_not_before["charcoal"] = Time.get_ticks_msec() + int(wait_s * 1000.0)
+	return "waiting for the fire: %d of %d charcoal so far, back in about %.0f s" % [have, want, wait_s]
 
 
 # --- smelting, as the copper_ingot and bronze_ingot hints say: ore in the Primitive smelter's input, charcoal or coal in its hopper (the
