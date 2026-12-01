@@ -864,7 +864,9 @@ func _check_lossy(burst_ms: int, tail_ms: int) -> void:
 
 			if frame_p.has(peer) and now_f > 1200 and now_f < walk_ms + 100:
 				var moved_f: float = fp.distance_to(frame_p[peer])
-				var allowed: float = LOSSY_FRAME_MPS * maxf(frame_s, 1.0 / float(LOSSY_FPS)) + 0.01
+				# A long frame on a busy machine (Lane A: the view's delta 144 ms) allows its own distance; the clock step is not counted, so a clock running ahead still fails.
+				var drawn_step: float = maxf(frame_s, view.frame_dts.x)
+				var allowed: float = LOSSY_FRAME_MPS * maxf(drawn_step, 1.0 / float(LOSSY_FPS)) + 0.01
 
 				if moved_f / allowed > worst_frame / worst_frame_allowed:
 					worst_frame = moved_f
@@ -910,7 +912,7 @@ func _check_lossy(burst_ms: int, tail_ms: int) -> void:
 		rest_ok = rest_ok and view._bodies.has(peer) and absf(float((view._bodies[peer]["node"] as Node3D).position.x) - at.x - 9.0) < 0.15
 
 	check(view.drawn_count() == 3, "three players on the lossy link are drawn (%d)" % view.drawn_count())
-	check(worst_frame <= worst_frame_allowed, "no jump on a lossy, late link: the most drawn in one frame %.3f m (%.3f m allowed at 60 fps; that frame %.1f ms, the view's delta %.1f ms and clock step %.1f ms)" % [worst_frame, worst_frame_allowed, 1000.0 * worst_frame_steps.x, 1000.0 * worst_frame_steps.y, 1000.0 * worst_frame_steps.z])
+	check(worst_frame <= worst_frame_allowed, "no jump on a lossy, late link: the most drawn in one frame %.3f m (%.3f m allowed for that frame's step; that frame %.1f ms, the view's delta %.1f ms and clock step %.1f ms)" % [worst_frame, worst_frame_allowed, 1000.0 * worst_frame_steps.x, 1000.0 * worst_frame_steps.y, 1000.0 * worst_frame_steps.z])
 	print("lossy link frames: %d frames' engine delta off the real frame by over 5 ms, at most %.1f ms" % [int(deltas[0]), 1000.0 * float(deltas[1])])
 	print("lossy link speed: the fastest 50 ms %.2f m/s over the view's drawn time, %.2f m/s over the loop's wall time" % [worst_step, worst_wall])
 	check(worst_step < 3.0 * 1.5, "no rush on a lossy, late link: the fastest drawn speed %.2f m/s over 50 ms of its own drawing for a 3 m/s walk" % worst_step)
