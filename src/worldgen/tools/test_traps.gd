@@ -301,7 +301,7 @@ func bird_checks(items) -> void:
 	var rabbit: Dictionary = {"id": 34, "sp": "rabbit", "pos": Vector3(51.0, 10.0, 1.0)}
 	check(traps.animal_weight(pheasant) == 0.0 and traps.animal_weight(grouse) == 0.0 and traps.animal_weight(duck) == 0.0, "the snare takes no birds")
 	check(traps.animal_weight(pheasant, bird_cfg) > 0.0 and traps.animal_weight(grouse, bird_cfg) > 0.0, "the bird trap takes pheasant and grouse")
-	check(traps.animal_weight(rabbit, bird_cfg) == 0.0, "but no rabbit")
+	check(traps.animal_weight(rabbit, bird_cfg) > 0.0 and (bird_cfg["away_species"] as Array).has("rabbit"), "and rabbits: it is the Stick trap (Dave 1 Dec 2026: \"a chance to catch fowl or rabbits\")")
 	var bird: int = lay(items, Vector3(50.0, 10.0, 0.0), "bird_trap_set")
 	near = [rabbit]
 	check(catches(items, bird, 300) == 0, "a rabbit beside a bird trap is never caught")

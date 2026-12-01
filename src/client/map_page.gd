@@ -288,7 +288,7 @@ const LEGEND_ROW := 20.0
 
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
-	var rows: Array = [["you", "You"], ["snare_trap", "Snare"], ["bird_trap_set", "Bird trap"], ["pit_trap_set", "Pit trap"], ["net_trap_set", "Net trap"]]
+	var rows: Array = [["you", "You"], ["snare_trap", "Snare"], ["bird_trap_set", "Stick trap"], ["pit_trap_set", "Pit trap"], ["net_trap_set", "Net trap"]]
 
 	if _trails_on:
 		rows.append(["trail", "Game trail"])

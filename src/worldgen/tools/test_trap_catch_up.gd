@@ -113,6 +113,8 @@ func _init() -> void:
 	check(items._items.has(int(st.get("catch", 0))), "at dawn the snare holds the night's catch")
 	var bt: Dictionary = items._items[trap]["struct"]
 	check(items._items.has(int(bt.get("catch", 0))), "at dawn the baited bird trap holds the night's catch")
+	var goals: Dictionary = items._goal_state_of(1)
+	check(not goals.is_empty() and int(goals["goal_counts"].get(items._goal_count_key("stick_catch", ""), 0)) >= 1, "the catch counts for the goal \"Catch a rabbit or bird in a stick trap\"")
 	check(not bt.has("bait"), "the bird ate all the bait")
 	check(not items._items.has(int(items._items[unbaited]["struct"].get("catch", 0))), "the bird trap with no bait caught nothing")
 	check(absf(float(st.get("away_at", 0.0)) - clock[0]) < 3600.0, "the snare's clock now stands at dawn: the night is not rolled twice")
@@ -129,6 +131,31 @@ func _init() -> void:
 		traps.tick(100.0)
 
 	check(items._items.has(int(bt.get("catch", 0))), "a player standing by: after an hour and a half the bird trap has rolled and caught")
+
+	# The Stick trap (Dave 1 Dec 2026: "a chance to catch fowl or rabbits"): about half its catches are rabbits, the rest pheasant or grouse.
+	var far_trap: int = lay(items, Vector3(-400.0, 10.0, 400.0), "bird_trap_set")
+	var got: Dictionary = {}
+
+	for n in 200:
+		var fst: Dictionary = items._items[far_trap]["struct"]
+		items._items.erase(int(fst.get("catch", 0)))
+		fst.erase("catch")
+		fst["quiet"] = 0.0
+		fst["bait"] = "seed_bundle"
+		fst["away_at"] = clock[0] - 3600.0
+		items._items[far_trap]["wear"] = 0
+
+		if traps.check_away(far_trap) and items._items.has(int(fst.get("catch", 0))):
+			var sp: String = str(items._items[int(fst["catch"])]["struct"].get("species", ""))
+			got[sp] = int(got.get(sp, 0)) + 1
+
+	var all_n: int = 0
+
+	for k in got:
+		all_n += int(got[k])
+
+	check(all_n > 150 and got.keys().all(func(k): return k in ["rabbit", "pheasant", "grouse"]), "a stick trap catches only rabbits, pheasants and grouse (%s)" % str(got))
+	check(absf(float(got.get("rabbit", 0)) / maxf(float(all_n), 1.0) - 0.5) < 0.15 and int(got.get("pheasant", 0)) + int(got.get("grouse", 0)) > 0, "about half rabbits, half fowl (%s)" % str(got))
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
