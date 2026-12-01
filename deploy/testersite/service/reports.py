@@ -15,11 +15,13 @@ Python standard library only (no pip installs). Settings come from environment v
   DATA_DIR           where reports.db and pictures/ live (never inside the web site folder)
   SITE_URL           public address, used for picture links in issues
   TESTERS            comma-separated login names always shown on the high-score table, even at zero
+  ADMINS             comma-separated logins whose reports go to GitHub but never count or show (default HannibalSpecter, Dave)
   PORT               default 8080
 
 Commands (docker exec dynasty-reports python /app/reports.py <command>):
   list               the last 30 reports and whether each reached GitHub
-  remove <id>        take a report off the high-score table (the GitHub issue is not touched)
+  remove <id>        take a report off the high-score table (the GitHub issue is not touched); a junk, fake or repeated entry
+  week [YYYY-MM-DD]  the contest week holding that day (default: this week): each player's entries and share, for the Tuesday review
 Waiting reports are retried every two minutes, and at once after `docker restart dynasty-reports`.
 """
 
@@ -34,7 +36,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPO = os.environ.get("GITHUB_REPO", "DSul3791/DynastyALWL-QA")
@@ -43,6 +45,7 @@ API = os.environ.get("GITHUB_API", "https://api.github.com").rstrip("/")
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 SITE_URL = os.environ.get("SITE_URL", "https://hannibalshouse.duckdns.org").rstrip("/")
 TESTERS = [t.strip() for t in os.environ.get("TESTERS", "").split(",") if t.strip()]
+ADMINS = {a.strip().lower() for a in os.environ.get("ADMINS", "HannibalSpecter").split(",") if a.strip()}
 PORT = int(os.environ.get("PORT", "8080"))
 USER_HEADER = "X-Dynasty-User"
 FORM_HEADER = "X-Dynasty-Form"  # pages send it; another web site cannot without the browser asking first (stops forged posts)
@@ -291,25 +294,69 @@ def take_report(kind, user, fields, uploads):
         if rows[0]["status"] == "sent" or rows[0]["tries"] > 0:
             break
     row = rows[0]
-    mine = next((p for p in scores()["players"] if p["user"] == user), {"bugs": 0, "ideas": 0, "total": 0})
+    mine = next((p for p in scores()["players"] if p["user"] == user), {"bugs": 0, "ideas": 0, "total": 0, "share": 0.0})
     return 200, {"id": rid, "sent": row["status"] == "sent", "issue_url": row["issue_url"],
-                 "score": {k: mine[k] for k in ("bugs", "ideas", "total")}}
+                 "score": {k: mine[k] for k in ("bugs", "ideas", "total", "share")}}
+
+
+# ---------------------------------------------------------------- the weekly contest (Dave 1 Dec 2026)
+# Weeks close Tuesdays 10 PM Halifax time. The first week runs from Dave's "starts now" to Tuesday 8 Dec 10 PM.
+FIRST_START = datetime(2026, 12, 1, 19, 57, tzinfo=timezone.utc)
+FIRST_END = datetime(2026, 12, 9, 2, 0, tzinfo=timezone.utc)
+
+
+def _halifax_offset(local_or_utc, is_utc):
+    """Hours from UTC in Halifax: -3 from the 2nd Sunday of March to the 1st Sunday of November (2 AM local), else -4."""
+    y = local_or_utc.year
+    march = datetime(y, 3, 8) + timedelta(days=(6 - datetime(y, 3, 8).weekday()) % 7, hours=2)
+    nov = datetime(y, 11, 1) + timedelta(days=(6 - datetime(y, 11, 1).weekday()) % 7, hours=2)
+    t = local_or_utc.replace(tzinfo=None)
+    if is_utc:
+        march, nov = march + timedelta(hours=4), nov + timedelta(hours=3)
+    return -3 if march <= t < nov else -4
+
+
+def week_bounds(at=None):
+    """(start, end) in UTC of the contest week holding `at` (default now)."""
+    at = at or datetime.now(timezone.utc)
+    if at < FIRST_END:
+        return FIRST_START, FIRST_END
+    local = at.replace(tzinfo=None) + timedelta(hours=_halifax_offset(at, True))
+    end = datetime(local.year, local.month, local.day, 22) + timedelta(days=(1 - local.weekday()) % 7)
+    if end <= local:
+        end += timedelta(days=7)
+    start = end - timedelta(days=7)
+    to_utc = lambda t: (t - timedelta(hours=_halifax_offset(t, False))).replace(tzinfo=timezone.utc)
+    return to_utc(start), to_utc(end)
+
+
+def iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def scores():
-    rows, _ = query("SELECT user, kind, COUNT(*) AS n FROM reports WHERE status != 'removed' GROUP BY user, kind")
-    table = {t: {"user": t, "bugs": 0, "ideas": 0} for t in TESTERS}
+    """This contest week's table: bugs, ideas and each player's share of the week's entries. Admins never count or show."""
+    start, end = week_bounds()
+    rows, _ = query("SELECT user, kind, COUNT(*) AS n FROM reports WHERE status != 'removed' AND created >= ? AND created < ? "
+                    "GROUP BY user, kind", (iso(start), iso(end)))
+    table = {t: {"user": t, "bugs": 0, "ideas": 0} for t in TESTERS if t.lower() not in ADMINS}
     for r in rows:
+        if r["user"].lower() in ADMINS:
+            continue
         entry = table.setdefault(r["user"], {"user": r["user"], "bugs": 0, "ideas": 0})
         entry["bugs" if r["kind"] == "bug" else "ideas"] += r["n"]
     players = list(table.values())
+    week_total = sum(p["bugs"] + p["ideas"] for p in players)
     for p in players:
         p["total"] = p["bugs"] + p["ideas"]
+        p["share"] = round(100.0 * p["total"] / week_total, 1) if week_total else 0.0
     players.sort(key=lambda p: (-p["total"], p["user"].lower()))
     recent, _ = query("SELECT kind, user, created, title, issue_url FROM reports "
-                      "WHERE status != 'removed' AND title IS NOT NULL ORDER BY id DESC LIMIT 8")
-    waiting, _ = query("SELECT COUNT(*) AS n FROM reports WHERE status='waiting'")
-    return {"players": players, "recent": [dict(r) for r in recent], "waiting": waiting[0]["n"]}
+                      "WHERE status != 'removed' AND title IS NOT NULL ORDER BY id DESC LIMIT 40")
+    recent = [dict(r) for r in recent if r["user"].lower() not in ADMINS][:8]
+    waiting, _ = query("SELECT user FROM reports WHERE status='waiting'")
+    return {"players": players, "recent": recent, "waiting": sum(1 for r in waiting if r["user"].lower() not in ADMINS),
+            "week": {"start": iso(start), "end": iso(end), "total": week_total}}
 
 
 # ---------------------------------------------------------------- the web side
@@ -387,6 +434,23 @@ def command(args):
     elif args[0] == "remove" and len(args) == 2:
         query("UPDATE reports SET status='removed' WHERE id=?", (int(args[1]),), commit=True)
         print(f"Report {args[1]} is off the high-score table.")
+    elif args[0] == "week" and len(args) <= 2:
+        at = datetime.strptime(args[1], "%Y-%m-%d").replace(hour=12, tzinfo=timezone.utc) if len(args) == 2 else None
+        start, end = week_bounds(at)
+        rows, _ = query("SELECT id, kind, user, created, status, title, issue_url FROM reports WHERE created >= ? AND created < ? "
+                        "ORDER BY user COLLATE NOCASE, id", (iso(start), iso(end)))
+        counted = {}
+        print(f"Contest week {iso(start)} to {iso(end)} (UTC). Admins not counted: {', '.join(sorted(ADMINS)) or 'none'}.")
+        for r in rows:
+            admin = r["user"].lower() in ADMINS
+            if not admin and r["status"] != "removed":
+                counted[r["user"]] = counted.get(r["user"], 0) + 1
+            mark = "admin" if admin else ("REMOVED" if r["status"] == "removed" else "")
+            print(f"{r['id']:>5} {r['created']} {r['kind']:4} {r['user']:<20} {mark:<7} {r['title'] or ''} {r['issue_url'] or ''}")
+        total = sum(counted.values())
+        print(f"Counted entries: {total}. Remove a junk, fake or repeated one with: remove <id>, then run week again.")
+        for u, n in sorted(counted.items(), key=lambda kv: (-kv[1], kv[0].lower())):
+            print(f"  {u:<20} {n:>4}  {100.0 * n / total:5.1f}%")
     else:
         print(__doc__)
 

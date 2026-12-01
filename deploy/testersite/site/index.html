@@ -21,7 +21,7 @@
     <div class="announce">
       <p class="kicker">New &middot; every week</p>
       <h1 data-contest="title">The Bug and Idea Contest</h1>
-      <p class="pot" data-contest="tagline">Real prize money for every bug and idea you send in.</p>
+      <p class="pot" data-contest="tagline">Prize money shared every week among everyone who sends in bugs and ideas.</p>
       <button type="button" class="button contest-open" id="contest-open" autofocus>How the contest works</button>
     </div>
   </header>
@@ -52,7 +52,7 @@
     </nav>
 
     <section class="panel">
-      <h2>High scores <small>Every bug and idea counts one point</small></h2>
+      <h2>This week&rsquo;s contest <small id="week-note">Each bug or idea is one entry</small></h2>
       <table class="scores" id="scores">
         <thead>
           <tr>
@@ -60,7 +60,7 @@
             <th scope="col" class="player" data-key="user"><button type="button">Player</button></th>
             <th scope="col" data-key="bugs"><button type="button">Bugs<span class="long"> reported</span></button></th>
             <th scope="col" data-key="ideas"><button type="button">Ideas</button></th>
-            <th scope="col" data-key="total"><button type="button"><span class="long">Total </span>Score</button></th>
+            <th scope="col" data-key="total"><button type="button"><span class="long">Share of </span>week</button></th>
             <th scope="col" class="barhead"></th>
           </tr>
         </thead>
@@ -68,11 +68,6 @@
       </table>
       <div class="legend" aria-hidden="true"><span><i style="background:var(--bar-bug)"></i>Bugs</span><span><i style="background:var(--bar-idea)"></i>Ideas</span></div>
       <p class="note" id="scores-note"></p>
-    </section>
-
-    <section class="panel" id="balances-panel" hidden>
-      <h2>Contest balances <small id="balances-updated"></small></h2>
-      <ul class="recent" id="balances"></ul>
     </section>
 
     <section class="panel" id="recent-panel" hidden>

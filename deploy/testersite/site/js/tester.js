@@ -55,9 +55,9 @@
       tr.appendChild(el("td", "player", p.user));
       tr.appendChild(el("td", "", String(p.bugs)));
       tr.appendChild(el("td", "", String(p.ideas)));
-      tr.appendChild(el("td", "total", String(p.total)));
+      tr.appendChild(el("td", "total", p.total ? (p.share != null ? p.share : 0) + "%" : "0%"));
       var bar = el("td", "bar"), track = el("div", "track");
-      track.title = p.user + ": " + p.bugs + " bugs, " + p.ideas + " ideas";
+      track.title = p.user + ": " + p.bugs + " bugs, " + p.ideas + " ideas this week";
       if (p.bugs) { var b = el("span", "b"); b.style.width = (p.bugs / top * 100) + "%"; track.appendChild(b); }
       if (p.ideas) { var i = el("span", "i"); i.style.width = (p.ideas / top * 100) + "%"; track.appendChild(i); }
       bar.appendChild(track);
@@ -85,6 +85,13 @@
       drawScores();
       var note = $("#scores-note");
       if (note) note.textContent = j.waiting ? j.waiting + " report(s) saved and waiting to reach GitHub." : "";
+      var wk = $("#week-note");
+      if (wk && j.week) {
+        var end = new Date(j.week.end), when;
+        try { when = end.toLocaleString("en-CA", { timeZone: "America/Halifax", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }); }
+        catch (e) { when = end.toLocaleString(); }
+        wk.textContent = "Week ends " + when + " Halifax time · " + j.week.total + " entries so far";
+      }
       var list = $("#recent");
       if (list && j.recent && j.recent.length) {
         list.textContent = "";
@@ -127,7 +134,8 @@
         if (!j._ok) throw new Error(j.error || "Something went wrong.");
         out.className = "result ok";
         out.appendChild(el("strong", "", "Thank you, it is in!"));
-        if (j.score && !isAdmin(me)) out.appendChild(el("span", "big", "Your score: " + j.score.total));
+        if (j.score && !isAdmin(me)) out.appendChild(el("span", "big", "This week: " + j.score.total + " entries" +
+          (j.score.share != null ? ", " + j.score.share + "% of the pool so far" : "")));
         // Dave 23 Nov: three buttons, and no link to GitHub anywhere on the tester pages.
         var links = el("div", "after");
         [["Submit Bug", "/bug.html"], ["Suggest Idea", "/idea.html"], ["Home", "/"]].forEach(function (b) {

@@ -132,7 +132,7 @@ def main():
                                                      "what": "It froze, ask @dave"},
                             files=[("files", "godot.log", log), ("files", "shot.png", PNG)])
             check(code == 200 and j["sent"] and j["issue_url"].endswith("/issues/1"), "bug filed straight away")
-            check(j["score"] == {"bugs": 1, "ideas": 0, "total": 1}, "the answer carries the tester's new score")
+            check(j["score"] == {"bugs": 1, "ideas": 0, "total": 1, "share": 100.0}, "the answer carries the tester's week score and share")
             issue = FakeGitHub.issues[0]
             check(issue["title"] == "[Bug] Froze in inventory" and issue["labels"] == ["bug", "tester-site"], "bug title and labels")
             check("**slayervegeta**" in issue["body"] and "### What happened?" in issue["body"]
@@ -172,6 +172,18 @@ def main():
             check("Screenshots" not in FakeGitHub.issues[1]["body"], "the idea form takes no files")
             code, j = call(port, "/api/scores")
             check(j["waiting"] == 0 and j["players"][0]["user"] == "alice" and len(j["recent"]) == 3, "scores and latest list")
+            check(j["week"]["total"] == 3 and [p["share"] for p in j["players"]][:3] == [33.3, 33.3, 33.3], "each player's share of the week")
+            n_admin = len(FakeGitHub.issues)
+            code, j = call(port, "/api/bug", user="HannibalSpecter", fields={"build": "1", "what": "admin test"})
+            for _ in range(40):
+                if len(FakeGitHub.issues) > n_admin:
+                    break
+                time.sleep(0.25)
+            code, j = call(port, "/api/scores")
+            check(len(FakeGitHub.issues) == n_admin + 1 and j["week"]["total"] == 3
+                  and all(p["user"] != "HannibalSpecter" for p in j["players"] + j["recent"]), "admin files to GitHub but never counts or shows")
+            out = subprocess.run([sys.executable, SERVICE, "week"], env=env, capture_output=True, text=True).stdout
+            check("Counted entries: 3." in out and "admin" in out, "week command lists the entries for the Tuesday review")
             n_before = len(FakeGitHub.issues)
             call(port, "/api/idea", user="Zed", fields={"title": "REFUSE me", "idea": "x"})
             call(port, "/api/idea", user="Zed", fields={"idea": "After the refused one"})
