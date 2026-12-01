@@ -362,13 +362,31 @@ def ruling_lines():
     return out
 
 
+def station_open_quiet():
+    """R-SOUND-NO-STATION-OPEN: opening or shutting a fire's or a station's window makes no sound; chests keep theirs."""
+    inv = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    calls = [inv[i - 200:i] for i in (inv.index('chest_event.call("open"'), inv.index('chest_event.call("close"'))]
+    check("R-SOUND-NO-STATION-OPEN", all("not _station_store(" in c for c in calls), "the open and close sounds skip a fire's or a station's store")
+    body = inv[inv.index("func _station_store("):][:400]
+    check("R-SOUND-NO-STATION-OPEN", all(t in body for t in ("CAMPFIRE_STATES", '"station"', '"smelt", "kiln"', '"fuel"')), "campfires, stations, smelters, kilns and fuelled fires count as stations")
+    rows = data("data/items/structures.json")["structures"]   # the same test as _station_store, on the data: which windows are quiet
+    quiet = lambda k: bool(rows[k].get("station")) or rows[k].get("use") in ("smelt", "kiln") or "fuel" in rows[k]
+    loud = [k for k in ("stone_forge", "large_forge", "kiln", "smelter", "saw_mill", "chopping_block") if not quiet(k)]
+    check("R-SOUND-NO-STATION-OPEN", not loud, f"forges, kilns, smelters and stations are quiet when opened ({loud or 'all'})")
+    lids = [k for k in ("chest", "plank_chest", "wooden_barrel", "storage_barrel", "wicker_basket", "wooden_crate") if quiet(k)]
+    check("R-SOUND-NO-STATION-OPEN", not lids, f"chests, barrels, baskets and crates keep their open sound ({lids or 'all'})")
+    cues = (ROOT / "src/stream/server_action_cues.gd").read_text(encoding="utf-8")
+    check("R-SOUND-NO-STATION-OPEN", "if not lid and op <= STORE_CLOSE:\n\t\treturn" in cues, "others hear no station opening either")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal}
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet}
     for key, step in steps.items():
         try:
             step()
