@@ -55,8 +55,14 @@ static func carried_kg(inventory, table, cfg: Dictionary) -> float:
 	for slot in range(inventory.usable):
 		if inventory.numbers[slot] != 0:
 			total += _stack_kg(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], table, cfg) + bag_kg(inventory.inst[slot], table, cfg)
+			total += fish_kg_delta(inventory.inst[slot], weight_of(table.id_of(inventory.numbers[slot]), cfg), inventory.counts[slot])
 
 	return total
+
+
+# A caught fish weighs its own grams (instance "g", Dave 1 Dec 2026 R-FISH-WEIGHT), not its kind's usual weight: the difference for the stack.
+static func fish_kg_delta(item_inst: Dictionary, unit_kg: float, count: int) -> float:
+	return (float(item_inst["g"]) / 1000.0 - unit_kg) * float(count) if item_inst.has("g") else 0.0
 
 
 static func _stack_kg(number: int, count: int, wear: int, table, cfg: Dictionary) -> float:
