@@ -14507,19 +14507,12 @@ func _cook(peer: int, inv, id: int) -> void:
 		_say(peer, "The campfire cooks meat and fish. Plants go in a pot or on the clay hearth.")
 
 
-# Cooking: the roast is as fresh as the raw item was (the same share of its own shelf life), so a fresh catch roasts into a fresh roast that
-# keeps the roast's full life (spoilage.json; a Roast fish 6 game days, as its description says) and meat near rotting does not come out fresh.
-# Before 1 Dec 2026 it kept cooked_life_mult (2) times the raw item's hours left, so a fresh Trout (2 game days) roasted at 67 % fresh and a
-# day-old one under half (Dave: "it says it lasts 6 game days ... still the same day and its below half fresh"). Roasting by hand and in the
-# fire store both use it. Returns the roast's age (wear).
-func _cooked_age(raw: Dictionary, cooked: int) -> int:
-	var raw_life: int = table.shelf_units(int(raw["number"]))
-	var life: int = table.shelf_units(cooked)
-
-	if raw_life <= 0 or life <= 0:
-		return 0
-
-	return clampi(int(round(float(int(raw.get("wear", 0))) / float(raw_life) * float(life))), 0, life - 1)
+# Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
+# version at 100% fresh"): a roast starts fresh, whatever the raw item's freshness; rotten raw food is already Rotten food and does not cook.
+# Before 1 Dec it kept 2 times the raw item's hours left, so a fresh Trout roasted at 67 % fresh (Dave: "it says it lasts 6 game days ... still
+# the same day and its below half fresh"). Roasting by hand and in the fire store both use it. Returns the roast's age (wear).
+func _cooked_age(_raw: Dictionary, _cooked: int) -> int:
+	return 0
 
 
 # Food that should have been cooked (cooking.json raw_sick, hours of sickness by item id or id suffix; Tyler: raw meat 24 h,
