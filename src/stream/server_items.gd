@@ -5201,7 +5201,12 @@ func _thrown_spear_fish(peer: int, at: Vector3) -> void:
 	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	var species: String = _fish_species(cell, hit, at)
 	var fish_inst: Dictionary = _fish_inst(species, at)
+	var before: Array = _snapshot(inv)   # a timed landing, outside any action: it sends its own changes
 	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
+	var was_quiet: bool = _gain_quiet
+	_gain_quiet = true   # the hit line below names the catch
+	_send_changes(peer, inv, before)
+	_gain_quiet = was_quiet
 	practice(peer, "fish")
 	_goal_event(peer, "fish_caught")
 	_goal_event(peer, "fish_kind_caught", species, true)
