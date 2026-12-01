@@ -18,7 +18,7 @@ var ground_below: Callable   # (Vector3) -> ground height under the point, NAN w
 
 var _model: Node3D = null
 var _light: OmniLight3D = null
-var _scene: PackedScene = null   # the loaded model, kept for the run (new players start at the camp; coming back draws it at once)
+static var _scene: PackedScene = null   # the loaded model, kept for the run (new players start at the camp; coming back, or a Retry's new client, draws it at once)
 static var _requested: bool = false   # the background load is asked for once, at connect (prewarm)
 static var _asked_msec: int = 0
 static var _failed: bool = false   # the load failed: said once, no wagon this run
@@ -36,10 +36,10 @@ static func prewarm() -> void:
 		FreezeWatch.printer.line("hob wagon: model load %s (%s)" % ["started" if _requested else "FAILED to start", path])
 
 
-# True when nothing is left to wait for at `player`: the wagon stands, or the player is out of its reach, or there is no model to load.
+# True when nothing is left to wait for at `player`: the wagon stands, or the player is not at the camp (settle_m), or there is no model to load.
 func settled(player: Vector3) -> bool:
 	var at: Vector2 = spot()
-	return _model != null or at.x == INF or not _requested or Vector2(player.x, player.z).distance_to(at) > float(cfg().get("draw_m", 250.0))
+	return _model != null or at.x == INF or (_scene == null and not _requested) or Vector2(player.x, player.z).distance_to(at) > float(cfg().get("settle_m", 40.0))   # only a player at the camp waits for it
 
 
 static func cfg() -> Dictionary:
