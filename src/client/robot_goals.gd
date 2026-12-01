@@ -1214,6 +1214,9 @@ func _gather(item: String, n: int) -> String:
 				if why_rock != "":
 					_line("ROCK %d: %s" % [rock, why_rock])
 
+				if item.ends_with("_ore") and c.items.carried_kg() > 0.75 * c.items.carry_limit_kg():
+					await _lighten(item, true)   # the rock's stones out of the pack, the ore kept (run 7, 1 Dec: 45 stones, faints from strain)
+
 				continue
 
 		if spot.is_empty() or in_row >= 3:
