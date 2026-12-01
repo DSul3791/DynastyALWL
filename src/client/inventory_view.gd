@@ -887,7 +887,7 @@ func sweep_nothing() -> void:
 func _say_too_heavy(id: int) -> void:
 	_sweep_said = true
 	var number: int = int(_world[id]["number"]) if _world.has(id) else 0
-	_on_notice(CarryRules.logs_full_say(_carry_cfg) if _is_shoulder(number) and _logs_full() else "Too heavy to carry any more")
+	_on_notice(CarryRules.logs_full_say(_carry_cfg) if _is_shoulder(number) and _logs_full() else "Your pack is full")
 	refuse_cue("full_pack")
 
 
@@ -910,21 +910,13 @@ func sweep_reset() -> void:
 	_reticle_took_msec = -1
 
 
-# Whether the loose ground item `id` can be taken now, as the server will judge it: within the carry limit (data/items/weights.json, CarryRules) and,
-# for a large log, with fewer than two on the shoulder already. Not one the server refused this hold. Without a carry config (tests) everything can.
+# Whether the loose ground item `id` can be taken now, as the server will judge it: a large log only with fewer than two on the shoulder already.
+# Weight never stops a pick-up (R-ITEM-PICKUP-WEIGHT). Not one the server refused this hold.
 func liftable(id: int) -> bool:
 	if not _world.has(id) or int(_world[id]["state"]) != 0 or _sweep_refused.has(id):
 		return false
 
-	var number: int = int(_world[id]["number"])
-
-	if _is_shoulder(number) and _logs_full():
-		return false
-
-	if _carry_cfg.is_empty() or inventory == null:
-		return true
-
-	return CarryRules.fit_count(table.id_of(number), 1, carried_kg(), carry_body_kg(), _carry_cfg) > 0
+	return not (_is_shoulder(int(_world[id]["number"])) and _logs_full())
 
 
 func _is_shoulder(number: int) -> bool:
