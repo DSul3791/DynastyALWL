@@ -131,9 +131,13 @@ def check_money():
             reports.command(["tally", "2026-01-06"])
             reports.command(["tally", "2026-01-06"])
             reports.command(["payout", "DungeonMaster", "5"])
+            reports.command(["payout", "Nobody", "5"])
+            reports.command(["payout", "DungeonMaster", "-5"])
+            reports.command(["tally", "2099-01-06"])
         dm, sv = reports.shown_balance("DungeonMaster"), reports.shown_balance("slayervegeta")
         ok = (dm == {"amount": "21.25", "currency": "CAD"} and sv == {"amount": f"{8.75 / 1.42:.2f}", "currency": "USD"}
-              and "already tallied" in out.getvalue() and reports.balance_cad("HannibalSpecter") == 0)
+              and "already tallied" in out.getvalue() and reports.balance_cad("HannibalSpecter") == 0
+              and "No player called Nobody" in out.getvalue() and "positive" in out.getvalue() and "Tally after it has closed" in out.getvalue())
         print(("ok   " if ok else "FAIL ") + "tally pays by share once, payout subtracts, USD shown for USD players, admin gets nothing"
               + ("" if ok else f" {dm} {sv} {out.getvalue()}"))
         reports._db = None

@@ -480,28 +480,48 @@ def command(args):
         if end > datetime.now(timezone.utc):
             print(f"That week closes at {iso(end)} (UTC). Tally after it has closed.")
             return
-        done, _ = query("SELECT COUNT(*) AS n FROM ledger WHERE kind='prize' AND week_end=?", (iso(end),))
-        if done[0]["n"]:
-            print(f"The week ending {iso(end)} was already tallied; nothing paid twice. See: balances")
-            return
         rows, _ = query("SELECT user, COUNT(*) AS n FROM reports WHERE status != 'removed' AND created >= ? AND created < ? "
                         "GROUP BY user", (iso(start), iso(end)))
-        counted = {r["user"]: r["n"] for r in rows if r["user"].lower() not in ADMINS}
-        total = sum(counted.values())
+        counted = sorted(((r["user"], r["n"]) for r in rows if r["user"].lower() not in ADMINS), key=lambda kv: (-kv[1], kv[0].lower()))
+        total = sum(n for _, n in counted)
+        pay = [(u, n, round(PRIZE_CAD * n / total, 2)) for u, n in counted] if total else []
+        if pay:  # the rounding remainder (a cent or two) goes to the top player, so the week pays exactly the prize
+            u, n, cad = pay[0]
+            pay[0] = (u, n, round(cad + PRIZE_CAD - sum(c for _, _, c in pay), 2))
+        with DB_LOCK:  # one transaction: a crash or a second run can never pay part of a week, or a week twice
+            con = db()
+            with con:
+                if con.execute("SELECT COUNT(*) FROM ledger WHERE kind='prize' AND week_end=?", (iso(end),)).fetchone()[0]:
+                    print(f"The week ending {iso(end)} was already tallied; nothing paid twice. See: balances")
+                    return
+                con.execute("INSERT INTO ledger (user, created, kind, week_end, cad, note) VALUES ('', ?, 'prize', ?, 0, ?)",
+                            (now(), iso(end), f"week tallied, {total} entries"))
+                for u, n, cad in pay:
+                    con.execute("INSERT INTO ledger (user, created, kind, week_end, cad, note) VALUES (?, ?, 'prize', ?, ?, ?)",
+                                (u, now(), iso(end), cad, f"{n} of {total} entries"))
         if not total:
-            query("INSERT INTO ledger (user, created, kind, week_end, cad, note) VALUES ('', ?, 'prize', ?, 0, 'no entries')",
-                  (now(), iso(end)), commit=True)
             print("No entries that week; nothing to pay.")
             return
         print(f"Week {iso(start)} to {iso(end)}: {total} entries, prize ${PRIZE_CAD:.2f} CAD")
-        for u, n in sorted(counted.items(), key=lambda kv: (-kv[1], kv[0].lower())):
-            cad = round(PRIZE_CAD * n / total, 2)
-            query("INSERT INTO ledger (user, created, kind, week_end, cad, note) VALUES (?, ?, 'prize', ?, ?, ?)",
-                  (u, now(), iso(end), cad, f"{n} of {total} entries"), commit=True)
+        for u, n, cad in pay:
             b = shown_balance(u)
             print(f"  {u:<20} {n:>4} entries {100.0 * n / total:5.1f}%  +${cad:.2f} CAD   balance now ${b['amount']} {b['currency']}")
     elif args[0] == "payout" and len(args) == 3:
-        cad = round(float(args[2]), 2)
+        try:
+            cad = round(float(args[2]), 2)
+        except ValueError:
+            cad = float("nan")
+        known, _ = query("SELECT 1 FROM reports WHERE lower(user)=lower(?) UNION SELECT 1 FROM ledger WHERE lower(user)=lower(?) LIMIT 1",
+                         (args[1], args[1]))
+        if not (cad > 0 and cad < 1e6):
+            print("The amount must be a positive number of CAD, like 12.50.")
+            return
+        if not known and args[1].lower() not in {t.lower() for t in TESTERS}:
+            print(f"No player called {args[1]}. Check the spelling with: balances")
+            return
+        if cad > balance_cad(args[1]) + 0.005:
+            print(f"{args[1]} has only ${balance_cad(args[1]):.2f} CAD.")
+            return
         query("INSERT INTO ledger (user, created, kind, cad, note) VALUES (?, ?, 'payout', ?, 'paid out')",
               (args[1], now(), -cad), commit=True)
         b = shown_balance(args[1])
