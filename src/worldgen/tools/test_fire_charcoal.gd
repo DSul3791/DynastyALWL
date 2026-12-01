@@ -207,7 +207,7 @@ func _init() -> void:
 	check(kept > 0 and charcoal_in(kept) == had and absf(float(items._items[kept]["fire"].get("char", 0.0)) - part) < 0.001, "save and load keep the store's Charcoal and the part-made lump")
 	burn(lump_s * per_firewood, 0.5)
 	check(charcoal_in(kept) == had, "loading makes no charcoal: the firewood burning at the save counts as having given its charcoal (%d, %d before)" % [charcoal_in(kept), had])
-	burn(firewood_s, 10.0)
+	burn(firewood_s + 20.0, 10.0)
 	check(charcoal_in(kept) == had + int(per_firewood), "the next firewood catches and gives its %d (%d)" % [int(per_firewood), charcoal_in(kept)])
 
 	# 6. Lights that burn wood.

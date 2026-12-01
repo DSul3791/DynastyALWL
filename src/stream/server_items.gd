@@ -9785,7 +9785,8 @@ func _load_world_items() -> void:
 
 				entry["fire"]["burnt"] = burnt
 
-			entry["fire"]["cmade"] = {"log": -1.0, "firewood": -1.0}   # loaded: the piece burning gave its charcoal before the save (_fire_charcoal_loaded)
+			if fire_is_lit(int(entry["fire"].get("state", 0))) or not (entry["fire"].get("burnt", {}) as Dictionary).is_empty():
+				entry["fire"]["cmade"] = {"log": -1.0, "firewood": -1.0}   # loaded burning: the piece burning gave its charcoal before the save (_fire_charcoal_loaded)
 
 			if row.size() > 14 and typeof(row[14]) == TYPE_ARRAY and (row[14] as Array).size() == 3:
 				var counted: Dictionary = {}
@@ -17044,8 +17045,11 @@ func _fire_unload_to_store(fire: Dictionary, box) -> void:
 			box.add(table.number_of(item_id), maxi(1, int(ceil(float(wood[cls]) / each - 0.0001))))
 
 	fire["synced"] = true
+
+	if fire_is_lit(int(fire.get("state", 0))) or fire.has("cburn"):
+		fire["cmade"] = {"log": -1.0, "firewood": -1.0}   # the piece burning gave its charcoal (_fire_charcoal_loaded)
+
 	fire.erase("cburn")
-	fire["cmade"] = {"log": -1.0, "firewood": -1.0}   # the charcoal of what burned so far was made (_fire_make_charcoal)
 	_fire_apply_store(fire, box)
 	_dirty = true
 
