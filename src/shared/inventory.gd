@@ -612,8 +612,42 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	return out
 
 
+# What an older save holds in a bag whose item no longer has bag slots (the Fibre - Backpack, Dave 1 Dec 2026: backpacks have no slots), as clean
+# rows to put back elsewhere (spilled, never lost); empty when there is nothing to spill. clean_inst_of then drops the `bag`.
+static func bag_spill_of(item_table, number: int, raw: Variant) -> Array:
+	var rows: Array = []
+
+	if typeof(raw) != TYPE_DICTIONARY or typeof((raw as Dictionary).get("bag")) != TYPE_ARRAY or item_table == null or int(item_table.entry(item_table.id_of(number)).get("bag_slots", 0)) > 0:
+		return rows
+
+	for raw_row in raw["bag"]:
+		var row: Array = _clean_row(raw_row)
+
+		if int(row[0]) > 0:
+			row[1] = clampi(int(row[1]) * item_table.rename_count(int(row[0])), 0, 65535)   # a retired item comes back as its replacement, as from_json_array does
+			row[0] = item_table.current_number(int(row[0]))
+			rows.append(row)
+
+	return rows
+
+
+# Puts spilled bag rows into this inventory; returns the rows (with what is left of each) that found no room.
+func take_spill(rows: Array) -> Array:
+	var left: Array = []
+
+	for row in rows:
+		var over: int = add(int(row[0]), int(row[1]), int(row[2]), row[4] if row.size() > 4 else {})
+
+		if over > 0:
+			var rest: Array = row.duplicate()
+			rest[1] = over
+			left.append(rest)
+
+	return left
+
+
 # clean_inst for the instance of item `number` as a save loads it: an item that is not a bag (items.json bag_slots 0 or absent) never carries a `bag`.
-# This is how an older save's backpack contents are dropped: the two backpacks lost their slots (Dave 13 Nov 2026, "Backpacks do not have slots.
+# The contents were spilled first (bag_spill_of): the two backpacks lost their slots (Dave 13 Nov 2026, "Backpacks do not have slots.
 # The only thing they do is give you more carry weight."). A real bag keeps its contents. No table (a bare test inventory): nothing is dropped.
 static func clean_inst_of(item_table, number: int, raw: Variant) -> Dictionary:
 	var out: Dictionary = clean_inst(raw)
@@ -723,6 +757,7 @@ func from_json_array(data: Array) -> void:
 		clear_slot(i)
 
 	var spill: Array = []   # [slot, count]: what a counted rename (a large block -> 4 Wooden blocks) loads past its slot's stack
+	var bag_spill: Array = []   # [slot, rows]: what a bag that lost its slots held (bag_spill_of)
 
 	for i in mini(slot_count, data.size()):
 		numbers[i] = table.current_number(int(data[i][0])) if table != null else int(data[i][0])   # a retired item loads as its replacement (renames.json)
@@ -736,8 +771,21 @@ func from_json_array(data: Array) -> void:
 		fav[i] = numbers[i] if data[i].size() > 3 and int(data[i][3]) == 1 else 0
 		inst[i] = clean_inst_of(table, numbers[i], data[i][4]) if data[i].size() > 4 and numbers[i] != 0 else {}
 
+		if data[i].size() > 4 and numbers[i] != 0:
+			var rows: Array = bag_spill_of(table, numbers[i], data[i][4])
+
+			if not rows.is_empty():
+				bag_spill.append([i, rows])
+
 	# The extra goes to other slots (a pack grows for it). What finds no room (a full chest of large blocks) stays over-full in its own slot, never lost.
 	for row in spill:
 		counts[int(row[0])] += add(numbers[int(row[0])], int(row[1]), wear[int(row[0])])
+
+	# A bag's contents go into the same pack or chest; what finds no room stays in the bag, never lost.
+	for row in bag_spill:
+		var left: Array = take_spill(row[1])
+
+		if not left.is_empty():
+			inst[int(row[0])]["bag"] = left
 
 	trim()

@@ -129,3 +129,9 @@ Cause: `data/items/skills.json` gave those eight skills `needs` (Athleticism or 
 Cause: the bird trap only rolled when a live bird walked past (away_per_hour 0), so with everyone asleep it never caught; bait was any food dropped beside it. Snares, pits and nets already rolled the skipped night at dawn (`night_skip_finish`), fish traps on opening. Fix: the bird trap rolls each game hour (near or not, 5%, up to 24 hours, so a slept night is rolled at dawn), only once set with E, which takes one wild grain, grain, berries or seed from the pack; a catch eats the bait; anything a player made within 30 m takes 1% off per 5 m nearer (none under 10 m), and placing one says how near the nearest made thing is.
 
 **Acceptance:** set a bird trap 30 m from anything built, press E with seeds in the pack: it says it is baited. Sleep the night: at dawn it often holds a bird; E takes it, E again sets it with new bait. With no seeds or berries E says so and it never catches.
+
+## 202. The Fibre - Backpack gives more spaces instead of more carry weight
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "fibre backpack doesnt work like backpacks are suppose to. it just gives me more spaces. check how our documents say backpacks should work and fix it."
+
+**Status:** Fix in PR (not yet played). Cause: the Fibre - Shoulder bag was renamed Fibre - Backpack (entry 143, 24 Nov) but kept the shoulder bag's 4 slots and no carry bonus, against Dave's 13 Nov ruling that backpacks have no slots and only raise the carry weight (docs/design/BACKPACKS.md). Fix: no slots, worn on the back, +3 kg (below the Simple pack's +5; coordinator's pick). An older save's contents of a backpack are spilled at load into the same pack or chest, or beside it on the ground; a worn one's into the owner's pack, never lost.

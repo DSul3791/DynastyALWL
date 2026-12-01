@@ -324,6 +324,7 @@ const CRAFT_QUEUE_MAX_COUNT := 20
 var _stance: Dictionary = {}        # peer -> 0 stand, 1 crouch, 2 sit, 3 lie
 var _moving: Dictionary = {}        # peer -> smoothed 0..1, 1 while walking about
 var _crawling: Dictionary = {}      # peer -> true while lying and moving (the stealthy crawl, Dave QA #10, 25 Nov 2026): work, not rest (crawling_of)
+var _worn_spill: Dictionary = {}   # player key -> bag rows from a worn bag that lost its slots, put in the pack at load (_clean_worn)
 var _characters: Dictionary = {}   # player key -> {luck: int 0..100, ...}, luck rolled once at first sight and never changed (job 77)
 var _luck_cfg: Dictionary = {}
 var _attr_cfg: Dictionary = {}      # data/items/attributes.json: the 0 to 100 scale and the graded creation roll
@@ -646,6 +647,7 @@ func setup(item_table, store_dir: String) -> void:
 	_load_characters()
 	_load_craft_queues()
 	_load_inventories()
+	_spill_worn_bags()
 	_load_chests()
 	_load_world_items()
 	var loaded_next: int = _next_id
@@ -9495,6 +9497,19 @@ func _valid_key(key: String) -> bool:
 	return true
 
 
+# What a worn bag that lost its slots held (_clean_worn) goes into its owner's pack, which grows for it.
+func _spill_worn_bags() -> void:
+	for key in _worn_spill:
+		if not (_worn_spill[key] as Array).is_empty():
+			if not _inventories.has(key):
+				_inventories[key] = InventoryScript.pack(table)
+
+			for row in _inventories[key].take_spill(_worn_spill[key]):   # shortcut: only a pack at MAX_SLOTS (250) leaves any, said in the log; revisit if ever seen
+				push_warning("worn bag spill: %d of %s found no room in %s's pack" % [int(row[1]), table.id_of(int(row[0])), key])
+
+	_worn_spill.clear()
+
+
 func _load_inventories() -> void:
 	var parsed: Variant = _read_json_version("inventories.json", INVENTORY_VERSION, 1)
 
@@ -9624,6 +9639,7 @@ func _load_world_items() -> void:
 	_wide_piles.clear()
 	_wide_piles_built = false   # the first drop after the load files the loaded cone piles
 	var parsed: Variant = _read_json_version("world_items.json", VERSION, 1)
+	var ground_spill: Array = []   # [where, rows]: what a lying bag that lost its slots held (bag_spill_of)
 
 	if parsed == null:
 		return
@@ -9855,6 +9871,10 @@ func _load_world_items() -> void:
 
 		if row.size() > 9 and int(row[6]) == 0 and typeof(row[row.size() - 1]) == TYPE_DICTIONARY:
 			var row_inst: Dictionary = InventoryScript.clean_inst_of(table, int(entry["number"]), row[row.size() - 1])   # a non-bag drops an older save's `bag`
+			var spilled: Array = InventoryScript.bag_spill_of(table, int(entry["number"]), row[row.size() - 1])
+
+			if not spilled.is_empty():
+				ground_spill.append([entry["pos"], spilled])   # what it held lies beside it (dropped after the load)
 
 			if not row_inst.is_empty():
 				entry["inst"] = row_inst
@@ -9943,6 +9963,15 @@ func _load_world_items() -> void:
 		_items[_next_id] = entry
 		_zone_add(_next_id)   # a saved fire still blocks spawning round it
 		_next_id += 1
+
+	for spot in ground_spill:
+		for item_row in spot[1]:
+			drop_in_world(int(item_row[0]), int(item_row[1]), spot[0], int(item_row[2]), CLEARED_LIFETIME_S, NAN, NAN, "", item_row[4] if item_row.size() > 4 else {})
+
+		for corner in [Vector2(-3.0, -3.0), Vector2(-3.0, 3.0), Vector2(3.0, -3.0), Vector2(3.0, 3.0)]:   # the bag's area and any a pile it joined lies in
+			_area_recovered[area_key_of(spot[0].x + corner.x, spot[0].z + corner.y)] = true   # written again at the first save, as _clear_retired_pieces does
+
+		_dirty = true
 
 	_clear_retired_pieces()
 	_refresh_pots()   # a pot hangs over whatever fire shares its spot: nothing about it is saved
@@ -20277,8 +20306,8 @@ static func _worn_entry(raw: Variant) -> Array:
 
 # A saved worn list, cleaned: each piece in its own position. An older save's eight columns are the first eight positions, so a piece there is
 # in its slot's base layer (a cloak in the old outer column in body outer); one whose layer is another (a helm saved in the head column) moves to
-# its own position when that is free. A piece that fits nowhere is left off, with a warning.
-func _clean_worn(raw: Variant) -> Array:
+# its own position when that is free. A piece that fits nowhere goes into `spill` (the pack), with a warning.
+func _clean_worn(raw: Variant, spill: Array = []) -> Array:
 	var places: Array = _worn_places()
 	var out: Array = []
 	var moved: Array = []
@@ -20294,6 +20323,7 @@ func _clean_worn(raw: Variant) -> Array:
 			continue
 
 		var piece: Array = [number, 1, int(entry[2]), InventoryScript.clean_inst_of(table, number, entry[3])]   # a worn non-bag drops an older save's `bag`
+		spill.append_array(InventoryScript.bag_spill_of(table, number, entry[3]))   # what it held goes into the pack (_load_inventories)
 		var own: int = _place_of(number)
 
 		if own == i:
@@ -20304,8 +20334,9 @@ func _clean_worn(raw: Variant) -> Array:
 	for row in moved:
 		if int(row[0]) >= 0 and int(out[int(row[0])][0]) == 0:
 			out[int(row[0])] = row[1]
-		else:
-			push_warning("characters.json: worn %s fits no free position, left off" % table.id_of(int(row[1][0])))
+		else:   # fits no free position (a Fibre - Backpack moved to the back beside another pack): it goes into the pack, never lost
+			push_warning("characters.json: worn %s fits no free position, put in the pack" % table.id_of(int(row[1][0])))
+			spill.append([int(row[1][0]), 1, int(row[1][2])] + ([0, row[1][3]] if not (row[1][3] as Dictionary).is_empty() else []))
 
 	return out
 
@@ -31097,9 +31128,11 @@ func _load_characters() -> void:
 			push_warning("characters.json: the record of %s is not a record, skipped (the others are kept)" % str(key))
 			continue
 
+		var worn_spill: Array = []
+		_worn_spill[str(key)] = worn_spill   # filled by _clean_worn, emptied into the pack by _spill_worn_bags
 		_characters[str(key)] = {
 			"train": clampf(float(parsed["players"][key].get("train", 0.0)) * (float(Attributes.PER_OLD_POINT) if old_scale else 1.0), -float(Attributes.MAX), float(Attributes.MAX)),
-			"worn": _clean_worn(parsed["players"][key].get("worn", [])),
+			"worn": _clean_worn(parsed["players"][key].get("worn", []), worn_spill),
 			"shelter": parsed["players"][key].get("shelter", []) if typeof(parsed["players"][key].get("shelter", [])) == TYPE_ARRAY else [],
 			"skills": parsed["players"][key].get("skills", {}) if typeof(parsed["players"][key].get("skills", {})) == TYPE_DICTIONARY else {},
 			"purse": _clean_purse(parsed["players"][key]),

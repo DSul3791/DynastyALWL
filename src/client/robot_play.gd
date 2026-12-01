@@ -2293,7 +2293,7 @@ func _worn_round(view) -> void:
 	else:
 		_note("drag", "not tried: fibre in slot %d, first empty slot past the hotbar %d" % [from, to])
 
-	if bag_at >= 0:
+	if bag_at >= 0 and BagRules.slots_of(client.items.table, _num("fibre_shoulder_bag")) > 0:   # a backpack has no slots (Dave 1 Dec 2026): nothing to open
 		_step = "worn bag"
 		var fibre: int = _count("plant_fibre")
 		var outside: int = 0
