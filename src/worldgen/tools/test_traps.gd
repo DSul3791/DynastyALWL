@@ -247,6 +247,7 @@ func _init() -> void:
 	var keep: int = mine[mine.size() - 1]
 	var bird_keep: int = lay(items, Vector3(500.0, 10.0, 500.0), "bird_trap_set")
 	items._items[keep]["wear"] = 3
+	items._items[bird_keep]["struct"]["bait"] = "seed_bundle"   # set with bait (Dave 1 Dec 2026): kept over a restart
 	items._dirty = true
 	items.save()
 	items._finish_writer()
@@ -261,9 +262,9 @@ func _init() -> void:
 
 	for sid in again._items:
 		if str(again._items[sid].get("struct", {}).get("kind", "")) == "bird_trap_set" and (again._items[sid]["pos"] as Vector3).distance_to(items._items[bird_keep]["pos"]) < 0.1:
-			bird_found = str(again._items[sid]["struct"]["owner"]) == "trap-key-00000001"
+			bird_found = str(again._items[sid]["struct"]["owner"]) == "trap-key-00000001" and str(again._items[sid]["struct"].get("bait", "")) == "seed_bundle"
 
-	check(bird_found, "a set bird trap saves and reloads with its owner")
+	check(bird_found, "a set bird trap saves and reloads with its owner and its bait")
 	check(found >= 0 and int(again._items[found].get("wear", 0)) == 3 and str(again._items[found]["struct"]["owner"]) == "trap-key-00000001" and float(again._items[found]["struct"]["seq"]) == float(items._items[keep]["struct"]["seq"]), "a set snare saves and reloads with its wear and owner")
 	traps.cfg["marks_refresh_s"] = 0.0   # every ask reads the list afresh (in play at most every 2 s)
 	marks_checks(items, again, mine, bird_keep)

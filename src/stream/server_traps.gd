@@ -1,5 +1,7 @@
 extends RefCounted
 
+const SpawnZones := preload("res://src/stream/spawn_zones.gd")
+
 # Snares (Steve 2026-10-25; data/animals/traps.json): a set snare_trap struct catches small game. The items module owns the records;
 # the animals and trails come in through its hooks (animal_snare, trail_strength, run_distance). A catch lays the species' carcass
 # in the snare, so the knife flow, parts and rot are the carcass module's; E on the snare takes it whole and sets the snare again (collect). Other trap kinds (traps.json "kinds", the Bird trap of
@@ -385,6 +387,9 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)) or _unbaited(st, c):
 		return false   # sprung: its carcass still lies there, or a net is up (reset with E); a bird trap not set with bait catches nothing
 
+	if float(c.get("base_chance", 0.3)) <= 0.0 and float(c.get("test_chance", 0.0)) <= 0.0:
+		return false   # a kind that catches only on its hourly roll (the bird trap): a passing animal is no roll
+
 	if row.is_empty():
 		row = lured(it["pos"], c)
 
@@ -670,8 +675,8 @@ func _nearest_made(id: int, c: Dictionary) -> Array:
 	for other in host._ids_near(at, full):
 		var o: Dictionary = host._items.get(other, {})
 
-		if int(other) == id or o.is_empty() or not (o.has("struct") or o.has("fire")) or str(o.get("struct", {}).get("kind", "")) in ["carcass", "path_patch"]:   # a worn path is walked, not built
-			continue
+		if int(other) == id or o.is_empty() or not (is_snare(o) or SpawnZones.counts(o)) or str(o.get("struct", {}).get("kind", "")) == "path_patch" or (o.get("fire", {}) as Dictionary).has("marks"):
+			continue   # what a player made (as spawning reads it, traps too); not a worn path, a body's remains or a bandit camp's fire
 
 		var d: float = Vector2(o["pos"].x - at.x, o["pos"].z - at.z).length()
 

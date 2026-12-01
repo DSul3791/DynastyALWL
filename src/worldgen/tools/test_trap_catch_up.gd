@@ -63,7 +63,7 @@ func _init() -> void:
 	var shy_at: Vector3 = Vector3(300.0, 10.0, 0.0)
 	said.clear()
 	var shy_trap: int = lay(items, shy_at, "bird_trap_set")
-	check(is_equal_approx(traps.shy_factor(shy_trap, bird), 1.0) and said.has(str(bird["say_clear"]) % 5), "nothing built within 30 m: the full 5%, and placing it says so (%s)" % str(said))
+	check(is_equal_approx(traps.shy_factor(shy_trap, bird), 1.0) and said.has(str(bird["say_clear"]) % 5), "nothing built within 30 m: the full 5%%, and placing it says so (%s)" % str(said))
 	items._items.erase(shy_trap)
 	var fire: int = items._next_id
 	items._next_id += 1
