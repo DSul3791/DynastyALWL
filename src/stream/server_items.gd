@@ -27321,13 +27321,13 @@ func _hints_check(peer: int) -> void:
 		var goal: String = str(hint.get("goal", ""))
 
 		if said_at > 0.0:
-			var again: bool = goal != "" and not st["goals_done"].has(goal) and not st["hints_seen"].has(id + "#again") and now_s - said_at >= HINT_REPEAT_S and _goal_turn(st, goal)
+			var again: bool = goal != "" and not st["goals_done"].has(goal) and not st["hints_seen"].has(id + "#again") and now_s - said_at >= HINT_REPEAT_S and _goal_on_box(st, goal)
 
 			if not again:
 				continue
 
 			st["hints_seen"][id + "#again"] = now_s
-		elif not _goal_turn(st, goal) or not _timed_trigger(peer, st, str(hint.get("trigger", ""))):
+		elif not _goal_on_box(st, goal) or not _timed_trigger(peer, st, str(hint.get("trigger", ""))):
 			continue   # a goal's hint waits until that goal is on the Goals box (Dave 1 Dec 2026: the lean-to's "Click to build it" came with only drink and fire on his list)
 		else:
 			st["hints_seen"][id] = now_s
@@ -27344,7 +27344,7 @@ const GOALS_SHOWN := 2   # goals_hud.gd SHOWN: the Goals box lists the first two
 
 
 # True when goal `id` is on the player's Goals box now (one of the first GOALS_SHOWN unfinished goals in the authored order), or for no goal.
-func _goal_turn(st: Dictionary, id: String) -> bool:
+func _goal_on_box(st: Dictionary, id: String) -> bool:
 	if id == "":
 		return true
 
