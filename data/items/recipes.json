@@ -7398,7 +7398,7 @@
 			],
 			"craft_s": 10.0,
 			"known": true,
-			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares), so the row is live and known from the start like the Snare."
+			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
 		"bird_trap": {
 			"number": 391,
@@ -7420,7 +7420,7 @@
 			],
 			"craft_s": 10.0,
 			"known": true,
-			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares), so the row is live and known from the start like the Snare."
+			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
 		"pit_cover": {
 			"number": 752,

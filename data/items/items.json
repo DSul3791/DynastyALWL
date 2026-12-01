@@ -8879,7 +8879,7 @@
 			"bird_trap": {
 				"number": 824,
 				"name": "Bird trap",
-				"description": "A stick cage propped on a trigger. A ground bird that steps in for the bait brings it down.",
+				"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 				"kind": "placeable",
 				"stack": 5,
 				"unstackable": true,
