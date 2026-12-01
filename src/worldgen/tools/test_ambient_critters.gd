@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Ambient critters (src/client/ambient_critters.gd, client only): butterflies and bees by day over meadows, dragonflies at water, birds in forest,
-# fireflies on warm nights; nothing in winter (except a few birds) or in rain; the update costs microseconds.
+# fireflies on warm nights, moths at night, bats from dusk; nothing in winter (except a few birds) or in rain; the update costs microseconds.
 #   godot --headless --path . --script res://src/worldgen/tools/test_ambient_critters.gd
 
 const Critters := preload("res://src/client/ambient_critters.gd")
@@ -26,6 +26,10 @@ func _init() -> void:
 	var night: Dictionary = Critters.density(meadow, "summer", 23.0, 0.0)
 	check(night["butterfly"] == 0 and night["bee"] == 0 and night["firefly"] >= 8, "a summer night meadow has fireflies, no butterflies or bees (%d fireflies)" % night["firefly"])
 	check(Critters.density(lake, "summer", 12.0, 0.0)["dragonfly"] >= 4, "dragonflies hover over a lake at noon")
+	check(night["moth"] >= 6 and noon["moth"] == 0, "moths flutter over a summer night meadow, none at noon (%d)" % night["moth"])
+	var lake_dusk: Dictionary = Critters.density(lake, "summer", 18.8, 0.0)
+	check(lake_dusk["bat"] >= 3 and Critters.density(lake, "summer", 12.0, 0.0)["bat"] == 0, "bats hunt over a lake from dusk, none at noon (%d)" % lake_dusk["bat"])
+	check(Critters.density(lake, "winter", 23.0, 0.0)["bat"] == 0, "no bats in winter: they hibernate")
 	check(Critters.density(wood, "summer", 12.0, 0.0)["bird"] >= 3, "birds are out in the forest by day")
 	var winter: Dictionary = Critters.density(meadow, "winter", 13.0, 0.0)
 	check(winter["butterfly"] == 0 and winter["bee"] == 0 and winter["dragonfly"] == 0 and winter["firefly"] == 0, "no insects in winter")
