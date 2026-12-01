@@ -42,7 +42,7 @@ Not done: no stash chest (the stash is not seen until it drops); unattended cart
 
 Assumed on Dave's behalf (provisional, docs/design/BANDIT_CAMPS.md): BANDIT-34 at the floor after a refused toll, the 2 most valuable stacks, not the item in hand, a full bag or coins; BANDIT-35 the stash saved with the camp, dropped by the fire when it is cleared, dissolves or sleeps.
 
-## 196. Wet clothes: the number sits still while drying, then vanishes
+## 197. Wet clothes: the number sits still while drying, then vanishes
 
 **Found by:** Dave, play on dev, 30 Nov 2026: "Im under cover near a fire and i was 40% wet. it dropped to 30% then did nothing for a few minutes then was gone. I should have been able to watch it dropping". **Status: Fix in PR #2095 to dev.**
 
