@@ -1,6 +1,6 @@
 # Ghosts in ruins
 
-Status: in a PR to dev, not yet played. Code `src/stream/server_ruins.gd`, numbers `data/npcs/ruins.json`, test `src/worldgen/tools/test_ruin_ghosts.gd`.
+Status: merged to dev (#2081), not yet played. Code `src/stream/server_ruins.gd`, numbers `data/npcs/ruins.json`, test `src/worldgen/tools/test_ruin_ghosts.gd`.
 
 ## What Dave asked for (30 Nov 2026, project chat)
 
