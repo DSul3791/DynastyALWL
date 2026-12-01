@@ -31,7 +31,7 @@ var _empty_note: Label
 
 func _ready() -> void:
 	load("res://src/client/title_music.gd").start(get_tree())   # the menu music, also back here after a death (title_music.gd)
-	if auto_creator and Store.count() == 0:
+	if auto_creator and Store.count() == 0 and Store.unreadable().is_empty():      # a file that cannot be read is said on this page, not jumped past
 		call_deferred("_to_creator")
 		return
 

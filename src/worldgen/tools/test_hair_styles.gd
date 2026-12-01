@@ -255,7 +255,7 @@ func _init() -> void:
 	# No head through the hair (Dave 1 Dec 2026: "the head is still clipping through the hair ... make the hair models just a little bigger than the heads dynamically so it
 	# doesnt matter if they change their character build settings"): every style on every body, plain and with the sliders that move the head at their 3/4 limit.
 	Body.Shapes.wait()
-	var settings: Array = [{}, {"build": 0.75}, {"ears": 0.75}, {"brow": 0.75}, {"jaw": 0.75}, {"nose": 0.75}, {"build": 0.75, "ears": 0.75, "brow": 0.75, "jaw": 0.75}, {"build": -0.75, "ears": -0.75}]
+	var settings: Array = [{}, {"build": 0.75}, {"ears": 0.75}, {"brow": 0.75}, {"jaw": 0.75}, {"nose": 0.75}, {"build": 0.75, "ears": 0.75, "brow": 0.75, "jaw": 0.75}, {"build": -0.75, "ears": -0.75}, {"neck": 0.75, "head": -0.75}]
 
 	for model in BodyModels.ids():
 		if not Body.available(model):
@@ -275,6 +275,7 @@ func _init() -> void:
 
 				body.set_proportions(g)
 				var worst: float = _through(body)
+				_check(worst > -INF, "%s %s %s: the head and the hair were both measured" % [model, id, setting])
 				_check(worst < 0.0, "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
 
 		body.queue_free()

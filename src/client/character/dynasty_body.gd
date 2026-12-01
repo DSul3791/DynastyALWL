@@ -1184,7 +1184,7 @@ func cover(groups: Array) -> void:
 
 # The width sliders (dynasty_shapes.gd): the shared shaped mesh is put on this body the first time a width is not 0, then each slider is a blend shape weight.
 func _set_widths(g: Dictionary) -> void:
-	var any: bool = not _covered.is_empty()
+	var any: bool = not _covered.is_empty() or HairModels.has(str(g.get("hair_model", HairModels.NONE)))      # worn hair needs the shaped mesh's head measure (hair_fit.gd)
 
 	for key in Shapes.NAMES:
 		if absf(Shapes.shape_weight(g, key)) > 0.001:
