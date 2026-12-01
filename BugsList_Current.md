@@ -58,7 +58,7 @@ Assumed on Dave's behalf (provisional, docs/design/BANDIT_CAMPS.md): BANDIT-34 a
 
 **Found by:** Dave, play on dev, 30 Nov 2026: "when I tried to make a stone spear it failed trying to make the wooden spear and then make the stone spear but if I did them individually it had no problem". **Status: Fix in review (branch claude/project-thread-03ulli).** Cause: the auto-make (src/shared/craft_planner.gd) queued the Wooden spear first, but the server takes every queued step's ingredients at once, so the Stone the Stone spear uses left the pack before the Wooden spear, which keeps a Stone to sharpen with, had run; the Wooden spear was cancelled for want of it and the Stone spear after it. Fix: an ingredient that an earlier step keeps is taken when its own step starts, and the plan is walked through in order before it is queued. Every recipe is covered; in recipes.json the same shape was also on the Stone shovels and Stone hoe, all retired. Test: test_auto_craft.gd (1 Stone, 1 Stick, 2 Twine makes the Stone spear in one go).
 
-## 200. A Roast fish said to last 6 game days was under half fresh the same day
+## 201. A Roast fish said to last 6 game days was under half fresh the same day
 
 **Found by:** Dave, play on dev, 1 Dec 2026: "I have fish that says it lasts 6 game days in a pack but it is still the same day and its below half fresh". **Status: Fix in review (branch claude/project-thread-03ulli).** Cause: the spoil clock was right (a game day ages a Roast fish 1/6), but cooking (server_items._cooked_age) gave the roast 2 times the raw item's hours left instead of its own life: raw Trout keeps 2 game days, so a fresh one roasted at 67 % fresh and one caught half a day earlier at 50 % or less. Every roast had it (meat too). Fix, by Dave's ruling R-FOOD-COOKED-FRESH (1 Dec 2026): a roast starts 100 % fresh whatever the raw item's freshness, so a Roast fish keeps its full 6 game days. Tests: test_server_items (hand and fire-store roast), test_hunting_loop.
 
@@ -111,3 +111,9 @@ Dave requested this rewrite around the intended experience rather than a literal
 - HB-2 (entry 130): hunter chase_m / run_m: bear 25/50, black bear 15/35, puma 20/40, lion 25/50, leopard 15/35, tiger 25/45, hyena 15/60; a runner is one moving away at 5 m/s or more.
 - HB-3 (entry 130): stalk speeds 1.0 to 1.3 m/s; only aggressive hunters stalk, never into fire or torch light.
 - HB-4 (entry 130): rabbit groups 2 to 4, pull 8 m, spacing 2 m, alarm 0.1 to 0.6 s. Lying share by active chance (no new number).
+
+## 200. Weapon and fighting skills show "locked" in the Skills page
+
+**Found by:** Dave, play on dev, 1 Dec 2026 (picture of the Skills page: Broadswords, Daggers, Fighting, Hand to hand, Knives, Rapier, Spear, Swordplay "locked"): "no skill should ever be locked accept magic skills. you need training before you can even try a magic skill. all other skills always start at 1" (R-SKILLS-OPEN). **Status: fix in review (dev gate: independent review and Lane B before merge).** Not yet played.
+
+Cause: `data/items/skills.json` gave those eight skills `needs` (Athleticism or a parent at 15); a locked skill showed "locked", gained nothing, and its practice went to the nearest open parent (Edda's sword lesson waited too). Fix: the `needs` are gone, so every non-magic skill is open at 1 for new and existing characters (no save change); the lock stays only for magic skills (none yet) and the hidden, unbuilt rapier moves. Using a weapon was never weaker for it: a locked skill already read 1.

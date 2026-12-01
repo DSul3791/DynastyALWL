@@ -63,6 +63,7 @@ One live line per subject. The line here beats any older text anywhere: designs,
 - **R-SLEEP-NIGHT-SKIP** · 24 Nov 2026 · suggestion · When everyone sleeps at night the server skips to dawn (PR #1885). *(unverified: coordinator's note)*
 - **R-FITNESS** · 21 Nov 2026 · rule · Strain at fitness 50 is 100%, scaling to 50% at fitness 100; "being Idle can lower it below your start. that was not my rule. remove it."
 - **R-SKILLS** · 23 Nov 2026 · rule · "All skills have a range from 1-100 so Basic 1-24, Advanced 25-49, Expert 50-74, Master 75-100." A trainer is needed to pass 24, 49 and 74: "you have to earn your way to the previous level before the trainer will train you"; "it should be level 25 after your first training." "archery should have its own skill." Trainers come later. No skill is added or merged until Dave picks the list.
+- **R-SKILLS-OPEN** · 1 Dec 2026 · rule · "no skill should ever be locked accept magic skills. you need training before you can even try a magic skill. all other skills always start at 1"
 
 ## Map
 - **R-MAP-LOOK** · 23 Nov 2026 · suggestion · Black and white, hand-drawn: water edges, ocean, rivers, roads and paths, campfires, cave mouths, bog iron, orchards, fishing spots, a goblin clan's face and name, half-broken resource rocks (gone once broken). "you" is a small all-black person stamp, "simple and obvious"; "be able to zoom in more."
