@@ -115,6 +115,11 @@ static func prewarm(mesh: Mesh, skin: Skin, skeleton: Skeleton3D) -> void:
 	_job = WorkerThreadPool.add_task(_compute.bind(data), false, "dynasty shapes")
 
 
+# True when shaped() has this mesh's shaped copy already (or the mesh is one).
+static func has_made(mesh: Mesh) -> bool:
+	return mesh != null and (mesh.has_meta(SHAPED_KEY) or _cache.has(mesh.get_rid()))
+
+
 # True when shaped() would not have to wait: no prewarm is running, or it has finished on its worker. Bodies made while it runs (the player's own body at the join, the first
 # NPCs) wear Dave's plain mesh until then and take their shapes in a later frame (dynasty_body.gd _set_widths): waiting here held the main thread 1 to 6 s at the join.
 static func ready() -> bool:

@@ -433,6 +433,11 @@ func _init() -> void:
 	check(said.has("Press E on nettles or tall grass to get plant fibre."), "nine sticks in the pack bring the fibre hint")
 	var seen: Dictionary = hinter._goal_state_of(1)["hints_seen"]
 	check(seen.has("move") and seen.has("bars") and seen.has("fibre"), "the said hints are saved with the character (%s)" % str(seen.keys()))
+	# A goal's hint waits until its goal is on the Goals box (Dave 1 Dec 2026: the lean-to's "Click to build it" with only drink and fire listed).
+	var turn_state: Dictionary = {"goals_done": {"fibre": true, "twine": true, "axe": true, "fell": true, "hammer": true}, "hints_seen": {}}
+	check(hinter._goal_on_box(turn_state, "drink") and hinter._goal_on_box(turn_state, "fire"), "drink and fire are on the box")
+	check(not hinter._goal_on_box(turn_state, "shelter") and not hinter._goal_on_box(turn_state, "hoe"), "the lean-to is not: its hints wait")
+	check(not hinter._hint_trigger_true(1, turn_state, "leanto_made"), "the lean-to placing hint also waits for the lean-to hint before it")
 	# Camp goals: worn_warmth, talked (npc and hours), moved_lit_night (metres), through the same machinery.
 	var camp = make("user://test_goals_camp", {}, [false])
 	camp.game_seconds = func(): return 21.0 * 3600.0   # 21:00
