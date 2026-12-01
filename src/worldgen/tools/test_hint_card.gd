@@ -26,6 +26,8 @@ func _key(code: Key) -> InputEventKey:
 
 
 func _initialize() -> void:
+	Card.notices_path = "user://test_goal_notices.cfg"
+	DirAccess.remove_absolute(Card.notices_path)
 	var card = Card.new()
 	card.mouse_free = false
 	root.add_child(card)
@@ -63,5 +65,22 @@ func _initialize() -> void:
 	check(card.showing == "" and card.queue.is_empty(), "OK closes the last one")
 	card.offer(drink)
 	check(card.queue.is_empty(), "a line already shown this run does not come back")
+	# Shift+Enter turns goal notices off, saved (R-HUD-GOAL-NOTICES-OFF, Dave 1 Dec 2026); on is the default.
+	check(Card.notices_on(), "goal notices are on with no saved file")
+	var hammer: String = "Goal done: Make a Stone - Hammer. You earn 5 copper. Next: Light a fire."
+	card.offer(hammer)
+	card.offer("Goal done: Light a fire. You earn 5 copper. Next: Make a bed.")
+	card.tick(true, Time.get_ticks_msec() + 2000)
+	check(card.showing == hammer, "a card shows with notices on")
+	var shift_enter: InputEventKey = _key(KEY_ENTER)
+	shift_enter.shift_pressed = true
+	check(card.take_key(shift_enter) and card.showing == "" and card.queue.is_empty(), "Shift+Enter closes the card and drops the waiting ones")
+	Card._notices = -1   # read back from the file, as a new run would
+	check(not Card.notices_on(), "off is saved")
+	check(card.offer("Goal done: Make a bed. You earn 5 copper. Next: Build a Workbench.") and card.queue.is_empty(), "off: a card's line is taken and dropped")
+	Card.set_notices(true)
+	Card._notices = -1
+	check(Card.notices_on(), "the Goals page switch turns them back on (saved)")
+	DirAccess.remove_absolute(Card.notices_path)
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

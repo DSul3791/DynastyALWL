@@ -98,7 +98,7 @@
 		{
 			"id": "place_leanto",
 			"trigger": "leanto_made",
-			"text": "Click to build it, open side towards you.",
+			"text": "Hold the hammer with the Lean-to picked and click the ground to build it, open side towards you.",
 			"goal": "shelter"
 		},
 		{

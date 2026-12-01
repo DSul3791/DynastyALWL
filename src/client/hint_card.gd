@@ -7,6 +7,8 @@ extends CanvasLayer
 # not hurt lately, not swimming or fainting, no mouse button held), and a card up when danger comes is put back and the mouse handed back at once.
 # One card at a time, each line once per run: the server says a hint once per character, and the once-more it says for a goal still open after
 # 5 minutes (server_items.gd _hints_check) is not shown again. Low on the screen like the welcome card.
+# Dave 1 Dec 2026 (R-HUD-GOAL-NOTICES-OFF): every card offers Enter to close or Shift+Enter to turn goal notices off; the Goals page's switch
+# (journal_view.gd, green on, red off) turns them back on. On by default; saved on this PC (NOTICES_CONFIG). Off, the cards' lines are dropped.
 
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
@@ -16,6 +18,10 @@ const WIDTH_PX := 620.0
 const PAD_PX := 20.0
 const BOTTOM_GAP_PX := 210.0   # above the hotbar, as the welcome card
 const GAP_MS := 1500           # between one card's OK and the next card
+const NOTICES_CONFIG := "user://goal_notices.cfg"
+
+static var notices_path: String = NOTICES_CONFIG   # the tests point it elsewhere
+static var _notices: int = -1                      # -1 not read yet, else 0 off / 1 on
 
 var queue: Array = []          # raw lines waiting their turn
 var showing: String = ""       # the raw line on the card now, "" none
@@ -28,6 +34,24 @@ var _next_ms: int = 0
 var _panel: PanelContainer
 var _text: Label
 var _ok: Button
+var _off: Button
+
+
+# True when goal notices are on (the default, also with no saved file).
+static func notices_on() -> bool:
+	if _notices < 0:
+		var file: ConfigFile = ConfigFile.new()
+		_notices = 1 if file.load(notices_path) != OK or bool(file.get_value("goal_notices", "on", true)) else 0
+
+	return _notices == 1
+
+
+# Turns goal notices on or off and saves the choice.
+static func set_notices(on: bool) -> void:
+	_notices = 1 if on else 0
+	var file: ConfigFile = ConfigFile.new()
+	file.set_value("goal_notices", "on", on)
+	file.save(notices_path)
 
 
 func _init(hints_path: String = HINTS_PATH) -> void:
@@ -47,6 +71,9 @@ func wanted(text: String) -> bool:
 func offer(text: String) -> bool:
 	if not wanted(text):
 		return false
+
+	if not notices_on():
+		return true   # turned off: the line is dropped, not shown as the passing line either
 
 	if not _said.has(text):
 		_said[text] = true
@@ -83,13 +110,24 @@ func ok() -> void:
 	_next_ms = Time.get_ticks_msec() + GAP_MS
 
 
-# Enter closes the card (terrain_client asks first, before its other keys). True when the key was the card's.
+# Shift+Enter or the card's second button: goal notices off (saved), this card closed and the waiting ones dropped.
+func turn_off() -> void:
+	set_notices(false)
+	queue.clear()
+	ok()
+
+
+# Enter closes the card, Shift+Enter turns goal notices off (terrain_client asks first, before its other keys). True when the key was the card's.
 func take_key(event: InputEventKey) -> bool:
 	if showing == "" or not event.pressed or event.echo:
 		return false
 
 	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-		ok()
+		if event.shift_pressed:
+			turn_off()
+		else:
+			ok()
+
 		return true
 
 	return false
@@ -157,10 +195,21 @@ func _build() -> void:
 	_ok = Button.new()
 	_ok.text = "OK (Enter)"
 	_ok.focus_mode = Control.FOCUS_NONE   # Space (jump) and other keys never press it by accident; Enter is take_key's
-	_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_ok.custom_minimum_size = Vector2(160.0, 40.0)
 	_ok.add_theme_font_override("font", DynastyTheme.button_font())
 	_ok.add_theme_font_size_override("font_size", 18)
 	_ok.pressed.connect(ok)
-	rows.add_child(_ok)
+	_off = Button.new()
+	_off.text = "Turn off goal notices (Shift+Enter)"
+	_off.focus_mode = Control.FOCUS_NONE
+	_off.custom_minimum_size = Vector2(0.0, 40.0)
+	_off.add_theme_font_override("font", DynastyTheme.button_font())
+	_off.add_theme_font_size_override("font_size", 18)
+	_off.pressed.connect(turn_off)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 16)
+	buttons.add_child(_ok)
+	buttons.add_child(_off)
+	rows.add_child(buttons)
 	visible = false
