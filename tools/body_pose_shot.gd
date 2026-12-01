@@ -10,6 +10,7 @@ extends SceneTree
 # --turn=deg turns him on the spot after the pose (+ to his left): under 40 degrees the feet stay planted, more and they step round (the still, 7 frames
 # later, catches the step at whatever point it has reached).
 # --ghost draws him as a ruin's ghost (npc_view.gd ghost_look: pale, see-through, its own faint light) against a night sky (RUIN_GHOSTS.md).
+# --npc=<id> draws that NPC's own body instead (npc_view.gd make_rig: data/npcs/npcs.json body, hair and sliders; Edda is Body B, 1 Dec 2026); dress her with --worn= (outfits.json).
 # yaw 180 looks at his front, 0 at his back, 90 at his side. Grid lines on the ground are 0.5 m apart.
 
 const WornShellScript := preload("res://src/client/worn_shell.gd")
@@ -35,6 +36,7 @@ var move: Vector2 = Vector2.ZERO
 var hold: String = ""
 var held: Array = []        # [model, kind] from hold_in
 var turn_deg: float = 0.0
+var npc: String = ""
 
 
 func _init() -> void:
@@ -56,6 +58,8 @@ func _init() -> void:
 			hold = a.trim_prefix("--hold=")
 		elif a.begins_with("--turn="):
 			turn_deg = float(a.trim_prefix("--turn="))
+		elif a.begins_with("--npc="):
+			npc = a.trim_prefix("--npc=")
 		elif a == "--ghost":
 			ghost = true
 		elif a == "--fist=ball":
@@ -92,7 +96,7 @@ func _init() -> void:
 			line.position = Vector3(0.0, 0.002, k * 0.5) if along else Vector3(k * 0.5, 0.002, 0.0)
 			root.add_child(line)
 
-	body = DynastyBodyScript.new()
+	body = NpcViewScript.make_rig(npc) if npc != "" else DynastyBodyScript.new()
 	root.add_child(body)
 
 	if not worn.is_empty():

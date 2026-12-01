@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Camp bandits on the client (animal species 52, docs/design/BANDIT_CAMPS.md stage 2): drawn as the human ragdoll an NPC wears (npc_view.gd
-# _make_rig), dressed in the "bandit" outfit (data/npcs/outfits.json) with a rough coat, the clip chosen from the server state and the
+# make_rig), dressed in the "bandit" outfit (data/npcs/outfits.json) with a rough coat, the clip chosen from the server state and the
 # measured speed. Shortcut: no weapon in hand and one outfit for every level; revisit with the toll (stage 4).
 
 const NpcView := preload("res://src/client/npc_view.gd")
