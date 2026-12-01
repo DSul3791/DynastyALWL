@@ -4,8 +4,11 @@ extends Node3D
 # copied from a real row (--like, default tall_grass) and given the model, name and size you pass; the real build function and vertex colours are used, plain materials (no leaf textures).
 #   godot --path . --script res://tools/shot_node.gd -- --script=res://tools/flora_model_view.gd --species=fallen_log --model=fallen_log --h=4 --crown=0.5 --trunk=0.2 --out=C:/temp/log.png --height=2
 #   --species=NAME --model=MODEL --h=METRES --crown=M --trunk=M [--like=ROWNAME] [--far=1] [--season=summer] [--variants=N]   (N builds of variant 0..N-1 side by side, for the variety of a species)
+#   --sky=day|night  petals and mushrooms on the game's own PETAL_SHADER and FUNGUS_SHADER (flora_view.gd), as set_day_sky sets them: by day a night flower is
+#   shut (stems only), at night it is open with its faint sheen and a Lumencap glows. Without --sky they keep the plain material (every petal drawn).
 
 const TreeBuilderScript := preload("res://src/flora/tree_builder.gd")
+const FloraViewScript := preload("res://src/flora/flora_view.gd")
 
 
 func _init() -> void:
@@ -18,6 +21,7 @@ func _init() -> void:
 	var far: bool = false
 	var season: String = ""
 	var variants: int = 1
+	var sky: String = ""
 
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--species="):
@@ -36,6 +40,8 @@ func _init() -> void:
 			season = a.trim_prefix("--season=")
 		elif a.begins_with("--variants="):
 			variants = int(a.trim_prefix("--variants="))
+		elif a.begins_with("--sky="):
+			sky = a.trim_prefix("--sky=")
 		elif a.begins_with("--far="):
 			far = a.trim_prefix("--far=") == "1"
 
@@ -63,6 +69,22 @@ func _init() -> void:
 		m.roughness = 1.0
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		materials[key] = m
+
+	if sky != "":
+		var night: bool = sky == "night"
+		var petal_shader: Shader = Shader.new()
+		petal_shader.code = FloraViewScript.PETAL_SHADER
+		var petal: ShaderMaterial = ShaderMaterial.new()
+		petal.shader = petal_shader
+		petal.set_shader_parameter("shut", 0.0 if night else 1.0)
+		petal.set_shader_parameter("night_sheen", FloraViewScript.PETAL_SHEEN_NIGHT if night else 0.0)
+		materials["petal"] = petal
+		var fungus_shader: Shader = Shader.new()
+		fungus_shader.code = FloraViewScript.FUNGUS_SHADER
+		var fungus: ShaderMaterial = ShaderMaterial.new()
+		fungus.shader = fungus_shader
+		fungus.set_shader_parameter("night_glow", FloraViewScript.MUSHROOM_GLOW_NIGHT if night else 0.0)
+		materials["fungus"] = fungus
 
 	for v in range(variants):
 		var mesh: ArrayMesh = TreeBuilderScript.build(entry, h, v, far, materials, season)

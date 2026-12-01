@@ -253,6 +253,7 @@ uniform float wind_flutter = 1.0;  // leaf flutter scale, 0.1 + 0.9 * smoothstep
 uniform vec2 wind_to = vec2(0.0);  // where the wind blows toward (x, z), unit length
 // Night flowers (tree_builder _night_look: petal alpha 0) are shut by day: set_day_sky sets shut 1 in daylight, 0 after dark.
 uniform float shut = 0.0;
+uniform float night_sheen = 0.0;   // a night flower's petals (alpha 0) catch a faint pale moonlit sheen after dark, so the dark Nightcrown and Mournbloom can be found
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -277,6 +278,7 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	BACKLIGHT = COLOR.rgb * 0.35;
 	ROUGHNESS = 0.75;
+	EMISSION = mix(COLOR.rgb, vec3(0.78, 0.8, 0.95), 0.6) * (1.0 - step(0.5, COLOR.a)) * night_sheen;
 }
 """
 
@@ -546,6 +548,7 @@ void fragment() {
 
 const KINDS := ["tree", "shrub", "plant"]
 const WITNESS_GLOW_NIGHT := 0.9   # the witness vein glow at night: under the glow threshold (1.2) and low enough that the tone map keeps it violet (1.4 read white, Lane A 25 Nov 2026)
+const PETAL_SHEEN_NIGHT := 0.35   # the night flowers' faint sheen after dark (PETAL_SHADER night_sheen): the Nightcrown's indigo and the Mournbloom's near-black petals were invisible at 23:00 (Lane A, 1 Dec 2026)
 const MUSHROOM_GLOW_NIGHT := 0.9  # the Lumencap's glow at night: kept under the glow threshold like the witness veins, so it reads blue-green, not white
 const WITNESS_GLOW_DAY := 0.02    # and by day: barely seen (Dave's picture, left half; 0.08 still showed purple lines on Lane A's day picture)
 const GLOW_CELL_M := 24.0   # one glow light per this square of a glowing grove
@@ -968,6 +971,7 @@ func set_day_sky(top: Color, horizon: Color, cloud_shadow: Color, daylight: floa
 		(_tree_materials["witness"] as ShaderMaterial).set_shader_parameter("glow_energy", lerpf(WITNESS_GLOW_NIGHT, WITNESS_GLOW_DAY, day_share))
 	if _tree_materials.has("petal"):   # night flowers open after dark (Dave 30 Nov 2026)
 		(_tree_materials["petal"] as ShaderMaterial).set_shader_parameter("shut", 1.0 if inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) > 0.3 else 0.0)
+		(_tree_materials["petal"] as ShaderMaterial).set_shader_parameter("night_sheen", PETAL_SHEEN_NIGHT * (1.0 - clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) * 3.0, 0.0, 1.0)))
 	if _tree_materials.has("fungus"):   # glowing mushrooms (the Lumencap): full at night, none by day
 		(_tree_materials["fungus"] as ShaderMaterial).set_shader_parameter("night_glow", MUSHROOM_GLOW_NIGHT * (1.0 - clampf(inverse_lerp(DayCycleScript.AMBIENT_NIGHT, 1.0, daylight) * 3.0, 0.0, 1.0)))
 	if is_inside_tree():
