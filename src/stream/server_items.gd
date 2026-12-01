@@ -1365,12 +1365,13 @@ func _give_shoulder(peer: int, number: int, count: int, item_inst: Dictionary = 
 		return 0
 
 	var before: Array = _snapshot(inv)
-	var took: int = 1 if _fit(peer, inv, number, 1, item_inst) > 0 and inv.add(number, 1, 0, item_inst) == 0 else 0
+	var weighs: bool = drop_rest   # a gain (give) is under the carry limit; a pick-up from the ground or a chest never is (R-ITEM-PICKUP-WEIGHT)
+	var took: int = 1 if (not weighs or _fit(peer, inv, number, 1, item_inst) > 0) and inv.add(number, 1, 0, item_inst) == 0 else 0
 	_send_changes(peer, inv, before)
 	_dirty = true
 
 	if took == 0:
-		_say(peer, "Too heavy to carry any more")
+		_say(peer, "Too heavy to carry any more" if weighs else "Your pack is full")
 
 	if count > took and drop_rest:
 		drop_in_world(number, count - took, here, 0, 0.0, NAN, NAN, "", item_inst)
@@ -8530,7 +8531,9 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 
 		var took: int = _give_shoulder(peer, int(it["number"]), 1, it.get("inst", {}), false)
 
-		if took > 0:
+		if took == 0:
+			_reject(peer, 2)   # held E passes it over rather than asking again
+		elif took > 0:
 			if int(it["count"]) > 1:
 				it["count"] = int(it["count"]) - 1
 			else:

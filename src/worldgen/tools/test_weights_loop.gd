@@ -192,6 +192,11 @@ func _stack_and_limit() -> void:
 	act(Net.ACT_PICKUP, stick_pile)
 	var sticks: int = int(round((load_of(1) - before) / kg("stick")))
 	check(sticks == 10 and not said.any(func(t): return str(t).contains("Too heavy")), "a batch of sticks over the limit takes all 10 and says nothing about weight (%d, %s)" % [sticks, str(said)])
+	# A large log from the ground over the limit goes on the shoulder too (only the two-log count limits it).
+	var log_pile: int = lay("log_oak", 1, HERE + Vector3(0.6, 0.0, 0.0))
+	said.clear()
+	act(Net.ACT_PICKUP, log_pile)
+	check(items.shoulder_count(1) == 1 and not said.any(func(t): return str(t).contains("Too heavy")), "a log picked up over the limit goes on the shoulder (%d on it, %s)" % [items.shoulder_count(1), str(said)])
 	# How the load reads (CarryRules.load_state: the pack window's words; carry feel, 23 Nov 2026).
 	var comfort: float = CarryRules.comfort_kg(body, cfg)
 	check(CarryRules.load_state(comfort, body, cfg) == 0 and CarryRules.speed_factor(comfort, body, cfg) == 1.0, "up to the comfortable load: full pace, nothing said")
