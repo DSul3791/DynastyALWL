@@ -8,6 +8,7 @@ extends Control
 signal chosen(action: String)
 
 const DIR := "res://assets/ui/title/"
+const UiSounds := preload("res://src/client/ui_sounds.gd")
 const NOTE := "user://title.cfg"         # which painting showed last (its file name), so the next time shows the next page of the story
 const IMAGE_SIZE := Vector2(1670.0, 941.0)
 const BUTTON_H := 65.0
@@ -36,6 +37,7 @@ var buttons: Dictionary = {}              # action -> the invisible Button over 
 var texture_rect: TextureRect
 var _glows: Dictionary = {}               # action -> the glow Panel
 var _dims: Dictionary = {}                # action -> the shade over a drawn button that is turned off
+var sounds: Node                          # UiSounds: a quiet click as the mouse moves onto a button (testers QA #8, #14: "no mouse over button sound")
 
 
 # The painting after the one named `last_file`, in story order, back to the first after the last (the first when nothing showed yet, or the name is unknown).
@@ -97,6 +99,9 @@ func _init() -> void:
 	texture_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	texture_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(texture_rect)
+	sounds = UiSounds.new()
+	sounds.setup(null)
+	add_child(sounds)
 
 	for action in ACTIONS:
 		_add_button(action)
@@ -172,6 +177,7 @@ func _add_button(action: String) -> void:
 
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled:
+			sounds.play("ui_hover")
 			b.grab_focus())
 	b.focus_entered.connect(_update_glows)
 	b.focus_exited.connect(_update_glows)
