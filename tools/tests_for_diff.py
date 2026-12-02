@@ -394,6 +394,18 @@ def select(paths, lanes, force_all=False, full=False, wide=False, names=None, it
         hit = next((p for p in live if (wide or p not in hub_files) and (p in files or any(p.startswith(x) for x in prefixes if x))), None)
         if hit:
             add([t], ("loads " if wide else "loads directly ") + hit)
+    if not wide:
+        # A changed asset (.glb, .png) is named by a list script, not the test (#2123: Hair_CrewCut.glb is in hair_models.gd, which
+        # test_hair_styles loads): one hop more, through a non-hub file the test loads directly.
+        assets = [p for p in live if not p.endswith(SCAN_EXT)]
+        named = {}   # file a test loads -> the changed asset it names ("" = none)
+        for t, (files, _) in closures.items() if assets else ():
+            for x in files - named.keys():
+                text = read(x) if x.endswith(SCAN_EXT) and x not in hub_files else None
+                named[x] = next((p for p in assets if text and '"res://' + p + '"' in text), "")
+            hit = next((named[x] for x in sorted(files) if named[x]), None)
+            if hit:
+                add([t], "loads a file naming " + hit)
 
     for rule in hubs:
         hit = next((p for p in live if p in rule["paths"]), None)

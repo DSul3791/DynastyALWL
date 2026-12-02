@@ -30,6 +30,11 @@
 			"tests": ["test_dialogue"]
 		},
 		{
+			"why": "ground scatter (drops.json ground_scatter, laid by server_items.gd): test_save_9257 pins the scattered counts at the join spot (#2132 review: the change plan missed it; #2073 the same counts)",
+			"paths": ["data/items/drops.json", "src/stream/server_items.gd"],
+			"tests": ["test_save_9257"]
+		},
+		{
 			"why": "drainage and live water code: the small fast tests that replaced the big tile tests",
 			"paths": ["src/worldgen/tile/tile_drainage.gd", "src/worldgen/tile/drainage_*.gd", "src/water/**", "data/water_settle.json", "data/water_flow.json", "data/water/**"],
 			"tests": ["test_drainage_small", "test_water_store", "test_water_settle_rules", "test_drainage_fill"]
