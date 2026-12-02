@@ -3190,7 +3190,7 @@ func _init() -> void:
 
 		if it.has("scatter") and it["pos"].z >= 32.0 and it["number"] == sc.table.number_of("stone"):
 			on_bank += 1 if it["pos"].x > 96.9 and it["pos"].x < 107.1 else 0
-			in_water += 1 if it["pos"].x > 100.0 and it["pos"].x < 104.0 and it["scatter"] & 15 >= 6 else 0
+			in_water += 1 if it["pos"].x > 100.0 and it["pos"].x < 104.0 and it["scatter"] & 15 >= 6 and int(it["count"]) == 1 else 0   # a heap (count 6 or more) is not a bank stone
 
 	check(on_bank >= 8, "four cells by a stream get stones along its banks (%d on the bank)" % on_bank)
 	check(in_water == 0, "bank stones are never put in the water")
@@ -3200,7 +3200,7 @@ func _init() -> void:
 		var row: Dictionary = sc._items[bid]
 		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "") else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
 
-	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + int(bank_cfg["stones_max"]) + int(bank_cfg["sticks_max"])), "bank stones stay within the per-cell limit")
+	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + maxi(int(bank_cfg["stones_max"]), int(bank_cfg["spawn_boost"]["stones_max_boost"])) + maxi(int(bank_cfg["sticks_max"]), int(bank_cfg["spawn_boost"]["sticks_max_boost"])) + 3), "bank stones stay within the per-cell limit (6 bank, stones, sticks, 3 heaps)")
 
 	# Driftwood on the banks: a share of the bank spots, a real item that burns.
 	bank_cfg["bank"]["driftwood"] = 1.0

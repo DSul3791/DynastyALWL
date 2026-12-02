@@ -334,7 +334,7 @@
 		"stones_note": "QA #28 (tester, build 11689, 2 Dec 2026: \"We need a way to find stones easier\"; Lane A pictures on fc3b43fa showed 0 to 1 loose stone in view): stones_flat 0.5 to 2.0 (0 to 3 on a flat 32 m cell, about 1.5; it was always 0 on flat ground), stones_max 4 (kept: scatter key numbers stay under 16 with heaps and bank stones); near the spawn stones_add [1, 2] to [2, 3] and stones_max_boost 2 to 5. A cell's picked-up stones stay gone (keyed by cell and number, stones first); in a cell visited before, a few picked-up sticks and shore stones can come back once.",
 		"stones_per_slope": 3.0,
 		"stones_max": 4,
-		"heaps": {"note": "QA #28 second step (Lane A pictures on 11a02e81: three times the lone stones still showed none in view; one stone per 700 m2 is too few to meet, and a fist-sized stone is a fleck at 8 m): per_cell [min, max] small heaps of stones a cell (near_spawn inside spawn_boost.radius_m), each heap_count stones in one row, drawn as a little cairn and picked up at once. At most 3 a cell (scatter key numbers stay under 16).", "per_cell": [1, 2], "near_spawn": [2, 3], "heap_count": [6, 9]},
+		"heaps": {"note": "QA #28 second step (Lane A pictures on 11a02e81: three times the lone stones still showed none in view; one stone per 700 m2 is too few to meet, and a fist-sized stone is a fleck at 8 m): per_cell [min, max] small heaps of stones a cell (near_spawn inside spawn_boost.radius_m), each heap_count stones in one row, drawn as a little cairn about 30 cm across and picked up whole; laid from their own random stream (_layout_rng \"heaps\"). At most 3 a cell (scatter key numbers stay under 16).", "per_cell": [1, 2], "near_spawn": [2, 3], "heap_count": [6, 9]},
 		"sticks_max": 2,
 		"spot_tries": 4,
 		"stone_open": 0.12,
