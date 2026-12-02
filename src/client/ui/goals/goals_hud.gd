@@ -66,11 +66,11 @@ func _label(text: String) -> Label:
 	return label
 
 
-# The titles to show: the first two unfinished goals in the authored order.
+# The titles to show: the goal picked on the Goals page first (QA #37), then the first unfinished goals in the authored order, two in all.
 static func titles(book) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 
-	for row in book.unfinished(SHOWN):
+	for row in book.shown(SHOWN):
 		out.append(GoalBook.label(row))
 
 	return out

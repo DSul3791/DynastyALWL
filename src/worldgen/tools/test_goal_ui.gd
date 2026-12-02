@@ -63,6 +63,11 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", false), row("twine", "Twist twine", false, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
 	check(book.rows.size() == 4 and heard.is_empty() and changes[0] == 1, "the join's list fills the book silently, done goals included")
 	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "the box shows the first two unfinished goals in the authored order (%s)" % str(GoalsHud.titles(book)))
+	# QA #37 (2 Dec 2026): the goal picked on the Goals page leads the box.
+	var before_pin: int = changes[0]
+	check(book.pin("axe") and changes[0] == before_pin + 1 and GoalsHud.titles(book) == PackedStringArray(["Make a Stone - Axe", "Gather plant fibre"]), "a picked goal leads the box, then the first other unfinished one (%s)" % str(GoalsHud.titles(book)))
+	check(not book.pin("axe") and not book.pin("drink") and book.pinned == "axe", "picking it again, or a done goal, changes nothing")
+	book.pinned = ""
 	Bindings.use_path("user://test_goal_ui_keys.json")   # no saved file here: the defaults
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_goal_ui_keys.json"))
 	check(GoalsHud.howto_line(book) == "G: how to do these", "the box names the key for the how-to while few goals are done (%s)" % GoalsHud.howto_line(book))
