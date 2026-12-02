@@ -607,6 +607,9 @@ func _lay_catch(id: int, sp: String, c: Dictionary) -> void:
 	if int(it["wear"]) >= _durability(c):
 		host._items.erase(id)
 
+		if st.has("live"):   # the trap broke on a live chicken: it gets out, into a coop within 10 m or off wild (server_coops set_down)
+			host.drop_in_world(host.table.number_of(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), ""))), 1, it["pos"])
+
 		if _owner_peer(st) >= 0:
 			host._say(_owner_peer(st), str(c.get("say_broke", "")))
 

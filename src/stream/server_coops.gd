@@ -190,7 +190,7 @@ func tick(delta: float, players: Array) -> void:
 		if catch_up(id):
 			host._push_box(id, _box(it))
 
-		_keep_birds(id, it, hens(id))
+		_keep_birds(id, it, mini(hens(id), int(cfg.get("birds_max", 6))))   # a big coop shows a few of its hens: each counts against the animals' server cap
 
 
 # The birds about coop `id` made up to `want`: missing ones made inside the circle, extra ones (a Live chicken taken out) taken away.

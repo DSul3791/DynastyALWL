@@ -7,6 +7,8 @@
 	"off_coop_m": 1.2,
 	"spawn_m": 3.0,
 	"wake_m": 150.0,
+	"birds_max": 6,
+	"birds_note": "At most birds_max of a coop's hens walk about it (the rest are in the coop): each walking hen counts against the animals' server cap (gate review of #2138).",
 	"feed_kg_day": 0.12,
 	"eggs_per_day": 0.8,
 	"leave_h": 24,

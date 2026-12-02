@@ -17219,6 +17219,9 @@ func _struct_empty(id: int) -> bool:
 	if int(_items.get(id, {}).get("struct", {}).get("kiln", {}).get("left", 0)) > 0:
 		return false   # a Kiln with a log still turning to charcoal holds that log
 
+	if _items.get(id, {}).get("struct", {}).has("live"):
+		return false   # a stick trap with a live chicken in it (Dave 2 Dec 2026): take the chicken out first
+
 	if chest == null:
 		return true
 
