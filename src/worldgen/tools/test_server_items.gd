@@ -3724,9 +3724,13 @@ func _init() -> void:
 		far._scatter_around_players()
 
 	var far_total: int = 0
+	var far_stones: int = 0
 
 	for id9 in far._items:
 		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+		far_stones += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] == far.table.number_of("stone") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+
+	check(far_stones >= 4, "flat ground far from spawn still has loose stones to find (QA #28: %d within 48 m)" % far_stones)
 
 	print("scatter within 48 m: spawn %d stones %d sticks; far %d things" % [near_stones, near_sticks, far_total])
 	check(far_total < near_stones + near_sticks, "far from spawn the scatter stays sparse (%d against %d)" % [far_total, near_stones + near_sticks])

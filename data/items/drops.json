@@ -330,9 +330,10 @@
 	},
 	"ground_scatter": {
 		"cell_m": 32.0,
-		"stones_flat": 0.5,
+		"stones_flat": 2.0,
+		"stones_note": "QA #28 (tester, build 11689, 2 Dec 2026: \"We need a way to find stones easier\"; Lane A pictures on fc3b43fa showed 0 to 1 loose stone in view): stones_flat 0.5 to 2.0 (0 to 3 on a flat 32 m cell, about 1.5), stones_max 4 to 6; near the spawn stones_add [1, 2] to [2, 3] and stones_max_boost 2 to 5. Picked-up stones stay gone (keyed by cell and number); in a cell visited before, a few picked-up sticks can come back once.",
 		"stones_per_slope": 3.0,
-		"stones_max": 4,
+		"stones_max": 6,
 		"sticks_max": 2,
 		"spot_tries": 4,
 		"stone_open": 0.12,
@@ -356,14 +357,14 @@
 			"note": "Campfire friction fix (coordinator 2026-10-21, Radar): within radius_m of the respawn point every cell gets extra loose things so a new player finds a campfire kit's worth (20 sticks, 10 stones) in a few minutes of walking. Elsewhere the scatter stays sparse. Server-side layout only, no bake. stones_add and sticks_add are [min, max] added to the cell's roll (the boosted count is capped at stones_max_boost or sticks_max_boost, but never below the cell's own roll, so a sloped cell near the spawn keeps its stones).",
 			"radius_m": 300.0,
 			"stones_add": [
-				1,
-				2
+				2,
+				3
 			],
 			"sticks_add": [
 				2,
 				3
 			],
-			"stones_max_boost": 2,
+			"stones_max_boost": 5,
 			"sticks_max_boost": 2
 		}
 	},
