@@ -18,6 +18,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
+    "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
@@ -448,6 +449,19 @@ def chicken_coop():
     check("R-ANIMAL-CHICKEN-COOP", "chicken" in stick["away_species"] and stick.get("live_items", {}).get("chicken") == "live_chicken", "the stick trap catches wild chickens, kept alive as a Live chicken")
 
 
+def tame_feeding():
+    """R-ANIMAL-TAME-FEEDING: every animal kind can be tamed by feeding (a row in taming.json, people excepted), and the kind sets how hard:
+    a bear or moose takes at least 10 times the chicken's fed days; no row tames by force."""
+    tame = data("data/animals/taming.json")
+    kinds = tame["kinds"]
+    species = data("data/animals/animals.json")["species"]
+    missing = sorted(s for s in species if s not in kinds and s not in tame.get("never", {}))
+    check("R-ANIMAL-TAME-FEEDING", not missing, f"every animal kind has a taming row (missing {missing})")
+    hard = min(float(kinds[k]["days"]) for k in ("bear", "black_bear", "moose"))
+    check("R-ANIMAL-TAME-FEEDING", hard >= 10.0 * float(kinds["chicken"]["days"]), f"a bear or moose takes 10x the chicken's fed days or more ({hard} vs {kinds['chicken']['days']})")
+    check("R-ANIMAL-TAME-FEEDING", all(r.get("eats") for r in kinds.values()), "every kind is tamed by food it eats (Dave: \"I don't want to use violent taming\")")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -456,7 +470,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding}
     for key, step in steps.items():
         try:
             step()

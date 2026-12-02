@@ -1,0 +1,233 @@
+extends SceneTree
+
+# Taming by feeding (Dave 2 Dec 2026, R-ANIMAL-TAME-FEEDING): "Taming for wild animals will probably have to be done by giving them food to
+# eat or leaving it out for them to eat ... I don't want to use violent taming"; "all the animals should be tame[able], but based on the type
+# of animal should strongly affect the difficulty". On the real items and animals modules and data (server_taming.gd, taming.json):
+# every kind has a row and the kind sets the days; food in a Food bowl draws a wild one to walk up (no jumps) and eat once players are off;
+# one step a game day; at its days it is tame, tied within 30 m of the bowl, never flees from or attacks its tamer, and records who tamed it;
+# a player near keeps them off; a blow near the bowl ends the trust; an unfed day costs a step; its tamer's blow makes it wild; a dog
+# becomes a companion; the bowl's trust survives a restart.
+#   godot --headless --path . --script res://src/worldgen/tools/test_taming.gd      Prints "Test done: N pass, N fail".
+
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const AnimalsScript := preload("res://src/stream/server_animals.gd")
+const DIR := "user://test_taming"
+const KEY := "tame-key-00000001"
+const GROUND := 10.0
+const DAY := 86400.0
+
+var passes: int = 0
+var failures: int = 0
+var clock: Array = [10.0 * 3600.0 + 50.0 * DAY]
+var infos: Array = []
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+	else:
+		failures += 1
+		print("FAIL ", what)
+
+
+func make_items(wipe: bool):
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	if wipe:
+		for file in DirAccess.get_files_at(DIR):
+			DirAccess.remove_absolute(DIR + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, _t): pass
+	items.ground_height = func(_x, _z): return GROUND
+	items.cover_at = func(_p): return 1.0
+	items.game_seconds = func(): return clock[0]
+	items.rain_now = func(): return 0.0
+	items.setup(ItemTableScript.load_default(), DIR)
+	items.peer_connected_hello(1, KEY)
+	return items
+
+
+func make_animals(items):
+	var a = AnimalsScript.new()
+	a.ground_height = func(_x, _z): return GROUND
+	a.blocked = func(_x, _z): return false
+	a.player_positions = func():
+		var out: Array = []
+
+		for info in infos:
+			out.append(info["pos"])
+
+		return out
+	a.setup()
+	a.traits = false
+	a.hour_now = func(): return 12.0
+	a.big_game.player_info = func(): return infos
+	a.companions.peer_key = func(peer): return KEY if int(peer) == 1 else "other"
+	a.companions.game_seconds = func(): return clock[0]
+	a.rng.seed = 31
+	items.taming.animals = a
+	a.taming = items.taming
+	return a
+
+
+func stand(items, at: Vector3) -> void:
+	infos = [{"peer": 1, "pos": at}]
+	items.report_position(1, at)
+
+
+func lay_bowl(items, at: Vector3) -> int:
+	var id: int = items._next_id
+	items._next_id += 1
+	var entry: Dictionary = {"number": items.table.number_of("food_bowl"), "count": 1, "pos": at, "left": 1.0e9, "struct": {"kind": "food_bowl", "yaw": 0.0, "owner": KEY, "uid": items._next_uid}}
+	items._chests[items._next_uid] = items._new_store("food_bowl")
+	items._next_uid += 1
+	items._items[id] = entry
+	items._grid_add(id, entry)
+	return id
+
+
+func box_of(items, id: int):
+	return items._chests[int(items._items[id]["struct"]["uid"])]
+
+
+func flat(p: Vector3, q: Vector3) -> float:
+	return Vector2(p.x - q.x, p.z - q.z).length()
+
+
+# Ticks the bowls and steps animal `aid` until it has eaten at the bowl (or `steps` run out). Returns the largest single step it moved.
+func walk_to_eat(items, animals, aid: int, steps: int = 1200) -> float:
+	var biggest: float = 0.0
+	items.taming.tick(1.1, items.peer_positions())
+
+	for _k in steps:
+		if not animals.animals.has(aid) or not animals.animals[aid].has("bowl_lure"):
+			break
+
+		var a: Dictionary = animals.animals[aid]
+		var was: Vector3 = a["pos"]
+		var p: Vector3 = infos[0]["pos"]
+		animals._step(a, 0.25, flat(p, a["pos"]), p, flat(p, a["pos"]), p)
+		biggest = maxf(biggest, flat(was, a["pos"]))
+
+	return biggest
+
+
+func _init() -> void:
+	var items = make_items(true)
+	var animals = make_animals(items)
+	var taming = items.taming
+	var species: Dictionary = animals.cfg.get("species", {})
+
+	# The data: every kind has a row (people excepted), fed by food it eats; the kind sets the days.
+	var missing: Array = species.keys().filter(func(sp): return not taming.cfg["kinds"].has(sp) and not taming.cfg.get("never", {}).has(sp))
+	check(missing.is_empty(), "every animal kind has a taming row (missing %s)" % [missing])
+	var days: Dictionary = {}
+
+	for sp in ["chicken", "dog", "deer", "horse", "elk", "moose", "bear"]:
+		days[sp] = int(taming.row(sp)["days"])
+
+	check(days["chicken"] == 1 and days["chicken"] < days["dog"] and days["dog"] < days["deer"] and days["deer"] < days["horse"] and days["horse"] < days["elk"] and days["elk"] < days["moose"] and days["moose"] < days["bear"], "the kind sets the difficulty: chicken < dog < deer < horse < elk < moose < bear (%s)" % [days])
+	check(taming.is_food("chicken", "suet_cake") and taming.is_food("chicken", "wheat") and taming.is_food("chicken", "oak_seed") and not taming.is_food("chicken", "raw_meat"), "birds eat seed and suet cake, not meat")
+	check(taming.is_food("deer", "carrot") and not taming.is_food("deer", "raw_meat") and taming.is_food("dog", "raw_meat") and taming.is_food("bear", "berries"), "deer eat roots and grain, a dog meat, a bear berries")
+	check(items.table.number_of("suet_cake") > 0 and not items.recipes.makers_of(items.table.number_of("suet_cake")).is_empty(), "a Suet cake is made from seed and animal fat")
+
+	# A Food bowl at the origin, the player 40 m off: a chicken 10 m from it walks up and eats (a chicken's one day: tame).
+	var bowl: int = lay_bowl(items, Vector3(0.0, GROUND, 0.0))
+	check(taming.bowls.has(bowl), "a built Food bowl is noted")
+	var box = box_of(items, bowl)
+	box.add(items.table.number_of("suet_cake"), 2)
+	stand(items, Vector3(0.0, GROUND, -40.0))
+	var hen: int = animals.spawn("chicken", 10.0, 0.0)
+	var jump: float = walk_to_eat(items, animals, hen)
+	var bird: Dictionary = animals.animals.get(hen, {})
+	check(jump <= 1.5 * 0.25 * 1.05 and jump > 0.0, "it walks to the bowl, never jumps (largest step %.2f m)" % jump)
+	check(box.count_of(items.table.number_of("suet_cake")) == 1, "it ate one suet cake")
+	check(str(bird.get("tamed_by", "")) == KEY and bool(bird.get("hand_tamed", false)) and int(bird.get("tame_bowl", 0)) == bowl and float(bird.get("hob_m", 0.0)) == 30.0, "fed once, the chicken is tame: tamed by the bowl's owner, by hand, kept within 30 m")
+	var goals: Dictionary = items._goal_state_of(1)
+	check(not goals.is_empty() and int(goals["goal_counts"].get(items._goal_count_key("animal_tamed", "chicken"), 0)) == 1, "it counts for the goal \"Tame an animal by feeding it\"")
+
+	# Its tamer walks right up to it: it does not run.
+	stand(items, bird["pos"] + Vector3(1.0, 0.0, 0.0))
+
+	for _k in 20:
+		animals._step(bird, 0.25, 1.0, infos[0]["pos"], 1.0, infos[0]["pos"])
+
+	check(int(bird["state"]) != animals.FLEE and not animals.may_attack(bird, true), "it never flees from or attacks its tamer")
+
+	# A deer: one step a game day; a player within 15 m of the bowl keeps it off.
+	stand(items, Vector3(0.0, GROUND, -40.0))
+	box.add(items.table.number_of("carrot"), 10)
+	var deer: int = animals.spawn("deer", -12.0, 5.0)
+	walk_to_eat(items, animals, deer)
+	check(int(taming.state(bowl)["trust"].get("deer", [0, 0])[0]) == 1 and not animals.animals[deer].has("tamed_by"), "a deer fed once has one step of its 6 days")
+	taming.tick(1.1, items.peer_positions())
+	check(not animals.animals[deer].has("bowl_lure"), "it eats once a game day")
+	clock[0] += DAY
+	stand(items, Vector3(0.0, GROUND, -8.0))
+	taming.tick(1.1, items.peer_positions())
+	check(not animals.animals[deer].has("bowl_lure"), "a player within 15 m of the bowl keeps it off")
+	stand(items, Vector3(0.0, GROUND, -40.0))
+	walk_to_eat(items, animals, deer)
+	check(int(taming.state(bowl)["trust"]["deer"][0]) == 2, "the next game day it eats again: two steps")
+
+	# Three days the deer is not fed cost its two steps (the first day is its day off); the tame chicken eats a suet cake from the bowl each day.
+	box.add(items.table.number_of("suet_cake"), 3 - box.count_of(items.table.number_of("suet_cake")))
+	clock[0] += 3.0 * DAY
+	taming.catch_up(bowl)
+	check(not taming.state(bowl)["trust"].has("deer"), "three game days unfed and the deer's two steps are gone")
+	check(taming.state(bowl)["tame"].has("chicken") and bird.has("tamed_by") and box.count_of(items.table.number_of("suet_cake")) == 0, "the tame chicken ate a suet cake from the bowl each of those days and stays tame")
+	taming.state(bowl)["trust"]["deer"] = [4.0, int(clock[0] / DAY) - 1]
+
+	# A blow to a deer near the bowl ends the deer's trust there.
+	animals.damage(deer, 0.1, 1)
+	check(not taming.state(bowl)["trust"].has("deer"), "a blow to a deer near the bowl and its trust is gone")
+
+	# The tame chicken: a day with no suet cake costs its one step and it goes wild.
+	box.remove(items.table.number_of("suet_cake"), box.count_of(items.table.number_of("suet_cake")))
+	clock[0] += DAY
+	taming.catch_up(bowl)
+	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a tame chicken a game day without its food goes wild")
+
+	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
+	animals.animals.erase(hen)
+	animals.animals.erase(deer)
+	box.add(items.table.number_of("wheat"), 3)
+	var hen2: int = animals.spawn("chicken", 8.0, 2.0)
+	walk_to_eat(items, animals, hen2)
+	check(animals.animals.has(hen2) and animals.animals[hen2].has("tamed_by"), "a second chicken tamed on wheat")
+	animals.damage(hen2, 0.1, 1)
+	check(animals.animals.has(hen2) and not animals.animals[hen2].has("tamed_by") and not taming.state(bowl)["tame"].has("chicken"), "its tamer's blow and it is wild again")
+
+	animals.animals.erase(hen2)
+
+	# A dog fed on its days follows as a companion, recorded as hand-tamed by the player.
+	box.add(items.table.number_of("raw_meat"), 3)
+	var dog: int = animals.spawn("dog", -6.0, -6.0)
+	taming.state(bowl)["trust"]["dog"] = [float(days["dog"]) - 1.0, int(clock[0] / DAY) - 1]
+	walk_to_eat(items, animals, dog)
+	var rid: String = str(animals.animals.get(dog, {}).get("companion_id", ""))
+	var rec: Dictionary = animals.companions.records.get(rid, {})
+	check(rid != "" and str(rec.get("owner_key", "")) == KEY and str(rec.get("tamed_by", "")) == KEY and bool(rec.get("hand_tamed", false)), "a dog fed on its days becomes its tamer's companion, hand-tamed")
+
+	# Restart: the bowl's trust comes back with it.
+	taming.state(bowl)["trust"]["horse"] = [5.0, int(clock[0] / DAY)]
+	items._dirty = true
+	items.save()
+	items._finish_writer()
+	var again = make_items(false)
+	var found: int = 0
+
+	for id in again._items:
+		if str(again._items[id].get("struct", {}).get("kind", "")) == "food_bowl":
+			found = int(id)
+
+	check(found != 0 and again.taming.bowls.has(found), "the bowl is there after a restart and noted again")
+	check(found != 0 and int(again.taming.state(found)["trust"].get("horse", [0, 0])[0]) == 5, "its trust survives the restart")
+
+	print("Test done: %d pass, %d fail" % [passes, failures])
+	quit(1 if failures > 0 else 0)
