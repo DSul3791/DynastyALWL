@@ -1110,6 +1110,7 @@ func _connect() -> void:
 	FreezeWatchScript.printer.line("Terrain client: connecting to %s:%d" % [_host, _port])
 	GroundMaterialScript.start_early(quality)   # the ground photos are sized on a worker while the welcome is on its way
 	SoundStageScript.prewarm()   # every sound file starts loading now, not in the welcome frame (181 ms there in the 5 Nov lag run)
+	HobWagonScript.low = quality == 0   # Low draws the light wagon
 	HobWagonScript.prewarm()   # Hob's wagon model loads on a worker from now, so it stands at the camp before the connect window closes
 
 
@@ -4489,6 +4490,7 @@ func _make_player(root: Node3D, start: Vector3) -> void:
 # Applies the current quality preset to ground view distance, flora distances
 # and shadows.
 func _apply_quality() -> void:
+	HobWagonScript.low = quality == 0   # Low draws the light wagon (hob_wagon.gd swaps it in on a change)
 	for n in range(_quality_buttons.size()):
 		_quality_buttons[n].text = QUALITY_NAMES[n] + ("  (active)" if n == quality else "")
 
