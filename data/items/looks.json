@@ -5371,6 +5371,49 @@
    "shape": "chunk",
    "color": "#d9c48f",
    "size": 0.8
+  },
+  "chestnuts_roasted": {
+   "shape": "nut",
+   "color": "#3e2210",
+   "size": 1.0
+  },
+  "hazelnuts_roasted": {
+   "shape": "nut",
+   "color": "#7a5226",
+   "size": 1.0
+  },
+  "walnuts_roasted": {
+   "shape": "nut",
+   "color": "#5a4026",
+   "size": 1.0
+  },
+  "beechnuts_roasted": {
+   "shape": "nut",
+   "color": "#4e3216",
+   "size": 1.0
+  },
+  "morels_roasted": {
+   "shape": "cap",
+   "color": "#4e3a1e",
+   "size": 0.9,
+   "bits": [
+    "#a8987a"
+   ]
+  },
+  "bananas_roasted": {
+   "shape": "fruit",
+   "color": "#3a2e1a",
+   "size": 1.2
+  },
+  "fiddleheads_roasted": {
+   "shape": "frond",
+   "color": "#3e6a22",
+   "size": 0.9
+  },
+  "pears_roasted": {
+   "shape": "fruit",
+   "color": "#8a6a2a",
+   "size": 0.9
   }
  }
 }

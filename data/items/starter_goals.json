@@ -709,6 +709,44 @@
 			"stage": "start"
 		},
 		{
+			"id": "clay_hearth",
+			"title": "Build a Clay hearth",
+			"hint": "Build a Clay hearth with the hammer from 10 bricks, 6 clay and 8 stones. Nuts, morels, fiddleheads and fruit roast on it.",
+			"after": [
+				"workbench",
+				"fire"
+			],
+			"check": {
+				"event": "placed",
+				"what": "clay_hearth",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "hearth_roast",
+			"title": "Roast food on a clay hearth",
+			"hint": "Roast nuts, morels, fiddleheads or fruit on the Clay hearth. Each roasts to its own food, and roasted fiddleheads and morels are safe to eat.",
+			"after": [
+				"clay_hearth"
+			],
+			"check": {
+				"made_item_any": [
+					"chestnuts_roasted",
+					"hazelnuts_roasted",
+					"walnuts_roasted",
+					"beechnuts_roasted",
+					"morels_roasted",
+					"bananas_roasted",
+					"fiddleheads_roasted",
+					"pears_roasted"
+				],
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "tawny_owl",
 			"title": "Spot a tawny owl at night",
 			"hint": "Tawny owls live in woods. By day they sleep up in the trees; after sunset they hunt, sitting on a branch and dropping onto mice. Listen for the hoot (hoo... hu-hoooo) or a sharp ke-wick, walk quietly toward it with a torch and look up. Get within about 25 m of the owl after dark.",

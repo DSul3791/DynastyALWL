@@ -5964,8 +5964,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"hazelnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -5982,8 +5982,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"chestnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6000,8 +6000,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"walnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6018,8 +6018,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"beechnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6036,8 +6036,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"morels_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6054,7 +6054,7 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
+				"bananas_roasted",
 				2
 			],
 			"craft_s": 10.0,
@@ -6072,8 +6072,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"fiddleheads_roasted",
+				12
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6090,8 +6090,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"pears_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,

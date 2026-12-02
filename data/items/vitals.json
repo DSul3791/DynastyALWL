@@ -49,6 +49,14 @@
 	"food": {
 		"by_id": {
 			"roast_forage": 400,
+			"chestnuts_roasted": 215,
+			"hazelnuts_roasted": 215,
+			"walnuts_roasted": 215,
+			"beechnuts_roasted": 215,
+			"morels_roasted": 70,
+			"bananas_roasted": 120,
+			"fiddleheads_roasted": 50,
+			"pears_roasted": 145,
 			"seed_bundle": 60,
 			"suet_cake": 250,
 			"raw_meat": 250,
