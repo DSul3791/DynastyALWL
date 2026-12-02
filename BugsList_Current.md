@@ -15,7 +15,6 @@ Bugs and easy wishes together, oldest first; the entries below this list keep th
 1. Entry 208 (2 Dec): the stone heap cairn draws smaller than its numbers; a little taller would help on High. Small, look only.
 
 Needs Dave (big, or his design or art):
-- QA #25: a health bar beside the stamina gauge. The HUD is minimalist (Dave's ruling), and health already shows as a symbol when it is low.
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
