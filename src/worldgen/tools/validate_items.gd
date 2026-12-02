@@ -760,7 +760,17 @@ func _init() -> void:
 		if not _read("carcass.json").get("species", {}).has(species_id):
 			fail("traps.json whole_items: %s has no carcass.json row" % species_id)
 
-	# Cooking.
+	# A stick trap's live chicken (Dave 2 Dec 2026): E takes it out alive as its kind's live_items item (traps.json kinds).
+	var trap_kinds: Dictionary = (traps_parsed as Dictionary).get("kinds", {}) if typeof(traps_parsed) == TYPE_DICTIONARY else {}
+
+	for kind_id in trap_kinds:
+		var live_items: Dictionary = (trap_kinds[kind_id] as Dictionary).get("live_items", {})
+
+		for species_id in live_items:
+			want_item.call(String(live_items[species_id]), "traps.json live_items")
+			obtainable[String(live_items[species_id])] = true
+
+		# Cooking.
 	want_item.call(String(cooking.get("gives", "")), "cooking.json gives")
 	obtainable[String(cooking.get("gives", ""))] = true
 
