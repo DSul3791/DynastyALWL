@@ -334,9 +334,9 @@ def alligator():
 
 
 def quiet_walk():
-    """R-ANIMAL-QUIET-WALK: a walking horse, moose or deer makes no step sound; a trotting or running one does."""
+    """R-ANIMAL-QUIET-WALK: a walking horse, moose, deer or elk makes no step sound; a trotting or running one does."""
     species = data("data/animals/animals.json")["species"]
-    for sp in ("horse", "moose", "deer"):
+    for sp in ("horse", "moose", "deer", "elk"):
         row = species[sp]
         quiet = float(row.get("step_sound_min_mps", 0))
         trot = float(row["flee_mps"]) * float(row.get("trot_share", 0.5))
