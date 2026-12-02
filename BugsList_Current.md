@@ -12,10 +12,9 @@ Where the rest lives, so nothing is listed twice:
 
 Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-1. Entry 208 (2 Dec): the stone heap cairn draws smaller than its numbers; a little taller would help on High. Small, look only.
-2. Entry 218 (2 Dec, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35)): fiddleheads and chestnuts "became the same food". Not found in the data; needs what he saw.
-3. Entry 219 (2 Dec, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30)): "paper doll moved from inventory screen, on purpose?" Check what moved.
-4. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
+1. Entry 218 (2 Dec, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35)): fiddleheads and chestnuts "became the same food". Not found in the data; needs what he saw.
+2. Entry 219 (2 Dec, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30)): "paper doll moved from inventory screen, on purpose?" Check what moved.
+3. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
 
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
@@ -33,10 +32,6 @@ Needs Dave (big, or his design or art):
 ## 218. Fiddleheads and chestnuts "became the same food"
 
 **Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: open, not reproduced from the data.** They are separate items (gathered.json 1051 and 1025) with separate icons and food values (vitals.json fiddleheads 40, by suffix chestnuts 200); needs what he saw (same slot, same name, same icon?).
-
-## 208. The stone heap cairn draws smaller than set
-
-**Found by:** coordinator, Lane A pictures cairnview_*_8b7cd881.png (project files), 2 Dec 2026, on the QA #28 fix (PR #2132). **Status: open, small.** items.json stone pile `cairn` asks for 0.3 m radius (60 cm across) and 0.37 m tall; the pictures show about 45 cm across and 25 to 30 cm tall. On Low at 6 m the clearing and the cairn's top are plain; on High at 6 m the cairn's top is a small pale lump, easy to miss. Find why it draws under its numbers (pile_look.gd _cone_mesh: the stones sit inside the cone's skin, `at` minus `out * size * 0.3`, and the core is 0.9 of it), then draw it to its numbers.
 
 ## Intended experience
 
