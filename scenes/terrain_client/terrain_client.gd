@@ -1050,15 +1050,15 @@ func _update_connect_window() -> void:
 
 			_connect_window.fail("The server is not sending ground", "1. Server found at %s: done\n2. Welcome received\n3. Loading the ground under you: nothing arriving\n\n%s" % [where, advice], func(): _finish(1))
 
-		_connect_window.update("1. Server found at %s: done\n2. Welcome received, server protocol %s, this game %d: matches\n3. Loading the ground under you: %d blocks still arriving, %d received, %d s so far\n\nThe game opens as soon as there is ground to stand on.%s%s" % [where, str(world.get("protocol", "?")), NetScript.PROTOCOL_VERSION, stream.pending() if stream != null else 0, _ground_received(), since, ("\n\n" + _ground_watchdog.note()) if _ground_watchdog.tries > 0 else "", ("\n\nThe ground is taking long: %d blocks received, %d failed, %d still arriving, player height %.0f m." % [_ground_received(), _ground_failed(), stream.pending() if stream != null else 0, body.global_position.y]) if since > 60 and body != null else ""])
+		# QA #29 (2 Dec 2026): plain words and a bar while it goes well; the numbers only once it is slow.
+		var arriving: int = stream.pending() if stream != null else 0
+		_connect_window.set_progress(float(_ground_received()) / float(maxi(_ground_received() + arriving, 1)) if _ground_received() + arriving > 0 else 0.0)
+		_connect_window.update("Loading the land around you.\n\nThe game opens as soon as there is ground to stand on.%s%s" % [("\n\n" + _ground_watchdog.note()) if _ground_watchdog.tries > 0 else "", ("\n\nThe ground is taking long (%d s): %d pieces received, %d failed, %d still arriving, player height %.0f m." % [since, _ground_received(), _ground_failed(), arriving, body.global_position.y]) if since > 60 and body != null else ""])
 		return
-
-	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
-	var status: int = peer.get_connection_status() if peer != null else MultiplayerPeer.CONNECTION_DISCONNECTED
 
 	if _link_up_msec > 0:
 		var quiet: int = int(float(now - _link_up_msec) * 0.001)
-		var text: String = "1. Opening the connection to %s: done\n2. Waiting for the server's welcome: %d s" % [where, quiet]
+		var text: String = "Server found. Waiting for it to let you in."
 
 		if quiet >= 8:
 			if _remote:
@@ -1079,7 +1079,7 @@ func _update_connect_window() -> void:
 		_connect_window.fail("The server did not start", refused, func(): _finish(1))
 		return
 
-	var trying: String = "1. Opening the connection to %s: %s, %d s\n2. Waiting for the server's welcome\n3. Loading the ground under you" % [where, "trying" if status == MultiplayerPeer.CONNECTION_CONNECTING else "not connected", waited]
+	var trying: String = "Looking for the server."
 
 	if waited >= 20 and _remote:
 		trying += "\n\nNo server has answered yet at %s. The game keeps trying for about half a minute." % where

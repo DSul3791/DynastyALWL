@@ -49,6 +49,10 @@ func _init() -> void:
 		check(gains[id] > 0.0, "eating one %s raises the stomach (%d)" % [id, int(gains[id])])
 		check(items.inventory_of(1).count_of(items.table.number_of(id)) == 1, "and uses up one %s" % id)
 
+	# QA #30 (2 Dec 2026): wild cabbage (sea cabbage gives the Cabbage item) could not be eaten. Raw garden vegetables are food too.
+	for id in ["cabbage", "carrot", "turnip", "peas", "beet"]:
+		check(VitalsRules.edible(id, items._vitals_cfg), "%s can be eaten raw" % id)
+
 	check(gains["crab_apples"] < gains["wild_apples"] and gains["wild_apples"] < gains["apple_early"], "a crab apple feeds less than a wild apple, and that less than an orchard apple (%s)" % str(gains))
 	print("apples edible: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

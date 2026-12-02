@@ -954,6 +954,14 @@ func collect_checks() -> void:
 	check(str(items._items[bird]["struct"].get("bait", "")) == "seed_bundle" and inv.count_of(grain) == g0 - 1 and inv.count_of(berries) == b0, "E again sets it with one wild grain from the pack, before berries")
 	items._use_struct(1, inv, bird)
 	check(inv.count_of(grain) == g0 - 1 and said.has(str(traps.of("bird_trap_set")["say_baited"])), "E on a set trap says it is set and takes nothing more")
+	# QA #35 (2 Dec 2026): raspberries alone in the pack bait it too.
+	items._items[bird]["struct"].erase("bait")
+	inv.remove(grain, inv.count_of(grain))
+	inv.remove(berries, inv.count_of(berries))
+	var rasp: int = items.table.number_of("raspberries")
+	inv.add(rasp, 2)
+	items._use_struct(1, inv, bird)
+	check(str(items._items[bird]["struct"].get("bait", "")) == "raspberries" and inv.count_of(rasp) == 1, "raspberries alone bait the stick trap")
 
 	# A world saved before 25 Nov 2026 had the catch 0.7 m beside its snare: it is still that snare's catch after a load.
 	var old: int = lay(items, Vector3(40.0, 10.0, 0.0))

@@ -73,6 +73,11 @@ func _initialize() -> void:
 func _check_icons() -> void:
 	check(InventoryLook.icon_for("") == null, "no item: no picture")
 	check(InventoryLook.icon_for("no_such_item_here") == null, "an item without a baked icon has none (the slot shows its name)")
+	# QA #31 (2 Dec 2026): seeds and variants without their own icon borrow one.
+	check(InventoryLook.icon_ids("birch_seeds").has("seeds") and InventoryLook.icon_ids("pine_cones").has("seeds"), "a tree seed or cone borrows the seed pile")
+	check(InventoryLook.icon_ids("workbench_kit")[1] == "workbench" and InventoryLook.icon_ids("iron_shovel_large")[1] == "iron_shovel", "a kit or a sized shovel looks like the thing")
+	check(InventoryLook.icon_ids("log_alder").has("log") and InventoryLook.icon_ids("log_workbench_kit")[1] == "log_workbench", "a wood with no icon borrows the plain log; a log workbench kit its workbench")
+	check(InventoryLook.icon_for("rowan_seed") != null and InventoryLook.icon_for("wooden_shovel_medium") != null, "so a rowan seed and a medium shovel show a picture")
 
 
 func _check_carry() -> void:
