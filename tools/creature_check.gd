@@ -11,6 +11,7 @@ extends SceneTree
 # --young builds the young animal (its young_model when the row has one).
 # --id=N builds the animal with that id (a species with variants picks its look by id: --id=1 is the second look).
 # --every_look also counts the looks marked "wild": false (a goblin tribe member's, as make_goblin does): --every_look --id=2 is Vrixa, --id=3 Grikka.
+# --front turns each pose to face the camera.
 # --night lights the strip as a moonlit night (dark sky, dim blue light): what glows of its own (the owl's eye shine) shows.
 # --clips also lists every clip in the file (with its length), to pick the clip for each role in a new model row.
 
@@ -20,6 +21,7 @@ const ROLE_NAMES := {"rest": "rest pose", "0": "graze", "3": "alert", "6": "wind
 
 
 var night: bool = false   # --night
+var front: bool = false   # --front: each pose faces the camera (eyes, faces)
 
 
 func _init() -> void:
@@ -46,6 +48,8 @@ func _init() -> void:
 			list_clips = true
 		elif a == "--night":
 			night = true
+		elif a == "--front":
+			front = true
 		elif a.begins_with("--px="):
 			px = int(a.trim_prefix("--px="))
 
@@ -138,6 +142,10 @@ func _check(kind: String, number: int, out: String, px: int, list_clips: bool = 
 		var cx: float = (float(c) - float(cols - 1) * 0.5) * cell
 		model.position = Vector3(cx, 0.0, 0.0)
 		model.rotation.y = -PI * 0.5      # faces -Z in the game: turned to face the left of the picture
+
+		if front:
+			model.rotation.y = PI             # --front: turned to face the camera
+
 		vp.add_child(model)
 		var label_text: String = ROLE_NAMES.get(role, role)
 		var rig: Node3D = model.get_node("Rig")
