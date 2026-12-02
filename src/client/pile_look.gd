@@ -198,7 +198,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	var side_area: float = PI * radius * sqrt(radius * radius + height * height)
 
 	if cairn_rock > 0.0:
-		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.5, 2.0)))   # enough fist-sized stones to cover the cairn's side, closely
+		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.6, 2.0)))   # enough stones to cover the cairn's side
 
 	var size_base: float = clampf(sqrt(side_area / float(maxi(shown, 1))) * 0.6, 0.02, cairn_rock if cairn_rock > 0.0 else ROCK_R_M * float(kind.get("rock", 1.0)))
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
@@ -210,7 +210,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		var out: Vector3 = Vector3(cos(angle) * slope_n.x, slope_n.y, sin(angle) * slope_n.x)
 		var at: Vector3
 
-		if cairn_rock > 0.0:   # entry 208: a cairn drawn to its numbers, the outer stones reach about r_m from the middle and the top stone's top about h_m (it drew about 45 x 28 cm for 60 x 37)
+		if cairn_rock > 0.0:   # entry 208: a cairn drawn to its numbers, the outer stones reach about r_m from the middle and the top stone's top about h_m (items.json cairn: about 1 m across and 55 cm tall)
 			t = sqrt(float(i) / float(maxi(shown - 1, 1)))
 			var r_c: float = maxf(radius - size_base * 0.6, 0.0) * t
 			at = Vector3(cos(angle) * r_c, (height - size_base * 0.4) * (1.0 - t), sin(angle) * r_c)

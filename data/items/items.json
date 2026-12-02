@@ -13,7 +13,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "density_kg_m3": 2600, "cairn": {"r_m": 0.3, "h_m": 0.37, "rock_m": 0.11, "note": "QA #28 (coordinator 2 Dec 2026, from Lane A pictures: an 8-stone heap drew as a 25 cm plate of egg-sized pebbles nobody noticed): a heap smaller than this is drawn as a cairn r_m wide (radius) and h_m tall, of stones rock_m across (a fist, Dave 5 Nov 2026). Look only: the server keeps the true size."}}
+			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "density_kg_m3": 2600, "cairn": {"r_m": 0.5, "h_m": 0.55, "rock_m": 0.14, "note": "Entry 208 (coordinator 2 Dec 2026, Lane A picture pr2144_cairn_6m_high_4b7fd1cf: still a small pale lump at 6 m): a knee-high heap about a metre across, of stones a little over fist size. Before, QA #28 (coordinator 2 Dec 2026, from Lane A pictures: an 8-stone heap drew as a 25 cm plate of egg-sized pebbles nobody noticed): a heap smaller than this is drawn as a cairn r_m wide (radius) and h_m tall, of stones rock_m across (a fist, Dave 5 Nov 2026). Look only: the server keeps the true size."}}
 		},
 		"stick": {
 			"number": 2,
