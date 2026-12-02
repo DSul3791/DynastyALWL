@@ -2,6 +2,34 @@
 
 All Fixed Bugs Go here.
 
+## 216. The stick trap would not take raspberries as bait
+
+**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), build 11689, 2 Dec 2026: "tried to bait stick trap with raspberries, didn't work". **Status: Fixed in dev (this PR).** Not yet played. The stick trap's bait list named only the mixed "berries" item; every picked edible wild berry is bait now (traps.json bird_trap_set bait_items; no poison berries). Test: test_traps. His other question there, "snare trap needs no bait?": right, a snare catches without bait; food lying by it raises the chance.
+
+## 215. The paper doll spins too fast and its hips turn apart from the chest
+
+**Found by:** tester, [QA #34](https://github.com/DSul3791/DynastyALWL-QA/issues/34), build 11689, 2 Dec 2026: "paper doll on character screen, rotating too fast, paper doll hips moving separate from torso". **Status: Fixed in dev (this PR).** Not yet played. The character screen's body turned at 0.5 rad/s and its leg-turn kept the feet planted like a player turning on the spot, so the hips swung against the chest. It now turns at 0.2 rad/s (about half a minute round) with the leg-turn off (character_screen.gd).
+
+## 214. The axe goal says to put the axe on the hotbar, but it goes there by itself
+
+**Found by:** tester, [QA #33](https://github.com/DSul3791/DynastyALWL-QA/issues/33), build 11689, 2 Dec 2026. **Status: Fixed in dev (this PR).** The goal hint now says the axe goes to a free hotbar slot by itself (drag it there when the hotbar is full) and to press its number to hold it (starter_goals.json).
+
+## 213. Drinking and then walking off glides the body across the ground
+
+**Found by:** tester, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32), build 11689, 2 Dec 2026: "when you're drinking and you move, the drink animation plays and you glide across the map". **Status: Fixed in dev (this PR).** Not yet played. Moving now ends the drink clip (and any other one-shot) at once, so the legs walk (avatar_driver.gd hook_clip). Test: test_avatar_hooks. His "can't turn when the goal notices pop up" in the same report is QA #24, fixed by #2128.
+
+## 212. Many items have no inventory picture (tree and plant seeds among them)
+
+**Found by:** tester, [QA #31](https://github.com/DSul3791/DynastyALWL-QA/issues/31), build 11689, 2 Dec 2026: "lots of the item icons, such as certain seeds, don't have thumbnails". **Status: Fixed in part in dev (this PR).** 662 of 1,517 items had no icon. An item without its own now borrows one (inventory_look.gd icon_ids): every tree and plant seed, cone, key, pod and propagule the seed pile; a kit, a doused torch or a sized shovel the thing itself; a log, lumber or beam of a wood without one the plain one. 283 are still name-only (mostly armour, weapons, clothing, carts, furniture and doors); painting those is a bigger art job for later. Test: test_inventory_look.
+
+## 211. The loading screen is full of technical text
+
+**Found by:** tester, [QA #29](https://github.com/DSul3791/DynastyALWL-QA/issues/29), build 11689, 2 Dec 2026: "loading screen, filled of technical instructions, maybe needs loading bar eventually?" **Status: Fixed in dev (this PR).** Not yet played. Joining now says "Looking for the server.", "Server found. Waiting for it to let you in." and "Loading the land around you." with a bar that fills as the ground arrives (connect_window.gd set_progress). The numbers come back only when it is slow (over a minute) and the failure messages are unchanged. His title art remark is AI art, ignored by the standing rule.
+
+## 210. Wild cabbage cannot be eaten
+
+**Found by:** tester, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30), build 11689, 2 Dec 2026: "can't seem to eat wild cabbage". **Status: Fixed in dev (this PR).** Not yet played. Sea cabbage gives the Cabbage item, which had no food value. Raw cabbage, carrot, turnip, peas and beet are food now (vitals.json, kcal by real weight: a 0.8 kg cabbage 200). Test: test_apples_edible. In the same report, "inventory and clothing wiped on first log in, on purpose?": yes, every release starts a fresh world (R-RELEASE-CLEAN); nothing can be restored, the old world was removed.
+
 ## 209. Public, party and proximity chat (QA #22)
 
 **Found by:** tester, [QA #22](https://github.com/DSul3791/DynastyALWL-QA/issues/22): public, party and proximity chat. **Status: built in dev, not yet played.** Dave's design, 2 Dec 2026 (R-SOCIAL-CHAT, R-SOCIAL-CLANS): T opens a chat window bottom left with Public, Clan and 50m buttons; the party is a clan of members and elders, kept on the server (clans.json), with a Clan page in the Journal (L) and a vote of every elder to remove someone. Protocol 172 (src/stream/server_clans.gd, src/client/ui/chat_box.gd). Test: test_clans. Goal: "Join a clan".
