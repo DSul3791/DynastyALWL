@@ -1103,6 +1103,7 @@ func _print_state() -> void:
 	# The nearest heap of loose stones (count 6 or more, QA #28), so a retake can stand 4 m south of it (--at x,z+4 --yaw 0) and look at it.
 	var heap_d: float = INF
 	var heap_at: Vector3 = Vector3.INF
+	var heap_y: float = NAN
 
 	for id in client.items._world:
 		var heap: Dictionary = client.items._world[id]
@@ -1110,8 +1111,9 @@ func _print_state() -> void:
 		if int(heap["state"]) == 0 and int(heap["count"]) >= 6 and client.items.table.id_of(int(heap["number"])) == "stone" and Vector2(heap["pos"].x - p.x, heap["pos"].z - p.z).length() < heap_d:
 			heap_d = Vector2(heap["pos"].x - p.x, heap["pos"].z - p.z).length()
 			heap_at = heap["pos"]
+			heap_y = (heap["node"] as Node3D).position.y
 
-	print("shot runner: nearest stone heap: %s" % ("none" if heap_at == Vector3.INF else "%.1f,%.1f (y %.2f drawn y %.2f collision ground %.2f) %.1f m off" % [heap_at.x, heap_at.z, heap_at.y, (client.items._world.values().filter(func(w): return w["pos"] == heap_at)[0]["node"] as Node3D).position.y, client._ground_below(heap_at + Vector3(0.0, 0.5, 0.0)), heap_d]))
+	print("shot runner: nearest stone heap: %s" % ("none" if heap_at == Vector3.INF else "%.1f,%.1f (y %.2f drawn y %.2f collision ground %.2f) %.1f m off" % [heap_at.x, heap_at.z, heap_at.y, heap_y, client._ground_below(heap_at + Vector3(0.0, 0.5, 0.0)), heap_d]))
 
 
 # A labelled row of animals (MikeW, 7 Nov 2026): one of each named kind 4 m ahead of the player, built by the real animal view, so a
