@@ -2261,6 +2261,8 @@ func _init() -> void:
 	var strains: Array = []
 	sx.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
 	sx.send_strain = func(_p, s, st, fa, sn): strains.append([s, st, fa, sn])
+	var sx_said: Array = []
+	sx.send_notice = func(_p, text): sx_said.append(text)
 	sx.peer_connected_hello(1, "strainkey001")
 	sx._exertion[1] = 1.0
 	var seen: Dictionary = {}
@@ -2271,6 +2273,7 @@ func _init() -> void:
 		seen[int(sx.strain_of(1).get("state", 0))] = true
 
 	check(seen.has(1) and seen.has(2) and seen.has(3), "running without rest goes over-exerted, faints and wakes: %s" % str(seen.keys()))
+	check(sx_said.count(str(sx._exertion_cfg.get("say_over", "?"))) == 1, "QA #38: going over-exerted says once to slow down, not again within the gap (%s)" % str(sx_said))
 	# Dave 25 Nov 2026 (QA #19): the client is told the moment passing out starts (stance bit 16), and a faint wakes calm (not over-exerted).
 	var going_sent: bool = false
 	var after_wake: int = -1
@@ -2493,6 +2496,8 @@ func _init() -> void:
 	en.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
 	var energy_sent: Array = []
 	en.send_energy = func(_p, pct): energy_sent.append(pct)
+	var en_said: Array = []
+	en.send_notice = func(_p, text): en_said.append(text)
 	en.peer_connected_hello(1, "energykey001")
 	check(en.energy_of(1) == 100.0 and energy_sent[0] == 100, "a new character has full energy and is told so")
 	en._exertion[1] = 0.5
@@ -2506,6 +2511,7 @@ func _init() -> void:
 	var hours: float = float(steps) * 24.0 / 3600.0
 	check(hours > 66.0 and hours < 78.0, "ordinary play (exertion 0.5) drains energy in about 3 game days (%.1f game hours)" % hours)
 	check(en.sleeping_of(1) and en._forced_sleep(1) and en.stance_of(1) == 3, "at 0 the character collapses asleep")
+	check(en_said.count(str(en._energy_cfg.get("say_warn", "?"))) == 1, "QA #38: one line warns before the collapse (%s)" % str(en_said))
 	en.action(1, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
 	en.action(1, Net.ACT_SLEEP, 0, 0, 0, Vector3.ZERO)
 	check(en._forced_sleep(1) and en.stance_of(1) == 3, "a collapsed character cannot get up or wake themselves")

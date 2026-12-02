@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 222. A warning before passing out (wish)
+
+**Found by:** tester, [QA #38](https://github.com/DSul3791/DynastyALWL-QA/issues/38), 2 Dec 2026. **Status: Fixed in dev (this PR).** Not yet played. Coordinator's call: no new always-on readout (R-HUD-NO-HEALTH-BAR), a brief in-world cue. Going over-exerted already brings heavy breathing, the heartbeat and a slower pace; now one line comes with it, "You are gasping for breath. Slow down or you will pass out." (exertion.json say_over, not again within 2 minutes). Energy falling past 10 says once "You are worn out. Rest soon or you will collapse." (energy.json warn_at). Test: test_server_items.
+
 ## 221. The wet icon looks like rain (wish)
 
 **Found by:** tester, [QA #39](https://github.com/DSul3791/DynastyALWL-QA/issues/39), 2 Dec 2026: is the storm-cloud icon rain or wetness? **Status: Fixed in dev (this PR).** Not yet played. It is wetness; the icon is now a dripping shirt (art_kit.gd "soaked"). Drying by a fire already follows Dave's R-SURV-DRYING (under cover by any heat source, soaked to dry in 2 real minutes at most; in the open by a fire, slower).

@@ -18185,6 +18185,11 @@ func _energy_tick(peer: int, v: Dictionary, _spent: float, game_s: float) -> voi
 		e = minf(e + float(rec.get("sit", 9.4)) * hours, float(_energy_cfg.get("sit_cap", 75.0)))
 
 	e = clampf(e, 0.0, 100.0)
+	var warn_at: float = float(_energy_cfg.get("warn_at", 0.0))
+
+	if e < warn_at and float(v.get("energy", 100.0)) >= warn_at and e > 0.0:   # QA #38: one line on the way down, before the collapse
+		_say(peer, str(_energy_cfg.get("say_warn", "")))
+
 	v["energy"] = e
 
 	if e <= 0.0 and not _forced_sleep(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2:
@@ -30556,6 +30561,12 @@ func _strain_tick(peer: int, spent: float) -> void:
 
 		if state == 0 and strain >= float(cfg.get("over_on", 1.0)) * scale:
 			state = 1
+
+			var now_ms: int = Time.get_ticks_msec()
+
+			if not st.has("said_over") or now_ms - int(st["said_over"]) >= int(float(cfg.get("say_over_gap_s", 120.0)) * 1000.0):   # QA #38: one plain line before a faint
+				st["said_over"] = now_ms
+				_say(peer, str(cfg.get("say_over", "")))
 		elif state == 1 and strain < float(cfg.get("over_off", 0.75)) * scale:
 			state = 0
 			st["after_faint"] = false

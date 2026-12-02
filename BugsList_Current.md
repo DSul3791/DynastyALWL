@@ -16,8 +16,7 @@ Bugs and easy wishes together, oldest first; the entries below this list keep th
 2. Entry 217 (2 Dec, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32)): the character walks the bottom instead of swimming. Needs the place; Lane A look.
 3. Entry 218 (2 Dec, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35)): fiddleheads and chestnuts "became the same food". Not found in the data; needs what he saw.
 4. Entry 219 (2 Dec, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30)): "paper doll moved from inventory screen, on purpose?" Check what moved.
-5. Entry 222 (2 Dec, [QA #38](https://github.com/DSul3791/DynastyALWL-QA/issues/38), wish): a warning before passing out. Coordinator's call: no new always-on readout (R-HUD-NO-HEALTH-BAR); a brief in-world cue just before (stumble, heavy breathing, a short line) is fine.
-6. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
+5. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
 
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
@@ -27,10 +26,6 @@ Needs Dave (big, or his design or art):
 ## 223. Mark the map by hand (wish, later)
 
 **Found by:** tester, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), 2 Dec 2026. **Status: open, for later** (coordinator, 2 Dec 2026). Marks the player sets on the map, shown by a pointer on the HUD.
-
-## 222. A warning before passing out (wish)
-
-**Found by:** tester, [QA #38](https://github.com/DSul3791/DynastyALWL-QA/issues/38), 2 Dec 2026. **Status: open.** Coordinator's call, 2 Dec 2026: no new always-on readout (R-HUD-NO-HEALTH-BAR); a brief in-world cue just before passing out or overexerting (a stumble, heavy breathing, a short line) is fine.
 
 ## 219. The paper doll moved off the inventory screen
 
