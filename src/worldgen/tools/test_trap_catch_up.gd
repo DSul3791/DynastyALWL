@@ -112,7 +112,7 @@ func _init() -> void:
 	var st: Dictionary = items._items[snare]["struct"]
 	check(items._items.has(int(st.get("catch", 0))), "at dawn the snare holds the night's catch")
 	var bt: Dictionary = items._items[trap]["struct"]
-	check(items._items.has(int(bt.get("catch", 0))), "at dawn the baited bird trap holds the night's catch")
+	check(traps.holds(bt), "at dawn the baited bird trap holds the night's catch (a carcass, or a live chicken)")
 	var goals: Dictionary = items._goal_state_of(1)
 	check(not goals.is_empty() and int(goals["goal_counts"].get(items._goal_count_key("stick_catch", ""), 0)) >= 1, "the catch counts for the goal \"Catch a rabbit or bird in a stick trap\"")
 	check(not bt.has("bait"), "the bird ate all the bait")
@@ -120,8 +120,9 @@ func _init() -> void:
 	check(absf(float(st.get("away_at", 0.0)) - clock[0]) < 3600.0, "the snare's clock now stands at dawn: the night is not rolled twice")
 
 	# Awake beside it: a set bird trap still rolls each game hour (it keeps its own clock).
-	items._items.erase(int(bt["catch"]))
+	items._items.erase(int(bt.get("catch", 0)))
 	bt.erase("catch")
+	bt.erase("live")
 	bt["bait"] = "berries"
 	bt["away_at"] = clock[0]
 	items.report_position(1, b_at + Vector3(2.0, 0.0, 0.0))
@@ -130,7 +131,7 @@ func _init() -> void:
 		clock[0] += 1800.0
 		traps.tick(100.0)
 
-	check(items._items.has(int(bt.get("catch", 0))), "a player standing by: after an hour and a half the bird trap has rolled and caught")
+	check(traps.holds(bt), "a player standing by: after an hour and a half the bird trap has rolled and caught")
 
 	# The Stick trap (Dave 1 Dec 2026: "a chance to catch fowl or rabbits"): about half its catches are rabbits, the rest pheasant or grouse.
 	var far_trap: int = lay(items, Vector3(-400.0, 10.0, 400.0), "bird_trap_set")
@@ -140,13 +141,14 @@ func _init() -> void:
 		var fst: Dictionary = items._items[far_trap]["struct"]
 		items._items.erase(int(fst.get("catch", 0)))
 		fst.erase("catch")
+		fst.erase("live")
 		fst["quiet"] = 0.0
 		fst["bait"] = "seed_bundle"
 		fst["away_at"] = clock[0] - 3600.0
 		items._items[far_trap]["wear"] = 0
 
-		if traps.check_away(far_trap) and items._items.has(int(fst.get("catch", 0))):
-			var sp: String = str(items._items[int(fst["catch"])]["struct"].get("species", ""))
+		if traps.check_away(far_trap) and traps.holds(fst):
+			var sp: String = str(fst["live"]) if fst.has("live") else str(items._items[int(fst["catch"])]["struct"].get("species", ""))
 			got[sp] = int(got.get(sp, 0)) + 1
 
 	var all_n: int = 0
@@ -154,8 +156,8 @@ func _init() -> void:
 	for k in got:
 		all_n += int(got[k])
 
-	check(all_n > 150 and got.keys().all(func(k): return k in ["rabbit", "pheasant", "grouse"]), "a stick trap catches only rabbits, pheasants and grouse (%s)" % str(got))
-	check(absf(float(got.get("rabbit", 0)) / maxf(float(all_n), 1.0) - 0.5) < 0.15 and int(got.get("pheasant", 0)) + int(got.get("grouse", 0)) > 0, "about half rabbits, half fowl (%s)" % str(got))
+	check(all_n > 150 and got.keys().all(func(k): return k in ["rabbit", "pheasant", "grouse", "chicken"]), "a stick trap catches only rabbits, pheasants, grouse and wild chickens (%s)" % str(got))
+	check(absf(float(got.get("rabbit", 0)) / maxf(float(all_n), 1.0) - 0.5) < 0.15 and int(got.get("pheasant", 0)) + int(got.get("grouse", 0)) > 0 and int(got.get("chicken", 0)) > 0, "about half rabbits, half fowl, wild chickens among them (Dave 2 Dec 2026) (%s)" % str(got))
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

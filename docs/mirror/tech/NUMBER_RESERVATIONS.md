@@ -95,3 +95,6 @@ Items 1518 `gold_nugget`, 1519 `silver_ore`, 1520 `amethyst`, 1521 `garnet`, 152
 
 ## Storage barrel and Water barrel (Dave 22 Nov 2026 20:24Z)
 Item 1545 `storage_barrel` (items.json and gathered.json next_number 1546). Blueprint 365 `storage_barrel` (next_number 366). Structure state 463 `storage_barrel`. The Barrel (`wooden_barrel`, state 133, blueprint 98) is renamed Water barrel. No recipes, actions or protocol. Next free: item 1546, blueprint 366, structure state 464.
+
+## Chicken coops and Live chicken (Dave 2 Dec 2026, R-ANIMAL-CHICKEN-COOP)
+Items 1556 `live_chicken`, 1557 `crude_chicken_coop`, 1558 `rustic_chicken_coop`, 1559 `sturdy_chicken_coop`, 1560 `superior_chicken_coop`, 1561 `engineered_chicken_coop`, 1562 `fortified_chicken_coop` (items.json and gathered.json next_number 1563); the Refined coop is the existing placeholder item 840 `chicken_coop`. Blueprints 367 to 373 (next_number 374). Structure states 467 to 473. No recipes, actions or protocol. Next free: item 1563, blueprint 374, structure state 474.

@@ -274,7 +274,7 @@ func _came_near(id: int, now: float) -> void:
 # a run and by a fox earth or a choke, and its away clock and quiet time. The catch it holds is a carcass, saved itself; after_load
 # finds it again. The coordinator, 23 Nov 2026: a restart while the player was away lost the run
 # note, so the time away rolled as off a run and nothing was caught; a catch waiting in its snare was lost.
-const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait"]   # bait: what a bird trap was set with (Dave 1 Dec 2026)
+const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait", "live"]   # bait: what a bird trap was set with (Dave 1 Dec 2026); live: a live chicken in it (Dave 2 Dec 2026)
 
 
 func saved_state(it: Dictionary) -> String:
@@ -384,7 +384,7 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	var st: Dictionary = it["struct"]
 	var c: Dictionary = _of_item(it)
 
-	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)) or _unbaited(st, c):
+	if _quiet(st) or holds(st) or bool(st.get("sprung", false)) or _unbaited(st, c):
 		return false   # sprung: its carcass still lies there, or a net is up (reset with E); a bird trap not set with bait catches nothing
 
 	if float(c.get("base_chance", 0.3)) <= 0.0 and float(c.get("test_chance", 0.0)) <= 0.0:
@@ -470,6 +470,11 @@ func _eat_bait(bait: int) -> void:
 		food["count"] = int(food["count"]) - 1
 	else:
 		host._items.erase(bait)
+
+
+# Whether a trap holds its catch: a carcass lying in it or a live chicken kept in it (struct live).
+func holds(st: Dictionary) -> bool:
+	return st.has("live") or host._items.has(int(st.get("catch", 0)))
 
 
 # Quiet after a catch until a game second ("quiet", saved with the trap: saved_state).
@@ -581,9 +586,13 @@ func _lay_catch(id: int, sp: String, c: Dictionary) -> void:
 	var it: Dictionary = host._items[id]
 	var st: Dictionary = it["struct"]
 	var spot: Vector3 = it["pos"] + Vector3(float(c.get("carcass_offset_m", 0.7)), 0.0, 0.0)
-	st["catch"] = host.make_carcass(sp, spot, _owner_peer(st))
 
-	if host._items.has(int(st["catch"])):
+	if (c.get("live_items", {}) as Dictionary).has(sp):
+		st["live"] = sp   # Dave 2 Dec 2026: a wild chicken is kept alive in the stick trap, taken out as a Live chicken (collect)
+	else:
+		st["catch"] = host.make_carcass(sp, spot, _owner_peer(st))
+
+	if host._items.has(int(st.get("catch", 0))):
 		host._items[int(st["catch"])]["struct"]["snared"] = true
 
 	st["quiet"] = host._now_game_s() + float(c.get("avoid_s", 600.0))
@@ -597,6 +606,9 @@ func _lay_catch(id: int, sp: String, c: Dictionary) -> void:
 
 	if int(it["wear"]) >= _durability(c):
 		host._items.erase(id)
+
+		if st.has("live"):   # the trap broke on a live chicken: it gets out, into a coop within 10 m or off wild (server_coops set_down)
+			host.drop_in_world(host.table.number_of(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), ""))), 1, it["pos"])
 
 		if _owner_peer(st) >= 0:
 			host._say(_owner_peer(st), str(c.get("say_broke", "")))
@@ -637,6 +649,18 @@ func collect(peer: int, id: int) -> bool:
 	var st: Dictionary = it["struct"]
 	var body: Dictionary = host._items.get(int(st.get("catch", 0)), {})
 	var c: Dictionary = _of_item(it)
+
+	if st.has("live"):   # a live chicken (Dave 2 Dec 2026): into the pack as a Live chicken, the usual carry rules; the trap is baited again with E
+		var live: int = host.table.number_of(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), "")))
+
+		if live <= 0 or not host.can_take_whole(peer, live, 0):
+			return true   # too heavy or no room: said, and it stays in the trap
+
+		st.erase("live")
+		host._dirty = true
+		host.give(peer, live, 1)
+		host._say(peer, str(c.get("say_live_taken", "")))
+		return true
 
 	if str(body.get("struct", {}).get("kind", "")) != "carcass":
 		return _set_bait(peer, id) if bool(c.get("bait_needed", false)) else false
@@ -881,7 +905,7 @@ func check_away(id: int) -> bool:
 
 	st["away_at"] = float(st["away_at"]) + float(hours) * 3600.0   # the end of the time rolled for (the hours below run up to it)
 
-	if _quiet(st) or host._items.has(int(st.get("catch", 0))) or bool(st.get("sprung", false)) or _unbaited(st, c):
+	if _quiet(st) or holds(st) or bool(st.get("sprung", false)) or _unbaited(st, c):
 		return false   # sprung: its catch still lies there, or a net is up; a bird trap not set with bait catches nothing
 
 	var shy: float = shy_factor(id, c)

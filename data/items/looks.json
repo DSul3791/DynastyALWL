@@ -5361,6 +5361,11 @@
    "shape": "hide",
    "color": "#8a4a22",
    "size": 0.8
+  },
+  "live_chicken": {
+   "shape": "hide",
+   "color": "#a36b3a",
+   "size": 0.7
   }
  }
 }
