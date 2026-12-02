@@ -333,6 +333,18 @@ def alligator():
     check("R-ANIMAL-ALLIGATOR", len(water.get("prey", [])) > 0 and float(water.get("town_keep_m", 0)) > 0, "it hunts the animals in its water, and none lives by the starter town")
 
 
+def quiet_walk():
+    """R-ANIMAL-QUIET-WALK: a walking horse, moose, deer or elk makes no step sound; a trotting or running one does."""
+    species = data("data/animals/animals.json")["species"]
+    for sp in ("horse", "moose", "deer", "elk"):
+        row = species[sp]
+        quiet = float(row.get("step_sound_min_mps", 0))
+        trot = float(row["flee_mps"]) * float(row.get("trot_share", 0.5))
+        check("R-ANIMAL-QUIET-WALK", float(row["walk_mps"]) + 1.0 < quiet < trot, f"a {sp}'s walk ({row['walk_mps']} m/s, drawn up to about 1 m/s more) is silent, its trot ({trot} m/s) heard (step_sound_min_mps {quiet})")
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
+    check("R-ANIMAL-QUIET-WALK", "AnimalViewScript.step_heard(kind, animal_view.last_step_mps)" in client, "the animal step sound asks step_heard before it plays")
+
+
 def inventory_worn():
     """R-HUD-INVENTORY-WORN: the inventory's You column has no character picture and a well for every worn position."""
     code = (ROOT / "src/client/ui/inventory/you_column.gd").read_text(encoding="utf-8")
@@ -426,7 +438,7 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
     for key, step in steps.items():
         try:
             step()
