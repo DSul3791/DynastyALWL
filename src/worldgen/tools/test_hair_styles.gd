@@ -166,6 +166,52 @@ func _through(body: Node3D) -> float:
 	return worst
 
 
+# The most weight any skull vertex (a third of the head's height above the head joint and up) puts on a bone other than the Head, in the shaped mesh (dynasty_shapes.gd
+# _rigid_skull; Dave 1 Dec 2026: the bald spot came through the crew cut only when moving).
+func _skull_on_neck(body: Node3D) -> float:
+	var mesh: ArrayMesh = body.body_mesh.mesh as ArrayMesh
+	var skin: Skin = body.body_mesh.skin
+	var s: Skeleton3D = body.skeleton
+	var head_bind: int = -1
+	var joint: Vector3 = Vector3.ZERO
+	var top: Vector3 = Vector3.ZERO
+
+	for i in range(skin.get_bind_count()):
+		var bone: String = String(skin.get_bind_name(i))
+
+		if bone == "mixamorig_Head":
+			head_bind = i
+			joint = skin.get_bind_pose(i).affine_inverse().origin
+		elif bone == "mixamorig_HeadTop_End":
+			top = skin.get_bind_pose(i).affine_inverse().origin
+
+	if head_bind < 0 or s == null:
+		return 1.0
+
+	var worst: float = 0.0
+
+	for surface in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per: int = floori(float(bones.size()) / float(verts.size()))
+
+		for v in range(verts.size()):
+			if verts[v].y < joint.y + (top.y - joint.y) / 3.0 or Vector2(verts[v].x - joint.x, verts[v].z - joint.z).length() > (top.y - joint.y):
+				continue
+
+			var other: float = 0.0
+
+			for k in range(per):
+				if bones[v * per + k] != head_bind:
+					other += weights[v * per + k]
+
+			worst = maxf(worst, other)
+
+	return worst
+
+
 func _init() -> void:
 	# The files: one mesh each, one-sided, ordinary shadows, textures VRAM Compressed with their PNGs committed.
 	_check(HairModels.lineup().size() == HairModels.STYLES.size() + 1 and HairModels.lineup()[0] == HairModels.NONE, "the lineup is no hair, then every style")
@@ -296,6 +342,9 @@ func _init() -> void:
 
 				body.set_proportions(g)
 				var worst: float = _through(body)
+
+				if setting.is_empty() and id == "crew_cut":
+					_check(_skull_on_neck(body) < 0.001, "%s: the skull under the hair moves with the head bone alone, so it cannot slide through the hair when the head turns (%.3f on other bones)" % [model, _skull_on_neck(body)])
 				_check(worst > -INF, "%s %s %s: the head and the hair were both measured" % [model, id, setting])
 				_check(worst < 0.0, "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
 
