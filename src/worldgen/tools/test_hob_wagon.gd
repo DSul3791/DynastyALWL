@@ -163,20 +163,17 @@ func _horses() -> void:
 	var out_far: float = 0.0
 	var back_at: float = -1.0
 	var jump2: float = 0.0
+	# Where it was a second ago: animals step a few times a second with their own elapsed time, so a second's way is the fair measure
+	# (a snap home would be tens of metres at once).
 	var was: Vector3 = animals.animals[id0]["pos"]
-	var since0: float = 0.0
 
 	for n in 12000:   # 10 minutes
 		animals.tick(0.05)
 		horses.tick(0.05, players)
 		var p: Vector3 = animals.animals[id0]["pos"]
-		since0 += 0.05
-
-		if p.distance_to(was) > 0.0001:
-			jump2 = maxf(jump2, p.distance_to(was) / since0)
-			since0 = 0.0
-
-		was = p
+		if n % 20 == 19:
+			jump2 = maxf(jump2, p.distance_to(was))   # metres in this second
+			was = p
 		var d: float = Vector2(p.x, p.z).distance_to(centre)
 		out_far = maxf(out_far, d)
 
@@ -185,8 +182,9 @@ func _horses() -> void:
 
 	check(out_far > keep_m, "it runs out of its circle (%.0f m from Hob)" % out_far)
 	check(back_at >= 20.0, "and comes back inside it later (after %.0f s)" % back_at)
-	check(jump2 < run_mps, "running and walking back, no jump (%.1f m/s at most)" % jump2)
-	check(Vector2(was.x, was.z).distance_to(fire2) > 19.0, "and grazes out of the camp fire's keep-off again (%.1f m from it)" % Vector2(was.x, was.z).distance_to(fire2))
+	check(jump2 < run_mps * 1.25, "running and walking back, no jump (%.1f m in a second at most)" % jump2)   # a step's own time may straddle the second
+	var end0: Vector3 = animals.animals[id0]["pos"]
+	check(Vector2(end0.x, end0.z).distance_to(fire2) > 19.0, "and grazes out of the camp fire's keep-off again (%.1f m from it)" % Vector2(end0.x, end0.z).distance_to(fire2))
 
 	# A horse that a bolt left inside the fire's keep-off walks out of it (it is never stuck there).
 	var id1: int = int(horses.ids[1])
