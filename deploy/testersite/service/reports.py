@@ -328,7 +328,7 @@ def _halifax_offset(local_or_utc, is_utc):
 # Money (Dave 1 Dec 2026). Balances are kept in CAD; a player's page shows their own balance in their currency.
 PRIZE_CAD = 35.00
 CAD_PER_USD = 1.42
-USD_PLAYERS = ("slayervegeta", "shenan")   # lower case; a login starting with one of these sees USD. Everyone else sees CAD.
+USD_PLAYERS = ("slayervegeta", "shenan", "shennan")   # lower case; a login starting with one of these sees USD. Everyone else sees CAD.
 
 
 def balance_cad(user):
