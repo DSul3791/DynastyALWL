@@ -4592,7 +4592,7 @@ static func chicken_coop(tier: String = "refined") -> Node3D:
 		_box_rot(root, Vector3(1.6, 0.12, 0.72), Vector3(0.0, 1.17, side * 0.3), Vector3(side * 0.62, 0.0, 0.0), roof)   # the roof
 
 	_box(root, Vector3(1.62, 0.1, 0.12), Vector3(0.0, 1.38, 0.0), roof)                       # the ridge
-	_box_rot(root, Vector3(0.24, 0.03, 0.62), Vector3(0.3, 0.21, 0.735), Vector3(0.75, 0.0, 0.0), _planks)    # the ramp: from the door sill (0.42 m up) down to the ground 0.45 m out in front
+	_box_rot(root, Vector3(0.24, 0.03, 0.62), Vector3(0.3, 0.216, 0.735), Vector3(0.75, 0.0, 0.0), _planks)    # the ramp: from the door sill (0.42 m up) down to the ground 0.45 m out in front
 
 	if tier == "fortified":
 		for x in [-0.5, 0.5]:
