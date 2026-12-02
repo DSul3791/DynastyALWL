@@ -6374,7 +6374,7 @@ const STICK_VIEW_M := 100.0
 const PICKUP_SIZE_MULT := 3.0   # Dave, 2026-10-21: three times the earlier size
 # Dave 2026-11-05: loose stones were 1 to 2 m across, "they look like boulders in the caves"; they must be about the size of a character's fist.
 # The meshes are 10 to 15 cm across, so a scale near 1 gives 8 to 16 cm. Cave floor stones are the same item and use this too. Boulders are separate.
-const STONE_SCALE := Vector2(1.0, 1.25)   # was 0.85 to 1.1: a tester could not find stones (QA #28, 2 Dec 2026); still a large fist, 10 to 19 cm
+const STONE_SCALE := Vector2(0.85, 1.1)
 const STICK_SIZE_SHARE := 0.75   # Dave 2026-10-21: sticks about 75 percent of that, lying on the ground
 const STICK_SCALE := Vector2(2.0, 2.7) * PICKUP_SIZE_MULT * STICK_SIZE_SHARE
 const STONE_LIFT_M := 0.01
