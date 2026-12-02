@@ -1,10 +1,12 @@
 extends RefCounted
 
-# Hob's two horses (Dave 1 Dec 2026: "add two tamed horses that stay within 40m of Hobb oat all times unless something attacks them then they
+# Hob's two horses (Dave 2 Dec 2026: "lets shrink that circle to 20m", "change their ai to graze and eat grass. very little movement. they should
+# seem relaxed and tame"; before, Dave 1 Dec 2026: "add two tamed horses that stay within 40m of Hobb oat all times unless something attacks them then they
 # will run away and return later. that will be Hobbs horse. I want them to wander in their assigned circle and eat grass"). data/npcs/camp.json
 # "horses". Two ordinary horses (the animal AI: walk, graze, the horse's model and clips) marked "hob" with the centre of their circle: tame (tame
 # value 1, friendly temper, so they never kick and only amble over to look at a player), no foal, never despawned or sent off for the night.
-# ServerAnimals keeps them in the circle (_hob_keep) and makes a blow hurt nothing: they bolt and stay off back_s seconds, then walk home. They
+# ServerAnimals grazes them a long while on each spot and steps them a metre or three to the next, inside the circle and off the camp's no-go
+# spots (_hob_graze_spot; used to Hob's fire, its keep-off does not apply to them), and makes a blow hurt nothing: they bolt and stay off back_s seconds, then walk home. They
 # are made while a player is within wake_m of Hob and made again if a world reset clears them. Never saved (made again at every start).
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
@@ -58,7 +60,7 @@ func tick(delta: float, players: Array) -> void:
 	var have: int = ids.size()
 
 	for k in range(have, count):
-		var dist: float = float(row.get("spawn_m", 30.0))   # out of the camp fire's keep-off (20 m for its large fire), inside the circle
+		var dist: float = float(row.get("spawn_m", 13.0))   # inside the circle, off the fire and the wagon
 		var x: float = INF
 		var z: float = INF
 
@@ -70,7 +72,7 @@ func tick(delta: float, players: Array) -> void:
 			if ground_ready.is_valid() and not bool(ground_ready.call(try_x, try_z)):
 				return   # its ground is still being read: the next second tries again
 
-			if not (animals.blocked.is_valid() and bool(animals.blocked.call(try_x, try_z))):
+			if not (animals.blocked.is_valid() and bool(animals.blocked.call(try_x, try_z))) and not _in_avoid(Vector2(try_x, try_z)):
 				x = try_x
 				z = try_z
 				break
@@ -91,7 +93,10 @@ func tick(delta: float, players: Array) -> void:
 func make_hob(id: int, at: Vector2) -> void:
 	var a: Dictionary = animals.animals[id]
 	a["hob"] = Vector3(at.x, 0.0, at.y)
-	a["hob_m"] = float(cfg().get("keep_m", 40.0))
+	a["hob_m"] = float(cfg().get("keep_m", 20.0))
+	a["hob_avoid"] = avoid_spots()
+	a["hob_graze_s"] = cfg().get("graze_s", [40.0, 120.0])
+	a["hob_step_m"] = cfg().get("step_m", [1.0, 3.0])
 	a["hob_back_s"] = cfg().get("back_s", [90.0, 180.0])
 	a["tame"] = 1.0
 	a["temper"] = "friendly"
@@ -101,3 +106,29 @@ func make_hob(id: int, at: Vector2) -> void:
 	for other in animals.animals.keys():   # no foal follows one of Hob's horses
 		if int(animals.animals[other].get("mother", -1)) == id:
 			animals.animals.erase(other)
+
+
+# The camp's no-go spots for the horses, [Vector2 centre, radius m] (camp.json horses avoid: "fire" is the camp fire, Hob and Edda round it;
+# "wagon" Hob's wagon).
+static func avoid_spots() -> Array:
+	var out: Array = []
+
+	for row in cfg().get("avoid", []):
+		var at: Vector2 = NpcCamp.fire_spot()
+
+		if str(row.get("of", "")) == "wagon":
+			var w: Dictionary = NpcCamp.cfg().get("wagon", {})
+			at = Vector2(float(w.get("x", INF)), float(w.get("z", INF)))
+
+		if at.x != INF:
+			out.append([at, float(row.get("m", 0.0))])
+
+	return out
+
+
+static func _in_avoid(p: Vector2) -> bool:
+	for spot in avoid_spots():
+		if p.distance_to(spot[0]) < float(spot[1]):
+			return true
+
+	return false
