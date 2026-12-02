@@ -483,6 +483,7 @@ const FishSchoolsScript := preload("res://src/server/server_fish.gd")
 const BowScript := preload("res://src/stream/server_bow.gd")
 const BowAim := preload("res://src/shared/bow_aim.gd")
 const TrapsScript := preload("res://src/stream/server_traps.gd")
+const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
 const BinRules := preload("res://src/shared/bin_rules.gd")             # resource bins: one kind, units capacity (master s2.5, R6)
@@ -510,6 +511,7 @@ var _swath_ms: Dictionary = {}        # peer -> msec of the last sickle or scyth
 var _arrows: Array = []             # arrows in the air: {peer, number, tip, damage, pos, vel, age, flown}
 var _traps = null                   # server_traps.gd (snares), made in setup
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
+var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
@@ -587,6 +589,8 @@ func setup(item_table, store_dir: String) -> void:
 	table = item_table
 	_traps = TrapsScript.new()
 	_traps.host = self
+	coops = CoopsScript.new()
+	coops.host = self
 	_carts = CartsScript.new()
 	_carts.host = self
 	recipes = RecipeTableScript.load_default(item_table)
@@ -1495,6 +1499,9 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 
 	if table.entry(table.id_of(number)).has("carcass_of") and _lay_whole(number, count, position, item_wear):
 		return true   # a whole catch on the ground is its carcass again (Dave 25 Nov 2026), worked with the knife
+
+	if table.entry(table.id_of(number)).has("live_of") and coops != null:
+		return coops.set_down(number, count, position)   # a Live chicken: into a coop within 10 m with room, or it runs off (Dave 2 Dec 2026)
 
 	position = _settled_loose(position)
 
@@ -2509,7 +2516,13 @@ func _save_copy(id: int) -> Dictionary:
 	if out.has("struct") and _traps != null and _traps.is_kind(str(out["struct"].get("kind", ""))):
 		out["struct"]["state_json"] = _traps.saved_state(_items[id])
 	elif out.has("struct") and out["struct"].has("rolled_s"):
-		out["struct"]["state_json"] = JSON.stringify({"rolled_s": float(out["struct"]["rolled_s"])})   # a fish trap: up to when its hours are fished
+		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
+
+		for k in ["hungry_h", "owed_kg"]:   # a coop's hours with no seed, and the seed its hens are owed or have in hand
+			if out["struct"].has(k):
+				hours[k] = out["struct"][k]
+
+		out["struct"]["state_json"] = JSON.stringify(hours)
 	elif out.has("struct") and _kept_transient(out["struct"]):
 		var st: Dictionary = out["struct"]
 		var kept: Dictionary = {"species": str(st.get("species", "")), "blows": int(st.get("blows", 0)), "parts": st.get("parts", null), "snared": bool(st.get("snared", false)), "left": float(out.get("left", CARCASS_LIFE_S))}
@@ -4206,6 +4219,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if held != 0:
 		extra["catch"] = held   # a trap holding its catch: which carcass (the client sends E to the trap, not the carcass in it)
+
+	if _traps != null and _traps.is_snare(it) and it["struct"].has("live"):
+		extra["live"] = str(it["struct"]["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026): E takes it out
 
 	return extra
 
@@ -9395,7 +9411,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if it.has("struct"):
 		signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if it["struct"].has("on") else 0)   # a cart or crate that moved, or a crate lifted or set down, is sent again
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
-		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it)   # a catch cut with the knife, or a trap that caught or was emptied, is sent again
+		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too), is sent again
 
 	var bin_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {}) if it.has("struct") else {}
 	var bin_box = _chests.get(int(it["struct"].get("uid", -1))) if BinRules.is_bin(bin_def) and it["struct"].has("uid") else null
@@ -9858,11 +9874,19 @@ func _load_world_items() -> void:
 				if row.size() > 24 and typeof(row[24]) == TYPE_STRING and str(row[24]) != "":
 					_traps.restore_state(entry, str(row[24]))   # its run note, away clock and held catch (laid again by _traps.after_load)
 
-			if bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop")
+
+			if hours_kept and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				var trap_state: Variant = JSON.parse_string(str(row[24]))
 
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("rolled_s"):
 					entry["struct"]["rolled_s"] = float(trap_state["rolled_s"])
+
+				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("hungry_h"):
+					entry["struct"]["hungry_h"] = int(trap_state["hungry_h"])
+
+				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
+					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
 			if str(entry["struct"]["kind"]) == "carcass":
 				var body: Variant = JSON.parse_string(str(row[24])) if row.size() > 24 and typeof(row[24]) == TYPE_STRING else null
@@ -16115,6 +16139,9 @@ func _grid_add(id: int, entry: Dictionary) -> void:
 		return   # a blueprint site is walked through and blocks nothing until it is finished (_finish_site)
 
 	var kind: String = str(entry["struct"]["kind"])
+
+	if coops != null and coops.is_coop(kind):
+		coops.note(id)   # a chicken coop: its hens are kept about it while a player is near
 	var def: Dictionary = _structures.get(kind, {})
 
 	if bool(def.get("blocks_walk", false)):
@@ -17192,6 +17219,9 @@ func _struct_empty(id: int) -> bool:
 	if int(_items.get(id, {}).get("struct", {}).get("kiln", {}).get("left", 0)) > 0:
 		return false   # a Kiln with a log still turning to charcoal holds that log
 
+	if _items.get(id, {}).get("struct", {}).has("live"):
+		return false   # a stick trap with a live chicken in it (Dave 2 Dec 2026): take the chicken out first
+
 	if chest == null:
 		return true
 
@@ -17536,6 +17566,9 @@ func _chest_of(peer: int, id: int):
 
 		if bool(def.get("fish_trap", false)):
 			_fish_trap_catch_up(id, it, chest)   # its hours are fished when someone comes to look
+
+		if def.has("coop"):
+			coops.catch_up(id)   # a chicken coop: its hens' hours, fed and laid, when someone comes to look
 
 	return chest
 

@@ -1247,6 +1247,11 @@ func _probe_structure_for(id: int) -> Dictionary:
 		var trap_name: String = "snare" if item == "snare_trap" else "stick trap"
 		var held: int = catch_in(id)
 
+		if _world[id].has("live"):   # a live chicken in the stick trap (Dave 2 Dec 2026): E takes it out alive
+			return {"prompt": "Press E to take the live %s (hold E to take the %s down)" % [str(_world[id]["live"]).replace("_", " "), trap_name], "tap": func():
+				clear_prompt()
+				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+
 		if held != 0 and bool(_world[held].get("whole", false)):
 			var after: String = "" if item == "bird_trap_set" else " and reset the %s" % trap_name   # a bird trap is set again with bait (E again)
 			return {"prompt": "Press E to collect the %s%s (hold E to take the %s down)" % [CarcassLook.dead_name(str(_world[held].get("sp", ""))).to_lower(), after, trap_name], "tap": func():
@@ -1830,6 +1835,11 @@ func _note_catch(id: int, extra: Variant, state: int) -> void:
 		_world[id]["catch"] = int(extra["catch"])
 	else:
 		_world[id].erase("catch")
+
+	if (extra as Dictionary).has("live"):
+		_world[id]["live"] = str(extra["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026)
+	else:
+		_world[id].erase("live")
 
 	if state == CARCASS_STATE:
 		_world[id]["sp"] = str(extra.get("sp", ""))

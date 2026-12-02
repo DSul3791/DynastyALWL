@@ -17,6 +17,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
+    "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
@@ -433,6 +434,20 @@ def station_open_quiet():
     check("R-SOUND-NO-STATION-OPEN", "if not lid and op <= STORE_CLOSE:\n\t\treturn" in cues, "others hear no station opening either")
 
 
+def chicken_coop():
+    """R-ANIMAL-CHICKEN-COOP: hens stay within 10 m of a coop that has seed; a Chicken coop for each of the seven building tiers; the stick
+    trap catches wild chickens, taken out as a Live chicken."""
+    coops = data("data/animals/coops.json")
+    check("R-ANIMAL-CHICKEN-COOP", float(coops["keep_m"]) == 10.0, f"hens are kept within {coops['keep_m']} m (\"they will stay within 10 m of your chicken coop\")")
+    rows = {k: v for k, v in data("data/items/structures.json")["structures"].items() if "coop" in v}
+    bps = data("data/items/blueprints.json")["blueprints"]
+    tiers = sorted(str(bps[k]["name"]).split(" - ")[0] for k in rows if k in bps)
+    want = sorted(["Crude", "Rustic", "Refined", "Sturdy", "Superior", "Engineered", "Fortified"])
+    check("R-ANIMAL-CHICKEN-COOP", tiers == want, f"a Chicken coop for each building tier ({tiers})")
+    stick = data("data/animals/traps.json")["kinds"]["bird_trap_set"]
+    check("R-ANIMAL-CHICKEN-COOP", "chicken" in stick["away_species"] and stick.get("live_items", {}).get("chicken") == "live_chicken", "the stick trap catches wild chickens, kept alive as a Live chicken")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -440,7 +455,8 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop}
     for key, step in steps.items():
         try:
             step()
