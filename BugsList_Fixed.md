@@ -2,6 +2,38 @@
 
 All Fixed Bugs Go here.
 
+## 196. Crafting the Stone spear with no Wooden spear fails; each made separately works
+
+**Found by:** Dave, play on dev, 30 Nov 2026: "when I tried to make a stone spear it failed trying to make the wooden spear and then make the stone spear but if I did them individually it had no problem". **Status: Fixed by PR #2094, merged to dev.** Cause: the auto-make (src/shared/craft_planner.gd) queued the Wooden spear first, but the server takes every queued step's ingredients at once, so the Stone the Stone spear uses left the pack before the Wooden spear, which keeps a Stone to sharpen with, had run; the Wooden spear was cancelled for want of it and the Stone spear after it. Fix: an ingredient that an earlier step keeps is taken when its own step starts, and the plan is walked through in order before it is queued. Every recipe is covered; in recipes.json the same shape was also on the Stone shovels and Stone hoe, all retired. Test: test_auto_craft.gd (1 Stone, 1 Stick, 2 Twine makes the Stone spear in one go).
+
+## 199. Fish jump mid-river where it is too deep to fish, and no fish shadows by the banks
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "Im at a point in the river where its to deep in the middle to fish but thats where the fish jump keeps happening. when I explore both sides there are no fish shadows anywhere". **Status: Fixed by PR #2101, merged to dev.** Cause: a school was placed on the first point of suitable water at any depth (src/server/server_fish.gd placements), and shadows showed only in water no deeper than 2 m. Fix (Dave's ruling R-FISH-SHALLOWS, 1 Dec 2026: "fish shadows show no matter what the depth ... but there should also be some in the shallows"): shadows show at any depth. A cell's first school takes the first of up to 12 tries no deeper than fish_schools.json shallow_m (2 m), else a deeper one, and a school in the shallows never drifts out deeper; the others sit at any depth. Also built on his order the same night: a spear thrown into a school at any depth has a chance at a fish, and every caught fish has its own weight, bigger in deeper water, setting how many Roast fish it cooks into (R-FISH-WEIGHT). Then (R-FISH-GOALS): the goal list teaches a Fish trap, the Fishing spear and a Fishing rod before "Catch a fish", and a fish taken from a trap counts as a catch. **Acceptance:** by day, fish shadows show over deep water too, and along a river some schools jump and show in the shallows, within reach of a spear or a rod from the bank.
+
+## 201. A Roast fish said to last 6 game days was under half fresh the same day
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "I have fish that says it lasts 6 game days in a pack but it is still the same day and its below half fresh". **Status: Fixed by PR #2103, merged to dev.** Cause: the spoil clock was right (a game day ages a Roast fish 1/6), but cooking (server_items._cooked_age) gave the roast 2 times the raw item's hours left instead of its own life: raw Trout keeps 2 game days, so a fresh one roasted at 67 % fresh and one caught half a day earlier at 50 % or less. Every roast had it (meat too). Fix, by Dave's ruling R-FOOD-COOKED-FRESH (1 Dec 2026): a roast starts 100 % fresh whatever the raw item's freshness, so a Roast fish keeps its full 6 game days. Tests: test_server_items (hand and fire-store roast), test_hunting_loop.
+
+## 200. Weapon and fighting skills show "locked" in the Skills page
+
+**Found by:** Dave, play on dev, 1 Dec 2026 (picture of the Skills page: Broadswords, Daggers, Fighting, Hand to hand, Knives, Rapier, Spear, Swordplay "locked"): "no skill should ever be locked accept magic skills. you need training before you can even try a magic skill. all other skills always start at 1" (R-SKILLS-OPEN). **Status: Fixed by PR #2102, merged to dev.** Not yet played.
+
+Cause: `data/items/skills.json` gave those eight skills `needs` (Athleticism or a parent at 15); a locked skill showed "locked", gained nothing, and its practice went to the nearest open parent (Edda's sword lesson waited too). Fix: the `needs` are gone, so every non-magic skill is open at 1 for new and existing characters (no save change); the lock stays only for magic skills (none yet) and the hidden, unbuilt rapier moves. Using a weapon was never weaker for it: a locked skill already read 1.
+
+## 201. Traps catch nothing over a night slept through; bird traps take no bait
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "if you choose to sleep at night all traps and such should do all their hourly checks once you check them" (R-HUNT-TRAP-CATCH-UP); bird trap design the same night (R-HUNT-BIRD-BAIT). **Status: Fixed by PR #2105, merged to dev.**
+
+Cause: the bird trap only rolled when a live bird walked past (away_per_hour 0), so with everyone asleep it never caught; bait was any food dropped beside it. Snares, pits and nets already rolled the skipped night at dawn (`night_skip_finish`), fish traps on opening. Fix: the bird trap rolls each game hour (near or not, 5%, up to 24 hours, so a slept night is rolled at dawn), only once set with E, which takes one wild grain, grain, berries or seed from the pack; a catch eats the bait; anything a player made within 30 m takes 1% off per 5 m nearer (none under 10 m), and placing one says how near the nearest made thing is.
+
+**Acceptance:** set a bird trap 30 m from anything built, press E with seeds in the pack: it says it is baited. Sleep the night: at dawn it often holds a bird; E takes it, E again sets it with new bait. With no seeds or berries E says so and it never catches.
+
+## 202. The Fibre - Backpack gives more spaces instead of more carry weight
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "fibre backpack doesnt work like backpacks are suppose to. it just gives me more spaces. check how our documents say backpacks should work and fix it."
+
+**Status: Fixed by PR #2106, merged to dev.** Cause: the Fibre - Shoulder bag was renamed Fibre - Backpack (entry 143, 24 Nov) but kept the shoulder bag's 4 slots and no carry bonus, against Dave's 13 Nov ruling that backpacks have no slots and only raise the carry weight (docs/design/BACKPACKS.md). Fix: no slots, worn on the back, +3 kg (below the Simple pack's +5; coordinator's pick). An older save's contents of a backpack are spilled at load into the same pack or chest, or beside it on the ground; a worn one's into the owner's pack, never lost.
+
 ## 199. A wide, slow river sounds like roaring rapids
 
 **Found by:** Dave, play on dev, 1 Dec 2026: "im traversing a river that is low flow very wide and it is slow moving with little to no waves but it sounds like a grand rapids. roaring water sounds. its too much". **Status: Fixed by PR #2100 (dev gate: independent review and Lane B before merge).** Not yet played.
