@@ -4,7 +4,8 @@ extends CanvasLayer
 # come up in a box where you have to click OK"). A guide hint (data/items/hints.json: one with a `goal`, or one of BOX_IDS) and a "Goal done ... Next:"
 # line come up here instead of the passing line under the crosshair, and stay until OK is clicked or Enter is pressed. The game never pauses
 # (multiplayer): a card waits in the queue until the player is safe (terrain_client _hint_safe: no screen or menu up, no animal attacking near,
-# not hurt lately, not swimming or fainting, no mouse button held), and a card up when danger comes is put back and the mouse handed back at once.
+# not hurt lately, not swimming or fainting, no mouse button held), and a card up when danger comes is put back. The card never takes the mouse
+# (QA #24, 2 Dec 2026: with it freed for the OK button the player could walk but not look round): Enter closes it, Shift+Enter turns notices off.
 # One card at a time, each line once per run: the server says a hint once per character, and the once-more it says for a goal still open after
 # 5 minutes (server_items.gd _hints_check) is not shown again. Low on the screen like the welcome card.
 # Dave 1 Dec 2026 (R-HUD-GOAL-NOTICES-OFF): every card offers Enter to close or Shift+Enter to turn goal notices off; the Goals page's switch
@@ -26,11 +27,9 @@ static var _notices: int = -1                      # -1 not read yet, else 0 off
 
 var queue: Array = []          # raw lines waiting their turn
 var showing: String = ""       # the raw line on the card now, "" none
-var mouse_free: bool = true    # false in the headless tests: the card never touches the mouse mode
 
 var _box_texts: Dictionary = {}
 var _said: Dictionary = {}     # raw lines already queued this run
-var _owns_mouse: bool = false
 var _next_ms: int = 0
 var _panel: PanelContainer
 var _text: Label
@@ -83,13 +82,12 @@ func offer(text: String) -> bool:
 	return true
 
 
-# Each frame: `safe` from terrain_client. Shows the next card when safe; puts a showing card back when not, handing the mouse back to the
-# camera unless `screen_up` (the menu or a window took it).
-func tick(safe: bool, now_ms: int, screen_up: bool = false) -> void:
+# Each frame: `safe` from terrain_client. Shows the next card when safe; puts a showing card back when not.
+func tick(safe: bool, now_ms: int) -> void:
 	if showing != "":
 		if not safe:
 			queue.push_front(showing)
-			_hide(not screen_up)
+			_hide()
 			_next_ms = now_ms + GAP_MS
 
 		return
@@ -147,19 +145,10 @@ func _show(text: String) -> void:
 	_text.text = words(text)
 	visible = true
 
-	if mouse_free and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the OK button can be clicked
-		_owns_mouse = true
 
-
-func _hide(give_mouse: bool = true) -> void:
+func _hide() -> void:
 	showing = ""
 	visible = false
-
-	if give_mouse and _owns_mouse and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # straight back to looking round
-
-	_owns_mouse = false
 
 
 func _build() -> void:
