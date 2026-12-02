@@ -31,10 +31,47 @@ static func icon_for(item_id: String) -> Texture2D:
 	if _icons.has(item_id):
 		return _icons[item_id]
 
-	var path: String = ICON_DIR + item_id + ".png"
-	var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	var texture: Texture2D = null
+
+	for id in icon_ids(item_id):
+		var path: String = ICON_DIR + id + ".png"
+
+		if ResourceLoader.exists(path):
+			texture = load(path) as Texture2D
+			break
+
 	_icons[item_id] = texture
 	return texture
+
+
+# The icons an item may borrow, its own first (QA #31, 2 Dec 2026: many seeds and some variants had none): a kit, a doused torch or a sized
+# shovel looks like the thing itself; a log, lumber or beam of a wood with no icon of its own like the plain one; every tree and plant seed,
+# cone, key, pod and propagule like the seed pile.
+const ICON_STRIP := ["_kit", "_doused", "_medium", "_large"]
+const ICON_SEED_ENDS := ["_seed", "_seeds", "_cones", "_keys", "_pods", "_propagules"]
+const ICON_WOOD := {"log_": "log", "lumber_": "lumber", "beam_": "beam_oak"}
+
+
+static func icon_ids(item_id: String) -> Array:
+	var ids: Array = [item_id]
+	var base: String = item_id
+
+	for end in ICON_STRIP:
+		base = base.trim_suffix(end)
+
+	if base != item_id:
+		ids.append(base)
+
+	for start in ICON_WOOD:
+		if base.begins_with(start):
+			ids.append(ICON_WOOD[start])
+
+	for end in ICON_SEED_ENDS:
+		if item_id.ends_with(end):
+			ids.append("seeds")
+			break
+
+	return ids
 
 
 # The carry bar's colour: gold while there is room, amber nearing the limit, heraldic red at it.

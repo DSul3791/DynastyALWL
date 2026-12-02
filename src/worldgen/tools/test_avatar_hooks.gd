@@ -53,6 +53,11 @@ func _initialize() -> void:
 	check(AvatarDriver.hook_clip(body, ctx, 0.0, 0.016) == "drink", "a drink: drink")
 	check(AvatarDriver.hook_clip(body, ctx, 0.0, 0.5) == "drink", "still drinking half a second later")
 	check(AvatarDriver.hook_clip(body, ctx, 0.0, 0.6) == "", "and finished after the clip's length")
+	ctx["drink_stamp"] = 2000
+	check(AvatarDriver.hook_clip(body, ctx, 0.0, 0.016) == "drink", "another drink: drink")
+	check(AvatarDriver.hook_clip(body, ctx, 2.0, 0.016) == "", "walking off ends it: no drink played while gliding (QA #32)")
+	ctx["drink_stamp"] = 3000
+	check(AvatarDriver.hook_clip(body, ctx, 2.0, 0.016) == "", "a drink while moving plays no drink clip")
 
 	# Sitting down and standing up: the chair transitions are not played for the ground sit (the sit clip blends in directly).
 	ctx["stance"] = StanceScript.SIT

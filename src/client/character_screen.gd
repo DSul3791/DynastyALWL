@@ -34,6 +34,7 @@ var _text_scale_built: float = -1.0
 var _preview: SubViewport               # the body preview (turns slowly); renders only while the screen is open
 var _preview_rig: Node3D
 var _preview_turn: float = 0.0
+const PREVIEW_TURN_RAD_S := 0.2           # a slow turn, about half a minute round (QA #34: 0.5 spun too fast)
 
 
 class HeartView extends Control:
@@ -101,6 +102,12 @@ func _make_preview() -> SubViewportContainer:
 
 	if _preview_rig.get("genome") == null:
 		_preview_rig.dress(Color(0.78, 0.62, 0.5), Color(0.4, 0.34, 0.28), Color(0.25, 0.22, 0.2))
+
+	# QA #34 (2 Dec 2026): the turning preview kept its feet planted like a player turning on the spot, so the hips swung apart from the chest.
+	var legs: Variant = _preview_rig.get("leg_turn")
+
+	if legs is SkeletonModifier3D:
+		(legs as SkeletonModifier3D).active = false
 
 	_preview_rig.play("idle")
 	return holder
@@ -582,7 +589,7 @@ func update(delta: float) -> void:
 	if not open or _panel == null:
 		return
 
-	_preview_turn = fposmod(_preview_turn + delta * 0.5, TAU)
+	_preview_turn = fposmod(_preview_turn + delta * PREVIEW_TURN_RAD_S, TAU)
 	_preview_rig.rotation.y = _preview_turn
 
 	var bpm: float = float(_items.heart_bpm.call()) if _items.heart_bpm.is_valid() else 0.0

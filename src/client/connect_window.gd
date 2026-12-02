@@ -14,6 +14,7 @@ var layer: CanvasLayer = CanvasLayer.new()
 var _title: Label = Label.new()
 var _body: Label = Label.new()
 var _note: Label = Label.new()
+var _bar: ProgressBar = ProgressBar.new()   # how much of the land round the player has arrived (QA #29: a loading bar, not the step numbers)
 var _box: VBoxContainer = VBoxContainer.new()
 var _failed: bool = false
 var _cancel: Button = null
@@ -39,6 +40,11 @@ func setup(parent: Node) -> void:
 	_body.add_theme_font_size_override("font_size", 20)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_box.add_child(_body)
+	_bar.custom_minimum_size = Vector2(0.0, 18.0)
+	_bar.show_percentage = false
+	_bar.max_value = 1.0
+	_bar.visible = false
+	_box.add_child(_bar)
 	_note.add_theme_font_size_override("font_size", 22)
 	_note.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -97,11 +103,19 @@ func update(text: String) -> void:
 		_body.text = text
 
 
+# The share of the land round the player that has arrived, 0 to 1; the bar shows from the first call and never runs backward.
+func set_progress(share: float) -> void:
+	if not _failed:
+		_bar.visible = true
+		_bar.value = maxf(_bar.value, clampf(share, 0.0, 1.0))
+
+
 func fail(title: String, text: String, on_quit: Callable) -> void:
 	if _failed:
 		return
 
 	_failed = true
+	_bar.visible = false
 	_note.visible = false   # a failure is not the first-load pause
 	_title.text = title
 	_title.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))

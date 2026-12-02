@@ -194,6 +194,9 @@ static func hook_clip(avatar, ctx: Dictionary, pace: float, delta: float) -> Str
 		held = start
 		left = player.get_animation(start).length
 
+	if pace > WALK_MIN_PACE:   # moving ends a one-shot: the legs walk, never a drink played while the body glides on (QA #32)
+		left = 0.0
+
 	avatar.set_meta("hook_t", left)
 	avatar.set_meta("hook_clip", held if left > 0.0 else "")
 	return held if left > 0.0 else ""
