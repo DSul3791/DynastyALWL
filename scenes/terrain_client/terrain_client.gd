@@ -60,6 +60,7 @@ const CompassScript := preload("res://src/client/admin_compass.gd")
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
 const HobWagonScript := preload("res://src/client/hob_wagon.gd")
+const HEAP_BARE_OFFSETS: Array[Vector2] = [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8)]   # the grass pressed round a stone heap (QA #28): centre and four 0.8 m out
 const PlayerViewScript := preload("res://src/client/player_view.gd")
 const GroundDebugScript := preload("res://src/client/ground_debug.gd")
 const ShowroomScript := preload("res://src/client/showroom.gd")
@@ -2582,7 +2583,9 @@ func _sync_cleared() -> void:
 		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
 			# A heap of stones (the ground scatter's, QA #28, or one a player dropped): the grass round it is pressed out like a path's, so it shows.
 			var heap_at: Vector3 = row["pos"]
-			paths.append(Vector3(snappedf(heap_at.x, 0.01), heap_at.y, snappedf(heap_at.z, 0.01)))
+
+			for offset: Vector2 in HEAP_BARE_OFFSETS:   # five path patches: about 3.5 to 4 m of short ground round it (grass_view BARE_M and BARE_EDGE_M)
+				paths.append(Vector3(snappedf(heap_at.x + offset.x, 0.01), heap_at.y, snappedf(heap_at.z + offset.y, 0.01)))
 			key = key ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
 			continue
 
