@@ -10809,13 +10809,14 @@
 			"obtainable_now": true
 		},
 		"chicken_coop": {
-			"name": "Chicken coop",
+			"name": "Refined - Chicken coop",
 			"kind": "structure",
-			"description": "A thatched coop for four chickens. They lay eggs.",
-			"how_to_get": [],
+			"description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.",
+			"how_to_get": [
+				"Build with a hammer (press R): 12 Plank, 6 Thatch, 2 Twine"
+			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"fodder_trough": {
 			"name": "Fodder trough",

@@ -4555,24 +4555,49 @@ static func mixer() -> Node3D:
 # --- C7 future placeholders (item system, 10 Nov 2026): looks ready before their rows, so each has its icon and a model when its system lands.
 # Footprints are first guesses, written on each; the rows can change them.
 
-# The Chicken coop, 1.6 x 1.2: a plank hen house on four short legs, a thatched ridge roof over it, a little door at the front (+Z) and a slatted ramp
-# down from it.
-static func chicken_coop() -> Node3D:
+# The Chicken coop, 1.6 x 1.2: a hen house on four short legs, a ridge roof over it, a little door at the front (+Z) and a slatted ramp down from it.
+# One shape for every building tier (Dave 2 Dec 2026: "a chicken coop for each building tier"); `tier` picks the walls and the roof.
+static func chicken_coop(tier: String = "refined") -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
+	var walls: StandardMaterial3D = _planks
+	var roof: StandardMaterial3D = _thatch
+
+	match tier:
+		"crude":
+			walls = _daub
+		"rustic":
+			walls = _logs
+		"sturdy":
+			walls = _stone
+			roof = _slate
+		"superior":
+			walls = _bricks
+			roof = _tile
+		"engineered":
+			walls = _concrete
+			roof = _concrete
+		"fortified":
+			walls = _concrete
+			roof = _slate
 
 	for x in [-0.6, 0.6]:
 		for z in [-0.4, 0.4]:
 			_box(root, Vector3(0.08, 0.35, 0.08), Vector3(x, 0.175, z), _frame)                 # the legs
 
-	_box(root, Vector3(1.4, 0.65, 1.0), Vector3(0.0, 0.67, 0.0), _planks)                      # the house
+	_box(root, Vector3(1.4, 0.65, 1.0), Vector3(0.0, 0.67, 0.0), walls)                        # the house
 	_box(root, Vector3(0.28, 0.32, 0.02), Vector3(0.3, 0.58, 0.51), _pot)                      # its door, dark inside
 
 	for side in [-1.0, 1.0]:
-		_box_rot(root, Vector3(1.6, 0.12, 0.72), Vector3(0.0, 1.17, side * 0.3), Vector3(side * 0.62, 0.0, 0.0), _thatch)   # the thatched roof
+		_box_rot(root, Vector3(1.6, 0.12, 0.72), Vector3(0.0, 1.17, side * 0.3), Vector3(side * 0.62, 0.0, 0.0), roof)   # the roof
 
-	_box(root, Vector3(1.62, 0.1, 0.12), Vector3(0.0, 1.38, 0.0), _thatch)                     # the ridge
+	_box(root, Vector3(1.62, 0.1, 0.12), Vector3(0.0, 1.38, 0.0), roof)                       # the ridge
 	_box_rot(root, Vector3(0.24, 0.03, 0.4), Vector3(0.3, 0.19, 0.53), Vector3(1.1, 0.0, 0.0), _planks)    # the ramp
+
+	if tier == "fortified":
+		for x in [-0.5, 0.5]:
+			_box(root, Vector3(0.05, 0.67, 1.02), Vector3(x, 0.67, 0.0), _iron_mat())    # the iron bands
+
 	_solid(root, Vector3(1.4, 1.0, 1.0), Vector3(0.0, 0.5, 0.0))
 	return root
 

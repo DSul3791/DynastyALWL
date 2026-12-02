@@ -97,6 +97,7 @@ func reset(items, id: int) -> void:
 	var st: Dictionary = items._items[id]["struct"]
 	items._items.erase(int(st.get("catch", 0)))
 	st["catch"] = 0
+	st.erase("live")   # a stick trap's live chicken (Dave 2 Dec 2026)
 	st["quiet"] = 0.0
 	items._items[id]["wear"] = 0
 

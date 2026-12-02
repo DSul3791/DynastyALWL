@@ -247,7 +247,7 @@
 		{
 			"id": "stick_trap",
 			"title": "Catch a rabbit or bird in a stick trap",
-			"hint": "Make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant or a grouse, so look after a night's sleep. Press E to take the catch, then E again to bait it again.",
+			"hint": "Make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant, a grouse or a wild chicken, so look after a night's sleep. A chicken stays alive in it: take it home to a chicken coop. Press E to take the catch, then E again to bait it again.",
 			"after": [
 				"twine"
 			],
@@ -257,6 +257,42 @@
 			},
 			"stage": "start",
 			"done": "You caught {what} in your stick trap"
+		},
+		{
+			"id": "chicken_coop",
+			"title": "Build a chicken coop",
+			"hint": "Build any Chicken coop with your hammer: Crude (sticks and thatch) up to Fortified, a bigger coop for each building tier. It is a store for your hens, their seed and their eggs.",
+			"after": [
+				"stick_trap"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"crude_chicken_coop",
+					"rustic_chicken_coop",
+					"chicken_coop",
+					"sturdy_chicken_coop",
+					"superior_chicken_coop",
+					"engineered_chicken_coop",
+					"fortified_chicken_coop"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "coop_egg",
+			"title": "Keep hens for eggs",
+			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with wild grain, grain or any seeds in the coop. While it has seed the hen stays within 10 m and lays about an egg a game day into the coop. With no seed for a game day the hens go wild.",
+			"after": [
+				"chicken_coop"
+			],
+			"check": {
+				"event": "coop_egg",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your hens laid their first egg"
 		},
 		{
 			"id": "pit_trap",
