@@ -2,7 +2,7 @@ extends SceneTree
 
 # The heartbeat (Dave 9 Nov 2026, docs/design/heartbeat_design.md): the Daggorath pulse always heard, 55 bpm at rest, faster with strain
 # and eased, played at pitch 1 every 60 / bpm seconds, louder in proportion; a muted bus plays nothing but keeps the beat; and the pulse
-# bar's colours and spread; passing out fades the whole HUD but the line (10 Nov).
+# bar's colours and spread; passing out fades the whole HUD but the line (10 Nov); the red health bar under the line (R-HUD-HEALTH-BAR, 2 Dec).
 #   godot --headless --path . --script res://src/worldgen/tools/test_heartbeat.gd
 
 const BreathScript := preload("res://src/client/breath_sounds.gd")
@@ -89,7 +89,6 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-# Passing out (Dave 10 Nov 2026): the whole HUD fades with the faint's blackout, hotbar and all; only the heartbeat line (and the black itself) stays.
 # R-HUD-HEALTH-BAR (Dave 2 Dec 2026): a red bar directly under the beating heart line, the same thickness, the hotbar's full width, filled by health.
 func _check_health_bar(heart_bar: Dictionary) -> void:
 	var spec: Dictionary = HealthBarScript._load(HealthBarScript.SPEC_PATH)
@@ -112,6 +111,7 @@ func _check_health_bar(heart_bar: Dictionary) -> void:
 	bar.free()
 
 
+# Passing out (Dave 10 Nov 2026): the whole HUD fades with the faint's blackout, hotbar and all; only the heartbeat line (and the black itself) stays.
 func _check_faint_hud() -> void:
 	var cfg: Dictionary = BreathScript.load_heart().get("faint_hud", {})
 	check(float(cfg.get("gone_at_black", 0.0)) > 0.0 and float(cfg.get("fade_s", 0.0)) > 0.0, "heartbeat.json faint_hud: gone_at_black and fade_s set")
