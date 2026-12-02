@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The inspection + (Dave 26 Nov 2026, src/client/inspect_reticle.gd): a red + at the middle of the screen only while inspection mode is on,
+# The inspection + (Dave 26 Nov 2026, src/client/inspect_reticle.gd): a white + at the middle of the screen only while inspection mode is on,
 # never at the same time as the bow or spear cross, and not while a menu has the mouse; the client builds it on its HUD layer and the held
 # item says when its cross is up.
 #   godot --headless --path . --script res://src/worldgen/tools/test_inspect_reticle.gd
@@ -25,8 +25,8 @@ func _init() -> void:
 	var plus = InspectReticle.new()
 	check(not plus.visible, "the + starts hidden")
 	check(plus.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the + never takes a click")
-	var red: Color = InspectReticle.RED
-	check(red.r > 0.7 and red.g < 0.2 and red.b < 0.2, "the + is red (%s)" % str(red))
+	var white: Color = InspectReticle.WHITE
+	check(white.r > 0.9 and white.g > 0.9 and white.b > 0.9, "the + is white (%s, Dave 2 Dec 2026)" % str(white))
 	check(InspectReticle.ARM_PX <= 10.0 and InspectReticle.WIDTH_PX <= 3.0, "the + is small (arms %d px, %d px wide)" % [int(InspectReticle.ARM_PX), int(InspectReticle.WIDTH_PX)])
 	plus.free()
 	var client: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")

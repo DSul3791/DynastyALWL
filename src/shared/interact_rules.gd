@@ -29,6 +29,12 @@ static func reach_m() -> float:
 	return float(_cfg.get("reach_m", 2.5))
 
 
+# How far inspection mode names things, flat from the player (R-HUD-INSPECT-PLUS: Dave 2 Dec 2026, "within 2m maybe as a starting point").
+static func inspect_reach_m() -> float:
+	_load()
+	return float(_cfg.get("inspect_reach_m", 2.0))
+
+
 # The most a server accepts for a pick or gather request: the client reach plus a metre for lag.
 static func server_reach_m() -> float:
 	return reach_m() + 1.0
