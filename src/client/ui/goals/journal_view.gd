@@ -141,7 +141,9 @@ func select(id: String) -> void:
 		history.append(selected)
 
 	selected = id
-	_show()
+
+	if not _book.pin(id):   # the Goals box follows the pick (QA #37); a change redraws this page through `changed`
+		_show()
 
 
 func back() -> void:

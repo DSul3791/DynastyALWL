@@ -9,6 +9,7 @@ signal achieved(row: Dictionary, copper: int)    # a goal this character has jus
 
 var rows: Array = []                             # {id, title, howto, copper, item, item_n, after: PackedStringArray, done, need, have}, in the authored order
 var _by_id: Dictionary = {}                      # id -> row
+var pinned: String = ""                          # the goal last picked on the Goals page: the Goals box shows it first while it is not done (QA #37)
 
 
 # The goals message: the whole list, replacing what was known.
@@ -87,6 +88,28 @@ func unfinished(n: int) -> Array:
 			out.append(r)
 
 	return out
+
+
+# The goals for the Goals box: the picked one first while it is not done, then the first others not done, in the authored order.
+func shown(n: int) -> Array:
+	var pick: Dictionary = row(pinned)
+	var out: Array = [pick] if not pick.is_empty() and not bool(pick["done"]) else []
+
+	for r in unfinished(n + 1):
+		if out.size() < n and str(r["id"]) != pinned:
+			out.append(r)
+
+	return out
+
+
+# Picks a goal for the Goals box (the Goals page's select). True when the box changes (then `changed` is emitted).
+func pin(id: String) -> bool:
+	if id == pinned or row(id).is_empty() or bool(row(id)["done"]):
+		return false
+
+	pinned = id
+	changed.emit()
+	return true
 
 
 func done_count() -> int:
