@@ -40,7 +40,8 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 171  # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
+const PROTOCOL_VERSION := 172  # 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
+# 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
 # 170 (24 Nov 2026, Dave: skip the night when everyone sleeps): game_time(game_seconds) tells every client the clock after a night skip, and their copy jumps to it (sky, sun, weather). Client and server must be updated together.
 # 169 (24 Nov 2026, Dave: "are fish pools actually a thing in the rivers yet because I have never seen any"): fish_jump(at, kind, seed), server to client, unreliable: a fish of a school jumped there (kind = size class * 4 + group); fish_shadows(rows), server to client, reliable: the schools within 40 m in shallow water, [x, y, z, radius, size class] per school (src/server/server_fish_signs.gd). Client and server must be updated together.
 # 168 (24 Nov 2026, Dave: "give as much control to the client as it takes to make them feel natural"): a moving animal's row carries its plan, a Vector2 (x, z) of where it is walking to, after the six fixed fields and a dog foe, before the health share (server_animals plan, rows_near); the client draws every animal on the ground at the present, carried on along its way but never past its plan, and the server judges blows on all of them at present_ms (docs/design/ANIMAL_NETCODE.md "Plans"). Client and server must be updated together.
@@ -117,6 +118,10 @@ signal purse_received(counts: PackedInt32Array)
 signal carry_received(item_id: String)
 signal trails_received(block_x: int, block_z: int, bytes: PackedByteArray, routes: PackedByteArray)
 signal map_block_received(block_x: int, block_z: int, bytes: PackedByteArray, marks: Array, paths: PackedInt32Array)
+signal chat_said(peer_id: int, channel: int, text: String)
+signal chat_received(channel: int, from_name: String, text: String)
+signal clan_acted(peer_id: int, kind: int, who: String, text: String)
+signal clan_page_received(page: Dictionary)
 signal reputation_received(ids: PackedStringArray, names: PackedStringArray, points: PackedInt32Array)
 signal item_received(item_id: String, count: int, source: String)
 signal notice_received(text: String)
@@ -1082,6 +1087,44 @@ func purse(counts: PackedInt32Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func reputation(ids: PackedStringArray, names: PackedStringArray, points: PackedInt32Array) -> void:
 	reputation_received.emit(ids, names, points)
+
+
+# Chat (protocol 172, server_clans.gd): a line the player typed on a channel (0 Public, 1 Clan, 2 Near); the server cleans, paces and sends it on.
+@rpc("any_peer", "call_remote", "reliable")
+func chat_say(channel: int, text: String) -> void:
+	if multiplayer.is_server():
+		chat_said.emit(multiplayer.get_remote_sender_id(), channel, text)
+
+
+# A chat line for this player: its channel, the speaker's name ("" for a clan notice from the server) and the text.
+@rpc("authority", "call_remote", "reliable")
+func chat(channel: int, from_name: String, text: String) -> void:
+	chat_received.emit(channel, from_name, text)
+
+
+# clan_act kinds (protocol 172; server_clans.gd checks each): who is a character's tag, or a clan id for ACCEPT and DECLINE; text a new clan's name.
+const CLAN_ASK := 0          # send me the Clan page
+const CLAN_FOUND := 1        # text = the clan's name
+const CLAN_INVITE := 2
+const CLAN_ACCEPT := 3
+const CLAN_DECLINE := 4
+const CLAN_LEAVE := 5
+const CLAN_MAKE_ELDER := 6
+const CLAN_VOTE_KICK := 7    # start the vote (the starter's vote is yes)
+const CLAN_VOTE_YES := 8
+const CLAN_VOTE_NO := 9
+
+# A clan action from the Journal's Clan page (protocol 172, CLAN_* above): who is a character's tag or a clan id, text a new clan's name.
+@rpc("any_peer", "call_remote", "reliable")
+func clan_act(kind: int, who: String, text: String) -> void:
+	if multiplayer.is_server():
+		clan_acted.emit(multiplayer.get_remote_sender_id(), kind, who, text)
+
+
+# The Clan page as this player sees it (server_clans.gd page_of): clan, elder, members, votes, invites, free.
+@rpc("authority", "call_remote", "reliable")
+func clan_page(page: Dictionary) -> void:
+	clan_page_received.emit(page)
 
 
 # The road builder has reached (or dropped) the marker at this point: the client takes the red flag down (protocol 89, Dave 3 Nov 2026).

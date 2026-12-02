@@ -1,0 +1,525 @@
+extends RefCounted
+
+# Clans and chat (Dave 2 Dec 2026, R-SOCIAL-CLANS and R-SOCIAL-CHAT; QA #22). A character is in one clan or none. A clan has members and
+# elders, nothing more: whoever founded it is simply an elder. An elder invites anyone, raises a member to elder, and starts a vote to remove
+# someone; every other elder must vote, those offline when they next come online, and when the last one has voted the person goes only if
+# all said yes. Thread picks (the coordinator's to change): a clan is founded from the Journal's Clan page with a name; only elders invite;
+# anyone may leave; the person being voted on has no vote; a clan left with no elder makes its longest member one; an empty clan is gone.
+# Chat: public (everyone on the server), clan, and near (within chat.json near_m of the speaker). Saved in clans.json (world state).
+# Character keys are their login and are never sent to another client: each character has a short tag here instead.
+
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const PlayersScript := preload("res://src/stream/server_players.gd")
+const FILE := "clans.json"
+const CFG_PATH := "res://data/chat.json"
+const SAVE_EVERY_S := 30.0
+const NAMELESS := "A nameless traveller"
+const PUBLIC := 0
+const CLAN := 1
+const NEAR := 2
+const CHANNEL_NAMES := ["Public", "Clan", "Near"]
+const Net := preload("res://src/stream/terrain_net.gd")
+const ASK := Net.CLAN_ASK
+const FOUND := Net.CLAN_FOUND
+const INVITE := Net.CLAN_INVITE
+const ACCEPT := Net.CLAN_ACCEPT
+const DECLINE := Net.CLAN_DECLINE
+const LEAVE := Net.CLAN_LEAVE
+const MAKE_ELDER := Net.CLAN_MAKE_ELDER
+const VOTE_KICK := Net.CLAN_VOTE_KICK
+const VOTE_YES := Net.CLAN_VOTE_YES
+const VOTE_NO := Net.CLAN_VOTE_NO
+
+var cfg: Dictionary = {"near_m": 50.0, "max_chars": 200, "gap_s": 0.5, "clan_name_min": 3, "clan_name_max": 24}
+var store_dir: String = ""      # "" = not saved (tests)
+var key_of: Callable            # (peer) -> character key, "" none
+var name_of: Callable           # (peer) -> character name as its client shows it
+var online: Callable            # () -> Array of peers playing now
+var position_of: Callable       # (peer) -> Vector3 or null
+var send_chat: Callable         # (peer, channel, from name, text)
+var send_page: Callable         # (peer, page Dictionary)
+var goal_event: Callable        # (peer, event)
+var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
+
+var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}}}
+var names: Dictionary = {}      # key -> the character's last known name
+var tags: Dictionary = {}       # key -> its tag
+var next_n: int = 1
+var _member_of: Dictionary = {} # key -> clan id (made from clans)
+var _by_tag: Dictionary = {}    # tag -> key
+var _said_ms: Dictionary = {}   # peer -> ms of its last chat line
+var _acted_ms: Dictionary = {}  # peer -> ms of its last clan act
+var _dirty: bool = false
+var _save_in: float = SAVE_EVERY_S
+var _unreadable: bool = false   # clans.json is there but could not be read: never written over
+
+
+func _init() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CFG_PATH)) if FileAccess.file_exists(CFG_PATH) else null
+
+	if typeof(parsed) == TYPE_DICTIONARY:
+		for k in cfg:
+			if parsed.has(k):
+				cfg[k] = parsed[k]
+
+
+# ------------------------------------------------------------------------------------------------ chat
+
+# A chat line from a player. Clipped and cleaned here, never trusted; one line per gap_s.
+func say(peer: int, channel: int, raw: String) -> void:
+	var key: String = _key(peer)
+	var text: String = _clean(raw, int(cfg["max_chars"]))
+	_note_name(peer)
+
+	if key == "" or text == "" or channel < PUBLIC or channel > NEAR or not _pace(_said_ms, peer, float(cfg["gap_s"])):
+		return
+
+	var who: String = _name(peer)
+
+	match channel:
+		PUBLIC:
+			for other in _online():
+				send_chat.call(other, PUBLIC, who, text)
+		CLAN:
+			var id: String = str(_member_of.get(key, ""))
+
+			if id == "":
+				send_chat.call(peer, CLAN, "", "You are not in a clan. Open the Clan page in your Journal to found one.")
+				return
+
+			_tell_clan(id, CLAN, who, text)
+		NEAR:
+			var at: Variant = position_of.call(peer)
+
+			if at == null:
+				return
+
+			for other in _online():
+				var there: Variant = position_of.call(other)
+
+				if there != null and (there as Vector3).distance_to(at) <= float(cfg["near_m"]):
+					send_chat.call(other, NEAR, who, text)
+
+
+static func _clean(raw: String, most: int) -> String:
+	raw = raw.left(most * 4)
+	var out: String = ""
+
+	for i in raw.length():
+		var c: int = raw.unicode_at(i)
+		out += " " if c < 32 or c == 127 else raw[i]
+
+	return out.strip_edges().left(most)
+
+
+# ------------------------------------------------------------------------------------------------ clans
+
+# A player's clan action from the Clan page. Every rule is checked here.
+func act(peer: int, kind: int, who: String, text: String) -> void:
+	var key: String = _key(peer)
+
+	if key == "" or not _pace(_acted_ms, peer, 0.15):
+		return
+
+	_note_name(peer)
+
+	var id: String = str(_member_of.get(key, ""))
+	var mine: Dictionary = clans.get(id, {})
+	var elder: bool = not mine.is_empty() and bool(mine["members"][key]["elder"])
+	var target: String = str(_by_tag.get(who, ""))
+
+	match kind:
+		FOUND:
+			var clan_name: String = _clean(text, int(cfg["clan_name_max"]))
+
+			if id != "":
+				_refuse(peer, "Leave your clan before you found another.")
+				return
+
+			if clan_name.length() < int(cfg["clan_name_min"]):
+				_refuse(peer, "A clan's name needs at least %d letters." % int(cfg["clan_name_min"]))
+				return
+
+			for other in clans.values():
+				if str(other["name"]).to_lower() == clan_name.to_lower():
+					_refuse(peer, "There is already a clan called %s." % clan_name)
+					return
+
+			id = "k%d" % next_n
+			next_n += 1
+			clans[id] = {"name": clan_name, "members": {}, "invited": {}, "votes": {}}
+			_join(id, key, true)
+			_tell_clan(id, CLAN, "", "%s founded the clan %s." % [_display(key), clan_name])
+		INVITE:
+			if not elder or target == "" or _member_of.has(target) or (mine["invited"] as Dictionary).has(target):
+				_refuse(peer, "Only a clan elder can invite, and only someone not in a clan.")
+				return
+
+			mine["invited"][target] = _name(peer)
+			_dirty = true
+			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [_name(peer), mine["name"]])
+			_tell_clan(id, CLAN, "", "%s invited %s." % [_name(peer), _display(target)])
+		ACCEPT:
+			var asked: Dictionary = clans.get(who, {})
+
+			if id != "" or asked.is_empty() or not (asked["invited"] as Dictionary).has(key):
+				_send_page(peer)
+				return
+
+			_join(who, key, false)
+			_tell_clan(who, CLAN, "", "%s joined the clan." % _name(peer))
+		DECLINE:
+			if clans.has(who):
+				clans[who]["invited"].erase(key)
+				_dirty = true
+		LEAVE:
+			if id == "":
+				_send_page(peer)
+				return
+
+			_tell_clan(id, CLAN, "", "%s left the clan." % _name(peer))
+			_remove(id, key)
+		MAKE_ELDER:
+			if not elder or not (mine["members"] as Dictionary).has(target) or bool(mine["members"][target]["elder"]):
+				_send_page(peer)
+				return
+
+			mine["members"][target]["elder"] = true
+			_dirty = true
+			_tell_clan(id, CLAN, "", "%s is now a clan elder." % _display(target))
+			_settle(id)
+		VOTE_KICK:
+			if not elder or target == key or not (mine["members"] as Dictionary).has(target) or (mine["votes"] as Dictionary).has(target):
+				_send_page(peer)
+				return
+
+			mine["votes"][target] = {key: true}
+			_dirty = true
+			_tell_clan_elders(id, "%s asks the elders to vote on removing %s from the clan. Vote on the Clan page in your Journal." % [_name(peer), _display(target)])
+			_settle(id)
+		VOTE_YES, VOTE_NO:
+			if not elder or target == key or not (mine["votes"] as Dictionary).has(target):
+				_send_page(peer)
+				return
+
+			mine["votes"][target][key] = kind == VOTE_YES
+			_dirty = true
+			_settle(id)
+
+	if kind in [INVITE, MAKE_ELDER, VOTE_KICK, VOTE_YES, VOTE_NO]:
+		_pages(id)   # every member's open Clan page shows the change (new elder, a vote's buttons and count)
+
+	_send_page(peer)
+
+
+func _refuse(peer: int, why: String) -> void:
+	send_chat.call(peer, CLAN, "", why)
+	_send_page(peer)
+
+
+func _join(id: String, key: String, elder: bool) -> void:
+	for other in clans:
+		clans[other]["invited"].erase(key)
+
+	clans[id]["members"][key] = {"elder": elder, "n": next_n}
+	next_n += 1
+	_member_of[key] = id
+	_dirty = true
+
+	for peer in _peers_of(key):
+		if goal_event.is_valid():
+			goal_event.call(peer, "clan_joined")
+
+	_pages(id)
+
+
+func _remove(id: String, key: String) -> void:
+	var clan: Dictionary = clans[id]
+	clan["members"].erase(key)
+	clan["votes"].erase(key)
+	_member_of.erase(key)
+	_dirty = true
+
+	for target in clan["votes"]:
+		clan["votes"][target].erase(key)
+
+	for peer in _peers_of(key):
+		_send_page(peer)
+
+	if (clan["members"] as Dictionary).is_empty():
+		clans.erase(id)
+		return
+
+	if _elders(id).is_empty():   # the longest member becomes an elder, so a clan is never left without one
+		var first: String = ""
+
+		for member in clan["members"]:
+			if first == "" or int(clan["members"][member]["n"]) < int(clan["members"][first]["n"]):
+				first = member
+
+		clan["members"][first]["elder"] = true
+		_tell_clan(id, CLAN, "", "%s is now a clan elder." % _display(first))
+
+	_settle(id)
+	_pages(id)
+
+
+func _elders(id: String) -> Array:
+	var out: Array = []
+
+	for member in clans[id]["members"]:
+		if bool(clans[id]["members"][member]["elder"]):
+			out.append(member)
+
+	return out
+
+
+# Ends every vote whose elders have all voted: the person goes only if every one said yes.
+func _settle(id: String) -> void:
+	if not clans.has(id):
+		return
+
+	var clan: Dictionary = clans[id]
+
+	for target in (clan["votes"] as Dictionary).keys():
+		if not clans.has(id) or not (clan["votes"] as Dictionary).has(target):
+			continue
+
+		var ballots: Dictionary = clan["votes"][target]
+		var all_yes: bool = true
+		var waiting: bool = false
+		var voters: int = 0
+
+		for elder in _elders(id):
+			if elder == target:
+				continue
+
+			voters += 1
+
+			if not ballots.has(elder):
+				waiting = true
+			elif not bool(ballots[elder]):
+				all_yes = false
+
+		if waiting:
+			continue
+
+		clan["votes"].erase(target)
+		_dirty = true
+
+		if voters == 0:   # every other elder left: nobody is left to agree, so the vote lapses and the person stays
+			_tell_clan(id, CLAN, "", "The vote on %s lapsed: no other elder is left to vote." % _display(target))
+			_pages(id)
+		elif all_yes:
+			_tell_clan(id, CLAN, "", "The elders agreed: %s is removed from the clan." % _display(target))
+			_tell_key(target, CLAN, "", "The elders of %s removed you from the clan." % clan["name"])
+			_remove(id, target)
+		else:
+			_tell_clan(id, CLAN, "", "The vote failed: %s stays in the clan." % _display(target))
+			_pages(id)
+
+
+# A character came into the game (its look arrived, with its name): its name is kept and it hears of votes and invites waiting for it.
+func joined(peer: int) -> void:
+	var key: String = _key(peer)
+
+	if key == "":
+		return
+
+	_note_name(peer)
+	_tag(key)
+	var id: String = str(_member_of.get(key, ""))
+
+	if id != "" and bool(clans[id]["members"][key]["elder"]):
+		for target in clans[id]["votes"]:
+			if target != key and not (clans[id]["votes"][target] as Dictionary).has(key):
+				send_chat.call(peer, CLAN, "", "A vote on removing %s from the clan waits for you on the Clan page in your Journal." % _display(target))
+
+	for other in clans:
+		if (clans[other]["invited"] as Dictionary).has(key) and id == "":
+			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [clans[other]["invited"][key], clans[other]["name"]])
+
+
+# The Clan page as this player sees it (protocol 172): no character keys, only tags.
+func page_of(peer: int) -> Dictionary:
+	var key: String = _key(peer)
+	var id: String = str(_member_of.get(key, ""))
+	var page: Dictionary = {"clan": "", "elder": false, "members": [], "votes": [], "invites": [], "free": []}
+	var on: Dictionary = {}
+
+	for other in _online():
+		on[_key(other)] = true
+
+	if id != "":
+		var clan: Dictionary = clans[id]
+		page["clan"] = clan["name"]
+		page["elder"] = bool(clan["members"][key]["elder"])
+		var order: Array = (clan["members"] as Dictionary).keys()
+		order.sort_custom(func(a, b) -> bool: return int(clan["members"][a]["n"]) < int(clan["members"][b]["n"]))
+
+		for member in order:
+			page["members"].append([_tag(member), str(_display(member)), bool(clan["members"][member]["elder"]), on.has(member), member == key])
+
+		for target in clan["votes"]:
+			var ballots: Dictionary = clan["votes"][target]
+			var yes: int = ballots.values().count(true)
+			var needed: int = _elders(id).filter(func(e) -> bool: return e != target).size()
+			page["votes"].append([_tag(target), str(_display(target)), page["elder"] and target != key and not ballots.has(key), yes, needed])
+
+		if page["elder"]:
+			for other_key in on:
+				if other_key != "" and not _member_of.has(other_key) and not (clan["invited"] as Dictionary).has(other_key):
+					page["free"].append([_tag(other_key), str(_display(other_key))])
+	else:
+		for other in clans:
+			if (clans[other]["invited"] as Dictionary).has(key):
+				page["invites"].append([other, str(clans[other]["name"]), str(clans[other]["invited"][key])])
+
+	return page
+
+
+func _send_page(peer: int) -> void:
+	if send_page.is_valid():
+		send_page.call(peer, page_of(peer))
+
+
+func _pages(id: String) -> void:
+	if not clans.has(id):
+		return
+
+	for member in clans[id]["members"]:
+		for peer in _peers_of(member):
+			_send_page(peer)
+
+
+func _tell_clan(id: String, channel: int, who: String, text: String) -> void:
+	if clans.has(id):
+		for member in clans[id]["members"]:
+			_tell_key(member, channel, who, text)
+
+
+func _tell_clan_elders(id: String, text: String) -> void:
+	for elder in _elders(id):
+		_tell_key(elder, CLAN, "", text)
+
+
+func _tell_key(key: String, channel: int, who: String, text: String) -> void:
+	for peer in _peers_of(key):
+		send_chat.call(peer, channel, who, text)
+
+
+func _peers_of(key: String) -> Array:
+	return _online().filter(func(peer) -> bool: return _key(peer) == key)
+
+
+func _online() -> Array:
+	return online.call() if online.is_valid() else []
+
+
+func _key(peer: int) -> String:
+	return str(key_of.call(peer)) if key_of.is_valid() else ""
+
+
+func _name(peer: int) -> String:
+	return _display(_key(peer))
+
+
+# The name a character is shown by: the one its client last gave, or "A nameless traveller" for one that never gave one.
+func _display(key: String) -> String:
+	var known: String = str(names.get(key, ""))
+	return known if known != "" else NAMELESS
+
+
+# Keeps the name this peer's client gave (its look), so the clan lists show it while it is offline too.
+func _note_name(peer: int) -> void:
+	var key: String = _key(peer)
+	var now: String = PlayersScript.clean_name(str(name_of.call(peer))) if name_of.is_valid() else ""
+
+	if key != "" and now != "" and str(names.get(key, "")) != now:
+		names[key] = now
+		_dirty = true
+
+
+func _tag(key: String) -> String:
+	if not tags.has(key):
+		tags[key] = "c%d" % next_n
+		next_n += 1
+		_dirty = true
+
+	_by_tag[str(tags[key])] = key
+	return str(tags[key])
+
+
+func _pace(last: Dictionary, peer: int, gap_s: float) -> bool:
+	var now: int = int(now_ms.call())
+
+	if now - int(last.get(peer, -100000)) < int(gap_s * 1000.0):
+		return false
+
+	last[peer] = now
+	return true
+
+
+func forget_peer(peer: int) -> void:
+	_said_ms.erase(peer)
+	_acted_ms.erase(peer)
+
+
+# ------------------------------------------------------------------------------------------------ saving
+
+func tick(real_dt: float) -> void:
+	_save_in -= real_dt
+
+	if _dirty and _save_in <= 0.0:
+		save()
+
+
+func save() -> void:
+	_save_in = SAVE_EVERY_S
+
+	if store_dir == "" or _unreadable or not _dirty:
+		return
+
+	_dirty = not ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "clans": clans, "names": names, "tags": tags, "next": next_n}))   # .tmp, then renamed over; a failed write is tried again
+
+
+func setup(dir: String) -> void:
+	store_dir = dir
+
+	if store_dir == "":
+		return
+
+	ItemsScript.restore_missing(store_dir + "/" + FILE)
+	var path: String = store_dir + "/" + FILE
+
+	if not FileAccess.file_exists(path):
+		return   # a world from before clans: no clans yet
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+
+	if typeof(parsed) != TYPE_DICTIONARY or typeof(parsed.get("clans")) != TYPE_DICTIONARY:
+		_unreadable = true
+		push_error("clans.json could not be read; clans are not saved this run so the file is kept as it is")
+		return
+
+	load_from(parsed)
+
+
+func load_from(data: Dictionary) -> void:
+	clans = data.get("clans", {})
+	names = data.get("names", {}) if typeof(data.get("names")) == TYPE_DICTIONARY else {}
+	tags = data.get("tags", {}) if typeof(data.get("tags")) == TYPE_DICTIONARY else {}
+	next_n = int(data.get("next", 1))
+	_member_of.clear()
+	_by_tag.clear()
+
+	for id in clans:
+		for k in ["members", "invited", "votes"]:
+			if typeof(clans[id].get(k)) != TYPE_DICTIONARY:
+				clans[id][k] = {}
+
+		for member in clans[id]["members"]:
+			_member_of[member] = id
+
+	for key in tags:
+		_by_tag[str(tags[key])] = key

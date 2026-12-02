@@ -69,6 +69,7 @@ const DeathScreenScript := preload("res://src/client/death_screen.gd")
 const CharacterStoreScript := preload("res://src/client/character/character_store.gd")
 const WelcomeCardScript := preload("res://src/client/welcome_card.gd")
 const HintCardScript := preload("res://src/client/hint_card.gd")
+const ChatBoxScript := preload("res://src/client/ui/chat_box.gd")   # the chat window, T (R-SOCIAL-CHAT)
 const InteractRules := preload("res://src/shared/interact_rules.gd")
 const DripViewScript := preload("res://src/client/drip_view.gd")
 const ThunderScript := preload("res://src/shared/thunder.gd")
@@ -478,6 +479,7 @@ var lag_run: Node = null               # --lag-run: the scripted early-game lag 
 var motion_audit = null                 # --motion-audit or a robot: the walk measured against the keys (src/client/motion_audit.gd)
 var welcome_card = null                # the welcome card, once per character on this computer (welcome_card.gd)
 var hint_card = null                   # the guide hints' OK box (hint_card.gd, R-HUD-HINT-BOX)
+var chat = null                        # the chat window (chat_box.gd, protocol 172); null for robots and headless runs
 var _hurt_msec: int = -100000          # the last blow that landed on this player (the hint card waits a while after it)
 var robot: Node = null                 # --robot=NAME: a robot play-tester drives this client by key presses (src/client/robot_play.gd, tools/robots.sh)
 var _block_port_override: int = 0      # --block-port=N: the block line connects here instead of the port the server named (a test relay, tools/lossy_link.py)
@@ -1900,6 +1902,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.setup(net, layer, root, func(): return body.global_position, _ground_below)
 	Probe.stop("welcome: items setup", tw_items_setup)
 	_setup_hint_card()
+	_setup_chat()
 	var tw_strip: int = Probe.start()
 	_setup_status_strip(layer)   # after items.setup: its reads use the vitals data the view loads there
 	Probe.stop("welcome: status strip", tw_strip)
@@ -2953,6 +2956,22 @@ func _offer_welcome() -> void:
 	_welcome_offered = true
 	var build: int = int(world.get("server_build", 0)) if bool(world.get("server_stamped", false)) else 0   # a release server: a new build is a new world (QA #13)
 	_welcome().offer(CharacterStoreScript.active_id(), str(world.get("world_name", "")), build)
+
+
+# The chat window (R-SOCIAL-CHAT) and the Journal's Clan page wiring (R-SOCIAL-CLANS), for a real player.
+func _setup_chat() -> void:
+	if items != null and items.journal != null:
+		net.clan_page_received.connect(items.journal.on_clan_page)
+		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+
+	if robot != null or DisplayServer.get_name() == "headless":
+		return
+
+	chat = ChatBoxScript.new()
+	add_child(chat)
+	chat.send_line = func(channel: int, text: String) -> void: net.chat_say.rpc_id(1, channel, text)
+	chat.covered = func() -> bool: return menu_open or _screen_up()   # the Journal, inventory, Tab, a talk, the build screen or the menu: the passing lines hide
+	net.chat_received.connect(chat.add_line)
 
 
 # The hint card (R-HUD-HINT-BOX) for a real player: robots and the test runs keep the passing line they read.
@@ -4942,7 +4961,7 @@ K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise an
 Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
-J: Journal   G: goals   O: skills   M: map   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
+J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
 /: inspection mode
 Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
 Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
@@ -5801,6 +5820,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if hint_card != null and event is InputEventKey and hint_card.take_key(event):
 		return   # Enter is the hint card's OK
 
+	if chat != null and chat.typing:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			chat.close_box()
+
+		return   # the chat line has the keys (its LineEdit takes the letters before they get here)
+
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if spyglass.active:
 			_toggle_spyglass()   # Esc lowers the spyglass first
@@ -5830,6 +5855,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		items.toggle()
 		return
 
+	if chat != null and event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "chat") and not _screen_up():
+		chat.open_box()   # T for talk (Dave 2 Dec 2026)
+		get_viewport().set_input_as_handled()   # the T is not typed into the line
+		return
+
 	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "character") and items != null:
 		items.toggle_character()
 		return
@@ -5851,6 +5881,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		if KeyBindings.matches(event, "map"):
 			items.journal.show_page("map")
+			return
+
+		if KeyBindings.matches(event, "clan"):
+			items.journal.show_page("clan")
 			return
 
 	if items != null and items.journal != null and items.journal.open:
@@ -6327,7 +6361,7 @@ func _move_held(id: String) -> bool:
 # A screen that takes the keys is up: the inventory, character, Journal, a talk, or the hammer or knife build screen (letters typed in its search
 # box are not walking).
 func _screen_up() -> bool:
-	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open)
+	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open) or (chat != null and chat.typing)
 
 
 func _move_player(delta: float) -> void:

@@ -50,6 +50,8 @@ const ACTIONS := [
 	["goals", "Journal: goals", "Screens", CONTEXT_WORLD, KEY_G, false, false, false],
 	["skills", "Journal: skills", "Screens", CONTEXT_WORLD, KEY_O, false, false, false],
 	["map", "Journal: map", "Screens", CONTEXT_WORLD, KEY_M, false, false, false],
+	["clan", "Journal: clan", "Screens", CONTEXT_WORLD, KEY_L, false, false, false],
+	["chat", "Chat window (T for talk)", "Screens", CONTEXT_WORLD, KEY_T, false, false, false],
 	["photo", "Photo camera (toggle)", "Screens", CONTEXT_WORLD, KEY_K, false, false, false],
 	["photo_up", "Photo camera: raise", "Screens", CONTEXT_WORLD, KEY_PAGEUP, false, false, true],
 	["photo_down", "Photo camera: lower", "Screens", CONTEXT_WORLD, KEY_PAGEDOWN, false, false, true],

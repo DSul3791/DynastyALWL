@@ -67,6 +67,7 @@ const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const TrailsScript := preload("res://src/stream/server_trails.gd")
 const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
+const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const MapScript := preload("res://src/stream/server_map.gd")
 const MapCodec := preload("res://src/shared/map_codec.gd")
@@ -135,6 +136,7 @@ var flora
 var trails                             # ServerTrails: worn game trails the animals leave
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
+var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var map_knowledge                      # ServerMap: what each character has surveyed for its charcoal Map (protocol 120)
 var animals                            # ServerAnimals: wildlife around the players (rabbits)
@@ -521,6 +523,18 @@ func _ready() -> void:
 	items.craft_working = cues.craft_working
 	items.hurt_heard = cues.hurt   # an attack on a player: the gasp for the others near
 	net.look_reported.connect(players.set_look)
+	clans = ClansScript.new()
+	clans.key_of = items.key_of
+	clans.name_of = players.name_of
+	clans.online = func() -> Array: return items._peer_key.keys()
+	clans.position_of = items.position_of
+	clans.send_chat = func(peer, channel, from_name, text): net.chat.rpc_id(peer, channel, from_name, text)
+	clans.send_page = func(peer, page): net.clan_page.rpc_id(peer, page)
+	clans.goal_event = func(peer, event): items._goal_event(peer, event)
+	clans.setup(store_dir)
+	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
+	net.chat_said.connect(clans.say)
+	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
 	items.send_remains = func(peer, rows): net.remains_marks.rpc_id(peer, rows)
 	@warning_ignore("confusable_local_declaration")
@@ -1907,6 +1921,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_trap_marks_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
+	clans.forget_peer(peer_id)
 
 	if fish_signs != null:
 		fish_signs.forget(peer_id)
@@ -3837,6 +3852,7 @@ func _process(delta: float) -> void:
 	_send_npcs(delta)
 	_events.mark("send players")
 	players.tick(delta)
+	clans.tick(delta)   # the save interval only
 	_events.mark("deliver blocks")
 
 	# Send what the workers made, batched per peer.
@@ -4473,6 +4489,9 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.goblins != null:
 		animals.goblins.trust.save()   # goblin friendship (goblin_trust.json)
+
+	if clans != null and not _refused_start:
+		clans.save()   # clans (clans.json)
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)
