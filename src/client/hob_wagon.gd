@@ -119,9 +119,14 @@ func update(player: Vector3) -> void:
 	var draw_m: float = float(cfg().get("draw_m", 250.0))
 
 	if _model != null and _scene != null and str(_model.get_meta("path", _path)) != _path:
-		_model.queue_free()   # the other quality's model is loaded: this one goes, the new one is set down below
+		# The other quality's model is loaded: this one goes, out of the tree at once so its solid leaves the physics world, and the new one is
+		# set down at the next update. Its ground is measured by a ray down: left standing, the old wagon's roof was taken for the ground and
+		# the new one stood 3 m up in the tree (Lane A, 2 Dec 2026, 8b3cb238).
+		remove_child(_model)
+		_model.queue_free()
 		_model = null
 		_light = null
+		return
 
 	if _model != null:
 		if d > draw_m + 30.0:

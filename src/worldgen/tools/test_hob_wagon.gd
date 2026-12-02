@@ -47,6 +47,7 @@ func _wagon() -> void:
 	check(HobWagon.model_path() == str(row.get("model_low", "")), "Low draws the light copy")
 	HobWagon.low = false
 	check(HobWagon.model_path() == str(row.get("model", "")), "Medium and High draw Dave's full model")
+	_swap_height()
 	# Its basket side (-z in the model) turned to the tree: the yaw takes -z to the east (+x).
 	var faces: Vector3 = Basis(Vector3.UP, deg_to_rad(float(row["yaw"]))) * Vector3(0.0, 0.0, -1.0)
 	check(faces.x > 0.99, "the baskets face the tree (%s)" % str(faces))
@@ -222,3 +223,38 @@ func _horses() -> void:
 		animals.tick(0.05)
 
 	check(animals.animals.has(int(horses.ids[0])) and animals.animals.has(int(horses.ids[1])), "never despawned with every player far off")
+
+
+# A quality change swaps the wagon's model (hob_wagon.gd update): the new one stands where the old one stood. The ground is measured by a
+# ray down that would hit a wagon still standing there (Lane A, 2 Dec 2026: the light wagon stood 3 m up, on the old one's roof); here the
+# ground answers 3 m higher while a wagon is set down, as that ray did.
+func _swap_height() -> void:
+	var holder: Node3D = Node3D.new()
+	var dummy: Node3D = Node3D.new()
+	var packed: PackedScene = PackedScene.new()
+	packed.pack(dummy)
+	var wagon = HobWagon.new()
+	holder.add_child(wagon)
+	wagon.ground_below = func(_p: Vector3) -> float:
+		for child in wagon.get_children():
+			if str(child.name).begins_with("HobWagon"):
+				return 13.0   # the old wagon's roof
+		return 10.0
+	var at: Vector2 = HobWagon.spot()
+	var player: Vector3 = Vector3(at.x + 5.0, 10.0, at.y)
+	HobWagon._scene = packed
+	HobWagon._path = "full"
+	wagon.update(player)
+	var first_y: float = wagon._model.position.y if wagon._model != null else NAN
+	HobWagon._path = "light"   # the light model is loaded (as _follow_quality and _fetch leave it)
+	HobWagon._scene = packed
+
+	for n in 3:
+		wagon.update(player)
+
+	var second_y: float = wagon._model.position.y if wagon._model != null else NAN
+	check(not is_nan(first_y) and is_equal_approx(first_y, second_y), "a quality swap sets the wagon down at the same height (%.2f, then %.2f)" % [first_y, second_y])
+	HobWagon._scene = null
+	HobWagon._path = ""
+	holder.free()
+	dummy.free()
