@@ -10674,6 +10674,19 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	for n in sticks:
 		kinds.append("stick")
 
+	# Small heaps of stones (QA #28, 2 Dec 2026: single fist-sized stones were too few and too small to spot): each is one row of heap_count
+	# stones, drawn as a little cairn (PileLook, 6 or more), seen from much farther than a lone stone and picked up at once. After the
+	# stones and sticks, so their keys keep their numbers; key numbers stay under 16 with the bank stones (stones 5 + sticks 2 + heaps 3 + bank 6).
+	var heap_cfg: Dictionary = cfg.get("heaps", {})
+	var heaps_first: int = kinds.size()
+
+	if not heap_cfg.is_empty():
+		var near_spawn: bool = Vector2(centre.x - respawn_point.x, centre.y - respawn_point.z).length() <= float(boost.get("radius_m", 0.0))
+		var heaps_roll: Array = heap_cfg.get("near_spawn" if near_spawn else "per_cell", [0, 0])
+
+		for n in mini(rng.randi_range(int(heaps_roll[0]), int(heaps_roll[1])), 3):   # luck-exempt: seeded world layout
+			kinds.append("stone")
+
 	for n in kinds.size():
 		var key: int = ((cell.x & 0xfffff) << 24) | ((cell.y & 0xfffff) << 4) | n
 
@@ -10688,7 +10701,9 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 		if is_nan(y) or y < 1.0:
 			continue
 
-		_items[_next_id] = {"number": table.number_of(kinds[n]), "count": 1, "pos": Vector3(x, y, z), "left": 1.0e9, "scatter": key}
+		var heap_range: Array = heap_cfg.get("heap_count", [1, 1])
+		var count: int = rng.randi_range(int(heap_range[0]), int(heap_range[1])) if n >= heaps_first else 1   # luck-exempt: seeded world layout
+		_items[_next_id] = {"number": table.number_of(kinds[n]), "count": count, "pos": Vector3(x, y, z), "left": 1.0e9, "scatter": key}
 		_next_id += 1
 
 	part_usec = _cell_part("stones and sticks", part_usec)
