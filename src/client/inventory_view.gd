@@ -3448,9 +3448,12 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		var t_d: int = Time.get_ticks_usec()
 
+		var natural: bool = false
+
 		if state == 0:
 			var box: MeshInstance3D = MeshInstance3D.new()
 			var real: Mesh = _natural_mesh(int(row[1]), int(row[0]))
+			natural = real != null
 			box.mesh = real if real != null else _mesh_for(row[1])
 			node = box
 			node.position = row[3] + Vector3(0.0, 0.12, 0.0)
@@ -3492,6 +3495,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_root.add_child(node)
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
 		_note_first_shown(int(row[1]), state)
+
+		if natural:
+			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
 		if state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
@@ -3551,7 +3557,7 @@ func _note_slowest_row(since_usec: int, row_name: String) -> void:
 # drawn yet is tried again each second.
 const SNAP_UP_M := 0.6               # the drawn ground may be this far above the server's height (a lump rests on a rim)
 const SNAP_DOWN_M := 8.0             # and an item that hangs this far above the ground comes down to it (a deep shaft: the rig saw 1.6 and 4.3 m)
-const SNAP_TRIES := 10               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later
+const SNAP_TRIES := 60               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later; a far chunk's collision can take longer than 10 s (QA #28: a loose stone 5 m from the player still lay 0.45 m under the drawn ground at its server height)
 var _snap_next_msec: int = 0
 var _unsnapped: Dictionary = {}      # world item id -> tries left
 
@@ -3577,9 +3583,13 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0
 		return
 
-	_unsnapped[id] = tries - 1
+	_unsnapped[id] = mini(tries - 1, 10)   # once it rests on the drawn ground, looked at again only for the old 10 s (a fresh dig under it); the 60 tries are for a ground not built yet
 	var node: Node3D = entry["node"]
-	node.position = Vector3(at.x, ground + (0.02 if on_fire else 0.12), at.z)
+
+	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else 0.12)
+
+	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
 
 # A loose log is drawn as the server's physics laid it (stacked on another log, tilted on a rock): it is only lifted where the drawn ground, which can
@@ -3604,7 +3614,7 @@ func _snap_log(id: int, entry: Dictionary, tries: int) -> void:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0   # the ground under it is not drawn yet: tried again
 		return
 
-	_unsnapped[id] = tries - 1
+	_unsnapped[id] = mini(tries - 1, 10)
 	entry["lift"] = lift   # kept while it glides on (_log_target), so a rolling log is not drawn sunk between settles
 	node.position = base + Vector3(0.0, lift, 0.0)
 
@@ -3643,6 +3653,9 @@ func _refresh_pile(id: int) -> void:
 	elif entry.get("pile", false):
 		entry["pile"] = false
 		box.mesh = _mesh_for(int(entry["number"]))
+		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
+		entry.erase("snap_dy")
+		_snap_loose(id)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
@@ -6479,7 +6492,7 @@ func _dress_natural(node: MeshInstance3D, id: String, rng: RandomNumberGenerator
 		var size: float = rng.randf_range(STONE_SCALE.x, STONE_SCALE.y)
 		node.scale = Vector3(size * rng.randf_range(0.9, 1.15), size * rng.randf_range(0.75, 1.0), size * rng.randf_range(0.9, 1.15))
 		node.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3))
-		node.position.y += STONE_LIFT_M - height * node.scale.y * rng.randf_range(0.05, 0.4)
+		node.position.y += STONE_LIFT_M - height * node.scale.y * rng.randf_range(0.05, 0.2)   # sunk a fifth at most (was 0.4), so it shows over short grass (QA #28)
 		node.visibility_range_end = STONE_VIEW_M
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	else:

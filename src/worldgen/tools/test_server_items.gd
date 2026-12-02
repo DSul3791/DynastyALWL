@@ -3190,7 +3190,7 @@ func _init() -> void:
 
 		if it.has("scatter") and it["pos"].z >= 32.0 and it["number"] == sc.table.number_of("stone"):
 			on_bank += 1 if it["pos"].x > 96.9 and it["pos"].x < 107.1 else 0
-			in_water += 1 if it["pos"].x > 100.0 and it["pos"].x < 104.0 and it["scatter"] & 15 >= 6 else 0
+			in_water += 1 if it["pos"].x > 100.0 and it["pos"].x < 104.0 and it["scatter"] & 15 >= 6 and int(it["count"]) == 1 else 0   # a heap (count 6 or more) is not a bank stone
 
 	check(on_bank >= 8, "four cells by a stream get stones along its banks (%d on the bank)" % on_bank)
 	check(in_water == 0, "bank stones are never put in the water")
@@ -3200,7 +3200,7 @@ func _init() -> void:
 		var row: Dictionary = sc._items[bid]
 		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "") else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
 
-	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + int(bank_cfg["stones_max"]) + int(bank_cfg["sticks_max"])), "bank stones stay within the per-cell limit")
+	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + maxi(int(bank_cfg["stones_max"]), int(bank_cfg["spawn_boost"]["stones_max_boost"])) + maxi(int(bank_cfg["sticks_max"]), int(bank_cfg["spawn_boost"]["sticks_max_boost"])) + 3), "bank stones stay within the per-cell limit (6 bank, stones, sticks, 3 heaps)")
 
 	# Driftwood on the banks: a share of the bank spots, a real item that burns.
 	bank_cfg["bank"]["driftwood"] = 1.0
@@ -3724,9 +3724,23 @@ func _init() -> void:
 		far._scatter_around_players()
 
 	var far_total: int = 0
+	var far_stones: int = 0
 
 	for id9 in far._items:
 		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+		far_stones += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] == far.table.number_of("stone") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+
+	check(far_stones >= 4, "flat ground far from spawn still has loose stones to find (QA #28: %d within 48 m)" % far_stones)
+	var heaps_near: int = 0
+	var heaps_far: int = 0
+
+	for idh in bs._items:
+		heaps_near += 1 if bs._items[idh].has("scatter") and int(bs._items[idh]["count"]) >= 6 and bs._items[idh]["number"] == bs.table.number_of("stone") else 0
+
+	for idh in far._items:
+		heaps_far += 1 if far._items[idh].has("scatter") and int(far._items[idh]["count"]) >= 6 and far._items[idh]["number"] == far.table.number_of("stone") else 0
+
+	check(heaps_near >= 20 and heaps_far >= 10, "new cells lay small heaps of stones, more near the spawn (QA #28: %d near, %d far)" % [heaps_near, heaps_far])
 
 	print("scatter within 48 m: spawn %d stones %d sticks; far %d things" % [near_stones, near_sticks, far_total])
 	check(far_total < near_stones + near_sticks, "far from spawn the scatter stays sparse (%d against %d)" % [far_total, near_stones + near_sticks])

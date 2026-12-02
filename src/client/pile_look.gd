@@ -159,6 +159,13 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	rng.seed = seed_id * 2654435761 + 91
 	var radius: float = maxf(PileRules.cone_radius(count, unit_kg, float(kind["density_kg_m3"])), PileRules.MIN_DRAWN_R_M)
 	var height: float = PileRules.cone_height(radius)
+	var cairn: Dictionary = kind.get("cairn", {})   # items.json: a small heap drawn as a cairn a walker notices (QA #28, look only; the server keeps the true size)
+	var cairn_rock: float = 0.0
+
+	if not cairn.is_empty() and radius < float(cairn.get("r_m", 0.0)):
+		radius = float(cairn["r_m"])
+		height = maxf(PileRules.cone_height(radius), float(cairn.get("h_m", 0.0)))
+		cairn_rock = float(cairn.get("rock_m", 0.11))
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
@@ -189,7 +196,11 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	# The skin: rocks spread evenly over the side (golden angle round, area-even down the slant), sized to cover it.
 	var shown: int = mini(count, MAX_DRAWN)
 	var side_area: float = PI * radius * sqrt(radius * radius + height * height)
-	var size_base: float = clampf(sqrt(side_area / float(maxi(shown, 1))) * 0.6, 0.02, ROCK_R_M * float(kind.get("rock", 1.0)))
+
+	if cairn_rock > 0.0:
+		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.6, 2.0)))   # enough fist-sized stones to cover the cairn's side
+
+	var size_base: float = clampf(sqrt(side_area / float(maxi(shown, 1))) * 0.6, 0.02, cairn_rock if cairn_rock > 0.0 else ROCK_R_M * float(kind.get("rock", 1.0)))
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
 
 	for i in range(shown):

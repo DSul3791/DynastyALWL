@@ -8652,7 +8652,7 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	var want: int = int(it["count"])
 
 	if want >= PILE_MIN:
-		want = mini(want, wanted if wanted > 0 else int(table.entry(table.id_of(int(it["number"]))).get("pile", {}).get("handful", PILE_HANDFUL)))
+		want = mini(want, wanted if wanted > 0 and not it.has("scatter") else int(table.entry(table.id_of(int(it["number"]))).get("pile", {}).get("handful", PILE_HANDFUL)))   # a heap from the ground scatter is taken whole: a part left would come back full when the cell is laid out again (QA #28 heaps)
 
 	want = mini(want, table.COUNT_MAX)   # one action moves at most a full stack's worth; the rest stays on the ground
 	var fits: int = _fit(peer, inv, int(it["number"]), want, it.get("inst", {}))
@@ -10690,6 +10690,35 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 
 		_items[_next_id] = {"number": table.number_of(kinds[n]), "count": 1, "pos": Vector3(x, y, z), "left": 1.0e9, "scatter": key}
 		_next_id += 1
+
+	# Small heaps of stones (QA #28, 2 Dec 2026: single fist-sized stones were too few to come across): each is one row of heap_count stones,
+	# drawn as a little cairn (PileLook, 6 or more) and picked up whole. Their own random stream (_layout_rng), so the stones and sticks above
+	# lie where they did and a heap does not move with the flora cover; their key numbers follow the stones and sticks (at most 3 heaps: with
+	# 5 stones, 2 sticks and the bank stones, which stop at 15, every key number stays under 16).
+	var heap_cfg: Dictionary = cfg.get("heaps", {})
+
+	if not heap_cfg.is_empty():
+		var heap_rng: RandomNumberGenerator = _layout_rng(cell, "heaps")
+		var near_spawn: bool = Vector2(centre.x - respawn_point.x, centre.y - respawn_point.z).length() <= float(boost.get("radius_m", 0.0))
+		var heaps_roll: Array = heap_cfg.get("near_spawn" if near_spawn else "per_cell", [0, 0])
+		var heap_range: Array = heap_cfg.get("heap_count", [6, 9])
+		var heaps: int = mini(heap_rng.randi_range(int(heaps_roll[0]), int(heaps_roll[1])), 3)   # luck-exempt: seeded world layout
+
+		for h in heaps:
+			var heap_key: int = ((cell.x & 0xfffff) << 24) | ((cell.y & 0xfffff) << 4) | (kinds.size() + h)
+			var heap_spot: Vector3 = _scatter_spot(heap_rng, cell, cell_m, true)
+			var heap_n: int = heap_rng.randi_range(int(heap_range[0]), int(heap_range[1]))   # luck-exempt: seeded world layout
+
+			if _taken.has(heap_key) or is_nan(heap_spot.y) or heap_spot.y < 1.0:
+				continue
+
+			if water_near.is_valid() and bool(water_near.call(heap_spot, 0.0)):
+				continue   # not on a stream or pond bed (Lane A, 2c8276c2: a heap lay under water)
+
+			_items[_next_id] = {"number": table.number_of("stone"), "count": heap_n, "pos": heap_spot, "left": 1.0e9, "scatter": heap_key}
+			_next_id += 1
+
+		kinds.resize(kinds.size() + heaps)   # the bank stones' key numbers start after the heaps
 
 	part_usec = _cell_part("stones and sticks", part_usec)
 	_bank_ground_usec = 0

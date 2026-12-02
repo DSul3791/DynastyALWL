@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 207. Loose stones are too hard to find
+
+**Found by:** tester, [QA #28](https://github.com/DSul3791/DynastyALWL-QA/issues/28), build 11689, 2 Dec 2026: "We need a way to find stones easier. Either make them bigger, or have bigger stones we would hit to break off pieces." Lane A pictures on fc3b43fa (stones_*_fc3b43fa.png, project files) showed 0 loose stones in view at the spawn on Low and High and 1 small chip 1 km off. **Status: Fixed by the PR after #2131.** Many more loose stones: flat ground 0 to 3 a 32 m cell (was always 0, so no stones on flat ground away from the spawn), up to 6 on slopes, up to 5 a cell near the spawn (was 2); drops.json ground_scatter. They keep their fist size (Dave 5 Nov 2026) and sit less sunk in the soil, so they show over short grass. The first try (11a02e81) still showed no stone in Lane A's pictures: one stone per 700 m2 is too few to meet. So every cell also holds 1 or 2 small heaps of 6 to 9 stones (2 or 3 near the spawn), each one row drawn as a little cairn about 30 cm across and picked up whole (drops.json ground_scatter heaps). Boulders already break into stones with a pick or axe. Test: test_server_items. Not yet played.
+
 ## 206. A cherry tree glows at night; no sound on hovering a title page button
 
 **Found by:** tester, [QA #8](https://github.com/DSul3791/DynastyALWL-QA/issues/8) and [QA #14](https://github.com/DSul3791/DynastyALWL-QA/issues/14), build 9257, 24-25 Nov 2026. **Status: Addressed.** Hover: title page buttons play the menu click, quieter, on hover (PR #2130, merged to dev; test_title_page). Glow: Lane A pictures on dev 22651158 at 23:00 1 km from the spawn (cherry2_*_22651158.png, project files) show the wild cherry as dark as an oak beside it, summer and winter; the first set at the spawn showed trees lit orange by Hob's camp fire, which is what the tester most likely saw. Not yet played.

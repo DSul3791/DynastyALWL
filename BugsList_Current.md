@@ -12,7 +12,7 @@ Where the rest lives, so nothing is listed twice:
 
 Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-1. QA #28 (2 Dec): loose stones are hard to find. Boulders already break into stones with a pick or axe, and every soil dig gives a stone; check a picture of loose stones on the ground on Low, and make them bigger or easier to see if they are hard to spot.
+Nothing easy is waiting; new tester reports go in here as they come.
 
 Needs Dave (big, or his design or art):
 - QA #25: a health bar beside the stamina gauge. The HUD is minimalist (Dave's ruling), and health already shows as a symbol when it is low.
