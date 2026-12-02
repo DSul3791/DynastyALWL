@@ -52,6 +52,11 @@ const ICON_SEED_ENDS := ["_seed", "_seeds", "_cones", "_keys", "_pods", "_propag
 const ICON_WOOD := {"log_": "log", "lumber_": "lumber", "beam_": "beam_oak"}
 
 
+# True when the item has a picture of its own, not a borrowed one.
+static func _own_icon(item_id: String) -> bool:
+	return ResourceLoader.exists(ICON_DIR + item_id + ".png")
+
+
 static func icon_ids(item_id: String) -> Array:
 	var ids: Array = [item_id]
 	var base: String = item_id
@@ -120,7 +125,7 @@ static func show_stack(view, slot, number: int, count: int, wear: int, tooltip: 
 	var item_id: String = view.table.id_of(number)
 	var texture: Texture2D = icon_for(item_id)
 	slot.set_item(texture, count)
-	slot.set_caption(view.table.name_of(number) if texture == null else "")
+	slot.set_caption(view.table.name_of(number) if texture == null or not _own_icon(item_id) else "")   # a borrowed icon keeps the name under it (one seed pile for every seed)
 	var fraction: float = 1.0
 
 	if view.table.shelf_units(number) > 0:
