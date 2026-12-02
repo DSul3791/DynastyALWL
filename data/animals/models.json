@@ -1510,8 +1510,9 @@
 			},
 			"size_clip": "Idle_Breathing",
 			"length_m": 0.38,
-			"note": "Dave's tawny owl (Meshy, 1 Dec 2026; his animations adapted by ChatGPT, then the perch upright and stocky with folded wings, the glide flat and the flap downstroke below level, 50 MB slimmed to 4.4 MB: thread 'Add night animals and night plants'). Faces +Z in the file (yaw 180). Perched and on the ground it watches (Idle_Alert: head turns), breathes and eats its catch (idle variants); in the air it flaps (15) and glides (17). Sized by its perched height: 0.38 m, wings about 1 m.",
-			"ground_m": 0.009
+			"note": "Dave's tawny owl (Meshy, 1 Dec 2026; his animations adapted by ChatGPT, then the perch upright and stocky with folded wings, the glide flat and the flap downstroke below level, 50 MB slimmed to 4.4 MB: thread 'Add night animals and night plants'). Faces +Z in the file (yaw 180). Perched and on the ground it watches (Idle_Alert: head turns), breathes and eats its catch (idle variants); in the air it flaps (15) and glides (17). Sized by its perched height: 0.38 m, wings about 1 m. eye_glow: its green irises shine at night (Dave 2 Dec 2026, like a cat's eyes in a torch beam).",
+			"ground_m": 0.009,
+			"eye_glow": {"energy": 5.0, "min_green": 0.12, "spread": 6.0, "color": [0.35, 1.0, 0.3]}
 		},
 		"pheasant": {
 			"scene": "res://assets/animals/pheasant/SK_Pheasant.fbx",
