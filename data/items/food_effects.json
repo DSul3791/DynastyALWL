@@ -19,7 +19,7 @@
 		"morels_roasted": {"group": "fruit_veg", "tier": 1},
 		"bananas_roasted": {"group": "fruit_veg", "tier": 1},
 		"fiddleheads_roasted": {"group": "fruit_veg", "tier": 1},
-		"pears_roasted": {"group": "fruit_veg", "tier": 1},
+		"wild_pears_roasted": {"group": "fruit_veg", "tier": 1},
 		"energy_bar": {"group": "dessert", "tier": 2},
 		"herbal_tea": {"group": "beverage", "tier": 1},
 		"magic_tonic": {"group": "beverage", "tier": 1},
