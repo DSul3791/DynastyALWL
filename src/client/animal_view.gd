@@ -1996,7 +1996,7 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 
 
 # Eye shine (Dave 2 Dec 2026, his tawny owl: "the owls eyes glow green. like a cats eyes at night if you shine a flashlight on them"):
-# a row's "eye_glow" {"energy", "min_green"} makes the bright green irises of the file's own colour texture glow. The model has one baked
+# a row's "eye_glow" {"energy", "min_green", "spread", "color"} makes the bright green irises of the file's own colour texture glow. The model has one baked
 # material and no emission, so the eyes are found by colour in the shader: where green stands min_green over red and blue (only the irises
 # in the owl's texture) the texel also emits, by `energy`. No light is cast, so it costs nothing on Low; by day it is lost in the sunlight,
 # at night the eyes shine. The shader is one for all bodies (one compile), its material one per texture.
@@ -2009,6 +2009,8 @@ uniform bool has_normal = false;
 uniform float roughness_v = 0.95;
 uniform float energy = 2.5;
 uniform float min_green = 0.12;
+uniform float spread = 6.0;
+uniform vec3 glow_color : source_color = vec3(0.35, 1.0, 0.3);
 
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb;
@@ -2018,8 +2020,17 @@ void fragment() {
 	if (has_normal) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;
 	}
+	// The painted irises are only a few texels: the mask is widened by `spread` texels (eight taps round the texel) so the shine fills the
+	// eye and reads at 5 to 10 m at night (coordinator's look at the laptop strip, 2 Dec 2026: a small yellow point). Pure green, not
+	// the texel's own colour, which went yellow-white when pushed bright.
 	float eye = smoothstep(min_green, min_green + 0.1, c.g - max(c.r, c.b));
-	EMISSION = c * eye * energy;
+	vec2 step_uv = spread / vec2(textureSize(albedo_tex, 0));
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7853982;
+		vec3 n = textureLod(albedo_tex, UV + vec2(cos(a), sin(a)) * step_uv, 0.0).rgb;
+		eye = max(eye, 0.8 * smoothstep(min_green, min_green + 0.1, n.g - max(n.r, n.b)));
+	}
+	EMISSION = glow_color * eye * energy;
 }
 """
 static var _eye_shader: Shader = null
@@ -2064,6 +2075,9 @@ func _eye_glow(meshes: Array, row: Dictionary) -> void:
 				mat.set_shader_parameter("roughness_v", base.roughness)
 				mat.set_shader_parameter("energy", float(glow.get("energy", 2.5)))
 				mat.set_shader_parameter("min_green", float(glow.get("min_green", 0.12)))
+				mat.set_shader_parameter("spread", float(glow.get("spread", 6.0)))
+				var tint: Array = glow.get("color", [0.35, 1.0, 0.3])
+				mat.set_shader_parameter("glow_color", Color(float(tint[0]), float(tint[1]), float(tint[2])))
 				_eye_mats[key] = mat
 
 			mi.set_surface_override_material(surface, _eye_mats[key])
