@@ -171,6 +171,7 @@ const WaterVolume := preload("res://src/shared/water_volume.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const HotbarStripScript := preload("res://src/client/hotbar_strip.gd")
 const HeartPulseScript := preload("res://src/client/heart_pulse.gd")
+const HealthBarScript := preload("res://src/client/health_bar.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
 const NetSettings := preload("res://src/shared/net_settings.gd")
@@ -525,6 +526,7 @@ var harvest                           # Harvest: E prompt, tap to pick, hold to 
 var pickup_feed                       # PickupFeed: "+3 Firewood" notices on the left of the screen
 var hotbar_strip                      # HotbarStrip: keys 1 to 0 on screen, drag items onto a key (the keys are pack slots 0 to 9)
 var heart_pulse                       # HeartPulse: the line of light over the hotbar that pulses with the heartbeat (heartbeat_design.md)
+var health_bar                        # HealthBar: the red health line just under the pulse line, the hotbar's width (R-HUD-HEALTH-BAR)
 var hud_fade                          # HudFade: passing out fades the whole HUD but the heartbeat line (heartbeat_design.md "Passing out")
 var held                              # HeldItem: hotbar keys 1 to 8, spear jab and throw
 var grass                             # GrassView
@@ -2118,6 +2120,9 @@ func _welcome_body(info: Dictionary) -> void:
 	heart_pulse = HeartPulseScript.new()
 	heart_pulse.setup(sound.breath, layer)
 	items.heart_pulse = heart_pulse
+	health_bar = HealthBarScript.new()
+	health_bar.setup(func() -> int: return items.health, layer, heart_pulse.bar)   # the pulse line as configured: the same thickness and height
+	items.health_bar = health_bar
 	hud_fade = HudFadeScript.new()
 	add_child(hud_fade)
 	hud_fade.setup(layer, [heart_pulse, faint._rect], sound.breath.heart.get("faint_hud", {}))

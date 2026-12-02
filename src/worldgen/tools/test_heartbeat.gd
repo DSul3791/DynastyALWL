@@ -8,6 +8,8 @@ extends SceneTree
 const BreathScript := preload("res://src/client/breath_sounds.gd")
 const PulseScript := preload("res://src/client/heart_pulse.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
+const HealthBarScript := preload("res://src/client/health_bar.gd")
+const ArtKit := preload("res://src/client/ui/art_kit.gd")
 
 var failures: int = 0
 
@@ -80,6 +82,7 @@ func _init() -> void:
 	check(is_equal_approx(PulseScript.spread(0.075, 0.3, 0.09), 1.0), "a fast heart (200 bpm) flicks out in a quarter of the beat")
 	check(absf(pulse.position.x + pulse.size.x * 0.5 - 960.0) < 0.01, "centred on the hotbar")
 	pulse.free()
+	_check_health_bar(breath.heart.get("bar", {}))
 
 	_check_faint_hud()
 	print("test_heartbeat: ", "FAIL (%d)" % failures if failures > 0 else "ok")
@@ -87,6 +90,28 @@ func _init() -> void:
 
 
 # Passing out (Dave 10 Nov 2026): the whole HUD fades with the faint's blackout, hotbar and all; only the heartbeat line (and the black itself) stays.
+# R-HUD-HEALTH-BAR (Dave 2 Dec 2026): a red bar directly under the beating heart line, the same thickness, the hotbar's full width, filled by health.
+func _check_health_bar(heart_bar: Dictionary) -> void:
+	var spec: Dictionary = HealthBarScript._load(HealthBarScript.SPEC_PATH)
+	var bar = HealthBarScript.new()
+	var hp: Array = [100]
+	bar.read_health = func() -> int: return hp[0]
+	bar.configure(heart_bar, spec, float(HealthBarScript._load(HealthBarScript.VITALS_PATH).get("health_max", 100)))
+	var line_bottom: float = float(heart_bar["centre"][1]) + float(heart_bar["thickness_px"]) * 0.5
+	check(is_equal_approx(bar.size.y, float(heart_bar["thickness_px"])), "the health bar is as thick as the pulse line (%.1f px)" % bar.size.y)
+	check(bar.position.y >= line_bottom and bar.position.y - line_bottom <= 4.0, "and sits directly under it (%.1f px below)" % (bar.position.y - line_bottom))
+	check(is_equal_approx(bar.position.x, ArtKit.HOTBAR_STRIP.position.x) and is_equal_approx(bar.size.x, ArtKit.HOTBAR_STRIP.size.x), "as wide as the hotbar (%.0f px)" % bar.size.x)
+	check(bar.position.y + bar.size.y <= ArtKit.HOTBAR_TRAY.position.y, "above the hotbar's tray")
+	check(bar._fill.r > 0.6 and bar._fill.g < 0.3 and bar._fill.b < 0.3, "red")
+	hp[0] = 40
+	bar._process(0.0)
+	check(is_equal_approx(bar.share, 0.4), "filled by health: 40 of 100 fills 40%% (%.2f)" % bar.share)
+	hp[0] = 100
+	bar._process(0.0)
+	check(is_equal_approx(bar.share, 1.0), "full at full health")
+	bar.free()
+
+
 func _check_faint_hud() -> void:
 	var cfg: Dictionary = BreathScript.load_heart().get("faint_hud", {})
 	check(float(cfg.get("gone_at_black", 0.0)) > 0.0 and float(cfg.get("fade_s", 0.0)) > 0.0, "heartbeat.json faint_hud: gone_at_black and fade_s set")

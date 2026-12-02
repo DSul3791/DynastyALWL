@@ -286,6 +286,7 @@ var pick_hand: Callable = Callable()         # (hotbar key 0-9) -> takes that ke
 var hotbar_strip                              # HotbarStrip, set by the client
 var status_strip                              # StatusIcons, the status strip left of the hotbar, set by the client
 var heart_pulse                               # HeartPulse (the line over the hotbar), set by the client
+var health_bar                                # HealthBar (the red health line under it, R-HUD-HEALTH-BAR), set by the client
 var heart_bpm: Callable = Callable()   # () -> the heart rate now (the heartbeat sound's), set by the client
 var _character                         # CharacterScreen, built the first time Tab is pressed
 var _panel_bars: Dictionary = {}       # "Health", "Exertion", "Food", "Water" -> ProgressBar at the top of the inventory screen (the only bars in the game)
@@ -7143,6 +7144,9 @@ func _build_panel() -> void:
 
 	if heart_pulse != null and is_instance_valid(heart_pulse) and heart_pulse.get_parent() == _layer:
 		_layer.move_child(heart_pulse, -1)     # the pulse line with it, over the backdrop
+
+	if health_bar != null and is_instance_valid(health_bar) and health_bar.get_parent() == _layer:
+		_layer.move_child(health_bar, -1)      # and the health line under it
 
 
 # Chest mode (redesign 4.4): with a container open the Craft column shows it, named on the plate, or the recipes, by the Chest and
