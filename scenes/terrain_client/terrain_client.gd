@@ -2579,6 +2579,13 @@ func _sync_cleared() -> void:
 				key = key ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
 				continue
 
+		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
+			# A heap of stones (the ground scatter's, QA #28, or one a player dropped): the grass round it is pressed out like a path's, so it shows.
+			var heap_at: Vector3 = row["pos"]
+			paths.append(Vector3(snappedf(heap_at.x, 0.01), heap_at.y, snappedf(heap_at.z, 0.01)))
+			key = key ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
+			continue
+
 		if int(row.get("state", 0)) == 32:
 			# A trodden hoe path (Dave 2 Nov 2026): a round patch, so the grass is pressed out of its brown middle only, not cleared 5 m round like a bench.
 			var path_at: Vector3 = row["pos"]

@@ -10712,6 +10712,9 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 			if _taken.has(heap_key) or is_nan(heap_spot.y) or heap_spot.y < 1.0:
 				continue
 
+			if water_near.is_valid() and bool(water_near.call(heap_spot, 0.0)):
+				continue   # not on a stream or pond bed (Lane A, 2c8276c2: a heap lay under water)
+
 			_items[_next_id] = {"number": table.number_of("stone"), "count": heap_n, "pos": heap_spot, "left": 1.0e9, "scatter": heap_key}
 			_next_id += 1
 
