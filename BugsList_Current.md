@@ -14,7 +14,6 @@ Bugs and easy wishes together, oldest first; the entries below this list keep th
 
 1. QA #8 (24 Nov, build 9257): a cherry tree glows at night. Bug. Not sure it is still there (the fruit trees' leaf and blossom shader changed since); easy once a night picture shows it.
 2. QA #8 and QA #14 (24-25 Nov): no sound when the mouse moves over a title page button. Easy wish: the menu click, quieter, on hover.
-3. QA #24 (2 Dec): with a goal notice up the player can walk but not look round. Fix in PR #2128.
 
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.

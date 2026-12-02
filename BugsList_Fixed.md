@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 203. With a goal notice up the player can walk but not look round
+
+**Found by:** tester, [QA #24](https://github.com/DSul3791/DynastyALWL-QA/issues/24), build 11689, 2 Dec 2026: "When we have a dialog box up, discussing our quests, we lose the ability to look around. We can still move, but we can't look up, down, left, or right." **Status: Fixed by PR #2128, merged to dev.** Not yet played. The goal notice card freed the mouse for its OK button; it now never touches the mouse, and Enter closes it (Shift+Enter turns notices off). Test: test_hint_card.
+
 ## 196. Crafting the Stone spear with no Wooden spear fails; each made separately works
 
 **Found by:** Dave, play on dev, 30 Nov 2026: "when I tried to make a stone spear it failed trying to make the wooden spear and then make the stone spear but if I did them individually it had no problem". **Status: Fixed by PR #2094, merged to dev.** Cause: the auto-make (src/shared/craft_planner.gd) queued the Wooden spear first, but the server takes every queued step's ingredients at once, so the Stone the Stone spear uses left the pack before the Wooden spear, which keeps a Stone to sharpen with, had run; the Wooden spear was cancelled for want of it and the Stone spear after it. Fix: an ingredient that an earlier step keeps is taken when its own step starts, and the plan is walked through in order before it is queued. Every recipe is covered; in recipes.json the same shape was also on the Stone shovels and Stone hoe, all retired. Test: test_auto_craft.gd (1 Stone, 1 Stick, 2 Twine makes the Stone spear in one go).
