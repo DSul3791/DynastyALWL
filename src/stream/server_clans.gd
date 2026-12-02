@@ -13,6 +13,7 @@ const PlayersScript := preload("res://src/stream/server_players.gd")
 const FILE := "clans.json"
 const CFG_PATH := "res://data/chat.json"
 const SAVE_EVERY_S := 30.0
+const NAMELESS := "A nameless traveller"
 const PUBLIC := 0
 const CLAN := 1
 const NEAR := 2
@@ -68,6 +69,7 @@ func _init() -> void:
 func say(peer: int, channel: int, raw: String) -> void:
 	var key: String = _key(peer)
 	var text: String = _clean(raw, int(cfg["max_chars"]))
+	_note_name(peer)
 
 	if key == "" or text == "" or channel < PUBLIC or channel > NEAR or not _pace(_said_ms, peer, float(cfg["gap_s"])):
 		return
@@ -119,6 +121,8 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 	if key == "" or not _pace(_acted_ms, peer, 0.15):
 		return
 
+	_note_name(peer)
+
 	var id: String = str(_member_of.get(key, ""))
 	var mine: Dictionary = clans.get(id, {})
 	var elder: bool = not mine.is_empty() and bool(mine["members"][key]["elder"])
@@ -145,7 +149,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			next_n += 1
 			clans[id] = {"name": clan_name, "members": {}, "invited": {}, "votes": {}}
 			_join(id, key, true)
-			_tell_clan(id, CLAN, "", "%s founded the clan %s." % [names.get(key, "?"), clan_name])
+			_tell_clan(id, CLAN, "", "%s founded the clan %s." % [_display(key), clan_name])
 		INVITE:
 			if not elder or target == "" or _member_of.has(target) or (mine["invited"] as Dictionary).has(target):
 				_refuse(peer, "Only a clan elder can invite, and only someone not in a clan.")
@@ -154,7 +158,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			mine["invited"][target] = _name(peer)
 			_dirty = true
 			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [_name(peer), mine["name"]])
-			_tell_clan(id, CLAN, "", "%s invited %s." % [_name(peer), names.get(target, "?")])
+			_tell_clan(id, CLAN, "", "%s invited %s." % [_name(peer), _display(target)])
 		ACCEPT:
 			var asked: Dictionary = clans.get(who, {})
 
@@ -182,7 +186,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 
 			mine["members"][target]["elder"] = true
 			_dirty = true
-			_tell_clan(id, CLAN, "", "%s is now a clan elder." % names.get(target, "?"))
+			_tell_clan(id, CLAN, "", "%s is now a clan elder." % _display(target))
 			_settle(id)
 		VOTE_KICK:
 			if not elder or target == key or not (mine["members"] as Dictionary).has(target) or (mine["votes"] as Dictionary).has(target):
@@ -191,7 +195,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 
 			mine["votes"][target] = {key: true}
 			_dirty = true
-			_tell_clan_elders(id, "%s asks the elders to vote on removing %s from the clan. Vote on the Clan page in your Journal." % [_name(peer), names.get(target, "?")])
+			_tell_clan_elders(id, "%s asks the elders to vote on removing %s from the clan. Vote on the Clan page in your Journal." % [_name(peer), _display(target)])
 			_settle(id)
 		VOTE_YES, VOTE_NO:
 			if not elder or target == key or not (mine["votes"] as Dictionary).has(target):
@@ -201,6 +205,9 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			mine["votes"][target][key] = kind == VOTE_YES
 			_dirty = true
 			_settle(id)
+
+	if kind in [INVITE, MAKE_ELDER, VOTE_KICK, VOTE_YES, VOTE_NO]:
+		_pages(id)   # every member's open Clan page shows the change (new elder, a vote's buttons and count)
 
 	_send_page(peer)
 
@@ -251,7 +258,7 @@ func _remove(id: String, key: String) -> void:
 				first = member
 
 		clan["members"][first]["elder"] = true
-		_tell_clan(id, CLAN, "", "%s is now a clan elder." % names.get(first, "?"))
+		_tell_clan(id, CLAN, "", "%s is now a clan elder." % _display(first))
 
 	_settle(id)
 	_pages(id)
@@ -281,10 +288,13 @@ func _settle(id: String) -> void:
 		var ballots: Dictionary = clan["votes"][target]
 		var all_yes: bool = true
 		var waiting: bool = false
+		var voters: int = 0
 
 		for elder in _elders(id):
 			if elder == target:
 				continue
+
+			voters += 1
 
 			if not ballots.has(elder):
 				waiting = true
@@ -297,12 +307,15 @@ func _settle(id: String) -> void:
 		clan["votes"].erase(target)
 		_dirty = true
 
-		if all_yes:
-			_tell_clan(id, CLAN, "", "The elders agreed: %s is removed from the clan." % names.get(target, "?"))
+		if voters == 0:   # every other elder left: nobody is left to agree, so the vote lapses and the person stays
+			_tell_clan(id, CLAN, "", "The vote on %s lapsed: no other elder is left to vote." % _display(target))
+			_pages(id)
+		elif all_yes:
+			_tell_clan(id, CLAN, "", "The elders agreed: %s is removed from the clan." % _display(target))
 			_tell_key(target, CLAN, "", "The elders of %s removed you from the clan." % clan["name"])
 			_remove(id, target)
 		else:
-			_tell_clan(id, CLAN, "", "The vote failed: %s stays in the clan." % names.get(target, "?"))
+			_tell_clan(id, CLAN, "", "The vote failed: %s stays in the clan." % _display(target))
 			_pages(id)
 
 
@@ -313,19 +326,14 @@ func joined(peer: int) -> void:
 	if key == "":
 		return
 
-	var now: String = PlayersScript.clean_name(str(name_of.call(peer)))
-
-	if now != "" and str(names.get(key, "")) != now:
-		names[key] = now
-		_dirty = true
-
+	_note_name(peer)
 	_tag(key)
 	var id: String = str(_member_of.get(key, ""))
 
 	if id != "" and bool(clans[id]["members"][key]["elder"]):
 		for target in clans[id]["votes"]:
 			if target != key and not (clans[id]["votes"][target] as Dictionary).has(key):
-				send_chat.call(peer, CLAN, "", "A vote on removing %s from the clan waits for you on the Clan page in your Journal." % names.get(target, "?"))
+				send_chat.call(peer, CLAN, "", "A vote on removing %s from the clan waits for you on the Clan page in your Journal." % _display(target))
 
 	for other in clans:
 		if (clans[other]["invited"] as Dictionary).has(key) and id == "":
@@ -350,18 +358,18 @@ func page_of(peer: int) -> Dictionary:
 		order.sort_custom(func(a, b) -> bool: return int(clan["members"][a]["n"]) < int(clan["members"][b]["n"]))
 
 		for member in order:
-			page["members"].append([_tag(member), str(names.get(member, "?")), bool(clan["members"][member]["elder"]), on.has(member), member == key])
+			page["members"].append([_tag(member), str(_display(member)), bool(clan["members"][member]["elder"]), on.has(member), member == key])
 
 		for target in clan["votes"]:
 			var ballots: Dictionary = clan["votes"][target]
 			var yes: int = ballots.values().count(true)
 			var needed: int = _elders(id).filter(func(e) -> bool: return e != target).size()
-			page["votes"].append([_tag(target), str(names.get(target, "?")), page["elder"] and target != key and not ballots.has(key), yes, needed])
+			page["votes"].append([_tag(target), str(_display(target)), page["elder"] and target != key and not ballots.has(key), yes, needed])
 
 		if page["elder"]:
 			for other_key in on:
 				if other_key != "" and not _member_of.has(other_key) and not (clan["invited"] as Dictionary).has(other_key):
-					page["free"].append([_tag(other_key), str(names.get(other_key, "?"))])
+					page["free"].append([_tag(other_key), str(_display(other_key))])
 	else:
 		for other in clans:
 			if (clans[other]["invited"] as Dictionary).has(key):
@@ -413,8 +421,23 @@ func _key(peer: int) -> String:
 
 
 func _name(peer: int) -> String:
-	var shown: String = PlayersScript.clean_name(str(name_of.call(peer))) if name_of.is_valid() else ""
-	return shown if shown != "" else str(names.get(_key(peer), "Someone"))
+	return _display(_key(peer))
+
+
+# The name a character is shown by: the one its client last gave, or "A nameless traveller" for one that never gave one.
+func _display(key: String) -> String:
+	var known: String = str(names.get(key, ""))
+	return known if known != "" else NAMELESS
+
+
+# Keeps the name this peer's client gave (its look), so the clan lists show it while it is offline too.
+func _note_name(peer: int) -> void:
+	var key: String = _key(peer)
+	var now: String = PlayersScript.clean_name(str(name_of.call(peer))) if name_of.is_valid() else ""
+
+	if key != "" and now != "" and str(names.get(key, "")) != now:
+		names[key] = now
+		_dirty = true
 
 
 func _tag(key: String) -> String:
@@ -457,8 +480,7 @@ func save() -> void:
 	if store_dir == "" or _unreadable or not _dirty:
 		return
 
-	_dirty = false
-	ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "clans": clans, "names": names, "tags": tags, "next": next_n}))   # .tmp, then renamed over
+	_dirty = not ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "clans": clans, "names": names, "tags": tags, "next": next_n}))   # .tmp, then renamed over; a failed write is tried again
 
 
 func setup(dir: String) -> void:

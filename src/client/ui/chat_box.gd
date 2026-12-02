@@ -23,6 +23,7 @@ const NOTICE_COLOUR := Color(0.7, 0.8, 0.65)
 var typing: bool = false
 var channel: int = 0
 var send_line: Callable            # (channel, text): net.chat_say
+var covered: Callable              # () -> true while the Journal, inventory or another screen is up: the closed window's lines hide under it
 var size_path: String = SIZE_CONFIG   # the tests point it elsewhere
 
 var _catcher: Control              # the rest of the screen while typing: a click there closes the window
@@ -157,10 +158,12 @@ func _process(delta: float) -> void:
 		return
 
 	_shown_s -= delta
+	_box.visible = _shown_s > 0.0 and not _covered()
 	_box.modulate.a = clampf(_shown_s / 2.0, 0.0, 1.0)   # the last two seconds fade
 
-	if _shown_s <= 0.0:
-		_show_mode()
+
+func _covered() -> bool:
+	return covered.is_valid() and bool(covered.call())
 
 
 func _show_mode() -> void:
@@ -168,7 +171,7 @@ func _show_mode() -> void:
 	_top.visible = typing
 	_input.visible = typing
 	_grip.visible = typing
-	_box.visible = typing or _shown_s > 0.0
+	_box.visible = typing or (_shown_s > 0.0 and not _covered())
 	_box.modulate.a = 1.0
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP if typing else Control.MOUSE_FILTER_IGNORE
 	_log.mouse_filter = Control.MOUSE_FILTER_PASS if typing else Control.MOUSE_FILTER_IGNORE
@@ -197,14 +200,18 @@ func _input_key(event: InputEvent) -> void:
 func _grip_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = event.pressed
-		_drag_from = _grip.get_global_mouse_position()
+		_drag_from = event.global_position
 		_drag_size = _box.size
 
 		if not event.pressed:
 			_save_size()
 	elif event is InputEventMouseMotion and _dragging:
-		var moved: Vector2 = _grip.get_global_mouse_position() - _drag_from
+		var moved: Vector2 = event.global_position - _drag_from
 		_place(_drag_size + Vector2(moved.x, -moved.y))   # the bottom left corner stays put
+
+
+func box_size() -> Vector2:
+	return _box.size
 
 
 func _place(want: Vector2) -> void:

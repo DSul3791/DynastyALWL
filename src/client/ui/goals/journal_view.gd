@@ -390,6 +390,12 @@ func on_clan_page(new_page: Dictionary) -> void:
 		_show()
 
 
+# A link beside a name keeps to one line (a wrapping button in a row measures itself tall).
+func _one_line(button: Button) -> Button:
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return button
+
+
 func _clan_do(kind: int, who: String = "", text: String = "") -> void:
 	if clan_act.is_valid():
 		clan_act.call(kind, who, text)
@@ -398,19 +404,18 @@ func _clan_do(kind: int, who: String = "", text: String = "") -> void:
 func _show_clan() -> void:
 	var in_clan: bool = str(clan.get("clan", "")) != ""
 	var elder: bool = bool(clan.get("elder", false))
-	var list: VBoxContainer = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 6)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-
 	if not in_clan:
 		_left.add_child(_section("No clan"))
 		_left.add_child(_text("You are not in a clan. Found one on the right, or join a clan whose elder invites you.", 24, ArtKit.CREAM))
 	else:
 		_left.add_child(_section(str(clan["clan"])))
+		var list: VBoxContainer = VBoxContainer.new()
+		list.add_theme_constant_override("separation", 6)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var scroll: ScrollContainer = ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.add_child(list)
 		_left.add_child(scroll)
 
 		for member in clan.get("members", []):   # [tag, name, elder, online, me]
@@ -419,6 +424,9 @@ func _show_clan() -> void:
 			var words: String = "%s%s%s" % [member[1], "  (you)" if bool(member[4]) else "", "  -  Elder" if bool(member[2]) else "  -  Member"]
 			var label: Label = _text(words, 24, ArtKit.CREAM if bool(member[3]) else ArtKit.DIM)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line a member: a wrapping label beside the links measured itself tall (180 px gaps, Lane A 2 Dec 2026)
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.clip_text = true
 			label.tooltip_text = "Online" if bool(member[3]) else "Offline"
 			label.mouse_filter = Control.MOUSE_FILTER_PASS
 			line.add_child(label)
@@ -426,9 +434,9 @@ func _show_clan() -> void:
 
 			if elder and not bool(member[4]):
 				if not bool(member[2]):
-					line.add_child(_link("Make elder", func() -> void: _clan_do(Net.CLAN_MAKE_ELDER, tag)))
+					line.add_child(_one_line(_link("Make elder", func() -> void: _clan_do(Net.CLAN_MAKE_ELDER, tag))))
 
-				line.add_child(_link("Vote to remove", func() -> void: _clan_do(Net.CLAN_VOTE_KICK, tag)))
+				line.add_child(_one_line(_link("Vote to remove", func() -> void: _clan_do(Net.CLAN_VOTE_KICK, tag))))
 
 			list.add_child(line)
 

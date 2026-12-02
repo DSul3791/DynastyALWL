@@ -62,6 +62,9 @@ func _init() -> void:
 	act(c, 1, Net.CLAN_FOUND, "", "Oak Hall")
 	check(c.clans.size() == 1 and bool(pages[1]["elder"]) and str(pages[1]["clan"]) == "Oak Hall", "Ann founds Oak Hall as its elder")
 	check(goals.has([1, "clan_joined"]), "founding counts the clan goal")
+	check(heard.any(func(h) -> bool: return str(h[3]) == "Ann founded the clan Oak Hall."), "the founding line names the founder")
+	check(str(pages[1]["members"][0][1]) == "Ann", "the member list names the founder")
+	check(c._display("never_named") == ClansScript.NAMELESS, "a character that never gave a name has a plain fallback, not ?")
 	act(c, 2, Net.CLAN_FOUND, "", "oak hall")
 	check(c.clans.size() == 1, "a second clan cannot take the same name")
 
@@ -147,6 +150,17 @@ func _init() -> void:
 	act(d, 2, Net.CLAN_ACCEPT, fen)
 	act(d, 1, Net.CLAN_LEAVE)
 	check(bool(d.clans[fen]["members"]["kc"]["elder"]) and not bool(d.clans[fen]["members"]["kb"]["elder"]), "Cat, the longest member, becomes the elder")
+
+	# A vote whose other elders all leave lapses: nobody is left to agree, so the person stays.
+	act(d, 3, Net.CLAN_INVITE, tag_of(d, 4))
+	act(d, 4, Net.CLAN_ACCEPT, fen)
+	act(d, 3, Net.CLAN_MAKE_ELDER, tag_of(d, 2))
+	act(d, 3, Net.CLAN_MAKE_ELDER, tag_of(d, 4))
+	act(d, 2, Net.CLAN_VOTE_KICK, tag_of(d, 3))
+	act(d, 2, Net.CLAN_LEAVE)
+	check(d.clans[fen]["votes"].has("kc"), "the vote still waits for Dan")
+	act(d, 4, Net.CLAN_LEAVE)
+	check(d.clans[fen]["members"].has("kc") and (d.clans[fen]["votes"] as Dictionary).is_empty(), "with no other elder left the vote lapses and Cat stays")
 
 	print("test_clans: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

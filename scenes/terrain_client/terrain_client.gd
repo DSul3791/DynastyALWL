@@ -2958,7 +2958,6 @@ func _offer_welcome() -> void:
 	_welcome().offer(CharacterStoreScript.active_id(), str(world.get("world_name", "")), build)
 
 
-# The hint card (R-HUD-HINT-BOX) for a real player: robots and the test runs keep the passing line they read.
 # The chat window (R-SOCIAL-CHAT) and the Journal's Clan page wiring (R-SOCIAL-CLANS), for a real player.
 func _setup_chat() -> void:
 	if items != null and items.journal != null:
@@ -2971,9 +2970,11 @@ func _setup_chat() -> void:
 	chat = ChatBoxScript.new()
 	add_child(chat)
 	chat.send_line = func(channel: int, text: String) -> void: net.chat_say.rpc_id(1, channel, text)
+	chat.covered = func() -> bool: return menu_open or _screen_up()   # the Journal, inventory, Tab, a talk, the build screen or the menu: the passing lines hide
 	net.chat_received.connect(chat.add_line)
 
 
+# The hint card (R-HUD-HINT-BOX) for a real player: robots and the test runs keep the passing line they read.
 func _setup_hint_card() -> void:
 	if robot != null or test_screen_audit or DisplayServer.get_name() == "headless" or items == null:
 		return
