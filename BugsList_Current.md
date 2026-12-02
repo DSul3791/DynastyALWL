@@ -13,10 +13,9 @@ Where the rest lives, so nothing is listed twice:
 Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
 1. Entry 208 (2 Dec): the stone heap cairn draws smaller than its numbers; a little taller would help on High. Small, look only.
-2. Entry 217 (2 Dec, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32)): the character walks the bottom instead of swimming. Needs the place; Lane A look.
-3. Entry 218 (2 Dec, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35)): fiddleheads and chestnuts "became the same food". Not found in the data; needs what he saw.
-4. Entry 219 (2 Dec, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30)): "paper doll moved from inventory screen, on purpose?" Check what moved.
-5. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
+2. Entry 218 (2 Dec, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35)): fiddleheads and chestnuts "became the same food". Not found in the data; needs what he saw.
+3. Entry 219 (2 Dec, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30)): "paper doll moved from inventory screen, on purpose?" Check what moved.
+4. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
 
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
@@ -34,10 +33,6 @@ Needs Dave (big, or his design or art):
 ## 218. Fiddleheads and chestnuts "became the same food"
 
 **Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: open, not reproduced from the data.** They are separate items (gathered.json 1051 and 1025) with separate icons and food values (vitals.json fiddleheads 40, by suffix chestnuts 200); needs what he saw (same slot, same name, same icon?).
-
-## 217. The character walks the river bottom instead of swimming
-
-**Found by:** tester, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32), build 11689, 2 Dec 2026: "character doesn't swim, runs along the bottom". **Status: open, ground/water priority.** Swimming needs water 1.3 m deep over the bed from the water grid (swim.gd); where the grid has no surface (a river the grid does not cover) the player walks the bed. Needs the place; a Lane A look at a deep river and lake near the spawn.
 
 ## 208. The stone heap cairn draws smaller than set
 
