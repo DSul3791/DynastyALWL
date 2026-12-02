@@ -3731,6 +3731,16 @@ func _init() -> void:
 		far_stones += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] == far.table.number_of("stone") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
 
 	check(far_stones >= 4, "flat ground far from spawn still has loose stones to find (QA #28: %d within 48 m)" % far_stones)
+	var heaps_near: int = 0
+	var heaps_far: int = 0
+
+	for idh in bs._items:
+		heaps_near += 1 if bs._items[idh].has("scatter") and int(bs._items[idh]["count"]) >= 6 and bs._items[idh]["number"] == bs.table.number_of("stone") else 0
+
+	for idh in far._items:
+		heaps_far += 1 if far._items[idh].has("scatter") and int(far._items[idh]["count"]) >= 6 and far._items[idh]["number"] == far.table.number_of("stone") else 0
+
+	check(heaps_near >= 20 and heaps_far >= 10, "new cells lay small heaps of stones, more near the spawn (QA #28: %d near, %d far)" % [heaps_near, heaps_far])
 
 	print("scatter within 48 m: spawn %d stones %d sticks; far %d things" % [near_stones, near_sticks, far_total])
 	check(far_total < near_stones + near_sticks, "far from spawn the scatter stays sparse (%d against %d)" % [far_total, near_stones + near_sticks])
