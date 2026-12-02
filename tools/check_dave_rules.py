@@ -27,7 +27,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
     "R-CORE-COLD": ["test_cold_pass_out"],
     "R-HUD-STATUS": ["test_status_strip"],
-    "R-HUD-NO-HEALTH-BAR": ["test_status_strip"],
+    "R-HUD-HEALTH-BAR": ["test_heartbeat"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
     "R-HUD-HINT-BOX": ["test_hint_card"],
