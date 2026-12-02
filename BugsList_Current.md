@@ -8,6 +8,21 @@ Where the rest lives, so nothing is listed twice:
 - Dave's rulings: [docs/RULINGS.md](docs/RULINGS.md). A bug against a ruling names its R- key.
 - The coordinator's play-test notes keep Dave's words as he said them; each bug in them is entered here by a thread.
 
+## Priority order (Dave 2 Dec 2026: "the older the wish or the bug the higher the priority")
+
+Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
+
+1. QA #8 (24 Nov, build 9257): a cherry tree glows at night. Bug. Not sure it is still there (the fruit trees' leaf and blossom shader changed since); easy once a night picture shows it.
+2. QA #8 and QA #14 (24-25 Nov): no sound when the mouse moves over a title page button. Easy wish: the menu click, quieter, on hover.
+
+Needs Dave (big, or his design or art):
+- Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
+- QA #11: stealth gear, charms and potions; a concept to work out.
+- QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
+- QA #22: public, party and proximity chat.
+- QA #23: taming animals (wild chickens for eggs).
+- Entries 82 and 83: bandit toll and robbery, being switched on in their own thread.
+
 ## Intended experience
 
 The hoe should make preparing land predictable and convenient. The player can level a building site, prepare a garden in one deliberate action, or plant an orderly patch using available supplies. Terrain changes must respect buildings and obstacles. Mining should visibly use up a rock rather than provide an endless supply.

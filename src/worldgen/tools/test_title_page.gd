@@ -66,6 +66,9 @@ func _run() -> void:
 	root.add_child(page)
 	await process_frame
 	_check(page.art.texture_rect.texture != null, "the painting loads")
+	var played: int = page.art.sounds.played
+	page.art.buttons["new_game"].mouse_entered.emit()
+	_check(page.art.sounds.played == played + 1 and str(page.art.sounds.last).begins_with("ui_hover"), "the mouse onto a button plays the quiet hover click (QA #8, #14: %s)" % page.art.sounds.last)
 	_check(page.art.buttons["continue"].disabled and page.art._dims["continue"].visible, "no character: Continue dimmed")
 	_check(not page.press("continue"), "no character: Continue does nothing")
 	_check(not page.art.buttons["new_game"].disabled, "New Game is on")
