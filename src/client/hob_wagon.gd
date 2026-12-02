@@ -30,6 +30,9 @@ static var _spots: Array = []   # clear_spots, worked out once
 static func prewarm() -> void:
 	var path: String = str(cfg().get("model", ""))
 
+	if DisplayServer.get_name() == "headless":
+		return   # no window, no wagon: loader threads make meshes and textures (test_worker_resources; headless runs draw nothing)
+
 	if not _requested and not _failed and path != "" and ResourceLoader.exists(path):
 		_requested = ResourceLoader.load_threaded_request(path) == OK
 		_asked_msec = Time.get_ticks_msec()
