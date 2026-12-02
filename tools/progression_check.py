@@ -273,6 +273,7 @@ CODE_USES = {
     "copper_drip_head": "laid from the hand (PLUMBING_DESIGN s9)",
     "agate": "sold", "amethyst": "sold", "garnet": "sold", "gold_nugget": "sold", "silver_ore": "sold",   # sell-only finds (#1469)
     "claw": "sold", "soap": "sold",
+    "suet_cake": "bird food left in a Food bowl (data/animals/taming.json foods.seed, server_taming.gd)",
 }
 
 

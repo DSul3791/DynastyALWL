@@ -565,6 +565,7 @@
 		"whole_grouse": 1.0,
 		"whole_pheasant": 1.2,
 		"live_chicken": 2.0,
+		"suet_cake": 0.25,
 		"soil": 0.1,
 		"clay": 0.1,
 		"sand": 0.1,

@@ -484,6 +484,7 @@ const BowScript := preload("res://src/stream/server_bow.gd")
 const BowAim := preload("res://src/shared/bow_aim.gd")
 const TrapsScript := preload("res://src/stream/server_traps.gd")
 const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
+const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
 const BinRules := preload("res://src/shared/bin_rules.gd")             # resource bins: one kind, units capacity (master s2.5, R6)
@@ -512,6 +513,7 @@ var _arrows: Array = []             # arrows in the air: {peer, number, tip, dam
 var _traps = null                   # server_traps.gd (snares), made in setup
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
 var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
+var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
@@ -591,6 +593,8 @@ func setup(item_table, store_dir: String) -> void:
 	_traps.host = self
 	coops = CoopsScript.new()
 	coops.host = self
+	taming = TamingScript.new()
+	taming.host = self
 	_carts = CartsScript.new()
 	_carts.host = self
 	recipes = RecipeTableScript.load_default(item_table)
@@ -2523,6 +2527,8 @@ func _save_copy(id: int) -> Dictionary:
 				hours[k] = out["struct"][k]
 
 		out["struct"]["state_json"] = JSON.stringify(hours)
+	elif out.has("struct") and out["struct"].has("taming"):
+		out["struct"]["state_json"] = JSON.stringify({"taming": out["struct"]["taming"]})   # a Food bowl: each kind's trust and its tame kinds (server_taming.gd)
 	elif out.has("struct") and _kept_transient(out["struct"]):
 		var st: Dictionary = out["struct"]
 		var kept: Dictionary = {"species": str(st.get("species", "")), "blows": int(st.get("blows", 0)), "parts": st.get("parts", null), "snared": bool(st.get("snared", false)), "left": float(out.get("left", CARCASS_LIFE_S))}
@@ -9888,6 +9894,12 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
+			if bool(_structures.get(str(entry["struct"]["kind"]), {}).get("feeder", false)) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+				var bowl_state: Variant = JSON.parse_string(str(row[24]))
+
+				if typeof(bowl_state) == TYPE_DICTIONARY and typeof(bowl_state.get("taming", null)) == TYPE_DICTIONARY:
+					entry["struct"]["taming"] = bowl_state["taming"]   # a Food bowl's trust and tame kinds (server_taming.gd)
+
 			if str(entry["struct"]["kind"]) == "carcass":
 				var body: Variant = JSON.parse_string(str(row[24])) if row.size() > 24 and typeof(row[24]) == TYPE_STRING else null
 
@@ -16142,6 +16154,9 @@ func _grid_add(id: int, entry: Dictionary) -> void:
 
 	if coops != null and coops.is_coop(kind):
 		coops.note(id)   # a chicken coop: its hens are kept about it while a player is near
+
+	if taming != null and taming.is_bowl(kind):
+		taming.note(id)   # a Food bowl: animals come to it to eat, and its tame ones are kept about it while a player is near
 	var def: Dictionary = _structures.get(kind, {})
 
 	if bool(def.get("blocks_walk", false)):
@@ -17569,6 +17584,9 @@ func _chest_of(peer: int, id: int):
 
 		if def.has("coop"):
 			coops.catch_up(id)   # a chicken coop: its hens' hours, fed and laid, when someone comes to look
+
+		if bool(def.get("feeder", false)):
+			taming.catch_up(id)   # a Food bowl: its tame ones' days, fed or not, when someone comes to look
 
 	return chest
 
