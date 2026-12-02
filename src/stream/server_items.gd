@@ -19220,7 +19220,10 @@ func rob_stacks(peer: int, stacks: int) -> Array:
 		if number == 0 or number == held or not (inv.inst_of(i).get("bag", []) as Array).is_empty():
 			continue
 
-		rows.append([int(table.entry(table.id_of(number)).get("value", 0)) * int(inv.counts[i]), i])
+		var worth: int = int(table.entry(table.id_of(number)).get("value", 0)) * int(inv.counts[i])
+
+		if worth > 0:
+			rows.append([worth, i])   # a stack worth nothing is never taken
 
 	rows.sort_custom(func(x, y): return int(x[0]) > int(y[0]) or (int(x[0]) == int(y[0]) and int(x[1]) < int(y[1])))
 	var out: Array = []

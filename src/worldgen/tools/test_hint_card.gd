@@ -29,7 +29,6 @@ func _initialize() -> void:
 	Card.notices_path = "user://test_goal_notices.cfg"
 	DirAccess.remove_absolute(Card.notices_path)
 	var card = Card.new()
-	card.mouse_free = false
 	root.add_child(card)
 	var drink: String = ""
 
@@ -49,8 +48,10 @@ func _initialize() -> void:
 	card.offer(copper)
 	card.tick(false, 10000)
 	check(card.showing == "" and card.queue.size() == 2, "not safe: nothing shows")
+	var mouse_before: Input.MouseMode = Input.mouse_mode
 	card.tick(true, 10000)
 	check(card.showing == drink and card.visible, "safe: the first line shows")
+	check(Input.mouse_mode == mouse_before, "the card leaves the mouse alone: looking round goes on (QA #24)")
 	card.tick(false, 10100)
 	check(card.showing == "" and not card.visible and card.queue[0] == drink, "danger while it shows: it steps aside and goes back to the front")
 	card.tick(true, 10200)
