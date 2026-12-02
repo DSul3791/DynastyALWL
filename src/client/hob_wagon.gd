@@ -6,8 +6,8 @@ extends Node3D
 # assets/props/hobs_wagon/Hobbs_Wagon.glb (Git LFS). Scenery drawn by the client only, like the camp's tree: within draw_m it is loaded on a worker
 # thread, set on the ground (its wheels' ground, ray cast once the ground's collision is there), given one solid box round its body and a warm
 # shadowless lamp light (as the lanterns; fine on Low). The grass and small plants within clear_m are left out (clear_spots, terrain_client
-# _sync_cleared). Nothing is put down near it: it stands inside the camp's keep_m (npc_camp.gd). The wagon's own frame: +x its back (the lamp), -x
-# the shafts, -z the side with the vendor's baskets; yaw turns that side toward the tree.
+# _sync_cleared). Nothing is put down near it: it stands inside the camp's keep_m (npc_camp.gd). The wagon's own frame: -x its back (Dave: the door
+# with its steps, the lamp over the door), -z the side with the vendor's baskets; yaw turns that side toward the tree.
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const FireWeather := preload("res://src/client/fire_weather.gd")

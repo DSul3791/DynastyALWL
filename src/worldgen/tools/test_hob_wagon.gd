@@ -45,7 +45,7 @@ func _wagon() -> void:
 	var faces: Vector3 = Basis(Vector3.UP, deg_to_rad(float(row["yaw"]))) * Vector3(0.0, 0.0, -1.0)
 	check(faces.x > 0.99, "the baskets face the tree (%s)" % str(faces))
 	var lamp: Array = row["lamp"]["at"]
-	check(float(lamp[0]) > 0.5, "the lamp hangs at its back (+x)")
+	check(float(lamp[0]) < -0.5 and float(lamp[1]) > 0.2, "the lamp is on its back, over the door (-x, high)")
 
 	var spots: Array = HobWagon.clear_spots()
 	var clear_m: float = float(row.get("clear_m", 10.0))
