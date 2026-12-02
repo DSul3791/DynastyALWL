@@ -114,11 +114,17 @@ func _init() -> void:
 		print("pile_cost: client %.2f ms a mesh rebuild of a 20,000-piece %s cone" % [ore_ms, id])
 		check(ore_ms < CLIENT_BUDGET_MS, "a %s cone mesh rebuild costs the client under %.0f ms (%.2f)" % [id, CLIENT_BUDGET_MS, ore_ms])
 
-	# Entry 208 (2 Dec 2026): an 8-stone heap draws as a cairn to its numbers (items.json stone pile cairn r_m and h_m), within 6 cm.
+	# Entry 208 (2 Dec 2026): an 8-stone heap draws as a cairn to its numbers (items.json stone pile cairn r_m and h_m), within 4 to 5 cm.
 	var cairn: Dictionary = entry["pile"]["cairn"]
-	var box: AABB = PileLookScript.mesh_for("stone", entry, 8, 7, unit_kg).get_aabb()
-	var wide: float = maxf(box.size.x, box.size.z)
-	check(absf(wide - 2.0 * float(cairn["r_m"])) < 0.06 and absf(box.end.y - float(cairn["h_m"])) < 0.06, "an 8-stone heap draws %.2f m across and %.2f m tall for %.2f x %.2f" % [wide, box.end.y, 2.0 * float(cairn["r_m"]), float(cairn["h_m"])])
+	var cairn_verts: PackedVector3Array = PileLookScript.mesh_for("stone", entry, 8, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var reach: float = 0.0   # the furthest stone from the cairn's axis (a few stones on a golden-angle spiral make a lopsided box, so not the AABB)
+	var top: float = 0.0
+
+	for v in cairn_verts:
+		reach = maxf(reach, Vector2(v.x, v.z).length())
+		top = maxf(top, v.y)
+
+	check(absf(reach - float(cairn["r_m"])) < 0.04 and absf(top - float(cairn["h_m"])) < 0.05, "an 8-stone heap draws %.2f m out from its middle and %.2f m tall for %.2f and %.2f" % [reach, top, float(cairn["r_m"]), float(cairn["h_m"])])
 
 	print("pile cost tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
