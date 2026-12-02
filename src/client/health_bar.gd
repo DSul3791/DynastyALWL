@@ -14,7 +14,7 @@ var read_health: Callable = Callable()   # () -> the player's health now (invent
 var health_max: float = 100.0
 var share: float = 1.0                   # 0..1, what is drawn
 var _fill: Color = Color(0.8, 0.1, 0.08)
-var _track: Color = Color(0.0, 0.0, 0.0, 0.35)
+var _track: Color = Color(0.0, 0.0, 0.0, 0.65)
 
 
 func setup(read: Callable, layer: CanvasLayer, heart_bar: Dictionary = {}) -> void:
@@ -30,7 +30,7 @@ func configure(heart_bar: Dictionary, spec: Dictionary, max_health: float) -> vo
 	size = at.size
 	health_max = maxf(max_health, 1.0)
 	_fill = Color.html(str(spec.get("fill", "#c8201a")))
-	_track = Color.html(str(spec.get("track", "#00000059")))
+	_track = Color.html(str(spec.get("track", "#000000a6")))
 
 
 # Where the bar sits on the 1920 x 1080 HUD canvas: the hotbar's x and width, as thick as the pulse line, gap_px under it.
