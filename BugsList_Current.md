@@ -12,7 +12,7 @@ Where the rest lives, so nothing is listed twice:
 
 Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-Nothing easy is waiting; new tester reports go in here as they come.
+1. Entry 208 (2 Dec): the stone heap cairn draws smaller than its numbers; a little taller would help on High. Small, look only.
 
 Needs Dave (big, or his design or art):
 - QA #25: a health bar beside the stamina gauge. The HUD is minimalist (Dave's ruling), and health already shows as a symbol when it is low.
@@ -22,6 +22,10 @@ Needs Dave (big, or his design or art):
 - QA #22: public, party and proximity chat.
 - QA #23: taming animals (wild chickens for eggs).
 - Entries 82 and 83: bandit toll and robbery, being switched on in their own thread.
+
+## 208. The stone heap cairn draws smaller than set
+
+**Found by:** coordinator, Lane A pictures cairnview_*_8b7cd881.png (project files), 2 Dec 2026, on the QA #28 fix (PR #2132). **Status: open, small.** items.json stone pile `cairn` asks for 0.3 m radius (60 cm across) and 0.37 m tall; the pictures show about 45 cm across and 25 to 30 cm tall. On Low at 6 m the clearing and the cairn's top are plain; on High at 6 m the cairn's top is a small pale lump, easy to miss. Find why it draws under its numbers (pile_look.gd _cone_mesh: the stones sit inside the cone's skin, `at` minus `out * size * 0.3`, and the core is 0.9 of it), then draw it to its numbers.
 
 ## Intended experience
 
