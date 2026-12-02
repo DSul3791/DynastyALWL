@@ -126,5 +126,16 @@ func _init() -> void:
 
 	check(absf(reach - float(cairn["r_m"])) < 0.05 and absf(top - float(cairn["h_m"])) < 0.06, "an 8-stone heap draws %.2f m out from its middle and %.2f m tall for %.2f and %.2f" % [reach, top, float(cairn["r_m"]), float(cairn["h_m"])])
 
+	# Entry 208 colour (Lane A on e82afc86: the pile grey drew near white, "a pile of eggs"): the cairn's stones are its own darker grey (linear vertex colour), and not one grey.
+	var cairn_colors: PackedColorArray = PileLookScript.mesh_for("stone", entry, 8, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var lightest: float = 0.0
+	var darkest: float = 1.0
+
+	for c in cairn_colors:
+		lightest = maxf(lightest, c.g)
+		darkest = minf(darkest, c.g)
+
+	check(lightest < 0.25 and lightest - darkest > 0.05, "a cairn's stones are a mid to dark grey with some spread (%.2f to %.2f)" % [darkest, lightest])
+
 	print("pile cost tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

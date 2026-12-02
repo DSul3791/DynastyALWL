@@ -134,7 +134,7 @@ static func _build(segments: int, rings: int) -> ArrayMesh:
 		var k: float = tone[i]
 		# Warm sandy grey to cool blue-grey patches, a little darker in the hollows (low noise).
 		var stone: Color = Color(0.56, 0.52, 0.46).lerp(Color(0.46, 0.48, 0.5), smoothstep(0.35, 0.75, k)) * (0.88 + 0.24 * k)
-		colors.append(Color(stone.r * shade * 1.45, stone.g * shade * 1.45, stone.b * shade * 1.45))
+		colors.append(Color(stone.r * shade * 0.5, stone.g * shade * 0.5, stone.b * shade * 0.5))   # linear vertex colour: 1.45 drew near white in the sun (Lane A 2 Dec 2026), 0.5 is a mid grey on top, darker below, the cairn's grey
 
 	var out: Array = []
 	out.resize(Mesh.ARRAY_MAX)

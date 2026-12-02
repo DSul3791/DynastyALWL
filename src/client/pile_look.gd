@@ -166,6 +166,9 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		radius = float(cairn["r_m"])
 		height = maxf(PileRules.cone_height(radius), float(cairn.get("h_m", 0.0)))
 		cairn_rock = float(cairn.get("rock_m", 0.11))
+		var grey: Array = cairn.get("color", tint)   # the cairn's own stone grey (vertex colours are linear: the pile grey drew near white in the sun, Lane A 2 Dec)
+		base_color = Color(float(grey[0]), float(grey[1]), float(grey[2]))
+
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
@@ -221,7 +224,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		at.y = maxf(at.y, size * 0.4)
 		var tilt: Basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
 		var squash: Basis = tilt * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))
-		var shade: float = rng.randf_range(0.85, 1.12)
+		var shade: float = rng.randf_range(0.7, 1.25) if cairn_rock > 0.0 else rng.randf_range(0.85, 1.12)   # a cairn's stones differ more, so it reads as stones
 		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color   # no extra draws for stone, so its piles look as before
 		var color: Color = Color(minf(piece_color.r * shade, 1.0), minf(piece_color.g * shade, 1.0), minf(piece_color.b * shade, 1.0))
 		var shape: Array = shapes[rng.randi() % shapes.size()] if shapes.size() > 1 else shapes[0]
