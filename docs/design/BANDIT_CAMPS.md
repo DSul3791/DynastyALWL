@@ -1,6 +1,6 @@
 # Bandit camps
 
-Status: stages 1 to 3, 5, 5b, 4a and 4b and the camps a guard names are in dev and not yet played; the toll and robbery (stage 4) are switched off (`robbery.enabled` false) until Dave turns them on. Full plan: Library `bandit-camps/PLAN.md`.
+Status: stages 1 to 3, 5, 5b, 4a and 4b and the camps a guard names are in dev and not yet played; the toll and robbery (stage 4) are on since Dave's word on 2 Dec 2026 (`robbery.enabled` true, R-BANDIT-TOLL-ON), not yet played. Full plan: Library `bandit-camps/PLAN.md`.
 
 ## What Dave asked for (19 Nov 2026, project chat)
 
@@ -154,9 +154,9 @@ Dave, 19 Nov 2026: horses are claimed and brought to town. The coordinator (20 N
 - No way to let a claimed horse go yet.
 - Names come from a short first-try list (Bay, Ash, Clover...).
 
-## Stage 4a: the toll (`server_bandits.gd` toll, `data/npcs/bandits.json` robbery and toll; no protocol change) - SWITCHED OFF
+## Stage 4a: the toll (`server_bandits.gd` toll, `data/npcs/bandits.json` robbery and toll; no protocol change) - ON
 
-Dave's agreed default (19 Nov 2026): toll first, then attack. Built behind `robbery.enabled` (false): with it off no toll is asked, no one is charged for refusing and nothing is taken from a player. Turning it on is Dave's decision alone (the coordinator, 20 Nov 2026).
+Dave's agreed default (19 Nov 2026): toll first, then attack. Built behind `robbery.enabled`: with it off no toll is asked, no one is charged for refusing and nothing is taken from a player. Dave, 2 Dec 2026: "turn on the Bandits and lets see how they work" (R-BANDIT-TOLL-ON): it ships true. Turned on with it: a camp with no player road near (every camp Edda names) meets players within `toll.camp_watch_m` (80 m) of its fire instead of the road point; no new toll is asked at night (the raid's rules hold); a paid toll counts the goal "Pay a bandit's toll" (starter_goals.json `bandit_toll`).
 
 With the switch on:
 
@@ -182,9 +182,9 @@ With the switch on:
 - The once-a-day memory is not saved: a server restart may ask again the same day.
 - The talk window holds the player while it is open; walking on counts only once it is closed.
 
-## Stage 4b: robbery (`server_bandits.gd` struck and stash, `server_items.gd` rob_stacks, `server_big_game.gd` struck hook; no protocol change) - SWITCHED OFF
+## Stage 4b: robbery (`server_bandits.gd` struck and stash, `server_items.gd` rob_stacks, `server_big_game.gd` struck hook; no protocol change) - ON
 
-Behind the same `robbery.enabled` (false). The coordinator, 20 Nov 2026, provisional on Dave's behalf: a smaller first cut, the stash saved with the camp instead of a chest, carts left out.
+Behind the same `robbery.enabled` (on since 2 Dec 2026). Stacks worth nothing are never taken. The coordinator, 20 Nov 2026, provisional on Dave's behalf: a smaller first cut, the stash saved with the camp instead of a chest, carts left out.
 
 With the switch on:
 
@@ -209,9 +209,9 @@ With the switch on:
 - A dropped stash never ages away (like a bag holding things); a piece whose item no longer exists stays in the stash rather than being lost. A camp ending far from every player waits to drop its stash until that ground can be read.
 - Every stack of the item in hand is kept, not only the held slot.
 
-## Before robbery.enabled is turned on
+## Left open when robbery.enabled was turned on
 
-The switch is Dave's (the coordinator, 20 Nov 2026). Stages 4a and 4b ship off; these must be true first, each built, reviewed and lane-tested like any change:
+Dave turned the switch on, 2 Dec 2026, to see it in play (R-BANDIT-TOLL-ON). Already true then: the camp file is written whole to a .tmp and moved over (a crash never tears it) and restored if missing; value-0 stacks are skipped (item 4's first part). Still open, for after he has played it:
 
 1. **Saving cannot lose a robbery.** `save()` returns the camp file's write result, and a failed write puts the taken stacks back in the player's pack. `load_file` falls back to the previous good file (as server_items.gd does with `.prev`) instead of starting empty.
 2. **The stash drop is cheap enough.** `flush_world` (a full, synchronous `items.save()`) is measured on a big world on Dave's PC, or replaced by a save of just the laid items.
