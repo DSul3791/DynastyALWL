@@ -1819,7 +1819,8 @@ func _welcome_body(info: Dictionary) -> void:
 	animal_view.stepped.connect(func(kind: String, at: Vector3) -> void:
 		if fresh_tracks != null:
 			fresh_tracks.on_step(kind, at)      # a print where the foot landed, fading over minutes (fresh_tracks.gd)
-		sound.slots.play("rabbit_hop" if kind == "rabbit" else kind + "_step", at, body.global_position)      # hoof and paw sounds by species (slots without a clip, like a wolf pack far away, are skipped)
+		if AnimalViewScript.step_heard(kind, animal_view.last_step_mps):   # a walking horse, moose or deer steps silently (Dave 2 Dec 2026; animals.json step_sound_min_mps)
+			sound.slots.play("rabbit_hop" if kind == "rabbit" else kind + "_step", at, body.global_position)      # hoof and paw sounds by species (slots without a clip, like a wolf pack far away, are skipped)
 		if weather_look != null and weather_look.puddles != null and weather_look.puddles.shown > 0.001:
 			weather_look.puddles.animal_step(kind, at, sound._ground_under(at))      # a foot in a puddle splashes (puddles.gd)
 	)

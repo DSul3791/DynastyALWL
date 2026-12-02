@@ -473,6 +473,8 @@ const ANIMALS_PATH := "res://data/animals/animals.json"
 static var _tops: Dictionary = {}      # kind -> its top speed x DRAW_TOP_X (draw_top_mps), read once
 const DRAW_TOP_X := 1.25
 static var _windups: Dictionary = {}   # kind -> {"strike": s, "kick": s}: each close blow's wind-up (animals.json defend rows), read once
+static var _step_min: Dictionary = {}  # kind -> animals.json step_sound_min_mps, read once
+var last_step_mps: float = 0.0         # the drawn speed of the body whose step was just emitted (stepped): the step sound asks step_heard with it
 const DIE_MAX_S := 2.0         # how long a death clip holds off the state's own clip (a killed body is out of the rows by then: nothing else plays)
 
 
@@ -507,6 +509,21 @@ static func draw_top_mps(kind: String) -> float:
 
 	var top: float = float(_tops.get(kind, 0.0))
 	return minf(top, MotionBuffer.CARRY_MPS) if top > 0.0 else MotionBuffer.CARRY_MPS
+
+
+# Whether a step of this kind at this drawn speed is heard (Dave 2 Dec 2026: "horse don't really make any sound while walking only when galloping
+# or running"): a kind with step_sound_min_mps in animals.json steps silently below it; its prints are left all the same. Others are always heard.
+static func step_heard(kind: String, speed: float) -> bool:
+	if _step_min.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH)) if FileAccess.file_exists(ANIMALS_PATH) else null
+		var species: Dictionary = (parsed as Dictionary).get("species", {}) if parsed is Dictionary else {}
+		_step_min["_read"] = true
+
+		for sp in species:
+			if species[sp] is Dictionary and (species[sp] as Dictionary).has("step_sound_min_mps"):
+				_step_min[sp] = float(species[sp]["step_sound_min_mps"])
+
+	return speed >= float(_step_min.get(kind, 0.0))
 
 
 # The wind-up of kind's close blow `how` ("strike" or "kick") from animals.json, 0.7 s when it has none.
@@ -3219,6 +3236,7 @@ func _emit_steps(b: Dictionary, node: Node3D, state: int, speed: float) -> void:
 		count = int(floor(float(b.get("gait", 0.0))))
 
 	if int(b["step_count"]) >= 0 and count != int(b["step_count"]):
+		last_step_mps = speed
 		stepped.emit(kind, node.global_position)
 
 	b["step_count"] = count

@@ -18,6 +18,7 @@ The committed styles: Hair_CrewCut and Hair_SlickedBack with no options; Hair_Sh
 back of the neck hung in shards, PC pictures 20 Nov 2026; Dave chose to tidy them).
 Hair_MediumBob with --nape 1.45 (a bob to the jaw; Meshy made this one as hair only, with no mannequin head, Dave 21 Nov 2026).
 Hair_MediumShag and Hair_MediumSweptBack with --nape 1.45 (hair only, Dave 21 Nov 2026).
+After remaking Hair_CrewCut, close its nape gap again: close_hair_gap.py Hair_CrewCut.glb 407,404,403 407,403,406 471,473,474 (PR #2123; vertex numbers of this run).
 Needs numpy and Pillow. Writes OUT.glb, its .import, its three textures as OUT_<texture>.png with their .import files (VRAM Compressed), and prints the fit.
 """
 import argparse
