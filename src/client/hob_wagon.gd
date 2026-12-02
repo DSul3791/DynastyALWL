@@ -21,6 +21,7 @@ var _light: OmniLight3D = null
 static var _scene: PackedScene = null   # the loaded model, kept for the run (new players start at the camp; coming back, or a Retry's new client, draws it at once)
 static var _requested: bool = false   # the background load is asked for once, at connect (prewarm)
 static var _asked_msec: int = 0
+static var low: bool = false   # Low quality: the light copy of the model (camp.json wagon model_low; Dave 2 Dec 2026: "can we make a cheaper model for the low settings fo hobs wagon?"), set by terrain_client before prewarm
 static var _failed: bool = false   # the load failed: said once, no wagon this run
 static var _spots: Array = []   # clear_spots, worked out once
 
@@ -28,7 +29,7 @@ static var _spots: Array = []   # clear_spots, worked out once
 # Starts the model's background load as the game connects (terrain_client, beside the sounds' prewarm), so the wagon stands before the
 # connect window closes on a player who starts at the camp (coordinator 1 Dec 2026: no wagon popping in after the player arrives).
 static func prewarm() -> void:
-	var path: String = str(cfg().get("model", ""))
+	var path: String = model_path()
 
 	if DisplayServer.get_name() == "headless":
 		return   # no window, no wagon: loader threads make meshes and textures (test_worker_resources; headless runs draw nothing)
@@ -44,6 +45,17 @@ static func prewarm() -> void:
 func settled(player: Vector3) -> bool:
 	var at: Vector2 = spot()
 	return _model != null or at.x == INF or (_scene == null and not _requested) or Vector2(player.x, player.z).distance_to(at) > float(cfg().get("settle_m", 40.0))   # only a player at the camp waits for it
+
+
+# The model to draw: on Low the light copy (1k textures, tools/slim_glb.py) when it is there, else Dave's full model. Read at the first load and
+# kept for the run: a quality change shows from the next start.
+static func model_path() -> String:
+	var light: String = str(cfg().get("model_low", ""))
+
+	if low and light != "" and ResourceLoader.exists(light):
+		return light
+
+	return str(cfg().get("model", ""))
 
 
 static func cfg() -> Dictionary:
@@ -119,7 +131,7 @@ func update(player: Vector3) -> void:
 
 	if _scene == null:
 		prewarm()   # a game that skipped the connect (tests): asked for here
-		var path: String = str(cfg().get("model", ""))
+		var path: String = model_path()
 
 		if not _requested:
 			return   # a clone without the LFS model: no wagon

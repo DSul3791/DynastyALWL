@@ -42,6 +42,11 @@ func _wagon() -> void:
 	var half_wide: float = float(row["solid"][1][2]) * float(row["scale"])
 	check(at.distance_to(tree) - half_wide >= float(NpcCamp.cfg()["tree"]["shelter_m"]), "its body is outside the tree's crown")
 	check(ResourceLoader.exists(str(row.get("model", ""))), "the wagon's model is there (%s)" % str(row.get("model", "")))
+	check(ResourceLoader.exists(str(row.get("model_low", ""))), "its light copy for Low is there (%s)" % str(row.get("model_low", "")))
+	HobWagon.low = true
+	check(HobWagon.model_path() == str(row.get("model_low", "")), "Low draws the light copy")
+	HobWagon.low = false
+	check(HobWagon.model_path() == str(row.get("model", "")), "Medium and High draw Dave's full model")
 	# Its basket side (-z in the model) turned to the tree: the yaw takes -z to the east (+x).
 	var faces: Vector3 = Basis(Vector3.UP, deg_to_rad(float(row["yaw"]))) * Vector3(0.0, 0.0, -1.0)
 	check(faces.x > 0.99, "the baskets face the tree (%s)" % str(faces))
