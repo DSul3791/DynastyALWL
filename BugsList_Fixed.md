@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 217. The character walks the river bottom instead of swimming
+
+**Found by:** tester, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32), build 11689, 2 Dec 2026: "character doesn't swim, runs along the bottom". **Status: Fixed in dev (this PR).** Not yet played. Lane A walked the real controller through the pond east of the spawn (x 57864-57897, z 71566, dev 937210db): the water was read right, but it is at most 1.1 m deep, under the old 1.3 m swim depth, and the body kept a full 3 m/s on the bed. Now water 1.0 m over the bed floats a player, and a wader is held to a top speed by depth: no running past the knee (3.2 m/s at 0.5 m), a slow push at the waist (1.4 m/s at 0.9 m) (data/movement.json swim_depth_m and wade_cap, swim.gd). Test: test_swim.
+
 ## 222. A warning before passing out (wish)
 
 **Found by:** tester, [QA #38](https://github.com/DSul3791/DynastyALWL-QA/issues/38), 2 Dec 2026. **Status: Fixed in dev (this PR).** Not yet played. Coordinator's call: no new always-on readout (R-HUD-NO-HEALTH-BAR), a brief in-world cue. Going over-exerted already brings heavy breathing, the heartbeat and a slower pace; now one line comes with it, "You are gasping for breath. Slow down or you will pass out." (exertion.json say_over, not again within 2 minutes). Energy falling past 10 says once "You are worn out. Rest soon or you will collapse." (energy.json warn_at). Test: test_server_items.

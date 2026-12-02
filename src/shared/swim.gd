@@ -9,7 +9,7 @@ extends RefCounted
 const WaterVolume := preload("res://src/shared/water_volume.gd")
 
 const BODY_HEIGHT_M := 1.8
-const SWIM_DEPTH_M := 1.3        # water this deep over the ground (as swim_sounds.gd SWIM_M): swimming, not wading
+const SWIM_DEPTH_M := 1.0        # water this deep over the ground: swimming, not wading (data/movement.json swim_depth_m wins; QA #32 was 1.3)
 const FEET_UNDER_M := 0.6        # feet at least this far under the surface: in the water (standing on ice at the surface is not)
 const HEAD_ABOVE_M := 0.25       # floating, the top of the head rides this far above the surface (water at the chin)
 const SINK_SPEED := 0.9          # m/s the body settles down to the float line (walking into deep water: sink, head out)
@@ -17,8 +17,8 @@ const WALK_SPEED := 2.0          # m/s swimming
 const FAST_SPEED := 3.0          # m/s swimming hard (Shift): costs more
 const VERTICAL_SPEED := 2.2      # m/s up (Space) or down (Ctrl)
 const VERTICAL_ACCEL := 6.0      # m/s2 the vertical speed follows its wish
-const WADE_FROM_M := 0.3         # water this deep over the ground starts to slow a walker
-const WADE_MIN := 0.55           # the share of walking pace left at SWIM_DEPTH_M
+const MOVEMENT_PATH := "res://data/movement.json"
+static var _movement: Dictionary = {}
 const CLIMB_REACH_M := 0.75      # how far ahead a bank or floe edge is looked for when climbing out
 const CLIMB_MAX_M := 1.15        # a ledge up to this far above the water can be climbed onto
 const CLIMB_SPEED := 5.0         # m/s upward in the pull-out
@@ -30,7 +30,21 @@ static func swimming(centre_y: float, surface: float, ground: float) -> bool:
 		return false
 
 	var feet: float = centre_y - BODY_HEIGHT_M * 0.5
-	return WaterVolume.depth(surface, ground) >= SWIM_DEPTH_M and feet < surface - FEET_UNDER_M
+	return WaterVolume.depth(surface, ground) >= swim_depth() and feet < surface - FEET_UNDER_M
+
+
+# data/movement.json, read once.
+static func movement() -> Dictionary:
+	if _movement.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MOVEMENT_PATH)) if FileAccess.file_exists(MOVEMENT_PATH) else null
+		_movement = parsed if parsed is Dictionary else {"none": true}
+
+	return _movement
+
+
+# The water over the bed that floats a player (movement.json swim_depth_m).
+static func swim_depth() -> float:
+	return float(movement().get("swim_depth_m", SWIM_DEPTH_M))
 
 
 # Breath (Dave 2026-10-21): the air runs down only with the eyes under water. The eye sits this far
@@ -96,9 +110,25 @@ static func float_centre(surface: float) -> float:
 	return surface + HEAD_ABOVE_M - BODY_HEIGHT_M * 0.5
 
 
-# The share of walking pace left wading through water `depth` m deep (1 in a puddle).
-static func wade_factor(depth: float) -> float:
-	return lerpf(1.0, WADE_MIN, clampf((depth - WADE_FROM_M) / (SWIM_DEPTH_M - WADE_FROM_M), 0.0, 1.0))
+# Wading: the feet in the water, not standing on ice or a floe at its surface (whose bed the wade depth still reads).
+static func wading(centre_y: float, surface: float) -> bool:
+	return not is_nan(surface) and centre_y - BODY_HEIGHT_M * 0.5 < surface - 0.05
+
+
+# The most a wader moves, m/s, through water `depth` m deep over the bed (movement.json wade_cap; QA #32): no limit above the first
+# row's depth, straight lines between rows, the last row's speed past it.
+static func wade_cap(depth: float) -> float:
+	var rows: Array = movement().get("wade_cap", [])
+
+	if rows.is_empty() or depth < float(rows[0][0]):
+		return INF
+
+	for i in range(1, rows.size()):
+		if depth < float(rows[i][0]):
+			var t: float = (depth - float(rows[i - 1][0])) / maxf(float(rows[i][0]) - float(rows[i - 1][0]), 0.001)
+			return lerpf(float(rows[i - 1][1]), float(rows[i][1]), t)
+
+	return float(rows[-1][1])
 
 
 # The vertical speed while swimming: neutral buoyancy. A body above the float line sinks gently to

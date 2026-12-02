@@ -99,8 +99,8 @@ const FAULTS := {
 	"camp_tilted": ["ground rising across a camp piece's footprint more than a player may build on (PlacementRules.steep: a Lean-to 1.0 m, a fire 0.6 m) or, for furniture and NPC spots, 0.30 m", 0.30],
 	"camp_in_water": ["a camp piece standing in drawn water more than 0.10 m deep", 0.10],
 	"camp_overlap": ["two pieces of one camp inside each other", 0.05],
-	"water_deep_no_swim": ["water drawn 1.3 m or more deep (swimming depth) where the game finds no water or under 1.0 m: a player walks on the bed under the drawn surface", 0.3],
-	"water_swim_undrawn": ["the game's water 1.3 m or more deep (a player swims) with no drawn surface within 0.3 m of it: swimming in air or under a surface drawn elsewhere", 0.3],
+	"water_deep_no_swim": ["water drawn 1.0 m or more deep (swimming depth) where the game finds no water or under 1.0 m: a player walks on the bed under the drawn surface", 0.3],
+	"water_swim_undrawn": ["the game's water 1.0 m or more deep (a player swims) with no drawn surface within 0.3 m of it: swimming in air or under a surface drawn elsewhere", 0.3],
 	"water_film": ["water drawn more than 0.3 m over the ground where the game finds no water: it looks wet but is dry to the player (and to a dropped item, a drink, a fish)", 0.3],
 	"walk_trap": ["ground a walking player cannot leave: every way out climbs more than a jump (1.2 m in 1 m) or a slope over 45 degrees (a swimmer: a bank over 0.6 m); severity = its area m2", 0.0],
 	"walk_trap_deep": ["a walk trap 3 m or more below the lowest ground it could climb to (a pit or a shaft, not a dip)", 3.0],
@@ -2007,7 +2007,7 @@ func _merge(files: PackedStringArray) -> int:
 const WALK_PAD_M := 24
 const WALK_JUMP_M := 1.2   # a jump: 7 m/s at 20 m/s2 lifts the feet 1.22 m
 const WALK_BANK_M := 0.6
-const WALK_SWIM_M := 1.3   # water this deep is swum (swim.gd SWIM_DEPTH_M); shallower is waded
+const WALK_SWIM_M := 1.0   # water this deep is swum (swim.gd swim_depth_m, 1.0 since QA #32); shallower is waded
 
 
 func _audit_walk(chunk: Vector2i) -> void:
@@ -2194,7 +2194,7 @@ func _audit_walk(chunk: Vector2i) -> void:
 # old rule had wrong" counts where the rule before (the wet corners of a grid square, more than half of it wet) parted from the drawing. Not seen: the
 # live window the server's running water draws round a player (its sim state is not baked; the game reads that window's own image there).
 const SHORE_STEP_M := 0.5
-const SWIM_DEEP_M := 1.3   # swim.gd SWIM_DEPTH_M
+const SWIM_DEEP_M := 1.0   # swim.gd swim_depth_m (1.0 since QA #32)
 
 
 func _audit_shores(chunk: Vector2i) -> void:
