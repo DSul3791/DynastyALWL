@@ -450,6 +450,7 @@ func struck(a: Dictionary, peer: int) -> bool:
 
 	if a.has("tame_bowl") and str(a.get("tamed_by", "")) == host.key_of(peer):
 		forget(int(a["tame_bowl"]), sp)   # its tamer's blow: wild again
+		untie(a)   # this one, whatever the bowl last kept
 		return true
 
 	return false
