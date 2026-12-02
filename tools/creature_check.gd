@@ -11,11 +11,15 @@ extends SceneTree
 # --young builds the young animal (its young_model when the row has one).
 # --id=N builds the animal with that id (a species with variants picks its look by id: --id=1 is the second look).
 # --every_look also counts the looks marked "wild": false (a goblin tribe member's, as make_goblin does): --every_look --id=2 is Vrixa, --id=3 Grikka.
+# --night lights the strip as a moonlit night (dark sky, dim blue light): what glows of its own (the owl's eye shine) shows.
 # --clips also lists every clip in the file (with its length), to pick the clip for each role in a new model row.
 
 const AnimalView := preload("res://src/client/animal_view.gd")
 const ROLE_ORDER := ["rest", "0", "3", "6", "10", "11", "12", "15", "19", "21", "walk", "trot", "run", "swim"]
 const ROLE_NAMES := {"rest": "rest pose", "0": "graze", "3": "alert", "6": "wind-up", "10": "warn", "11": "charge", "12": "recover", "15": "fly", "19": "lie", "21": "drink", "swim": "swim", "walk": "walk", "trot": "trot", "run": "run"}
+
+
+var night: bool = false   # --night
 
 
 func _init() -> void:
@@ -40,6 +44,8 @@ func _init() -> void:
 			every_look = true
 		elif a == "--clips":
 			list_clips = true
+		elif a == "--night":
+			night = true
 		elif a.begins_with("--px="):
 			px = int(a.trim_prefix("--px="))
 
@@ -206,6 +212,13 @@ func _stage(cols: int, cell: float, px: int) -> SubViewport:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	sun.shadow_enabled = true
+
+	if night:
+		env.background_color = Color(0.02, 0.025, 0.05)
+		env.ambient_light_color = Color(0.05, 0.06, 0.1)
+		sun.light_color = Color(0.6, 0.7, 1.0)
+		sun.light_energy = 0.08
+
 	vp.add_child(sun)
 	var ground: MeshInstance3D = MeshInstance3D.new()
 	var plane: PlaneMesh = PlaneMesh.new()
