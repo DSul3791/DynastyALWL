@@ -473,6 +473,8 @@ const ANIMALS_PATH := "res://data/animals/animals.json"
 static var _tops: Dictionary = {}      # kind -> its top speed x DRAW_TOP_X (draw_top_mps), read once
 const DRAW_TOP_X := 1.25
 static var _windups: Dictionary = {}   # kind -> {"strike": s, "kick": s}: each close blow's wind-up (animals.json defend rows), read once
+static var _step_min: Dictionary = {}  # kind -> animals.json step_sound_min_mps, read once
+var last_step_mps: float = 0.0         # the drawn speed of the body whose step was just emitted (stepped): the step sound asks step_heard with it
 const DIE_MAX_S := 2.0         # how long a death clip holds off the state's own clip (a killed body is out of the rows by then: nothing else plays)
 
 
@@ -507,6 +509,21 @@ static func draw_top_mps(kind: String) -> float:
 
 	var top: float = float(_tops.get(kind, 0.0))
 	return minf(top, MotionBuffer.CARRY_MPS) if top > 0.0 else MotionBuffer.CARRY_MPS
+
+
+# Whether a step of this kind at this drawn speed is heard (Dave 2 Dec 2026: "horse don't really make any sound while walking only when galloping
+# or running"): a kind with step_sound_min_mps in animals.json steps silently below it; its prints are left all the same. Others are always heard.
+static func step_heard(kind: String, speed: float) -> bool:
+	if _step_min.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH)) if FileAccess.file_exists(ANIMALS_PATH) else null
+		var species: Dictionary = (parsed as Dictionary).get("species", {}) if parsed is Dictionary else {}
+		_step_min["_read"] = true
+
+		for sp in species:
+			if species[sp] is Dictionary and (species[sp] as Dictionary).has("step_sound_min_mps"):
+				_step_min[sp] = float(species[sp]["step_sound_min_mps"])
+
+	return speed >= float(_step_min.get(kind, 0.0))
 
 
 # The wind-up of kind's close blow `how` ("strike" or "kick") from animals.json, 0.7 s when it has none.
@@ -1637,6 +1654,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 	FrameProbe.stop("animal body: size", t_part)
 	t_part = FrameProbe.start()
 	_model_materials(meshes, row)
+	_eye_glow(meshes, row)
 	FrameProbe.stop("animal body: materials", t_part)
 	t_part = FrameProbe.start()
 
@@ -1992,6 +2010,94 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 					# One line per surface, so a part that takes the wrong texture (a dark band, dark eyes) shows which name it matched.
 					_model_note(str(row.get("scene", "")).get_file(), "surface %d of %s [%s] takes %s" % [surface, str(mi.name), name_text.strip_edges(), str(entry.get("albedo", "")).get_file()])
 					break
+
+
+# Eye shine (Dave 2 Dec 2026, his tawny owl: "the owls eyes glow green. like a cats eyes at night if you shine a flashlight on them"):
+# a row's "eye_glow" {"energy", "min_green", "spread", "color"} makes the bright green irises of the file's own colour texture glow. The model has one baked
+# material and no emission, so the eyes are found by colour in the shader: where green stands min_green over red and blue (only the irises
+# in the owl's texture) the texel also emits, by `energy`. No light is cast, so it costs nothing on Low; by day it is lost in the sunlight,
+# at night the eyes shine. The shader is one for all bodies (one compile), its material one per texture.
+const EYE_GLOW_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
+uniform bool has_normal = false;
+uniform float roughness_v = 0.95;
+uniform float energy = 2.5;
+uniform float min_green = 0.12;
+uniform float spread = 6.0;
+uniform vec3 glow_color : source_color = vec3(0.35, 1.0, 0.3);
+
+void fragment() {
+	vec3 c = texture(albedo_tex, UV).rgb;
+	ALBEDO = c;
+	ROUGHNESS = roughness_v;
+	METALLIC = 0.0;
+	if (has_normal) {
+		NORMAL_MAP = texture(normal_tex, UV).rgb;
+	}
+	// The painted irises are only a few texels: the mask is widened by `spread` texels (eight taps round the texel) so the shine fills the
+	// eye and reads at 5 to 10 m at night (coordinator's look at the laptop strip, 2 Dec 2026: a small yellow point). Pure green, not
+	// the texel's own colour, which went yellow-white when pushed bright.
+	float eye = smoothstep(min_green, min_green + 0.1, c.g - max(c.r, c.b));
+	vec2 step_uv = spread / vec2(textureSize(albedo_tex, 0));
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7853982;
+		vec3 n = textureLod(albedo_tex, UV + vec2(cos(a), sin(a)) * step_uv, 0.0).rgb;
+		eye = max(eye, 0.8 * smoothstep(min_green, min_green + 0.1, n.g - max(n.r, n.b)));
+	}
+	EMISSION = glow_color * eye * energy;
+}
+"""
+static var _eye_shader: Shader = null
+var _eye_mats: Dictionary = {}   # albedo texture path -> its glowing material
+
+
+func _eye_glow(meshes: Array, row: Dictionary) -> void:
+	var glow: Dictionary = row.get("eye_glow", {})
+
+	if glow.is_empty():
+		return
+
+	if _eye_shader == null:
+		_eye_shader = Shader.new()
+		_eye_shader.code = EYE_GLOW_SHADER
+
+	for m in meshes:
+		var mi: MeshInstance3D = m
+
+		if mi.mesh == null:
+			continue
+
+		for surface in mi.mesh.get_surface_count():
+			var old: Material = mi.get_surface_override_material(surface)
+			old = old if old != null else mi.mesh.surface_get_material(surface)
+
+			if not (old is BaseMaterial3D) or (old as BaseMaterial3D).albedo_texture == null:
+				continue
+
+			var base: BaseMaterial3D = old
+			var key: String = base.albedo_texture.resource_path + str(base.get_instance_id() if base.albedo_texture.resource_path == "" else 0)
+
+			if not _eye_mats.has(key):
+				var mat: ShaderMaterial = ShaderMaterial.new()
+				mat.shader = _eye_shader
+				mat.set_shader_parameter("albedo_tex", base.albedo_texture)
+				mat.set_shader_parameter("has_normal", base.normal_enabled and base.normal_texture != null)
+
+				if base.normal_texture != null:
+					mat.set_shader_parameter("normal_tex", base.normal_texture)
+
+				mat.set_shader_parameter("roughness_v", base.roughness)
+				mat.set_shader_parameter("energy", float(glow.get("energy", 2.5)))
+				mat.set_shader_parameter("min_green", float(glow.get("min_green", 0.12)))
+				mat.set_shader_parameter("spread", float(glow.get("spread", 6.0)))
+				var tint: Array = glow.get("color", [0.35, 1.0, 0.3])
+				mat.set_shader_parameter("glow_color", Color(float(tint[0]), float(tint[1]), float(tint[2])))
+				_eye_mats[key] = mat
+
+			mi.set_surface_override_material(surface, _eye_mats[key])
 
 
 # Whether a texture has see-through pixels (checked once per texture).
@@ -3130,6 +3236,7 @@ func _emit_steps(b: Dictionary, node: Node3D, state: int, speed: float) -> void:
 		count = int(floor(float(b.get("gait", 0.0))))
 
 	if int(b["step_count"]) >= 0 and count != int(b["step_count"]):
+		last_step_mps = speed
 		stepped.emit(kind, node.global_position)
 
 	b["step_count"] = count

@@ -9,6 +9,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_inventory_open_cost.gd
 
 const OPEN_MS := 150.0    # the open itself: the pack grid and the You column (headless gate PC; generous)
+const FIRST_TIME_MS := 1000.0   # R-CORE-FIRST-TIME (Dave 1 Dec 2026): a first-time cost under 1 s is never an issue
 const SLICE_MS := 25.0    # one frame's slice of the recipe pass: its 4 ms budget plus the one step that ran over it (David4 14 Nov before the split: 53 to 60 ms)
 
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
@@ -61,7 +62,7 @@ func _initialize() -> void:
 	view._structure_by_state(-1)   # one-time loads the game has done long before the player opens the window (structures.json, fonts, the card)
 	view._recipe_part._refresh_detail()
 
-	# The first open pays the last one-time loads (icons, glow config): printed, not pinned. Later opens are pinned.
+	# The first open pays the last one-time loads (icons, glow config): held to 1 s (R-CORE-FIRST-TIME). Later opens are pinned.
 	for which in ["first", "again", "third"]:
 		t0 = Time.get_ticks_usec()
 		view.toggle()
@@ -72,6 +73,8 @@ func _initialize() -> void:
 
 		if which != "first":
 			check(open_ms < OPEN_MS, "the window opens within %.0f ms (%.1f ms)" % [OPEN_MS, open_ms])
+		else:
+			check(open_ms < FIRST_TIME_MS, "the first open is up within %.0f ms (%.1f ms; R-CORE-FIRST-TIME)" % [FIRST_TIME_MS, open_ms])
 
 		await _catch_up(view, which, which != "first")
 		view.toggle()
@@ -149,6 +152,7 @@ func _catch_up(view, which: String, pinned: bool) -> void:
 	check(not view._recipe_part.running(), "the recipe pass ends")
 	check(slices > 1, "the pass took more than one frame (%s: %d)" % [which, slices])
 	check(not pinned or worst < SLICE_MS, "no slice of the recipe pass takes %.0f ms or more (%.1f ms)" % [SLICE_MS, worst])
+	check(pinned or worst < FIRST_TIME_MS, "the first open's one-time catch-up has no slice of %.0f ms or more (%.1f ms; R-CORE-FIRST-TIME)" % [FIRST_TIME_MS, worst])
 	var shown: int = 0
 
 	for number in view.recipes.numbers():

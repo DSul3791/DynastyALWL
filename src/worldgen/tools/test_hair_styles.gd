@@ -11,6 +11,8 @@ const Body := preload("res://src/client/character/dynasty_body.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const Generator := preload("res://src/client/character/body_generator.gd")
 const Logic := preload("res://src/client/character/creator_logic.gd")
+const BodyModels := preload("res://src/client/character/body_models.gd")
+const HairFit := preload("res://src/client/character/hair_fit.gd")
 
 const CROWN_FROM_Y := 1.60        # Body 1 model space: the skull's upper part (crown 1.70)
 # The middle of Body 1's skull above the ears in its model space (tools/hair/body_fit.py skull_box of Dynasty_Base_Male.glb), where every hair
@@ -84,6 +86,130 @@ func _measure(body: Node3D) -> Dictionary:
 
 	s.skeleton_updated.disconnect(grab)
 	return out
+
+
+# How far the head comes through the hair at most, in metres (below 0: the hair is clear everywhere it is), in the body's mesh space, as the body wears its sliders
+# now: the head's points with the blend shapes' weights against the worn hair's points, direction by direction from the head's middle, on a grid finer than
+# hair_fit.gd's own (CHECK_BINS), so the check does not just repeat the fit's sums. -INF when nothing was compared.
+const CHECK_BINS := 128
+
+
+func _cell(off: Vector3) -> int:
+	var dir: Vector3 = off.normalized()
+	var row: int = clampi(int(acos(clampf(dir.y, -1.0, 1.0)) / PI * CHECK_BINS), 0, CHECK_BINS - 1)
+	var col: int = clampi(int((atan2(dir.x, dir.z) + PI) / TAU * 2 * CHECK_BINS), 0, 2 * CHECK_BINS - 1)
+	return row * 2 * CHECK_BINS + col
+
+
+func _through(body: Node3D) -> float:
+	var mesh: ArrayMesh = body.body_mesh.mesh as ArrayMesh
+
+	if mesh == null or not mesh.has_meta(HairFit.META) or body.hair == null:
+		_check(false, "%s: the body has its shaped mesh and hair" % body.model)
+		return INF
+
+	var centre: Vector3 = mesh.get_meta(HairFit.META)["centre"]
+	var head: Dictionary = {}       # direction -> the furthest head point
+	var skin: Skin = body.body_mesh.skin
+
+	for s in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(s)
+		var shapes: Array = mesh.surface_get_blend_shape_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per: int = floori(float(bones.size()) / float(verts.size()))
+
+		for v in range(verts.size()):
+			var best: int = 0
+
+			for k in range(per):
+				if weights[v * per + k] > weights[v * per + best]:
+					best = k
+
+			var bone: String = String(skin.get_bind_name(bones[v * per + best]))
+
+			if not (bone.contains("Head") or bone == "headfront"):
+				continue
+
+			var p: Vector3 = verts[v]
+
+			for i in range(shapes.size()):
+				var w: float = body.body_mesh.get_blend_shape_value(i)
+
+				if absf(w) > 0.0001:
+					p += ((shapes[i][Mesh.ARRAY_VERTEX] as PackedVector3Array)[v] - verts[v]) * w
+
+			var b: int = _cell(p - centre)
+			head[b] = maxf(head.get(b, 0.0), (p - centre).length())
+
+	var worst: float = -INF
+	var style: Node3D = body.hair.get_child(0) as Node3D
+
+	for instance in style.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = Transform3D.IDENTITY
+		var node: Node = instance
+
+		while node != style:
+			xf = (node as Node3D).transform * xf
+			node = node.get_parent()
+
+		xf = BodyModels.hair_fit(body.model) * xf
+
+		for p in (instance as MeshInstance3D).mesh.get_faces():
+			var off: Vector3 = xf * p - centre
+			var b: int = _cell(off)
+
+			if head.has(b):
+				worst = maxf(worst, float(head[b]) - off.length())
+
+	return worst
+
+
+# The most weight any skull vertex (a third of the head's height above the head joint and up) puts on a bone other than the Head, in the shaped mesh (dynasty_shapes.gd
+# _rigid_skull; Dave 1 Dec 2026: the bald spot came through the crew cut only when moving).
+func _skull_on_neck(body: Node3D) -> float:
+	var mesh: ArrayMesh = body.body_mesh.mesh as ArrayMesh
+	var skin: Skin = body.body_mesh.skin
+	var s: Skeleton3D = body.skeleton
+	var head_bind: int = -1
+	var joint: Vector3 = Vector3.ZERO
+	var top: Vector3 = Vector3.ZERO
+
+	for i in range(skin.get_bind_count()):
+		var bone: String = String(skin.get_bind_name(i))
+
+		if bone == "mixamorig_Head":
+			head_bind = i
+			joint = skin.get_bind_pose(i).affine_inverse().origin
+		elif bone == "mixamorig_HeadTop_End":
+			top = skin.get_bind_pose(i).affine_inverse().origin
+
+	if head_bind < 0 or s == null:
+		return 1.0
+
+	var worst: float = 0.0
+
+	for surface in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per: int = floori(float(bones.size()) / float(verts.size()))
+
+		for v in range(verts.size()):
+			if verts[v].y < joint.y + (top.y - joint.y) / 3.0 or Vector2(verts[v].x - joint.x, verts[v].z - joint.z).length() > (top.y - joint.y):
+				continue
+
+			var other: float = 0.0
+
+			for k in range(per):
+				if bones[v * per + k] != head_bind:
+					other += weights[v * per + k]
+
+			worst = maxf(worst, other)
+
+	return worst
 
 
 func _init() -> void:
@@ -180,6 +306,48 @@ func _init() -> void:
 		g["hair_model"] = "no_such_style"
 		body.set_proportions(g)
 		_check(body.hair == null, "%s: an unknown style shows no hair" % model)
+		body.queue_free()
+
+	# No head through the hair (Dave 1 Dec 2026: "the head is still clipping through the hair ... make the hair models just a little bigger than the heads dynamically so it
+	# doesnt matter if they change their character build settings"): every style on every body, plain and with the sliders that move the head at their 3/4 limit.
+	Body.Shapes.wait()
+	var slider_sets: Array = [{}, {"build": 0.75}, {"ears": 0.75}, {"brow": 0.75}, {"jaw": 0.75}, {"nose": 0.75}, {"build": 0.75, "ears": 0.75, "brow": 0.75, "jaw": 0.75}, {"build": -0.75, "ears": -0.75}, {"neck": 0.75, "head": -0.75}]
+
+	for model in BodyModels.ids():
+		if not Body.available(model):
+			continue
+
+		if BodyModels.own_hair(model):
+			# A body with its own sculpted hair (Steve) wears no style, but a saved style still loads on him and stays in his code.
+			var him: Node3D = Body.new(model)
+			root.add_child(him)
+			var with_style: Dictionary = Generator.make_genome()
+			with_style["hair_model"] = "medium_bob"
+			him.set_proportions(with_style)
+			_check(him.hair == null and str(him.genome.get("hair_model", "")) == "medium_bob", "%s: his own hair, no style worn, the saved style kept" % model)
+			him.queue_free()
+			continue
+
+		var body: Node3D = Body.new(model)
+		root.add_child(body)
+		Body.Shapes.wait()
+
+		for id in HairModels.STYLES:
+			for setting in slider_sets:
+				var g: Dictionary = Generator.make_genome()
+				g["hair_model"] = id
+
+				for key in setting:
+					g[key] = setting[key]
+
+				body.set_proportions(g)
+				var worst: float = _through(body)
+
+				if setting.is_empty() and id == "crew_cut":
+					_check(_skull_on_neck(body) < 0.001, "%s: the skull under the hair moves with the head bone alone, so it cannot slide through the hair when the head turns (%.3f on other bones)" % [model, _skull_on_neck(body)])
+				_check(worst > -INF, "%s %s %s: the head and the hair were both measured" % [model, id, setting])
+				_check(worst < 0.0, "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
+
 		body.queue_free()
 
 	# The creator and share codes.

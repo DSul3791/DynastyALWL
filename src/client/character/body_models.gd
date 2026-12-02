@@ -16,7 +16,10 @@ const DEFAULT_PARTS_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male_Pa
 const MODELS := {
 	"body_1": {"label": "Body A", "note": "sturdy build", "glb": DEFAULT_GLB, "parts_glb": DEFAULT_PARTS_GLB},
 	"body_2": {"label": "Body B", "note": "slender build", "glb": "res://assets/character/Humanoid/Playercharacter_Female_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
-		"hair_fit": {"scale": Vector3(0.9541, 0.9872, 1.0203), "offset": Vector3(-0.0002, 0.0217, -0.0303)}},
+		"hair_fit": {"scale": Vector3(0.9541, 0.9872, 1.0203), "offset": Vector3(-0.0002, 0.0217, -0.0303)},
+		# Her spine sits 5 to 6 cm further back in her body than body_1's (her glb: Spine1 z -0.046 m, chest and waist depth centred near +0.01 m; body_1's
+		# bones are at its middle), so a tunic hung on her bones stood inside her front and bared her midriff (Edda, 1 Dec 2026). Torso garments move forward this much.
+		"worn_torso_forward": 0.055},
 	# body_3: Dave's Slayer Steve (Mesh_PlayerCharacter_SlayerSteve_01.glb, 28 Nov 2026: "add this to our models"), 1.45 m, the same 24 bones. His file holds 18 clips:
 	# "he has his own custom picked moves" and "or you can try to transplant the moves into him. they should be the same hooks". So he plays his own clips where the game
 	# has a use for one ("clips": game name -> his clip, besides the ones named as in CLIP_MAP) and every other game clip is body_1's, carried onto his rig ("borrow",
@@ -32,6 +35,9 @@ const MODELS := {
 		"borrow": "body_1",
 		# Dave 29 Nov 2026: "recolor him anything else. like as brown and black as possible": his painted colours (tools/character/recolor_brown.py), skin and face kept.
 		"albedo": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01_brown.png",
+		# His spiky hair is sculpted into his own mesh, so a worn style perched on it or ballooned over it (laptop pictures of #2111, 1 Dec 2026): he keeps his own
+		# hair and wears no style (coordinator's call). A saved style on him still loads and is kept in the code; it just does not show on him.
+		"own_hair": true,
 		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
 }
 
@@ -65,6 +71,16 @@ static func albedo(id: String) -> String:
 
 static func glb(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT])["glb"])
+
+
+# True for a body whose hair is part of its own mesh: it wears no hair style (hair_models.gd).
+static func own_hair(id: String) -> bool:
+	return bool(MODELS.get(id, MODELS[DEFAULT]).get("own_hair", false))
+
+
+# How far forward (metres) the torso garments (worn "chest" and "hips" frames, dynasty_body.gd _worn_frames) hang from this body's spine; 0 for body_1.
+static func worn_torso_forward(id: String) -> float:
+	return float(MODELS.get(id, MODELS[DEFAULT]).get("worn_torso_forward", 0.0))
 
 
 # This body's hair fit as a model-space transform (the identity for body_1).

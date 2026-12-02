@@ -27143,7 +27143,7 @@ func _hint_trigger_true(peer: int, st: Dictionary, trigger: String) -> bool:
 		"fire_burning_cold":
 			return _hint_count(st, "event:fire_lit") >= 1 and not v.is_empty() and float(v.get("warmth", 100.0)) < 70.0
 		"leanto_made":
-			return inv.count_of(table.number_of("stone_hammer")) >= 1   # the shelter is a hammer blueprint now: with the hammer in the pack, the next step is to click it down
+			return st.get("hints_seen", {}).has("leanto") and inv.count_of(table.number_of("stone_hammer")) >= 1   # the shelter is a hammer blueprint: once told to pick the Lean-to, with the hammer in the pack, the next step is to click it down
 		"leanto_placed":
 			return _hint_count(st, "event:placed:lean_to") >= 1
 		"bed_placed":   # any bed: the Thatch - Bed kit or a built Straw, Feather or Canopy bed (the starter bed goal counts the same four)
@@ -27321,14 +27321,14 @@ func _hints_check(peer: int) -> void:
 		var goal: String = str(hint.get("goal", ""))
 
 		if said_at > 0.0:
-			var again: bool = goal != "" and not st["goals_done"].has(goal) and not st["hints_seen"].has(id + "#again") and now_s - said_at >= HINT_REPEAT_S
+			var again: bool = goal != "" and not st["goals_done"].has(goal) and not st["hints_seen"].has(id + "#again") and now_s - said_at >= HINT_REPEAT_S and _goal_on_box(st, goal)
 
 			if not again:
 				continue
 
 			st["hints_seen"][id + "#again"] = now_s
-		elif not _timed_trigger(peer, st, str(hint.get("trigger", ""))):
-			continue
+		elif not _goal_on_box(st, goal) or not _timed_trigger(peer, st, str(hint.get("trigger", ""))):
+			continue   # a goal's hint waits until that goal is on the Goals box (Dave 1 Dec 2026: the lean-to's "Click to build it" came with only drink and fire on his list)
 		else:
 			st["hints_seen"][id] = now_s
 
@@ -27338,6 +27338,31 @@ func _hints_check(peer: int) -> void:
 		_say(peer, str(hint.get("text", "")))
 		_dirty = true
 		return   # one hint at a time
+
+
+const GOALS_SHOWN := 2   # goals_hud.gd SHOWN: the Goals box lists the first two unfinished goals in the authored order
+
+
+# True when goal `id` is on the player's Goals box now (one of the first GOALS_SHOWN unfinished goals in the authored order), or for no goal.
+func _goal_on_box(st: Dictionary, id: String) -> bool:
+	if id == "":
+		return true
+
+	var shown: int = 0
+
+	for goal in _goals_data():
+		if st["goals_done"].has(str(goal.get("id", ""))):
+			continue
+
+		if str(goal.get("id", "")) == id:
+			return true
+
+		shown += 1
+
+		if shown >= GOALS_SHOWN:
+			return false
+
+	return false
 
 
 # Goals (data/items/starter_goals.json by Sal, camp_goals.json; Tyler 31 Oct 2026; GOALS-REPAIR WP-GUIDE-UI 14 Nov 2026): the guide's goals in their authored order.

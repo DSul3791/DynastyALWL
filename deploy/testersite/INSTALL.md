@@ -67,6 +67,14 @@ kept as `Caddyfile.before-reports`). The login, the HTTPS certificate and `compo
 ## Later
 
 - **Update the pages or the service:** run the same paste again. It keeps the token, the reports and the Caddy change.
+- **Weekly contest (Dave 1 Dec 2026):** the table shows this week's entries and each player's share; weeks close Tuesdays 10 PM
+  Halifax (first week ends 8 Dec). Admins (`ADMINS`, default HannibalSpecter) still file to GitHub but never count or show. Tuesday
+  review: `sudo docker exec dynasty-reports python /app/reports.py week` lists every entry of the week with its id and issue link;
+  take out a repeat, junk or fake one with `... reports.py remove <id>` and run `week` again for the final shares. Contest wording:
+  `site/js/contest.js`. Balances (CAD, kept by the service): after the review, `... reports.py tally <Tuesday's date, YYYY-MM-DD>` splits
+  the $35 CAD by share and adds it to each balance, once per week; `... reports.py payout <login> <CAD>` records a payout;
+  `... reports.py balances` lists them. Each player sees only their own "Balance" by their name (USD players and the rate:
+  `USD_PLAYERS`, `CAD_PER_USD` in reports.py).
 - **A new build:** nothing to do here. The packaging script's `latest.json` gives the new number.
 - **New token** (when the old one runs out; GitHub emails you first): `sudo rm /data/game-web/reports/github_token`, then the same paste.
   Reports sent meanwhile wait and go through once the new token is in.

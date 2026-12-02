@@ -42,6 +42,20 @@ static func list() -> Array:
 	return out
 
 
+# The character files that could not be read (damaged, or a code this game cannot decode): their ids, for the My characters page to say so instead of skipping them silently.
+static func unreadable() -> Array:
+	var out: Array = []
+
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+
+	for file in DirAccess.get_files_at(dir):
+		if file.ends_with(".json") and get_character(file.trim_suffix(".json")).is_empty():
+			out.append(file.trim_suffix(".json"))
+
+	return out
+
+
 static func get_character(id: String) -> Dictionary:
 	var path: String = "%s/%s.json" % [dir, id]
 

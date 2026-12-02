@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
+const HairFit := preload("res://src/client/character/hair_fit.gd")
 
 # Width sliders for Dave's body (Kathreen 3 Nov 2026): Build, Muscle, Belly, Hips and Chest as blend shapes made in code from the bind pose, because Dave's glb has none and a
 # non-uniform bone scale shears under animation (dynasty_proportions.gd does the lengths). Made once per run, shared by every Dynasty body, and set per body with
@@ -112,6 +113,11 @@ static func prewarm(mesh: Mesh, skin: Skin, skeleton: Skeleton3D) -> void:
 
 	_pending = {"data": data, "mesh": mesh}
 	_job = WorkerThreadPool.add_task(_compute.bind(data), false, "dynasty shapes")
+
+
+# True when shaped() has this mesh's shaped copy already (or the mesh is one).
+static func has_made(mesh: Mesh) -> bool:
+	return mesh != null and (mesh.has_meta(SHAPED_KEY) or _cache.has(mesh.get_rid()))
 
 
 # True when shaped() would not have to wait: no prewarm is running, or it has finished on its worker. Bodies made while it runs (the player's own body at the join, the first
@@ -284,6 +290,9 @@ static func _compute(data: Dictionary) -> void:
 	var hips: Vector3 = data["hips"]
 	var navel: Vector3 = data["navel"]
 	var chest_c: Vector3 = data["chest_c"]
+	var hair_room: Dictionary = {}      # the head's reach for the hair (hair_fit.gd), from the middle of the head bone
+	var head_mid: Vector3 = (head_of[P + "Head"] + head_of.get(P + "HeadTop_End", tail_of[P + "Head"])) * 0.5
+	data["hair_room"] = hair_room
 
 	for surface in data["surfaces"]:
 		var arrays: Array = surface["arrays"]
@@ -299,6 +308,7 @@ static func _compute(data: Dictionary) -> void:
 		var s_chest: PackedVector3Array = verts.duplicate()
 		var bust_verts: PackedInt32Array = PackedInt32Array()
 		var head_verts: PackedInt32Array = PackedInt32Array()
+		var room_verts: PackedInt32Array = PackedInt32Array()      # the head's, under the hair
 		var cover_of: PackedInt32Array = PackedInt32Array()      # each vertex's cover group (COVERS index, -1 none) and where that shape puts it
 		cover_of.resize(verts.size())
 		cover_of.fill(-1)
@@ -336,6 +346,9 @@ static func _compute(data: Dictionary) -> void:
 				# build: fuller everywhere, a little on the head, hands and feet
 				if bone.begins_with("Head") or bone == "headfront":
 					head_verts.append(v)
+
+				if bone.begins_with("Head") or bone == "headfront":
+					room_verts.append(v)
 
 				var thin: bool = bone.begins_with("Head") or bone.ends_with("Hand") or bone.ends_with("Foot") or bone.ends_with("ToeBase") or bone == "Neck" or bone == "headfront"
 				s_build[v] = p + radial * (0.04 if thin else 0.16)
@@ -378,6 +391,12 @@ static func _compute(data: Dictionary) -> void:
 			s_cover.append(one_cover)
 
 		var shapes: Array = [s_build, s_muscle, s_belly, s_hips, s_chest, bust[0], face[0], face[1], face[2], face[3]] + s_cover     # the order of NAMES, then COVERS
+		var named: Dictionary = {}
+
+		for n in range(NAMES.size()):
+			named[NAMES[n]] = shapes[n]
+
+		HairFit.room(verts, room_verts, named, head_mid, hair_room)
 
 		for n in range(shapes.size()):
 			var one: Array = []
@@ -387,6 +406,7 @@ static func _compute(data: Dictionary) -> void:
 			one[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
 			blend_arrays.append(one)
 
+		_rigid_skull(arrays, bind_name, head_of, up)
 		surface["blend"] = blend_arrays
 		surface["lods"] = lods_of(surface["lods_raw"])
 		surface["flags"] = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0
@@ -494,6 +514,9 @@ static func _bust(verts: PackedVector3Array, normals: PackedVector3Array, indice
 static func _finish(data: Dictionary) -> ArrayMesh:
 	var out: ArrayMesh = ArrayMesh.new()
 	out.set_meta(SHAPED_KEY, true)
+
+	if not (data.get("hair_room", {}) as Dictionary).is_empty():
+		out.set_meta(HairFit.META, data["hair_room"])
 	out.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED      # the shapes hold whole positions (base + offset); RELATIVE would add them on top of the base and grow or shrink the whole body
 
 	for shape_name in NAMES:
@@ -561,3 +584,65 @@ static func _face(verts: PackedVector3Array, head_verts: PackedInt32Array, head_
 		s_ears[v] = p + lateral * signf(lat) * face_h * 0.08 * side_out
 
 	return [s_jaw, s_nose, s_brow, s_ears]
+
+
+# The skull moves with the head bone only (Dave 1 Dec 2026: on the crew cut "the bald spot would popup through the hair" "only visible when moving"). The glbs' skin gives the
+# skull above the ears a share of the Neck (Body A: 10 to 16% at the crew cut's edge, 5% at the crown), so when the head turns on the neck (40 to 60 degrees in the walks,
+# turns and the idle) the scalp slid up to 5 mm against the hair, which rides the head bone alone. From the head joint up, each head vertex's weights go over to the Head bone,
+# fully from SKULL_FULL of the head's height above the joint (Body A: 3.5 cm, below every style's edge); the neck below keeps its blend. Every vertex above the joint
+# within SKULL_REACH head heights of it, side to side and front to back, whatever bone leads it (the glb's headfront helper too); the arms stand lower even in the T.
+const SKULL_FULL := 0.25
+const SKULL_REACH := 1.1
+
+
+static func _rigid_skull(arrays: Array, bind_name: Array, head_of: Dictionary, up: Vector3) -> void:
+	var head_bind: int = bind_name.find(P + "Head")
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+
+	if head_bind < 0 or bones.size() != weights.size() or verts.is_empty():
+		return
+
+	var per: int = floori(float(bones.size()) / float(verts.size()))
+	var base: Vector3 = head_of[P + "Head"]
+	var head_h: float = maxf((head_of.get(P + "HeadTop_End", base + up * 0.14) - base).dot(up), 1e-4)
+
+	for v in range(verts.size()):
+		var rel: Vector3 = verts[v] - base
+		var rigid: float = clampf(rel.dot(up) / (head_h * SKULL_FULL), 0.0, 1.0)
+
+		if rigid <= 0.0 or (rel - up * rel.dot(up)).length() > head_h * SKULL_REACH:
+			continue
+
+		var slot: int = -1
+
+		for k in range(per):
+			if bones[v * per + k] == head_bind:
+				slot = k
+
+		if slot < 0:      # no Head slot: the lightest one becomes it
+			slot = 0
+
+			for k in range(per):
+				if weights[v * per + k] < weights[v * per + slot]:
+					slot = k
+
+			bones[v * per + slot] = head_bind
+			weights[v * per + slot] = 0.0
+
+		for k in range(per):
+			weights[v * per + k] *= 1.0 - rigid
+
+		weights[v * per + slot] += rigid
+		var total: float = 0.0
+
+		for k in range(per):
+			total += weights[v * per + k]
+
+		for k in range(per):
+			weights[v * per + k] /= maxf(total, 1e-6)
+
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+

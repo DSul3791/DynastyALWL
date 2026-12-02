@@ -8878,7 +8878,7 @@
 			},
 			"bird_trap": {
 				"number": 824,
-				"name": "Bird trap",
+				"name": "Stick trap",
 				"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 				"kind": "placeable",
 				"stack": 5,
@@ -8897,8 +8897,8 @@
 			},
 			"bird_trap_set": {
 				"number": 825,
-				"name": "Bird trap",
-				"description": "A bird trap set on the ground.",
+				"name": "Stick trap",
+				"description": "A stick trap set on the ground.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12751,7 +12751,7 @@
 		"copper_drip_head": {"number": 1510, "name": "Copper - Drip head", "description": "A copper drip head for a pipe's end or joint. It waters the soil within ten metres.", "kind": "material", "stack": 10, "look_alikes": [], "value": 18, "fitting": "copper_drip_head", "note": "Fitted from the hand on a pipe's open end (PLUMBING_DESIGN s9): structure copper_drip_head (state 461). PROVISIONAL (PLUMBING_DESIGN s9, Dave 19 Nov 2026 pipe rework): values assumed for Dave to retune."},
 		"whole_rabbit": {"number": 1546, "name": "Whole rabbit", "description": "A rabbit from a snare, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 20, "carcass_of": "rabbit", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
 		"whole_fox": {"number": 1547, "name": "Whole fox", "description": "A fox from a snare, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 45, "carcass_of": "fox", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
-		"whole_grouse": {"number": 1548, "name": "Whole grouse", "description": "A grouse from a bird trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 14, "carcass_of": "grouse", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
-		"whole_pheasant": {"number": 1549, "name": "Whole pheasant", "description": "A pheasant from a bird trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 16, "carcass_of": "pheasant", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."}
+		"whole_grouse": {"number": 1548, "name": "Whole grouse", "description": "A grouse from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 14, "carcass_of": "grouse", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
+		"whole_pheasant": {"number": 1549, "name": "Whole pheasant", "description": "A pheasant from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 16, "carcass_of": "pheasant", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."}
 	}
 }

@@ -1992,7 +1992,7 @@
 				"Used in Meat skewer",
 				"Used in Fishing spear",
 				"Used in Snowshoes",
-				"Used in Bird trap",
+				"Used in Stick trap",
 				"Used in Fish trap",
 				"Used in Beam",
 				"Used in Crude - Doorway",
@@ -2122,7 +2122,7 @@
 				"Used in Bedroll",
 				"Used in Sling",
 				"Used in Snowshoes",
-				"Used in Bird trap",
+				"Used in Stick trap",
 				"Used in Fish trap",
 				"Used in Claw - Necklace",
 				"Used in Barrel",
@@ -10663,7 +10663,7 @@
 			"obtainable_now": true
 		},
 		"bird_trap": {
-			"name": "Bird trap",
+			"name": "Stick trap",
 			"kind": "placeable",
 			"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 			"how_to_get": [
@@ -10673,9 +10673,9 @@
 			"obtainable_now": true
 		},
 		"bird_trap_set": {
-			"name": "Bird trap",
+			"name": "Stick trap",
 			"kind": "structure",
-			"description": "A bird trap set on the ground.",
+			"description": "A stick trap set on the ground.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true

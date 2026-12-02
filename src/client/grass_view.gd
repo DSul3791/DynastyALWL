@@ -2308,7 +2308,7 @@ func _build(cell: Vector2i) -> int:
 			if not is_nan(surface) and point.y < surface - _grass_under:
 				continue
 
-			if not cleared.is_empty() and _cleared_at(x, z):
+			if not clear_near.is_empty() and _cleared_in(clear_near["spots"], x, z):   # only the clearings that reach this cell (Hob's wagon keeps ~60 spots always)
 				continue
 
 			if not bare.is_empty() and _bare_at(x, z):
