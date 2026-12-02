@@ -15,6 +15,7 @@ Before every merge into `dev`, on the exact head (or the trial merge of a review
 3. Warnings no higher than the baseline, look names drawable, and `MERGE_CHECK_BASE=origin/dev python3 tools/merge_check.py` passing (the plan's checks and the cloud CI).
 4. A change to looks or movement: pictures from the in-game tools, seen by the coordinator before the merge. Visuals not looked at are marked 'not visually checked'.
 5. One PR merges at a time; if `dev` moved, merge `dev` in and use the carry-over rule. The gate record is a PR comment. Never label NOT RUN as PASS.
+6. Running tests finish (R-TEAM-TESTS-FINISH, Dave 2 Dec 2026): a lane job is stopped only when it is no longer needed or its result is already invalid. Hold pushes to a PR head while its lanes run; a push made anyway does not restart the run unless it makes the running result invalid, and the new head then takes the carry-over rule below.
 
 ## Test plans for dev
 Two plans, both from `tools/tests_for_diff.py` (rules in `tools/test_lanes.json`; always read the plan's `why`):
