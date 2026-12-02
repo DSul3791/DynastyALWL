@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 208. The stone heap cairn draws smaller than set
+
+**Found by:** coordinator, Lane A pictures cairnview_*_8b7cd881.png (project files), 2 Dec 2026, on the QA #28 fix (PR #2132). **Status: Fixed in dev (this PR).** Not yet played. The cairn now draws to its numbers (pile_look.gd _cone_mesh cairn branch: the outer stones reach r_m, the top stone's top h_m) and is bigger: the first fix's Lane A picture at 6 m (pr2144_cairn_6m_high_4b7fd1cf.png) still showed a small pale lump, its lower half behind the grass at the clearing's edge, so it is now a knee-high heap about 1 m across and 55 cm tall of 14 cm stones (items.json stone pile cairn). Test: test_pile_cost (an 8-stone heap reaches within 5 cm of 50 cm from its middle and 6 cm of 55 cm tall). Was: items.json stone pile `cairn` asks for 0.3 m radius (60 cm across) and 0.37 m tall; the pictures show about 45 cm across and 25 to 30 cm tall. On Low at 6 m the clearing and the cairn's top are plain; on High at 6 m the cairn's top is a small pale lump, easy to miss. Find why it draws under its numbers (pile_look.gd _cone_mesh: the stones sit inside the cone's skin, `at` minus `out * size * 0.3`, and the core is 0.9 of it), then draw it to its numbers.
+
 ## 217. The character walks the river bottom instead of swimming
 
 **Found by:** tester, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32), build 11689, 2 Dec 2026: "character doesn't swim, runs along the bottom". **Status: Fixed in dev (this PR).** Not yet played. Lane A walked the real controller through the pond east of the spawn (x 57864-57897, z 71566, dev 937210db): the water was read right, but it is at most 1.1 m deep, under the old 1.3 m swim depth, and the body kept a full 3 m/s on the bed. Now water 1.0 m over the bed floats a player, and a wader is held to a top speed by depth: no running past the knee (3.2 m/s at 0.5 m), a slow push at the waist (1.4 m/s at 0.9 m) (data/movement.json swim_depth_m and wade_cap, swim.gd). Test: test_swim.

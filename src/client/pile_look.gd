@@ -166,6 +166,9 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		radius = float(cairn["r_m"])
 		height = maxf(PileRules.cone_height(radius), float(cairn.get("h_m", 0.0)))
 		cairn_rock = float(cairn.get("rock_m", 0.11))
+		var grey: Array = cairn.get("color", tint)   # the cairn's own stone grey (vertex colours are linear: the pile grey drew near white in the sun, Lane A 2 Dec)
+		base_color = Color(float(grey[0]), float(grey[1]), float(grey[2]))
+
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
@@ -173,7 +176,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	var slope_n: Vector2 = Vector2(height, radius).normalized()   # (outward, up) of the cone's side
 
 	# The core: a cone a little inside the rocks, its apex and one ring per segment, darker so gaps between the rocks read as shadow.
-	var core_r: float = radius * 0.9
+	var core_r: float = radius * (0.85 if cairn_rock > 0.0 else 0.9)   # a cairn's stones sit on its numbers, so its core stays inside them
 	var core_h: float = height * 0.9
 	var core_color: Color = base_color * 0.7
 	core_color.a = 1.0
@@ -198,7 +201,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	var side_area: float = PI * radius * sqrt(radius * radius + height * height)
 
 	if cairn_rock > 0.0:
-		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.6, 2.0)))   # enough fist-sized stones to cover the cairn's side
+		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.6, 2.0)))   # enough stones to cover the cairn's side
 
 	var size_base: float = clampf(sqrt(side_area / float(maxi(shown, 1))) * 0.6, 0.02, cairn_rock if cairn_rock > 0.0 else ROCK_R_M * float(kind.get("rock", 1.0)))
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
@@ -206,14 +209,22 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	for i in range(shown):
 		var angle: float = float(i) * 2.39996 + rng.randf() * 0.4
 		var t: float = sqrt((float(i) + 0.5) / float(shown))   # 0 at the apex, 1 at the foot
-		var r: float = radius * t
 		var size: float = size_base * rng.randf_range(1.0 - jitter, 1.0 + jitter)
 		var out: Vector3 = Vector3(cos(angle) * slope_n.x, slope_n.y, sin(angle) * slope_n.x)
-		var at: Vector3 = Vector3(cos(angle) * r, height * (1.0 - t), sin(angle) * r) - out * size * 0.3
+		var at: Vector3
+
+		if cairn_rock > 0.0:   # entry 208: a cairn drawn to its numbers, the outer stones reach about r_m from the middle and the top stone's top about h_m (items.json cairn: about 1 m across and 55 cm tall)
+			t = sqrt(float(i) / float(maxi(shown - 1, 1)))
+			var r_c: float = maxf(radius - size_base * 0.6, 0.0) * t
+			at = Vector3(cos(angle) * r_c, (height - size_base * 0.4) * (1.0 - t), sin(angle) * r_c)
+		else:
+			var r: float = radius * t
+			at = Vector3(cos(angle) * r, height * (1.0 - t), sin(angle) * r) - out * size * 0.3
+
 		at.y = maxf(at.y, size * 0.4)
 		var tilt: Basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
 		var squash: Basis = tilt * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))
-		var shade: float = rng.randf_range(0.85, 1.12)
+		var shade: float = rng.randf_range(0.7, 1.25) if cairn_rock > 0.0 else rng.randf_range(0.85, 1.12)   # a cairn's stones differ more, so it reads as stones
 		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color   # no extra draws for stone, so its piles look as before
 		var color: Color = Color(minf(piece_color.r * shade, 1.0), minf(piece_color.g * shade, 1.0), minf(piece_color.b * shade, 1.0))
 		var shape: Array = shapes[rng.randi() % shapes.size()] if shapes.size() > 1 else shapes[0]
