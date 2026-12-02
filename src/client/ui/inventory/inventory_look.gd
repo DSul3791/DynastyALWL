@@ -47,7 +47,7 @@ static func icon_for(item_id: String) -> Texture2D:
 # The icons an item may borrow, its own first (QA #31, 2 Dec 2026: many seeds and some variants had none): a kit, a doused torch or a sized
 # shovel looks like the thing itself; a log, lumber or beam of a wood with no icon of its own like the plain one; every tree and plant seed,
 # cone, key, pod and propagule like the seed pile.
-const ICON_STRIP := ["_kit", "_doused", "_medium", "_large"]
+const ICON_STRIP := ["_kit", "_doused", "_medium", "_large", "_roasted"]   # a roasted food borrows its raw food's icon (QA #35)
 const ICON_SEED_ENDS := ["_seed", "_seeds", "_cones", "_keys", "_pods", "_propagules"]
 const ICON_WOOD := {"log_": "log", "lumber_": "lumber", "beam_": "beam_oak"}
 
