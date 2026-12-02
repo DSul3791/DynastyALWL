@@ -2956,7 +2956,7 @@ func _setup_hint_card() -> void:
 
 func _tick_hint_card() -> void:
 	if hint_card != null:
-		hint_card.tick(_hint_safe(), Time.get_ticks_msec(), menu_open or items.screen_open() or (held != null and held.blueprints.is_open))
+		hint_card.tick(_hint_safe(), Time.get_ticks_msec())
 
 
 const HINT_CALM_MS := 10000     # no blow landed on the player this long
@@ -2984,11 +2984,10 @@ func _hint_safe() -> bool:
 var _audit_card = null
 
 
-# The screen audit's own hint card (the audit run has none of its own): it never touches the mouse.
+# The screen audit's own hint card (the audit run has none of its own).
 func _audit_hint_card():
 	if _audit_card == null:
 		_audit_card = HintCardScript.new()
-		_audit_card.mouse_free = false
 		add_child(_audit_card)
 
 	return _audit_card
@@ -5877,7 +5876,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_scroll_view(event.button_index == MOUSE_BUTTON_WHEEL_DOWN)
 	elif event is InputEventMouseButton and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and held != null and held.mouse_button(event.button_index, event.pressed):
 		pass
-	elif event is InputEventMouseButton and event.pressed and not (hint_card != null and hint_card.showing != ""):   # a click beside the hint card's OK keeps the mouse free for it
+	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shot_lock else Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and KeyBindings.released(event, "interact") and items != null:
 		items.release_e()
