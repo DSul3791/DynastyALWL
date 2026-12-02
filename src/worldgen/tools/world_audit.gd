@@ -2007,7 +2007,7 @@ func _merge(files: PackedStringArray) -> int:
 const WALK_PAD_M := 24
 const WALK_JUMP_M := 1.2   # a jump: 7 m/s at 20 m/s2 lifts the feet 1.22 m
 const WALK_BANK_M := 0.6
-const WALK_SWIM_M := 1.3   # water this deep is swum (swim.gd SWIM_DEPTH_M); shallower is waded
+const WALK_SWIM_M := 1.0   # water this deep is swum (swim.gd swim_depth_m, 1.0 since QA #32); shallower is waded
 
 
 func _audit_walk(chunk: Vector2i) -> void:
@@ -2194,7 +2194,7 @@ func _audit_walk(chunk: Vector2i) -> void:
 # old rule had wrong" counts where the rule before (the wet corners of a grid square, more than half of it wet) parted from the drawing. Not seen: the
 # live window the server's running water draws round a player (its sim state is not baked; the game reads that window's own image there).
 const SHORE_STEP_M := 0.5
-const SWIM_DEEP_M := 1.3   # swim.gd SWIM_DEPTH_M
+const SWIM_DEEP_M := 1.0   # swim.gd swim_depth_m (1.0 since QA #32)
 
 
 func _audit_shores(chunk: Vector2i) -> void:

@@ -6505,11 +6505,15 @@ func _move_player(delta: float) -> void:
 		else:
 			velocity.y = body.velocity.y - GRAVITY * delta
 
-			# Wading: water over the knees slows a walker.
+			# Wading (QA #32): no running past the knee, a slow push at the waist (swim.gd wade_cap).
 			if not water.is_empty() and body.is_on_floor():
-				var slow: float = SwimScript.wade_factor(WaterVolume.depth(float(water["surface"]), float(water["ground"])))
-				velocity.x *= slow
-				velocity.z *= slow
+				var cap: float = SwimScript.wade_cap(WaterVolume.depth(float(water["surface"]), float(water["ground"])))
+				var flat: Vector2 = Vector2(velocity.x, velocity.z)
+
+				if flat.length() > cap:
+					flat = flat.normalized() * cap
+					velocity.x = flat.x
+					velocity.z = flat.y
 
 			# An ankle-deep wetland pool (the last step splashed in one, sound_stage.gd pool_pace) slows a walker a little.
 			if body.is_on_floor() and sound != null:

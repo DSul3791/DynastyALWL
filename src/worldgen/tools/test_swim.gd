@@ -18,7 +18,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	# A lake 4 m deep: surface 100, ground 96.
-	_check(not Swim.swimming(97.0, 100.0, 99.0), "a shallow wade (1 m) is not swimming")
+	_check(not Swim.swimming(100.1, 100.0, 99.2), "a shallow wade (0.8 m) is not swimming")
 	_check(Swim.swimming(98.0, 100.0, 96.0), "deep water with the feet under the surface is swimming")
 	_check(not Swim.swimming(100.9, 100.0, 96.0), "standing on ice at the surface of deep water is not swimming")
 	_check(not Swim.swimming(98.0, NAN, 96.0), "no water, no swimming")
@@ -97,7 +97,10 @@ func _init() -> void:
 		y += vy / 60.0
 
 	_check(y < Swim.float_centre(100.0) - 1.0, "Ctrl dives (%.2f m down in a second)" % (Swim.float_centre(100.0) - y))
-	_check(Swim.wade_factor(0.1) == 1.0 and Swim.wade_factor(Swim.SWIM_DEPTH_M) == Swim.WADE_MIN and Swim.wade_factor(0.8) < 1.0, "water slows a wader down to %.0f percent at chest depth" % (Swim.WADE_MIN * 100.0))
+	# QA #32 (2 Dec 2026): a tester ran along a pond bed at full pace in water 1.1 m deep.
+	_check(Swim.wade_cap(0.1) == INF and Swim.wade_cap(0.5) <= 3.2 and Swim.wade_cap(0.9) <= 1.5 and Swim.wade_cap(0.4) > Swim.wade_cap(0.6), "no running past the knee, a slow push at the waist (%.1f, %.1f, %.1f m/s)" % [Swim.wade_cap(0.4), Swim.wade_cap(0.5), Swim.wade_cap(0.9)])
+	_check(Swim.swim_depth() <= 1.0 and Swim.swimming(100.0 + 0.9 - 1.1, 100.0, 98.9), "water 1.1 m over the bed floats a player standing on it")
+	_check(not Swim.swimming(100.0 + 0.9 - 0.8, 100.0, 99.2), "water 0.8 m deep is still waded")
 	_check(Swim.pace(false) < 6.0 and Swim.pace(true) > Swim.pace(false), "swimming is slower than walking, hard swimming faster")
 
 	# Effort: walking is 0.4, rest 0.52 (exertion.json): a steady swim is work, hard swimming more.

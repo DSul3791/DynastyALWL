@@ -1,4 +1,7 @@
 {
 	"_note": "step_up_m: the highest thing a walking, jogging or running player hops onto without jumping (logs, stones, stumps). Anything higher is slid along.",
-	"step_up_m": 0.5
+	"step_up_m": 0.5,
+	"wading_note": "QA #32 (2 Dec 2026, a tester ran along a river bottom; coordinator: progressive wading, swim from about 1 m): swim_depth_m is the water over the bed that floats a player (src/shared/swim.gd). wade_cap is the most a wader moves, m/s, by water depth over the bed, straight lines between the rows: a run in a puddle, a walk past the knee (0.5 m), a slow push at the waist (0.9 m). Walk 3.2 m/s, run 9.0 (terrain_client.gd).",
+	"swim_depth_m": 1.0,
+	"wade_cap": [[0.25, 9.0], [0.5, 3.2], [0.9, 1.4], [1.0, 1.2]]
 }
