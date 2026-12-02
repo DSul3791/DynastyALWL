@@ -175,10 +175,12 @@ func _init() -> void:
 	walk_to_eat(items, animals, deer)
 	check(int(taming.state(bowl)["trust"]["deer"][0]) == 2, "the next game day it eats again: two steps")
 
-	# Three days unfed cost two steps (the first day is its day off).
+	# Three days the deer is not fed cost its two steps (the first day is its day off); the tame chicken eats a suet cake from the bowl each day.
+	box.add(items.table.number_of("suet_cake"), 3 - box.count_of(items.table.number_of("suet_cake")))
 	clock[0] += 3.0 * DAY
 	taming.catch_up(bowl)
-	check(int(taming.state(bowl)["trust"]["deer"][0]) == 0 or not taming.state(bowl)["trust"].has("deer"), "three game days unfed and its two steps are gone")
+	check(not taming.state(bowl)["trust"].has("deer"), "three game days unfed and the deer's two steps are gone")
+	check(taming.state(bowl)["tame"].has("chicken") and bird.has("tamed_by") and box.count_of(items.table.number_of("suet_cake")) == 0, "the tame chicken ate a suet cake from the bowl each of those days and stays tame")
 	taming.state(bowl)["trust"]["deer"] = [4.0, int(clock[0] / DAY) - 1]
 
 	# A blow to a deer near the bowl ends the deer's trust there.
@@ -189,7 +191,7 @@ func _init() -> void:
 	box.remove(items.table.number_of("suet_cake"), box.count_of(items.table.number_of("suet_cake")))
 	clock[0] += DAY
 	taming.catch_up(bowl)
-	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a tame chicken left without its food goes wild")
+	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a tame chicken a game day without its food goes wild")
 
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)

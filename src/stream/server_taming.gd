@@ -55,6 +55,9 @@ func _box(it: Dictionary):
 
 # The bowl's taming state: {"trust": {kind: [steps, last fed day]}, "tame": {kind: {"by": key, "hand": true}}}.
 func state(id: int) -> Dictionary:
+	if not host._items.has(id):
+		return {"trust": {}, "tame": {}}   # the bowl was taken down: nothing kept
+
 	var st: Dictionary = host._items[id]["struct"]
 
 	if not st.has("taming"):
@@ -161,7 +164,7 @@ func tick(delta: float, players: Array) -> void:
 		var it: Dictionary = host._items.get(id, {})
 
 		if _box(it) == null:
-			_let_go(id)
+			_let_go(id, true)   # taken down: its tame ones go wild where they stand (none vanish in front of anyone)
 
 			if not host._items.has(id):
 				bowls.erase(id)
@@ -174,7 +177,7 @@ func tick(delta: float, players: Array) -> void:
 			nearest = minf(nearest, Vector2(p.x - it["pos"].x, p.z - it["pos"].z).length())
 
 		if nearest > float(cfg.get("wake_m", 150.0)):
-			_let_go(id)
+			_let_go(id, false)
 			continue
 
 		catch_up(id)
@@ -202,8 +205,11 @@ func _draw(id: int, it: Dictionary) -> void:
 		var sp: String = str(a["sp"])
 		var r: Dictionary = row(sp)
 
-		if r.is_empty() or t["tame"].has(sp) or not wild(a) or int(t["trust"].get(sp, [0.0, -1])[1]) == today:
-			continue
+		if r.is_empty() or t["tame"].has(sp) or not wild(a) or int(t["trust"].get(sp, [0.0, -1])[1]) == today or animals.species_def(sp).has("flock"):
+			continue   # a flock on the water is one record for many birds: it is not drawn to a bowl (taming.json note)
+
+		if int(a.get("bowl_shy_ms", 0)) > Time.get_ticks_msec():
+			continue   # it could not get to a bowl a moment ago (in water, walled off): others come first
 
 		if bool(r.get("not_starving", false)) and bool(a.get("starving", false)):
 			continue   # a starving bear is after more than a bowl
@@ -218,11 +224,6 @@ func _draw(id: int, it: Dictionary) -> void:
 		return
 
 	var a: Dictionary = animals.animals[best]
-
-	if animals.species_def(str(a["sp"])).has("flock"):
-		_fed(id, a)   # a flock on the water comes in to the bowl as a body; it is not walked
-		return
-
 	a["bowl_lure"] = id
 	a["bowl_lure_at"] = Vector3(c.x, c.y, c.z)
 	a["bowl_lure_s"] = 0.0
@@ -251,9 +252,9 @@ func step_lure(a: Dictionary, dt: float, seen_d: float) -> bool:
 
 	var d: float = Vector2(at.x - a["pos"].x, at.z - a["pos"].z).length()
 
-	if d > 1.2:
+	if d > float(cfg.get("eat_m", 1.2)):
 		animals.plan(a, at)   # where it is going: sent with its row (protocol 168, rows_near)
-		var s: Dictionary = animals.walk_step(a["pos"], at, float(animals.species_def(a["sp"]).get("walk_mps", 1.3)), dt, animals.ground_height, animals.blocked, 1.0, a["heading"], animals.crossing)
+		var s: Dictionary = animals.walk_step(a["pos"], at, float(animals.species_def(a["sp"]).get("walk_mps", 1.3)), dt, animals.ground_height, animals.blocked, float(cfg.get("arrive_m", 1.0)), a["heading"], animals.crossing)
 
 		if s["moved"]:
 			a["pos"] = s["pos"]
@@ -262,6 +263,7 @@ func step_lure(a: Dictionary, dt: float, seen_d: float) -> bool:
 			return true
 
 		_unlure(a)   # it cannot get there
+		a["bowl_shy_ms"] = Time.get_ticks_msec() + int(float(cfg.get("shy_s", 60.0)) * 1000.0)
 		return false
 
 	a["state"] = animals.GRAZE   # head down at the bowl
@@ -313,7 +315,7 @@ func _tame(id: int, a: Dictionary, by: String) -> void:
 	var sp: String = str(a["sp"])
 	var t: Dictionary = state(id)
 
-	if bool(row(sp).get("follows", false)) and animals.companions != null:
+	if bool(row(sp).get("follows", false)) and animals.companions != null and not animals.companions.has_companion(by, sp):
 		var comp = animals.companions
 		comp._adopt(a, by, comp._cfg(sp))   # a dog or a wolf follows its tamer as a companion (server_companions.gd)
 		var r: Dictionary = comp.records.get(str(a.get("companion_id", "")), {})
@@ -342,6 +344,10 @@ func _tame(id: int, a: Dictionary, by: String) -> void:
 # Ties a tame animal to its bowl with the animals' circle: within keep_m, off the bowl, short grazing steps, friendly, never despawned
 # while tied; tamed_by and hand_tamed say who won it and how (Dave: a horse "you tame yourself" may get bonuses later; none now).
 func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
+	if not a.has("tame_bowl"):
+		a["wild_temper"] = str(a.get("temper", ""))   # given back if it goes wild again (untie)
+		a["wild_protective"] = bool(a.get("protective", false))
+
 	a["tame_bowl"] = id
 	a["tamed_by"] = by
 	a["hand_tamed"] = true
@@ -357,14 +363,21 @@ func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
 
 
 func untie(a: Dictionary) -> void:
-	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away"]:
+	if a.has("wild_temper"):
+		if str(a["wild_temper"]) == "":
+			a.erase("temper")
+		else:
+			a["temper"] = str(a["wild_temper"])
+
+		a["protective"] = bool(a.get("wild_protective", false))
+
+	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective"]:
 		a.erase(k)
 
 	a["tame"] = 0.0
 
 
-# The tame ones about bowl `id` made up: one of each tame kind, made by the bowl when missing (a flock kind is not made: a wild flock of
-# its kind near the bowl is its tame one again).
+# The tame ones about bowl `id` made up: one of each tame kind, made by the bowl when missing.
 func _keep(id: int, it: Dictionary) -> void:
 	if animals == null:
 		return
@@ -380,20 +393,7 @@ func _keep(id: int, it: Dictionary) -> void:
 			continue
 
 		have.erase(sp)
-		var by: String = str(t["tame"][sp].get("by", ""))
-
-		if animals.species_def(str(sp)).has("flock"):
-			for other in animals.animals:
-				var f: Dictionary = animals.animals[other]
-
-				if str(f["sp"]) == str(sp) and wild(f) and Vector2(f["pos"].x - c.x, f["pos"].z - c.z).length() <= float(cfg.get("smell_m", 60.0)):
-					tether(f, id, c, by)
-					have[sp] = int(other)
-					break
-
-			continue
-
-		var ang: float = TAU * float(have.size()) / 6.0 + 0.4
+		var ang: float = TAU * float(have.size()) / float(cfg.get("spawn_ring", 6)) + float(cfg.get("spawn_turn", 0.4))
 		var x: float = c.x + cos(ang) * float(cfg.get("spawn_m", 4.0))
 		var z: float = c.z + sin(ang) * float(cfg.get("spawn_m", 4.0))
 
@@ -405,22 +405,27 @@ func _keep(id: int, it: Dictionary) -> void:
 		animals._spawning_young = false
 
 		if made != 0:
-			tether(animals.animals[made], id, c, by)
+			tether(animals.animals[made], id, c, str(t["tame"][sp].get("by", "")))
 			have[sp] = made
 
 	kept[id] = have
 
 
-# Nobody near bowl `id`: its tame ones are taken away (made again on the next visit).
-func _let_go(id: int) -> void:
+# Bowl `id`'s tame ones: nobody near, they are taken away (made again on the next visit); the bowl taken down (`wild`), they are untied
+# where they stand, ordinary animals again.
+func _let_go(id: int, wild_now: bool) -> void:
 	if animals != null:
 		for sp in kept.get(id, {}):
 			var aid: int = int(kept[id][sp])
 
 			if animals.animals.has(aid) and int(animals.animals[aid].get("tame_bowl", 0)) == id:
-				animals.animals.erase(aid)
+				if wild_now:
+					untie(animals.animals[aid])
+				else:
+					animals.animals.erase(aid)
 
 	kept.erase(id)
+	lured.erase(id)
 
 
 # ServerAnimals.damage: a player's blow to an animal. Its kind's trust at every bowl within break_m is gone; a tame one struck by its tamer
