@@ -295,6 +295,34 @@
 			"done": "Your hens laid their first egg"
 		},
 		{
+			"id": "tame_by_feeding",
+			"title": "Tame an animal by feeding it",
+			"hint": "Build a Food bowl with your hammer (one log) away from fires and leave food in it: seeds or a Suet cake (wild grain and animal fat) for birds, meat for a dog, fox or cat, grain, carrots or apples for deer and horses, berries or fish for a bear. Walk at least 15 m off: an animal comes to eat. Each game day one eats counts once. Chickens trust you after a day; a deer takes 6, a moose 20, a bear 30. Then it stays near the bowl and never runs from you. Keep its food in the bowl: a day with none sets it back. Strike that kind near the bowl and its trust is gone.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "animal_tamed",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You tamed {what} by feeding it"
+		},
+		{
+			"id": "tame_horse",
+			"title": "Tame a horse",
+			"hint": "Leave grain, carrots, turnips or apples in a Food bowl where wild horses graze and keep away while they eat. Fed on 8 different game days, a horse is yours: it grazes within 30 m of the bowl and never runs from you.",
+			"after": [
+				"tame_by_feeding"
+			],
+			"check": {
+				"event": "animal_tamed",
+				"what": "horse",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
 			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",

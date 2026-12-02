@@ -267,6 +267,7 @@ const LOOKS := {
 	"engineered_chicken_coop": {"builder": "chicken_coop", "args": ["engineered"]},
 	"fortified_chicken_coop": {"builder": "chicken_coop", "args": ["fortified"]},
 	"fodder_trough": {"builder": "fodder_trough", "args": []},
+	"food_bowl": {"builder": "food_bowl", "args": []},
 	"tub": {"builder": "tub", "args": []},
 	"sap_tap": {"builder": "sap_tap", "args": []},
 	"cheese_press": {"builder": "cheese_press", "args": []},

@@ -1,0 +1,480 @@
+{
+	"note": "Taming by feeding (Dave 2 Dec 2026, R-ANIMAL-TAME-FEEDING: \"I don't want to use violent taming\"; \"all the animals should be tame[able], but based on the type of animal should strongly affect the difficulty\"). src/stream/server_taming.gd. A Food bowl (structures.json \"feeder\") is the feeding spot: food left in it for a kind (eats: groups below; any *_seed or *_seeds item counts as seed) draws a wild one within smell_m to walk up and eat once every player is gap_m or more from the bowl: one trust step, at most one a game day. At days steps it is tame: it stays within keep_m of the bowl (dog and wolf, follows: become companions instead), never flees from or attacks its tamer. Each game day a tame one eats from the bowl; a day with no food for it costs a step, at 0 it goes wild. A player's blow to that kind within break_m of the bowl sets its trust to 0; its tamer's blow makes a tame one wild. Trust and tame kinds are kept on the bowl and saved with it. Numbers are Claude's picks, PROVISIONAL (TAME-1, coordinator-approved plan 2 Dec 2026).",
+	"wake_m": 150.0,
+	"smell_m": 60.0,
+	"gap_m": 15.0,
+	"keep_m": 30.0,
+	"spawn_m": 4.0,
+	"off_bowl_m": 1.0,
+	"eat_s": 6.0,
+	"lure_give_up_s": 120.0,
+	"break_m": 40.0,
+	"catch_up_days": 60,
+	"graze_s": [
+		4.0,
+		14.0
+	],
+	"step_m": [
+		1.0,
+		4.0
+	],
+	"back_s": [
+		30.0,
+		90.0
+	],
+	"never": {
+		"goblin": "people, not animals",
+		"bandit": "people, not animals"
+	},
+	"foods": {
+		"seed": [
+			"suet_cake",
+			"seed_bundle",
+			"wheat",
+			"barley",
+			"oats",
+			"seeds",
+			"linseed"
+		],
+		"grain": [
+			"wheat",
+			"barley",
+			"oats",
+			"seed_bundle"
+		],
+		"roots": [
+			"carrot",
+			"turnip",
+			"wild_carrot_roots"
+		],
+		"fruit": [
+			"wild_apples",
+			"crab_apples",
+			"apple_early",
+			"apple_summer",
+			"apple_autumn",
+			"apple_keeping",
+			"apple_cooking"
+		],
+		"berries": [
+			"berries",
+			"blackberries",
+			"blueberries",
+			"raspberries",
+			"strawberries",
+			"cranberries",
+			"lingonberries",
+			"cloudberries",
+			"crowberries",
+			"elderberries",
+			"rowan_berries",
+			"sunberries",
+			"sleetberries",
+			"dried_berries"
+		],
+		"nuts": [
+			"nuts",
+			"acorns",
+			"hazelnuts",
+			"beechnuts",
+			"chestnuts",
+			"walnuts"
+		],
+		"meat": [
+			"raw_meat",
+			"roast_meat",
+			"smoked_meat",
+			"seal_meat",
+			"crab_meat"
+		],
+		"fish": [
+			"fish",
+			"trout",
+			"salmon",
+			"shellfish",
+			"smoked_fish",
+			"salted_fish"
+		],
+		"egg": [
+			"egg"
+		],
+		"insects": [
+			"worm"
+		]
+	},
+	"kinds": {
+		"chicken": {
+			"days": 1,
+			"eats": [
+				"seed"
+			]
+		},
+		"duck": {
+			"days": 1,
+			"eats": [
+				"seed"
+			]
+		},
+		"goose": {
+			"days": 1,
+			"eats": [
+				"seed"
+			]
+		},
+		"guineafowl": {
+			"days": 1,
+			"eats": [
+				"seed"
+			]
+		},
+		"pheasant": {
+			"days": 2,
+			"eats": [
+				"seed"
+			]
+		},
+		"grouse": {
+			"days": 2,
+			"eats": [
+				"seed"
+			]
+		},
+		"songbirds": {
+			"days": 2,
+			"eats": [
+				"seed"
+			]
+		},
+		"crow": {
+			"days": 3,
+			"eats": [
+				"seed",
+				"meat"
+			]
+		},
+		"seabird": {
+			"days": 3,
+			"eats": [
+				"fish"
+			]
+		},
+		"tawny_owl": {
+			"days": 10,
+			"eats": [
+				"meat"
+			]
+		},
+		"dog": {
+			"days": 3,
+			"eats": [
+				"meat",
+				"fish"
+			],
+			"follows": true
+		},
+		"cat": {
+			"days": 4,
+			"eats": [
+				"meat",
+				"fish"
+			]
+		},
+		"rabbit": {
+			"days": 4,
+			"eats": [
+				"roots",
+				"fruit"
+			]
+		},
+		"fox": {
+			"days": 4,
+			"eats": [
+				"meat",
+				"egg",
+				"berries"
+			]
+		},
+		"rat": {
+			"days": 2,
+			"eats": [
+				"grain",
+				"seed",
+				"nuts"
+			]
+		},
+		"frog": {
+			"days": 2,
+			"eats": [
+				"insects"
+			]
+		},
+		"raccoon": {
+			"days": 5,
+			"eats": [
+				"fish",
+				"fruit",
+				"nuts",
+				"egg"
+			]
+		},
+		"cow": {
+			"days": 4,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"donkey": {
+			"days": 5,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"deer": {
+			"days": 6,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"goat": {
+			"days": 6,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"mountain_goat": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"chamois": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"bighorn": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"pronghorn": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"kangaroo": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"camel": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"horse": {
+			"days": 8,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"mink": {
+			"days": 8,
+			"eats": [
+				"fish",
+				"meat"
+			]
+		},
+		"beaver": {
+			"days": 10,
+			"eats": [
+				"roots",
+				"fruit"
+			]
+		},
+		"seal": {
+			"days": 10,
+			"eats": [
+				"fish"
+			]
+		},
+		"elk": {
+			"days": 12,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"wildebeest": {
+			"days": 12,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"buffalo": {
+			"days": 15,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"boar": {
+			"days": 15,
+			"eats": [
+				"grain",
+				"roots",
+				"nuts",
+				"fruit"
+			]
+		},
+		"warthog": {
+			"days": 15,
+			"eats": [
+				"grain",
+				"roots",
+				"nuts",
+				"fruit"
+			]
+		},
+		"honey_badger": {
+			"days": 15,
+			"eats": [
+				"meat",
+				"egg"
+			]
+		},
+		"moose": {
+			"days": 20,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"rhino": {
+			"days": 25,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"elephant": {
+			"days": 25,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"mammoth": {
+			"days": 30,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"bear": {
+			"days": 30,
+			"eats": [
+				"berries",
+				"fish",
+				"fruit",
+				"nuts"
+			],
+			"not_starving": true
+		},
+		"black_bear": {
+			"days": 30,
+			"eats": [
+				"berries",
+				"fish",
+				"fruit",
+				"nuts"
+			],
+			"not_starving": true
+		},
+		"wolf": {
+			"days": 30,
+			"eats": [
+				"meat"
+			],
+			"follows": true
+		},
+		"hyena": {
+			"days": 30,
+			"eats": [
+				"meat"
+			]
+		},
+		"lynx": {
+			"days": 30,
+			"eats": [
+				"meat"
+			]
+		},
+		"puma": {
+			"days": 35,
+			"eats": [
+				"meat"
+			]
+		},
+		"leopard": {
+			"days": 35,
+			"eats": [
+				"meat"
+			]
+		},
+		"alligator": {
+			"days": 40,
+			"eats": [
+				"meat",
+				"fish"
+			]
+		},
+		"lion": {
+			"days": 40,
+			"eats": [
+				"meat"
+			]
+		},
+		"tiger": {
+			"days": 40,
+			"eats": [
+				"meat"
+			]
+		}
+	}
+}

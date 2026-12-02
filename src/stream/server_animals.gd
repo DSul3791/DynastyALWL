@@ -112,6 +112,7 @@ var berry_bushes: Callable           # (Vector3, radius) -> PackedVector3Array: 
 var bandit_camps = null              # server_bandits.gd: camp bandits and tethered horses take their own step (docs/design/BANDIT_CAMPS.md stage 2)
 var goblins = null                   # den life (server_goblins.gd): species with a "den_life" row sleep in the cave by day, watch fires and forage at night
 var flight = null                    # single birds in flight (server_flight.gd, bird_flight_server_design.md): species with a "flight" row fly when they bolt
+var taming = null                    # taming by feeding at a Food bowl (server_taming.gd, Dave 2 Dec 2026; terrain_server sets it): lure walks, tame ones
 var companions = null                # companions (server_companions.gd): the stray a player befriends with food, then their dog (Dave 8 Nov 2026, decisions 5 and 6)
 const CAVE_DEN_SPECIES := ["bear", "fox"]   # made at their cave dens by the top-up (TileTerrainData.ANIMAL_DEN_BY_SIZE); wolf packs take theirs in server_wolves
 var cave_den_mouths: Callable         # (x, z, sp) -> PackedVector2Array: the mouths (world x, z) of the caves that species dens in, in the tile there (TileTerrainData.animal_den_mouths; bears, wolves, foxes, Dave 19 Nov 2026)
@@ -451,6 +452,9 @@ func may_attack(a: Dictionary, forced: bool = false) -> bool:
 	if a.has("mother"):
 		return false
 
+	if a.has("tamed_by"):
+		return false   # tamed by feeding (server_taming.gd): it never charges (Dave: no violent taming; a bear "if you do it right")
+
 	if bool(a.get("starving", false)):
 		return true   # a starving animal fights whatever its temperament (gap 10)
 
@@ -702,6 +706,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if companions != null and companions.owned_by(a, source_peer):
 		return false   # its owner's blow does nothing to their own companion
+
+	if taming != null:
+		taming.struck(a, source_peer)   # trust at a Food bowl near by is gone; its tamer's blow makes a tame one wild (unties it: on as a wild one)
 
 	if a.has("hob"):
 		_hob_hurt(a, source_peer)   # one of Hob's horses (server_hob_horses.gd): the blow hurts nothing, it bolts and comes back later
@@ -1759,6 +1766,12 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	ticks_run += 1
 	var def: Dictionary = species_def(a["sp"])
 
+	if a.has("tamed_by") and _tamer_seen(a, seen_p):
+		seen_d = INF   # tamed by feeding (server_taming.gd): it never flees from or stands to its tamer
+		seen_p = Vector3.INF
+		near_d = INF
+		near_p = Vector3.INF
+
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
 		return
@@ -1778,6 +1791,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if companions != null and companions.handles(a):
 		companions.step(a, dt)   # a stray near the town, an orphan pup, or a player's companion: its own step (no wild fear, defence or bleeding)
 		return
+
+	if a.has("bowl_lure") and taming != null and taming.step_lure(a, dt, seen_d):
+		return   # walking up to a Food bowl to eat (server_taming.gd); a player near and it gives up, its wild step below takes over
 
 	# Den life (goblins): in the cave it moves only along the cave path, warnings included; at night on the surface it may watch a fire or forage.
 	if def.has("den_life") and goblins != null:
@@ -2429,6 +2445,18 @@ func _hob_graze_spot(a: Dictionary, def: Dictionary) -> Vector3:
 			return to2
 
 	return pos
+
+
+# Whether the player seen at `p` is the one who tamed `a` by feeding (server_taming.gd).
+func _tamer_seen(a: Dictionary, p: Vector3) -> bool:
+	if p == Vector3.INF or big_game == null or not big_game.player_info.is_valid() or companions == null or not companions.peer_key.is_valid():
+		return false
+
+	for info in big_game.player_info.call():
+		if Vector2(info["pos"].x - p.x, info["pos"].z - p.z).length() < 1.0 and str(companions.peer_key.call(int(info["peer"]))) == str(a["tamed_by"]):
+			return true
+
+	return false
 
 
 # A blow on one of Hob's horses: no hurt, no blood; it bolts from whoever struck (or straight on) and stays off for a while.

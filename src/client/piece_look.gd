@@ -4618,6 +4618,17 @@ static func fodder_trough() -> Node3D:
 	return root
 
 
+# The Food bowl, 0.6 x 0.6 (Dave 2 Dec 2026: "some sort of a food bowl that you leave out for the foxes or the dogs"): a wide, shallow bowl
+# hollowed from a log, sitting on the ground, a little food showing in it. Animals come to eat from it (server_taming.gd).
+static func food_bowl() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_cyl(root, 0.2, 0.14, Vector3(0.0, 0.07, 0.0), _planks, 12, 0.28)                          # the bowl, wider at the rim
+	_dome(root, 0.22, Vector3(0.0, 0.12, 0.0), Vector3(1.0, 0.25, 1.0), _thatch, 8, 2)          # the food in it
+	_solid(root, Vector3(0.6, 0.15, 0.6), Vector3(0.0, 0.075, 0.0))
+	return root
+
+
 # The Tub, 1.4 x 0.8: a long coopered wooden bathtub with two iron hoops, water standing in it.
 static func tub() -> Node3D:
 	_tier_materials()
