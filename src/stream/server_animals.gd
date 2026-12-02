@@ -1976,7 +1976,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["timer"] <= 0.0 and flight != null and bool(def.get("flight", {}).get("hunts", false)) and flight.hunt_up(a):
 			return   # a hunting owl has eaten its catch on the ground (or it is day): it flies up to a tree to watch, or roost (server_flight); with no tree in reach it stays and grazes on
 
-		if a["timer"] <= 0.0 and resting(def):
+		if a["timer"] <= 0.0 and resting(def) and not (a.has("hob") and not _hob_ok(a, a["pos"])):   # one of Hob's horses left out by a bolt walks home before it beds down
 			a["timer"] = _graze_time(def) * float(cfg.get("rest", {}).get("graze_x", 3.0))   # out of its hours it beds down: stays put, longer
 			return
 
@@ -2359,7 +2359,6 @@ func _alarm_group(a: Dictionary, def: Dictionary) -> void:
 		o["alarm"] = rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: how fast a neighbouring bird reacts
 
 
-# The fire whose keep-off radius covers a point (a burning fire or a torch bearer this tick), or Vector3.INF.
 # One of Hob's horses (server_hob_horses.gd; Dave 2 Dec 2026: "lets shrink that circle to 20m", "change their ai to graze and eat grass. very
 # little movement. they should seem relaxed and tame"). Its next spot is picked by _hob_graze_spot; here only its time off after a bolt runs
 # down, and when that is over it sets off home soon, not after a whole graze out there.
@@ -2443,6 +2442,7 @@ func _hob_hurt(a: Dictionary, source_peer: int) -> void:
 	_bolt(a, from, species_def(a["sp"]))
 
 
+# The fire whose keep-off radius covers a point (a burning fire or a torch bearer this tick), or Vector3.INF.
 func _fire_guard(p: Vector3) -> Vector3:
 	for f in _fire_cache:
 		var at: Vector3 = f[0]
