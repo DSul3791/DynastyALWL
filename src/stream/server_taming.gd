@@ -223,10 +223,10 @@ func _draw(id: int, it: Dictionary) -> void:
 	if best == 0:
 		return
 
-	var a: Dictionary = animals.animals[best]
-	a["bowl_lure"] = id
-	a["bowl_lure_at"] = Vector3(c.x, c.y, c.z)
-	a["bowl_lure_s"] = 0.0
+	var comer: Dictionary = animals.animals[best]
+	comer["bowl_lure"] = id
+	comer["bowl_lure_at"] = Vector3(c.x, c.y, c.z)
+	comer["bowl_lure_s"] = 0.0
 	lured[id] = best
 
 
