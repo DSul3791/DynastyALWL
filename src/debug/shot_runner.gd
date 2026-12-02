@@ -1095,7 +1095,7 @@ func _print_state() -> void:
 			continue
 
 		var floor_y: float = _ground(at.x, at.z)
-		var drawn_y: float = (it["node"] as Node3D).position.y - 0.12      # where the node is drawn (the client snaps loose items to the ground); loose nodes sit 0.12 above their point
+		var drawn_y: float = (it["node"] as Node3D).position.y - float(it.get("snap_dy", 0.12))      # where the node is drawn (the client snaps loose items to the ground); loose nodes sit snap_dy (0.12, a natural stone or stick its own sink) above their ground
 		var phys_y: float = client._ground_below(at + Vector3(0.0, 0.5, 0.0))      # what the client snaps to (the collision ground)
 		rows.append("%s x%d server y %.2f drawn y %.2f collision ground %.2f voxel ground %s gap %s dist %.1f" % [client.items.table.id_of(int(it["number"])), int(it["count"]), at.y, drawn_y, phys_y, "?" if is_nan(floor_y) else "%.2f" % floor_y, "?" if is_nan(floor_y) else "%.2f" % (drawn_y - floor_y), Vector2(at.x - p.x, at.z - p.z).length()])
 

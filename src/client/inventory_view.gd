@@ -3583,7 +3583,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0
 		return
 
-	_unsnapped[id] = tries - 1
+	_unsnapped[id] = mini(tries - 1, 10)   # once it rests on the drawn ground, looked at again only for the old 10 s (a fresh dig under it); the 60 tries are for a ground not built yet
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
@@ -3614,7 +3614,7 @@ func _snap_log(id: int, entry: Dictionary, tries: int) -> void:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0   # the ground under it is not drawn yet: tried again
 		return
 
-	_unsnapped[id] = tries - 1
+	_unsnapped[id] = mini(tries - 1, 10)
 	entry["lift"] = lift   # kept while it glides on (_log_target), so a rolling log is not drawn sunk between settles
 	node.position = base + Vector3(0.0, lift, 0.0)
 
@@ -3653,6 +3653,9 @@ func _refresh_pile(id: int) -> void:
 	elif entry.get("pile", false):
 		entry["pile"] = false
 		box.mesh = _mesh_for(int(entry["number"]))
+		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
+		entry.erase("snap_dy")
+		_snap_loose(id)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
