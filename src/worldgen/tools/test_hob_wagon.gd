@@ -1,0 +1,210 @@
+extends SceneTree
+
+# Hob's wagon and his two horses (Dave 1 Dec 2026; data/npcs/camp.json "wagon" and "horses", src/client/hob_wagon.gd,
+# src/stream/server_hob_horses.gd). Checks, on the real code and data:
+# - the wagon stands behind the camp tree (west, away from the fire), outside the tree's crown and inside the camp's keep, with its model there;
+# - its grass clearing reaches every point within clear_m (each under 2 m from a clearing spot, so fully cleared) and nothing much past it;
+# - the horses are made near Hob while a player is near, tame and friendly, with no foal;
+# - over half an hour of play they stay within keep_m of Hob, out of the camp fire's keep-off, move about (graze and wander), never jump;
+# - a blow hurts nothing: the horse bolts, keeps off for its back time, then walks home inside the circle; it is never despawned.
+#   godot --headless --path . --script res://src/worldgen/tools/test_hob_wagon.gd
+
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const HobWagon := preload("res://src/client/hob_wagon.gd")
+const AnimalsScript := preload("res://src/stream/server_animals.gd")
+const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _init() -> void:
+	_wagon()
+	_horses()
+	print("hob wagon: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func _wagon() -> void:
+	var tree: Vector2 = NpcCamp.tree_spot()
+	var fire: Vector2 = NpcCamp.fire_spot()
+	var at: Vector2 = HobWagon.spot()
+	var row: Dictionary = HobWagon.cfg()
+	check(at.x != INF, "camp.json has the wagon")
+	check(at.x < tree.x and fire.x > tree.x, "the wagon stands behind the tree, the fire in front (wagon x %.1f, tree %.1f, fire %.1f)" % [at.x, tree.x, fire.x])
+	check(at.distance_to(tree) <= float(NpcCamp.cfg().get("keep_m", 8.0)), "the wagon stands inside the camp's keep (nothing put down beside it)")
+	var half_wide: float = float(row["solid"][1][2]) * float(row["scale"])
+	check(at.distance_to(tree) - half_wide >= float(NpcCamp.cfg()["tree"]["shelter_m"]), "its body is outside the tree's crown")
+	check(ResourceLoader.exists(str(row.get("model", ""))), "the wagon's model is there (%s)" % str(row.get("model", "")))
+	# Its basket side (-z in the model) turned to the tree: the yaw takes -z to the east (+x).
+	var faces: Vector3 = Basis(Vector3.UP, deg_to_rad(float(row["yaw"]))) * Vector3(0.0, 0.0, -1.0)
+	check(faces.x > 0.99, "the baskets face the tree (%s)" % str(faces))
+	var lamp: Array = row["lamp"]["at"]
+	check(float(lamp[0]) < -0.5 and float(lamp[1]) > 0.2, "the lamp is on its back, over the door (-x, high)")
+
+	var spots: Array = HobWagon.clear_spots()
+	var clear_m: float = float(row.get("clear_m", 10.0))
+	var worst: float = 0.0
+
+	for ix in range(-20, 21):
+		for iz in range(-20, 21):
+			var p: Vector2 = Vector2(float(ix), float(iz)) * 0.5
+
+			if p.length() > clear_m:
+				continue
+
+			var best: float = INF
+
+			for s in spots:
+				best = minf(best, Vector2(s.x - at.x - p.x, s.z - at.y - p.y).length())
+
+			worst = maxf(worst, best)
+
+	check(worst < 2.0, "no grass within %.0f m of the wagon (farthest point %.2f m from a clearing spot)" % [clear_m, worst])
+
+	for s in spots:
+		check(Vector2(s.x, s.z).distance_to(at) <= clear_m - 1.0 + 0.01, "no clearing spot past clear_m - 1")
+
+
+func make(players: Array, fire: Vector3):
+	var a = AnimalsScript.new()
+	a.ground_height = func(_x, _z): return 10.0
+	a.blocked = func(_x, _z): return false
+	a.player_positions = func(): return players
+	a.player_stances = func(): return [0]
+	a.wind = func(): return {"wind": 0.0, "wind_dir": 0.0}
+	a.fires = func(): return [fire]
+	a.fire_radius = func(_at): return 20.0   # the camp's large fire (cooking.json protect_m)
+	a.setup()
+	a.traits = false   # levels and born temperaments need the island's town; make_hob sets the temper itself
+
+	for sp in a.cfg["species"]:
+		a.cfg["species"][sp]["target_per_player"] = 0
+
+	a.rng.seed = 11
+	return a
+
+
+func _horses() -> void:
+	var centre: Vector2 = HobHorsesScript.centre()
+	var fire2: Vector2 = NpcCamp.fire_spot()
+	var fire: Vector3 = Vector3(fire2.x, 10.0, fire2.y)
+	var keep_m: float = float(HobHorsesScript.cfg().get("keep_m", 40.0))
+	check(centre.x != INF, "camp.json has Hob's horses")
+	var players: Array = [Vector3(centre.x + 6.0, 10.0, centre.y)]   # a player by the fire, as at the spawn
+	var animals = make(players, fire)
+	var horses = HobHorsesScript.new()
+	horses.animals = animals
+	horses.ground_ready = func(_x, _z): return true
+	horses.tick(1.0, players)
+	check(horses.ids.size() == 2, "two horses are made with a player near (%d)" % horses.ids.size())
+	check(animals.animals.size() == 2, "and nothing else: no foal (%d animals)" % animals.animals.size())
+
+	if horses.ids.size() < 2:
+		return
+
+	for id in horses.ids:
+		var h: Dictionary = animals.animals[id]
+		check(str(h["sp"]) == "horse" and float(h["tame"]) == 1.0 and animals.temper_of(h) == "friendly", "a tame, friendly horse")
+
+	var last: Dictionary = {}
+	var far: float = 0.0
+	var moved: float = 0.0
+	var jump: float = 0.0   # fastest speed between two of its steps (m/s): a step at a time, never faster than it can run
+	var since: Dictionary = {}
+	var in_fire: int = 0
+
+	for id in horses.ids:
+		last[id] = animals.animals[id]["pos"]
+		since[id] = 0.0
+
+	for n in 36000:   # 30 minutes at 20 ticks a second
+		animals.tick(0.05)
+		horses.tick(0.05, players)
+
+		for id in horses.ids:
+			var p: Vector3 = animals.animals[id]["pos"]
+			far = maxf(far, Vector2(p.x, p.z).distance_to(centre))
+			since[id] = float(since[id]) + 0.05
+
+			if p.distance_to(last[id]) > 0.0001:
+				jump = maxf(jump, p.distance_to(last[id]) / float(since[id]))
+				since[id] = 0.0
+
+			moved += p.distance_to(last[id])
+
+			if Vector2(p.x, p.z).distance_to(fire2) < 19.0:
+				in_fire += 1
+
+			last[id] = p
+
+	check(far <= keep_m, "they stay within %.0f m of Hob (farthest %.1f m)" % [keep_m, far])
+	check(moved > 20.0, "they move about, grazing and wandering (%.0f m walked)" % moved)
+	var run_mps: float = float(animals.species_def("horse").get("flee_mps", 13.7)) * 1.1
+	check(jump < run_mps, "no jump: never faster than it runs (%.1f m/s)" % jump)
+	check(in_fire == 0, "never inside the camp fire's keep-off (%d ticks)" % in_fire)
+	check(horses.ids.size() == 2, "still two horses")
+
+	# A blow: no hurt, it bolts and keeps off, then walks back.
+	var id0: int = int(horses.ids[0])
+	var hp: float = float(animals.animals[id0]["hp"])
+	animals.animals[id0]["hob_back_s"] = [20.0, 20.0]
+	var p0: Vector3 = animals.animals[id0]["pos"]
+	animals.animals[id0]["heading"] = atan2(p0.z - centre.y, p0.x - centre.x)   # no striker known: it runs on the way it faces, here out from Hob
+	var killed: bool = animals.damage(id0, 500.0, -1)
+	check(not killed and animals.animals.has(id0), "a killing blow does not kill one of Hob's horses")
+	check(float(animals.animals[id0]["hp"]) == hp, "nor hurt it")
+	check(animals.animals[id0]["state"] == AnimalsScript.FLEE, "it bolts")
+	var out_far: float = 0.0
+	var back_at: float = -1.0
+	var jump2: float = 0.0
+	# Where it was a second ago: animals step a few times a second with their own elapsed time, so a second's way is the fair measure
+	# (a snap home would be tens of metres at once).
+	var was: Vector3 = animals.animals[id0]["pos"]
+
+	for n in 12000:   # 10 minutes
+		animals.tick(0.05)
+		horses.tick(0.05, players)
+		var p: Vector3 = animals.animals[id0]["pos"]
+		if n % 20 == 19:
+			jump2 = maxf(jump2, p.distance_to(was))   # metres in this second
+			was = p
+		var d: float = Vector2(p.x, p.z).distance_to(centre)
+		out_far = maxf(out_far, d)
+
+		if out_far > keep_m and d <= keep_m and back_at < 0.0:
+			back_at = float(n) * 0.05
+
+	check(out_far > keep_m, "it runs out of its circle (%.0f m from Hob)" % out_far)
+	check(back_at >= 20.0, "and comes back inside it later (after %.0f s)" % back_at)
+	check(jump2 < run_mps * 1.25, "running and walking back, no jump (%.1f m in a second at most)" % jump2)   # a step's own time may straddle the second
+	var end0: Vector3 = animals.animals[id0]["pos"]
+	check(Vector2(end0.x, end0.z).distance_to(fire2) > 19.0, "and grazes out of the camp fire's keep-off again (%.1f m from it)" % Vector2(end0.x, end0.z).distance_to(fire2))
+
+	# A horse that a bolt left inside the fire's keep-off walks out of it (it is never stuck there).
+	var id1: int = int(horses.ids[1])
+	animals.animals[id1]["pos"] = Vector3(fire2.x - 8.0, 10.0, fire2.y)
+	animals.animals[id1]["home"] = animals.animals[id1]["pos"]
+	animals.animals[id1]["target"] = animals.animals[id1]["pos"]
+	animals.animals[id1]["state"] = AnimalsScript.GRAZE
+	animals.animals[id1]["timer"] = 1.0
+	animals.animals[id1].erase("hob_away")
+
+	for n in 6000:   # 5 minutes
+		animals.tick(0.05)
+
+	var left: Vector3 = animals.animals[id1]["pos"]
+	check(Vector2(left.x, left.z).distance_to(fire2) > 19.0, "a horse left by the fire walks out of its keep-off (%.1f m from it)" % Vector2(left.x, left.z).distance_to(fire2))
+
+	# No player for a long way off: they are kept, not despawned.
+	players[0] = Vector3(centre.x + 2000.0, 10.0, centre.y)
+
+	for n in 200:
+		animals.tick(0.05)
+
+	check(animals.animals.has(int(horses.ids[0])) and animals.animals.has(int(horses.ids[1])), "never despawned with every player far off")
