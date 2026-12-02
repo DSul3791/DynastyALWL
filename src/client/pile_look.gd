@@ -173,7 +173,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	var slope_n: Vector2 = Vector2(height, radius).normalized()   # (outward, up) of the cone's side
 
 	# The core: a cone a little inside the rocks, its apex and one ring per segment, darker so gaps between the rocks read as shadow.
-	var core_r: float = radius * 0.9
+	var core_r: float = radius * (0.85 if cairn_rock > 0.0 else 0.9)   # a cairn's stones sit on its numbers, so its core stays inside them
 	var core_h: float = height * 0.9
 	var core_color: Color = base_color * 0.7
 	core_color.a = 1.0
@@ -198,7 +198,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	var side_area: float = PI * radius * sqrt(radius * radius + height * height)
 
 	if cairn_rock > 0.0:
-		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.6, 2.0)))   # enough fist-sized stones to cover the cairn's side
+		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.5, 2.0)))   # enough fist-sized stones to cover the cairn's side, closely
 
 	var size_base: float = clampf(sqrt(side_area / float(maxi(shown, 1))) * 0.6, 0.02, cairn_rock if cairn_rock > 0.0 else ROCK_R_M * float(kind.get("rock", 1.0)))
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
@@ -206,10 +206,18 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	for i in range(shown):
 		var angle: float = float(i) * 2.39996 + rng.randf() * 0.4
 		var t: float = sqrt((float(i) + 0.5) / float(shown))   # 0 at the apex, 1 at the foot
-		var r: float = radius * t
 		var size: float = size_base * rng.randf_range(1.0 - jitter, 1.0 + jitter)
 		var out: Vector3 = Vector3(cos(angle) * slope_n.x, slope_n.y, sin(angle) * slope_n.x)
-		var at: Vector3 = Vector3(cos(angle) * r, height * (1.0 - t), sin(angle) * r) - out * size * 0.3
+		var at: Vector3
+
+		if cairn_rock > 0.0:   # entry 208: a cairn drawn to its numbers, the outer stones' edges on r_m and the top stone's top at h_m (it drew about 45 x 28 cm for 60 x 37)
+			t = sqrt(float(i) / float(maxi(shown - 1, 1)))
+			var r_c: float = maxf(radius - size_base * 0.6, 0.0) * t
+			at = Vector3(cos(angle) * r_c, (height - size_base * 0.4) * (1.0 - t), sin(angle) * r_c)
+		else:
+			var r: float = radius * t
+			at = Vector3(cos(angle) * r, height * (1.0 - t), sin(angle) * r) - out * size * 0.3
+
 		at.y = maxf(at.y, size * 0.4)
 		var tilt: Basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
 		var squash: Basis = tilt * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))

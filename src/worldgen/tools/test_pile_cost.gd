@@ -114,5 +114,11 @@ func _init() -> void:
 		print("pile_cost: client %.2f ms a mesh rebuild of a 20,000-piece %s cone" % [ore_ms, id])
 		check(ore_ms < CLIENT_BUDGET_MS, "a %s cone mesh rebuild costs the client under %.0f ms (%.2f)" % [id, CLIENT_BUDGET_MS, ore_ms])
 
+	# Entry 208 (2 Dec 2026): an 8-stone heap draws as a cairn to its numbers (items.json stone pile cairn r_m and h_m), within 6 cm.
+	var cairn: Dictionary = entry["pile"]["cairn"]
+	var box: AABB = PileLookScript.mesh_for("stone", entry, 8, 7, unit_kg).get_aabb()
+	var wide: float = maxf(box.size.x, box.size.z)
+	check(absf(wide - 2.0 * float(cairn["r_m"])) < 0.06 and absf(box.end.y - float(cairn["h_m"])) < 0.06, "an 8-stone heap draws %.2f m across and %.2f m tall for %.2f x %.2f" % [wide, box.end.y, 2.0 * float(cairn["r_m"]), float(cairn["h_m"])])
+
 	print("pile cost tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
