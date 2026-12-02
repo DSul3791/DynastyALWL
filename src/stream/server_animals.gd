@@ -1233,6 +1233,8 @@ func make_way(a: Dictionary, at: Vector3, dt: float, others: Array = []) -> bool
 		pace_mps = maxf(pace_mps, push.length() + 1.0)
 		out = AnimalContact.keep_off(a["pos"], at + Vector3(push.x, 0.0, push.y) * dt, AnimalContact.contact_m(str(a["sp"])))
 	elif AnimalContact.body_m(str(a["sp"])) >= AnimalContact.BLOCK_M and Vector2(out.x - a["pos"].x, out.z - a["pos"].z).length() <= AnimalContact.LEAN_M:
+		if a.has("hob"):
+			return false   # Hob's tame horses stand when leaned on: a player could push them about the camp (QA #26, build 11689)
 		pace_mps = minf(pace_mps, AnimalContact.LEANED_MPS)   # a walker stopped at its body leans on it (animal_view walker_stop): it shifts, never shoved along
 	var step: Vector3 = Vector3(out.x - a["pos"].x, 0.0, out.z - a["pos"].z).limit_length(pace_mps * dt)
 	# Inside two players at once (robots 23 Nov 2026: a rhino between two hunters 2 to 4 m apart, pushed out of each straight into the other,

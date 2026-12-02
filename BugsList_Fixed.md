@@ -2,6 +2,18 @@
 
 All Fixed Bugs Go here.
 
+## 206. A cherry tree glows at night; no sound on hovering a title page button
+
+**Found by:** tester, [QA #8](https://github.com/DSul3791/DynastyALWL-QA/issues/8) and [QA #14](https://github.com/DSul3791/DynastyALWL-QA/issues/14), build 9257, 24-25 Nov 2026. **Status: Addressed.** Hover: title page buttons play the menu click, quieter, on hover (PR #2130, merged to dev; test_title_page). Glow: Lane A pictures on dev 22651158 at 23:00 1 km from the spawn (cherry2_*_22651158.png, project files) show the wild cherry as dark as an oak beside it, summer and winter; the first set at the spawn showed trees lit orange by Hob's camp fire, which is what the tester most likely saw. Not yet played.
+
+## 205. The Goal Achieved placard stays on screen too long
+
+**Found by:** tester, [QA #27](https://github.com/DSul3791/DynastyALWL-QA/issues/27), build 11689, 2 Dec 2026: "the little box/widget that pops up stays too long on the screen". **Status: Fixed by the PR after #2130.** It now stays 2.5 s instead of 4 (goal_placard.gd HOLD_S). No click to close: in play the mouse turns the view, so a click would swing the camera or strike. Not yet played.
+
+## 204. Players can push one of Hob's horses around the camp
+
+**Found by:** tester, [QA #26](https://github.com/DSul3791/DynastyALWL-QA/issues/26), build 11689, 2 Dec 2026: "After about half a second of "walking" into the horse, he moves. I am able to PUSH the horse around this way. This needs to be fixed as it could cause griefing". **Status: Fixed by the PR after #2130.** A big animal a player leans on shifts aside at 0.5 m/s (server_animals make_way), so walking on kept shoving it. Hob's tame horses now stand when leaned on; wild animals keep the nudge and step out if a player ends up inside them. Test: test_animal_contact. Not yet played.
+
 ## 203. With a goal notice up the player can walk but not look round
 
 **Found by:** tester, [QA #24](https://github.com/DSul3791/DynastyALWL-QA/issues/24), build 11689, 2 Dec 2026: "When we have a dialog box up, discussing our quests, we lose the ability to look around. We can still move, but we can't look up, down, left, or right." **Status: Fixed by PR #2128, merged to dev.** Not yet played. The goal notice card freed the mouse for its OK button; it now never touches the mouse, and Enter closes it (Shift+Enter turns notices off). Test: test_hint_card.
