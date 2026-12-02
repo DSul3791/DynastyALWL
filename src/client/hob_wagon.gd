@@ -21,7 +21,8 @@ var _light: OmniLight3D = null
 static var _scene: PackedScene = null   # the loaded model, kept for the run (new players start at the camp; coming back, or a Retry's new client, draws it at once)
 static var _requested: bool = false   # the background load is asked for once, at connect (prewarm)
 static var _asked_msec: int = 0
-static var low: bool = false   # Low quality: the light copy of the model (camp.json wagon model_low; Dave 2 Dec 2026: "can we make a cheaper model for the low settings fo hobs wagon?"), set by terrain_client before prewarm
+static var _path: String = ""   # the model asked for (model_path when asked)
+static var low: bool = false   # Low quality: the light copy of the model (camp.json wagon model_low; Dave 2 Dec 2026: "can we make a cheaper model for the low settings fo hobs wagon?"), set by terrain_client before prewarm and at every quality change
 static var _failed: bool = false   # the load failed: said once, no wagon this run
 static var _spots: Array = []   # clear_spots, worked out once
 
@@ -36,6 +37,7 @@ static func prewarm() -> void:
 
 	if not _requested and not _failed and path != "" and ResourceLoader.exists(path):
 		_requested = ResourceLoader.load_threaded_request(path) == OK
+		_path = path
 		_asked_msec = Time.get_ticks_msec()
 		_failed = not _requested   # a request refused: said once, never asked again
 		FreezeWatch.printer.line("hob wagon: model load %s (%s)" % ["started" if _requested else "FAILED to start", path])
@@ -47,8 +49,8 @@ func settled(player: Vector3) -> bool:
 	return _model != null or at.x == INF or (_scene == null and not _requested) or Vector2(player.x, player.z).distance_to(at) > float(cfg().get("settle_m", 40.0))   # only a player at the camp waits for it
 
 
-# The model to draw: on Low the light copy (1k textures, tools/slim_glb.py) when it is there, else Dave's full model. Read at the first load and
-# kept for the run: a quality change shows from the next start.
+# The model to draw: on Low the light copy (1k textures, tools/slim_glb.py) when it is there, else Dave's full model. A quality change
+# loads the other one and swaps it in (_follow_quality).
 static func model_path() -> String:
 	var light: String = str(cfg().get("model_low", ""))
 
@@ -112,8 +114,14 @@ func update(player: Vector3) -> void:
 	if at.x == INF:
 		return
 
+	_follow_quality()
 	var d: float = Vector2(player.x, player.z).distance_to(at)
 	var draw_m: float = float(cfg().get("draw_m", 250.0))
+
+	if _model != null and _scene != null and str(_model.get_meta("path", _path)) != _path:
+		_model.queue_free()   # the other quality's model is loaded: this one goes, the new one is set down below
+		_model = null
+		_light = null
 
 	if _model != null:
 		if d > draw_m + 30.0:
@@ -124,33 +132,60 @@ func update(player: Vector3) -> void:
 			var t: float = float(Time.get_ticks_msec()) * 0.001
 			_light.light_energy = float(_light.get_meta("base_energy")) * (1.0 + 0.04 * sin(t * 4.0) + 0.02 * sin(t * 9.1))   # a gentle lamp flicker
 
+		if _scene == null:
+			_fetch()   # a swap's load: the wagon standing stays until it is in
+
 		return
 
 	if d > draw_m:
 		return
 
-	if _scene == null:
-		prewarm()   # a game that skipped the connect (tests): asked for here
-		var path: String = model_path()
+	if _scene == null and not _fetch():
+		return
 
-		if not _requested:
-			return   # a clone without the LFS model: no wagon
+	if _place(_scene):
+		_model.set_meta("path", _path)
 
-		var status: int = ResourceLoader.load_threaded_get_status(path)
 
-		if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			FreezeWatch.printer.line("hob wagon: model load FAILED (status %d)" % status)
-			_requested = false
-			_failed = true   # said once; no wagon this run
-			return
+# The asked-for model once its worker load is done: true with _scene set. False while it loads, or with no model (a clone without the LFS
+# file) or a failed load (said once; no wagon this run).
+static func _fetch() -> bool:
+	prewarm()   # a game that skipped the connect (tests): asked for here
 
-		if status != ResourceLoader.THREAD_LOAD_LOADED:
-			return   # still loading on its worker
+	if not _requested:
+		return false
 
-		_scene = ResourceLoader.load_threaded_get(path) as PackedScene   # a load is fetched once: kept for the run
-		FreezeWatch.printer.line("hob wagon: model loaded %.1f s after the load started" % (float(Time.get_ticks_msec() - _asked_msec) / 1000.0))
+	var status: int = ResourceLoader.load_threaded_get_status(_path)
 
-	_place(_scene)
+	if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		FreezeWatch.printer.line("hob wagon: model load FAILED (status %d, %s)" % [status, _path])
+		_requested = false
+		_failed = true
+		return false
+
+	if status != ResourceLoader.THREAD_LOAD_LOADED:
+		return false   # still loading on its worker
+
+	_scene = ResourceLoader.load_threaded_get(_path) as PackedScene   # a load is fetched once: kept for the run
+	FreezeWatch.printer.line("hob wagon: model loaded %.1f s after the load started (%s)" % [float(Time.get_ticks_msec() - _asked_msec) / 1000.0, _path])
+	return _scene != null
+
+
+# A quality change (F2, Esc > Settings, the picture rig's --quality) after the load was asked for: the other model is loaded on a worker and
+# swapped in once it is there; until then the wagon standing stays.
+static func _follow_quality() -> void:
+	var want: String = model_path()
+
+	if _failed or not _requested or want == _path or DisplayServer.get_name() == "headless":
+		return
+
+	if ResourceLoader.load_threaded_request(want) != OK:
+		return
+
+	FreezeWatch.printer.line("hob wagon: quality changed, model load started (%s)" % want)
+	_path = want
+	_scene = null
+	_asked_msec = Time.get_ticks_msec()
 
 
 # Sets the wagon down once the ground under all four wheels is there: level on their mean height, tilted to their slope. False while it waits.

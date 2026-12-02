@@ -4490,6 +4490,7 @@ func _make_player(root: Node3D, start: Vector3) -> void:
 # Applies the current quality preset to ground view distance, flora distances
 # and shadows.
 func _apply_quality() -> void:
+	HobWagonScript.low = quality == 0   # Low draws the light wagon (hob_wagon.gd swaps it in on a change)
 	for n in range(_quality_buttons.size()):
 		_quality_buttons[n].text = QUALITY_NAMES[n] + ("  (active)" if n == quality else "")
 
