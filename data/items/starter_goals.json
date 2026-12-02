@@ -488,7 +488,7 @@
 		{
 			"id": "bandit_toll",
 			"title": "Pay a bandit's toll",
-			"hint": "Near a bandit camp, by day, two bandits walk up and ask a few copper to let you pass. Pay and they leave you. Refuse, or walk on, and they come at you; if they beat you down they take your two most valuable things to their camp. Clear the camp to get them back from by its fire.",
+			"hint": "Near a bandit camp, by day, two bandits walk up and ask a few copper to let you pass. Pay and they leave you. Refuse, or walk on, and they come at you; if they beat you down they take your two most valuable things to their camp. Clear the camp and they lie by its fire.",
 			"after": [
 				"bounty"
 			],

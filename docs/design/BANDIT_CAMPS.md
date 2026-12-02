@@ -202,7 +202,7 @@ With the switch on:
 
 ### Known limits (stage 4b)
 
-- Off until Dave turns it on.
+- On since Dave's word, 2 Dec 2026 (R-BANDIT-TOLL-ON).
 - No stash chest and no lock: the stash is not seen at the camp until it drops.
 - Unattended carts are not robbed (not built).
 - No quest items exist in the catalog yet, so none are excluded by name.
