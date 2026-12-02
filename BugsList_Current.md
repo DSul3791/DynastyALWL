@@ -18,7 +18,6 @@ Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
-- QA #22: public, party and proximity chat.
 - QA #23: taming animals (wild chickens for eggs).
 - Entries 82 and 83: bandit toll and robbery, being switched on in their own thread.
 

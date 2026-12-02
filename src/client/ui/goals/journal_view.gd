@@ -28,12 +28,14 @@ const INDEX := "index"
 const GOALS := "goals"
 const SKILLS := "skills"
 const MAP := "map"
+const CLAN := "clan"
+const Net := preload("res://src/stream/terrain_net.gd")   # the clan_act kinds (protocol 172)
 const LEFT := Rect2(24, 84, 690, 848)                  # the Pack panel's x and width, under the tab row; all end at y 932 over the hotbar
 const RIGHT := Rect2(736, 84, 1160, 848)               # the You and Craft panels' span
 const WHOLE := Rect2(24, 84, 1872, 848)                # the Map page: one panel
 const TABS := Rect2(24, 18, 1872, 56)                  # the book's tabs and page-turn buttons
-const PAGES := [INDEX, GOALS, SKILLS, MAP]             # the book's page order, for the tabs and turning
-const TAB_NAMES := {INDEX: ["Contents", "journal"], GOALS: ["Goals", "goals"], SKILLS: ["Skills", "skills"], MAP: ["Map", "map"]}
+const PAGES := [INDEX, GOALS, SKILLS, MAP, CLAN]             # the book's page order, for the tabs and turning
+const TAB_NAMES := {INDEX: ["Contents", "journal"], GOALS: ["Goals", "goals"], SKILLS: ["Skills", "skills"], MAP: ["Map", "map"], CLAN: ["Clan", "clan"]}
 const TOP := 68.0                                       # under the title plate, as InventoryFrame.TOP
 
 var open: bool = false
@@ -52,6 +54,9 @@ var _whole: VBoxContainer
 var _tabs: HBoxContainer
 var _list_scroll: ScrollContainer
 var map_knowledge = null                                # MapKnowledge (terrain_client.gd sets it): what this character has surveyed
+var clan: Dictionary = {}                               # the Clan page as the server last sent it (server_clans.gd page_of)
+var clan_act: Callable                                  # (kind, who, text): net.clan_act
+var _clan_name: LineEdit
 var _map_page: MapPageScript                            # made at the first look and kept
 var skill_sort: String = SkillTable.NAME                # the Skills table's column, and which way (view only)
 var skill_descending: bool = false
@@ -103,6 +108,9 @@ func show_page(which: String) -> void:
 
 		open = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	if page == CLAN and clan_act.is_valid():
+		clan_act.call(Net.CLAN_ASK, "", "")   # the page fills in when the server answers
 
 	if page == GOALS and (selected == "" or _book.row(selected).is_empty()):
 		var first: Array = _book.unfinished(1)
@@ -209,6 +217,9 @@ func _show() -> void:
 	elif page == MAP:
 		_frame.panels = [[WHOLE, "MAP"]]
 		_show_map()
+	elif page == CLAN:
+		_frame.panels = [[LEFT, "CLAN"], [RIGHT, "CLAN BUSINESS"]]
+		_show_clan()
 	else:
 		_frame.panels = [[LEFT, "JOURNAL"], [RIGHT, "INDEX"]]
 		_show_index()
@@ -343,14 +354,14 @@ func _tab(text: String, chosen: bool, can: bool, on_press: Callable) -> Button:
 func _show_index() -> void:
 	_left.add_child(_section("Contents"))
 
-	for entry in [[GOALS, "Goals", KeyBindings.label("goals")], [SKILLS, "Skills", KeyBindings.label("skills")], [MAP, "Map", KeyBindings.label("map")]]:
+	for entry in [[GOALS, "Goals", KeyBindings.label("goals")], [SKILLS, "Skills", KeyBindings.label("skills")], [MAP, "Map", KeyBindings.label("map")], [CLAN, "Clan", KeyBindings.label("clan")]]:
 		var which: String = entry[0]
 		_left.add_child(_row(("%s      %s" % [entry[1], entry[2]]).strip_edges(), false, true, null, func() -> void: show_page(which)))
 
 	var filler: Control = Control.new()
 	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_left.add_child(filler)
-	_left.add_child(_text(_keys_line([["journal", "Index"], ["goals", "Goals"], ["skills", "Skills"], ["map", "Map"]]), 18, ArtKit.DIM))
+	_left.add_child(_text(_keys_line([["journal", "Index"], ["goals", "Goals"], ["skills", "Skills"], ["map", "Map"], ["clan", "Clan"]]), 18, ArtKit.DIM))
 	_right.add_child(_section("Goals"))
 	var total: int = _book.rows.size()
 	_right.add_child(_text("%d of %d goals done." % [_book.done_count(), total] if total > 0 else "No goals have arrived yet.", 24, ArtKit.CREAM))
@@ -367,6 +378,108 @@ func _show_index() -> void:
 	_right.add_child(_text("Best: %s %d, %s." % [best[0]["name"], int(best[0]["level"]), best[0]["class"]] if not best.is_empty() and int(best[0]["level"]) > 1 else "Nothing practised yet: you learn by doing.", 24, ArtKit.CREAM))
 	_right.add_child(_section("Map"))
 	_right.add_child(_text("Not drawn yet: see the Map page.", 24, ArtKit.CREAM))
+
+
+# ------------------------------------------------------------------------------------------------ the Clan page (R-SOCIAL-CLANS)
+
+# The server's Clan page (protocol 172); a Clan page on show is drawn again.
+func on_clan_page(new_page: Dictionary) -> void:
+	clan = new_page
+
+	if open and page == CLAN:
+		_show()
+
+
+func _clan_do(kind: int, who: String = "", text: String = "") -> void:
+	if clan_act.is_valid():
+		clan_act.call(kind, who, text)
+
+
+func _show_clan() -> void:
+	var in_clan: bool = str(clan.get("clan", "")) != ""
+	var elder: bool = bool(clan.get("elder", false))
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+
+	if not in_clan:
+		_left.add_child(_section("No clan"))
+		_left.add_child(_text("You are not in a clan. Found one on the right, or join a clan whose elder invites you.", 24, ArtKit.CREAM))
+	else:
+		_left.add_child(_section(str(clan["clan"])))
+		_left.add_child(scroll)
+
+		for member in clan.get("members", []):   # [tag, name, elder, online, me]
+			var line: HBoxContainer = HBoxContainer.new()
+			line.add_theme_constant_override("separation", 14)
+			var words: String = "%s%s%s" % [member[1], "  (you)" if bool(member[4]) else "", "  -  Elder" if bool(member[2]) else "  -  Member"]
+			var label: Label = _text(words, 24, ArtKit.CREAM if bool(member[3]) else ArtKit.DIM)
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.tooltip_text = "Online" if bool(member[3]) else "Offline"
+			label.mouse_filter = Control.MOUSE_FILTER_PASS
+			line.add_child(label)
+			var tag: String = str(member[0])
+
+			if elder and not bool(member[4]):
+				if not bool(member[2]):
+					line.add_child(_link("Make elder", func() -> void: _clan_do(Net.CLAN_MAKE_ELDER, tag)))
+
+				line.add_child(_link("Vote to remove", func() -> void: _clan_do(Net.CLAN_VOTE_KICK, tag)))
+
+			list.add_child(line)
+
+		_left.add_child(_text("Grey names are offline. Elders invite, make elders and start a vote to remove someone; every other elder must agree.", 18, ArtKit.DIM))
+
+	for vote in clan.get("votes", []):   # [tag, name, can vote, yes, needed]
+		_right.add_child(_section("Vote: remove %s" % vote[1]))
+		_right.add_child(_text("%d of %d elders have said yes. The vote ends when the last elder votes; all must agree." % [int(vote[3]), int(vote[4])], 22, ArtKit.CREAM))
+
+		if bool(vote[2]):
+			var tag: String = str(vote[0])
+			var buttons: HBoxContainer = HBoxContainer.new()
+			buttons.add_theme_constant_override("separation", 30)
+			buttons.add_child(_link("Yes, remove them", func() -> void: _clan_do(Net.CLAN_VOTE_YES, tag)))
+			buttons.add_child(_link("No, they stay", func() -> void: _clan_do(Net.CLAN_VOTE_NO, tag)))
+			_right.add_child(buttons)
+
+	if not in_clan:
+		for invite in clan.get("invites", []):   # [clan id, clan name, inviter]
+			var id: String = str(invite[0])
+			_right.add_child(_section("Invited to %s" % invite[1]))
+			_right.add_child(_text("%s invites you." % invite[2], 22, ArtKit.CREAM))
+			var buttons: HBoxContainer = HBoxContainer.new()
+			buttons.add_theme_constant_override("separation", 30)
+			buttons.add_child(_link("Join", func() -> void: _clan_do(Net.CLAN_ACCEPT, id)))
+			buttons.add_child(_link("Decline", func() -> void: _clan_do(Net.CLAN_DECLINE, id)))
+			_right.add_child(buttons)
+
+		_right.add_child(_section("Found a clan"))
+		_clan_name = LineEdit.new()
+		_clan_name.placeholder_text = "The clan's name"
+		_clan_name.max_length = 24
+		_clan_name.add_theme_font_size_override("font_size", _items.text_px(22))
+		_right.add_child(_clan_name)
+		var name_box: LineEdit = _clan_name
+		_right.add_child(_link("Found it (you become its first elder)", func() -> void: _clan_do(Net.CLAN_FOUND, "", name_box.text)))
+		return
+
+	if elder:
+		_right.add_child(_section("Invite"))
+		var loose: Array = clan.get("free", [])
+
+		if loose.is_empty():
+			_right.add_child(_text("Everyone online is in a clan or already invited.", 22, ArtKit.DIM))
+
+		for other in loose:   # [tag, name]
+			var tag: String = str(other[0])
+			_right.add_child(_link("Invite %s" % other[1], func() -> void: _clan_do(Net.CLAN_INVITE, tag)))
+
+	_right.add_child(_section("Leave"))
+	_right.add_child(_link("Leave the clan", func() -> void: _clan_do(Net.CLAN_LEAVE)))
 
 
 func _show_goal_list() -> void:

@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 209. Public, party and proximity chat (QA #22)
+
+**Found by:** tester, [QA #22](https://github.com/DSul3791/DynastyALWL-QA/issues/22): public, party and proximity chat. **Status: built in dev, not yet played.** Dave's design, 2 Dec 2026 (R-SOCIAL-CHAT, R-SOCIAL-CLANS): T opens a chat window bottom left with Public, Clan and 50m buttons; the party is a clan of members and elders, kept on the server (clans.json), with a Clan page in the Journal (L) and a vote of every elder to remove someone. Protocol 172 (src/stream/server_clans.gd, src/client/ui/chat_box.gd). Test: test_clans. Goal: "Join a clan".
+
 ## 207. Loose stones are too hard to find
 
 **Found by:** tester, [QA #28](https://github.com/DSul3791/DynastyALWL-QA/issues/28), build 11689, 2 Dec 2026: "We need a way to find stones easier. Either make them bigger, or have bigger stones we would hit to break off pieces." Lane A pictures on fc3b43fa (stones_*_fc3b43fa.png, project files) showed 0 loose stones in view at the spawn on Low and High and 1 small chip 1 km off. **Status: Fixed by PR #2132, merged to dev.** Not yet played.
