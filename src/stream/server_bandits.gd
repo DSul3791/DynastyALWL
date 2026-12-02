@@ -20,7 +20,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 # strike with Rope or Twine in hand ties him and he follows that player; led within guard_m of a guard (Edda) he is handed over for a bounty
 # by level; left a game hour, or led past lead_slack_m, he slips free. A camp with no bandit left is cleared: dissolve_game_days later its
 # pieces and horses go and the site stays dormant for quiet_game_days. Nothing here hurts or robs a player while robbery.enabled is false
-# (stage 4, the toll: off by default, Dave's decision alone).
+# (stage 4, the toll: on since Dave's word, 2 Dec 2026, R-BANDIT-TOLL-ON).
 
 const GAME_DAY_S := 86400.0   # game seconds in a game day (the clock runs 24:1)
 
@@ -46,7 +46,7 @@ var captor_absent: Callable    # (peer) -> bool: that player's line dropped and 
 var guards_at: Callable        # () -> Array of Vector3: where the guards (role guard: Edda) stand; a tied bandit led within guard_m of one is handed over
 var pay_bounty: Callable       # (peer, copper) -> void: the bounty for a bandit handed over
 var tell: Callable             # (peer, text) -> void: a notice to one player
-var goal_event: Callable       # (peer, event) -> void: a starter goal's event (bandit_night: a sleeping bandit tied)
+var goal_event: Callable       # (peer, event) -> void: a starter goal's event (bandit_night: a sleeping bandit tied; bandit_toll: a toll paid)
 var ask: Callable              # (peer, talk id, name, text, choices Array) -> void: a talk window with choices (the NPC talk window; text "" closes it)
 var take_coins: Callable       # (peer, copper) -> bool: coins leave the player's purse (stage 4 toll, only while robbery.enabled)
 var key_of: Callable           # (peer) -> character key, "" for none
@@ -1000,7 +1000,7 @@ func camp_tick(delta: float, players: Array) -> void:
 		_toll_tick(players)
 
 
-# Stage 4 (toll and robbery) is on only with bandits.json robbery.enabled true: Dave's decision alone. Off, nothing below runs.
+# Stage 4 (toll and robbery) runs only with bandits.json robbery.enabled true (on, Dave 2 Dec 2026). Off, nothing below runs.
 func robbery_on() -> bool:
 	return bool(cfg.get("robbery", {}).get("enabled", false))
 
@@ -1009,9 +1009,9 @@ func _toll() -> Dictionary:
 	return cfg.get("toll", {})
 
 
-# Once a second: a player by a camp's road is met and asked a toll; an asked toll unanswered too long, or walked away from, is refused.
+# Once a second: a player by a camp's road (or its fire, with no road) is met by day and asked a toll; an asked toll unanswered too long, or walked away from, is refused.
 func _toll_tick(near: Array) -> void:
-	if _tolls.is_empty() and not _by_a_road(near):
+	if _tolls.is_empty() and (_night() or not _by_a_road(near)):
 		return   # no toll open and nobody by a camp's road: the player list (an inventory scan per player) is not read
 
 	var infos: Array = animals.big_game.player_info.call() if animals != null and animals.big_game.player_info.is_valid() else []
@@ -1062,18 +1062,22 @@ func _toll_tick(near: Array) -> void:
 		if float(pending["left_s"]) <= 0.0 or Vector2(at.x - pending["at"].x, at.z - pending["at"].z).length() > float(t.get("refuse_walk_m", 20.0)):
 			_refuse(int(asked_peer), "You do not pay.")
 
+	if _night():
+		return   # no new toll at night: the camp sleeps, a raid's rules hold (BANDIT-39..42)
+
 	for cell in sites:
 		var site: Dictionary = sites[cell]
 
-		if int(site.get("stage", CAMP)) < CAMP or (site.get("road", []) as Array).is_empty() or (site["levels"] as Array).is_empty():
+		if int(site.get("stage", CAMP)) < CAMP or (site["levels"] as Array).is_empty():
 			continue
 
-		var road: Vector2 = Vector2(float(site["road"][0]), float(site["road"][1]))
+		var road: Vector2 = _toll_point(site)
+		var watch: float = _toll_watch(site)
 
 		for info in infos:
 			var peer: int = int(info["peer"])
 
-			if _tolls.has(peer) or Vector2((info["pos"] as Vector3).x, (info["pos"] as Vector3).z).distance_to(road) > float(t.get("watch_m", 60.0)):
+			if _tolls.has(peer) or Vector2((info["pos"] as Vector3).x, (info["pos"] as Vector3).z).distance_to(road) > watch:
 				continue   # the cheap test first: the character key only for a player by the road
 
 			var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
@@ -1120,21 +1124,32 @@ func _info_pos(infos: Array, peer: int) -> Vector3:
 	return Vector3.INF
 
 
-# True when any of these spots (camp_tick's player positions) is within watch_m of an awake camp's road point.
+# True when any of these spots (camp_tick's player positions) is within the toll watch of an awake camp's road point (or its fire).
 func _by_a_road(near: Array) -> bool:
-	var watch: float = float(_toll().get("watch_m", 60.0))
-
 	for cell in sites:
 		var site: Dictionary = sites[cell]
 
-		if int(site.get("stage", CAMP)) < CAMP or (site.get("road", []) as Array).is_empty() or (site["levels"] as Array).is_empty():
+		if int(site.get("stage", CAMP)) < CAMP or (site["levels"] as Array).is_empty():
 			continue
 
+		var at: Vector2 = _toll_point(site)
+		var watch: float = _toll_watch(site)
+
 		for spot in near:
-			if Vector2((spot as Vector3).x - float(site["road"][0]), (spot as Vector3).z - float(site["road"][1])).length() <= watch:
+			if Vector2((spot as Vector3).x - at.x, (spot as Vector3).z - at.y).length() <= watch:
 				return true
 
 	return false
+
+
+# Where a camp meets players for its toll: the road point, or its fire when no player road passes near (a camp Edda names wakes with none).
+func _toll_point(site: Dictionary) -> Vector2:
+	var road: Array = site.get("road", [])
+	return Vector2(float(road[0]), float(road[1])) if road.size() >= 2 else Vector2(float(site["x"]), float(site["z"]))
+
+
+func _toll_watch(site: Dictionary) -> float:
+	return float(_toll().get("watch_m", 60.0)) if (site.get("road", []) as Array).size() >= 2 else float(_toll().get("camp_watch_m", 80.0))
 
 
 # The bandits still on a toll: alive, not given up, not fighting.
@@ -1165,6 +1180,9 @@ func toll_answer(peer: int, talk_id: String, choice: int) -> bool:
 	if choice == 0 and take_coins.is_valid() and bool(take_coins.call(peer, copper)):
 		_tell(peer, "You pay %d copper. The bandits let you pass." % copper)
 		_end_toll(peer, true)
+
+		if goal_event.is_valid():
+			goal_event.call(peer, "bandit_toll")   # the goal "Pay a bandit's toll"
 	elif choice == 0:
 		_refuse(peer, "You cannot pay.")
 	else:
