@@ -4245,8 +4245,8 @@ static func _wiggle_at(pts: Array, ms: int) -> Vector2:
 # ROBOT n step bodies: <kind> named '<the look name>' (Dave 25 Nov 2026, R-HUNT-DEAD-NAME: "Dead deer", never "Carcass"). Turns BODIES_TURN
 # between kinds so the bodies lie apart.
 const BODIES_KINDS := ["deer", "black_bear", "rabbit", "fox", "elk", "goose", "pheasant", "boar"]
-const BODIES_M := 3.5
-const BODIES_PITCH := -0.43   # radians: atan(1.6 / 3.5), from eye height (about 1.6 m) straight onto a body lying 3.5 m ahead
+const BODIES_M := 1.8         # inside inspection's 2 m reach (interact.json inspect_reach_m)
+const BODIES_PITCH := -0.73   # radians: atan(1.6 / 1.8), from eye height (about 1.6 m) straight onto a body lying 1.8 m ahead
 const BODIES_HOLD_S := 4.0
 const BODIES_TURN := 0.8
 

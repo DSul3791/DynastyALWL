@@ -68,6 +68,7 @@ const DeathScreenScript := preload("res://src/client/death_screen.gd")
 const CharacterStoreScript := preload("res://src/client/character/character_store.gd")
 const WelcomeCardScript := preload("res://src/client/welcome_card.gd")
 const HintCardScript := preload("res://src/client/hint_card.gd")
+const InteractRules := preload("res://src/shared/interact_rules.gd")
 const DripViewScript := preload("res://src/client/drip_view.gd")
 const ThunderScript := preload("res://src/shared/thunder.gd")
 const GameMenuScript := preload("res://src/client/game_menu.gd")
@@ -5141,10 +5142,16 @@ func _inspect_target() -> String:
 	var water_m: float = _water_on_look(origin, direction, 30.0 if hit.is_empty() else origin.distance_to(hit["position"]))
 
 	if water_m >= 0.0:
+		if not _inspect_near(origin + direction * water_m):
+			return ""
+
 		return "Water"   # the drink prompt says what E does (the look label said it too, so two drink lines showed at once: Dave 24 Nov 2026)
 
 	if hit.is_empty():
 		return ""
+
+	if not _inspect_near(hit["position"]):
+		return ""   # too far: inspection names only what is within reach (Dave 2 Dec 2026)
 
 	var collider: Object = hit["collider"]
 	var species: int = -1
@@ -5181,6 +5188,13 @@ func _inspect_target() -> String:
 		return lying
 
 	return _ground_name(point - hit["normal"] * 0.4)
+
+
+# Whether a looked-at point is near enough to name: flat distance from the player, not the camera, so the third-person camera's distance
+# behind does not eat the reach (interact.json inspect_reach_m; Dave 2 Dec 2026: "it should only work on stuff withing 2m maybe as a starting point").
+func _inspect_near(point: Vector3) -> bool:
+	var from: Vector3 = body.global_position
+	return Vector2(point.x - from.x, point.z - from.z).length() <= InteractRules.inspect_reach_m()
 
 
 # How far along a look the water surface is first crossed going down into it, -1 when it is not (steps of half a metre).
