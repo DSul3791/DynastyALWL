@@ -1,0 +1,8 @@
+{
+	"note": "Chat and clans (Dave 2 Dec 2026, R-SOCIAL-CHAT, R-SOCIAL-CLANS; src/stream/server_clans.gd, src/client/ui/chat_box.gd). near_m: the Near channel reaches players within this many metres of the speaker (Dave: \"make proximity 50 m\"; its button reads this number). max_chars: the longest line. gap_s: at least this long between one player's lines. clan_name_min and clan_name_max: a clan name's length.",
+	"near_m": 50.0,
+	"max_chars": 200,
+	"gap_s": 0.5,
+	"clan_name_min": 3,
+	"clan_name_max": 24
+}

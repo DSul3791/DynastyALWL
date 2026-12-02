@@ -77,6 +77,11 @@ func set_look(peer: int, char_name: String, body: String, code: String) -> void:
 				_tell(peer, other)
 
 
+# The name this player's client gave (server_clans.gd), "" before its look came.
+func name_of(peer: int) -> String:
+	return str((_looks.get(peer, [""]) as Array)[0])
+
+
 # A name for a Label3D: control characters (newlines, tabs) become spaces, trimmed, at most NAME_MAX.
 static func clean_name(raw: String) -> String:
 	raw = raw.left(NAME_MAX * 4)   # clipped first: a hostile client's very long name costs nothing (the loop below is per character)

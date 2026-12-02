@@ -804,6 +804,18 @@
 				"or_have": true
 			},
 			"stage": "steel"
+		},
+		{
+			"id": "join_clan",
+			"title": "Join a clan",
+			"hint": "Open the Clan page of your Journal (L) and found a clan with a name, or join one whose elder invites you. Then press T to talk: the middle button at the top of the chat window speaks to your clan only.",
+			"after": [],
+			"check": {
+				"event": "clan_joined",
+				"count": 1
+			},
+			"stage": "start",
+			"needs_code": false
 		}
 	]
 }
