@@ -56,6 +56,7 @@ func _init() -> void:
 	_captives_restart()
 	_claimed_horses()
 	_toll_switch()
+	_toll_at_fire()
 	_robbery()
 	_guard_names()
 	print("bandit sites: %d failures" % failures)
@@ -71,6 +72,7 @@ func _sites(store_dir: String = "") -> BanditsScript:
 	b.building_near = func(_at, _r): return false
 	b.road_distance = func(_at, _r): return 200.0
 	b.setup(store_dir)
+	b.cfg["robbery"]["enabled"] = false   # the shipped switch is on (Dave, 2 Dec 2026); each check turns it on where it tests the toll
 	return b
 
 
@@ -1349,7 +1351,8 @@ func _claimed_horses() -> void:
 func _toll_switch() -> void:
 	clock[0] = 1200000.0
 	var b: BanditsScript = _sites()
-	check(not b.robbery_on(), "the stage 4 switch ships off")
+	var shipped: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/bandits.json"))
+	check(bool(shipped["robbery"]["enabled"]), "the stage 4 switch ships on (Dave, 2 Dec 2026)")
 	var animals = AnimalsScript.new()
 	animals.ground_height = func(_x, _z): return 50.0
 	animals.blocked = func(_x, _z): return false
@@ -1370,6 +1373,8 @@ func _toll_switch() -> void:
 	b.ask = func(peer, talk_id, _name, text, choices): asked.append([peer, talk_id, text, choices])
 	b.tell = func(_peer, text): said.append(str(text))
 	b.key_of = func(peer): return "walker" if int(peer) == 3 else ""
+	var goals: Array = []
+	b.goal_event = func(goal_peer, goal_name): goals.append([goal_peer, goal_name])
 	b.take_coins = func(payer, want):
 		if purse[0] < want:
 			return false
@@ -1403,6 +1408,7 @@ func _toll_switch() -> void:
 	check(not met.is_empty() and met.all(func(m): return Vector2(m["pos"].x - road.x, m["pos"].z - road.z).length() <= float(b.cfg["toll"]["stop_m"]) + 1.0), "the bandits walk up and stop short of him")
 	check(b.toll_answer(3, str(asked[0][1]), 0) and taken == [[3, copper]] and said.any(func(t): return str(t).contains("You pay")), "paying takes the toll by the top level (%s)" % str(taken))
 	check(bandits.all(func(m): return not m.has("toll_peer")) and (asked.back()[2] as String) == "", "paid: they go back and the window closes")
+	check(goals == [[3, "bandit_toll"]], "paying counts the goal \"Pay a bandit's toll\" (%s)" % str(goals))
 	walk.call(30)
 	check(asked.size() == 2, "not asked again that game day")
 
@@ -1453,7 +1459,48 @@ func _toll_switch() -> void:
 	check(b.toll_answer(3, late, 0) and taken.size() == 1, "a late answer takes nothing")
 
 
-# Stage 4b, robbery (still behind robbery.enabled): only a bandit sent on this player's refused toll, whose charge leaves him at the floor, takes
+# A camp with no player road near (one Edda names): the toll is asked of a player within camp_watch_m of its fire, by day only.
+func _toll_at_fire() -> void:
+	clock[0] = 1300000.0
+	var b: BanditsScript = _sites()
+	b.cfg["robbery"]["enabled"] = true
+	var hour: Array = [2.0]
+	var animals = AnimalsScript.new()
+	animals.ground_height = func(_x, _z): return 50.0
+	animals.blocked = func(_x, _z): return false
+	animals.player_positions = func(): return []
+	animals.hour_now = func(): return hour[0]
+	animals.setup()
+	animals.traits = false
+	b.animals = animals
+	animals.bandit_camps = b
+	var cell: Vector2i = _cell_with_site(b, 260)
+	var spot: Vector2 = b.candidate(cell)
+	b.sites[cell] = {"x": spot.x, "z": spot.y, "woke": clock[0], "points": 40.0, "levels": [1, 1], "horses": 0}
+	b.lay_camp = func(_camp_key, _camp_fire, _camp_lean_tos, _camp_old, _camp_tracks, _camp_tracks_at): return [710]
+	b.laid_still = func(_ids): return true
+	var asked: Array = []
+	b.ask = func(peer, talk_id, _name, text, choices): asked.append([peer, talk_id, text, choices])
+	b.tell = func(_peer, _text): pass
+	b.key_of = func(peer): return "visitor" if int(peer) == 4 else ""
+	var near: Vector3 = Vector3(spot.x + float(b.cfg["toll"]["camp_watch_m"]) - 10.0, 50.0, spot.y)
+	animals.big_game.player_info = func(): return [{"peer": 4, "pos": near}]
+	var walk: Callable = func(seconds: int) -> void:
+		for n in seconds:
+			b.camp_tick(1.0, [near])
+
+			for a in animals.animals.values():
+				for q in 4:
+					b.step(a, 0.25)
+
+	walk.call(30)
+	check(asked.is_empty() and animals.animals.values().all(func(m): return not m.has("toll_peer")), "at night no toll is asked (%s)" % str(asked))
+	hour[0] = 12.0
+	walk.call(40)
+	check(asked.size() == 1 and int(asked[0][0]) == 4, "by day, no road: a player near the fire is asked the toll (%s)" % str(asked))
+
+
+# Stage 4b, robbery (behind robbery.enabled, on since 2 Dec 2026): only a bandit sent on this player's refused toll, whose charge leaves him at the floor, takes
 # his stacks into the camp's stash; switched off a blow changes nothing. The stash is saved and drops at the fire however the camp ends.
 func _robbery() -> void:
 	var dir: String = "user://test_bandit_robbery"

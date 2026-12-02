@@ -4,7 +4,7 @@ extends SceneTree
 # thing is kept with the world items over a restart (a goblin's own return gift is not stolen back, a Known player's tools stay left, food
 # still counts as a gift) and a build 9257 store without it loads as before; goblin trust per band and character through the save (gifts once a
 # night each, a return gift once a day each, harm to one leaving the other alone); the Ragtooth tribe's deals and anger per character over a
-# restart and its refusal lines against goblin_tribes.json; bandits: robbery off (bandits.json, Dave's switch), a captive tied by one player
+# restart and its refusal lines against goblin_tribes.json; bandits: robbery on (bandits.json, Dave 2 Dec 2026), a captive tied by one player
 # only, the bounty to the captor as bandits.json says.
 #   godot --headless --path . --script res://src/worldgen/tools/test_goblin_bandit_loop.gd
 
@@ -267,7 +267,7 @@ func _tribe() -> void:
 	items._finish_writer()
 
 
-# E: bandits: robbery stays off (Dave's switch), a captive tied once, the bounty to the captor as bandits.json says.
+# E: bandits: robbery on in the file (Dave, 2 Dec 2026), off for this check; a captive tied once, the bounty to the captor as bandits.json says.
 func _bandits() -> void:
 	var clock: Array = [900000.0]
 	var b: BanditsScript = BanditsScript.new()
@@ -278,7 +278,8 @@ func _bandits() -> void:
 	b.building_near = func(_at, _r): return false
 	b.road_distance = func(_at, _r): return 200.0
 	b.setup("")
-	check(not b.robbery_on(), "robbery between players and tolls are off in bandits.json (Dave's switch, untouched)")
+	check(b.robbery_on(), "tolls and robbery are on in bandits.json (Dave, 2 Dec 2026)")
+	b.cfg["robbery"]["enabled"] = false   # this loop checks the captive and bounty, not the toll
 	var animals = AnimalsScript.new()
 	animals.ground_height = func(_x, _z): return 50.0
 	animals.blocked = func(_x, _z): return false

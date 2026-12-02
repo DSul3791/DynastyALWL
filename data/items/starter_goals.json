@@ -486,6 +486,19 @@
 			"stage": "copper_bronze"
 		},
 		{
+			"id": "bandit_toll",
+			"title": "Pay a bandit's toll",
+			"hint": "Near a bandit camp, by day, two bandits walk up and ask a few copper to let you pass. Pay and they leave you. Refuse, or walk on, and they come at you; if they beat you down they take your two most valuable things to their camp. Clear the camp and they lie by its fire.",
+			"after": [
+				"bounty"
+			],
+			"check": {
+				"event": "bandit_toll",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
 			"id": "bandit_night",
 			"title": "Take a bandit from his camp at night",
 			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits?, then And at night? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
