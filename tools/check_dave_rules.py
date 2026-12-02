@@ -333,14 +333,16 @@ def alligator():
     check("R-ANIMAL-ALLIGATOR", len(water.get("prey", [])) > 0 and float(water.get("town_keep_m", 0)) > 0, "it hunts the animals in its water, and none lives by the starter town")
 
 
-def horse_quiet_walk():
-    """R-ANIMAL-HORSE-QUIET-WALK: a walking horse makes no hoof sound; a trotting, loping or galloping one does."""
-    horse = data("data/animals/animals.json")["species"]["horse"]
-    quiet = float(horse.get("step_sound_min_mps", 0))
-    trot = float(horse["flee_mps"]) * float(horse.get("trot_share", 0.5))
-    check("R-ANIMAL-HORSE-QUIET-WALK", float(horse["walk_mps"]) < quiet < trot, f"its walk ({horse['walk_mps']} m/s) is silent, its trot ({trot} m/s) heard (step_sound_min_mps {quiet})")
+def quiet_walk():
+    """R-ANIMAL-QUIET-WALK: a walking horse, moose or deer makes no step sound; a trotting or running one does."""
+    species = data("data/animals/animals.json")["species"]
+    for sp in ("horse", "moose", "deer"):
+        row = species[sp]
+        quiet = float(row.get("step_sound_min_mps", 0))
+        trot = float(row["flee_mps"]) * float(row.get("trot_share", 0.5))
+        check("R-ANIMAL-QUIET-WALK", float(row["walk_mps"]) + 1.0 < quiet < trot, f"a {sp}'s walk ({row['walk_mps']} m/s, drawn up to about 1 m/s more) is silent, its trot ({trot} m/s) heard (step_sound_min_mps {quiet})")
     client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
-    check("R-ANIMAL-HORSE-QUIET-WALK", "AnimalViewScript.step_heard(kind, animal_view.last_step_mps)" in client, "the animal step sound asks step_heard before it plays")
+    check("R-ANIMAL-QUIET-WALK", "AnimalViewScript.step_heard(kind, animal_view.last_step_mps)" in client, "the animal step sound asks step_heard before it plays")
 
 
 def inventory_worn():
@@ -436,7 +438,7 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-HORSE-QUIET-WALK": horse_quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
     for key, step in steps.items():
         try:
             step()

@@ -114,6 +114,8 @@
 			"target_per_player": 5,
 			"health": 20.0,
 			"walk_mps": 1.8,
+			"step_sound_min_mps": 3.0,
+			"note_step_sound": "Dave 2 Dec 2026: \"moose should be the same. silent when walking. moose and deer\" Its steps are heard only at step_sound_min_mps or faster (a trot or a run; its walk is walk_mps); the prints are left at every pace (client animal_view.gd step_heard).",
 			"flee_mps": 13.0,
 			"lope_mps": 10.5,
 			"graze_s": [
@@ -270,6 +272,8 @@
 			"spawn_share": 0.2,
 			"health": 90.0,
 			"walk_mps": 1.6,
+			"step_sound_min_mps": 3.0,
+			"note_step_sound": "Dave 2 Dec 2026: \"moose should be the same. silent when walking. moose and deer\" Its steps are heard only at step_sound_min_mps or faster (a trot or a run; its walk is walk_mps); the prints are left at every pace (client animal_view.gd step_heard).",
 			"flee_mps": 12.0,
 			"lope_mps": 10.0,
 			"graze_s": [
