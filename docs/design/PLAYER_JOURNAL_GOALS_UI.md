@@ -27,7 +27,7 @@ As of `dev` review on 13 Nov, `src/client/key_bindings.gd` maps G to Admin Fly i
 
 ## Goal Achieved placard — separate celebratory UI
 
-Every automatically completed goal receives an ornate fantasy achievement **placard**, visually distinct from the minimalist HUD. It spins/rotates and scales into the screen (target ~0.6 seconds), stays readable for ~4 seconds, then spins/shrinks away (~0.5 seconds), with a short triumphal **trumpet fanfare**. It must not pause multiplayer gameplay, require a click, duplicate the coin grant, or steal combat/movement inputs. Queue simultaneous goal completions so each earned announcement is shown once; avoid overlapping fanfares.
+Every automatically completed goal receives an ornate fantasy achievement **placard**, visually distinct from the minimalist HUD. It spins/rotates and scales into the screen (target ~0.6 seconds), stays readable for ~2.5 seconds (was 4; QA #27 found it stayed too long), then spins/shrinks away (~0.5 seconds), with a short triumphal **trumpet fanfare**. It must not pause multiplayer gameplay, require a click, duplicate the coin grant, or steal combat/movement inputs. Queue simultaneous goal completions so each earned announcement is shown once; avoid overlapping fanfares.
 
 **Placard layout:**
 - Fixed title: **Goal Achieved**

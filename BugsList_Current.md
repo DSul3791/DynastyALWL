@@ -12,10 +12,10 @@ Where the rest lives, so nothing is listed twice:
 
 Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-1. QA #8 (24 Nov, build 9257): a cherry tree glows at night. Bug. Not sure it is still there (the fruit trees' leaf and blossom shader changed since); easy once a night picture shows it.
-2. QA #8 and QA #14 (24-25 Nov): no sound when the mouse moves over a title page button. Easy wish: the menu click, quieter, on hover.
+1. QA #28 (2 Dec): loose stones are hard to find. Boulders already break into stones with a pick or axe, and every soil dig gives a stone; check a picture of loose stones on the ground on Low, and make them bigger or easier to see if they are hard to spot.
 
 Needs Dave (big, or his design or art):
+- QA #25: a health bar beside the stamina gauge. The HUD is minimalist (Dave's ruling), and health already shows as a symbol when it is low.
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
