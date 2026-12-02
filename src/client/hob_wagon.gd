@@ -190,23 +190,30 @@ func _place(scene: PackedScene) -> bool:
 
 	if lamp.has("at"):
 		var lamp_at: Vector3 = Vector3(float(lamp["at"][0]), float(lamp["at"][1]), float(lamp["at"][2])) * scale_m
-		var glow: MeshInstance3D = MeshInstance3D.new()   # the flame behind the lamp's glass
-		var ball: SphereMesh = SphereMesh.new()
-		ball.radius = float(lamp.get("glow_m", 0.06))
-		ball.height = ball.radius * 2.0
-		ball.radial_segments = 8
-		ball.rings = 4
-		var hot: StandardMaterial3D = StandardMaterial3D.new()
-		hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		hot.albedo_color = Color(1.0, 0.8, 0.45)
-		hot.emission_enabled = true
-		hot.emission = LAMP_COLOR
-		hot.emission_energy_multiplier = 3.0
-		ball.material = hot
-		glow.mesh = ball
-		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		glow.position = lamp_at
-		root.add_child(glow)
+		# The lamp reads lit (coordinator 2 Dec 2026, Lane A's night picture: the lamp stayed dark): a hot core in the lantern and a soft warm
+		# halo round it, wider than the lantern's own mesh so it shows through and round its glass. Additive, unshaded, no shadow.
+		for layer in [[float(lamp.get("glow_m", 0.07)), Color(1.0, 0.85, 0.55, 1.0), 4.0], [float(lamp.get("halo_m", 0.2)), Color(1.0, 0.6, 0.25, 0.35), 1.5]]:
+			var ball: SphereMesh = SphereMesh.new()
+			ball.radius = float(layer[0])
+			ball.height = ball.radius * 2.0
+			ball.radial_segments = 12
+			ball.rings = 6
+			var hot: StandardMaterial3D = StandardMaterial3D.new()
+			hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			hot.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			hot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			hot.cull_mode = BaseMaterial3D.CULL_DISABLED
+			hot.albedo_color = layer[1]
+			hot.emission_enabled = true
+			hot.emission = LAMP_COLOR
+			hot.emission_energy_multiplier = float(layer[2])
+			ball.material = hot
+			var glow: MeshInstance3D = MeshInstance3D.new()
+			glow.mesh = ball
+			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			glow.position = lamp_at
+			root.add_child(glow)
+
 		_light = OmniLight3D.new()
 		_light.name = "Light"
 		_light.light_color = LAMP_COLOR
@@ -219,7 +226,8 @@ func _place(scene: PackedScene) -> bool:
 		_light.distance_fade_enabled = true
 		_light.distance_fade_begin = 120.0
 		_light.distance_fade_length = 30.0
-		_light.position = lamp_at
+		var light_at: Array = lamp.get("light_at", lamp["at"])   # a little behind and above the lantern: it lights the wagon's back and the ground behind
+		_light.position = Vector3(float(light_at[0]), float(light_at[1]), float(light_at[2])) * scale_m
 		FireWeather.fog_light(_light)
 		root.add_child(_light)
 
