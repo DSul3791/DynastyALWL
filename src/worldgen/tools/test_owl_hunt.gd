@@ -130,6 +130,7 @@ func _init() -> void:
 	check(str(AnimalViewScript.KIND_OF_SPECIES.get(53, "")) == "tawny_owl", "species 53 draws as the tawny owl")
 	var models: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
 	check(models.has("tawny_owl") and str(models["tawny_owl"].get("clips", {}).get("17", "")) == "Flying_Gliding", "the owl glides with its own model's glide clip")
+	check(float(models["tawny_owl"].get("eye_glow", {}).get("energy", 0.0)) > 0.0 and AnimalViewScript.EYE_GLOW_SHADER.contains("EMISSION"), "its green eyes shine at night (Dave 2 Dec 2026)")
 	var carcass: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/carcass.json"))["species"]
 	check(carcass.has("tawny_owl") and (carcass["tawny_owl"] as Dictionary).has("blows"), "the owl has a carcass row with its own blows")
 	var slots: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sound/batch1_slots.json"))
