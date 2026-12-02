@@ -110,6 +110,11 @@ static func float_centre(surface: float) -> float:
 	return surface + HEAD_ABOVE_M - BODY_HEIGHT_M * 0.5
 
 
+# Wading: the feet in the water, not standing on ice or a floe at its surface (whose bed the wade depth still reads).
+static func wading(centre_y: float, surface: float) -> bool:
+	return not is_nan(surface) and centre_y - BODY_HEIGHT_M * 0.5 < surface - 0.05
+
+
 # The most a wader moves, m/s, through water `depth` m deep over the bed (movement.json wade_cap; QA #32): no limit above the first
 # row's depth, straight lines between rows, the last row's speed past it.
 static func wade_cap(depth: float) -> float:

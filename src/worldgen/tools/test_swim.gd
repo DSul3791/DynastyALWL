@@ -101,6 +101,7 @@ func _init() -> void:
 	_check(Swim.wade_cap(0.1) == INF and Swim.wade_cap(0.5) <= 3.2 and Swim.wade_cap(0.9) <= 1.5 and Swim.wade_cap(0.4) > Swim.wade_cap(0.6), "no running past the knee, a slow push at the waist (%.1f, %.1f, %.1f m/s)" % [Swim.wade_cap(0.4), Swim.wade_cap(0.5), Swim.wade_cap(0.9)])
 	_check(Swim.swim_depth() <= 1.0 and Swim.swimming(100.0 + 0.9 - 1.1, 100.0, 98.9), "water 1.1 m over the bed floats a player standing on it")
 	_check(not Swim.swimming(100.0 + 0.9 - 0.8, 100.0, 99.2), "water 0.8 m deep is still waded")
+	_check(Swim.wading(99.2 + 0.9, 100.0) and not Swim.wading(100.0 + 0.9, 100.0), "standing on the bed is wading; standing on ice at the surface (1.5 m over the bed) is not, so it is not slowed")
 	_check(Swim.pace(false) < 6.0 and Swim.pace(true) > Swim.pace(false), "swimming is slower than walking, hard swimming faster")
 
 	# Effort: walking is 0.4, rest 0.52 (exertion.json): a steady swim is work, hard swimming more.

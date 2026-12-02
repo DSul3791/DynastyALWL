@@ -6506,7 +6506,7 @@ func _move_player(delta: float) -> void:
 			velocity.y = body.velocity.y - GRAVITY * delta
 
 			# Wading (QA #32): no running past the knee, a slow push at the waist (swim.gd wade_cap).
-			if not water.is_empty() and body.is_on_floor():
+			if not water.is_empty() and body.is_on_floor() and SwimScript.wading(body.global_position.y, float(water["surface"])):   # not on ice over it
 				var cap: float = SwimScript.wade_cap(WaterVolume.depth(float(water["surface"]), float(water["ground"])))
 				var flat: Vector2 = Vector2(velocity.x, velocity.z)
 
