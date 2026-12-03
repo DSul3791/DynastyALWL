@@ -12,7 +12,7 @@ Where the rest lives, so nothing is listed twice:
 
 Bugs, oldest first. Tester ideas and wishes are not built until Dave says so (R-TEAM-IDEAS-WAIT, 3 Dec 2026): they wait under "Ideas waiting on Dave"; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-No open bugs with no merged fix (3 Dec 2026): every bug issue in DynastyALWL-QA is labelled "fixed" or "addressed", and entries 218 and 219 moved to the fixed list. Dave, 3 Dec 2026: "Make sure not to refix bugs that we have already fixed": a report filed against a build older than its fix is already fixed; label it and leave it.
+No open tester bugs with no merged fix (3 Dec 2026): every bug issue in DynastyALWL-QA is labelled "fixed" or "addressed", and entries 218 and 219 moved to the fixed list. Dave, 3 Dec 2026: "Make sure not to refix bugs that we have already fixed": a report filed against a build older than its fix is already fixed; label it and leave it.
 
 Open, after the bugs now in work (Dave, 3 Dec 2026):
 - Entry 225: item looks found by the look audit (owner: item looks thread).
