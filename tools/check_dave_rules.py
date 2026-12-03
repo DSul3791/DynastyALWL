@@ -50,6 +50,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
     "R-WATER-SEA": ["test_drinking_water"],
+    "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -64,6 +65,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
+    "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
 }
 
 results = []   # (key, ok, what)
@@ -99,6 +101,7 @@ def status_strip():
         check("R-HUD-STATUS", rows[rid].get("show_below") == 10, f"{rid} shows only below 10% (show_below {rows[rid].get('show_below')})")
     comfort = [r for r in rows.values() if "comfort" in r["id"]]
     check("R-HUD-STATUS", comfort and all(r.get("always") for r in comfort), "comfort is always shown")
+    check("R-HUD-STATUS", "strain" not in rows, "no over-exerted symbol: the exertion bar shows it (Dave 3 Dec 2026)")
 
 
 def wet_rules():
@@ -314,6 +317,8 @@ def campfire_both():
     hammer = [b for b in bps.values() if not b.get("retired") and b.get("known", True) and b.get("lays") == "campfire_kit"]
     check("R-CRAFT-MAKING", len(hammer) == 1 and int(hammer[0].get("hammer", 1)) == 1, "the Campfire is also a known hammer blueprint any hammer builds")
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
+    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "rope_net"]
+    check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, pit cover, rope net) is made at the workbench, none by hand")
 
 
 def iron_look():
@@ -528,6 +533,22 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def dig_level():
+    """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
+    live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
+    coord = (ROOT / "src/sullivan_water/freshwater/terrain_water_edit_coordinator.gd").read_text(encoding="utf-8")
+    check("R-WATER-DIG-LEVEL", "coordinator.hold_level_m = LEVEL_M" in live, "the live dig regions hold the water's surface through digs")
+    check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
+
+
+def fish_trap_water():
+    """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
+    trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
+    check("R-BUILD-FISH-TRAP-WATER", 0.0 < float(trap["min_water_m"]) <= 0.5, f"a fish trap needs only a little water (min_water_m {trap['min_water_m']})")
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -536,7 +557,8 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-WATER-DIG-LEVEL": dig_level}
     for key, step in steps.items():
         try:
             step()

@@ -4006,7 +4006,7 @@ func _init() -> void:
 	for n in 40:
 		bw._craft_tick(0.25)
 
-	check(str(bw.recipes.recipe(177)["id"]) == "snare" and bool(bw.recipes.recipe(177).get("known", false)) and bw.inventory_of(1).count_of(bw.table.number_of("snare")) == 1, "a snare by hand from 3 twine and 2 sticks")
+	check(str(bw.recipes.recipe(177)["id"]) == "snare" and bool(bw.recipes.recipe(177).get("known", false)) and str(bw.recipes.recipe(177).get("station", "")) == "workbench" and bw.inventory_of(1).count_of(bw.table.number_of("snare")) == 0, "a snare is not made by hand: at a workbench (Dave 3 Dec 2026: \"all traps should be made at the work bench\")")
 	for rid in ["hide_cloak", "hide_boots", "hide_hood", "hide_mittens", "hide_trousers", "simple_backpack"]:
 		check(bw_rec.has(rid) and bool(bw.recipes.recipe(int(bw_rec[rid]["number"])).get("known", false)) and str(bw.recipes.recipe(int(bw_rec[rid]["number"])).get("station", "")) == "" and not bool(bw.table.entry(rid).get("future", false)), "%s is live, known from the start and made by hand" % rid)
 
