@@ -135,6 +135,15 @@ func play(animation: String, speed: float = 1.0, blend: float = 0.15) -> void:
 		animation_player.play(animation, blend, speed)
 
 
+# Plays a one-shot from its start even when it is the clip already showing: AnimationPlayer.play() of the clip in progress only goes on with it.
+# Every blow or use is one whole motion (Dave 3 Dec 2026, chained chops: "it swings once but makes two hit sounds"; that this was the cause is
+# not yet seen on the PC).
+func restart(animation: String, speed: float = 1.0, blend: float = 0.15) -> void:
+	if animation_player != null and animation_player.has_animation(animation):
+		animation_player.play(animation, blend, speed)
+		animation_player.seek(0.0, true)
+
+
 func current() -> String:
 	return String(animation_player.current_animation) if animation_player != null else ""
 

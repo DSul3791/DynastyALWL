@@ -332,7 +332,7 @@ func _shelf_units_uncached(number: int) -> int:
 	var id: String = id_of(number)
 	var hours: float = float(cfg.get("by_id", {}).get(id, 0.0))
 
-	if hours <= 0.0:
+	if not (cfg.get("by_id", {}) as Dictionary).has(id):   # a by_id row wins, 0 included: tree_roots end in "roots" but are wood and never spoil
 		for suffix in cfg.get("by_suffix", {}):
 			if id.ends_with(str(suffix)):
 				hours = float(cfg["by_suffix"][suffix])
