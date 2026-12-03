@@ -23,7 +23,7 @@ This change only touches the controller. Nothing new decides the heart rate.
   - Walking holds strain at 0, so walking is 55.
   - The over-exerted line (1.0) falls at about 141 bpm.
 - **Sound.** The pulse is the Daggorath WAV, with the pitch fixed at 1.0 and no random pitch or volume. Only the time between pulses changes: `interval = 60 / bpm`.
-- **Volume.** Volume is proportional to the rate: `rest_db` (-30 dB) at 55 bpm up to `peak_db` (-8 dB) at 200 bpm, in a straight line. The heart is quiet at rest but always there.
+- **Volume.** Volume is proportional to the rate: `rest_db` (-30 dB) at 55 bpm up to `peak_db` (0 dB) at `loudest_bpm` (175, the faint's rate), in a straight line, and 0 dB above it. The heart is quiet at rest but always there, and pounding in the ears before a faint (Dave 2 Dec 2026, R-SOUND-HEART-POUND; it was -8 dB at 200 bpm, about -12 dB at the faint).
 - **No wasted playback.** When the Body or Master bus is muted or turned right down, the beat still counts (the bar still pulses), but nothing is played.
 - **One signal.** `beat(bpm)` is emitted on each pulse. The pulse bar listens to it, and nothing polls.
 - **Retired.**

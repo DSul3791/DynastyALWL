@@ -58,7 +58,8 @@ func _init() -> void:
 	run(breath, 1.0)
 	check(breath.bpm_now > 90.0, "recovering, it slows gradually (%.0f after 1 s)" % breath.bpm_now)
 
-	check(is_equal_approx(breath.heart_db(55.0), -30.0) and is_equal_approx(breath.heart_db(200.0), -8.0), "volume: -30 dB at rest, -8 dB at the peak")
+	check(is_equal_approx(breath.heart_db(55.0), -30.0) and is_equal_approx(breath.heart_db(175.0), 0.0) and is_equal_approx(breath.heart_db(200.0), 0.0), "volume: -30 dB at rest, pounding 0 dB from the faint's rate up (R-SOUND-HEART-POUND)")
+	check(breath.heart_db(140.0) > -10.0, "over-exerted (about 140 bpm) is already loud (%.1f dB)" % breath.heart_db(140.0))
 	check(breath.heart_db(100.0) < breath.heart_db(140.0) and breath.heart_db(140.0) < breath.heart_db(175.0), "louder in proportion to the rate")
 	check(is_equal_approx(breath.heart_db(44.0), -30.0), "a sleeping heart stays at the rest level")
 
@@ -81,6 +82,19 @@ func _init() -> void:
 	check(PulseScript.spread(0.5, interval, 0.09) > 0.3 and PulseScript.spread(interval - 0.01, interval, 0.09) < 0.02, "and eases back in by the next beat")
 	check(is_equal_approx(PulseScript.spread(0.075, 0.3, 0.09), 1.0), "a fast heart (200 bpm) flicks out in a quarter of the beat")
 	check(absf(pulse.position.x + pulse.size.x * 0.5 - 960.0) < 0.01, "centred on the hotbar")
+	# R-HUD-HEART-ON-LINE (Dave 2 Dec 2026): a valentine's heart in the middle of the line, 10 percent bigger on each beat and back.
+	var heart_px: float = float(breath.heart["bar"].get("heart_px", 0.0))
+	var shape: PackedVector2Array = PulseScript.heart_points()
+	var box := Rect2(shape[0], Vector2.ZERO)
+
+	for p in shape:
+		box = box.expand(p)
+
+	check(heart_px >= 10.0 and absf(box.get_center().x) < 0.02 and absf(box.get_center().y) < 0.05 and box.size.x > 0.85 and box.size.y > 0.85, "a heart about heart_px across, centred on the line (%s)" % str(box))
+	check(is_equal_approx(PulseScript.heart_scale(0.0, interval, 0.09, 0.1), 1.0) and is_equal_approx(PulseScript.heart_scale(0.09, interval, 0.09, 0.1), 1.1), "the heart grows 10 percent on the beat")
+	check(PulseScript.heart_scale(interval - 0.01, interval, 0.09, 0.1) < 1.005, "and shrinks back by the next")
+	var heart_bottom: float = float(breath.heart["bar"]["centre"][1]) + box.end.y * heart_px * 1.1
+	check(pulse.size.y >= heart_px * 1.1 and heart_bottom <= ArtKit.HOTBAR_TRAY.position.y, "the beating heart fits above the hotbar's tray (bottom %.1f)" % heart_bottom)
 	pulse.free()
 	_check_health_bar(breath.heart.get("bar", {}))
 
