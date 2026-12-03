@@ -276,6 +276,28 @@ func _init() -> void:
 		var seed_tris: int = _tris(seed_mesh) if seed_mesh != null else 0
 		_check(seed_tris > 12 and (str(seed_kinds[id]) in ["nut", "seedpile"] or seed_tris <= 300), "%s: %d triangles" % [id, seed_tris])
 
+	# Kits and the mug (3 Dec 2026): their own looks, not the kit box or a lump; the new shapes under the 300 triangle cap.
+	var own_kits := {"fish_trap": "creel", "bird_trap": "parcel", "rope_net": "net", "copper_tap": "tap", "copper_drip_head": "tap", "mug": "jug"}
+
+	for id in own_kits:
+		_check(str(BasicLook.entry(id).get("shape", "")) == str(own_kits[id]), "%s is drawn as %s, not the kit box" % [id, own_kits[id]])
+		var kit_mesh: Mesh = BasicLook.mesh_for(id)
+		var kit_tris: int = _tris(kit_mesh) if kit_mesh != null else 0
+		_check(kit_tris > 12 and (str(own_kits[id]) not in ["creel", "tap"] or kit_tris <= 300), "%s: %d triangles" % [id, kit_tris])
+
+	# A built piece carried loose is a small bundle of what it builds, cheap (one shared mesh per family and tint, at most 300 triangles), never the crate.
+	var loose := {"stone_wall": "masonry", "thatch_roof": "planks", "log_window": "planks", "chest": "plankchest", "feather_bed": "featherbed", "workbench": "trestle",
+			"chair": "plankbench", "kiln": "masonry", "cooking_pot": "pot", "saw_mill": "sawmill", "snare_trap": "snare", "standing_torch": "prop", "wood_fence": "prop",
+			"wardrobe": "plankchest", "large_forge": "masonry", "small_wagon": "sawmill", "oil_press": "trestle", "flower_pot": "pot"}
+
+	for id in loose:
+		var fam: String = BasicLook.loose_family(id)
+		_check(fam == str(loose[id]), "a loose %s is drawn as a %s bundle (got %s)" % [id, loose[id], fam])
+		var loose_tris: int = _tris(BasicLook.loose_structure_mesh(id))
+		_check(loose_tris > 12 and loose_tris <= 300, "a loose %s: %d triangles (at most 300)" % [id, loose_tris])
+
+	_check(BasicLook.loose_structure_mesh("chest") == BasicLook.loose_structure_mesh("plank_chest"), "loose pieces of one family and tint share one mesh")
+
 	# Placeholder looks 5c (bags): each is drawn as its own kind of bag, the new kinds under the 300 triangle cap.
 	var bag_kinds := {"fibre_shoulder_bag": "shoulder_bag", "leather_satchel": "satchel", "belt_pouch": "pouch", "tool_roll": "tool_roll", "wooden_pack_frame": "pack_frame",
 			"weapon_scabbard": "scabbard", "utility_bandolier": "bandolier", "travellers_rucksack": "", "wicker_pack_basket": ""}
