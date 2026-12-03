@@ -3780,7 +3780,7 @@ func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance:
 
 # How much of the player an animal's eyes have, 0 to 1 (Dave 3 Dec 2026: "they have to look toward you and you need to be visible ...
 # if you are behind a big rock or a tree or anything that hides you there is no way they can see you. it has to use common sense"):
-# 0 when a calm animal faces away (outside its view_deg, the species row's or senses.view_deg; a staring one faces the player), when a
+# 0 when a calm or staring animal faces away (outside its view_deg, the species row's or senses.view_deg), when a
 # tree trunk, a boulder taller than the sight line or a wall stands between, or when it is ground in the way (_sight). A crouching
 # player in undergrowth is brush_hide_crouch as visible, a crawling or lying one brush_hide_lie. Only for a calm or staring animal: one
 # fleeing, warning or fighting keeps the eyes it had (ground and crowns), so a chase or a fight is not changed by it.
@@ -3792,8 +3792,9 @@ func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: i
 	if not (state in [GRAZE, HOP, ALERT]):
 		return _sight(a, def, p, d, eye_m)   # fleeing, warning or fighting: it keeps the eyes it had (ground and crowns only)
 
-	if state != ALERT and d > 0.01:
-		var half: float = deg_to_rad(float(def.get("view_deg", sen.get("view_deg", 360.0)))) * 0.5
+	if d > 0.01 and not a.has("pack"):   # a staring animal turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one
+		var bird: bool = def.has("flock") or def.has("flight")   # eyes on the sides of the head: nearly all round
+		var half: float = deg_to_rad(float(def.get("view_deg", sen.get("bird_view_deg" if bird else "view_deg", 360.0)))) * 0.5
 
 		if half < PI and absf(angle_difference(float(a["heading"]), to_p.angle())) > half:
 			return 0.0
