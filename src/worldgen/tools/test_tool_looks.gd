@@ -286,6 +286,18 @@ func _init() -> void:
 	_check(BasicLook.mesh_for("whole_pheasant").get_aabb().size.x > BasicLook.mesh_for("whole_grouse").get_aabb().size.x * 1.15, "a pheasant is longer than a grouse (its tail)")
 	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.15, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
 	_check(BasicLook.mesh_for("iron_bolt").get_aabb().size.x < BasicLook.mesh_for("iron_arrow").get_aabb().size.x * 0.75, "a bolt is much shorter than an arrow")
+
+	# Audit point 4 (3 Dec 2026): pairs drawn as one look. Each differs in shape, not only in size, so their icons differ too.
+	_check(_tris(BasicLook.mesh_for("wooden_lantern_dark")) != _tris(BasicLook.mesh_for("wooden_lantern")) and _tris(BasicLook.mesh_for("iron_lantern_dark")) != _tris(BasicLook.mesh_for("iron_lantern")), "a dark lantern is drawn gone out, not as the lit one")
+	var block_s: AABB = BasicLook.mesh_for("wooden_block").get_aabb()
+	var block_l: AABB = BasicLook.mesh_for("wooden_block_large").get_aabb()
+	_check(block_l.size.x / block_l.size.y > block_s.size.x / block_s.size.y * 1.4, "a large wooden block is longer for its girth than the small one")
+
+	for tier in ["wooden", "iron"]:
+		var plain: AABB = BasicLook.mesh_for(tier + "_shovel").get_aabb()
+		var big: AABB = BasicLook.mesh_for(tier + "_shovel_large").get_aabb()
+		var mid: AABB = BasicLook.mesh_for(tier + "_shovel_medium").get_aabb()
+		_check(big.size.z / big.size.x > mid.size.z / mid.size.x and mid.size.z / mid.size.x > plain.size.z / plain.size.x * 1.1, "a %s shovel's blade is broader for each size up" % tier)
 	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
 	var adze_box: AABB = BasicLook.mesh_for("stone_adze").get_aabb()
 	var axe_box: AABB = BasicLook.mesh_for("stone_axe").get_aabb()
