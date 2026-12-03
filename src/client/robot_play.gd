@@ -4564,7 +4564,7 @@ func _together() -> void:
 		FreezeWatchScript.printer.line("ROBOT %s step together: link held %.0f s (udp port %d)" % [robot_name, TG_HOLD_S, port])
 		var was_ms: int = _tg_chest_ms
 		await _wait(TG_HOLD_S + 2.0)
-		var until3: int = Time.get_ticks_msec() + 8000
+		var until3: int = Time.get_ticks_msec() + 40000   # a reliable packet lost in the hold is sent again on ENet's backed-off timer: up to about 30 s later
 
 		while _tg_chest_ms == was_ms and Time.get_ticks_msec() < until3:
 			await get_tree().process_frame
@@ -4638,6 +4638,7 @@ func _tg_stock() -> void:
 const TG_LATE_AWAY_M := 180.0   # _tg_late: Robot 2 waits this far off, well past the 100 m a player is sent things within (server_items NEAR_M)
 const TG_LATE_TOL_M := 0.15     # the ground heights the two robots read at one point may differ this much
 const TG_LATE_DIGS := 3
+const TG_LATE_AGAIN_S := 30.0  # a difference is looked at once more after this
 
 
 # 6. A late arrival sees what was done while it was away (Dave 2-3 Dec 2026: his friend saw the ground and a garden wrong; #2173, R-WORLD-ON-GROUND).
@@ -4660,7 +4661,17 @@ func _tg_late() -> void:
 		var _back: bool = await _run_to(spot + Vector3(3.0, 0.0, 3.0), 90.0, 1.5)
 		_release_all()
 		await _wait(8.0)   # the world rows (each second) and the ground's edits (block by block) come in
-		_tg_late_compare(JSON.parse_string(said))
+		var wrong: Array = _tg_late_compare(JSON.parse_string(said))
+
+		if not wrong.is_empty():
+			# Slow or never? Looked at again after TG_LATE_AGAIN_S, with whether the ground there is loaded finely enough to be edited here.
+			var hole: Vector3 = Vector3(spot.x - 2.5, client.body.global_position.y, spot.z)
+			var editable: bool = client.terrain != null and client.terrain.get_voxel_tool().is_area_editable(AABB(hole - Vector3.ONE * 2.0, Vector3.ONE * 4.0))
+			await _wait(TG_LATE_AGAIN_S)
+			var again: Array = _tg_late_compare(JSON.parse_string(said))
+			_fail("together", "late", "walked in after Robot 1's work and saw it differently (hole ground editable here: %s): %s; %.0f s later %s" % [str(editable),
+				"; ".join(PackedStringArray(wrong.map(func(w): return str(w)))), TG_LATE_AGAIN_S, "the same" if again.size() == wrong.size() else "%d differences left" % again.size()])
+
 		return
 
 	if await _tg_read("tg_late_away.txt", 150.0) == "":
@@ -4708,9 +4719,10 @@ func _tg_late() -> void:
 	out["bed"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), bed_at)
 	await _wait(2.0)
 
-	# The garden: a 2 x 2 bed garden levelled and tilled with the hoe (ACT_TILL_GARDEN mode 0, HOE_GARDENING_DESIGN.md), 4 m ahead and to the side.
+	# The garden: a 2 x 2 bed garden levelled and tilled with the hoe (ACT_TILL_GARDEN mode 0, HOE_GARDENING_DESIGN.md), 3 m to the side: inside the
+	# 4.5 m reach (the 3 Dec run put it 5.7 m off and was told "Too far away").
 	known = client.items._world.duplicate()
-	var garden_at: Vector3 = _tg_ground_at(here + Vector3(4.0, 0.0, 4.0))
+	var garden_at: Vector3 = _tg_ground_at(here + Vector3(3.0, 0.0, 0.0))
 	client.net.inventory_action.rpc_id(1, NetScript.ACT_TILL_GARDEN, _slot_of("wooden_hoe"), 0, 2 * 100 + 2, garden_at)
 	out["garden"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), garden_at)
 	var beds_until: int = Time.get_ticks_msec() + 20000   # the garden is a server job: all 4 beds shown means its levelling is done
@@ -4750,11 +4762,10 @@ func _tg_beds_near(at: Vector3, within: float) -> int:
 	return n
 
 
-# Robot 2, walked in late: the same fire state, the same bed, the same ground as Robot 1 saw.
-func _tg_late_compare(said: Variant) -> void:
+# Robot 2, walked in late: the same fire state, the same bed, the same ground as Robot 1 saw. Returns the differences.
+func _tg_late_compare(said: Variant) -> Array:
 	if not said is Dictionary:
-		_fail("together", "late", "Robot 1's late note could not be read")
-		return
+		return ["Robot 1's late note could not be read"]
 
 	var fire: int = int(said.get("fire", -1))
 	var bed: int = int(said.get("bed", -1))
@@ -4778,9 +4789,7 @@ func _tg_late_compare(said: Variant) -> void:
 			wrong.append("ground at %.1f, %.1f: Robot 1 %.2f, this robot %.2f" % [float(g[0]), float(g[1]), float(g[2]), mine])
 
 	FreezeWatchScript.printer.line("ROBOT %s step together: late arrival compared, %d differences %s" % [robot_name, wrong.size(), str(wrong)])
-
-	if not wrong.is_empty():
-		_fail("together", "late", "walked in after Robot 1's work and saw it differently: %s" % "; ".join(PackedStringArray(wrong.map(func(w): return str(w)))))
+	return wrong
 
 
 # The ground under a point as this client has it (the point itself when none is found).
