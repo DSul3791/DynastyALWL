@@ -838,6 +838,12 @@ def stepped_forge():
     return faces
 
 
+def brick_stepped_forge():
+    """Advanced smithy: the stepped forge in brick (its world model is the medium forge skinned in brick)."""
+    return [(pts, BRICK if colour[:3] == shade(STONE, 1.05)[:3] else (BRICK_DARK if colour[:3] in [shade(STONE, 0.95 - 0.04 * i)[:3] for i in range(4)] else colour))
+            for pts, colour in stepped_forge()]
+
+
 def large_forge():
     """Large forge: a brick firebox with a glowing arch, a riveted iron frame and a chimney."""
     faces = box((0.0, 0.6, 0.0), (1.6, 1.2, 1.1), BRICK)
@@ -1226,6 +1232,7 @@ def _pieces():
         "flower_pot": (flower_pot, FURNITURE_VIEW),
         "stone_forge": (stone_forge, STATION_VIEW),
         "blacksmithy": (stepped_forge, STATION_VIEW),
+        "advanced_smithy": (brick_stepped_forge, STATION_VIEW),
         "large_forge": (large_forge, STATION_VIEW),
         "master_forge": (master_forge, STATION_VIEW),
         "oven": (oven, STATION_VIEW),
