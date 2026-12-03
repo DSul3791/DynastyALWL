@@ -54,7 +54,7 @@ func _init() -> void:
 	var recipes: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))
 	var recipe: Dictionary = (recipes as Dictionary)["recipes"].get("rope_net", {}) if recipes is Dictionary else {}
 	check(traps.is_kind("net_trap_set") and str(c.get("hold", "")) == "net", "the net trap is a trap kind that holds its catch")
-	check(not recipe.is_empty() and not recipe.has("station") and bool(recipe.get("known", false)), "the Rope net is made by hand, known from the start")
+	check(not recipe.is_empty() and str(recipe.get("station", "")) == "workbench" and bool(recipe.get("known", false)), "the Rope net is made at a workbench, known from the start (Dave 3 Dec 2026)")
 
 	# Set only by a tree.
 	var inv = items.inventory_of(1)

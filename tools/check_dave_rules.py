@@ -313,6 +313,8 @@ def campfire_both():
     hammer = [b for b in bps.values() if not b.get("retired") and b.get("known", True) and b.get("lays") == "campfire_kit"]
     check("R-CRAFT-MAKING", len(hammer) == 1 and int(hammer[0].get("hammer", 1)) == 1, "the Campfire is also a known hammer blueprint any hammer builds")
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
+    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "rope_net"]
+    check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, pit cover, rope net) is made at the workbench, none by hand")
 
 
 def iron_look():
