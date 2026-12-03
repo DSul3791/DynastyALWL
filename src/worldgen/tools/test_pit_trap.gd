@@ -223,6 +223,7 @@ func _init() -> void:
 	var cross: Dictionary = a.walk_step(Vector3(PIT.x - 1.0, 10.0, PIT.z), Vector3(PIT.x + 3.0, 10.0, PIT.z), 1.5, 0.5, a.ground_height, a.blocked)
 	check(cross["moved"] and absf(float(cross["pos"].x) - PIT.x) < 0.5 and is_equal_approx(float(cross["pos"].y), 10.0), "an animal not taken walks over the cover on top, not down into the pit (%s)" % str(cross["pos"]))
 	check(is_nan(traps.cover_top(PIT.x + 1.2, PIT.z)) and is_nan(traps.cover_top(PIT.x + 40.0, PIT.z)), "past the cover's edge there is no cover")
+	check(traps._pit_near(PIT) and not traps._pit_near(PIT + Vector3(40.0, 0.0, 0.0)), "a step by an animal only a pit takes looks at the trap grid only near a set pit")
 	items._items[second]["struct"]["yaw"] = 30.0   # a cover turned as the dig turns its square (server_items _dig_pit: Basis(UP, yaw) * the square's own spot)
 	var turned: Basis = Basis(Vector3.UP, deg_to_rad(30.0))
 	var wrong: Basis = Basis(Vector3.UP, deg_to_rad(-30.0))

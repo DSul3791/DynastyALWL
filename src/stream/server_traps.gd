@@ -23,6 +23,7 @@ var _catch_sp: Dictionary = {}     # species any trap kind can catch: a pass by 
 var _lure_max: float = 0.0         # the widest lure_m of any kind
 var _catch_any: bool = false       # a kind every animal falls into (a pit trap, falls_in): every pass is looked at
 var _pit_big: Dictionary = {}      # the big game of any pit trap size (species_weight): too big for a smaller size's hole
+var _pit_cells: Dictionary = {}   # Vector2i FINE_M cell -> Array of set pit trap ids there (stale ids dropped when read): a step by an animal no other trap takes looks here only
 var _pit_light: Dictionary = {}    # small game (traps.json light_species): falls through a pit's cover and leaves it set
 var _owned: Dictionary = {}        # owner key -> Array of that owner's set trap ids, oldest first, for their Map (protocol 150)
 var _owned_built: bool = false     # false until the first ask (a loaded save's traps are found once, then kept by on_placed)
@@ -376,6 +377,9 @@ func on_pass(animal_id: int, sp: String, from: Vector3, to: Vector3) -> void:
 
 	_ensure_grid()
 
+	if not _catch_sp.has(sp) and not _pit_near(to):
+		return   # only a pit trap takes this one, and none is set round here: no grid look (Lane B, 3 Dec 2026: the animal tests sat at the top of their times)
+
 	if _grid.is_empty():
 		return
 
@@ -557,6 +561,40 @@ func _grid_add(id: int) -> void:
 	var fine: Array = _fine.get(fine_key, [])
 	fine.append(id)
 	_fine[fine_key] = fine
+
+	if str(_of_item(host._items[id]).get("hold", "")) == "pit":
+		var pits: Array = _pit_cells.get(fine_key, [])
+		pits.append(id)
+		_pit_cells[fine_key] = pits
+
+
+# Whether a set pit trap may lie within reach of `at` (the FINE_M cells round it; a Huge cover's corner is within one cell of its middle's).
+# Stale ids are dropped here, so with no pit set anywhere this is one look at an empty dictionary.
+func _pit_near(at: Vector3) -> bool:
+	if _pit_cells.is_empty():
+		return false
+
+	var home: Vector2i = Vector2i(floori(at.x / FINE_M), floori(at.z / FINE_M))
+
+	for gx in range(home.x - 1, home.x + 2):
+		for gz in range(home.y - 1, home.y + 2):
+			var key: Vector2i = Vector2i(gx, gz)
+
+			if not _pit_cells.has(key):
+				continue
+
+			var ids: Array = _pit_cells[key]
+
+			for i in range(ids.size() - 1, -1, -1):
+				if not is_snare(host._items.get(ids[i], {})):
+					ids.remove_at(i)
+
+			if ids.is_empty():
+				_pit_cells.erase(key)
+			else:
+				return true
+
+	return false
 
 
 # The set traps a step may come up to: from the FINE_M cells within r of a point, each cell its share of PASS_LOOK_MAX ids (at least 2,
@@ -1203,10 +1241,10 @@ func cover_top(x: float, z: float) -> float:
 
 	for gx in range(home.x - 1, home.x + 2):
 		for gz in range(home.y - 1, home.y + 2):
-			for id in _fine.get(Vector2i(gx, gz), []):
+			for id in _pit_cells.get(Vector2i(gx, gz), []):
 				var it: Dictionary = host._items.get(id, {})
 
-				if not is_snare(it) or str(_of_item(it).get("hold", "")) != "pit":
+				if not is_snare(it):
 					continue
 
 				if _on_cover(it, _of_item(it), Vector2(x, z)):
