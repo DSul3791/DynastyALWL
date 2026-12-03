@@ -87,7 +87,10 @@ func _init() -> void:
 			var node: MeshInstance3D = MeshInstance3D.new()
 			node.mesh = mesh
 			node.material_override = material
-			node.position = Vector3(cx, 0.06, cz)
+			var box: AABB = mesh.get_aabb()   # each item scaled to its cell (3 Dec 2026: long items ran over their neighbours and hid the labels)
+			var fit: float = minf(1.0, cell * 0.75 / maxf(maxf(box.size.x, box.size.z), 0.001))
+			node.scale = Vector3.ONE * fit
+			node.position = Vector3(cx, 0.06, cz) - Vector3(box.get_center().x, 0.0, box.get_center().z) * fit
 			vp.add_child(node)
 
 		var label: Label3D = Label3D.new()

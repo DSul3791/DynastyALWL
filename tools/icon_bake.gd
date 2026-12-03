@@ -37,6 +37,9 @@ const OUTLINE := Color(0.08, 0.05, 0.035)
 const OUTLINE_PX := 2.0
 const SILHOUETTE_PX := 32
 const SHEET_COLS := 10
+# Items turned about the up axis before the shot, in degrees, where the fixed three-quarter view hides what makes them themselves
+# (3 Dec 2026 audit: the stone adze's edge runs across the haft, its flat face side-on to the camera; turned, the face and edge show).
+const ICON_TURN := {"stone_adze": 55.0}
 
 
 func _initialize() -> void:
@@ -89,7 +92,8 @@ func _initialize() -> void:
 			continue
 
 		holder.mesh = mesh
-		_frame(cam, mesh.get_aabb())
+		holder.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(ICON_TURN.get(item_id, 0.0)))), Vector3.ZERO)
+		_frame(cam, holder.transform * mesh.get_aabb())
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await process_frame
 		await process_frame

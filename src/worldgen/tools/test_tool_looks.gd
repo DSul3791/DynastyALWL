@@ -269,7 +269,7 @@ func _init() -> void:
 	# Look audit 3 Dec 2026 (Dave: "find bottles or images that do not look like what they're supposed to represent"): each of these drew another
 	# item's look (a hide, the fishing rod, an ingot, the kit box, the crate or the grey lump); now its own, the new shapes under the 300 cap.
 	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
-			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "cloth",
+			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "bark",
 			"tinder_fungus": "cap", "gum": "pebble", "resin": "pebble", "burrs": "round_berries", "cactus_pads": "leaves", "charcoal_wood": "split_wood",
 			"clay_pipe": "pipe", "wooden_pipe": "pipe", "copper_pipe": "pipe", "spyglass": "spyglass", "hook": "hook", "mangrove_propagules": "pods",
 			"hinges": "hinge", "iron_band": "band"}
@@ -282,6 +282,10 @@ func _init() -> void:
 
 	_check(BasicLook.mesh_for("whole_grouse") != BasicLook.mesh_for("bedroll"), "a whole grouse is not drawn as the bedroll")
 	_check(BasicLook.mesh_for("hook") != BasicLook.mesh_for("toggle"), "a hook is not drawn as the toggle")
+	_check(_tris(BasicLook.mesh_for("whole_pheasant")) != _tris(BasicLook.mesh_for("whole_grouse")), "a pheasant has its long tail and red face, not the grouse's drawing")
+	_check(BasicLook.mesh_for("whole_pheasant").get_aabb().size.x > BasicLook.mesh_for("whole_grouse").get_aabb().size.x * 1.15, "a pheasant is longer than a grouse (its tail)")
+	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.25, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
+	_check(BasicLook.mesh_for("iron_bolt").get_aabb().size.x < BasicLook.mesh_for("iron_arrow").get_aabb().size.x * 0.75, "a bolt is much shorter than an arrow")
 	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
 	var adze_box: AABB = BasicLook.mesh_for("stone_adze").get_aabb()
 	var axe_box: AABB = BasicLook.mesh_for("stone_axe").get_aabb()
@@ -377,6 +381,7 @@ func _init() -> void:
 	_check(_mean_colour(BasicLook.mesh_for("steel_plate_barding")).get_luminance() > _mean_colour(BasicLook.mesh_for("iron_mail_barding")).get_luminance(), "steel plate barding is lighter than iron mail")
 	_check(BasicLook.mesh_for("reinforced_wagon_wheel").get_aabb().size.x > 0.9 and BasicLook.mesh_for("wooden_cart_wheel").get_aabb().size.x > 0.9, "the wheels are about a metre across")
 	_check(BasicLook.mesh_for("war_saddle").get_aabb().size.y > BasicLook.mesh_for("riding_saddle").get_aabb().size.y, "a war saddle has a taller pommel and cantle than a riding saddle")
+	_check(BasicLook.mesh_for("riding_boots").get_aabb().size.y > BasicLook.mesh_for("riding_boots").get_aabb().size.x * 1.3, "riding boots stand up, their shafts to the knee (3 Dec 2026 audit: stacked blocks)")
 
 	# Placeholder looks 5e and 5f (food, cooking gear, the work tables, thread): none draws the grey chunk; the new dish kinds, cookware and packed tables stay under 300 triangles.
 	var food_ids: Array = ["unbaked_flatbread", "unbaked_rye_flatbread", "unbaked_garlic_flatbread", "unbaked_honey_loaf", "unbaked_trail_bread", "unbaked_oatcakes", "unbaked_chestnut_cakes",
