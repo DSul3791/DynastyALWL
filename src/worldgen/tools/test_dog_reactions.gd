@@ -69,6 +69,7 @@ func _init() -> void:
 	var a = make()
 	var deer_id: int = a.spawn("deer", 0.0, 0.0)
 	var deer: Dictionary = a.animals[deer_id]
+	deer["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	var dog: int = dog_at(a, 50.0, 0.0)
 	step(a, deer, 1)
 	check(deer["state"] == AnimalsScript.ALERT, "a deer watches a dog 50 m off (state %d)" % deer["state"])
@@ -80,6 +81,7 @@ func _init() -> void:
 	# 2. A rabbit 35 m from a dog: a silent dog is beyond its notice, a barking one is heard twice as far and it flees.
 	var b = make()
 	var rab: Dictionary = b.animals[b.spawn("rabbit", 0.0, 0.0)]
+	rab["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	var bdog: int = dog_at(b, 35.0, 0.0)
 	step(b, rab, 1)
 	check(rab["state"] != AnimalsScript.FLEE, "a silent dog 35 m off leaves a rabbit be (state %d)" % rab["state"])

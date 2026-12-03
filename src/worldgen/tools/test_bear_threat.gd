@@ -60,6 +60,7 @@ func steps(a, b: Dictionary, seconds: float, dt: float = 0.05) -> Array:
 func bear(a, x: float) -> Dictionary:
 	var id: int = a.spawn("bear", x, 0.0)
 	a.animals[id]["timer"] = 100.0
+	a.animals[id]["heading"] = 0.0 if x <= 0.0 else PI   # facing the player's side (stealth: a calm animal sees only within its view_deg)
 	return a.animals[id]
 
 

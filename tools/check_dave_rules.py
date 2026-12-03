@@ -254,6 +254,22 @@ def stealth():
     check("R-PLAYER-CRAWL", re.search(r"^const SPEED := \[1\.0, [0-9.]+, 0\.0, CRAWL_MPS / 3\.2\]", stance, re.M), "lying off a bed moves (the crawl), sitting does not")
 
 
+def stealth_skill():
+    """R-SKILL-STEALTH: an open Stealth skill practised by sneaking; higher Stealth makes crouching, crawling and hearing work better;
+    a calm animal sees only within its view and not through cover (server_animals._seen_share)."""
+    sk = data("data/items/skills.json")
+    row = sk["skills"]["stealth"]
+    check("R-SKILL-STEALTH", not row.get("needs") and sk["actions"]["sneak"]["skill"] == "stealth", "Stealth is open at 1 and the sneak action practises it")
+    sen = data("data/animals/animals.json")["senses"]
+    check("R-SKILL-STEALTH", float(sen["stealth_crouch_factor"]) < float(sen["crouch_factor"]) and float(sen["stealth_lie_factor"]) < float(sen["lie_factor"]),
+          "at Stealth 100 crouching and crawling are sensed from nearer than at 1")
+    check("R-SKILL-STEALTH", 0.0 < float(sen["stealth_quiet"]) < 1.0 and 0.0 < float(sen["stealth_close_share"]) < 1.0, "higher Stealth is quieter and gets closer")
+    check("R-SKILL-STEALTH", float(sen["view_deg"]) < 360.0 and float(sen["trunk_m"]) > 0.0 and float(sen["hide_reach_m"]) > 0.0,
+          "an animal must look toward you, and trunks and rocks near you hide you")
+    src = (ROOT / "src/stream/server_animals.gd").read_text(encoding="utf-8")
+    check("R-SKILL-STEALTH", "_sneak_check(a, def_s" in src and "sneak_xp.call(pi)" in src, "sneaking near something that would have noticed you is practice")
+
+
 def dead_names():
     """R-HUNT-DEAD-NAME: every animal kind has a name for its body ("Dead " + name, carcass_look.gd dead_name), so none falls back to "Dead animal"
     or a bare "Carcass"; the duck's flock name ("Ducks") has its one-animal name."""
@@ -487,7 +503,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-TRADE-BUYS-ALL": trade_buys_all}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all}
     for key, step in steps.items():
         try:
             step()

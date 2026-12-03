@@ -68,6 +68,9 @@ var canopy_ready: Callable         # (x, z) -> bool, whether the tree crowns rou
 var undergrowth: Callable          # (Vector3) -> bool, the spot is in bushes, ferns or tall grass (server_flora.in_undergrowth): moving through it rustles
 var player_loud: Callable          # () -> Array of the loud thing each player did lately (server_action_cues.loud_kinds: "blow", "craft", "hurt", "dig" or ""), player_positions order
 var player_stalk: Callable         # () -> Array of hunting skill factors (skills.json actions.stalk, 1.0 for a beginner) in player_positions order
+var player_stealth: Callable       # () -> Array of Stealth levels 1..100 in player_positions order (server_items.peer_stealth_levels; docs/design/STEALTH.md)
+var player_cover: Callable         # (Vector3) -> Array of [x, z, radius, top_y]: tree trunks and boulders near a player that can hide them from eyes
+var sneak_xp: Callable             # (player index) -> void: Stealth practice, something near would have noticed that player but for the crouch or crawl
 var fires: Callable                # () -> Array of Vector3, burning fires and torch bearers (server_items._lit_fires; wolves read the same list)
 var fire_radius: Callable          # (Vector3) -> how far animals keep from that fire (server_items.fire_protect_m: a campfire's tier, 9 m for a torch or lantern burning in hand, a placed light's protect_m)
 var wind: Callable                 # () -> the weather dictionary ("wind" 0..1 and "wind_dir" radians, the way it blows toward)
@@ -152,6 +155,10 @@ var _noise_from: Array = []       # player positions at the last sample
 var _player_vel: Array = []       # per player (the _noise_from order): ground velocity (x, z) over the last noise sample, m/s
 var _noisy: Array = []            # per player (player_positions order): how much farther they are sensed for rustling undergrowth (1.0 none)
 var _heard: Array = []            # per player (player_positions order): how far a loud action carries (senses.action_heard_x; 0.0 none), past stance and cover
+var _stealth: Array = []          # per player (player_positions order): Stealth 0..1 ((level - 1) / 99), from the last noise sample
+var _hides: Array = []            # per player: [x, z, radius, top_y] rows of what near them can hide them (player_cover), from the last noise sample
+var _in_brush: Array = []         # per player: whether they are in undergrowth (bushes, ferns, tall grass), from the last noise sample
+var _sneak_paid_ms: Dictionary = {}   # player index -> when their last Stealth practice was (senses.sneak_xp_s apart)
 
 
 # True when the step from (x0, z0) to (x1, z1) goes through a wall or heavy station, grown by the body margin.
@@ -1573,7 +1580,13 @@ func tick(delta: float) -> void:
 				near_p = p
 
 			if d <= reach_m:
-				var sensed: float = d / _sense_factor(a, def_s, p, d, int(stances[pi]) if pi < stances.size() else 0, float(_noisy[pi]) if pi < _noisy.size() else 1.0, float(_heard[pi]) if pi < _heard.size() else 0.0)
+				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
+				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
+				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
+				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
+
+				if stance_p == 1 or stance_p == 3:
+					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
 
 				if sensed < seen_d:
 					seen_d = sensed
@@ -1631,6 +1644,9 @@ func tick(delta: float) -> void:
 		var was: Vector3 = a["pos"]
 		a.erase("step_by")
 		_step(a, dt, near_d, near_p, seen_d, seen_p)
+
+		if animals.has(id):   # one that has just run is on its guard: it looks all round for senses.wary_s after (_seen_share)
+			a["wary"] = float(cfg.get("senses", {}).get("wary_s", 30.0)) if int(a["state"]) == FLEE else maxf(float(a.get("wary", 0.0)) - dt, 0.0)
 
 		if animals.has(id) and a["pos"] != was:
 			_no_overstep(a, was, dt)   # the walking code's own step only: keep_off and make_way below are bounded by the contact circle and their pace
@@ -3617,12 +3633,16 @@ func _sample_noise(players: Array, delta: float) -> void:
 	var sen: Dictionary = cfg.get("senses", {})
 	_noise_acc += delta
 
-	if _noise_acc < float(sen.get("noise_sample_s", 0.25)):
-		return
+	if _noise_acc < float(sen.get("noise_sample_s", 0.25)) and _noise_from.size() == players.size():
+		return   # (a first sample, or a change in the player count, is taken at once: their Stealth and cover from the first tick)
 
 	var stances: Array = player_stances.call() if player_stances.is_valid() else []
 	var stalk: Array = player_stalk.call() if player_stalk.is_valid() else []
 	var loud: Array = player_loud.call() if player_loud.is_valid() else []
+	var levels: Array = player_stealth.call() if player_stealth.is_valid() else []
+	var stealth_now: Array = []
+	var hides: Array = []
+	var brush: Array = []
 	var fresh: Array = []
 	var heard: Array = []
 	var vel: Array = []
@@ -3630,6 +3650,11 @@ func _sample_noise(players: Array, delta: float) -> void:
 	for pi in players.size():
 		var noise: float = 1.0
 		var moved: Vector2 = Vector2.ZERO
+		var sneak: float = clampf((float(levels[pi]) - 1.0) / 99.0, 0.0, 1.0) if pi < levels.size() else 0.0
+		stealth_now.append(sneak)
+		hides.append(player_cover.call(players[pi]) if player_cover.is_valid() else [])
+		var in_brush: bool = undergrowth.is_valid() and bool(undergrowth.call(players[pi]))
+		brush.append(in_brush)
 
 		if players.size() == _noise_from.size():
 			var was0: Vector3 = _noise_from[pi]
@@ -3645,10 +3670,9 @@ func _sample_noise(players: Array, delta: float) -> void:
 			noise *= float(sen.get("run_x", 1.5))
 
 		if players.size() == _noise_from.size() and undergrowth.is_valid():
-			var p: Vector3 = players[pi]
 			var speed: float = moved.length()
 
-			if speed >= float(sen.get("brush_moving_ms", 0.5)) and bool(undergrowth.call(p)):
+			if speed >= float(sen.get("brush_moving_ms", 0.5)) and in_brush:
 				var extra: float = float(sen.get("brush_noise_per_ms", 0.04)) * minf(speed, 12.0)
 				var skill: float = maxf(float(stalk[pi]) if pi < stalk.size() else 1.0, 1.0)
 
@@ -3657,13 +3681,16 @@ func _sample_noise(players: Array, delta: float) -> void:
 				elif pi < stances.size() and int(stances[pi]) >= 3:
 					extra *= float(sen.get("brush_crawl_share", 0.25))   # crawling (Dave, QA #10, 25 Nov 2026)
 
-				noise *= 1.0 + extra / (skill * skill)
+				noise *= 1.0 + extra / (skill * skill) * lerpf(1.0, float(sen.get("stealth_quiet", 0.5)), sneak)   # Stealth quietens it too
 
 		fresh.append(noise)
 		heard.append(heard_x(str(loud[pi])) if pi < loud.size() else 0.0)
 
 	_noisy = fresh
 	_heard = heard
+	_stealth = stealth_now
+	_hides = hides
+	_in_brush = brush
 	_player_vel = vel
 	_noise_from = players.duplicate()
 	_noise_acc = 0.0
@@ -3685,6 +3712,22 @@ func player_velocity_at(p: Vector3) -> Vector2:
 	return best if best_d <= float(cfg.get("senses", {}).get("velocity_match_m", 4.0)) else Vector2.ZERO
 
 
+# The index (player_positions order) of the player standing at p as of the last noise sample, -1 when none is within velocity_match_m:
+# the wolves' pack brain reads players by peer, not by index, and asks this for their Stealth and cover (_sense_factor).
+func player_index_at(p: Vector3) -> int:
+	var best: int = -1
+	var best_d: float = float(cfg.get("senses", {}).get("velocity_match_m", 4.0))
+
+	for pi in _noise_from.size():
+		var d: float = Vector2(_noise_from[pi].x - p.x, _noise_from[pi].z - p.z).length()
+
+		if d <= best_d:
+			best_d = d
+			best = pi
+
+	return best
+
+
 # How far a loud action named `name` carries to animals (senses.action_heard_x; server_action_cues LOUD_RANK names), 0.0 for "" or a quiet one.
 func heard_x(name: String) -> float:
 	return float(cfg.get("senses", {}).get("action_heard_x", {}).get(name, 0.0))
@@ -3695,9 +3738,14 @@ func heard_x(name: String) -> float:
 # through undergrowth (noise, _sample_noise: a little, more the faster they go, less the better a hunter) is sensed a little farther
 # off. It is added last, so it also carries where the animal can't see the player. A loud action (heard: a blow, a cry, craft work;
 # senses.action_heard_x, _sample_noise) carries that far whatever the stance and cover: a crouching woodcutter in the trees is still heard.
-func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, noise: float = 1.0, heard: float = 0.0) -> float:
+# Stealth (Dave 3 Dec 2026, docs/design/STEALTH.md; pi is the player's index, -1 for none): eyes need the animal looking that way and a
+# clear view (_seen_share: facing, trunks, boulders, walls, brush); the player's Stealth makes crouching and crawling work better
+# (stealth_crouch_factor, stealth_lie_factor at 100), makes them quieter by ear and nose (stealth_quiet) and lets a crouching or
+# crawling one come closer before cover stops helping (stealth_close_share of always_notice_m).
+func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, noise: float = 1.0, heard: float = 0.0, pi: int = -1) -> float:
 	var sen: Dictionary = cfg.get("senses", {})
 	var f: float = 1.0
+	var sneak: float = float(_stealth[pi]) if pi >= 0 and pi < _stealth.size() else 0.0
 
 	# Stances 4 and 5 are lying on a covered rough bed and lying in a closed room (server_items.peer_stances, bed.json): lying, and harder to sense.
 	if stance >= 4:
@@ -3711,19 +3759,105 @@ func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance:
 		f *= maxf(1.0 + float(sen.get("scent_gain", 0.5)) * along if along >= 0.0 else 1.0 + float(sen.get("scent_loss", 0.25)) * along, 0.5)   # times the bed's, never in place of it
 
 	if stance == 1:
-		f *= float(sen.get("crouch_factor", 0.6))
+		f *= lerpf(float(sen.get("crouch_factor", 0.6)), float(sen.get("stealth_crouch_factor", sen.get("crouch_factor", 0.6))), sneak)
 	elif stance == 3:
-		f *= float(sen.get("lie_factor", 0.5))
+		f *= lerpf(float(sen.get("lie_factor", 0.5)), float(sen.get("stealth_lie_factor", sen.get("lie_factor", 0.5))), sneak)
 	elif stance == 2:
 		f *= float(sen.get("sit_factor", 0.8))
 
-	if d > float(sen.get("always_notice_m", 8.0)):
-		var sight: float = _sight(a, def, p, d, float(sen.get("lie_eye_m", 0.6)) if stance == 3 else (float(sen.get("low_eye_m", 1.0)) if stance == 1 else STAND_EYE_M))
+	var close_m: float = float(sen.get("always_notice_m", 8.0))
+
+	if stance == 1 or stance == 3:
+		close_m *= lerpf(1.0, float(sen.get("stealth_close_share", 1.0)), sneak)
+
+	if d > close_m:
+		var eye_m: float = float(sen.get("lie_eye_m", 0.6)) if stance == 3 else (float(sen.get("low_eye_m", 1.0)) if stance == 1 else STAND_EYE_M)
+		var sight: float = _seen_share(a, def, p, d, stance, eye_m, pi) if pi >= 0 else _sight(a, def, p, d, eye_m)   # a dog is barked, smelt and seen as before
 
 		if sight < 1.0:
-			f *= lerpf(float(sen.get("blind_factor", 0.35)), 1.0, sight)
+			f *= lerpf(float(sen.get("blind_factor", 0.35)) * lerpf(1.0, float(sen.get("stealth_quiet", 1.0)), sneak), 1.0, sight)
 
 	return maxf(f * noise, heard)
+
+
+# How much of the player an animal's eyes have, 0 to 1 (Dave 3 Dec 2026: "they have to look toward you and you need to be visible ...
+# if you are behind a big rock or a tree or anything that hides you there is no way they can see you. it has to use common sense"):
+# 0 when a calm or staring animal faces away (outside its view_deg, the species row's or senses.view_deg), when a
+# tree trunk, a boulder taller than the sight line or a wall stands between, or when it is ground in the way (_sight). A crouching
+# player in undergrowth is brush_hide_crouch as visible, a crawling or lying one brush_hide_lie. Only for a calm or staring animal: one
+# fleeing, warning or fighting keeps the eyes it had (ground and crowns), so a chase or a fight is not changed by it; for senses.wary_s
+# after a flight it looks all round (a chased animal keeps an eye behind it). Only for players: a dog, a stalking pack or anything
+# else passed with no player index is sensed as before (_sense_factor).
+func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, eye_m: float, pi: int) -> float:
+	var sen: Dictionary = cfg.get("senses", {})
+	var to_p: Vector2 = Vector2(p.x - a["pos"].x, p.z - a["pos"].z)
+	var state: int = int(a.get("state", GRAZE))
+
+	if not (state in [GRAZE, HOP, ALERT]):
+		return _sight(a, def, p, d, eye_m)   # fleeing, warning or fighting: it keeps the eyes it had (ground and crowns only)
+
+	if d > 0.01 and not a.has("pack") and float(a.get("wary", 0.0)) <= 0.0:   # a staring animal turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one
+		var bird: bool = def.has("flock") or def.has("flight")   # eyes on the sides of the head: nearly all round
+		var half: float = deg_to_rad(float(def.get("view_deg", sen.get("bird_view_deg" if bird else "view_deg", 360.0)))) * 0.5
+
+		if half < PI and absf(angle_difference(float(a.get("heading", to_p.angle())), to_p.angle())) > half:
+			return 0.0
+
+	var eye_a: float = a["pos"].y + float(def.get("eye_m", 0.5))
+	var eye_p: float = p.y + eye_m
+
+	if pi >= 0 and pi < _hides.size() and d > 0.01:
+		for row in _hides[pi]:
+			var c: Vector2 = Vector2(float(row[0]) - a["pos"].x, float(row[1]) - a["pos"].z)
+			var t: float = clampf(c.dot(to_p) / (d * d), 0.0, 1.0)
+
+			if t <= 0.0 or t >= 1.0 or (c - to_p * t).length() > float(row[2]) or c.length() <= float(row[2]):
+				continue   # beside the line, behind the player, or the animal itself stands by it
+
+			if float(row[3]) > lerpf(eye_a, eye_p, t):
+				return 0.0   # the trunk or the rock stands over the sight line where it crosses
+
+	if walls.is_valid() and d > 1.0:
+		var back: Vector2 = -to_p / d   # from the player toward the animal: a wall within hide_reach_m of the player hides them
+		var reach: float = minf(float(sen.get("hide_reach_m", 6.0)), d - 0.5)
+		var from: Vector2 = Vector2(p.x, p.z) + back * 0.8   # not the floor or the foundation they stand on
+
+		if reach > 0.8 and bool(walls.call(from.x, from.y, p.x + back.x * reach, p.z + back.y * reach, 0.0)):
+			return 0.0
+
+	var sight: float = _sight(a, def, p, d, eye_m)
+
+	if pi >= 0 and pi < _in_brush.size() and bool(_in_brush[pi]):
+		if stance == 1:
+			sight *= float(sen.get("brush_hide_crouch", 1.0))
+		elif stance == 3:
+			sight *= float(sen.get("brush_hide_lie", 1.0))
+
+	return sight
+
+
+# Stealth practice (Dave 3 Dec 2026: "it gets xp anytime you are crawling or crouching in a range where something would normally notice
+# you but it doesn't because of your crouching and crawling"): a calm, wild animal or a bandit that would have noticed this player
+# standing (the same wind, cover, noise and Stealth) but has not because they crouch or crawl. At most once every senses.sneak_xp_s per player.
+func _sneak_check(a: Dictionary, def: Dictionary, p: Vector3, d: float, sensed: float, noise: float, heard: float, pi: int) -> void:
+	if not sneak_xp.is_valid() or not (int(a.get("state", GRAZE)) in [GRAZE, HOP]) or a.has("tamed_by") or a.has("companion_id") or a.has("held") or a.has("hob"):
+		return
+
+	var notice_m: float = maxf(maxf(float(def.get("alert_m", 0.0)), float(def.get("spook_m", 0.0))), float(def.get("watch_m", 0.0)))
+
+	if notice_m <= 0.0 or sensed <= notice_m or d > notice_m:
+		return   # it noticed them, or they are beyond where even a standing player is noticed
+
+	var now: int = Time.get_ticks_msec()
+
+	if now - int(_sneak_paid_ms.get(pi, -1000000)) < int(float(cfg.get("senses", {}).get("sneak_xp_s", 10.0)) * 1000.0):
+		return
+
+	if d / _sense_factor(a, def, p, d, 0, noise, heard, pi) > notice_m:
+		return   # standing would not have been noticed either: the crouch did not do it
+
+	_sneak_paid_ms[pi] = now
+	sneak_xp.call(pi)
 
 
 # How much of the player an animal can see, 0 to 1: 0 when the ground is in the way; otherwise less the more of the line runs under

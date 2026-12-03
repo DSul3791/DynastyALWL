@@ -754,6 +754,19 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "sneak",
+			"title": "Sneak up on a wild animal",
+			"hint": "Crouch (C) or crawl and creep toward a deer, a rabbit or a bird without it noticing you. Come from behind or from the side, keep a tree or a big rock between you and it, or creep through bushes and tall grass, and stay downwind. Each time something near would have seen you standing but did not, your Stealth grows, and a higher Stealth lets you get much closer.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"event": "sneaked",
+				"count": 1
+			},
+			"stage": "start"
 		}
 	]
 }

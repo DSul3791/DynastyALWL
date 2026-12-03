@@ -18774,6 +18774,44 @@ func peer_stalk_factors() -> Array:
 	return out
 
 
+# Stealth levels 1..100 (skills.json skills.stealth) for each player, in the same order as peer_positions (server_animals senses).
+func peer_stealth_levels() -> Array:
+	var out: Array = []
+
+	for peer in _peer_pos:
+		out.append(working_level(peer, "stealth"))
+
+	return out
+
+
+# Stealth practice for the player at `index` in peer_positions order (server_animals._sneak_check: something near would have noticed
+# them but for their crouch or crawl).
+func practice_sneak(index: int) -> void:
+	var peers: Array = _peer_pos.keys()
+
+	if index >= 0 and index < peers.size():
+		practice(int(peers[index]), "sneak")
+		_goal_event(int(peers[index]), "sneaked")   # the goal "Sneak up on a wild animal"
+
+
+# The boulders within reach of a spot, as [x, z, radius, top_y] rows: what could hide a player from an animal's eyes (stealth,
+# server_animals._seen_share): its size now (BoulderWear, a mined rock shrinks) and its drawn top, BOULDER_TOP_SHARE x that radius over its spot.
+func boulders_near(at: Vector3, reach: float) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(at, reach):
+		if not _items.has(id) or not _items[id].has("boulder"):
+			continue
+
+		var it: Dictionary = _items[id]
+		var r: float = BoulderWear.radius_now(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
+
+		if r > 0.0 and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach + r:
+			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + BOULDER_TOP_SHARE * r])
+
+	return out
+
+
 # What the wolf pack brain may know about each player: where, how they stand, health share, whether they carry raw meat, a
 # spear or a torch on the hotbar (the server does not know the selected slot).
 # The wolves ask every frame; the carried gear is worked out again only when the pack or what they wear changed (a native hash of the pack's
