@@ -73,6 +73,7 @@ func _init() -> void:
 	# Burrow: the rabbit 10 m from its burrow, the player beyond it: it runs for the hole and goes to ground.
 	var players: Array = [Vector3(-90.0, 10.0, 0.0)]
 	var a = make(players, [0], calm, false)
+	a.cfg["species"]["deer"]["target_per_player"] = 0   # only the rabbit: a deer walking in (sent out to 200 m) is not what "not sent" asks
 	var id: int = a.spawn("rabbit", 0.0, 0.0)
 	a.animals[id]["pos"] = Vector3(10.0, 10.0, 0.0)
 	a.animals[id]["timer"] = 100.0
@@ -153,6 +154,8 @@ func _init() -> void:
 	wood.cfg["species"]["deer"]["target_per_player"] = 1
 	wood.cfg["species"]["deer"]["herd"] = []
 	wood.canopy = func(point): return point.x > 0.0
+	wood.cfg["send_radius_m"] = 0.0      # where the deer settles, not whether it is in sight (test_animal_spawn_wiring has those)
+	wood.cfg["big_game_send_m"] = 0.0
 
 	for n in 400:
 		wood.tick(0.05)

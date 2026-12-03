@@ -344,6 +344,8 @@ func _init() -> void:
 	b.traits = false
 	b.rng.seed = 9
 	b.ranges = r1
+	b.cfg["send_radius_m"] = 0.0     # the warrens here lie within sight of the player; out-of-view spawning has its own checks (test_animal_spawn_wiring)
+	b.cfg["big_game_send_m"] = 0.0
 	hour = 23.0
 	var player: Vector3 = Vector3(128.0, 10.0, 128.0)
 	check(b._place_spawn("rabbit", b.species_def("rabbit"), player, [player], 30), "with the ground worked out a rabbit group is made at a warren")
