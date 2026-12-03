@@ -3617,6 +3617,7 @@
 			"known": true
 		},
 		"snare": {
+			"station": "workbench",
 			"number": 177,
 			"name": "Snare",
 			"category": "Tools",
@@ -7382,6 +7383,7 @@
 			"station": "workbench"
 		},
 		"fish_trap": {
+			"station": "workbench",
 			"number": 390,
 			"name": "Fish trap",
 			"category": "Tools",
@@ -7404,6 +7406,7 @@
 			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
 		"bird_trap": {
+			"station": "workbench",
 			"number": 391,
 			"name": "Stick trap",
 			"category": "Tools",
@@ -7426,6 +7429,7 @@
 			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
 		"pit_cover": {
+			"station": "workbench",
 			"number": 752,
 			"name": "Pit cover",
 			"category": "Tools",
@@ -7445,9 +7449,10 @@
 			],
 			"craft_s": 12.0,
 			"known": true,
-			"note": "The Pit trap (Dave 30 Nov 2026): made by hand like the Snare and laid over a hole dug with a shovel (data/animals/traps.json kinds.pit_trap_set)."
+			"note": "The Pit trap (Dave 30 Nov 2026): made at a workbench like the Snare (Dave 3 Dec 2026) and laid over a hole dug with a shovel (data/animals/traps.json kinds.pit_trap_set)."
 		},
 		"rope_net": {
+			"station": "workbench",
 			"number": 753,
 			"name": "Rope net",
 			"category": "Tools",
@@ -7463,7 +7468,7 @@
 			],
 			"craft_s": 20.0,
 			"known": true,
-			"note": "The Net trap (Dave 30 Nov 2026): knotted by hand like the Snare and laid by a tree (data/animals/traps.json kinds.net_trap_set)."
+			"note": "The Net trap (Dave 30 Nov 2026): knotted at a workbench like the Snare (Dave 3 Dec 2026) and laid by a tree (data/animals/traps.json kinds.net_trap_set)."
 		},
 		"pickled_vegetables": {"number": 393, "name": "Pickled vegetables", "category": "Food and drink", "needs": [["vegetable", 3], ["sea_salt", 1], ["water", 1]], "gives": ["pickled_vegetables", 2], "craft_s": 12.0, "known": false, "station": "preserving_jar", "locked": true, "ready_age": 72.0},
 		"copper_pot": {

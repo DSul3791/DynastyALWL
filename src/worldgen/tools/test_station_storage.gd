@@ -8,7 +8,7 @@ extends SceneTree
 #   4. locks: a stranger never draws on someone's station store nor opens their locked chest; the owner draws on their own locked chest;
 #   5. an Advanced kiln of 6 logs (a 7th, even a stick, refused) makes 600 Charcoal over its burn, gradually; put out it keeps everything; relit it goes on; done and still
 #      lit it burns its own charcoal and goes out when none is left; save and load keep a part-burnt log;
-#   5b. the Primitive, Improved and Advanced kilns (Dave 17 Nov 2026): names, materials, 4 and 6 logs; the Primitive takes any wood up to its logs'
+#   5b. the Primitive, Improved and Advanced kilns (Dave 17 Nov 2026): names, materials, 4 and 6 logs; the Primitive takes logs and firewood only (Dave 3 Dec 2026) up to its logs'
 #      worth, burns the biggest first and gives 100 a log, 10 a firewood, 5 a stick, none for kindling;
 #   6. the Chopping block refuses Planks; E with an axe takes one Wooden block (pack first, then the player's own chest in reach) and drops 4 Firewood beside it;
 #   7. the wood names read Wooden block and Firewood (the soft and large kinds are retired), and costs read the same;
@@ -434,19 +434,20 @@ func _init() -> void:
 	act(1, Net.ACT_CHEST_PUT, slot_of(1, plain), prim, 1)
 	act(1, Net.ACT_CHEST_PUT, slot_of(1, n("stick")), prim, 1)
 	act(1, Net.ACT_CHEST_PUT, slot_of(1, n("kindling")), prim, 2)
-	var room_left: int = int(prim_def["batch_logs"]) * per_log - per_log - int(y["stick"]) - 2 * int(kilns["min_space"])
+	check(in_count(prim, n("stick")) == 0 and in_count(prim, n("kindling")) == 0 and pack(1, n("stick")) == 1 and pack(1, n("kindling")) == 2, "the Primitive kiln refuses sticks and kindling: logs and firewood only (Dave 3 Dec 2026)")
+	var room_left: int = int(prim_def["batch_logs"]) * per_log - per_log
 	act(1, Net.ACT_CHEST_PUT, slot_of(1, n("firewood")), prim, 12)
 	var fw_in: int = in_count(prim, n("firewood"))
 	@warning_ignore("integer_division")
-	check(fw_in == mini(12, room_left / int(y["firewood"])) and pack(1, n("firewood")) == 12 - fw_in, "the Primitive kiln takes a Log, a stick, kindling and %d Firewood, up to %d logs' worth, and refuses the rest" % [fw_in, int(prim_def["batch_logs"])])
+	check(fw_in == mini(12, room_left / int(y["firewood"])) and pack(1, n("firewood")) == 12 - fw_in, "the Primitive kiln takes a Log and %d Firewood, up to %d logs' worth, and refuses the rest" % [fw_in, int(prim_def["batch_logs"])])
 	act(1, Net.ACT_CHEST_CLOSE, 0)
 	act(1, Net.ACT_USE_STRUCT, prim)
 	check(bool(items._items[prim]["struct"].get("lit", false)), "E lights the Primitive kiln")
 	burn(prim, per_s * float(per_log) - 2.0)   # one piece short of the log
 	check(out_count(prim, charcoal) == per_log - 1 and in_count(prim, n("firewood")) == fw_in, "the biggest wood burns first: the Log gives its charcoal before any Firewood (%d)" % out_count(prim, charcoal))
-	var want: int = per_log + fw_in * int(y["firewood"]) + int(y["stick"])
+	var want: int = per_log + fw_in * int(y["firewood"])
 	burn(prim, per_s * float(want - per_log + 1) + 0.5)
-	check(out_count(prim, charcoal) == want and in_count(prim, n("kindling")) == 0 and in_count(prim, n("stick")) == 0 and in_count(prim, n("firewood")) == 0, "all of it burned: %d Charcoal (log %d + %d firewood x %d + stick %d), the kindling burned away for none (%d)" % [want, per_log, fw_in, int(y["firewood"]), int(y["stick"]), out_count(prim, charcoal)])
+	check(out_count(prim, charcoal) == want and in_count(prim, n("firewood")) == 0, "all of it burned: %d Charcoal (log %d + %d firewood x %d) (%d)" % [want, per_log, fw_in, int(y["firewood"]), out_count(prim, charcoal)])
 	act(1, Net.ACT_USE_STRUCT, prim)
 	items.report_position(1, HERE)
 
