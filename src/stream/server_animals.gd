@@ -127,6 +127,7 @@ var town: Vector2 = Vector2(INF, INF)   # the starter town (x, z): the middle of
 var wolves = null                  # the pack brain (server_wolves.gd); wired by the server, tests may leave player_info unset
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var come_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the walk in's own draws (_come_in_spot), so it never shifts what rng decides (seeded tests)
+var _come_seeded: bool = false     # come_rng takes its seed from rng's on first use, so a seeded test stays the same run to run
 var come_in_on: bool = true        # new animals made out of sight walk in (_come_in_spot); off only in test_animal_open_refill's "before" run
 
 var blood: Array = []              # drops [position Vector3, born msec] a wounded animal left, oldest first
@@ -2831,7 +2832,7 @@ func _top_up(players: Array, only: int) -> void:
 					_come_in(id, come)   # the leader walks the herd in; the rest keep their places round it (_group_target)
 
 
-const COME_IN_NEAR_M := [50.0, 100.0]   # a new animal made out of sight walks in to ground this far from the player it was made for
+const COME_IN_NEAR_M := [50.0, 100.0]   # a new animal made out of sight walks in to ground this far from the player it was made for (it may graze inside never_within_m: that rule is for where animals are made, not where they walk)
 const COME_IN_LEG_M := 20.0             # in legs this long
 const COME_IN_HERD_M := 10.0            # a herd leader takes its next leg only with every mate this near
 const COME_IN_WAITS := 8                # or after waiting this many short grazes for a mate that cannot close up
@@ -2843,6 +2844,10 @@ const COME_IN_PAUSE_S := [1.0, 3.0]     # with only a short graze between them, 
 # on the line from the player out to where it was made. Vector3.INF for none: made near enough already, or a water or air animal.
 func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 	var out: Vector2 = Vector2(x - p.x, z - p.z)
+
+	if not _come_seeded:
+		come_rng.seed = rng.seed + 1   # from rng's seed (a test's, or the server's random one), not its own random start
+		_come_seeded = true
 
 	if not come_in_on or out.length() <= float(COME_IN_NEAR_M[1]) or stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
 		return Vector3.INF   # water and air animals keep to their water and sky
@@ -2889,6 +2894,8 @@ func _come_in_leg(a: Dictionary, def: Dictionary) -> void:
 					a["target"] = a["pos"]   # a herd leader waits for the rest to close up before the next leg: the herd walks in together
 					a["home"] = a["pos"]
 					return
+
+				break   # waited enough: on with this leg (a mate that never closes up costs the wait again on the next leg)
 
 	a.erase("come_wait")
 
