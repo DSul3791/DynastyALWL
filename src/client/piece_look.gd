@@ -1756,7 +1756,10 @@ static func cooking_crane() -> Node3D:
 # tier 0, the Primitive smelter: a squat clay bowl furnace on a stone ring, its mouth at the front, a crucible and a charcoal heap beside it and a hand bellows (under the 300 triangle cap).
 # tier 1, the Improved smelter: a square stone-cased shaft with a clay top, a tapping arch over an ingot mould at the front and a leather bellows on a frame.
 # The fire (inventory_view adds the flames and smoke at SMELTER_FIRE and SMELTER_SMOKE) shows only while it is lit.
-const SMELTER_FIRE := [Vector3(0.0, 0.22, 0.4), Vector3(0.0, 0.3, 0.52)]
+# The fire is a glow at the mouth, not a bonfire (Lane A pictures 3 Dec 2026: the campfire-sized flames stood taller than the furnace): small coals
+# and low tongues on the sill of the mouth (or tapping arch), at SMELTER_FX of add_hooks' campfire size; the smoke rises from the top.
+const SMELTER_FIRE := [Vector3(0.0, 0.12, 0.44), Vector3(0.0, 0.13, 0.6)]   # the tier 1 spot clear of the arch lintel
+const SMELTER_FX := [0.17, 0.22]
 const SMELTER_SMOKE := [Vector3(0.0, 0.85, 0.0), Vector3(0.0, 1.75, 0.0)]
 
 
