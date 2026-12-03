@@ -279,6 +279,9 @@ ITEMS["pit_cover"] = ("pit_trap_set", STATION_VIEW)   # the woven cover is the p
 ITEMS["rope_net"] = ("net_trap_set", STATION_VIEW)
 ITEMS["iron_anvil_part"] = ("iron_anvil", STATION_VIEW)   # the anvil before it is set on the forge
 ITEMS["steel_anvil_part"] = ("iron_anvil", STATION_VIEW)
+for _item, _look in (("improved_kiln", "kiln"), ("advanced_kiln", "kiln"), ("storage_barrel", "wooden_barrel"), ("quenching_trough", "log_trough")):
+    ITEMS[_item] = (_look, STATION_VIEW)   # pieces built with another piece's look (structures.json "look"): the icon shows what stands in the world
+ITEMS["roof_section_65"] = ("roof_65", ROOF_VIEW)
 NAMES = tuple(ITEMS)
 LIFT = ()   # too dark to read on the slot: brightened after the render (as paint_structure_icons LIFT)
 
