@@ -14,6 +14,9 @@ Bugs, oldest first. Tester ideas and wishes are not built until Dave says so (R-
 
 No open bugs with no merged fix (3 Dec 2026): every bug issue in DynastyALWL-QA is labelled "fixed" or "addressed", and entries 218 and 219 moved to the fixed list. Dave, 3 Dec 2026: "Make sure not to refix bugs that we have already fixed": a report filed against a build older than its fix is already fixed; label it and leave it.
 
+Open, after the bugs now in work (Dave, 3 Dec 2026):
+- Entry 225: item looks found by the look audit (owner: item looks thread).
+
 Ideas waiting on Dave:
 - Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36)): mark the map by hand, with a pointer.
 
@@ -21,6 +24,23 @@ Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
+
+## 225. Item looks: the look audit's findings
+
+**Found by:** look audit, 3 Dec 2026 (/mnt/project-files/fibre-icons/LOOK_AUDIT_3DEC.md); Dave asked for them on the bug list, to be fixed after the bugs now in work. **Status: open. Owner: item looks thread.**
+
+1. A dead grouse, songbird, frog and seal are drawn as a deer (fix in PR #2189).
+2. Whole catches (grouse, rabbit, fox, pheasant, live chicken) are drawn as a flat hide.
+3. Big weapons share the small one's look: battleaxe, greataxe, greatsword, warhammer, maul, lance, pike, bolts, buckler.
+4. Different items share one look: hook and toggle, skewer and meatballs, dark and plain lantern, large and small blocks, shovel sizes.
+5. Pit traps and the pit cover are a plain box.
+6. The obsidian knife and stone adze lie on the ground as a crate.
+7. 12 items are still the grey lump.
+8. 22 horse gear items have no pack icon.
+9. 9 wagons and carriages have no look or icon.
+10. About 20 building pieces have no icon.
+11. 7 cookware and food items have no icon.
+12. 5 bags and odds have no icon.
 
 ## 223. Mark the map by hand (wish, later)
 
