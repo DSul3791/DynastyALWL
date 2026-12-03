@@ -30,7 +30,7 @@ for kind, name, levels in rows:
 
 quietest = min(rows, key=lambda r: r[2][0])
 loudest = max(rows, key=lambda r: r[2][2])
-lines += ["", "Gait levels %s; pitch %s; puddle splash %.1f dB." % (gait, data["gait_pitch"], data["puddle_db"]),
+lines += ["", "Gait levels %s; pitch %s; puddle splash %.1f dB under its step." % (gait, data["gait_pitch"], data["puddle_db"]),
           "Quietest walk: %s %s at %.1f dB. Loudest run: %s %s at %.1f dB. Spread of walks: %.1f dB." % (quietest[1], "(%s)" % quietest[0], quietest[2][0], loudest[1], "(%s)" % loudest[0], loudest[2][2], max(r[2][0] for r in rows) - quietest[2][0])]
 text = "\n".join(lines) + "\n"
 print(text)

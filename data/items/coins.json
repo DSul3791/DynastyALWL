@@ -29,6 +29,8 @@
 		"note": "Shop trading (Dave 2026-10-21): traders sell at a markup over an item's value and buy at a discount. Your standing with that trader moves both: shift = rep_rank_index x rep_step + charisma x charisma_step + luck x luck_strength x luck_share (luck_strength is the 0.04 per point of the luck system). The trader charges value x (sell_markup - shift), never under min_sell, and pays value x (buy_discount + shift), never over max_buy, so buying never costs less than selling back (min_sell > max_buy). Prices are rounded (charged up, paid down) and a paid price is at least 1 copper for anything worth a copper or more. A damaged tool is paid for in proportion to its remaining life; rotten food and worthless things are not bought.",
 		"sell_markup": 1.3,
 		"buy_discount": 0.55,
+		"off_season": 1.5,
+		"off_season_note": "Dave 2 Dec 2026: \"if someone has stored fruit and will sell it off season he might pay a little more but he will sell it for more also\". A row with \"seasons\" (berries, gathered.json) is worth this many times its value out of those seasons, both ways: a bowl of raspberries out of summer pays about 3 copper and costs about 7.",
 		"rep_step": 0.04,
 		"charisma_step": 0.01,
 		"luck_share": 0.25,
