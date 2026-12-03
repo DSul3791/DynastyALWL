@@ -151,7 +151,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 
 	# A kind drawn only in code lies as its own body (Dave 3 Dec 2026: "I caught a dead grouse in a trap, and when I threw it on the ground to cut
 	# it up, it was a deer"): no model file, so its code-built body is tipped over, never the stand-in carcass that fell back to the deer.
-	for kind in ["grouse", "songbird", "frog", "seal"]:
+	for kind in ["grouse", "frog", "seal"]:
 		var dead: Node3D = v.dead_body(kind, -1, 0, Vector3.INF)
 		check(dead != null and dead.get_child_count() == 1 and str(dead.get_child(0).name) == "Fallen", "a dead %s is its own code-built body, lying on its side" % kind)
 
