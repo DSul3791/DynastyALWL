@@ -1758,7 +1758,7 @@ static func cooking_crane() -> Node3D:
 # The fire (inventory_view adds the flames and smoke at SMELTER_FIRE and SMELTER_SMOKE) shows only while it is lit.
 # The fire is a glow at the mouth, not a bonfire (Lane A pictures 3 Dec 2026: the campfire-sized flames stood taller than the furnace): small coals
 # and low tongues on the sill of the mouth (or tapping arch), at SMELTER_FX of add_hooks' campfire size; the smoke rises from the top.
-const SMELTER_FIRE := [Vector3(0.0, 0.12, 0.44), Vector3(0.0, 0.13, 0.56)]
+const SMELTER_FIRE := [Vector3(0.0, 0.12, 0.44), Vector3(0.0, 0.13, 0.6)]   # the tier 1 spot clear of the arch lintel
 const SMELTER_FX := [0.17, 0.22]
 const SMELTER_SMOKE := [Vector3(0.0, 0.85, 0.0), Vector3(0.0, 1.75, 0.0)]
 
