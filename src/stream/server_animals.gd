@@ -1650,7 +1650,7 @@ func tick(delta: float) -> void:
 			gone.append(id)
 			continue
 
-		if near_d > active_r and not kept:
+		if near_d > active_r and not kept and not a.has("come_in"):   # one walking in to a player (_come_in_spot) is not frozen on the way
 			a["acc"] = 0.0
 			a["moving"] = false   # standing while frozen: rows_near (the spyglass sends out to 300 m) stamps it with the send time
 			a.erase("paced_moving")   # a pack wolf thawed is not "just stopped" (server_wolves pace)
@@ -1666,6 +1666,9 @@ func tick(delta: float) -> void:
 			hz = maxf(hz, float(cfg.get("hz_mid", 3.0)))   # watched through the spyglass: smooth enough to follow
 		elif near_d <= big_far and big_kinds.has(a["sp"]):
 			hz = maxf(hz, float(cfg.get("hz_mid", 3.0)))   # big game is sent out to 200 m (R-ANIMAL-SEEN-FAR): no half-speed 2 s jumps in view
+
+		if a.has("come_in"):
+			hz = maxf(hz, float(cfg.get("hz_mid", 3.0)))   # walking in at full pace, not in half-speed 2 s steps
 
 		if a["acc"] < 1.0 / hz:
 			continue
@@ -2104,8 +2107,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			if a["herd"] != 0 and _groups_on():
 				a["target"] = _group_target(a, def)   # herd groups: the leader drifts, the rest keep their place round it
 
-			if a.has("come_in") and (int(a["herd"]) == 0 or not _groups_on() or _group_leader(int(a["herd"])) == int(a["id"])):
+			if a.has("come_in") and _come_in_leader(a):
 				_come_in_leg(a, def)   # made out of sight, it walks in toward the player it was made for (leader of a herd only)
+			elif a.has("come_in") and not animals.get(_group_leader(int(a["herd"])), {}).has("come_in"):
+				a.erase("come_in")   # a follower stops walking in when its leader has
 
 			if a.has("den") or def.has("feeds"):
 				_ate(a, def)   # the meal it just had at its bush or fishing spot (a starving bear eats until it is fed)
@@ -2119,6 +2124,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 			if _fire_guard(a["target"]) != Vector3.INF:
 				a["target"] = a["pos"]   # never wanders into a fire's light
+				a.erase("come_in")   # nor walks in to a player by a fire
 				a.erase("feed_at")   # nor eats there
 
 			# A friendly horse is curious: it ambles toward a player it can see until it is stop_m away.
@@ -2247,8 +2253,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["state"] == FLEE and not stays_wet(def):
 			a["home"] = a["pos"]   # the alligator keeps the home it was made at ("they won't go to far from there")
 
-		if a["state"] == FLEE or not r["arrived"]:
-			a.erase("come_in")   # scared off, it does not walk back in to the player it ran from; stopped short (a wall, a bank), it grazes where it is
+		if a["state"] == FLEE or (not r["arrived"] and _come_in_leader(a)):
+			a.erase("come_in")   # scared off, it does not walk back in; stopped short (a wall, a bank), it grazes where it is (a follower stopped by its mates walks on)
 
 		a["state"] = GRAZE
 		a["timer"] = _hob_graze_s(a, def) if a.has("hob") else (rng.randf_range(float(COME_IN_PAUSE_S[0]), float(COME_IN_PAUSE_S[1])) if a.has("come_in") else _graze_time(def))   # luck-exempt: a short graze while walking in
@@ -2832,7 +2838,10 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 	var out: Vector2 = Vector2(x - p.x, z - p.z)
 
 	if out.length() <= float(COME_IN_NEAR_M[1]) or stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
-		return Vector3.INF
+		return Vector3.INF   # water and air animals keep to their water and sky
+
+	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
+		return Vector3.INF   # a bear ranges round its den and its food, a frog or beaver keeps by its water
 
 	var angle: float = out.angle() + rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
 	var d: float = rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
@@ -2842,6 +2851,12 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 func _come_in(id: int, spot: Vector3) -> void:
 	if id != 0 and spot != Vector3.INF and animals.has(id):
 		animals[id]["come_in"] = spot
+		animals[id]["timer"] = rng.randf_range(0.0, 1.0)   # luck-exempt: it sets off soon, not after a whole first graze
+
+
+# Whether this animal leads its own walk in: alone, or its herd's leader.
+func _come_in_leader(a: Dictionary) -> bool:
+	return int(a["herd"]) == 0 or not _groups_on() or _group_leader(int(a["herd"])) == int(a["id"])
 
 
 # One leg of a walk in (_come_in_spot): the next spot up to COME_IN_LEG_M along the way, set as its home and target. The walk ends there
@@ -3585,6 +3600,7 @@ func info_of(id: int) -> Dictionary:
 
 
 func _bolt(a: Dictionary, from: Vector3, def: Dictionary) -> void:
+	a.erase("come_in")   # scared off, it does not walk back in to the player it ran from
 	a.erase("startle")   # whatever sent it off (the stare's end, an alarm, a wound), the stare is over
 	a.erase("bay")
 	a.erase("bedded")   # pushed from its bed it runs on (gap 8)
