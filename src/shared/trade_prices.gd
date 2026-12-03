@@ -22,6 +22,19 @@ static func sell_terms(entry: Dictionary, rule: Dictionary, value_mult: float = 
 	return [lot, value]
 
 
+# The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
+# its value, both what the trader pays and what he asks (Dave 2 Dec 2026: "if someone has stored fruit and will sell it off season he might
+# pay a little more but he will sell it for more also"; coins.json trade.off_season). 1.0 for anything without seasons.
+static func season_mult(entry: Dictionary, season: String, off_mult: float) -> float:
+	var seasons: Array = entry.get("seasons", [])
+	return off_mult if not seasons.is_empty() and season != "" and not seasons.has(season) else 1.0
+
+
+# What one lot of `entry` on the shelf is worth at the value multiple `mult` (season_mult), rounded as sell_terms rounds.
+static func shelf_value(entry: Dictionary, mult: float = 1.0) -> int:
+	return int(round(float(entry.get("value", 0)) * mult))
+
+
 # The lot `entry` is sold from the trader's shelf in (items.json sell_lot; 1 for anything not cheap).
 static func shelf_lot(entry: Dictionary) -> int:
 	return maxi(int(entry.get("sell_lot", 1)), 1)
@@ -50,7 +63,7 @@ static func lot_to_get(value: int, mult: float, life: float = 1.0) -> int:
 
 
 # One sale of `count` units of a thing the trader pays `value` a lot for (lots of `lot`), as the server makes it and the window estimates it
-# (Dave 24 Nov 2026: the sell-all line said "about 9 silver" and the purse held far less). Each unit sold lowers the next one's price by
+# (Dave 24 Nov 2026: the sell-all line said "about 9 silver" and the purse held far less). Each lot sold lowers the next one's price by
 # `drop` of the base, from `base_demand` down to `floor_d` (coins.json trade.demand); a lot's copper is paid with its last unit; and the trader
 # stops once the next price would take more than `till`, his purse. -> [units bought, copper paid]: units he cannot pay for stay with the seller.
 static func sale(value: int, lot: int, count: int, get_mult: float, base_demand: float, drop: float, floor_d: float, life: float, till: int) -> Array:
@@ -59,7 +72,7 @@ static func sale(value: int, lot: int, count: int, get_mult: float, base_demand:
 	lot = maxi(lot, 1)
 
 	for k in count:
-		var each_k: int = lot_to_get(value, get_mult * maxf(base_demand - drop * float(k), floor_d), life)
+		var each_k: int = lot_to_get(value, get_mult * maxf(base_demand - drop * float(floori(float(k) / float(lot))), floor_d), life)   # demand falls a lot at a time
 
 		if each_k <= 0 or total + each_k > till:
 			break
