@@ -264,7 +264,7 @@
   },
   "copper_hammer": {"shape": "hammer", "color": "#b87333", "size": 1.0, "bits": ["forged", "copper"]},
   "copper_knife": {"shape": "knife", "color": "#b87333", "size": 1.35, "bits": ["metal", "copper"]},
-  "stone_saw": {"shape": "saw", "color": "#7d7a74", "size": 0.8},
+  "stone_saw": {"shape": "saw", "color": "#7d7a74", "size": 0.8, "bits": ["stone"]},
   "copper_hoe": {"shape": "hoe", "color": "#b87333", "size": 1.0, "bits": ["metal", "copper"]},
   "bronze_hoe": {"shape": "hoe", "color": "#b5803a", "size": 1.0, "bits": ["metal", "bronze"]},
   "copper_shovel": {"shape": "shovel", "color": "#b87333", "size": 0.7, "bits": ["metal", "copper"]},
@@ -4901,7 +4901,7 @@
    "size": 0.3
   },
   "sling": {
-   "shape": "bundle",
+   "shape": "sling",
    "color": "#8a6a4a",
    "size": 0.8
   },

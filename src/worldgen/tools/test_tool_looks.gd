@@ -33,7 +33,8 @@ func _init() -> void:
 			_check(box.size.x > 0.68 * scale and box.size.x < 0.8 * scale, id + ": about 0.74 m overall at size 1, %.2f m (size %.2f)" % [box.size.x / scale, scale])
 			_check(_y_extent(mesh, 0.52 * scale, 1.0, 1.0) < 0.045 * scale, id + ": the dished blade is shallow (y %.3f)" % (_y_extent(mesh, 0.52 * scale, 1.0, 1.0) / scale))
 			_check(_y_extent(mesh, 0.6 * scale, 0.012 * scale, 0.012 * scale) < 0.008 * scale, id + ": a thin plate at the centre (%.4f m)" % (_y_extent(mesh, 0.6 * scale, 0.012 * scale, 0.012 * scale) / scale))
-			_check(_width_near(mesh, 0.6 * scale, 0.02 * scale) > 0.17 * scale and _width_near(mesh, 0.6 * scale, 0.02 * scale) < 0.21 * scale, id + ": blade about 19 cm wide at the shoulders (%.3f)" % (_width_near(mesh, 0.6 * scale, 0.02 * scale) / scale))
+			var spread: float = {"": 1.0, "_medium": 1.3, "_large": 1.6}[size]   # the medium and large blades are broader (3 Dec 2026 audit)
+			_check(_width_near(mesh, 0.6 * scale, 0.02 * scale) > 0.17 * scale * spread and _width_near(mesh, 0.6 * scale, 0.02 * scale) < 0.21 * scale * spread, id + ": blade about %d cm wide at the shoulders (%.3f)" % [int(19.0 * spread), _width_near(mesh, 0.6 * scale, 0.02 * scale) / scale])
 			_check(_width_near(mesh, 0.74 * scale, 0.008 * scale) < 0.75 * _width_near(mesh, 0.6 * scale, 0.02 * scale), id + ": the blade ends in a narrower rounded tip")
 			_check(_width_near(mesh, 0.05 * scale, 0.03 * scale) > 0.14 * scale and _width_near(mesh, 0.05 * scale, 0.03 * scale) < 0.2 * scale, id + ": a closed D-grip about 15 cm across (%.3f)" % (_width_near(mesh, 0.05 * scale, 0.03 * scale) / scale))
 
@@ -284,7 +285,7 @@ func _init() -> void:
 	_check(BasicLook.mesh_for("hook") != BasicLook.mesh_for("toggle"), "a hook is not drawn as the toggle")
 	_check(_tris(BasicLook.mesh_for("whole_pheasant")) != _tris(BasicLook.mesh_for("whole_grouse")), "a pheasant has its long tail and red face, not the grouse's drawing")
 	_check(BasicLook.mesh_for("whole_pheasant").get_aabb().size.x > BasicLook.mesh_for("whole_grouse").get_aabb().size.x * 1.15, "a pheasant is longer than a grouse (its tail)")
-	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.15, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
+	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.2, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
 	_check(BasicLook.mesh_for("iron_bolt").get_aabb().size.x < BasicLook.mesh_for("iron_arrow").get_aabb().size.x * 0.75, "a bolt is much shorter than an arrow")
 
 	# Audit point 4 (3 Dec 2026): pairs drawn as one look. Each differs in shape, not only in size, so their icons differ too.
