@@ -1449,7 +1449,12 @@
 			"materials": [
 				{
 					"match": "",
-					"albedo": "res://assets/animals/crow/Textures/T_Crow.png"
+					"albedo": "res://assets/animals/crow/Textures/T_Crow.png",
+					"tint": [
+						0.16,
+						0.15,
+						0.17
+					]
 				}
 			],
 			"size_clip": "Walk",

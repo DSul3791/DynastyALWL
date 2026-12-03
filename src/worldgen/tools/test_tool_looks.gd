@@ -292,6 +292,7 @@ func _init() -> void:
 	_check(_tris(BasicLook.mesh_for("wooden_lantern_dark")) != _tris(BasicLook.mesh_for("wooden_lantern")) and _tris(BasicLook.mesh_for("iron_lantern_dark")) != _tris(BasicLook.mesh_for("iron_lantern")), "a dark lantern is drawn gone out, not as the lit one")
 	_check(BasicLook.mesh_for("stone_pickaxe").get_surface_count() == 1 and _tris(BasicLook.mesh_for("stone_pickaxe")) != _tris(BasicLook.mesh_for("iron_pickaxe")), "a stone pickaxe has its own knapped stone head, not the iron double pick on the shiny metal surface (Lane A 3 Dec 2026)")
 	_check(BasicLook.mesh_for("stone_saw").get_surface_count() == 1, "a stone saw has no metal blade")
+	_check(_head_luminance(BasicLook.mesh_for("stone_axe"), 0.2 * 1.1) < 0.18, "a stone axe head is dark knapped stone (luminance %.2f; Lane A 3 Dec 2026: pale grey like the iron head)" % _head_luminance(BasicLook.mesh_for("stone_axe"), 0.2 * 1.1))
 	var block_s: AABB = BasicLook.mesh_for("wooden_block").get_aabb()
 	var block_l: AABB = BasicLook.mesh_for("wooden_block_large").get_aabb()
 	_check(block_l.size.x / block_l.size.y > block_s.size.x / block_s.size.y * 1.4, "a large wooden block is longer for its girth than the small one")
@@ -639,6 +640,24 @@ func _width_near(mesh: Mesh, at: float, within: float = 0.02) -> float:
 
 
 # The mean vertex colour of every surface of a mesh.
+# The mean vertex colour luminance of a tool's head: the vertices past `from_x` along the haft and off it (|z| over 3 cm, past the lashing).
+func _head_luminance(mesh: Mesh, from_x: float) -> float:
+	var sum: float = 0.0
+	var count: int = 0
+
+	for surface in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+
+		for i in verts.size():
+			if verts[i].x > from_x and absf(verts[i].z) > 0.03 * 1.1 * 2.0:
+				sum += cols[i].get_luminance()
+				count += 1
+
+	return sum / float(maxi(count, 1))
+
+
 func _mean_colour(mesh: Mesh) -> Color:
 	var sum: Color = Color(0, 0, 0, 0)
 	var count: int = 0
