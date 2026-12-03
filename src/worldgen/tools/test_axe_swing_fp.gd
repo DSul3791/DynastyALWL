@@ -62,7 +62,7 @@ func _run() -> void:
 
 	check(high < 0.0 and high - low < 0.1, "level: the hand stays below the eye and within 10 cm of one height (%.2f to %.2f)" % [low, high])
 	# Dave 3 Dec 2026: "it swings once but makes two hit sounds". A chained chop starts while the last one's final frames still play:
-	# restart() begins it again from the start (play() alone went on with the old one, so the arms held still through the next blow).
+	# restart() begins it again from the start (play() alone goes on with the old one).
 	player.speed_scale = 1.0
 	arms.restart("swing_fp")
 	player.seek(SWING_END_S, true)
