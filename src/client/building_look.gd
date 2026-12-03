@@ -1146,6 +1146,9 @@ static func _fixture_flame_material() -> ShaderMaterial:
 static var _fixture_flame: ShaderMaterial
 
 
+const TORCH_FIXTURES := ["wall_torch", "torch_sconce", "standing_torch", "wooden_torch_post", "stone_torch_pillar", "iron_torch_stand"]   # torches light no fog (R-LOOK-TORCH-NO-HAZE)
+
+
 static func lit_fixture(kind: String) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var spots: Array = []
@@ -1239,7 +1242,12 @@ static func lit_fixture(kind: String) -> Node3D:
 	light.shadow_enabled = false
 	light.position = light_at
 	light.visible = false
-	FireWeather.fog_light(light)   # its share in the volumetric fog follows the fog (no orange haze on a clear night)
+
+	if kind in TORCH_FIXTURES:
+		light.light_volumetric_fog_energy = 0.0   # a torch makes no haze in any weather (Dave 3 Dec 2026: "the torches give off a weird haze that obscures vision. that shouldnt be.")
+	else:
+		FireWeather.fog_light(light)   # its share in the volumetric fog follows the fog (no orange haze on a clear night)
+
 	root.add_child(light)
 	return root
 

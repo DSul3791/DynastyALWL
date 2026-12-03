@@ -39,6 +39,7 @@ One switch, `--firelight-weather`, off until Dino's pictures. Client only.
 ### Halo (lessons 3 and 4)
 
 - **What:** a soft glow around each flame. It is a camera-facing quad, a child of the fire's light, so it shows and hides with it.
+  - **Not on torches** (Dave 3 Dec 2026, R-LOOK-TORCH-NO-HAZE: "the torches give off a weird haze that obscures vision. that shouldnt be."): a torch or lantern in the hand has no halo, and a placed torch lights no volumetric fog, in any weather. Fires keep theirs.
   - The glow is additive and fogged like the scene, with a soft edge where it meets the ground (proximity fade).
   - Its colour is orange-white at the centre (1.0, 0.85, 0.6), orange half way out (1.0, 0.55, 0.25), and red-brown at the edge (0.8, 0.3, 0.1), fading to nothing. That is Jamie's "orange-white, reddening outward".
 - **One shared mesh and material:** so one update moves every halo.
