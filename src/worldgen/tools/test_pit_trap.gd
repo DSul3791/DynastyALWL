@@ -188,6 +188,30 @@ func _init() -> void:
 	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, def)
 	var second: int = _cover_at(items, PIT)
 	check(second != 0, "a new cover sets the pit again")
+
+	# An animal the cover does not take (a roll that failed, a rabbit too light for it) walks over it on top. Before, it dropped onto the
+	# floor of the pit under the cover (the dug ground lets a walker jump down 2 m) and could not scramble up the 2 m wall: stuck there for good.
+	a.ground_edited = func(x, z): return Vector2(x - PIT.x, z - PIT.z).length() < 3.0
+	a.walk_cover = func(x, z): return traps.cover_top(x, z)
+	var cross: Dictionary = a.walk_step(Vector3(PIT.x - 1.0, 10.0, PIT.z), Vector3(PIT.x + 3.0, 10.0, PIT.z), 1.5, 0.5, a.ground_height, a.blocked)
+	check(cross["moved"] and absf(float(cross["pos"].x) - PIT.x) < 0.5 and is_equal_approx(float(cross["pos"].y), 10.0), "an animal not taken walks over the cover on top, not down into the pit (%s)" % str(cross["pos"]))
+	check(is_nan(traps.cover_top(PIT.x + 1.2, PIT.z)) and is_nan(traps.cover_top(PIT.x + 40.0, PIT.z)), "past the cover's edge there is no cover")
+	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 0.0
+	var walker: int = a.spawn("deer", PIT.x - 3.0, PIT.z, true)
+	a.animals[walker]["target"] = Vector3(PIT.x + 3.0, 10.0, PIT.z)
+
+	for n in 15:   # 0.6 m steps from 3 m out: none lands in the rim of the test's round hole that sticks out past the square cover
+		var was: Vector3 = a.animals[walker]["pos"]
+		var stepped: Dictionary = a.walk_step(was, a.animals[walker]["target"], 1.5, 0.4, a.ground_height, a.blocked)
+		a.animals[walker]["pos"] = stepped["pos"]
+		traps.on_pass(walker, "deer", was, stepped["pos"])
+
+	check(items._items.has(second) and not a.animals[walker].has("held") and a.animals[walker]["pos"].x > PIT.x + 1.0 and is_equal_approx(float(a.animals[walker]["pos"].y), 10.0), "a deer the cover did not take crossed it and went on (%s)" % str(a.animals[walker]["pos"]))
+	a.animals.erase(walker)
+	a.ground_edited = Callable()
+	a.walk_cover = Callable()
+	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 100.0
+	check(FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd").contains("animals.walk_cover ="), "the server tells the animals where the covers are")
 	check(traps.bait_draw("black_bear", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "an unbaited pit draws no bear")
 	var meat: int = items._next_id
 	items._next_id += 1
