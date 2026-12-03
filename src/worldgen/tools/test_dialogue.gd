@@ -166,7 +166,7 @@ func _init() -> void:
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
 	var again: Dictionary = said.back()
-	check(again["choices"].size() == 6 and str(again["choices"][2]).contains("help") and str(again["choices"][3]).contains("order") and str(again["choices"][4]).contains("thieves"), "a known visitor is offered the quest, the order of the day and the thieves (%s)" % str(again["choices"]))
+	check(again["choices"].size() == 7 and str(again["choices"][2]).contains("help") and str(again["choices"][3]) == "Teach me the trade." and str(again["choices"][4]).contains("order") and str(again["choices"][5]).contains("thieves"), "a known visitor is offered the quest, the lesson (answered with not ready yet), the order of the day and the thieves (%s)" % str(again["choices"]))
 	talk._last_msec.clear()
 	talk.talk(1, "hob", 2)
 	check(talk.flags_of("talk-key-000001", "hob").has("quest_firewood"), "taking the quest sets its flag")

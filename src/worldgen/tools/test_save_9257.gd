@@ -263,8 +263,8 @@ func _init() -> void:
 	check(out2.is_empty(), "saved and read again, every skill reads the same (%s)" % str(out2.slice(0, 5)))
 
 	# A character trained under today's rule (skills_v 3) is not lifted to the old floor.
-	var now_rule: Dictionary = {}
-	SkillWeb.train(cfg, "athletics", now_rule, 100.0)
+	var now_rule: Dictionary = {"athletics": {"p": SkillWeb.units_for(cfg, "athletics", 24.0)}}   # worked to 24: a trainer teaches only there (Dave 3 Dec 2026)
+	check(SkillWeb.train(cfg, "athletics", now_rule, 100.0) == "", "a training at 24 is given")
 	again._characters["fixture9257c03"]["skills"] = now_rule
 	again.save()
 	again._finish_writer()
