@@ -25,7 +25,7 @@ const NEW_TOOLS := ["iron_axe", "steel_axe", "iron_knife", "steel_knife", "steel
 		"bronze_scythe", "steel_scythe", "copper_pickaxe", "copper_axe", "copper_saw", "bronze_saw",
 		"copper_hammer", "copper_knife", "copper_hoe", "bronze_hoe", "copper_shovel", "bronze_shovel",
 		"copper_sickle", "copper_scythe", "copper_chisel"]
-const DISPOSABLE := ["stone_axe", "stone_knife", "stone_saw", "stone_hammer", "stone_pickaxe", "wooden_shovel", "wooden_hoe",
+const DISPOSABLE := ["stone_axe", "stone_knife", "stone_hammer", "stone_pickaxe", "wooden_shovel", "wooden_hoe",
 		"hide_scraper", "spear", "stone_mace", "javelin", "sewing_needle"]
 const STATION := {"copper": "forge", "bronze": "forge", "iron": "brick_forge", "steel": "brick_forge"}
 
@@ -192,7 +192,7 @@ func _init() -> void:
 	for id in ["steel_pickaxe", "steel_chisel"] + NEW_TOOLS:
 		check(bool(recipe(id).get("known", false)) and not bool(recipe(id).get("locked", false)), "the %s recipe is known from the start" % id)
 
-	for id in ["stone_shovel", "sickle", "wooden_hammer", "stone_hoe", "obsidian_knife"]:   # extras off the one ladder (Dave 18 Nov 2026)
+	for id in ["stone_shovel", "sickle", "wooden_hammer", "stone_hoe", "obsidian_knife", "stone_saw"]:   # extras off the one ladder (Dave 18 Nov 2026); no stone saw, the first saw is metal (Dave 3 Dec 2026, R-ITEM-SAW-METAL)
 		check(bool(row(id).get("retired", false)) and recipe_number(id) == 0, "%s and its recipe are retired" % id)
 
 	check(int(row("javelin").get("stack", 0)) == 1 and int(recipe("spear").get("needs", []).filter(func(c): return int(c[0]) == n_of("stone")).size()) == 1 and recipe("spear").get("keeps", []).is_empty(), "the Javelin stacks 1; the Stone - Spear uses up its stone")
