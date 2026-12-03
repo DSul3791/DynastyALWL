@@ -115,7 +115,7 @@
 		{
 			"id": "workbench",
 			"trigger": "bed_placed",
-			"text": "A Wooden - Workbench: hold your hammer, press R and pick it. 16 sticks, 6 twine, 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more.",
+			"text": "A Wooden - Workbench: hold your hammer, press R and pick it. 16 sticks, 6 twine, 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit covers and rope nets for hunting food or catching animals to tame.",
 			"goal": "workbench"
 		},
 		{
