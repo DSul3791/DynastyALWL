@@ -311,7 +311,8 @@ func _tiles_running() -> int:
 
 
 # The regions as texture packets for the clients' fine sheets (docs/water/fine_drawing_2m.md), in the 8 m window's form
-# (water_flow_texture.gd, protocol 85: RGBAF per cell, R surface or bed where dry, G and B flow east and south, A depth; sea cells left out).
+# (water_flow_texture.gd, protocol 85: RGBAF per cell, R surface or bed where dry, G and B flow east and south, A depth; sea cells left out:
+# below 0 m with no fresh water over sea level).
 # {"keys": every drawn region, "packets": [[key, origin of cell (0, 0), w, h, cell_m, raw size, zstd bytes], ...]} with the running regions,
 # and the sleeping ones too when `with_sleeping`. Water thread.
 func fine_packets(with_sleeping: bool) -> Dictionary:
@@ -332,12 +333,13 @@ func fine_packets(with_sleeping: bool) -> Dictionary:
 		for j in range(grid.h):
 			for i in range(grid.w):
 				var b: float = grid.bed[grid.index(i, j)]
+				var d: float = grid.depth(i, j)
 
-				if b < 0.0:
+				# The sea's ground (below 0 m with no fresh water standing over sea level) is left to the sea. A river or pond bed dug
+				# below 0 m still holds fresh water over it and is drawn (R-WATER-DIG-LEVEL, 3 Dec 2026: left out, it showed as a hole).
+				if b < 0.0 and (d < DRAW_M or b + d <= 0.0):
 					im.set_pixel(i, j, Color(0.0, 0.0, 0.0, 0.0))
 					continue
-
-				var d: float = grid.depth(i, j)
 
 				# A film thinner than DRAW_M (the 2 m cells seeded from the 8 m level leave a few mm to cm on gentle banks) is not drawn,
 				# as the 8 m drawing leaves out water under its WetMeters: drawn, the sheet's shore foam traced pale lines over the grass
