@@ -1,9 +1,11 @@
 extends SceneTree
 
 # Animals in open country (coordinator 3 Dec 2026, for the out-of-sight spawning): on flat open grassland, where every spot is in plain sight
-# out to the draw distance, a new player still gets the same share of animals round them, about as fast as before. The run is done twice
+# out to the draw distance, a new player still gets the same share of animals round them, about as fast as before: they are made out of
+# sight and walk in (server_animals.gd _come_in_spot), so within 60 to 120 s as many stand within the 120 m small game is drawn at as before. The run is done twice
 # from the same seed: once with the sight check (as played) and once with it off (send radii 0, which is how spawning behaved before).
-# It prints where the animals were made and how many are near the player over time, and checks the share is met within 10 % of before.
+# It prints where the animals were made and how many are near the player over time, and checks none was made within 120 m and the
+# count within 120 m at 60 and 120 s is at least 90 % of before.
 #   godot --headless --path . --script res://src/worldgen/tools/test_animal_open_refill.gd
 
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
@@ -97,8 +99,16 @@ func _init() -> void:
 
 		print(line)
 
-	for when in [30.0, 60.0, 120.0]:
-		check(int(now["at"][when][1]) >= int(floor(float(before["at"][when][1]) * 0.9)), "at %.0f s the animals near the player are within 10 %% of before (%d now, %d before)" % [when, now["at"][when][1], before["at"][when][1]])
+	var made_near: int = 0
+
+	for d in now["made"]:
+		made_near += 1 if float(d) <= 120.0 else 0
+
+	check(made_near == 0, "none is made within 120 m of the player on open ground (%d)" % made_near)
+
+	for when in [60.0, 120.0]:
+		check(int(now["at"][when][0]) >= int(floor(float(before["at"][when][0]) * 0.9)), "at %.0f s as many stand within 120 m as before, walked in (%d now, %d before)" % [when, now["at"][when][0], before["at"][when][0]])
+		check(int(now["at"][when][1]) >= int(floor(float(before["at"][when][1]) * 0.9)), "at %.0f s the share within 250 m holds (%d now, %d before)" % [when, now["at"][when][1], before["at"][when][1]])
 
 	print("test_animal_open_refill: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

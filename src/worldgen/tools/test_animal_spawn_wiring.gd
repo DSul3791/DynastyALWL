@@ -368,8 +368,8 @@ func _init() -> void:
 	# Burrow spots for the client (MikeW, 3 Nov): rabbits near the player send their burrows, nearest first.
 	var holes_a = make(players, "rabbit")
 	holes_a.cfg["species"]["rabbit"]["burrow_m"] = 40.0
-	holes_a.cfg["send_radius_m"] = 400.0
 	run(holes_a, 20.0)
+	holes_a.cfg["send_radius_m"] = 400.0   # after the run: a 400 m draw distance would leave no spot out of sight to make them at
 	var holes: PackedVector3Array = holes_a.burrows_near(Vector3.ZERO)
 	var sorted_ok: bool = true
 

@@ -2104,6 +2104,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			if a["herd"] != 0 and _groups_on():
 				a["target"] = _group_target(a, def)   # herd groups: the leader drifts, the rest keep their place round it
 
+			if a.has("come_in") and (int(a["herd"]) == 0 or not _groups_on() or _group_leader(int(a["herd"])) == int(a["id"])):
+				_come_in_leg(a, def)   # made out of sight, it walks in toward the player it was made for (leader of a herd only)
+
 			if a.has("den") or def.has("feeds"):
 				_ate(a, def)   # the meal it just had at its bush or fishing spot (a starving bear eats until it is fed)
 				a["target"] = _den_target(a, def)
@@ -2244,8 +2247,11 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["state"] == FLEE and not stays_wet(def):
 			a["home"] = a["pos"]   # the alligator keeps the home it was made at ("they won't go to far from there")
 
+		if a["state"] == FLEE or not r["arrived"]:
+			a.erase("come_in")   # scared off, it does not walk back in to the player it ran from; stopped short (a wall, a bank), it grazes where it is
+
 		a["state"] = GRAZE
-		a["timer"] = _hob_graze_s(a, def) if a.has("hob") else _graze_time(def)
+		a["timer"] = _hob_graze_s(a, def) if a.has("hob") else (rng.randf_range(float(COME_IN_PAUSE_S[0]), float(COME_IN_PAUSE_S[1])) if a.has("come_in") else _graze_time(def))   # luck-exempt: a short graze while walking in
 
 		if not r["arrived"] and not on_trip:
 			# Blocked short of where it was going (a wall, a rock, another animal): it pauses a moment and picks another way, not stand
@@ -2789,8 +2795,10 @@ func _top_up(players: Array, only: int) -> void:
 
 			var herd: Array = def.get("herd", [])
 
+			var come: Vector3 = _come_in_spot(def, p, x, z)
+
 			if herd.is_empty():
-				spawn(sp, x, z)
+				_come_in(spawn(sp, x, z), come)
 				continue
 
 			var members: int = clampi(rng.randi_range(int(herd[0]), int(herd[1])), 1, maxi(per_player - all_near, 1))   # luck-exempt: how many deer in a herd
@@ -2809,6 +2817,52 @@ func _top_up(players: Array, only: int) -> void:
 				if id != 0:
 					animals[id]["herd"] = hid
 					_herds[hid].append(id)
+					_come_in(id, come)   # the leader walks the herd in; the rest keep their places round it (_group_target)
+
+
+const COME_IN_NEAR_M := [50.0, 100.0]   # a new animal made out of sight walks in to ground this far from the player it was made for
+const COME_IN_LEG_M := 20.0             # in legs this long
+const COME_IN_PAUSE_S := [1.0, 3.0]     # with only a short graze between them, so the share near a player is back within a minute or two
+
+
+# Where a new animal made out of sight for player `p` at (x, z) walks in to (Dave: a target count NEAR every player, replaced 150 to
+# 250 m away out of sight; coordinator 3 Dec 2026: they arrive on foot, never appear): a spot COME_IN_NEAR_M from the player, roughly
+# on the line from the player out to where it was made. Vector3.INF for none: made near enough already, or a water or air animal.
+func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
+	var out: Vector2 = Vector2(x - p.x, z - p.z)
+
+	if out.length() <= float(COME_IN_NEAR_M[1]) or stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
+		return Vector3.INF
+
+	var angle: float = out.angle() + rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
+	var d: float = rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
+	return Vector3(p.x + cos(angle) * d, p.y, p.z + sin(angle) * d)
+
+
+func _come_in(id: int, spot: Vector3) -> void:
+	if id != 0 and spot != Vector3.INF and animals.has(id):
+		animals[id]["come_in"] = spot
+
+
+# One leg of a walk in (_come_in_spot): the next spot up to COME_IN_LEG_M along the way, set as its home and target. The walk ends there
+# (the key is dropped) once it is within half a leg, or when the way is across deep water.
+func _come_in_leg(a: Dictionary, def: Dictionary) -> void:
+	var goal: Vector3 = a["come_in"]
+	var flat: Vector2 = Vector2(goal.x - a["pos"].x, goal.z - a["pos"].z)
+
+	if flat.length() <= COME_IN_LEG_M * 0.5:
+		a.erase("come_in")
+		return
+
+	var step: Vector2 = flat.normalized() * minf(COME_IN_LEG_M, flat.length())
+	var next: Vector3 = a["pos"] + Vector3(step.x, 0.0, step.y)
+
+	if not dry_line(def, a["pos"], next):
+		a.erase("come_in")
+		return
+
+	a["target"] = next
+	a["home"] = next
 
 
 const VIEW_LOOK_TICKS := 40   # an off-hours animal in view asks again whether it is still seen after this many server ticks (the ground reads are not free)
