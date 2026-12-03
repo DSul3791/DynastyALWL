@@ -2,6 +2,14 @@
 
 All Fixed Bugs Go here.
 
+## 219. The paper doll moved off the inventory screen
+
+**Found by:** tester, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30), 2 Dec 2026: "paper doll moved from inventory screen, on purpose?" **Status: Answered, not a bug.** The paper doll left the inventory screen on purpose (R-HUD-INVENTORY-WORN, 27 Nov 2026); the issue is labelled "addressed".
+
+## 218. Fiddleheads and chestnuts "became the same food"
+
+**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: Fixed in dev by PR #2147.** They are separate items (gathered.json 1051 and 1025) with separate icons and food values (vitals.json fiddleheads 40, by suffix chestnuts 200); needs what he saw (same slot, same name, same icon?).
+
 ## 224. A chain craft lights for one player and not another at the same spot
 
 **Found by:** Dave, play-testing build 11689 with a friend, 3 Dec 2026: "If I open my inventory and search for stone spear it comes up as highlighted and craftable. for him its not"; "he can make the twine, he can make the wooden spear. but it wont pre make them on his like it does on mine". **Status: Fixed in dev (this PR).** Not yet played. Two causes. (1) Twine has three recipes (fibre, bark, sinew); when the stock in a player's 12 m held more than one, the parts planner refused to pick and greyed the Stone spear. It now uses the first the stock covers in recipe order, fibre first (Dave: "always pick fiber first"; R-CRAFT-AUTO-PARTS, craft_planner.gd). (2) The open crafting window asked for the ground stock only when it opened or the pack changed, so with an empty pack a stack dropped nearby never reached the list; the window now asks once a second (ACT_CRAFT_STOCK a = 2, answered only when it changed). Tests: test_auto_craft, test_craft_stock.

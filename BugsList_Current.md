@@ -12,7 +12,7 @@ Where the rest lives, so nothing is listed twice:
 
 Bugs, oldest first. Tester ideas and wishes are not built until Dave says so (R-TEAM-IDEAS-WAIT, 3 Dec 2026): they wait under "Ideas waiting on Dave"; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-No open bugs from testers. Entry 218 (QA #35) was fixed by PR #2147; entry 219 (QA #30) was answered: the paper doll left the inventory screen on purpose (R-HUD-INVENTORY-WORN, 27 Nov 2026).
+No open bugs with no merged fix (3 Dec 2026): every bug issue in DynastyALWL-QA is labelled "fixed" or "addressed", and entries 218 and 219 moved to the fixed list. Dave, 3 Dec 2026: "Make sure not to refix bugs that we have already fixed": a report filed against a build older than its fix is already fixed; label it and leave it.
 
 Ideas waiting on Dave:
 - Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36)): mark the map by hand, with a pointer.
@@ -25,14 +25,6 @@ Needs Dave (big, or his design or art):
 ## 223. Mark the map by hand (wish, later)
 
 **Found by:** tester, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), 2 Dec 2026. **Status: open, for later** (coordinator, 2 Dec 2026). Marks the player sets on the map, shown by a pointer on the HUD.
-
-## 219. The paper doll moved off the inventory screen
-
-**Found by:** tester, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30), 2 Dec 2026: "paper doll moved from inventory screen, on purpose?" **Status: open.** Find which change moved it and whether it was meant.
-
-## 218. Fiddleheads and chestnuts "became the same food"
-
-**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: open, not reproduced from the data.** They are separate items (gathered.json 1051 and 1025) with separate icons and food values (vitals.json fiddleheads 40, by suffix chestnuts 200); needs what he saw (same slot, same name, same icon?).
 
 ## Intended experience
 
