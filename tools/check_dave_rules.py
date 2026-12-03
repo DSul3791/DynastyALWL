@@ -99,7 +99,7 @@ def status_strip():
 def wet_rules():
     warm = data("data/items/warmth.json")
     rate = float(warm["dry_heat_cover_per_h"])
-    check("R-SURV-DRYING", rate >= 1.25, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes (at most 2: dry_heat_cover_per_h {rate} >= 1.25 a game hour)")
+    check("R-SURV-DRYING", rate == 1.5, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes (Dave 3 Dec 2026, locked: do not change it, even if testers complain; dry_heat_cover_per_h {rate} == 1.5)")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
 
