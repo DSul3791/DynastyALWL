@@ -1749,7 +1749,6 @@ static func cooking_crane() -> Node3D:
 	_box(root, Vector3(0.015, 0.4, 0.015), Vector3(0.14, 0.9, 0.0), iron)                  # the hook chain
 	_cyl(root, 0.12, 0.18, Vector3(0.14, 0.61, 0.0), _pot, 12, 0.13)                       # the pot
 	_cyl(root, 0.14, 0.02, Vector3(0.14, 0.7, 0.0), _pot, 12)                              # its rim
-	_solid(root, Vector3(0.6, 1.2, 0.4), Vector3(0.0, 0.6, 0.0))
 	return root
 
 
@@ -1819,7 +1818,7 @@ static func fine_chest() -> Node3D:
 	_box(root, Vector3(0.9, 0.4, 0.56), Vector3(0.0, 0.26, 0.0), wood)                        # the body
 	var lid: MeshInstance3D = _cyl(root, 0.28, 0.9, Vector3(0.0, 0.46, 0.0), wood, 10)        # the rounded lid (half shows above the body)
 	lid.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	lid.scale = Vector3(1.0, 1.0, 0.55)
+	lid.scale = Vector3(0.55, 1.0, 1.0)   # flatten the arch (local x is up after the turn), the full depth kept
 	for x in [-0.3, 0.0, 0.3]:
 		_box(root, Vector3(0.05, 0.42, 0.58), Vector3(x, 0.26, 0.0), iron)                   # iron bands round the body
 	for x in [-0.44, 0.44]:
