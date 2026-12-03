@@ -77,6 +77,7 @@ func _init() -> void:
 	a.animals[id]["pos"] = Vector3(10.0, 10.0, 0.0)
 	a.animals[id]["timer"] = 100.0
 	players[0] = Vector3(20.0, 10.0, 0.0)   # 10 m behind it, inside spook_m
+	a.animals[id]["heading"] = 0.0   # looking the player's way (its spawn heading was a random draw; a rabbit sees nearly all round anyway, view_deg 340)
 	var hid: bool = false
 
 	for n in 400:

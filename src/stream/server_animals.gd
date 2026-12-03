@@ -1645,6 +1645,9 @@ func tick(delta: float) -> void:
 		a.erase("step_by")
 		_step(a, dt, near_d, near_p, seen_d, seen_p)
 
+		if animals.has(id):   # one that has just run is on its guard: it looks all round for senses.wary_s after (_seen_share)
+			a["wary"] = float(cfg.get("senses", {}).get("wary_s", 30.0)) if int(a["state"]) == FLEE else maxf(float(a.get("wary", 0.0)) - dt, 0.0)
+
 		if animals.has(id) and a["pos"] != was:
 			_no_overstep(a, was, dt)   # the walking code's own step only: keep_off and make_way below are bounded by the contact circle and their pace
 			a.erase("step_by")
@@ -3667,7 +3670,6 @@ func _sample_noise(players: Array, delta: float) -> void:
 			noise *= float(sen.get("run_x", 1.5))
 
 		if players.size() == _noise_from.size() and undergrowth.is_valid():
-			var p: Vector3 = players[pi]
 			var speed: float = moved.length()
 
 			if speed >= float(sen.get("brush_moving_ms", 0.5)) and in_brush:
@@ -3770,7 +3772,7 @@ func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance:
 
 	if d > close_m:
 		var eye_m: float = float(sen.get("lie_eye_m", 0.6)) if stance == 3 else (float(sen.get("low_eye_m", 1.0)) if stance == 1 else STAND_EYE_M)
-		var sight: float = _seen_share(a, def, p, d, stance, eye_m, pi)
+		var sight: float = _seen_share(a, def, p, d, stance, eye_m, pi) if pi >= 0 else _sight(a, def, p, d, eye_m)   # a dog is barked, smelt and seen as before
 
 		if sight < 1.0:
 			f *= lerpf(float(sen.get("blind_factor", 0.35)) * lerpf(1.0, float(sen.get("stealth_quiet", 1.0)), sneak), 1.0, sight)
@@ -3783,7 +3785,9 @@ func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance:
 # 0 when a calm or staring animal faces away (outside its view_deg, the species row's or senses.view_deg), when a
 # tree trunk, a boulder taller than the sight line or a wall stands between, or when it is ground in the way (_sight). A crouching
 # player in undergrowth is brush_hide_crouch as visible, a crawling or lying one brush_hide_lie. Only for a calm or staring animal: one
-# fleeing, warning or fighting keeps the eyes it had (ground and crowns), so a chase or a fight is not changed by it.
+# fleeing, warning or fighting keeps the eyes it had (ground and crowns), so a chase or a fight is not changed by it; for senses.wary_s
+# after a flight it looks all round (a chased animal keeps an eye behind it). Only for players: a dog, a stalking pack or anything
+# else passed with no player index is sensed as before (_sense_factor).
 func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, eye_m: float, pi: int) -> float:
 	var sen: Dictionary = cfg.get("senses", {})
 	var to_p: Vector2 = Vector2(p.x - a["pos"].x, p.z - a["pos"].z)
@@ -3792,7 +3796,7 @@ func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: i
 	if not (state in [GRAZE, HOP, ALERT]):
 		return _sight(a, def, p, d, eye_m)   # fleeing, warning or fighting: it keeps the eyes it had (ground and crowns only)
 
-	if d > 0.01 and not a.has("pack"):   # a staring animal turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one
+	if d > 0.01 and not a.has("pack") and float(a.get("wary", 0.0)) <= 0.0:   # a staring animal turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one
 		var bird: bool = def.has("flock") or def.has("flight")   # eyes on the sides of the head: nearly all round
 		var half: float = deg_to_rad(float(def.get("view_deg", sen.get("bird_view_deg" if bird else "view_deg", 360.0)))) * 0.5
 
