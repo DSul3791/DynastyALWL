@@ -5337,6 +5337,130 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_dirty = true
 
 
+# A pit trap set down digs its own hole (Dave 3 Dec 2026: "its really hard to dig a proper hole with a shovel in this game so in order to make a
+# pit trap you should make a pit trap kit and when you place it it will automatically excavate the hole under the cover and place the cover";
+# "it excavates all the dirt in a good cube big enough to trap the animals we expect for that trap and then it throws the dirt on the ground
+# behind the player. the same way we stack up stone. we should throw the dirt in one pile, the stones in another pile and the clay in another.
+# any worms just go in your inventory."). `spot`: the cover's spot on the ground (its rim); traps.json kinds pit_w_m (across) and pit_d_m
+# (deep). The square hole, turned `yaw_deg` with the cover, is dug as overlapping spheres on a grid (the ground takes no other shape), so its
+# walls and floor are flat to about a tenth of a metre. What comes out is what digging that much would give (digging.json, one stroke a
+# spoil_m3), laid in piles behind the player (_pit_piles); worms go to the pack. False, with a word, where it cannot be dug: under water, solid
+# rock or ice, a tree or a building in it, or ground too steep; then nothing is dug and the trap stays in the pack.
+const PIT_TOP_CLEAR_M := 0.3   # the top row of spheres sits this far above the rim, so a bump in the ground over the hole is cut away too
+const PIT_GAP_ACROSS := 1.0    # the spheres of a row stand at most a radius apart, so the floor is flat to about 5 cm...
+const PIT_GAP_UP := 1.3        # ...and the rows at most 1.3 radii (the walls scallop a little): 36 ground edits for the Small pit trap, 27 the Large, 50 the Huge
+
+
+func _dig_pit(peer: int, spot: Vector3, kind: String, yaw_deg: int) -> bool:
+	var c: Dictionary = _traps.of(kind)
+	var w: float = float(c.get("pit_w_m", 0.0))
+
+	if w <= 0.0:
+		return true
+
+	if not dig_ground.is_valid():
+		_say(peer, str(c.get("say_shallow", "")))   # nothing here can dig: only a hole already dug takes the cover
+		return false
+
+	var half: float = w * 0.5
+	var deep: float = float(c.get("pit_d_m", 1.8))
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(yaw_deg)))
+	var low: float = INF
+	var high: float = -INF
+
+	for corner in [Vector3(-half, 0.0, -half), Vector3(half, 0.0, -half), Vector3(-half, 0.0, half), Vector3(half, 0.0, half), Vector3.ZERO]:
+		var at: Vector3 = spot + turn * (corner as Vector3)
+		var h: float = _traps._ground(at.x, at.z)
+
+		if is_nan(h):
+			return false   # the ground there is not loaded yet: the next try goes
+
+		if water_depth_at.is_valid() and float(water_depth_at.call(Vector3(at.x, h, at.z))) > 0.05:
+			_say(peer, str(c.get("say_water", "")))
+			return false
+
+		low = minf(low, h)
+		high = maxf(high, h)
+
+	if high - low > float(c.get("pit_slope_m", 1.0)):
+		_say(peer, str(c.get("say_steep", "")))
+		return false
+
+	if ground_material.is_valid() and str(ground_material.call(spot.x, spot.z)) in c.get("pit_no_dig", []):
+		_say(peer, str(c.get("say_rock", "")))
+		return false
+
+	var trees: Callable = trees_near_cached if trees_near_cached.is_valid() else trees_near
+
+	if trees.is_valid() and not (trees.call(spot, half * sqrt(2.0) + 0.3) as Array).is_empty():
+		_say(peer, str(c.get("say_tree", "")))
+		return false
+
+	var standing: String = _edit_blocker(spot - Vector3(0.0, deep * 0.5, 0.0), half * sqrt(2.0) + 0.3, false)
+
+	if standing != "":
+		_say(peer, "%s stands there: a pit trap needs open ground." % standing)
+		return false
+
+	# The spheres: radius r, n a side (their edges on the hole's walls), m rows from the floor up to PIT_TOP_CLEAR_M over the rim.
+	var r: float = clampf(w / 4.0, 0.5, 1.0)
+	var n: int = maxi(1, ceili((w - 2.0 * r) / (PIT_GAP_ACROSS * r) - 0.001) + 1)
+	var step: float = (w - 2.0 * r) / float(n - 1) if n > 1 else 0.0
+	var span: float = deep - r + PIT_TOP_CLEAR_M
+	var m: int = maxi(2, ceili(span / (PIT_GAP_UP * r) - 0.001) + 1)
+	var rise: float = span / float(m - 1)
+	var changed: bool = false
+
+	for k in m:
+		for i in n:
+			for j in n:
+				var off: Vector3 = Vector3(-half + r + step * float(i) if n > 1 else 0.0, 0.0, -half + r + step * float(j) if n > 1 else 0.0)
+				var dug: Variant = dig_ground.call(spot + turn * off + Vector3(0.0, -deep + r + rise * float(k), 0.0), r)
+				changed = changed or not (typeof(dug) == TYPE_BOOL and not bool(dug))
+
+	if not changed:
+		if dig_refusal.is_valid():
+			_say(peer, str(dig_refusal.call()))
+
+		return false
+
+	# What came out: one shovel stroke (a small shovel's) for each spoil_m3 of the hole, the usual yields of the ground here.
+	_pit_digging = true
+	_dig_spoil = {}
+
+	for stroke in maxi(1, ceili(w * w * deep / maxf(float(c.get("spoil_m3", 1.5)), 0.1))):
+		_give_dig_yield(peer, spot, 1, 1)
+
+	_pit_digging = false
+	_pit_piles(peer, spot, w, _dig_spoil, float(c.get("pile_apart_m", 2.5)))
+	_dig_spoil = {}
+	_fell_undermined(peer, spot)
+	_break_undermined_stumps(spot)
+	settle_loose_near(spot, half * sqrt(2.0) + deep)
+	_say(peer, str(c.get("say_dug", "")))
+	_dirty = true
+	return true
+
+
+# The spoil of a pit dug at `spot` (`w` across) lies on the ground behind the player, one pile a kind (soil, stones, clay ...), `apart` metres
+# apart side by side, the biggest in the middle, all clear of the hole (Dave 3 Dec 2026: "the same way we stack up stone").
+func _pit_piles(peer: int, spot: Vector3, w: float, spoil: Dictionary, apart: float) -> void:
+	var feet: Vector3 = _peer_pos.get(peer, spot)
+	var away: Vector2 = Vector2(feet.x - spot.x, feet.z - spot.z)
+	var dist: float = away.length()
+	away = away / dist if dist > 0.1 else Vector2(0.0, 1.0)
+	var side: Vector2 = Vector2(-away.y, away.x)
+	var back: float = maxf(dist + 1.5, w * 0.5 * sqrt(2.0) + 2.0)
+	var kinds: Array = spoil.keys()
+	kinds.sort_custom(func(a, b): return int(spoil[a]) > int(spoil[b]))
+
+	for i in kinds.size():
+		var lane: float = floorf(float(i + 1) * 0.5) * (1.0 if i % 2 == 1 else -1.0)   # 0, then 1 and -1, 2 and -2 piles to the side
+		var at: Vector2 = Vector2(spot.x, spot.z) + away * back + side * lane * apart
+		var h: float = _traps._ground(at.x, at.y)
+		drop_in_world(int(kinds[i]), int(spoil[kinds[i]]), Vector3(at.x, feet.y if is_nan(h) else h, at.y))
+
+
 # One shovel fill (ACT_FILL, saved edits step 3): a sphere of ground added at the point struck, using up one shovelful
 # from the pack (digging.json "fill", soil first). Same reach, shovel and pace as a dig; a fill that changes nothing
 # hands the shovelful back.
@@ -6507,6 +6631,19 @@ func _shovel_tier(inv, slot: int) -> int:
 	return int(table.entry(table.id_of(inv.numbers[slot])).get("tier", 1)) if slot >= 0 else 1
 
 
+var _pit_digging: bool = false   # while a pit trap digs its hole (_dig_pit): what comes out is counted in _dig_spoil, laid in piles, not given
+var _dig_spoil: Dictionary = {}   # item number -> how many came out of the pit being dug
+
+
+# What a dig brings up goes to the pack; while a pit trap digs (_pit_digging) it is counted for the piles instead.
+func _dig_out(peer: int, number: int, count: int) -> void:
+	if not _pit_digging:
+		give(peer, number, count)
+		return
+
+	_dig_spoil[number] = int(_dig_spoil.get(number, 0)) + count
+
+
 func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> void:
 	if not ground_material.is_valid() or _dig_cfg.is_empty():
 		return
@@ -6520,11 +6657,14 @@ func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> 
 		var amount: int = roll_amount(peer, _fate_rng, int(row[1]), int(row[2]) + extra)
 
 		if number > 0 and amount > 0:
-			give(peer, number, maxi(1, int(round(float(amount) * skill_factor(peer, "dig")))) * pieces)
+			_dig_out(peer, number, maxi(1, int(round(float(amount) * skill_factor(peer, "dig")))) * pieces)
 
 	_dig_bog_iron(peer, at, tier, pieces)
 	_dig_seam_coal(peer, at, tier, pieces)
-	practice(peer, "dig")
+
+	if not _pit_digging:
+		practice(peer, "dig")   # a pit trap that digs its own hole is no Digging practice
+
 	var under: Array = _dig_cfg.get("under", {}).get(material, [])
 
 	if under.size() >= 2 and roll_chance(peer, _fate_rng, float(under[1])):
@@ -6532,7 +6672,7 @@ func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> 
 		var count: int = roll_amount(peer, _fate_rng, int(under[2]), int(under[3])) if under.size() >= 4 else 1   # [item, chance, min, max]; min..max as a soil row
 
 		if layer > 0 and count > 0:
-			give(peer, layer, count * pieces)
+			_dig_out(peer, layer, count * pieces)
 
 	# digging.json finds: a small chance of something living in the soil (a worm in moist living soil), one per stroke at most.
 	for find in _dig_cfg.get("finds", []):
@@ -6570,7 +6710,7 @@ func _dig_bog_iron(peer: int, at: Vector3, tier: int, pieces: int) -> void:
 	var per: Array = cfg.get("per_dig", [1, 2])
 	var extra: int = int(_dig_cfg.get("tier_extra", {}).get(str(tier), 0))
 	var amount: int = mini(maxi(1, int(round(float(roll_amount(peer, _fate_rng, int(per[0]), int(per[1]) + extra)) * skill_factor(peer, "dig")))) * pieces, left)
-	give(peer, number, amount)
+	_dig_out(peer, number, amount)
 	_bog_left[key] = [left - amount, float(row[1])]
 	_dirty = true
 	_say_once(peer, "found_bog_iron", str(cfg.get("first_find", "")))
@@ -11849,7 +11989,7 @@ func _dig_seam_coal(peer: int, at: Vector3, tier: int, pieces: int) -> void:
 	var per: Array = cfg.get("per_dig", [1, 2])
 	var extra: int = int(_dig_cfg.get("tier_extra", {}).get(str(tier), 0))
 	var amount: int = mini(maxi(1, int(round(float(roll_amount(peer, _fate_rng, int(per[0]), int(per[1]) + extra)) * skill_factor(peer, "dig")))) * pieces, left)
-	give(peer, number, amount)
+	_dig_out(peer, number, amount)
 	_seam_left[id] = left - amount
 	_dirty = true
 	_say_once(peer, "found_coal_seam", str(cfg.get("first_find", "")))
@@ -15470,6 +15610,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if water_why != "":
 		_say(peer, water_why)
 		return
+
+	if _traps.is_kind(str(def["kind"])) and site_row.is_empty() and _traps.needs_dig(spot, str(def["kind"])) and not _dig_pit(peer, spot, str(def["kind"]), yaw_deg):
+		return   # a pit trap digs its own hole as it goes down (Dave 3 Dec 2026), or says why it cannot here
 
 	if slot < 0 and free_build:
 		pass   # a test or admin piece: nothing is taken

@@ -1364,7 +1364,7 @@ func snare(id: int) -> bool:
 # A pit trap closes on the animal (Dave 30 Nov 2026: big traps "to catch and kill, deer, moose, bears"): it drops into the hole at `at`
 # and is held there alive (a["held"]), pacing within hold_m of the middle until it is killed; one held past held_max_s game seconds dies
 # there. Its strikes reach only someone level with it (server_big_game.in_reach), so the rim is safe and the pit is not. `c`: the trap
-# kind's numbers (traps.json). False when this animal is not taken (a companion, a pup at a den, a bird).
+# kind's numbers (traps.json); a spiked pit's kills it at once (its owner `killer` the hunter). False when this animal is not taken (a companion, a pup at a den, a bird).
 func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 	if not animals.has(id):
 		return false
@@ -1389,6 +1389,10 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 	a["target"] = a["pos"]
 	a["home"] = a["pos"]
 	a["timer"] = 1.0
+
+	if bool(c.get("spiked", false)):   # Dave 3 Dec 2026: "a spiked pit trap that kills the animal for you": the stakes kill it, a kill by the trap's owner
+		damage(id, float(a["hp"]) + 1.0, int(c.get("killer", -1)), "trap")
+
 	return true
 
 

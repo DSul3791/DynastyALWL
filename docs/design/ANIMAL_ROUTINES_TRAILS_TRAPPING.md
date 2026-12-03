@@ -136,9 +136,12 @@ trails switch. Players' own paths keep only their puddles (their map is 4 m texe
 taking deer only on trails; a pit trap for boar and deer by trail crossings. Each a station or hammer/knife plus blueprint recipe
 with only that stage's tools and materials (no kits).
 
-**Pit trap (built 30 Nov 2026, Dave: bigger traps "to catch and kill, deer, moose, bears")**: a hole dug about 2 m deep with any shovel,
-and a Pit cover (10 sticks, 12 leaves, by hand) laid on its rim (refused over a shallow hole). Deer, elk, moose, boar and both bears that
-step onto it get one roll (better on their own trail, with food in the pit); a catch breaks the cover and the animal is held alive on the
+**Pit trap (built 30 Nov 2026, Dave: bigger traps "to catch and kill, deer, moose, bears"; 3 Dec 2026 R-HUNT-PIT-KITS)**: made at the
+workbench (a wooden shovel, used up, sticks, twine and thousands of leaves) in three sizes, Small 1.6 m, Large 3 m and Huge 5.5 m, each also
+spiked. Set down, it digs its own square pit under its cover (server_items.gd _dig_pit) and lays the dirt, stones and clay in piles behind
+the player, worms to the pack; over a hole already deep enough it only lays the cover. Refused under water, on rock, over a tree or a
+building, or on steep ground. Each size takes its own game (traps.json species_weight; the Huge takes elephants); a spiked pit kills what
+falls in, a kill by its owner. The animals that step onto it get one roll (better on their own trail, with food in the pit); a catch breaks the cover and the animal is held alive on the
 floor of the hole (server_animals.gd hold), killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
 there. Meat or other food in a pit draws a bear within 150 m. Starter goal "Catch big game in a pit trap". Numbers: traps.json
 kinds.pit_trap_set (PIT-1, provisional).

@@ -43,6 +43,11 @@ func _init() -> void:
 	for kind in cfg.get("kinds", {}):
 		var own: Dictionary = cfg.duplicate(true)
 		own.erase("kinds")
+		var like: String = str(cfg["kinds"][kind].get("like", ""))
+
+		if cfg["kinds"].has(like):   # a kind "like" another starts from that one's numbers (a Large pit trap from the Small); one step only
+			own.merge(cfg["kinds"][like], true)
+
 		own.merge(cfg["kinds"][kind], true)
 		own["kind"] = str(kind)
 		kinds_cfg[str(kind)] = own
@@ -441,6 +446,7 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 
 	var held: Dictionary = c.duplicate()
 	held["trap_id"] = id   # a net it tears out of, or dies in, is told (trap_freed)
+	held["killer"] = _owner_peer(st)   # a spiked pit's kill is its owner's (server_animals.hold): the body, and the Hunting practice when they are on
 
 	if not host.animal_hold.is_valid() or not bool(host.animal_hold.call(animal_id, host._items[id]["pos"], held)):
 		return -1
@@ -454,8 +460,11 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 	host._dirty = true
 
 	if _owner_peer(st) >= 0:
-		host._goal_what[_owner_peer(st)] = sp.replace("_", " ")   # the done line names the animal
-		host._goal_event(_owner_peer(st), str(c.get("goal_event", "pit_catch")))   # Dave 30 Nov 2026: a goal for each big trap
+		var events: Variant = c.get("goal_event", "pit_catch")   # Dave 30 Nov 2026: a goal for each big trap; a large or spiked pit counts for more than one
+
+		for event in (events if typeof(events) == TYPE_ARRAY else [events]):
+			host._goal_what[_owner_peer(st)] = sp.replace("_", " ")   # the done line names the animal
+			host._goal_event(_owner_peer(st), str(event))
 
 	return 1
 
@@ -1011,8 +1020,8 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 
 	var rim: float = rim_height(spot, c)
 
-	if is_nan(rim) or rim - _ground(spot.x, spot.z) < float(c["depth_min_m"]):
-		host._say(peer, str(c.get("say_shallow", "")))
+	if is_nan(rim) or (rim - _ground(spot.x, spot.z) < float(c["depth_min_m"]) and not c.has("pit_w_m")):
+		host._say(peer, str(c.get("say_shallow", "")))   # a cover that digs no hole of its own (pit_w_m: it digs one, needs_dig)
 		return false
 
 	if rim - _ground(spot.x, spot.z) > float(c.get("depth_max_m", INF)):
@@ -1020,6 +1029,18 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 		return false
 
 	return true
+
+
+# Dave 3 Dec 2026: a pit trap set down digs its own hole (traps.json pit_note; server_items.gd _dig_pit). True when the trap of `kind` at `spot`
+# (its rim) has to: it digs (pit_w_m) and no hole depth_min_m deep is there already (an old hole, or one a caught animal left, is only covered).
+func needs_dig(spot: Vector3, kind: String) -> bool:
+	var c: Dictionary = of(kind)
+
+	if not c.has("pit_w_m"):
+		return false
+
+	var rim: float = rim_height(spot, c)
+	return is_nan(rim) or rim - _ground(spot.x, spot.z) < float(c.get("depth_min_m", 1.5))
 
 
 # Where a set trap of `kind` lies: a pit cover on its hole's rim, over the hole; any other kind where it was put.
@@ -1148,7 +1169,7 @@ func _marks_rows(key: String) -> Array:
 		var it: Dictionary = host._items.get(ids[i], {})
 
 		if is_snare(it) and str(it["struct"].get("owner", "")) == key:
-			out.append([snappedf(float(it["pos"].x), 0.1), snappedf(float(it["pos"].z), 0.1), str(it["struct"].get("kind", ""))])
+			out.append([snappedf(float(it["pos"].x), 0.1), snappedf(float(it["pos"].z), 0.1), str(_of_item(it).get("map_kind", it["struct"].get("kind", "")))])   # every pit size is the Map's one pit mark
 		else:
 			ids.remove_at(i)
 

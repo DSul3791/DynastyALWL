@@ -171,7 +171,7 @@
 		{
 			"id": "workbench",
 			"title": "Build a Workbench",
-			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit covers and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -325,7 +325,7 @@
 		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
-			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) at your Workbench and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"hint": "Deer, boar and bears are too fast or too strong to fight in the open. At your Workbench make a Small pit trap (a wooden shovel, which it uses up, 20 sticks, 10 twine and 2000 leaves; it can draw them from your chests by the bench) and set it down on a deer trail, the wide line of matted grass between their beds and feeding ground: it digs its own pit and covers it, and the dirt, stones and clay land in piles behind you. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that falls in cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
 			"after": [
 				"spear",
 				"hoe",
@@ -337,6 +337,34 @@
 			},
 			"stage": "start",
 			"done": "You caught {what} in your pit trap"
+		},
+		{
+			"id": "big_pit_trap",
+			"title": "Catch a moose, elk or bigger game in a large pit trap",
+			"hint": "A Large pit trap (a wooden shovel, 40 sticks, 25 twine and 4000 leaves at your Workbench) digs a pit 3 m across: elk, moose, brown bears, horses and cattle fall in. For an elephant, a rhino or a mammoth make a Huge pit trap, 5.5 m across. Set it on a big animal's trail and kill the catch from the rim.",
+			"after": [
+				"pit_trap"
+			],
+			"check": {
+				"event": "big_pit_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your large pit trap"
+		},
+		{
+			"id": "spiked_pit_trap",
+			"title": "Take game with a spiked pit trap",
+			"hint": "A spiked pit trap has sharp stakes in its floor, so what falls in dies there and you need no spear or bow. Make one at your Workbench like the plain pit trap, with 10 more sticks for the stakes and a knife to point them (the knife is kept). Climb down to work the body with your knife.",
+			"after": [
+				"pit_trap"
+			],
+			"check": {
+				"event": "spiked_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your spiked pit trap took {what}"
 		},
 		{
 			"id": "net_trap",
