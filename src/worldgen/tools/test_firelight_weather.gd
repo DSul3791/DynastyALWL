@@ -2,6 +2,7 @@ extends SceneTree
 # Headless check of firelight in fog, rain and snow (docs/design/firelight_weather_design.md, Jamie #645 never-see checks).
 
 const FireWeather := preload("res://src/client/fire_weather.gd")
+const BuildingLook := preload("res://src/client/building_look.gd")
 
 var failures: int = 0
 
@@ -74,8 +75,14 @@ func _init() -> void:
 	# lantern in the hand, even on a foggy night, and a placed torch lights no fog.
 	FireWeather.update(self, 0.8, 0.0, 0.0, 0.0)
 	_check(held.get_node_or_null("Halo") == null and is_zero_approx(held.light_volumetric_fog_energy), "a foggy night (0.8): the torch in hand has no halo and lights no fog")
-	var look_src: String = FileAccess.get_file_as_string("res://src/client/building_look.gd")
-	_check(look_src.contains("if kind in TORCH_FIXTURES:\n\t\tlight.light_volumetric_fog_energy = 0.0"), "building_look: a placed torch's light stays out of the fog")
+	# Built and checked in the fog, not read as source text (a Windows clone has CRLF line ends, so a "\n" source match failed on Lane A).
+	for kind in ["standing_torch", "wall_torch"]:
+		var placed: Node3D = BuildingLook.lit_fixture(kind)
+		root.add_child(placed)
+		FireWeather.update(self, 0.8, 0.0, 0.0, 0.0)
+		var placed_light: OmniLight3D = placed.get_node("Light")
+		_check(is_zero_approx(placed_light.light_volumetric_fog_energy), "a foggy night (0.8): a placed %s's light stays out of the fog (%.2f)" % [kind, placed_light.light_volumetric_fog_energy])
+		placed.queue_free()
 	sconce.queue_free()
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	_check(src.count("FireWeather.register(light, 1.0, true)") == 2, "held_item: the torch and the lantern register as held")

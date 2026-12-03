@@ -202,6 +202,22 @@ func _init() -> void:
 	var site_boxes: Array = items._craft_boxes(1)
 	check(site_boxes.size() == 1 and int(site_boxes[0][0]) == mine, "a blueprint site sees only your own chest within 12 m (got %d)" % site_boxes.size())
 
+	# 9. The open crafting window's poll (ACT_CRAFT_STOCK a = 2, once a second; Dave 3 Dec 2026, his friend's Stone spear stayed grey with an
+	# empty pack): a stack dropped near the player reaches the client without the pack changing, and an unchanged stock sends nothing.
+	reset()
+	items._stock_poll_ms.clear()
+	items.action(1, Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
+	check(int(stock_sent.get(1, {}).get(clay, 0)) == 0, "the window's poll: no clay near yet")
+	items.drop_in_world(clay, 3, Vector3(6.0, 10.0, 0.0))
+	items._stock_poll_ms.clear()   # the server answers a poll at most twice a second; the test does not wait
+	items.action(1, Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
+	check(int(stock_sent.get(1, {}).get(clay, 0)) == 3, "the window's poll picks up 3 clay dropped 6 m away with the pack unchanged (got %d)" % int(stock_sent.get(1, {}).get(clay, 0)))
+	stock_sent.erase(1)
+	items._stock_poll_ms.clear()
+	items.action(1, Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
+	check(not stock_sent.has(1), "the same stock again: nothing is sent")
+	check(FileAccess.get_file_as_string("res://src/client/inventory_view.gd").contains("Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)"), "the open window polls with a = 2 (inventory_view.gd _window_stock_tick)")
+
 	step_checks()
 	print("craft stock: %s" % ("all passed" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)

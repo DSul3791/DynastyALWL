@@ -269,7 +269,9 @@ func _init() -> void:
 
 	for kind in ["smelter", "improved_smelter"]:
 		var sm: Node3D = view._model_for_state(int(structures[kind]["state"]), {})
-		check(sm.find_child("Smithy", true, false) == null, "the %s keeps the basic forge" % kind)
+		check(sm.find_child("Smithy", true, false) == null and sm.get_node_or_null("Flames") != null, "the %s is its own furnace, not a smithy, with its fire" % kind)
+		var sfl: Node3D = sm.get_node_or_null("Flames") as Node3D
+		check(sfl != null and sfl.scale.x < 0.5 and sfl.position.y < 0.2, "the %s's fire is a glow at its mouth, not a bonfire (flames scale %.2f at y %.2f)" % [kind, sfl.scale.x if sfl != null else -1.0, sfl.position.y if sfl != null else -1.0])
 		sm.free()
 
 	# Every smithy's fire follows its row's "forge" (Dave 21 Nov 2026), coals only, never flames (Dave 22 Nov 2026: "just glowing coals. dim when

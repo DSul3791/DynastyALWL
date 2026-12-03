@@ -1698,6 +1698,7 @@ func _process_body(_delta: float) -> void:
 		_rock_tick()
 		FrameProbe.stop("inventory: rocks near and drawn", t_rocks)
 
+	_window_stock_tick(_delta)
 	var t: int = FrameProbe.start()
 	_drain_world_backlog()
 	FrameProbe.stop("inventory: world items", t)   # the pieces of a 65 ms "inventory view" in the 5 Nov lag run's one HITCH
@@ -4999,6 +5000,27 @@ func ask_stock_now() -> void:
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_STOCK, 1, 0, 0, Vector3.ZERO)
 
 
+const WINDOW_STOCK_S := 1.0   # how often the open crafting window asks what lies in reach
+var _window_stock_age: float = 0.0
+
+
+# While the window is open the ground stock is asked for once a second (a = 2: the server answers from its sync grid, at the craft reach, and
+# only when it changed). Before, it was asked only when the window opened or the pack changed, so with an empty pack a stack dropped nearby, or
+# walking up to one, never reached the list (Dave 3 Dec 2026: his friend's Stone spear stayed grey beside the same ground stock as his).
+func _window_stock_tick(delta: float) -> void:
+	if not open or _recipe_list == null or net == null or inventory == null:
+		_window_stock_age = 0.0
+		return
+
+	_window_stock_age += delta
+
+	if _window_stock_age < WINDOW_STOCK_S:
+		return
+
+	_window_stock_age = 0.0
+	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
+
+
 # The log on the shoulder plus log items lying within 3 m of the player (the server uses them for a craft that needs logs: server_items.gd _pull_nearby_logs).
 var _logs_memo: int = -1   # nearby_logs for this frame, -1 not worked out (cleared with station_near's memo)
 
@@ -5892,6 +5914,10 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
 		return _make_brick_kiln(bool(extra.get("lit", false)))
 
+	if look == "smelter" or look == "improved_smelter":   # a furnace of its own (3 Dec 2026), its fire and smoke shown only while lit (_forge_fire)
+		var tier: int = 0 if look == "smelter" else 1
+		return _forge_fire(BuildingLook.add_hooks(LookTable.build(look), PieceLook.SMELTER_FIRE[tier], PieceLook.SMELTER_SMOKE[tier], PieceLook.SMELTER_FX[tier]), state, extra)
+
 	if LookTable.has_look(look):
 		var piece: Node3D = LookTable.build(look)   # building pieces: one table in look_table.gd
 		var surface: String = StructureLook.step_surface(state)
@@ -6031,6 +6057,10 @@ func _mesh_for(number: int) -> Mesh:
 			_meshes[number] = basic
 			return basic
 
+		if str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # log_wall and the other log_ pieces too: the lying 3 m logs are kind "material"
+			_meshes[number] = BasicLook.loose_structure_mesh(id)      # a built piece carried loose: a small bundle of what it builds, not a crate (3 Dec 2026)
+			return _meshes[number]
+
 		if id == "log" or id.begins_with("log_"):
 			_meshes[number] = _log_mesh(id)      # a lying log: the standing trees' bark shader and a pale cut face at each end (guide 2026-10-31: logs were plain flat cylinders)
 			return _meshes[number]
@@ -6046,7 +6076,7 @@ func _mesh_for(number: int) -> Mesh:
 		elif id == "stone":
 			mesh = RockLook.mesh()      # a weathered field stone with its own vertex colours and grain (src/client/rock_look.gd)
 			material = RockLook.material()      # the stone's own grain material: the mesh is shared with the rock piles, so it keeps the one material
-		elif str(table.entry(id).get("kind", "")) in ["placeable", "structure", "tool", "weapon"]:
+		elif str(table.entry(id).get("kind", "")) in ["tool", "weapon"]:
 			var crate: BoxMesh = BoxMesh.new()
 			crate.size = Vector3(0.3, 0.12, 0.2)
 			material.albedo_color = Color(0.45, 0.33, 0.2)
@@ -6182,7 +6212,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 
 	node.rotation = Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)
 
-	if BasicLook.has_look(id):
+	if BasicLook.has_look(id) or str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # loose built pieces are basic-look bundles too (3 Dec 2026)
 		node.scale = Vector3.ONE * (1.0 if str(BasicLook.entry(id).get("shape", "")) == "board" else BASIC_DROP_SCALE)      # big enough to find in the tall grass (the natural stones and sticks are 3 times); a sawn board is drawn at its real 8 ft
 		node.position.y += 0.04
 		return

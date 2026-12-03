@@ -38,6 +38,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-GOAL-NOTICES-OFF": ["test_hint_card"],
     "R-CTRL-E-CLOSEST": ["test_e_priority"],
     "R-CRAFT-KEPT-TOOL": ["test_server_items"],
+    "R-CRAFT-AUTO-PARTS": ["test_auto_craft"],
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
@@ -339,6 +340,10 @@ def campfire_both():
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
     traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
     check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, the pit traps, rope net) is made at the workbench, none by hand")
+    twine_ways = sorted((int(r["number"]), r["needs"][0][0]) for r in recipes.values() if not r.get("retired") and r.get("gives", [None])[0] == "twine")
+    check("R-CRAFT-AUTO-PARTS", bool(twine_ways) and twine_ways[0][1] == "plant_fibre", f"twine made on the way comes from fibre first: the fibre recipe has the lowest number ({twine_ways})")
+    planner = (ROOT / "src/shared/craft_planner.gd").read_text(encoding="utf-8")
+    check("R-CRAFT-AUTO-PARTS", "break   # the first way the stock affords is the one used" in planner and "Choose how to make" not in planner, "a chain with two ways to make a part uses the first in recipe order instead of asking")
 
 
 def iron_look():

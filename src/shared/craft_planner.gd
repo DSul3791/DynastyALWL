@@ -7,7 +7,8 @@ extends RefCounted
 #   take      [[item, n per craft]] ingredients the pack holds now (the server removes them when it queues)
 #   deferred  [[item, n per craft]] ingredients an earlier step makes (the server removes them when the step starts)
 # Limits (Tyler): a recipe may not repeat along one chain, depth 4, 50 crafts in all, only consumed ingredients are made (never a kept tool,
-# never something from a station you are away from), and when more than one known recipe makes a missing part nothing is guessed.
+# never something from a station you are away from). When more than one known recipe the stock affords makes a missing part, the first in
+# recipe order is used (R-CRAFT-AUTO-PARTS, 3 Dec 2026; it was "nothing is guessed").
 
 const MAX_DEPTH := 4
 const MAX_CRAFTS := 50
@@ -90,17 +91,16 @@ static func _make(recipes, table, number: int, times: int, ctx: Dictionary, stat
 
 			if _make(recipes, table, int(maker["number"]), crafts, ctx, trial, path + [number], depth + 1):
 				winners.append([int(maker_number), trial, crafts, per_craft])
+				break   # the first way the stock affords is the one used
 			else:
 				last_msg = str(trial["msg"])
 
-		# Only the ways the pack can really afford count. One way: use it. Several: the player chooses, nothing is guessed.
+		# Only the ways the stock can really afford count. Several: the first in recipe order (fibre Twine before bark twine and sinew cord), so a
+		# chain lights whenever each step alone could be made (Dave 3 Dec 2026, his friend's Stone spear with bark lying near the fibre: "he can
+		# make the twine, he can make the wooden spear. but it wont pre make them on his like it does on mine"; R-CRAFT-AUTO-PARTS). "ambiguous" is
+		# kept at 0 for the callers.
 		if winners.is_empty():
 			state["msg"] = last_msg
-			return false
-
-		if winners.size() > 1:
-			state["ambiguous"] = need[0]
-			state["msg"] = "Choose how to make %s" % table.sentence_name(need[0])
 			return false
 
 		for key in ["reserved", "steps", "crafts", "made"]:

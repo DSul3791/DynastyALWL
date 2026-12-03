@@ -1737,7 +1737,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_CART:
 		_carts.action(peer, b, a)
 	elif kind == Net.ACT_CRAFT_STOCK:
-		_send_stock(peer, a == 1)   # a = 1: the hammer list's poll while walking (held_item.gd), answered cheaply and only when the stock changed
+		_send_stock(peer, a >= 1, false, a == 1)   # a = 1: the hammer list's poll while walking (held_item.gd), a = 2: the open crafting window's (inventory_view.gd), both answered cheaply and only when the stock changed
 	elif kind == Net.ACT_FAVOURITE:
 		if a >= 0 and a < inv.slot_count and inv.numbers[a] != 0:
 			inv.set_fav(a, b == 1)
@@ -28903,7 +28903,7 @@ const STOCK_POLL_MS := 500   # a hammer poll is answered at most this often per 
 # request and after a "keep out" change: item number -> count, the ground near them and their containers in reach. The client adds the pack.
 # `poll` (the hammer list while the player walks, ACT_CRAFT_STOCK a = 1): at most once per STOCK_POLL_MS, from the sync grid, and nothing is sent
 # when the stock is what this player was last sent (the client keeps the old counts).
-func _send_stock(peer: int, poll: bool = false, building: bool = false) -> void:
+func _send_stock(peer: int, poll: bool = false, building: bool = false, hammer_poll: bool = true) -> void:   # hammer_poll false: the crafting window's poll, at the craft reach
 	if not send_craft_stock.is_valid() or not _peer_pos.has(peer):
 		return
 
@@ -28916,7 +28916,7 @@ func _send_stock(peer: int, poll: bool = false, building: bool = false) -> void:
 		_stock_poll_ms[peer] = now_ms
 
 	var counts: Dictionary = {}
-	var stock: Dictionary = _stock_of(peer, poll, _hammer_x(peer) if poll or building else 1.0)   # the hammer list counts what that hammer reaches (master s2.1)
+	var stock: Dictionary = _stock_of(peer, poll, _hammer_x(peer) if (poll and hammer_poll) or building else 1.0)   # the hammer list counts what that hammer reaches (master s2.1)
 
 	for row in stock["near"]:
 		var it: Dictionary = _items[int(row[0])]

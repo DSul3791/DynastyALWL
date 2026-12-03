@@ -448,8 +448,11 @@ const C34_SIZES := {
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
 	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
 	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.45, 2.0), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough
+	"bellows": Vector3(0.8, 0.5, 0.5), "grindstone": Vector3(0.9, 0.9, 0.6), "cooking_crane": Vector3(0.6, 1.25, 0.4),   # stations with their own looks (3 Dec 2026)
+	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
+	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
 }
-const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap"]   # hung on a wall, or a trap you can walk over (no blocks_walk)
+const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
 const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3, "small_log_sled": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
 
 
