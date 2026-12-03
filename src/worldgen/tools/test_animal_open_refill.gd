@@ -3,7 +3,7 @@ extends SceneTree
 # Animals in open country (coordinator 3 Dec 2026, for the out-of-sight spawning): on flat open grassland, where every spot is in plain sight
 # out to the draw distance, a new player still gets the same share of animals round them, about as fast as before: they are made out of
 # sight and walk in (server_animals.gd _come_in_spot), so by 120 s as many stand within the 120 m small game is drawn at as before (by 60 s at least half, at a walk). The run is done twice
-# from the same seed: once with the sight check (as played) and once with it off (send radii 0, which is how spawning behaved before).
+# from the same seed: once with the sight check (as played) and once with both off (send radii 0 and come_in_on false, which is how spawning behaved before).
 # It prints where the animals were made and how many are near the player over time, and checks none was made within 120 m and the
 # count within 120 m is at least half of before at 60 s and 90 % at 120 s.
 #   godot --headless --path . --script res://src/worldgen/tools/test_animal_open_refill.gd
@@ -36,6 +36,7 @@ func make(sight: bool):
 	if not sight:
 		a.cfg["send_radius_m"] = 0.0
 		a.cfg["big_game_send_m"] = 0.0
+		a.come_in_on = false   # before: no sight check and no walk in
 
 	return a
 

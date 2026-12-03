@@ -126,6 +126,8 @@ var traits: bool = true            # temperaments and young (Dave 6 Nov 2026); s
 var town: Vector2 = Vector2(INF, INF)   # the starter town (x, z): the middle of its NPC markers (server_npcs.gd town_point), the centre of the island level and of the stray dogs; never the spawn (Dave 9 Nov 2026)
 var wolves = null                  # the pack brain (server_wolves.gd); wired by the server, tests may leave player_info unset
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var come_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the walk in's own draws (_come_in_spot), so it never shifts what rng decides (seeded tests)
+var come_in_on: bool = true        # new animals made out of sight walk in (_come_in_spot); off only in test_animal_open_refill's "before" run
 
 var blood: Array = []              # drops [position Vector3, born msec] a wounded animal left, oldest first
 var _next_id: int = 1
@@ -2257,7 +2259,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			a.erase("come_in")   # scared off, it does not walk back in; stopped short (a wall, a bank), it grazes where it is (a follower stopped by its mates walks on)
 
 		a["state"] = GRAZE
-		a["timer"] = _hob_graze_s(a, def) if a.has("hob") else (rng.randf_range(float(COME_IN_PAUSE_S[0]), float(COME_IN_PAUSE_S[1])) if a.has("come_in") else _graze_time(def))   # luck-exempt: a short graze while walking in
+		a["timer"] = _hob_graze_s(a, def) if a.has("hob") else _graze_time(def)
+
+		if a.has("come_in"):
+			a["timer"] = come_rng.randf_range(float(COME_IN_PAUSE_S[0]), float(COME_IN_PAUSE_S[1]))   # luck-exempt: a short graze while walking in
 
 		if not r["arrived"] and not on_trip:
 			# Blocked short of where it was going (a wall, a rock, another animal): it pauses a moment and picks another way, not stand
@@ -2766,7 +2771,7 @@ func _top_up(players: Array, only: int) -> void:
 				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
 
-				if in_any_view(_spawn_feet(cx, cz), sp, players):
+				if in_any_view(_spawn_feet(cx, cz), sp, players, 9.0 if not (def.get("herd", []) as Array).is_empty() else 0.0):
 					continue   # never made where a player sees it appear (coordinator 3 Dec 2026); asked after the cheap checks
 
 				var weight: float = biome_weight(def, cx, cz)
@@ -2828,6 +2833,8 @@ func _top_up(players: Array, only: int) -> void:
 
 const COME_IN_NEAR_M := [50.0, 100.0]   # a new animal made out of sight walks in to ground this far from the player it was made for
 const COME_IN_LEG_M := 20.0             # in legs this long
+const COME_IN_HERD_M := 10.0            # a herd leader takes its next leg only with every mate this near
+const COME_IN_WAITS := 8                # or after waiting this many short grazes for a mate that cannot close up
 const COME_IN_PAUSE_S := [1.0, 3.0]     # with only a short graze between them, so the share near a player is back within a minute or two
 
 
@@ -2837,7 +2844,7 @@ const COME_IN_PAUSE_S := [1.0, 3.0]     # with only a short graze between them, 
 func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 	var out: Vector2 = Vector2(x - p.x, z - p.z)
 
-	if out.length() <= float(COME_IN_NEAR_M[1]) or stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
+	if not come_in_on or out.length() <= float(COME_IN_NEAR_M[1]) or stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
 		return Vector3.INF   # water and air animals keep to their water and sky
 
 	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
@@ -2846,8 +2853,8 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 	if def.has("hunter") or float((def.get("temperament", {}) as Dictionary).get("aggressive", 0.0)) > 0.1:
 		return Vector3.INF   # a predator or a quick-tempered beast is never walked in to a player: it keeps to its own range and rules
 
-	var angle: float = out.angle() + rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
-	var d: float = rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
+	var angle: float = out.angle() + come_rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
+	var d: float = come_rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
 	var spot: Vector3 = Vector3(p.x + cos(angle) * d, p.y, p.z + sin(angle) * d)
 
 	if no_spawn_at(spot.x, spot.z) or (blocked.is_valid() and bool(blocked.call(spot.x, spot.z))) or crosses_wall(spot.x, spot.z, spot.x, spot.z) or in_water(def, _spawn_feet(spot.x, spot.z)):
@@ -2859,7 +2866,7 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 func _come_in(id: int, spot: Vector3) -> void:
 	if id != 0 and spot != Vector3.INF and animals.has(id):
 		animals[id]["come_in"] = spot
-		animals[id]["timer"] = rng.randf_range(0.0, 1.0)   # luck-exempt: it sets off soon, not after a whole first graze
+		animals[id]["timer"] = come_rng.randf_range(0.0, 1.0)   # luck-exempt: it sets off soon, not after a whole first graze
 
 
 # Whether this animal leads its own walk in: alone, or its herd's leader.
@@ -2872,6 +2879,18 @@ func _come_in_leader(a: Dictionary) -> bool:
 func _come_in_leg(a: Dictionary, def: Dictionary) -> void:
 	var goal: Vector3 = a["come_in"]
 	var flat: Vector2 = Vector2(goal.x - a["pos"].x, goal.z - a["pos"].z)
+
+	if int(a["herd"]) != 0:
+		for mate in _herds.get(int(a["herd"]), []):
+			if animals.has(mate) and Vector2(animals[mate]["pos"].x - a["pos"].x, animals[mate]["pos"].z - a["pos"].z).length() > COME_IN_HERD_M:
+				a["come_wait"] = int(a.get("come_wait", 0)) + 1
+
+				if int(a["come_wait"]) <= COME_IN_WAITS:
+					a["target"] = a["pos"]   # a herd leader waits for the rest to close up before the next leg: the herd walks in together
+					a["home"] = a["pos"]
+					return
+
+	a.erase("come_wait")
 
 	if flat.length() <= COME_IN_LEG_M * 0.5:
 		a.erase("come_in")
@@ -2894,14 +2913,14 @@ const VIEW_LOOK_TICKS := 40   # an off-hours animal in view asks again whether i
 # Whether any player could see an animal of kind `sp` standing at `pos` (Dave: animals are replaced 150 to 250 m away,
 # out of sight; and R-ANIMAL-FEEL, no teleporting): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
 # with no ground between their eyes and its body. Trees do not count as cover here (the forest only thins sight); a hill, a bank or a ridge does.
-func in_any_view(pos: Vector3, sp: String, players: Array) -> bool:
+func in_any_view(pos: Vector3, sp: String, players: Array, margin: float = 0.0) -> bool:
 	var far: float = float(cfg.get("big_game_send_m", 200.0)) if (cfg.get("big_game", []) as Array).has(sp) else float(cfg.get("send_radius_m", 120.0))
 	var body: Vector3 = pos + Vector3.UP * 0.5
 
 	for q in players:
 		var d: float = Vector2(q.x - pos.x, q.z - pos.z).length()
 
-		if d <= far and not _ground_between(body, q + Vector3.UP * STAND_EYE_M, d):
+		if d <= far + margin and not _ground_between(body, q + Vector3.UP * STAND_EYE_M, d):
 			return true
 
 	return false
