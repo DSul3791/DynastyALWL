@@ -12,7 +12,7 @@ extends RefCounted
 # the server fills, protocol 120). One map page lives as long as the Journal, so its drawn blocks are kept between openings.
 # Skills (Dave 23 Nov 2026): a table of every skill, Name, Skill level and Class (Basic 1-24, Advanced 25-49, Expert 50-74, Master 75-100), in
 # alphabetical order at first; clicking a heading sorts by it, again the other way (skill_table.gd). The table scrolls. Selecting a row shows
-# that skill on the right: its level and cap, what it needs next (training, with who teaches it, or the skill that opens it) and the four classes.
+# that skill on the right: what it is, how to raise it and what it helps (skills.json about, raise, helps), its level and cap, what it needs next (training, with who teaches it, or the skill that opens it) and the four classes.
 # O (or its tab, or the Index) opens it.
 
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
@@ -801,6 +801,18 @@ func _show_skill_details() -> void:
 	if not found.is_empty():
 		var r: Dictionary = found[0]
 		card.add_child(_text(str(r["name"]), 34, ArtKit.HEADING, "cinzel_bold"))
+		# What the skill is, how it rises and what it does (Dave 2 Dec 2026: "Every skill should explain the skill and how to level it and what it helps with").
+		var def: Dictionary = cfg.get("skills", {}).get(str(r["id"]), {})
+
+		if str(def.get("about", "")) != "":
+			card.add_child(_text(str(def["about"]), 24, ArtKit.CREAM))
+
+		for part in [["How to raise it", "raise"], ["What it helps", "helps"]]:
+			if str(def.get(str(part[1]), "")) != "":
+				card.add_child(_section(str(part[0])))
+				card.add_child(_text(str(def[str(part[1])]), 22, ArtKit.CREAM))
+
+		card.add_child(_section("Your level"))
 
 		if str(r["locked"]) == "":
 			card.add_child(_text("Skill level %d of %d, %s." % [int(r["level"]), int(cfg.get("system", {}).get("max_value", 100)), str(r["class"])], 24, ArtKit.CREAM))
@@ -834,6 +846,6 @@ func _show_skill_details() -> void:
 	card.add_child(_section("Classes"))
 
 	for line in SkillTable.class_lines(cfg):
-		card.add_child(_text(line, 22, ArtKit.CREAM))
+		card.add_child(_text(line, 20, ArtKit.CREAM))
 
-	card.add_child(_text("Training before the top of a class takes you to the start of the next.", 22, ArtKit.DIM))
+	card.add_child(_text("Training before the top of a class takes you to the start of the next.", 20, ArtKit.DIM))

@@ -152,6 +152,9 @@
 	"skills": {
 		"gathering": {
 			"name": "Gathering",
+			"about": "Your general knack for living off the land.",
+			"raise": "Rises a little whenever you practise Foraging, Fishing, Hunting or Tracking.",
+			"helps": "Each level adds a little to Foraging, Fishing, Hunting and Tracking.",
 			"parents": {},
 			"traits": {
 				"memory": 0.5,
@@ -162,6 +165,9 @@
 		},
 		"woodwork": {
 			"name": "Woodwork",
+			"about": "Your general skill with timber.",
+			"raise": "Rises a little whenever you practise Woodcutting.",
+			"helps": "Each level adds a little to Woodcutting.",
 			"parents": {},
 			"traits": {
 				"strength": 0.6,
@@ -172,6 +178,9 @@
 		},
 		"stonework": {
 			"name": "Stonework",
+			"about": "Your general skill with rock and stone.",
+			"raise": "Rises a little whenever you practise Mining.",
+			"helps": "Each level adds a little to Mining.",
 			"parents": {},
 			"traits": {
 				"strength": 0.7,
@@ -182,6 +191,9 @@
 		},
 		"earthwork": {
 			"name": "Earthwork",
+			"about": "Your general skill at working the ground.",
+			"raise": "Rises a little whenever you practise Digging.",
+			"helps": "Each level adds a little to Digging.",
 			"parents": {},
 			"traits": {
 				"strength": 0.6,
@@ -192,6 +204,9 @@
 		},
 		"athletics": {
 			"name": "Athleticism",
+			"about": "Your body's general fitness for jumping and fighting.",
+			"raise": "Rises a little whenever you practise Jumping, Fighting or any weapon skill.",
+			"helps": "Each level adds a little to Jumping and to every fighting skill.",
 			"parents": {},
 			"traits": {
 				"fitness": 0.6,
@@ -203,6 +218,9 @@
 		},
 		"trades": {
 			"name": "Trades",
+			"about": "Your general hand at making things.",
+			"raise": "Rises a little whenever you practise Crafting.",
+			"helps": "Each level adds a little to Crafting.",
 			"parents": {},
 			"traits": {
 				"dexterity": 0.5,
@@ -213,6 +231,9 @@
 		},
 		"foraging": {
 			"name": "Foraging",
+			"about": "Picking wild plants: berries, greens, roots, bark and seeds.",
+			"raise": "Pick any wild plant.",
+			"helps": "You get more from each plant you pick.",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -225,6 +246,9 @@
 		},
 		"woodcutting": {
 			"name": "Woodcutting",
+			"about": "Felling trees and working the timber.",
+			"raise": "Fell trees (a thick trunk teaches more than a sapling), work trunks into logs and split logs.",
+			"helps": "Trees come down in fewer blows, and you work trunks and split logs faster.",
 			"parents": {
 				"woodwork": 1.0
 			},
@@ -237,6 +261,9 @@
 		},
 		"mining": {
 			"name": "Mining",
+			"about": "Breaking rock and ore with a pick.",
+			"raise": "Mine rock and break boulders.",
+			"helps": "You mine faster.",
 			"parents": {
 				"stonework": 1.0
 			},
@@ -249,6 +276,9 @@
 		},
 		"digging": {
 			"name": "Digging",
+			"about": "Digging into the ground for what it holds.",
+			"raise": "Dig.",
+			"helps": "You get more from each dig.",
 			"parents": {
 				"earthwork": 1.0
 			},
@@ -261,6 +291,9 @@
 		},
 		"jumping": {
 			"name": "Jumping",
+			"about": "Landing well when you jump down or fall.",
+			"raise": "Live through a fall that hurts you; a longer drop teaches more.",
+			"helps": "You can drop further without harm and take less damage from a bad fall.",
 			"parents": {
 				"athletics": 1.0
 			},
@@ -273,6 +306,9 @@
 		},
 		"crafting": {
 			"name": "Crafting",
+			"about": "Making things by hand and at stations, and caring for your tools.",
+			"raise": "Finish any recipe (a long craft teaches more than a quick one), and repair or sharpen tools.",
+			"helps": "You craft faster and your tools wear more slowly.",
 			"parents": {
 				"trades": 1.0
 			},
@@ -286,6 +322,9 @@
 		},
 		"fishing": {
 			"name": "Fishing",
+			"about": "Catching fish.",
+			"raise": "Land a fish.",
+			"helps": "A better chance of a catch each time you fish.",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -298,6 +337,9 @@
 		},
 		"fighting": {
 			"name": "Fighting",
+			"about": "Fighting with whatever is in your hand.",
+			"raise": "Land blows with an axe, club, mace, stone or any tool that is not a sword, knife or spear. Practising any weapon skill adds a little too.",
+			"helps": "Those blows hit harder, and each level adds a little to every weapon skill.",
 			"parents": {
 				"athletics": 1.0
 			},
@@ -311,6 +353,9 @@
 		},
 		"hand_to_hand": {
 			"name": "Hand to hand",
+			"about": "Fighting with your bare hands.",
+			"raise": "Land punches.",
+			"helps": "Your punches hit harder.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -325,6 +370,9 @@
 		},
 		"spear": {
 			"name": "Spear",
+			"about": "Fighting with a spear or javelin.",
+			"raise": "Land blows with a spear, javelin or fishing spear.",
+			"helps": "Your spear blows hit harder.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -338,6 +386,9 @@
 		},
 		"swordplay": {
 			"name": "Swordplay",
+			"about": "Fighting with a sword.",
+			"raise": "Land blows with a sword. Practising Rapier or Broadswords adds a little too.",
+			"helps": "Your sword blows hit harder, and each level adds a little to Rapier and Broadswords.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -351,6 +402,9 @@
 		},
 		"knives": {
 			"name": "Knives",
+			"about": "Fighting with a knife.",
+			"raise": "Land blows with a knife. Practising Daggers adds a little too.",
+			"helps": "Your knife blows hit harder, and each level adds a little to Daggers.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -363,6 +417,9 @@
 		},
 		"daggers": {
 			"name": "Daggers",
+			"about": "Fighting with a dagger.",
+			"raise": "Land blows with a dagger.",
+			"helps": "Your dagger blows hit harder.",
 			"parents": {
 				"knives": 0.6,
 				"athletics": 0.4
@@ -376,6 +433,9 @@
 		},
 		"rapier": {
 			"name": "Rapier",
+			"about": "Fighting with a rapier.",
+			"raise": "Land blows with a rapier.",
+			"helps": "Your rapier blows hit harder.",
 			"parents": {
 				"swordplay": 0.6,
 				"athletics": 0.4
@@ -389,6 +449,9 @@
 		},
 		"broadswords": {
 			"name": "Broadswords",
+			"about": "Fighting with a broadsword, longsword or greatsword.",
+			"raise": "Land blows with a broadsword, longsword or greatsword.",
+			"helps": "Those blows hit harder.",
 			"parents": {
 				"swordplay": 0.6,
 				"athletics": 0.4
@@ -486,6 +549,9 @@
 		},
 		"hunting": {
 			"name": "Hunting",
+			"about": "Hunting game: stalking, shooting and dressing the kill.",
+			"raise": "Kill game (harder animals teach more), hit an animal with an arrow and dress a carcass. Practising Tracking adds a little too.",
+			"helps": "Your arrows fly truer and hit harder, you rustle less pushing through bushes, and you get more from each carcass.",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -499,6 +565,9 @@
 		},
 		"tracking": {
 			"name": "Tracking",
+			"about": "Reading animal trails and the signs animals leave.",
+			"raise": "Follow animal trails, find signs such as droppings and prints, set snares on a trail, and kill game.",
+			"helps": "Trampled trails stay visible longer for you. From level 10 a sign tells you which way its trail runs; from 25, when its animal uses it.",
 			"parents": {
 				"hunting": 1.0
 			},
@@ -511,6 +580,9 @@
 		},
 		"mapping": {
 			"name": "Mapping",
+			"about": "Drawing the land you see on your map.",
+			"raise": "Walk over ground you have not mapped before.",
+			"helps": "Ground you map is drawn with finer heights, and from level 25 it shows how thick the trees are.",
 			"parents": {},
 			"traits": {
 				"perception": 0.6,
