@@ -4670,22 +4670,24 @@ func _tg_late() -> void:
 	var _there: bool = await _run_to(spot, 30.0, 0.8)
 	_release_all()
 
-	for kit in [["campfire_kit", 1], ["stick", 4], ["plant_fibre", 4], ["wooden_shovel", 1], ["wooden_hoe", 1]]:
+	for kit in [["campfire_kit", 1], ["stick", 6], ["plant_fibre", 4], ["wooden_shovel", 1], ["wooden_hoe", 1]]:
 		_give(str(kit[0]), int(kit[1]))
 
 	await _check_pack("together late kit")
 	var here: Vector3 = client.body.global_position
 	var out: Dictionary = {"fire": -1, "fire_state": -1, "bed": -1, "garden": -1, "ground": []}
 
-	# The fire: laid 2.5 m ahead, a stick on it, lit with fibre.
+	# The fire: laid 2.5 m ahead, four sticks on it, lit with fibre.
 	var known: Dictionary = client.items._world.duplicate()
 	var fire_at: Vector3 = _tg_ground_at(here + Vector3(0.0, 0.0, 2.5))
 	client.net.inventory_action.rpc_id(1, NetScript.ACT_PLACE, _slot_of("campfire_kit"), 0, 0, fire_at)
 	out["fire"] = await _tg_new_row(known, _num("campfire_kit"), fire_at)
 
 	if int(out["fire"]) >= 0:
-		client.net.inventory_action.rpc_id(1, NetScript.ACT_FUEL, int(out["fire"]), 0, 0, Vector3.ZERO)
-		await _wait(1.0)
+		for _f in 4:   # four sticks: a one-stick fire can burn down to coals before Robot 2 walks back
+			client.net.inventory_action.rpc_id(1, NetScript.ACT_FUEL, int(out["fire"]), 0, 0, Vector3.ZERO)
+			await _wait(1.0)
+
 		client.net.inventory_action.rpc_id(1, NetScript.ACT_LIGHT, int(out["fire"]), 0, 0, Vector3.ZERO)
 		await _wait(3.0)
 
@@ -4711,6 +4713,11 @@ func _tg_late() -> void:
 	var garden_at: Vector3 = _tg_ground_at(here + Vector3(4.0, 0.0, 4.0))
 	client.net.inventory_action.rpc_id(1, NetScript.ACT_TILL_GARDEN, _slot_of("wooden_hoe"), 0, 2 * 100 + 2, garden_at)
 	out["garden"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), garden_at)
+	var beds_until: int = Time.get_ticks_msec() + 20000   # the garden is a server job: all 4 beds shown means its levelling is done
+
+	while Time.get_ticks_msec() < beds_until and _tg_beds_near(garden_at, 3.0) < 4:
+		await _wait(0.5)
+
 	await _wait(4.0)   # the ground settles here first
 
 	if int(out["fire"]) >= 0 and client.items._world.has(int(out["fire"])):
@@ -4719,7 +4726,8 @@ func _tg_late() -> void:
 	for centre in [hole, bed_at, garden_at]:
 		for off in [Vector3.ZERO, Vector3(0.7, 0.0, 0.0), Vector3(-0.7, 0.0, 0.0), Vector3(0.0, 0.0, 0.7), Vector3(0.0, 0.0, -0.7)]:
 			var p: Vector3 = (centre as Vector3) + off
-			(out["ground"] as Array).append([p.x, p.z, float(client.items._ground_below.call(Vector3(p.x, here.y + 4.0, p.z)))])
+			var y: float = float(client.items._ground_below.call(Vector3(p.x, here.y + 4.0, p.z)))
+			(out["ground"] as Array).append([p.x, p.z, -9999.0 if is_nan(y) else y])   # NaN would not survive JSON
 
 	FreezeWatchScript.printer.line("ROBOT %s step together: late work done %s" % [robot_name, JSON.stringify(out)])
 
@@ -4727,6 +4735,19 @@ func _tg_late() -> void:
 		_fail("together", "late_work", "Robot 1's own fire (%d) or tilled bed (%d) never showed: the late check has less to compare" % [int(out["fire"]), int(out["bed"])])
 
 	_write(_share("tg_late_done.txt"), JSON.stringify(out))
+
+
+func _tg_beds_near(at: Vector3, within: float) -> int:
+	var bed_number: int = int(client.items.table.number_of("tilled_bed"))
+	var n: int = 0
+
+	for w in client.items._world:
+		var row: Dictionary = client.items._world[w]
+
+		if int(row.get("number", 0)) == bed_number and (row["pos"] as Vector3).distance_to(at) <= within:
+			n += 1
+
+	return n
 
 
 # Robot 2, walked in late: the same fire state, the same bed, the same ground as Robot 1 saw.
@@ -4753,7 +4774,7 @@ func _tg_late_compare(said: Variant) -> void:
 	for g in (said.get("ground", []) as Array):
 		var mine: float = float(client.items._ground_below.call(Vector3(float(g[0]), client.body.global_position.y + 4.0, float(g[1]))))
 
-		if is_nan(mine) or is_nan(float(g[2])) or absf(mine - float(g[2])) > TG_LATE_TOL_M:
+		if is_nan(mine) or float(g[2]) < -9000.0 or absf(mine - float(g[2])) > TG_LATE_TOL_M:
 			wrong.append("ground at %.1f, %.1f: Robot 1 %.2f, this robot %.2f" % [float(g[0]), float(g[1]), float(g[2]), mine])
 
 	FreezeWatchScript.printer.line("ROBOT %s step together: late arrival compared, %d differences %s" % [robot_name, wrong.size(), str(wrong)])

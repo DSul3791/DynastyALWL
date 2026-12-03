@@ -189,19 +189,10 @@ func _next(book) -> Dictionary:
 			return row
 
 	for row in book.rows:
-		if _open(book, row) and not LATE_GOALS.has(str(row["id"])):
-			return row
-
-	for row in book.rows:
 		if _open(book, row):
 			return row
 
 	return {}
-
-
-# Goals the robot leaves for last: copper ore lies far off (the 3 Dec goals run walked 485 m and spent half its time on it), and nothing
-# else waits on it, so the rest of the list is played first.
-const LATE_GOALS := ["copper_ore"]
 
 
 # The trap goals the robot cannot play yet: the hunt goal follows them (R-FISH-GOALS), so the robot passes them by rather than never hunting.
