@@ -568,7 +568,7 @@ func _grid_add(id: int) -> void:
 		_pit_cells[fine_key] = pits
 
 
-# Whether a set pit trap may lie within reach of `at` (the FINE_M cells round it; a Huge cover's corner is within one cell of its middle's).
+# Whether a set pit trap may lie within reach of `at` (the FINE_M cells round it; a Huge cover's corner, 2.75*sqrt(2) = 3.9 m, is within one cell of its middle's). A pit wider than 5.6 m would need FINE_M raised or a 5x5 look.
 # Stale ids are dropped here, so with no pit set anywhere this is one look at an empty dictionary.
 func _pit_near(at: Vector3) -> bool:
 	if _pit_cells.is_empty():

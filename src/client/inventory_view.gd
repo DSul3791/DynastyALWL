@@ -1245,7 +1245,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	if item.begins_with("pit_") and item.ends_with("_set") and _world[id].has("live"):   # small game fallen through a pit trap's cover (the coordinator, 3 Dec 2026): E takes it out
-		return {"prompt": "Press E to take the %s out of the pit trap (hold E to take it down)" % str(_world[id]["live"]).replace("_", " "), "tap": func():
+		return {"prompt": "Press E to take the %s out of the pit trap" % str(_world[id]["live"]).replace("_", " "), "tap": func():
 			clear_prompt()
 			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
