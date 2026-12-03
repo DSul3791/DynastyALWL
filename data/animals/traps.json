@@ -109,6 +109,9 @@
 			"pit_note": "Dave 3 Dec 2026: \"its really hard to dig a proper hole with a shovel in this game so in order to make a pit trap you should make a pit trap kit and when you place it it will automatically excavate the hole under the cover and place the cover\"; \"it excavates all the dirt in a good cube big enough to trap the animals we expect for that trap and then it throws the dirt on the ground behind the player. the same way we stack up stone. we should throw the dirt in one pile, the stones in another pile and the clay in another. any worms just go in your inventory.\" Set down, the trap digs a square hole pit_w_m across and pit_d_m deep under its cover (server_items.gd _dig_pit: spheres on a grid, the usual ground edits), unless a hole deep enough is already there (then the cover is only laid over it). What comes out is what digging that much would give (digging.json yields, one shovel stroke a spoil_m3 of ground, no Digging XP: the trap did it), dropped as piles behind the player, one pile a kind, pile_apart_m apart; worms go to the pack. Refused, with a word, under water (say_water), on solid rock or ice (pit_no_dig, say_rock), over a tree (say_tree) or a building, or on ground whose rim rises more than pit_slope_m (say_steep).",
 			"pit_no_dig": ["rock", "glacial_ice"],
 			"pit_slope_m": 1.0,
+			"rim_note": "rim_m (where the ground round a pit is read) lies past the dug square's corners: half the width x 1.41 plus the corner spheres' reach and a margin (Small 1.2, Large 2.4, Huge 4.0), so a freshly dug pit reads as deep as it is (gate review of #2167).",
+			"say_unloaded": "The ground there is not ready yet. Try again in a moment.",
+			"say_taken_up": "The cover comes apart. The pit stays: a new pit trap set over it only lays its cover.",
 			"spoil_m3": 1.5,
 			"pile_apart_m": 2.5,
 			"map_kind": "pit_trap_set",
@@ -155,7 +158,7 @@
 			"pit_d_m": 1.9,
 			"lure_m": 1.5,
 			"bait_m": 2.0,
-			"rim_m": 1.9,
+			"rim_m": 2.4,
 			"hold_m": 0.8,
 			"away_species": ["deer", "elk", "moose"],
 			"goal_event": ["pit_catch", "big_pit_catch"]
@@ -169,7 +172,7 @@
 			"pit_d_m": 1.9,
 			"lure_m": 2.75,
 			"bait_m": 3.3,
-			"rim_m": 3.15,
+			"rim_m": 4.0,
 			"hold_m": 1.5,
 			"away_species": ["deer", "elk", "moose"],
 			"goal_event": ["pit_catch", "big_pit_catch"]

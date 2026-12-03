@@ -43,12 +43,15 @@ func _init() -> void:
 	for kind in cfg.get("kinds", {}):
 		var own: Dictionary = cfg.duplicate(true)
 		own.erase("kinds")
-		var like: String = str(cfg["kinds"][kind].get("like", ""))
+		var chain: Array = [str(kind)]   # a kind "like" another starts from that one's numbers, and so on up (Spiked huge, Huge, Small pit trap)
 
-		if cfg["kinds"].has(like):   # a kind "like" another starts from that one's numbers (a Large pit trap from the Small); one step only
-			own.merge(cfg["kinds"][like], true)
+		while chain.size() < 8 and cfg["kinds"].has(str(cfg["kinds"][chain[0]].get("like", ""))) and not chain.has(str(cfg["kinds"][chain[0]]["like"])):
+			chain.push_front(str(cfg["kinds"][chain[0]]["like"]))
 
-		own.merge(cfg["kinds"][kind], true)
+		for step in chain:
+			own.merge(cfg["kinds"][step], true)
+
+		own.erase("like")
 		own["kind"] = str(kind)
 		kinds_cfg[str(kind)] = own
 
@@ -279,7 +282,7 @@ func _came_near(id: int, now: float) -> void:
 # a run and by a fox earth or a choke, and its away clock and quiet time. The catch it holds is a carcass, saved itself; after_load
 # finds it again. The coordinator, 23 Nov 2026: a restart while the player was away lost the run
 # note, so the time away rolled as off a run and nothing was caught; a catch waiting in its snare was lost.
-const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait", "live"]   # bait: what a bird trap was set with (Dave 1 Dec 2026); live: a live chicken in it (Dave 2 Dec 2026)
+const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait", "live", "dug"]   # bait: what a bird trap was set with (Dave 1 Dec 2026); live: a live chicken in it (Dave 2 Dec 2026); dug: a pit trap that dug its own pit (Dave 3 Dec 2026)
 
 
 func saved_state(it: Dictionary) -> String:
@@ -1032,7 +1035,8 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 
 
 # Dave 3 Dec 2026: a pit trap set down digs its own hole (traps.json pit_note; server_items.gd _dig_pit). True when the trap of `kind` at `spot`
-# (its rim) has to: it digs (pit_w_m) and no hole depth_min_m deep is there already (an old hole, or one a caught animal left, is only covered).
+# (its rim) has to: it digs (pit_w_m) and no hole depth_min_m deep is there already across most of its width (an old hole, or one a caught
+# animal left, is only covered; a small hand-dug hole under a Huge cover is not enough).
 func needs_dig(spot: Vector3, kind: String) -> bool:
 	var c: Dictionary = of(kind)
 
@@ -1040,7 +1044,16 @@ func needs_dig(spot: Vector3, kind: String) -> bool:
 		return false
 
 	var rim: float = rim_height(spot, c)
-	return is_nan(rim) or rim - _ground(spot.x, spot.z) < float(c.get("depth_min_m", 1.5))
+	var reach: float = float(c["pit_w_m"]) * 0.3
+
+	if is_nan(rim):
+		return true
+
+	for at in [Vector2.ZERO, Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach)]:
+		if rim - _ground(spot.x + at.x, spot.z + at.y) < float(c.get("depth_min_m", 1.5)):
+			return true
+
+	return false
 
 
 # Where a set trap of `kind` lies: a pit cover on its hole's rim, over the hole; any other kind where it was put.

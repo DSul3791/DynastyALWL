@@ -175,7 +175,7 @@ var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing 
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
-var dig_ground: Callable         # (centre, radius) -> void: cut a hole in the ground and tell everyone; set by the server scene
+var dig_ground: Callable         # (centre, radius) -> bool: cut a hole in the ground and tell everyone (false: nothing changed); set by the server scene
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
 var trees_near_cached: Callable # (point, radius) -> Array of [position, species name]: the same trees from chunks already made only, cheap (the hint triggers); unset = trees_near
@@ -5347,7 +5347,8 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 # spoil_m3), laid in piles behind the player (_pit_piles); worms go to the pack. False, with a word, where it cannot be dug: under water, solid
 # rock or ice, a tree or a building in it, or ground too steep; then nothing is dug and the trap stays in the pack.
 const PIT_TOP_CLEAR_M := 0.3   # the top row of spheres sits this far above the rim, so a bump in the ground over the hole is cut away too
-const PIT_GAP_ACROSS := 1.0    # the spheres of a row stand at most a radius apart, so the floor is flat to about 5 cm...
+const PIT_SAMPLE_M := 1.2      # water, rock and slope are read across the square at most this far apart
+const PIT_GAP_ACROSS := 1.0    # the spheres of a row stand at most a radius apart, so the floor ridges by about 0.13 radii (7 cm Small, 13 cm Huge)...
 const PIT_GAP_UP := 1.3        # ...and the rows at most 1.3 radii (the walls scallop a little): 36 ground edits for the Small pit trap, 27 the Large, 50 the Huge
 
 
@@ -5368,26 +5369,30 @@ func _dig_pit(peer: int, spot: Vector3, kind: String, yaw_deg: int) -> bool:
 	var low: float = INF
 	var high: float = -INF
 
-	for corner in [Vector3(-half, 0.0, -half), Vector3(half, 0.0, -half), Vector3(-half, 0.0, half), Vector3(half, 0.0, half), Vector3.ZERO]:
-		var at: Vector3 = spot + turn * (corner as Vector3)
-		var h: float = _traps._ground(at.x, at.z)
+	var cells: int = maxi(2, ceili(w / PIT_SAMPLE_M))   # the square read every PIT_SAMPLE_M or closer, edges and corners included
 
-		if is_nan(h):
-			return false   # the ground there is not loaded yet: the next try goes
+	for i in cells + 1:
+		for j in cells + 1:
+			var at: Vector3 = spot + turn * Vector3(-half + w * float(i) / float(cells), 0.0, -half + w * float(j) / float(cells))
+			var h: float = _traps._ground(at.x, at.z)
 
-		if water_depth_at.is_valid() and float(water_depth_at.call(Vector3(at.x, h, at.z))) > 0.05:
-			_say(peer, str(c.get("say_water", "")))
-			return false
+			if is_nan(h):
+				_say(peer, str(c.get("say_unloaded", "")))
+				return false
 
-		low = minf(low, h)
-		high = maxf(high, h)
+			if water_depth_at.is_valid() and float(water_depth_at.call(Vector3(at.x, h, at.z))) > 0.05:
+				_say(peer, str(c.get("say_water", "")))
+				return false
+
+			if ground_material.is_valid() and str(ground_material.call(at.x, at.z)) in c.get("pit_no_dig", []):
+				_say(peer, str(c.get("say_rock", "")))
+				return false
+
+			low = minf(low, h)
+			high = maxf(high, h)
 
 	if high - low > float(c.get("pit_slope_m", 1.0)):
 		_say(peer, str(c.get("say_steep", "")))
-		return false
-
-	if ground_material.is_valid() and str(ground_material.call(spot.x, spot.z)) in c.get("pit_no_dig", []):
-		_say(peer, str(c.get("say_rock", "")))
 		return false
 
 	var trees: Callable = trees_near_cached if trees_near_cached.is_valid() else trees_near
@@ -5418,7 +5423,7 @@ func _dig_pit(peer: int, spot: Vector3, kind: String, yaw_deg: int) -> bool:
 				var dug: Variant = dig_ground.call(spot + turn * off + Vector3(0.0, -deep + r + rise * float(k), 0.0), r)
 				changed = changed or not (typeof(dug) == TYPE_BOOL and not bool(dug))
 
-	if not changed:
+	if not changed or _traps.needs_dig(spot, kind):   # nothing dug, or the ground took too few of the edits (a block's log full): no trap over it
 		if dig_refusal.is_valid():
 			_say(peer, str(dig_refusal.call()))
 
@@ -15611,7 +15616,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		_say(peer, water_why)
 		return
 
-	if _traps.is_kind(str(def["kind"])) and site_row.is_empty() and _traps.needs_dig(spot, str(def["kind"])) and not _dig_pit(peer, spot, str(def["kind"]), yaw_deg):
+	var dug_pit: bool = _traps.is_kind(str(def["kind"])) and site_row.is_empty() and _traps.needs_dig(spot, str(def["kind"]))
+
+	if dug_pit and not _dig_pit(peer, spot, str(def["kind"]), yaw_deg):
 		return   # a pit trap digs its own hole as it goes down (Dave 3 Dec 2026), or says why it cannot here
 
 	if slot < 0 and free_build:
@@ -15624,6 +15631,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	var entry: Dictionary = {"number": table.number_of(str(def["item"])), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": str(def["kind"]), "yaw": float(posmod(yaw_deg, 360))}}
 
 	entry["struct"]["owner"] = str(_peer_key.get(peer, ""))   # the builder: only they take it down (_may_take_down); crafting draws only on the owner's containers (CraftStock.owner_ok)
+
+	if dug_pit:
+		entry["struct"]["dug"] = true   # its shovel was worn out on this pit: taken up, it gives nothing back (_take_down)
 
 	if int(def.get("slots", 0)) > 0:
 		entry["struct"]["uid"] = _next_uid
@@ -16683,7 +16693,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 
 	var into = InventoryScript.pack(table) if for_builder else inv
 
-	if _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
+	if bool(it["struct"].get("dug", false)):
+		_say(peer, str(_traps.of(str(def["kind"])).get("say_taken_up", "")))   # a pit trap that dug its pit (Dave 3 Dec 2026: the shovel is used up): one kit, one pit
+	elif _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
 		if not _refund_blueprint(peer, into, _blueprints[int(_blueprint_of_kit[str(def["kit"])])], true, it["struct"].get("kinds", {})):
 			return
 	elif into.add(table.number_of(str(def["kit"])), 1, int(it.get("wear", 0))) > 0:

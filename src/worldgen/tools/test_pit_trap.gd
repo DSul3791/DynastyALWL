@@ -303,6 +303,45 @@ func _init() -> void:
 	goals = items._goal_state_of(1)
 	check(int(goals["goal_counts"].get(items._goal_count_key("spiked_catch", ""), 0)) == 1 and int(goals["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0)) == pits_before + 1, "it counts for the spiked pit goal and the pit trap goal")
 
+	# A spiked Large or Huge pit has every number of the plain pit under it ("like" goes all the way up).
+	for kind in ["pit_spiked_large_set", "pit_spiked_huge_set"]:
+		var row: Dictionary = traps.of(kind)
+		check(str(row.get("hold", "")) == "pit" and row.has("depth_min_m") and row.has("pit_no_dig") and bool(row.get("spiked", false)) and float(row.get("pit_w_m", 0.0)) > 2.0, "%s is a held, spiked pit of its size" % kind)
+
+	# The Huge pit trap from the pack: the kit is taken, the pit dug 5.5 m across reads as deep as it is; taken up it gives nothing back
+	# (its shovel was worn out on that pit), and a new one set over the same pit only lays its cover.
+	var pit4: Vector3 = Vector3(300.0, 10.0, -200.0)
+	player = pit4 + Vector3(4.5, 0.0, 0.0)
+	items.report_position(1, player)
+	var huge_n: int = items.table.number_of("pit_huge")
+	items.give(1, huge_n, 1)
+	var huge_slot: int = -1
+
+	for slot in inv.slot_count:
+		if inv.numbers[slot] == huge_n:
+			huge_slot = slot
+
+	check(huge_slot >= 0, "a Huge pit trap in the pack")
+	var huge: Dictionary = items._structure_of_kit("pit_huge")
+	edits = dug.size()
+	items._place_structure(1, inv, huge_slot, pit4, 0, huge)
+	var huge_id: int = _cover_at(items, pit4, "pit_huge_set")
+	var huge_c: Dictionary = traps.of("pit_huge_set")
+	var huge_depth: float = float(traps.rim_height(pit4, huge_c)) - ground(pit4.x, pit4.z)
+	check(huge_id != 0 and inv.count_of(huge_n) == 0 and dug.size() - edits <= 60, "set down, the kit is used and the Huge pit dug (%d edits)" % (dug.size() - edits))
+	check(not traps.needs_dig(pit4, "pit_huge_set") and huge_depth >= float(huge_c["depth_min_m"]) and huge_depth <= float(huge_c["depth_max_m"]) + 0.01, "its rim is read outside the dug square: %.2f m deep" % huge_depth)
+	check(ground(pit4.x + 2.4, pit4.z + 2.4) < 9.0 and is_equal_approx(ground(pit4.x + 3.3, pit4.z), 10.0), "5.5 m across, corners dug, no wider")
+	said.clear()
+	items.report_position(1, pit4 + Vector3(2.0, 0.0, 0.0))
+
+	if huge_id != 0:
+		items._take_down(1, inv, huge_id)
+
+	check(huge_id != 0 and not items._items.has(huge_id) and inv.count_of(huge_n) == 0 and said.has(str(huge_c["say_taken_up"])), "taken up, the cover comes apart and nothing comes back (%s)" % str(said))
+	edits = dug.size()
+	items._place_structure(1, inv, -1, pit4, 0, huge)
+	check(_cover_at(items, pit4, "pit_huge_set") != 0 and dug.size() == edits, "a new Huge pit trap over the same pit only lays its cover")
+
 	# The server wires both ways.
 	var wire: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
 	check(wire.contains("items.animal_hold = func(id, at, c): return animals.hold(id, at, c)") and wire.contains("animals.bait_draw =") and wire.contains("items.animal_put = func(sp, at)"), "the server wires the pit trap to the animals")
