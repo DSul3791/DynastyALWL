@@ -50,6 +50,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
     "R-WATER-SEA": ["test_drinking_water"],
     "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
+    "R-FARM-GARDEN-LEVEL": ["test_farming"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -525,6 +526,13 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def garden_level():
+    """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FARM-GARDEN-LEVEL", "var off: String = _garden_off_level(job, worked)" in items, "the garden job checks its beds are level before tilling")
+    check("R-FARM-GARDEN-LEVEL", "tilled as it lies" not in items, "no garden is tilled over unlevelled ground")
+
+
 def dig_level():
     """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
     live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
@@ -550,7 +558,7 @@ def main():
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
-             "R-WATER-DIG-LEVEL": dig_level}
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level}
     for key, step in steps.items():
         try:
             step()
