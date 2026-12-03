@@ -10,11 +10,12 @@ Where the rest lives, so nothing is listed twice:
 
 ## Priority order (Dave 2 Dec 2026: "the older the wish or the bug the higher the priority")
 
-Bugs and easy wishes together, oldest first; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
+Bugs, oldest first. Tester ideas and wishes are not built until Dave says so (R-TEAM-IDEAS-WAIT, 3 Dec 2026): they wait under "Ideas waiting on Dave"; the entries below this list keep their detail. Open tester issues are in DynastyALWL-QA; fixed ones there carry the label "fixed" or "addressed".
 
-1. Entry 218 (2 Dec, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35)): fiddleheads and chestnuts "became the same food". Not found in the data; needs what he saw.
-2. Entry 219 (2 Dec, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30)): "paper doll moved from inventory screen, on purpose?" Check what moved.
-3. Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), wish, later): mark the map by hand, with a pointer.
+No open bugs from testers. Entry 218 (QA #35) was fixed by PR #2147; entry 219 (QA #30) was answered: the paper doll left the inventory screen on purpose (R-HUD-INVENTORY-WORN, 27 Nov 2026).
+
+Ideas waiting on Dave:
+- Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36)): mark the map by hand, with a pointer.
 
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.

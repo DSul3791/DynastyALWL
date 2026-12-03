@@ -1,7 +1,7 @@
 extends PanelContainer
 
-# The upper-right Goals box (docs/design/PLAYER_JOURNAL_GOALS_UI.md decision 3, GA-90/91): a thin-line rectangle with the heading "Goals" and the first two
-# unfinished goals in the authored order as bullet titles, one when only one is left, none (hidden) when all are done. The deliberate minimalist
+# The upper-right Goals box (docs/design/PLAYER_JOURNAL_GOALS_UI.md decision 3, GA-90/91): a thin-line rectangle with the heading "Goals" and the next
+# unfinished goal in the authored order, then the tracked goal or the next one (R-HUD-GOAL-TRACK), as bullet titles, one when only one is left, none (hidden) when all are done. The deliberate minimalist
 # exception to the Inventory/Crafting look: no trim, icons, progress bar, coins, hints or buttons. A goal with an amount shows its count after its title
 # ("Gather plant fibre 3/12", GoalBook.label; Dave 14 Nov 2026). It sits where the old Comfort/Rested line was (now the comfort flame beside the hotbar; inventory_view.gd
 # _comfort_label, top 18 px, 26 px text) and under the food effect lines when they show (food_effects_ui.gd), and hides while a screen (inventory, character, Journal, a talk) is open. View only: it tracks nothing.
@@ -66,7 +66,7 @@ func _label(text: String) -> Label:
 	return label
 
 
-# The titles to show: the goal picked on the Goals page first (QA #37), then the first unfinished goals in the authored order, two in all.
+# The titles to show: the next goal not done, then the tracked goal (picked on the Goals page) or the next one after (GoalBook.shown), two in all.
 static func titles(book) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 

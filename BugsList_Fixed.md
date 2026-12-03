@@ -20,7 +20,7 @@ All Fixed Bugs Go here.
 
 ## 220. The HUD goal follows the one picked on the G screen (wish)
 
-**Found by:** tester, [QA #37](https://github.com/DSul3791/DynastyALWL-QA/issues/37), 2 Dec 2026. **Status: Fixed in dev (this PR).** Not yet played. The goal last picked on the Goals page leads the Goals box while it is not done, then the first other unfinished one (goal_book.gd pin/shown). Client only: its notices still wait until the server counts it on the box (the first two unfinished). Test: test_goal_ui.
+**Found by:** tester, [QA #37](https://github.com/DSul3791/DynastyALWL-QA/issues/37), 2 Dec 2026. **Status: Fixed in dev, redone.** Not yet played. #2140 made the goal picked on the Goals page lead the box; Dave, 3 Dec 2026, overruled that (an idea built without his input) and set R-HUD-GOAL-TRACK: the first line is always the next goal not done; a goal's page has "Track this goal on the Goals box", which puts it on the second line until it is done (goal_book.gd shown/track, journal_view.gd). Client only; goal notices still follow the first two not done. Test: test_goal_ui.
 
 ## 216. The stick trap would not take raspberries as bait
 
