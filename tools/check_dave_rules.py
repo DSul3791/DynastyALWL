@@ -63,6 +63,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
+    "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
 }
 
 results = []   # (key, ok, what)
@@ -535,6 +536,14 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def fish_trap_water():
+    """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
+    trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
+    check("R-BUILD-FISH-TRAP-WATER", 0.0 < float(trap["min_water_m"]) <= 0.5, f"a fish trap needs only a little water (min_water_m {trap['min_water_m']})")
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -543,7 +552,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water}
     for key, step in steps.items():
         try:
             step()
