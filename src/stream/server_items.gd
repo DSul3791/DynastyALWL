@@ -25458,7 +25458,7 @@ const GARDEN_EDITS_A_STEP := 8         # TG-3: ground edits each HOE_COOLDOWN_MS
 const GARDEN_TILLS_A_STEP := 4         # beds tilled each HOE_COOLDOWN_MS once the ground is level (times the hoe's till_speed)
 const GARDEN_COOLDOWN_MS := 20000      # Dave: 20 s before the next Garden Grid
 const SOIL_PATCH_BEDS := 2             # Till Soil 2m: a 2 m patch, 2 by 2 metre beds
-const GARDEN_GIVE_UP_MS := 120000    # a garden whose ground will not load or take the edits for this long is tilled as it lies
+const GARDEN_GIVE_UP_MS := 120000    # a garden whose ground will not load or take the edits for this long stops, untilled (_garden_off_level)
 const SOIL_SPHERE_M := 0.9             # TG-4: its cut and fill spheres (no blend: the change stays inside about a metre of the patch)
 const HOE_CHECK_MS := 250              # TG-5: a preview's question is answered at most this often per player
 const TILL_GARDEN := 0
@@ -25770,7 +25770,18 @@ func _garden_jobs_tick() -> void:
 			if (worked < 0 or _level_refused) and now < int(job.get("give_up_ms", 0)):
 				continue   # ground not loaded yet, or it took no more this step: try again next step rather than till unlevelled ground
 
-			job["worked"] = GARDEN_MAX_EDITS   # level (or the ground takes no more): on to the beds
+			# HOE_GARDENING_DESIGN.md item 4 and CONTROLS.md: the garden is levelled to the beds' average, THEN every bed is tilled. Dave 3 Dec 2026:
+			# "per our design the garden should never have a bump in it." The job used to till the beds as they lay once the ground stopped taking
+			# edits (a full block, ground not loaded for GARDEN_GIVE_UP_MS, a fire or station in the way, or GARDEN_MAX_EDITS used up). Now a garden
+			# whose beds are not level is not tilled at all; the player is told why.
+			var off: String = _garden_off_level(job, worked)
+
+			if off != "":
+				_garden_jobs.erase(peer)
+				_say(peer, "The garden was not tilled: %s" % off)
+				continue
+
+			job["worked"] = GARDEN_MAX_EDITS   # level: on to the beds
 
 		var cells: Array = job["cells"]
 
@@ -25786,6 +25797,29 @@ func _garden_jobs_tick() -> void:
 		if cells.is_empty():
 			_garden_jobs.erase(peer)
 			_say(peer, "The garden is ready: %d beds tilled." % int(job["made"]) if int(job["mode"]) == TILL_GARDEN else "The soil is tilled: %d beds." % int(job["made"]))
+
+
+# Why a garden's beds are not level yet ("" when every bed's centre is within LEVEL_MIN_M of the garden's height): read through the job's edits,
+# as _level_ground reads them. `worked` and the _level_* flags are the last levelling step's.
+func _garden_off_level(job: Dictionary, worked: int) -> String:
+	var centre: Vector3 = job["centre"]
+	var grid: Dictionary = _edit_buckets(job["edits"])
+
+	for c in job["cells"]:
+		var h: float = _bucket_height(c.x, c.y, grid)
+
+		if not is_nan(h) and absf(h - centre.y) <= LEVEL_MIN_M + 0.01:
+			continue
+
+		if worked < 0 or is_nan(h):
+			return "the ground there did not load in time. Try again."
+		if _level_refused:
+			return "the ground there has been dug and filled too many times to change. Pick other ground."
+		if _level_skipped:
+			return "a campfire, chest or station stands where the ground must change. Move it and try again."
+		return "the ground would not come level within %d edits. Pick flatter ground or a smaller garden." % GARDEN_MAX_EDITS
+
+	return ""
 
 
 # Plant (BugsList entry 6, Dave 18 Nov 2026): the picked plant goes into every usable point of the hoe's grid in one click, spaced for the plant (FarmRules.spacing_of),

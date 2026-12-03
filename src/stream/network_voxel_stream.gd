@@ -47,6 +47,8 @@ var _spare: Dictionary = {}           # Vector4i -> PackedByteArray, prefetched
 var _answers: Dictionary = {}         # Vector4i -> PackedByteArray
 var _waiting: Dictionary = {}         # Vector4i -> true
 var _unsent: Dictionary = {}          # Vector4i -> true: an urgent key still in _outbox (not handed to the link yet)
+var _outdated: Dictionary = {}        # Vector4i -> true: asked for before a ground edit there; its answer may be the ground from before the edit
+var outdated_dropped: int = 0         # answers dropped for that and asked for again
 var _closing: bool = false
 var zeroed_blocks: int = 0
 var _refused_key: Vector4i = Vector4i(0, 0, 0, -1)   # the last block refused (damaged, zeroed, not ready): _load asks again
@@ -448,6 +450,20 @@ func deliver(keys: PackedInt32Array, payloads: Array) -> void:
 	for n in range(payloads.size()):
 		var key: Vector4i = Vector4i(keys[4 * n], keys[4 * n + 1], keys[4 * n + 2], keys[4 * n + 3])
 
+		# Asked for before a ground edit there (Dave 3 Dec 2026: a friend saw a pit where the server had a levelled garden until he rejoined): the
+		# answer may be the ground from before the edit, and kept it stayed so (and went into the saved cache). Dropped: a loader waiting for it
+		# asks again, a prefetch is forgotten so it is asked again when needed. An answer that already held the edit only costs one more fetch.
+		if _outdated.has(key):
+			_outdated.erase(key)
+			outdated_dropped += 1
+
+			if _waiting.has(key):
+				_ask_again_locked(key)
+			else:
+				_asked.erase(key)
+
+			continue
+
 		if _waiting.has(key):
 			_answers[key] = payloads[n]
 		else:
@@ -488,9 +504,24 @@ func forget_blocks(keys: Array) -> void:
 
 	for key in keys:
 		_spare.erase(key)
-		_asked.erase(key)
+
+		if _answers.has(key):   # answered but not yet taken by its loader: from before the edit, so asked for again
+			_answers.erase(key)
+			_ask_again_locked(key)
+		elif _waiting.has(key) or _asked.has(key):
+			_outdated[key] = true   # its answer is still on the way (see deliver)
+
+		if not _waiting.has(key):
+			_asked.erase(key)
 
 	_mutex.unlock()
+
+
+# A loader's block goes back in the urgent queue (mutex held), so the next take_requests() asks the server for it again.
+func _ask_again_locked(key: Vector4i) -> void:
+	if not _unsent.has(key):
+		_unsent[key] = true
+		_outbox.append_array(PackedInt32Array([key.x, key.y, key.z, key.w]))
 
 
 # Blocks asked for and not yet answered.
