@@ -31,11 +31,11 @@ The soak level stays the game's only wetness, from 0 to 1. Until clothing exists
 
 | Where | Today (per game hour) | New (per game hour) | Soaked to dry |
 |---|---|---|---|
-| Under a tree or roof within reach of any heat source (fire, Fireplace, brazier, lit kiln, smelter or large forge, any smithy forge station; R-SURV-DRYING, Dave 30 Nov 2026) | - | `dry_heat_cover_per_h` 1.5 (flag on or off) | 40 game min (100 real s) |
-| Within a lit fire's heat reach | 6.0 | `dry_fire_per_h` 0.4 | 2.5 game h |
-| On a coal bed's 1.5 m (#685) | none | the same 0.4, once #685 and this code are both on main | 2.5 game h |
-| Under a tree or roof, no fire | 1.0 | `dry_cover_per_h` 0.1 | 10 game h |
-| In a cave, no fire | 1.0 (counts as cover) | 0.0, already so in #667 | never (the air is 98 to 100% humid) |
+| Under a tree or roof within reach of any heat source (fire, Fireplace, brazier, lit kiln, smelter or large forge, any smithy forge station; R-SURV-DRYING, Dave 30 Nov 2026) | - | `dry_heat_cover_per_h` 3.0 (flag on or off; doubled, Dave 2 Dec 2026) | 20 game min (50 real s) |
+| Within a lit fire's heat reach | 12.0 | `dry_fire_per_h` 0.8 | 1.25 game h |
+| On a coal bed's 1.5 m (#685) | none | the same 0.8, once #685 and this code are both on main | 1.25 game h |
+| Under a tree or roof, no fire | 2.0 | `dry_cover_per_h` 0.2 | 5 game h |
+| In a cave, no fire | 2.0 (counts as cover) | 0.0, already so in #667 | never (the air is 98 to 100% humid) |
 | Open air, no rain | 0.0 | 0.0 | never (Dave 5 Nov: only shelter dries you) |
 
 - The cave rule is already in #667: cover dries you only outside a cave, using the same cave check as the cave air. The code for this design is stacked on #667 so it builds on that.
@@ -109,7 +109,7 @@ The warmth bar stays the one number, from 0 to 100. There is no core temperature
 ## 6. Data
 
 ```
-warmth.json  "body_703": {"enabled": false, "dry_fire_per_h": 0.4, "dry_cover_per_h": 0.1,
+warmth.json  "body_703": {"enabled": false, "dry_fire_per_h": 0.8, "dry_cover_per_h": 0.2,
                           "wet_wind_gain": 1.5, "wet_strip": 0.9, "wet_strip_wind": 0.6,
                           "shiver_stop_at": 10.0, "severe_at": 8.0, "severe_clear": 14.0, "severe_hurt_mult": 2.0,
                           "moderate_pace": 1.5, "severe_pace": 2.5,
@@ -124,7 +124,7 @@ Flag off means today's numbers and today's code paths, line for line.
 
 New `test_body_weather.gd`:
 - **Flags off:** soaked by a fire, the soak falls 6 an hour, and raw meat makes you sick at once (today's behaviour).
-- **Drying:** soaked by a fire, 0.4 an hour, so not dry at 2 game hours but dry by 2.6; under a roof 0.1 an hour; in a cave, no change.
+- **Drying:** soaked by a fire, 0.8 an hour, so not dry at 1 game hour but dry by 1.3; under a roof 0.2 an hour; in a cave, no change.
 - **Wet in wind:** at the same air, soaked at wind 0.6 gives a lower warmth target than soaked in still air, which gives a lower target than dry. With insulation 0.5 hooked in, soaked at wind 0.6 keeps 0.05 of it.
 - **Stages:**
   - at warmth 15, action pace is 1.5 times as slow;
