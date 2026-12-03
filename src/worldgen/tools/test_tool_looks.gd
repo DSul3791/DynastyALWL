@@ -291,6 +291,7 @@ func _init() -> void:
 	# Audit point 4 (3 Dec 2026): pairs drawn as one look. Each differs in shape, not only in size, so their icons differ too.
 	_check(_tris(BasicLook.mesh_for("wooden_lantern_dark")) != _tris(BasicLook.mesh_for("wooden_lantern")) and _tris(BasicLook.mesh_for("iron_lantern_dark")) != _tris(BasicLook.mesh_for("iron_lantern")), "a dark lantern is drawn gone out, not as the lit one")
 	_check(BasicLook.mesh_for("stone_pickaxe").get_surface_count() == 1 and _tris(BasicLook.mesh_for("stone_pickaxe")) != _tris(BasicLook.mesh_for("iron_pickaxe")), "a stone pickaxe has its own knapped stone head, not the iron double pick on the shiny metal surface (Lane A 3 Dec 2026)")
+	_check(_tris(BasicLook.mesh_for("copper_axe")) != _tris(BasicLook.mesh_for("stone_axe")), "a copper axe keeps the metal wedge head, only the stone axe has the knapped stone head")
 	_check(BasicLook.mesh_for("stone_saw").get_surface_count() == 1, "a stone saw has no metal blade")
 	_check(_head_luminance(BasicLook.mesh_for("stone_axe"), 0.2 * 1.1) < 0.18, "a stone axe head is dark knapped stone (luminance %.2f; Lane A 3 Dec 2026: pale grey like the iron head)" % _head_luminance(BasicLook.mesh_for("stone_axe"), 0.2 * 1.1))
 	var block_s: AABB = BasicLook.mesh_for("wooden_block").get_aabb()
@@ -639,7 +640,6 @@ func _width_near(mesh: Mesh, at: float, within: float = 0.02) -> float:
 	return high - low
 
 
-# The mean vertex colour of every surface of a mesh.
 # The mean vertex colour luminance of a tool's head: the vertices past `from_x` along the haft and off it (|z| over 3 cm, past the lashing).
 func _head_luminance(mesh: Mesh, from_x: float) -> float:
 	var sum: float = 0.0
@@ -658,6 +658,7 @@ func _head_luminance(mesh: Mesh, from_x: float) -> float:
 	return sum / float(maxi(count, 1))
 
 
+# The mean vertex colour of every surface of a mesh.
 func _mean_colour(mesh: Mesh) -> Color:
 	var sum: Color = Color(0, 0, 0, 0)
 	var count: int = 0

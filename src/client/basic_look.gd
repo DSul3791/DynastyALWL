@@ -3154,17 +3154,27 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# A hafted stone axe (modelled on a real hafted stone felling axe, Dave 2026-10-25: tools to the pickaxe standard): a straight ash haft with weathered grain and a swollen
 			# head end, a knapped stone wedge head lashed into it, thick at the poll and ground to a sharp edge that flares wider than the body, one chipped corner, and
 			# five cross-lashing bands of leather thong either side of the head. Mesh axes: haft along x (grip at -x), head at x = 0.22, edge toward +z.
-			color = tier_metal(bits, color if bits.has("metal") else Color(0.11, 0.1, 0.085))                         # knapped dark stone (Lane A 3 Dec 2026: the warm grey read pale in the sun, like the iron head); a metal head takes its tier's colour
+			var knapped: bool = not bits.has("metal") and not has_tier(bits)   # a stone head (Lane A 3 Dec 2026: the wedge read as a flat grey cleaver like the iron one): its own knapped shape, below
+			color = tier_metal(bits, color if bits.has("metal") else Color(0.065, 0.058, 0.048))                      # dark flint-brown stone (the warm grey read pale in the sun, like the iron head); a metal head takes its tier's colour
 			dark = color.darkened(0.3)
-			light = color.lightened(0.05 if not bits.has("metal") else 0.18)                                          # a stone edge only a little paler than the body
+			light = color.lightened(0.1 if knapped else 0.18)                                                         # a ground stone edge only a little paler than the body
 			var haft_wood: Color = Color(0.3, 0.2, 0.11)
 			var thong: Color = Color(0.3, 0.17, 0.09)
 			for k in range(10):                                                                                      # weathered grain along the haft
 				_cyl(parts, 0.021, 0.05, Vector3(-0.25 + 0.05 * float(k) + 0.025, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), _tone(haft_wood, k, 0.06))
 			_cyl(parts, 0.027, 0.1, Vector3(0.2, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), _tone(haft_wood, 2, 0.1))   # the haft swells where the head sits
 			var head_from: int = parts.size()
-			_wedge(parts, 0.065, 0.15, 0.115, Vector3(0.22, 0.0, 0.05), _tone(color, 4, 0.08))                      # the wedge: base 6.5 cm, 15 cm out, 11.5 cm of edge
-			_wedge(parts, 0.026, 0.055, 0.15, Vector3(0.225, 0.0, 0.1), light)                                     # the ground edge, flared wider than the body
+			if knapped:   # a knapped stone head: a thick lens of stone, flake scars on both faces, a thin ground edge along the far end. 108 triangles.
+				_sph(parts, 0.075, Vector3(0.85, 0.4, 1.0), Vector3(0.22, 0.0, 0.06), _tone(color, 4, 0.05), true)
+
+				for k in 4:
+					var face: float = 1.0 if k < 2 else -1.0
+					_box_rot(parts, Vector3(0.035, 0.006, 0.03), Vector3(0.2 + 0.035 * float(k % 2), face * 0.026, 0.04 + 0.04 * float(k % 2)), Vector3(face * 0.15, 0.5 * float(k % 2) - 0.25, 0.0), _tone(color, 6 + k, 0.12))
+
+				_box(parts, Vector3(0.1, 0.012, 0.016), Vector3(0.22, 0.0, 0.128), light)
+			else:
+				_wedge(parts, 0.065, 0.15, 0.115, Vector3(0.22, 0.0, 0.05), _tone(color, 4, 0.08))                      # the wedge: base 6.5 cm, 15 cm out, 11.5 cm of edge
+				_wedge(parts, 0.026, 0.055, 0.15, Vector3(0.225, 0.0, 0.1), light)                                     # the ground edge, flared wider than the body
 			# (the chipped-corner cube is gone: Dave 1 Nov, the grey cube at the end must not be there, the edge is one smooth blade across)
 			if bits.has("double"):   # a battleaxe or greataxe (3 Dec 2026 audit: drawn as the plain axe): a second blade on the back of the head
 				var back: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO)
