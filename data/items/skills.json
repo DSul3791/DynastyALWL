@@ -598,6 +598,9 @@
 		},
 		"stealth": {
 			"name": "Stealth",
+			"about": "Stealth is how well you move unseen and unheard, crouching and crawling past animals and people.",
+			"raise": "Crouch or crawl close to an animal or a bandit that would have noticed you standing; each time it does not, your Stealth grows.",
+			"helps": "Crouching and crawling hide you far better and you are quieter, so you get much closer to game and to people before they notice you.",
 			"parents": {},
 			"traits": {
 				"dexterity": 0.5,
