@@ -2814,8 +2814,8 @@ func _top_up(players: Array, only: int) -> void:
 const VIEW_LOOK_TICKS := 40   # an off-hours animal in view asks again whether it is still seen after this many server ticks (the ground reads are not free)
 
 
-# Whether any player could see an animal of kind `sp` standing at `pos` (the coordinator's call, 3 Dec 2026, in the spirit of R-ANIMAL-FEEL's
-# "no teleporting"; not a ruling of Dave's): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
+# Whether any player could see an animal of kind `sp` standing at `pos` (Dave: animals are replaced 150 to 250 m away,
+# out of sight; and R-ANIMAL-FEEL, no teleporting): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
 # with no ground between their eyes and its body. Trees do not count as cover here (the forest only thins sight); a hill, a bank or a ridge does.
 func in_any_view(pos: Vector3, sp: String, players: Array) -> bool:
 	var far: float = float(cfg.get("big_game_send_m", 200.0)) if (cfg.get("big_game", []) as Array).has(sp) else float(cfg.get("send_radius_m", 120.0))
