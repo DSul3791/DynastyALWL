@@ -290,6 +290,8 @@ func _init() -> void:
 
 	# Audit point 4 (3 Dec 2026): pairs drawn as one look. Each differs in shape, not only in size, so their icons differ too.
 	_check(_tris(BasicLook.mesh_for("wooden_lantern_dark")) != _tris(BasicLook.mesh_for("wooden_lantern")) and _tris(BasicLook.mesh_for("iron_lantern_dark")) != _tris(BasicLook.mesh_for("iron_lantern")), "a dark lantern is drawn gone out, not as the lit one")
+	_check(BasicLook.mesh_for("stone_pickaxe").get_surface_count() == 1 and _tris(BasicLook.mesh_for("stone_pickaxe")) != _tris(BasicLook.mesh_for("iron_pickaxe")), "a stone pickaxe has its own knapped stone head, not the iron double pick on the shiny metal surface (Lane A 3 Dec 2026)")
+	_check(BasicLook.mesh_for("stone_saw").get_surface_count() == 1, "a stone saw has no metal blade")
 	var block_s: AABB = BasicLook.mesh_for("wooden_block").get_aabb()
 	var block_l: AABB = BasicLook.mesh_for("wooden_block_large").get_aabb()
 	_check(block_l.size.x / block_l.size.y > block_s.size.x / block_s.size.y * 1.4, "a large wooden block is longer for its girth than the small one")

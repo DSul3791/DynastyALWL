@@ -114,7 +114,9 @@ func _init() -> void:
 		var maker = HeldItem.new()   # as player_view.gd maker(): a HeldItem never in the tree, for its torch and lantern makers
 		maker._inv = PlayerView.MakerTable.new()
 		maker._inv.table = table
-		maker._root = vp
+		var world_root: Node3D = Node3D.new()   # held_item.gd _root is a Node3D (the flame and its sparks go under it)
+		vp.add_child(world_root)
+		maker._root = world_root
 		var made: Array = PlayerView.left_in(avatar, int(table.number_of(item)), lit, table, maker)
 
 		if made.is_empty():
@@ -180,6 +182,9 @@ func _shoot(vp: SubViewport, avatar: Node3D, model: Node3D, out: String, prefix:
 		var deg: float = deg_to_rad(float(bits[1]))
 		var dist: float = float(bits[2])
 		var aim: Vector3 = model.global_position if dist < 2.0 else avatar.global_position + Vector3(0.0, CHEST_Y, 0.0)
+
+		if dist < 2.0 and tool_class == "torch":
+			aim += Vector3(0.0, 0.3, 0.0)   # the head and its flame, not the grip (3 Dec 2026: the flame was out of frame)
 		var side: Vector3 = avatar.global_transform.basis * Vector3(-sin(deg), 0.0, -cos(deg))
 		cam.global_position = aim + side * dist + Vector3(0.0, 0.1, 0.0)
 		cam.look_at(aim, Vector3.UP)
