@@ -233,7 +233,7 @@
 			"name": "Foraging",
 			"about": "Picking wild plants: berries, greens, roots, bark and seeds.",
 			"raise": "Pick any wild plant.",
-			"helps": "You get more from each plant you pick.",
+			"helps": "You get more greens, roots, bark and seeds from each plant you pick. Berry bushes and fruit trees give the same at any level.",
 			"parents": {
 				"gathering": 1.0
 			},
