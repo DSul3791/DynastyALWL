@@ -332,14 +332,14 @@ const ART_OVERRIDES := {
 	"pit_spiked": {"shape": "pitkit", "color": "#6a6a3a", "size": 0.9, "bits": ["spiked"]},
 	"pit_spiked_large": {"shape": "pitkit", "color": "#6a6a3a", "size": 1.1, "bits": ["large", "spiked"]},
 	"pit_spiked_huge": {"shape": "pitkit", "color": "#6a6a3a", "size": 1.3, "bits": ["huge", "spiked"]},
-	"amadou": {"shape": "bark", "color": "#a8825a", "size": 0.6},
+	"amadou": {"shape": "felt", "color": "#a87a4e", "size": 0.8},
 	"tinder_fungus": {"shape": "cap", "color": "#8a7a5a", "size": 0.9, "bits": ["#5a4a32"]},
 	"gum": {"shape": "pebble", "color": "#c9a05a", "size": 0.5, "bits": ["round"]},
 	"resin": {"shape": "pebble", "color": "#c98a2a", "size": 0.5, "bits": ["round"]},
 	"wardpine_resin": {"shape": "pebble", "color": "#9aaa5a", "size": 0.5, "bits": ["round"]},
 	"burrs": {"shape": "round_berries", "color": "#7a5a3a", "size": 0.8},
 	"cactus_pads": {"shape": "leaves", "color": "#4f8a4a", "size": 0.9},
-	"charcoal_wood": {"shape": "split_wood", "color": "#221d1a", "size": 1.0, "bits": ["charred"]},
+	"charcoal_wood": {"shape": "split_wood", "color": "#0a0908", "size": 1.0, "bits": ["charred"]},
 	"kindling_duplicate": {"shape": "sticks", "color": "#a8845a", "size": 0.6},
 	"clay_pipe": {"shape": "pipe", "color": "#b8703a", "size": 1.0},
 	"wooden_pipe": {"shape": "pipe", "color": "#7a5a36", "size": 1.4},
@@ -2604,14 +2604,21 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				var col: int = k % 3
 				var len_k: float = 0.36 + 0.03 * float((k * 2) % 3)
 				var at: Vector3 = Vector3(0.012 * float((k * 2) % 3 - 1), -0.045 + 0.05 * float(row), (float(col) - 1.0) * 0.055 + 0.026 * float(row))
-				var face: Color = color.lightened(0.1) if bits.has("charred") else light   # charred billets (charcoal wood): black right through, no pale cut faces
+				if bits.has("charred"):   # charcoal wood (Lane A 3 Dec: the first try baked grey-brown): near-black billets with charcoal's silvery sheen, the grain as faint grey lines, broken lumpy ends
+					_box(parts, Vector3(len_k, 0.045, 0.05), at, _tone(color, k, 0.25))
+					_metal(parts, 0.55, 0.35)
+					_box(parts, Vector3(len_k - 0.04, 0.003, 0.004), at + Vector3(0.0, 0.0235, -0.01), color.lightened(0.18))
+					_box(parts, Vector3(len_k - 0.07, 0.003, 0.004), at + Vector3(0.01, 0.0235, 0.012), color.lightened(0.14))
+
+					for end in [-1.0, 1.0]:
+						_box_rot(parts, Vector3(0.03, 0.036, 0.04), at + Vector3(end * (len_k * 0.5 + 0.006), 0.003 * end, 0.004), Vector3(0.3 * end, 0.4, 0.25 * end), _tone(color, k + 3, 0.25))
+						_metal(parts, 0.55, 0.35)
+
+					continue
+
 				_box(parts, Vector3(len_k, 0.045, 0.05), at, _tone(color, k, 0.1))
-
-				if bits.has("charred"):
-					_metal(parts, 0.55, 0.35)   # as charcoal: the metal surface keeps the bake from lifting the black to grey
-
-				_box(parts, Vector3(len_k - 0.01, 0.01, 0.046), at + Vector3(0.0, 0.026, 0.0), _tone(face, k, 0.05))
-				_box(parts, Vector3(0.008, 0.043, 0.048), at + Vector3(len_k * 0.5, 0.0, 0.0), face)
+				_box(parts, Vector3(len_k - 0.01, 0.01, 0.046), at + Vector3(0.0, 0.026, 0.0), _tone(light, k, 0.05))
+				_box(parts, Vector3(0.008, 0.043, 0.048), at + Vector3(len_k * 0.5, 0.0, 0.0), light)
 		"sticks":
 			# Kindling: a loose handful of thin dry sticks fanned a little, different lengths, no cord.
 			for k in 9:
@@ -2750,6 +2757,16 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_sph(parts, 0.05, Vector3(2.4, 0.8, 0.8), lie * Vector3(0.24, 0.0, 0.0), color, true)
 				else:
 					_box_rot(parts, Vector3(0.04, 0.04, 0.04), lie * Vector3(0.15, 0.03, 0.0), Vector3(tilt, 0.4, 0.4), under)
+		"felt":
+			# Amadou (Lane A 3 Dec: as bark it read as a shaggy bundle): a flat, soft pad of tan-brown felt peeled from a tinder fungus, its pale underside
+			# showing at the rim, faint growth bands across the top and one edge curled up. 228 triangles.
+			_sph(parts, 0.125, Vector3(1.0, 0.11, 0.78), Vector3(0.0, -0.068, 0.0), color.lightened(0.22), true)
+			_sph(parts, 0.12, Vector3(1.0, 0.13, 0.74), Vector3(0.0, -0.064, 0.0), color, true)
+			_cyl(parts, 0.016, 0.15, Vector3(0.115, -0.052, 0.0), Vector3(PI * 0.5, 0.0, 0.0), color.darkened(0.06))
+			_cyl(parts, 0.01, 0.152, Vector3(0.115, -0.052, 0.0), Vector3(PI * 0.5, 0.0, 0.0), color.lightened(0.22))
+
+			for k in 3:
+				_box_rot(parts, Vector3(0.004, 0.003, 0.12 - 0.025 * float(k)), Vector3(-0.06 + 0.045 * float(k), -0.049, 0.0), Vector3(0.0, 0.1 * float(k - 1), 0.0), color.darkened(0.15))
 		"pitkit":
 			# A pit trap carried (Dave 3 Dec 2026: drawn as a plain kit box): its cover rolled up, a lattice of sticks with a mat of leaves on it, tied with
 			# twine; "large" and "huge" carry a second bundle of leaves, "spiked" three sharpened stakes. At most 252 triangles.

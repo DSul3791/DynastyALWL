@@ -269,7 +269,7 @@ func _init() -> void:
 	# Look audit 3 Dec 2026 (Dave: "find bottles or images that do not look like what they're supposed to represent"): each of these drew another
 	# item's look (a hide, the fishing rod, an ingot, the kit box, the crate or the grey lump); now its own, the new shapes under the 300 cap.
 	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
-			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "bark",
+			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "felt",
 			"tinder_fungus": "cap", "gum": "pebble", "resin": "pebble", "burrs": "round_berries", "cactus_pads": "leaves", "charcoal_wood": "split_wood",
 			"clay_pipe": "pipe", "wooden_pipe": "pipe", "copper_pipe": "pipe", "spyglass": "spyglass", "hook": "hook", "mangrove_propagules": "pods",
 			"hinges": "hinge", "iron_band": "band"}
@@ -278,13 +278,13 @@ func _init() -> void:
 		_check(str(BasicLook.entry(id).get("shape", "")) == str(audit[id]), "%s is drawn as its own %s" % [id, audit[id]])
 		var fixed: Mesh = BasicLook.mesh_for(id)
 		var fixed_tris: int = _tris(fixed) if fixed != null else 0
-		_check(fixed_tris > 12 and (str(audit[id]) not in ["whole", "pitkit", "pipe", "spyglass", "hook", "hinge", "band"] or fixed_tris <= 300), "%s: %d triangles" % [id, fixed_tris])
+		_check(fixed_tris > 12 and (str(audit[id]) not in ["whole", "pitkit", "pipe", "spyglass", "hook", "hinge", "band", "felt"] or fixed_tris <= 300), "%s: %d triangles" % [id, fixed_tris])
 
 	_check(BasicLook.mesh_for("whole_grouse") != BasicLook.mesh_for("bedroll"), "a whole grouse is not drawn as the bedroll")
 	_check(BasicLook.mesh_for("hook") != BasicLook.mesh_for("toggle"), "a hook is not drawn as the toggle")
 	_check(_tris(BasicLook.mesh_for("whole_pheasant")) != _tris(BasicLook.mesh_for("whole_grouse")), "a pheasant has its long tail and red face, not the grouse's drawing")
 	_check(BasicLook.mesh_for("whole_pheasant").get_aabb().size.x > BasicLook.mesh_for("whole_grouse").get_aabb().size.x * 1.15, "a pheasant is longer than a grouse (its tail)")
-	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.25, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
+	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.15, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
 	_check(BasicLook.mesh_for("iron_bolt").get_aabb().size.x < BasicLook.mesh_for("iron_arrow").get_aabb().size.x * 0.75, "a bolt is much shorter than an arrow")
 	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
 	var adze_box: AABB = BasicLook.mesh_for("stone_adze").get_aabb()
