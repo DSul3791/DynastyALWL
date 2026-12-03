@@ -4665,8 +4665,8 @@ func _tg_late() -> void:
 
 		if not wrong.is_empty():
 			# Slow or never? Looked at again after TG_LATE_AGAIN_S, with whether the ground there is loaded finely enough to be edited here.
-			var hole: Vector3 = Vector3(spot.x - 2.5, client.body.global_position.y, spot.z)
-			var editable: bool = client.terrain != null and client.terrain.get_voxel_tool().is_area_editable(AABB(hole - Vector3.ONE * 2.0, Vector3.ONE * 4.0))
+			var dug_at: Vector3 = Vector3(spot.x - 2.5, client.body.global_position.y, spot.z)
+			var editable: bool = client.terrain != null and client.terrain.get_voxel_tool().is_area_editable(AABB(dug_at - Vector3.ONE * 2.0, Vector3.ONE * 4.0))
 			await _wait(TG_LATE_AGAIN_S)
 			var again: Array = _tg_late_compare(JSON.parse_string(said))
 			_fail("together", "late", "walked in after Robot 1's work and saw it differently (hole ground editable here: %s): %s; %.0f s later %s" % [str(editable),
