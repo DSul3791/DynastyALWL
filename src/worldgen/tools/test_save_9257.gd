@@ -61,7 +61,7 @@ func slots(table, inv) -> Array:
 
 
 # Today's scattered counts at the join spot (see _init), by item id: "#0" are the rock rows with no item.
-const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 210.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026), more since Dave 3 Dec 2026 (R-RES-DIG-STONES: "spread out everywhere")
+const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 210.0, "leaves": 1750.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026), more since Dave 3 Dec 2026 (R-RES-DIG-STONES: "spread out everywhere"); leaves: leaf litter beside the loose sticks since Dave 3 Dec 2026 (R-RES-LEAF-LITTER; the save's own 386 plus the new piles, scatter is never saved)
 
 
 func idn(table, number: int) -> String:

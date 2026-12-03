@@ -39,6 +39,7 @@ One switch, `--firelight-weather`, off until Dino's pictures. Client only.
 ### Halo (lessons 3 and 4)
 
 - **What:** a soft glow around each flame. It is a camera-facing quad, a child of the fire's light, so it shows and hides with it.
+  - **Not on torches** (Dave 3 Dec 2026, R-LOOK-TORCH-NO-HAZE: "the torches give off a weird haze that obscures vision. that shouldnt be."): a torch or lantern in the hand has no halo, and a placed torch lights no volumetric fog, in any weather. Fires keep theirs.
   - The glow is additive and fogged like the scene, with a soft edge where it meets the ground (proximity fade).
   - Its colour is orange-white at the centre (1.0, 0.85, 0.6), orange half way out (1.0, 0.55, 0.25), and red-brown at the edge (0.8, 0.3, 0.1), fading to nothing. That is Jamie's "orange-white, reddening outward".
 - **One shared mesh and material:** so one update moves every halo.
@@ -73,12 +74,12 @@ Shot format: `name:x,agl,z,yaw_deg,pitch_deg,hour[,weather]` (`src/debug/shot_ru
   `--shots="torch_clear:53296,2,68080,90,-5,23,clear;torch_mist:53296,2,68080,90,-5,23,mist"`
 
   - `torch_clear`: the torch lights the ground to about 9 m, with no halo.
-  - `torch_mist`: inside the dense valley fog. The ground is lit to about half that, and a warm glowing ball 3 to 5 m across surrounds the torch.
+  - `torch_mist`: inside the dense valley fog. The ground is lit to about half that, with no halo round the torch (R-LOOK-TORCH-NO-HAZE, 3 Dec 2026).
 
 - **Snow:** the same spot on game day 320, run with `--firelight-weather --flora-day=320 --shot-settle=90` (the ground has time to whiten), and then without:
 
   `--shots="torch_snow:53296,2,68080,90,-5,23,snow"`
 
-  - The lit ring on the white ground is clearly wider than in `torch_clear`, with a faint glow round the flame in the falling snow.
+  - The lit ring on the white ground is clearly wider than in `torch_clear`, with no halo round the flame (R-LOOK-TORCH-NO-HAZE).
 
 - **Campfire**, if one is placed near the spawn: the same shots from 6 m off, facing it. Send me its position and I will give the exact camera.
