@@ -153,6 +153,19 @@ func _init() -> void:
 	run(items, 30.0)
 	check(count(items, "spear") == 1 and count(items, "wooden_spear") == 0 and count(items, "stone") == 0 and count(items, "twine") == 0 and entries(items).is_empty(), "the stone spear is made in one go (spear %d, wooden %d, stone %d)" % [count(items, "spear"), count(items, "wooden_spear"), count(items, "stone")])
 
+	# Dave 3 Dec 2026: his friend's Stone spear with bark lying beside the fibre (two ways to make twine) did not pre-make the parts. With both,
+	# the chain queues fibre twine (recipe 1), the Wooden spear and the spear, and the bark is left alone.
+	items = fresh("user://test_auto_craft")
+	give(items, "stone", 1)
+	give(items, "stick", 1)
+	give(items, "plant_fibre", 6)
+	give(items, "bark", 4)
+	queue(items, 3, 1)
+	rows = entries(items)
+	check(rows.size() == 3 and rows.map(func(e): return int(e[0])).has(1) and not rows.map(func(e): return int(e[0])).has(24) and int(rows[rows.size() - 1][0]) == 3, "fibre and bark both near: fibre twine, the wooden spear, then the spear (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
+	run(items, 40.0)
+	check(count(items, "spear") == 1 and count(items, "bark") == 4 and count(items, "plant_fibre") == 0, "the spear is made and the bark is kept (spear %d, bark %d, fibre %d)" % [count(items, "spear"), count(items, "bark"), count(items, "plant_fibre")])
+
 	# 5 fibre is not enough for 2 twine
 	items = fresh("user://test_auto_craft")
 	give(items, "stone", 2)
@@ -280,7 +293,10 @@ func _init() -> void:
 	fake.rows[2] = {"number": 2, "name": "Twine one way", "needs": [[d, 1]], "keeps": [], "gives": [c, 1], "known": true, "station": ""}
 	fake.rows[3] = {"number": 3, "name": "Twine another way", "needs": [[b, 1]], "keeps": [], "gives": [c, 1], "known": true, "station": ""}
 	var amb: Dictionary = Planner.plan(fake, table, 1, 1, {"have": func(i): return 5 if i == d or i == b else 0, "station_ok": func(_r): return true, "free": false})
-	check(not bool(amb["ok"]) and int(amb["ambiguous"]) == c and str(amb["msg"]).begins_with("Choose how to make"), "two ways to make a part: it asks, it does not guess (%s)" % str(amb["msg"]))
+	# Two ways to make a part (R-CRAFT-AUTO-PARTS, Dave 3 Dec 2026): the first in recipe order is used, not a grey "choose" line.
+	check(bool(amb["ok"]) and int(amb["ambiguous"]) == 0 and (amb["steps"] as Array).size() == 2 and int(amb["steps"][0]["recipe"]) == 2, "two ways to make a part: the first in recipe order is used (%s)" % str(amb["msg"]))
+	var only_second: Dictionary = Planner.plan(fake, table, 1, 1, {"have": func(i): return 5 if i == b else 0, "station_ok": func(_r): return true, "free": false})
+	check(bool(only_second["ok"]) and int(only_second["steps"][0]["recipe"]) == 3, "when only the second way is affordable, that one is used")
 
 	fake.rows.erase(3)
 	fake.rows[2]["station"] = "workbench"

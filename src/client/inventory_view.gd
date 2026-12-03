@@ -1698,6 +1698,7 @@ func _process_body(_delta: float) -> void:
 		_rock_tick()
 		FrameProbe.stop("inventory: rocks near and drawn", t_rocks)
 
+	_window_stock_tick(_delta)
 	var t: int = FrameProbe.start()
 	_drain_world_backlog()
 	FrameProbe.stop("inventory: world items", t)   # the pieces of a 65 ms "inventory view" in the 5 Nov lag run's one HITCH
@@ -4997,6 +4998,27 @@ func ask_stock_now() -> void:
 
 	_stock_sign = hash([inventory.numbers, inventory.counts])
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_STOCK, 1, 0, 0, Vector3.ZERO)
+
+
+const WINDOW_STOCK_S := 1.0   # how often the open crafting window asks what lies in reach
+var _window_stock_age: float = 0.0
+
+
+# While the window is open the ground stock is asked for once a second (a = 2: the server answers from its sync grid, at the craft reach, and
+# only when it changed). Before, it was asked only when the window opened or the pack changed, so with an empty pack a stack dropped nearby, or
+# walking up to one, never reached the list (Dave 3 Dec 2026: his friend's Stone spear stayed grey beside the same ground stock as his).
+func _window_stock_tick(delta: float) -> void:
+	if not open or _recipe_list == null or net == null or inventory == null:
+		_window_stock_age = 0.0
+		return
+
+	_window_stock_age += delta
+
+	if _window_stock_age < WINDOW_STOCK_S:
+		return
+
+	_window_stock_age = 0.0
+	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
 
 
 # The log on the shoulder plus log items lying within 3 m of the player (the server uses them for a craft that needs logs: server_items.gd _pull_nearby_logs).
