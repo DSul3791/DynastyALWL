@@ -4,6 +4,8 @@ extends SceneTree
 # it needs the real renderer, so not --headless.
 #   godot --path . --script res://tools/icon_bake.gd -- --out=C:/temp/item_icons --sheet=C:/temp/item_icon_sheet.png [--items=stone,flint] [--px=128]
 #       [--source=items|gathered|all]   which item files to bake (default all; --items wins over it)
+#       [--loose]   bake the look an item has lying loose on the ground instead: the exact mesh a dropped item gets (inventory_view.gd _mesh_for),
+#                   so a built piece's bundle, a log, or the crate/lump fallbacks show as they are in play (3 Dec 2026, PR #2181)
 #
 # Every item in data/items/items.json and data/items/gathered.json (the gathered materials item_table.gd also loads) that has a look
 # (src/client/basic_look.gd mesh_for) is drawn alone in one fixed light rig and saved as <out>/<item id>.png:
@@ -43,6 +45,7 @@ func _initialize() -> void:
 	var px: int = 128
 	var only: PackedStringArray = PackedStringArray()
 	var source: String = "all"
+	var loose: bool = false
 
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -55,6 +58,8 @@ func _initialize() -> void:
 			only = a.trim_prefix("--items=").split(",", false)
 		elif a.begins_with("--source="):
 			source = a.trim_prefix("--source=")
+		elif a == "--loose":
+			loose = true
 
 	if DisplayServer.get_name() == "headless":
 		push_error("icon_bake: needs the renderer; run it without --headless (on Dave's PC)")
@@ -62,6 +67,10 @@ func _initialize() -> void:
 		return
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+
+	if loose:
+		_view = (load("res://src/client/inventory_view.gd") as GDScript).new()
+		_view.table = (load("res://src/shared/item_table.gd") as GDScript).load_default()
 	var ids: Array = _item_ids(only, source)
 	var vp: SubViewport = _rig(px * 2)
 	root.add_child(vp)
@@ -73,7 +82,7 @@ func _initialize() -> void:
 
 	for id in ids:
 		var item_id: String = str(id)
-		var mesh: Mesh = _mesh_of(item_id)
+		var mesh: Mesh = _loose_mesh_of(item_id) if loose else _mesh_of(item_id)
 
 		if mesh == null:
 			missing.append(item_id)
@@ -103,6 +112,10 @@ func _initialize() -> void:
 		print("icon_bake: sheet ", sheet)
 
 	print("icon_bake: %d icons in %s, %d need painting (NEEDS_PAINTING.txt)" % [baked.size(), out, missing.size()])
+
+	if _view != null:
+		_view.free()
+
 	quit(0)
 
 
@@ -123,6 +136,34 @@ func _item_ids(only: PackedStringArray, source: String) -> Array:
 
 	ids.sort()
 	return ids
+
+
+var _view: Node = null      # --loose: an inventory view, only for its ground-item meshes
+
+
+# --loose: the mesh a dropped item of this id lies as (inventory_view.gd _mesh_for), or null for an unknown id.
+func _loose_mesh_of(item_id: String) -> Mesh:
+	var number: int = _view.table.number_of(item_id)
+
+	if number <= 0:
+		push_error("icon_bake: no item " + item_id)
+		return null
+
+	var mesh: Mesh = _view._mesh_for(number)
+	print("icon_bake: loose %s -> %s, %d triangles" % [item_id, mesh.get_class() if mesh != null else "none", _tris(mesh)])
+	return mesh
+
+
+func _tris(mesh: Mesh) -> int:
+	var n: int = 0
+
+	if mesh != null:
+		for s in mesh.get_surface_count():
+			var arrays: Array = mesh.surface_get_arrays(s)
+			var points: int = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arrays[Mesh.ARRAY_INDEX] != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			n += floori(float(points) / 3.0)
+
+	return n
 
 
 # The item's look, or null when it has none or only the grey placeholder chunk.
