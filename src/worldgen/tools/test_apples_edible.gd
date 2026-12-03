@@ -74,6 +74,21 @@ func _init() -> void:
 		check(items.table.shelf_units(items.table.number_of(gives)) > 0 and CarryRules.weight_of(gives, items._carry_cfg) != float(items._carry_cfg.get("default_kg", 0.1)), "%s has a shelf life and its own weight" % gives)
 
 	check(roasts.size() == 8, "eight roasts, eight different foods (%d)" % roasts.size())
+	# R-FOOD-FIRE-OR-POT (Dave 3 Dec 2026): "really very few things could be cooked straight on the fire like meat can. potatoes could"; nuts too. Fruit,
+	# greens and mushrooms cook in a pan (the Griddle) or a pot (the Campfire pot), apples and pears as well ("they should be roasted in a pan of some sort").
+	var fire_ok: Array = ["roast_chestnuts", "roast_hazelnuts", "roast_walnuts", "roast_beechnuts"]
+
+	for rid in ["roast_chestnuts", "roast_hazelnuts", "roast_walnuts", "roast_beechnuts", "roast_morels", "roast_bananas", "roast_fiddleheads", "roast_wild_pears",
+			"roast_wild_apples", "roast_apple_early", "roast_apple_summer", "roast_apple_autumn", "roast_apple_keeping", "roast_apple_cooking", "roast_pear_summer",
+			"roast_pear_autumn", "roast_pear_winter", "cook_baked_apples", "cook_cactus_fry", "cook_crab_cakes", "cook_egg_nettle_fry", "cook_herb_omelette", "cook_banana_fritter"]:
+		var cook_row: Dictionary = recipe_rows.get(rid, {})
+		var station: String = str(cook_row.get("station", ""))
+		var on_fire: bool = station in ["campfire", "clay_hearth"]
+		check(not cook_row.is_empty() and on_fire == fire_ok.has(rid), "%s cooks at %s (nuts on the fire, the rest in a pan or pot)" % [rid, station])
+
+	var apples: Dictionary = recipe_rows.get("roast_apple_autumn", {})
+	var apple_gives: Array = apples.get("gives", [""])
+	check(str(apple_gives[0]) == "wild_apples_roasted" and VitalsRules.food_value("wild_apples_roasted", items._vitals_cfg) > 0, "apples roast in a pan to Roasted apples")
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("chestnuts_roasted"), 0, 2, Vector3.ZERO)
 	var fed: Dictionary = items.vitals_of(1)
 	fed["fed"] = 1000.0

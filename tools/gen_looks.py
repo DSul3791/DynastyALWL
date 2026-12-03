@@ -88,7 +88,7 @@ SPECIAL.update({
     # QA #35 (2 Dec 2026): each hearth roast its own item, the raw food's shape gone dark
     "chestnuts_roasted": ("nut", "#3e2210", 1.0), "hazelnuts_roasted": ("nut", "#7a5226", 1.0), "walnuts_roasted": ("nut", "#5a4026", 1.0),
     "beechnuts_roasted": ("nut", "#4e3216", 1.0), "morels_roasted": ("cap", "#4e3a1e", 0.9, ["#a8987a"]), "bananas_roasted": ("fruit", "#3a2e1a", 1.2),
-    "fiddleheads_roasted": ("frond", "#3e6a22", 0.9), "wild_pears_roasted": ("fruit", "#8a6a2a", 0.9),
+    "fiddleheads_roasted": ("frond", "#3e6a22", 0.9), "wild_pears_roasted": ("fruit", "#8a6a2a", 0.9), "wild_apples_roasted": ("fruit", "#8a3a1e", 0.9),
     "hunters_stew": ("stew", "#6b3a1e", 1.4, [MEAT, MEAT, CARROT, POTATO]),
     "forager_stew": ("stew", "#7a9a3a", 1.4, ["#2f7a2a", "#e8dcb0", MUSHROOM, "#2f7a2a"]),
     "fish_stew": ("stew", "#e8c870", 1.4, ["#f4b5a0", "#f4b5a0", "#3f9a3a", POTATO]),

@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1573,
+	"next_number": 1574,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -164,7 +164,7 @@
 		"roast_forage": {
 			"number": 15,
 			"name": "Roasted forage",
-			"description": "Nuts, mushrooms, fruit or fiddleheads roasted on the clay hearth.",
+			"description": "A mixed roast of nuts, mushrooms and fruit.",
 			"kind": "food",
 			"stack": 20,
 			"look_alikes": [],
@@ -2040,7 +2040,7 @@
 		"baked_apples": {
 			"number": 179,
 			"name": "Baked apples",
-			"description": "Crab apples baked sweet in the ashes.",
+			"description": "Crab apples baked sweet in the oven.",
 			"kind": "food",
 			"stack": 10,
 			"value": 10,
@@ -12756,9 +12756,10 @@
 		"hazelnuts_roasted": {"number": 1566, "name": "Roasted hazelnuts", "description": "Hazelnuts roasted on the hearth, their skins cracked and toasted.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
 		"walnuts_roasted": {"number": 1567, "name": "Roasted walnuts", "description": "Walnuts roasted on the hearth, rich and a little bitter.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
 		"beechnuts_roasted": {"number": 1568, "name": "Roasted beechnuts", "description": "Tiny beechnuts roasted on the hearth, which takes the bitterness out.", "kind": "food", "stack": 50, "look_alikes": [], "value": 1, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
-		"morels_roasted": {"number": 1569, "name": "Roasted morels", "description": "Morels roasted on the hearth until they are safe to eat, dark and earthy.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
-		"bananas_roasted": {"number": 1570, "name": "Roasted banana", "description": "A banana roasted in its skin on the hearth until black outside and soft and sweet inside.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
-		"fiddleheads_roasted": {"number": 1571, "name": "Roasted fiddleheads", "description": "Fiddleheads roasted on the hearth, safe to eat now, green and nutty.", "kind": "food", "stack": 50, "look_alikes": [], "value": 1, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
-		"wild_pears_roasted": {"number": 1572, "name": "Roasted pears", "description": "Wild pears roasted on the hearth until soft and sweet.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."}
+		"morels_roasted": {"number": 1569, "name": "Stewed morels", "description": "Morels stewed in a pot over the fire until they are safe to eat, dark and earthy.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"bananas_roasted": {"number": 1570, "name": "Roasted banana", "description": "A banana roasted soft in a pan on the griddle, sweet and hot.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"fiddleheads_roasted": {"number": 1571, "name": "Boiled fiddleheads", "description": "Fiddleheads boiled in a pot over the fire, safe to eat now, green and nutty.", "kind": "food", "stack": 50, "look_alikes": [], "value": 1, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"wild_pears_roasted": {"number": 1572, "name": "Roasted pears", "description": "Pears roasted soft in a pan on the griddle, sweet and juicy.", "kind": "food", "stack": 50, "look_alikes": [], "value": 7, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"wild_apples_roasted": {"number": 1573, "name": "Roasted apples", "description": "Apples roasted soft in a pan on the griddle, sweet and hot.", "kind": "food", "stack": 50, "look_alikes": [], "value": 7, "note": "Dave 3 Dec 2026: \"if we can roast pears can we also roast apples\"; \"they should be roasted in a pan of some sort because they would just turn into a blob like a pear in the fire\". Roasted on the Griddle station (the pan; Dave 17 Nov 2026: cooking stations, not pots and pans)."}
 	}
 }

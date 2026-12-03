@@ -725,8 +725,8 @@
 		},
 		{
 			"id": "hearth_roast",
-			"title": "Roast food on a clay hearth",
-			"hint": "Roast nuts, morels, fiddleheads or fruit on the Clay hearth. Each roasts to its own food, and roasted fiddleheads and morels are safe to eat.",
+			"title": "Roast nuts on a clay hearth",
+			"hint": "Roast chestnuts, hazelnuts, walnuts or beechnuts on the Clay hearth. Nuts, meat, fish and roots cook on a fire; most other food needs a pot or a pan.",
 			"after": [
 				"clay_hearth"
 			],
@@ -735,11 +735,7 @@
 					"chestnuts_roasted",
 					"hazelnuts_roasted",
 					"walnuts_roasted",
-					"beechnuts_roasted",
-					"morels_roasted",
-					"bananas_roasted",
-					"fiddleheads_roasted",
-					"wild_pears_roasted"
+					"beechnuts_roasted"
 				],
 				"count": 1,
 				"or_have": true
