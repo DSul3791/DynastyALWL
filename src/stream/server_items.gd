@@ -7460,7 +7460,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, "The ground there is not ready yet. Try again in a moment.")   # the terrain under the ghost has not streamed in
 		return
 
-	if ground < PlacementRules.WET_GROUND_M:
+	if PlacementRules.wet_ground(_structures_cfg, kit_id, ground):
 		_say(peer, "The ground is too wet here.")   # the ghost's own rule (held_item "wet")
 		return
 
@@ -7481,7 +7481,9 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 	if water_depth_at.is_valid() and PlacementRules.water_short(_structures_cfg, kit_id, spot, func(x, z): return float(water_depth_at.call(Vector3(x, spot.y, z)))):
 		var trap_def: Dictionary = _structure_of_kit(kit_id)
-		_say(peer, "A %s needs water at least %s m deep." % [table.sentence_name(table.number_of(str(trap_def.get("item", kit_id)))), str(float(trap_def["min_water_m"]))])
+		var trap_name: String = table.sentence_name(table.number_of(str(trap_def.get("item", kit_id))))
+		var wet: float = float(water_depth_at.call(spot))
+		_say(peer, "A %s must sit in water." % trap_name if is_nan(wet) or wet <= 0.0 else "A %s needs water at least %s m deep." % [trap_name, str(float(trap_def["min_water_m"]))])
 		return
 
 	if not on_base and ground_height.is_valid() and PlacementRules.steep(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), surface) == "steep":

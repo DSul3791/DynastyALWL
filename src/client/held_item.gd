@@ -323,7 +323,7 @@ func set_avatar(avatar) -> void:
 func _arm_play(clip: String, seconds: float) -> void:
 	if _arms != null and _arms.visible:
 		var length: float = _arms.animation_player.get_animation(clip).length
-		_arms.play(clip, length / maxf(seconds, 0.05))
+		_arms.restart(clip, length / maxf(seconds, 0.05))   # from the start every time, so each chained chop swings (Dave 3 Dec 2026)
 
 
 # The item in a hotbar key's slot, 0 when it is empty.
@@ -2332,7 +2332,7 @@ func _update_blueprint() -> void:
 		if not is_nan(terrain):
 			blueprint_state = PlacementRules.off_ground(_placement, kit, _blueprint_at.y - lifted, terrain, on_base and attach != "table", on_grid.size() > 3)   # a platter's base is a table: the server snaps with foundation rows only, so no exemption
 
-			if blueprint_state == "" and terrain < PlacementRules.WET_GROUND_M:
+			if blueprint_state == "" and PlacementRules.wet_ground(_placement, kit, terrain):
 				blueprint_state = "wet"   # ground this low is shore mud: the server refuses it (server_items _place)
 
 	if blueprint_state == "" and _over_tree(kit):
