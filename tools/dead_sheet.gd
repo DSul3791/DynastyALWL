@@ -5,6 +5,9 @@ extends SceneTree
 # (3 Dec 2026, PR #2189: a trapped grouse laid down was drawn as a deer). The label says which path drew it and the body's real length.
 # Offline, the real meshes and models, a sun and a sky (not the game light). Needs the renderer, so not --headless.
 #   godot --path . --script res://tools/dead_sheet.gd -- --animal=grouse,frog,seal,deer --out=C:/temp/dead.png [--cols=5] [--px=320] [--tilt=35]
+# --live: each kind standing alive, side on, as the game builds it (animal_view _make_for_species: its models.json model, a model flock, else
+# the code-built body); the label says "model" or "code-built" (3 Dec 2026: Dave asked for every animal checked against what it should be).
+# --animal=all: every kind in animal_view KIND_OF_SPECIES but the bandit and the goblin (people, not animals).
 
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
 const CarcassLook := preload("res://src/client/carcass_look.gd")
@@ -23,6 +26,7 @@ func _initialize() -> void:
 	var cols: int = 5
 	var px: int = 320
 	var tilt: float = 35.0
+	var live: bool = false
 
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--animal="):
@@ -33,8 +37,17 @@ func _initialize() -> void:
 			cols = maxi(1, int(a.trim_prefix("--cols=")))
 		elif a.begins_with("--px="):
 			px = maxi(64, int(a.trim_prefix("--px=")))
+		elif a == "--live":
+			live = true
 		elif a.begins_with("--tilt="):
 			tilt = clampf(float(a.trim_prefix("--tilt=")), 0.0, 75.0)
+
+	if kinds.size() == 1 and kinds[0] == "all":
+		kinds = PackedStringArray()
+
+		for number in AnimalViewScript.KIND_OF_SPECIES:
+			if not (str(AnimalViewScript.KIND_OF_SPECIES[number]) in ["bandit", "goblin"]):
+				kinds.append(str(AnimalViewScript.KIND_OF_SPECIES[number]))
 
 	cols = mini(cols, maxi(kinds.size(), 1))
 	var rows: int = ceili(float(kinds.size()) / float(cols))
@@ -68,11 +81,35 @@ func _initialize() -> void:
 
 	for n in kinds.size():
 		var kind: String = kinds[n]
-		var body: Node3D = view.dead_body(kind, -1, 0, Vector3.INF)
-		var path: String = "own body" if body != null else "stand-in"
+		var body: Node3D = null
+		var path: String = ""
 
-		if body == null:
-			body = CarcassLook.build(kind)
+		if live:
+			var number: Variant = AnimalViewScript.KIND_OF_SPECIES.find_key(kind)
+
+			if number == null:
+				print("dead_sheet: %s is not a live animal kind (KIND_OF_SPECIES)" % kind)
+				body = Node3D.new()
+				path = "unknown kind"
+			else:
+				var row: Dictionary = view._model_rows().get(kind, {})
+				body = view._make_model(int(number), 0) if not row.has("flock_of") else null
+				path = "model" if body != null else ("model flock" if row.has("flock_of") else "code-built")
+
+				if body == null:
+					body = view._make_for_species(int(number), 0)
+
+				if body == null:
+					body = Node3D.new()
+					path = "nothing drawn"
+
+				body.rotation.y = -PI * 0.5   # side on: the animal faces -z, turned to face the left of the picture
+		else:
+			body = view.dead_body(kind, -1, 0, Vector3.INF)
+			path = "own body" if body != null else "stand-in"
+
+			if body == null:
+				body = CarcassLook.build(kind)
 
 		var holder: Node3D = Node3D.new()
 		holder.position = _cell_at(n, cols, rows)
