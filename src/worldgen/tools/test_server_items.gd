@@ -3204,7 +3204,7 @@ func _init() -> void:
 
 	for bid in sc._items:
 		var row: Dictionary = sc._items[bid]
-		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "") else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
+		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "" or int(row["number"]) == sc.table.number_of("leaves")) else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
 
 	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + maxi(int(bank_cfg["stones_max"]), int(bank_cfg["spawn_boost"]["stones_max_boost"])) + maxi(int(bank_cfg["sticks_max"]), int(bank_cfg["spawn_boost"]["sticks_max_boost"])) + 3), "bank stones stay within the per-cell limit (6 bank, stones, sticks, 3 heaps)")
 
@@ -3733,7 +3733,7 @@ func _init() -> void:
 	var far_stones: int = 0
 
 	for id9 in far._items:
-		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] != far.table.number_of("leaves") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0   # leaf litter is its own count (below)
 		far_stones += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] == far.table.number_of("stone") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
 
 	check(far_stones >= 4, "flat ground far from spawn still has loose stones to find (QA #28: %d within 48 m)" % far_stones)
@@ -3750,6 +3750,58 @@ func _init() -> void:
 
 	print("scatter within 48 m: spawn %d stones %d sticks; far %d things" % [near_stones, near_sticks, far_total])
 	check(far_total < near_stones + near_sticks, "far from spawn the scatter stays sparse (%d against %d)" % [far_total, near_stones + near_sticks])
+
+	# Leaf litter (Dave 3 Dec 2026, R-RES-LEAF-LITTER: "leaves should be abundant ... start throwing leaves down around sticks in general"):
+	# piles of leaves beside loose sticks anywhere, more on a forest floor, never in water; each pile picked up whole.
+	var leaf_cfg: Dictionary = bs._drops["ground_scatter"]["leaves"]
+	var leaves_n: int = bs.table.number_of("leaves")
+	var stick_piles: int = 0
+	var pile_sizes_ok: bool = true
+
+	for idl in bs._items:
+		if bs._items[idl].has("scatter") and bs._items[idl]["number"] == leaves_n:
+			stick_piles += 1
+			var near_stick: bool = false
+
+			for ids in bs._items:
+				near_stick = near_stick or (bs._items[ids]["number"] == bs.table.number_of("stick") and bs._items[ids]["pos"].distance_to(bs._items[idl]["pos"]) <= float(leaf_cfg["near_stick_m"]) + 0.01)
+
+			pile_sizes_ok = pile_sizes_ok and near_stick and int(bs._items[idl]["count"]) >= int(leaf_cfg["count"][0]) and int(bs._items[idl]["count"]) <= int(leaf_cfg["count"][1])
+
+	check(stick_piles >= 4 and pile_sizes_ok, "piles of %d to %d leaves lie beside loose sticks outside the forest too (%d piles, each by a stick)" % [int(leaf_cfg["count"][0]), int(leaf_cfg["count"][1]), stick_piles])
+	var wood = make(qd8 + "_wood")
+	wood.respawn_point = Vector3(0.0, 10.0, 0.0)
+	wood.ground_height = func(_x, _z): return 10.0
+	wood.zone_at = func(_pos): return 8   # temperate forest
+	wood.peer_connected_hello(1, "boostkey0003")
+	wood.report_position(1, Vector3(5000.0, 10.0, 5000.0))
+
+	for n in 12:
+		wood._scatter_around_players()
+
+	var forest_leaves: int = 0
+
+	for idw in wood._items:
+		forest_leaves += int(wood._items[idw]["count"]) if wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n and wood._items[idw]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+
+	check(forest_leaves >= 1000, "a forest floor holds over a thousand leaves within 48 m (%d)" % forest_leaves)
+	var wet = make(qd8 + "_wet")
+	wet.respawn_point = Vector3(0.0, 10.0, 0.0)
+	wet.ground_height = func(_x, _z): return 10.0
+	wet.zone_at = func(_pos): return 8
+	wet.water_near = func(_pos, _reach): return true   # all of it under water
+	wet.peer_connected_hello(1, "boostkey0004")
+	wet.report_position(1, Vector3(5000.0, 10.0, 5000.0))
+
+	for n in 6:
+		wet._scatter_around_players()
+
+	var wet_leaves: int = 0
+
+	for idv in wet._items:
+		wet_leaves += 1 if wet._items[idv]["number"] == leaves_n else 0
+
+	check(wet_leaves == 0, "no leaf litter in water (%d piles)" % wet_leaves)
 
 	# Zone (protocol 76): the biome under a player goes to the client at login, at once after a teleport or respawn, and after a change that reads the same
 	# twice running (about 4 s); nothing is sent while it stays the same. Bytes and sample cost are printed.
