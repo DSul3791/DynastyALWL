@@ -249,6 +249,20 @@ func _init() -> void:
 	_check(BasicLook.mesh_for("leather_broad_brim_hat").get_aabb().size.x > 0.25, "the broad-brim hat has a wide brim (%.2f m)" % BasicLook.mesh_for("leather_broad_brim_hat").get_aabb().size.x)
 	_check(_mean_colour(BasicLook.mesh_for("leather_apron")).get_luminance() < _mean_colour(BasicLook.mesh_for("linen_apron")).get_luminance(), "a leather apron is darker than a linen one")
 
+	# The last grey and folded-cloth placeholders (Dave 3 Dec 2026: "no more blocks for everything mentality"): each draws its own shape, under the 300 triangle cap.
+	var own_shapes := {"animal_fat": "clump", "fruit_leather": "strap", "cobblestone": "pebble", "sling_stone": "pebble", "limestone": "ore", "silver_ore": "ore",
+			"gold_nugget": "nugget", "amethyst": "crystals", "garnet": "crystals", "agate": "crystals", "crystal_lens": "lens", "stone_shingle": "shingle",
+			"carved_stone_shingle": "shingle", "wooden_shingle": "shingle", "bark_shingle": "bark", "roast_joint": "joint", "charcoal": "coal", "fuel": "coal",
+			"wool_cloth": "cloth", "pitch": "pot_goo", "horn": "tusk", "leather_trousers": "garment", "leather_gloves": "garment", "straw_hat": "garment",
+			"bronze_scale_shirt": "jerkin", "leather_belt": "strap", "parsnip": "carrot", "vegetable": "turnip", "fishing_bait": "coil", "whetstone": "whetstone",
+			"wooden_snowshoes": "snowshoes", "iron_anvil_part": "anvil_stump", "steel_anvil_part": "anvil_stump"}
+
+	for id in own_shapes:
+		_check(str(BasicLook.entry(id).get("shape", "")) == str(own_shapes[id]), "%s is drawn as its own %s, not a block" % [id, own_shapes[id]])
+		var own: Mesh = BasicLook.mesh_for(id)
+		var own_tris: int = _tris(own) if own != null else 0
+		_check(own_tris > 12 and own_tris <= 300, "%s: %d triangles (more than a plain box, at most 300)" % [id, own_tris])
+
 	# Placeholder looks 5c (bags): each is drawn as its own kind of bag, the new kinds under the 300 triangle cap.
 	var bag_kinds := {"fibre_shoulder_bag": "shoulder_bag", "leather_satchel": "satchel", "belt_pouch": "pouch", "tool_roll": "tool_roll", "wooden_pack_frame": "pack_frame",
 			"weapon_scabbard": "scabbard", "utility_bandolier": "bandolier", "travellers_rucksack": "", "wicker_pack_basket": ""}
