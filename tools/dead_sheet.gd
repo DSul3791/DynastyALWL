@@ -118,10 +118,10 @@ func _initialize() -> void:
 	vp.add_child(ground)
 	root.add_child(vp)
 
-	if view.get_parent() != null:
-		view.reparent(vp)
-	else:
-		vp.add_child(view)
+	if view.get_parent() != null:   # --clips built its probe in the tree (a plain move: reparent asks for a global transform before the viewport is in)
+		view.get_parent().remove_child(view)
+
+	vp.add_child(view)
 	var bodies: Array = []
 
 	for n in kinds.size():
@@ -149,7 +149,6 @@ func _initialize() -> void:
 					path = "nothing drawn"
 
 				if clips and body.has_meta("player"):
-					_hold_clip(view, body, kind, str(cells[n][0]), bool(cells[n][1]), at_t)
 					path = "%s, offsets %s" % [cells[n][0], "on" if cells[n][1] else "off"]
 
 				body.rotation.y = -PI * 0.5 if not front else PI   # side on: the animal faces -z, turned to face the left of the picture (--front: toward the camera, to see the wings from ahead)
@@ -166,15 +165,17 @@ func _initialize() -> void:
 		holder.add_child(body)
 		bodies.append([kind, path, holder, body])
 
-	await process_frame
-	await process_frame
+		if clips and body.has_meta("player"):   # in the tree, so the clip and the bone modifiers are really applied (Lane A 3 Dec 2026: posed out of the tree, the bird stayed in its import pose)
+			_hold_clip(view, body, kind, str(cells[n][0]), bool(cells[n][1]), at_t)
+
+	for k in 4:
+		await process_frame
 
 	var same_fit: float = INF   # --clips: one scale for every cell, the largest pose fitting its cell
 
 	if clips:
 		for b in bodies:
-			var whole: Array = (b[2] as Node3D).find_children("*", "MeshInstance3D", true, false)
-			var span: Vector3 = view._model_bounds(b[2], whole).size
+			var span: Vector3 = _posed_skin_box(view, b[2]).size
 			same_fit = minf(same_fit, CELL * 0.68 / maxf(maxf(maxf(span.x, span.z), span.y), 0.01))
 
 	for b in bodies:
@@ -184,7 +185,9 @@ func _initialize() -> void:
 		var meshes: Array = holder.find_children("*", "MeshInstance3D", true, false)
 		var box: AABB = _flock_bounds(view, holder) if str(b[1]) == "model flock" else view._model_bounds(holder, meshes)
 
-		if not meshes.is_empty():   # and the skin through its bind: the sheet draws the file's own pose, unanimated, and a crow's import pose has its wings spread past its bones
+		if clips:   # the posed skin itself, each cell its own pose (Lane A 3 Dec 2026: the bones-and-bind box was the import pose's, the same 0.84 m for every clip)
+			box = _posed_skin_box(view, holder)
+		elif not meshes.is_empty():   # and the skin through its bind: the sheet draws the file's own pose, unanimated, and a crow's import pose has its wings spread past its bones
 			box = box.merge(view._model_bounds(holder, meshes, true))
 		var longest: float = maxf(box.size.x, box.size.z)
 		var fit: float = CELL * (FILL if not live else 0.68) / maxf(maxf(longest, box.size.y), 0.01)   # live animals stand up: a little more room for the label in front   # the tallest side too: the elk's antlers stand higher than it is long
@@ -196,8 +199,8 @@ func _initialize() -> void:
 		holder.scale = Vector3.ONE * fit
 		print("dead_sheet: %s -> %s, %.2f m long, %.2f m high" % [b[0], b[1], longest, box.size.y])
 		var label: Label3D = Label3D.new()
-		label.text = "%s  (%s, %.1f m)" % [b[0], b[1], longest]
-		label.font_size = 36
+		label.text = "%s  (%s, %.1f m)" % [b[0], b[1], longest] if not clips else str(b[1])
+		label.font_size = 36 if not clips else 30
 		label.pixel_size = CELL / 700.0
 		label.outline_size = 8
 		label.rotation_degrees = Vector3(-90.0 + tilt, 0.0, 0.0)
@@ -229,19 +232,75 @@ func _initialize() -> void:
 
 # --clips: the model held in one clip at `at_t` of its length, the row's bone offsets on or off, lifted by the clip's ground_clips as in play.
 func _hold_clip(view: Node3D, body: Node3D, kind: String, clip: String, offsets: bool, at_t: float) -> void:
+	if not offsets:   # taken off the skeleton altogether, as a row without bone_offsets builds it
+		for fix in body.find_children("*", "SkeletonModifier3D", true, false):
+			if fix.get_script() == BoneOffsetsScript:
+				fix.get_parent().remove_child(fix)
+				fix.free()
+
 	var player: AnimationPlayer = body.get_meta("player")
 	player.play(clip)
 	player.seek(player.get_animation(clip).length * at_t, true)
-	player.pause()
-
-	for fix in body.find_children("*", "SkeletonModifier3D", true, false):
-		if fix.get_script() == BoneOffsetsScript:
-			(fix as SkeletonModifier3D).active = offsets
+	player.speed_scale = 0.0   # held at that moment, still playing, so the mixer applies it every frame
 
 	var row: Dictionary = view._model_rows().get(kind, {})
 
 	if body.has_node("Rig"):
 		(body.get_node("Rig") as Node3D).position.y = AnimalViewScript.ground_lift(row.get("ground_clips", {}), clip)
+
+
+# --clips: the skin as drawn, in the holder's space: every vertex (every third of a big mesh) through its bones' posed transforms and binds,
+# the way the GPU skins it, so a pose with its wings open measures wider than one with them folded.
+func _posed_skin_box(view: Node3D, holder: Node3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+
+	for m in holder.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		var sk: Skeleton3D = mi.get_node_or_null(mi.skeleton) as Skeleton3D
+
+		if mi.mesh == null or mi.skin == null or sk == null:
+			if mi.mesh != null:
+				var part: AABB = view._to_ancestor(mi, holder) * mi.get_aabb()
+				box = part if first else box.merge(part)
+				first = false
+
+			continue
+
+		var to_holder: Transform3D = view._to_ancestor(sk, holder)
+		var binds: Array = []
+
+		for b in mi.skin.get_bind_count():
+			var bone_name: String = str(mi.skin.get_bind_name(b))
+			var bone: int = sk.find_bone(bone_name) if bone_name != "" else mi.skin.get_bind_bone(b)
+			binds.append(to_holder * sk.get_bone_global_pose(bone) * mi.skin.get_bind_pose(b) if bone >= 0 else to_holder)
+
+		for s in mi.mesh.get_surface_count():
+			var arrays: Array = mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+
+			if verts.is_empty() or bones.size() < verts.size():
+				continue
+
+			var per: int = floori(float(bones.size()) / float(verts.size()))
+			var step: int = 1 if verts.size() < 6000 else 3
+
+			for v in range(0, verts.size(), step):
+				var at: Vector3 = Vector3.ZERO
+
+				for k in per:
+					var w: float = weights[v * per + k]
+					var bind: int = bones[v * per + k]
+
+					if w > 0.0 and bind < binds.size():
+						at += ((binds[bind] as Transform3D) * verts[v]) * w
+
+				box = AABB(at, Vector3.ZERO) if first else box.expand(at)
+				first = false
+
+	return box
 
 
 # A model flock (duck, crow ...): every bird's posed bones, not the first bird's alone (3 Dec 2026: a crow flock measured one 0.3 m bird and was drawn three cells wide).
