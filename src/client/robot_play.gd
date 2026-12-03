@@ -4590,7 +4590,64 @@ func _together() -> void:
 	await _tg_site()
 	await _tg_door()
 	await _tg_seen()
+	await _tg_stock()
 	FreezeWatchScript.printer.line("ROBOT %s step together: done" % robot_name)
+
+
+const TG_STOCK_STICKS := 5   # _tg_stock: what Robot 1 drops between them
+const TG_STOCK_FIBRE := 6
+
+
+# 5. What lies on the ground counts for both alike (Dave 2 Dec 2026: a stone spear lit for one player and not the other, standing in the same
+# spot with everything on the ground; #2175). Both stand a metre apart, each asks for its craft stock at the crafting window's reach; Robot 1
+# drops sticks and plant fibre between them and both ask again: each must count exactly what was dropped more. Before and after, not the two
+# totals, since each robot's own 12 m holds a little different scatter.
+func _tg_stock() -> void:
+	var one: bool = robot_name.ends_with("1")
+	var spot: Vector3 = Vector3(58232.0, client.body.global_position.y, 71364.0) + (Vector3.ZERO if one else Vector3(1.0, 0.0, 0.0))
+	var _there: bool = await _run_to(spot, 30.0, 0.8)
+	_release_all()
+	var stick: int = _num("stick")
+	var fibre: int = _num("plant_fibre")
+
+	if one:
+		_give("stick", TG_STOCK_STICKS)
+		_give("plant_fibre", TG_STOCK_FIBRE)
+		await _check_pack("together stock")
+
+	await _tg_go("stock_before")
+	var before: Array = await _tg_stock_now(stick, fibre)
+	await _tg_go("stock_drop")
+
+	if one:
+		var here: Vector3 = client.body.global_position
+		client.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, _slot_of("stick"), 0, TG_STOCK_STICKS, Vector3(here.x + 0.5, here.y - 0.9, here.z))
+		client.net.inventory_action.rpc_id(1, NetScript.ACT_DROP, _slot_of("plant_fibre"), 0, TG_STOCK_FIBRE, Vector3(here.x + 0.5, here.y - 0.9, here.z + 0.3))
+
+	await _wait(3.0)
+	await _tg_go("stock_after")
+	var after: Array = await _tg_stock_now(stick, fibre)
+	var got: Array = [int(after[0]) - int(before[0]), int(after[1]) - int(before[1])]
+	FreezeWatchScript.printer.line("ROBOT %s step together: stock before %s, after %s: %d more sticks, %d more fibre" % [robot_name, str(before), str(after), got[0], got[1]])
+
+	if got[0] != TG_STOCK_STICKS or got[1] != TG_STOCK_FIBRE:
+		_fail("together", "stock", "Robot 1 dropped %d sticks and %d plant fibre a metre away: this robot's craft stock gained %d and %d" % [TG_STOCK_STICKS, TG_STOCK_FIBRE, got[0], got[1]])
+
+
+# This robot's craft stock as the crafting window asks for it (ACT_CRAFT_STOCK a = 2, the craft reach): [sticks, fibre] off the ground and own containers.
+func _tg_stock_now(stick: int, fibre: int) -> Array:
+	var was: Dictionary = {"n": 0}
+	var on_stock: Callable = func(_n: PackedInt32Array, _c: PackedInt32Array): was["n"] = int(was["n"]) + 1
+	client.net.craft_stock_received.connect(on_stock)
+	client.net.inventory_action.rpc_id(1, NetScript.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
+	var until: int = Time.get_ticks_msec() + 5000
+
+	while int(was["n"]) == 0 and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+	client.net.craft_stock_received.disconnect(on_stock)
+	await get_tree().process_frame   # inventory_view files it first (connected before)
+	return [int(client.items.reach_stock.get(stick, 0)), int(client.items.reach_stock.get(fibre, 0))]
 
 
 const TG_CRATE_BP := 168      # data/items/blueprints.json wooden_crate: 5 lumber, 8 copper nails
