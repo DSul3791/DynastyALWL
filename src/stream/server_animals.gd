@@ -1644,8 +1644,9 @@ func tick(delta: float) -> void:
 		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp") or a.has("hob")   # a bandit camp's people and horses keep the camp's hours, Hob's horses stay by him
 		var trapped: bool = a.has("held")   # never sent off for its hours: it is in a trap
 
-		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it.
-		if not kept and not trapped and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(species_def(str(a["sp"]))) <= float(cfg.get("off_hours_chance", 0.05)):
+		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
+		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
+		if not kept and not trapped and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and _out_of_view_now(a, players):
 			gone.append(id)
 			continue
 
@@ -2748,7 +2749,7 @@ func _top_up(players: Array, only: int) -> void:
 
 				too_near = _near_any(cx, cz, players, never if cfg.has("near_share") else maxf(never, float(cfg.get("spawn_min_m", 150.0)) * 0.9))
 
-				too_near = too_near or no_spawn_at(cx, cz)
+				too_near = too_near or no_spawn_at(cx, cz) or in_any_view(_spawn_feet(cx, cz), sp, players)   # never made where a player sees it appear (coordinator 3 Dec 2026)
 
 				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
@@ -2780,7 +2781,7 @@ func _top_up(players: Array, only: int) -> void:
 				x = edge.x
 				z = edge.y
 
-				if no_spawn_at(x, z) or _near_any(x, z, players, never):   # the edge can be nearer a player than the spot was
+				if no_spawn_at(x, z) or _near_any(x, z, players, never) or in_any_view(_spawn_feet(x, z), sp, players):   # the edge can be nearer a player than the spot was
 					continue
 
 			var herd: Array = def.get("herd", [])
@@ -2805,6 +2806,61 @@ func _top_up(players: Array, only: int) -> void:
 				if id != 0:
 					animals[id]["herd"] = hid
 					_herds[hid].append(id)
+
+
+const VIEW_LOOK_TICKS := 40   # an off-hours animal in view asks again whether it is still seen after this many server ticks (the ground reads are not free)
+
+
+# Whether any player could see an animal of kind `sp` standing at `pos` (coordinator 3 Dec 2026, from R-ANIMAL-FEEL "no teleporting"
+# and "replaced 150 to 250 m away out of sight"): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
+# with no ground between their eyes and its body. Trees do not count as cover here (the forest only thins sight); a hill, a bank or a ridge does.
+func in_any_view(pos: Vector3, sp: String, players: Array) -> bool:
+	var far: float = float(cfg.get("big_game_send_m", 200.0)) if (cfg.get("big_game", []) as Array).has(sp) else float(cfg.get("send_radius_m", 120.0))
+	var body: Vector3 = pos + Vector3.UP * 0.5
+
+	for q in players:
+		var d: float = Vector2(q.x - pos.x, q.z - pos.z).length()
+
+		if d <= far and not _ground_between(body, q + Vector3.UP * STAND_EYE_M, d):
+			return true
+
+	return false
+
+
+# The spot a new animal of kind `sp` would stand at (x, z), its feet on the ground or on the water where it floats, for in_any_view.
+func _spawn_feet(x: float, z: float) -> Vector3:
+	var y: float = float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0
+	var w: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
+	return Vector3(x, maxf(0.0 if is_nan(y) else y, w) if not is_nan(w) else (0.0 if is_nan(y) else y), z)
+
+
+# Whether the ground rises above the straight line between two points `d` metres apart on the ground plan (the senses' los_step_m reads).
+func _ground_between(from: Vector3, to: Vector3, d: float) -> bool:
+	if not ground_height.is_valid():
+		return false
+
+	var n: int = clampi(int(d / float(cfg.get("senses", {}).get("los_step_m", 4.0))), 1, 24)
+
+	for i in range(1, n):
+		var t: float = float(i) / float(n)
+		var h: float = float(ground_height.call(lerpf(from.x, to.x, t), lerpf(from.z, to.z, t)))
+
+		if not is_nan(h) and h > lerpf(from.y, to.y, t) + 0.15:
+			return true
+
+	return false
+
+
+# For an off-hours animal: true when no player sees it, so it may leave. One that is seen asks again only every VIEW_LOOK_TICKS.
+func _out_of_view_now(a: Dictionary, players: Array) -> bool:
+	if _tick_no < int(a.get("view_tick", -1)):
+		return false
+
+	if in_any_view(a["pos"], str(a["sp"]), players):
+		a["view_tick"] = _tick_no + VIEW_LOOK_TICKS
+		return false
+
+	return true
 
 
 # Whether any player stands within `m` of (x, z) on the ground plan.
@@ -4993,6 +5049,9 @@ func _place_spawn(sp: String, def: Dictionary, p: Vector3, players: Array, room:
 
 		if clear and not in_burrow and near_spot and rng.randf() >= float(cfg.get("near_share", 0.0)):   # luck-exempt: where wildlife appears, no outcome for the player
 			continue
+
+		if clear and not in_burrow and in_any_view(_spawn_feet(spot.x, spot.y), sp, players):
+			continue   # never made where a player sees it appear (coordinator 3 Dec 2026); a warren group starting down its hole comes up later, unseen arriving
 
 		if not clear:
 			continue
