@@ -2806,7 +2806,9 @@ func _top_up(players: Array, only: int) -> void:
 					continue
 
 			var herd: Array = def.get("herd", [])
-
+			var nearer: Vector2 = _made_nearer(sp, def, p, players, x, z, 0.0 if herd.is_empty() else 9.0)
+			x = nearer.x
+			z = nearer.y
 			var come: Vector3 = _come_in_spot(def, p, x, z)
 
 			if herd.is_empty():
@@ -2845,18 +2847,10 @@ const COME_IN_PAUSE_S := [1.0, 3.0]     # with only a short graze between them, 
 func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 	var out: Vector2 = Vector2(x - p.x, z - p.z)
 
-	if not _come_seeded:
-		come_rng.seed = rng.seed + 1   # from rng's seed (a test's, or the server's random one), not its own random start
-		_come_seeded = true
+	_come_seed()
 
-	if not come_in_on or out.length() <= float(COME_IN_NEAR_M[1]) or stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
-		return Vector3.INF   # water and air animals keep to their water and sky
-
-	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
-		return Vector3.INF   # a bear ranges round its den and its food, a frog or beaver keeps by its water
-
-	if def.has("hunter") or float((def.get("temperament", {}) as Dictionary).get("aggressive", 0.0)) > 0.1:
-		return Vector3.INF   # a predator or a quick-tempered beast is never walked in to a player: it keeps to its own range and rules
+	if not come_in_on or out.length() <= float(COME_IN_NEAR_M[1]) or not _walks_in(def):
+		return Vector3.INF
 
 	var angle: float = out.angle() + come_rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
 	var d: float = come_rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
@@ -2866,6 +2860,49 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 		return Vector3.INF   # never to a spot in a player's base, a building or water (each leg also stops at deep water: dry_line)
 
 	return spot
+
+
+# Whether a species walks in to a player at all (_come_in_spot, _made_nearer).
+func _walks_in(def: Dictionary) -> bool:
+	if stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
+		return false   # water and air animals keep to their water and sky
+
+	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
+		return false   # a bear ranges round its den and its food, a frog or beaver keeps by its water
+
+	return not (def.has("hunter") or float((def.get("temperament", {}) as Dictionary).get("aggressive", 0.0)) > 0.1)   # a predator or a quick-tempered beast keeps to its own range and rules
+
+
+func _come_seed() -> void:
+	if not _come_seeded:
+		come_rng.seed = rng.seed + 1   # from rng's seed (a test's, or the server's random one), not its own random start
+		_come_seeded = true
+
+
+const MADE_NEAR_M := [125.0, 160.0]   # small game that walks in is made this far out on open ground, just past the 120 m it is drawn at
+
+
+# Where a new animal that walks in is made (coordinator 3 Dec 2026: on open ground the first minute was thin): a spot chosen farther out
+# than MADE_NEAR_M is brought in along the same line to MADE_NEAR_M, just out of sight, when that spot is out of every player's view and
+# fit to stand on; else the spot as chosen. Big game (drawn to 200 m) keeps its spot. Draws only from come_rng.
+func _made_nearer(sp: String, def: Dictionary, p: Vector3, players: Array, x: float, z: float, margin: float) -> Vector2:
+	var out: Vector2 = Vector2(x - p.x, z - p.z)
+
+	if not come_in_on or out.length() <= float(MADE_NEAR_M[1]) or (cfg.get("big_game", []) as Array).has(sp) or not _walks_in(def):
+		return Vector2(x, z)
+
+	_come_seed()
+	var lo: float = maxf(float(MADE_NEAR_M[0]), float(cfg.get("send_radius_m", 120.0)) + margin + 5.0)
+	var d: float = come_rng.randf_range(lo, maxf(lo, float(MADE_NEAR_M[1])))   # luck-exempt: how far out a walker is made
+	var at: Vector2 = Vector2(p.x, p.z) + out.normalized() * d
+
+	if no_spawn_at(at.x, at.y) or (blocked.is_valid() and bool(blocked.call(at.x, at.y))) or crosses_wall(at.x, at.y, at.x, at.y) or biome_weight(def, at.x, at.y) <= 0.0:
+		return Vector2(x, z)
+
+	if _near_any(at.x, at.y, players, float(cfg.get("never_within_m", 60.0))) or in_any_view(_spawn_feet(at.x, at.y), sp, players, margin):
+		return Vector2(x, z)
+
+	return at
 
 
 func _come_in(id: int, spot: Vector3) -> void:
