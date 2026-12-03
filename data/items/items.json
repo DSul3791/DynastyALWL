@@ -2040,7 +2040,7 @@
 		"baked_apples": {
 			"number": 179,
 			"name": "Baked apples",
-			"description": "Crab apples baked sweet in the ashes.",
+			"description": "Crab apples baked sweet in the oven.",
 			"kind": "food",
 			"stack": 10,
 			"value": 10,
