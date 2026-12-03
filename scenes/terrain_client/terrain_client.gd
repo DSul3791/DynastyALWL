@@ -4722,8 +4722,7 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons.add("tired", func() -> Dictionary:
 		var tone: int = level_tone.call("tired", float(items.energy))
 		return {} if tone == 0 else {"value": "%d%%" % items.energy, "tone": tone, "vars": {"n": items.energy}})
-	status_icons.add("strain", func() -> Dictionary:
-		return {} if items.strain_state != 1 else {"tone": 1, "vars": {"n": int(round((1.0 - items.over_pace_factor()) * 100.0))}})
+	# No over-exerted symbol: the heartbeat (exertion) bar shows it (Dave 3 Dec 2026, R-HUD-STATUS).
 	status_icons.add("load", func() -> Dictionary:
 		if items._carry_cfg.is_empty():
 			return {}
