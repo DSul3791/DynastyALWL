@@ -2473,7 +2473,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# A carried lantern (buildables plan B4): a frame round four horn panes (warm, half see-through horn; no glass yet), a base, a pointed cap and a bail
 			# handle over it; a candle stub (wood) or an oil cup (bits "metal": an iron frame) inside. Upright along y, about 0.3 m with the bail.
 			var unlit: bool = bits.has("dark")   # gone out (3 Dec 2026 audit: drawn as the lit one): soot-darkened horn, the candle burnt to a stub with a black wick
-			var horn: Color = Color(0.2, 0.15, 0.1) if unlit else Color(0.86, 0.68, 0.4)
+			var horn: Color = Color(0.36, 0.27, 0.16) if unlit else Color(0.86, 0.68, 0.4)   # gone out: dull brown horn, no candle behind it
 			_box(parts, Vector3(0.15, 0.17, 0.15), Vector3(0.0, 0.0, 0.0), horn)
 			for x in [-0.075, 0.075]:
 				for z in [-0.075, 0.075]:
@@ -2484,13 +2484,17 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_box(parts, Vector3(0.17, 0.018, 0.17), Vector3(0.0, y, 0.0), color)
 				if bits.has("metal"):
 					_metal(parts, 0.6, 0.5)
-			_frustum(parts, 0.11, 0.02, 0.06, Vector3(0.0, 0.13, 0.0), color.darkened(0.1))
+			_frustum(parts, 0.11, 0.02, 0.06, Vector3(0.0, 0.13, 0.0), color.darkened(0.5 if unlit else 0.1))
 			_torus_v(parts, 0.07, 0.006, Vector3(0.0, 0.17, 0.0), color.darkened(0.2))
 			_cyl(parts, 0.02, 0.025 if unlit else 0.05, Vector3(0.0, -0.072 if unlit else -0.06, 0.0), Vector3.ZERO, Color(0.85, 0.8, 0.65) if not bits.has("metal") else color.darkened(0.3))
 
 			if unlit:
 				_box(parts, Vector3(0.006, 0.02, 0.006), Vector3(0.0, -0.05, 0.0), Color(0.04, 0.035, 0.03))
-				_box(parts, Vector3(0.152, 0.09, 0.152), Vector3(0.0, 0.04, 0.0), Color(0.06, 0.05, 0.04))   # soot blackening the upper panes under the cap
+				_box(parts, Vector3(0.152, 0.035, 0.152), Vector3(0.0, 0.065, 0.0), Color(0.05, 0.04, 0.035))   # a band of soot under the cap
+
+				for k in 4:   # soot streaks running down each pane from the band
+					var face: Vector3 = Vector3(sin(float(k) * PI * 0.5), 0.0, cos(float(k) * PI * 0.5))
+					_box(parts, Vector3(0.03 + 0.02 * absf(face.z), 0.07, 0.03 + 0.02 * absf(face.x)), face * 0.068 + Vector3(0.02 * float(k % 2) - 0.01, 0.02, 0.0), Color(0.09, 0.07, 0.05))
 		"pane":
 			# A horn pane (buildables plan B4): a thin scraped plate of horn, warm and cloudy, a little curled, with a darker rim.
 			_box(parts, Vector3(0.12, 0.004, 0.16), Vector3(0.0, 0.0, 0.0), color)
@@ -3150,9 +3154,9 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# A hafted stone axe (modelled on a real hafted stone felling axe, Dave 2026-10-25: tools to the pickaxe standard): a straight ash haft with weathered grain and a swollen
 			# head end, a knapped stone wedge head lashed into it, thick at the poll and ground to a sharp edge that flares wider than the body, one chipped corner, and
 			# five cross-lashing bands of leather thong either side of the head. Mesh axes: haft along x (grip at -x), head at x = 0.22, edge toward +z.
-			color = tier_metal(bits, color if bits.has("metal") else _warm_stone(color))                           # darker and warmer: in sunlight the plain grey read pale blue (a metal head takes its tier's colour)
+			color = tier_metal(bits, color if bits.has("metal") else Color(0.11, 0.1, 0.085))                         # knapped dark stone (Lane A 3 Dec 2026: the warm grey read pale in the sun, like the iron head); a metal head takes its tier's colour
 			dark = color.darkened(0.3)
-			light = color.lightened(0.18)
+			light = color.lightened(0.05 if not bits.has("metal") else 0.18)                                          # a stone edge only a little paler than the body
 			var haft_wood: Color = Color(0.3, 0.2, 0.11)
 			var thong: Color = Color(0.3, 0.17, 0.09)
 			for k in range(10):                                                                                      # weathered grain along the haft
@@ -3203,6 +3207,8 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_cyl(parts, 0.028, 0.01, Vector3(0.2 + 0.014 * float(k), 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), leather if k != 1 else leather.darkened(0.25))
 			_cyl(parts, 0.026, 0.01, Vector3(0.18, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), leather.darkened(0.2))
 			var sweeps: Array = [[1.0, 0.28, 0.9, 10], [-1.0, 0.3, 0.72, 6]]                                             # side, sweep (rad), radius, segments: the long pick and the short chisel (twice the old segment count, same outline)
+			if stone_head:   # a stone pick (Lane A 3 Dec 2026: drawn as the iron double pick, its head on the shiny metal surface, white in the sky's light): one short, thick knapped point, no chisel end
+				sweeps = [[1.0, 0.22, 0.55, 6]]
 			for side in sweeps:
 				var dir: float = side[0]
 				var count: int = side[3]
@@ -3211,14 +3217,15 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					var phi0: float = side[1] * t
 					var phi1: float = side[1] * float(seg + 1) / float(count)
 					var mid: float = 0.5 * (phi0 + phi1)
-					var thick: float = 0.045 * (1.0 - t * 0.8) + 0.004 if dir > 0.0 else 0.04 - 0.008 * t
+					var thick: float = (0.045 * (1.0 - t * 0.8) + 0.004 if dir > 0.0 else 0.04 - 0.008 * t) * (1.5 if stone_head else 1.0)
 					var length: float = side[2] * (phi1 - phi0) * 1.06
 					var at: Vector3 = Vector3(0.27 - side[2] * (1.0 - cos(mid)), 0.0, dir * (0.04 + side[2] * sin(mid)))
 					var tone: Color = _tone_mul(iron, seg + (0 if dir > 0.0 else 7), 0.3)                                     # hammered, pitted: each segment a little lighter or darker
-					if seg >= count - 2:
+					if seg >= count - 2 and not stone_head:
 						tone = tone * 1.45                                                                              # the worked, bright points and edge
 					_box_rot(parts, Vector3(thick, thick, length), at, Vector3(0.0, -dir * mid, 0.0), tone)
-					_metal(parts)
+					if not stone_head:
+						_metal(parts)
 			if steel_head:
 				_box(parts, Vector3(0.012, 0.012, 0.12), Vector3(0.302, 0.0, 0.0), iron * 1.7)                  # steel: a polished ridge along the top of the head
 				_metal(parts)

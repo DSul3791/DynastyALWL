@@ -124,9 +124,13 @@ func _initialize() -> void:
 		var holder: Node3D = b[2]
 		# The game's own measure (animal_view _model_bounds): a skinned model is measured by its posed bones, whose file can keep a centimetre
 		# scale the mesh box never sees (3 Dec 2026: the bears, pronghorn and owl measured 1 cm, were drawn 80 times too big as a black spike).
-		var box: AABB = view._model_bounds(holder, holder.find_children("*", "MeshInstance3D", true, false))
+		var meshes: Array = holder.find_children("*", "MeshInstance3D", true, false)
+		var box: AABB = _flock_bounds(view, holder) if str(b[1]) == "model flock" else view._model_bounds(holder, meshes)
+
+		if not meshes.is_empty():   # and the skin through its bind: the sheet draws the file's own pose, unanimated, and a crow's import pose has its wings spread past its bones
+			box = box.merge(view._model_bounds(holder, meshes, true))
 		var longest: float = maxf(box.size.x, box.size.z)
-		var fit: float = CELL * FILL / maxf(maxf(longest, box.size.y), 0.01)   # the tallest side too: the elk's antlers stand higher than it is long
+		var fit: float = CELL * (FILL if not live else 0.68) / maxf(maxf(longest, box.size.y), 0.01)   # live animals stand up: a little more room for the label in front   # the tallest side too: the elk's antlers stand higher than it is long
 		var centre: Vector3 = box.get_center()
 		(b[3] as Node3D).position -= Vector3(centre.x, 0.0, centre.z)
 		holder.scale = Vector3.ONE * fit
@@ -161,6 +165,25 @@ func _initialize() -> void:
 	image.save_png(out)
 	print("dead_sheet: saved %s, %d animals" % [out, kinds.size()])
 	quit()
+
+
+# A model flock (duck, crow ...): every bird's posed bones, not the first bird's alone (3 Dec 2026: a crow flock measured one 0.3 m bird and was drawn three cells wide).
+func _flock_bounds(view: Node3D, holder: Node3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+
+	for sk in holder.find_children("*", "Skeleton3D", true, false):
+		var to_holder: Transform3D = view._to_ancestor(sk, holder)
+
+		for i in (sk as Skeleton3D).get_bone_count():
+			var at: Vector3 = to_holder * (sk as Skeleton3D).get_bone_global_pose(i).origin
+			box = AABB(at, Vector3.ZERO) if first else box.expand(at)
+			first = false
+
+	if first:
+		return view._model_bounds(holder, holder.find_children("*", "MeshInstance3D", true, false), true)
+
+	return box.grow(maxf(box.size.x, maxf(box.size.y, box.size.z)) * 0.06)
 
 
 func _cell_at(n: int, cols: int, rows: int, tilt: float) -> Vector3:
