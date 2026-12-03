@@ -26,8 +26,12 @@
 			"container",
 			"medicine",
 			"clothing",
-			"placeable"
+			"placeable",
+			"weapon",
+			"gear",
+			"structure"
 		],
+		"buys_note": "Dave 3 Dec 2026 (R-TRADE-BUYS-ALL): Hob makes a deal for anything in the pack, so he buys every kind but coins, and every item has a price (gathered yields: tools/price_gathered.py). Water and rotten food are worth nothing.",
 		"stock_rules": {
 			"stone": [
 				40,

@@ -59,6 +59,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-COMFORT": ["test_comfort"],
+    "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
 }
 
 results = []   # (key, ok, what)
@@ -465,6 +466,19 @@ def tame_feeding():
     check("R-ANIMAL-TAME-FEEDING", all(r.get("eats") for r in kinds.values()), "every kind is tamed by food it eats (Dave: \"I don't want to use violent taming\")")
 
 
+def trade_buys_all():
+    """R-TRADE-BUYS-ALL: Hob makes a deal for anything in the pack: he buys every item kind but coins, and every item a pack can hold has a
+    price (structures are built, not carried; water and rotten food are worth nothing)."""
+    worthless = {"water", "pilgrims_cup_water", "sea_water", "rotten_food"}
+    rows = {**data("data/items/items.json")["items"], **data("data/items/gathered.json")["items"]}
+    groups = set(data("data/items/wood_species.json")["ingredient_groups"])   # a recipe's "any of" id, never in a pack itself
+    kinds = {r.get("kind") for r in rows.values()} - {"coin"}
+    buys = set(data("data/npcs/shops.json")["hob"]["buys"])
+    check("R-TRADE-BUYS-ALL", "all" in buys or kinds <= buys, f"Hob buys every kind but coins (missing {sorted(kinds - buys)})")
+    unpriced = sorted(k for k, r in rows.items() if not r.get("retired") and r.get("kind") != "structure" and k not in worthless and k not in groups and int(r.get("value", 0)) <= 0)
+    check("R-TRADE-BUYS-ALL", not unpriced, f"every item a pack holds has a price ({len(unpriced)} without: {unpriced[:8]})")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -473,7 +487,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-TRADE-BUYS-ALL": trade_buys_all}
     for key, step in steps.items():
         try:
             step()

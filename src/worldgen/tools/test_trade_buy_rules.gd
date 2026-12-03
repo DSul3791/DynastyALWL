@@ -2,6 +2,7 @@ extends SceneTree
 
 # Hob's board limit (Dave 2 Nov 2026, QA sal-lumber-vs-picking C): data/npcs/shops.json buy_rules. Hob pays about a copper for three
 # softwood boards, takes at most per_day boards a game day, and wants more again the next day. Items without a rule are unchanged.
+# And he buys anything in the pack (R-TRADE-BUYS-ALL): picked berries by the lot, a weapon.
 #   godot --headless --path . --script res://src/worldgen/tools/test_trade_buy_rules.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -68,6 +69,18 @@ func _init() -> void:
 
 	# Stones (no rule) still sell in their lots.
 	check(trade._buy_rule("hob", "stone").is_empty(), "stones have no board rule")
+
+	# Anything in the pack (Dave 2 Dec 2026, R-TRADE-BUYS-ALL): picked berries have a price and sell by the lot (raspberries 12 a copper,
+	# tools/price_gathered.py), and he buys a weapon too.
+	var berry: int = items.table.number_of("raspberries")
+	check(int(items.table.entry("raspberries").get("value", 0)) == 1 and int(items.table.entry("raspberries").get("sell_lot", 0)) == 12, "raspberries are priced: 12 a copper")
+	items.give_to(1, "raspberries", 150)
+	start = items.coins_of(1)
+	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(berry), 150)
+	check(items.coins_of(1) - start == 12 and items.count_for(1, "raspberries") == 6, "a bush's 150 raspberries sell for 12 copper, 6 left over (%s)" % said)
+	items.give_to(1, "wooden_club", 1)
+	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("wooden_club")), 1)
+	check(said.begins_with("Sold") and items.count_for(1, "wooden_club") == 0, "he buys a weapon (%s)" % said)
 	items._finish_writer()
 	print("test_trade_buy_rules: ", "FAIL (%d)" % failures if failures > 0 else "ok")
 	quit(1 if failures > 0 else 0)

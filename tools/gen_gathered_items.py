@@ -1,6 +1,7 @@
 """Adds an item to data/items/gathered.json for every flora yield that has none yet.
 
 Numbers are append-only (never renumbered). Run from the repo root:  python3 tools/gen_gathered_items.py
+then  python3 tools/price_gathered.py  to give the new yields a trader price (R-TRADE-BUYS-ALL; check_dave_rules fails on an unpriced item).
 """
 import json
 

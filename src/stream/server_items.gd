@@ -19308,12 +19308,13 @@ func rob_stacks(peer: int, stacks: int) -> Array:
 		if number == 0 or number == held or not (inv.inst_of(i).get("bag", []) as Array).is_empty():
 			continue
 
-		var worth: int = int(table.entry(table.id_of(number)).get("value", 0)) * int(inv.counts[i])
+		var item_row: Dictionary = table.entry(table.id_of(number))
+		var worth: float = float(item_row.get("value", 0)) * float(inv.counts[i]) / float(maxi(int(item_row.get("sell_lot", 1)), 1))   # by the lot, as a trader pays: 600 raspberries are not worth more than a sword
 
-		if worth > 0:
+		if worth > 0.0:
 			rows.append([worth, i])   # a stack worth nothing is never taken
 
-	rows.sort_custom(func(x, y): return int(x[0]) > int(y[0]) or (int(x[0]) == int(y[0]) and int(x[1]) < int(y[1])))
+	rows.sort_custom(func(x, y): return float(x[0]) > float(y[0]) or (float(x[0]) == float(y[0]) and int(x[1]) < int(y[1])))
 	var out: Array = []
 	var before: Array = _snapshot(inv)
 
