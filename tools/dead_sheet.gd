@@ -5,6 +5,9 @@ extends SceneTree
 # (3 Dec 2026, PR #2189: a trapped grouse laid down was drawn as a deer). The label says which path drew it and the body's real length.
 # Offline, the real meshes and models, a sun and a sky (not the game light). Needs the renderer, so not --headless.
 #   godot --path . --script res://tools/dead_sheet.gd -- --animal=grouse,frog,seal,deer --out=C:/temp/dead.png [--cols=5] [--px=320] [--tilt=35]
+# --live: each kind standing alive, side on, as the game builds it (animal_view _make_for_species: its models.json model, a model flock, else
+# the code-built body); the label says "model" or "code-built" (3 Dec 2026: Dave asked for every animal checked against what it should be).
+# --animal=all: every kind in animal_view KIND_OF_SPECIES but the bandit and the goblin (people, not animals).
 
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
 const CarcassLook := preload("res://src/client/carcass_look.gd")
@@ -23,6 +26,7 @@ func _initialize() -> void:
 	var cols: int = 5
 	var px: int = 320
 	var tilt: float = 35.0
+	var live: bool = false
 
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--animal="):
@@ -33,8 +37,17 @@ func _initialize() -> void:
 			cols = maxi(1, int(a.trim_prefix("--cols=")))
 		elif a.begins_with("--px="):
 			px = maxi(64, int(a.trim_prefix("--px=")))
+		elif a == "--live":
+			live = true
 		elif a.begins_with("--tilt="):
 			tilt = clampf(float(a.trim_prefix("--tilt=")), 0.0, 75.0)
+
+	if kinds.size() == 1 and kinds[0] == "all":
+		kinds = PackedStringArray()
+
+		for number in AnimalViewScript.KIND_OF_SPECIES:
+			if not (str(AnimalViewScript.KIND_OF_SPECIES[number]) in ["bandit", "goblin"]):
+				kinds.append(str(AnimalViewScript.KIND_OF_SPECIES[number]))
 
 	cols = mini(cols, maxi(kinds.size(), 1))
 	var rows: int = ceili(float(kinds.size()) / float(cols))
@@ -55,7 +68,7 @@ func _initialize() -> void:
 	vp.add_child(sun)
 	var ground: MeshInstance3D = MeshInstance3D.new()
 	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2(float(cols) * CELL + 4.0, float(rows) * CELL + 4.0)
+	plane.size = Vector2(float(cols) * CELL + 4.0, float(rows) * _row_step(tilt) + 4.0)
 	var gm: StandardMaterial3D = StandardMaterial3D.new()
 	gm.albedo_color = Color(0.34, 0.44, 0.24)
 	plane.material = gm
@@ -68,14 +81,38 @@ func _initialize() -> void:
 
 	for n in kinds.size():
 		var kind: String = kinds[n]
-		var body: Node3D = view.dead_body(kind, -1, 0, Vector3.INF)
-		var path: String = "own body" if body != null else "stand-in"
+		var body: Node3D = null
+		var path: String = ""
 
-		if body == null:
-			body = CarcassLook.build(kind)
+		if live:
+			var number: Variant = AnimalViewScript.KIND_OF_SPECIES.find_key(kind)
+
+			if number == null:
+				print("dead_sheet: %s is not a live animal kind (KIND_OF_SPECIES)" % kind)
+				body = Node3D.new()
+				path = "unknown kind"
+			else:
+				var row: Dictionary = view._model_rows().get(kind, {})
+				body = view._make_model(int(number), 0) if not row.has("flock_of") else null
+				path = "model" if body != null else ("model flock" if row.has("flock_of") else "code-built")
+
+				if body == null:
+					body = view._make_for_species(int(number), 0)
+
+				if body == null:
+					body = Node3D.new()
+					path = "nothing drawn"
+
+				body.rotation.y = -PI * 0.5   # side on: the animal faces -z, turned to face the left of the picture
+		else:
+			body = view.dead_body(kind, -1, 0, Vector3.INF)
+			path = "own body" if body != null else "stand-in"
+
+			if body == null:
+				body = CarcassLook.build(kind)
 
 		var holder: Node3D = Node3D.new()
-		holder.position = _cell_at(n, cols, rows)
+		holder.position = _cell_at(n, cols, rows, tilt)
 		vp.add_child(holder)
 		holder.add_child(body)
 		bodies.append([kind, path, holder, body])
@@ -85,10 +122,12 @@ func _initialize() -> void:
 
 	for b in bodies:
 		var holder: Node3D = b[2]
-		var box: AABB = _bounds(holder)
+		# The game's own measure (animal_view _model_bounds): a skinned model is measured by its posed bones, whose file can keep a centimetre
+		# scale the mesh box never sees (3 Dec 2026: the bears, pronghorn and owl measured 1 cm, were drawn 80 times too big as a black spike).
+		var box: AABB = view._model_bounds(holder, holder.find_children("*", "MeshInstance3D", true, false))
 		var longest: float = maxf(box.size.x, box.size.z)
-		var fit: float = CELL * FILL / maxf(longest, 0.01)
-		var centre: Vector3 = holder.global_transform.affine_inverse() * box.get_center()
+		var fit: float = CELL * FILL / maxf(maxf(longest, box.size.y), 0.01)   # the tallest side too: the elk's antlers stand higher than it is long
+		var centre: Vector3 = box.get_center()
 		(b[3] as Node3D).position -= Vector3(centre.x, 0.0, centre.z)
 		holder.scale = Vector3.ONE * fit
 		print("dead_sheet: %s -> %s, %.2f m long, %.2f m high" % [b[0], b[1], longest, box.size.y])
@@ -98,12 +137,12 @@ func _initialize() -> void:
 		label.pixel_size = CELL / 700.0
 		label.outline_size = 8
 		label.rotation_degrees = Vector3(-90.0 + tilt, 0.0, 0.0)
-		label.position = holder.position + Vector3(0.0, 0.02, CELL * 0.44)
+		label.position = holder.position + Vector3(0.0, 0.02, _row_step(tilt) * 0.42)
 		vp.add_child(label)
 
 	var cam: Camera3D = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = float(rows) * CELL
+	cam.size = float(rows) * CELL   # each row is CELL tall on screen (_row_step), so no sky above or below the grid
 	cam.rotation_degrees = Vector3(-90.0 + tilt, 0, 0)
 	cam.position = Vector3(0, 8.0 * cos(deg_to_rad(tilt)), 8.0 * sin(deg_to_rad(tilt)))
 	vp.add_child(cam)
@@ -124,23 +163,10 @@ func _initialize() -> void:
 	quit()
 
 
-func _cell_at(n: int, cols: int, rows: int) -> Vector3:
-	return Vector3((float(n % cols) - float(cols - 1) * 0.5) * CELL, 0.0, (float(floori(float(n) / float(cols))) - float(rows - 1) * 0.5) * CELL)
+func _cell_at(n: int, cols: int, rows: int, tilt: float) -> Vector3:
+	return Vector3((float(n % cols) - float(cols - 1) * 0.5) * CELL, 0.0, (float(floori(float(n) / float(cols))) - float(rows - 1) * 0.5) * _row_step(tilt))
 
 
-# Every mesh under `node`, in world space.
-func _bounds(node: Node) -> AABB:
-	var box: AABB = AABB()
-	var first: bool = true
-
-	for child in node.find_children("*", "VisualInstance3D", true, false):
-		var vis: VisualInstance3D = child as VisualInstance3D
-
-		if not vis.visible or vis is Label3D:
-			continue
-
-		var world: AABB = vis.global_transform * vis.get_aabb()
-		box = world if first else box.merge(world)
-		first = false
-
-	return box
+# Rows apart on the ground so each is CELL tall on screen: the camera looks down (90 - tilt) degrees, which shortens ground depth by cos(tilt).
+func _row_step(tilt: float) -> float:
+	return CELL / maxf(cos(deg_to_rad(tilt)), 0.2)

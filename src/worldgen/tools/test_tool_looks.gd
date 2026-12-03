@@ -33,7 +33,8 @@ func _init() -> void:
 			_check(box.size.x > 0.68 * scale and box.size.x < 0.8 * scale, id + ": about 0.74 m overall at size 1, %.2f m (size %.2f)" % [box.size.x / scale, scale])
 			_check(_y_extent(mesh, 0.52 * scale, 1.0, 1.0) < 0.045 * scale, id + ": the dished blade is shallow (y %.3f)" % (_y_extent(mesh, 0.52 * scale, 1.0, 1.0) / scale))
 			_check(_y_extent(mesh, 0.6 * scale, 0.012 * scale, 0.012 * scale) < 0.008 * scale, id + ": a thin plate at the centre (%.4f m)" % (_y_extent(mesh, 0.6 * scale, 0.012 * scale, 0.012 * scale) / scale))
-			_check(_width_near(mesh, 0.6 * scale, 0.02 * scale) > 0.17 * scale and _width_near(mesh, 0.6 * scale, 0.02 * scale) < 0.21 * scale, id + ": blade about 19 cm wide at the shoulders (%.3f)" % (_width_near(mesh, 0.6 * scale, 0.02 * scale) / scale))
+			var spread: float = {"": 1.0, "_medium": 1.3, "_large": 1.6}[size]   # the medium and large blades are broader (3 Dec 2026 audit)
+			_check(_width_near(mesh, 0.6 * scale, 0.02 * scale) > 0.17 * scale * spread and _width_near(mesh, 0.6 * scale, 0.02 * scale) < 0.21 * scale * spread, id + ": blade about %d cm wide at the shoulders (%.3f)" % [int(19.0 * spread), _width_near(mesh, 0.6 * scale, 0.02 * scale) / scale])
 			_check(_width_near(mesh, 0.74 * scale, 0.008 * scale) < 0.75 * _width_near(mesh, 0.6 * scale, 0.02 * scale), id + ": the blade ends in a narrower rounded tip")
 			_check(_width_near(mesh, 0.05 * scale, 0.03 * scale) > 0.14 * scale and _width_near(mesh, 0.05 * scale, 0.03 * scale) < 0.2 * scale, id + ": a closed D-grip about 15 cm across (%.3f)" % (_width_near(mesh, 0.05 * scale, 0.03 * scale) / scale))
 
@@ -269,7 +270,7 @@ func _init() -> void:
 	# Look audit 3 Dec 2026 (Dave: "find bottles or images that do not look like what they're supposed to represent"): each of these drew another
 	# item's look (a hide, the fishing rod, an ingot, the kit box, the crate or the grey lump); now its own, the new shapes under the 300 cap.
 	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
-			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "bark",
+			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "felt",
 			"tinder_fungus": "cap", "gum": "pebble", "resin": "pebble", "burrs": "round_berries", "cactus_pads": "leaves", "charcoal_wood": "split_wood",
 			"clay_pipe": "pipe", "wooden_pipe": "pipe", "copper_pipe": "pipe", "spyglass": "spyglass", "hook": "hook", "mangrove_propagules": "pods",
 			"hinges": "hinge", "iron_band": "band"}
@@ -278,14 +279,26 @@ func _init() -> void:
 		_check(str(BasicLook.entry(id).get("shape", "")) == str(audit[id]), "%s is drawn as its own %s" % [id, audit[id]])
 		var fixed: Mesh = BasicLook.mesh_for(id)
 		var fixed_tris: int = _tris(fixed) if fixed != null else 0
-		_check(fixed_tris > 12 and (str(audit[id]) not in ["whole", "pitkit", "pipe", "spyglass", "hook", "hinge", "band"] or fixed_tris <= 300), "%s: %d triangles" % [id, fixed_tris])
+		_check(fixed_tris > 12 and (str(audit[id]) not in ["whole", "pitkit", "pipe", "spyglass", "hook", "hinge", "band", "felt"] or fixed_tris <= 300), "%s: %d triangles" % [id, fixed_tris])
 
 	_check(BasicLook.mesh_for("whole_grouse") != BasicLook.mesh_for("bedroll"), "a whole grouse is not drawn as the bedroll")
 	_check(BasicLook.mesh_for("hook") != BasicLook.mesh_for("toggle"), "a hook is not drawn as the toggle")
 	_check(_tris(BasicLook.mesh_for("whole_pheasant")) != _tris(BasicLook.mesh_for("whole_grouse")), "a pheasant has its long tail and red face, not the grouse's drawing")
 	_check(BasicLook.mesh_for("whole_pheasant").get_aabb().size.x > BasicLook.mesh_for("whole_grouse").get_aabb().size.x * 1.15, "a pheasant is longer than a grouse (its tail)")
-	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.25, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
+	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.2, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
 	_check(BasicLook.mesh_for("iron_bolt").get_aabb().size.x < BasicLook.mesh_for("iron_arrow").get_aabb().size.x * 0.75, "a bolt is much shorter than an arrow")
+
+	# Audit point 4 (3 Dec 2026): pairs drawn as one look. Each differs in shape, not only in size, so their icons differ too.
+	_check(_tris(BasicLook.mesh_for("wooden_lantern_dark")) != _tris(BasicLook.mesh_for("wooden_lantern")) and _tris(BasicLook.mesh_for("iron_lantern_dark")) != _tris(BasicLook.mesh_for("iron_lantern")), "a dark lantern is drawn gone out, not as the lit one")
+	var block_s: AABB = BasicLook.mesh_for("wooden_block").get_aabb()
+	var block_l: AABB = BasicLook.mesh_for("wooden_block_large").get_aabb()
+	_check(block_l.size.x / block_l.size.y > block_s.size.x / block_s.size.y * 1.4, "a large wooden block is longer for its girth than the small one")
+
+	for tier in ["wooden", "iron"]:
+		var plain: AABB = BasicLook.mesh_for(tier + "_shovel").get_aabb()
+		var big: AABB = BasicLook.mesh_for(tier + "_shovel_large").get_aabb()
+		var mid: AABB = BasicLook.mesh_for(tier + "_shovel_medium").get_aabb()
+		_check(big.size.z / big.size.x > mid.size.z / mid.size.x and mid.size.z / mid.size.x > plain.size.z / plain.size.x * 1.1, "a %s shovel's blade is broader for each size up" % tier)
 	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
 	var adze_box: AABB = BasicLook.mesh_for("stone_adze").get_aabb()
 	var axe_box: AABB = BasicLook.mesh_for("stone_axe").get_aabb()

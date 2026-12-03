@@ -264,7 +264,7 @@
   },
   "copper_hammer": {"shape": "hammer", "color": "#b87333", "size": 1.0, "bits": ["forged", "copper"]},
   "copper_knife": {"shape": "knife", "color": "#b87333", "size": 1.35, "bits": ["metal", "copper"]},
-  "stone_saw": {"shape": "saw", "color": "#7d7a74", "size": 0.8},
+  "stone_saw": {"shape": "saw", "color": "#7d7a74", "size": 0.8, "bits": ["stone"]},
   "copper_hoe": {"shape": "hoe", "color": "#b87333", "size": 1.0, "bits": ["metal", "copper"]},
   "bronze_hoe": {"shape": "hoe", "color": "#b5803a", "size": 1.0, "bits": ["metal", "bronze"]},
   "copper_shovel": {"shape": "shovel", "color": "#b87333", "size": 0.7, "bits": ["metal", "copper"]},
@@ -967,46 +967,50 @@
   "wooden_shovel_medium": {
    "shape": "shovel",
    "color": "#8a6a3a",
-   "size": 0.85
+   "size": 0.85,
+   "bits": ["medium"]
   },
   "wooden_shovel_large": {
    "shape": "shovel",
    "color": "#8a6a3a",
-   "size": 1.0
+   "size": 1.0,
+   "bits": ["large"]
   },
   "stone_shovel_medium": {
    "shape": "shovel",
    "color": "#7d7a74",
-   "size": 0.85
+   "size": 0.85,
+   "bits": ["medium"]
   },
   "stone_shovel_large": {
    "shape": "shovel",
    "color": "#7d7a74",
-   "size": 1.0
+   "size": 1.0,
+   "bits": ["large"]
   },
   "iron_shovel_medium": {
    "shape": "shovel",
    "color": "#6c6f75",
    "size": 0.85,
-   "bits": ["metal", "iron"]
+   "bits": ["metal", "iron", "medium"]
   },
   "iron_shovel_large": {
    "shape": "shovel",
    "color": "#6c6f75",
    "size": 1.0,
-   "bits": ["metal", "iron"]
+   "bits": ["metal", "iron", "large"]
   },
   "steel_shovel_medium": {
    "shape": "shovel",
    "color": "#9aa3ad",
    "size": 0.85,
-   "bits": ["metal","steel"]
+   "bits": ["metal","steel", "medium"]
   },
   "steel_shovel_large": {
    "shape": "shovel",
    "color": "#9aa3ad",
    "size": 1.0,
-   "bits": ["metal","steel"]
+   "bits": ["metal","steel", "large"]
   },
   "wooden_hoe": {
    "shape": "hoe",
@@ -1094,12 +1098,14 @@
   "wooden_block_large": {
    "shape": "wood_round",
    "color": "#5a3e26",
-   "size": 1.8
+   "size": 1.8,
+   "bits": ["large"]
   },
   "wooden_block_soft_large": {
    "shape": "wood_round",
    "color": "#6b4a2e",
-   "size": 1.8
+   "size": 1.8,
+   "bits": ["large"]
   },
   "firewood_soft": {
    "shape": "split_wood",
@@ -4895,7 +4901,7 @@
    "size": 0.3
   },
   "sling": {
-   "shape": "bundle",
+   "shape": "sling",
    "color": "#8a6a4a",
    "size": 0.8
   },

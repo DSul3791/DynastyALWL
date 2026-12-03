@@ -96,6 +96,20 @@ def item_ids():
     return sorted(ids)
 
 
+def never_carried():
+    """Items a player never holds, so never needs an icon for: future placeholders (no blueprint yet) and ground states that cannot be picked up."""
+    out = set()
+
+    for path in (ITEMS, GATHERED):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+
+        items = data.get("items", data) if isinstance(data, dict) else data
+        rows = items.items() if isinstance(items, dict) else ((str(i.get("id")), i) for i in items)
+        out.update(k for k, v in rows if isinstance(v, dict) and (v.get("future") or "cannot be picked up" in str(v.get("note", ""))))
+    return out
+
+
 def new_uid(name):
     rng = random.Random(hashlib.sha1(("item_icon:" + name).encode()).digest())   # the same uid every run for the same icon
     return rng.choice("bcd") + "".join(rng.choice(UID_CHARS) for _ in range(12))
@@ -164,7 +178,7 @@ def main():
     for file, why in skipped:
         print("skipped %s: %s" % (file, why))
 
-    missing = sorted(ids - have)
+    missing = sorted(ids - have - never_carried())   # future placeholders and ground states are never in a pack (3 Dec 2026: the 9 wagons and the irrigation trench)
     print("%d of %d items still have no icon (the hatched '?' tile)%s" % (len(missing), len(ids), ": " + ", ".join(missing[:40]) + (" ..." if len(missing) > 40 else "") if missing else ""))
 
 

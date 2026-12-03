@@ -37,7 +37,7 @@ const SHAPE_CLASS := {
 	"skin": "cloth", "feather": "cloth", "cloth": "cloth", "hand_net": "cloth", "chunk": "stone", "block": "stone", "brick": "stone", "ingot": "metal", "coin": "metal", "needle": "metal",
 	"pile": "soft", "leaves": "soft", "fish": "food", "meat": "food", "loaf": "food", "fruit": "food", "bowl": "food", "skewer": "food",
 	"bottle": "glass", "pot": "glass", "bone": "bone", "flower": "soft", "frond": "soft", "root": "soft", "cap": "soft", "nut": "bone",
-	"crossbow": "wood", "arrow": "wood", "garment": "cloth", "bag": "cloth", "bench_pack": "wood",
+	"crossbow": "wood", "arrow": "wood", "garment": "cloth", "bag": "cloth", "bench_pack": "wood", "felt": "cloth", "sling": "cloth",
 }
 const MIN_GAP_MSEC := 60
 const OTHER_UNIT_M := 1.5               # another player's gulp or pickup (other_at): a small close sound
