@@ -4641,7 +4641,7 @@ const TG_LATE_DIGS := 3
 
 
 # 6. A late arrival sees what was done while it was away (Dave 2-3 Dec 2026: his friend saw the ground and a garden wrong; #2173, R-WORLD-ON-GROUND).
-# Robot 2 waits TG_LATE_AWAY_M off. Robot 1 lays a campfire, feeds and lights it, digs a hole and fills part of it back, and tills a bed, then
+# Robot 2 waits TG_LATE_AWAY_M off. Robot 1 lays a campfire, feeds and lights it, digs a hole and fills part of it back, tills a bed and a 2 x 2 garden, then
 # writes what it sees: the fire's state, the bed, and its ground heights round the hole and the bed. Robot 2 walks in and must see the same.
 func _tg_late() -> void:
 	var one: bool = robot_name.ends_with("1")
@@ -4675,7 +4675,7 @@ func _tg_late() -> void:
 
 	await _check_pack("together late kit")
 	var here: Vector3 = client.body.global_position
-	var out: Dictionary = {"fire": -1, "fire_state": -1, "bed": -1, "ground": []}
+	var out: Dictionary = {"fire": -1, "fire_state": -1, "bed": -1, "garden": -1, "ground": []}
 
 	# The fire: laid 2.5 m ahead, a stick on it, lit with fibre.
 	var known: Dictionary = client.items._world.duplicate()
@@ -4704,12 +4704,19 @@ func _tg_late() -> void:
 	var bed_at: Vector3 = _tg_ground_at(here + Vector3(0.0, 0.0, -2.5))
 	client.net.inventory_action.rpc_id(1, NetScript.ACT_TILL, _slot_of("wooden_hoe"), 0, 0, bed_at)
 	out["bed"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), bed_at)
+	await _wait(2.0)
+
+	# The garden: a 2 x 2 bed garden levelled and tilled with the hoe (ACT_TILL_GARDEN mode 0, HOE_GARDENING_DESIGN.md), 4 m ahead and to the side.
+	known = client.items._world.duplicate()
+	var garden_at: Vector3 = _tg_ground_at(here + Vector3(4.0, 0.0, 4.0))
+	client.net.inventory_action.rpc_id(1, NetScript.ACT_TILL_GARDEN, _slot_of("wooden_hoe"), 0, 2 * 100 + 2, garden_at)
+	out["garden"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), garden_at)
 	await _wait(4.0)   # the ground settles here first
 
 	if int(out["fire"]) >= 0 and client.items._world.has(int(out["fire"])):
 		out["fire_state"] = int(client.items._world[int(out["fire"])].get("state", -1))
 
-	for centre in [hole, bed_at]:
+	for centre in [hole, bed_at, garden_at]:
 		for off in [Vector3.ZERO, Vector3(0.7, 0.0, 0.0), Vector3(-0.7, 0.0, 0.0), Vector3(0.0, 0.0, 0.7), Vector3(0.0, 0.0, -0.7)]:
 			var p: Vector3 = (centre as Vector3) + off
 			(out["ground"] as Array).append([p.x, p.z, float(client.items._ground_below.call(Vector3(p.x, here.y + 4.0, p.z)))])
@@ -4737,6 +4744,11 @@ func _tg_late_compare(said: Variant) -> void:
 
 	if bed >= 0 and not client.items._world.has(bed):
 		wrong.append("tilled bed %d not here" % bed)
+
+	var garden: int = int(said.get("garden", -1))
+
+	if garden >= 0 and not client.items._world.has(garden):
+		wrong.append("garden bed %d not here" % garden)
 
 	for g in (said.get("ground", []) as Array):
 		var mine: float = float(client.items._ground_below.call(Vector3(float(g[0]), client.body.global_position.y + 4.0, float(g[1]))))
