@@ -8675,8 +8675,8 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	# A pile gives a handful (or the count the client asks for), anything smaller is taken whole.
 	var want: int = int(it["count"])
 
-	if want >= PILE_MIN:
-		want = mini(want, wanted if wanted > 0 and not it.has("scatter") else int(table.entry(table.id_of(int(it["number"]))).get("pile", {}).get("handful", PILE_HANDFUL)))   # a heap from the ground scatter is taken whole: a part left would come back full when the cell is laid out again (QA #28 heaps)
+	if want >= PILE_MIN and not it.has("scatter"):   # a heap from the ground scatter (stones, leaf litter) is taken whole: a part left would come back full when the cell is laid out again (QA #28 heaps)
+		want = mini(want, wanted if wanted > 0 else int(table.entry(table.id_of(int(it["number"]))).get("pile", {}).get("handful", PILE_HANDFUL)))
 
 	want = mini(want, table.COUNT_MAX)   # one action moves at most a full stack's worth; the rest stays on the ground
 	var fits: int = _fit(peer, inv, int(it["number"]), want, it.get("inst", {}))
@@ -8707,6 +8707,15 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	_take_from(id, int(it["count"]) - left)
 
 
+# A scatter item some of which was taken: its key is taken (the cell does not lay it again, full) and what is left becomes an ordinary ground
+# item, kept and saved like a drop, ageing like a dropped heap.
+func _scatter_part_taken(it: Dictionary) -> void:
+	_taken[it["scatter"]] = true
+	it.erase("scatter")
+	it["left"] = PILE_LIFETIME_S
+	_dirty = true
+
+
 # `n` of the ground item `id` were picked up: it holds fewer, or is gone with its last (a natural scatter one stays gone).
 func _take_from(id: int, n: int) -> void:
 	var it: Dictionary = _items.get(id, {})
@@ -8724,6 +8733,9 @@ func _take_from(id: int, n: int) -> void:
 	else:
 		it["count"] = left
 
+		if it.has("scatter"):   # part of a scatter pile (a leaf pile taken a batch at a time): the rest lies as an ordinary heap, saved like a drop, and the cell never lays the pile full again
+			_scatter_part_taken(it)
+
 		if left >= PILE_MIN and float(it["left"]) <= 1.0e8:   # a never-expiring heap stays so when some is taken
 			it["left"] = PILE_LIFETIME_S
 			_tick_ageing(id)
@@ -8737,6 +8749,10 @@ func _take_from(id: int, n: int) -> void:
 func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	var it: Dictionary = _items[id]
 	var number: int = int(it["number"])
+
+	if it.has("scatter") and int(it["count"]) >= PILE_MIN:
+		batch = maxi(batch, int(it["count"]))   # a leaf pile on the forest floor comes up whole, as much as fits (pit traps take leaves by the thousand)
+
 	var fits: int = _fit(peer, inv, number, mini(batch, table.COUNT_MAX))
 
 	if fits == 0:
@@ -10712,6 +10728,8 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	for n in sticks:
 		kinds.append("stick")
 
+	var stick_spots: Dictionary = {}   # key number -> where that stick lies: leaf litter lies round it (_lay_out_leaves)
+
 	for n in kinds.size():
 		var key: int = ((cell.x & 0xfffff) << 24) | ((cell.y & 0xfffff) << 4) | n
 
@@ -10731,6 +10749,9 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 
 		_items[_next_id] = {"number": table.number_of(kinds[n]), "count": 1, "pos": Vector3(x, y, z), "left": 1.0e9, "scatter": key}
 		_next_id += 1
+
+		if kinds[n] == "stick":
+			stick_spots[n] = Vector3(x, y, z)
 
 	# Small heaps of stones (QA #28, 2 Dec 2026: single fist-sized stones were too few to come across): each is one row of heap_count stones,
 	# drawn as a little cairn (PileLook, 6 or more) and picked up whole. Their own random stream (_layout_rng), so the stones and sticks above
@@ -10761,6 +10782,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 
 		kinds.resize(kinds.size() + heaps)   # the bank stones' key numbers start after the heaps
 
+	_lay_out_leaves(cell, cell_m, cfg.get("leaves", {}), stick_spots)
 	part_usec = _cell_part("stones and sticks", part_usec)
 	_bank_ground_usec = 0
 	_bank_water_usec = 0
@@ -10796,6 +10818,75 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 
 	_cell_parts[-2] += " (reads bound %.1f, ore bodies %.1f in %d looks, ground %.1f, water %.1f, settling %.1f, foot %.1f, rest %.1f; %s)" % [float(_ore_usec[0]) / 1000.0, float(_ore_usec[1]) / 1000.0, _ore_usec[5],
 		float(_ore_usec[6]) / 1000.0, float(_ore_usec[2]) / 1000.0, float(_ore_usec[3]) / 1000.0, float(_ore_usec[4]) / 1000.0, float(spent - listed) / 1000.0, ", ".join(by_ore)]
+
+
+# Leaf litter (Dave 3 Dec 2026: "leaves should be abundant because we can see them on the forest floor in the textures. start throwing
+# leaves down around sticks in general"): a pile of leaves (drops.json ground_scatter leaves "count", picked up whole like a heap of stones)
+# beside a share of the cell's loose sticks, and a few more on the floor of a forest cell (its centre's biome in "forest_biomes"); none on
+# bare rock or in water. Keys LEAF_KEY | cell bits | slot: by a stick its key number, the forest piles from 16 on. Each from its own random stream, so nothing else in the cell moves; a pile taken stays gone.
+const LEAF_KEY := (1 << 49) | CAVE_KEY   # bits 49 and 51 together are in no other key (POCKET_KEY's bit 49 goes with 50 and 52, never 51)
+const LEAF_FOREST_FIRST := 16   # the forest floor's piles after the sticks' (stick key numbers stay under 16)
+
+
+func _lay_out_leaves(cell: Vector2i, cell_m: float, lcfg: Dictionary, stick_spots: Dictionary) -> void:
+	if lcfg.is_empty():
+		return
+
+	var cell_bits: int = ((cell.x & 0xfffff) << 28) | ((cell.y & 0xfffff) << 8)
+	var count: Array = lcfg.get("count", [50, 150])
+	var near_m: float = float(lcfg.get("near_stick_m", 1.5))
+	var spots: Dictionary = {}   # slot -> [rng, spot]
+
+	for n in stick_spots:
+		var by_stick: RandomNumberGenerator = _layout_rng(cell, "leaves %d" % n)
+
+		if by_stick.randf() < float(lcfg.get("by_stick", 0.6)):   # luck-exempt: seeded world layout
+			var turn: float = by_stick.randf() * TAU   # luck-exempt: seeded world layout
+			var off: float = by_stick.randf_range(0.4, near_m)   # luck-exempt: seeded world layout
+			var at: Vector3 = stick_spots[n]
+			spots[int(n)] = [by_stick, Vector3(at.x + cos(turn) * off, NAN, at.z + sin(turn) * off)]
+
+	var centre: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
+
+	var forest_floor: bool = false
+
+	if zone_at.is_valid():
+		var biome: int = int(zone_at.call(Vector3(centre.x, 0.0, centre.y)))
+
+		for b in lcfg.get("forest_biomes", []):
+			forest_floor = forest_floor or int(b) == biome
+
+	if forest_floor:
+		var forest: RandomNumberGenerator = _layout_rng(cell, "leaves")
+		var roll: Array = lcfg.get("forest_per_cell", [2, 4])
+		var piles: int = mini(forest.randi_range(int(roll[0]), int(roll[1])), 256 - LEAF_FOREST_FIRST)   # luck-exempt: seeded world layout
+
+		for k in piles:
+			var spot: Vector3 = _scatter_spot(forest, cell, cell_m, false)   # where a stick would lie: under and round the crowns
+			spots[LEAF_FOREST_FIRST + k] = [forest, Vector3(spot.x, NAN, spot.z) if not is_nan(spot.y) else Vector3(NAN, NAN, NAN)]
+
+	for slot in spots:
+		var key: int = LEAF_KEY | cell_bits | int(slot)
+		var rng: RandomNumberGenerator = spots[slot][0]
+		var spot: Vector3 = spots[slot][1]
+		var amount: int = rng.randi_range(int(count[0]), int(count[1]))   # luck-exempt: seeded world layout
+
+		if _taken.has(key) or is_nan(spot.x):
+			continue
+
+		spot.y = float(ground_height.call(spot.x, spot.z))
+
+		if is_nan(spot.y) or spot.y < 1.0:
+			continue
+
+		if rock_at.is_valid() and bool(rock_at.call(spot.x, spot.z)):
+			continue   # not on bare rock
+
+		if water_near.is_valid() and bool(water_near.call(spot, 0.0)):
+			continue   # never in a stream or pond
+
+		_items[_next_id] = {"number": table.number_of("leaves"), "count": amount, "pos": spot, "left": 1.0e9, "scatter": key}
+		_next_id += 1
 
 
 # A cell's own random stream for one part of its layout (Sonny, 10 Nov 2026). The loose stones and sticks drew first from one stream, and a stick's spot
@@ -16046,6 +16137,9 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 					_items.erase(src[1])
 				else:
 					g["count"] = int(g["count"]) - from_ground
+
+					if g.has("scatter"):
+						_scatter_part_taken(g)
 
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
@@ -25453,7 +25547,7 @@ const GARDEN_EDITS_A_STEP := 8         # TG-3: ground edits each HOE_COOLDOWN_MS
 const GARDEN_TILLS_A_STEP := 4         # beds tilled each HOE_COOLDOWN_MS once the ground is level (times the hoe's till_speed)
 const GARDEN_COOLDOWN_MS := 20000      # Dave: 20 s before the next Garden Grid
 const SOIL_PATCH_BEDS := 2             # Till Soil 2m: a 2 m patch, 2 by 2 metre beds
-const GARDEN_GIVE_UP_MS := 120000    # a garden whose ground will not load or take the edits for this long is tilled as it lies
+const GARDEN_GIVE_UP_MS := 120000    # a garden whose ground will not load or take the edits for this long stops, untilled (_garden_off_level)
 const SOIL_SPHERE_M := 0.9             # TG-4: its cut and fill spheres (no blend: the change stays inside about a metre of the patch)
 const HOE_CHECK_MS := 250              # TG-5: a preview's question is answered at most this often per player
 const TILL_GARDEN := 0
@@ -25765,7 +25859,18 @@ func _garden_jobs_tick() -> void:
 			if (worked < 0 or _level_refused) and now < int(job.get("give_up_ms", 0)):
 				continue   # ground not loaded yet, or it took no more this step: try again next step rather than till unlevelled ground
 
-			job["worked"] = GARDEN_MAX_EDITS   # level (or the ground takes no more): on to the beds
+			# HOE_GARDENING_DESIGN.md item 4 and CONTROLS.md: the garden is levelled to the beds' average, THEN every bed is tilled. Dave 3 Dec 2026:
+			# "per our design the garden should never have a bump in it." The job used to till the beds as they lay once the ground stopped taking
+			# edits (a full block, ground not loaded for GARDEN_GIVE_UP_MS, a fire or station in the way, or GARDEN_MAX_EDITS used up). Now a garden
+			# whose beds are not level is not tilled at all; the player is told why.
+			var off: String = _garden_off_level(job, worked)
+
+			if off != "":
+				_garden_jobs.erase(peer)
+				_say(peer, "The garden was not tilled: %s" % off)
+				continue
+
+			job["worked"] = GARDEN_MAX_EDITS   # level: on to the beds
 
 		var cells: Array = job["cells"]
 
@@ -25781,6 +25886,40 @@ func _garden_jobs_tick() -> void:
 		if cells.is_empty():
 			_garden_jobs.erase(peer)
 			_say(peer, "The garden is ready: %d beds tilled." % int(job["made"]) if int(job["mode"]) == TILL_GARDEN else "The soil is tilled: %d beds." % int(job["made"]))
+
+
+# Why a garden's beds are not level yet ("" when every bed's centre is within LEVEL_MIN_M of the garden's height; a soil patch: its spots within the slack): read through the job's edits,
+# as _level_ground reads them. `worked` and the _level_* flags are the last levelling step's.
+func _garden_off_level(job: Dictionary, worked: int) -> String:
+	var centre: Vector3 = job["centre"]
+	var grid: Dictionary = _edit_buckets(job["edits"])
+	var soil: bool = int(job["mode"]) == TILL_SOIL
+	# A garden's own spots are its beds' centres, levelled to LEVEL_MIN_M. Till Soil 2m levels a half-metre lattice with 0.9 m spheres and
+	# GARDEN_FEATHER_SLACK_M, so its spots are checked against their own targets with that slack instead.
+	var points: Array = []
+
+	if soil:
+		for n in (job["spots"] as Array).size():
+			points.append([Vector2(centre.x, centre.z) + (job["spots"][n] as Vector2), float(job["targets"][n]), GARDEN_FEATHER_SLACK_M + 0.01])
+	else:
+		for c in job["cells"]:
+			points.append([c, centre.y, LEVEL_MIN_M + 0.01])
+
+	for p in points:
+		var h: float = _bucket_height(p[0].x, p[0].y, grid)
+
+		if not is_nan(h) and absf(h - float(p[1])) <= float(p[2]):
+			continue
+
+		if worked < 0 or is_nan(h):
+			return "the ground there did not load in time. Try again."
+		if _level_refused:
+			return "the ground there has been dug and filled too many times to change. Pick other ground."
+		if _level_skipped:
+			return "a campfire, chest or station stands where the ground must change. Move it and try again."
+		return "the ground would not come level within %d edits. Pick flatter ground or a smaller garden." % GARDEN_MAX_EDITS
+
+	return ""
 
 
 # Plant (BugsList entry 6, Dave 18 Nov 2026): the picked plant goes into every usable point of the hoe's grid in one click, spaced for the plant (FarmRules.spacing_of),

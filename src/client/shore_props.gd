@@ -9,6 +9,7 @@ const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const RADIUS_M := 26.0
 const EVERY_MS := 1500
+const WATER_CLEAR_M := 0.05          # a prop's ground must stand at least this far above any water drawn there
 
 var _props: Dictionary = {}          # "cx,cz,day,kind" -> Node3D
 var _meshes: Dictionary = {}         # shape -> ArrayMesh
@@ -17,8 +18,9 @@ var _last_ms: int = -10000
 var _last_at: Vector3 = Vector3(1.0e9, 0.0, 0.0)
 
 
-# `ground_fn(Vector3) -> float` is the ground height under a point (NAN when unknown); the sea lies below 0.
-func update(player: Vector3, cfg: Dictionary, day: int, hour: float, season: String, used: Dictionary, ground_fn: Callable) -> void:
+# `ground_fn(Vector3) -> float` is the ground height under a point (NAN when unknown); the sea lies below 0. `water_fn(x, z) -> float` is the drawn water
+# surface there (NAN for none): a spot under a river, pond or the sea's edge gets no prop (Dave 3 Dec 2026: a nest with eggs on a river bed, under water).
+func update(player: Vector3, cfg: Dictionary, day: int, hour: float, season: String, used: Dictionary, ground_fn: Callable, water_fn: Callable = Callable()) -> void:
 	var now: int = Time.get_ticks_msec()
 
 	if cfg.is_empty() or cfg.has("none") or now - _last_ms < EVERY_MS:
@@ -51,15 +53,17 @@ func update(player: Vector3, cfg: Dictionary, day: int, hour: float, season: Str
 			var key: String = "%d,%d,%d,%s" % [cell.x, cell.y, day, str(node.get("kind", ""))]
 			wanted[key] = true
 
-			if _props.has(key):
-				continue
-
 			var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 			rng.seed = hash(key)
-			var spot: Vector3 = centre + Vector3(rng.randf_range(-2.5, 2.5), 0.0, rng.randf_range(-2.5, 2.5))
+			var spot: Vector3 = centre + Vector3(rng.randf_range(-2.5, 2.5), beach_max, rng.randf_range(-2.5, 2.5))   # asked from above the highest beach, so a raised bank is found
 			var ground: float = float(ground_fn.call(spot))
 
-			if is_nan(ground) or ground < 0.0 or ground > beach_max:
+			if is_nan(ground) or ground < 0.0 or ground > beach_max or under_water(ground, spot, water_fn):
+				wanted.erase(key)   # a prop already there goes: the ground under it was dug or filled, or water came over it
+				continue
+
+			if _props.has(key):
+				(_props[key] as Node3D).position.y = ground   # it follows the ground when it is dug or raised under it
 				continue
 
 			var sea: bool = false
@@ -82,6 +86,15 @@ func update(player: Vector3, cfg: Dictionary, day: int, hour: float, season: Str
 		if not wanted.has(key):
 			(_props[key] as Node3D).queue_free()
 			_props.erase(key)
+
+
+# Whether drawn water lies over the ground at `spot` (the water sheet runs on under a bank, so only water above the ground counts).
+static func under_water(ground: float, spot: Vector3, water_fn: Callable) -> bool:
+	if not water_fn.is_valid():
+		return false
+
+	var water: float = float(water_fn.call(spot.x, spot.z))
+	return not is_nan(water) and water > ground - WATER_CLEAR_M
 
 
 func _make_prop(kind: String, spot: Vector3, rng: RandomNumberGenerator) -> Node3D:

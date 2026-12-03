@@ -336,6 +336,7 @@
 		"stones_max": 6,
 		"heaps": {"note": "QA #28 second step (Lane A pictures on 11a02e81: three times the lone stones still showed none in view; one stone per 700 m2 is too few to meet, and a fist-sized stone is a fleck at 8 m): per_cell [min, max] small heaps of stones a cell (near_spawn inside spawn_boost.radius_m), each heap_count stones in one row, drawn as a little cairn about 30 cm across and picked up whole; laid from their own random stream (_layout_rng \"heaps\"). At most 3 a cell (scatter key numbers stay under 16).", "per_cell": [1, 2], "near_spawn": [2, 3], "heap_count": [6, 9]},
 		"sticks_max": 2,
+		"leaves": {"note": "Dave 3 Dec 2026 (R-RES-LEAF-LITTER): \"leaves should be abundant because we can see them on the forest floor in the textures. start throwing leaves down around sticks in general.\" A pile of count leaves (picked up whole) beside a loose stick with chance by_stick, within near_stick_m of it, anywhere a stick lies; and forest_per_cell more on the floor of a cell whose centre is a forest biome (data/tables/biomes.json ids: 5 tropical forest, 8 temperate forest, 9 mixed forest, 12 boreal forest), where sticks would lie. Never on bare rock or in water; a pile taken stays gone (server_items LEAF_KEY). PROVISIONAL (LL-1): about 300 leaves a forest cell, so a few thousand within a short walk.", "by_stick": 0.6, "near_stick_m": 1.5, "forest_biomes": [5, 8, 9, 12], "forest_per_cell": [2, 4], "count": [50, 150]},
 		"spot_tries": 4,
 		"stone_open": 0.12,
 		"stone_slope": 1.2,
