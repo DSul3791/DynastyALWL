@@ -3977,12 +3977,16 @@ func _on_fine_water(keys: PackedStringArray, packets: Array) -> void:
 		var w: int = int(p[2])
 		var h: int = int(p[3])
 		var cell_m: float = float(p[4])
+		var tu: int = Probe.start()   # the pieces named (Dave's 3 Dec log: each 2 m water message took 30-38 ms, 75 times; which step was not shown)
 		var im: Image = FlowTexture.unpack(w, h, int(p[5]), p[6])
+		Probe.stop("fine water: unpack", tu)
 
 		if im == null:
 			continue
 
+		tu = Probe.start()
 		FlowTexture.tuck_dry_edges(im)
+		Probe.stop("fine water: dry edges", tu)
 
 		var key: String = String(p[0])
 		var origin: Vector2 = p[1]
@@ -4009,7 +4013,9 @@ func _on_fine_water(keys: PackedStringArray, packets: Array) -> void:
 
 		var corner: Vector2 = origin - Vector2(0.5, 0.5) * cell_m
 		_fine_sheets[key]["rect"] = Vector4(corner.x, corner.y, float(w) * cell_m, float(h) * cell_m)
+		tu = Probe.start()
 		_fine_sheets[key]["sheet"].show_fine(im, origin, cell_m)
+		Probe.stop("fine water: show", tu)
 
 	var holes: PackedVector4Array = PackedVector4Array()
 
@@ -4018,10 +4024,13 @@ func _on_fine_water(keys: PackedStringArray, packets: Array) -> void:
 			holes.append(_fine_sheets[key]["rect"])
 
 	_fine_holes = holes
+	var th: int = Probe.start()
 	flora.set_liquid_fine_holes(holes)
 
 	if _liquid != null:
 		_liquid.set_fine_holes(holes)
+
+	Probe.stop("fine water: holes", th)
 
 
 func _on_water_rate(rate: float, busy: bool, spring_m3_s: float) -> void:
