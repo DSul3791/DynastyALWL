@@ -16696,7 +16696,7 @@ func _take_down(peer: int, inv, id: int) -> void:
 	var into = InventoryScript.pack(table) if for_builder else inv
 
 	if bool(it["struct"].get("dug", false)):
-		_say(peer, str(_traps.of(str(def["kind"])).get("say_taken_up", "")))   # a pit trap that dug its pit (Dave 3 Dec 2026: the shovel is used up): one kit, one pit
+		_say(peer, str(_traps.of(str(it["struct"]["kind"])).get("say_taken_up", "")))   # a pit trap that dug its pit (Dave 3 Dec 2026: the shovel is used up): one kit, one pit
 	elif _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
 		if not _refund_blueprint(peer, into, _blueprints[int(_blueprint_of_kit[str(def["kit"])])], true, it["struct"].get("kinds", {})):
 			return
