@@ -3762,11 +3762,21 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 						info["skirt"][2] = snappedf(float(info["skirt"][2]) + from.y - rest.y, 0.01)   # its talus stays on the ground where it lay
 
 					_boulder_fell(from, rest, size_now)
+				elif fill:
+					# A boulder a fill heaped over comes up onto it (Dave 3 Dec 2026, R-WORLD-ON-GROUND: nothing that lies on the ground is hidden under it).
+					var up: Vector3 = _edit_rest(it["pos"], centre, radius, _ids_near(it["pos"], FLOOR_ROWS_REACH_M).filter(func(n): return n != id), true)
+
+					if up.y > it["pos"].y + 0.05:
+						it["pos"] = up
+						_refile(id)
+						_dirty = true
 
 			continue
 
 		if it.has("struct") and _follows_ground(str(it["struct"].get("kind", ""))) and not it["struct"].has("site"):
 			pass   # remains, a carcass, a snare and the hoe's patches lie on the ground like a stack: they follow it down into a dig and up onto a fill
+		elif _loose_scatter(it):
+			pass   # stones, sticks, leaf piles and loose ore pieces the world laid follow it too (R-WORLD-ON-GROUND)
 		elif it.has("scatter") or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder"):
 			continue
 
@@ -3837,6 +3847,54 @@ const EDIT_LIFT_M := 0.3   # how far over a fill's top the ground under a buried
 const HOE_EDGE_SLOPE := 0.6   # the hoe leaves ground falling or rising from a placed thing's footprint no steeper than this (m per m; Steering.MAX_SLOPE 0.9)
 const HOE_EDGE_FACE_M := 1.5   # ...and within this of the footprint a cut's or fill's face is no steeper than 1.5 times that
 const EDIT_ON_BASE_M := 0.15   # a thing whose foot is this far over the ground at its middle stands on a foundation or floor (the hoe's strokes)
+
+
+# A piece the world laid on the surface that lies loose on it (a stone, stick, heap, leaf pile, loose ore piece), not a rock and not on a cave floor.
+func _loose_scatter(it: Dictionary) -> bool:
+	return it.has("scatter") and not it.has("boulder") and not _cave_key(int(it["scatter"]))
+
+
+# A key of a cave floor piece (CAVE_KEY without bit 49, which LEAF_KEY adds): laid on the cave floor under the hill, on purpose.
+static func _cave_key(key: int) -> bool:
+	return (key & CAVE_KEY) != 0 and (key & (1 << 49)) == 0
+
+
+# A cell is laid out from the seed on the generated ground (a restart, or a player coming back to it). Where saved digs and fills changed the
+# ground there, each surface piece laid comes onto the ground as it is now (Dave 3 Dec 2026, R-WORLD-ON-GROUND: "anything that's supposed to
+# spawn on top of the ground does not spawn under the ground"): a loose piece moves by the change at its spot (down into a pit, up onto a
+# fill), a boulder up onto a fill (one dug under is let down already, _settled). An opened pocket's rock lies where it was dug out and stays.
+# Cells with no edit near cost one look at the edit list.
+const ON_EDITS_REACH_M := 32.0   # past a cell's half diagonal: an edit this far from its middle (plus its own radius) may touch its ground
+
+
+func _seat_cell_on_edits(cell: Vector2i, cell_m: float, first: int) -> void:
+	if first >= _next_id or not ground_now.is_valid() or not edits_near.is_valid() or not ground_height.is_valid():
+		return
+
+	var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
+	var h: float = float(ground_height.call(mid.x, mid.y))
+
+	if is_nan(h) or (edits_near.call(Vector3(mid.x, h, mid.y), cell_m * 0.75 + ON_EDITS_REACH_M) as Array).is_empty():
+		return
+
+	for id in range(first, _next_id):
+		if not _items.has(id) or not _items[id].has("scatter"):
+			continue
+
+		var it: Dictionary = _items[id]
+		var key: int = int(it["scatter"])
+
+		if _cave_key(key) or (key & POCKET_KEY) == POCKET_KEY:
+			continue
+
+		var at: Vector3 = it["pos"]
+		var lift: float = float(ground_now.call(at.x, at.z)) - float(ground_height.call(at.x, at.z))
+
+		if is_nan(lift) or absf(lift) <= 0.05 or (it.has("boulder") and lift < 0.0):
+			continue
+
+		it["pos"] = Vector3(at.x, at.y + lift, at.z)
+		_refile(id)
 
 
 # A placed kind that lies on the ground and follows it into a dig and onto a fill.
@@ -10950,6 +11008,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	part_usec = _cell_part("copper, tin and iron rocks and meteorites", part_usec)
 	_lay_out_rock_fields(cell, cell_m, reads)
 	_cell_part("rocky ground", part_usec)
+	_seat_cell_on_edits(cell, cell_m, _cell_first_id)
 	var by_ore: PackedStringArray = PackedStringArray()
 
 	for ore in _ore_split:
