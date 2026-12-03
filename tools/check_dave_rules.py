@@ -28,6 +28,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CORE-COLD": ["test_cold_pass_out"],
     "R-HUD-STATUS": ["test_status_strip"],
     "R-HUD-HEALTH-BAR": ["test_heartbeat"],
+    "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
     "R-HUD-HINT-BOX": ["test_hint_card"],
