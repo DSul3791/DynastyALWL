@@ -6035,6 +6035,10 @@ func _mesh_for(number: int) -> Mesh:
 			_meshes[number] = basic
 			return basic
 
+		if str(table.entry(id).get("kind", "")) in ["placeable", "structure"] and not (id == "log" or id.begins_with("log_")):
+			_meshes[number] = BasicLook.loose_structure_mesh(id)      # a built piece carried loose: a small bundle of what it builds, not a crate (3 Dec 2026)
+			return _meshes[number]
+
 		if id == "log" or id.begins_with("log_"):
 			_meshes[number] = _log_mesh(id)      # a lying log: the standing trees' bark shader and a pale cut face at each end (guide 2026-10-31: logs were plain flat cylinders)
 			return _meshes[number]

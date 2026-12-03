@@ -321,6 +321,12 @@ const ART_OVERRIDES := {
 	"wooden_snowshoes": {"shape": "snowshoes", "color": "#9a7a4a", "size": 1.0},
 	"iron_anvil_part": {"shape": "anvil_stump", "color": "#4a4c50", "size": 1.0},
 	"steel_anvil_part": {"shape": "anvil_stump", "color": "#8f989f", "size": 1.0},
+	"fish_trap": {"shape": "creel", "color": "#9a7a44", "size": 0.8},     # a wicker fish trap, not the kit box
+	"bird_trap": {"shape": "parcel", "color": "#8a6a3a", "size": 0.8, "bits": ["snare"]},
+	"rope_net": {"shape": "net", "color": "#b8a46a", "size": 0.9},
+	"copper_tap": {"shape": "tap", "color": "#b87333", "size": 0.8},
+	"copper_drip_head": {"shape": "tap", "color": "#b87333", "size": 0.7, "bits": ["drip"]},
+	"mug": {"shape": "jug", "color": "#a0583a", "size": 0.6},     # a fired clay cup (the jug, small); it had no look and drew a coloured lump
 }
 
 
@@ -367,6 +373,64 @@ const SEED_LOOKS := {
 	"moss_hummock_seed": {"shape": "seedpile", "color": "#78703e"},
 	"wild_rose_seed": {"shape": "seedpile", "color": "#b0783c", "bits": ["long"]},
 }
+
+
+# A built piece carried loose (dropped on the ground, Dave 3 Dec 2026 "no more blocks for everything": they drew a plain crate): a small bundle of
+# what it builds, as the kits draw it (the "parcel" families), chosen by the words in its id and tinted by its material. Cheap on purpose: one
+# shared mesh per family and tint, the costliest 272 triangles (pot); never the placed model, which can run to thousands.
+const LOOSE_FAMILIES := [
+	[["bed", "rug", "mattress"], "featherbed"],
+	[["chest", "crate", "cupboard", "cabinet", "wardrobe", "dresser", "bookcase", "_bin", "barrel", "jar", "sack", "basket", "cellar", "coop"], "plankchest"],
+	[["table", "desk", "workbench", "shelf", "rack", "pallet", "vice", "station", "loom", "press", "mixer", "quern", "mortar", "bellows", "mount", "armour"], "trestle"],
+	[["bench", "seat", "stool", "chair"], "plankbench"],
+	[["forge", "smithy", "kiln", "oven", "smelter", "hearth", "fireplace", "brazier", "smoker", "well", "cistern"], "masonry"],
+	[["pot", "crane", "grill", "griddle", "bowl", "platter"], "pot"],
+	[["mill", "wagon", "cart", "sled", "grindstone", "sawbuck"], "sawmill"],
+	[["trap", "snare", "net"], "snare"],
+	[["torch", "lantern", "lamp", "sconce", "chandelier", "post", "prop", "pillar", "scarecrow", "sign", "trellis", "railing", "fence", "gate", "palisade", "pile", "timber"], "prop"],
+]
+const LOOSE_TINTS := [
+	[["thatch", "straw", "reed", "hide", "wicker"], "#c8b068"],
+	[["brick"], "#9a4a32"],
+	[["stone", "cobble", "mason", "rock", "well", "kiln", "forge", "oven", "smelter", "smithy", "hearth", "fireplace", "cistern"], "#8a8780"],
+	[["iron", "steel"], "#4a4c50"],
+	[["fortified"], "#6a5a48"],
+	[["log", "crude", "rustic", "lean_to", "timber"], "#6a4a2e"],
+]
+
+
+static func loose_family(item_id: String) -> String:
+	for row in LOOSE_FAMILIES:
+		for word in row[0]:
+			if item_id.contains(str(word)):
+				return str(row[1])
+
+	return "planks"   # walls, floors, roofs, doors, windows, foundations, stairs, planters: a tied stack of boards
+
+
+static func loose_tint(item_id: String) -> Color:
+	for row in LOOSE_TINTS:
+		for word in row[0]:
+			if item_id.contains(str(word)):
+				return Color.html(str(row[1]))
+
+	return Color.html("#9a7448")
+
+
+static func loose_structure_mesh(item_id: String) -> Mesh:
+	var family: String = loose_family(item_id)
+	var tint: Color = loose_tint(item_id)
+
+	if family == "planks" and (item_id.contains("stone") or item_id.contains("brick")):
+		family = "masonry"   # a stone or brick wall, floor or roof: dressed blocks, not boards
+
+	var bits: Array = [family, "window"] if family == "planks" and item_id.contains("window") else [family]
+	var key: String = "loose:%s:%s:%s" % [family, tint.to_html(false), str(bits.size())]
+
+	if not _built.has(key):
+		_built[key] = mesh("parcel", tint, 1.0, bits)
+
+	return _built[key]
 
 
 static func entry(item_id: String) -> Dictionary:
@@ -1911,6 +1975,11 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_box(parts, Vector3(0.012, 0.008, 0.012), Vector3(-0.13 + 0.029 * float(k), 0.0, 0.012), Color(0.62, 0.64, 0.68))
 
 					_box(parts, Vector3(0.3, 0.025, 0.07), Vector3(0.0, -0.05, 0.0), color.darkened(0.25))
+				"masonry":   # a loose stone- or brick-built piece (3 Dec 2026): three dressed blocks bound with a cord; 48 triangles
+					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(-0.08, -0.05, 0.0), color)
+					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(0.08, -0.05, 0.0), _tone(color, 1, 0.12))
+					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(0.0, 0.02, 0.0), _tone(color, 2, 0.12))
+					_box(parts, Vector3(0.012, 0.15, 0.11), Vector3(0.0, -0.015, 0.0), cord)
 				_:
 					_box(parts, Vector3(0.3, 0.12, 0.2), Vector3(0.0, -0.01, 0.0), color)
 		"radish":
@@ -3365,6 +3434,35 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			glass.rings = 8
 			parts.append([glass, Transform3D(Basis.from_scale(Vector3(1.1, 0.82, 0.95)), Vector3(0.0, -0.074, 0.0)), color.srgb_to_linear()])
 			_metal(parts, 0.3, GLASS)
+		"creel":
+			# A wicker fish trap: a long tapering cone of withies, open at the wide mouth, three binding bands round it; 176 triangles.
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.02
+			cone.bottom_radius = 0.07
+			cone.height = 0.3
+			cone.radial_segments = 8
+			cone.rings = 1
+			cone.cap_top = false
+			cone.cap_bottom = false
+			parts.append([cone, Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)), Vector3(0.0, -0.02, 0.0)), color])
+			for k in 3:
+				_cyl(parts, 0.066 - 0.016 * float(k), 0.012, Vector3(0.12 - 0.1 * float(k), -0.02, 0.0), Vector3(0.0, 0.0, PI * 0.5), dark)
+		"tap":
+			# A copper tap: a short pipe body with a flange, a spout turned down and a lever handle; bits "drip" a drip head instead: a short pipe with a
+			# perforated cap. 156 / 144 triangles.
+			_cyl(parts, 0.022, 0.1, Vector3(0.0, -0.05, 0.0), Vector3(0.0, 0.0, PI * 0.5), color)
+			_metal(parts, 0.4, 0.8)
+			_cyl(parts, 0.034, 0.012, Vector3(-0.05, -0.05, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.darkened(0.15))
+			_metal(parts, 0.4, 0.8)
+			if bits.has("drip"):
+				for k in 4:   # four holes in the cap
+					var hy: float = -0.008 if k % 2 == 0 else 0.008
+					var hz: float = -0.008 if k < 2 else 0.008
+					_box(parts, Vector3(0.006, 0.006, 0.006), Vector3(0.051, -0.05 + hy, hz), Color(0.08, 0.06, 0.05))
+			else:
+				_cyl(parts, 0.012, 0.05, Vector3(0.045, -0.07, 0.0), Vector3.ZERO, color)
+				_metal(parts, 0.4, 0.8)
+				_box(parts, Vector3(0.012, 0.05, 0.012), Vector3(0.0, -0.02, 0.0), dark)
 		"charcoal":
 			# Charcoal: black split sticks of burnt wood, the grain still showing as faint lines and a cracked end, a little black dust under them.
 			for k in 4:
