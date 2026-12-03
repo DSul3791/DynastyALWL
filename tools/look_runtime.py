@@ -89,6 +89,7 @@ class Vector3:
 
 
 Vector3.UP = Vector3(0, 1, 0)
+Vector3.DOWN = Vector3(0, -1, 0)
 Vector3.ZERO = Vector3()
 Vector3.ONE = Vector3(1, 1, 1)
 Vector3.RIGHT = Vector3(1, 0, 0)
@@ -473,7 +474,7 @@ def _box_rot(parent, size, at, rotation, material):
     _add_mesh(parent, m, at, material).rotation = rotation
 
 
-def _solid(parent, size, at):
+def _solid(parent, size, at, rotation=None):   # collision only: nothing to draw
     pass
 
 

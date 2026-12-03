@@ -99,6 +99,16 @@
 					}
 				},
 				{
+					"text": "Teach me the sword.",
+					"goto": "not_ready",
+					"if": {
+						"not_ready": [
+							"swordplay",
+							1
+						]
+					}
+				},
+				{
 					"text": "Goodbye.",
 					"goto": "bye"
 				}
@@ -246,6 +256,15 @@
 		"bye": {
 			"text": "$farewell",
 			"end": true
+		},
+		"not_ready": {
+			"text": "You are not ready yet. Come back when you have some experience.",
+			"choices": [
+				{
+					"text": "I will.",
+					"goto": "bye"
+				}
+			]
 		},
 		"teach": {
 			"text": "Hold the blade loose. Again, and again. There.",

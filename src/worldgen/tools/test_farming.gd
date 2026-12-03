@@ -706,6 +706,30 @@ func _garden_till_checks() -> void:
 	check(not items._garden_jobs.has(1) and made_edits.size() < items.GARDEN_MAX_EDITS, "the 5 by 5 garden is levelled in %d edits, under the cap of %d" % [made_edits.size(), items.GARDEN_MAX_EDITS])
 	items._garden_ready_ms.clear()
 
+	# Dave 3 Dec 2026, "per our design the garden should never have a bump in it" (HOE_GARDENING_DESIGN.md item 4: levelled, then tilled): ground
+	# that stops taking edits (a full block) before the garden is level is not tilled as it lies; the job ends with no beds and says why.
+	items.ground_height = func(x, _z): return 10.0 + 0.3 * (x - 150.5)
+	items.dig_ground = func(_c, _r): return false
+	items.fill_ground = func(_c, _r, _m): return false
+	items.report_position(1, Vector3(150.5, 10.0, 40.5))
+	made_edits.clear()
+	notes.clear()
+	items._last_dig.clear()
+	check(items.till_garden(1, inv, Vector3(150.5, 10.0, 40.5), hoe, 0, 303), "a garden on ground that will take no edits is taken on (the survey cannot know)")
+	steps = 0
+
+	while items._garden_jobs.has(1) and steps < 50:
+		items._garden_jobs[1]["next_ms"] = 0
+		items._garden_jobs[1]["give_up_ms"] = 0   # its wait for the ground is over
+		items._garden_jobs_tick()
+		steps += 1
+
+	var bumpy: Array = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_bed" and Vector2(items._items[k]["pos"].x - 150.5, items._items[k]["pos"].z - 40.5).length() < 1.6)
+	check(not items._garden_jobs.has(1) and bumpy.is_empty() and notes.any(func(n): return str(n).begins_with("The garden was not tilled")), "a garden that cannot be levelled is not tilled over its bumps (%d beds; %s)" % [bumpy.size(), str(notes)])
+	items.dig_ground = func(c, r): made_edits.append([0, c, r]); return true
+	items.fill_ground = func(c, r, _m): made_edits.append([1, c, r]); return true
+	items._garden_ready_ms.clear()
+
 	# A wall beside the garden: Dave: no ground changed within 2 m of a building, and no hole round it: the whole garden is refused before anything changes.
 	items.ground_height = func(x, _z): return 10.0 + 0.3 * (x - 80.5)
 	items._items[920021] = {"number": items.table.number_of("thatch_wall"), "count": 1, "pos": Vector3(83.1, 10.0, 40.5), "left": 1.0e9, "struct": {"kind": "thatch_wall", "yaw": 0.0}}

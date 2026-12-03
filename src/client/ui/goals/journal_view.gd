@@ -850,4 +850,4 @@ func _show_skill_details() -> void:
 	for line in SkillTable.class_lines(cfg):
 		card.add_child(_text(line, 20, ArtKit.CREAM))
 
-	card.add_child(_text("Training before the top of a class takes you to the start of the next.", 20, ArtKit.DIM))
+	card.add_child(_text("A trainer teaches you only at the top of a class (24, 49 or 74); the lesson starts you at the next.", 20, ArtKit.DIM))
