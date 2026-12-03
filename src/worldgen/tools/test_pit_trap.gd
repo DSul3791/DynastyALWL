@@ -131,7 +131,26 @@ func _init() -> void:
 	traps.on_pass(rabbit, "rabbit", Vector3(PIT.x - 2.0, 10.0, PIT.z), Vector3(PIT.x, 10.0, PIT.z))
 	check(items._items.has(cover) and a.animals.has(rabbit) and a.animals[rabbit].has("held") and is_equal_approx(float(a.animals[rabbit]["pos"].y), 8.0), "a rabbit falls through into the pit and is held; the cover stays set")
 	check(int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0)) == 0, "a rabbit is not the big game of the goal")
-	a.animals.erase(rabbit)
+	check(items._items.has(cover) and str(items._items[cover]["struct"].get("live", "")) == "rabbit" and str(items._struct_extra(items._items[cover]).get("live", "")) == "rabbit", "the cover says a rabbit is down there, so E is offered")
+
+	# The coordinator, 3 Dec 2026 ("nothing should be hidden from players"): E on the cover takes it out, whole, as from a snare; the cover stays set.
+	items.animal_snare = func(id): return a.snare(id)
+	var whole_rabbit: int = items.table.number_of("whole_rabbit")
+	var rabbits_before: int = inv.count_of(whole_rabbit)
+	check(traps.collect(1, cover) and not a.animals.has(rabbit) and inv.count_of(whole_rabbit) == rabbits_before + 1, "E takes the rabbit out of the pit, whole, into the pack")
+	check(items._items.has(cover) and not items._items[cover]["struct"].has("live") and not traps.collect(1, cover), "the cover stays set and holds nothing more")
+
+	# One dead down there (the stakes, a shot, or left a day): E takes its body out too.
+	var dead_rabbit: int = items.make_carcass("rabbit", Vector3(PIT.x + 0.2, 8.0, PIT.z), 1)
+	items._items[cover]["struct"]["live"] = "rabbit"
+	check(traps.collect(1, cover) and not items._items.has(dead_rabbit) and inv.count_of(whole_rabbit) == rabbits_before + 2 and not items._items[cover]["struct"].has("live"), "E takes a dead one out whole")
+	var two: Array = [items.make_carcass("rabbit", Vector3(PIT.x + 0.2, 8.0, PIT.z), 1), items.make_carcass("fox", Vector3(PIT.x - 0.2, 8.0, PIT.z), 1)]
+	items._items[cover]["struct"]["live"] = "rabbit"
+	check(traps.collect(1, cover) and items._items[cover]["struct"].has("live"), "two down there: one comes out, the cover still offers the other")
+	check(traps.collect(1, cover) and not items._items.has(two[0]) and not items._items.has(two[1]) and not items._items[cover]["struct"].has("live"), "and E takes the second")
+	items._items[cover]["struct"]["live"] = "rabbit"   # stale: a restart lost the live one
+	said.clear()
+	check(traps.collect(1, cover) and not items._items[cover]["struct"].has("live") and said.has(str(traps.of("pit_trap_set")["say_pit_empty"])), "a mark with nothing under it is cleared, and said")
 	var corner_rabbit: int = a.spawn("rabbit", PIT.x - 2.0, PIT.z - 2.0, true)
 	traps.on_pass(corner_rabbit, "rabbit", Vector3(PIT.x - 1.0, 10.0, PIT.z - 1.0), Vector3(PIT.x - 0.7, 10.0, PIT.z - 0.7))
 	check(a.animals.has(corner_rabbit) and a.animals[corner_rabbit].has("held"), "a step onto the cover's corner falls in too (the cover is square)")
@@ -204,6 +223,7 @@ func _init() -> void:
 	var cross: Dictionary = a.walk_step(Vector3(PIT.x - 1.0, 10.0, PIT.z), Vector3(PIT.x + 3.0, 10.0, PIT.z), 1.5, 0.5, a.ground_height, a.blocked)
 	check(cross["moved"] and absf(float(cross["pos"].x) - PIT.x) < 0.5 and is_equal_approx(float(cross["pos"].y), 10.0), "an animal not taken walks over the cover on top, not down into the pit (%s)" % str(cross["pos"]))
 	check(is_nan(traps.cover_top(PIT.x + 1.2, PIT.z)) and is_nan(traps.cover_top(PIT.x + 40.0, PIT.z)), "past the cover's edge there is no cover")
+	check(traps._pit_near(PIT) and not traps._pit_near(PIT + Vector3(40.0, 0.0, 0.0)), "a step by an animal only a pit takes looks at the trap grid only near a set pit")
 	items._items[second]["struct"]["yaw"] = 30.0   # a cover turned as the dig turns its square (server_items _dig_pit: Basis(UP, yaw) * the square's own spot)
 	var turned: Basis = Basis(Vector3.UP, deg_to_rad(30.0))
 	var wrong: Basis = Basis(Vector3.UP, deg_to_rad(-30.0))

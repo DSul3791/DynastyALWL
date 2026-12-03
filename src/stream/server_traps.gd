@@ -23,6 +23,7 @@ var _catch_sp: Dictionary = {}     # species any trap kind can catch: a pass by 
 var _lure_max: float = 0.0         # the widest lure_m of any kind
 var _catch_any: bool = false       # a kind every animal falls into (a pit trap, falls_in): every pass is looked at
 var _pit_big: Dictionary = {}      # the big game of any pit trap size (species_weight): too big for a smaller size's hole
+var _pit_cells: Dictionary = {}   # Vector2i FINE_M cell -> Array of set pit trap ids there (stale ids dropped when read): a step by an animal no other trap takes looks here only
 var _pit_light: Dictionary = {}    # small game (traps.json light_species): falls through a pit's cover and leaves it set
 var _owned: Dictionary = {}        # owner key -> Array of that owner's set trap ids, oldest first, for their Map (protocol 150)
 var _owned_built: bool = false     # false until the first ask (a loaded save's traps are found once, then kept by on_placed)
@@ -376,6 +377,9 @@ func on_pass(animal_id: int, sp: String, from: Vector3, to: Vector3) -> void:
 
 	_ensure_grid()
 
+	if not _catch_sp.has(sp) and not _pit_near(to):
+		return   # only a pit trap takes this one, and none is set round here: no grid look (Lane B, 3 Dec 2026: the animal tests sat at the top of their times)
+
 	if _grid.is_empty():
 		return
 
@@ -410,8 +414,8 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	var st: Dictionary = it["struct"]
 	var c: Dictionary = _of_item(it)
 
-	if _quiet(st) or holds(st) or bool(st.get("sprung", false)) or _unbaited(st, c):
-		return false   # sprung: its carcass still lies there, or a net is up (reset with E); a bird trap not set with bait catches nothing
+	if _quiet(st) or (holds(st) and str(c.get("hold", "")) != "pit") or bool(st.get("sprung", false)) or _unbaited(st, c):
+		return false   # sprung: its carcass still lies there, or a net is up (reset with E); a bird trap not set with bait catches nothing; a pit with small game in it still takes what steps on it
 
 	if float(c.get("base_chance", 0.3)) <= 0.0 and float(c.get("test_chance", 0.0)) <= 0.0 and not bool(c.get("falls_in", false)):
 		return false   # a kind that catches only on its hourly roll (the bird trap): a passing animal is no roll
@@ -493,8 +497,9 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 	elif big:
 		host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
 	else:
+		st["live"] = sp   # small game falls through the cover and is held in the pit (or killed by the stakes); the cover stays set, the big-game goal is not counted; E takes it out (collect)
 		host._dirty = true
-		return 1   # small game falls through the cover and is held in the pit; the cover stays set, and the big-game goal is not counted
+		return 1
 
 	host._dirty = true
 
@@ -556,6 +561,40 @@ func _grid_add(id: int) -> void:
 	var fine: Array = _fine.get(fine_key, [])
 	fine.append(id)
 	_fine[fine_key] = fine
+
+	if str(_of_item(host._items[id]).get("hold", "")) == "pit":
+		var pits: Array = _pit_cells.get(fine_key, [])
+		pits.append(id)
+		_pit_cells[fine_key] = pits
+
+
+# Whether a set pit trap may lie within reach of `at` (the FINE_M cells round it; a Huge cover's corner, 2.75*sqrt(2) = 3.9 m, is within one cell of its middle's). A pit wider than 5.6 m would need FINE_M raised or a 5x5 look.
+# Stale ids are dropped here, so with no pit set anywhere this is one look at an empty dictionary.
+func _pit_near(at: Vector3) -> bool:
+	if _pit_cells.is_empty():
+		return false
+
+	var home: Vector2i = Vector2i(floori(at.x / FINE_M), floori(at.z / FINE_M))
+
+	for gx in range(home.x - 1, home.x + 2):
+		for gz in range(home.y - 1, home.y + 2):
+			var key: Vector2i = Vector2i(gx, gz)
+
+			if not _pit_cells.has(key):
+				continue
+
+			var ids: Array = _pit_cells[key]
+
+			for i in range(ids.size() - 1, -1, -1):
+				if not is_snare(host._items.get(ids[i], {})):
+					ids.remove_at(i)
+
+			if ids.is_empty():
+				_pit_cells.erase(key)
+			else:
+				return true
+
+	return false
 
 
 # The set traps a step may come up to: from the FINE_M cells within r of a point, each cell its share of PASS_LOOK_MAX ids (at least 2,
@@ -693,6 +732,9 @@ func collect(peer: int, id: int) -> bool:
 
 	if str(_of_item(it).get("hold", "")) == "net":
 		return _reset_net(peer, id)
+
+	if str(_of_item(it).get("hold", "")) == "pit":
+		return _take_from_pit(peer, id)
 
 	var st: Dictionary = it["struct"]
 	var body: Dictionary = host._items.get(int(st.get("catch", 0)), {})
@@ -834,6 +876,96 @@ func _set_bait(peer: int, id: int) -> bool:
 	return true
 
 
+# The coordinator, 3 Dec 2026 ("nothing should be hidden from players"): E on a set pit trap's cover takes out the small game under it (struct
+# live, set by _hold), as E on a snare takes its catch: one still alive is taken (a Live chicken alive, as from the stick trap; anything else
+# whole, as a snared catch is), one dead (left a day, shot, or the stakes) whole if uncut; one with no whole item is laid at the taker's feet.
+# The cover stays set. False when the pit holds nothing (E does what it did before: nothing on a cover).
+func _take_from_pit(peer: int, id: int) -> bool:
+	var it: Dictionary = host._items[id]
+	var st: Dictionary = it["struct"]
+	var c: Dictionary = _of_item(it)
+
+	if not st.has("live"):
+		return false
+
+	var deep: float = float(it["pos"].y) - 0.5   # the floor: well under the cover
+	var found: Array = _in_pit(it, c, deep)
+
+	if found.is_empty():
+		st.erase("live")   # gone (cut up, rotted, or a restart lost a live one): nothing left in it
+		host._dirty = true
+		host._say(peer, str(c.get("say_pit_empty", "")))
+		return true
+
+	var sp: String = str(found[1])
+	var feet: Vector3 = host._peer_pos.get(peer, it["pos"])
+
+	if str(found[0]) == "animal":
+		var live_n: int = 0
+
+		for k in kinds_cfg:
+			live_n = maxi(live_n, host.table.number_of(str((kinds_cfg[k].get("live_items", {}) as Dictionary).get(sp, ""))))
+
+		var take: int = live_n if live_n > 0 else host.table.number_of(str((cfg.get("whole_items", {}) as Dictionary).get(sp, "")))
+
+		if take > 0 and not host.can_take_whole(peer, take, 0):
+			return true   # too heavy or no room: said, and it stays in the pit
+
+		if not host.animal_snare.is_valid() or not bool(host.animal_snare.call(int(found[2]))):
+			return true
+
+		if take > 0:
+			host.give(peer, take, 1)
+		else:
+			var laid: int = host.make_carcass(sp, feet, -1)   # no whole item: its body at the taker's feet, for the knife (a trap's catch, as a snare's: no kill for the taker)
+
+			if host._items.has(laid):
+				host._items[laid]["struct"]["snared"] = true
+	else:
+		var body: Dictionary = host._items[int(found[2])]
+		var number: int = host.table.number_of(str((cfg.get("whole_items", {}) as Dictionary).get(sp, "")))
+
+		if number > 0 and int(body["struct"].get("blows", 0)) == 0:
+			var age: int = host.whole_age(number, float(body.get("left", 0.0)))
+
+			if not host.can_take_whole(peer, number, age):
+				return true
+
+			host._items.erase(int(found[2]))
+			host.give(peer, number, 1, {}, age)
+		else:
+			body["pos"] = feet   # out of the pit onto the rim at the taker's feet, for the knife
+
+	var more: Array = _in_pit(it, c, deep)
+
+	if more.is_empty():
+		st.erase("live")
+	else:
+		st["live"] = str(more[1])   # another one is still down there
+
+	host._dirty = true
+	return true
+
+
+# What lies or stands on a pit's floor under its cover: ["animal", species, animal id] for a live small one (first), ["body", species, item id]
+# for a carcass, [] for none.
+func _in_pit(it: Dictionary, c: Dictionary, below: float) -> Array:
+	var reach: float = float(c.get("pit_w_m", 1.6)) * 0.75
+
+	if host.animals_near.is_valid():
+		for row in host.animals_near.call(it["pos"], reach):
+			if _pit_light.has(str(row["sp"])) and float(row["pos"].y) < below and _on_cover(it, c, Vector2(row["pos"].x, row["pos"].z)):
+				return ["animal", str(row["sp"]), int(row["id"])]
+
+	for other in host._ids_near(it["pos"], reach):
+		var o: Dictionary = host._items.get(other, {})
+
+		if str(o.get("struct", {}).get("kind", "")) == "carcass" and _pit_light.has(str(o["struct"].get("species", ""))) and float(o["pos"].y) < below and _on_cover(it, c, Vector2(o["pos"].x, o["pos"].z)):
+			return ["body", str(o["struct"].get("species", "")), int(other)]
+
+	return []
+
+
 # E on a net trap: one still up with a live animal in it waits ("kill it first"); an empty one that was sprung is lowered and set again,
 # worn by one (wear_per_catch), and breaks at its durability; a set one says so. Always true (E on a net does nothing else).
 func _reset_net(peer: int, id: int) -> bool:
@@ -953,7 +1085,7 @@ func check_away(id: int) -> bool:
 
 	st["away_at"] = float(st["away_at"]) + float(hours) * 3600.0   # the end of the time rolled for (the hours below run up to it)
 
-	if _quiet(st) or holds(st) or bool(st.get("sprung", false)) or _unbaited(st, c):
+	if _quiet(st) or (holds(st) and str(c.get("hold", "")) != "pit") or bool(st.get("sprung", false)) or _unbaited(st, c):
 		return false   # sprung: its catch still lies there, or a net is up; a bird trap not set with bait catches nothing
 
 	var shy: float = shy_factor(id, c)
@@ -1109,10 +1241,10 @@ func cover_top(x: float, z: float) -> float:
 
 	for gx in range(home.x - 1, home.x + 2):
 		for gz in range(home.y - 1, home.y + 2):
-			for id in _fine.get(Vector2i(gx, gz), []):
+			for id in _pit_cells.get(Vector2i(gx, gz), []):
 				var it: Dictionary = host._items.get(id, {})
 
-				if not is_snare(it) or str(_of_item(it).get("hold", "")) != "pit":
+				if not is_snare(it):
 					continue
 
 				if _on_cover(it, _of_item(it), Vector2(x, z)):
