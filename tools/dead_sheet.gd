@@ -8,9 +8,14 @@ extends SceneTree
 # --live: each kind standing alive, side on, as the game builds it (animal_view _make_for_species: its models.json model, a model flock, else
 # the code-built body); the label says "model" or "code-built" (3 Dec 2026: Dave asked for every animal checked against what it should be).
 # --animal=all: every kind in animal_view KIND_OF_SPECIES but the bandit and the goblin (people, not animals).
+# --clips (with --live and one model kind): every clip in the model's file, each twice, with and without the row's "bone_offsets", held at
+# --t= of the clip (0..1, default 0.3), its ground_clips lift applied, all at one scale so the poses compare (3 Dec 2026: the crow hovered with
+# its wings half raised in Look and Look2; which clip stands, and do the offsets droop the wings?). --front: each faces the camera.
+#   godot --path . --script res://tools/dead_sheet.gd -- --live --clips --animal=crow --cols=4 --tilt=15 --out=C:/temp/crow_clips.png
 
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
 const CarcassLook := preload("res://src/client/carcass_look.gd")
+const BoneOffsetsScript := preload("res://src/client/bone_offsets.gd")
 const CELL := 1.0       # metres per cell; each body is scaled to FILL of it
 const FILL := 0.78
 
@@ -27,6 +32,9 @@ func _initialize() -> void:
 	var px: int = 320
 	var tilt: float = 35.0
 	var live: bool = false
+	var clips: bool = false
+	var at_t: float = 0.3
+	var front: bool = false
 
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--animal="):
@@ -39,6 +47,12 @@ func _initialize() -> void:
 			px = maxi(64, int(a.trim_prefix("--px=")))
 		elif a == "--live":
 			live = true
+		elif a == "--clips":
+			clips = true
+		elif a == "--front":
+			front = true
+		elif a.begins_with("--t="):
+			at_t = clampf(float(a.trim_prefix("--t=")), 0.0, 1.0)
 		elif a.begins_with("--tilt="):
 			tilt = clampf(float(a.trim_prefix("--tilt=")), 0.0, 75.0)
 
@@ -48,6 +62,34 @@ func _initialize() -> void:
 		for number in AnimalViewScript.KIND_OF_SPECIES:
 			if not (str(AnimalViewScript.KIND_OF_SPECIES[number]) in ["bandit", "goblin"]):
 				kinds.append(str(AnimalViewScript.KIND_OF_SPECIES[number]))
+
+	var view: Node3D = AnimalViewScript.new()   # in the tree, so a model's death clip pose is set as it would be in play
+	var cells: Array = []   # --clips: [clip, offsets on] per cell
+
+	if clips:
+		root.add_child(view)   # built in the tree, as in play
+		var number: Variant = AnimalViewScript.KIND_OF_SPECIES.find_key(kinds[0] if kinds.size() == 1 else "")
+		var probe: Node3D = view._make_model(int(number), 0) if number != null else null
+
+		if probe == null or not probe.has_meta("player"):
+			printerr("dead_sheet --clips: give --live and one kind drawn by a models.json model with clips")
+			quit(2)
+			return
+
+		var with_offsets: bool = view._model_rows().get(kinds[0], {}).has("bone_offsets")
+
+		for clip in (probe.get_meta("player") as AnimationPlayer).get_animation_list():
+			cells.append([str(clip), true])
+
+			if with_offsets:
+				cells.append([str(clip), false])
+
+		probe.free()
+		var one: String = kinds[0]
+		kinds = PackedStringArray()
+
+		for _cell in cells:
+			kinds.append(one)
 
 	cols = mini(cols, maxi(kinds.size(), 1))
 	var rows: int = ceili(float(kinds.size()) / float(cols))
@@ -75,8 +117,11 @@ func _initialize() -> void:
 	ground.mesh = plane
 	vp.add_child(ground)
 	root.add_child(vp)
-	var view: Node3D = AnimalViewScript.new()   # in the tree, so a model's death clip pose is set as it would be in play
-	vp.add_child(view)
+
+	if view.get_parent() != null:
+		view.reparent(vp)
+	else:
+		vp.add_child(view)
 	var bodies: Array = []
 
 	for n in kinds.size():
@@ -103,7 +148,11 @@ func _initialize() -> void:
 					body = Node3D.new()
 					path = "nothing drawn"
 
-				body.rotation.y = -PI * 0.5   # side on: the animal faces -z, turned to face the left of the picture
+				if clips and body.has_meta("player"):
+					_hold_clip(view, body, kind, str(cells[n][0]), bool(cells[n][1]), at_t)
+					path = "%s, offsets %s" % [cells[n][0], "on" if cells[n][1] else "off"]
+
+				body.rotation.y = -PI * 0.5 if not front else PI   # side on: the animal faces -z, turned to face the left of the picture (--front: toward the camera, to see the wings from ahead)
 		else:
 			body = view.dead_body(kind, -1, 0, Vector3.INF)
 			path = "own body" if body != null else "stand-in"
@@ -120,6 +169,14 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 
+	var same_fit: float = INF   # --clips: one scale for every cell, the largest pose fitting its cell
+
+	if clips:
+		for b in bodies:
+			var whole: Array = (b[2] as Node3D).find_children("*", "MeshInstance3D", true, false)
+			var span: Vector3 = view._model_bounds(b[2], whole).size
+			same_fit = minf(same_fit, CELL * 0.68 / maxf(maxf(maxf(span.x, span.z), span.y), 0.01))
+
 	for b in bodies:
 		var holder: Node3D = b[2]
 		# The game's own measure (animal_view _model_bounds): a skinned model is measured by its posed bones, whose file can keep a centimetre
@@ -131,6 +188,9 @@ func _initialize() -> void:
 			box = box.merge(view._model_bounds(holder, meshes, true))
 		var longest: float = maxf(box.size.x, box.size.z)
 		var fit: float = CELL * (FILL if not live else 0.68) / maxf(maxf(longest, box.size.y), 0.01)   # live animals stand up: a little more room for the label in front   # the tallest side too: the elk's antlers stand higher than it is long
+		if clips:
+			fit = same_fit
+
 		var centre: Vector3 = box.get_center()
 		(b[3] as Node3D).position -= Vector3(centre.x, 0.0, centre.z)
 		holder.scale = Vector3.ONE * fit
@@ -165,6 +225,23 @@ func _initialize() -> void:
 	image.save_png(out)
 	print("dead_sheet: saved %s, %d animals" % [out, kinds.size()])
 	quit()
+
+
+# --clips: the model held in one clip at `at_t` of its length, the row's bone offsets on or off, lifted by the clip's ground_clips as in play.
+func _hold_clip(view: Node3D, body: Node3D, kind: String, clip: String, offsets: bool, at_t: float) -> void:
+	var player: AnimationPlayer = body.get_meta("player")
+	player.play(clip)
+	player.seek(player.get_animation(clip).length * at_t, true)
+	player.pause()
+
+	for fix in body.find_children("*", "SkeletonModifier3D", true, false):
+		if fix.get_script() == BoneOffsetsScript:
+			(fix as SkeletonModifier3D).active = offsets
+
+	var row: Dictionary = view._model_rows().get(kind, {})
+
+	if body.has_node("Rig"):
+		(body.get_node("Rig") as Node3D).position.y = AnimalViewScript.ground_lift(row.get("ground_clips", {}), clip)
 
 
 # A model flock (duck, crow ...): every bird's posed bones, not the first bird's alone (3 Dec 2026: a crow flock measured one 0.3 m bird and was drawn three cells wide).
