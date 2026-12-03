@@ -386,11 +386,12 @@ func _init() -> void:
 			wrong.append(raw_id)
 			items.inventory_of(cook).remove(raw_n, have(cook, raw_n))
 
-		if items.table.shelf_units(raw_n) > 0 and items.table.shelf_units(out_n) <= items.table.shelf_units(raw_n):
+		# Meat and fish (the raw_sick ones) keep longer roasted; nuts and roots keep for months raw and a few days roasted, as real ones do.
+		if items._raw_hours(str(raw_id)) > 0.0 and items.table.shelf_units(raw_n) > 0 and items.table.shelf_units(out_n) <= items.table.shelf_units(raw_n):
 			shorter.append("%s %d -> %s %d" % [raw_id, items.table.shelf_units(raw_n), into[raw_id], items.table.shelf_units(out_n)])
 
 	check(wrong.is_empty(), "2. every raw food roasts on the campfire into its cooks_into row (%d kinds; wrong: %s)" % [into.size(), str(wrong)], cook)
-	check(shorter.is_empty(), "2. and every roast keeps longer than it did raw (%s)" % str(shorter))
+	check(shorter.is_empty(), "2. and every roast of raw meat or fish keeps longer than it did raw (%s)" % str(shorter))
 	var store_fire: Dictionary = items._items[fire]["fire"]
 	var box = items._chests.get(int(store_fire.get("uid", -1))) if store_fire.has("uid") else null
 

@@ -14936,14 +14936,14 @@ func _cook(peer: int, inv, id: int) -> void:
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
 			_take_in(peer, inv, cooked, _fish_portions(raw), age)
 			_gain_source = was_src
-			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (the campfire cooks only meat and fish, cooking.json cooks_into)
+			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT)
 
 			return
 
 	# Nothing in the pack the fire can cook: say what it does cook, at most every 5 s while E is held (Sal: the refusal for plants was silent).
 	if now - int(_last_cook.get(peer, -100000)) > 5000:
 		_last_cook[peer] = now
-		_say(peer, "The campfire cooks meat and fish. Plants go in a pot or on the clay hearth.")
+		_say(peer, "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
 
 
 # Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
@@ -27693,13 +27693,13 @@ func _plant_food_at_fire(peer: int, inv) -> bool:
 			continue
 
 		for need in r["needs"]:
-			if int(need[0]) > 0 and inv.count_of(int(need[0])) >= int(need[1]) and not _cooking.get("cooks_into", {}).has(table.id_of(int(need[0]))):   # meat and fish are what the plain campfire cooks
+			if int(need[0]) > 0 and inv.count_of(int(need[0])) >= int(need[1]) and not _cooking.get("cooks_into", {}).has(table.id_of(int(need[0]))):   # what the plain campfire roasts (cooks_into) needs no pot
 				return true
 
 	return false
 
 
-# True when the pack holds something the plain campfire cooks (cooking.json cooks_into: raw meat and fish).
+# True when the pack holds something the plain campfire cooks (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts).
 func _has_raw_meat(inv) -> bool:
 	for id in _cooking.get("cooks_into", {}):
 		var number: int = table.number_of(str(id))

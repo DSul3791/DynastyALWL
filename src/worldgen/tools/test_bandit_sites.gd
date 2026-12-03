@@ -1538,7 +1538,7 @@ func _robbery() -> void:
 	b.take_coins = func(_payer, _want): return false
 	b.rob_player = func(victim, stacks):
 		robbed.append([victim, stacks])
-		return [{"id": "iron_axe", "count": 1, "wear": 7, "inst": {"plus": 1}}, {"id": "bread", "count": 4, "wear": 0, "inst": {}}]
+		return [{"id": "iron_axe", "count": 1, "wear": 7, "inst": {"plus": 1}}, {"id": "trail_bread", "count": 4, "wear": 0, "inst": {}}]
 	var flushes: Array = [0]
 	b.flush_world = func(): flushes[0] += 1
 	b.drop_stash = func(stash_id, stash_count, stash_wear, stash_inst, stash_at):
@@ -1598,6 +1598,7 @@ func _robbery() -> void:
 	b.struck(robbers[0], 6, "maimed")
 	check(robbed == [[6, int(b.cfg["robbery"]["rob_stacks"])]] and (b.sites[cell]["stash"] as Array).size() == 2 and bandits.all(func(m): return not m.has("robbing")), "at the floor they take rob_stacks into the stash and stop")
 	check(said.any(func(t): return str(t).contains("Clear their camp")) , "he is told how to get it back")
+	check(said.any(func(t): return str(t).contains("Clear their camp") and not str(t).contains("_")), "the notice names what was taken in words, not item ids (%s)" % str(said.filter(func(t): return str(t).contains("Clear their camp"))))
 	var reread: BanditsScript = _sites(dir)
 	check(reread.sites.has(cell) and (reread.sites[cell]["stash"] as Array).size() == 2 and int(reread.sites[cell]["stash"][0]["wear"]) == 7 and int(reread.sites[cell]["stash"][0]["inst"]["plus"]) == 1, "the stash is saved at once, wear and make kept")
 

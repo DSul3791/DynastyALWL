@@ -1240,7 +1240,19 @@ func struck(a: Dictionary, peer: int, result: String) -> void:
 
 	site["stash"] = stash
 	save()   # at once, before his pack is next written: a crash between can only leave them twice, never lose them
-	_tell(peer, "The bandits take %s and leave you. Clear their camp to get it back." % ", ".join(taken.map(func(got): return "%d %s" % [int(got["count"]), str(got["id"])])))
+	_tell(peer, "The bandits take %s and leave you. Clear their camp to get it back." % ", ".join(taken.map(func(got): return "%d %s" % [int(got["count"]), _said_name(str(got["id"]))])))
+
+
+var _names = null   # the item table, loaded for the first robbery's notice
+
+
+# An item id as a player reads it in a sentence ("stone axe", not "stone_axe").
+func _said_name(id: String) -> String:
+	if _names == null:
+		_names = ItemTableScript.load_default()
+
+	var number: int = _names.number_of(id)
+	return _names.sentence_name(number) if number > 0 else id.replace("_", " ")
 
 
 # A camp's stash on the ground by its fire (cleared, dissolved or gone back to sleep): nothing a player lost is destroyed.

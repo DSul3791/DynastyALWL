@@ -635,12 +635,26 @@ func _init() -> void:
 	check(ItemsScript.fire_is_lit(int(f._items[open_id]["fire"]["state"])) and f.inventory_of(1).count_of(f.table.number_of("plant_fibre")) == fibre_held, "it lights once the rain stops (wet kindling: %d tries), and no starter is used up" % relight_tries)
 	f.action(1, Net.ACT_FUEL, open_id, 0, 0, Vector3.ZERO)
 	check(f.inventory_of(1).count_of(f.table.number_of("stick")) == 1, "a lit fire takes another stick")
-	# A campfire cooks only meat (Dave 31 Oct 2026): berries, nuts and roots do nothing on it (they are pot and hearth recipes).
+	# Berries do nothing on a campfire (they are pot recipes; R-FOOD-FIRE-OR-POT, Dave 3 Dec 2026).
 	var berries: int = f.table.number_of("blueberries") if f.table.has_id("blueberries") else 0
 	f.action(1, Net.ACT_ADMIN_GIVE, berries, 0, 2, Vector3.ZERO)
 	f._last_cook.clear()
 	f.action(1, Net.ACT_COOK, open_id, 0, 0, Vector3.ZERO)
 	check(f.inventory_of(1).count_of(f.table.number_of("stewed_berries")) == 0 and f.inventory_of(1).count_of(f.table.number_of("roast_forage")) == 0 and f.inventory_of(1).count_of(berries) == 2, "a campfire does not cook berries")
+	# R-FOOD-FIRE-OR-POT (Dave 3 Dec 2026): meat, fish, potatoes and roots, and nuts go straight on a fire; a campfire roasts hazelnuts one for one.
+	var nuts: int = f.table.number_of("hazelnuts")
+	var roasted_before: int = f.inventory_of(1).count_of(f.table.number_of("hazelnuts_roasted"))
+	f.action(1, Net.ACT_ADMIN_GIVE, nuts, 0, 1, Vector3.ZERO)
+
+	for _try in range(8):   # one raw item a press, the first in the pack: anything cookable held from earlier steps goes first
+		if f.inventory_of(1).count_of(nuts) == 0:
+			break
+
+		f._last_cook.clear()
+		f.action(1, Net.ACT_COOK, open_id, 0, 0, Vector3.ZERO)
+
+	check(f.inventory_of(1).count_of(nuts) == 0 and f.inventory_of(1).count_of(f.table.number_of("hazelnuts_roasted")) == roasted_before + 1, "a campfire roasts hazelnuts")
+	check(not f._cookable("tree_roots"), "tree roots are fuel, never food: the campfire does not roast them")
 	# Cooking: half-stale raw meat roasts into fresh roast meat (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026), and a hot meal warms.
 	var ck_inv: Variant = f.inventory_of(1)
 	var ck_meat: int = f.table.number_of("raw_meat")
