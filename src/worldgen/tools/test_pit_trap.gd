@@ -64,7 +64,7 @@ func _init() -> void:
 	check(traps.is_kind("pit_trap_set") and str(traps.of("pit_trap_set").get("hold", "")) == "pit", "the pit trap is a trap kind that holds its catch")
 	check(items.table.number_of("pit_cover") > 0 and items.table.number_of("pit_trap_set") > 0, "the Pit cover and the set Pit trap are items")
 	check(not str(items.table.entry("pit_cover").get("name", "")).to_lower().contains("kit"), "the word kit is not shown")
-	check(not recipe.is_empty() and not recipe.has("station") and bool(recipe.get("known", false)), "the cover is made by hand, known from the start")
+	check(not recipe.is_empty() and str(recipe.get("station", "")) == "workbench" and bool(recipe.get("known", false)), "the cover is made at a workbench, known from the start (Dave 3 Dec 2026: \"all traps should be made at the work bench\")")
 
 	# Placing: over flat ground it is refused, saying how; over a hole 2 m deep it lies on the rim.
 	var inv = items.inventory_of(1)
