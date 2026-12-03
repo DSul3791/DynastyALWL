@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 764,
+	"next_number": 769,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -7431,25 +7431,201 @@
 		"pit_cover": {
 			"station": "workbench",
 			"number": 752,
-			"name": "Pit cover",
+			"name": "Small pit trap",
 			"category": "Tools",
 			"needs": [
 				[
+					"wooden_shovel",
+					1
+				],
+				[
 					"stick",
+					20
+				],
+				[
+					"twine",
 					10
 				],
 				[
 					"leaves",
-					12
+					2000
 				]
 			],
 			"gives": [
 				"pit_cover",
 				1
 			],
-			"craft_s": 12.0,
+			"craft_s": 20.0,
 			"known": true,
-			"note": "The Pit trap (Dave 30 Nov 2026): made at a workbench like the Snare (Dave 3 Dec 2026) and laid over a hole dug with a shovel (data/animals/traps.json kinds.pit_trap_set)."
+			"note": "Pit traps (Dave 3 Dec 2026): \"the trap require sticks and a wooden shovel a lot of twine and a few thousand leaves\"; \"the shovel gets used up making the kit. this is symbolic of wearing out a shovel digging the hole.\" Made at a workbench (R-CRAFT-TRAPS-WORKBENCH); set down, it digs its own pit (data/animals/traps.json pit_note). Small, Large and Huge (the sizes, coordinator 3 Dec 2026); a spiked one adds sharpened stakes (more sticks, a knife kept to point them) and kills what falls in. Counts PROVISIONAL (PITKIT-1): twine and leaves double with each size; the leaves can come from chests and piles by the workbench (the craft stock)."
+		},
+		"pit_large": {
+			"station": "workbench",
+			"number": 764,
+			"name": "Large pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					40
+				],
+				[
+					"twine",
+					25
+				],
+				[
+					"leaves",
+					4000
+				]
+			],
+			"gives": [
+				"pit_large",
+				1
+			],
+			"craft_s": 40.0,
+			"known": true
+		},
+		"pit_huge": {
+			"station": "workbench",
+			"number": 765,
+			"name": "Huge pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					80
+				],
+				[
+					"twine",
+					50
+				],
+				[
+					"leaves",
+					8000
+				]
+			],
+			"gives": [
+				"pit_huge",
+				1
+			],
+			"craft_s": 60.0,
+			"known": true
+		},
+		"pit_spiked": {
+			"station": "workbench",
+			"number": 766,
+			"name": "Spiked small pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					30
+				],
+				[
+					"twine",
+					10
+				],
+				[
+					"leaves",
+					2000
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"pit_spiked",
+				1
+			],
+			"craft_s": 30.0,
+			"known": true
+		},
+		"pit_spiked_large": {
+			"station": "workbench",
+			"number": 767,
+			"name": "Spiked large pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					60
+				],
+				[
+					"twine",
+					25
+				],
+				[
+					"leaves",
+					4000
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"pit_spiked_large",
+				1
+			],
+			"craft_s": 60.0,
+			"known": true
+		},
+		"pit_spiked_huge": {
+			"station": "workbench",
+			"number": 768,
+			"name": "Spiked huge pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					120
+				],
+				[
+					"twine",
+					50
+				],
+				[
+					"leaves",
+					8000
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"pit_spiked_huge",
+				1
+			],
+			"craft_s": 90.0,
+			"known": true
 		},
 		"rope_net": {
 			"station": "workbench",

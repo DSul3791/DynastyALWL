@@ -1,10 +1,12 @@
 extends SceneTree
 
 # The Pit trap (Dave 30 Nov 2026: bigger traps "to catch and kill, deer, moose, bears"; data/animals/traps.json kinds.pit_trap_set,
-# server_traps.gd, server_animals.gd hold). The Pit cover is made by hand and goes only over a hole dug deep enough, lying on its rim; a deer
+# server_traps.gd, server_animals.gd hold). The Small pit trap (the old Pit cover) goes over a hole dug deep enough, lying on its rim; a deer
 # that steps onto it falls in and is held alive on the floor of the hole, a rabbit walks over it; the cover is used up. A held animal stays
 # in the pit however far the players go, strikes only at someone down in it (a bear at the rim does nothing, one in the pit swipes), dies
-# where it is when killed or left a game day, and a bear smells bait in a pit from 150 m.
+# where it is when killed or left a game day, and a bear smells bait in a pit from 150 m. Pit traps dig their own hole (Dave 3 Dec 2026): set
+# down, a Large pit trap digs a square pit 3 m across and 1.9 m deep under its cover and lays the dirt and stones in piles behind the player,
+# none in the pack; under water, on rock or over a tree it is refused and nothing is dug; a spiked pit kills what falls in, a kill by its owner.
 #   godot --headless --path . --script res://src/worldgen/tools/test_pit_trap.gd      Prints "Test done: N pass, N fail".
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -22,6 +24,7 @@ var player: Vector3 = Vector3(52.0, 10.0, 50.0)
 var hurt: Array = []
 var dead: Array = []
 var depth: float = 2.0
+var dug: Array = []   # the spheres the pit traps dug: [centre, radius]
 
 
 func check(ok: bool, what: String) -> void:
@@ -32,9 +35,19 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
-# The ground: flat at 10 m, with a hole 2 m deep and 0.9 m across the middle at PIT while `hole` is on.
+# The ground: flat at 10 m, with a hole 2 m deep and 0.9 m across the middle at PIT while `hole` is on, and every sphere a pit trap dug.
 func ground(x: float, z: float) -> float:
-	return 10.0 - depth if hole and Vector2(x - PIT.x, z - PIT.z).length() <= 0.9 else 10.0
+	var h: float = 10.0 - depth if hole and Vector2(x - PIT.x, z - PIT.z).length() <= 0.9 else 10.0
+
+	for sphere in dug:
+		var c: Vector3 = sphere[0]
+		var r: float = sphere[1]
+		var d2: float = (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)
+
+		if d2 < r * r:
+			h = minf(h, c.y - sqrt(r * r - d2))
+
+	return h
 
 
 func _init() -> void:
@@ -62,9 +75,15 @@ func _init() -> void:
 	var recipes: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))
 	var recipe: Dictionary = (recipes as Dictionary)["recipes"].get("pit_cover", {}) if recipes is Dictionary else {}
 	check(traps.is_kind("pit_trap_set") and str(traps.of("pit_trap_set").get("hold", "")) == "pit", "the pit trap is a trap kind that holds its catch")
-	check(items.table.number_of("pit_cover") > 0 and items.table.number_of("pit_trap_set") > 0, "the Pit cover and the set Pit trap are items")
+	check(items.table.number_of("pit_cover") > 0 and items.table.number_of("pit_trap_set") > 0, "the Small pit trap and its set piece are items")
 	check(not str(items.table.entry("pit_cover").get("name", "")).to_lower().contains("kit"), "the word kit is not shown")
 	check(not recipe.is_empty() and str(recipe.get("station", "")) == "workbench" and bool(recipe.get("known", false)), "the cover is made at a workbench, known from the start (Dave 3 Dec 2026: \"all traps should be made at the work bench\")")
+	var shovel_used: bool = false
+
+	for row in recipe.get("needs", []):
+		shovel_used = shovel_used or str(row[0]) == "wooden_shovel"
+
+	check(shovel_used and not str(recipe.get("keeps", [])).contains("shovel"), "making it uses up a wooden shovel (Dave: \"symbolic of wearing out a shovel digging the hole\")")
 
 	# Placing: over flat ground it is refused, saying how; over a hole 2 m deep it lies on the rim.
 	var inv = items.inventory_of(1)
@@ -73,7 +92,7 @@ func _init() -> void:
 	var far: Vector3 = Vector3(-60.0, 10.0, -60.0)
 	var before: int = items._items.size()
 	items._place_structure(1, inv, -1, far, 0, def)
-	check(items._items.size() == before and said.has(str(traps.of("pit_trap_set")["say_shallow"])), "a cover on flat ground is refused: dig the hole first")
+	check(items._items.size() == before and said.has(str(traps.of("pit_trap_set")["say_shallow"])), "with nothing to dig with, a cover on flat ground is refused")
 	depth = 2.6
 	items._place_structure(1, inv, -1, Vector3(PIT.x, 7.4, PIT.z), 0, def)
 	check(_cover_at(items, PIT) == 0 and said.has(str(traps.of("pit_trap_set")["say_deep"])), "a hole deeper than an animal will jump down is refused")
@@ -164,18 +183,19 @@ func _init() -> void:
 
 	check(not a.animals.has(bear) and dead.size() == 2 and str(dead[1][0]) == "bear", "held past a game day it dies in the pit")
 
-	# Bait: a bear 100 m off smells meat in a set pit and goes to it; a deer is not drawn; 200 m is too far; an unbaited pit draws nothing.
+	# Bait: a black bear 100 m off smells meat in a set pit and goes to it; a deer is not drawn, nor a brown bear, too big for the Small pit;
+	# 200 m is too far; an unbaited pit draws nothing.
 	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, def)
 	var second: int = _cover_at(items, PIT)
 	check(second != 0, "a new cover sets the pit again")
-	check(traps.bait_draw("bear", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "an unbaited pit draws no bear")
+	check(traps.bait_draw("black_bear", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "an unbaited pit draws no bear")
 	var meat: int = items._next_id
 	items._next_id += 1
 	items._items[meat] = {"number": items.table.number_of("raw_meat"), "count": 1, "pos": PIT + Vector3(0.3, -2.0, 0.0), "left": 1.0e9}
-	var drawn: Vector3 = traps.bait_draw("bear", PIT + Vector3(100.0, 0.0, 0.0))
+	var drawn: Vector3 = traps.bait_draw("black_bear", PIT + Vector3(100.0, 0.0, 0.0))
 	check(second != 0 and drawn != Vector3.INF and Vector2(drawn.x - PIT.x, drawn.z - PIT.z).length() < 0.1, "a bear 100 m off goes to meat in the pit")
-	check(traps.bait_draw("deer", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "a deer is not drawn from afar")
-	check(traps.bait_draw("bear", PIT + Vector3(200.0, 0.0, 0.0)) == Vector3.INF, "200 m is past its nose")
+	check(traps.bait_draw("deer", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF and traps.bait_draw("bear", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "a deer is not drawn from afar, nor a brown bear to a Small pit")
+	check(traps.bait_draw("black_bear", PIT + Vector3(200.0, 0.0, 0.0)) == Vector3.INF, "200 m is past its nose")
 
 	# The night (Dave 30 Nov 2026): a pit on a deer trail that nobody was near overnight holds the deer that came along it, alive, when a
 	# player comes back; one off any deer trail holds nothing. Live catches go up at night.
@@ -198,6 +218,130 @@ func _init() -> void:
 
 	check(caught != 0 and str(a.animals[caught]["sp"]) == "deer" and is_equal_approx(float(a.animals[caught]["pos"].y), 8.0), "and a live deer is in the pit")
 
+	# Pit traps dig their own pit (Dave 3 Dec 2026). The ground takes spheres; the yields are loam's (soil and stones).
+	items.dig_ground = func(centre, r):
+		dug.append([centre, r])
+		return [Vector2i.ZERO]
+	items.ground_material = func(x, _z): return "rock" if x < -900.0 else "loam"
+	a.died = func(sp, pos, peer):
+		dead.append([sp, pos, peer])
+		items.make_carcass(sp, pos, peer)
+	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, def)
+	check(_cover_at(items, PIT) != 0 and dug.is_empty(), "over a hole already deep enough a pit trap only lays its cover: nothing is dug")
+	var pit2: Vector3 = Vector3(150.0, 10.0, 150.0)
+	player = pit2 + Vector3(3.0, 0.0, 0.0)
+	items.report_position(1, player)
+	var soil_n: int = items.table.number_of("soil")
+	var stone_n: int = items.table.number_of("stone")
+	var soil_before: int = inv.count_of(soil_n)
+	var large: Dictionary = items._structure_of_kit("pit_large")
+	check(str(large.get("kind", "")) == "pit_large_set", "the Large pit trap sets a pit_large_set")
+	said.clear()
+	items._place_structure(1, inv, -1, pit2, 0, large)
+	var big: int = _cover_at(items, pit2, "pit_large_set")
+	check(big != 0 and is_equal_approx(float(items._items[big]["pos"].y), 10.0), "set down, the Large pit trap lies on the ground with its cover (%s)" % str(said))
+	check(not dug.is_empty() and dug.size() <= 60, "it dug its pit with a few dozen ground edits (%d)" % dug.size())
+	var mid_h: float = ground(pit2.x, pit2.z)
+	var corner_h: float = ground(pit2.x + 1.2, pit2.z + 1.2)
+	var edge_h: float = ground(pit2.x + 1.3, pit2.z)
+	check(absf(mid_h - 8.1) < 0.15 and absf(edge_h - 8.1) < 0.35, "1.9 m deep across its floor (middle %.2f, by a wall %.2f)" % [mid_h, edge_h])
+	check(corner_h < 9.0, "square, not round: its corners are dug too (%.2f at 1.70 m out on the diagonal, past a round hole 3 m across)" % corner_h)
+	check(is_equal_approx(ground(pit2.x + 1.8, pit2.z), 10.0) and is_equal_approx(ground(pit2.x, pit2.z - 1.8), 10.0), "no wider than 3 m")
+	check(not traps.needs_dig(pit2, "pit_large_set") and float(traps.rim_height(pit2, traps.of("pit_large_set"))) - mid_h <= float(traps.of("pit_large_set")["depth_max_m"]), "deep enough for the cover, and no deeper than an animal drops")
+	var piles: Dictionary = {}
+
+	for id in items._items:
+		var it: Dictionary = items._items[id]
+
+		if not it.has("struct") and int(it["number"]) in [soil_n, stone_n] and Vector2(it["pos"].x - pit2.x, it["pos"].z - pit2.z).length() < 12.0:
+			piles[int(it["number"])] = piles.get(int(it["number"]), []) + [it]
+
+	check(piles.has(soil_n) and piles.has(stone_n) and piles[soil_n].size() == 1 and piles[stone_n].size() == 1, "the dirt in one pile, the stones in another (%s)" % str(piles.keys()))
+
+	if piles.has(soil_n) and piles.has(stone_n):
+		var soil_pile: Dictionary = piles[soil_n][0]
+		var stone_pile: Dictionary = piles[stone_n][0]
+		check(int(soil_pile["count"]) >= 12, "the dirt of 17 cubic metres (%d soil)" % int(soil_pile["count"]))
+		check(soil_pile["pos"].x > player.x and stone_pile["pos"].x > player.x - 0.5 and (soil_pile["pos"] as Vector3).distance_to(stone_pile["pos"]) > 2.0, "behind the player, apart (%s, %s)" % [str(soil_pile["pos"]), str(stone_pile["pos"])])
+
+	check(inv.count_of(soil_n) == soil_before, "none of it goes into the pack")
+
+	# Refused, nothing dug: under water, on rock, over a tree.
+	var edits: int = dug.size()
+	items.water_depth_at = func(p): return 1.0 if Vector2(p.x - 300.0, p.z - 300.0).length() < 5.0 else 0.0
+	items.trees_near = func(p, r): return [[Vector2i.ZERO, 1]] if Vector2(p.x - 500.0, p.z - 500.0).length() < r + 0.1 else []
+
+	for row in [[Vector3(300.0, 10.0, 300.0), "say_water"], [Vector3(-1000.0, 10.0, 300.0), "say_rock"], [Vector3(500.0, 10.0, 501.0), "say_tree"]]:
+		said.clear()
+		items.report_position(1, row[0] + Vector3(3.0, 0.0, 0.0))
+		items._place_structure(1, inv, -1, row[0], 0, large)
+		check(_cover_at(items, row[0], "pit_large_set") == 0 and dug.size() == edits and said.has(str(traps.of("pit_large_set")[row[1]])), "%s: refused, nothing dug (%s)" % [str(row[1]), str(said)])
+
+	items.water_depth_at = Callable()
+	items.trees_near = Callable()
+
+	# A spiked pit: a deer that falls in dies on its floor, a kill by the trap's owner, its body there; the goals hear both catches.
+	var pit3: Vector3 = Vector3(220.0, 10.0, 150.0)
+	player = pit3 + Vector3(3.0, 0.0, 0.0)
+	items.report_position(1, player)
+	items._place_structure(1, inv, -1, pit3, 0, items._structure_of_kit("pit_spiked"))
+	var spiked: int = _cover_at(items, pit3, "pit_spiked_set")
+	check(spiked != 0 and bool(traps.of("pit_spiked_set").get("spiked", false)), "a Spiked small pit trap is set")
+	traps.kinds_cfg["pit_spiked_set"]["base_chance"] = 100.0
+	var deaths: int = dead.size()
+	var pits_before: int = int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0))
+	var deer2: int = a.spawn("deer", pit3.x - 2.0, pit3.z, true)
+	traps.on_pass(deer2, "deer", Vector3(pit3.x - 2.0, 10.0, pit3.z), Vector3(pit3.x - 0.4, 10.0, pit3.z))
+	check(not a.animals.has(deer2) and dead.size() == deaths + 1 and int(dead[-1][2]) == 1, "the stakes kill it, a kill by the trap's owner")
+	check(dead.size() > deaths and float(dead[-1][1].y) < 8.5, "it lies on the pit's floor (%.2f)" % (float(dead[-1][1].y) if dead.size() > deaths else 0.0))
+	var body: bool = false
+
+	for id in items._items:
+		body = body or str(items._items[id].get("struct", {}).get("kind", "")) == "carcass" and Vector2(items._items[id]["pos"].x - pit3.x, items._items[id]["pos"].z - pit3.z).length() < 1.0
+
+	check(body, "its body lies there to be worked")
+	goals = items._goal_state_of(1)
+	check(int(goals["goal_counts"].get(items._goal_count_key("spiked_catch", ""), 0)) == 1 and int(goals["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0)) == pits_before + 1, "it counts for the spiked pit goal and the pit trap goal")
+
+	# A spiked Large or Huge pit has every number of the plain pit under it ("like" goes all the way up).
+	for kind in ["pit_spiked_large_set", "pit_spiked_huge_set"]:
+		var row: Dictionary = traps.of(kind)
+		check(str(row.get("hold", "")) == "pit" and row.has("depth_min_m") and row.has("pit_no_dig") and bool(row.get("spiked", false)) and float(row.get("pit_w_m", 0.0)) > 2.0, "%s is a held, spiked pit of its size" % kind)
+
+	# The Huge pit trap from the pack: the kit is taken, the pit dug 5.5 m across reads as deep as it is; taken up it gives nothing back
+	# (its shovel was worn out on that pit), and a new one set over the same pit only lays its cover.
+	var pit4: Vector3 = Vector3(300.0, 10.0, -200.0)
+	player = pit4 + Vector3(4.5, 0.0, 0.0)
+	items.report_position(1, player)
+	var huge_n: int = items.table.number_of("pit_huge")
+	items.give(1, huge_n, 1)
+	var huge_slot: int = -1
+
+	for slot in inv.slot_count:
+		if inv.numbers[slot] == huge_n:
+			huge_slot = slot
+
+	check(huge_slot >= 0, "a Huge pit trap in the pack")
+	var huge: Dictionary = items._structure_of_kit("pit_huge")
+	edits = dug.size()
+	items._place_structure(1, inv, huge_slot, pit4, 0, huge)
+	var huge_id: int = _cover_at(items, pit4, "pit_huge_set")
+	var huge_c: Dictionary = traps.of("pit_huge_set")
+	var huge_depth: float = float(traps.rim_height(pit4, huge_c)) - ground(pit4.x, pit4.z)
+	check(huge_id != 0 and inv.count_of(huge_n) == 0 and dug.size() - edits <= 60, "set down, the kit is used and the Huge pit dug (%d edits)" % (dug.size() - edits))
+	check(not traps.needs_dig(pit4, "pit_huge_set") and huge_depth >= float(huge_c["depth_min_m"]) and huge_depth <= float(huge_c["depth_max_m"]) + 0.01, "its rim is read outside the dug square: %.2f m deep" % huge_depth)
+	check(ground(pit4.x + 2.4, pit4.z + 2.4) < 9.0 and is_equal_approx(ground(pit4.x + 3.3, pit4.z), 10.0), "5.5 m across, corners dug, no wider")
+	said.clear()
+	items.report_position(1, pit4 + Vector3(2.0, 0.0, 0.0))
+
+	if huge_id != 0:
+		items._take_down(1, inv, huge_id)
+
+	check(huge_id != 0 and not items._items.has(huge_id) and inv.count_of(huge_n) == 0 and said.has(str(huge_c["say_taken_up"])), "taken up, the cover comes apart and nothing comes back (%s)" % str(said))
+	edits = dug.size()
+	items._place_structure(1, inv, -1, pit4, 0, huge)
+	check(_cover_at(items, pit4, "pit_huge_set") != 0 and dug.size() == edits, "a new Huge pit trap over the same pit only lays its cover")
+
 	# The server wires both ways.
 	var wire: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
 	check(wire.contains("items.animal_hold = func(id, at, c): return animals.hold(id, at, c)") and wire.contains("animals.bait_draw =") and wire.contains("items.animal_put = func(sp, at)"), "the server wires the pit trap to the animals")
@@ -206,11 +350,11 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-func _cover_at(items, at: Vector3) -> int:
+func _cover_at(items, at: Vector3, kind: String = "pit_trap_set") -> int:
 	for id in items._items:
 		var it: Dictionary = items._items[id]
 
-		if it.has("struct") and str(it["struct"].get("kind", "")) == "pit_trap_set" and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() < 0.1:
+		if it.has("struct") and str(it["struct"].get("kind", "")) == kind and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() < 0.1:
 			return int(id)
 
 	return 0

@@ -43,7 +43,15 @@ func _init() -> void:
 	for kind in cfg.get("kinds", {}):
 		var own: Dictionary = cfg.duplicate(true)
 		own.erase("kinds")
-		own.merge(cfg["kinds"][kind], true)
+		var chain: Array = [str(kind)]   # a kind "like" another starts from that one's numbers, and so on up (Spiked huge, Huge, Small pit trap)
+
+		while chain.size() < 8 and cfg["kinds"].has(str(cfg["kinds"][chain[0]].get("like", ""))) and not chain.has(str(cfg["kinds"][chain[0]]["like"])):
+			chain.push_front(str(cfg["kinds"][chain[0]]["like"]))
+
+		for step in chain:
+			own.merge(cfg["kinds"][step], true)
+
+		own.erase("like")
 		own["kind"] = str(kind)
 		kinds_cfg[str(kind)] = own
 
@@ -274,7 +282,7 @@ func _came_near(id: int, now: float) -> void:
 # a run and by a fox earth or a choke, and its away clock and quiet time. The catch it holds is a carcass, saved itself; after_load
 # finds it again. The coordinator, 23 Nov 2026: a restart while the player was away lost the run
 # note, so the time away rolled as off a run and nothing was caught; a catch waiting in its snare was lost.
-const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait", "live"]   # bait: what a bird trap was set with (Dave 1 Dec 2026); live: a live chicken in it (Dave 2 Dec 2026)
+const SAVED_KEYS := ["run", "fox", "choke", "away_at", "quiet", "bait", "live", "dug"]   # bait: what a bird trap was set with (Dave 1 Dec 2026); live: a live chicken in it (Dave 2 Dec 2026); dug: a pit trap that dug its own pit (Dave 3 Dec 2026)
 
 
 func saved_state(it: Dictionary) -> String:
@@ -441,6 +449,7 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 
 	var held: Dictionary = c.duplicate()
 	held["trap_id"] = id   # a net it tears out of, or dies in, is told (trap_freed)
+	held["killer"] = _owner_peer(st)   # a spiked pit's kill is its owner's (server_animals.hold): the body, and the Hunting practice when they are on
 
 	if not host.animal_hold.is_valid() or not bool(host.animal_hold.call(animal_id, host._items[id]["pos"], held)):
 		return -1
@@ -454,8 +463,11 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 	host._dirty = true
 
 	if _owner_peer(st) >= 0:
-		host._goal_what[_owner_peer(st)] = sp.replace("_", " ")   # the done line names the animal
-		host._goal_event(_owner_peer(st), str(c.get("goal_event", "pit_catch")))   # Dave 30 Nov 2026: a goal for each big trap
+		var events: Variant = c.get("goal_event", "pit_catch")   # Dave 30 Nov 2026: a goal for each big trap; a large or spiked pit counts for more than one
+
+		for event in (events if typeof(events) == TYPE_ARRAY else [events]):
+			host._goal_what[_owner_peer(st)] = sp.replace("_", " ")   # the done line names the animal
+			host._goal_event(_owner_peer(st), str(event))
 
 	return 1
 
@@ -1011,8 +1023,8 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 
 	var rim: float = rim_height(spot, c)
 
-	if is_nan(rim) or rim - _ground(spot.x, spot.z) < float(c["depth_min_m"]):
-		host._say(peer, str(c.get("say_shallow", "")))
+	if is_nan(rim) or (rim - _ground(spot.x, spot.z) < float(c["depth_min_m"]) and not c.has("pit_w_m")):
+		host._say(peer, str(c.get("say_shallow", "")))   # a cover that digs no hole of its own (pit_w_m: it digs one, needs_dig)
 		return false
 
 	if rim - _ground(spot.x, spot.z) > float(c.get("depth_max_m", INF)):
@@ -1020,6 +1032,28 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 		return false
 
 	return true
+
+
+# Dave 3 Dec 2026: a pit trap set down digs its own hole (traps.json pit_note; server_items.gd _dig_pit). True when the trap of `kind` at `spot`
+# (its rim) has to: it digs (pit_w_m) and no hole depth_min_m deep is there already across most of its width (an old hole, or one a caught
+# animal left, is only covered; a small hand-dug hole under a Huge cover is not enough).
+func needs_dig(spot: Vector3, kind: String) -> bool:
+	var c: Dictionary = of(kind)
+
+	if not c.has("pit_w_m"):
+		return false
+
+	var rim: float = rim_height(spot, c)
+	var reach: float = float(c["pit_w_m"]) * 0.3
+
+	if is_nan(rim):
+		return true
+
+	for at in [Vector2.ZERO, Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach)]:
+		if rim - _ground(spot.x + at.x, spot.z + at.y) < float(c.get("depth_min_m", 1.5)):
+			return true
+
+	return false
 
 
 # Where a set trap of `kind` lies: a pit cover on its hole's rim, over the hole; any other kind where it was put.
@@ -1148,7 +1182,7 @@ func _marks_rows(key: String) -> Array:
 		var it: Dictionary = host._items.get(ids[i], {})
 
 		if is_snare(it) and str(it["struct"].get("owner", "")) == key:
-			out.append([snappedf(float(it["pos"].x), 0.1), snappedf(float(it["pos"].z), 0.1), str(it["struct"].get("kind", ""))])
+			out.append([snappedf(float(it["pos"].x), 0.1), snappedf(float(it["pos"].z), 0.1), str(_of_item(it).get("map_kind", it["struct"].get("kind", "")))])   # every pit size is the Map's one pit mark
 		else:
 			ids.remove_at(i)
 

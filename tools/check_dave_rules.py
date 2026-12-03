@@ -49,6 +49,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-SNARE-CATCH": ["test_traps", "test_trap_collect_prompt"],
     "R-HUNT-TRAP-CATCH-UP": ["test_trap_catch_up", "test_fishing_loop"],
     "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
+    "R-HUNT-PIT-KITS": ["test_pit_trap"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
@@ -337,8 +338,8 @@ def campfire_both():
     hammer = [b for b in bps.values() if not b.get("retired") and b.get("known", True) and b.get("lays") == "campfire_kit"]
     check("R-CRAFT-MAKING", len(hammer) == 1 and int(hammer[0].get("hammer", 1)) == 1, "the Campfire is also a known hammer blueprint any hammer builds")
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
-    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "rope_net"]
-    check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, pit cover, rope net) is made at the workbench, none by hand")
+    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
+    check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, the pit traps, rope net) is made at the workbench, none by hand")
     twine_ways = sorted((int(r["number"]), r["needs"][0][0]) for r in recipes.values() if not r.get("retired") and r.get("gives", [None])[0] == "twine")
     check("R-CRAFT-AUTO-PARTS", bool(twine_ways) and twine_ways[0][1] == "plant_fibre", f"twine made on the way comes from fibre first: the fibre recipe has the lowest number ({twine_ways})")
     planner = (ROOT / "src/shared/craft_planner.gd").read_text(encoding="utf-8")
@@ -569,6 +570,24 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def pit_kits():
+    """R-HUNT-PIT-KITS: a pit trap is made at the workbench from a wooden shovel (used up), sticks, a lot of twine and thousands of leaves; set
+    down it digs its own square pit; Small, Large and Huge, each also spiked (the spiked ones kill what falls in)."""
+    recipes = data("data/items/recipes.json")["recipes"]
+    kinds = data("data/animals/traps.json")["kinds"]
+    sets = {"pit_cover": "pit_trap_set", "pit_large": "pit_large_set", "pit_huge": "pit_huge_set", "pit_spiked": "pit_spiked_set", "pit_spiked_large": "pit_spiked_large_set", "pit_spiked_huge": "pit_spiked_huge_set"}
+    for kit, kind in sets.items():
+        needs = dict((a, b) for a, b in recipes[kit]["needs"])
+        check("R-HUNT-PIT-KITS", needs.get("wooden_shovel") == 1 and needs.get("stick", 0) > 0 and needs.get("twine", 0) >= 10 and needs.get("leaves", 0) >= 2000, f"{kit}: a wooden shovel (used up), sticks, twine and thousands of leaves ({needs})")
+        row = {**kinds["pit_trap_set"], **kinds.get(kinds[kind].get("like", ""), {}), **kinds[kind]}
+        check("R-HUNT-PIT-KITS", float(row.get("pit_w_m", 0)) > 0 and float(row.get("depth_min_m", 0)) <= float(row.get("pit_d_m", 0)) <= float(row.get("depth_max_m", 0)), f"{kind} digs its own pit, deep enough and no deeper than an animal will drop ({row.get('pit_w_m')} x {row.get('pit_d_m')} m)")
+        check("R-HUNT-PIT-KITS", bool(row.get("spiked", False)) == ("spiked" in kit), f"{kind}: only the spiked pit traps kill what falls in")
+    widths = [float({**kinds["pit_trap_set"], **kinds[k]}.get("pit_w_m", 0)) for k in ("pit_trap_set", "pit_large_set", "pit_huge_set")]
+    check("R-HUNT-PIT-KITS", widths == sorted(widths) and len(set(widths)) == 3 and kinds["pit_huge_set"]["species_weight"].get("elephant", 0) > 0, f"three sizes, the Huge for elephants ({widths})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-PIT-KITS", "func _dig_pit(" in src and "_traps.needs_dig(spot" in src and "func _pit_piles(" in src, "placing a pit trap digs its pit and lays the spoil in piles behind the player")
+
+
 def garden_level():
     """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -601,7 +620,8 @@ def main():
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
-             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint}
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
+             "R-HUNT-PIT-KITS": pit_kits}
     for key, step in steps.items():
         try:
             step()

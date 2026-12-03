@@ -4317,8 +4317,10 @@ static func bird_trap() -> Node3D:
 
 
 # The Pit trap (Dave 30 Nov 2026), 1.6 x 1.6, its y 0 the hole's rim: sticks laid across the hole one way and then the other, their ends on
-# the ground either side, and a mat of dead leaves over them in a few low heaps, so from a step away it reads as forest litter.
-static func pit_trap() -> Node3D:
+# the ground either side, and a mat of dead leaves over them in a few low heaps, so from a step away it reads as forest litter. `wide`: the
+# Large (3 m) and Huge (5.5 m) pit traps (Dave 3 Dec 2026) are the same cover stretched across, as thin as the small one (a spiked pit's
+# stakes are under it, out of sight).
+static func pit_trap(wide: float = 1.6) -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var leaf: StandardMaterial3D = _tone_mat(Color(0.42, 0.34, 0.2))
@@ -4332,6 +4334,10 @@ static func pit_trap() -> Node3D:
 	_box(root, Vector3(1.5, 0.03, 1.5), Vector3(0.0, 0.085, 0.0), leaf)                            # the leaf mat
 	for at in [Vector3(-0.4, 0.09, -0.35), Vector3(0.35, 0.09, -0.2), Vector3(0.05, 0.09, 0.4), Vector3(-0.3, 0.09, 0.3), Vector3(0.45, 0.09, 0.45)]:
 		_dome(root, 0.3, at, Vector3(1.0, 0.18, 0.8), leaf_dark, 6, 2)                              # its heaps
+
+	if wide > 1.6:
+		root.scale = Vector3(wide / 1.6, 1.0, wide / 1.6)
+
 	return root
 
 

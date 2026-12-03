@@ -2012,7 +2012,13 @@
 				"Used in Crude - Double door",
 				"Used in Crude - Arched door",
 				"Used in Crude - Double arched door",
-				"Used in Simple - Backpack"
+				"Used in Simple - Backpack",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -2184,7 +2190,13 @@
 				"Used in Crude - Arched door",
 				"Used in Crude - Double arched door",
 				"Used in Simple - Backpack",
-				"Used in Improved - Backpack"
+				"Used in Improved - Backpack",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -2310,7 +2322,13 @@
 				"From a felled tree"
 			],
 			"used_for": [
-				"Used in Lean-to"
+				"Used in Lean-to",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -2374,7 +2392,13 @@
 				"Craft: 2 Stick (keep Stone)"
 			],
 			"used_for": [
-				"Used in Stone - Shovel"
+				"Used in Stone - Shovel",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -4884,11 +4908,11 @@
 			"obtainable_now": true
 		},
 		"pit_cover": {
-			"name": "Pit cover",
+			"name": "Small pit trap",
 			"kind": "placeable",
-			"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
+			"description": "Set it down and it digs a pit 1.6 m across and covers it. Deer, boar and black bears fall in.",
 			"how_to_get": [
-				"Craft at a workbench: 10 Stick, 12 Leaves"
+				"Craft at a workbench: 1 Wooden - Shovel, 20 Stick, 10 Twine, 2000 Leaves"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4912,9 +4936,99 @@
 			"obtainable_now": true
 		},
 		"pit_trap_set": {
-			"name": "Pit trap",
+			"name": "Small pit trap",
 			"kind": "structure",
-			"description": "A hole with a cover of sticks and leaves over it.",
+			"description": "A pit 1.6 m across with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_large": {
+			"name": "Large pit trap",
+			"kind": "placeable",
+			"description": "Set it down and it digs a pit 3 m across and covers it. Elk, moose, bears and cattle fall in.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 40 Stick, 25 Twine, 4000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_large_set": {
+			"name": "Large pit trap",
+			"kind": "structure",
+			"description": "A pit 3 m across with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_huge": {
+			"name": "Huge pit trap",
+			"kind": "placeable",
+			"description": "Set it down and it digs a pit 5.5 m across and covers it. Even an elephant falls in.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 80 Stick, 50 Twine, 8000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_huge_set": {
+			"name": "Huge pit trap",
+			"kind": "structure",
+			"description": "A pit 5.5 m across with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked": {
+			"name": "Spiked small pit trap",
+			"kind": "placeable",
+			"description": "A small pit trap with sharp stakes in the floor. Deer, boar and black bears fall in and die.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 30 Stick, 10 Twine, 2000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_set": {
+			"name": "Spiked small pit trap",
+			"kind": "structure",
+			"description": "A pit 1.6 m across, stakes in its floor, a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_large": {
+			"name": "Spiked large pit trap",
+			"kind": "placeable",
+			"description": "A large pit trap with sharp stakes in the floor. Elk, moose, bears and cattle fall in and die.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 60 Stick, 25 Twine, 4000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_large_set": {
+			"name": "Spiked large pit trap",
+			"kind": "structure",
+			"description": "A pit 3 m across, stakes in its floor, a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_huge": {
+			"name": "Spiked huge pit trap",
+			"kind": "placeable",
+			"description": "A huge pit trap with sharp stakes in the floor. Even an elephant falls in and dies.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 120 Stick, 50 Twine, 8000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_huge_set": {
+			"name": "Spiked huge pit trap",
+			"kind": "structure",
+			"description": "A pit 5.5 m across, stakes in its floor, a cover of sticks and leaves over it.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
