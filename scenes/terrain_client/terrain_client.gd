@@ -1943,7 +1943,7 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.name = "Dialogue"
 	add_child(dialogue_view)
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
-	dialogue_view.game_clock = game_clock   # the season prices stored fruit in the trade window
+	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
 	var npc_voice: Node = NpcVoiceScript.new()

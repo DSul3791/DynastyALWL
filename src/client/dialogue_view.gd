@@ -37,7 +37,7 @@ var _shop_till: int = -1                   # the coin in the trader's purse, -1 
 var _shop_tired: Dictionary = {}           # item id -> demand multiple (the trader is tired of buying it)
 var _shop_rules: Dictionary = {}           # item id -> this trader's buy rule (data/npcs/shops.json buy_rules: lot, lot_value)
 var _shop_buy_box: VBoxContainer
-var game_clock = null                       # the client's copy of the game clock (terrain_client sets it): the season prices stored fruit
+var season_now: Callable = Callable()       # () -> the season where the player stands, by the trader (terrain_client season_here): it prices stored fruit
 var _off_season: float = 1.0                # coins.json trade.off_season
 var _shop_sell_box: VBoxContainer
 var _trader_ids: Array = []                 # npc ids in data/npcs/shops.json (they get the extras button)
@@ -374,7 +374,7 @@ func _price_to_get(slot: int) -> Array:
 
 # Out of season, stored fruit is dearer both ways, as the server prices it (TradePrices.season_mult).
 func _season_mult(entry: Dictionary) -> float:
-	return TradePrices.season_mult(entry, TradePrices.season_of(float(game_clock.seconds)) if game_clock != null else "", _off_season)
+	return TradePrices.season_mult(entry, str(season_now.call()) if season_now.is_valid() else "", _off_season)
 
 
 # " each", " for 60" for goods sold by the lot, or " a bowl of 250" for a lot with a name (items.json lot_name: berries, Dave 2 Dec 2026).

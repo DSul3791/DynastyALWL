@@ -73,9 +73,9 @@ func _game_s() -> float:
 	return float(game_seconds.call()) if game_seconds.is_valid() else Time.get_unix_time_from_system() * 24.0
 
 
-# Out of season, stored fruit is dearer both ways (TradePrices.season_mult).
-func _season_mult(entry: Dictionary) -> float:
-	return TradePrices.season_mult(entry, TradePrices.season_of(_game_s()), float(_cfg().get("off_season", 1.0)))
+# Out of season, stored fruit is dearer both ways (TradePrices.season_mult): the season at the trader's own place (Dave: nothing goes by spawn).
+func _season_mult(entry: Dictionary, npc_id: String) -> float:
+	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0)))
 
 
 func _stock_cfg() -> Dictionary:
@@ -584,7 +584,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 
 		var number: int = items.table.number_of(str(ids[a]))
 		var row: Dictionary = items.table.entry(str(ids[a]))
-		var each: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
+		var each: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
 		var shelf_lot: int = TradePrices.shelf_lot(row)   # cheap goods are sold by the lot, as he buys them (coordinator ruling for Dave, 23 Nov 2026)
 		var shelf: int = stock_of(npc_id, str(ids[a]))
 
@@ -646,7 +646,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	count = mini(count, inv.counts[a])
 	var item_id: String = items.table.id_of(number2)
 	var brule: Dictionary = _buy_rule(npc_id, item_id)
-	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _season_mult(entry))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
+	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _season_mult(entry, npc_id))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
 	var lot: int = int(terms[0])
 	var value: int = int(terms[1])
 

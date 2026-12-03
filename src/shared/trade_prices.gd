@@ -1,7 +1,5 @@
 extends RefCounted
 
-const GameClockScript := preload("res://src/shared/game_clock.gd")
-
 # A trader's prices, the same sums on the server (server_trade.gd prices every deal) and in the shop window (dialogue_view.gd shows them), so
 # the window says what the server will really charge and pay (coordinator ruling for Dave, 23 Nov 2026). Cheap goods go by the lot (items.json
 # sell_lot: 60 stones pay 1 copper, Dave 1 and 19 Nov 2026), both ways: the trader sells them by the lot too, so a stack bought off his shelf
@@ -22,13 +20,6 @@ static func sell_terms(entry: Dictionary, rule: Dictionary, value_mult: float = 
 		value = int(rule.get("lot_value", value))
 
 	return [lot, value]
-
-
-# The season at game clock `game_s` (game_clock.gd season(): the starter island's calendar, where the traders are).
-static func season_of(game_s: float) -> String:
-	var clock = GameClockScript.new()
-	clock.seconds = game_s
-	return clock.season()
 
 
 # The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
