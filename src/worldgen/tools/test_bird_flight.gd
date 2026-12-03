@@ -143,6 +143,8 @@ func _init() -> void:
 	check(absf(goose["pos"].y - (GROUND - 0.1)) < 0.02, "it comes down on the water, riding the surface (%.2f m from it)" % (goose["pos"].y - GROUND))
 	var clips: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]["goose"]["clips"]
 	check(str(clips.get("15", "")) == "FlyFlapping" and str(clips.get("17", "")) == "FlyGliding", "it flies and glides with its own model's clips (%s)" % str(clips))
+	var crow_row: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]["crow"]
+	check(not crow_row.has("bone_offsets") and str((crow_row["clips"] as Dictionary).get("0", "")) == "Look", "a crow stands in its own Look clip with no bone offsets (Lane A 3 Dec 2026: the offsets tipped it forward and twisted its wings)")
 	lake = false
 
 	# 6. A crow flies to the trees and sits 8 m up.
