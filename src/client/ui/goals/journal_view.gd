@@ -141,9 +141,7 @@ func select(id: String) -> void:
 		history.append(selected)
 
 	selected = id
-
-	if not _book.pin(id):   # the Goals box follows the pick (QA #37); a change redraws this page through `changed`
-		_show()
+	_show()
 
 
 func back() -> void:
@@ -564,6 +562,10 @@ func _show_details() -> void:
 		open_text = "Not done yet: %d of %d so far. It counts on its own as you play." % [mini(int(row.get("have", 0)), int(row["need"])), int(row["need"])]
 
 	card.add_child(_text("Done" if bool(row["done"]) else open_text, 22, ArtKit.WEAR_GOOD if bool(row["done"]) else ArtKit.CREAM))
+
+	if not bool(row["done"]):   # track it on the Goals box's second line (Dave 3 Dec 2026, R-HUD-GOAL-TRACK); a change redraws this page through `changed`
+		var id: String = selected
+		card.add_child(_link("Stop tracking this goal" if _book.tracked == id else "Track this goal on the Goals box", func() -> void: _book.track("" if _book.tracked == id else id)))
 	card.add_child(_section("Reward"))
 	var reward: RichTextLabel = _items.make_coin_label(_items.text_px(24))
 	reward.add_theme_color_override("default_color", ArtKit.CREAM)
