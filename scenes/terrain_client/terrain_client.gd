@@ -2125,6 +2125,7 @@ func _welcome_body(info: Dictionary) -> void:
 	health_bar = HealthBarScript.new()
 	health_bar.setup(func() -> int: return items.health, layer, heart_pulse.bar)   # the pulse line as configured: the same thickness and height
 	items.health_bar = health_bar
+	layer.move_child(health_bar, heart_pulse.get_index())   # under the pulse line, so the beating heart in its middle is drawn over the bar
 	hud_fade = HudFadeScript.new()
 	add_child(hud_fade)
 	hud_fade.setup(layer, [heart_pulse, faint._rect], sound.breath.heart.get("faint_hud", {}))

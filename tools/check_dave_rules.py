@@ -28,6 +28,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CORE-COLD": ["test_cold_pass_out"],
     "R-HUD-STATUS": ["test_status_strip"],
     "R-HUD-HEALTH-BAR": ["test_heartbeat"],
+    "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
+    "R-SOUND-HEART-POUND": ["test_heartbeat"],
+    "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
@@ -160,6 +163,21 @@ def pass_out():
     check("R-CORE-PASS-OUT", '(16 if strain_going(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
     check("R-CORE-PASS-OUT", '_strain[peer] = {"s": 0.0, "state": 3, "t": 0.0, "rescued": true}' in server and 'if cause != "cave-in" and cause != "passed out":' in inv,
           "a cold or water pass-out wakes lying until the sight is back (waking stage, no fade of its own)")
+
+
+def heart_and_faint():
+    """R-SOUND-HEART-POUND, R-HUD-HEART-ON-LINE, R-HUD-NO-PASS-OUT-TEXT: the heart pounds before a faint, a beating heart on the line, no text warning."""
+    heart = data("data/sound/heartbeat.json")
+    ex = data("data/items/exertion.json")
+    loudest = float(heart.get("loudest_bpm", heart["peak_bpm"]))
+    check("R-SOUND-HEART-POUND", float(heart["peak_db"]) >= -3.0 and loudest <= float(heart["faint_bpm"]), f"the heart is at its loudest ({heart['peak_db']} dB) by the faint's rate ({loudest} <= {heart['faint_bpm']} bpm)")
+    check("R-SOUND-HEART-POUND", float(heart["peak_db"]) - float(heart["rest_db"]) >= 20.0, f"and much louder than at rest ({heart['rest_db']} to {heart['peak_db']} dB)")
+    bar = heart["bar"]
+    check("R-HUD-HEART-ON-LINE", float(bar.get("heart_px", 0)) >= 10.0 and abs(float(bar.get("heart_grow", 0)) - 0.1) < 1e-6, f"a heart on the line ({bar.get('heart_px')} px), 10% bigger on each beat ({bar.get('heart_grow')})")
+    said = [k for k in ex if k.startswith("say_")] + [k for k in data("data/items/energy.json") if k.startswith("say_")]
+    check("R-HUD-NO-PASS-OUT-TEXT", not said, f"no text warning before a faint or collapse ({said or 'none'})")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-NO-PASS-OUT-TEXT", "say_over" not in server and '_energy_cfg.get("say_warn"' not in server, "the server says nothing on going over-exerted or running low")
 
 
 def seeds():
@@ -566,7 +584,7 @@ def main():
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
-             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level}
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint}
     for key, step in steps.items():
         try:
             step()

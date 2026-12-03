@@ -4,6 +4,8 @@
 		{"phrase": "then it tills whatever is left", "replaced_by": "R-FARM-GARDEN-LEVEL", "since": "2026-12-03"},
 		{"phrase": "dry_heat_cover_per_h 1.5", "replaced_by": "R-SURV-DRYING", "since": "2026-12-03"},
 		{"phrase": "feet step faster to keep up", "replaced_by": "R-MOVE-RUN-STRIDE", "since": "2026-12-03"},
+		{"phrase": "slow down or you will pass out", "replaced_by": "R-HUD-NO-PASS-OUT-TEXT", "since": "2026-12-03"},
+		{"phrase": "rest soon or you will collapse", "replaced_by": "R-HUD-NO-PASS-OUT-TEXT", "since": "2026-12-03"},
 		{"phrase": "bugs and easy wishes together", "replaced_by": "R-TEAM-IDEAS-WAIT", "since": "2026-12-03"},
 		{"phrase": "no health bar on the play screen", "replaced_by": "R-HUD-HEALTH-BAR", "since": "2026-12-02"},
 		{"phrase": "times what the raw item had left", "replaced_by": "R-FOOD-COOKED-FRESH", "since": "2026-12-01"},
