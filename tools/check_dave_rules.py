@@ -20,6 +20,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
+    "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
