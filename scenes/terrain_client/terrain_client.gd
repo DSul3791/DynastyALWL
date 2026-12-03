@@ -2706,7 +2706,7 @@ func _shore_prompt() -> String:
 		nest_view.set_season(season_here(), int(floor(game_clock.seconds / 86400.0)))   # eggs show in the laying season only, and not in a nest robbed lately
 
 	if shore_props != null:
-		shore_props.update(here, _shore_cfg, int(floor(game_clock.seconds / 86400.0)), game_clock.hour(), season_here(), _shore_used, _ground_below)
+		shore_props.update(here, _shore_cfg, int(floor(game_clock.seconds / 86400.0)), game_clock.hour(), season_here(), _shore_used, _ground_below, flora.water_surface_at if flora != null else Callable())
 
 	var ground: float = _ground_below(here)
 
