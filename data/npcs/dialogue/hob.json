@@ -168,6 +168,16 @@
 					}
 				},
 				{
+					"text": "Teach me the trade.",
+					"goto": "not_ready",
+					"if": {
+						"not_ready": [
+							"trades",
+							1
+						]
+					}
+				},
+				{
 					"text": "Any more work?",
 					"goto": "quest2_offer",
 					"if": {
@@ -344,6 +354,15 @@
 		"bye": {
 			"text": "$farewell",
 			"end": true
+		},
+		"not_ready": {
+			"text": "You are not ready yet. Come back when you have some experience.",
+			"choices": [
+				{
+					"text": "I will.",
+					"goto": "bye"
+				}
+			]
 		},
 		"teach": {
 			"text": "A few stones for the lesson. Now count with me.",

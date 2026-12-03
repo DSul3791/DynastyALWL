@@ -248,12 +248,12 @@ func _init() -> void:
 
 	# 9. Train: practice trades to the cap, then Hob's lesson raises the training level.
 	var rec: Dictionary = items._skill_records(1)
-	rec["trades"] = {"p": SkillWebScript.units_for(items._skills_cfg, "trades", 22.0), "peak": 0.0, "t": 0}
+	rec["trades"] = {"p": SkillWebScript.units_for(items._skills_cfg, "trades", 24.0), "peak": 0.0, "t": 0}   # the top of Basic (Dave 3 Dec 2026: "you must reach 24")
 	items.action(1, Net.ACT_ADMIN_GIVE, table.number_of("stone"), 0, 3, Vector3.ZERO)
 	items.report_position(1, Vector3(float(chair["x"]) + 1.0, 10.0, float(chair["z"])))
 	say(-1)
 	var lesson: int = choice_index("Teach me the trade.")
-	check(lesson >= 0, "near the cap, with the stones, the lesson is offered")
+	check(lesson >= 0, "at 24, with the stones, the lesson is offered")
 	say(lesson)
 	check(int(items._skill_records(1)["trades"]["t"]) == 1, "the lesson raises the training level")
 	mark("trained")

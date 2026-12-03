@@ -11,8 +11,8 @@ extends SceneTree
 #   5. two players at one trader: the last axe goes to one of them, the other is told, nothing doubled;
 #   6. a line dropped mid-trade and mid-talk: no deal is left half done, the player comes back to the same purse and pack;
 #   7. a restart keeps the trader's shelf and purse and the player's pack and coin;
-#   8. training (Dave: 1 to 24 by use, a trainer for 25 to 49, training before 25 jumps to 25): Hob's lesson takes its stones once and lifts
-#      Trades to 25; it is not offered again until it can be given; it is not offered without the stones; Edda offers the sword lesson from the start (R-SKILLS-OPEN);
+#   8. training (Dave: 1 to 24 by use, a trainer for 25 to 49; 3 Dec 2026: "you must reach 24"): before 24 Hob and Edda say the player is not ready
+#      yet and take nothing; at 24 Hob's lesson takes its stones once and lifts Trades to 25; it is not offered again until it can be given; it is not offered without the stones; Edda offers the sword lesson from the start (R-SKILLS-OPEN);
 #      two players train at once; a restart keeps the lesson and its cooldown. The skill rules themselves are the survival thread's (test_skills).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_trade_loop.gd
 
@@ -421,8 +421,19 @@ func training_part() -> void:
 	var lesson: String = "Teach me the trade."
 	var trades: Callable = func(peer: int) -> float: return SkillWeb.effective(cfg, "trades", items._skill_records(peer))
 	empty_pack(1)
-	check(trades.call(1) < 25.0, "a new player's Trades is under 25 (%.1f)" % trades.call(1))
-	check(not offered(1, "hob", lesson), "without the stones Hob does not offer the lesson")
+	check(trades.call(1) < 24.0, "a new player's Trades is under 24 (%.1f)" % trades.call(1))
+	items.give_to(1, "stone", 3)
+	# Dave 3 Dec 2026: "you must reach 24. if you go to a trainer early he will tell you you are not ready yet. come back when you have some experience"
+	check(choose(1, "hob", lesson) and str(said[1]["text"]).begins_with("You are not ready yet."), "before 24 Hob says the player is not ready yet (%s)" % str(said.get(1, {}).get("text", "")))
+	check(count("stone") == 3 and int(items._skill_records(1).get("trades", {}).get("t", 0)) == 0 and trades.call(1) < 24.0, "and takes nothing and trains nothing")
+	empty_pack(1)
+
+	for peer in [1, 2]:
+		var row: Dictionary = items._skill_records(peer).get("trades", {})
+		row["p"] = SkillWeb.units_for(cfg, "trades", 24.0)   # worked up to the top of Basic
+		items._skill_records(peer)["trades"] = row
+
+	check(not offered(1, "hob", lesson), "at 24, without the stones Hob does not offer the lesson")
 	items.give_to(1, "stone", 3)
 	items.give_to(2, "stone", 3)
 	check(offered(1, "hob", lesson), "with three stones he offers it")
@@ -444,6 +455,10 @@ func training_part() -> void:
 	# No skill but magic is locked (Dave 1 Dec 2026, R-SKILLS-OPEN): Swordplay is open at 1, so Edda offers the sword as Hob offers Trades.
 	var sword: String = "Teach me the sword."
 	check(SkillWeb.unlocked(cfg, "swordplay", items._skill_records(1)), "Swordplay is open to a new player")
-	check(offered(1, "edda", sword), "Edda offers the lesson")
+	check(choose(1, "edda", sword) and str(said[1]["text"]).begins_with("You are not ready yet.") and SkillWeb.effective(cfg, "swordplay", items._skill_records(1)) < 24.0, "at 1 Edda says the player is not ready yet")
+	var blade: Dictionary = items._skill_records(1).get("swordplay", {})
+	blade["p"] = SkillWeb.units_for(cfg, "swordplay", 24.0)
+	items._skill_records(1)["swordplay"] = blade
+	check(offered(1, "edda", sword), "at 24 Edda offers the lesson")
 	check(choose(1, "edda", sword) and absf(SkillWeb.effective(cfg, "swordplay", items._skill_records(1)) - 25.0) < 0.01, "and Swordplay jumps to 25 (%.2f)" % SkillWeb.effective(cfg, "swordplay", items._skill_records(1)))
 	check(not offered(1, "edda", sword), "she does not offer it again")
