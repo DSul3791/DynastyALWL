@@ -1989,7 +1989,8 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 
 					# One material per texture and settings, kept for every body of the kind (Dave's play logs 3 Dec 2026: "animal body:
 					# materials" held the frame 90-310 ms each time a kind came back into view, 14 times in one session; a fresh material per
-					# body let its shader go when the last body left and be made again for the next).
+					# body let its shader go when the last body left and be made again for the next). Shared, so nothing may edit one for one
+					# body (none does: wounds, taming and death change clips and the blood trail, the carcass has its own look); duplicate first.
 					var mat_key: String = "%s|%s|%s|%s|%s|%s" % [str(entry.get("albedo", "")), str(entry.get("roughness", 0.9)), str(entry.get("tint", [])), str(entry.get("alpha", false)), str(entry.get("opaque", false)), str(entry.get("alpha_cut", 0.5))]
 
 					if tex != null and _body_mats.has(mat_key):
