@@ -176,7 +176,7 @@ func _server_side() -> void:
 	items._sync_soak(1, false)
 	var shown: Array = [40]
 	for _i in 400:
-		items._soak[1] = maxf(float(items._soak[1]) - 0.4 * (0.5 * 24.0 / 3600.0), 0.0)   # body_703 dry_fire_per_h 0.4, one full look (0.5 s real)
+		items._soak[1] = maxf(float(items._soak[1]) - 0.8 * (0.5 * 24.0 / 3600.0), 0.0)   # body_703 dry_fire_per_h 0.8, one full look (0.5 s real)
 		items._sync_soak(1, false)
 		shown.append(int(sent[-1][1]))
 	var biggest: int = 0
