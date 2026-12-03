@@ -231,7 +231,9 @@ func _init() -> void:
 	# Placeholder looks 5b (clothing): each piece is a garment of its own kind, the new kinds under the 300 triangle cap, and the kinds read apart.
 	var kinds := {"linen_trousers": "trousers", "linen_skirt": "skirt", "linen_dress": "dress", "wool_dress": "dress", "wool_cloak": "cloak", "wool_coat": "coat", "wool_robe": "robe",
 			"oilcloth_cloak": "cloak", "linen_apron": "apron", "leather_apron": "apron", "tabard": "tabard", "linen_headwrap": "headwrap", "leather_broad_brim_hat": "broad_brim",
-			"fur_mittens": "mittens", "leather_shoes": "shoes", "wool_socks": "socks", "wool_scarf": "scarf"}
+			"fur_mittens": "mittens", "leather_shoes": "shoes", "wool_socks": "socks", "wool_scarf": "scarf",
+			"grass_skirt": "skirt", "grass_cloak": "cloak", "fibre_sandals": "sandals", "hide_cloak": "cloak", "hide_boots": "boots", "hide_hood": "hood",   # were folded cloth blocks (Dave 3 Dec 2026)
+			"hide_mittens": "mittens", "hide_leggings": "trousers", "leather_boots": "boots"}
 
 	for id in kinds:
 		var row: Dictionary = BasicLook.entry(id)
