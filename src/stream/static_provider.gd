@@ -73,6 +73,11 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 
 			if not reached.is_valid() or not bool(reached.call(str(want))):
 				return false
+		elif key == "not_ready":   # [skill, max_level]: a trainer's lesson the player has not earned yet (Dave 3 Dec 2026: "you must reach 24")
+			var early: Callable = ctx.get("not_ready", Callable())
+
+			if not early.is_valid() or not bool(early.call(str(want[0]), int(want[1]))):
+				return false
 		elif key == "can_train":
 			var can: Callable = ctx.get("can_train", Callable())
 

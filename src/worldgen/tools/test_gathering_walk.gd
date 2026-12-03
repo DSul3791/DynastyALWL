@@ -167,6 +167,10 @@ func _skills_rule() -> void:
 	check(under.size() == top.size(), "by use alone no skill reaches 25 (%s)" % str(top.keys().filter(func(s): return float(top[s]) >= 25.0)))
 	check(reached.size() * 2 >= top.size(), "and practice does take most of them past 20 (%d of %d; %s)" % [reached.size(), top.size(), str(top)])
 	var trained: String = "woodcutting"
+	check(Web.effective(cfg, trained, items._skill_records(1)) >= 23.999 or items.npc_train(1, trained, 1, "", 0, true) == Web.NOT_READY, "under 24 the trainer refuses (Dave 3 Dec 2026: \"you must reach 24\")")
+	var wood_row: Dictionary = items._skill_records(1).get(trained, {})
+	wood_row["p"] = maxf(float(wood_row.get("p", 0.0)), Web.units_for(cfg, trained, 24.0))   # worked on to the top of Basic
+	items._skill_records(1)[trained] = wood_row
 	var before: float = Web.effective(cfg, trained, items._skill_records(1))
 	check(items.train_skill(1, trained) == "" and absf(Web.effective(cfg, trained, items._skill_records(1)) - 25.0) < 0.01, "a trainer jumps woodcutting from %.1f to 25" % before)
 	check(Web.cap_of(cfg, trained, items._skill_records(1)) == 50 and items.train_skill(1, trained) != "", "the band 25 to 49 is open, and the next training waits (cooldown, then the next trainer)")

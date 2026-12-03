@@ -2,6 +2,8 @@
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
 		{"phrase": "feet step faster to keep up", "replaced_by": "R-MOVE-RUN-STRIDE", "since": "2026-12-03"},
+		{"phrase": "training before the top of a class", "replaced_by": "R-SKILLS", "since": "2026-12-03"},
+		{"phrase": "a visit before 25 jumps to 25", "replaced_by": "R-SKILLS", "since": "2026-12-03"},
 		{"phrase": "bugs and easy wishes together", "replaced_by": "R-TEAM-IDEAS-WAIT", "since": "2026-12-03"},
 		{"phrase": "no health bar on the play screen", "replaced_by": "R-HUD-HEALTH-BAR", "since": "2026-12-02"},
 		{"phrase": "times what the raw item had left", "replaced_by": "R-FOOD-COOKED-FRESH", "since": "2026-12-01"},
