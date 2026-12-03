@@ -4669,8 +4669,9 @@ func _tg_late() -> void:
 			var editable: bool = client.terrain != null and client.terrain.get_voxel_tool().is_area_editable(AABB(dug_at - Vector3.ONE * 2.0, Vector3.ONE * 4.0))
 			await _wait(TG_LATE_AGAIN_S)
 			var again: Array = _tg_late_compare(JSON.parse_string(said))
-			_fail("together", "late", "walked in after Robot 1's work and saw it differently (hole ground editable here: %s): %s; %.0f s later %s" % [str(editable),
-				"; ".join(PackedStringArray(wrong.map(func(w): return str(w)))), TG_LATE_AGAIN_S, "the same" if again.size() == wrong.size() else "%d differences left" % again.size()])
+			_fail("together", "late", "walked in after Robot 1's work and saw it differently (hole ground editable here: %s): %s; %.0f s later %s; why: %s" % [str(editable),
+				"; ".join(PackedStringArray(wrong.map(func(w): return str(w)))), TG_LATE_AGAIN_S, "the same" if again.size() == wrong.size() else "%d differences left" % again.size(),
+				_tg_ground_why(JSON.parse_string(said))])
 
 		return
 
@@ -4760,6 +4761,30 @@ func _tg_beds_near(at: Vector3, within: float) -> int:
 			n += 1
 
 	return n
+
+
+# Where a late arrival's wrong ground comes from, at the first ground point Robot 1 wrote: the voxel data just below Robot 1's height (air there means
+# the data holds the hole and only the shape or collision is old), what the ray hits, and whether this client's saved copy of the block is marked outdated.
+func _tg_ground_why(said: Variant) -> String:
+	if not said is Dictionary or (said.get("ground", []) as Array).is_empty() or client.terrain == null:
+		return "nothing to look at"
+
+	var g: Array = (said["ground"] as Array)[0]
+	var at: Vector3 = Vector3(float(g[0]), float(g[2]) + 0.3, float(g[1]))
+	var tool: VoxelTool = client.terrain.get_voxel_tool()
+	tool.channel = VoxelBuffer.CHANNEL_SDF
+	var sdf: float = tool.get_voxel_f(Vector3i(at.round()))
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3(0.0, 4.0, 0.0), at + Vector3(0.0, -10.0, 0.0))
+	query.exclude = [client.body.get_rid()]
+	var hit: Dictionary = client.body.get_world_3d().direct_space_state.intersect_ray(query)
+	var collider: String = "nothing" if hit.is_empty() else "%s at y %.2f" % [str(hit["collider"]), float(hit["position"].y)]
+	var block: Vector3i = Vector3i((at / 16.0).floor())
+	var stale: String = "no cache"
+
+	if client.cache != null:
+		stale = str(client.cache._stale.has(Vector4i(block.x, block.y, block.z, 0)))
+
+	return "voxel data at %s (0.3 m above Robot 1's ground) %.2f (above 0 is air: the data has the hole), ray hits %s, saved block %s marked outdated %s" % [str(Vector3i(at.round())), sdf, collider, str(block), stale]
 
 
 # Robot 2, walked in late: the same fire state, the same bed, the same ground as Robot 1 saw. Returns the differences.
