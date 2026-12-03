@@ -323,6 +323,7 @@ var tunnel_on: bool = false               # the server's tunnel collapse switch 
 var tunnel_cave_in_s: int = 1200
 var _health_seen: float = -1.0           # last frame's health, to jolt the view when it drops
 var _swim_t: float = 0.0                 # swimming bob clock
+var _chips_warmed: bool = false            # the chip looks thrown once at join (feel_kicks.gd chips)
 var feel = FeelKicksScript.new()                 # landing dip and tool-blow jolt on the eye (feel_kicks.gd)
 var quake_view = QuakeViewScript.new()        # shake, dust and notices while a tunnel is failing (quake_view.gd)
 var _ladder_climbed_m: float = 0.0           # metres climbed since the last rung sound
@@ -7265,6 +7266,14 @@ func _process(delta: float) -> void:
 
 	if body != null and items != null and trail_signs != null:
 		trail_signs.update(body.global_position, int(items.skill_level_of("tracking")), _world_loading())   # at most twice a second, never while loading
+
+	# The first axe or hammer blow built the chip look on the spot, about 335 ms (Lane A 3 Dec 2026, PR #2193 hammer run): one wood and one
+	# stone burst are thrown once under the ground behind the loading screen, as the trail signs' looks are, so the kept looks are ready.
+	if not _chips_warmed and body != null and trail_signs != null and _world_loading():
+		_chips_warmed = true
+
+		for wood in [true, false]:
+			FeelKicksScript.chips(trail_signs.get_parent(), body.global_position - Vector3(0.0, 40.0, 0.0), Vector3.UP, wood)   # the world root
 
 	if fresh_tracks != null and items != null:
 		fresh_tracks.tracking = int(items.skill_level_of("tracking"))
