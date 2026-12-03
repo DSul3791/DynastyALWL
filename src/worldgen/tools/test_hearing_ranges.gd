@@ -59,6 +59,7 @@ func deer_does(dist: float, stance: int, loud: String) -> String:
 	var id: int = a.spawn("deer", 0.0, 0.0)
 	a.animals[id]["timer"] = 100.0
 	a.animals[id]["protective"] = false
+	a.animals[id]["heading"] = 0.0   # facing the player (stealth: a calm animal sees only within its view_deg)
 	var fled: bool = false
 	var watched: bool = false
 

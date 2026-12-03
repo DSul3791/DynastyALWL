@@ -54,6 +54,7 @@ func bear(a, temper: String, starving: bool) -> Dictionary:
 	d["temper"] = temper
 	d["starving"] = starving
 	d["protective"] = false
+	d["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	return d
 
 
@@ -130,6 +131,7 @@ func _initialize() -> void:
 	# when the player steps into a torch's light.
 	var l = make()
 	var lion: Dictionary = l.animals[l.spawn("lion", 0.0, 0.0)]
+	lion["heading"] = 0.0   # facing the player along +x (stealth)
 	lion["temper"] = "passive"
 	lion["starving"] = true
 	lion["protective"] = false
@@ -147,6 +149,7 @@ func _initialize() -> void:
 
 	var c = make()
 	var charger: Dictionary = c.animals[c.spawn("lion", 0.0, 0.0)]
+	charger["heading"] = 0.0   # facing the player along +x (stealth)
 	charger["starving"] = true
 	players = [{"peer": 1, "pos": Vector3(14.0, 10.0, 0.0), "stance": 0, "hp": 1.0}]
 	var lit: Array = []

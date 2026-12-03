@@ -13,7 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const SkillWeb := preload("res://src/shared/skill_web.gd")
 const FIXTURE := "res://src/worldgen/tools/save_fixtures/build_9257"
 const DIR := "user://test_save_9257"
-const NEW_SKILLS := ["hand_to_hand", "spear"]   # skills.json skills added since 9257
+const NEW_SKILLS := ["hand_to_hand", "spear", "stealth"]   # skills.json skills added since 9257
 
 var failures: int = 0
 
