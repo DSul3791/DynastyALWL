@@ -25799,16 +25799,27 @@ func _garden_jobs_tick() -> void:
 			_say(peer, "The garden is ready: %d beds tilled." % int(job["made"]) if int(job["mode"]) == TILL_GARDEN else "The soil is tilled: %d beds." % int(job["made"]))
 
 
-# Why a garden's beds are not level yet ("" when every bed's centre is within LEVEL_MIN_M of the garden's height): read through the job's edits,
+# Why a garden's beds are not level yet ("" when every bed's centre is within LEVEL_MIN_M of the garden's height; a soil patch: its spots within the slack): read through the job's edits,
 # as _level_ground reads them. `worked` and the _level_* flags are the last levelling step's.
 func _garden_off_level(job: Dictionary, worked: int) -> String:
 	var centre: Vector3 = job["centre"]
 	var grid: Dictionary = _edit_buckets(job["edits"])
+	var soil: bool = int(job["mode"]) == TILL_SOIL
+	# A garden's own spots are its beds' centres, levelled to LEVEL_MIN_M. Till Soil 2m levels a half-metre lattice with 0.9 m spheres and
+	# GARDEN_FEATHER_SLACK_M, so its spots are checked against their own targets with that slack instead.
+	var points: Array = []
 
-	for c in job["cells"]:
-		var h: float = _bucket_height(c.x, c.y, grid)
+	if soil:
+		for n in (job["spots"] as Array).size():
+			points.append([Vector2(centre.x, centre.z) + (job["spots"][n] as Vector2), float(job["targets"][n]), GARDEN_FEATHER_SLACK_M + 0.01])
+	else:
+		for c in job["cells"]:
+			points.append([c, centre.y, LEVEL_MIN_M + 0.01])
 
-		if not is_nan(h) and absf(h - centre.y) <= LEVEL_MIN_M + 0.01:
+	for p in points:
+		var h: float = _bucket_height(p[0].x, p[0].y, grid)
+
+		if not is_nan(h) and absf(h - float(p[1])) <= float(p[2]):
 			continue
 
 		if worked < 0 or is_nan(h):

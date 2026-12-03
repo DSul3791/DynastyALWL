@@ -47,7 +47,8 @@ var _spare: Dictionary = {}           # Vector4i -> PackedByteArray, prefetched
 var _answers: Dictionary = {}         # Vector4i -> PackedByteArray
 var _waiting: Dictionary = {}         # Vector4i -> true
 var _unsent: Dictionary = {}          # Vector4i -> true: an urgent key still in _outbox (not handed to the link yet)
-var _outdated: Dictionary = {}        # Vector4i -> true: asked for before a ground edit there; its answer may be the ground from before the edit
+var _flying: Dictionary = {}          # Vector4i -> true: handed to the server (take_requests) and not answered yet
+var _outdated: Dictionary = {}        # Vector4i -> true: in flight when a ground edit there was heard of; its answer may be the ground from before the edit
 var outdated_dropped: int = 0         # answers dropped for that and asked for again
 var _closing: bool = false
 var zeroed_blocks: int = 0
@@ -394,6 +395,10 @@ func _take_locked() -> Array:
 
 	_outbox = PackedInt32Array()
 	_prefetch = PackedInt32Array()
+
+	for k in range(0, keys.size(), 4):
+		_flying[Vector4i(keys[k], keys[k + 1], keys[k + 2], keys[k + 3])] = true
+
 	return [keys, urgent]
 
 
@@ -432,6 +437,10 @@ func ask_again_waiting() -> int:
 func _put_back(taken: Array) -> void:
 	var keys: PackedInt32Array = taken[0]
 	_mutex.lock()
+
+	for k in range(0, keys.size(), 4):
+		_flying.erase(Vector4i(keys[k], keys[k + 1], keys[k + 2], keys[k + 3]))
+
 	var outbox: PackedInt32Array = keys.slice(0, taken[1] * 4)
 
 	for k in range(0, outbox.size(), 4):
@@ -449,6 +458,7 @@ func deliver(keys: PackedInt32Array, payloads: Array) -> void:
 
 	for n in range(payloads.size()):
 		var key: Vector4i = Vector4i(keys[4 * n], keys[4 * n + 1], keys[4 * n + 2], keys[4 * n + 3])
+		_flying.erase(key)
 
 		# Asked for before a ground edit there (Dave 3 Dec 2026: a friend saw a pit where the server had a levelled garden until he rejoined): the
 		# answer may be the ground from before the edit, and kept it stayed so (and went into the saved cache). Dropped: a loader waiting for it
@@ -508,8 +518,8 @@ func forget_blocks(keys: Array) -> void:
 		if _answers.has(key):   # answered but not yet taken by its loader: from before the edit, so asked for again
 			_answers.erase(key)
 			_ask_again_locked(key)
-		elif _waiting.has(key) or _asked.has(key):
-			_outdated[key] = true   # its answer is still on the way (see deliver)
+		elif _flying.has(key):
+			_outdated[key] = true   # its answer is still on the way (see deliver); one still queued here is asked after the edit
 
 		if not _waiting.has(key):
 			_asked.erase(key)

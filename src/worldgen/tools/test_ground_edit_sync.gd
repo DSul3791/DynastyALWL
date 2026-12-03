@@ -11,7 +11,6 @@ extends SceneTree
 #    before the edit); it is asked for again.
 #   godot --headless --path . --script res://src/worldgen/tools/test_ground_edit_sync.gd
 
-const GroundOps := preload("res://src/stream/ground_ops.gd")
 const Apply := preload("res://src/client/ground_edit_apply.gd")
 const StreamScript := preload("res://src/stream/network_voxel_stream.gd")
 
@@ -26,13 +25,59 @@ func check(ok: bool, what: String) -> void:
 	failures += 0 if ok else 1
 
 
-# A client's ground: a VoxelBuffer standing in for the terrain, with only some 16 m blocks loaded. Its do_sphere is the server's rule, as the
-# real Voxel Tools sphere edit gave the same ground as the server for an edit wholly on loaded ground (Dave's own view matched the server).
+# A ground of 16 m blocks (as the server and Voxel Tools keep it), each a VoxelBuffer, with the server's own edit rule applied block by block
+# (ground_ops.gd apply_op works on one block at its origin, as the server's store does).
+class Ground:
+	extends RefCounted
+	const LIMIT := Vector3i(4, 3, 4)   # blocks: 64 x 48 x 64 m
+	const Ops := preload("res://src/stream/ground_ops.gd")
+	var blocks: Dictionary = {}   # Vector3i -> VoxelBuffer
+
+	func _init(ground_y: float) -> void:
+		for bz in range(LIMIT.z):
+			for by in range(LIMIT.y):
+				for bx in range(LIMIT.x):
+					var buffer: VoxelBuffer = VoxelBuffer.new()
+					buffer.create(16, 16, 16)
+					buffer.set_channel_depth(VoxelBuffer.CHANNEL_SDF, VoxelBuffer.DEPTH_32_BIT)
+
+					for z in range(16):
+						for y in range(16):
+							for x in range(16):
+								buffer.set_voxel_f(float(by * 16 + y) - ground_y, x, y, z, VoxelBuffer.CHANNEL_SDF)   # above 0 is air, as the server's
+
+					blocks[Vector3i(bx, by, bz)] = buffer
+
+	func edit(fill: bool, center: Vector3, radius: float) -> void:
+		var reach: float = radius + 2.0
+		var lo: Vector3i = Vector3i(((center - Vector3.ONE * reach) / 16.0).floor())
+		var hi: Vector3i = Vector3i(((center + Vector3.ONE * reach) / 16.0).floor())
+
+		for bz in range(lo.z, hi.z + 1):
+			for by in range(lo.y, hi.y + 1):
+				for bx in range(lo.x, hi.x + 1):
+					var block: Vector3i = Vector3i(bx, by, bz)
+
+					if blocks.has(block):
+						Ops.apply_op(blocks[block], Vector3(block * 16), Ops.KIND_FILL if fill else Ops.KIND_DIG, 0, center, radius)
+
+	func get_f(at: Vector3i) -> float:
+		var block: Vector3i = Vector3i((Vector3(at) / 16.0).floor())
+		var local: Vector3i = at - block * 16
+		return (blocks[block] as VoxelBuffer).get_voxel_f(local.x, local.y, local.z, VoxelBuffer.CHANNEL_SDF)
+
+	func set_f(at: Vector3i, v: float) -> void:
+		var block: Vector3i = Vector3i((Vector3(at) / 16.0).floor())
+		var local: Vector3i = at - block * 16
+		(blocks[block] as VoxelBuffer).set_voxel_f(v, local.x, local.y, local.z, VoxelBuffer.CHANNEL_SDF)
+
+
+# A client's terrain: its own Ground with only some blocks loaded at full detail. Its do_sphere is the server's rule: the real Voxel Tools sphere
+# edit gave the server's ground for an edit wholly on loaded ground (Dave's own view matched the server).
 class FakeTool:
 	extends RefCounted
 	const LIMIT := Vector3i(64, 48, 64)
-	const Ops := preload("res://src/stream/ground_ops.gd")
-	var buffer: VoxelBuffer
+	var ground
 	var loaded: Callable   # (block: Vector3i) -> bool
 	var channel: int = 0
 	var mode: int = 0
@@ -52,60 +97,44 @@ class FakeTool:
 		return true
 
 	func get_voxel_f(at: Vector3i) -> float:
-		return buffer.get_voxel_f(at.x, at.y, at.z, VoxelBuffer.CHANNEL_SDF)
+		return ground.get_f(at)
 
 	func set_voxel_f(at: Vector3i, v: float) -> void:
 		assert(bool(loaded.call(Vector3i((Vector3(at) / 16.0).floor()))), "an edit wrote ground that is not loaded")
-		buffer.set_voxel_f(v, at.x, at.y, at.z, VoxelBuffer.CHANNEL_SDF)
+		ground.set_f(at, v)
 
 	func do_sphere(center: Vector3, radius: float) -> void:
-		Ops.apply_op(buffer, Vector3.ZERO, Ops.KIND_FILL if mode == VoxelTool.MODE_ADD else Ops.KIND_DIG, 0, center, radius)
+		ground.edit(mode == VoxelTool.MODE_ADD, center, radius)
 
 
-func _ground() -> VoxelBuffer:
-	var buffer: VoxelBuffer = VoxelBuffer.new()
-	buffer.set_channel_depth(VoxelBuffer.CHANNEL_SDF, VoxelBuffer.DEPTH_32_BIT)
-	buffer.create(SIZE.x, SIZE.y, SIZE.z)
-
-	for z in range(SIZE.z):
-		for y in range(SIZE.y):
-			for x in range(SIZE.x):
-				buffer.set_voxel_f(float(y) - GROUND_Y, x, y, z, VoxelBuffer.CHANNEL_SDF)   # above 0 is air, as the server's
-
-	return buffer
-
-
-func _client(loaded: Callable, from: VoxelBuffer = null) -> FakeTool:
+func _client(loaded: Callable, from = null) -> FakeTool:
 	var tool = FakeTool.new()
-	tool.buffer = _ground() if from == null else _copy(from)
+	tool.ground = Ground.new(GROUND_Y)
 	tool.loaded = loaded
+
+	if from != null:
+		for block in from.blocks:
+			tool.ground.blocks[block].copy_channel_from(from.blocks[block], VoxelBuffer.CHANNEL_SDF)
+
 	return tool
 
 
-func _copy(from: VoxelBuffer) -> VoxelBuffer:
-	var out: VoxelBuffer = _ground()
-	out.copy_channel_from(from, VoxelBuffer.CHANNEL_SDF)
-	return out
-
-
 # The blocks a client had not loaded come from the server with every edit in them.
-func _load_rest(tool, server: VoxelBuffer) -> void:
-	for z in range(SIZE.z):
-		for y in range(SIZE.y):
-			for x in range(SIZE.x):
-				if not bool(tool.loaded.call(Vector3i(floori(x / 16.0), floori(y / 16.0), floori(z / 16.0)))):
-					tool.buffer.set_voxel_f(server.get_voxel_f(x, y, z, VoxelBuffer.CHANNEL_SDF), x, y, z, VoxelBuffer.CHANNEL_SDF)
+func _load_rest(tool, server) -> void:
+	for block in server.blocks:
+		if not bool(tool.loaded.call(block)):
+			tool.ground.blocks[block].copy_channel_from(server.blocks[block], VoxelBuffer.CHANNEL_SDF)
 
 
 # The largest difference from the server's ground, and where.
-func _worst(tool, server: VoxelBuffer) -> Array:
+func _worst(tool, server) -> Array:
 	var worst: float = 0.0
 	var at: Vector3i = Vector3i.ZERO
 
 	for z in range(SIZE.z):
 		for y in range(SIZE.y):
 			for x in range(SIZE.x):
-				var gap: float = absf(tool.buffer.get_voxel_f(x, y, z, VoxelBuffer.CHANNEL_SDF) - server.get_voxel_f(x, y, z, VoxelBuffer.CHANNEL_SDF))
+				var gap: float = absf(tool.ground.get_f(Vector3i(x, y, z)) - server.get_f(Vector3i(x, y, z)))
 
 				if gap > worst:
 					worst = gap
@@ -129,7 +158,7 @@ func _initialize() -> void:
 
 	edits.append([false, Vector3(33.5, GROUND_Y + 0.2 + 2.5 - 0.3, 30.5), 2.5])
 
-	var server: VoxelBuffer = _ground()
+	var server = Ground.new(GROUND_Y)
 	var a = _client(func(_b): return true)
 	var b = _client(func(blk: Vector3i): return blk.x < 2)   # stands to the west: the ground east of x 32 is not loaded at full detail
 	var c = null
@@ -137,7 +166,7 @@ func _initialize() -> void:
 
 	for n in range(edits.size()):
 		var e: Array = edits[n]
-		GroundOps.apply_op(server, Vector3.ZERO, GroundOps.KIND_FILL if e[0] else GroundOps.KIND_DIG, 0, e[1], e[2])
+		server.edit(e[0], e[1], e[2])
 		Apply.apply(a, e[1], e[2], e[0])
 		parts[Apply.apply(b, e[1], e[2], e[0])] += 1
 
@@ -159,7 +188,7 @@ func _initialize() -> void:
 	var top: float = NAN
 
 	for y in range(SIZE.y - 1, -1, -1):
-		if b.buffer.get_voxel_f(30, y, 31, VoxelBuffer.CHANNEL_SDF) <= 0.0:
+		if b.ground.get_f(Vector3i(30, y, 31)) <= 0.0:
 			top = float(y)
 			break
 
@@ -171,14 +200,20 @@ func _initialize() -> void:
 	var spare: Vector4i = Vector4i(2, 1, 1, 0)
 	var taken: Vector4i = Vector4i(3, 1, 1, 0)
 	var after: Vector4i = Vector4i(4, 1, 1, 0)
-	stream._waiting[waiting] = true
-	stream._asked[waiting] = true
-	stream._asked[spare] = true            # a prefetch still on its way
-	stream._waiting[taken] = true
-	stream._asked[taken] = true
-	stream._answers[taken] = PackedByteArray([1, 2, 3])   # answered, not yet picked up by its loader
+	for key in [waiting, taken]:   # two loaders waiting, their requests sent
+		stream._waiting[key] = true
+		stream._asked[key] = true
+		stream._outbox.append_array(PackedInt32Array([key.x, key.y, key.z, key.w]))
+
+	stream._asked[spare] = true   # a prefetch sent with them
+	stream._prefetch.append_array(PackedInt32Array([spare.x, spare.y, spare.z, spare.w]))
 	stream.take_requests()
-	stream.forget_blocks([waiting, spare, taken])
+	stream.deliver(PackedInt32Array([taken.x, taken.y, taken.z, taken.w]), [PackedByteArray([1, 2, 3])])   # answered, not yet picked up by its loader
+	var queued: Vector4i = Vector4i(5, 1, 1, 0)   # a loader whose request was still queued when the edit came: asked after it, so its answer is good
+	stream._waiting[queued] = true
+	stream._asked[queued] = true
+	stream._outbox.append_array(PackedInt32Array([queued.x, queued.y, queued.z, queued.w]))
+	stream.forget_blocks([waiting, spare, taken, queued])
 	check(not stream._answers.has(taken), "an answer waiting for its loader when the edit came is not used")
 	stream.deliver(PackedInt32Array([waiting.x, waiting.y, waiting.z, waiting.w, spare.x, spare.y, spare.z, spare.w]), [PackedByteArray([4]), PackedByteArray([5])])
 	check(not stream._answers.has(waiting) and not stream._spare.has(spare) and stream.outdated_dropped == 2, "answers asked for before the edit and arriving after it are dropped (%d)" % stream.outdated_dropped)
@@ -189,7 +224,9 @@ func _initialize() -> void:
 	for k in range(0, keys.size(), 4):
 		asked.append(Vector4i(keys[k], keys[k + 1], keys[k + 2], keys[k + 3]))
 
-	check(asked.has(waiting) and asked.has(taken) and int(again[1]) == 2, "the blocks their loaders wait for are asked for again (%s)" % str(asked))
+	check(asked.has(waiting) and asked.has(taken) and asked.has(queued) and int(again[1]) == 3, "the blocks their loaders wait for are asked for again, the queued one once (%s)" % str(asked))
+	stream.deliver(PackedInt32Array([queued.x, queued.y, queued.z, queued.w]), [PackedByteArray([8])])
+	check(stream._answers.has(queued), "the queued request's answer, asked after the edit, is used")
 	check(not stream._asked.has(spare), "the dropped prefetch is forgotten, so it is asked for again when needed")
 	stream.deliver(PackedInt32Array([waiting.x, waiting.y, waiting.z, waiting.w]), [PackedByteArray([6])])
 	check(stream._answers.get(waiting, PackedByteArray()) == PackedByteArray([6]), "the answer to the new request reaches the loader")
