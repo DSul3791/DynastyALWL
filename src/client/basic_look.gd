@@ -1049,7 +1049,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# material told in the surface: bits "leather" smooth with lacing, "padded" a diamond of quilting lines, "mail" rows of rings (alternating tone), "plate" a cuirass with faulds and straps,
 			# "brigandine" dyed cloth studded with rivet rows.
 			var kind: String = str(bits[0]) if bits.size() > 0 else "leather"
-			if kind in ["mail", "plate", "scale"]:
+			if kind in ["mail", "plate"]:
 				color = tier_metal(bits, color)                                                                   # a metal tier's own colour (TIER_METAL)
 				dark = color.darkened(0.35)
 				light = color.lightened(0.25)
@@ -1089,6 +1089,24 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_metal(parts, plate_r, 0.75)
 						_box(parts, Vector3(0.11, 0.02, 0.1), Vector3(side * 0.07, -0.01, 0.3), color.darkened(0.12))                                    # tasset
 						_metal(parts, plate_r, 0.75)
+			elif kind == "scale":
+				# A scale shirt (Bronze - Scale shirt; Lane A sheets 3 Dec: the plain panel under scales read as a mat): a shirt shape lying flat, a leather
+				# body narrowing to the waist, short sleeves flaring out at the shoulders and a dark neck opening, covered in rows of overlapping bright bronze
+				# scales (plain, not the metal surface, which the bake draws dark), each row shifted half a scale, laced at the hem with a leather edge.
+				var hide: Color = Color(0.36, 0.22, 0.12)
+				var bronze: Color = Color(0.82, 0.58, 0.28)
+				_box(parts, Vector3(0.26, 0.02, 0.32), Vector3(0.0, 0.0, 0.0), hide)
+				for side in [-1.0, 1.0]:
+					_box_rot(parts, Vector3(0.14, 0.02, 0.1), Vector3(side * 0.17, 0.0, -0.11), Vector3(0.0, side * 0.45, 0.0), hide)      # short sleeve
+					for k in 2:
+						_box_rot(parts, Vector3(0.04, 0.008, 0.05), Vector3(side * (0.15 + 0.045 * float(k)), 0.014, -0.1 - 0.02 * float(k)), Vector3(-0.2, side * 0.45, 0.0), _tone(bronze, k + 7, 0.1))
+				_box(parts, Vector3(0.08, 0.026, 0.06), Vector3(0.0, 0.002, -0.15), Color(0.05, 0.04, 0.035))                            # the neck opening
+				for rz in 7:
+					var shift: float = 0.019 if rz % 2 == 1 else 0.0
+					var row_w: int = 6 if rz < 5 else 5                                                                                       # the waist
+					for rx in row_w:
+						_box_rot(parts, Vector3(0.036, 0.008, 0.046), Vector3(-0.095 + 0.038 * float(rx) + shift + (0.019 if rz >= 5 else 0.0), 0.016 + 0.002 * float(rz), -0.11 + 0.038 * float(rz)), Vector3(-0.22, 0.0, 0.0), _tone(bronze, rx * 3 + rz * 5, 0.12))
+				_box(parts, Vector3(0.27, 0.024, 0.02), Vector3(0.0, 0.004, 0.16), hide.darkened(0.2))                                    # the laced hem
 			elif kind == "brigandine":
 				# A brigandine (Lane A pictures 22 Nov: the plain padded panel read as a brick tile): a dark dyed cloth coat with small iron plates riveted inside, shown as rows of
 				# rivet heads on the outside, a neck opening, shoulder pieces and a belt.
@@ -1115,14 +1133,6 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					for k in 5:
 						_box_rot(parts, Vector3(0.005, 0.034, 0.36), Vector3(-0.12 + 0.06 * float(k), 0.001, 0.0), Vector3(0.0, 0.5, 0.0), color.darkened(0.25))
 						_box_rot(parts, Vector3(0.005, 0.034, 0.36), Vector3(-0.12 + 0.06 * float(k), 0.001, 0.0), Vector3(0.0, -0.5, 0.0), color.darkened(0.25))
-				elif kind == "scale":
-					# Scale armour (Bronze - Scale shirt): rows of small rounded bronze scales laced over the leather, each row overlapping the one below and
-					# shifted half a scale, a darker shadow line under each row.
-					for rz in 7:
-						var shift: float = 0.02 if rz % 2 == 1 else 0.0
-						for rx in 7:
-							_box_rot(parts, Vector3(0.036, 0.008, 0.044), Vector3(-0.12 + 0.04 * float(rx) + shift, 0.022 + 0.002 * float(rz), -0.13 + 0.042 * float(rz)), Vector3(-0.22, 0.0, 0.0), _tone(color.lightened(0.4), rx * 3 + rz * 5, 0.1))
-							_metal(parts, 0.28, 0.95)   # bright polished bronze (Lane A sheet: the duller scales read as a woven mat)
 				elif kind == "mail":
 					for rz in 10:   # rows of small rings, every other row shifted half a ring, tone varying ring by ring: it reads as mail and not as a chequerboard
 						for rx in 9:
@@ -3361,6 +3371,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				var lie: Vector3 = Vector3(0.0, -0.35 + 0.3 * float(k), 0.0)
 				var at: Vector3 = Vector3(-0.02 + 0.014 * float(k), -0.065 + 0.016 * float(k % 2), -0.03 + 0.02 * float(k))
 				_box_rot(parts, Vector3(0.13 - 0.012 * float(k), 0.026, 0.028), at, lie, _tone(color, k, 0.25))
+				_metal(parts, 0.55, 0.35)   # charcoal's dull silvery sheen; the metal surface also keeps the bake from lifting it to grey (Lane A sheets 3 Dec)
 				_box_rot(parts, Vector3(0.11 - 0.012 * float(k), 0.003, 0.004), at + Vector3(0.0, 0.0135, 0.0), lie, color.lightened(0.18))
 			_sph(parts, 0.06, Vector3(1.4, 0.12, 1.0), Vector3(0.0, -0.08, 0.0), color.lightened(0.06), true)
 		"fruit_roll":
