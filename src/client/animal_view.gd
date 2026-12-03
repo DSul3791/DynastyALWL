@@ -1975,10 +1975,13 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 				if match_text == "" or name_text.findn(match_text) >= 0:
 					# A hide entry (a horse's saddle on a wild horse) cuts that part away entirely.
 					if bool(entry.get("hide", false)):
-						var gone: StandardMaterial3D = StandardMaterial3D.new()
-						gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-						gone.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
-						mi.set_surface_override_material(surface, gone)
+						if not _body_mats.has("hide"):
+							var gone: StandardMaterial3D = StandardMaterial3D.new()
+							gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+							gone.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+							_body_mats["hide"] = gone
+
+						mi.set_surface_override_material(surface, _body_mats["hide"])
 						mi.set_meta("hidden_surfaces", (mi.get_meta("hidden_surfaces", []) as Array) + [surface])
 						_model_note(str(row.get("scene", "")).get_file(), "surface %d of %s [%s] hidden" % [surface, str(mi.name), name_text.strip_edges()])
 						break
@@ -1988,7 +1991,15 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 					var tex: Texture2D = load(str(entry.get("albedo", ""))) as Texture2D if ResourceLoader.exists(str(entry.get("albedo", ""))) else null
 					FrameProbe.stop("animal body: materials: load texture", t_tex)
 
-					if tex != null:
+					# One material per texture and settings, kept for every body of the kind (Dave's play logs 3 Dec 2026: "animal body:
+					# materials" held the frame 90-310 ms each time a kind came back into view, 14 times in one session; a fresh material per
+					# body let its shader go when the last body left and be made again for the next). Shared, so nothing may edit one for one
+					# body (none does: wounds, taming and death change clips and the blood trail, the carcass has its own look); duplicate first.
+					var mat_key: String = "%s|%s|%s|%s|%s|%s" % [str(entry.get("albedo", "")), str(entry.get("roughness", 0.9)), str(entry.get("tint", [])), str(entry.get("alpha", false)), str(entry.get("opaque", false)), str(entry.get("alpha_cut", 0.5))]
+
+					if tex != null and _body_mats.has(mat_key):
+						mi.set_surface_override_material(surface, _body_mats[mat_key])
+					elif tex != null:
 						var mat: StandardMaterial3D = StandardMaterial3D.new()
 						mat.albedo_texture = tex
 						mat.roughness = float(entry.get("roughness", 0.9))
@@ -2009,6 +2020,7 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 							mat.alpha_scissor_threshold = float(entry.get("alpha_cut", 0.5))
 							mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
+						_body_mats[mat_key] = mat
 						mi.set_surface_override_material(surface, mat)
 
 					# One line per surface, so a part that takes the wrong texture (a dark band, dark eyes) shows which name it matched.
@@ -2055,6 +2067,7 @@ void fragment() {
 }
 """
 static var _eye_shader: Shader = null
+var _body_mats: Dictionary = {}  # _model_materials: texture and settings -> the one material every body of that look shares
 var _eye_mats: Dictionary = {}   # albedo texture path -> its glowing material
 
 
