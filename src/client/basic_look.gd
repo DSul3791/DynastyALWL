@@ -3154,7 +3154,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# A hafted stone axe (modelled on a real hafted stone felling axe, Dave 2026-10-25: tools to the pickaxe standard): a straight ash haft with weathered grain and a swollen
 			# head end, a knapped stone wedge head lashed into it, thick at the poll and ground to a sharp edge that flares wider than the body, one chipped corner, and
 			# five cross-lashing bands of leather thong either side of the head. Mesh axes: haft along x (grip at -x), head at x = 0.22, edge toward +z.
-			var knapped: bool = not bits.has("metal")   # a stone head (Lane A 3 Dec 2026: the wedge read as a flat grey cleaver like the iron one): its own knapped shape, below
+			var knapped: bool = not bits.has("metal") and not has_tier(bits)   # a stone head (Lane A 3 Dec 2026: the wedge read as a flat grey cleaver like the iron one): its own knapped shape, below
 			color = tier_metal(bits, color if bits.has("metal") else Color(0.065, 0.058, 0.048))                      # dark flint-brown stone (the warm grey read pale in the sun, like the iron head); a metal head takes its tier's colour
 			dark = color.darkened(0.3)
 			light = color.lightened(0.1 if knapped else 0.18)                                                         # a ground stone edge only a little paler than the body
