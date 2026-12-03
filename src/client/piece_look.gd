@@ -4178,20 +4178,28 @@ static func pit_trap() -> Node3D:
 	return root
 
 
-# The Net trap (Dave 30 Nov 2026), 1.4 x 1.4: a square rope net laid flat on the ground, its four corners gathered to one rope that runs up
-# out of it toward the branch it hangs from, a coil of spare rope by it. A caught animal hangs in the tree; the net piece stays drawn here.
+# The Net trap (Dave 30 Nov 2026), 1.4 x 1.4: a square rope net, its four corners gathered to one rope that runs up out of it toward the branch
+# it hangs from, a coil of spare rope by it. A caught animal hangs in the tree; the net piece stays drawn here. Drawn 1.5 m across, held a hand
+# off the ground on five short pegs, its ropes 3.5 cm thick so it reads from a few steps away (Dave 3 Dec 2026: "almost in the ground and hard
+# to see"; looks only, the footprint and what it catches unchanged).
+const NET_LIFT_M := 0.12
 static func net_trap() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var rope: StandardMaterial3D = _tone_mat(Color(0.62, 0.53, 0.36))
+	var half: float = 0.75
+	var line: float = 0.035
 
-	for k in 6:
-		var at: float = -0.6 + 0.24 * float(k)
-		_box(root, Vector3(1.3, 0.015, 0.015), Vector3(0.0, 0.01, at), rope)                       # the mesh one way
-		_box(root, Vector3(0.015, 0.015, 1.3), Vector3(at, 0.02, 0.0), rope)                       # and the other
+	for at in [Vector3(-0.65, 0.0, -0.65), Vector3(0.65, 0.0, -0.65), Vector3(-0.65, 0.0, 0.65), Vector3(0.65, 0.0, 0.65), Vector3.ZERO]:
+		_box(root, Vector3(0.05, NET_LIFT_M, 0.05), at + Vector3(0.0, NET_LIFT_M * 0.5, 0.0), _frame)   # the pegs it rests on (boxes: under the 420-triangle cap)
 
-	_rod(root, Vector3(0.65, 0.02, 0.65), Vector3(0.0, 1.6, 0.0), 0.012, rope)                      # the lift rope, from a corner up to the branch
-	_cyl(root, 0.12, 0.05, Vector3(0.85, 0.025, 0.4), rope, 10)                                    # the coil
+	for k in 7:
+		var at: float = -half + 0.25 * float(k)
+		_box(root, Vector3(half * 2.0, line, line), Vector3(0.0, NET_LIFT_M + line * 0.5, at), rope)            # the mesh one way
+		_box(root, Vector3(line, line, half * 2.0), Vector3(at, NET_LIFT_M + line * 1.5, 0.0), rope)            # and over it the other
+
+	_rod(root, Vector3(half, NET_LIFT_M + line, half), Vector3(0.0, 1.6, 0.0), 0.025, rope)        # the lift rope, from a corner up to the branch
+	_cyl(root, 0.14, 0.07, Vector3(0.95, 0.035, 0.4), rope, 10)                                    # the coil
 	return root
 
 
