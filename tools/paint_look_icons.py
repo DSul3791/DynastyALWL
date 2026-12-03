@@ -274,6 +274,11 @@ ROOF_VIEW = rot_y(math.radians(60.0))   # the panel face on; the 65-degree roofs
 for _item in ("thatch_roof_65", "log_roof_65", "stone_roof_65", "brick_roof_65", "engineered_roof_65", "fortified_roof", "fortified_roof_65"):
     ITEMS[_item] = (_item, ROOF_VIEW)
 ITEMS["fortified_roof_corner"] = ("fortified_roof_corner", rot_y(math.radians(-30.0)) @ rot_x(math.radians(10.0)))   # a hip: from the corner
+ITEMS["serving_platter"] = ("serving_platter", FURNITURE_VIEW)   # carried pieces that show the look they make (3 Dec 2026)
+ITEMS["pit_cover"] = ("pit_trap_set", STATION_VIEW)   # the woven cover is the pit trap's top
+ITEMS["rope_net"] = ("net_trap_set", STATION_VIEW)
+ITEMS["iron_anvil_part"] = ("iron_anvil", STATION_VIEW)   # the anvil before it is set on the forge
+ITEMS["steel_anvil_part"] = ("iron_anvil", STATION_VIEW)
 NAMES = tuple(ITEMS)
 LIFT = ()   # too dark to read on the slot: brightened after the render (as paint_structure_icons LIFT)
 
