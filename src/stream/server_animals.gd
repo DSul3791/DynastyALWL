@@ -2843,9 +2843,17 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
 		return Vector3.INF   # a bear ranges round its den and its food, a frog or beaver keeps by its water
 
+	if def.has("hunter") or float((def.get("temperament", {}) as Dictionary).get("aggressive", 0.0)) > 0.1:
+		return Vector3.INF   # a predator or a quick-tempered beast is never walked in to a player: it keeps to its own range and rules
+
 	var angle: float = out.angle() + rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
 	var d: float = rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
-	return Vector3(p.x + cos(angle) * d, p.y, p.z + sin(angle) * d)
+	var spot: Vector3 = Vector3(p.x + cos(angle) * d, p.y, p.z + sin(angle) * d)
+
+	if no_spawn_at(spot.x, spot.z) or (blocked.is_valid() and bool(blocked.call(spot.x, spot.z))) or crosses_wall(spot.x, spot.z, spot.x, spot.z) or in_water(def, _spawn_feet(spot.x, spot.z)):
+		return Vector3.INF   # never to a spot in a player's base, a building or water (each leg also stops at deep water: dry_line)
+
+	return spot
 
 
 func _come_in(id: int, spot: Vector3) -> void:
