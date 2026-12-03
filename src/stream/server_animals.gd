@@ -1415,6 +1415,22 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 	return true
 
 
+# A pit trap's cover broke under an animal too big for the hole (Dave 3 Dec 2026; the coordinator's call: a moose on a Small pit): it
+# stumbles on through and out past the far edge, the way it was going, onto the ground there; it is not held. False when it is not here.
+func stumble_out(id: int, at: Vector3, half: float) -> bool:
+	if not animals.has(id):
+		return false
+
+	var a: Dictionary = animals[id]
+	var way: Vector2 = Vector2(cos(float(a.get("heading", 0.0))), sin(float(a.get("heading", 0.0))))
+	var out: Vector2 = Vector2(at.x, at.z) + way * (half * sqrt(2.0) + 0.6)
+	var y: float = float(ground_height.call(out.x, out.y)) if ground_height.is_valid() else NAN
+	a["pos"] = Vector3(out.x, float(a["pos"].y) if is_nan(y) else y, out.y)
+	a["target"] = a["pos"]
+	a["timer"] = 1.0
+	return true
+
+
 # Where a held animal stands at (x, z): kept within its hold's reach of the middle, on the ground there (the dug floor), lifted by lift_m.
 func _held_spot(a: Dictionary, at: Vector2) -> Vector3:
 	var h: Dictionary = a["held"]

@@ -588,6 +588,17 @@ def pit_kits():
     check("R-HUNT-PIT-KITS", "func _dig_pit(" in src and "_traps.needs_dig(spot" in src and "func _pit_piles(" in src, "placing a pit trap digs its pit and lays the spoil in piles behind the player")
 
 
+def pit_fall():
+    """R-HUNT-PIT-FALL: any animal that steps on a pit trap's cover falls in (no roll); big game breaks the cover, a small one falls through
+    and the cover stays; a pit trap set down near an open pit goes over it and digs nothing."""
+    kinds = data("data/animals/traps.json")["kinds"]
+    check("R-HUNT-PIT-FALL", bool(kinds["pit_trap_set"].get("falls_in", False)), "a pit trap's cover takes whatever steps on it (falls_in)")
+    src = (ROOT / "src/stream/server_traps.gd").read_text(encoding="utf-8")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-PIT-FALL", "func find_hole(" in src and "_traps.find_hole(spot" in items, "a pit trap set down near an open pit goes over it")
+    check("R-HUNT-PIT-FALL", "elif big:" in src, "only big game breaks the cover")
+
+
 def garden_level():
     """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -621,7 +632,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits}
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall}
     for key, step in steps.items():
         try:
             step()

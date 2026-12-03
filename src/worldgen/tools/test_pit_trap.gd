@@ -2,7 +2,9 @@ extends SceneTree
 
 # The Pit trap (Dave 30 Nov 2026: bigger traps "to catch and kill, deer, moose, bears"; data/animals/traps.json kinds.pit_trap_set,
 # server_traps.gd, server_animals.gd hold). The Small pit trap (the old Pit cover) goes over a hole dug deep enough, lying on its rim; a deer
-# that steps onto it falls in and is held alive on the floor of the hole, a rabbit walks over it; the cover is used up. A held animal stays
+# that steps onto it falls in and is held alive on the floor of the hole and the cover is used up; a rabbit falls through and the cover stays
+# set (Dave 3 Dec 2026: "any animal that steps on it falls in it"); a moose, too big for a Small pit, breaks the cover and gets out; a new
+# pit trap set down near an open pit goes over it and digs nothing. A held animal stays
 # in the pit however far the players go, strikes only at someone down in it (a bear at the rim does nothing, one in the pit swipes), dies
 # where it is when killed or left a game day, and a bear smells bait in a pit from 150 m. Pit traps dig their own hole (Dave 3 Dec 2026): set
 # down, a Large pit trap digs a square pit 3 m across and 1.9 m deep under its cover and lays the dirt and stones in piles behind the player,
@@ -124,10 +126,13 @@ func _init() -> void:
 	items.animals_near = func(point, radius): return a.list_near(point, radius)
 	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 100.0   # every step onto the cover a sure thing: the rules, not the odds, are tested
 
-	# A rabbit walks over it: too light.
+	# Dave 3 Dec 2026: "any animal that steps on it falls in it". A rabbit falls through and is held in the pit; too small to break the cover, which stays set.
+	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 0.0   # no roll any more: the odds do not decide a step onto the cover
 	var rabbit: int = a.spawn("rabbit", PIT.x - 2.0, PIT.z, true)
 	traps.on_pass(rabbit, "rabbit", Vector3(PIT.x - 2.0, 10.0, PIT.z), Vector3(PIT.x, 10.0, PIT.z))
-	check(items._items.has(cover) and not a.animals[rabbit].has("held"), "a rabbit walks over the cover")
+	check(items._items.has(cover) and a.animals.has(rabbit) and a.animals[rabbit].has("held") and is_equal_approx(float(a.animals[rabbit]["pos"].y), 8.0), "a rabbit falls through into the pit and is held; the cover stays set")
+	check(int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0)) == 0, "a rabbit is not the big game of the goal")
+	a.animals.erase(rabbit)
 
 	# A deer steps onto it: the cover is gone, the deer is on the floor of the hole, alive.
 	var deer: int = a.spawn("deer", PIT.x - 2.0, PIT.z, true)
@@ -189,7 +194,7 @@ func _init() -> void:
 	var second: int = _cover_at(items, PIT)
 	check(second != 0, "a new cover sets the pit again")
 
-	# An animal the cover does not take (a roll that failed, a rabbit too light for it) walks over it on top. Before, it dropped onto the
+	# An animal the cover does not take (a tame companion: server_animals hold) walks over it on top. Before, it dropped onto the
 	# floor of the pit under the cover (the dug ground lets a walker jump down 2 m) and could not scramble up the wall (1.8 to 1.9 m in a dug pit): stuck there for good.
 	a.ground_edited = func(x, z): return Vector2(x - PIT.x, z - PIT.z).length() < 3.0
 	a.walk_cover = func(x, z): return traps.cover_top(x, z)
@@ -203,9 +208,9 @@ func _init() -> void:
 	var other_way: Vector3 = PIT + wrong * Vector3(0.78, 0.0, 0.78)
 	check(not is_nan(traps.cover_top(corner.x, corner.z)) and is_nan(traps.cover_top(other_way.x, other_way.z)), "a turned cover covers its own corners, turned the way its pit was dug")
 	items._items[second]["struct"]["yaw"] = 0.0
-	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 0.0
 	var walker: int = a.spawn("deer", PIT.x - 3.0, PIT.z, true)
 	a.animals[walker]["target"] = Vector3(PIT.x + 3.0, 10.0, PIT.z)
+	a.animals[walker]["companion_id"] = 99   # a tame deer: never taken by a trap
 
 	for n in 15:   # 0.6 m steps from 3 m out: none lands in the rim of the test's round hole that sticks out past the square cover
 		var was: Vector3 = a.animals[walker]["pos"]
@@ -213,11 +218,10 @@ func _init() -> void:
 		a.animals[walker]["pos"] = stepped["pos"]
 		traps.on_pass(walker, "deer", was, stepped["pos"])
 
-	check(items._items.has(second) and not a.animals[walker].has("held") and a.animals[walker]["pos"].x > PIT.x + 1.0 and is_equal_approx(float(a.animals[walker]["pos"].y), 10.0), "a deer the cover did not take crossed it and went on (%s)" % str(a.animals[walker]["pos"]))
+	check(items._items.has(second) and not a.animals[walker].has("held") and a.animals[walker]["pos"].x > PIT.x + 1.0 and is_equal_approx(float(a.animals[walker]["pos"].y), 10.0), "a tame deer the cover did not take crossed it and went on (%s)" % str(a.animals[walker]["pos"]))
 	a.animals.erase(walker)
 	a.ground_edited = Callable()
 	a.walk_cover = Callable()
-	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 100.0
 	check(FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd").contains("animals.walk_cover ="), "the server tells the animals where the covers are")
 	check(traps.bait_draw("black_bear", PIT + Vector3(100.0, 0.0, 0.0)) == Vector3.INF, "an unbaited pit draws no bear")
 	var meat: int = items._next_id
@@ -248,6 +252,34 @@ func _init() -> void:
 			caught = int(id)
 
 	check(caught != 0 and str(a.animals[caught]["sp"]) == "deer" and is_equal_approx(float(a.animals[caught]["pos"].y), 8.0), "and a live deer is in the pit")
+
+	# Too big for the hole (the coordinator's call, 3 Dec 2026): a moose on a Small pit breaks the cover and stumbles on out, not held; its owner is told.
+	items.animal_clear = func(id, at, half): return a.stumble_out(id, at, half)
+	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, def)
+	var third: int = _cover_at(items, PIT)
+	var moose: int = a.spawn("moose", PIT.x - 2.0, PIT.z, true)
+	a.animals[moose]["heading"] = 0.0   # walking east
+	said.clear()
+	traps.on_pass(moose, "moose", Vector3(PIT.x - 2.0, 10.0, PIT.z), Vector3(PIT.x - 0.5, 10.0, PIT.z))
+	check(third != 0 and not items._items.has(third), "a moose breaks the Small pit's cover")
+	check(a.animals.has(moose) and not a.animals[moose].has("held") and a.animals[moose]["pos"].x > PIT.x + 1.1 and is_equal_approx(float(a.animals[moose]["pos"].y), 10.0), "too big for the hole, it stumbles on out the far side (%s)" % (str(a.animals[moose]["pos"]) if a.animals.has(moose) else "gone"))
+	check(said.has(str(traps.of("pit_trap_set")["say_too_big"]) % "moose"), "the owner is told (%s)" % str(said))
+	a.animals.erase(moose)
+	check(FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd").contains("items.animal_clear ="), "the server wires the stumble to the animals")
+
+	# Dave 3 Dec 2026: "if we want to put another cover over the same hole, we don't have to dig a new hole": set down 2 m off the open pit (nothing
+	# here can dig yet), a pit trap goes over that pit.
+	items._place_structure(1, inv, -1, Vector3(PIT.x + 2.0, 10.0, PIT.z + 0.5), 0, def)
+	var again: int = 0
+
+	for id in items._items:
+		if items._items[id].has("struct") and str(items._items[id]["struct"].get("kind", "")) == "pit_trap_set" and Vector2(items._items[id]["pos"].x - PIT.x, items._items[id]["pos"].z - PIT.z).length() < 0.3:
+			again = int(id)
+
+	check(again != 0 and is_equal_approx(float(items._items[again]["pos"].y), 10.0), "a pit trap set down 2 m from an open pit goes over that pit (%s)" % str(said))
+	check(traps.find_hole(Vector3(PIT.x + 2.0, 10.0, PIT.z), "pit_trap_set").is_equal_approx(Vector3(PIT.x + 2.0, 10.0, PIT.z)), "a pit under a set cover is not taken again")
+	check(traps.find_hole(Vector3(PIT.x + 5.0, 10.0, PIT.z), "pit_trap_set").is_equal_approx(Vector3(PIT.x + 5.0, 10.0, PIT.z)), "past 3 m it is not found")
+	items._items.erase(again)
 
 	# Pit traps dig their own pit (Dave 3 Dec 2026). The ground takes spheres; the yields are loam's (soil and stones).
 	items.dig_ground = func(centre, r):
