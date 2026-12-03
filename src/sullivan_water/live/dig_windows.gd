@@ -6,7 +6,9 @@ extends RefCounted
 # 2 m grid (Sullivan water M1 to M3). The world is cut into 96 m TILES on a fixed lattice (TILE_CELLS x TILE_CELLS cells of 2 m). Water
 # runs in REGIONS: a region is a rectangle of tiles with one grid over all of them. At most MAX_TILES tiles run at once.
 # - A dig or fill (already made by the server, in its edit log) that lies inside a region, with its one-cell halo, goes through that
-#   region's edit coordinator: beds and crests are re-read from the server's ground and every cell keeps its water.
+#   region's edit coordinator: beds and crests are re-read from the server's ground. A cell that was water (LEVEL_M deep or more) keeps its
+#   SURFACE (Dave 3 Dec 2026, R-WATER-DIG-LEVEL: dug under a river, "the river should just fill it in with water and stay at the same
+#   level"); kept as cubic metres it sagged by the depth dug and showed a hole in the river. Other cells keep their water and fill by flow.
 # - Otherwise the tiles it touches are opened. Every region that overlaps or borders them joins them in one new grid (guide 26.1: every
 #   face has one owner, so a ditch crossing a tile edge flows across it like any other face; there is no seam). The joined grid reads its
 #   ground once and copies each old cell's water exactly; only the new tiles take water from the hub's 8 m levels (`level_at`).
@@ -163,6 +165,7 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 	var adapter = Adapter.new(source, origin, CELL_M)
 	adapter.scan_step_m = 0.5
 	var coordinator = Coordinator.new(grid, adapter)
+	coordinator.hold_level_m = LEVEL_M   # R-WATER-DIG-LEVEL: a river's or pond's bed dug lower fills at once, its surface stays where it was
 	var report: Dictionary = coordinator.build()
 
 	if not bool(report["ok"]):

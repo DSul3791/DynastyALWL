@@ -3,7 +3,7 @@ extends SceneTree
 # Sullivan water M3 gate, first half: the terrain adapter and the edit coordinator on made-up ground (guide sections 17, 21, 24.3 and 25).
 # G01 berm raises a face crest, G02 a cut lowers it, G03 bridge (must report BLOCKED until layered water exists), F06 a dug canal makes no
 # water and then fills by flow, F07 raised ground keeps its water, F14 an edit beside unloaded ground is refused with nothing changed, and an
-# edit that roofs over standing water is undone. The real-ground half (server ground and VoxelTool) needs the game and comes next.
+# edit that roofs over standing water is undone. Held level (R-WATER-DIG-LEVEL): with hold_level_m on, a dug pond bed keeps the surface. The real-ground half (server ground and VoxelTool) needs the game and comes next.
 #   godot --headless --path . --script res://src/worldgen/tools/test_sullivan_water_m3.gd
 
 const Grid := preload("res://src/sullivan_water/freshwater/water_grid_2d.gd")
@@ -73,6 +73,7 @@ func _init() -> void:
 	_g03_bridge()
 	_deep_cave()
 	_f07_raise_under_water()
+	_held_level()
 	_f14_unloaded()
 	_roof_over_water()
 	print("%d failures, %d ms" % [failures, Time.get_ticks_msec() - begun])
@@ -165,6 +166,40 @@ func _deep_cave() -> void:
 	parts[1].y_min = -20.0
 	var built: Dictionary = parts[2].build()
 	_check(bool(built["ok"]) and int(built["stacked"]) == 0 and absf(parts[0].bed[0]) < SURFACE_TOL, "4.1: a cave 9 m down leaves the surface open, bed %.3f m" % parts[0].bed[0])
+
+
+# R-WATER-DIG-LEVEL (Dave 3 Dec 2026): with hold_level_m on (the live game), a pond's bed dug lower fills at once and its surface stays at
+# 1 m; a fill under it gives water back; a fill above it leaves dry ground; the ledger books every cubic metre.
+func _held_level() -> void:
+	var ground = MadeUpGround.new()
+	var parts: Array = _setup(ground, 6, 6)
+	var grid = parts[0]
+	var coordinator = parts[2]
+	coordinator.hold_level_m = 0.12
+	coordinator.build()
+	grid.fill_to_level(1.0)
+	var dig: Dictionary = coordinator.edit_sphere(Vector3(5.0, 0.0, 5.0), 1.5, false)
+	_check(dig["result"] == Coordinator.COMMITTED, "held level: the dig under the pond commits (%s %s)" % [dig["result"], dig["reason"]])
+	_check(grid.bed[grid.index(2, 2)] < -1.0 and absf(grid.surface(2, 2) - 1.0) < 1.0e-6, "held level: the dug cell's bed %.3f m, its surface stays %.4f m" % [grid.bed[grid.index(2, 2)], grid.surface(2, 2)])
+	var low: Dictionary = coordinator.edit_sphere(Vector3(9.0, 0.0, 1.0), 0.6, true)
+	_check(low["result"] == Coordinator.COMMITTED and absf(grid.surface(4, 0) - 1.0) < 1.0e-6, "held level: a low fill under the pond leaves its surface at %.4f m" % grid.surface(4, 0))
+	var high: Dictionary = coordinator.edit_sphere(Vector3(9.0, 0.0, 9.0), 1.6, true)
+	_check(high["result"] == Coordinator.COMMITTED and grid.bed[grid.index(4, 4)] > 1.0 and grid.volume[grid.index(4, 4)] == 0.0, "held level: ground raised above the pond is dry (bed %.3f m)" % grid.bed[grid.index(4, 4)])
+
+	for _t in range(1000):
+		grid.step()
+
+	var lowest: float = INF
+	var highest: float = -INF
+
+	for j in range(grid.h):
+		for i in range(grid.w):
+			if grid.depth(i, j) > 0.01:
+				lowest = minf(lowest, grid.surface(i, j))
+				highest = maxf(highest, grid.surface(i, j))
+
+	_check(absf(lowest - 1.0) < 0.01 and absf(highest - 1.0) < 0.01, "held level: after 1000 ticks the pond is level at 1 m, no hole (%.4f to %.4f m)" % [lowest, highest])
+	_check(absf(grid.ledger_residual()) < 1.0e-9 * grid.total_volume(), "held level: ledger balances (%s)" % String.num_scientific(grid.ledger_residual()))
 
 
 # F07: a fill raises ground under 1 m of standing water; the cell keeps its water, the surface rises, and the flow spreads it.

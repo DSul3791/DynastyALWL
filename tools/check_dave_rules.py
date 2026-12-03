@@ -46,6 +46,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
     "R-WATER-SEA": ["test_drinking_water"],
+    "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -508,6 +509,14 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def dig_level():
+    """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
+    live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
+    coord = (ROOT / "src/sullivan_water/freshwater/terrain_water_edit_coordinator.gd").read_text(encoding="utf-8")
+    check("R-WATER-DIG-LEVEL", "coordinator.hold_level_m = LEVEL_M" in live, "the live dig regions hold the water's surface through digs")
+    check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -516,7 +525,8 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all,
+             "R-WATER-DIG-LEVEL": dig_level}
     for key, step in steps.items():
         try:
             step()
