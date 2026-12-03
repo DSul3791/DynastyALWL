@@ -1028,7 +1028,7 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 		return false
 
 	if rim - _ground(spot.x, spot.z) > float(c.get("depth_max_m", INF)):
-		host._say(peer, str(c.get("say_deep", "")))   # animals will not jump down into it, so none would ever step onto the cover
+		host._say(peer, str(c.get("say_deep", "")))   # the pit trap's hole is 1.5 to 2 m (traps.json depth_note)
 		return false
 
 	return true
