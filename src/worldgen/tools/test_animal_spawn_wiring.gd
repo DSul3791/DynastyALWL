@@ -289,6 +289,18 @@ func _init() -> void:
 	var in_range: Array = nest_a.nests_near(Vector3(12.0, 0.0, 12.0), 120.0)
 	check((sent[0] as PackedVector3Array).size() == in_range.size() and in_range.size() > 0 and (sent[1] as PackedByteArray).count(1) == in_range.size(), "the client gets the nests within 120 m as songbird spots (%d)" % in_range.size())
 	check(nest_a.nest_spots_near(Vector3(20.0, 0.0, 1.0))[0] == sent[0], "a step inside the same square sends the same spots")
+	# Dug under (Dave 3 Dec 2026, a nest with eggs on a river bed he was digging): the spots sent follow the ground as it is now.
+	nest_a.ground_height = func(x, z): return 8.5
+	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
+	var dug: Array = nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))
+	check((dug[0] as PackedVector3Array).size() > 0 and Array(dug[0]).all(func(p): return is_equal_approx((p as Vector3).y, 8.5)), "after a dig the nests sent lie on the new ground (8.5 m)")
+	# Shallow water (under the 0.7 m the walkers wade, which `blocked` lets through) holds no nest: only dry ground does.
+	nest_a.water_level = func(x, z): return 8.8
+	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
+	check(nest_a.nests_near(Vector3.ZERO, 300.0).is_empty() and (nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))[0] as PackedVector3Array).is_empty(), "no nest under 0.3 m of water, and none sent")
+	nest_a.water_level = func(x, z): return 8.0
+	check(not nest_a.nests_near(Vector3.ZERO, 300.0).is_empty(), "water below the ground (a sheet under a bank) leaves the nests")
+	nest_a.water_level = Callable()
 	nest_a.blocked = func(x, z): return true
 	check(nest_a.nests_near(Vector3.ZERO, 300.0).is_empty(), "no nests on water")
 
