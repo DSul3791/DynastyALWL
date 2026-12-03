@@ -38,6 +38,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
+    "R-RES-LEAF-LITTER": ["test_server_items"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
@@ -49,6 +50,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
     "R-WATER-SEA": ["test_drinking_water"],
+    "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
+    "R-FARM-GARDEN-LEVEL": ["test_farming"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -63,6 +66,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
+    "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
 }
 
 results = []   # (key, ok, what)
@@ -98,6 +102,7 @@ def status_strip():
         check("R-HUD-STATUS", rows[rid].get("show_below") == 10, f"{rid} shows only below 10% (show_below {rows[rid].get('show_below')})")
     comfort = [r for r in rows.values() if "comfort" in r["id"]]
     check("R-HUD-STATUS", comfort and all(r.get("always") for r in comfort), "comfort is always shown")
+    check("R-HUD-STATUS", "strain" not in rows, "no over-exerted symbol: the exertion bar shows it (Dave 3 Dec 2026)")
 
 
 def wet_rules():
@@ -425,6 +430,13 @@ def kiln_rules():
     check("R-CRAFT-KILN-SIZE", abs(float(kiln["footprint_x"]) - 1.96) < 0.01, f"its footprint is as wide as the drawn model (footprint_x {kiln['footprint_x']})")
 
 
+def leaf_litter():
+    """R-RES-LEAF-LITTER: leaves lie in piles beside sticks and on the forest floor, many to a pile."""
+    leaves = data("data/items/drops.json")["ground_scatter"]["leaves"]
+    check("R-RES-LEAF-LITTER", float(leaves["by_stick"]) >= 0.5 and int(leaves["count"][0]) >= 50, f"most loose sticks have a pile of 50 or more leaves beside them (by_stick {leaves['by_stick']}, count {leaves['count']})")
+    check("R-RES-LEAF-LITTER", {8, 9, 12} <= {int(b) for b in leaves["forest_biomes"]} and int(leaves["forest_per_cell"][0]) >= 2, f"every temperate, mixed and boreal forest cell has leaf piles on its floor ({leaves['forest_biomes']}, {leaves['forest_per_cell']})")
+
+
 def cooked_fresh():
     """R-FOOD-COOKED-FRESH: a roast starts 100 % fresh, whatever the raw item's freshness."""
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -522,15 +534,39 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def garden_level():
+    """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FARM-GARDEN-LEVEL", "var off: String = _garden_off_level(job, worked)" in items, "the garden job checks its beds are level before tilling")
+    check("R-FARM-GARDEN-LEVEL", "tilled as it lies" not in items, "no garden is tilled over unlevelled ground")
+
+
+def dig_level():
+    """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
+    live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
+    coord = (ROOT / "src/sullivan_water/freshwater/terrain_water_edit_coordinator.gd").read_text(encoding="utf-8")
+    check("R-WATER-DIG-LEVEL", "coordinator.hold_level_m = LEVEL_M" in live, "the live dig regions hold the water's surface through digs")
+    check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
+
+
+def fish_trap_water():
+    """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
+    trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
+    check("R-BUILD-FISH-TRAP-WATER", 0.0 < float(trap["min_water_m"]) <= 0.5, f"a fish trap needs only a little water (min_water_m {trap['min_water_m']})")
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level}
     for key, step in steps.items():
         try:
             step()

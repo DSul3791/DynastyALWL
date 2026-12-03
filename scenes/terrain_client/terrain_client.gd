@@ -36,6 +36,7 @@ extends Node
 # Controls (see CONTROLS.md): mouse look, W A S D, Space and Ctrl, walk WASD,
 # run Shift+W, G or F fly or walk, Esc opens the options menu.
 
+const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const NpcCampScript := preload("res://src/shared/npc_camp.gd")   # facing at the spawn (face_fire_yaw)
@@ -2380,13 +2381,10 @@ func _on_dug(center: Vector3, radius: float) -> void:
 	_note_dig(center)   # even on ground not loaded yet: a player rejoining in their own tunnel must not be lifted to the surface
 	Probe.stop("dig: note", t_note)
 
-	if not _edit_area_loaded(tool, center, radius):
+	if not _edit_applied(tool, center, radius, false):
 		Probe.stop("dig: ground edit", t_edit)
 		return
 
-	tool.channel = VoxelBuffer.CHANNEL_SDF
-	tool.mode = VoxelTool.MODE_REMOVE
-	tool.do_sphere(center, radius)
 	Probe.stop("dig: ground edit", t_edit)
 	dig_applied += 1
 
@@ -2410,19 +2408,34 @@ func _on_filled(center: Vector3, radius: float, _material: int) -> void:
 	var t_edit: int = Probe.start()
 	var tool: VoxelTool = terrain.get_voxel_tool()
 
-	if not _edit_area_loaded(tool, center, radius):
+	if not _edit_applied(tool, center, radius, true):
 		Probe.stop("fill: ground edit", t_edit)
 		return
 
-	tool.channel = VoxelBuffer.CHANNEL_SDF
-	tool.mode = VoxelTool.MODE_ADD
-	tool.do_sphere(center, radius)
 	Probe.stop("fill: ground edit", t_edit)
 
 	if grass != null:
 		var t_grass: int = Probe.start()
 		grass.ground_changed(center, radius, true)
 		Probe.stop("fill: grass", t_grass)
+
+
+# The dig or fill put into the loaded ground (src/client/ground_edit_apply.gd): the whole sphere when its box is loaded, else the loaded blocks
+# voxel by voxel (Dave 3 Dec 2026: a friend kept seeing the ground from before a garden's levelling until he rejoined). False when none of it
+# is loaded here.
+var edits_partial: int = 0
+
+
+func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) -> bool:
+	var how: int = GroundEditApply.apply(tool, center, radius, fill)
+
+	if how == GroundEditApply.PART:
+		edits_partial += 1
+
+		if edits_partial == 1 or edits_partial % 50 == 0:
+			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) so far only partly on loaded ground, put into the loaded part" % edits_partial)
+
+	return how != GroundEditApply.NONE or _edit_area_loaded(tool, center, radius)
 
 
 # A dig or fill the server sends for ground this game has not loaded (often far away: the replay of other players' edits) cannot be applied:
@@ -2706,7 +2719,7 @@ func _shore_prompt() -> String:
 		nest_view.set_season(season_here(), int(floor(game_clock.seconds / 86400.0)))   # eggs show in the laying season only, and not in a nest robbed lately
 
 	if shore_props != null:
-		shore_props.update(here, _shore_cfg, int(floor(game_clock.seconds / 86400.0)), game_clock.hour(), season_here(), _shore_used, _ground_below)
+		shore_props.update(here, _shore_cfg, int(floor(game_clock.seconds / 86400.0)), game_clock.hour(), season_here(), _shore_used, _ground_below, flora.water_surface_at if flora != null else Callable())
 
 	var ground: float = _ground_below(here)
 
@@ -4722,8 +4735,7 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons.add("tired", func() -> Dictionary:
 		var tone: int = level_tone.call("tired", float(items.energy))
 		return {} if tone == 0 else {"value": "%d%%" % items.energy, "tone": tone, "vars": {"n": items.energy}})
-	status_icons.add("strain", func() -> Dictionary:
-		return {} if items.strain_state != 1 else {"tone": 1, "vars": {"n": int(round((1.0 - items.over_pace_factor()) * 100.0))}})
+	# No over-exerted symbol: the heartbeat (exertion) bar shows it (Dave 3 Dec 2026, R-HUD-STATUS).
 	status_icons.add("load", func() -> Dictionary:
 		if items._carry_cfg.is_empty():
 			return {}

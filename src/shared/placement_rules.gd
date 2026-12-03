@@ -1321,6 +1321,12 @@ static func water_short(cfg: Dictionary, kit_id: String, spot: Vector3, depth: C
 const WET_GROUND_M := 1.0   # ground lower than this (shore mud, at the sea) takes no placed thing (server_items _place, the ghost in held_item)
 
 
+# True when `ground` is too low and wet for `kit_id` (WET_GROUND_M). A piece set in water on purpose (min_water_m: a fish trap) is never
+# refused for it: it only needs its water (water_short) (Dave 2 Dec 2026: "all it needs is to be in water. it can be deep or shallow water").
+static func wet_ground(cfg: Dictionary, kit_id: String, ground: float) -> bool:
+	return ground < WET_GROUND_M and not structure_of_kit(cfg, kit_id).has("min_water_m")
+
+
 static func reason_text(state: String, opening: String = "") -> String:   # opening: given for a door's refusal ("nodoorway", "mismatch", "taken"): the doorway's shape, doorway_fit's "opening"
 	match state:
 		"nodoorway":
