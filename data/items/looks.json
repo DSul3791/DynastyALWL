@@ -363,44 +363,68 @@
    "size": 0.8
   },
   "grass_skirt": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#8aa04a",
-   "size": 1.0
+   "size": 1.0,
+   "bits": [
+    "skirt"
+   ]
   },
   "grass_cloak": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#7a9a45",
-   "size": 1.2
+   "size": 1.2,
+   "bits": [
+    "cloak"
+   ]
   },
   "fibre_sandals": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#b8a468",
-   "size": 0.7
+   "size": 0.7,
+   "bits": [
+    "sandals"
+   ]
   },
   "hide_cloak": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#7a5a3c",
-   "size": 1.2
+   "size": 1.2,
+   "bits": [
+    "cloak"
+   ]
   },
   "hide_boots": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#6a4a30",
-   "size": 0.8
+   "size": 0.8,
+   "bits": [
+    "boots"
+   ]
   },
   "hide_hood": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#7a5a3c",
-   "size": 0.8
+   "size": 0.8,
+   "bits": [
+    "hood"
+   ]
   },
   "hide_mittens": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#6a4a30",
-   "size": 0.6
+   "size": 0.6,
+   "bits": [
+    "mittens"
+   ]
   },
   "hide_leggings": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#7a5a3c",
-   "size": 1.0
+   "size": 1.0,
+   "bits": [
+    "trousers"
+   ]
   },
   "raw_meat": {
    "shape": "meat",
@@ -4017,9 +4041,12 @@
    "size": 1.0
   },
   "leather_boots": {
-   "shape": "cloth",
+   "shape": "garment",
    "color": "#5a3a22",
-   "size": 0.8
+   "size": 0.8,
+   "bits": [
+    "boots"
+   ]
   },
   "leather_gloves": {
    "shape": "cloth",
@@ -5398,7 +5425,7 @@
    "size": 0.7
   },
   "suet_cake": {
-   "shape": "chunk",
+   "shape": "tallow",
    "color": "#d9c48f",
    "size": 0.8
   },

@@ -602,6 +602,7 @@ func nests_near(point: Vector3, reach: float) -> Array:
 # [PackedVector3Array positions, PackedByteArray kinds (0 grouse, 1 songbird)]. The answer only depends on the point's
 # nest_send_cell_m square, so it is worked out once per square and kept (the spots never move).
 var _nest_send_cache: Dictionary = {}
+const NEST_DRY_M := 0.05            # a nest's ground stands at least this far above any water there (river, pond or sea)
 var _nest_pending: bool = false    # set by nests_near when some cell's tree crowns were not known yet: that answer is not kept
 
 
@@ -651,6 +652,12 @@ func _nest_in_cell(kind: String, cx: int, cz: int, cell: float, ncfg: Dictionary
 	var y: float = float(ground_height.call(x, z))
 
 	if is_nan(y) or (blocked.is_valid() and bool(blocked.call(x, z))):
+		return null
+
+	# Only on dry ground (Dave 3 Dec 2026: a nest with eggs on a river bed under the water): no water drawn over it, a shallow edge or the sea included.
+	var water: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
+
+	if not is_nan(water) and water > y - NEST_DRY_M:
 		return null
 
 	var steep: float = 0.0
@@ -1283,6 +1290,8 @@ func make_way(a: Dictionary, at: Vector3, dt: float, others: Array = []) -> bool
 func ground_changed(centre: Vector3, radius: float) -> void:
 	if not ground_height.is_valid():
 		return
+
+	_nest_send_cache.clear()   # the nests are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
 
 	for id in animals:
 		var a: Dictionary = animals[id]

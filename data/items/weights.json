@@ -9,6 +9,7 @@
 	"load_effort": 0.6,
 	"load_effort_power": 1.5,
 	"by_id": {
+		"leaves": 0.002,
 		"hazel_bush": 7.0,
 		"bramble_bush": 2.0,
 		"juniper_bush": 4.0,

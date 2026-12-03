@@ -32,6 +32,7 @@ This code runs beside `src/water2` (today's live water) until its gates pass. No
 
 ## Dave's standing water rules this system must keep
 
+- Ground dug lower under a river, pond or lake fills at once and the water's surface stays where it was; ground raised gives water back (R-WATER-DIG-LEVEL, Dave 3 Dec 2026). The live regions turn this on (`hold_level_m`); the made-up M3 tests keep the guide's F06 and F07 (every cell keeps its m³) with it off.
 - The simulation decides where water is. Players dig ditches and build dams, and the water must follow (guide 3.6, 3.7). Today's water ignores digs (`water_hub2.gd:102`).
 - Riverbeds run through the lowest part of each valley, in a neat carved channel that holds the river (Dave, 6 Nov 2026). The baked rivers (`tile_valley_drain.gd`, `drainage_channels.gd`) feed the guide's section 4.3 ("procedural river creation before runtime flow").
 - A river starts at a lake or head pond with a spring on flat ground, or at a cave with springs on a hillside. Caves appear only far inland.

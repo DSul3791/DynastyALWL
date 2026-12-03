@@ -155,7 +155,7 @@
 			"name": "Leaves",
 			"description": "A handful of green leaves from a felled tree. Roofs a shelter.",
 			"kind": "material",
-			"stack": 40,
+			"stack": 999,
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,

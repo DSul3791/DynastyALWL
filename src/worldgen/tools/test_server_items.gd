@@ -2273,7 +2273,7 @@ func _init() -> void:
 		seen[int(sx.strain_of(1).get("state", 0))] = true
 
 	check(seen.has(1) and seen.has(2) and seen.has(3), "running without rest goes over-exerted, faints and wakes: %s" % str(seen.keys()))
-	check(sx_said.count(str(sx._exertion_cfg.get("say_over", "?"))) == 1, "QA #38: going over-exerted says once to slow down, not again within the gap (%s)" % str(sx_said))
+	check(sx_said.filter(func(line): return str(line).to_lower().contains("slow down")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before a faint, the heartbeat line, heart and sound say it (%s)" % str(sx_said))
 	# Dave 25 Nov 2026 (QA #19): the client is told the moment passing out starts (stance bit 16), and a faint wakes calm (not over-exerted).
 	var going_sent: bool = false
 	var after_wake: int = -1
@@ -2511,7 +2511,7 @@ func _init() -> void:
 	var hours: float = float(steps) * 24.0 / 3600.0
 	check(hours > 66.0 and hours < 78.0, "ordinary play (exertion 0.5) drains energy in about 3 game days (%.1f game hours)" % hours)
 	check(en.sleeping_of(1) and en._forced_sleep(1) and en.stance_of(1) == 3, "at 0 the character collapses asleep")
-	check(en_said.count(str(en._energy_cfg.get("say_warn", "?"))) == 1, "QA #38: one line warns before the collapse (%s)" % str(en_said))
+	check(en_said.filter(func(line): return str(line).to_lower().contains("rest soon")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before the collapse (%s)" % str(en_said))
 	en.action(1, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
 	en.action(1, Net.ACT_SLEEP, 0, 0, 0, Vector3.ZERO)
 	check(en._forced_sleep(1) and en.stance_of(1) == 3, "a collapsed character cannot get up or wake themselves")
@@ -3204,7 +3204,7 @@ func _init() -> void:
 
 	for bid in sc._items:
 		var row: Dictionary = sc._items[bid]
-		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "") else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
+		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "" or int(row["number"]) == sc.table.number_of("leaves")) else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
 
 	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + maxi(int(bank_cfg["stones_max"]), int(bank_cfg["spawn_boost"]["stones_max_boost"])) + maxi(int(bank_cfg["sticks_max"]), int(bank_cfg["spawn_boost"]["sticks_max_boost"])) + 3), "bank stones stay within the per-cell limit (6 bank, stones, sticks, 3 heaps)")
 
@@ -3639,7 +3639,7 @@ func _init() -> void:
 
 			if int(lay._items[lid]["number"]) == lay.table.number_of("stick"):
 				stick_spots.append(row)
-			else:
+			elif int(lay._items[lid]["number"]) != lay.table.number_of("leaves"):   # leaf litter lies beside the sticks, which follow the cover (R-RES-LEAF-LITTER)
 				kept.append(row)
 
 		kept.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
@@ -3733,7 +3733,7 @@ func _init() -> void:
 	var far_stones: int = 0
 
 	for id9 in far._items:
-		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] != far.table.number_of("leaves") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0   # leaf litter is its own count (below)
 		far_stones += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] == far.table.number_of("stone") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
 
 	check(far_stones >= 4, "flat ground far from spawn still has loose stones to find (QA #28: %d within 48 m)" % far_stones)
@@ -3750,6 +3750,80 @@ func _init() -> void:
 
 	print("scatter within 48 m: spawn %d stones %d sticks; far %d things" % [near_stones, near_sticks, far_total])
 	check(far_total < near_stones + near_sticks, "far from spawn the scatter stays sparse (%d against %d)" % [far_total, near_stones + near_sticks])
+
+	# Leaf litter (Dave 3 Dec 2026, R-RES-LEAF-LITTER: "leaves should be abundant ... start throwing leaves down around sticks in general"):
+	# piles of leaves beside loose sticks anywhere, more on a forest floor, never in water; each pile picked up whole.
+	var leaf_cfg: Dictionary = bs._drops["ground_scatter"]["leaves"]
+	var leaves_n: int = bs.table.number_of("leaves")
+	var stick_piles: int = 0
+	var pile_sizes_ok: bool = true
+
+	for idl in bs._items:
+		if bs._items[idl].has("scatter") and bs._items[idl]["number"] == leaves_n:
+			stick_piles += 1
+			var near_stick: bool = false
+
+			for ids in bs._items:
+				near_stick = near_stick or (bs._items[ids]["number"] == bs.table.number_of("stick") and bs._items[ids]["pos"].distance_to(bs._items[idl]["pos"]) <= float(leaf_cfg["near_stick_m"]) + 0.01)
+
+			pile_sizes_ok = pile_sizes_ok and near_stick and int(bs._items[idl]["count"]) >= int(leaf_cfg["count"][0]) and int(bs._items[idl]["count"]) <= int(leaf_cfg["count"][1])
+
+	check(stick_piles >= 4 and pile_sizes_ok, "piles of %d to %d leaves lie beside loose sticks outside the forest too (%d piles, each by a stick)" % [int(leaf_cfg["count"][0]), int(leaf_cfg["count"][1]), stick_piles])
+	var wood = make(qd8 + "_wood")
+	wood.respawn_point = Vector3(0.0, 10.0, 0.0)
+	wood.ground_height = func(_x, _z): return 10.0
+	wood.zone_at = func(_pos): return 8   # temperate forest
+	wood.peer_connected_hello(1, "boostkey0003")
+	wood.report_position(1, Vector3(5000.0, 10.0, 5000.0))
+
+	for n in 12:
+		wood._scatter_around_players()
+
+	var forest_leaves: int = 0
+
+	for idw in wood._items:
+		forest_leaves += int(wood._items[idw]["count"]) if wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n and wood._items[idw]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+
+	check(forest_leaves >= 1000, "a forest floor holds over a thousand leaves within 48 m (%d)" % forest_leaves)
+	var some_pile: int = -1
+
+	for idw in wood._items:
+		if some_pile < 0 and wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n:
+			some_pile = idw
+
+	var pile_key: int = int(wood._items[some_pile]["scatter"]) if some_pile >= 0 else -1
+	var pile_had: int = int(wood._items[some_pile]["count"]) if some_pile >= 0 else 0
+	wood._take_from(some_pile, 20)   # part of it (a full pack)
+	check(some_pile >= 0 and wood._items.has(some_pile) and int(wood._items[some_pile]["count"]) == pile_had - 20 and not wood._items[some_pile].has("scatter") and wood._taken.has(pile_key),
+		"a leaf pile taken in part: the rest lies as an ordinary heap and the cell never lays the pile full again (%d left of %d)" % [int(wood._items.get(some_pile, {}).get("count", -1)), pile_had])
+	var whole_pile: int = -1
+
+	for idw in wood._items:
+		if whole_pile < 0 and wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n:
+			whole_pile = idw
+
+	var whole_had: int = int(wood._items[whole_pile]["count"]) if whole_pile >= 0 else 0
+	var leaves_before: int = wood.inventory_of(1).count_of(leaves_n)
+	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it (pickup_batch.json leaves 20)
+	check(whole_pile >= 0 and not wood._items.has(whole_pile) and wood.inventory_of(1).count_of(leaves_n) - leaves_before >= whole_had,
+		"one E takes a whole leaf pile (%d leaves), not a batch of 20" % whole_had)
+	var wet = make(qd8 + "_wet")
+	wet.respawn_point = Vector3(0.0, 10.0, 0.0)
+	wet.ground_height = func(_x, _z): return 10.0
+	wet.zone_at = func(_pos): return 8
+	wet.water_near = func(_pos, _reach): return true   # all of it under water
+	wet.peer_connected_hello(1, "boostkey0004")
+	wet.report_position(1, Vector3(5000.0, 10.0, 5000.0))
+
+	for n in 6:
+		wet._scatter_around_players()
+
+	var wet_leaves: int = 0
+
+	for idv in wet._items:
+		wet_leaves += 1 if wet._items[idv]["number"] == leaves_n else 0
+
+	check(wet_leaves == 0, "no leaf litter in water (%d piles)" % wet_leaves)
 
 	# Zone (protocol 76): the biome under a player goes to the client at login, at once after a teleport or respawn, and after a change that reads the same
 	# twice running (about 4 s); nothing is sent while it stays the same. Bytes and sample cost are printed.

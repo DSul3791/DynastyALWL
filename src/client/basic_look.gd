@@ -1369,7 +1369,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			for k in 3:
 				_box(parts, Vector3(0.018, 0.02, 0.06), Vector3(-0.09 + 0.09 * float(k), -0.026, 0.0), Color(0.9, 0.88, 0.8))
 		"garment":
-			# Clothing lying flat (bits[0]: tunic, shirt, trousers, skirt, dress, robe, coat, apron, tabard, gloves, mittens, cap, headwrap, broad_brim, cloak, boots, shoes, socks, scarf; colour tells the material: hide brown, wool cream, linen pale, fur dark): simple readable silhouettes,
+			# Clothing lying flat (bits[0]: tunic, shirt, trousers, skirt, dress, robe, coat, apron, tabard, gloves, mittens, cap, hood, headwrap, broad_brim, cloak, boots, shoes, sandals, socks, scarf; colour tells the material: hide brown, wool cream, linen pale, fur dark): simple readable silhouettes,
 			# a collar or seam line for each.
 			var gk: String = str(bits[0]) if bits.size() > 0 else "tunic"
 			if has_tier(bits):                                                                                    # metal armour drawn as a garment (mail coif, gauntlets, greaves, chausses, sabatons): its tier's colour
@@ -1521,6 +1521,21 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_cyl(parts, 0.15, 0.012, Vector3(0.0, -0.02, 0.0), Vector3.ZERO, color)
 					_cyl(parts, 0.07, 0.07, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, color.darkened(0.06))
 					_cyl(parts, 0.073, 0.016, Vector3(0.0, -0.006, 0.0), Vector3.ZERO, dark)
+				"hood":
+					# A hood laid flat (Dave 3 Dec 2026: clothing icons were folded blocks): a rounded crown with a dark face opening, a pointed tip behind and a short shoulder cape.
+					_sph(parts, 0.15, Vector3(1.0, 0.14, 0.7), Vector3(0.0, -0.01, 0.07), color.darkened(0.05))
+					_sph(parts, 0.09, Vector3(1.0, 0.5, 1.1), Vector3(0.0, 0.005, -0.03), color)
+					_sph(parts, 0.05, Vector3(1.0, 0.3, 0.9), Vector3(0.0, 0.03, 0.01), dark.darkened(0.3), true)
+					_box_rot(parts, Vector3(0.05, 0.03, 0.1), Vector3(0.0, 0.0, -0.14), Vector3(0.0, PI * 0.25, 0.0), color.darkened(0.08))
+				"sandals":
+					# A pair of woven soles, each with a toe strap, an ankle strap and the tie cords trailing.
+					for side in [-1.0, 1.0]:
+						_box(parts, Vector3(0.07, 0.014, 0.17), Vector3(side * 0.05, -0.02, 0.0), color)
+						for k in range(4):   # the plaited weave across the sole
+							_box(parts, Vector3(0.072, 0.003, 0.006), Vector3(side * 0.05, -0.012, -0.06 + 0.04 * float(k)), dark)
+						_box(parts, Vector3(0.074, 0.018, 0.016), Vector3(side * 0.05, -0.006, -0.045), color.darkened(0.12))
+						_box(parts, Vector3(0.074, 0.018, 0.016), Vector3(side * 0.05, -0.006, 0.035), color.darkened(0.12))
+						_box_rot(parts, Vector3(0.008, 0.006, 0.08), Vector3(side * 0.095, -0.012, 0.07), Vector3(0.0, side * 0.5, 0.0), dark)
 				"shoes":
 					# A low pair: an upper with an opening, a rounded toe, a darker sole.
 					for side in [-1.0, 1.0]:

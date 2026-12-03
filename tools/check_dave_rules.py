@@ -28,6 +28,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CORE-COLD": ["test_cold_pass_out"],
     "R-HUD-STATUS": ["test_status_strip"],
     "R-HUD-HEALTH-BAR": ["test_heartbeat"],
+    "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
+    "R-SOUND-HEART-POUND": ["test_heartbeat"],
+    "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
@@ -38,6 +41,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
+    "R-RES-LEAF-LITTER": ["test_server_items"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
@@ -50,6 +54,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
     "R-WATER-SEA": ["test_drinking_water"],
+    "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
+    "R-FARM-GARDEN-LEVEL": ["test_farming"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -106,7 +112,7 @@ def status_strip():
 def wet_rules():
     warm = data("data/items/warmth.json")
     rate = float(warm["dry_heat_cover_per_h"])
-    check("R-SURV-DRYING", rate == 1.5, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes (Dave 3 Dec 2026, locked: do not change it, even if testers complain; dry_heat_cover_per_h {rate} == 1.5)")
+    check("R-SURV-DRYING", rate == 3.0, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes, 2% a step (Dave 2 Dec 2026: 2% each time instead of 1, his own change to the locked speed; still locked; dry_heat_cover_per_h {rate} == 3.0)")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
 
@@ -158,6 +164,21 @@ def pass_out():
     check("R-CORE-PASS-OUT", '(16 if strain_going(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
     check("R-CORE-PASS-OUT", '_strain[peer] = {"s": 0.0, "state": 3, "t": 0.0, "rescued": true}' in server and 'if cause != "cave-in" and cause != "passed out":' in inv,
           "a cold or water pass-out wakes lying until the sight is back (waking stage, no fade of its own)")
+
+
+def heart_and_faint():
+    """R-SOUND-HEART-POUND, R-HUD-HEART-ON-LINE, R-HUD-NO-PASS-OUT-TEXT: the heart pounds before a faint, a beating heart on the line, no text warning."""
+    heart = data("data/sound/heartbeat.json")
+    ex = data("data/items/exertion.json")
+    loudest = float(heart.get("loudest_bpm", heart["peak_bpm"]))
+    check("R-SOUND-HEART-POUND", float(heart["peak_db"]) >= -3.0 and loudest <= float(heart["faint_bpm"]), f"the heart is at its loudest ({heart['peak_db']} dB) by the faint's rate ({loudest} <= {heart['faint_bpm']} bpm)")
+    check("R-SOUND-HEART-POUND", float(heart["peak_db"]) - float(heart["rest_db"]) >= 20.0, f"and much louder than at rest ({heart['rest_db']} to {heart['peak_db']} dB)")
+    bar = heart["bar"]
+    check("R-HUD-HEART-ON-LINE", float(bar.get("heart_px", 0)) >= 10.0 and abs(float(bar.get("heart_grow", 0)) - 0.1) < 1e-6, f"a heart on the line ({bar.get('heart_px')} px), 10% bigger on each beat ({bar.get('heart_grow')})")
+    said = [k for k in ex if k.startswith("say_")] + [k for k in data("data/items/energy.json") if k.startswith("say_")]
+    check("R-HUD-NO-PASS-OUT-TEXT", not said, f"no text warning before a faint or collapse ({said or 'none'})")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-NO-PASS-OUT-TEXT", "say_over" not in server and '_energy_cfg.get("say_warn"' not in server, "the server says nothing on going over-exerted or running low")
 
 
 def seeds():
@@ -428,6 +449,13 @@ def kiln_rules():
     check("R-CRAFT-KILN-SIZE", abs(float(kiln["footprint_x"]) - 1.96) < 0.01, f"its footprint is as wide as the drawn model (footprint_x {kiln['footprint_x']})")
 
 
+def leaf_litter():
+    """R-RES-LEAF-LITTER: leaves lie in piles beside sticks and on the forest floor, many to a pile."""
+    leaves = data("data/items/drops.json")["ground_scatter"]["leaves"]
+    check("R-RES-LEAF-LITTER", float(leaves["by_stick"]) >= 0.5 and int(leaves["count"][0]) >= 50, f"most loose sticks have a pile of 50 or more leaves beside them (by_stick {leaves['by_stick']}, count {leaves['count']})")
+    check("R-RES-LEAF-LITTER", {8, 9, 12} <= {int(b) for b in leaves["forest_biomes"]} and int(leaves["forest_per_cell"][0]) >= 2, f"every temperate, mixed and boreal forest cell has leaf piles on its floor ({leaves['forest_biomes']}, {leaves['forest_per_cell']})")
+
+
 def cooked_fresh():
     """R-FOOD-COOKED-FRESH: a roast starts 100 % fresh, whatever the raw item's freshness."""
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -445,6 +473,18 @@ def skills_open():
     skills = data("data/items/skills.json")["skills"]
     shut = [k for k, v in skills.items() if v.get("needs") and not v.get("magic") and not v.get("placeholder")]
     check("R-SKILLS-OPEN", not shut, f"every non-magic skill starts open at 1 ({shut or 'all open'})")
+
+
+def skills_train_at_top():
+    """R-SKILLS: a trainer opens the next class only at its top (24, 49, 74); before that every trainer says the player is not ready yet."""
+    sk = data("data/items/skills.json")["system"]
+    check("R-SKILLS", int(sk["train_near_cap"]) == 1 and int(sk["step"]) == 25, "training only at cap minus 1: 24, 49, 74 (skills.json train_near_cap 1)")
+    for npc in ("hob", "edda"):
+        nodes = data(f"data/npcs/dialogue/{npc}.json")["nodes"]
+        taught = {str(c["if"]["can_train"][0]) for n in nodes.values() for c in n.get("choices", []) if "can_train" in c.get("if", {})}
+        early = {str(c["if"]["not_ready"][0]) for n in nodes.values() for c in n.get("choices", []) if "not_ready" in c.get("if", {}) and c.get("goto") == "not_ready"}
+        check("R-SKILLS", taught <= early and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
+              f"{npc} says 'not ready yet' for every lesson asked too early ({sorted(taught - early) or 'all'})")
 
 
 def ruling_lines():
@@ -543,6 +583,21 @@ def pit_kits():
     check("R-HUNT-PIT-KITS", "func _dig_pit(" in src and "_traps.needs_dig(spot" in src and "func _pit_piles(" in src, "placing a pit trap digs its pit and lays the spoil in piles behind the player")
 
 
+def garden_level():
+    """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FARM-GARDEN-LEVEL", "var off: String = _garden_off_level(job, worked)" in items, "the garden job checks its beds are level before tilling")
+    check("R-FARM-GARDEN-LEVEL", "tilled as it lies" not in items, "no garden is tilled over unlevelled ground")
+
+
+def dig_level():
+    """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
+    live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
+    coord = (ROOT / "src/sullivan_water/freshwater/terrain_water_edit_coordinator.gd").read_text(encoding="utf-8")
+    check("R-WATER-DIG-LEVEL", "coordinator.hold_level_m = LEVEL_M" in live, "the live dig regions hold the water's surface through digs")
+    check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
+
+
 def fish_trap_water():
     """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
     trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
@@ -557,9 +612,10 @@ def main():
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits}
     for key, step in steps.items():
         try:
