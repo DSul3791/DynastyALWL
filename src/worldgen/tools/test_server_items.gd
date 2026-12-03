@@ -3639,7 +3639,7 @@ func _init() -> void:
 
 			if int(lay._items[lid]["number"]) == lay.table.number_of("stick"):
 				stick_spots.append(row)
-			else:
+			elif int(lay._items[lid]["number"]) != lay.table.number_of("leaves"):   # leaf litter lies beside the sticks, which follow the cover (R-RES-LEAF-LITTER)
 				kept.append(row)
 
 		kept.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
