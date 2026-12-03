@@ -85,6 +85,25 @@ func step(delta: float) -> Dictionary:
 	return {"y": _y * intensity, "roll": _roll * intensity}
 
 
+# One chip quad per wood and stone, kept for the whole game (Dave's play logs 3 Dec 2026: "held item" held the frame about 124 ms on
+# nearly every axe or pick blow, 172 times in one session, "pipelines built: surface 6" each time). A fresh material per burst let
+# its billboard shader go when the burst ended (0.7 s) and be made again on the next blow.
+static var _chip_meshes: Dictionary = {}
+
+
+static func _chip_mesh(wood: bool) -> QuadMesh:
+	if not _chip_meshes.has(wood):
+		var mesh: QuadMesh = QuadMesh.new()
+		mesh.size = Vector2(0.025, 0.025)
+		var material: StandardMaterial3D = StandardMaterial3D.new()
+		material.albedo_color = Color(0.72, 0.55, 0.34) if wood else Color(0.5, 0.45, 0.4)
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mesh.material = material
+		_chip_meshes[wood] = mesh
+
+	return _chip_meshes[wood]
+
+
 # A few chips thrown from `point` away from the surface (normal), for the hit: wood chips for wood, grit for ground and stone. Frees itself when done.
 static func chips(parent: Node, point: Vector3, normal: Vector3, wood: bool) -> void:
 	var burst: CPUParticles3D = CPUParticles3D.new()
@@ -98,13 +117,7 @@ static func chips(parent: Node, point: Vector3, normal: Vector3, wood: bool) -> 
 	burst.initial_velocity_max = 3.0
 	burst.gravity = Vector3(0.0, -9.0, 0.0)
 	burst.local_coords = false
-	var mesh: QuadMesh = QuadMesh.new()
-	mesh.size = Vector2(0.025, 0.025)
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = Color(0.72, 0.55, 0.34) if wood else Color(0.5, 0.45, 0.4)
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mesh.material = material
-	burst.mesh = mesh
+	burst.mesh = _chip_mesh(wood)
 	parent.add_child(burst)
 	burst.global_position = point
 	burst.emitting = true
