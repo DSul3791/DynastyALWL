@@ -133,15 +133,17 @@ static func build(species: String) -> Node3D:
 	_part(root, "sph", Vector3(height * 0.28, lift * 0.9, 0.0), Vector3(height * 0.5, width * 0.7, length * 0.8), pale)   # the belly, turned up and out
 
 	# Legs stick straight out sideways from shoulder and hip, a little drooped.
-	for z in [-length * 0.32, length * 0.32]:
+	for z in ([-length * 0.32, length * 0.32] if leg > 0.0 else []):   # a snake has none
 		for k in range(2):
 			var spread: float = float(k) * 0.06
 			_part(root, "cyl", Vector3(height * 0.5 + leg * 0.45, lift + width * 0.15 - float(k) * width * 0.25, z + spread), Vector3(maxf(leg * 0.1, 0.02), leg, maxf(leg * 0.1, 0.02)), dark, Vector3(0.0, 0.0, PI * 0.5 - 0.15))
 
 	# Neck and head reach forward along the ground.
-	_part(root, "cyl", Vector3(0.0, lift * 0.9, -length * 0.5 - neck * 0.35), Vector3(width * 0.45, neck, width * 0.45), coat, Vector3(PI * 0.5 - 0.1, 0.0, 0.0))
+	if neck > 0.0:   # a snake's head sits on its body
+		_part(root, "cyl", Vector3(0.0, lift * 0.9, -length * 0.5 - neck * 0.35), Vector3(width * 0.45, neck, width * 0.45), coat, Vector3(PI * 0.5 - 0.1, 0.0, 0.0))
+
 	var head_at: Vector3 = Vector3(0.0, lift * 0.75, -length * 0.5 - neck * 0.8 - head * 0.4)
-	_part(root, "sph", head_at, Vector3(width * 0.45, width * 0.42, head), coat if not bool(d.get("beak", false)) else Color(0.2, 0.4, 0.25))
+	_part(root, "sph", head_at, Vector3(width * 0.45, width * 0.42, head), Color(0.2, 0.4, 0.25) if species == "duck" else coat)   # the mallard's green head; other birds keep their coat
 
 	if bool(d.get("beak", false)):
 		_part(root, "box", head_at + Vector3(0.0, -width * 0.04, -head * 0.6), Vector3(width * 0.2, width * 0.06, head * 0.5), Color(0.85, 0.65, 0.15), Vector3.ZERO, false)
@@ -152,5 +154,9 @@ static func build(species: String) -> Node3D:
 			_part(root, "cyl", head_at + Vector3(side * width * 0.4, width * 0.5 + head * 0.35, head * 0.1), Vector3(0.02, head * 0.5, 0.02), Color(0.78, 0.72, 0.6), Vector3(0.5, 0.0, side * 0.4), false)
 
 	var tail: float = float(d["tail"])
+
+	if tail <= 0.0:   # a frog has none
+		return root
+
 	_part(root, "cone", Vector3(0.0, lift * 0.8, length * 0.5 + tail * 0.4), Vector3(width * 0.3, tail, width * 0.3), pale if species == "rabbit" else coat, Vector3(PI * 0.5 + 0.1, 0.0, 0.0))
 	return root

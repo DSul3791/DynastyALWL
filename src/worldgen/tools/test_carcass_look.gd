@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_carcass_look.gd
 
 const CarcassLook := preload("res://src/client/carcass_look.gd")
+const AnimalView := preload("res://src/client/animal_view.gd")
 
 var _fails: int = 0
 
@@ -50,5 +51,28 @@ func _init() -> void:
 	_check(CarcassLook.dead_name("duck") == "Dead duck", "one duck, not Dead ducks (%s)" % CarcassLook.dead_name("duck"))
 	_check(CarcassLook.dead_name("red_squirrel") == "Dead red squirrel", "a kind only carcass.json has reads its id (%s)" % CarcassLook.dead_name("red_squirrel"))
 	_check(CarcassLook.dead_name("") == "Dead animal", "no kind at all is a Dead animal, not a Carcass (%s)" % CarcassLook.dead_name(""))
+
+	# Every dead animal is drawn as its own kind, never another's (Dave 3 Dec 2026: "I caught a dead grouse in a trap, and when I threw it on the
+	# ground to cut it up, it was a deer"; a species with no row here fell back to the deer). Each kind the server makes a carcass of, and each
+	# animal kind the client draws, has its own row, and its body is drawn at that row's length.
+	var _loaded: Dictionary = CarcassLook.row("deer")   # loads the rows
+	var server: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/carcass.json"))
+	var kinds: Array = (server["species"] as Dictionary).keys()
+
+	for kind in AnimalView.KIND_OF_SPECIES.values():
+		if not (str(kind) in ["goblin", "bandit"]) and not kinds.has(kind):   # people leave remains, not a carcass
+			kinds.append(kind)
+
+	for kind in kinds:
+		var own: bool = CarcassLook._rows.has(str(kind))
+		_check(own, "a dead %s has its own look (carcass.json row), not the deer's" % kind)
+
+		if own:
+			var body: Node3D = CarcassLook.build(str(kind))
+			var drawn: AABB = _box(body.get_child(0))
+			var want: float = float(CarcassLook.row(str(kind))["len"])
+			_check(absf(drawn.size.z - want) < want * 0.2, "a dead %s is drawn %.2f m long (its row: %.2f m)" % [kind, drawn.size.z, want])
+			body.free()
+
 	print("carcass look tests: %d failures" % _fails)
 	quit(1 if _fails > 0 else 0)
