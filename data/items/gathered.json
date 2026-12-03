@@ -170,8 +170,13 @@
 			],
 			"familiarity": 60,
 			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat.",
-			"value": 1,
-			"sell_lot": 5
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"belladonna_leaves": {
 			"number": 1012,
@@ -220,8 +225,13 @@
 			],
 			"familiarity": 97,
 			"description": "Dark juicy brambles berries, sweet when fully black. Eaten fresh or cooked.",
-			"value": 1,
-			"sell_lot": 10
+			"value": 4,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"blueberries": {
 			"number": 1015,
@@ -238,8 +248,12 @@
 			],
 			"familiarity": 95,
 			"description": "Small blue berries from low bushes. Ripe in summer.",
-			"value": 1,
-			"sell_lot": 50
+			"value": 4,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"brinebells": {
 			"number": 1016,
@@ -359,8 +373,12 @@
 			],
 			"familiarity": 88,
 			"description": "Small dark wild cherries, tart. Eaten fresh, or pitted and cooked.",
-			"value": 1,
-			"sell_lot": 6
+			"value": 4,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"cherry_wood": {
 			"number": 1024,
@@ -420,8 +438,12 @@
 			],
 			"familiarity": 40,
 			"description": "Amber northern berries on low bogs. Rare, tart and prized.",
-			"value": 1,
-			"sell_lot": 10
+			"value": 8,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"coconuts": {
 			"number": 1028,
@@ -498,8 +520,12 @@
 			],
 			"familiarity": 75,
 			"description": "Tart red berries of the bog. They keep a long time.",
-			"value": 1,
-			"sell_lot": 25
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"crowberries": {
 			"number": 1033,
@@ -516,8 +542,12 @@
 			],
 			"familiarity": 40,
 			"description": "Black berries of low moorland shrubs. Watery and mild; better than nothing.",
-			"value": 1,
-			"sell_lot": 50
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"dandelion_flowers": {
 			"number": 1034,
@@ -588,7 +618,12 @@
 			],
 			"familiarity": 40,
 			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified.",
-			"value": 1
+			"value": 8,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"duskmallow_flowers": {
 			"number": 1039,
@@ -668,8 +703,13 @@
 			],
 			"familiarity": 85,
 			"description": "Dark purple berries in drooping clusters. Cooked, they are good; raw they upset the stomach.",
-			"value": 1,
-			"sell_lot": 50
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"elderflowers": {
 			"number": 1044,
@@ -1033,8 +1073,12 @@
 			],
 			"familiarity": 70,
 			"description": "Small red berries of the hawthorn, mealy and mild. Cooked into jelly.",
-			"value": 1,
-			"sell_lot": 3
+			"value": 3,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"hawthorn_blossom": {
 			"number": 1068,
@@ -1217,8 +1261,13 @@
 			],
 			"familiarity": 75,
 			"description": "Dark blue aromatic berries. Flavour meats and ferment drinks.",
-			"value": 1,
-			"sell_lot": 100
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"winter"
+			]
 		},
 		"kindling": {
 			"number": 1080,
@@ -1283,8 +1332,12 @@
 			],
 			"familiarity": 65,
 			"description": "Small tart red berries. Keep well and cook well.",
-			"value": 1,
-			"sell_lot": 50
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"linseed": {
 			"number": 1085,
@@ -1706,8 +1759,12 @@
 			],
 			"familiarity": 96,
 			"description": "Soft red berries that crumble when picked. Ripe in summer.",
-			"value": 1,
-			"sell_lot": 12
+			"value": 4,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"raspberry_leaves": {
 			"number": 1113,
@@ -1804,8 +1861,13 @@
 			],
 			"familiarity": 93,
 			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup.",
-			"value": 1,
-			"sell_lot": 12
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"rose_petals": {
 			"number": 1119,
@@ -1854,8 +1916,12 @@
 			],
 			"familiarity": 75,
 			"description": "Bright orange-red berries in clusters. Bitter raw; fine cooked into jelly.",
-			"value": 1,
-			"sell_lot": 10
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"sage": {
 			"number": 1122,
@@ -1913,8 +1979,12 @@
 			],
 			"familiarity": 35,
 			"description": "Bright orange berries on thorny shore bushes. Sour and oily, rich in vitamins.",
-			"value": 1,
-			"sell_lot": 10
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"seeds": {
 			"number": 1126,
@@ -1977,8 +2047,12 @@
 			],
 			"familiarity": 70,
 			"description": "Small blue-white berries that ripen after the first frost. Sharp and sweet.",
-			"value": 1,
-			"sell_lot": 10
+			"value": 6,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"winter"
+			]
 		},
 		"sloes": {
 			"number": 1130,
@@ -1995,8 +2069,12 @@
 			],
 			"familiarity": 60,
 			"description": "Small hard blue-black plums of the blackthorn. Very sour; ripe after frost.",
-			"value": 1,
-			"sell_lot": 15
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"softwood": {
 			"number": 1131,
@@ -2149,8 +2227,12 @@
 			],
 			"familiarity": 96,
 			"description": "Small sweet red wild strawberries. Better than any garden berry.",
-			"value": 1,
-			"sell_lot": 5
+			"value": 4,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"stuffing": {
 			"number": 1141,
@@ -2182,8 +2264,12 @@
 			],
 			"familiarity": 40,
 			"description": "Warm golden berries that grow in full sun. Sweet and juicy.",
-			"value": 1,
-			"sell_lot": 10
+			"value": 6,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"sunsilver_leaves": {
 			"number": 1143,
