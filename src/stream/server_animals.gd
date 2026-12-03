@@ -2893,10 +2893,13 @@ func _made_nearer(sp: String, def: Dictionary, p: Vector3, players: Array, x: fl
 
 	_come_seed()
 	var lo: float = maxf(float(MADE_NEAR_M[0]), float(cfg.get("send_radius_m", 120.0)) + margin + 5.0)
+
+	if out.length() <= lo:
+		return Vector2(x, z)   # never pushed out farther than it was chosen
 	var d: float = come_rng.randf_range(lo, maxf(lo, float(MADE_NEAR_M[1])))   # luck-exempt: how far out a walker is made
 	var at: Vector2 = Vector2(p.x, p.z) + out.normalized() * d
 
-	if no_spawn_at(at.x, at.y) or (blocked.is_valid() and bool(blocked.call(at.x, at.y))) or crosses_wall(at.x, at.y, at.x, at.y) or biome_weight(def, at.x, at.y) <= 0.0:
+	if no_spawn_at(at.x, at.y) or (blocked.is_valid() and bool(blocked.call(at.x, at.y))) or crosses_wall(at.x, at.y, at.x, at.y) or biome_weight(def, at.x, at.y) <= 0.0 or _habitat_score(def, at.x, at.y, p.y) < 0.0:
 		return Vector2(x, z)
 
 	if _near_any(at.x, at.y, players, float(cfg.get("never_within_m", 60.0))) or in_any_view(_spawn_feet(at.x, at.y), sp, players, margin):
