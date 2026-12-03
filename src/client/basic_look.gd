@@ -405,6 +405,9 @@ static func loose_family(item_id: String) -> String:
 			if item_id.contains(str(word)):
 				return str(row[1])
 
+	if item_id.contains("stone") or item_id.contains("brick"):
+		return "masonry"   # a stone or brick wall, floor or roof: dressed blocks, not boards
+
 	return "planks"   # walls, floors, roofs, doors, windows, foundations, stairs, planters: a tied stack of boards
 
 
@@ -420,9 +423,6 @@ static func loose_tint(item_id: String) -> Color:
 static func loose_structure_mesh(item_id: String) -> Mesh:
 	var family: String = loose_family(item_id)
 	var tint: Color = loose_tint(item_id)
-
-	if family == "planks" and (item_id.contains("stone") or item_id.contains("brick")):
-		family = "masonry"   # a stone or brick wall, floor or roof: dressed blocks, not boards
 
 	var bits: Array = [family, "window"] if family == "planks" and item_id.contains("window") else [family]
 	var key: String = "loose:%s:%s:%s" % [family, tint.to_html(false), str(bits.size())]

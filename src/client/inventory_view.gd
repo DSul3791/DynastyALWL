@@ -6035,7 +6035,7 @@ func _mesh_for(number: int) -> Mesh:
 			_meshes[number] = basic
 			return basic
 
-		if str(table.entry(id).get("kind", "")) in ["placeable", "structure"] and not (id == "log" or id.begins_with("log_")):
+		if str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # log_wall and the other log_ pieces too: the lying 3 m logs are kind "material"
 			_meshes[number] = BasicLook.loose_structure_mesh(id)      # a built piece carried loose: a small bundle of what it builds, not a crate (3 Dec 2026)
 			return _meshes[number]
 
@@ -6054,7 +6054,7 @@ func _mesh_for(number: int) -> Mesh:
 		elif id == "stone":
 			mesh = RockLook.mesh()      # a weathered field stone with its own vertex colours and grain (src/client/rock_look.gd)
 			material = RockLook.material()      # the stone's own grain material: the mesh is shared with the rock piles, so it keeps the one material
-		elif str(table.entry(id).get("kind", "")) in ["placeable", "structure", "tool", "weapon"]:
+		elif str(table.entry(id).get("kind", "")) in ["tool", "weapon"]:
 			var crate: BoxMesh = BoxMesh.new()
 			crate.size = Vector3(0.3, 0.12, 0.2)
 			material.albedo_color = Color(0.45, 0.33, 0.2)
@@ -6190,7 +6190,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 
 	node.rotation = Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)
 
-	if BasicLook.has_look(id):
+	if BasicLook.has_look(id) or str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # loose built pieces are basic-look bundles too (3 Dec 2026)
 		node.scale = Vector3.ONE * (1.0 if str(BasicLook.entry(id).get("shape", "")) == "board" else BASIC_DROP_SCALE)      # big enough to find in the tall grass (the natural stones and sticks are 3 times); a sawn board is drawn at its real 8 ft
 		node.position.y += 0.04
 		return

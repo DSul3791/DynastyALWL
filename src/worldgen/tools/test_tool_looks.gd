@@ -292,8 +292,6 @@ func _init() -> void:
 
 	for id in loose:
 		var fam: String = BasicLook.loose_family(id)
-		if fam == "planks" and (str(id).contains("stone") or str(id).contains("brick")):
-			fam = "masonry"
 		_check(fam == str(loose[id]), "a loose %s is drawn as a %s bundle (got %s)" % [id, loose[id], fam])
 		var loose_tris: int = _tris(BasicLook.loose_structure_mesh(id))
 		_check(loose_tris > 12 and loose_tris <= 300, "a loose %s: %d triangles (at most 300)" % [id, loose_tris])
