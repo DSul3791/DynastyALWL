@@ -639,7 +639,6 @@ func _width_near(mesh: Mesh, at: float, within: float = 0.02) -> float:
 	return high - low
 
 
-# The mean vertex colour of every surface of a mesh.
 # The mean vertex colour luminance of a tool's head: the vertices past `from_x` along the haft and off it (|z| over 3 cm, past the lashing).
 func _head_luminance(mesh: Mesh, from_x: float) -> float:
 	var sum: float = 0.0
@@ -658,6 +657,7 @@ func _head_luminance(mesh: Mesh, from_x: float) -> float:
 	return sum / float(maxi(count, 1))
 
 
+# The mean vertex colour of every surface of a mesh.
 func _mean_colour(mesh: Mesh) -> Color:
 	var sum: Color = Color(0, 0, 0, 0)
 	var count: int = 0

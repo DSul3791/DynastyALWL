@@ -1438,13 +1438,13 @@
 			"run_mps": 4.0,
 			"stride_m": 0.2,
 			"clips": {
-				"0": "Look",
+				"0": "Look2",
 				"3": "Look2",
-				"12": "Look",
+				"12": "Look2",
 				"walk": "Walk",
 				"run": "WalkSpeed"
 			},
-			"note": "WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. bone_offsets (8 Nov 2026, Dave: pose its skeleton): the body is tipped up 25 degrees and the chest 15 more, and both wings turned down and back over every clip, so it stands upright with folded wings instead of hunched with them half raised.",
+			"note": "Lane A 3 Dec 2026: in Look the crow hovered tipped forward with its wings half raised and legs hanging; it stands in Look2 (its ground offset 0.127), now its idle. WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. bone_offsets (8 Nov 2026, Dave: pose its skeleton): the body is tipped up 25 degrees and the chest 15 more, and both wings turned down and back over every clip, so it stands upright with folded wings instead of hunched with them half raised.",
 			"length_m": 0.25,
 			"materials": [
 				{
@@ -1478,11 +1478,6 @@
 					30,
 					0,
 					-25
-				]
-			},
-			"idle_variants": {
-				"0": [
-					"Look2"
 				]
 			},
 			"ground_m": 0.005,
