@@ -159,7 +159,7 @@ ITEMS["engineered_window"] = ("engineered_window", WALL_VIEW)
 ITEMS["engineered_stairs"] = ("engineered_stairs", STAIR_VIEW)
 ITEMS["engineered_floor"] = ("engineered_floor", SLAB_VIEW)
 # The tier roofs are roof panels since GOALS-REPAIR A-35/A-36 (piece_look.tier_panel) and the roof corners hips since A-37 (piece_look.roof_hip), not
-# drawn here yet: tools/look_runtime.py has neither, and their old icons in assets/ui/item_icons wait for a PC re-render (the 65s have none, as Crude - Roof 65).
+# drawn here before 3 Dec 2026; the 65s and fortified roofs are now (ROOF_VIEW below), the older roof icons still wait for a re-render.
 ITEMS["fortified_gate"] = ("fortified_gate", WALL_VIEW)
 ITEMS["fortified_wall_top"] = ("fortified_wall_top", WALL_VIEW)
 ITEMS["mixer"] = ("mixer", STATION_VIEW)
@@ -270,6 +270,10 @@ for _item, _view in (
         ("wood_double_arched_doorway", WALL_VIEW),
 ):
     ITEMS[_item] = (_item, _view)
+ROOF_VIEW = rot_y(math.radians(60.0))   # the panel face on; the 65-degree roofs and the fortified roof, now that look_runtime draws their panels
+for _item in ("thatch_roof_65", "log_roof_65", "stone_roof_65", "brick_roof_65", "engineered_roof_65", "fortified_roof", "fortified_roof_65"):
+    ITEMS[_item] = (_item, ROOF_VIEW)
+ITEMS["fortified_roof_corner"] = ("fortified_roof_corner", rot_y(math.radians(-30.0)) @ rot_x(math.radians(10.0)))   # a hip: from the corner
 NAMES = tuple(ITEMS)
 LIFT = ()   # too dark to read on the slot: brightened after the render (as paint_structure_icons LIFT)
 
