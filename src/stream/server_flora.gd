@@ -391,6 +391,21 @@ func covered(pos: Vector3) -> bool:
 	return yes
 
 
+# The trees standing within reach of a spot, as [x, z, trunk_m, top_y] rows: what could hide a player from an animal's eyes (stealth,
+# server_animals._seen_share). From the cover index (trees of SHELTER_MIN_HEIGHT_M and more); a bare winter tree still has its trunk.
+func trunks_near(pos: Vector3, reach: float, trunk_m: float) -> Array:
+	var out: Array = []
+	_lock_noting("trunks_near")
+	var crowns: PackedFloat32Array = cover.crowns_in(pos.x - reach, pos.z - reach, pos.x + reach, pos.z + reach)
+	_mutex.unlock()
+
+	for n in range(0, crowns.size(), 4):
+		if Vector2(crowns[n] - pos.x, crowns[n + 1] - pos.z).length() <= reach:
+			out.append([crowns[n], crowns[n + 1], trunk_m, crowns[n + 3]])
+
+	return out
+
+
 # _mutex.lock() for the checks the server's main thread makes every tick (shelter, undergrowth): a main-thread wait over SLOW_LOCK_MS is
 # added up and printed at most once a second as a "server flora:" line (lag while running, 21 Nov 2026).
 var _main_wait_usec: int = 0

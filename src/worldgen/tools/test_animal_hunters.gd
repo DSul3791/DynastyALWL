@@ -48,6 +48,7 @@ func cat(a, temper: String) -> int:
 	a.animals[id]["temper"] = temper
 	a.animals[id]["protective"] = false
 	a.animals[id]["timer"] = 100.0
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	return id
 
 

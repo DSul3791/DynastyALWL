@@ -147,6 +147,10 @@
 		"strike_spear": {
 			"skill": "spear",
 			"effect": "damage"
+		},
+		"sneak": {
+			"skill": "stealth",
+			"effect": "quiet"
 		}
 	},
 	"skills": {
@@ -591,6 +595,18 @@
 			"max_factor": 1.5,
 			"order": 7,
 			"_provisional": "PROVISIONAL (GOALS-REPAIR A-5): the skill is required by PLAYER_CARTOGRAPHY_MAP_DESIGN s1.3; a root of its own (no parent, so nothing but surveying raises it), its traits, max_factor and order are engineering defaults"
+		},
+		"stealth": {
+			"name": "Stealth",
+			"parents": {},
+			"traits": {
+				"dexterity": 0.5,
+				"perception": 0.3,
+				"fitness": 0.2
+			},
+			"max_factor": 1.5,
+			"order": 8,
+			"_note": "Dave 3 Dec 2026 (R-SKILL-STEALTH, docs/design/STEALTH.md): \"it gets xp anytime you are crawling or crouching in a range where something would normally notice you but it doesn't because of your crouching and crawling. the higher your Stealth skill the quieter you are in general and the better your crouching and crawling will work.\" Practised by actions.sneak (server_animals._sneak_check); what each level does is animals.json senses (stealth_*). A root of its own; traits, max_factor and order are engineering defaults."
 		}
 	},
 	"migration": {

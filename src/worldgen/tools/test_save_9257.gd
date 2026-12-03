@@ -13,7 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const SkillWeb := preload("res://src/shared/skill_web.gd")
 const FIXTURE := "res://src/worldgen/tools/save_fixtures/build_9257"
 const DIR := "user://test_save_9257"
-const NEW_SKILLS := ["hand_to_hand", "spear"]   # skills.json skills added since 9257
+const NEW_SKILLS := ["hand_to_hand", "spear", "stealth"]   # skills.json skills added since 9257
 
 var failures: int = 0
 
@@ -61,7 +61,7 @@ func slots(table, inv) -> Array:
 
 
 # Today's scattered counts at the join spot (see _init), by item id: "#0" are the rock rows with no item.
-const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 191.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026)
+const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 210.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026), more since Dave 3 Dec 2026 (R-RES-DIG-STONES: "spread out everywhere")
 
 
 func idn(table, number: int) -> String:

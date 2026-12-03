@@ -253,6 +253,22 @@ def stealth():
     check("R-PLAYER-CRAWL", re.search(r"^const SPEED := \[1\.0, [0-9.]+, 0\.0, CRAWL_MPS / 3\.2\]", stance, re.M), "lying off a bed moves (the crawl), sitting does not")
 
 
+def stealth_skill():
+    """R-SKILL-STEALTH: an open Stealth skill practised by sneaking; higher Stealth makes crouching, crawling and hearing work better;
+    a calm animal sees only within its view and not through cover (server_animals._seen_share)."""
+    sk = data("data/items/skills.json")
+    row = sk["skills"]["stealth"]
+    check("R-SKILL-STEALTH", not row.get("needs") and sk["actions"]["sneak"]["skill"] == "stealth", "Stealth is open at 1 and the sneak action practises it")
+    sen = data("data/animals/animals.json")["senses"]
+    check("R-SKILL-STEALTH", float(sen["stealth_crouch_factor"]) < float(sen["crouch_factor"]) and float(sen["stealth_lie_factor"]) < float(sen["lie_factor"]),
+          "at Stealth 100 crouching and crawling are sensed from nearer than at 1")
+    check("R-SKILL-STEALTH", 0.0 < float(sen["stealth_quiet"]) < 1.0 and 0.0 < float(sen["stealth_close_share"]) < 1.0, "higher Stealth is quieter and gets closer")
+    check("R-SKILL-STEALTH", float(sen["view_deg"]) < 360.0 and float(sen["trunk_m"]) > 0.0 and float(sen["hide_reach_m"]) > 0.0,
+          "an animal must look toward you, and trunks and rocks near you hide you")
+    src = (ROOT / "src/stream/server_animals.gd").read_text(encoding="utf-8")
+    check("R-SKILL-STEALTH", "_sneak_check(a, def_s" in src and "sneak_xp.call(pi)" in src, "sneaking near something that would have noticed you is practice")
+
+
 def dead_names():
     """R-HUNT-DEAD-NAME: every animal kind has a name for its body ("Dead " + name, carcass_look.gd dead_name), so none falls back to "Dead animal"
     or a bare "Carcass"; the duck's flock name ("Ducks") has its one-animal name."""
@@ -361,14 +377,16 @@ def inventory_worn():
 
 
 def dig_stones():
-    """R-RES-DIG-STONES: every shovelful of soil or clay ground brings up at least one Stone, and clay is not cut for it (R-CRAFT-CLAY-DIG)."""
+    """R-RES-DIG-STONES: every shovelful of soil, clay or gravel ground brings up at least one Stone, clay is not cut for it (R-CRAFT-CLAY-DIG), and loose stones lie everywhere."""
     dig = data("data/items/digging.json")
-    grounds = {m: dig["yield"][m] for m in ("loam", "forest_humus", "silt", "alluvium", "stony_soil", "peat", "mud", "clay")}
+    grounds = {m: dig["yield"][m] for m in ("loam", "forest_humus", "silt", "alluvium", "stony_soil", "peat", "mud", "clay", "gravel")}   # gravel too (3 Dec 2026)
     grounds["default"] = dig["default"]
     short = [m for m, rows in grounds.items() if not any(r[0] == "stone" and int(r[1]) >= 1 for r in rows)]
     check("R-RES-DIG-STONES", not short, f"every soil and clay dig gives at least one stone (none in: {short})")
     clay = [r for r in dig["yield"]["clay"] if r[0] == "clay"]
     check("R-RES-DIG-STONES", clay and int(clay[0][1]) >= 2 and int(clay[0][2]) >= 4, f"clay ground still gives 2 to 4 clay ({clay})")
+    scatter = data("data/items/drops.json")["ground_scatter"]   # 3 Dec 2026: "stones should really be spread out everywhere"
+    check("R-RES-DIG-STONES", float(scatter["stones_flat"]) >= 3.5 and int(scatter["stones_max"]) >= 6, f"loose stones lie on flat ground everywhere, about 3 a 32 m cell (stones_flat {scatter['stones_flat']}, stones_max {scatter['stones_max']})")
 
 
 def drink_fresh():
@@ -471,7 +489,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding}
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill}
     for key, step in steps.items():
         try:
             step()

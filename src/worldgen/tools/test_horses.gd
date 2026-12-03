@@ -38,10 +38,12 @@ func _init() -> void:
 	var f: int = flighty.spawn("horse", 0.0, 0.0)
 	flighty.animals[f]["tame"] = 0.0
 	flighty.animals[f]["timer"] = 100.0
+	flighty.animals[f]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	var friendly = make(players)
 	var t: int = friendly.spawn("horse", 0.0, 0.0)
 	friendly.animals[t]["tame"] = 1.0
 	friendly.animals[t]["timer"] = 100.0
+	friendly.animals[t]["heading"] = 0.0
 
 	for n in 60:
 		flighty.tick(0.05)   # it stares first (reactions.startle_s, up to 1.75 s)
@@ -56,6 +58,7 @@ func _init() -> void:
 	var c: int = calm.spawn("horse", 0.0, 0.0)
 	calm.animals[c]["tame"] = 0.9
 	calm.animals[c]["timer"] = 0.1
+	calm.animals[c]["heading"] = 0.0
 
 	for n in 4000:
 		calm.tick(0.05)
