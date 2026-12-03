@@ -2273,7 +2273,7 @@ func _init() -> void:
 		seen[int(sx.strain_of(1).get("state", 0))] = true
 
 	check(seen.has(1) and seen.has(2) and seen.has(3), "running without rest goes over-exerted, faints and wakes: %s" % str(seen.keys()))
-	check(sx_said.filter(func(t): return str(t).to_lower().contains("slow down")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before a faint, the heartbeat line, heart and sound say it (%s)" % str(sx_said))
+	check(sx_said.filter(func(line): return str(line).to_lower().contains("slow down")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before a faint, the heartbeat line, heart and sound say it (%s)" % str(sx_said))
 	# Dave 25 Nov 2026 (QA #19): the client is told the moment passing out starts (stance bit 16), and a faint wakes calm (not over-exerted).
 	var going_sent: bool = false
 	var after_wake: int = -1
@@ -2511,7 +2511,7 @@ func _init() -> void:
 	var hours: float = float(steps) * 24.0 / 3600.0
 	check(hours > 66.0 and hours < 78.0, "ordinary play (exertion 0.5) drains energy in about 3 game days (%.1f game hours)" % hours)
 	check(en.sleeping_of(1) and en._forced_sleep(1) and en.stance_of(1) == 3, "at 0 the character collapses asleep")
-	check(en_said.filter(func(t): return str(t).to_lower().contains("rest soon")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before the collapse (%s)" % str(en_said))
+	check(en_said.filter(func(line): return str(line).to_lower().contains("rest soon")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before the collapse (%s)" % str(en_said))
 	en.action(1, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
 	en.action(1, Net.ACT_SLEEP, 0, 0, 0, Vector3.ZERO)
 	check(en._forced_sleep(1) and en.stance_of(1) == 3, "a collapsed character cannot get up or wake themselves")
