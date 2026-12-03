@@ -39,6 +39,7 @@ func bolts(dist: float, speed: float, weather: Dictionary) -> bool:
 	var id: int = a.spawn("deer", 0.0, 0.0)
 	a.animals[id]["timer"] = 100.0
 	a.animals[id]["protective"] = false   # one standing its ground warns instead (test_big_game)
+	a.animals[id]["heading"] = 0.0   # facing the player (stealth: a calm animal sees only within its view_deg)
 
 	var fled: bool = false
 
@@ -56,6 +57,7 @@ func watches(dist: float) -> bool:
 	var id: int = a.spawn("deer", 0.0, 0.0)
 	a.animals[id]["timer"] = 100.0
 	a.animals[id]["protective"] = false
+	a.animals[id]["heading"] = 0.0
 
 	for n in 10:
 		a.tick(0.05)
@@ -70,6 +72,7 @@ func stare(dist: float, sp: String = "deer") -> Array:
 	var id: int = a.spawn(sp, 0.0, 0.0)
 	a.animals[id]["timer"] = 100.0
 	a.animals[id]["protective"] = false
+	a.animals[id]["heading"] = 0.0
 	var stared: float = 0.0
 	var faced: bool = true
 

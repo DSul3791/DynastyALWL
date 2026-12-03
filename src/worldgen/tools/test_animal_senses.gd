@@ -37,12 +37,16 @@ func make(players: Array, stances: Array, weather: Dictionary, ridge: bool):
 	return a
 
 
-# Does a grazing rabbit at the origin notice a player this many metres along the x axis within three seconds?
-func alerted(player_x: float, stance: int, weather: Dictionary, ridge: bool) -> bool:
+# Does a grazing rabbit at the origin notice a player this many metres along the x axis within three seconds? It faces the player
+# unless `heading` says otherwise (radians, 0 along +x; stealth: a calm animal sees only within its view_deg); `stealth` is the player's level.
+func alerted(player_x: float, stance: int, weather: Dictionary, ridge: bool, heading: float = NAN, stealth: float = 1.0, cover: Array = []) -> bool:
 	var players: Array = [Vector3(player_x, 10.0, 0.0)]
 	var a = make(players, [stance], weather, ridge)
+	a.player_stealth = func(): return [stealth]
+	a.player_cover = func(_p): return cover
 	var id: int = a.spawn("rabbit", 0.0, 0.0)
 	a.animals[id]["timer"] = 100.0
+	a.animals[id]["heading"] = heading if not is_nan(heading) else (0.0 if player_x >= 0.0 else PI)
 
 	for n in 60:
 		a.tick(0.05)
@@ -116,6 +120,7 @@ func _init() -> void:
 	zoo.canopy = func(_p): return true
 	var rid: int = zoo.spawn("rabbit", 0.0, 0.0)
 	zoo.animals[rid]["timer"] = 100.0
+	zoo.animals[rid]["heading"] = 0.0   # facing the player
 
 	for n in 60:
 		zoo.tick(0.05)
@@ -164,6 +169,7 @@ func _init() -> void:
 		zoo2.canopy = func(_p): return wooded
 		var zid2: int = zoo2.spawn("rabbit", 0.0, 0.0)
 		zoo2.animals[zid2]["timer"] = 100.0
+		zoo2.animals[zid2]["heading"] = 0.0
 
 		for n in 60:
 			zoo2.tick(0.05)
@@ -184,6 +190,7 @@ func _init() -> void:
 		zoo3.player_stalk = func(): return [stalk]
 		var zid3: int = zoo3.spawn("rabbit", 0.0, 0.0)
 		zoo3.animals[zid3]["timer"] = 100.0
+		zoo3.animals[zid3]["heading"] = 0.0
 
 		for n in 60:
 			walkers[0] = walkers[0] + Vector3(0.0, 0.0, speed * 0.05)   # across the rabbit's line, so the distance stays about the same
@@ -224,6 +231,67 @@ func _init() -> void:
 	var stand_sees: float = zoo5._sight_clear(rab5, def5, Vector3(20.0, 10.0, 0.0), 20.0)
 	var crawl_sees: float = zoo5._sight_clear(rab5, def5, Vector3(20.0, 10.0, 0.0), 20.0, float(zoo5.cfg["senses"]["lie_eye_m"]))
 	check(stand_sees > 0.0 and crawl_sees == 0.0, "a 0.7 m rise hides a crawler from a rabbit, not a standing player (%.2f, %.2f)" % [stand_sees, crawl_sees])
+
+	# Stealth (Dave 3 Dec 2026, docs/design/STEALTH.md): eyes need the animal looking that way and a clear view; the Stealth skill makes
+	# crouching and crawling work better and the player quieter; sneaking where it would have noticed a standing player is practice.
+	check(alerted(20.0, 0, calm, false, 0.0), "a rabbit facing a standing player at 20 m watches")
+	check(not alerted(20.0, 0, calm, false, PI), "the same rabbit facing away does not see them at 20 m")
+	check(alerted(7.0, 1, calm, false, PI), "but hears a crouching one close behind it (always_notice_m)")
+	var trunk: Array = [[18.5, 0.0, 0.35, 30.0]]   # [x, z, radius, top_y]: a tree trunk 1.5 m in front of the player, on the line
+	check(not alerted(20.0, 0, calm, false, 0.0, 1.0, trunk), "a player behind a tree trunk is not seen at 20 m")
+	check(alerted(20.0, 0, calm, false, 0.0, 1.0, [[18.5, 3.0, 0.35, 30.0]]), "a trunk off to the side does not hide them")
+	var low_rock: Array = [[18.0, 0.0, 0.8, 10.7]]   # a boulder 0.7 m tall
+	check(alerted(20.0, 0, calm, false, 0.0, 1.0, low_rock), "a knee-high rock does not hide a standing player")
+	var zoo6 = make([Vector3(12.0, 10.0, 0.0)], [3], calm, false)
+	zoo6.player_cover = func(_p): return low_rock
+	zoo6.undergrowth = func(_p): return true
+	zoo6.tick(0.3)   # one noise sample: the cover and the undergrowth round the player
+	var rid6: int = zoo6.spawn("rabbit", 0.0, 0.0)
+	var rab6: Dictionary = zoo6.animals[rid6]
+	rab6["pos"] = Vector3(0.0, 10.0, 0.0)
+	rab6["heading"] = 0.0
+	rab6["state"] = AnimalsScript.GRAZE
+	var def6: Dictionary = zoo6.cfg["species"]["rabbit"]
+	var lie_eye: float = float(zoo6.cfg["senses"]["lie_eye_m"])
+	check(zoo6._seen_share(rab6, def6, Vector3(20.0, 10.0, 0.0), 20.0, 3, lie_eye, 0) == 0.0, "the same rock hides a crawler behind it")
+	check(absf(zoo6._seen_share(rab6, def6, Vector3(12.0, 10.0, 3.0), 12.4, 1, 1.0, 0) - float(zoo6.cfg["senses"]["brush_hide_crouch"])) < 0.001, "crouched in undergrowth a player is half as visible")
+	check(zoo6._seen_share(rab6, def6, Vector3(12.0, 10.0, 3.0), 12.4, 3, lie_eye, 0) < 0.2, "crawling in undergrowth they are nearly hidden")
+	rab6["state"] = AnimalsScript.FLEE
+	rab6["heading"] = PI
+	check(zoo6._seen_share(rab6, def6, Vector3(12.0, 10.0, 3.0), 12.4, 3, lie_eye, 0) == 1.0, "a fleeing animal keeps its eyes: no facing, cover or brush (chases unchanged)")
+	# Stealth 100 against Stealth 1: a crouching beginner is noticed at 9 m (above), a master is not; a master crouching 2 m off still is.
+	check(not alerted(9.0, 1, calm, false, 0.0, 100.0), "a crouching player with Stealth 100 at 9 m is not noticed")
+	check(not alerted(5.0, 1, calm, false, 0.0, 100.0), "nor at 5 m")
+	check(alerted(3.0, 1, calm, false, 0.0, 100.0), "but is at 3 m")
+	check(not alerted(5.0, 3, calm, false, PI, 100.0), "a crawling master comes to 5 m behind a rabbit unheard")
+	check(alerted(5.0, 3, calm, false, PI, 1.0), "a crawling beginner there is heard")
+	zoo6._stealth = [1.0]
+	rab6["state"] = AnimalsScript.GRAZE
+	rab6["heading"] = PI   # facing away: ears and nose only
+	var heard_master: float = zoo6._sense_factor(rab6, def6, Vector3(30.0, 10.0, 0.0), 30.0, 0, 1.0, 0.0, 0)
+	zoo6._stealth = [0.0]
+	var heard_novice: float = zoo6._sense_factor(rab6, def6, Vector3(30.0, 10.0, 0.0), 30.0, 0, 1.0, 0.0, 0)
+	check(absf(heard_master - heard_novice * float(zoo6.cfg["senses"]["stealth_quiet"])) < 0.001, "a master is quieter by ear even standing (%.3f against %.3f)" % [heard_master, heard_novice])
+
+	# Stealth practice: a crouching player inside the rabbit's notice range (alert_m 24) that it would have seen standing but does not.
+	var sneak_xp = func(dist: float, stance: int) -> int:
+		var walkers: Array = [Vector3(dist, 10.0, 0.0)]
+		var zoo7 = make(walkers, [stance], calm, false)
+		var paid: Array = [0]
+		zoo7.sneak_xp = func(_pi): paid[0] += 1
+		var zid7: int = zoo7.spawn("rabbit", 0.0, 0.0)
+		zoo7.animals[zid7]["timer"] = 100.0
+		zoo7.animals[zid7]["heading"] = 0.0
+
+		for n in 60:
+			zoo7.tick(0.05)
+
+		return int(paid[0])
+
+	check(sneak_xp.call(15.0, 1) == 1, "crouching 15 m from a rabbit that would see a standing player: one Stealth practice (sneak_xp_s apart)")
+	check(sneak_xp.call(15.0, 0) == 0, "standing there: none")
+	check(sneak_xp.call(30.0, 1) == 0, "crouching 30 m off, past where it notices anyone: none")
+	check(sneak_xp.call(7.0, 1) == 0, "crouching so close it notices them anyway: none")
 
 	print("animal senses: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
