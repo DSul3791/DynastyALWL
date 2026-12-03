@@ -74,12 +74,12 @@ Shot format: `name:x,agl,z,yaw_deg,pitch_deg,hour[,weather]` (`src/debug/shot_ru
   `--shots="torch_clear:53296,2,68080,90,-5,23,clear;torch_mist:53296,2,68080,90,-5,23,mist"`
 
   - `torch_clear`: the torch lights the ground to about 9 m, with no halo.
-  - `torch_mist`: inside the dense valley fog. The ground is lit to about half that, and a warm glowing ball 3 to 5 m across surrounds the torch.
+  - `torch_mist`: inside the dense valley fog. The ground is lit to about half that, with no halo round the torch (R-LOOK-TORCH-NO-HAZE, 3 Dec 2026).
 
 - **Snow:** the same spot on game day 320, run with `--firelight-weather --flora-day=320 --shot-settle=90` (the ground has time to whiten), and then without:
 
   `--shots="torch_snow:53296,2,68080,90,-5,23,snow"`
 
-  - The lit ring on the white ground is clearly wider than in `torch_clear`, with a faint glow round the flame in the falling snow.
+  - The lit ring on the white ground is clearly wider than in `torch_clear`, with no halo round the flame (R-LOOK-TORCH-NO-HAZE).
 
 - **Campfire**, if one is placed near the spawn: the same shots from 6 m off, facing it. Send me its position and I will give the exact camera.

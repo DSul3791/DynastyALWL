@@ -2,7 +2,7 @@ extends RefCounted
 # Firelight in fog, rain and snow (docs/design/firelight_weather_design.md, Jamie #645; always on since Dave's 8 Nov ruling). Client only.
 # Every fire light (the held torch, campfires, forges and hearths) registers here: it keeps its base range as metadata and joins the
 # group "fire_light". weather_look.gd calls update() once a second with the weather at the eye; it sets each light's reach and the
-# shared halo (one mesh and one material, so one update moves every halo).
+# shared halo (one mesh and one material, so one update moves every halo). A torch or lantern in the hand only has its reach scaled: no halo.
 
 const GROUP := "fire_light"
 const REACH_MIN := 0.4
