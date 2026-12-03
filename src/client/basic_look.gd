@@ -297,7 +297,7 @@ const ART_OVERRIDES := {
 	"gold_nugget": {"shape": "nugget", "color": "#d4a52a", "size": 0.6},
 	"amethyst": {"shape": "crystals", "color": "#8a5ab8", "size": 0.8},
 	"garnet": {"shape": "crystals", "color": "#8a1c24", "size": 0.7},
-	"agate": {"shape": "crystals", "color": "#c07a48", "size": 0.8},
+	"agate": {"shape": "pebble", "color": "#c07a48", "size": 0.6},     # a rounded banded stone, not a crystal cluster
 	"crystal_lens": {"shape": "lens", "color": "#dcebf0", "size": 1.0},
 	"stone_shingle": {"shape": "shingle", "color": "#6d7076", "size": 1.0},
 	"carved_stone_shingle": {"shape": "shingle", "color": "#7a7d84", "size": 1.0, "bits": ["carved"]},
@@ -3310,7 +3310,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_sph(parts, 0.034, Vector3(1.15, 0.72, 1.0), Vector3(0.0, -0.022, 0.0), light)
 			_metal(parts, 0.3, 0.9)
 		"crystals":
-			# A gem cluster (amethyst, garnet, agate): six-sided crystal points of different length leaning out of a small grey rock, each with a paler tip.
+			# A gem cluster (amethyst, garnet): six-sided crystal points of different length leaning out of a small grey rock, each with a paler tip.
 			_sph(parts, 0.05, Vector3(1.3, 0.45, 1.1), Vector3(0.0, -0.055, 0.0), Color(0.42, 0.4, 0.38), true)
 			for k in 5:
 				var a: float = TAU * float(k) / 4.0 + 0.4
@@ -3385,6 +3385,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			for k in 2:
 				_cyl(parts, 0.062, 0.01, Vector3(0.0, -0.07 + 0.055 * float(k), 0.0), Vector3.ZERO, Color(0.24, 0.24, 0.26))
 			_box(parts, Vector3(0.05, 0.03, 0.04), Vector3(0.0, 0.028, 0.0), color.darkened(0.15))
+			_metal(parts, 0.4, 0.8)
 			_box(parts, Vector3(0.11, 0.025, 0.05), Vector3(-0.01, 0.055, 0.0), color)
 			_metal(parts, 0.4, 0.8)
 			_cone(parts, 0.022, 0.05, Vector3(0.068, 0.058, 0.0), color)
