@@ -92,8 +92,8 @@ func _initialize() -> void:
 	BuildingLook.set_fire_air(0.0, 0.0, 0.0)
 	var up: Vector3 = mat.direction
 	_check(up.is_equal_approx(Vector3.UP) and mat.initial_velocity_min >= float(cfg["calm_rise_m_s"]) * 0.85, "calm air: straight up")
-	var forge: GPUParticles3D = BuildingLook._smoke_plume()
-	_check(not (forge.process_material as ParticleProcessMaterial).turbulence_enabled, "the forge's smoke drifts the same way")
+	var forge: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.FORGE_SMOKE_TIER)
+	_check(forge.process_material == BuildingLook._camp_smoke[BuildingLook.FORGE_SMOKE_TIER] and forge.draw_pass_1 == BuildingLook._camp_smoke_mesh, "a forge's or kiln's smoke is the campfire's own (Dave 3 Dec 2026)")
 	forge.free()
 	probe.free()
 
