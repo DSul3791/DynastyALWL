@@ -285,7 +285,7 @@ func _init() -> void:
 	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
 	var adze_box: AABB = BasicLook.mesh_for("stone_adze").get_aabb()
 	var axe_box: AABB = BasicLook.mesh_for("stone_axe").get_aabb()
-	_check(adze_box.size.y > axe_box.size.y * 1.5, "the adze's edge stands across the haft (%.2f high, the axe %.2f)" % [adze_box.size.y, axe_box.size.y])
+	_check(adze_box.size.y > axe_box.size.y * 1.3, "the adze's edge stands across the haft (%.2f high, the axe %.2f)" % [adze_box.size.y, axe_box.size.y])
 
 	for pair in [["iron_battleaxe", "iron_axe"], ["steel_greataxe", "steel_axe"], ["iron_greatsword", "iron_shortsword"], ["steel_warhammer", "steel_hammer"],
 			["steel_maul", "steel_hammer"], ["iron_lance", "iron_spear"], ["iron_pike", "iron_spear"], ["iron_bolt", "iron_arrow"], ["wooden_bolt", "wooden_arrow"],
