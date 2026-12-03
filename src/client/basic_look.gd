@@ -2765,7 +2765,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_cyl(parts, 0.025, 0.012, Vector3(x, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.78, 0.6, 0.3))
 				_metal(parts, 0.3, 0.85)
 
-			_cyl(parts, 0.019, 0.004, Vector3(-0.123, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.55, 0.7, 0.8))
+			_cyl(parts, 0.019, 0.004, Vector3(-0.129, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.55, 0.7, 0.8))
 			_metal(parts, 0.1, GLASS)
 		"hook":
 			# A carved bone fish hook (it was drawn as a wooden pin, the same as the toggle): a straight shank with a lashing knob at the top, the bend
@@ -3098,7 +3098,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					parts.append([parts[k][0], back * (parts[k][1] as Transform3D), parts[k][2]])
 
 			if bits.has("adze"):   # an adze (Dave 3 Dec 2026: the stone adze had no look): the same head turned across the haft, its edge square to it
-				var turn: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.22, 0.0, 0.0)) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.22, 0.0, 0.0))
+				var turn: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.22, 0.0, 0.0)) * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.22, 0.0, 0.0))   # about the head's own stem (z): the edge from along the haft to across it
 
 				for k in range(head_from, parts.size()):
 					parts[k][1] = turn * (parts[k][1] as Transform3D)
@@ -3415,7 +3415,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var shaft_wood: Color = Color(0.5, 0.36, 0.18)
 			_cyl_taper(parts, 0.0056, 0.0056, 0.62, Vector3(-0.04, 0.0, 0.0), _tone(shaft_wood, 1, 0.05), 8)
 
-			for k in range(3):                                                                                            # the three feather vanes, 120 degrees apart
+			for k in range(0 if bits.has("bolt") else 3):                                                                # the three feather vanes, 120 degrees apart (a bolt has its two leather ones)
 				var ang: float = TAU * float(k) / 3.0
 				_box_rot(parts, Vector3(0.08, 0.014, 0.0025), Vector3(-0.3, 0.011 * cos(ang), 0.011 * sin(ang)), Vector3(ang, 0.0, 0.0), Color(0.5, 0.4, 0.3) if k != 0 else Color(0.25, 0.19, 0.14))
 
