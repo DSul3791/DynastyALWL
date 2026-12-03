@@ -266,6 +266,38 @@ func _init() -> void:
 		if str(own_shapes[id]) in ["pebble", "nugget", "crystals", "lens", "shingle", "whetstone", "snowshoes", "anvil_stump", "charcoal", "fruit_roll", "bolt", "bait", "silver_ore", "fuel"]:   # the new shapes; the others are older drawings
 			_check(own_tris <= 300, "%s: %d triangles (a new shape, at most 300)" % [id, own_tris])
 
+	# Look audit 3 Dec 2026 (Dave: "find bottles or images that do not look like what they're supposed to represent"): each of these drew another
+	# item's look (a hide, the fishing rod, an ingot, the kit box, the crate or the grey lump); now its own, the new shapes under the 300 cap.
+	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
+			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "bark",
+			"tinder_fungus": "cap", "gum": "pebble", "resin": "pebble", "burrs": "round_berries", "cactus_pads": "leaves", "charcoal_wood": "split_wood",
+			"clay_pipe": "pipe", "wooden_pipe": "pipe", "copper_pipe": "pipe", "spyglass": "spyglass", "hook": "hook", "mangrove_propagules": "pods",
+			"hinges": "hinge", "iron_band": "band"}
+
+	for id in audit:
+		_check(str(BasicLook.entry(id).get("shape", "")) == str(audit[id]), "%s is drawn as its own %s" % [id, audit[id]])
+		var fixed: Mesh = BasicLook.mesh_for(id)
+		var fixed_tris: int = _tris(fixed) if fixed != null else 0
+		_check(fixed_tris > 12 and (str(audit[id]) not in ["whole", "pitkit", "pipe", "spyglass", "hook", "hinge", "band"] or fixed_tris <= 300), "%s: %d triangles" % [id, fixed_tris])
+
+	_check(BasicLook.mesh_for("whole_grouse") != BasicLook.mesh_for("bedroll"), "a whole grouse is not drawn as the bedroll")
+	_check(BasicLook.mesh_for("hook") != BasicLook.mesh_for("toggle"), "a hook is not drawn as the toggle")
+	_check(_tris(BasicLook.mesh_for("whole_pheasant")) != _tris(BasicLook.mesh_for("whole_grouse")), "a pheasant has its long tail and red face, not the grouse's drawing")
+	_check(BasicLook.mesh_for("whole_pheasant").get_aabb().size.x > BasicLook.mesh_for("whole_grouse").get_aabb().size.x * 1.15, "a pheasant is longer than a grouse (its tail)")
+	_check(_mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance() < 0.25, "charcoal wood reads black (luminance %.2f)" % _mean_colour(BasicLook.mesh_for("charcoal_wood")).get_luminance())
+	_check(BasicLook.mesh_for("iron_bolt").get_aabb().size.x < BasicLook.mesh_for("iron_arrow").get_aabb().size.x * 0.75, "a bolt is much shorter than an arrow")
+	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
+	var adze_box: AABB = BasicLook.mesh_for("stone_adze").get_aabb()
+	var axe_box: AABB = BasicLook.mesh_for("stone_axe").get_aabb()
+	_check(adze_box.size.y > axe_box.size.y * 1.3, "the adze's edge stands across the haft (%.2f high, the axe %.2f)" % [adze_box.size.y, axe_box.size.y])
+
+	for pair in [["iron_battleaxe", "iron_axe"], ["steel_greataxe", "steel_axe"], ["iron_greatsword", "iron_shortsword"], ["steel_warhammer", "steel_hammer"],
+			["steel_maul", "steel_hammer"], ["iron_lance", "iron_spear"], ["iron_pike", "iron_spear"], ["iron_bolt", "iron_arrow"], ["wooden_bolt", "wooden_arrow"],
+			["iron_buckler", "iron_shield"], ["meat_skewer", "meatballs"]]:
+		var first: Mesh = BasicLook.mesh_for(str(pair[0]))
+		var second: Mesh = BasicLook.mesh_for(str(pair[1]))
+		_check(first != null and second != null and _tris(first) != _tris(second), "a %s is drawn differently from a %s (%d and %d triangles)" % [pair[0], pair[1], _tris(first) if first != null else 0, _tris(second) if second != null else 0])
+
 	# Seeds (Dave 3 Dec 2026): no seed draws the chunk; the kinds of seed as the seed icons draw them, the new seed shapes under the 300 triangle cap.
 	var seed_kinds := {"maple_keys": "keys", "acacia_pods": "pods", "wardpine_seed": "cones", "plum_seed": "pits", "willow_seeds": "fluff", "witness_tree_seed": "nut",
 			"apple_early_seed": "seedpile", "nettle_seed": "seedpile", "parsnip_seeds": "seedpile"}
@@ -349,6 +381,7 @@ func _init() -> void:
 	_check(_mean_colour(BasicLook.mesh_for("steel_plate_barding")).get_luminance() > _mean_colour(BasicLook.mesh_for("iron_mail_barding")).get_luminance(), "steel plate barding is lighter than iron mail")
 	_check(BasicLook.mesh_for("reinforced_wagon_wheel").get_aabb().size.x > 0.9 and BasicLook.mesh_for("wooden_cart_wheel").get_aabb().size.x > 0.9, "the wheels are about a metre across")
 	_check(BasicLook.mesh_for("war_saddle").get_aabb().size.y > BasicLook.mesh_for("riding_saddle").get_aabb().size.y, "a war saddle has a taller pommel and cantle than a riding saddle")
+	_check(BasicLook.mesh_for("riding_boots").get_aabb().size.y > BasicLook.mesh_for("riding_boots").get_aabb().size.x * 1.3, "riding boots stand up, their shafts to the knee (3 Dec 2026 audit: stacked blocks)")
 
 	# Placeholder looks 5e and 5f (food, cooking gear, the work tables, thread): none draws the grey chunk; the new dish kinds, cookware and packed tables stay under 300 triangles.
 	var food_ids: Array = ["unbaked_flatbread", "unbaked_rye_flatbread", "unbaked_garlic_flatbread", "unbaked_honey_loaf", "unbaked_trail_bread", "unbaked_oatcakes", "unbaked_chestnut_cakes",
