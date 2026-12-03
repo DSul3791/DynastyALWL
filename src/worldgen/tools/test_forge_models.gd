@@ -269,7 +269,7 @@ func _init() -> void:
 
 	for kind in ["smelter", "improved_smelter"]:
 		var sm: Node3D = view._model_for_state(int(structures[kind]["state"]), {})
-		check(sm.find_child("Smithy", true, false) == null, "the %s keeps the basic forge" % kind)
+		check(sm.find_child("Smithy", true, false) == null and sm.get_node_or_null("Flames") != null, "the %s is its own furnace, not a smithy, with its fire" % kind)
 		sm.free()
 
 	# Every smithy's fire follows its row's "forge" (Dave 21 Nov 2026), coals only, never flames (Dave 22 Nov 2026: "just glowing coals. dim when

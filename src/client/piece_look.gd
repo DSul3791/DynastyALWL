@@ -1675,6 +1675,160 @@ static func table() -> Node3D:
 	return root
 
 
+# Station looks of their own (Dave 3 Dec 2026, "no more blocks for everything": these stood as a plain table, a tool rack or a chopping block).
+# A worktable with its trade on top: the table above, and what the trade leaves lying on it.
+static func work_table(trade: String) -> Node3D:
+	var root: Node3D = table()
+
+	match trade:
+		"tailor":   # a bolt of cloth, a folded length, shears and a spool of thread
+			_cyl(root, 0.09, 0.5, Vector3(-0.35, 0.815, -0.12), _tone_mat(Color(0.72, 0.64, 0.5)), 10).rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_box(root, Vector3(0.42, 0.04, 0.3), Vector3(0.2, 0.745, 0.08), _tone_mat(Color(0.36, 0.4, 0.52)))
+			_box_rot(root, Vector3(0.18, 0.012, 0.025), Vector3(0.5, 0.731, -0.18), Vector3(0.0, 0.5, 0.0), _iron_mat())
+			_box_rot(root, Vector3(0.18, 0.012, 0.025), Vector3(0.5, 0.731, -0.18), Vector3(0.0, -0.3, 0.0), _iron_mat())
+			_cyl(root, 0.035, 0.07, Vector3(-0.05, 0.76, 0.2), _tone_mat(Color(0.62, 0.22, 0.16)), 8)
+		"food":   # a cutting board with a knife, a cabbage and a few carrots
+			_box(root, Vector3(0.45, 0.03, 0.3), Vector3(-0.2, 0.74, 0.0), _tone_mat(Color(0.66, 0.5, 0.3)))
+			_box_rot(root, Vector3(0.22, 0.008, 0.03), Vector3(-0.2, 0.76, 0.05), Vector3(0.0, 0.4, 0.0), _iron_mat())
+			_dome(root, 0.11, Vector3(0.3, 0.725, -0.1), Vector3(1.0, 0.9, 1.0), _tone_mat(Color(0.45, 0.62, 0.3)), 8, 3)
+			for k in 3:
+				_box_rot(root, Vector3(0.03, 0.03, 0.16), Vector3(0.12 + 0.05 * float(k), 0.74, 0.18), Vector3(0.0, 0.2 * float(k), 0.0), _tone_mat(Color(0.86, 0.45, 0.14)))
+		"leather":   # a tanned hide spread across the top, an awl and a round knife
+			_box(root, Vector3(0.9, 0.01, 0.55), Vector3(0.0, 0.73, 0.0), _tone_mat(Color(0.55, 0.36, 0.2)))
+			_box_rot(root, Vector3(0.3, 0.012, 0.22), Vector3(0.48, 0.73, 0.12), Vector3(0.0, 0.6, 0.0), _tone_mat(Color(0.5, 0.32, 0.18)))   # a corner hanging past the edge
+			_cyl(root, 0.012, 0.12, Vector3(-0.55, 0.74, 0.25), _frame, 6).rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_cyl(root, 0.06, 0.008, Vector3(-0.55, 0.733, -0.2), _iron_mat(), 12)
+	return root
+
+
+# A forge bellows: two wooden boards hinged at the nozzle with dark leather between, a handle at the back, on a low trestle.
+static func bellows() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leather: StandardMaterial3D = _tone_mat(Color(0.24, 0.15, 0.09))
+	_box(root, Vector3(0.56, 0.06, 0.06), Vector3(0.02, 0.15, -0.15), _frame)                # the trestle
+	_box(root, Vector3(0.56, 0.06, 0.06), Vector3(0.02, 0.15, 0.15), _frame)
+	for x in [-0.2, 0.25]:
+		_box(root, Vector3(0.06, 0.15, 0.36), Vector3(x, 0.075, 0.0), _frame)
+	_box(root, Vector3(0.5, 0.04, 0.4), Vector3(0.05, 0.2, 0.0), _planks)                   # the lower board
+	_box_rot(root, Vector3(0.5, 0.04, 0.4), Vector3(0.05, 0.33, 0.0), Vector3(0.0, 0.0, -0.18), _planks)   # the upper board, raised at the back
+	_box_rot(root, Vector3(0.45, 0.12, 0.36), Vector3(0.07, 0.26, 0.0), Vector3(0.0, 0.0, -0.09), leather)  # the leather sides
+	_cyl(root, 0.035, 0.16, Vector3(-0.3, 0.22, 0.0), _iron_mat(), 8, 0.02).rotation = Vector3(0.0, 0.0, PI * 0.5)   # the iron nozzle
+	_cyl(root, 0.018, 0.18, Vector3(0.33, 0.4, 0.0), _frame, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)               # the handle
+	_solid(root, Vector3(0.8, 0.45, 0.5), Vector3(0.0, 0.225, 0.0))
+	return root
+
+
+# A grindstone: a round sandstone wheel on an iron axle in a wooden frame, a crank on one side and a little water trough under the wheel.
+static func grindstone() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	for z in [-0.14, 0.14]:
+		_box(root, Vector3(0.8, 0.07, 0.07), Vector3(0.0, 0.035, z), _frame)                 # the sills
+		_box(root, Vector3(0.07, 0.62, 0.07), Vector3(0.0, 0.31, z), _frame)                 # the uprights holding the axle
+	_box(root, Vector3(0.36, 0.1, 0.18), Vector3(0.0, 0.16, 0.0), _planks)                  # the trough
+	_box(root, Vector3(0.3, 0.02, 0.12), Vector3(0.0, 0.205, 0.0), _tone_mat(Color(0.32, 0.38, 0.4)))   # water in it
+	var wheel: MeshInstance3D = _cyl(root, 0.3, 0.1, Vector3(0.0, 0.52, 0.0), _tone_mat(Color(0.66, 0.6, 0.5)), 14)
+	wheel.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	_cyl(root, 0.025, 0.42, Vector3(0.0, 0.52, 0.0), _iron_mat(), 8).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # the axle
+	_box(root, Vector3(0.03, 0.2, 0.03), Vector3(0.0, 0.43, 0.21), _iron_mat())            # the crank arm
+	_cyl(root, 0.02, 0.08, Vector3(0.0, 0.34, 0.25), _frame, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # its wooden grip
+	_solid(root, Vector3(0.9, 0.82, 0.6), Vector3(0.0, 0.41, 0.0))
+	return root
+
+
+# A fireplace cooking crane: an iron post with a swinging arm, a hook chain and a pot hanging from it.
+static func cooking_crane() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var iron: StandardMaterial3D = _iron_mat()
+	_box(root, Vector3(0.1, 0.04, 0.2), Vector3(-0.22, 0.02, 0.0), iron)                   # the foot plate
+	_box(root, Vector3(0.05, 1.2, 0.05), Vector3(-0.22, 0.6, 0.0), iron)                   # the post
+	_box(root, Vector3(0.44, 0.04, 0.04), Vector3(-0.02, 1.12, 0.0), iron)                 # the arm
+	_box_rot(root, Vector3(0.04, 0.3, 0.03), Vector3(-0.12, 0.99, 0.0), Vector3(0.0, 0.0, -0.75), iron)   # its brace
+	_box(root, Vector3(0.015, 0.4, 0.015), Vector3(0.14, 0.9, 0.0), iron)                  # the hook chain
+	_cyl(root, 0.12, 0.18, Vector3(0.14, 0.61, 0.0), _pot, 12, 0.13)                       # the pot
+	_cyl(root, 0.14, 0.02, Vector3(0.14, 0.7, 0.0), _pot, 12)                              # its rim
+	return root
+
+
+# Smelters (Dave 3 Dec 2026: they stood as the smithy's forge; a smelter is a furnace, not a forge: no anvil, no hood).
+# tier 0, the Primitive smelter: a squat clay bowl furnace on a stone ring, its mouth at the front, a crucible and a charcoal heap beside it and a hand bellows (under the 300 triangle cap).
+# tier 1, the Improved smelter: a square stone-cased shaft with a clay top, a tapping arch over an ingot mould at the front and a leather bellows on a frame.
+# The fire (inventory_view adds the flames and smoke at SMELTER_FIRE and SMELTER_SMOKE) shows only while it is lit.
+const SMELTER_FIRE := [Vector3(0.0, 0.22, 0.4), Vector3(0.0, 0.3, 0.52)]
+const SMELTER_SMOKE := [Vector3(0.0, 0.85, 0.0), Vector3(0.0, 1.75, 0.0)]
+
+
+static func smelter(tier: int) -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leather: StandardMaterial3D = _tone_mat(Color(0.24, 0.15, 0.09))
+
+	if tier == 0:
+		_cyl(root, 0.5, 0.12, Vector3(0.0, 0.06, 0.0), _stone, 8)                           # the stone ring
+		_dome(root, 0.42, Vector3(0.0, 0.1, 0.0), Vector3(1.0, 1.5, 1.0), _clay, 8, 4)       # the clay bowl furnace
+		_cyl(root, 0.12, 0.08, Vector3(0.0, 0.78, 0.0), _pot, 8)                             # its sooted top vent
+		_box(root, Vector3(0.24, 0.2, 0.06), Vector3(0.0, 0.22, 0.4), _pot)                  # the mouth
+		_cyl(root, 0.07, 0.12, Vector3(0.38, 0.06, 0.4), _tone_mat(Color(0.52, 0.42, 0.34)), 5, 0.09)   # a clay crucible
+		_dome(root, 0.16, Vector3(-0.38, 0.0, 0.38), Vector3(1.0, 0.7, 1.0), _tone_mat(Color(0.1, 0.09, 0.09)), 6, 2)   # charcoal
+		_box_rot(root, Vector3(0.26, 0.08, 0.16), Vector3(-0.42, 0.12, -0.12), Vector3(0.0, 0.5, 0.0), leather)   # the hand bellows
+		_box_rot(root, Vector3(0.2, 0.05, 0.05), Vector3(-0.32, 0.12, 0.02), Vector3(0.0, 0.5, 0.0), _clay)        # the clay pipe into the furnace
+		_solid(root, Vector3(1.0, 0.8, 1.0), Vector3(0.0, 0.4, 0.0))
+		return root
+
+	_box(root, Vector3(1.0, 0.9, 1.0), Vector3(0.0, 0.45, 0.0), _stone)                       # the stone case
+	_cyl(root, 0.36, 0.7, Vector3(0.0, 1.25, 0.0), _clay, 10, 0.24)                           # the clay shaft
+	_cyl(root, 0.26, 0.06, Vector3(0.0, 1.63, 0.0), _pot, 8, 0.24)                            # its sooted mouth
+	_box(root, Vector3(0.36, 0.34, 0.06), Vector3(0.0, 0.3, 0.52), _pot)                      # the tapping arch
+	_box(root, Vector3(0.46, 0.08, 0.12), Vector3(0.0, 0.5, 0.53), _flag)                     # its lintel
+	_box(root, Vector3(0.36, 0.06, 0.16), Vector3(0.0, 0.03, 0.6), _iron_mat())               # the ingot mould
+	for x in [-0.08, 0.08]:
+		_box(root, Vector3(0.1, 0.02, 0.12), Vector3(x, 0.065, 0.6), _tone_mat(Color(0.12, 0.11, 0.1)))
+	_box(root, Vector3(0.06, 0.5, 0.06), Vector3(-0.62, 0.25, -0.2), _frame)                  # the bellows frame
+	_box(root, Vector3(0.06, 0.5, 0.06), Vector3(-0.62, 0.25, 0.2), _frame)
+	_box_rot(root, Vector3(0.14, 0.2, 0.36), Vector3(-0.6, 0.55, 0.0), Vector3(0.0, 0.0, 0.2), leather)   # the leather bellows
+	_cyl(root, 0.04, 0.16, Vector3(-0.5, 0.55, 0.0), _iron_mat(), 6).rotation = Vector3(0.0, 0.0, PI * 0.5)   # its nozzle into the case
+	_solid(root, Vector3(1.0, 1.65, 1.0), Vector3(0.0, 0.825, 0.0))
+	return root
+
+
+# Chests beside the woven Chest: the Small chest a plain nailed board box with rope handles; the Fine chest a dark hardwood chest with a rounded
+# lid, iron bands and corners, a brass lock plate and little feet.
+static func small_chest() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(0.74, 0.36, 0.46), Vector3(0.0, 0.18, 0.0), _planks)                   # the box
+	_box(root, Vector3(0.78, 0.05, 0.5), Vector3(0.0, 0.385, 0.0), _frame)                    # the flat lid
+	for x in [-0.385, 0.385]:
+		_cyl(root, 0.012, 0.16, Vector3(x, 0.26, 0.0), _tone_mat(Color(0.62, 0.52, 0.34)), 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # rope handles
+	_box(root, Vector3(0.06, 0.08, 0.02), Vector3(0.0, 0.33, 0.24), _iron_mat())               # a plain hasp
+	_solid(root, Vector3(0.8, 0.41, 0.52), Vector3(0.0, 0.205, 0.0))
+	return root
+
+
+static func fine_chest() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var wood: StandardMaterial3D = _tone_mat(Color(0.3, 0.17, 0.09))
+	var iron: StandardMaterial3D = _iron_mat()
+	for x in [-0.4, 0.4]:
+		for z in [-0.24, 0.24]:
+			_box(root, Vector3(0.08, 0.06, 0.08), Vector3(x, 0.03, z), wood)                   # the feet
+	_box(root, Vector3(0.9, 0.4, 0.56), Vector3(0.0, 0.26, 0.0), wood)                        # the body
+	var lid: MeshInstance3D = _cyl(root, 0.28, 0.9, Vector3(0.0, 0.46, 0.0), wood, 10)        # the rounded lid (half shows above the body)
+	lid.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	lid.scale = Vector3(0.55, 1.0, 1.0)   # flatten the arch (local x is up after the turn), the full depth kept
+	for x in [-0.3, 0.0, 0.3]:
+		_box(root, Vector3(0.05, 0.42, 0.58), Vector3(x, 0.26, 0.0), iron)                   # iron bands round the body
+	for x in [-0.44, 0.44]:
+		for z in [-0.27, 0.27]:
+			_box(root, Vector3(0.05, 0.42, 0.05), Vector3(x, 0.26, z), iron)                  # the iron corners
+	_box(root, Vector3(0.12, 0.14, 0.02), Vector3(0.0, 0.4, 0.29), _tone_mat(Color(0.72, 0.56, 0.24)))   # the brass lock plate
+	_solid(root, Vector3(0.96, 0.62, 0.63), Vector3(0.0, 0.31, 0.0))
+	return root
+
+
 # A flat colour material (cached by colour) for small decorative parts.
 static var _flat_mats: Dictionary = {}
 

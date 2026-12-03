@@ -5892,6 +5892,10 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
 		return _make_brick_kiln(bool(extra.get("lit", false)))
 
+	if look == "smelter" or look == "improved_smelter":   # a furnace of its own (3 Dec 2026), its fire and smoke shown only while lit (_forge_fire)
+		var tier: int = 0 if look == "smelter" else 1
+		return _forge_fire(BuildingLook.add_hooks(LookTable.build(look), PieceLook.SMELTER_FIRE[tier], PieceLook.SMELTER_SMOKE[tier]), state, extra)
+
 	if LookTable.has_look(look):
 		var piece: Node3D = LookTable.build(look)   # building pieces: one table in look_table.gd
 		var surface: String = StructureLook.step_surface(state)

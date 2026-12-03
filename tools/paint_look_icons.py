@@ -282,6 +282,12 @@ ITEMS["steel_anvil_part"] = ("iron_anvil", STATION_VIEW)
 for _item, _look in (("improved_kiln", "kiln"), ("advanced_kiln", "kiln"), ("storage_barrel", "wooden_barrel"), ("quenching_trough", "log_trough")):
     ITEMS[_item] = (_look, STATION_VIEW)   # pieces built with another piece's look (structures.json "look"): the icon shows what stands in the world
 ITEMS["roof_section_65"] = ("roof_65", ROOF_VIEW)
+for _item, _look, _view in (("bellows", "bellows", STATION_VIEW), ("grindstone", "grindstone", STATION_VIEW), ("fireplace_cooking_crane", "cooking_crane", STATION_VIEW),
+                            ("tailors_table", "tailors_table", FURNITURE_VIEW), ("food_preparation_table", "food_preparation_table", FURNITURE_VIEW),
+                            ("leatherworking_table", "leatherworking_table", FURNITURE_VIEW)):
+    ITEMS[_item] = (_look, _view)   # stations with looks of their own since 3 Dec 2026 (before: a tool rack, a chopping block, a plain table)
+for _item, _view in (("smelter", STATION_VIEW), ("improved_smelter", STATION_VIEW), ("small_chest", FURNITURE_VIEW), ("fine_chest", FURNITURE_VIEW)):
+    ITEMS[_item] = (_item, _view)   # the smelters (before: the smithy's forge) and the two chests (before: the woven Chest), 3 Dec 2026
 NAMES = tuple(ITEMS)
 LIFT = ()   # too dark to read on the slot: brightened after the render (as paint_structure_icons LIFT)
 
