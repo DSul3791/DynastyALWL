@@ -10724,6 +10724,9 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 		if is_nan(y) or y < 1.0:
 			continue
 
+		if kinds[n] == "stone" and water_near.is_valid() and bool(water_near.call(spot, 0.0)):
+			continue   # a loose stone lies on dry ground, never on a stream or pond bed (Dave 3 Dec 2026, stones everywhere: more of them, none in the water)
+
 		_items[_next_id] = {"number": table.number_of(kinds[n]), "count": 1, "pos": Vector3(x, y, z), "left": 1.0e9, "scatter": key}
 		_next_id += 1
 

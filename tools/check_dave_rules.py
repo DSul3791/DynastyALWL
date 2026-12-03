@@ -377,14 +377,16 @@ def inventory_worn():
 
 
 def dig_stones():
-    """R-RES-DIG-STONES: every shovelful of soil or clay ground brings up at least one Stone, and clay is not cut for it (R-CRAFT-CLAY-DIG)."""
+    """R-RES-DIG-STONES: every shovelful of soil, clay or gravel ground brings up at least one Stone, clay is not cut for it (R-CRAFT-CLAY-DIG), and loose stones lie everywhere."""
     dig = data("data/items/digging.json")
-    grounds = {m: dig["yield"][m] for m in ("loam", "forest_humus", "silt", "alluvium", "stony_soil", "peat", "mud", "clay")}
+    grounds = {m: dig["yield"][m] for m in ("loam", "forest_humus", "silt", "alluvium", "stony_soil", "peat", "mud", "clay", "gravel")}   # gravel too (3 Dec 2026)
     grounds["default"] = dig["default"]
     short = [m for m, rows in grounds.items() if not any(r[0] == "stone" and int(r[1]) >= 1 for r in rows)]
     check("R-RES-DIG-STONES", not short, f"every soil and clay dig gives at least one stone (none in: {short})")
     clay = [r for r in dig["yield"]["clay"] if r[0] == "clay"]
     check("R-RES-DIG-STONES", clay and int(clay[0][1]) >= 2 and int(clay[0][2]) >= 4, f"clay ground still gives 2 to 4 clay ({clay})")
+    scatter = data("data/items/drops.json")["ground_scatter"]   # 3 Dec 2026: "stones should really be spread out everywhere"
+    check("R-RES-DIG-STONES", float(scatter["stones_flat"]) >= 3.5 and int(scatter["stones_max"]) >= 6, f"loose stones lie on flat ground everywhere, about 3 a 32 m cell (stones_flat {scatter['stones_flat']}, stones_max {scatter['stones_max']})")
 
 
 def drink_fresh():
