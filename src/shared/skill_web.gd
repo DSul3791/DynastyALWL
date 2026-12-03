@@ -443,6 +443,12 @@ static func validate(cfg: Dictionary) -> Array:
 		if float(def.get("max_factor", 1.0)) < 1.0:
 			problems.append("%s max_factor under 1" % id)
 
+		# The Skills page explains every skill a player can see (Dave 2 Dec 2026); a hidden placeholder needs none yet.
+		if not bool(def.get("placeholder", false)):
+			for key in ["about", "raise", "helps"]:
+				if str(def.get(key, "")).strip_edges() == "":
+					problems.append("%s has no %s text for the Skills page" % [id, key])
+
 	# An unlock chain must not loop: follow needs and parents together.
 	for id in skills:
 		var seen: Dictionary = {}
