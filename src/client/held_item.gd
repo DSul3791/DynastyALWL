@@ -323,7 +323,7 @@ func set_avatar(avatar) -> void:
 func _arm_play(clip: String, seconds: float) -> void:
 	if _arms != null and _arms.visible:
 		var length: float = _arms.animation_player.get_animation(clip).length
-		_arms.play(clip, length / maxf(seconds, 0.05))
+		_arms.restart(clip, length / maxf(seconds, 0.05))   # from the start every time, so each chained chop swings (Dave 3 Dec 2026)
 
 
 # The item in a hotbar key's slot, 0 when it is empty.

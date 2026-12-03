@@ -17,7 +17,10 @@
 			"roast_forage",
 			"firewood",
 			"stone",
-			"stick"
+			"stick",
+			"raspberries",
+			"blueberries",
+			"cherries"
 		],
 		"buys": [
 			"material",
@@ -31,8 +34,20 @@
 			"gear",
 			"structure"
 		],
-		"buys_note": "Dave 3 Dec 2026 (R-TRADE-BUYS-ALL): Hob makes a deal for anything in the pack, so he buys every kind but coins, and every item has a price (gathered yields: tools/price_gathered.py). Water and rotten food are worth nothing.",
+		"buys_note": "Dave 3 Dec 2026 (R-TRADE-BUYS-ALL): Hob makes a deal for anything in the pack, so he buys every kind but coins, and every item has a price (gathered yields: tools/price_gathered.py). Water and rotten food are worth nothing. Berries go by the bowl (Dave 2 Dec 2026): 250 small berries or 20 cherries to a bowl, he pays about 2 copper a bowl and sells one for about 5 (gathered.json value 4, sell_lot, lot_name bowl).",
 		"stock_rules": {
+			"raspberries": [
+				500,
+				250
+			],
+			"blueberries": [
+				500,
+				250
+			],
+			"cherries": [
+				40,
+				20
+			],
 			"stone": [
 				40,
 				20

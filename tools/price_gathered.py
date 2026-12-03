@@ -5,6 +5,10 @@ A row that already has a "value" is left alone (a hand-set price wins). The rest
 worth (RATE: food and remedies a fair price, bulk stuff and wood as cheap as items.json sticks and logs) times its weight (weights.json by_id; a kind's own typical weight when the item has none, since the 0.05 kg default would
 price a rowan berry like a plum). Worth a copper or more: that "value", one at a time. Less: "value" 1 and "sell_lot" the units that make
 a copper, rounded to a plain number (the first-day lot rule, docs/ECONOMY_FIRST_DAY.md). Water is never priced: it is free at any river.
+Berries go by the bowl (Dave 2 Dec 2026: "hobb will buy them for 2 cp per /250 berries and sells a bowl of 250 for 5cp"; "cherries are much
+larger so can only fit say 20 in a bowl"): a berry up to BOWL_SMALL_KG fills a bowl at 250, a bigger one at 20; a bowl is worth BOWL_VALUE
+copper, which Hob's usual rates (coins.json trade) turn into about 2 paid and 5 asked for raspberries. Each berry row also gets the
+"seasons" it is picked in: out of them it is dearer both ways (coins.json trade.off_season). Bowls are set again on every run.
 Run from the repo root after tools/gen_gathered_items.py adds yields:  python3 tools/price_gathered.py
 """
 import json, math
@@ -16,6 +20,18 @@ NEVER = {"water", "pilgrims_cup_water"}
 SEEDS = {"seeds", "linseed", "henbane_seeds", "stillwater_seeds"}   # sold by the hundred, as items.json seeds
 HAND = {"pine_tar": 2, "chanterelles": 2}   # five pine tar make one Tar (value 10); chanterelles are a prized find
 MADE_FROM = {"kindling": 200}   # a lot no richer than what it is made of: 1 stick (a lot of 60) splits into 3 kindling
+BOWL = {"small": 250, "large": 20}   # berries to a bowl
+UNITS = {"bowl": 1}   # the selling units of fruit, in bowls; Dave 2 Dec 2026 "ultimately": a bushel (36 L) sold in bulk from a barrel, later
+BOWL_SMALL_KG = 0.005   # a raspberry (4 g) or smaller; a cherry (8 g) is large; a berry with no weight of its own is small
+# A bowl's value: x buy_discount 0.55 = what Hob pays, x sell_markup 1.3 off a full shelf (x 0.85) = what he asks. Dave's own: raspberries,
+# blueberries and cherries 4 (2 paid, 5 asked); the rest "priced similar but different": 3 (1 / 4) for watery or bitter ones, 5 (2 / 6)
+# for tart keeping ones, 6 (3 / 7) for the frost and sun berries, 8 (4 / 9) for prized cloudberries and rare drakethorn.
+BOWL_VALUE = {"raspberries": 4, "blueberries": 4, "cherries": 4, "blackberries": 4, "strawberries": 4,
+              "crowberries": 3, "elderberries": 3, "rowan_berries": 3, "haws": 3, "sloes": 3, "belladonna_berries": 3,
+              "cranberries": 5, "lingonberries": 5, "juniper_berries": 5, "rose_hips": 5, "sea_buckthorn_berries": 5,
+              "sunberries": 6, "sleetberries": 6, "cloudberries": 8, "drakethorn_berries": 8}
+BERRIES = set(BOWL_VALUE)
+NO_SPRING = {"elderberries", "haws", "rose_hips"}   # seasons.json lists the plant's spring flowers with them; the fruit comes later
 KIND = {
     "fruit": "acorns bananas beechnuts blackberries blueberries cherries chestnuts cloudberries coconuts crab_apples cranberries crowberries dates "
              "elderberries haws hazelnuts juniper_berries lingonberries prickly_pears raspberries rose_hips rowan_berries sea_buckthorn_berries "
@@ -50,7 +66,20 @@ def main():
     path = "data/items/gathered.json"
     table = json.load(open(path))
     kg_of = json.load(open("data/items/weights.json"))["by_id"]
+    cal = json.load(open("data/items/seasons.json"))
+    seasons = {}   # item -> the seasons its plant bears it (seasons.json forage parts and fruit_and_nuts)
+    for plant in cal["forage"].values():
+        for part in plant.get("parts", []):
+            seasons.setdefault(part, set()).update(plant["seasons"])
+    for item, fruit in cal["fruit_and_nuts"].items():
+        seasons.setdefault(item, set()).add(fruit["season"])
     for name, row in table["items"].items():
+        if name in BERRIES:
+            size = "small" if float(kg_of.get(name, 0.0)) <= BOWL_SMALL_KG else "large"
+            row["value"], row["sell_lot"], row["lot_name"] = BOWL_VALUE[name] * UNITS["bowl"], BOWL[size], "bowl"
+            row["seasons"] = sorted(seasons.get(name, {"summer", "autumn"}) - ({"spring"} if name in NO_SPRING else set()))   # off season he pays and asks more (coins.json off_season)
+            print(name, "bowl of", BOWL[size], "value", row["value"], row["seasons"])
+            continue
         if int(row.get("value", 0)) > 0 or name in NEVER:
             continue
         if name in HAND:

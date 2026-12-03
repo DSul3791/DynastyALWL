@@ -13,7 +13,13 @@ const JOG_FROM := 2.2                   # walk to jog (m/s); 1.8 when already jo
 const JOG_HOLD := 1.8
 const RUN_FROM := 5.0                   # jog to run; 4.4 when already running
 const RUN_HOLD := 4.4
-const RUN_CLIP_PACE := 6.0              # the pace the run clip was retimed for (dynasty_body.gd CLIP_MAP); faster it plays faster, so the feet keep up at 9 m/s (R-MOVE-RUN-FEET)
+const RUN_CLIP_PACE := 6.0              # the pace the run clip was retimed for (dynasty_body.gd CLIP_MAP)
+# R-MOVE-RUN-STRIDE (Dave 3 Dec 2026, "the stride should be longer and require less foot steps"): above RUN_CLIP_PACE the thighs swing wider (dynasty_leg_turn.gd
+# stride), up to RUN_STRIDE_MOST at the 9 m/s run, so the planted foot keeps up with fewer, longer steps: 2.05 m at 4.4 a second instead of 1.71 m at 5.3.
+# The thigh's angular speed grows by the same factor, so the clip plays pace / (RUN_CLIP_PACE x stride). Measured offline on both bodies (glb, RunFast).
+const RUN_STRIDE_MOST := 1.2
+const RUN_STRIDE_FULL := 9.0            # the pace with the full stride (terrain_client RUN_SPEED)
+const RUN_STEP_M := 1.71                # the run clip's own step at its retimed pace (RunFast: two steps in 0.467 s x 1.22 at 6 m/s)
 const JUMP_UP := 1.0                    # vertical speed (m/s) above which the airborne clip is the jump (rising); below it the fall
 const AIR_DELAY := 0.15                 # seconds without a floor before the body counts as in the air
 const LAND_AFTER := 0.4                 # a fall at least this long ends in the land clip
@@ -82,6 +88,7 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 	if dynasty:
 		var leg_local: Vector3 = basis.inverse() * velocity
 		avatar.set_meta("leg_local", Vector2(leg_local.x, leg_local.z))
+		avatar.set_meta("pace", pace)   # the pace the clip plays at (speed_scale): the run's stride widens with it (dynasty_leg_turn.gd _widen)
 
 	if dynasty and stance == StanceScript.CROUCH and pace > WALK_MIN_PACE:
 		var crouch_local: Vector3 = basis.inverse() * velocity
@@ -287,6 +294,16 @@ static func gait_of(clip: String) -> String:
 	return clip
 
 
+# How much wider the thighs swing running at `pace` (1 at the clip's own pace and under, RUN_STRIDE_MOST at the full run; R-MOVE-RUN-STRIDE).
+static func run_stride(pace: float) -> float:
+	return 1.0 + (RUN_STRIDE_MOST - 1.0) * clampf((pace - RUN_CLIP_PACE) / (RUN_STRIDE_FULL - RUN_CLIP_PACE), 0.0, 1.0)
+
+
+# Metres per footstep running at `pace`: the clip's own step, lengthened with the stride (the footsteps and the camera bob follow the feet).
+static func run_step_m(pace: float) -> float:
+	return RUN_STEP_M * run_stride(pace)
+
+
 static func speed_scale(clip: String, pace: float) -> float:
 	clip = gait_of(clip)
 
@@ -315,7 +332,7 @@ static func speed_scale(clip: String, pace: float) -> float:
 		return clampf(pace / 3.2, 0.8, 1.6)
 
 	if clip == "run":
-		return clampf(pace / RUN_CLIP_PACE, 0.8, 1.6)   # 1.5x at the 9 m/s run: about 5.3 steps a second of 1.7 m, the planted foot stays put (Dave 26 Nov 2026)
+		return clampf(pace / (RUN_CLIP_PACE * run_stride(pace)), 0.8, 1.6)   # 1.25x at the 9 m/s run with the 1.2 stride: 4.4 steps a second of 2.05 m
 
 	return 1.0
 

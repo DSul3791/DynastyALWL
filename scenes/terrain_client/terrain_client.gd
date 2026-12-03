@@ -234,13 +234,13 @@ const STILL_MSEC := 3000              # flying: ground loads again after staying
 const SPACE_WAKE_S := 1.0               # hold Space this long to wake from sleep early
 const WALK_SPEED := 3.2               # the old jog speed (the old walk was 1.4)
 const FAST := 3.0                     # flying: Shift multiplier
-const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run clip plays faster to keep up (R-MOVE-RUN-FEET, avatar_driver RUN_CLIP_PACE) and the footsteps follow its feet: STEP_M[1]
+const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run's stride lengthens to keep up (R-MOVE-RUN-STRIDE, avatar_driver run_stride) and the footsteps follow its feet
 # Walking camera (all tuning is here; each list is [walk, run], the walk taking the old jog's numbers). A footfall
 # is the lowest point of the bob and the far end of the sway: left foot, camera
 # down and leaning left; midway it rises back to the middle; right foot, down
 # and leaning right. The bob therefore repeats every step and the sway every
 # two steps.
-const STEP_M := [1.2, 1.7]               # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 1.7 m, so at 9 m/s about 5.3 steps a second (R-MOVE-RUN-FEET)
+const STEP_M := [1.2, 1.7]               # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 1.7 m at its own 6 m/s, longer faster (avatar_driver run_step_m: 2.05 m at 9 m/s, 4.4 steps a second)
 const BOB_M := [0.052, 0.064]            # how far the camera dips at a footfall
 const SWAY_M := [0.016, 0.020]           # sideways shift at a footfall
 const SWAY_DEG := [0.13, 0.16]           # roll toward the stepping side at a footfall
@@ -1943,6 +1943,7 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.name = "Dialogue"
 	add_child(dialogue_view)
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
+	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
 	var npc_voice: Node = NpcVoiceScript.new()
@@ -4721,8 +4722,7 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons.add("tired", func() -> Dictionary:
 		var tone: int = level_tone.call("tired", float(items.energy))
 		return {} if tone == 0 else {"value": "%d%%" % items.energy, "tone": tone, "vars": {"n": items.energy}})
-	status_icons.add("strain", func() -> Dictionary:
-		return {} if items.strain_state != 1 else {"tone": 1, "vars": {"n": int(round((1.0 - items.over_pace_factor()) * 100.0))}})
+	# No over-exerted symbol: the heartbeat (exertion) bar shows it (Dave 3 Dec 2026, R-HUD-STATUS).
 	status_icons.add("load", func() -> Dictionary:
 		if items._carry_cfg.is_empty():
 			return {}
@@ -6889,7 +6889,8 @@ func _update_bob(delta: float) -> void:
 	if moving:
 		# One full turn of the phase is one step (a footfall at 0, then at TAU).
 		var before: float = _bob_phase
-		_bob_phase = fposmod(_bob_phase + delta * pace / (float(STEP_M[stride]) * _ice_step_scale()) * TAU, 2.0 * TAU)
+		var step_m: float = AvatarDriver.run_step_m(pace) if stride == 1 else float(STEP_M[0])   # the run's step lengthens with its stride (R-MOVE-RUN-STRIDE)
+		_bob_phase = fposmod(_bob_phase + delta * pace / (step_m * _ice_step_scale()) * TAU, 2.0 * TAU)
 
 		if floor(before / TAU) != floor(_bob_phase / TAU):
 			sound.footstep(body, gait, 0.0, "left" if _bob_phase < TAU else "right")
