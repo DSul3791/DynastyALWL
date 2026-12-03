@@ -63,11 +63,17 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", false), row("twine", "Twist twine", false, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
 	check(book.rows.size() == 4 and heard.is_empty() and changes[0] == 1, "the join's list fills the book silently, done goals included")
 	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "the box shows the first two unfinished goals in the authored order (%s)" % str(GoalsHud.titles(book)))
-	# QA #37 (2 Dec 2026): the goal picked on the Goals page leads the box.
-	var before_pin: int = changes[0]
-	check(book.pin("axe") and changes[0] == before_pin + 1 and GoalsHud.titles(book) == PackedStringArray(["Make a Stone - Axe", "Gather plant fibre"]), "a picked goal leads the box, then the first other unfinished one (%s)" % str(GoalsHud.titles(book)))
-	check(not book.pin("axe") and not book.pin("drink") and book.pinned == "axe", "picking it again, or a done goal, changes nothing")
-	book.pinned = ""
+	# Dave 3 Dec 2026 (R-HUD-GOAL-TRACK): the first line stays the next goal not done; a tracked goal is the second line until it is done.
+	var before_track: int = changes[0]
+	check(book.track("axe") and changes[0] == before_track + 1 and GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Make a Stone - Axe"]), "a tracked goal is the second line, the next goal not done stays first (%s)" % str(GoalsHud.titles(book)))
+	check(not book.track("axe") and not book.track("drink") and book.tracked == "axe", "tracking it again, or a done goal, changes nothing")
+	book.track("fibre")
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "tracking the first-line goal shows the next one second (%s)" % str(GoalsHud.titles(book)))
+	book.track("axe")
+	book.rows[3]["done"] = true   # the tracked goal finished: back to the original two lines
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "a finished tracked goal leaves the box as before (%s)" % str(GoalsHud.titles(book)))
+	book.rows[3]["done"] = false
+	check(book.track("") and book.tracked == "" and GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "stop tracking: back to the first two not done")
 	Bindings.use_path("user://test_goal_ui_keys.json")   # no saved file here: the defaults
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_goal_ui_keys.json"))
 	check(GoalsHud.howto_line(book) == "G: how to do these", "the box names the key for the how-to while few goals are done (%s)" % GoalsHud.howto_line(book))
@@ -278,6 +284,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	_collect(layer, text)
 	check(text.has("Skill level 24 of 100, Basic.") and text.has("LESSONS") and text.any(func(t): return str(t).begins_with("Hob: up to level")), "selecting a row shows its level, class and lessons")
 	check(text.has("Basic  1 to 24: rises by use") and text.has("Advanced  25 to 49: a trainer opens it") and text.has("Expert  50 to 74: a trainer opens it") and text.has("Master  75 to 100: a trainer opens it"), "the four classes are listed with their ranges")
+	check(text.has("Your general hand at making things.") and text.has("HOW TO RAISE IT") and text.has("Rises a little whenever you practise Crafting.") and text.has("WHAT IT HELPS") and text.has("Each level adds a little to Crafting."), "the page explains the skill: what it is, how to raise it and what it helps (skills.json)")
 	view.skill_rows[2] = [5, 25, 0, 50, 1, 0, 25, 0, 100]
 	journal.refresh_skills()
 	text.clear()

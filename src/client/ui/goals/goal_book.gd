@@ -9,7 +9,7 @@ signal achieved(row: Dictionary, copper: int)    # a goal this character has jus
 
 var rows: Array = []                             # {id, title, howto, copper, item, item_n, after: PackedStringArray, done, need, have}, in the authored order
 var _by_id: Dictionary = {}                      # id -> row
-var pinned: String = ""                          # the goal last picked on the Goals page: the Goals box shows it first while it is not done (QA #37)
+var tracked: String = ""                         # the goal the player chose to track on the Goals page: the Goals box's second line while it is not done (Dave 3 Dec 2026)
 
 
 # The goals message: the whole list, replacing what was known.
@@ -90,24 +90,31 @@ func unfinished(n: int) -> Array:
 	return out
 
 
-# The goals for the Goals box: the picked one first while it is not done, then the first others not done, in the authored order.
+# The goals for the Goals box (Dave 3 Dec 2026, R-HUD-GOAL-TRACK): the first line is always the next goal not done, in the authored order;
+# the second is the tracked goal while it is not done, else the next one not done. A finished tracked goal drops out by itself.
 func shown(n: int) -> Array:
-	var pick: Dictionary = row(pinned)
-	var out: Array = [pick] if not pick.is_empty() and not bool(pick["done"]) else []
+	var out: Array = unfinished(1)
+	var pick: Dictionary = row(tracked)
+	var ids: Array = out.map(func(r): return str(r["id"]))
+
+	if out.size() < n and not pick.is_empty() and not bool(pick["done"]) and not ids.has(tracked):
+		out.append(pick)
+		ids.append(tracked)
 
 	for r in unfinished(n + 1):
-		if out.size() < n and str(r["id"]) != pinned:
+		if out.size() < n and not ids.has(str(r["id"])):
 			out.append(r)
+			ids.append(str(r["id"]))
 
 	return out
 
 
-# Picks a goal for the Goals box (the Goals page's select). True when the box changes (then `changed` is emitted).
-func pin(id: String) -> bool:
-	if id == pinned or row(id).is_empty() or bool(row(id)["done"]):
+# Tracks a goal on the Goals box ("" stops tracking). True when it changes (then `changed` is emitted). A done goal cannot be tracked.
+func track(id: String) -> bool:
+	if id == tracked or (id != "" and (row(id).is_empty() or bool(row(id)["done"]))):
 		return false
 
-	pinned = id
+	tracked = id
 	changed.emit()
 	return true
 
