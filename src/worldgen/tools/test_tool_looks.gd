@@ -299,7 +299,7 @@ func _init() -> void:
 	_check(BasicLook.loose_structure_mesh("chest") == BasicLook.loose_structure_mesh("plank_chest"), "loose pieces of one family and tint share one mesh")
 
 	# Lane A loose bake (3 Dec 2026): bundles that shared one look get one telling piece each, and the campfire kit is under the cap.
-	for pair in [["wardrobe", "chest"], ["kiln", "stone_wall"], ["smelter", "kiln"], ["wood_fence", "standing_torch"], ["workbench", "table"], ["loom", "table"], ["loom", "workbench"]]:
+	for pair in [["log_window", "log_wall"], ["wardrobe", "chest"], ["kiln", "stone_wall"], ["smelter", "kiln"], ["wood_fence", "standing_torch"], ["workbench", "table"], ["loom", "table"], ["loom", "workbench"]]:
 		_check(BasicLook.loose_structure_mesh(str(pair[0])) != BasicLook.loose_structure_mesh(str(pair[1])), "a loose %s does not look like a loose %s" % pair)
 
 	for id in ["wardrobe", "smelter", "wood_fence", "standing_torch", "workbench", "loom"]:
