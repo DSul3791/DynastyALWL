@@ -10100,7 +10100,7 @@
 		"kiln": {
 			"name": "Primitive kiln",
 			"kind": "structure",
-			"description": "A small kiln of stone and clay. Fires bricks and lime, and burns any wood to charcoal: a log gives a hundred, a firewood ten.",
+			"description": "A kiln of stone and clay. Fires bricks and lime, and burns logs and firewood to charcoal: a log gives a hundred, a firewood ten.",
 			"how_to_get": [
 				"Build with a hammer (press R): 40 Stone, 10 Clay"
 			],
@@ -10117,7 +10117,7 @@
 				"Build with a hammer (press R): 60 Stone, 15 Clay, 4 Iron ingot"
 			],
 			"used_for": [
-				"Fires bricks and lime, and burns any wood to charcoal like the Primitive kiln"
+				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
 		},
@@ -10129,7 +10129,7 @@
 				"Build with a hammer (press R): 80 Stone, 20 Clay, 6 Iron ingot, 4 Steel ingot"
 			],
 			"used_for": [
-				"Fires bricks and lime, and burns any wood to charcoal like the Primitive kiln"
+				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
 		},
