@@ -117,11 +117,11 @@ func _init() -> void:
 	for id in big_open.animals:
 		big_seen += 1 if Vector2(big_open.animals[id]["home"].x, big_open.animals[id]["home"].z).length() <= 200.0 else 0
 
-	check(big_seen == 0, "on open ground no moose is made within the 200 m big game is drawn at (%d of %d)" % [big_seen, big_open.animals.size()])
-	var view = make(players, "rabbit")
-	check(view.in_any_view(Vector3(100.0, 10.0, 0.0), "rabbit", players) and not view.in_any_view(Vector3(130.0, 10.0, 0.0), "rabbit", players) and view.in_any_view(Vector3(180.0, 10.0, 0.0), "deer", players) and not view.in_any_view(Vector3(210.0, 10.0, 0.0), "deer", players), "in view: a rabbit to 120 m, big game to 200 m, on open ground")
-	view.ground_height = func(x, _z): return 14.0 if x >= 40.0 and x <= 50.0 else 10.0
-	check(not view.in_any_view(Vector3(80.0, 10.0, 0.0), "rabbit", players), "a bank between hides it")
+	check(big_seen == 0 and big_open.animals.size() > 0, "on open ground no moose is made within the 200 m big game is drawn at (%d of %d)" % [big_seen, big_open.animals.size()])
+	var seer = make(players, "rabbit")
+	check(seer.in_any_view(Vector3(100.0, 10.0, 0.0), "rabbit", players) and not seer.in_any_view(Vector3(130.0, 10.0, 0.0), "rabbit", players) and seer.in_any_view(Vector3(180.0, 10.0, 0.0), "deer", players) and not seer.in_any_view(Vector3(210.0, 10.0, 0.0), "deer", players), "in view: a rabbit to 120 m, big game to 200 m, on open ground")
+	seer.ground_height = func(x, _z): return 14.0 if x >= 40.0 and x <= 50.0 else 10.0
+	check(not seer.in_any_view(Vector3(80.0, 10.0, 0.0), "rabbit", players), "a bank between hides it")
 
 	# Starter island levels (Dave 6 Nov 2026, corrected): species live wherever is natural for them, the town too; only their level
 	# rises with distance from the town point (the real spawn): about 1 to 5 by the town, 5 to 10 half way, 10 to 20 on the far side.
@@ -246,16 +246,16 @@ func _init() -> void:
 	# ...but never in a player's sight (coordinator 3 Dec 2026): a horse 60 m off on open ground at 02:00 beds down and stays; behind a bank, or
 	# out past the 200 m big game is drawn at, it goes.
 	for case in [["open", 60.0, true], ["bank", 60.0, false], ["far", 230.0, false]]:
-		var night = make(players, "horse")
-		night.cfg["species"]["horse"]["target_per_player"] = 0
-		night.hour_now = func(): return 2.0
+		var dark = make(players, "horse")
+		dark.cfg["species"]["horse"]["target_per_player"] = 0
+		dark.hour_now = func(): return 2.0
 
 		if case[0] == "bank":
-			night.ground_height = func(x, _z): return 14.0 if x >= 40.0 and x <= 50.0 else 10.0
+			dark.ground_height = func(x, _z): return 14.0 if x >= 40.0 and x <= 50.0 else 10.0
 
-		var hid: int = night.spawn("horse", float(case[1]), 0.0)
-		run(night, 10.0)
-		check(night.animals.has(hid) == bool(case[2]), "an off-hours horse %s (%s, %.0f m): %s" % ["stays" if case[2] else "leaves", case[0], case[1], "there" if night.animals.has(hid) else "gone"])
+		var hid: int = dark.spawn("horse", float(case[1]), 0.0)
+		run(dark, 10.0)
+		check(dark.animals.has(hid) == bool(case[2]), "an off-hours horse %s (%s, %.0f m): %s" % ["stays" if case[2] else "leaves", case[0], case[1], "there" if dark.animals.has(hid) else "gone"])
 
 	# Resting (MikeW 2026-11-02): out of its hours a deer placed by hand beds down and stays put; by day the same deer wanders; resting shortens its spook distance.
 	var moved: Array = []

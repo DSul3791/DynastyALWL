@@ -88,7 +88,7 @@ func _init() -> void:
 	for id in born:
 		nearest = minf(nearest, Vector2(born[id].x, born[id].z).length())
 
-	check(nearest >= 59.0, "they appear at least 60 m away, some within 120 m so a new player sees animals (%.0f)" % nearest)
+	check(nearest >= 59.0, "they appear at least 60 m away, nearer than 150 m only out of the player's sight (%.0f)" % nearest)
 	run(a, 30.0)
 	var count2: int = 0
 

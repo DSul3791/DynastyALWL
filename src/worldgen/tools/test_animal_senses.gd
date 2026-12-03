@@ -153,6 +153,8 @@ func _init() -> void:
 	wood.cfg["species"]["deer"]["target_per_player"] = 1
 	wood.cfg["species"]["deer"]["herd"] = []
 	wood.canopy = func(point): return point.x > 0.0
+	wood.cfg["send_radius_m"] = 0.0      # where the deer settles, not whether it is in sight (test_animal_spawn_wiring has those)
+	wood.cfg["big_game_send_m"] = 0.0
 
 	for n in 400:
 		wood.tick(0.05)

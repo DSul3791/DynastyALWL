@@ -2749,10 +2749,13 @@ func _top_up(players: Array, only: int) -> void:
 
 				too_near = _near_any(cx, cz, players, never if cfg.has("near_share") else maxf(never, float(cfg.get("spawn_min_m", 150.0)) * 0.9))
 
-				too_near = too_near or no_spawn_at(cx, cz) or in_any_view(_spawn_feet(cx, cz), sp, players)   # never made where a player sees it appear (coordinator 3 Dec 2026)
+				too_near = too_near or no_spawn_at(cx, cz)
 
 				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
+
+				if in_any_view(_spawn_feet(cx, cz), sp, players):
+					continue   # never made where a player sees it appear (coordinator 3 Dec 2026); asked after the cheap checks
 
 				var weight: float = biome_weight(def, cx, cz)
 
@@ -2798,7 +2801,7 @@ func _top_up(players: Array, only: int) -> void:
 			for k in members:
 				var hx: float = x + rng.randf_range(-6.0, 6.0)   # luck-exempt: herd spread
 				var hz: float = z + rng.randf_range(-6.0, 6.0)   # luck-exempt: herd spread
-				if _near_any(hx, hz, players, never) or no_spawn_at(hx, hz):   # a member spread toward a player is never made inside never_within_m either
+				if _near_any(hx, hz, players, never) or no_spawn_at(hx, hz) or in_any_view(_spawn_feet(hx, hz), sp, players):   # a member spread toward a player is never made inside never_within_m, nor in sight, either
 					continue
 
 				var id: int = spawn(sp, hx, hz)
@@ -2811,8 +2814,8 @@ func _top_up(players: Array, only: int) -> void:
 const VIEW_LOOK_TICKS := 40   # an off-hours animal in view asks again whether it is still seen after this many server ticks (the ground reads are not free)
 
 
-# Whether any player could see an animal of kind `sp` standing at `pos` (coordinator 3 Dec 2026, from R-ANIMAL-FEEL "no teleporting"
-# and "replaced 150 to 250 m away out of sight"): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
+# Whether any player could see an animal of kind `sp` standing at `pos` (the coordinator's call, 3 Dec 2026, in the spirit of R-ANIMAL-FEEL's
+# "no teleporting"; not a ruling of Dave's): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
 # with no ground between their eyes and its body. Trees do not count as cover here (the forest only thins sight); a hill, a bank or a ridge does.
 func in_any_view(pos: Vector3, sp: String, players: Array) -> bool:
 	var far: float = float(cfg.get("big_game_send_m", 200.0)) if (cfg.get("big_game", []) as Array).has(sp) else float(cfg.get("send_radius_m", 120.0))
@@ -5050,8 +5053,8 @@ func _place_spawn(sp: String, def: Dictionary, p: Vector3, players: Array, room:
 		if clear and not in_burrow and near_spot and rng.randf() >= float(cfg.get("near_share", 0.0)):   # luck-exempt: where wildlife appears, no outcome for the player
 			continue
 
-		if clear and not in_burrow and in_any_view(_spawn_feet(spot.x, spot.y), sp, players):
-			continue   # never made where a player sees it appear (coordinator 3 Dec 2026); a warren group starting down its hole comes up later, unseen arriving
+		if clear and not (in_burrow and near_spot) and in_any_view(_spawn_feet(spot.x, spot.y), sp, players):
+			continue   # never made where a player sees it appear (coordinator 3 Dec 2026); a warren group made down its hole (in_burrow and near_spot) comes up later
 
 		if not clear:
 			continue
@@ -5071,7 +5074,7 @@ func _place_spawn(sp: String, def: Dictionary, p: Vector3, players: Array, room:
 			var sx: float = spot.x + rng.randf_range(-3.0, 3.0)   # luck-exempt: where each of the group stands
 			var sz: float = spot.y + rng.randf_range(-3.0, 3.0)   # luck-exempt: as above
 
-			if no_spawn_at(sx, sz):
+			if no_spawn_at(sx, sz) or (not (in_burrow and near_spot) and in_any_view(_spawn_feet(sx, sz), sp, players)):
 				continue
 
 			var id: int = spawn(sp, sx, sz)
