@@ -227,13 +227,31 @@ func ground_check_step(now: int) -> void:
 	net.request_surface.rpc_id(1, x, z)
 
 
+# A building, Hob's wagon, a plant, a boulder or anything moving is not the ground (cave_sounds is_not_rock does the same)
+func _not_ground(collider: Object) -> bool:
+	if collider == null:
+		return false
+	if collider is CharacterBody3D or collider is RigidBody3D:
+		return true
+	return collider.has_meta("placed_structure") or collider.has_meta("species_ids") or collider.has_meta("boulder")
+
+
 func _ground_check_compare(x: float, z: float, server_y: float) -> void:
 	var top: Vector3 = Vector3(x, server_y + 120.0, z)
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(top, top + Vector3(0.0, -400.0, 0.0))
 	query.exclude = [body.get_rid()]
-	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
+	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(query)
+	# Only the ground counts: Hob's wagon at spawn read as ground 3 m too high, logged a mismatch and dumped (0.7 s hitch)
+	for _skip in 4:
+		if hit.is_empty() or not _not_ground(hit["collider"]):
+			break
+		var skipped: Array = query.exclude
+		skipped.append(hit["rid"])
+		query.exclude = skipped
+		hit = space.intersect_ray(query)
 
-	if hit.is_empty():
+	if hit.is_empty() or _not_ground(hit["collider"]):
 		check_last = "no collider yet at %.0f, %.0f" % [x, z]
 		return
 

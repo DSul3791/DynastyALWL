@@ -2090,7 +2090,7 @@
 		"twine": {
 			"name": "Twine",
 			"kind": "material",
-			"description": "Twisted fibre cord. Binds tools, frames and kits.",
+			"description": "Twisted fibre cord. Binds tools, frames and traps.",
 			"how_to_get": [
 				"Craft: 2 Bark",
 				"Craft: 3 Plant fibre",
