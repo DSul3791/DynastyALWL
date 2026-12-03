@@ -131,7 +131,19 @@ func _init() -> void:
 	traps.on_pass(rabbit, "rabbit", Vector3(PIT.x - 2.0, 10.0, PIT.z), Vector3(PIT.x, 10.0, PIT.z))
 	check(items._items.has(cover) and a.animals.has(rabbit) and a.animals[rabbit].has("held") and is_equal_approx(float(a.animals[rabbit]["pos"].y), 8.0), "a rabbit falls through into the pit and is held; the cover stays set")
 	check(int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0)) == 0, "a rabbit is not the big game of the goal")
-	a.animals.erase(rabbit)
+	check(items._items.has(cover) and str(items._items[cover]["struct"].get("live", "")) == "rabbit" and str(items._struct_extra(items._items[cover]).get("live", "")) == "rabbit", "the cover says a rabbit is down there, so E is offered")
+
+	# The coordinator, 3 Dec 2026 ("nothing should be hidden from players"): E on the cover takes it out, whole, as from a snare; the cover stays set.
+	items.animal_snare = func(id): return a.snare(id)
+	var whole_rabbit: int = items.table.number_of("whole_rabbit")
+	var rabbits_before: int = inv.count_of(whole_rabbit)
+	check(traps.collect(1, cover) and not a.animals.has(rabbit) and inv.count_of(whole_rabbit) == rabbits_before + 1, "E takes the rabbit out of the pit, whole, into the pack")
+	check(items._items.has(cover) and not items._items[cover]["struct"].has("live") and not traps.collect(1, cover), "the cover stays set and holds nothing more")
+
+	# One dead down there (the stakes, a shot, or left a day): E takes its body out too.
+	var dead_rabbit: int = items.make_carcass("rabbit", Vector3(PIT.x + 0.2, 8.0, PIT.z), 1)
+	items._items[cover]["struct"]["live"] = "rabbit"
+	check(traps.collect(1, cover) and not items._items.has(dead_rabbit) and inv.count_of(whole_rabbit) == rabbits_before + 2 and not items._items[cover]["struct"].has("live"), "E takes a dead one out whole")
 	var corner_rabbit: int = a.spawn("rabbit", PIT.x - 2.0, PIT.z - 2.0, true)
 	traps.on_pass(corner_rabbit, "rabbit", Vector3(PIT.x - 1.0, 10.0, PIT.z - 1.0), Vector3(PIT.x - 0.7, 10.0, PIT.z - 0.7))
 	check(a.animals.has(corner_rabbit) and a.animals[corner_rabbit].has("held"), "a step onto the cover's corner falls in too (the cover is square)")

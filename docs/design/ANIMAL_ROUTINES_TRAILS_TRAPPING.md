@@ -143,7 +143,7 @@ the player, worms to the pack; over a hole already deep enough it only lays the 
 building, or on steep ground. Each size takes its own game (traps.json species_weight; the Huge takes elephants); a spiked pit kills what
 falls in, a kill by its owner. Any animal that steps onto it falls in, with no roll (Dave 3 Dec 2026, R-HUNT-PIT-FALL): anything but small game breaks the cover
 and is held alive on the floor of the hole (server_animals.gd hold), killed from the rim; small game (traps.json light_species: a rabbit, fox,
-badger, a bird on the ground) falls through and is held there while the cover stays set; game too big for that size (a moose on a Small pit) breaks the cover and gets out.
+badger, a bird on the ground) falls through and is held there while the cover stays set, and E on the cover takes it out, alive or dead, as from a snare; game too big for that size (a moose on a Small pit) breaks the cover and gets out.
 A pit trap set down within 3 m of an open pit deep enough for it goes over that pit and digs nothing (server_traps.gd find_hole). The trail,
 bait and night count only for the hours nobody was near. A held animal is killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
 there. Meat or other food in a pit draws a bear within 150 m. Starter goal "Catch big game in a pit trap". Numbers: traps.json

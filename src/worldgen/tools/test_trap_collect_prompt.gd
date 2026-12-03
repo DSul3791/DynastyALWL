@@ -79,6 +79,17 @@ func _init() -> void:
 	check(str(view._probe_structure_for(3).get("prompt", "")) == "Cut the dead black bear with a knife", "its knife prompt names it (%s)" % str(view._probe_structure_for(3).get("prompt", "")))
 	view._world[3]["sp"] = "rabbit"
 
+	# Small game fallen through a pit trap's cover (the coordinator, 3 Dec 2026): E on the cover takes it out.
+	view._world[4] = {"node": null, "number": table.number_of("pit_trap_set"), "count": 1, "pos": Vector3(1.5, 0.0, -2.0), "state": 465, "light": null, "live": "rabbit"}
+	found = view._probe_structure_for(4)
+	check(str(found.get("prompt", "")).begins_with("Press E to take the rabbit out of the pit trap"), "a pit trap with a rabbit in it offers it (%s)" % str(found.get("prompt", "")))
+	net.inventory_action.calls.clear()
+	found["tap"].call()
+	check(net.inventory_action.calls == [[Net.ACT_USE_STRUCT, 4]], "E sends the pit trap's use (%s)" % str(net.inventory_action.calls))
+	view._world[4].erase("live")
+	check(not str(view._probe_structure_for(4).get("prompt", "")).begins_with("Press E to take"), "an empty pit trap offers nothing to take (%s)" % str(view._probe_structure_for(4).get("prompt", "")))
+	view._world.erase(4)
+
 	# Through the world sync, as the server sends it: a snare seen empty, then re-sent holding a catch with the carcass added, then the catch cut,
 	# then the snare emptied. The rows keep their state, so the client keeps their entries and must take the new extras.
 	view._world.clear()
