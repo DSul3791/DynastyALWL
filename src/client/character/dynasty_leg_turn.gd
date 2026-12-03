@@ -26,6 +26,7 @@ const STEP_HALF_S := 0.22               # one foot's step, lifted and set down; 
 const TWIST_MOST := 1.3                 # a faster spin than the feet can step drags them beyond this
 const LIFT_RAD := 0.4                   # the stepping thigh swings this far forward and the knee bends twice as far: the foot rises about 7 cm
 const CROUCH_LIFT_RAD := 0.2            # crouched the thighs are already forward: a smaller lift
+const NO_MEAN := Quaternion(0.0, 0.0, 0.0, 0.0)   # _mean_rotation: the clip has no track for that thigh
 const REPLANT_FROM := 2.0               # radians: a yaw jump this big in one frame (a respawn, a wake at a camp, a body not drawn for a while) re-plants, no steps
 
 var player: AnimationPlayer
@@ -62,8 +63,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var gait: String = AvatarDriverScript.gait_of(clip)
 	var lift: Vector2 = _plant(gait in STILL_CLIPS, _yaw_of(body), delta)   # x the foot stepping (0 left, 1 right), y its lift 0..1
 	var total: float = angle + twist
+	var wide: float = AvatarDriverScript.run_stride(float(body.get_meta("pace", local.length()))) if gait == "run" else 1.0   # the pace speed_scale plays the clip at
 
-	if absf(total) < 0.001 and lift.y <= 0.0:
+	if absf(total) < 0.001 and lift.y <= 0.0 and wide <= 1.0:
 		return
 
 	if _hips == -2:
@@ -78,6 +80,9 @@ func _process_modification_with_delta(delta: float) -> void:
 
 	if _hips < 0 or _spine.has(-1) or _legs.has(-1):
 		return
+
+	if wide > 1.0:
+		_widen(s, player.get_animation(clip), wide)
 
 	# Skeleton space is up +Y, front +Z, left +X (dynasty_body.gd), so a turn by + angle about +Y swings the front toward the left. Each bone's parent frame after
 	# its parent turned is worked out here (head_look.gd does the same) rather than read back from the skeleton straight after a pose write.
@@ -142,6 +147,58 @@ func _plant(still: bool, yaw: float, delta: float) -> Vector2:
 static func _yaw_of(node: Node3D) -> float:
 	var z: Vector3 = node.global_basis.z
 	return atan2(z.x, z.z)
+
+
+# The longer run stride (R-MOVE-RUN-STRIDE): each thigh's swing about its mean over the clip is widened by `wide` (its own clip pose, the hips not yet turned),
+# so the foot reaches further forward and back and, at the same time, moves faster against the body (avatar_driver speed_scale plays the clip that much slower).
+func _widen(s: Skeleton3D, anim: Animation, wide: float) -> void:
+	if anim == null:
+		return
+
+	if not anim.has_meta("thigh_mean"):
+		anim.set_meta("thigh_mean", [_mean_rotation(anim, P + "LeftUpLeg"), _mean_rotation(anim, P + "RightUpLeg")])
+
+	var means: Array = anim.get_meta("thigh_mean")
+
+	for side in range(2):
+		var mean: Quaternion = means[side]
+
+		if mean == NO_MEAN:
+			continue
+
+		var bone: int = _legs[side * 3]
+		var off: Quaternion = (mean.inverse() * s.get_bone_pose_rotation(bone)).normalized()
+
+		if off.w < 0.0:
+			off = -off
+
+		var axis: Vector3 = Vector3(off.x, off.y, off.z)
+
+		if axis.length() > 0.0001:
+			s.set_bone_pose_rotation(bone, (mean * Quaternion(axis.normalized(), off.get_angle() * wide)).normalized())
+
+
+# The average rotation of a bone's track over the clip's keys; NO_MEAN when the clip has no keys for it (that thigh is then left as drawn).
+static func _mean_rotation(anim: Animation, bone_name: String) -> Quaternion:
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) != Animation.TYPE_ROTATION_3D or not String(anim.track_get_path(t)).ends_with(":" + bone_name) or anim.track_get_key_count(t) == 0:
+			continue
+
+		var first: Quaternion = anim.track_get_key_value(t, 0)
+		var sum: Vector4 = Vector4.ZERO
+
+		for k in range(anim.track_get_key_count(t)):
+			var q: Quaternion = anim.track_get_key_value(t, k)
+
+			if q.dot(first) < 0.0:
+				q = -q
+
+			sum += Vector4(q.x, q.y, q.z, q.w)
+
+		sum = sum.normalized()
+		return Quaternion(sum.x, sum.y, sum.z, sum.w)
+
+	return NO_MEAN
 
 
 # One foot off the ground: the thigh forward by `a` about the hips' side axis `side` (skeleton frame), the knee bent back by twice that, the foot turned back
