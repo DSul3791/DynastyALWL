@@ -165,7 +165,9 @@ func _init() -> void:
 	items.give(1, n(items, "stick"), 10)
 	items.give(1, n(items, "twine"), 4)
 	craft(items, "fish_trap")
-	check(have(items, "fish_trap") == 1, "1. ten sticks and four line make a fish trap by hand (the recipe is live, not locked)")
+	check(have(items, "fish_trap") == 0, "1. a fish trap is not made by hand: at a workbench (Dave 3 Dec 2026: \"all traps should be made at the work bench\")")
+	items.give(1, n(items, "fish_trap"), 1)   # as if made at a workbench
+	check(have(items, "fish_trap") == 1 and str(items.recipes.recipe(int(((JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json")) as Dictionary)["recipes"]["fish_trap"])["number"])).get("station", "")) == "workbench", "1. its recipe is live, at the workbench")
 	check(not bool(items.table.entry("fish_trap").get("future", false)) and not bool(items.table.entry("bird_trap").get("future", false)), "1. the Fish trap and the Bird trap are live items")
 	check(bool(items.recipes.recipe(391).get("known", false)) and not bool(items.recipes.recipe(391).get("locked", true)), "1. the Bird trap recipe is known and not locked")
 

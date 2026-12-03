@@ -739,8 +739,7 @@ func _craft_chain() -> void:
 	await _craft("stone_axe", 1)
 	await _craft("stone_hammer", 1)
 	await _craft("wooden_spear", 1)
-	await _craft("spear", 1)
-	await _craft("snare", 1)
+	await _craft("spear", 1)   # a snare is made at a workbench now (Dave 3 Dec 2026, R-CRAFT-TRAPS-WORKBENCH): the snares plan is given its own
 	await _craft("stone_knife", 1)
 
 

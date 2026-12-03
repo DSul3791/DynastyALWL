@@ -112,6 +112,11 @@ func _init() -> void:
 
 	# 6. Tree roots ("roots: food and medicine, fuel", RECIPE_GRAPH.md) burn like firewood.
 	check(float(items._cooking.get("fuel", {}).get("tree_roots", 0.0)) > 0.0 and str(items._cooking.get("fuel_class", {}).get("tree_roots", "")) == "firewood" and (items._cooking.get("fuel_order", []) as Array).has("tree_roots"), "tree roots are firewood-class fuel")
+	# Dave 3 Dec 2026 (build 11689): roots put on a large fire made it medium. They end in "roots", so they spoiled like food roots, and that age in
+	# their slot read as wet wood in the fire (a tier lower). Wood never spoils, and is not food.
+	var roots_n: int = items.table.number_of("tree_roots")
+	check(items.table.shelf_units(roots_n) == 0 and items.table.shelf_units(items.table.number_of("angelica_roots")) > 0, "tree roots never spoil (angelica roots still do)")
+	check(VitalsRules.food_value("tree_roots", items._vitals_cfg) == 0, "tree roots are not food")
 
 	items._finish_writer()
 	print("Test done: %d failure(s)" % failures)
