@@ -2,7 +2,8 @@ extends SceneTree
 
 # Sullivan water live: the dig windows the server hub runs (src/sullivan_water/live/dig_windows.gd), on made-up ground. A river runs along
 # z 40 to 48 m (bed -1 m, water at 0.5 m in the hub's 8 m levels). A ditch is dug from the river northward: the window opens there, the
-# river cells on its border are held at the hub's level, water runs into the ditch, and publish() draws it into the 8 m levels.
+# river cells on its border are held at the hub's level, water runs into the ditch, and publish() draws it into the 8 m levels. The river
+# bed dug deeper inside the region keeps the river's surface (R-WATER-DIG-LEVEL).
 #   godot --headless --path . --script res://src/worldgen/tools/test_sullivan_water_live.gd
 
 const DigWindows := preload("res://src/sullivan_water/live/dig_windows.gd")
@@ -89,6 +90,44 @@ func _init() -> void:
 	var changed: bool = live.publish(drawn, samples, 0.0, 0.0)
 	var k: int = 4 * samples + 12   # the 8 m sample covering x 96..104, z 32..40
 	_check(changed and not is_nan(drawn[k]), "publish draws the ditch water into the 8 m levels (%.2f m at z 32)" % drawn[k])
+
+	# R-WATER-DIG-LEVEL (Dave 3 Dec 2026): the river bed dug 1.5 m deeper inside the running region (the coordinator's path). The river's
+	# surface there and round it stays at its level, the water is that much deeper, the server's 8 m level over it holds, and the client's
+	# fine texel carries the same surface and the new depth. Before the fix the cell kept its m3 and its surface dropped by the depth dug.
+	var bed_i: int = int((121.0 - adapter.origin.x) / 2.0)
+	var bed_j: int = int((45.0 - adapter.origin.y) / 2.0)
+	var river_before: float = grid.surface(bed_i, bed_j)
+	var depth_before: float = grid.depth(bed_i, bed_j)
+	var bed_dig: Vector3 = Vector3(121.0, -1.0, 45.0)
+	ground.digs.append([bed_dig, 1.5])
+	live.dig(bed_dig, 1.5, false)
+	live.update(0.0, level_at)
+	_check(live.windows.size() == 1 and live.windows[0]["grid"] == grid, "the river-bed dig went through the running region, not a new one")
+	_check(grid.bed[grid.index(bed_i, bed_j)] < -2.0, "the river bed is dug deeper (bed %.2f m)" % grid.bed[grid.index(bed_i, bed_j)])
+	_check(absf(grid.surface(bed_i, bed_j) - river_before) < 0.01 and grid.depth(bed_i, bed_j) > depth_before + 1.0, "at once the dug river keeps its surface %.3f m (was %.3f) and is deeper (%.2f m, was %.2f)" % [grid.surface(bed_i, bed_j), river_before, grid.depth(bed_i, bed_j), depth_before])
+
+	for _s in range(60):
+		live.update(1.0, level_at)
+
+	var lowest: float = INF
+
+	for dj in range(-2, 3):
+		for di in range(-2, 3):
+			var n_j: int = bed_j + dj
+
+			if n_j >= 20 and n_j <= 23:   # the river's cells (z 40 to 48)
+				lowest = minf(lowest, grid.surface(bed_i + di, n_j))
+
+	_check(absf(lowest - river_before) < 0.02 and grid.depth(bed_i, bed_j) > depth_before + 1.0, "a minute later no hole round the dug spot (lowest river surface %.3f m, dug cell %.2f m deep)" % [lowest, grid.depth(bed_i, bed_j)])
+	_check(absf(grid.ledger_residual()) < 1.0e-6 * maxf(grid.total_volume(), 1.0), "the held level is booked in the ledger (%s)" % String.num_scientific(grid.ledger_residual()))
+	var drawn_bed: PackedFloat32Array = levels.duplicate()
+	live.publish(drawn_bed, samples, 0.0, 0.0)
+	var bed_k: int = 5 * samples + 15   # the 8 m sample over x 120, z 40: wading, swimming, fish and traps read it
+	_check(absf(drawn_bed[bed_k] - river_before) < 0.02, "the server's 8 m level over the dug bed holds (%.3f m, river %.3f m)" % [drawn_bed[bed_k], river_before])
+	var bed_fine: Array = live.fine_packets(false)["packets"][0]
+	var bed_raw: PackedByteArray = PackedByteArray(bed_fine[6]).decompress(int(bed_fine[5]), FileAccess.COMPRESSION_ZSTD)
+	var bed_texel: Color = Image.create_from_data(int(bed_fine[2]), int(bed_fine[3]), false, Image.FORMAT_RGBAF, bed_raw).get_pixel(bed_i, bed_j)
+	_check(absf(bed_texel.r - river_before) < 0.02 and bed_texel.a > depth_before + 1.0, "the client's fine texel draws the same surface (%.3f m) and the new depth (%.2f m)" % [bed_texel.r, bed_texel.a])
 
 	# The ditch goes on north past z 0, the edge of the 96 m tile: the region joins the next tile in one grid, with every cubic metre
 	# copied, and the water keeps running up the ditch across the old edge (guide 26.1: one owner per face, no seam).
