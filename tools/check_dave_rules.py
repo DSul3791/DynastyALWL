@@ -9,7 +9,7 @@ ruling by its procedure. Never loosen a check to make it pass. KNOWN_OPEN holds 
 as OPEN and do not fail the merge; take a key out once its fix is in.
     python3 tools/check_dave_rules.py
 """
-import json, pathlib, re, sys
+import json, math, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
@@ -493,6 +493,18 @@ def trade_buys_all():
     check("R-TRADE-BUYS-ALL", "all" in buys or kinds <= buys, f"Hob buys every kind but coins (missing {sorted(kinds - buys)})")
     unpriced = sorted(k for k, r in rows.items() if not r.get("retired") and r.get("kind") != "structure" and k not in worthless and k not in groups and int(r.get("value", 0)) <= 0)
     check("R-TRADE-BUYS-ALL", not unpriced, f"every item a pack holds has a price ({len(unpriced)} without: {unpriced[:8]})")
+    gathered = data("data/items/gathered.json")["items"]
+    trade = data("data/items/coins.json")["trade"]
+    for berry, size in (("raspberries", 250), ("blueberries", 250), ("cherries", 20)):
+        row = gathered[berry]
+        value = int(row["value"])
+        paid, asked = int(value * float(trade["buy_discount"]) + 0.0001), math.ceil(value * float(trade["sell_markup"]) * float(trade["stock"]["supply_min"]) - 0.0001)
+        check("R-TRADE-BUYS-ALL", row.get("lot_name") == "bowl" and int(row["sell_lot"]) == size, f"{berry} go by the bowl of {size} (sell_lot {row.get('sell_lot')})")
+        check("R-TRADE-BUYS-ALL", paid == 2 and asked == 5, f"Hob pays 2 copper a bowl of {berry} and asks 5 off a full shelf (pays {paid}, asks {asked})")
+        check("R-TRADE-BUYS-ALL", berry in data("data/npcs/shops.json")["hob"]["stock"], f"Hob sells bowls of {berry}")
+        off = round(value * float(trade["off_season"]))
+        off_paid, off_asked = int(off * float(trade["buy_discount"]) + 0.0001), math.ceil(off * float(trade["sell_markup"]) * float(trade["stock"]["supply_min"]) - 0.0001)
+        check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
 def main():

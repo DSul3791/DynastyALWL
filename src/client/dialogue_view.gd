@@ -37,6 +37,8 @@ var _shop_till: int = -1                   # the coin in the trader's purse, -1 
 var _shop_tired: Dictionary = {}           # item id -> demand multiple (the trader is tired of buying it)
 var _shop_rules: Dictionary = {}           # item id -> this trader's buy rule (data/npcs/shops.json buy_rules: lot, lot_value)
 var _shop_buy_box: VBoxContainer
+var game_clock = null                       # the client's copy of the game clock (terrain_client sets it): the season prices stored fruit
+var _off_season: float = 1.0                # coins.json trade.off_season
 var _shop_sell_box: VBoxContainer
 var _trader_ids: Array = []                 # npc ids in data/npcs/shops.json (they get the extras button)
 var _extras_button: Button                   # the same one-click sale on the dialogue screen itself (trade kind 3)
@@ -328,6 +330,7 @@ func _on_shop(npc_id: String, title: String, ids: PackedStringArray, pay_milli: 
 		_extras_below = int(extras.get("valuable_from", _extras_below))
 		_demand_drop = float(coins.get("trade", {}).get("demand", {}).get("drop_per_sale", _demand_drop))
 		_demand_floor = float(coins.get("trade", {}).get("demand", {}).get("floor", _demand_floor))
+		_off_season = float(coins.get("trade", {}).get("off_season", 1.0))
 
 	for i in ids.size():
 		_shop_stock[ids[i]] = stock[i]
@@ -350,7 +353,7 @@ func _on_shop(npc_id: String, title: String, ids: PackedStringArray, pay_milli: 
 func _price_to_get(slot: int) -> Array:
 	var number: int = items.inventory.numbers[slot]
 	var entry: Dictionary = items.table.entry(items.table.id_of(number))
-	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)))   # craftsmanship raises it, as on the server
+	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)) * _season_mult(entry))   # craftsmanship raises it, as on the server
 	var value: int = int(terms[1])
 
 	if value <= 0 or not (_shop_buys.has("all") or _shop_buys.has(str(entry.get("kind", "")))):
@@ -369,9 +372,14 @@ func _price_to_get(slot: int) -> Array:
 	return [int(terms[0]), TradePrices.lot_to_get(value, _shop_get * tired, life), value, life, tired]
 
 
-# " each", or " for 60" for goods sold by the lot.
-func _lot_note(lot: int) -> String:
-	return "  each" if lot <= 1 else "  for %d" % lot
+# Out of season, stored fruit is dearer both ways, as the server prices it (TradePrices.season_mult).
+func _season_mult(entry: Dictionary) -> float:
+	return TradePrices.season_mult(entry, TradePrices.season_of(float(game_clock.seconds)) if game_clock != null else "", _off_season)
+
+
+# " each", " for 60" for goods sold by the lot, or " a bowl of 250" for a lot with a name (items.json lot_name: berries, Dave 2 Dec 2026).
+func _lot_note(lot: int, lot_name: String = "") -> String:
+	return "  each" if lot <= 1 else ("  a %s of %d" % [lot_name, lot] if lot_name != "" else "  for %d" % lot)
 
 
 # The smith's price for the pack slot, the same rule as the server's repair_cost.
@@ -413,11 +421,11 @@ func _refresh_shop() -> void:
 	for i in _shop_ids.size():
 		var id: String = _shop_ids[i]
 		var number: int = items.table.number_of(id)
-		var price: int = TradePrices.lot_to_pay(int(items.table.entry(id).get("value", 0)), _shop_pay * float(_shop_supply.get(id, 1.0)))   # a lot's price, as the server charges
+		var price: int = TradePrices.lot_to_pay(TradePrices.shelf_value(items.table.entry(id), _season_mult(items.table.entry(id))), _shop_pay * float(_shop_supply.get(id, 1.0)))   # a lot's price, as the server charges
 		var lot: int = TradePrices.shelf_lot(items.table.entry(id))
 		var left: int = int(_shop_stock.get(id, 0))
 		var first: int = TradePrices.total_to_pay(price, lot, mini(lot, maxi(left, 1)))   # what one click buys (a lot, or what is left of one)
-		_shop_row(_shop_buy_box, "%s  x%d  -" % [items.table.name_of(number), left] if left > 0 else "%s  -  sold out" % items.table.name_of(number), items._tooltip(number, 1) + "\nYou pay %s%s." % [items.coin_text(price), _lot_note(lot)], i, 0, left > 0 and items.purse_copper >= first, price if left > 0 else -1, "" if lot <= 1 else _lot_note(lot), lot)
+		_shop_row(_shop_buy_box, "%s  x%d  -" % [items.table.name_of(number), left] if left > 0 else "%s  -  sold out" % items.table.name_of(number), items._tooltip(number, 1) + "\nYou pay %s%s." % [items.coin_text(price), _lot_note(lot, str(items.table.entry(id).get("lot_name", "")))], i, 0, left > 0 and items.purse_copper >= first, price if left > 0 else -1, "" if lot <= 1 else _lot_note(lot, str(items.table.entry(id).get("lot_name", ""))), lot)
 
 	var any: bool = false
 	_sell_all_slots.clear()
@@ -446,10 +454,10 @@ func _refresh_shop() -> void:
 			var made: Array = TradePrices.sale(int(quote[2]), lot2, items.inventory.counts[slot], _shop_get, start, _demand_drop, _demand_floor, float(quote[3]), till)   # the falling price and his purse, as the server pays (a trader's daily limit is not known here: "about")
 			_sell_all_total += int(made[1])
 			till -= int(made[1])
-			sold_by_id[id2] = int(sold_by_id.get(id2, 0)) + int(made[0])
+			sold_by_id[id2] = int(sold_by_id.get(id2, 0)) + floori(float(made[0]) / float(maxi(lot2, 1)))   # demand falls a lot at a time
 
 		var number2: int = items.inventory.numbers[slot]
-		_shop_row(_shop_sell_box, "%s x%d  -" % [items.table.name_of(number2), items.inventory.counts[slot]], items._tooltip(number2, items.inventory.counts[slot], items.inventory.wear[slot], items.inventory.inst_of(slot)) + "\nThe trader pays %s%s." % [items.coin_text(each), _lot_note(lot2)], slot, 1, items.inventory.counts[slot] >= lot2, each, _lot_note(lot2), lot2)
+		_shop_row(_shop_sell_box, "%s x%d  -" % [items.table.name_of(number2), items.inventory.counts[slot]], items._tooltip(number2, items.inventory.counts[slot], items.inventory.wear[slot], items.inventory.inst_of(slot)) + "\nThe trader pays %s%s." % [items.coin_text(each), _lot_note(lot2, str(entry2.get("lot_name", "")))], slot, 1, items.inventory.counts[slot] >= lot2, each, _lot_note(lot2, str(entry2.get("lot_name", ""))), lot2)
 
 	if bool(_shop_repairs):
 		for slot in items.inventory.numbers.size():

@@ -73,6 +73,11 @@ func _game_s() -> float:
 	return float(game_seconds.call()) if game_seconds.is_valid() else Time.get_unix_time_from_system() * 24.0
 
 
+# Out of season, stored fruit is dearer both ways (TradePrices.season_mult).
+func _season_mult(entry: Dictionary) -> float:
+	return TradePrices.season_mult(entry, TradePrices.season_of(_game_s()), float(_cfg().get("off_season", 1.0)))
+
+
 func _stock_cfg() -> Dictionary:
 	return _cfg().get("stock", {})
 
@@ -579,7 +584,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 
 		var number: int = items.table.number_of(str(ids[a]))
 		var row: Dictionary = items.table.entry(str(ids[a]))
-		var each: int = price_to_pay(int(row.get("value", 0)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
+		var each: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
 		var shelf_lot: int = TradePrices.shelf_lot(row)   # cheap goods are sold by the lot, as he buys them (coordinator ruling for Dave, 23 Nov 2026)
 		var shelf: int = stock_of(npc_id, str(ids[a]))
 
@@ -641,7 +646,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	count = mini(count, inv.counts[a])
 	var item_id: String = items.table.id_of(number2)
 	var brule: Dictionary = _buy_rule(npc_id, item_id)
-	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
+	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _season_mult(entry))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
 	var lot: int = int(terms[0])
 	var value: int = int(terms[1])
 
@@ -657,7 +662,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		count -= count % lot
 
 		if count <= 0:
-			return "He buys %s %d at a time." % [items.table.sentence_name(number2) + "s", lot]
+			return _lot_say(entry, number2, lot, brule.is_empty())
 	var base_demand: float = demand(npc_id, item_id)
 	var drop: float = float(_cfg().get("demand", {}).get("drop_per_sale", 0.03))
 	var floor_d: float = float(_cfg().get("demand", {}).get("floor", 0.3))
@@ -684,7 +689,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		st2["bought"] = bought
 
 	save()
-	_note_sale(npc_id, item_id, count)
+	_note_sale(npc_id, item_id, floori(float(count) / float(maxi(lot, 1))))   # demand falls a lot at a time (a bowl of berries is one sale, not 250)
 	var before: Array = items._snapshot(inv)
 	inv.counts[a] -= count
 
@@ -700,8 +705,19 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 
 	if dealt.is_valid():
 		dealt.call(peer, npc_id)
-	var lot_note: String = " %d left, he buys %ss %d at a time." % [left_over, items.table.sentence_name(number2), lot] if left_over > 0 else ""
+	var lot_note: String = " %d left. %s" % [left_over, _lot_say(entry, number2, lot, brule.is_empty())] if left_over > 0 else ""
 	return "Sold %d %s for %s.%s" % [count, items.table.sentence_name(number2), items._coin_words(total), lot_note]
+
+
+# What he says about the lot he buys `entry` in: "He buys stones 60 at a time.", or by its name (items.json lot_name: berries by the bowl of
+# 250, Dave 2 Dec 2026). `named`: false under his own buy rule, whose lot is not the item's.
+func _lot_say(entry: Dictionary, number: int, lot: int, named: bool) -> String:
+	var lot_name: String = str(entry.get("lot_name", "")) if named else ""
+
+	if lot_name != "":
+		return "He buys %s by the %s, %d to a %s." % [items.table.sentence_name(number), lot_name, lot, lot_name]
+
+	return "He buys %s %d at a time." % [items.table.sentence_name(number) + "s", lot]
 
 
 # kind 3, "Would you like to buy my extra stuff?" (Dave 2026-10-22): one click sells every pack stack of the kinds coins.json
