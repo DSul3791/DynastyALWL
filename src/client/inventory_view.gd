@@ -5286,10 +5286,10 @@ const KILN_LIGHT := [2.0, 6.0]    # its light while lit: [energy, range m]
 
 
 func _make_primitive_kiln(lit: bool) -> Node3D:
-	var model: Node3D = _forge_glb("primitive_kiln", false)
+	var model: Node3D = _forge_glb("primitive_kiln", false, BuildingLook.KILN_SMOKE_TIER)
 
 	if model == null:
-		return LookTable.build("kiln")
+		return _make_brick_kiln(lit)
 
 	var flames: Node = model.get_node_or_null("Flames")
 
@@ -5310,7 +5310,19 @@ func _make_primitive_kiln(lit: bool) -> Node3D:
 		light.set_meta("base_energy", light.light_energy)   # the nearest-lights pass flickers it round this
 		light.set_meta("base_range", light.omni_range)   # FireWeather scales the reach from this in fog and snow
 
-	BuildingLook.show_forge_fire(model, lit)
+	BuildingLook.kiln_fire(model, lit)
+	return model
+
+
+# The Improved and Advanced kilns' brick kiln (PieceLook.kiln), also the Primitive kiln's stand-in: the campfire's smoke from its chimney mouth
+# while lit (Dave 3 Dec 2026: kiln smoke looks as the fire's), none cold.
+const BRICK_KILN_CHIMNEY := Vector3(0.0, 1.62, 0.0)   # the top of PieceLook.kiln's sooted chimney mouth
+
+
+func _make_brick_kiln(lit: bool) -> Node3D:
+	var model: Node3D = LookTable.build("kiln")
+	BuildingLook.add_hooks(model, null, BRICK_KILN_CHIMNEY, 1.0, BuildingLook.KILN_SMOKE_TIER)
+	BuildingLook.kiln_fire(model, lit)
 	return model
 
 
@@ -5339,7 +5351,7 @@ const ANVIL_AT_M := 0.45       # where the anvil stands along x, beside the fire
 # centre of the footprint at the pivot and the base on the ground, and takes the flame light and smoke from the Fire and Smoke empties
 # in the file. Returns null when the file is not there yet. A model made Y up already (improved_smithy.glb, from
 # tools/stations/prepare_station_model.py) passes z_up false and is not turned.
-func _forge_glb(file: String, z_up: bool = true) -> Node3D:
+func _forge_glb(file: String, z_up: bool = true, smoke_tier: int = BuildingLook.FORGE_SMOKE_TIER) -> Node3D:
 	var path: String = "res://assets/stations/%s.glb" % file
 
 	if not ResourceLoader.exists(path):
@@ -5359,10 +5371,11 @@ func _forge_glb(file: String, z_up: bool = true) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.add_child(turned)
 	var box: AABB = _bounds_in(model, root)
-	var fit: float = _forge_scale(file)
-	turned.scale = Vector3.ONE * fit
-	turned.position = -Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5) * fit
-	box = AABB(box.position * fit, box.size * fit)
+	var fit3: Vector3 = _forge_scale3(file)
+	var fit: float = minf(fit3.x, minf(fit3.y, fit3.z))
+	turned.scale = fit3
+	turned.position = -Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5) * fit3
+	box = AABB(box.position * fit3, box.size * fit3)
 	var fire: Node3D = model.get_node_or_null("Fire") as Node3D
 	var smoke: Node3D = model.get_node_or_null("Smoke") as Node3D
 	var hook_fire: Variant = null
@@ -5383,18 +5396,30 @@ func _forge_glb(file: String, z_up: bool = true) -> Node3D:
 	shape.position = Vector3(0.0, solid.size.y * 0.5, 0.0)
 	body.add_child(shape)
 	root.add_child(body)
-	return BuildingLook.add_hooks(root, hook_fire, hook_smoke, clampf(fit, 0.3, 1.0))
+	return BuildingLook.add_hooks(root, hook_fire, hook_smoke, clampf(fit, 0.3, 1.0), smoke_tier)
 
 
-# The uniform scale of a forge model as a share of the size Dave imported it at (data/stations/forge_sizes.json; 1 when missing).
+# The uniform scale of a forge model as a share of the size Dave imported it at (data/stations/forge_sizes.json; 1 when missing; the width's share
+# for a model sized per axis).
 func _forge_scale(file: String) -> float:
+	return _forge_scale3(file).x
+
+
+# A forge model's scale per axis [wide x, tall y, long z]: forge_sizes.json gives one share for all three, or three (Dave 3 Dec 2026: the
+# Primitive kiln "twice as wide and twice as tall").
+func _forge_scale3(file: String) -> Vector3:
 	if _forge_sizes.is_empty():
 		var text: String = FileAccess.get_file_as_string("res://data/stations/forge_sizes.json")
 		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
 		_forge_sizes = parsed if parsed is Dictionary else {"none": 0.0}
 
-	var share: float = float(_forge_sizes.get(file, 0.0))
-	return share if share > 0.0 else 1.0
+	var share: Variant = _forge_sizes.get(file, 0.0)
+
+	if share is Array and (share as Array).size() == 3:
+		var axes: Vector3 = Vector3(float(share[0]), float(share[1]), float(share[2]))
+		return axes if axes.x > 0.0 and axes.y > 0.0 and axes.z > 0.0 else Vector3.ONE
+
+	return Vector3.ONE * (float(share) if float(share) > 0.0 else 1.0)
 
 
 # The box of every mesh under `node`, in the space of `space` (a Node3D above it), without needing the tree.
@@ -5861,6 +5886,9 @@ static func _has_solid(node: Node) -> bool:
 
 
 func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
+	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
+		return _make_brick_kiln(bool(extra.get("lit", false)))
+
 	if LookTable.has_look(look):
 		var piece: Node3D = LookTable.build(look)   # building pieces: one table in look_table.gd
 		var surface: String = StructureLook.step_surface(state)
