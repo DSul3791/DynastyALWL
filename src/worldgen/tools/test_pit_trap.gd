@@ -253,6 +253,22 @@ func _init() -> void:
 
 	check(caught != 0 and str(a.animals[caught]["sp"]) == "deer" and is_equal_approx(float(a.animals[caught]["pos"].y), 8.0), "and a live deer is in the pit")
 
+	# The open-hole rule (animals never step down further than they can climb back) does not free or confuse a caught animal: it stays held on
+	# the floor of the broken-cover pit, and a hunter at the rim still gets the kill and its body.
+	a.ground_edited = func(x, z): return Vector2(x - PIT.x, z - PIT.z).length() < 3.0
+
+	for n in 100:
+		a.tick(0.1)
+
+	check(caught != 0 and a.animals.has(caught) and a.animals[caught].has("held") and is_equal_approx(float(a.animals[caught]["pos"].y), 8.0), "in dug ground the caught deer stays held on the pit floor")
+	var kills: int = dead.size()
+
+	if caught != 0 and a.animals.has(caught):
+		a.damage(caught, float(a.animals[caught]["hp"]) + 1.0, 1, "arrow")
+
+	check(dead.size() == kills + 1 and str(dead[-1][0]) == "deer" and is_equal_approx(float(dead[-1][1].y), 8.0), "shot from the rim, it dies on the pit floor, its body there for the hunter")
+	a.ground_edited = Callable()
+
 	# Too big for the hole (the coordinator's call, 3 Dec 2026): a moose on a Small pit breaks the cover and stumbles on out, not held; its owner is told.
 	items.animal_clear = func(id, at, half): return a.stumble_out(id, at, half)
 	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, def)
