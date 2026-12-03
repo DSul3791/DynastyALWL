@@ -335,9 +335,9 @@ func fine_packets(with_sleeping: bool) -> Dictionary:
 				var b: float = grid.bed[grid.index(i, j)]
 				var d: float = grid.depth(i, j)
 
-				# The sea's ground (below 0 m with no fresh water standing over sea level) is left to the sea. A river or pond bed dug
+				# The sea's ground (below 0 m with no fresh water standing DRAW_M over sea level, so no flicker on the sea plane) is left to the sea. A river or pond bed dug
 				# below 0 m still holds fresh water over it and is drawn (R-WATER-DIG-LEVEL, 3 Dec 2026: left out, it showed as a hole).
-				if b < 0.0 and (d < DRAW_M or b + d <= 0.0):
+				if b < 0.0 and (d < DRAW_M or b + d < DRAW_M):
 					im.set_pixel(i, j, Color(0.0, 0.0, 0.0, 0.0))
 					continue
 
