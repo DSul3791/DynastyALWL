@@ -4318,40 +4318,25 @@ static func bird_trap() -> Node3D:
 
 # The Pit trap (Dave 30 Nov 2026), 1.6 x 1.6, its y 0 the hole's rim: sticks laid across the hole one way and then the other, their ends on
 # the ground either side, and a mat of dead leaves over them in a few low heaps, so from a step away it reads as forest litter. `wide`: the
-# Large (3 m) and Huge (5.5 m) pit traps (Dave 3 Dec 2026) are the same cover stretched across, as thin as the small one. `spiked`: the
-# sharpened tips of its stakes poke up through the leaves round the edge (Lane A picture of #2167: a spiked pit looked the same as a plain
-# one from above), so a player can tell them apart; three leaf heaps fewer pay for the six three-sided points (the triangle budget).
-const PIT_STAKE_TIPS := [Vector2(-0.62, -0.5), Vector2(0.05, -0.64), Vector2(0.6, -0.45), Vector2(0.64, 0.2), Vector2(0.25, 0.62), Vector2(-0.6, 0.45)]
-
-
-static func pit_trap(wide: float = 1.6, spiked: bool = false) -> Node3D:
+# Large (3 m) and Huge (5.5 m) pit traps (Dave 3 Dec 2026) are the same cover stretched across, as thin as the small one (a spiked pit's
+# stakes are under it, out of sight).
+static func pit_trap(wide: float = 1.6) -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
-	var cover: Node3D = Node3D.new()   # stretched to the pit's width; the stake tips keep their own size
-	root.add_child(cover)
 	var leaf: StandardMaterial3D = _tone_mat(Color(0.42, 0.34, 0.2))
 	var leaf_dark: StandardMaterial3D = _tone_mat(Color(0.33, 0.3, 0.17))
 
 	for k in 5:
-		_box(cover, Vector3(1.9, 0.04, 0.04), Vector3(0.0, 0.02, -0.6 + 0.3 * float(k)), _log)        # the sticks across
+		_box(root, Vector3(1.9, 0.04, 0.04), Vector3(0.0, 0.02, -0.6 + 0.3 * float(k)), _log)        # the sticks across
 	for k in 4:
-		_box(cover, Vector3(0.035, 0.035, 1.8), Vector3(-0.54 + 0.36 * float(k), 0.055, 0.0), _log)   # and over them the other way
+		_box(root, Vector3(0.035, 0.035, 1.8), Vector3(-0.54 + 0.36 * float(k), 0.055, 0.0), _log)   # and over them the other way
 
-	_box(cover, Vector3(1.5, 0.03, 1.5), Vector3(0.0, 0.085, 0.0), leaf)                            # the leaf mat
-	var heaps: Array = [Vector3(-0.4, 0.09, -0.35), Vector3(0.35, 0.09, -0.2), Vector3(0.05, 0.09, 0.4), Vector3(-0.3, 0.09, 0.3), Vector3(0.45, 0.09, 0.45)]
-
-	for at in heaps.slice(0, 2 if spiked else 5):
-		_dome(cover, 0.3, at, Vector3(1.0, 0.18, 0.8), leaf_dark, 6, 2)                             # its heaps
+	_box(root, Vector3(1.5, 0.03, 1.5), Vector3(0.0, 0.085, 0.0), leaf)                            # the leaf mat
+	for at in [Vector3(-0.4, 0.09, -0.35), Vector3(0.35, 0.09, -0.2), Vector3(0.05, 0.09, 0.4), Vector3(-0.3, 0.09, 0.3), Vector3(0.45, 0.09, 0.45)]:
+		_dome(root, 0.3, at, Vector3(1.0, 0.18, 0.8), leaf_dark, 6, 2)                              # its heaps
 
 	if wide > 1.6:
-		cover.scale = Vector3(wide / 1.6, 1.0, wide / 1.6)
-
-	if spiked:
-		var stake: StandardMaterial3D = _tone_mat(Color(0.62, 0.5, 0.33))   # fresh-cut pale wood, plain against the brown leaves
-
-		for tip in PIT_STAKE_TIPS:
-			var at: Vector2 = (tip as Vector2) * (wide / 1.6)
-			_cyl(root, 0.035, 0.22, Vector3(at.x, 0.16, at.y), stake, 3, 0.0)                     # a sharpened point, 13 cm over the leaves
+		root.scale = Vector3(wide / 1.6, 1.0, wide / 1.6)
 
 	return root
 
