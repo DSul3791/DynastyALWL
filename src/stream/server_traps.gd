@@ -21,6 +21,9 @@ var _grid: Dictionary = {}         # Vector2i cell -> Array of set trap ids (sta
 var _grid_built: bool = false
 var _catch_sp: Dictionary = {}     # species any trap kind can catch: a pass by any other animal returns at once
 var _lure_max: float = 0.0         # the widest lure_m of any kind
+var _catch_any: bool = false       # a kind every animal falls into (a pit trap, falls_in): every pass is looked at
+var _pit_big: Dictionary = {}      # the big game of any pit trap size (species_weight): too big for a smaller size's hole
+var _pit_light: Dictionary = {}    # small game (traps.json light_species): falls through a pit's cover and leaves it set
 var _owned: Dictionary = {}        # owner key -> Array of that owner's set trap ids, oldest first, for their Map (protocol 150)
 var _owned_built: bool = false     # false until the first ask (a loaded save's traps are found once, then kept by on_placed)
 
@@ -60,6 +63,15 @@ func _init() -> void:
 			_catch_sp[str(sp)] = true
 
 		_lure_max = maxf(_lure_max, float((c as Dictionary).get("lure_m", 2.5)))
+		_catch_any = _catch_any or bool((c as Dictionary).get("falls_in", false))
+		_lure_max = maxf(_lure_max, float((c as Dictionary).get("pit_w_m", 0.0)) * 0.5 * sqrt(2.0))   # a square pit cover is stepped onto at its corners too
+
+		if str((c as Dictionary).get("hold", "")) == "pit":
+			for sp in (c as Dictionary).get("species_weight", {}):
+				_pit_big[str(sp)] = true
+
+			for sp in (c as Dictionary).get("light_species", []):
+				_pit_light[str(sp)] = true
 
 	if float(cfg.get("test_chance", 0.0)) > 0.0:
 		print("server traps: TEST CHANCE IS ON (%.2f a look, a rabbit is imagined beside every snare): for smoke runs only" % float(cfg["test_chance"]))
@@ -110,7 +122,7 @@ func is_night(c: Dictionary = {}) -> bool:
 # The weight of an animal for a snare at `at`: 0 when this species is never caught (deer and bigger) or a duck is away from water.
 func animal_weight(row: Dictionary, c: Dictionary = {}) -> float:
 	var use: Dictionary = c if not c.is_empty() else cfg
-	var w: float = float(use.get("species_weight", {}).get(str(row["sp"]), 0.0))
+	var w: float = 1.0 if bool(use.get("falls_in", false)) else float(use.get("species_weight", {}).get(str(row["sp"]), 0.0))   # Dave 3 Dec 2026: "any animal that steps on it falls in it"
 
 	if w > 0.0 and not host._carcass_cfg.get("species", {}).has(str(row["sp"])):
 		return 0.0   # no carcass row: a catch would leave nothing, so it is never caught
@@ -157,6 +169,9 @@ func chance_at(at: Vector3, row: Dictionary, baited: bool, c: Dictionary = {}) -
 
 	if float(use.get("test_chance", 0.0)) > 0.0:
 		return clampf(float(use["test_chance"]), 0.0, 1.0)
+
+	if bool(use.get("falls_in", false)):
+		return 1.0 if animal_weight(row, use) > 0.0 else 0.0   # a pit trap: no roll, whatever steps on it falls in (Dave 3 Dec 2026)
 
 	var p: float = float(use.get("base_chance", 0.3)) * animal_weight(row, use)
 
@@ -356,7 +371,7 @@ func after_load() -> void:
 # An animal stepped from `from` to `to` (server_animals.gd, only for animals near a player). A trap it has just come within lure_m of
 # gets one roll for it: a pass. One already beside it rolls nothing more until it leaves and comes back.
 func on_pass(animal_id: int, sp: String, from: Vector3, to: Vector3) -> void:
-	if not _catch_sp.has(sp):
+	if not _catch_sp.has(sp) and not _catch_any:
 		return
 
 	_ensure_grid()
@@ -374,7 +389,10 @@ func on_pass(animal_id: int, sp: String, from: Vector3, to: Vector3) -> void:
 		var at: Vector2 = Vector2(it["pos"].x, it["pos"].z)
 		var lure: float = float(c.get("lure_m", 2.5))
 
-		if at.distance_to(a2) <= lure or at.distance_to(Geometry2D.get_closest_point_to_segment(at, a2, b2)) > lure or animal_weight(row, c) <= 0.0:
+		if c.has("pit_w_m"):   # a pit's cover is square: a step from off it onto it, corners too (no roll since 3 Dec 2026, so the edge decides)
+			if _on_cover(it, c, a2) or not _on_cover(it, c, b2) or animal_weight(row, c) <= 0.0:
+				continue
+		elif at.distance_to(a2) <= lure or at.distance_to(Geometry2D.get_closest_point_to_segment(at, a2, b2)) > lure or animal_weight(row, c) <= 0.0:
 			continue
 
 		if check_one(id, row):
@@ -395,7 +413,7 @@ func check_one(id: int, row: Dictionary = {}) -> bool:
 	if _quiet(st) or holds(st) or bool(st.get("sprung", false)) or _unbaited(st, c):
 		return false   # sprung: its carcass still lies there, or a net is up (reset with E); a bird trap not set with bait catches nothing
 
-	if float(c.get("base_chance", 0.3)) <= 0.0 and float(c.get("test_chance", 0.0)) <= 0.0:
+	if float(c.get("base_chance", 0.3)) <= 0.0 and float(c.get("test_chance", 0.0)) <= 0.0 and not bool(c.get("falls_in", false)):
 		return false   # a kind that catches only on its hourly roll (the bird trap): a passing animal is no roll
 
 	if row.is_empty():
@@ -447,6 +465,21 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 
 		return 0
 
+	var pit: bool = str(c["hold"]) == "pit"
+	var big: bool = not pit or not _pit_light.has(sp)   # a pit: small game (light_species) falls through and the cover stays set; anything heavier breaks it
+
+	if pit and _pit_big.has(sp) and not (c.get("species_weight", {}) as Dictionary).has(sp):   # too big for this hole (a moose on a Small pit): the cover breaks, it stumbles on out
+		if not host.animal_clear.is_valid() or not bool(host.animal_clear.call(animal_id, host._items[id]["pos"], float(c.get("pit_w_m", 1.6)) * 0.5)):
+			return -1
+
+		host._items.erase(id)
+		host._dirty = true
+
+		if _owner_peer(st) >= 0:
+			host._say(_owner_peer(st), str(c.get("say_too_big", "")) % sp.replace("_", " "))
+
+		return 0
+
 	var held: Dictionary = c.duplicate()
 	held["trap_id"] = id   # a net it tears out of, or dies in, is told (trap_freed)
 	held["killer"] = _owner_peer(st)   # a spiked pit's kill is its owner's (server_animals.hold): the body, and the Hunting practice when they are on
@@ -457,8 +490,11 @@ func _hold(id: int, animal_id: int, sp: String, c: Dictionary) -> int:
 	if str(c["hold"]) == "net":
 		st["sprung"] = true   # up in the tree with the animal in it: E sets it again once it is empty (collect)
 		st["full"] = true
-	else:
+	elif big:
 		host._items.erase(id)   # the cover breaks under it and falls in: a new one sets the pit again
+	else:
+		host._dirty = true
+		return 1   # small game falls through the cover and is held in the pit; the cover stays set, and the big-game goal is not counted
 
 	host._dirty = true
 
@@ -1028,7 +1064,7 @@ func pit_ok(peer: int, spot: Vector3, kind: String) -> bool:
 		return false
 
 	if rim - _ground(spot.x, spot.z) > float(c.get("depth_max_m", INF)):
-		host._say(peer, str(c.get("say_deep", "")))   # animals will not jump down into it, so none would ever step onto the cover
+		host._say(peer, str(c.get("say_deep", "")))   # the pit trap's hole is 1.5 to 2 m (traps.json depth_note)
 		return false
 
 	return true
@@ -1056,10 +1092,17 @@ func needs_dig(spot: Vector3, kind: String) -> bool:
 	return false
 
 
-# The top of a set pit trap's cover over (x, z), NAN where there is none: an animal that steps onto a cover and is not taken (a roll that
-# failed, a rabbit too light for it) walks over it on top (server_animals walk_step) instead of dropping into the pit under it, where a
+# The top of a set pit trap's cover over (x, z), NAN where there is none: an animal that steps onto a cover and is not taken (a tame
+# companion, a pup at a den: server_animals hold) walks over it on top (server_animals walk_step) instead of dropping into the pit under it, where a
 # 1.8 m wall is past its climb and it was stuck. Read only where the ground is dug: the FINE_M cells round the point (a Huge cover's
 # corner lies within one cell of its middle's).
+# Whether (x, z) lies on the square cover of set pit trap `it` (turned with it, as cover_top reads it).
+func _on_cover(it: Dictionary, c: Dictionary, p: Vector2) -> bool:
+	var half: float = float(c.get("pit_w_m", 1.6)) * 0.5
+	var local: Vector2 = Vector2(p.x - it["pos"].x, p.y - it["pos"].z).rotated(deg_to_rad(float(it["struct"].get("yaw", 0.0))))
+	return absf(local.x) <= half and absf(local.y) <= half
+
+
 func cover_top(x: float, z: float) -> float:
 	_ensure_grid()
 	var home: Vector2i = Vector2i(floori(x / FINE_M), floori(z / FINE_M))
@@ -1072,13 +1115,60 @@ func cover_top(x: float, z: float) -> float:
 				if not is_snare(it) or str(_of_item(it).get("hold", "")) != "pit":
 					continue
 
-				var half: float = float(_of_item(it).get("pit_w_m", 1.6)) * 0.5
-				var local: Vector2 = Vector2(x - it["pos"].x, z - it["pos"].z).rotated(deg_to_rad(float(it["struct"].get("yaw", 0.0))))
-
-				if absf(local.x) <= half and absf(local.y) <= half:
+				if _on_cover(it, _of_item(it), Vector2(x, z)):
 					return float(it["pos"].y)
 
 	return NAN
+
+
+# Dave 3 Dec 2026: "if we want to put another cover over the same hole, we don't have to dig a new hole so the pit trap kit should look for a
+# hole nearby and if there is one attached to it if there is not one dig a new one". A pit trap of `kind` set down at `spot`: the middle of an
+# open hole deep enough for it (needs_dig false: a sprung pit, or one dug by hand) within HOLE_FIND_M, read every HOLE_STEP_M; `spot` itself
+# when it is over one already, or when none is near (then the trap digs its own). A hole under a set cover is not taken.
+const HOLE_FIND_M := 3.0
+const HOLE_STEP_M := 0.25   # a Small hole fits a cover over a spot about half a metre across: read finer than that
+
+
+func find_hole(spot: Vector3, kind: String) -> Vector3:
+	var c: Dictionary = of(kind)
+
+	if not c.has("pit_w_m") or not needs_dig(spot, kind):
+		return spot
+
+	var n: int = int(HOLE_FIND_M / HOLE_STEP_M)
+	var fits: Array = []   # the offsets a cover would lie over a hole deep enough
+	var nearest: Vector2 = Vector2.INF
+
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
+			var off: Vector2 = Vector2(float(i), float(j)) * HOLE_STEP_M
+
+			if off.length() > HOLE_FIND_M:
+				continue
+
+			var at: Vector3 = spot + Vector3(off.x, 0.0, off.y)
+
+			if not is_nan(cover_top(at.x, at.z)) or needs_dig(at, kind):
+				continue
+
+			fits.append(off)
+
+			if off.length() < nearest.length():
+				nearest = off
+
+	if fits.is_empty():
+		return spot
+
+	var sum: Vector2 = Vector2.ZERO   # the middle of the nearest hole: the centre of the spots over it (a second hole farther off is left out)
+	var count: int = 0
+
+	for off in fits:
+		if (off as Vector2).distance_to(nearest) <= float(c["pit_w_m"]) * 0.5:
+			sum += off
+			count += 1
+
+	var mid: Vector2 = sum / float(count)
+	return spot + Vector3(mid.x, 0.0, mid.y)
 
 
 # Where a set trap of `kind` lies: a pit cover on its hole's rim, over the hole; any other kind where it was put.

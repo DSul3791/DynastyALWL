@@ -524,6 +524,7 @@ var animals_near: Callable           # (point, radius) -> Array of {id, sp, pos}
 var animal_snare: Callable           # (animal id) -> bool: a snare closes on it, it leaves the world (set by the server)
 var animal_put: Callable             # (species, at) -> the id of an animal of that kind made there (server_animals.spawn), 0 when none; a pit's or net's catch while nobody was near
 var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
+var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
@@ -15720,6 +15721,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 			if _items[pid].has("struct") and str(_items[pid]["struct"]["kind"]) == str(def["kind"]) and (_items[pid]["pos"] as Vector3).distance_to(spot) < PLATTER_APART_M:
 				_say(peer, "There is a platter there already.")
 				return
+
+	if _traps.is_kind(str(def["kind"])) and site_row.is_empty():
+		spot = _traps.find_hole(spot, str(def["kind"]))   # a pit trap goes over an open pit near where it is put, if there is one (Dave 3 Dec 2026), else digs its own
 
 	if _traps.is_kind(str(def["kind"])) and (not _traps.allow_place(peer, spot, str(def["kind"])) or not _traps.pit_ok(peer, spot, str(def["kind"]))):
 		return

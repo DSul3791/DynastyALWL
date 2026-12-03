@@ -1,6 +1,7 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "rabbits, foxes and birds walk over it", "replaced_by": "R-HUNT-PIT-FALL", "since": "2026-12-03"},
 		{"phrase": "then it tills whatever is left", "replaced_by": "R-FARM-GARDEN-LEVEL", "since": "2026-12-03"},
 		{"phrase": "dry_heat_cover_per_h 1.5", "replaced_by": "R-SURV-DRYING", "since": "2026-12-03"},
 		{"phrase": "a missing part nothing is guessed", "replaced_by": "R-CRAFT-AUTO-PARTS", "since": "2026-12-03"},

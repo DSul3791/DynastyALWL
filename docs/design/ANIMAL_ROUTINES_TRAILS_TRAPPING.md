@@ -141,8 +141,11 @@ workbench (a wooden shovel, used up, sticks, twine and thousands of leaves) in t
 spiked. Set down, it digs its own square pit under its cover (server_items.gd _dig_pit) and lays the dirt, stones and clay in piles behind
 the player, worms to the pack; over a hole already deep enough it only lays the cover. Refused under water, on rock, over a tree or a
 building, or on steep ground. Each size takes its own game (traps.json species_weight; the Huge takes elephants); a spiked pit kills what
-falls in, a kill by its owner. The animals that step onto it get one roll (better on their own trail, with food in the pit); a catch breaks the cover and the animal is held alive on the
-floor of the hole (server_animals.gd hold), killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
+falls in, a kill by its owner. Any animal that steps onto it falls in, with no roll (Dave 3 Dec 2026, R-HUNT-PIT-FALL): anything but small game breaks the cover
+and is held alive on the floor of the hole (server_animals.gd hold), killed from the rim; small game (traps.json light_species: a rabbit, fox,
+badger, a bird on the ground) falls through and is held there while the cover stays set; game too big for that size (a moose on a Small pit) breaks the cover and gets out.
+A pit trap set down within 3 m of an open pit deep enough for it goes over that pit and digs nothing (server_traps.gd find_hole). The trail,
+bait and night count only for the hours nobody was near. A held animal is killed from the rim; it strikes only someone down in the pit with it. Left a game day it dies
 there. Meat or other food in a pit draws a bear within 150 m. Starter goal "Catch big game in a pit trap". Numbers: traps.json
 kinds.pit_trap_set (PIT-1, provisional).
 

@@ -1060,8 +1060,8 @@ func bend_plan(a: Dictionary, was: Vector3, dt: float) -> void:
 
 
 # One walking step of any animal of this module (Steering.step, the same arguments). Where a dig or fill touches the walker's spot or the half metre ahead, a
-# hole's steep rim is a jump down of at most ground_step.drop_m or a scramble up of at most climb_m (data/animals/animals.json, provisional GS-1),
-# so no animal is caught in a hole; natural ground keeps Steering's slope rule.
+# hole's steep rim is a jump down of at most ground_step.drop_m or a scramble up of at most climb_m (data/animals/animals.json, provisional GS-1;
+# the drop never past the climb), so no animal walks into a hole it cannot leave; natural ground keeps Steering's slope rule.
 func walk_step(pos: Vector3, target: Vector3, speed: float, dt: float, ground: Callable, blocked_at: Callable, arrive_m: float = 0.4, heading: float = 0.0, cross: Callable = Callable()) -> Dictionary:
 	var ahead: Vector2 = Vector2(target.x - pos.x, target.z - pos.z).limit_length(0.5)   # the next half metre: the step itself, never the far goal
 
@@ -1075,7 +1075,8 @@ func walk_step(pos: Vector3, target: Vector3, speed: float, dt: float, ground: C
 				var h: float = float(ground.call(x, z))
 				return h if is_nan(top) or (not is_nan(h) and h >= top) else top
 
-		return Steering.step(pos, target, speed, dt, on, blocked_at, arrive_m, heading, cross, float(gs.get("climb_m", 1.0)), float(gs.get("drop_m", 2.0)))
+		var climb_m: float = float(gs.get("climb_m", 1.0))
+		return Steering.step(pos, target, speed, dt, on, blocked_at, arrive_m, heading, cross, climb_m, minf(float(gs.get("drop_m", 1.0)), climb_m))   # never down further than it can climb back: no hole it cannot leave
 
 	return Steering.step(pos, target, speed, dt, ground, blocked_at, arrive_m, heading, cross)
 
@@ -1411,6 +1412,22 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 	if bool(c.get("spiked", false)):   # Dave 3 Dec 2026: "a spiked pit trap that kills the animal for you": the stakes kill it, a kill by the trap's owner
 		damage(id, float(a["hp"]) + 1.0, int(c.get("killer", -1)), "trap")
 
+	return true
+
+
+# A pit trap's cover broke under an animal too big for the hole (Dave 3 Dec 2026; the coordinator's call: a moose on a Small pit): it
+# stumbles on through and out past the far edge, the way it was going, onto the ground there; it is not held. False when it is not here.
+func stumble_out(id: int, at: Vector3, half: float) -> bool:
+	if not animals.has(id):
+		return false
+
+	var a: Dictionary = animals[id]
+	var way: Vector2 = Vector2(cos(float(a.get("heading", 0.0))), sin(float(a.get("heading", 0.0))))
+	var out: Vector2 = Vector2(at.x, at.z) + way * (half * sqrt(2.0) + 0.6)
+	var y: float = float(ground_height.call(out.x, out.y)) if ground_height.is_valid() else NAN
+	a["pos"] = Vector3(out.x, float(a["pos"].y) if is_nan(y) else y, out.y)
+	a["target"] = a["pos"]
+	a["timer"] = 1.0
 	return true
 
 
@@ -3502,7 +3519,7 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 	var edited: bool = ground_edited.is_valid() and bool(ground_edited.call(a["pos"].x, a["pos"].z))
 	var gs: Dictionary = cfg.get("ground_step", {})
 	var climb_m: float = float(gs.get("climb_m", 1.0)) if edited else 0.0
-	var drop_m: float = float(gs.get("drop_m", 2.0)) if edited else 0.0
+	var drop_m: float = minf(float(gs.get("drop_m", 1.0)), climb_m) if edited else 0.0
 
 	if person or (not open and _clear_m(a["pos"], Vector2(leg.x, leg.z).normalized(), leg.length(), moves[0], moves[1], crossing, climb_m, drop_m) >= leg.length() - 0.01):
 		a["target"] = a["pos"] + leg
