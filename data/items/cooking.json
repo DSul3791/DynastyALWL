@@ -290,7 +290,12 @@
 		"beechnuts": "beechnuts_roasted",
 		"burdock_roots": "roast_roots",
 		"wild_carrot_roots": "roast_roots",
-		"potato": "baked_potato"
+		"potato": "baked_potato",
+		"carrot": "roast_roots",
+		"turnip": "roast_roots",
+		"beet": "roast_roots",
+		"radish": "roast_roots",
+		"parsnip": "roast_roots"
 	},
 	"raw_sick": {
 		"by_id": {
