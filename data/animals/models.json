@@ -1438,13 +1438,13 @@
 			"run_mps": 4.0,
 			"stride_m": 0.2,
 			"clips": {
-				"0": "Look2",
-				"3": "Look2",
-				"12": "Look2",
+				"0": "Look",
+				"3": "Look",
+				"12": "Look",
 				"walk": "Walk",
 				"run": "WalkSpeed"
 			},
-			"note": "Lane A 3 Dec 2026: in Look the crow hovered tipped forward with its wings half raised and legs hanging; it stands in Look2 (its ground offset 0.127), now its idle. WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. bone_offsets (8 Nov 2026, Dave: pose its skeleton): the body is tipped up 25 degrees and the chest 15 more, and both wings turned down and back over every clip, so it stands upright with folded wings instead of hunched with them half raised.",
+			"note": "Lane A 3 Dec 2026 (tools/dead_sheet.gd --clips, every clip with and without the bone offsets, at 63f92a67): the bone_offsets were the fault. With them the bird tipped forward and its wings twisted unevenly in flight; without them every ground clip stands level with folded wings, Look best (feet under the body), Walk next. So no bone_offsets: idle, alert and recover play Look, the flight clips play as made. flat_share 0.3: a folded crow is lower than its import pose with the wings spread, and must not be refused as flat. Left for a new model (Dave): the tail is a wide fan and the legs short. WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. (8 Nov 2026 to 3 Dec 2026 it had bone_offsets tipping the body up and turning the wings down; removed, see above.)",
 			"length_m": 0.25,
 			"materials": [
 				{
@@ -1458,32 +1458,8 @@
 				}
 			],
 			"size_clip": "Walk",
-			"bone_offsets": {
-				"Bip001": [
-					0,
-					0,
-					-25
-				],
-				"Bip001-chest": [
-					0,
-					0,
-					-15
-				],
-				"Bip001--L-Wing01": [
-					-30,
-					0,
-					-25
-				],
-				"Bip001--R-Wing01": [
-					30,
-					0,
-					-25
-				]
-			},
-			"ground_m": 0.005,
-			"ground_clips": {
-				"Look2": 0.127
-			}
+			"flat_share": 0.3,
+			"ground_m": 0.005
 		},
 		"tawny_owl": {
 			"scene": "res://assets/animals/tawny_owl/tawny_owl.glb",
