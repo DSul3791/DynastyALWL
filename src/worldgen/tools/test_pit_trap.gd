@@ -124,7 +124,6 @@ func _init() -> void:
 		return "hurt"
 	items.animal_hold = func(id, at, c): return a.hold(id, at, c)
 	items.animals_near = func(point, radius): return a.list_near(point, radius)
-	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 100.0   # every step onto the cover a sure thing: the rules, not the odds, are tested
 
 	# Dave 3 Dec 2026: "any animal that steps on it falls in it". A rabbit falls through and is held in the pit; too small to break the cover, which stays set.
 	traps.kinds_cfg["pit_trap_set"]["base_chance"] = 0.0   # no roll any more: the odds do not decide a step onto the cover
@@ -133,6 +132,10 @@ func _init() -> void:
 	check(items._items.has(cover) and a.animals.has(rabbit) and a.animals[rabbit].has("held") and is_equal_approx(float(a.animals[rabbit]["pos"].y), 8.0), "a rabbit falls through into the pit and is held; the cover stays set")
 	check(int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0)) == 0, "a rabbit is not the big game of the goal")
 	a.animals.erase(rabbit)
+	var corner_rabbit: int = a.spawn("rabbit", PIT.x - 2.0, PIT.z - 2.0, true)
+	traps.on_pass(corner_rabbit, "rabbit", Vector3(PIT.x - 1.0, 10.0, PIT.z - 1.0), Vector3(PIT.x - 0.7, 10.0, PIT.z - 0.7))
+	check(a.animals.has(corner_rabbit) and a.animals[corner_rabbit].has("held"), "a step onto the cover's corner falls in too (the cover is square)")
+	a.animals.erase(corner_rabbit)
 
 	# A deer steps onto it: the cover is gone, the deer is on the floor of the hole, alive.
 	var deer: int = a.spawn("deer", PIT.x - 2.0, PIT.z, true)
@@ -366,7 +369,6 @@ func _init() -> void:
 	items._place_structure(1, inv, -1, pit3, 0, items._structure_of_kit("pit_spiked"))
 	var spiked: int = _cover_at(items, pit3, "pit_spiked_set")
 	check(spiked != 0 and bool(traps.of("pit_spiked_set").get("spiked", false)), "a Spiked small pit trap is set")
-	traps.kinds_cfg["pit_spiked_set"]["base_chance"] = 100.0
 	var deaths: int = dead.size()
 	var pits_before: int = int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("pit_catch", ""), 0))
 	var deer2: int = a.spawn("deer", pit3.x - 2.0, pit3.z, true)
