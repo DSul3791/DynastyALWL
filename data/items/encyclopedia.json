@@ -3885,7 +3885,7 @@
 		"baked_apples": {
 			"name": "Baked apples",
 			"kind": "food",
-			"description": "Crab apples baked sweet in the ashes.",
+			"description": "Crab apples baked sweet in the oven.",
 			"how_to_get": [
 				"Craft at a clay hearth: 3 Crab apples, 1 Honey"
 			],
