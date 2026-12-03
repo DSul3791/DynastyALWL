@@ -266,6 +266,15 @@ func _init() -> void:
 		if str(own_shapes[id]) in ["pebble", "nugget", "crystals", "lens", "shingle", "whetstone", "snowshoes", "anvil_stump", "charcoal", "fruit_roll", "bolt", "bait", "silver_ore", "fuel"]:   # the new shapes; the others are older drawings
 			_check(own_tris <= 300, "%s: %d triangles (a new shape, at most 300)" % [id, own_tris])
 
+	# Seeds (Dave 3 Dec 2026): no seed draws the chunk; the kinds of seed as the seed icons draw them, the new seed shapes under the 300 triangle cap.
+	var seed_kinds := {"maple_keys": "keys", "acacia_pods": "pods", "wardpine_seed": "cones", "plum_seed": "pits", "willow_seeds": "fluff", "witness_tree_seed": "nut",
+			"apple_early_seed": "seedpile", "nettle_seed": "seedpile", "parsnip_seeds": "seedpile"}
+
+	for id in seed_kinds:
+		_check(str(BasicLook.entry(id).get("shape", "")) == str(seed_kinds[id]), "%s is drawn as %s" % [id, seed_kinds[id]])
+		var seed_tris: int = _tris(BasicLook.mesh_for(id))
+		_check(seed_tris > 12 and (str(seed_kinds[id]) in ["nut", "seedpile"] or seed_tris <= 300), "%s: %d triangles" % [id, seed_tris])
+
 	# Placeholder looks 5c (bags): each is drawn as its own kind of bag, the new kinds under the 300 triangle cap.
 	var bag_kinds := {"fibre_shoulder_bag": "shoulder_bag", "leather_satchel": "satchel", "belt_pouch": "pouch", "tool_roll": "tool_roll", "wooden_pack_frame": "pack_frame",
 			"weapon_scabbard": "scabbard", "utility_bandolier": "bandolier", "travellers_rucksack": "", "wicker_pack_basket": ""}

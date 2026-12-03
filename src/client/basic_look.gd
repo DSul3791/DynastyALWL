@@ -324,6 +324,51 @@ const ART_OVERRIDES := {
 }
 
 
+# Seeds drawn as what they are (Dave 3 Dec 2026: "no more blocks for everything"; the seed items' looks.json rows were the chunk): the kind of seed
+# each is, as the seed icons draw it (tools/paint_seed_icons.py TREES and CROP_SHAPES): nuts, cones, maple keys, pods, pips, fruit stones, down.
+# Any other seed whose row is still the chunk is a heap of tiny seeds (SEED_TINY) beside its pouch.
+const SEED_TINY := "#805e3a"
+const SEED_LOOKS := {
+	"birch_seeds": {"shape": "seedpile", "color": "#967a54"},
+	"willow_seeds": {"shape": "fluff", "color": "#ece8dc"},
+	"acacia_pods": {"shape": "pods", "color": "#785632"},
+	"maple_keys": {"shape": "keys", "color": "#ba9654"},
+	"wild_apple_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"wild_pear_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"wild_cherry_seed": {"shape": "pits", "color": "#c4a074"},
+	"wardpine_seed": {"shape": "cones", "color": "#606878"},
+	"hearthwood_seed": {"shape": "nut", "color": "#a04824"},
+	"everember_seed": {"shape": "cones", "color": "#963c28"},
+	"witness_tree_seed": {"shape": "nut", "color": "#b4aa8c"},
+	"apple_early_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_summer_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_autumn_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_keeping_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_cooking_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"pear_summer_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"pear_autumn_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"pear_winter_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"sour_cherry_seed": {"shape": "pits", "color": "#c4a074"},
+	"plum_seed": {"shape": "pits", "color": "#c4a074"},
+	"damson_seed": {"shape": "pits", "color": "#c4a074"},
+	"quince_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"medlar_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"olive_seed": {"shape": "pits", "color": "#c4a074"},
+	"pomegranate_seed": {"shape": "seedpile", "color": "#be283c", "bits": ["long"]},
+	"wild_apple_sweet_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"blackthorn_seed": {"shape": "pits", "color": "#c4a074"},
+	"hawthorn_seed": {"shape": "pits", "color": "#c4a074"},
+	"sea_buckthorn_seed": {"shape": "pits", "color": "#c4a074"},
+	"wild_banana_seed": {"shape": "seedpile", "color": "#1e1a16", "bits": ["long"]},
+	"prickly_pear_seed": {"shape": "seedpile", "color": "#3c2e1e", "bits": ["long"]},
+	"cotton_grass_seed": {"shape": "fluff", "color": "#ece8dc"},
+	"dandelion_seed": {"shape": "fluff", "color": "#ece8dc"},
+	"cattail_seed": {"shape": "fluff", "color": "#ece8dc"},
+	"moss_hummock_seed": {"shape": "seedpile", "color": "#78703e"},
+	"wild_rose_seed": {"shape": "seedpile", "color": "#b0783c", "bits": ["long"]},
+}
+
+
 static func entry(item_id: String) -> Dictionary:
 	if not _loaded:
 		_loaded = true
@@ -338,7 +383,13 @@ static func entry(item_id: String) -> Dictionary:
 	if ART_OVERRIDES.has(item_id):   # the hand-made look always wins over a looks.json row (grey placeholder or the old kit box)
 		return ART_OVERRIDES[item_id]
 
-	return _table.get(item_id, {})
+	var row: Dictionary = _table.get(item_id, {})
+
+	if str(row.get("shape", "")) == "chunk" and (SEED_LOOKS.has(item_id) or item_id.ends_with("_seed") or item_id.ends_with("_seeds")):
+		var drawn: Dictionary = SEED_LOOKS.get(item_id, {"shape": "seedpile", "color": SEED_TINY})
+		return {"shape": drawn["shape"], "color": drawn["color"], "size": 0.9, "bits": drawn.get("bits", [])}
+
+	return row
 
 
 # The grey chunk that gen_looks.py and the item sessions write for an item that has no model yet.
@@ -3359,6 +3410,46 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_box_rot(parts, Vector3(0.04, 0.03, 0.035), at, Vector3(0.4 * float(k), 0.9 * float(k), 0.3), _tone(color, k, 0.1))
 			for k in 2:
 				_box_rot(parts, Vector3(0.022, 0.003, 0.018), Vector3(-0.02 + 0.04 * float(k), -0.022, 0.005), Vector3(0.1, 0.5 * float(k), 0.0), Color(0.36, 0.36, 0.42))
+		"pits":
+			# Fruit stones (cherry, plum, damson, olive, blackthorn): a few pale, pointed ovoid stones with a ridge round each, lying in a little group.
+			for k in 4:   # 4 stones of 48 + 12 triangles: 240
+				var a: float = TAU * float(k) / 4.0 + 0.5
+				var at: Vector3 = Vector3(cos(a) * 0.026, -0.06 + 0.006 * float(k % 2), sin(a) * 0.024)
+				_sph(parts, 0.014, Vector3(1.35, 0.9, 1.0), at, _tone(color, k, 0.12), true)
+				_box_rot(parts, Vector3(0.036, 0.004, 0.003), at + Vector3(0.0, 0.004, 0.0), Vector3(0.0, a, 0.0), dark)
+		"fluff":
+			# Seed on down (willow, cattail, cotton grass, dandelion): three white puffs of fluff, each round a small dark seed.
+			for k in 3:
+				var a: float = TAU * float(k) / 3.0 + 0.3
+				var at: Vector3 = Vector3(cos(a) * 0.035, -0.05 + 0.01 * float(k), sin(a) * 0.035)
+				_sph(parts, 0.026, Vector3(1.0, 0.75, 1.0), at, _tone(color, k, 0.06), true)
+				_box(parts, Vector3(0.012, 0.006, 0.006), at + Vector3(0.0, -0.018, 0.0), Color(0.36, 0.28, 0.18))
+		"cones":
+			# Two cones (pine, fir, wardpine, everember) lying on their sides: tapering bands of scales, darker in the gaps, a stub of stalk at the broad end.
+			for c in 2:
+				var at: Vector3 = Vector3(-0.02 + 0.045 * float(c), -0.06 + 0.004 * float(c), -0.03 + 0.06 * float(c))
+				var turn: Basis = Basis.from_euler(Vector3(0.0, 0.5 + 0.7 * float(c), PI * 0.5))
+				for b in 3:
+					var band: CylinderMesh = CylinderMesh.new()
+					band.top_radius = 0.022 - 0.006 * float(b)
+					band.bottom_radius = 0.026 - 0.006 * float(b)
+					band.height = 0.024
+					band.radial_segments = 8
+					band.rings = 1
+					parts.append([band, Transform3D(turn, at + turn * Vector3(0.0, 0.024 * float(b) - 0.012, 0.0)), color if b % 2 == 0 else dark])
+		"keys":
+			# Maple keys: two winged seeds joined at the seed end, each a round seed and a thin veined wing flaring out.
+			for side in [-1.0, 1.0]:
+				_sph(parts, 0.012, Vector3(1.2, 0.8, 1.0), Vector3(side * 0.012, -0.07, 0.0), dark, true)
+				_box_rot(parts, Vector3(0.07, 0.003, 0.026), Vector3(side * 0.05, -0.072, side * 0.012), Vector3(0.0, side * 0.35, 0.0), color)
+				_box_rot(parts, Vector3(0.06, 0.004, 0.003), Vector3(side * 0.048, -0.07, side * 0.006), Vector3(0.0, side * 0.35, 0.0), dark)
+		"pods":
+			# Seed pods (acacia, hardwood): two long flat pods, the seeds showing as bumps along each.
+			for p in 2:
+				var at: Vector3 = Vector3(0.0, -0.068 + 0.012 * float(p), -0.018 + 0.036 * float(p))
+				_sph(parts, 0.05, Vector3(1.8, 0.2, 0.35), at, _tone(color, p, 0.1), true)
+				for k in 2:
+					_sph(parts, 0.011, Vector3(1.2, 0.6, 1.0), at + Vector3(-0.03 + 0.06 * float(k), 0.008, 0.0), dark, true)
 		"pebble":
 			# A smooth water-worn stone (cobblestone, sling stone; 3 Dec 2026, was the grey chunk): a rounded lump of overlapping ellipsoids, a lighter top, a darker foot.
 			if bits.has("round"):   # a sling stone: one round smooth pebble, a lighter crown
