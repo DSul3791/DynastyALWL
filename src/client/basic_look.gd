@@ -399,6 +399,19 @@ const LOOSE_TINTS := [
 ]
 
 
+# Extra bits on a loose bundle: [family, words in the id, bit].
+const LOOSE_EXTRAS := [
+	["planks", ["window"], "window"],
+	["masonry", ["kiln", "oven", "forge", "smithy", "smelter", "fireplace", "hearth", "smoker"], "chimney"],
+	["masonry", ["smelter", "forge", "smithy"], "glow"],
+	["plankchest", ["wardrobe", "cupboard", "cabinet", "bookcase", "dresser"], "tall"],
+	["trestle", ["workbench", "vice"], "vice"],
+	["trestle", ["loom"], "comb"],
+	["prop", ["fence", "railing", "gate", "palisade"], "rail"],
+	["prop", ["torch", "lantern", "lamp", "sconce", "chandelier"], "flame"],
+]
+
+
 static func loose_family(item_id: String) -> String:
 	for row in LOOSE_FAMILIES:
 		for word in row[0]:
@@ -424,8 +437,13 @@ static func loose_structure_mesh(item_id: String) -> Mesh:
 	var family: String = loose_family(item_id)
 	var tint: Color = loose_tint(item_id)
 
-	var bits: Array = [family, "window"] if family == "planks" and item_id.contains("window") else [family]
-	var key: String = "loose:%s:%s:%s" % [family, tint.to_html(false), str(bits.size())]
+	var bits: Array = [family]
+
+	for row in LOOSE_EXTRAS:   # one telling piece so families that share a bundle can be told apart (Lane A loose bake, 3 Dec 2026)
+		if str(row[0]) == family and (row[1] as Array).any(func(w): return item_id.contains(str(w))):
+			bits.append(str(row[2]))
+
+	var key: String = "loose:%s:%s" % [tint.to_html(false), ",".join(PackedStringArray(bits))]
 
 	if not _built.has(key):
 		_built[key] = mesh("parcel", tint, 1.0, bits)
@@ -1737,15 +1755,15 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var cord: Color = Color(0.7, 0.6, 0.38)
 
 			match fam:
-				"fire":
+				"fire":   # 252 triangles (was 756 with round stones and sticks; Lane A 3 Dec 2026): squared stones and sticks read the same at kit size
 					for k in 7:
 						var fa: float = TAU * float(k) / 7.0
-						_sph(parts, 0.032, Vector3(1.2, 0.8, 1.0), Vector3(cos(fa) * 0.1, -0.03, sin(fa) * 0.1), _tone(Color(0.52, 0.5, 0.47), k, 0.14), true)
+						_box_rot(parts, Vector3(0.06, 0.045, 0.05), Vector3(cos(fa) * 0.1, -0.03, sin(fa) * 0.1), Vector3(0.3 * float(k % 3), fa, 0.2 * float(k % 2)), _tone(Color(0.52, 0.5, 0.47), k, 0.14))
 
 					for k in 6:
-						_cyl(parts, 0.009, 0.26, Vector3(0.0, -0.02 + 0.012 * float(k % 3), (float(k) - 2.5) * 0.018), Vector3(0.0, 0.0, PI * 0.5), _tone(color, k, 0.12))
+						_box_rot(parts, Vector3(0.26, 0.016, 0.016), Vector3(0.0, -0.02 + 0.012 * float(k % 3), (float(k) - 2.5) * 0.018), Vector3(PI * 0.25, 0.0, 0.0), _tone(color, k, 0.12))
 
-					_cyl(parts, 0.03, 0.012, Vector3(0.0, -0.01, 0.0), Vector3(0.0, 0.0, PI * 0.5), cord)
+					_box(parts, Vector3(0.012, 0.06, 0.12), Vector3(0.0, -0.01, 0.0), cord)
 					# A tuft of dry tinder grass tucked in the bundle, so it reads as a fire kit and not a bundle of sticks.
 					for k in 7:
 						var ta: float = (float(k) - 3.0) * 0.22
@@ -1856,6 +1874,16 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 
 					for x in [-0.1, 0.1]:
 						_box_rot(parts, Vector3(0.02, 0.2, 0.16), Vector3(x, -0.07, 0.0), Vector3(0.0, 0.0, 1.35), color.darkened(0.3))
+
+					if bits.has("vice"):   # a loose workbench: a front vice block and its iron screw (+60)
+						_box(parts, Vector3(0.06, 0.05, 0.04), Vector3(0.15, 0.04, 0.12), color.darkened(0.35))
+						_cyl(parts, 0.007, 0.08, Vector3(0.15, 0.04, 0.16), Vector3(PI * 0.5, 0.0, 0.0), Color(0.2, 0.2, 0.22))
+
+					if bits.has("comb"):   # a loose loom: an upright beam with a comb of warp threads (+84)
+						_box(parts, Vector3(0.36, 0.03, 0.02), Vector3(0.0, 0.09, -0.1), color.darkened(0.2))
+
+						for k in 6:
+							_box(parts, Vector3(0.004, 0.08, 0.004), Vector3(-0.15 + 0.06 * float(k), 0.04, -0.1), Color(0.9, 0.86, 0.74))
 				"workbench":
 					# A workbench kit: a thick top with a row of dog holes, a front vice, two trestle legs, a mallet on top.
 					_box(parts, Vector3(0.38, 0.05, 0.16), Vector3(0.0, 0.02, 0.0), color)
@@ -1909,6 +1937,10 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_box(parts, Vector3(0.02, 0.18, 0.215), Vector3(x, 0.0, 0.0), Color(0.18, 0.18, 0.2))
 
 					_box(parts, Vector3(0.04, 0.05, 0.015), Vector3(0.0, 0.03, 0.108), Color(0.55, 0.5, 0.3))
+
+					if bits.has("tall"):   # a loose wardrobe or cupboard: a tall door panel standing up behind the chest, split down the middle (+24)
+						_box(parts, Vector3(0.3, 0.34, 0.03), Vector3(0.0, 0.1, -0.12), color.darkened(0.1))
+						_box(parts, Vector3(0.006, 0.3, 0.035), Vector3(0.0, 0.1, -0.12), Color(0.18, 0.12, 0.07))
 				"chopblock":
 					# A chopping block: a broad squat log with a pale top scarred by axe cuts, bark sides and a few split chips lying beside it.
 					_cyl(parts, 0.13, 0.15, Vector3(0.0, -0.01, 0.0), Vector3.ZERO, Color(0.34, 0.23, 0.13))
@@ -1963,6 +1995,16 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_cyl(parts, 0.041, 0.01, Vector3(0.15, -0.02, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.lightened(0.25))
 					_box(parts, Vector3(0.04, 0.03, 0.2), Vector3(0.1, 0.03, 0.0), color.darkened(0.15))
 					_cyl(parts, 0.044, 0.012, Vector3(-0.06, -0.02, 0.0), Vector3(0.0, 0.0, PI * 0.5), cord)
+
+					if bits.has("rail"):   # a loose fence or gate: a second post and two rails across both (+72)
+						_cyl(parts, 0.035, 0.3, Vector3(0.0, -0.02, 0.2), Vector3(0.0, 0.0, PI * 0.5), color.darkened(0.1))
+
+						for x in [-0.08, 0.06]:
+							_box(parts, Vector3(0.03, 0.025, 0.3), Vector3(x, 0.03, 0.1), color.lightened(0.1))
+
+					if bits.has("flame"):   # a loose torch or lamp: a dark pitch head with a flame on it (+60)
+						_box(parts, Vector3(0.05, 0.06, 0.06), Vector3(0.17, -0.02, 0.0), Color(0.12, 0.09, 0.07))
+						_sph(parts, 0.04, Vector3(1.4, 1.0, 1.0), Vector3(0.21, -0.02, 0.0), Color(1.0, 0.55, 0.12), true)
 				"sawmill":   # laid flat: two long posts, two cross rails, the blade between, and the log carriage under it
 					for sz in [-1.0, 1.0]:
 						_box(parts, Vector3(0.34, 0.025, 0.025), Vector3(0.0, -0.02, sz * 0.1), color)
@@ -1980,6 +2022,12 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(0.08, -0.05, 0.0), _tone(color, 1, 0.12))
 					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(0.0, 0.02, 0.0), _tone(color, 2, 0.12))
 					_box(parts, Vector3(0.012, 0.15, 0.11), Vector3(0.0, -0.015, 0.0), cord)
+
+					if bits.has("chimney"):   # a loose kiln, oven or forge: a chimney stub on top (+12)
+						_box(parts, Vector3(0.06, 0.12, 0.06), Vector3(0.05, 0.11, 0.0), color.darkened(0.15))
+
+					if bits.has("glow"):   # a smelter or forge: a glowing mouth on the front block (+12)
+						_box(parts, Vector3(0.06, 0.04, 0.01), Vector3(0.0, 0.02, 0.052), Color(1.0, 0.45, 0.1))
 				_:
 					_box(parts, Vector3(0.3, 0.12, 0.2), Vector3(0.0, -0.01, 0.0), color)
 		"radish":
