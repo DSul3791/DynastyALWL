@@ -3796,7 +3796,7 @@ func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: i
 		var bird: bool = def.has("flock") or def.has("flight")   # eyes on the sides of the head: nearly all round
 		var half: float = deg_to_rad(float(def.get("view_deg", sen.get("bird_view_deg" if bird else "view_deg", 360.0)))) * 0.5
 
-		if half < PI and absf(angle_difference(float(a["heading"]), to_p.angle())) > half:
+		if half < PI and absf(angle_difference(float(a.get("heading", to_p.angle())), to_p.angle())) > half:
 			return 0.0
 
 	var eye_a: float = a["pos"].y + float(def.get("eye_m", 0.5))

@@ -18792,20 +18792,19 @@ func practice_sneak(index: int) -> void:
 
 
 # The boulders within reach of a spot, as [x, z, radius, top_y] rows: what could hide a player from an animal's eyes (stealth,
-# server_animals._seen_share). The top is height_ratio x the radius above where it sits (boulders.json).
+# server_animals._seen_share): its size now (BoulderWear, a mined rock shrinks) and its drawn top, BOULDER_TOP_SHARE x that radius over its spot.
 func boulders_near(at: Vector3, reach: float) -> Array:
 	var out: Array = []
-	var tall: float = float(_boulder_cfg.get("height_ratio", 0.85))
 
 	for id in _ids_near(at, reach):
 		if not _items.has(id) or not _items[id].has("boulder"):
 			continue
 
 		var it: Dictionary = _items[id]
-		var r: float = float((it["boulder"] as Dictionary).get("radius", 0.5))
+		var r: float = BoulderWear.radius_now(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 
-		if Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach + r:
-			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + r * tall])
+		if r > 0.0 and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach + r:
+			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + BOULDER_TOP_SHARE * r])
 
 	return out
 
