@@ -1056,6 +1056,31 @@ func needs_dig(spot: Vector3, kind: String) -> bool:
 	return false
 
 
+# The top of a set pit trap's cover over (x, z), NAN where there is none: an animal that steps onto a cover and is not taken (a roll that
+# failed, a rabbit too light for it) walks over it on top (server_animals walk_step) instead of dropping into the pit under it, where a
+# 1.8 m wall is past its climb and it was stuck. Read only where the ground is dug: the FINE_M cells round the point (a Huge cover's
+# corner lies within one cell of its middle's).
+func cover_top(x: float, z: float) -> float:
+	_ensure_grid()
+	var home: Vector2i = Vector2i(floori(x / FINE_M), floori(z / FINE_M))
+
+	for gx in range(home.x - 1, home.x + 2):
+		for gz in range(home.y - 1, home.y + 2):
+			for id in _fine.get(Vector2i(gx, gz), []):
+				var it: Dictionary = host._items.get(id, {})
+
+				if not is_snare(it) or str(_of_item(it).get("hold", "")) != "pit":
+					continue
+
+				var half: float = float(_of_item(it).get("pit_w_m", 1.6)) * 0.5
+				var local: Vector2 = Vector2(x - it["pos"].x, z - it["pos"].z).rotated(deg_to_rad(float(it["struct"].get("yaw", 0.0))))
+
+				if absf(local.x) <= half and absf(local.y) <= half:
+					return float(it["pos"].y)
+
+	return NAN
+
+
 # Where a set trap of `kind` lies: a pit cover on its hole's rim, over the hole; any other kind where it was put.
 func placed_spot(spot: Vector3, kind: String) -> Vector3:
 	var c: Dictionary = of(kind)

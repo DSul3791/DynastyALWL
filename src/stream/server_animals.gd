@@ -86,6 +86,7 @@ var trails = null                  # game trails (server_trails.gd): every step 
 var snare_pass: Callable            # (id, species, from, to): a step by an animal near a player, for the set traps it comes up to (server_traps.gd on_pass)
 var trap_freed: Callable            # (trap id, torn) when a held animal dies in its trap or tears out of it (server_traps.gd trap_freed); unset: none
 var bait_draw: Callable             # (species, at) -> the baited pit trap it smells and goes to (server_traps.gd bait_draw), Vector3.INF for none; unset: none
+var walk_cover: Callable            # (x, z) -> the top of a set pit trap's cover there (server_traps.gd cover_top), NAN for none: a walker crosses it on top; unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
 var water_level: Callable          # (x, z) -> water surface height, NAN on dry land (flocks float on it)
@@ -1066,7 +1067,15 @@ func walk_step(pos: Vector3, target: Vector3, speed: float, dt: float, ground: C
 
 	if ground_edited.is_valid() and (bool(ground_edited.call(pos.x, pos.z)) or bool(ground_edited.call(pos.x + ahead.x, pos.z + ahead.y))):
 		var gs: Dictionary = cfg.get("ground_step", {})
-		return Steering.step(pos, target, speed, dt, ground, blocked_at, arrive_m, heading, cross, float(gs.get("climb_m", 1.0)), float(gs.get("drop_m", 2.0)))
+		var on: Callable = ground
+
+		if walk_cover.is_valid():   # a set pit trap's cover bears a walker it did not take: it crosses on top, never drops into the pit under it and is stuck there (a 1.8 m wall is past climb_m)
+			on = func(x: float, z: float) -> float:
+				var top: float = float(walk_cover.call(x, z))
+				var h: float = float(ground.call(x, z))
+				return h if is_nan(top) or (not is_nan(h) and h >= top) else top
+
+		return Steering.step(pos, target, speed, dt, on, blocked_at, arrive_m, heading, cross, float(gs.get("climb_m", 1.0)), float(gs.get("drop_m", 2.0)))
 
 	return Steering.step(pos, target, speed, dt, ground, blocked_at, arrive_m, heading, cross)
 
