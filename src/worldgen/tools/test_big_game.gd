@@ -50,6 +50,7 @@ func player(x: float, z: float) -> Dictionary:
 func moose_at(a, x: float, z: float, protective: bool) -> int:
 	var id: int = a.spawn("moose", x, z)
 	a.animals[id]["protective"] = protective
+	a.animals[id]["heading"] = 0.0 if x <= 0.0 else PI   # facing the player's side (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["timer"] = 100.0
 	return id
 
@@ -158,6 +159,7 @@ func _init() -> void:
 	hurt_log.clear()
 	players = [player(30.0, 0.0)]
 	id = a.spawn("boar", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["timer"] = 100.0
 	states = {}
 
@@ -171,6 +173,7 @@ func _init() -> void:
 	hurt_log.clear()
 	players = [player(6.0, 0.0)]
 	id = a.spawn("boar", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["timer"] = 100.0
 	a.damage(id, 8.0, 1)
 	check(int(a.animals[id]["state"]) == 10, "a wounded boar with the hunter close warns first")
@@ -202,6 +205,7 @@ func _init() -> void:
 	a.fires = func(): return [players[0]["pos"]]
 	a.fire_radius = func(_at): return 8.0
 	id = a.spawn("bear", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["timer"] = 100.0
 	check(a.animals[id].has("den") and a._in_den(a.animals[id], a.species_def("bear")), "a bear starts at its den")
 	run(a, 0.3)
@@ -212,6 +216,7 @@ func _init() -> void:
 	a.fires = func(): return [players[0]["pos"]]
 	a.fire_radius = func(_at): return 8.0
 	id = a.spawn("bear", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["pos"] = Vector3(60.0, 10.0, 0.0)   # out foraging, 60 m from its den
 	a.animals[id]["timer"] = 100.0
 	run(a, 0.3)
@@ -243,6 +248,7 @@ func _init() -> void:
 	players = [player(2.0, 0.0)]
 	a.cfg["species"]["deer"]["young"]["share"] = 0.0
 	id = a.spawn("deer", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["temper"] = "passive"
 	a.animals[id]["timer"] = 100.0
 	run(a, 0.3)
@@ -252,6 +258,7 @@ func _init() -> void:
 	players = [player(14.0, 0.0)]
 	a.cfg["species"]["moose"]["young"]["share"] = 0.0
 	id = a.spawn("moose", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["temper"] = "neutral"
 	a.animals[id]["protective"] = false
 	a.animals[id]["timer"] = 100.0
@@ -265,6 +272,7 @@ func _init() -> void:
 	players = [player(10.0, 0.0)]
 	a.cfg["species"]["boar"]["young"]["share"] = 0.0
 	id = a.spawn("boar", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["temper"] = "aggressive"
 	a.animals[id]["protective"] = false
 	a.animals[id]["timer"] = 100.0
@@ -274,6 +282,7 @@ func _init() -> void:
 	a.traits = true
 	players = [player(20.0, 0.0)]
 	id = a.spawn("fox", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["temper"] = "friendly"
 	a.animals[id]["timer"] = 0.0
 	run(a, 8.0)
@@ -283,6 +292,7 @@ func _init() -> void:
 	a = make()
 	a.traits = true
 	id = a.spawn("bear", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	a.animals[id]["pos"] = Vector3(60.0, 10.0, 0.0)
 	a.animals[id]["temper"] = "defensive"
 	var summer_m: float = a._threat_m(a.animals[id], a.species_def("bear"))
@@ -297,6 +307,7 @@ func _init() -> void:
 	a.cfg["species"]["moose"]["young"]["count"] = [1, 1]
 	players = [player(200.0, 0.0)]
 	id = a.spawn("moose", 0.0, 0.0)
+	a.animals[id]["heading"] = 0.0   # facing the player along +x (stealth: a calm animal sees only within its view_deg)
 	var kids: Array = a._young_of(a.animals[id])
 	check(kids.size() == 1 and int(a.animals[kids[0]]["num"]) == 104, "a moose cow with a calf (sent as number 104)")
 
