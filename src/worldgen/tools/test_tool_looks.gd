@@ -266,6 +266,31 @@ func _init() -> void:
 		if str(own_shapes[id]) in ["pebble", "nugget", "crystals", "lens", "shingle", "whetstone", "snowshoes", "anvil_stump", "charcoal", "fruit_roll", "bolt", "bait", "silver_ore", "fuel"]:   # the new shapes; the others are older drawings
 			_check(own_tris <= 300, "%s: %d triangles (a new shape, at most 300)" % [id, own_tris])
 
+	# Look audit 3 Dec 2026 (Dave: "find bottles or images that do not look like what they're supposed to represent"): each of these drew another
+	# item's look (a hide, the fishing rod, an ingot, the kit box, the crate or the grey lump); now its own, the new shapes under the 300 cap.
+	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
+			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "cloth",
+			"tinder_fungus": "cap", "gum": "pebble", "resin": "pebble", "burrs": "round_berries", "cactus_pads": "leaves", "charcoal_wood": "split_wood",
+			"clay_pipe": "pipe", "wooden_pipe": "pipe", "copper_pipe": "pipe", "spyglass": "spyglass", "hook": "hook", "mangrove_propagules": "pods",
+			"hinges": "hinge", "iron_band": "band"}
+
+	for id in audit:
+		_check(str(BasicLook.entry(id).get("shape", "")) == str(audit[id]), "%s is drawn as its own %s" % [id, audit[id]])
+		var fixed: Mesh = BasicLook.mesh_for(id)
+		var fixed_tris: int = _tris(fixed) if fixed != null else 0
+		_check(fixed_tris > 12 and (str(audit[id]) not in ["whole", "pitkit", "pipe", "spyglass", "hook", "hinge", "band"] or fixed_tris <= 300), "%s: %d triangles" % [id, fixed_tris])
+
+	_check(BasicLook.mesh_for("whole_grouse") != BasicLook.mesh_for("bedroll"), "a whole grouse is not drawn as the bedroll")
+	_check(BasicLook.mesh_for("hook") != BasicLook.mesh_for("toggle"), "a hook is not drawn as the toggle")
+	_check(BasicLook.mesh_for("stone_adze") != BasicLook.mesh_for("stone_axe"), "the stone adze is not the stone axe")
+
+	for pair in [["iron_battleaxe", "iron_axe"], ["steel_greataxe", "steel_axe"], ["iron_greatsword", "iron_shortsword"], ["steel_warhammer", "steel_hammer"],
+			["steel_maul", "steel_hammer"], ["iron_lance", "iron_spear"], ["iron_pike", "iron_spear"], ["iron_bolt", "iron_arrow"], ["wooden_bolt", "wooden_arrow"],
+			["iron_buckler", "iron_shield"], ["meat_skewer", "meatballs"]]:
+		var first: Mesh = BasicLook.mesh_for(str(pair[0]))
+		var second: Mesh = BasicLook.mesh_for(str(pair[1]))
+		_check(first != null and second != null and _tris(first) != _tris(second), "a %s is drawn differently from a %s (%d and %d triangles)" % [pair[0], pair[1], _tris(first) if first != null else 0, _tris(second) if second != null else 0])
+
 	# Seeds (Dave 3 Dec 2026): no seed draws the chunk; the kinds of seed as the seed icons draw them, the new seed shapes under the 300 triangle cap.
 	var seed_kinds := {"maple_keys": "keys", "acacia_pods": "pods", "wardpine_seed": "cones", "plum_seed": "pits", "willow_seeds": "fluff", "witness_tree_seed": "nut",
 			"apple_early_seed": "seedpile", "nettle_seed": "seedpile", "parsnip_seeds": "seedpile"}
