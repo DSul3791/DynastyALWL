@@ -7173,11 +7173,11 @@ func _build_panel() -> void:
 	if status_strip != null and is_instance_valid(status_strip) and status_strip.get_parent() == _layer:
 		_layer.move_child(status_strip, -1)   # the status strip beside it too, so its hover lines can be read with the window up
 
-	if heart_pulse != null and is_instance_valid(heart_pulse) and heart_pulse.get_parent() == _layer:
-		_layer.move_child(heart_pulse, -1)     # the pulse line with it, over the backdrop
-
 	if health_bar != null and is_instance_valid(health_bar) and health_bar.get_parent() == _layer:
-		_layer.move_child(health_bar, -1)      # and the health line under it
+		_layer.move_child(health_bar, -1)      # the health line under the pulse line, over the backdrop
+
+	if heart_pulse != null and is_instance_valid(heart_pulse) and heart_pulse.get_parent() == _layer:
+		_layer.move_child(heart_pulse, -1)     # the pulse line last, so its beating heart is drawn over the health line (R-HUD-HEART-ON-LINE)
 
 
 # Chest mode (redesign 4.4): with a container open the Craft column shows it, named on the plate, or the recipes, by the Chest and

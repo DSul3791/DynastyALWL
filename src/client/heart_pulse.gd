@@ -83,7 +83,13 @@ static func spread(since: float, interval: float, rise_s: float) -> float:
 
 
 # The valentine's heart's outline, about 1 px wide and 1 px tall around (0, 0) (y down, point at the bottom), from the classic heart curve.
+static var _heart_cache := PackedVector2Array()
+
+
 static func heart_points(steps: int = 40) -> PackedVector2Array:
+	if steps == 40 and not _heart_cache.is_empty():
+		return _heart_cache
+
 	var points := PackedVector2Array()
 
 	for i in steps:
@@ -91,6 +97,9 @@ static func heart_points(steps: int = 40) -> PackedVector2Array:
 		var x: float = 16.0 * pow(sin(t), 3.0)
 		var y: float = 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)
 		points.append(Vector2(x / 34.0, -(y + 2.5) / 31.0))
+
+	if steps == 40:
+		_heart_cache = points
 
 	return points
 
