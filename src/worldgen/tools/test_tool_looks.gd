@@ -272,7 +272,8 @@ func _init() -> void:
 
 	for id in seed_kinds:
 		_check(str(BasicLook.entry(id).get("shape", "")) == str(seed_kinds[id]), "%s is drawn as %s" % [id, seed_kinds[id]])
-		var seed_tris: int = _tris(BasicLook.mesh_for(id))
+		var seed_mesh: Mesh = BasicLook.mesh_for(id)
+		var seed_tris: int = _tris(seed_mesh) if seed_mesh != null else 0
 		_check(seed_tris > 12 and (str(seed_kinds[id]) in ["nut", "seedpile"] or seed_tris <= 300), "%s: %d triangles" % [id, seed_tris])
 
 	# Placeholder looks 5c (bags): each is drawn as its own kind of bag, the new kinds under the 300 triangle cap.

@@ -3436,7 +3436,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_sph(parts, 0.026, Vector3(1.0, 0.75, 1.0), at, _tone(color, k, 0.06), true)
 				_box(parts, Vector3(0.012, 0.006, 0.006), at + Vector3(0.0, -0.018, 0.0), Color(0.36, 0.28, 0.18))
 		"cones":
-			# Two cones (pine, fir, wardpine, everember) lying on their sides: tapering bands of scales, darker in the gaps, a stub of stalk at the broad end.
+			# Two cones (pine, fir, wardpine, everember) lying on their sides: tapering bands of scales, darker in the gaps.
 			for c in 2:
 				var at: Vector3 = Vector3(-0.02 + 0.045 * float(c), -0.06 + 0.004 * float(c), -0.03 + 0.06 * float(c))
 				var turn: Basis = Basis.from_euler(Vector3(0.0, 0.5 + 0.7 * float(c), PI * 0.5))
