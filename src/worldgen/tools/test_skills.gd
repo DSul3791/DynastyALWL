@@ -52,6 +52,13 @@ func _init() -> void:
 	bad["skills"]["parry"]["needs"] = [{"skill": "rapier", "value": 500}]
 	check(not Web.validate(bad).is_empty(), "an unreachable unlock is reported")
 	bad = cfg.duplicate(true)
+	bad["skills"]["foraging"].erase("helps")
+	bad["skills"]["mining"]["about"] = " "
+	check(Web.validate(bad).any(func(p: String) -> bool: return p == "foraging has no helps text for the Skills page") and Web.validate(bad).any(func(p: String) -> bool: return p == "mining has no about text for the Skills page"), "a skill without its Skills page text is reported")
+	bad = cfg.duplicate(true)
+	bad["skills"]["parry"].erase("about")
+	check(Web.validate(bad).is_empty(), "a hidden placeholder skill needs no page text yet")
+	bad = cfg.duplicate(true)
 	bad["skills"]["parry"]["needs"] = [{"skill": "rapier_master", "value": 65}]
 	check(not Web.validate(bad).is_empty(), "an unlock chain that loops is reported")
 	bad = cfg.duplicate(true)

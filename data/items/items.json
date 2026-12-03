@@ -5866,7 +5866,7 @@
 			"look_alikes": [],
 			"value": 6
 		},
-			"charcoal": {"number": 547, "name": "Charcoal", "description": "Wood burned slow and starved of air: a kiln makes a hundred from a log. The best fuel.", "kind": "material", "stack": 100, "look_alikes": [], "value": 0.15},
+			"charcoal": {"number": 547, "name": "Charcoal", "description": "Wood burned slow and starved of air: a kiln makes a hundred from a log. The best fuel.", "kind": "material", "stack": 100, "look_alikes": [], "value": 1, "sell_lot": 8},
 			"wool_cloth": {
 				"number": 548,
 				"name": "Wool cloth",
