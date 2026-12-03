@@ -298,6 +298,17 @@ func _init() -> void:
 
 	_check(BasicLook.loose_structure_mesh("chest") == BasicLook.loose_structure_mesh("plank_chest"), "loose pieces of one family and tint share one mesh")
 
+	# Lane A loose bake (3 Dec 2026): bundles that shared one look get one telling piece each, and the campfire kit is under the cap.
+	for pair in [["wardrobe", "chest"], ["kiln", "stone_wall"], ["smelter", "kiln"], ["wood_fence", "standing_torch"], ["workbench", "table"], ["loom", "table"], ["loom", "workbench"]]:
+		_check(BasicLook.loose_structure_mesh(str(pair[0])) != BasicLook.loose_structure_mesh(str(pair[1])), "a loose %s does not look like a loose %s" % pair)
+
+	for id in ["wardrobe", "smelter", "wood_fence", "standing_torch", "workbench", "loom"]:
+		var extra_tris: int = _tris(BasicLook.loose_structure_mesh(id))
+		_check(extra_tris <= 300, "a loose %s: %d triangles (at most 300)" % [id, extra_tris])
+
+	var fire_tris: int = _tris(BasicLook.mesh_for("campfire_kit"))
+	_check(fire_tris > 12 and fire_tris <= 300, "campfire_kit: %d triangles (at most 300)" % fire_tris)
+
 	# Placeholder looks 5c (bags): each is drawn as its own kind of bag, the new kinds under the 300 triangle cap.
 	var bag_kinds := {"fibre_shoulder_bag": "shoulder_bag", "leather_satchel": "satchel", "belt_pouch": "pouch", "tool_roll": "tool_roll", "wooden_pack_frame": "pack_frame",
 			"weapon_scabbard": "scabbard", "utility_bandolier": "bandolier", "travellers_rucksack": "", "wicker_pack_basket": ""}
