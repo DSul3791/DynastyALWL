@@ -6,7 +6,9 @@ extends RefCounted
 # 2 m grid (Sullivan water M1 to M3). The world is cut into 96 m TILES on a fixed lattice (TILE_CELLS x TILE_CELLS cells of 2 m). Water
 # runs in REGIONS: a region is a rectangle of tiles with one grid over all of them. At most MAX_TILES tiles run at once.
 # - A dig or fill (already made by the server, in its edit log) that lies inside a region, with its one-cell halo, goes through that
-#   region's edit coordinator: beds and crests are re-read from the server's ground and every cell keeps its water.
+#   region's edit coordinator: beds and crests are re-read from the server's ground. A cell that was water (LEVEL_M deep or more) keeps its
+#   SURFACE (Dave 3 Dec 2026, R-WATER-DIG-LEVEL: dug under a river, "the river should just fill it in with water and stay at the same
+#   level"); kept as cubic metres it sagged by the depth dug and showed a hole in the river. Other cells keep their water and fill by flow.
 # - Otherwise the tiles it touches are opened. Every region that overlaps or borders them joins them in one new grid (guide 26.1: every
 #   face has one owner, so a ditch crossing a tile edge flows across it like any other face; there is no seam). The joined grid reads its
 #   ground once and copies each old cell's water exactly; only the new tiles take water from the hub's 8 m levels (`level_at`).
@@ -163,6 +165,7 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 	var adapter = Adapter.new(source, origin, CELL_M)
 	adapter.scan_step_m = 0.5
 	var coordinator = Coordinator.new(grid, adapter)
+	coordinator.hold_level_m = LEVEL_M   # R-WATER-DIG-LEVEL: a river's or pond's bed dug lower fills at once, its surface stays where it was
 	var report: Dictionary = coordinator.build()
 
 	if not bool(report["ok"]):
@@ -308,7 +311,8 @@ func _tiles_running() -> int:
 
 
 # The regions as texture packets for the clients' fine sheets (docs/water/fine_drawing_2m.md), in the 8 m window's form
-# (water_flow_texture.gd, protocol 85: RGBAF per cell, R surface or bed where dry, G and B flow east and south, A depth; sea cells left out).
+# (water_flow_texture.gd, protocol 85: RGBAF per cell, R surface or bed where dry, G and B flow east and south, A depth; sea cells left out:
+# below 0 m with no fresh water over sea level).
 # {"keys": every drawn region, "packets": [[key, origin of cell (0, 0), w, h, cell_m, raw size, zstd bytes], ...]} with the running regions,
 # and the sleeping ones too when `with_sleeping`. Water thread.
 func fine_packets(with_sleeping: bool) -> Dictionary:
@@ -329,12 +333,13 @@ func fine_packets(with_sleeping: bool) -> Dictionary:
 		for j in range(grid.h):
 			for i in range(grid.w):
 				var b: float = grid.bed[grid.index(i, j)]
+				var d: float = grid.depth(i, j)
 
-				if b < 0.0:
+				# The sea's ground (below 0 m with no fresh water standing DRAW_M over sea level, so no flicker on the sea plane) is left to the sea. A river or pond bed dug
+				# below 0 m still holds fresh water over it and is drawn (R-WATER-DIG-LEVEL, 3 Dec 2026: left out, it showed as a hole).
+				if b < 0.0 and (d < DRAW_M or b + d < DRAW_M):
 					im.set_pixel(i, j, Color(0.0, 0.0, 0.0, 0.0))
 					continue
-
-				var d: float = grid.depth(i, j)
 
 				# A film thinner than DRAW_M (the 2 m cells seeded from the 8 m level leave a few mm to cm on gentle banks) is not drawn,
 				# as the 8 m drawing leaves out water under its WetMeters: drawn, the sheet's shore foam traced pale lines over the grass
