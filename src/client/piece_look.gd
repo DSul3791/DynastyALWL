@@ -1675,6 +1675,84 @@ static func table() -> Node3D:
 	return root
 
 
+# Station looks of their own (Dave 3 Dec 2026, "no more blocks for everything": these stood as a plain table, a tool rack or a chopping block).
+# A worktable with its trade on top: the table above, and what the trade leaves lying on it.
+static func work_table(trade: String) -> Node3D:
+	var root: Node3D = table()
+
+	match trade:
+		"tailor":   # a bolt of cloth, a folded length, shears and a spool of thread
+			_cyl(root, 0.09, 0.5, Vector3(-0.35, 0.815, -0.12), _tone_mat(Color(0.72, 0.64, 0.5)), 10).rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_box(root, Vector3(0.42, 0.04, 0.3), Vector3(0.2, 0.745, 0.08), _tone_mat(Color(0.36, 0.4, 0.52)))
+			_box_rot(root, Vector3(0.18, 0.012, 0.025), Vector3(0.5, 0.731, -0.18), Vector3(0.0, 0.5, 0.0), _iron_mat())
+			_box_rot(root, Vector3(0.18, 0.012, 0.025), Vector3(0.5, 0.731, -0.18), Vector3(0.0, -0.3, 0.0), _iron_mat())
+			_cyl(root, 0.035, 0.07, Vector3(-0.05, 0.76, 0.2), _tone_mat(Color(0.62, 0.22, 0.16)), 8)
+		"food":   # a cutting board with a knife, a cabbage and a few carrots
+			_box(root, Vector3(0.45, 0.03, 0.3), Vector3(-0.2, 0.74, 0.0), _tone_mat(Color(0.66, 0.5, 0.3)))
+			_box_rot(root, Vector3(0.22, 0.008, 0.03), Vector3(-0.2, 0.76, 0.05), Vector3(0.0, 0.4, 0.0), _iron_mat())
+			_dome(root, 0.11, Vector3(0.3, 0.725, -0.1), Vector3(1.0, 0.9, 1.0), _tone_mat(Color(0.45, 0.62, 0.3)), 8, 3)
+			for k in 3:
+				_box_rot(root, Vector3(0.03, 0.03, 0.16), Vector3(0.12 + 0.05 * float(k), 0.74, 0.18), Vector3(0.0, 0.2 * float(k), 0.0), _tone_mat(Color(0.86, 0.45, 0.14)))
+		"leather":   # a tanned hide spread across the top, an awl and a round knife
+			_box(root, Vector3(0.9, 0.01, 0.55), Vector3(0.0, 0.73, 0.0), _tone_mat(Color(0.55, 0.36, 0.2)))
+			_box_rot(root, Vector3(0.3, 0.012, 0.22), Vector3(0.48, 0.73, 0.12), Vector3(0.0, 0.6, 0.0), _tone_mat(Color(0.5, 0.32, 0.18)))   # a corner hanging past the edge
+			_cyl(root, 0.012, 0.12, Vector3(-0.55, 0.74, 0.25), _frame, 6).rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_cyl(root, 0.06, 0.008, Vector3(-0.55, 0.733, -0.2), _iron_mat(), 12)
+	return root
+
+
+# A forge bellows: two wooden boards hinged at the nozzle with dark leather between, a handle at the back, on a low trestle.
+static func bellows() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leather: StandardMaterial3D = _tone_mat(Color(0.24, 0.15, 0.09))
+	_box(root, Vector3(0.56, 0.06, 0.06), Vector3(0.02, 0.15, -0.15), _frame)                # the trestle
+	_box(root, Vector3(0.56, 0.06, 0.06), Vector3(0.02, 0.15, 0.15), _frame)
+	for x in [-0.2, 0.25]:
+		_box(root, Vector3(0.06, 0.15, 0.36), Vector3(x, 0.075, 0.0), _frame)
+	_box(root, Vector3(0.5, 0.04, 0.4), Vector3(0.05, 0.2, 0.0), _planks)                   # the lower board
+	_box_rot(root, Vector3(0.5, 0.04, 0.4), Vector3(0.05, 0.33, 0.0), Vector3(0.0, 0.0, -0.18), _planks)   # the upper board, raised at the back
+	_box_rot(root, Vector3(0.45, 0.12, 0.36), Vector3(0.07, 0.26, 0.0), Vector3(0.0, 0.0, -0.09), leather)  # the leather sides
+	_cyl(root, 0.035, 0.16, Vector3(-0.3, 0.22, 0.0), _iron_mat(), 8, 0.02).rotation = Vector3(0.0, 0.0, PI * 0.5)   # the iron nozzle
+	_cyl(root, 0.018, 0.18, Vector3(0.33, 0.4, 0.0), _frame, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)               # the handle
+	_solid(root, Vector3(0.8, 0.45, 0.5), Vector3(0.0, 0.225, 0.0))
+	return root
+
+
+# A grindstone: a round sandstone wheel on an iron axle in a wooden frame, a crank on one side and a little water trough under the wheel.
+static func grindstone() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	for z in [-0.14, 0.14]:
+		_box(root, Vector3(0.8, 0.07, 0.07), Vector3(0.0, 0.035, z), _frame)                 # the sills
+		_box(root, Vector3(0.07, 0.62, 0.07), Vector3(0.0, 0.31, z), _frame)                 # the uprights holding the axle
+	_box(root, Vector3(0.36, 0.1, 0.18), Vector3(0.0, 0.16, 0.0), _planks)                  # the trough
+	_box(root, Vector3(0.3, 0.02, 0.12), Vector3(0.0, 0.205, 0.0), _tone_mat(Color(0.32, 0.38, 0.4)))   # water in it
+	var wheel: MeshInstance3D = _cyl(root, 0.3, 0.1, Vector3(0.0, 0.52, 0.0), _tone_mat(Color(0.66, 0.6, 0.5)), 14)
+	wheel.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	_cyl(root, 0.025, 0.42, Vector3(0.0, 0.52, 0.0), _iron_mat(), 8).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # the axle
+	_box(root, Vector3(0.03, 0.2, 0.03), Vector3(0.0, 0.43, 0.21), _iron_mat())            # the crank arm
+	_cyl(root, 0.02, 0.08, Vector3(0.0, 0.34, 0.25), _frame, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # its wooden grip
+	_solid(root, Vector3(0.9, 0.82, 0.6), Vector3(0.0, 0.41, 0.0))
+	return root
+
+
+# A fireplace cooking crane: an iron post with a swinging arm, a hook chain and a pot hanging from it.
+static func cooking_crane() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var iron: StandardMaterial3D = _iron_mat()
+	_box(root, Vector3(0.1, 0.04, 0.2), Vector3(-0.22, 0.02, 0.0), iron)                   # the foot plate
+	_box(root, Vector3(0.05, 1.2, 0.05), Vector3(-0.22, 0.6, 0.0), iron)                   # the post
+	_box(root, Vector3(0.44, 0.04, 0.04), Vector3(-0.02, 1.12, 0.0), iron)                 # the arm
+	_box_rot(root, Vector3(0.04, 0.3, 0.03), Vector3(-0.12, 0.99, 0.0), Vector3(0.0, 0.0, -0.75), iron)   # its brace
+	_box(root, Vector3(0.015, 0.4, 0.015), Vector3(0.14, 0.9, 0.0), iron)                  # the hook chain
+	_cyl(root, 0.12, 0.18, Vector3(0.14, 0.61, 0.0), _pot, 12, 0.13)                       # the pot
+	_cyl(root, 0.14, 0.02, Vector3(0.14, 0.7, 0.0), _pot, 12)                              # its rim
+	_solid(root, Vector3(0.6, 1.2, 0.4), Vector3(0.0, 0.6, 0.0))
+	return root
+
+
 # A flat colour material (cached by colour) for small decorative parts.
 static var _flat_mats: Dictionary = {}
 
