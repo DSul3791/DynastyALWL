@@ -5277,7 +5277,7 @@ func _own_glow(model: Node3D) -> Array:
 
 
 # The Primitive kiln: Dave's model (21 Nov 2026), a long low tunnel of clay and field stones, its mouth at the front (+Z) and its chimney at the
-# back, "sized so its longest side is a minimum 2.74 meters" (2.74 m long, 0.98 m wide and high). Its embers are painted in its emission
+# back, "sized so its longest side is a minimum 2.74 meters" (2.74 m long; drawn 1.96 m wide and 1.98 m high, twice his file, Dave 3 Dec 2026). Its embers are painted in its emission
 # texture: dark when cold; while lit they glow really bright, with the light at its mouth and smoke from the chimney, and no flames (Dave 22 Nov
 # 2026: "the forges and kilns dont really need flames just glowing coals ... glowing really bright while busy"; a kiln is busy whenever it is
 # lit). The Improved and Advanced kilns keep the brick kiln (PieceLook.kiln), which also stands in when the file is missing. Values PROVISIONAL (PK-3).
@@ -5351,7 +5351,7 @@ const ANVIL_AT_M := 0.45       # where the anvil stands along x, beside the fire
 # centre of the footprint at the pivot and the base on the ground, and takes the flame light and smoke from the Fire and Smoke empties
 # in the file. Returns null when the file is not there yet. A model made Y up already (improved_smithy.glb, from
 # tools/stations/prepare_station_model.py) passes z_up false and is not turned.
-func _forge_glb(file: String, z_up: bool = true, smoke_tier: int = BuildingLook.FORGE_SMOKE_TIER) -> Node3D:
+func _forge_glb(file: String, z_up: bool = true, plume_tier: int = BuildingLook.FORGE_SMOKE_TIER) -> Node3D:
 	var path: String = "res://assets/stations/%s.glb" % file
 
 	if not ResourceLoader.exists(path):
@@ -5396,7 +5396,7 @@ func _forge_glb(file: String, z_up: bool = true, smoke_tier: int = BuildingLook.
 	shape.position = Vector3(0.0, solid.size.y * 0.5, 0.0)
 	body.add_child(shape)
 	root.add_child(body)
-	return BuildingLook.add_hooks(root, hook_fire, hook_smoke, clampf(fit, 0.3, 1.0), smoke_tier)
+	return BuildingLook.add_hooks(root, hook_fire, hook_smoke, clampf(fit, 0.3, 1.0), plume_tier)
 
 
 # The uniform scale of a forge model as a share of the size Dave imported it at (data/stations/forge_sizes.json; 1 when missing; the width's share
@@ -5415,7 +5415,10 @@ func _forge_scale3(file: String) -> Vector3:
 
 	var share: Variant = _forge_sizes.get(file, 0.0)
 
-	if share is Array and (share as Array).size() == 3:
+	if share is Array:
+		if (share as Array).size() != 3:
+			return Vector3.ONE
+
 		var axes: Vector3 = Vector3(float(share[0]), float(share[1]), float(share[2]))
 		return axes if axes.x > 0.0 and axes.y > 0.0 and axes.z > 0.0 else Vector3.ONE
 

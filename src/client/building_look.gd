@@ -1960,7 +1960,7 @@ static func forge_smoke(tier: int) -> GPUParticles3D:
 	return plume
 
 
-static func add_hooks(model: Node3D, fire_node: Variant, smoke: Variant, fx_scale: float = 1.0, smoke_tier: int = FORGE_SMOKE_TIER) -> Node3D:
+static func add_hooks(model: Node3D, fire_node: Variant, smoke: Variant, fx_scale: float = 1.0, plume_tier: int = FORGE_SMOKE_TIER) -> Node3D:
 	if fire_node != null and model.get_node_or_null("Light") == null:
 		var spot: Vector3 = Vector3(float(fire_node[0]), float(fire_node[1]), float(fire_node[2])) if typeof(fire_node) == TYPE_ARRAY else fire_node
 		var light: OmniLight3D = OmniLight3D.new()
@@ -1994,7 +1994,7 @@ static func add_hooks(model: Node3D, fire_node: Variant, smoke: Variant, fx_scal
 
 	if smoke != null:
 		var at: Vector3 = Vector3(float(smoke[0]), float(smoke[1]), float(smoke[2])) if typeof(smoke) == TYPE_ARRAY else smoke
-		var plume: GPUParticles3D = forge_smoke(smoke_tier)   # the campfire's size whatever the model's scale: the same smoke
+		var plume: GPUParticles3D = forge_smoke(plume_tier)   # the campfire's size whatever the model's scale: the same smoke
 		plume.position = at
 		model.add_child(plume)
 
