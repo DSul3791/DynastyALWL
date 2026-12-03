@@ -8747,6 +8747,10 @@ func _take_from(id: int, n: int) -> void:
 func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	var it: Dictionary = _items[id]
 	var number: int = int(it["number"])
+
+	if it.has("scatter") and int(it["count"]) >= PILE_MIN:
+		batch = maxi(batch, int(it["count"]))   # a leaf pile on the forest floor comes up whole, as much as fits (pit traps take leaves by the thousand)
+
 	var fits: int = _fit(peer, inv, number, mini(batch, table.COUNT_MAX))
 
 	if fits == 0:

@@ -3793,9 +3793,20 @@ func _init() -> void:
 
 	var pile_key: int = int(wood._items[some_pile]["scatter"]) if some_pile >= 0 else -1
 	var pile_had: int = int(wood._items[some_pile]["count"]) if some_pile >= 0 else 0
-	wood._take_from(some_pile, 20)   # one batch of 20 (pickup_batch.json)
+	wood._take_from(some_pile, 20)   # part of it (a full pack)
 	check(some_pile >= 0 and wood._items.has(some_pile) and int(wood._items[some_pile]["count"]) == pile_had - 20 and not wood._items[some_pile].has("scatter") and wood._taken.has(pile_key),
 		"a leaf pile taken in part: the rest lies as an ordinary heap and the cell never lays the pile full again (%d left of %d)" % [int(wood._items.get(some_pile, {}).get("count", -1)), pile_had])
+	var whole_pile: int = -1
+
+	for idw in wood._items:
+		if whole_pile < 0 and wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n:
+			whole_pile = idw
+
+	var whole_had: int = int(wood._items[whole_pile]["count"]) if whole_pile >= 0 else 0
+	var in_pack: int = wood.inventory_of(1).count_of(leaves_n)
+	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it (pickup_batch.json leaves 20)
+	check(whole_pile >= 0 and not wood._items.has(whole_pile) and wood.inventory_of(1).count_of(leaves_n) - in_pack >= whole_had,
+		"one E takes a whole leaf pile (%d leaves), not a batch of 20" % whole_had)
 	var wet = make(qd8 + "_wet")
 	wet.respawn_point = Vector3(0.0, 10.0, 0.0)
 	wet.ground_height = func(_x, _z): return 10.0
