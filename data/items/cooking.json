@@ -283,7 +283,14 @@
 		"trout": "roast_fish",
 		"perch": "roast_fish",
 		"carp": "roast_fish",
-		"pike": "roast_fish"
+		"pike": "roast_fish",
+		"hazelnuts": "hazelnuts_roasted",
+		"chestnuts": "chestnuts_roasted",
+		"walnuts": "walnuts_roasted",
+		"beechnuts": "beechnuts_roasted",
+		"burdock_roots": "roast_roots",
+		"wild_carrot_roots": "roast_roots",
+		"potato": "baked_potato"
 	},
 	"raw_sick": {
 		"by_id": {

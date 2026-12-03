@@ -8,7 +8,7 @@ All Fixed Bugs Go here.
 
 ## 218. Fiddleheads and chestnuts "became the same food"
 
-**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: Fixed in dev by PR #2147.** They are separate items (gathered.json 1051 and 1025) with separate icons and food values (vitals.json fiddleheads 40, by suffix chestnuts 200); needs what he saw (same slot, same name, same icon?).
+**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: Fixed in dev by PR #2147.** The raw items were always separate (gathered.json 1051 and 1025); what merged was the cooking: every hearth roast gave one shared Roasted forage. Each roast now gives its own roasted food, which borrows its raw food's icon.
 
 ## 224. A chain craft lights for one player and not another at the same spot
 

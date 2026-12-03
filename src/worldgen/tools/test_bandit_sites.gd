@@ -1538,7 +1538,7 @@ func _robbery() -> void:
 	b.take_coins = func(_payer, _want): return false
 	b.rob_player = func(victim, stacks):
 		robbed.append([victim, stacks])
-		return [{"id": "iron_axe", "count": 1, "wear": 7, "inst": {"plus": 1}}, {"id": "bread", "count": 4, "wear": 0, "inst": {}}]
+		return [{"id": "iron_axe", "count": 1, "wear": 7, "inst": {"plus": 1}}, {"id": "trail_bread", "count": 4, "wear": 0, "inst": {}}]
 	var flushes: Array = [0]
 	b.flush_world = func(): flushes[0] += 1
 	b.drop_stash = func(stash_id, stash_count, stash_wear, stash_inst, stash_at):

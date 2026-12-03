@@ -215,12 +215,12 @@
 		{
 			"id": "cook_rule",
 			"trigger": "near_fire_with_food",
-			"text": "Put raw meat or fish in the campfire with F. Roots and nuts roast on a clay hearth; other plants cook in a pot or a pan."
+			"text": "Put raw meat, fish, roots, potatoes or nuts in the campfire with F. Other plants cook in a pot or on the griddle."
 		},
 		{
 			"id": "plant_food_pot",
 			"trigger": "has_plant_food_at_fire",
-			"text": "The campfire cooks meat and fish; roots and nuts roast on a clay hearth. Other plants cook in a pot: fire 6 clay into a Clay - Pot at this campfire, then hold the hammer, press R, pick Campfire pot and click on the fire (3 sticks, 3 twine, 1 Clay - Pot)."
+			"text": "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants cook in a pot: fire 6 clay into a Clay - Pot at this campfire, then hold the hammer, press R, pick Campfire pot and click on the fire (3 sticks, 3 twine, 1 Clay - Pot)."
 		},
 		{
 			"id": "pot_first_dish",
