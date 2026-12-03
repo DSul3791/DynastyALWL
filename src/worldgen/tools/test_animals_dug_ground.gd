@@ -97,5 +97,23 @@ func _init() -> void:
 	check(not no_up["moved"] or no_up["pos"].x < 0.0, "a 3 m wall is too high to climb in one step")
 	check(ground.is_edited(100.0, 100.0) and not ground.is_edited(300.0, 300.0), "is_edited: true at the holes, false on untouched ground")
 
+	# A hand-dug hole 1.5 m deep (coordinator, 3 Dec 2026: an animal must never walk itself into a place it cannot leave). The jump down used to
+	# reach 2 m while the scramble up stopped at 1 m, so an animal walking across went in and never came out; now it walks round the hole.
+	var dug_hole: Callable = func(x, z): return 8.5 if Vector2(x, z).length() < 1.5 else 10.0
+	var walker: Vector3 = Vector3(-4.0, 10.0, 0.0)
+	var lowest: float = walker.y
+
+	for n in 150:
+		var went: Dictionary = a.walk_step(walker, Vector3(4.0, 10.0, 0.0), 1.5, 0.1, dug_hole, a.blocked)
+		walker = went["pos"]
+		lowest = minf(lowest, walker.y)
+
+		if went["arrived"]:
+			break
+
+	check(near(lowest, 10.0) and walker.x > 3.0, "an animal walking across a 1.5 m hand-dug hole goes round it, never in (ends at %s, lowest y %.2f)" % [str(walker), lowest])
+	var in_hole: Dictionary = a.walk_step(Vector3(-1.45, 9.2, 0.0), Vector3(-4.0, 9.2, 0.0), 1.5, 0.1, func(x, z): return 9.2 if Vector2(x, z).length() < 1.5 else 10.0, a.blocked)
+	check(in_hole["moved"] and near(in_hole["pos"].y, 10.0), "one in a hole it can climb (0.8 m) still gets out (y %.2f)" % in_hole["pos"].y)
+
 	print("test_animals_dug_ground: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(0 if failures == 0 else 1)
