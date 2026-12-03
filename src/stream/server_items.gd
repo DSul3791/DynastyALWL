@@ -3764,7 +3764,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 					_boulder_fell(from, rest, size_now)
 				elif fill:
 					# A boulder a fill heaped over comes up onto it (Dave 3 Dec 2026, R-WORLD-ON-GROUND: nothing that lies on the ground is hidden under it).
-					var up: Vector3 = _edit_rest(it["pos"], centre, radius, _ids_near(it["pos"], FLOOR_ROWS_REACH_M).filter(func(n): return n != id), true)
+					var up: Vector3 = _edit_rest(it["pos"], centre, radius, _ids_near(it["pos"], FLOOR_ROWS_REACH_M).filter(func(n): return n != id) + [-1], true)   # -1: never an empty list, which would look the boulder itself up
 
 					if up.y > it["pos"].y + 0.05:
 						it["pos"] = up

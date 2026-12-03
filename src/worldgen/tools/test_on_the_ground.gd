@@ -193,6 +193,11 @@ func _init() -> void:
 		var it: Dictionary = items._items[id]
 		var p: Vector3 = it["pos"]
 
+		var rise: float = absf(gen(p.x + 1.0, p.z) - gen(p.x - 1.0, p.z)) * 0.5
+
+		if rise > 0.2:
+			continue   # on gentle ground: a sphere on the cliff face would leave an overhang over its downhill side (a fill on a face is not this test)
+
 		if not it.has("scatter") or (it.has("boulder") and float(it["boulder"]["radius"]) > EDIT_R) or taken.any(func(q): return Vector2(q.x - p.x, q.z - p.z).length() < 6.0):
 			continue
 
