@@ -856,7 +856,8 @@ func _take_from_pit(peer: int, id: int) -> bool:
 	if found.is_empty():
 		st.erase("live")   # gone (cut up, rotted, or a restart lost a live one): nothing left in it
 		host._dirty = true
-		return false
+		host._say(peer, str(c.get("say_pit_empty", "")))
+		return true
 
 	var sp: String = str(found[1])
 	var feet: Vector3 = host._peer_pos.get(peer, it["pos"])
@@ -878,7 +879,10 @@ func _take_from_pit(peer: int, id: int) -> bool:
 		if take > 0:
 			host.give(peer, take, 1)
 		else:
-			host.make_carcass(sp, feet, peer)   # no whole item: its body at the taker's feet, for the knife
+			var laid: int = host.make_carcass(sp, feet, -1)   # no whole item: its body at the taker's feet, for the knife (a trap's catch, as a snare's: no kill for the taker)
+
+			if host._items.has(laid):
+				host._items[laid]["struct"]["snared"] = true
 	else:
 		var body: Dictionary = host._items[int(found[2])]
 		var number: int = host.table.number_of(str((cfg.get("whole_items", {}) as Dictionary).get(sp, "")))
@@ -918,7 +922,7 @@ func _in_pit(it: Dictionary, c: Dictionary, below: float) -> Array:
 	for other in host._ids_near(it["pos"], reach):
 		var o: Dictionary = host._items.get(other, {})
 
-		if str(o.get("struct", {}).get("kind", "")) == "carcass" and float(o["pos"].y) < below and _on_cover(it, c, Vector2(o["pos"].x, o["pos"].z)):
+		if str(o.get("struct", {}).get("kind", "")) == "carcass" and _pit_light.has(str(o["struct"].get("species", ""))) and float(o["pos"].y) < below and _on_cover(it, c, Vector2(o["pos"].x, o["pos"].z)):
 			return ["body", str(o["struct"].get("species", "")), int(other)]
 
 	return []

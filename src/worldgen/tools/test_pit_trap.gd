@@ -144,6 +144,13 @@ func _init() -> void:
 	var dead_rabbit: int = items.make_carcass("rabbit", Vector3(PIT.x + 0.2, 8.0, PIT.z), 1)
 	items._items[cover]["struct"]["live"] = "rabbit"
 	check(traps.collect(1, cover) and not items._items.has(dead_rabbit) and inv.count_of(whole_rabbit) == rabbits_before + 2 and not items._items[cover]["struct"].has("live"), "E takes a dead one out whole")
+	var two: Array = [items.make_carcass("rabbit", Vector3(PIT.x + 0.2, 8.0, PIT.z), 1), items.make_carcass("fox", Vector3(PIT.x - 0.2, 8.0, PIT.z), 1)]
+	items._items[cover]["struct"]["live"] = "rabbit"
+	check(traps.collect(1, cover) and items._items[cover]["struct"].has("live"), "two down there: one comes out, the cover still offers the other")
+	check(traps.collect(1, cover) and not items._items.has(two[0]) and not items._items.has(two[1]) and not items._items[cover]["struct"].has("live"), "and E takes the second")
+	items._items[cover]["struct"]["live"] = "rabbit"   # stale: a restart lost the live one
+	said.clear()
+	check(traps.collect(1, cover) and not items._items[cover]["struct"].has("live") and said.has(str(traps.of("pit_trap_set")["say_pit_empty"])), "a mark with nothing under it is cleared, and said")
 	var corner_rabbit: int = a.spawn("rabbit", PIT.x - 2.0, PIT.z - 2.0, true)
 	traps.on_pass(corner_rabbit, "rabbit", Vector3(PIT.x - 1.0, 10.0, PIT.z - 1.0), Vector3(PIT.x - 0.7, 10.0, PIT.z - 0.7))
 	check(a.animals.has(corner_rabbit) and a.animals[corner_rabbit].has("held"), "a step onto the cover's corner falls in too (the cover is square)")
