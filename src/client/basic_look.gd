@@ -289,11 +289,11 @@ const ART_OVERRIDES := {
 	"coal": {"shape": "coal", "color": "#0e0e10", "size": 1.0},
 	# The last grey and folded-cloth placeholders given looks of their own (Dave 3 Dec 2026: "no more blocks for everything mentality").
 	"animal_fat": {"shape": "clump", "color": "#f1ead2", "size": 0.8},
-	"fruit_leather": {"shape": "strap", "color": "#9a3a2a", "size": 0.7},     # a rolled sheet of dried fruit purée
+	"fruit_leather": {"shape": "fruit_roll", "color": "#8a2418", "size": 0.8},     # a flat sheet of dried fruit, half rolled up
 	"cobblestone": {"shape": "pebble", "color": "#8b8982", "size": 1.0},
-	"sling_stone": {"shape": "pebble", "color": "#9a958c", "size": 0.5},
+	"sling_stone": {"shape": "pebble", "color": "#5e5a54", "size": 0.5, "bits": ["round"]},     # a small round dark river pebble, told from the cobblestone
 	"limestone": {"shape": "ore", "color": "#d8d2bc", "size": 1.0, "bits": ["#efe9d6"]},
-	"silver_ore": {"shape": "ore", "color": "#7a7a78", "size": 0.9, "bits": ["#d4d8de"]},
+	"silver_ore": {"shape": "ore", "color": "#3a3b3e", "size": 0.9, "bits": ["#eef2f8"]},     # dark rock, bright silver flecks and veins
 	"gold_nugget": {"shape": "nugget", "color": "#d4a52a", "size": 0.6},
 	"amethyst": {"shape": "crystals", "color": "#8a5ab8", "size": 0.8},
 	"garnet": {"shape": "crystals", "color": "#8a1c24", "size": 0.7},
@@ -304,19 +304,19 @@ const ART_OVERRIDES := {
 	"wooden_shingle": {"shape": "shingle", "color": "#a07a4a", "size": 0.9, "bits": ["grain"]},
 	"bark_shingle": {"shape": "bark", "color": "#6a4a32", "size": 0.8},
 	"roast_joint": {"shape": "joint", "color": "#8a4a2a", "size": 1.0},
-	"charcoal": {"shape": "coal", "color": "#2e2b28", "size": 0.9},
-	"fuel": {"shape": "coal", "color": "#2e2b28", "size": 0.9},
-	"wool_cloth": {"shape": "cloth", "color": "#d9cfb8", "size": 1.0},     # a bolt of cloth is folded cloth
+	"charcoal": {"shape": "charcoal", "color": "#141210", "size": 0.9},     # black sticks of burnt wood, the grain still showing
+	"fuel": {"shape": "coal", "color": "#16161a", "size": 0.9},     # black lumps of coal (the forge fuel), told from the charcoal sticks
+	"wool_cloth": {"shape": "bolt", "color": "#a8987a", "size": 1.0},     # a bolt of woven wool cloth
 	"pitch": {"shape": "pot_goo", "color": "#3a2412", "size": 0.8},     # pine pitch kept in a small pot
 	"horn": {"shape": "tusk", "color": "#5a4a3a", "size": 0.9},
 	"leather_trousers": {"shape": "garment", "color": "#7a4a28", "size": 1.0, "bits": ["trousers"]},
 	"leather_gloves": {"shape": "garment", "color": "#7a4a28", "size": 0.9, "bits": ["gloves"]},
 	"straw_hat": {"shape": "garment", "color": "#d8c070", "size": 0.9, "bits": ["broad_brim"]},
-	"bronze_scale_shirt": {"shape": "jerkin", "color": "#b0803a", "size": 1.0, "bits": ["mail"]},
+	"bronze_scale_shirt": {"shape": "jerkin", "color": "#b0803a", "size": 1.0, "bits": ["scale", "bronze"]},
 	"leather_belt": {"shape": "strap", "color": "#6a4024", "size": 0.7},
 	"parsnip": {"shape": "carrot", "color": "#e0d6a8", "size": 1.0},
 	"vegetable": {"shape": "turnip", "color": "#c07a3a", "size": 1.0},
-	"fishing_bait": {"shape": "coil", "color": "#b07a6a", "size": 0.3},     # a cut worm, as the Worm
+	"fishing_bait": {"shape": "bait", "color": "#c06a6a", "size": 0.6},     # cut worms in a small bait pot
 	"whetstone": {"shape": "whetstone", "color": "#6a6e72", "size": 1.0},
 	"wooden_snowshoes": {"shape": "snowshoes", "color": "#9a7a4a", "size": 1.0},
 	"iron_anvil_part": {"shape": "anvil_stump", "color": "#4a4c50", "size": 1.0},
@@ -998,7 +998,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# material told in the surface: bits "leather" smooth with lacing, "padded" a diamond of quilting lines, "mail" rows of rings (alternating tone), "plate" a cuirass with faulds and straps,
 			# "brigandine" dyed cloth studded with rivet rows.
 			var kind: String = str(bits[0]) if bits.size() > 0 else "leather"
-			if kind in ["mail", "plate"]:
+			if kind in ["mail", "plate", "scale"]:
 				color = tier_metal(bits, color)                                                                   # a metal tier's own colour (TIER_METAL)
 				dark = color.darkened(0.35)
 				light = color.lightened(0.25)
@@ -1064,6 +1064,14 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					for k in 5:
 						_box_rot(parts, Vector3(0.005, 0.034, 0.36), Vector3(-0.12 + 0.06 * float(k), 0.001, 0.0), Vector3(0.0, 0.5, 0.0), color.darkened(0.25))
 						_box_rot(parts, Vector3(0.005, 0.034, 0.36), Vector3(-0.12 + 0.06 * float(k), 0.001, 0.0), Vector3(0.0, -0.5, 0.0), color.darkened(0.25))
+				elif kind == "scale":
+					# Scale armour (Bronze - Scale shirt): rows of small rounded bronze scales laced over the leather, each row overlapping the one below and
+					# shifted half a scale, a darker shadow line under each row.
+					for rz in 7:
+						var shift: float = 0.02 if rz % 2 == 1 else 0.0
+						for rx in 7:
+							_box_rot(parts, Vector3(0.036, 0.008, 0.044), Vector3(-0.12 + 0.04 * float(rx) + shift, 0.022 + 0.002 * float(rz), -0.13 + 0.042 * float(rz)), Vector3(-0.22, 0.0, 0.0), _tone(color, rx * 3 + rz * 5, 0.12))
+							_metal(parts, 0.45, 0.8)
 				elif kind == "mail":
 					for rz in 10:   # rows of small rings, every other row shifted half a ring, tone varying ring by ring: it reads as mail and not as a chequerboard
 						for rx in 9:
@@ -3296,11 +3304,47 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			glass.rings = 8
 			parts.append([glass, Transform3D(Basis.from_scale(Vector3(1.1, 0.82, 0.95)), Vector3(0.0, -0.074, 0.0)), color.srgb_to_linear()])
 			_metal(parts, 0.3, GLASS)
+		"charcoal":
+			# Charcoal: black split sticks of burnt wood, the grain still showing as faint lines and a cracked end, a little black dust under them.
+			for k in 4:
+				var lie: Vector3 = Vector3(0.0, -0.35 + 0.3 * float(k), 0.0)
+				var at: Vector3 = Vector3(-0.02 + 0.014 * float(k), -0.065 + 0.016 * float(k % 2), -0.03 + 0.02 * float(k))
+				_box_rot(parts, Vector3(0.13 - 0.012 * float(k), 0.026, 0.028), at, lie, _tone(color, k, 0.25))
+				_box_rot(parts, Vector3(0.11 - 0.012 * float(k), 0.003, 0.004), at + Vector3(0.0, 0.0135, 0.0), lie, color.lightened(0.18))
+			_sph(parts, 0.06, Vector3(1.4, 0.12, 1.0), Vector3(0.0, -0.08, 0.0), color.lightened(0.06), true)
+		"fruit_roll":
+			# Fruit leather: a thin glossy sheet of dried fruit, deep red, laid flat with one end rolled up into a loose tube, a paper of waxed cloth under it.
+			_box(parts, Vector3(0.16, 0.004, 0.12), Vector3(0.0, -0.08, 0.0), Color(0.86, 0.8, 0.66))
+			_box(parts, Vector3(0.11, 0.006, 0.1), Vector3(-0.02, -0.075, 0.0), color)
+			_cyl(parts, 0.016, 0.1, Vector3(0.045, -0.063, 0.0), Vector3(PI * 0.5, 0.0, 0.0), color.darkened(0.12))
+			_cyl(parts, 0.009, 0.102, Vector3(0.045, -0.063, 0.0), Vector3(PI * 0.5, 0.0, 0.0), dark)
+		"bolt":
+			# A bolt of woven cloth: a fat roll of cloth lying on its side, the spiral of layers on the end, the weave as fine lines round it and a loose end hanging down.
+			_cyl(parts, 0.05, 0.18, Vector3(0.0, -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), color)
+			for side in [-1.0, 1.0]:
+				_cyl(parts, 0.036, 0.004, Vector3(side * 0.091, -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), dark)
+				_cyl(parts, 0.012, 0.006, Vector3(side * 0.092, -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.lightened(0.1))
+			for k in 3:
+				_cyl(parts, 0.0505, 0.004, Vector3(-0.05 + 0.05 * float(k), -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.darkened(0.18))
+			_box_rot(parts, Vector3(0.16, 0.006, 0.07), Vector3(0.0, -0.085, 0.06), Vector3(0.12, 0.0, 0.0), color.lightened(0.06))
+		"bait":
+			# Fishing bait: a small clay bait pot with cut worms in it and two pink worms hanging over its rim.
+			_cyl(parts, 0.035, 0.04, Vector3(0.0, -0.06, 0.0), Vector3.ZERO, Color(0.55, 0.36, 0.24))
+			_cyl(parts, 0.03, 0.004, Vector3(0.0, -0.039, 0.0), Vector3.ZERO, Color(0.24, 0.16, 0.1))
+			for w in 2:
+				var side: float = -1.0 if w == 0 else 1.0
+				_cyl(parts, 0.006, 0.04, Vector3(side * 0.012, -0.034, 0.008 * side), Vector3(0.0, 0.0, PI * 0.5 + 0.3 * side), color)
+				_cyl(parts, 0.006, 0.03, Vector3(side * 0.04, -0.05, 0.01 * side), Vector3(0.0, 0.0, side * 0.4), color.darkened(0.08))
+				_cyl(parts, 0.0055, 0.025, Vector3(side * 0.045, -0.072, 0.014 * side), Vector3(0.0, 0.0, 0.0), color.lightened(0.05))
 		"pebble":
 			# A smooth water-worn stone (cobblestone, sling stone; 3 Dec 2026, was the grey chunk): a rounded lump of overlapping ellipsoids, a lighter top, a darker foot.
-			_sph(parts, 0.07, Vector3(1.25, 0.7, 1.0), Vector3(0.0, -0.035, 0.0), color)
-			_sph(parts, 0.05, Vector3(1.2, 0.55, 0.95), Vector3(0.012, -0.012, -0.005), color.lightened(0.1))
-			_sph(parts, 0.045, Vector3(1.1, 0.6, 1.0), Vector3(-0.045, -0.05, 0.02), dark, true)
+			if bits.has("round"):   # a sling stone: one round smooth pebble, a lighter crown
+				_sph(parts, 0.05, Vector3(1.0, 0.85, 1.0), Vector3(0.0, -0.045, 0.0), color)
+				_sph(parts, 0.03, Vector3(1.0, 0.5, 1.0), Vector3(0.004, -0.012, -0.004), color.lightened(0.12), true)
+			else:
+				_sph(parts, 0.07, Vector3(1.25, 0.7, 1.0), Vector3(0.0, -0.035, 0.0), color)
+				_sph(parts, 0.05, Vector3(1.2, 0.55, 0.95), Vector3(0.012, -0.012, -0.005), color.lightened(0.1))
+				_sph(parts, 0.045, Vector3(1.1, 0.6, 1.0), Vector3(-0.045, -0.05, 0.02), dark, true)
 		"nugget":
 			# A gold nugget: a few smooth knobs of metal grown together round a bigger middle one, bright where the light catches.
 			for k in 5:
