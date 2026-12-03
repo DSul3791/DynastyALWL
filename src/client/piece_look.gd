@@ -4191,7 +4191,7 @@ static func net_trap() -> Node3D:
 	var line: float = 0.035
 
 	for at in [Vector3(-0.65, 0.0, -0.65), Vector3(0.65, 0.0, -0.65), Vector3(-0.65, 0.0, 0.65), Vector3(0.65, 0.0, 0.65), Vector3.ZERO]:
-		_cyl(root, 0.03, NET_LIFT_M, at + Vector3(0.0, NET_LIFT_M * 0.5, 0.0), _frame, 6)       # the pegs it rests on
+		_box(root, Vector3(0.05, NET_LIFT_M, 0.05), at + Vector3(0.0, NET_LIFT_M * 0.5, 0.0), _frame)   # the pegs it rests on (boxes: under the 420-triangle cap)
 
 	for k in 7:
 		var at: float = -half + 0.25 * float(k)
