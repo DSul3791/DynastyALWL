@@ -4870,7 +4870,7 @@
 			"kind": "placeable",
 			"description": "A loop of twine on a bent stick. Set it on a worn animal path.",
 			"how_to_get": [
-				"Craft: 3 Twine, 2 Stick"
+				"Craft at a workbench: 3 Twine, 2 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4888,7 +4888,7 @@
 			"kind": "placeable",
 			"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
 			"how_to_get": [
-				"Craft: 10 Stick, 12 Leaves"
+				"Craft at a workbench: 10 Stick, 12 Leaves"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4898,7 +4898,7 @@
 			"kind": "placeable",
 			"description": "A rope net to lay by a tree. A deer, boar or black bear that steps in is hoisted up in it.",
 			"how_to_get": [
-				"Craft: 6 Rope"
+				"Craft at a workbench: 6 Rope"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10100,7 +10100,7 @@
 		"kiln": {
 			"name": "Primitive kiln",
 			"kind": "structure",
-			"description": "A small kiln of stone and clay. Fires bricks and lime, and burns any wood to charcoal: a log gives a hundred, a firewood ten.",
+			"description": "A kiln of stone and clay. Fires bricks and lime, and burns logs and firewood to charcoal: a log gives a hundred, a firewood ten.",
 			"how_to_get": [
 				"Build with a hammer (press R): 40 Stone, 10 Clay"
 			],
@@ -10117,7 +10117,7 @@
 				"Build with a hammer (press R): 60 Stone, 15 Clay, 4 Iron ingot"
 			],
 			"used_for": [
-				"Fires bricks and lime, and burns any wood to charcoal like the Primitive kiln"
+				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
 		},
@@ -10129,7 +10129,7 @@
 				"Build with a hammer (press R): 80 Stone, 20 Clay, 6 Iron ingot, 4 Steel ingot"
 			],
 			"used_for": [
-				"Fires bricks and lime, and burns any wood to charcoal like the Primitive kiln"
+				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
 		},
@@ -10649,7 +10649,7 @@
 			"kind": "placeable",
 			"description": "A cone of woven sticks set in the water. Fish swim in and cannot find the way out.",
 			"how_to_get": [
-				"Craft: 10 Stick, 4 Twine"
+				"Craft at a workbench: 10 Stick, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10667,7 +10667,7 @@
 			"kind": "placeable",
 			"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 			"how_to_get": [
-				"Craft: 8 Stick, 2 Twine"
+				"Craft at a workbench: 8 Stick, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true

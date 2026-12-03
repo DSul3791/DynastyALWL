@@ -171,7 +171,7 @@
 		{
 			"id": "workbench",
 			"title": "Build a Workbench",
-			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit covers and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -233,9 +233,9 @@
 		{
 			"id": "snare",
 			"title": "Snare small game",
-			"hint": "Make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
+			"hint": "At your Workbench, make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
 			"after": [
-				"twine"
+				"workbench"
 			],
 			"check": {
 				"event": "snare_catch",
@@ -247,9 +247,9 @@
 		{
 			"id": "stick_trap",
 			"title": "Catch a rabbit or bird in a stick trap",
-			"hint": "Make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant, a grouse or a wild chicken, so look after a night's sleep. A chicken stays alive in it: take it home to a chicken coop. Press E to take the catch, then E again to bait it again.",
+			"hint": "At your Workbench, make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant, a grouse or a wild chicken, so look after a night's sleep. A chicken stays alive in it: take it home to a chicken coop. Press E to take the catch, then E again to bait it again.",
 			"after": [
-				"twine"
+				"workbench"
 			],
 			"check": {
 				"event": "stick_catch",
@@ -325,10 +325,11 @@
 		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
-			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) at your Workbench and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
 			"after": [
 				"spear",
-				"hoe"
+				"hoe",
+				"workbench"
 			],
 			"check": {
 				"event": "pit_catch",
@@ -340,9 +341,10 @@
 		{
 			"id": "net_trap",
 			"title": "Catch an animal in a net trap",
-			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"hint": "At your Workbench, make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
 			"after": [
-				"spear"
+				"spear",
+				"workbench"
 			],
 			"check": {
 				"event": "net_catch",
@@ -372,9 +374,9 @@
 		{
 			"id": "fish_trap",
 			"title": "Make a Fish trap",
-			"hint": "Open the inventory (I) and craft a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
+			"hint": "At your Workbench, make a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
 			"after": [
-				"twine"
+				"workbench"
 			],
 			"check": {
 				"made_item": "fish_trap",
