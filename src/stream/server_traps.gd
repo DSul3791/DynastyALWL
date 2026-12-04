@@ -695,10 +695,15 @@ func _lay_catch(id: int, sp: String, c: Dictionary) -> void:
 		host._items.erase(id)
 
 		if st.has("live"):   # the trap broke on a live chicken: it gets out, into a coop within 10 m or off wild (server_coops set_down)
-			host.drop_in_world(host.table.number_of(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), ""))), 1, it["pos"])
+			host.drop_in_world(host.table.number_of(_wild_live(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), "")))), 1, it["pos"])
 
 		if _owner_peer(st) >= 0:
 			host._say(_owner_peer(st), str(c.get("say_broke", "")))
+
+
+# A wild bird's live item: a hen, or at coops.json male_share the male of its kind (R-ANIMAL-COOP-BREEDING).
+func _wild_live(key: String) -> String:
+	return host.coops.wild_live(key) if host.coops != null and key != "" else key
 
 
 const LEGACY_OFFSET_M := 0.7   # where a catch lay before 25 Nov 2026 (beside its snare)
@@ -741,7 +746,7 @@ func collect(peer: int, id: int) -> bool:
 	var c: Dictionary = _of_item(it)
 
 	if st.has("live"):   # a live chicken (Dave 2 Dec 2026): into the pack as a Live chicken, the usual carry rules; the trap is baited again with E
-		var live: int = host.table.number_of(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), "")))
+		var live: int = host.table.number_of(_wild_live(str((c.get("live_items", {}) as Dictionary).get(str(st["live"]), ""))))   # a hen, or at male_share a male (R-ANIMAL-COOP-BREEDING)
 
 		if live <= 0 or not host.can_take_whole(peer, live, 0):
 			return true   # too heavy or no room: said, and it stays in the trap
@@ -907,6 +912,7 @@ func _take_from_pit(peer: int, id: int) -> bool:
 		for k in (kinds_cfg if sp == "chicken" else {}):   # only a hen comes out of a pit alive (R-ANIMAL-CHICKEN-COOP); other game is taken whole (R-HUNT-STICK-LIVE is the stick trap's)
 			live_n = maxi(live_n, host.table.number_of(str((kinds_cfg[k].get("live_items", {}) as Dictionary).get(sp, ""))))
 
+		live_n = host.table.number_of(_wild_live(str(host.table.id_of(live_n)))) if live_n > 0 else 0   # a hen, or at male_share a rooster
 		var take: int = live_n if live_n > 0 else host.table.number_of(str((cfg.get("whole_items", {}) as Dictionary).get(sp, "")))
 
 		if take > 0 and not host.can_take_whole(peer, take, 0):

@@ -778,7 +778,7 @@
 		{
 			"id": "coop_egg",
 			"title": "Keep hens for eggs",
-			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with food in it: any seeds, grain, fruit, vegetables, greens or worms. While it has food the hen stays within 10 m and lays about an egg a game day into the coop. With no food they stop laying, and after 3 game days one dies each day.",
+			"hint": "Put a Live hen from your stick trap into your chicken coop (or set it down within 10 m of the coop) with food in it: any seeds, grain, fruit, vegetables, greens or worms. While it has food the hen stays within 10 m and lays about an egg a game day into the coop. With no food they stop laying, and after 3 game days one dies each day.",
 			"after": [
 				"chicken_coop"
 			],
@@ -788,6 +788,20 @@
 			},
 			"stage": "start",
 			"done": "Your hens laid their first egg"
+		},
+		{
+			"id": "coop_chick",
+			"title": "Hatch a chick",
+			"hint": "Keep a Live rooster with your hens in a fed chicken coop (pheasants and grouse need their own cock). About half their eggs are fertile; leave eggs in the coop and one hatches after 3 game days. A chick is a young bird after a game week and grown after another. Chicks never count against the coop's room, but grown birds do: move young birds to their own coop before they grow.",
+			"after": [
+				"coop_egg"
+			],
+			"check": {
+				"event": "coop_chick",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "A chick hatched in your coop"
 		},
 		{
 			"id": "cage_animal",
