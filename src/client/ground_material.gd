@@ -59,6 +59,9 @@ uniform vec3 caustics = vec3(0.0);      // under water (underwater_look.gd): sur
 uniform vec4 bog_spot[16];               // bog iron patches near the camera (set_bogs): centre x, z, radius, strength 0..1 (the share of its ore left)
 uniform float bog_floor[16];            // the height each patch's ground was generated at: ground dug below it shows no rust
 uniform int bog_count = 0;              // how many of them are set; 0 skips the rust
+uniform vec4 vein_from[8];              // mine veins near the camera (set_veins): their line's start x, y, z and radius
+uniform vec4 vein_to[8];                // its end x, y, z and its metal (0 iron, 1 copper, 2 tin)
+uniform int vein_count = 0;             // how many are set; 0 skips the ore
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 material_indices;
@@ -461,6 +464,33 @@ void fragment() {
 			rust *= 0.7 + 0.6 * vnoise(world_pos * 2.3 + vec3(41.0));
 			vec3 ochre = mix(vec3(0.30, 0.10, 0.025), vec3(0.44, 0.20, 0.04), vnoise(world_pos * 0.9 + vec3(13.0)));
 			color = mix(color, ochre, clamp(rust, 0.0, 0.92));
+		}
+	}
+
+	// Mine veins (Dave 4 Dec 2026: ore left standing "needs a pickaxe", so it must be seen to be ore): ground cut within a vein's radius of its
+	// line takes the ore's own colour with bright flecks, iron rust red, copper green with orange, tin dark brown with pale grains. The ore
+	// lies half a metre or more under the ground (boulders.json mine_veins top_m), so only dug ground shows it.
+	if (vein_count > 0) {
+		for (int v = 0; v < 8; v++) {
+			if (v >= vein_count) {
+				break;
+			}
+			vec3 a = vein_from[v].xyz;
+			vec3 ab = vein_to[v].xyz - a;
+			float t = clamp(dot(world_pos - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+			float d = distance(world_pos, a + ab * t);
+			float r = vein_from[v].w;
+			float edge = 0.12 * (vnoise(world_pos * 3.1 + vec3(float(v) * 5.3)) - 0.5);
+			float ore = 1.0 - smoothstep(r - 0.1, r + 0.04, d + edge);
+			if (ore > 0.001) {
+				int metal = int(vein_to[v].w + 0.5);
+				float grain = vnoise(world_pos * 7.0 + vec3(19.0));
+				float fleck = smoothstep(0.72, 0.8, vnoise(world_pos * 16.0 + vec3(float(v))));
+				vec3 base = metal == 0 ? mix(vec3(0.24, 0.07, 0.035), vec3(0.42, 0.14, 0.06), grain)
+					: (metal == 1 ? mix(vec3(0.07, 0.22, 0.14), vec3(0.16, 0.36, 0.22), grain) : mix(vec3(0.10, 0.08, 0.07), vec3(0.20, 0.16, 0.13), grain));
+				vec3 spark = metal == 0 ? vec3(0.55, 0.28, 0.12) : (metal == 1 ? vec3(0.78, 0.42, 0.14) : vec3(0.72, 0.70, 0.64));
+				color = mix(color, mix(base, spark, fleck), clamp(ore, 0.0, 0.95));
+			}
 		}
 	}
 
@@ -916,6 +946,43 @@ static func set_bogs(material: ShaderMaterial, bogs: Dictionary, at: Vector3) ->
 	material.set_shader_parameter("bog_spot", spots)
 	material.set_shader_parameter("bog_floor", floors)
 	material.set_shader_parameter("bog_count", mini(near.size(), 16))
+
+
+# Feeds the mine veins nearest `at` (inventory_view.veins: "from", "to", "r", "metal") to the ground shader's ore colour, at most 8.
+const VEIN_METALS := ["iron", "copper", "tin"]
+
+
+static func set_veins(material: ShaderMaterial, veins: Dictionary, at: Vector3) -> void:
+	if material == null:
+		return
+
+	var near: Array = []
+
+	for id in veins:
+		var v: Dictionary = veins[id]
+		var a: Vector3 = v["from"]
+		var ab: Vector3 = (v["to"] as Vector3) - a
+		var t: float = clampf((at - a).dot(ab) / maxf(ab.dot(ab), 0.0001), 0.0, 1.0)
+		near.append([at.distance_to(a + ab * t), v])
+
+	near.sort_custom(func(x, y): return x[0] < y[0])
+	var froms: PackedVector4Array = PackedVector4Array()
+	var tos: PackedVector4Array = PackedVector4Array()
+
+	for n in range(8):
+		if n < near.size():
+			var v: Dictionary = near[n][1]
+			var a: Vector3 = v["from"]
+			var b: Vector3 = v["to"]
+			froms.append(Vector4(a.x, a.y, a.z, float(v.get("r", 1.5))))
+			tos.append(Vector4(b.x, b.y, b.z, float(maxi(VEIN_METALS.find(str(v.get("metal", ""))), 0))))
+		else:
+			froms.append(Vector4(0.0, 0.0, 0.0, 0.0))
+			tos.append(Vector4(0.0, 0.0, 0.0, 0.0))
+
+	material.set_shader_parameter("vein_from", froms)
+	material.set_shader_parameter("vein_to", tos)
+	material.set_shader_parameter("vein_count", mini(near.size(), 8))
 
 
 # Tells the ground shader where the grass cards end (the far field of the meadow starts to show there).

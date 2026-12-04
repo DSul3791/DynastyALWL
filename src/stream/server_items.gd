@@ -9357,10 +9357,12 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 		var bog_rows: Array = _bog_rows_near(peer, here)
 		bog_usec += Time.get_ticks_usec() - bog_started
 
+		bog_rows.append_array(_mines.vein_rows_near(here))   # mine veins: the ore's colour in cut ground, sent and dropped like a bog patch
+
 		for bog in bog_rows:
 			var bid: int = int(bog[0])
 			near[bid] = true
-			var bog_signature: int = int(bog[2]) + 1000 * BOG_STATE
+			var bog_signature: int = int(bog[2]) + 1000 * int(bog[4])
 
 			if not known.has(bid) or known[bid] != bog_signature:
 				added.append(bog)

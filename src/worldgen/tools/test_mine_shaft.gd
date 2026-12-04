@@ -11,6 +11,7 @@ extends SceneTree
 const MineShaft := preload("res://src/shared/mine_shaft.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const GroundMaterial := preload("res://src/client/ground_material.gd")
 const DIR := "user://test_mine_shaft"
 
 var passes: int = 0
@@ -268,6 +269,22 @@ func _server() -> void:
 	check(inv.count_of(iron) == had, "a copper pick does not take iron ore")
 	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)
 	check(inv.count_of(iron) > had, "a bronze pick does")
+	# The vein's look: one row a vein near the player, its line from the source down the dip, for the ground's ore colour (no structure has its state).
+	items.report_position(1, Vector3(30.0, 10.0, 50.0))
+	var vrows: Array = mines.vein_rows_near(Vector3(30.0, 10.0, 50.0))
+	check(vrows.size() == 1 and int(vrows[0][4]) == mines.VEIN_STATE and (vrows[0][3] as Vector3).is_equal_approx(Vector3(0.0, 5.0, 50.0)) and (vrows[0][5]["to"] as Vector3).is_equal_approx(Vector3(100.0, 5.0, 50.0)) and str(vrows[0][5]["metal"]) == "iron", "a vein near the player is sent as one row, its line and metal (%s)" % str(vrows))
+	check(mines.vein_rows_near(Vector3(30.0, 10.0, 400.0)).is_empty(), "a vein far off is not sent")
+	var taken: bool = false
+
+	for k in items._structures:
+		taken = taken or (typeof(items._structures[k]) == TYPE_DICTIONARY and int(items._structures[k].get("state", -1)) == mines.VEIN_STATE)
+
+	check(not taken, "no structure takes the vein look's row state")
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	GroundMaterial.set_veins(mat, {1: {"from": Vector3(0.0, 5.0, 50.0), "to": Vector3(100.0, 5.0, 50.0), "r": 1.5, "metal": "copper"}}, Vector3(30.0, 10.0, 50.0))
+	var froms: Variant = mat.get_shader_parameter("vein_from")
+	var tos: Variant = mat.get_shader_parameter("vein_to")
+	check(int(mat.get_shader_parameter("vein_count")) == 1 and froms is PackedVector4Array and is_equal_approx((froms as PackedVector4Array)[0].w, 1.5) and is_equal_approx((tos as PackedVector4Array)[0].w, 1.0), "the ground shader gets the vein's line, radius and metal (copper 1)")
 	items.resource_context = null
 
 
@@ -289,5 +306,14 @@ class FakeVeins extends RefCounted:
 	func _init(r: Array) -> void:
 		rows = r
 
-	func metal_veins_near(_x: float, _z: float, _reach: float) -> Array:
-		return rows
+	func metal_veins_near(x: float, z: float, reach: float) -> Array:   # as resource_context.metal_veins_near
+		var out: Array = []
+
+		for v in rows:
+			var from: Vector2 = Vector2(float(v["x"]), float(v["z"]))
+			var along: float = clampf((Vector2(x, z) - from).dot(v["dir"]), 0.0, float(v["length"]))
+
+			if (from + (v["dir"] as Vector2) * along).distance_to(Vector2(x, z)) <= reach + float(v["r"]):
+				out.append(v)
+
+		return out

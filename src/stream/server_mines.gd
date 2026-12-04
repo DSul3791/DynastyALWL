@@ -14,12 +14,15 @@ const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const KIND := "mine_shaft"
 const PITCH_OFFSET := 0           # the placing action's b carries the pitch in whole signed degrees (+ PITCH_OFFSET); 0, as a saved plan or a test sends, is level
 const WORD_GAP_MS := 8000         # a "needs a pick" word is said at most this often to one player
+const VEIN_STATE := 900           # world-row state of a mine vein's look row (no structure may take it; BOG_STATE 229 is the bog iron's)
+const VEIN_ID_BASE := 1900000000  # mine vein look rows count down from here (int32, below the bog ids, far above _next_id)
 const MIN_DIG_R_M := 0.25         # a dig kept off the ore smaller than this is not dug at all
 
 var host = null                   # the items module (server_items.gd)
 var _open: Dictionary = {}        # id -> true: the guides not yet done (stale ids dropped when read)
 var _open_built: bool = false
 var _vein_y: Dictionary = {}      # mine vein id -> where its line starts (y), from the generated ground at its source, once a run
+var _vein_ids: Dictionary = {}    # mine vein id -> its look row id, one per vein per run
 var _told_ms: Dictionary = {}     # peer -> when they were last told their tool breaks ore to stone
 
 
@@ -219,6 +222,37 @@ func recount_near(peer: int, centre: Vector3, r: float) -> void:
 		if it.has("struct") and (it["pos"] as Vector3).distance_to(centre) <= reach + MineShaft.len_m(c) and MineShaft.middle(c, it["pos"], float(it["struct"]["yaw"]), float(it["struct"].get("pitch", 0.0))).distance_to(centre) <= reach:
 			count_left(id)
 			try_finish(peer, id)
+
+
+# The mine veins a player near `here` can see, as world rows for the client's look (inventory_view _note_vein, ground_material.gd set_veins:
+# the ore's own colour in cut ground, so ore left standing is seen to be ore; Dave 4 Dec 2026):
+#   [id, 0, 0, its line's start, VEIN_STATE, {"to": its line's end, "r": its radius, "metal": "iron" | "copper" | "tin"}]
+# A vein is one straight dipping line (resource_context._metal_veins), so one row draws all of it. Not sent until its start is known
+# (_vein_start: never a tile read on the main thread).
+func vein_rows_near(here: Vector3) -> Array:
+	var rows: Array = []
+
+	if host == null or host.resource_context == null:
+		return rows
+
+	var seen: float = float((host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {}).get("seen_m", 60.0))
+
+	for v in host.resource_context.call("metal_veins_near", here.x, here.z, seen):
+		var y0: float = _vein_start(v)
+
+		if is_nan(y0):
+			continue
+
+		var dir: Vector2 = v["dir"]
+		var length: float = float(v["length"])
+		var from: Vector3 = Vector3(float(v["x"]), y0, float(v["z"]))
+		var to: Vector3 = Vector3(from.x + dir.x * length, y0 - length * float(v["dip"]), from.z + dir.y * length)
+		if not _vein_ids.has(int(v["id"])):
+			_vein_ids[int(v["id"])] = VEIN_ID_BASE - _vein_ids.size()
+
+		rows.append([int(_vein_ids[int(v["id"])]), 0, 0, from, VEIN_STATE, {"to": to, "r": float(v["r"]), "metal": str(v["metal"])}])
+
+	return rows
 
 
 # The guides not yet done, listed once after a load (place adds each new one).

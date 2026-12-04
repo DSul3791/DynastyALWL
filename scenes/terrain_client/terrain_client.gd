@@ -4306,6 +4306,7 @@ func _on_flora_cut(chunk: Vector2i, id: int) -> void:
 
 
 var _bogs_rev: int = -1      # the inventory_view.bogs_rev last handed to the ground shader (set_bogs)
+var _veins_rev: int = -1     # the inventory_view.veins_rev last handed to the ground shader (set_veins)
 
 
 # Asks for flora chunks coming into view and forgets ones far behind. Far chunks
@@ -4318,6 +4319,10 @@ func _update_flora() -> void:
 	if items != null and items.bogs_rev != _bogs_rev:   # the bog iron rust (only when a patch came, went or changed)
 		_bogs_rev = items.bogs_rev
 		GroundMaterialScript.set_bogs(terrain.material as ShaderMaterial, items.bogs, p)
+
+	if items != null and items.veins_rev != _veins_rev:   # the mine veins' ore colour (only when a vein came or went)
+		_veins_rev = items.veins_rev
+		GroundMaterialScript.set_veins(terrain.material as ShaderMaterial, items.veins, p)
 
 	if fall_mist != null:
 		fall_mist.update(falls, p)
