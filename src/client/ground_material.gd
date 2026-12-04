@@ -469,7 +469,7 @@ void fragment() {
 
 	// Mine veins (Dave 4 Dec 2026: ore left standing "needs a pickaxe", so it must be seen to be ore): ground cut within a vein's radius of its
 	// line takes the ore's own colour with bright flecks, iron rust red, copper green with orange, tin dark brown with pale grains. The ore
-	// lies half a metre or more under the ground (boulders.json mine_veins top_m), so only dug ground shows it.
+	// line lies 2 m under the ground at its source (boulders.json mine_veins top_m), so only dug ground shows it.
 	if (vein_count > 0) {
 		for (int v = 0; v < 8; v++) {
 			if (v >= vein_count) {
