@@ -12,6 +12,7 @@ extends Node3D
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")   # its printer: lines printed on a worker (D-LAG-1)
 const TrampleScript := preload("res://src/client/grass_trample.gd")
+const GroundMaterial := preload("res://src/client/ground_material.gd")
 const NearWater := preload("res://src/shared/near_water_growth.gd")
 const Probe := preload("res://src/debug/frame_probe.gd")   # "grass: <part>" splits of the client's "grass" (Jason/Steve 5 Nov 2026: #374 found no gain)
 const Puddles := preload("res://src/client/puddles.gd")
@@ -597,7 +598,7 @@ func _rebuild_runs(player: Vector3) -> void:
 	_run_laid = _run_laid or texels > 0
 
 	if _ground_material != null:
-		_ground_material.set_shader_parameter("run_origin", _run_laid_origin)
+		GroundMaterial.put(_ground_material, "run_origin", _run_laid_origin)
 
 	for n in range(_materials.size()):
 		if not _is_solid(n):
@@ -761,7 +762,7 @@ func set_trails_on(on: bool) -> void:
 	_trails_on = on
 
 	if _ground_material != null:
-		_ground_material.set_shader_parameter("worn_earth", _worn_params())
+		GroundMaterial.put(_ground_material, "worn_earth", _worn_params())
 
 	for n in range(_materials.size()):
 		if not _is_solid(n):
@@ -779,13 +780,13 @@ func has_runs() -> bool:
 # Bound once the first routes have been laid (the run map is black until then), so nothing about it happens in the first-join window.
 func set_ground_material(material: ShaderMaterial) -> void:
 	_ground_material = material
-	material.set_shader_parameter("run_map", _run_texture)
-	material.set_shader_parameter("run_size", float(RUN_TEXELS) * RUN_TEXEL_M)
-	material.set_shader_parameter("run_origin", _run_laid_origin)
+	GroundMaterial.put(material, "run_map", _run_texture)
+	GroundMaterial.put(material, "run_size", float(RUN_TEXELS) * RUN_TEXEL_M)
+	GroundMaterial.put(material, "run_origin", _run_laid_origin)
 	var c: Dictionary = _worn_config()
 	var soil: Array = c.get("soil_color", [0.16, 0.12, 0.085])
-	material.set_shader_parameter("worn_soil", Vector4(float(soil[0]), float(soil[1]), float(soil[2]), float(c.get("smooth", 0.1))))
-	material.set_shader_parameter("worn_earth", _worn_params())
+	GroundMaterial.put(material, "worn_soil", Vector4(float(soil[0]), float(soil[1]), float(soil[2]), float(c.get("smooth", 0.1))))
+	GroundMaterial.put(material, "worn_earth", _worn_params())
 
 
 func _worn_config() -> Dictionary:

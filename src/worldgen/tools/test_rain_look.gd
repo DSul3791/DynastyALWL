@@ -54,7 +54,7 @@ func _init() -> void:
 
 	_check_wet()
 	# Splashes (3.2): flecks in the ground shader by material, the sheet only from High quality and only in a downpour.
-	_check(GroundMaterial.SHADER.contains("float rain_crowns(") and GroundMaterial.SHADER.contains("uniform float splash_rain"), "the ground shader draws splash crowns from splash_rain")
+	_check(GroundMaterial.SHADER.contains("float rain_crowns(") and GroundMaterial.SHADER.contains("global uniform float ground_splash_rain"), "the ground shader draws splash crowns from splash_rain")
 	_check(WeatherLook.SPLASH_FROM_QUALITY == 2 and WeatherLook.SPLASH_FROM >= 0.5 and WeatherLook.SPLASH_PER_HIT <= 5, "the splash sheet: High and Ultra only, a downpour only, a few droplets a hit")
 	_check(preload("res://src/flora/flora_view.gd").BARK_SHADER.contains("uniform float wet") and preload("res://src/flora/flora_view.gd").BARK_SHADER.contains("wind_face"), "the bark darkens in the rain, more on the windward side")
 	_check_puddle_drying()
@@ -104,4 +104,4 @@ func _check_puddle_drying() -> void:
 	_check(Puddles.fill_per_h(0, 0.65) > 0.5 and Puddles.fill_per_h(2, 0.65) == 0.0 and Puddles.fill_per_h(2, 1.0) > 0.0, "steady rain fills turf within two hours; loose gravel only in a downpour")
 	_check(Puddles.fill_per_h(3, 0.65) > Puddles.fill_per_h(0, 0.65), "clay fills faster than turf")
 	_check(Puddles.PRONE.size() == 8 and float(Puddles.PRONE[4]) == 0.0, "sand never holds water")
-	_check(GroundMaterial.SHADER.contains("uniform float puddle_level[8]") and GroundMaterial.SHADER.contains("peat_w"), "the ground shader reads the track and peat levels")
+	_check(GroundMaterial.SHADER.contains("ground_list(7, 4).r") and GroundMaterial.SHADER.contains("peat_w"), "the ground shader reads the track and peat levels")
