@@ -151,14 +151,13 @@ func _server() -> void:
 	check(items.table.number_of("mine_shaft") > 0 and not str(items.table.entry("mine_shaft").get("name", "")).to_lower().contains("kit"), "the Mine shaft is an item, and the word kit is not shown")
 
 	# Placed (free build: its timbers come with it) at the foot of the ground, level: a guide 2 m under the ground and 0.4 m out of it.
-	items.place_piece(1, "mine_shaft_kit", Vector3(2.0, 8.0, 0.0), 0, mines.PITCH_OFFSET)
+	items.place_piece(1, "mine_shaft", Vector3(2.0, 8.0, 0.0), 0, mines.PITCH_OFFSET)
 	var id: int = _shaft(items)
 	check(id >= 0, "a mine shaft is placed with the hammer (%s)" % str(said))
 
 	if id < 0:
 		return
 
-	var st: Dictionary = items._items[id]["struct"]
 	var extra: Dictionary = items._struct_extra(items._items[id])
 	check(int(extra.get("left", -1)) == 100 and not bool(extra.get("done", true)) and is_equal_approx(float(extra.get("pitch", 1.0)), 0.0), "its row says 100%% left, not done, level (%s)" % str(extra))
 	check(items.support_strength_at(Vector3(3.0, 9.0, 0.0)) > 0.9, "its timbers hold the ground from the moment it is placed")
@@ -204,13 +203,13 @@ func _server() -> void:
 	check(said.has("The mine shaft is done."), "the player is told it is done")
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	said.clear()
-	items.place_piece(1, "mine_shaft_kit", Vector3(-3.0, 12.0, 0.0), 0, mines.PITCH_OFFSET)
+	items.place_piece(1, "mine_shaft", Vector3(-3.0, 12.0, 0.0), 0, mines.PITCH_OFFSET)
 	check(said.has("There is no ground to dig there: a mine shaft goes into the ground."), "a mine shaft in the open air is refused (%s)" % str(said))
 	check(inv.count_of(items.table.number_of("stone")) > 0, "digging in rock brought up stone")
 	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == -1, "a done shaft is no guide: digging past it is ordinary digging")
 
 	# The next section snaps to its far end; with its timbers still owed (a blueprint site) it is not done when dug out.
-	var bp: Dictionary = items._blueprints[int(items._blueprint_of_kit["mine_shaft_kit"])]
+	var bp: Dictionary = items._blueprints[int(items._blueprint_of_kit["mine_shaft"])]
 	mines.place(1, Vector3(4.2, 8.5, 0.0), 2, mines.PITCH_OFFSET - 3, bp)
 	var second: int = -1
 
@@ -236,6 +235,11 @@ func _server() -> void:
 	# Ore: in a copper vein a pick gives copper ore, a shovel stone; iron needs a bronze pick.
 	var vein: Dictionary = {"id": 7, "metal": "copper", "x": 0.0, "z": 50.0, "dir": Vector2(1.0, 0.0), "length": 100.0, "dip": 0.0, "r": 1.5, "top": 5.0}
 	items.resource_context = FakeVeins.new([vein])
+
+	for k in range(inv.slot_count):   # empty the pack of the dug stone first: a full pack drops what does not fit at the feet
+		if inv.numbers[k] != shovel:
+			inv.clear_slot(k)
+
 	var copper: int = items.table.number_of("copper_ore")
 	var had: int = inv.count_of(copper)
 	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "copper"}, 1)

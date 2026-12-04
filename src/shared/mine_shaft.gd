@@ -181,20 +181,22 @@ static func solid_count(points: PackedVector3Array, ground_height: Callable, ops
 
 
 # The spheres that cut the whole box to its shape when it is finished: [centre, radius] rows, rows of spheres whose edges sit on the walls, the
-# floor and the roof (as a pit trap's square hole is cut, server_items._dig_pit), so the walls are rough and the floor nearly flat.
+# floor and the roof (as a pit trap's square hole is cut, server_items._dig_pit), so the walls are rough and the floor nearly flat: 64 spheres a
+# 2 x 2.4 x 2 m section, every sample point cut.
 static func finish_spheres(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: float) -> Array:
 	var r: float = clampf(minf(w_m(cfg), h_m(cfg)) / 4.0, 0.4, 1.0)
+	var a: float = 0.7 * r   # the walls, ends and roof: centres this far in, so the corners are cut too, reaching 0.3 r past them (rough)
 	var out: Array = []
-	var nx: int = maxi(1, ceili((len_m(cfg) - 2.0 * r) / r - 0.001) + 1)
-	var ny: int = maxi(1, ceili((h_m(cfg) - 2.0 * r) / (1.3 * r) - 0.001) + 1)
-	var nz: int = maxi(1, ceili((w_m(cfg) - 2.0 * r) / r - 0.001) + 1)
+	var nx: int = maxi(2, ceili((len_m(cfg) - 2.0 * a) / r - 0.001) + 1)
+	var ny: int = maxi(2, ceili((h_m(cfg) - r - a) / (1.3 * r) - 0.001) + 1)
+	var nz: int = maxi(2, ceili((w_m(cfg) - 2.0 * a) / r - 0.001) + 1)
 
 	for i in nx:
 		for j in ny:
 			for k in nz:
-				var l: Vector3 = Vector3(r + (len_m(cfg) - 2.0 * r) * (float(i) / float(nx - 1) if nx > 1 else 0.5),
-					r + (h_m(cfg) - 2.0 * r) * (float(j) / float(ny - 1) if ny > 1 else 0.5),
-					-w_m(cfg) * 0.5 + r + (w_m(cfg) - 2.0 * r) * (float(k) / float(nz - 1) if nz > 1 else 0.5))
+				var l: Vector3 = Vector3(a + (len_m(cfg) - 2.0 * a) * float(i) / float(nx - 1),
+					r + (h_m(cfg) - r - a) * float(j) / float(ny - 1),   # the floor row sits on the floor: never cut under it
+					-w_m(cfg) * 0.5 + a + (w_m(cfg) - 2.0 * a) * float(k) / float(nz - 1))
 				out.append([to_world(origin, yaw_deg, pitch_deg, l), r])
 
 	return out

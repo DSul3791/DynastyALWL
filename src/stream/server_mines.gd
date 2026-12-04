@@ -57,12 +57,12 @@ func extra_of(it: Dictionary, extra: Dictionary) -> void:
 
 
 # What a restart keeps of a section (server_items._save_copy writes it as row 24; the fixed columns hold only its spot and turn).
-static func saved_state(st: Dictionary) -> String:
+func saved_state(st: Dictionary) -> String:
 	return JSON.stringify({"pitch": float(st.get("pitch", 0.0)), "mine": st.get("mine", {}), "done": bool(st.get("done", false))})
 
 
 # Puts a saved section's tilt, share left and done back (server_items load, row 24).
-static func restore_state(st: Dictionary, text: String) -> void:
+func restore_state(st: Dictionary, text: String) -> void:
 	var kept: Variant = JSON.parse_string(text)
 
 	if typeof(kept) != TYPE_DICTIONARY:
@@ -380,8 +380,8 @@ func count_left(id: int) -> void:
 func try_finish(peer: int, id: int) -> void:
 	var it: Dictionary = host._items.get(id, {})
 
-	if not it.has("struct") or bool(it["struct"].get("done", false)):
-		return
+	if not it.has("struct") or str(it["struct"].get("kind", "")) != KIND or bool(it["struct"].get("done", false)) or typeof(it["struct"].get("mine")) != TYPE_DICTIONARY:
+		return   # only a mine shaft (server_items._gather_site calls this for every finished site)
 
 	var st: Dictionary = it["struct"]
 	var c: Dictionary = cfg()

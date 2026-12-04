@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1596,
+	"next_number": 1595,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -2319,19 +2319,8 @@
 			"look_alikes": [],
 			"value": 40
 		},
-		"mine_shaft_kit": {
-			"number": 1594,
-			"retired": true,
-			"name": "Mine shaft",
-			"description": "One section of a mine tunnel, placed with the hammer: dig out its green guide and it is timbered.",
-			"kind": "placeable",
-			"stack": 1,
-			"unstackable": true,
-			"look_alikes": [],
-			"value": 40
-		},
 		"mine_shaft": {
-			"number": 1595,
+			"number": 1594,
 			"name": "Mine shaft",
 			"description": "One section of a mine tunnel, placed with the hammer: dig out its green guide and it is timbered.",
 			"kind": "structure",
@@ -2339,7 +2328,7 @@
 			"unstackable": true,
 			"look_alikes": [],
 			"material": "wood",
-			"note": "Mine shaft section (Dave 4 Dec 2026, docs/design/MINE_SHAFTS.md); its timbers are a bracing support."
+			"note": "Placed piece: row state 484. Mine shaft section (Dave 4 Dec 2026, docs/design/MINE_SHAFTS.md), placed with the hammer, no kit; its timbers are a bracing support."
 		},
 		"timber_set": {
 			"number": 207,
