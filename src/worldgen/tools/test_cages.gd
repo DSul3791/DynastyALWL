@@ -1,0 +1,156 @@
+extends SceneTree
+
+# Cages (Dave 4 Dec 2026, R-ANIMAL-CAGES): "there should be some sort of a cage to put them in until they are tamed. we should probably make a
+# large rabbit cage you can put a few rabbits in. you need to keep berries and or vegetables or leaves in the cages/pens inventory to feed
+# them. the bird cage will be similar. you can put the bird in the inventory and it will show up as a bird in the cage. there can be
+# different sizes and qulities of bird cages. they can also go in chicken coops."
+# On the real items module and data: a Rabbit cage and three bird cages of different sizes; a live animal set down by a cage goes into it up
+# to its room; rabbits eat greens by weight (not seed), birds eat seed; each fed game hour builds trust and at the kind's taming days they are
+# tame; a new wild one restarts the count for the untamed ones only; the taming survives a restart; a game day with no food and they escape;
+# untamed ones sit in the cage, tame ones walk about it.
+#   godot --headless --path . --script res://src/worldgen/tools/test_cages.gd      Prints "Test done: N pass, N fail".
+
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const CarryRules := preload("res://src/shared/carry_rules.gd")
+const DIR := "user://test_cages"
+const KEY := "cage-key-00000001"
+
+var passes: int = 0
+var failures: int = 0
+var clock: Array = [10.0 * 3600.0 + 50.0 * 86400.0]
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+	else:
+		failures += 1
+		print("FAIL ", what)
+
+
+func make(wipe: bool):
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	if wipe:
+		for file in DirAccess.get_files_at(DIR):
+			DirAccess.remove_absolute(DIR + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, _t): pass
+	items.ground_height = func(_x, _z): return 10.0
+	items.cover_at = func(_p): return 1.0
+	items.game_seconds = func(): return clock[0]
+	items.rain_now = func(): return 0.0
+	items.setup(ItemTableScript.load_default(), DIR)
+	items._fate_rng.seed = 33
+	items.peer_connected_hello(1, KEY)
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	return items
+
+
+# A built cage of `kind` at `at`, owned by the test player, with its store (as a finished blueprint leaves it).
+func lay(items, at: Vector3, kind: String) -> int:
+	var id: int = items._next_id
+	items._next_id += 1
+	var entry: Dictionary = {"number": items.table.number_of(kind), "count": 1, "pos": at, "left": 1.0e9, "struct": {"kind": kind, "yaw": 0.0, "owner": KEY, "uid": items._next_uid}}
+	items._chests[items._next_uid] = items._new_store(kind)
+	items._next_uid += 1
+	items._items[id] = entry
+	items._grid_add(id, entry)
+	return id
+
+
+func box_of(items, id: int):
+	return items._chests[int(items._items[id]["struct"]["uid"])]
+
+
+func goal_count(items, event: String) -> int:
+	return int(items._goal_state_of(1).get("goal_counts", {}).get(items._goal_count_key(event, ""), 0))
+
+
+func pass_hours(coops, id: int, h: float) -> bool:
+	clock[0] += h * 3600.0
+	return coops.catch_up(id)
+
+
+func _init() -> void:
+	var items = make(true)
+	var coops = items.coops
+	var rabbit: int = items.table.number_of("live_rabbit")
+	var hen: int = items.table.number_of("live_chicken")
+	var carrot: int = items.table.number_of("carrot")
+	var wheat: int = items.table.number_of("wheat")
+
+	# The data: a Rabbit cage for a few rabbits fed on greens; bird cages in three sizes fed on seed; birds also go in chicken coops.
+	var rows: Dictionary = {"rabbit_cage": [4, "greens"], "wicker_bird_cage": [1, "seed"], "wooden_bird_cage": [2, "seed"], "iron_bird_cage": [4, "seed"]}
+
+	for kind in rows:
+		var p: Dictionary = coops.pen(kind)
+		check(coops.is_coop(kind) and int(p["room"]) == int(rows[kind][0]) and str(p["feed"]) == str(rows[kind][1]) and not bool(p["coop"]), "%s holds %d, fed on %s" % [kind, int(rows[kind][0]), str(rows[kind][1])])
+
+	check(rabbit > 0 and str(items.table.entry("live_rabbit").get("live_of", "")) == "rabbit" and (coops.pen("rabbit_cage")["takes"] as Array).has("live_rabbit"), "a Live rabbit goes in the Rabbit cage")
+	check((coops.pen("wooden_bird_cage")["takes"] as Array).has("live_chicken") and (coops.pen("wooden_bird_cage")["takes"] as Array).has("live_pheasant") and (coops.pen("chicken_coop")["takes"] as Array).has("live_grouse"), "live birds go in bird cages and in chicken coops (Dave)")
+	check(coops.is_food("greens", "berries") and coops.is_food("greens", "carrot") and coops.is_food("greens", "leaves") and not coops.is_food("greens", "wheat"), "berries, vegetables and leaves are rabbit food (Dave); wheat is not")
+
+	# Set down by the cage the rabbits go in, the first counting for the goal "Keep a caught animal in a cage".
+	var cage: int = lay(items, Vector3(0.0, 10.0, 20.0), "rabbit_cage")
+	var box = box_of(items, cage)
+	var st: Dictionary = items._items[cage]["struct"]
+	check(items.drop_in_world(rabbit, 2, Vector3(3.0, 10.0, 22.0)) and box.count_of(rabbit) == 2 and int(coops.held(cage).get("live_rabbit", 0)) == 2, "two Live rabbits set down by the cage go into it")
+	check(goal_count(items, "caged") >= 1, "a caught animal in a cage counts for its goal")
+	var wanted: Array = coops._wanted(items._items[cage], coops.held(cage))
+	check(wanted.size() == 2 and bool(wanted[0][1]) and bool(wanted[1][1]), "untamed rabbits are shown sitting in the cage")
+
+	# Fed on carrots by weight (0.15 kg a rabbit a day), never the wheat; four game days fed and the rabbits are tame.
+	box.add(carrot, 50)
+	box.add(wheat, 5)
+	coops.catch_up(cage)   # its hours start now
+	var each: float = CarryRules.weight_of("carrot", items._carry_cfg)
+	check(pass_hours(coops, cage, 48.0) and int(st["pen_tame"].get("live_rabbit", 0)) == 0 and int(st["pen_trust"].get("live_rabbit", 0)) == 48, "two fed days: trust grows, not tame yet")
+	var eaten: int = 50 - box.count_of(carrot)
+	check(absf(float(eaten) * each - 0.6) <= each + 0.001 and box.count_of(wheat) == 5, "two rabbits ate about 0.6 kg of carrots in two days (%d carrots); the wheat is untouched" % eaten)
+	check(pass_hours(coops, cage, 48.0) and int(st["pen_tame"].get("live_rabbit", 0)) == 2 and goal_count(items, "pen_tamed") >= 1, "four fed days (rabbit taming days) and both are tame, for the goal \"Tame a caged animal\"")
+	wanted = coops._wanted(items._items[cage], coops.held(cage))
+	check(wanted.size() == 2 and not bool(wanted[0][1]) and not bool(wanted[1][1]), "tame rabbits walk about the cage")
+
+	# A new wild one restarts the count for itself only: the tame ones stay tame.
+	check(items.drop_in_world(rabbit, 1, Vector3(-2.0, 10.0, 19.0)) and coops.held(cage).get("live_rabbit", 0) == 3, "a third rabbit goes in")
+	check(int(st["pen_tame"].get("live_rabbit", 0)) == 2 and int(st["pen_trust"].get("live_rabbit", 0)) == 0, "the two tame ones stay tame; the new one starts at nothing")
+	check(pass_hours(coops, cage, 48.0) and int(st["pen_tame"].get("live_rabbit", 0)) == 2 and int(st["pen_trust"].get("live_rabbit", 0)) == 48, "two more fed days: the new one is on its way")
+
+	# Restart: the taming comes back.
+	items._dirty = true
+	items.save()
+	items._finish_writer()
+	var again = make(false)
+	var found: int = 0
+
+	for id in again._items:
+		if str(again._items[id].get("struct", {}).get("kind", "")) == "rabbit_cage":
+			found = int(id)
+
+	check(found != 0 and again.coops.coops.has(found) and again.coops.held(found).get("live_rabbit", 0) == 3, "the cage and its three rabbits are there after a restart")
+	var st2: Dictionary = again._items[found]["struct"] if found != 0 else {}
+	check(int(st2.get("pen_tame", {}).get("live_rabbit", 0)) == 2 and int(st2.get("pen_trust", {}).get("live_rabbit", 0)) == 48, "its taming survives the restart")
+	check(found != 0 and pass_hours(again.coops, found, 48.0) and int(st2["pen_tame"].get("live_rabbit", 0)) == 3, "two more fed days and all three are tame")
+
+	# The food runs out: a game day with nothing to eat and they escape; the wheat stays.
+	check(found != 0 and pass_hours(again.coops, found, 72.0) and box_of(again, found).count_of(rabbit) == 0 and not st2.has("pen_tame"), "a game day with no greens and the rabbits escape")
+	check(found != 0 and box_of(again, found).count_of(wheat) == 5, "what they do not eat stays in the cage")
+
+	# A Wicker bird cage holds one bird, fed on seed; the second set down runs off.
+	var small: int = lay(items, Vector3(40.0, 10.0, 0.0), "wicker_bird_cage")
+	check(items.drop_in_world(hen, 2, Vector3(41.0, 10.0, 1.0)) and box_of(items, small).count_of(hen) == 1, "a Wicker bird cage takes one bird; the other runs off")
+	box_of(items, small).add(carrot, 5)
+	box_of(items, small).add(wheat, 3)
+	coops.catch_up(small)
+	pass_hours(coops, small, 24.0)
+	check(box_of(items, small).count_of(carrot) == 5 and box_of(items, small).count_of(wheat) < 3, "a caged bird eats seed, not carrots")
+	check(int(items._items[small]["struct"]["pen_tame"].get("live_chicken", 0)) == 1, "a chicken is tame after one fed day (its taming days)")
+
+	print("Test done: %d pass, %d fail" % [passes, failures])
+	quit(1 if failures > 0 else 0)

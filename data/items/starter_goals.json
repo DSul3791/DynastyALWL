@@ -294,6 +294,34 @@
 			"done": "Your hens laid their first egg"
 		},
 		{
+			"id": "cage_animal",
+			"title": "Keep a caught animal in a cage",
+			"hint": "Build a Rabbit cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). Keep berries, carrots or leaves in a rabbit cage and seeds in a bird cage: with no food for a game day the animals escape.",
+			"after": [
+				"stick_trap"
+			],
+			"check": {
+				"event": "caged",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caged {what}"
+		},
+		{
+			"id": "cage_tamed",
+			"title": "Tame a caged animal",
+			"hint": "Keep a caged animal fed: each game day it eats from the cage is a step. A bird takes 1 or 2 game days, a rabbit 4. Once tame it walks about within 10 m of its cage and never runs from you. A new wild one put in starts the count again for the untamed ones only.",
+			"after": [
+				"cage_animal"
+			],
+			"check": {
+				"event": "pen_tamed",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You tamed {what} in its cage"
+		},
+		{
 			"id": "tame_by_feeding",
 			"title": "Tame an animal by feeding it",
 			"hint": "Build a Food bowl with your hammer (one log) away from fires and leave food in it: seeds or a Suet cake (wild grain and animal fat) for birds, meat for a dog, fox or cat, grain, carrots or apples for deer and horses, berries or fish for a bear. Walk at least 15 m off: an animal comes to eat. Each game day one eats counts once. Chickens trust you after a day; a deer takes 6, a moose 20, a bear 30. Then it stays near the bowl and never runs from you. Keep its food in the bowl: a day with none sets it back. Strike that kind near the bowl and its trust is gone.",

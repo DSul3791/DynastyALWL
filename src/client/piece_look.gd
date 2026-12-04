@@ -4123,6 +4123,79 @@ static func wicker_basket() -> Node3D:
 	return root
 
 
+# The Rabbit cage, 1.2 x 0.7 (Dave 4 Dec 2026: "a large rabbit cage you can put a few rabbits in"): a plank floor and lid on four corner posts,
+# slatted on every side with gaps between the slats, so the rabbits in it (server animals held in place, server_coops.gd) show through.
+static func rabbit_cage() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(1.2, 0.03, 0.7), Vector3(0.0, 0.015, 0.0), _planks)                    # the floor
+	_box(root, Vector3(1.24, 0.04, 0.74), Vector3(0.0, 0.62, 0.0), _planks)                   # the lid
+
+	for x in [-0.58, 0.58]:
+		for z in [-0.33, 0.33]:
+			_box(root, Vector3(0.05, 0.6, 0.05), Vector3(x, 0.3, z), _frame)                     # the corner posts
+
+	for i in 7:
+		var x: float = -0.45 + 0.15 * float(i)
+
+		for z in [-0.34, 0.34]:
+			_box(root, Vector3(0.03, 0.58, 0.02), Vector3(x, 0.31, z), _frame)                   # the front and back slats
+
+	for i in 3:
+		var z: float = -0.17 + 0.17 * float(i)
+
+		for x in [-0.59, 0.59]:
+			_box(root, Vector3(0.02, 0.58, 0.03), Vector3(x, 0.31, z), _frame)                   # the end slats
+
+	_solid(root, Vector3(1.2, 0.64, 0.7), Vector3(0.0, 0.32, 0.0))
+	return root
+
+
+# A Bird cage (Dave 4 Dec 2026: "there can be different sizes and qulities of bird cages"): wicker 0.7 x 0.7 for one bird, wooden 1.0 x 0.8
+# for two, iron 1.4 x 1.0 for four. A base, a roof, corner posts and thin bars all round, the birds in it (server_coops.gd) seen between them.
+static func bird_cage(tier: String = "wooden") -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var size: Vector3 = Vector3(0.7, 0.8, 0.7)
+	var bars: StandardMaterial3D = _tone_mat(Color(0.62, 0.47, 0.27))
+	var frame: StandardMaterial3D = _tone_mat(Color(0.44, 0.32, 0.18))
+
+	match tier:
+		"wooden":
+			size = Vector3(1.0, 1.0, 0.8)
+			bars = _frame
+			frame = _planks
+		"iron":
+			size = Vector3(1.4, 1.3, 1.0)
+			bars = _iron_mat()
+			frame = _iron_mat()
+
+	_box(root, Vector3(size.x, 0.04, size.z), Vector3(0.0, 0.02, 0.0), frame)                 # the base
+	_box(root, Vector3(size.x + 0.04, 0.04, size.z + 0.04), Vector3(0.0, size.y - 0.02, 0.0), frame)   # the roof
+
+	for x in [-0.5, 0.5]:
+		for z in [-0.5, 0.5]:
+			_box(root, Vector3(0.04, size.y, 0.04), Vector3(x * (size.x - 0.04), size.y * 0.5, z * (size.z - 0.04)), frame)   # the corner posts
+
+	var across: int = int(size.x / 0.12)
+	var deep: int = int(size.z / 0.12)
+
+	for i in range(1, across):
+		var x: float = -size.x * 0.5 + size.x * float(i) / float(across)
+
+		for z in [-0.5, 0.5]:
+			_box(root, Vector3(0.015, size.y - 0.08, 0.015), Vector3(x, size.y * 0.5, z * (size.z - 0.02)), bars)   # the front and back bars
+
+	for i in range(1, deep):
+		var z: float = -size.z * 0.5 + size.z * float(i) / float(deep)
+
+		for x in [-0.5, 0.5]:
+			_box(root, Vector3(0.015, size.y - 0.08, 0.015), Vector3(x * (size.x - 0.02), size.y * 0.5, z), bars)   # the side bars
+
+	_solid(root, size, Vector3(0.0, size.y * 0.5, 0.0))
+	return root
+
+
 # The Weapon rack, 1.2 x 0.3, its back at -Z: two plank uprights on feet, a notched top rail and a footboard, holding two spears, a bow and a sword.
 static func weapon_rack() -> Node3D:
 	_tier_materials()
