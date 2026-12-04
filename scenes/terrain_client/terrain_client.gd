@@ -4950,7 +4950,7 @@ func _run_screen_audit() -> void:
 				items.toggle_character()
 				_unfill_character_worst()]]
 
-		for journal_page in [items.journal.INDEX, items.journal.GOALS, items.journal.SKILLS, items.journal.MAP]:
+		for journal_page in [items.journal.INDEX, items.journal.GOALS, items.journal.SKILLS, items.journal.MAP, items.journal.CLAN]:
 			shows.append(["journal " + journal_page, func() -> void: items.journal.show_page(journal_page), func() -> void: items.journal.close()])
 
 		shows.append(["journal goals, longest how-to", func() -> void:   # the goal with the most words, so its wrapping is seen
