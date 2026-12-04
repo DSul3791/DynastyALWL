@@ -4911,12 +4911,13 @@ static func mixer() -> Node3D:
 
 # The Chicken coop, 1.6 x 1.2: a hen house on four short legs, a ridge roof over it, a little door at the front (+Z) and a slatted ramp down from it.
 # One shape for every building tier (Dave 2 Dec 2026: "a chicken coop for each building tier"); `tier` picks the walls and the roof, `k` its
-# size (Dave 4 Dec 2026: bigger "by the math of bird numbers", R-ANIMAL-COOP-TIERS).
-static func chicken_coop(tier: String = "refined", k: float = 1.0) -> Node3D:   # k: the tier's size (structures.json coop.scale)
+# floor (Dave 4 Dec 2026: bigger "by the math of bird numbers", R-ANIMAL-COOP-TIERS) and `h` its height (up to 1.5 times at Fortified).
+static func chicken_coop(tier: String = "refined", k: float = 1.0, h: float = 1.0) -> Node3D:   # k, h: the tier's floor and height scale (structures.json coop)
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var walls: StandardMaterial3D = _planks
 	var roof: StandardMaterial3D = _thatch
+	var g: Vector3 = Vector3(k, h, k)   # the floor grows with the birds, the height only a little
 
 	match tier:
 		"crude":
@@ -4938,22 +4939,22 @@ static func chicken_coop(tier: String = "refined", k: float = 1.0) -> Node3D:   
 
 	for x in [-0.6, 0.6]:
 		for z in [-0.4, 0.4]:
-			_box(root, Vector3(0.08, 0.35, 0.08) * k, Vector3(x, 0.175, z) * k, _frame)                 # the legs
+			_box(root, Vector3(0.08, 0.35, 0.08) * g, Vector3(x, 0.175, z) * g, _frame)                 # the legs
 
-	_box(root, Vector3(1.4, 0.65, 1.0) * k, Vector3(0.0, 0.67, 0.0) * k, walls)                        # the house
-	_box(root, Vector3(0.28, 0.32, 0.02) * k, Vector3(0.3, 0.58, 0.51) * k, _pot)                      # its door, dark inside
+	_box(root, Vector3(1.4, 0.65, 1.0) * g, Vector3(0.0, 0.67, 0.0) * g, walls)                        # the house
+	_box(root, Vector3(0.28, 0.32, 0.02) * g, Vector3(0.3, 0.58, 0.51) * g, _pot)                      # its door, dark inside
 
 	for side in [-1.0, 1.0]:
-		_box_rot(root, Vector3(1.6, 0.12, 0.72) * k, Vector3(0.0, 1.17, side * 0.3) * k, Vector3(side * 0.62, 0.0, 0.0), roof)   # the roof
+		_box_rot(root, Vector3(1.6 * k, 0.12 * h, Vector2(0.585 * k, 0.42 * h).length()), Vector3(0.0, 1.17, side * 0.3) * g, Vector3(side * atan2(0.42 * h, 0.585 * k), 0.0, 0.0), roof)   # the roof, its pitch kept true when the height grows less than the floor
 
-	_box(root, Vector3(1.62, 0.1, 0.12) * k, Vector3(0.0, 1.38, 0.0) * k, roof)                       # the ridge
-	_box_rot(root, Vector3(0.24, 0.03, 0.62) * k, Vector3(0.3, 0.216, 0.735) * k, Vector3(0.75, 0.0, 0.0), _planks)    # the ramp: from the door sill (0.42 m up) down to the ground 0.45 m out in front
+	_box(root, Vector3(1.62, 0.1, 0.12) * g, Vector3(0.0, 1.38, 0.0) * g, roof)                       # the ridge
+	_box_rot(root, Vector3(0.24 * k, 0.03 * h, Vector2(0.454 * k, 0.423 * h).length()), Vector3(0.3, 0.216, 0.735) * g, Vector3(atan2(0.423 * h, 0.454 * k), 0.0, 0.0), _planks)    # the ramp: from the door sill (0.42 m up) down to the ground 0.45 m out in front
 
 	if tier == "fortified":
 		for x in [-0.5, 0.5]:
-			_box(root, Vector3(0.05, 0.67, 1.02) * k, Vector3(x, 0.67, 0.0) * k, _iron_mat())    # the iron bands
+			_box(root, Vector3(0.05, 0.67, 1.02) * g, Vector3(x, 0.67, 0.0) * g, _iron_mat())    # the iron bands
 
-	_solid(root, Vector3(1.4, 1.0, 1.0) * k, Vector3(0.0, 0.5, 0.0) * k)
+	_solid(root, Vector3(1.4, 1.0, 1.0) * g, Vector3(0.0, 0.5, 0.0) * g)
 	return root
 
 

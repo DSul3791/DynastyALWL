@@ -15,7 +15,7 @@
 	"lay_note": "Dave 4 Dec 2026: \"pheasant and grouse lay egss too\". Eggs a game day for each bird in a coop while it is fed (a pheasant or grouse fewer than a hen: Claude's pick).",
 	"coop_feed": "poultry",
 	"tiers": ["crude_chicken_coop", "rustic_chicken_coop", "chicken_coop", "sturdy_chicken_coop", "superior_chicken_coop", "engineered_chicken_coop", "fortified_chicken_coop"],
-	"tiers_note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-TIERS): 5 birds in the first tier, 5 more each tier up, the coop bigger \"by the math of bird numbers\" (structures.json coop.scale = the square root of the tier's bird count over 5, so its floor grows with the birds). Hammer, Repair mode, on a coop in good repair builds it up to the next tier in place (coordinator's call; ServerItems._upgrade_coop).",
+	"tiers_note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-TIERS): 5 birds in the first tier, 5 more each tier up, the coop bigger \"by the math of bird numbers\" (structures.json coop.scale = the square root of the tier's bird count over 5, so its floor grows with the birds; coop.height only to 1.5 times at Fortified, coordinator 4 Dec 2026, so it is not a tall coop). Hammer, Repair mode, on a coop in good repair builds it up to the next tier in place (coordinator's call; ServerItems._upgrade_coop).",
 	"starve_h": 72,
 	"die_every_h": 24,
 	"low_food_h": 24,

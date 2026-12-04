@@ -622,6 +622,7 @@ def coop_tiers():
     check("R-ANIMAL-COOP-TIERS", all(int(rows[k]["slots"]) == 30 for k in tiers), "every coop has 30 slots (\"it can just have 30 slots\")")
     first = rows[tiers[0]]["footprint_x"] * rows[tiers[0]]["footprint_z"]
     check("R-ANIMAL-COOP-TIERS", all(abs(rows[k]["footprint_x"] * rows[k]["footprint_z"] / first - (i + 1)) < 0.05 for i, k in enumerate(tiers)), "each tier's floor grows with its birds (\"by the math of bird numbers\")")
+    check("R-ANIMAL-COOP-TIERS", all(1.0 <= float(rows[k]["coop"]["height"]) <= 1.5 for k in tiers), "the height grows only a little, at most 1.5 times (coordinator: a floor for the birds, not a tall coop)")
     check("R-ANIMAL-COOP-TIERS", int(coops["starve_h"]) == 72 and int(coops["die_every_h"]) == 24, "no food: after 3 game days one bird dies each game day")
     check("R-ANIMAL-COOP-TIERS", all(k in coops["lay"] for k in ("live_chicken", "live_pheasant", "live_grouse")), "chickens, pheasants and grouse lay (\"pheasant and grouse lay egss too\")")
     feed = coops["feeds"][coops["coop_feed"]]

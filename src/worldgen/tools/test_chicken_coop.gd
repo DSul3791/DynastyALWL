@@ -85,6 +85,7 @@ func _init() -> void:
 		var area: float = float(row.get("footprint_x", 0.0)) * float(row.get("footprint_z", 0.0))
 		check(coops.is_coop(tiers[i]) and birds == 5 * (i + 1) and int(row.get("slots", 0)) == 30, "%s holds %d birds (5 more each tier), 30 slots" % [tiers[i], birds])
 		check(absf(area / (1.6 * 1.2) - float(i + 1)) < 0.05 and absf(float(row["coop"].get("scale", 0.0)) - sqrt(float(i + 1))) < 0.001, "%s is %.2f times the first tier's floor (%d)" % [tiers[i], area / 1.92, i + 1])
+		check(float(row["coop"].get("height", 0.0)) >= 1.0 and float(row["coop"].get("height", 0.0)) <= 1.5, "%s grows only a little in height (%.2f)" % [tiers[i], float(row["coop"].get("height", 0.0))])
 		check(coops.next_tier(tiers[i]) == (str(tiers[i + 1]) if i + 1 < tiers.size() else ""), "%s builds up to the next tier" % tiers[i])
 
 	check(float(coops.cfg["keep_m"]) == 10.0, "hens are kept within 10 m (Dave)")

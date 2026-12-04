@@ -194,6 +194,9 @@ static func _instance(packed: PackedScene, row: Dictionary) -> Node3D:
 	model.name = MODEL_NODE
 	model.set_meta("kind", str(row.get("kind", "whole")))
 	model.scale = Vector3.ONE * float(row.get("scale", 1.0))
+
+	if row.get("scale_xyz", []).size() == 3:   # a chicken coop's tier: its floor by its birds, its height a little (R-ANIMAL-COOP-TIERS)
+		model.scale = Vector3(float(row["scale_xyz"][0]), float(row["scale_xyz"][1]), float(row["scale_xyz"][2]))
 	var at: Array = row.get("at", [0.0, 0.0, 0.0])
 	model.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 	return model
