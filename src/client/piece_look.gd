@@ -4214,9 +4214,10 @@ static func bird_cage(tier: String = "wooden") -> Node3D:
 # like the lean-to. Upright walls TENT_EAVE_Y high round a 2 x TENT_HALF_X by 2 x TENT_HALF_Z floor, a pitched roof to a ridge pole TENT_RIDGE_Y up
 # along z, a closed back and the open front (+z, the lean-to's open side) under a closed gable, its two door flaps tied back; guy lines to stakes
 # before and behind. Standing on any bed (its top about 0.45 m) anywhere inside, a 1.8 m player keeps clear of the eaves: TENT_EAVE_Y is the
-# highest bed top + 1.8 m + 0.1 m (test_model_files.gd), and the roof only rises from there. Solid: the walls, the back and the roof.
+# highest bed top (0.45 m) + 1.8 m + 0.1 m with 5 cm to spare (test_model_files.gd), and the roof only rises from there. Solid: the walls, the
+# back, both gables and the roof.
 const TENT_RIDGE_Y := 3.2
-const TENT_EAVE_Y := 2.35
+const TENT_EAVE_Y := 2.4
 const TENT_HALF_X := 1.5
 const TENT_HALF_Z := 1.6
 
@@ -4256,7 +4257,11 @@ static func tent() -> Node3D:
 		var b: Vector3 = p[1]
 		var c: Vector3 = p[2]
 		var e: Vector3 = p[3] if p.size() == 4 else c
-		var out: Vector3 = ((a + b + c + e) / 4.0 - middle).normalized()
+		var out: Vector3 = (b - a).cross(c - a).normalized()
+
+		if out.dot((a + b + c) / 3.0 - middle) < 0.0:   # the face's own normal, turned away from the middle of the tent
+			out = -out
+
 		_tri_out(sheet, a, b, c, out)
 		_tri_out(sheet, a, c, b, -out)      # the inside face: hide seen from within
 
