@@ -119,6 +119,7 @@ var skill_set: String = ""      # --shot-skill=SKILL:VALUE: an admin skill set 6
 var _skill_sent: bool = false
 var mine_shot: String = ""      # --shot-mine=open|done[-vein]: a Mine shaft section laid into the ground 1 m ahead once the body has landed, its roof under the ground at its far end (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers; -vein lays it along the nearest mine vein the client holds, beside it, its middle height on the line (the ore colour on its side wall)
 var _mine_sent: bool = false
+const FX_ONLY_ON := {"worn_earth": "bare ground, not meadow turf", "grass_reach": "meadow turf", "side_projections": "slopes and rock faces"}   # looks the ground check can only judge where they show
 var ground_check: bool = false  # --shot-ground-check: each live ground look (wet, snow, cloud shadows, puddles, splashes, caustics, worn earth, the grass's reach, side projections, summit snow, bog rust, waterfall damp) set off and on in turn on the ground already drawn, the changed pixels counted: PASS proves it reaches every chunk (ground_material.gd GLOBALS)
 var _ground_check_set: bool = false
 var _fx_a: Image = null         # the ground check's "off" picture of the pair being taken
@@ -2776,7 +2777,7 @@ func _fx_set(fx: Dictionary) -> void:
 	var level: float = float(fx.get("list_puddles", 0.0))
 	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_BOG_SPOT, [Vector4(bog.x, bog.z, 4.0, 1.0)] if bogs > 0 else [])
 	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_BOG_FLOOR, [bog.y])
-	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_HEAD, [bogs])
+	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_HEAD, [bogs, mini(int(fx.get("list_falls", 0)), 3)])
 	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_FALL_ZONE, [Vector4(fall.x, fall.z, 15.0, 1.0)] if int(fx.get("list_falls", 0)) > 0 else [])
 	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_FALL_HEIGHT, [Vector2(fall.y - 3.0, fall.y + 6.0)])
 	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_PUDDLE, [level, level, level, level, level, level, level, level])
@@ -2795,7 +2796,12 @@ func _fx_judge(view: Dictionary, image: Image) -> void:
 		else:
 			var pass_at: float = maxf(_fx_noise * 3.0, 0.002)
 			var ok: bool = share >= pass_at
-			print("shot runner: ground check %s %s: %.2f %% of pixels changed (needs %.2f %%; the look %s the ground already drawn)" % [view["fx_look"], "PASS" if ok else "FAIL", share * 100.0, pass_at * 100.0, "reaches" if ok else "does NOT reach"])
+			var only: String = str(FX_ONLY_ON.get(str(view["fx_look"]), ""))
+
+			if not ok and only != "":
+				print("shot runner: ground check %s NOTE: %.2f %% of pixels changed; it shows only on %s, so this spot proves nothing either way" % [view["fx_look"], share * 100.0, only])
+			else:
+				print("shot runner: ground check %s %s: %.2f %% of pixels changed (needs %.2f %%; the look %s the ground already drawn)" % [view["fx_look"], "PASS" if ok else "FAIL", share * 100.0, pass_at * 100.0, "reaches" if ok else "does NOT reach"])
 
 		_fx_a = null
 

@@ -61,7 +61,7 @@ uniform sampler2D vein_tex : hint_default_black, filter_nearest, repeat_disable;
 // row 0 bog iron patches (centre x, z, radius, strength 0..1, the share of its ore left), row 1 r each patch's generated ground height (ground
 // dug below it shows no rust), row 2 the nearest waterfalls (base x, z, spray radius, strength 0..1), row 3 rg their base and top height (the
 // walls are damp up to the top), row 4 r puddles per ground layer then worn tracks and peat (0 dry .. 1 full), row 5 r wetness per layer (turf,
-// litter, gravel, mud, sand, rock), row 6 column 0 r how many bog patches are set (0 skips the rust).
+// litter, gravel, mud, sand, rock), row 6 column 0 r how many bog patches are set (0 skips the rust), column 1 r how many falls.
 uniform sampler2D ground_lists : hint_default_black, filter_nearest, repeat_disable;
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -143,7 +143,7 @@ float puddle_hollow(vec2 xz) {
 	return 0.65 * puddle_noise(xz * 0.28) + 0.35 * puddle_noise(xz * 0.9 + vec2(4.0));
 }
 
-// One layer of rain rings on a jittered 0.3 m grid: the slope of the water surface (x, z) at `q` (metres from puddle_origin).
+// One layer of rain rings on a jittered 0.3 m grid: the slope of the water surface (x, z) at `q` (metres from ground_puddle_origin).
 vec2 rain_rings(vec2 q, float rain, float t, int salt) {
 	vec2 cell = floor(q / 0.3);
 	ivec2 c = ivec2(cell) + ivec2(salt * 7, salt * 13);
@@ -383,7 +383,11 @@ void fragment() {
 	// Waterfall base (owner, 2026-10-20): the spray keeps the rock and ground around a fall wet:
 	// darker, glossy, with moss and ferny green on the walls and down the banks.
 	float damp = 0.0;
+	int fall_count = int(ground_list(1, 6).r + 0.5);   // 0: no fall near, no more reads
 	for (int f = 0; f < 3; f++) {
+		if (f >= fall_count) {
+			break;
+		}
 		float zone_r = ground_list(f, 2).z;
 		if (zone_r > 0.0) {
 			float spray = 1.0 - smoothstep(0.3 * zone_r, zone_r, distance(world_pos.xz, ground_list(f, 2).xy));
@@ -904,6 +908,10 @@ const GLOBALS := ["detail", "triplanar", "wet", "cloud_shade", "sun_toward", "sn
 	"puddle_air", "puddle_origin", "trail_map", "trail_draw", "run_map", "run_origin", "run_size", "worn_earth", "worn_soil", "summit_snow", "wet_look",
 	"wet_streak", "wet_wind", "splash_rain", "caustics"]
 const BLACK_TEXTURES := ["canopy", "trail_map", "run_map"]
+const DEFAULTS := {"wet": 0.0, "cloud_shade": Vector4(0.0, 0.0, 0.0, 0.5), "sun_toward": Vector3(0.0, 1.0, 0.0), "snow": 0.0, "grass_far": 40.0,
+	"canopy_box": Vector3(0.0, 0.0, 128.0), "puddle_any": 0.0, "puddle_ice": 0.0, "puddle_air": Vector4(0.0, 0.0, 1.0, 0.0), "puddle_origin": Vector2.ZERO,
+	"trail_draw": 0.25, "run_origin": Vector2.ZERO, "run_size": 128.0, "worn_earth": Vector4(0.0, 30.0, 0.85, 0.7), "worn_soil": Vector4(0.16, 0.12, 0.085, 0.1),
+	"summit_snow": Vector2(0.0, 0.82), "wet_look": false, "wet_streak": 0.0, "wet_wind": Vector2(1.0, 0.0), "splash_rain": 0.0, "caustics": Vector3.ZERO}   # as project.godot [shader_globals]
 const LIST_W := 16
 const LIST_ROWS := 7
 enum { LIST_BOG_SPOT, LIST_BOG_FLOOR, LIST_FALL_ZONE, LIST_FALL_HEIGHT, LIST_PUDDLE, LIST_WET, LIST_HEAD }
@@ -919,6 +927,9 @@ static func start_live(material: ShaderMaterial) -> void:
 
 	for key in BLACK_TEXTURES:
 		put(material, key, _black())
+
+	for key in DEFAULTS:   # the globals live as long as the game: a new world starts from the project's values, not the last one's
+		put(material, key, DEFAULTS[key])
 
 
 # Sets one of the ground's live looks (GLOBALS) for every chunk; the value is kept on the material (value_of) for tests and the rig.
@@ -1008,6 +1019,19 @@ static func set_list(material: ShaderMaterial, row: int, values: Array) -> void:
 		return
 
 	_write_row(_lists_image(material), row, values)
+	_flush_lists(material)
+
+
+# One cell of the lists (a count in LIST_HEAD), the rest of its row kept.
+static func set_cell(material: ShaderMaterial, col: int, row: int, value: float) -> void:
+	if material == null:
+		return
+
+	if held and material.has_meta("lists_game"):
+		(material.get_meta("lists_game") as Image).set_pixel(col, row, Color(value, 0.0, 0.0, 0.0))
+		return
+
+	_lists_image(material).set_pixel(col, row, Color(value, 0.0, 0.0, 0.0))
 	_flush_lists(material)
 
 
@@ -1101,6 +1125,7 @@ static func set_falls(material: ShaderMaterial, falls: Array, at: Vector3) -> vo
 
 	set_list(material, LIST_FALL_ZONE, zones)
 	set_list(material, LIST_FALL_HEIGHT, heights)
+	set_cell(material, 1, LIST_HEAD, mini(near.size(), 3))
 
 
 # Feeds the bog iron patches nearest `at` (inventory_view.bogs: "pos", "left", "total", "r") to the ground shader's rust, at most 16.
@@ -1131,7 +1156,7 @@ static func set_bogs(material: ShaderMaterial, bogs: Dictionary, at: Vector3) ->
 
 	set_list(material, LIST_BOG_SPOT, spots)
 	set_list(material, LIST_BOG_FLOOR, floors)
-	set_list(material, LIST_HEAD, [mini(near.size(), 16)])
+	set_cell(material, 0, LIST_HEAD, mini(near.size(), 16))
 
 
 # Feeds the mine veins nearest `at` (inventory_view.veins: "from", "to", "r", "metal") to the ground shader's ore colour, at most 8.

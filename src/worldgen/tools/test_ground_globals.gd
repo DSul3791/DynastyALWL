@@ -30,6 +30,9 @@ func _init() -> void:
 	for array in ["fall_zone", "fall_height", "puddle_level", "wet_layer", "bog_spot", "bog_floor", "bog_count"]:
 		check(not code.contains("uniform vec4 %s[" % array) and not code.contains("uniform float %s[" % array) and not code.contains("uniform vec2 %s[" % array) and not code.contains("uniform int %s" % array), "%s is in the shared lists texture, not a uniform array" % array)
 
+	for key in GroundMaterial.DEFAULTS:
+		check(key in GroundMaterial.GLOBALS, "the reset value %s is a live look" % str(key))
+
 	check(code.contains("uniform sampler2D ground_lists") and code.contains("texelFetch(ground_lists"), "the lists texture is read by the shader")
 
 	# Values: kept on the material for tests and the rig, sent only when they change.
@@ -54,6 +57,9 @@ func _init() -> void:
 	var zone: Color = GroundMaterial.list_at(mat, 0, GroundMaterial.LIST_FALL_ZONE)
 	check(is_equal_approx(zone.r, 10.0) and is_equal_approx(zone.a, 1.0) and is_equal_approx(GroundMaterial.list_at(mat, 0, GroundMaterial.LIST_FALL_HEIGHT).g, 12.0), "the nearest fall: base, strength and top height (%s)" % str(zone))
 	check(mat.get_shader_parameter("ground_lists") == lists, "the same lists texture, updated in place")
+	check(is_equal_approx(GroundMaterial.list_at(mat, 1, GroundMaterial.LIST_HEAD).r, 1.0), "one fall counted (no fall near: the shader reads no fall rows)")
+	GroundMaterial.set_bogs(mat, {}, Vector3.ZERO)
+	check(is_equal_approx(GroundMaterial.list_at(mat, 1, GroundMaterial.LIST_HEAD).r, 1.0), "the bogs' count leaves the falls' count")
 	GroundMaterial.hold(mat)
 	GroundMaterial.send_list_now(mat, GroundMaterial.LIST_FALL_ZONE, [])
 	GroundMaterial.set_falls(mat, [{"base": Vector3(30.0, 2.0, 0.0), "top": Vector3(30.0, 12.0, 0.0), "flow": 20.0, "width": 4.0}], Vector3.ZERO)
