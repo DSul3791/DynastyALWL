@@ -2950,7 +2950,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	var berry: Dictionary = GatherRules.harvest_row(_drops, species_name)      # berries and every other harvest plant: one path
 
 	if not berry.is_empty():
-		return _gather_berries(peer, species_name, flora_key, berry, plant_height)
+		return _gather_berries(peer, species_name, flora_key, berry, plant_height, plant_position)
 
 	var rows: Array = _drops.get("by_species", {}).get(species_name, _drops.get("by_kind", {}).get(kind, []))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -2994,10 +2994,17 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 				_reject(peer, 1)
 				return false   # the plant is not picked at all: its seeds come with the roots or bark it is taken for, so it stays for when the tool is there (Dave 2026-10-20: roots need a shovel)
 
-	var seed_rows: Array = _seed_rows(species_name, flora_key)
+	var seed_rows: Array = _seed_rows(species_name, flora_key, plant_position)
+	var seedless: bool = _seedless   # this plant's seed season, but it set none this year (R-FARM-SEED-CHANCE)
 
 	if rows.is_empty() and natural == "" and seed_rows.is_empty():
+		if seedless:
+			_say(peer, "This one has set no seed this year. Plants growing near it most likely have none either: try another patch.")
+
 		return false
+
+	if seedless:
+		_say(peer, "No seed on this one this year.")
 
 	var more: float = skill_factor(peer, "gather_plant")
 	practice(peer, "gather_plant")
@@ -3020,8 +3027,9 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	return true
 
 
-# Wild seeds a plant gives in this season (drops.json seed_drops), [] when none.
-func _seed_rows(species_name: String, flora_key: String = "") -> Array:
+# Wild seeds a plant gives in this season (drops.json seed_drops), [] when none. _seedless is set when it is the seed season but this plant set no seed.
+func _seed_rows(species_name: String, flora_key: String = "", at: Vector3 = Vector3.INF) -> Array:
+	_seedless = false
 	var def: Dictionary = (_drops.get("seed_drops", {}) as Dictionary).get(species_name, {})
 
 	if def.is_empty():
@@ -3031,12 +3039,44 @@ func _seed_rows(species_name: String, flora_key: String = "") -> Array:
 	if not (def.get("seasons", []) as Array).has(season):
 		return []
 
+	if not bool(def.get("always", false)) and not has_seed(species_name, flora_key, at):
+		_seedless = true
+		return []
+
 	var rows: Array = def.get("rows", [])
 
 	if bool(def.get("one_of", false)) and rows.size() > 1:   # one of the rows, fixed per plant by its key (tall grass: one grain a tuft, a patch a mix; coordinator for Dave 24 Nov 2026)
 		return [rows[posmod(hash(flora_key if flora_key != "" else species_name), rows.size())]]
 
 	return rows
+
+
+# Dave 4 Dec 2026 (R-FARM-SEED-CHANCE): a wild plant has seed seed_chance of the time (drops.json "seed_chance"), decided when it is picked and kept for the
+# game year, so picking it again cannot roll again. Plants near each other mostly agree: with chance "follow" a plant takes its neighbourhood's result
+# (species, cell_m square and year), else its own. Grains, fruit and berries, and wild carrot (its year decides) are "always" rows in seed_drops.
+var _seedless: bool = false
+var seed_chance_override: float = -1.0   # tests: 1.0 makes every wild plant seed, 0.0 none; below 0 the data's chance
+
+
+func has_seed(species_name: String, flora_key: String, at: Vector3 = Vector3.INF) -> bool:
+	var cfg: Dictionary = _drops.get("seed_chance", {})
+	var chance: float = seed_chance_override if seed_chance_override >= 0.0 else float(cfg.get("chance", 1.0))
+
+	if chance >= 1.0:
+		return true
+
+	var year: int = int(floor(float(_game_day()) / float(cfg.get("year_days", 365))))
+	var cell: float = maxf(float(cfg.get("cell_m", 16.0)), 1.0)
+	var draw: float = _unit_hash([species_name, flora_key, year, "own"])
+
+	if at.is_finite() and _unit_hash([species_name, flora_key, year, "follow"]) < float(cfg.get("follow", 0.85)):
+		draw = _unit_hash([species_name, int(floor(at.x / cell)), int(floor(at.z / cell)), year, "near"])
+
+	return draw < chance
+
+
+static func _unit_hash(parts: Array) -> float:
+	return float(posmod(hash(parts), 100003)) / 100003.0
 
 
 # A berry bush (data/items/drops.json "berry_yield"): E gives that berry only, count scaled by the plant's size, in its season, once a season;
@@ -3153,7 +3193,7 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	return true
 
 
-func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float) -> bool:
+func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float, plant_position: Vector3 = Vector3.INF) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var seasons: Array = entry.get("season", [])
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
@@ -3190,8 +3230,11 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	var seed_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	seed_rng.seed = hash(flora_key) ^ stamp ^ 0x2545f491
 
-	for row in _seed_rows(species_name, flora_key):   # wild seeds beside the harvest (drops.json seed_drops, e.g. wild carrot)
+	for row in _seed_rows(species_name, flora_key, plant_position):   # wild seeds beside the harvest (drops.json seed_drops, e.g. wild carrot)
 		give(peer, table.number_of(str(row[0])), roll_amount(peer, seed_rng, int(row[1]), int(row[2])))
+
+	if _seedless:
+		_say(peer, "No seed on this one this year.")
 
 	if not _stripped.has(parts[0]):
 		_stripped[parts[0]] = {}
@@ -26644,6 +26687,13 @@ func crop_row_extra(it: Dictionary) -> Dictionary:
 	return {"crop": shown[0], "stage": shown[1], "cells": rows, "moist": moist}
 
 
+# A ripe carrot or turnip left in its bed through a winter and grown second_year.seed_days more since (crops.json second_year): a seed crop.
+# shortcut: a seed crop is drawn as a ripe one (crop_look stage 3); the harvest says it went to seed. Revisit if Dave wants it seen in the bed.
+func seed_crop(crop: Dictionary) -> bool:
+	var def: Dictionary = _crop_table().get(str(crop["crop"]), {})
+	return def.has("second_year") and crop.has("wintered_at") and float(crop["age"]) - float(crop["wintered_at"]) >= float((def["second_year"] as Dictionary).get("seed_days", 10))
+
+
 # The stage of a crop 0 seedling .. 3 ripe; a crop short of water stays at 2.
 func crop_stage(crop: Dictionary) -> int:
 	var def: Dictionary = _crop_table().get(str(crop["crop"]), {})
@@ -26672,7 +26722,12 @@ func _crops_tick() -> void:
 
 		while int(crop["day"]) < today:
 			crop["day"] = int(crop["day"]) + 1
-			var winter: bool = _season_of(_bed_key_pos(key)) == "winter" and not bool(def.get("grows_in_winter", str(crop["crop"]) == "turnip"))   # data flag grows_in_winter; turnip by default
+			var in_winter: bool = _season_of(_bed_key_pos(key)) == "winter"
+			var winter: bool = in_winter and not bool(def.get("grows_in_winter", str(crop["crop"]) == "turnip"))   # data flag grows_in_winter; turnip by default
+
+			if in_winter and def.has("second_year") and not crop.has("wintered_at") and crop_stage(crop) >= 3:
+				crop["wintered_at"] = float(crop["age"])   # a ripe carrot or turnip left in through a winter goes to seed in its second year (R-FARM-WILD-CARROT)
+				_dirty = true
 
 			if winter:
 				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)):   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
@@ -26733,6 +26788,19 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		full = true
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(key) ^ int(crop["sown"])
+
+	if seed_crop(crop):   # left into its second year: seed, no food (Dave 4 Dec 2026, R-FARM-WILD-CARROT)
+		var plants: int = 0
+
+		for row in def.get("yields", []):
+			plants += int(row[1])
+
+		give(peer, table.number_of(str(def["seed"])), maxi(plants, 1) * int((def["second_year"] as Dictionary).get("seeds_per_plant", 200)))
+		_say(peer, "It went to seed in its second year: the roots are woody, but it gave a lot of seed.")
+		_crops.erase(key)
+		_dirty = true
+		_goal_event(peer, "crop_harvested")
+		return true
 
 	for row in def.get("yields", []):
 		var n: int = int(row[1]) if full else maxi(int(ceil(float(row[1]) / 2.0)), 1)

@@ -44,6 +44,7 @@ func check(ok: bool, what: String) -> void:
 
 func make():
 	var it = ItemsScript.new()
+	it.seed_chance_override = 1.0   # every wild plant seeds here; the 30% is seed_chance_part's
 	it.send_full = func(_p, _b): pass
 	it.send_slots = func(_p, _b): pass
 	it.send_world_items = func(_p, _a, _r): pass
@@ -177,6 +178,8 @@ func _init() -> void:
 	weather_part()
 	two_players_part()
 	hemisphere_part()
+	second_year_part()
+	seed_chance_part()
 	print("test_garden_loop: ", "FAIL (%d)" % failures if failures > 0 else "ok")
 	quit(1 if failures > 0 else 0)
 
@@ -491,3 +494,61 @@ func hemisphere_part() -> void:
 	check(sow_at(spot, tree_seed) == 0 and notes.any(func(t): return str(t).begins_with("The ground is frozen hard")), "the %s is not planted where it is winter while the calendar says summer (%s)" % [tree_seed, str(notes)])
 	season[0] = "winter"
 	check(sow_at(spot, tree_seed) == 1, "and is planted there in that side's summer while the calendar says winter")
+
+
+# 7. Second year (Dave 4 Dec 2026, R-FARM-WILD-CARROT): a garden carrot or turnip harvested ripe gives food; one left in its bed through a winter and grown
+# on gives 200 seed for each plant of its yield and no food.
+func second_year_part() -> void:
+	empty_pack()
+	give("stone_hoe", 1)
+	give("carrot_seeds", 200)
+	season[0] = "summer"
+	var pos: Vector3 = Vector3(70.5, 10.0, 160.5)   # in the rain
+	var bed: int = till_at(pos)
+	check(bed != 0 and sow_at(pos, "carrot_seeds") == 1, "a carrot is sown for its second year")
+	days(int(crops()["carrot"]["grow_days"]) + 1)
+	check(not crop_at(pos).is_empty() and items.crop_stage(crop_at(pos)) == 3 and not items.seed_crop(crop_at(pos)), "it is ripe in its first year and not yet a seed carrot")
+	season[0] = "winter"
+	days(3)
+	check(not crop_at(pos).is_empty() and not items.seed_crop(crop_at(pos)), "a ripe carrot stands the winter in its bed")
+	season[0] = "spring"
+	days(int(crops()["carrot"]["second_year"]["seed_days"]) + 1)
+	check(not crop_at(pos).is_empty() and items.seed_crop(crop_at(pos)), "grown on in spring it has gone to seed")
+	var seed_before: int = count("carrot_seeds")
+	var plants: int = int(crops()["carrot"]["yields"][0][1])
+	check(items.harvest(1, items.inventory_of(1), bed) and count("carrot") == 0 and count("carrot_seeds") - seed_before == plants * 200, "harvested it gives %d carrot seed (200 a plant, %d plants) and no carrots (%d)" % [count("carrot_seeds") - seed_before, plants, count("carrot")])
+	season[0] = "spring"
+
+
+# 8. Wild seed (Dave 4 Dec 2026, R-FARM-SEED-CHANCE): a wild plant has seed about 30% of the time, the same on a second look the same year, and plants
+# near each other mostly agree. Grains, fruit and the carrot and turnip rows are always.
+func seed_chance_part() -> void:
+	var cfg: Dictionary = items._drops["seed_chance"]
+	items.seed_chance_override = -1.0
+	var seeded: int = 0
+	var stable: bool = true
+	var agree: int = 0
+	var pairs: int = 0
+
+	for k in range(600):
+		var at: Vector3 = Vector3(float(k % 30) * 37.0 + 3.0, 10.0, floorf(float(k) / 30.0) * 37.0 + 3.0)
+		var key: String = "0,0,%d" % (5000 + k)
+		var has: bool = items.has_seed("dandelion", key, at)
+		seeded += 1 if has else 0
+		stable = stable and has == items.has_seed("dandelion", key, at)
+		var near: bool = items.has_seed("dandelion", "0,0,%d" % (9000 + k), at + Vector3(0.5, 0.0, 0.5))
+		pairs += 1
+		agree += 1 if near == has else 0
+
+	var share: float = float(seeded) / 600.0
+	check(absf(share - float(cfg["chance"])) < 0.07, "about %d%% of wild dandelions have seed (%.0f%%)" % [int(float(cfg["chance"]) * 100.0), share * 100.0])
+	check(stable, "a plant looked at again the same year has the same answer")
+	check(float(agree) / float(pairs) >= 0.7, "two plants a step apart mostly agree (%d of %d)" % [agree, pairs])
+	var always: Array = []
+
+	for species in ["tall_grass", "raspberry", "wild_carrot", "wild_turnip", "flax"]:
+		if not bool((items._drops["seed_drops"][species] as Dictionary).get("always", false)):
+			always.append(species)
+
+	check(always.is_empty(), "grains, berries, flax and the carrot and turnip seed plants always seed (not: %s)" % str(always))
+	items.seed_chance_override = 1.0

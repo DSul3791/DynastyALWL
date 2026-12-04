@@ -63,6 +63,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
     "R-FARM-GARDEN-LEVEL": ["test_farming"],
     "R-FARM-WILD-CARROT": ["test_garden_loop", "test_flora_density", "test_every_plant"],
+    "R-FARM-SEED-CHANCE": ["test_garden_loop"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -686,19 +687,41 @@ def garden_level():
 
 
 def wild_carrot():
-    """R-FARM-WILD-CARROT: wild carrots in mixed patches; first year a root and no seed, second year a lot of seed and no root."""
+    """R-FARM-WILD-CARROT: wild carrots and turnips in patches, 30 percent seed plants (the same look 20 percent bigger): fresh ones give food and no seed,
+    seed ones 200 seed and no food; garden carrots and turnips left into a second year give 200 seed a plant."""
     flora = {e["name"]: e for e in data("data/tables/flora.json")["entries"]}
     drops = data("data/items/drops.json")
-    old, young = flora["wild_carrot"], flora["wild_carrot_young"]
-    check("R-FARM-WILD-CARROT", old["patch"]["mix"][0] == "wild_carrot_young" and 0.2 <= float(old["patch"]["mix"][1]) <= 0.8 and young.get("mixed_in") == "wild_carrot",
-          "a wild carrot patch mixes first- and second-year plants")
-    sizes = old["patch"]["count_sizes"]
-    check("R-FARM-WILD-CARROT", min(r[0] for r in sizes) <= 5 and max(r[1] for r in sizes) >= 20 and max(r[1] for r in sizes) <= 50, f"patches of 2 to 50 plants ({sizes})")
-    check("R-FARM-WILD-CARROT", old["per_hectare"].get("temperate_grassland", 0) > 5 * old["per_hectare"].get("temperate_forest", 0), "mostly in meadows, very rare in dense forest")
-    check("R-FARM-WILD-CARROT", young["model"] != old["model"], "the two years look different (rosette and flowering stalk)")
-    check("R-FARM-WILD-CARROT", "wild_carrot_young" not in drops["seed_drops"] and drops["harvest_yield"]["wild_carrot_young"]["item"] == "wild_carrot_roots", "a first-year wild carrot gives its root and no seed")
-    rows = {r[0]: r for r in drops["seed_drops"]["wild_carrot"]["rows"]}
-    check("R-FARM-WILD-CARROT", "wild_carrot" not in drops["harvest_yield"] and not old["yields"] and rows["carrot_seeds"][1] >= 300, "a second-year wild carrot gives a lot of carrot seed and no root")
+    crops = data("data/items/crops.json")["crops"]
+    for seed_kind, food in (("wild_carrot", "wild_carrot_roots"), ("wild_turnip", "turnip")):
+        old, young = flora[seed_kind], flora[seed_kind + "_young"]
+        check("R-FARM-WILD-CARROT", old["patch"]["mix"][0] == seed_kind + "_young" and abs(float(old["patch"]["mix"][1]) - 0.7) < 0.01 and young.get("mixed_in") == seed_kind,
+              f"{seed_kind}: 30 percent of a patch are seed plants")
+        check("R-FARM-WILD-CARROT", young["model"] == old["model"] and abs(float(old["height_m"][1]) / float(young["height_m"][1]) - 1.2) < 0.03,
+              f"{seed_kind}: a seed plant is the same look 20 percent bigger")
+        check("R-FARM-WILD-CARROT", seed_kind + "_young" not in drops["seed_drops"] and drops["harvest_yield"][seed_kind + "_young"]["item"] == food,
+              f"{seed_kind}: a fresh one gives {food} and no seed")
+        row = drops["seed_drops"][seed_kind]
+        check("R-FARM-WILD-CARROT", seed_kind not in drops["harvest_yield"] and not old["yields"] and row.get("always") and row["rows"][0][1] == 200,
+              f"{seed_kind}: a seed plant gives 200 seed, always, and no food")
+    sizes = flora["wild_carrot"]["patch"]["count_sizes"]
+    check("R-FARM-WILD-CARROT", min(r[0] for r in sizes) <= 5 and 20 <= max(r[1] for r in sizes) <= 50, f"carrot patches of 2 to 50 plants ({sizes})")
+    check("R-FARM-WILD-CARROT", flora["wild_carrot"]["per_hectare"].get("temperate_grassland", 0) > 5 * flora["wild_carrot"]["per_hectare"].get("temperate_forest", 0), "carrots mostly in meadows, very rare in dense forest")
+    for crop in ("carrot", "turnip"):
+        check("R-FARM-WILD-CARROT", crops[crop]["second_year"]["seeds_per_plant"] == 200, f"a garden {crop} left into its second year gives 200 seed a plant")
+
+
+def seed_chance():
+    """R-FARM-SEED-CHANCE: a wild plant has seed 30 percent of the time, shared by its neighbours; grains, fruit and berries always."""
+    drops = data("data/items/drops.json")
+    cfg = drops["seed_chance"]
+    check("R-FARM-SEED-CHANCE", abs(float(cfg["chance"]) - 0.3) < 0.001 and 0.5 <= float(cfg["follow"]) < 1.0, f"30 percent, neighbours mostly agree ({cfg['chance']}, follow {cfg['follow']})")
+    rows = drops["seed_drops"]
+    fruit = set(drops.get("berry_yield", {})) | {"hawthorn", "sea_buckthorn", "wild_banana", "prickly_pear", "drakethorn", "sunberry", "sleetberry", "wild_rose"}
+    for species in ["tall_grass", "flax"] + sorted(s for s in fruit if s in rows):
+        check("R-FARM-SEED-CHANCE", rows[species].get("always") is True, f"{species} always seeds (grain or fruit)")
+    check("R-FARM-SEED-CHANCE", not rows["dandelion"].get("always"), "an ordinary wild plant (dandelion) takes the chance")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FARM-SEED-CHANCE", 'not bool(def.get("always", false)) and not has_seed(species_name, flora_key, at)' in items, "the server rolls the chance on wild seed rows")
 
 
 def dig_level():
@@ -752,7 +775,7 @@ def main():
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
-             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-SOUND-HEART-POUND": heart_and_faint,
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order}
     for key, step in steps.items():

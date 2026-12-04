@@ -173,6 +173,7 @@
 				]
 			],
 			"sow_seeds": 30,
+			"second_year": {"seed_days": 10, "seeds_per_plant": 200, "note": "Dave 4 Dec 2026 (R-FARM-WILD-CARROT): \"garden carrots make food carrots. leaving them until the second year allows them to grow into seed carrots and they provide hundreds of seeds each. lets say 200 seeds each plant\" (turnips the same). A ripe crop left in the bed through a winter day, then grown seed_days more, is a seed crop: harvested it gives seeds_per_plant seed for each plant of its yield and no food."},
 			"seeds_back": [
 				"carrot_seeds",
 				[
@@ -239,6 +240,7 @@
 				]
 			],
 			"sow_seeds": 30,
+			"second_year": {"seed_days": 10, "seeds_per_plant": 200, "note": "Dave 4 Dec 2026 (R-FARM-WILD-CARROT): \"garden carrots make food carrots. leaving them until the second year allows them to grow into seed carrots and they provide hundreds of seeds each. lets say 200 seeds each plant\" (turnips the same). A ripe crop left in the bed through a winter day, then grown seed_days more, is a seed crop: harvested it gives seeds_per_plant seed for each plant of its yield and no food."},
 			"seeds_back": [
 				"turnip_seeds",
 				[
