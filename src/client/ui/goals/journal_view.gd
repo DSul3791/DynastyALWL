@@ -416,7 +416,7 @@ func _show_clan() -> void:
 	var elder: bool = bool(clan.get("elder", false))
 
 	if clan_note != "":
-		_right.add_child(_text(clan_note, 22, ArtKit.WARN))   # the server's last clan word (a refused name, an invite): the chat's lines are hidden under the Journal
+		_right.add_child(_text(clan_note, 22, ArtKit.GOLD_BRIGHT))   # the server's last clan word (a refused name, an invite): the chat's lines are hidden under the Journal
 
 	if not in_clan:   # how to found and how to join, on the page itself (Dave 4 Dec 2026: "its not clear how to found a clan or to join one", "On the clan page it should tell us")
 		_left.add_child(_section("You are not in a clan"))
