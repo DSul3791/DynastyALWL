@@ -18,12 +18,14 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
+    "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
     "R-COMBAT-HIT-FELT": ["test_blow_knock"],
+    "R-COMBAT-DODGE": ["test_dodge"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
@@ -225,6 +227,17 @@ def hit_felt():
     check("R-COMBAT-HIT-FELT", float(k["safe_s"]) >= 2.0, f"a safe moment after a knockdown (safe_s {k['safe_s']})")
     slots = data("data/sound/batch3_slots.json")
     check("R-COMBAT-HIT-FELT", float(slots.get("slots", slots)["player_hurt"].get("play_db", 0.0)) >= 0.0, "the hurt sound is not played under its file")
+
+
+def dodge():
+    """R-COMBAT-DODGE: Ctrl with a direction dodges about 2 m, slower than a run, with a cool-down and an effort on the heart."""
+    d = data("data/items/exertion.json")["dodge"]
+    check("R-COMBAT-DODGE", 1.5 <= float(d["distance_m"]) <= 2.5 and float(d["distance_m"]) / float(d["time_s"]) < 9.0, f"a {d['distance_m']} m step in {d['time_s']} s, under the run's 9 m/s")
+    check("R-COMBAT-DODGE", float(d["cooldown_s"]) >= 0.5 and float(d["effort"]) >= 1.0, "a cool-down, and each dodge works the heart")
+    keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
+    check("R-COMBAT-DODGE", '["down", "Dodge' in keys and "KEY_CTRL" in keys.split('["down",')[1].split("]")[0], "the dodge is on Ctrl, the key settings' down row")
+    goals = data("data/items/starter_goals.json")["goals"]
+    check("R-COMBAT-DODGE", any(g.get("check", {}).get("event") == "dodge" for g in goals), "a goal teaches the dodge")
 
 
 def godot_guards():
@@ -449,6 +462,21 @@ def drink_fresh():
     check("R-WATER-DRINK-FRESH", all("drink fresh water" in w.lower() for w in words), f"the drink goal and hints say drink fresh water ({words})")
 
 
+def goals_order():
+    """R-GOALS-ORDER: the goals teach Dave's path in order: tools and their use on rock, food and traps, the lean-to, the camp's kiln,
+    smelter, smithy and kiln charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
+    order = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
+    path = ["stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
+            "smithy", "kiln_charcoal", "copper_ore", "copper_tool", "hardwood_boards", "small_chest", "copper_tools", "tin_ore", "bronze_ingot", "bronze_tools"]
+    at = [order.index(i) if i in order else -1 for i in path]
+    ok = -1 not in at and at[:9] == sorted(at[:9]) and max(at[:9]) < at[9] < at[10] and at[10:] == sorted(at[10:])
+    check("R-GOALS-ORDER", ok, f"the goal list follows the tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+    tools = data("data/items/boulders.json")["tools"]
+    tiers = ["stone", "copper", "bronze", "iron", "steel"]
+    check("R-GOALS-ORDER", all(tools["pick"][t] > tools["hammer"][t] > tools["axe"][t] > 0 for t in tiers),
+          f"on a boulder the pick breaks more a blow than the hammer, and the hammer more than the axe, at every tier ({tools})")
+
+
 def campfire_charcoal():
     """R-CRAFT-CAMPFIRE-CHARCOAL: a campfire gives half a kiln's charcoal from firewood and logs, none from sticks or kindling, twice as fast."""
     left = data("data/items/cooking.json")["charcoal_left"]
@@ -615,6 +643,27 @@ def pit_fall():
     check("R-HUNT-PIT-FALL", "elif big:" in src, "only big game breaks the cover")
 
 
+def rabbit_size():
+    """R-ANIMAL-RABBIT-SIZE: an adult rabbit is wild hare sized (50 to 70 cm long, a whole one 3 to 5 kg)."""
+    models = data("data/animals/models.json")["species"]["rabbit"]
+    check("R-ANIMAL-RABBIT-SIZE", 0.5 <= float(models["length_m"]) <= 0.7, "an adult rabbit is drawn 0.5 to 0.7 m long (%s)" % models["length_m"])
+    check("R-ANIMAL-RABBIT-SIZE", 0.5 <= float(data("data/animals/carcass.json")["species"]["rabbit"]["len"]) <= 0.7, "the code-built rabbit body matches")
+    check("R-ANIMAL-RABBIT-SIZE", 3.0 <= float(data("data/items/weights.json")["by_id"]["whole_rabbit"]) <= 5.0, "a whole rabbit weighs 3 to 5 kg")
+
+
+def stick_live():
+    """R-HUNT-STICK-LIVE: the stick trap gives live animals, two at most in hand, no tool while holding one, Use kills it."""
+    live = data("data/animals/traps.json")["kinds"]["bird_trap_set"].get("live_items", {})
+    items = data("data/items/items.json")["items"]
+    check("R-HUNT-STICK-LIVE", all(sp in live for sp in ("rabbit", "pheasant", "grouse", "chicken")), "the stick trap keeps rabbits, pheasants, grouse and chickens alive")
+    check("R-HUNT-STICK-LIVE", all(items.get(i, {}).get("live_of") == sp for sp, i in live.items()), "each live item names its animal (live_of)")
+    check("R-HUNT-STICK-LIVE", all(items.get(items.get(i, {}).get("kill_to", ""), None) for sp, i in live.items() if sp != "chicken"), "each live catch is killed into a whole item (kill_to)")
+    carry = (ROOT / "src/shared/carry_rules.gd").read_text(encoding="utf-8")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-STICK-LIVE", "const LIVE_MAX := 2" in carry, "two live animals at most, one in each hand")
+    check("R-HUNT-STICK-LIVE", "CarryRules.live_count(inv, table) > 0" in src, "no tool or weapon works while a live animal is held")
+
+
 def garden_level():
     """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -712,8 +761,8 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ITEM-SAW-METAL": saw_metal,
-             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt}
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order}
     for key, step in steps.items():
         try:
             step()

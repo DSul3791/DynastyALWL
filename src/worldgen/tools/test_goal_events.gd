@@ -6,7 +6,7 @@ extends SceneTree
 # counter "event:<name>" is read here.
 # Part 1: cooked_on_fire, bed_tilled, seed_sown, crop_harvested, bush_replanted, snare_set, tool_sharpened, tool_repaired, building_repaired, slept_night, stored_item.
 # Part 2 (a fresh world): container_locked, handcart_hauled, tempered, masterwork_made, station_repaired, kiln_charcoal, bought, jar_matured, platter_served,
-#   meal_effect, torch_placed, foraged_new, fish_kind_caught, ore_mined.
+#   meal_effect, torch_placed, foraged_new, fish_kind_caught, ore_mined, tool_work.
 #   godot --headless --path . --script res://src/worldgen/tools/test_goal_events.gd
 
 const CarryRulesScript := preload("res://src/shared/carry_rules.gd")
@@ -672,12 +672,23 @@ func ore_checks() -> void:
 	outcrop("")
 	blows(20)
 	check(ev("ore_mined") == 0 and inv().count_of(n("stone")) > stone_before, "a pick on a plain boulder gives stone and no ore event (%d stone)" % (inv().count_of(n("stone")) - stone_before))
+	# The first-hour tool goals (R-GOALS-ORDER): a blow that breaks stone counts once for its tool class, however many blows follow.
+	check(ev("tool_work:pick_rock") == 1 and items._goal_state_of(1)["goals_done"].has("rock_pick"), "twenty pick blows count pick_rock once and complete the pickaxe goal (%d)" % ev("tool_work:pick_rock"))
+	inv().add(n("stone_hammer"), 1)
+	inv().move(slot_of("stone_hammer"), 1)
+	items._last_hit.clear()
+	items.action(1, Net.ACT_HIT, ore_id, Net.HIT_BOULDER, slot_of("stone_hammer") + 1, Vector3.ZERO)
+	check(ev("tool_work:hammer_rock") == 1 and items._goal_state_of(1)["goals_done"].has("rock_hammer"), "a hammer blow on a boulder completes the hammer goal (%d)" % ev("tool_work:hammer_rock"))
 	outcrop("copper")
 	admin_on[0] = true
 	blows(20)
 	var ore_admin: int = inv().count_of(n("copper_ore"))
 	check(ore_admin > 0 and ev("ore_mined") == 0, "copper ore taken in Admin mode fires nothing (%d ore)" % ore_admin)
 	admin_on[0] = false
+	# Empty the pack of what the blows above broke off (the stone pick breaks 1.5 a blow since 4 Dec 2026): a full pack piles the ore behind
+	# the miner, and the count below reads the pack.
+	inv().remove(n("stone"), inv().count_of(n("stone")))
+	inv().remove(n("copper_ore"), inv().count_of(n("copper_ore")))
 	var ores: int = 0
 
 	for k in 20:   # one event for a blow that takes ore, however many pieces it breaks off

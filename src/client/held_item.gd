@@ -334,6 +334,11 @@ func _key_number(key: int) -> int:
 
 # A hotbar key (0 to 9): hold what is in its slot, or put it away when it is the one already held.
 func press_slot(slot: int) -> void:
+	# A live animal on the hotbar is killed by its key, not held (R-HUNT-STICK-LIVE): the whole catch takes its place.
+	if _inv.killable_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1)))):
+		_inv.eat_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1))))
+		return
+
 	# Food on the hotbar is eaten, not held (Dave's play test 19 Nov 2026); holding the key keeps eating (InventoryView.eat_from_hotbar).
 	if _inv.edible_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1)))) and _inv.eat_from_hotbar(clampi(slot, 0, HOTBAR_SLOTS - 1)):
 		return

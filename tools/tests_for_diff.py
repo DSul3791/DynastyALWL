@@ -6,7 +6,7 @@
                                                           loads (the dev sweep over a batch of merges; also works with --paths)
    python3 tools/tests_for_diff.py <base> <head> --all    every fast test (the unknown-change answer)
    python3 tools/tests_for_diff.py <base> <head> --full   every test, slow lane included (nightly, before main; also works with --paths)
-   python3 tools/tests_for_diff.py <base> <head> --all --no-slow   every fast and timing test, no slow lane (main gate Lane A; Lane B runs the slow lane)
+   python3 tools/tests_for_diff.py <base> <head> --all --no-slow   every fast and timing test, no slow lane (release gate Lane B; the slow lane runs only when its inputs changed)
    python3 tools/tests_for_diff.py --print-lanes          the lanes with the serial list worked out (JSON)
    python3 tools/tests_for_diff.py --check-lanes          names in tools/test_lanes.json that are not tests (exit 1)
    python3 tools/tests_for_diff.py --explain TEST         the files and directory prefixes the scan found for one test
@@ -560,7 +560,7 @@ def main(argv):
     full = "--full" in argv
     force_all = "--all" in argv or full
     wide = "--wide" in argv
-    no_slow = "--no-slow" in argv   # main gate Lane A: the slow lane runs once, on Lane B (docs/ai-team/MAIN_GATE.md "Main gate jobs")
+    no_slow = "--no-slow" in argv   # main gate Lane A: the slow lane runs once, on Lane B (docs/ai-team/MAIN_GATE.md "Release gate: one hour")
     argv = [a for a in argv if a not in ("--all", "--full", "--wide", "--no-slow")]
     names = item_ids = None
     if argv and argv[0] == "--paths":

@@ -6,7 +6,7 @@
 	"blows": 4,
 	"species": {
 		"rabbit": {
-			"size_kg": 2.0,
+			"size_kg": 4.0,
 			"parts": [
 				[
 					"raw_meat",

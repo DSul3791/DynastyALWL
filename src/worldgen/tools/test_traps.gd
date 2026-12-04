@@ -318,9 +318,8 @@ func bird_checks(items) -> void:
 	check(not traps.check_one(bird) and taken.is_empty(), "without bait a bird trap never catches (Dave 1 Dec 2026)")
 	items._items[bird]["struct"]["bait"] = "seed_bundle"
 	check(traps.check_one(bird) and taken == [31], "a sure catch takes the pheasant")
-	var carcass: int = int(items._items[bird]["struct"]["catch"])
-	check(items._items.has(carcass) and str(items._items[carcass]["struct"]["species"]) == "pheasant", "a pheasant carcass lies by the bird trap")
-	items._items.erase(carcass)
+	check(str(items._items[bird]["struct"].get("live", "")) == "pheasant" and int(items._items[bird]["struct"].get("catch", 0)) == 0, "the pheasant is kept alive in the bird trap, no carcass (R-HUNT-STICK-LIVE)")
+	items._items[bird]["struct"].erase("live")
 	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 0.0
 	near = [duck]
 	var snare: int = lay(items, Vector3(60.0, 10.0, 0.0))
@@ -929,10 +928,11 @@ func collect_checks() -> void:
 	items._items[bird]["struct"]["bait"] = "seed_bundle"
 	check(traps.check_one(bird), "collect: the bird trap catches")
 	check(not items._items[bird]["struct"].has("bait"), "the bird ate all the bait")
-	var pheasant: int = items.table.number_of("whole_pheasant")
-	check(bool(items._struct_extra(items._items[int(items._items[bird]["struct"]["catch"])]).get("whole", false)), "its pheasant can be taken whole")
+	var pheasant: int = items.table.number_of("live_pheasant")
+	check(str(items._items[bird]["struct"].get("live", "")) == "pheasant", "its pheasant is kept alive")
 	items._use_struct(1, inv, bird)
-	check(pheasant > 0 and inv.count_of(pheasant) == 1 and not items._items[bird]["struct"].has("catch"), "E on the bird trap takes the pheasant whole")
+	check(pheasant > 0 and inv.count_of(pheasant) == 1 and not items._items[bird]["struct"].has("live"), "E on the bird trap takes the Live pheasant (R-HUNT-STICK-LIVE)")
+	inv.remove(pheasant, 1)   # hands free again for the rest
 	# Dave 1 Dec 2026: "then you have to press E again to set the trap and it will pull the preffered bait out of your inventory".
 	said.clear()
 

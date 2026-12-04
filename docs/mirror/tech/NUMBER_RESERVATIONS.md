@@ -98,3 +98,6 @@ Item 1545 `storage_barrel` (items.json and gathered.json next_number 1546). Blue
 
 ## Chicken coops and Live chicken (Dave 2 Dec 2026, R-ANIMAL-CHICKEN-COOP)
 Items 1556 `live_chicken`, 1557 `crude_chicken_coop`, 1558 `rustic_chicken_coop`, 1559 `sturdy_chicken_coop`, 1560 `superior_chicken_coop`, 1561 `engineered_chicken_coop`, 1562 `fortified_chicken_coop` (items.json and gathered.json next_number 1563); the Refined coop is the existing placeholder item 840 `chicken_coop`. Blueprints 367 to 373 (next_number 374). Structure states 467 to 473. No recipes, actions or protocol. Next free: item 1563, blueprint 374, structure state 474.
+
+## Live rabbit, Live pheasant, Live grouse (Dave 4 Dec 2026, R-HUNT-STICK-LIVE)
+Items 1584 `live_rabbit`, 1585 `live_pheasant`, 1586 `live_grouse` (items.json and gathered.json next_number 1587). 1587 to 1589 were held for this and are not used. No recipes, blueprints, structure states, actions or protocol. The cages work holds items 1590 to 1593, blueprints 375 to 378, structure states 480 to 483.
