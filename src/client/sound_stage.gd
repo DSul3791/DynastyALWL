@@ -82,6 +82,8 @@ const CUE_STORE := 4                    # server_action_cues.gd: detail = op (0 
 const CUE_HURT := 5                     # detail = the health lost: the gasp at the head
 const CUE_DRINK := 6                    # a mouthful of water at the mouth
 const CUE_PICKUP := 7                   # detail = the item number (terrain_client passes its id): picked up off the ground where it lay
+const CUE_KNOCK := 8                    # to the struck player alone (server_action_cues.gd): detail = KNOCK_SCALE * push cm + knockdown ms, at = the attacker
+const KNOCK_SCALE := 10000
 const KNIFE_CUT_STRENGTH := 0.35       # a knife cut on a carcass: the flesh hit clip, soft (held_item.gd plays the own; other_action material 5)
 const OTHER_WORK_UNIT_M := 1.5         # craft work is as loud at 1.5 m as the own is at the own ears (item_sounds WORK_DB, flat)
 const OTHER_WORK_REACH_M := 25.0
@@ -1178,7 +1180,10 @@ func other_action(cue: int, detail: int, at: Vector3, flora_row: Dictionary = {}
 			elif placed != null and op <= 3:
 				done = placed.container(op == 2, at)
 		CUE_HURT:
-			done = slots != null and slots.play("player_hurt", at, Vector3.INF, clampf(float(detail) / 25.0, 0.4, 1.0))
+			if spear != null:
+				spear.hit("flesh", at - Vector3(0.0, 0.5, 0.0), 0.8)   # the blow's impact on the body, heard by the others too (R-COMBAT-HIT-FELT)
+
+			done = slots != null and slots.play("player_hurt", at, Vector3.INF, clampf(float(detail) / 25.0, 0.6, 1.0))
 		CUE_DRINK:
 			done = itemfx != null and itemfx.other_at("", at)
 		CUE_PICKUP:

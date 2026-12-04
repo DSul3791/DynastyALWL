@@ -58,7 +58,7 @@
 		"valerian": {"item": "valerian_roots", "count": 2},
 		"burdock": {"item": "burdock_roots", "count": 2},
 		"angelica": {"item": "angelica_roots", "count": 2},
-		"wild_carrot": {"item": "wild_carrot_roots", "count": 2},
+		"wild_carrot_young": {"item": "wild_carrot_roots", "count": 2},
 		"wild_potato": {"item": "potato", "count": 2},
 		"wild_turnip": {"item": "turnip", "count": 2},
 		"sea_cabbage": {"item": "cabbage", "count": 2},
@@ -133,7 +133,7 @@
 	"seed_drops": {
 		"note": "Wild seeds (FARMING_SPEC.md step 1; Tyler 31 Oct 2026): gathering one of these plants in the listed seasons also gives seeds, [item, min, max] each, so a player starts farming from forage. 23 Nov 2026 (Dave: \"you should get plenty of seeds\"): each row gives 2 to 5 sowings of that seed (crops.json sow_seeds per planting spot); tall grass is the exception (24 Nov 2026, its own note): one grain a tuft, so a patch is the pick. Rolled like the other yields. 2 Nov 2026: tall grass also gives oats and rye seeds (they had no source at all). 23 Nov 2026: wild carrot also gives parsnip seeds (parsnip had no source; coordinator ruling for Dave). Every crop in crops.json has a wild source (test_every_plant).",
 		"tall_grass": {"seasons": ["summer", "autumn"], "one_of": true, "rows": [["wheat_seeds", 20, 60], ["barley_seeds", 20, 60], ["oats_seeds", 20, 60], ["rye_seeds", 20, 60]], "note": "Coordinator for Dave, 24 Nov 2026, after his play-test (one patch gave about 6,000 of each grain: a patch is 25 to 40 tufts, each gave all four grains at 100 to 250): each tuft carries ONE of these grains (one_of, fixed per tuft by its key, so a patch is a mix, as FARMING_SPEC.md step 1 \"wheat or barley\"), 20 to 60 seeds, the grains of a few wild seed heads. A small patch of about 35 tufts gives about 1,400 seeds, some 350 (7 sowings) of each grain."},
-		"wild_carrot": {"seasons": ["summer", "autumn"], "rows": [["carrot_seeds", 60, 150], ["parsnip_seeds", 60, 150]]},
+		"wild_carrot": {"seasons": ["summer", "autumn"], "rows": [["carrot_seeds", 300, 900], ["parsnip_seeds", 60, 150]], "note": "Dave 3 Dec 2026 (R-FARM-WILD-CARROT): a wild carrot is a first-year one (a leafy rosette, its fresh root to eat, no seed: wild_carrot_young) or a second-year one (a tall stalk with white umbels, gone to seed: a lot of carrot seed, its woody root no food). Carrot 300 to 900 seeds (10 to 30 sowings), more than the 2 to 5 of the other rows."},
 		"wild_potato": {"seasons": ["spring", "summer", "autumn"], "rows": [["potato_seeds", 20, 50]]},
 		"wild_turnip": {"seasons": ["spring", "autumn"], "rows": [["turnip_seeds", 60, 150]]},
 		"sea_cabbage": {"seasons": ["summer"], "rows": [["cabbage_seeds", 60, 150]]},

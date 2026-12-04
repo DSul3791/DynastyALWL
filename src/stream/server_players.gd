@@ -228,7 +228,7 @@ func tick(delta: float) -> void:
 			heard[peer] = pos
 
 		var swing: Array = _swings.get(peer, [0, 0])
-		var down: bool = items.fainted_of(peer)
+		var down: bool = items.fainted_of(peer) or items.knocked_down(peer)   # knocked down by a blow (server_knock.gd): lying too
 		var stance: int = 3 if down else clampi(int(items.stance_of(peer)), 0, 3)   # fainted, or passed out from cold or in water: drawn lying, as it is
 		# a body down in water is not shown treading water (the swim clip wins over lying)
 		var state: int = stance | (SWIM if items.is_swimming(peer) and not down else 0) | (CARRY if items.carries_log(peer) else 0) \

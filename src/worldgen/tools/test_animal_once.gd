@@ -155,6 +155,17 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 		var dead: Node3D = v.dead_body(kind, -1, 0, Vector3.INF)
 		check(dead != null and dead.get_child_count() == 1 and str(dead.get_child(0).name) == "Fallen", "a dead %s is its own code-built body, lying on its side" % kind)
 
+		if dead != null and kind in ["grouse", "frog", "seal", "songbirds", "seabird", "gull"]:   # and smooth, alive or dead (Lane A live sheet 3 Dec 2026: they read as stacked blocks)
+			var faceted: int = 0
+
+			for piece in dead.find_children("*", "MeshInstance3D", true, false):
+				var ball: SphereMesh = (piece as MeshInstance3D).mesh as SphereMesh
+
+				if ball != null and ball.radius >= 0.008 and ball.radial_segments < 10:
+					faceted += 1
+
+			check(faceted == 0, "a %s is drawn smooth, not as faceted lumps (%d coarse pieces)" % [kind, faceted])
+
 		if dead != null:
 			dead.free()
 

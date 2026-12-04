@@ -685,6 +685,10 @@ func ore_checks() -> void:
 	var ore_admin: int = inv().count_of(n("copper_ore"))
 	check(ore_admin > 0 and ev("ore_mined") == 0, "copper ore taken in Admin mode fires nothing (%d ore)" % ore_admin)
 	admin_on[0] = false
+	# Empty the pack of what the blows above broke off (the stone pick breaks 1.5 a blow since 4 Dec 2026): a full pack piles the ore behind
+	# the miner, and the count below reads the pack.
+	inv().remove(n("stone"), inv().count_of(n("stone")))
+	inv().remove(n("copper_ore"), inv().count_of(n("copper_ore")))
 	var ores: int = 0
 
 	for k in 20:   # one event for a blow that takes ore, however many pieces it breaks off

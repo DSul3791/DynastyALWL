@@ -23,6 +23,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
+    "R-COMBAT-HIT-FELT": ["test_blow_knock"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
@@ -58,6 +59,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-WATER-SEA": ["test_drinking_water"],
     "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
     "R-FARM-GARDEN-LEVEL": ["test_farming"],
+    "R-FARM-WILD-CARROT": ["test_garden_loop", "test_flora_density", "test_every_plant"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
@@ -163,7 +165,7 @@ def pass_out():
     check("R-CORE-PASS-OUT", all(t in held for t in ("_right_held() or _body_out()", "func _start_swing() -> void:\n\tif _body_out():", "_swing_t >= 0.0 and _body_out()", 'hoe_mode != "smooth" or _body_out()')),
           "no swing, strike, drawn bow or hoe levelling while passing out")
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
-    check("R-CORE-PASS-OUT", '(16 if strain_going(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
+    check("R-CORE-PASS-OUT", '(16 if strain_going(peer) or knock.down(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
     check("R-CORE-PASS-OUT", '_strain[peer] = {"s": 0.0, "state": 3, "t": 0.0, "rescued": true}' in server and 'if cause != "cave-in" and cause != "passed out":' in inv,
           "a cold or water pass-out wakes lying until the sight is back (waking stage, no fade of its own)")
 
@@ -210,6 +212,18 @@ def names_and_storage():
     check("R-STORE", len(chests) >= 4, f"the chests are found ({len(chests)})")
     for cid, slots in chests.items():
         check("R-STORE", slots % 6 == 0, f"{cid} holds whole rows of 6 ({slots} slots)")
+
+
+def hit_felt():
+    """R-COMBAT-HIT-FELT: big animals knock down, medium ones stagger back, a safe moment after, and the hurt sound is not quiet."""
+    k = data("data/animals/knock.json")
+    size = {sp: s for s, kinds in k["kinds"].items() for sp in kinds}
+    rows = k["sizes"]
+    check("R-COMBAT-HIT-FELT", all(size.get(sp) == "big" for sp in ("moose", "elk", "bear", "boar")) and rows["big"]["down_s"] > 0 and rows["big"]["push_m"] > 0, "a moose, elk, bear or boar pushes back and knocks down")
+    check("R-COMBAT-HIT-FELT", all(size.get(sp) == "medium" for sp in ("wolves", "lynx")) and rows["medium"]["push_m"] > 0 and rows["medium"]["down_s"] == 0, "wolves and a lynx stagger the player back, no knockdown")
+    check("R-COMBAT-HIT-FELT", float(k["safe_s"]) >= 2.0, f"a safe moment after a knockdown (safe_s {k['safe_s']})")
+    slots = data("data/sound/batch3_slots.json")
+    check("R-COMBAT-HIT-FELT", float(slots.get("slots", slots)["player_hurt"].get("play_db", 0.0)) >= 0.0, "the hurt sound is not played under its file")
 
 
 def godot_guards():
@@ -622,6 +636,22 @@ def garden_level():
     check("R-FARM-GARDEN-LEVEL", "tilled as it lies" not in items, "no garden is tilled over unlevelled ground")
 
 
+def wild_carrot():
+    """R-FARM-WILD-CARROT: wild carrots in mixed patches; first year a root and no seed, second year a lot of seed and no root."""
+    flora = {e["name"]: e for e in data("data/tables/flora.json")["entries"]}
+    drops = data("data/items/drops.json")
+    old, young = flora["wild_carrot"], flora["wild_carrot_young"]
+    check("R-FARM-WILD-CARROT", old["patch"]["mix"][0] == "wild_carrot_young" and 0.2 <= float(old["patch"]["mix"][1]) <= 0.8 and young.get("mixed_in") == "wild_carrot",
+          "a wild carrot patch mixes first- and second-year plants")
+    sizes = old["patch"]["count_sizes"]
+    check("R-FARM-WILD-CARROT", min(r[0] for r in sizes) <= 5 and max(r[1] for r in sizes) >= 20 and max(r[1] for r in sizes) <= 50, f"patches of 2 to 50 plants ({sizes})")
+    check("R-FARM-WILD-CARROT", old["per_hectare"].get("temperate_grassland", 0) > 5 * old["per_hectare"].get("temperate_forest", 0), "mostly in meadows, very rare in dense forest")
+    check("R-FARM-WILD-CARROT", young["model"] != old["model"], "the two years look different (rosette and flowering stalk)")
+    check("R-FARM-WILD-CARROT", "wild_carrot_young" not in drops["seed_drops"] and drops["harvest_yield"]["wild_carrot_young"]["item"] == "wild_carrot_roots", "a first-year wild carrot gives its root and no seed")
+    rows = {r[0]: r for r in drops["seed_drops"]["wild_carrot"]["rows"]}
+    check("R-FARM-WILD-CARROT", "wild_carrot" not in drops["harvest_yield"] and not old["yields"] and rows["carrot_seeds"][1] >= 300, "a second-year wild carrot gives a lot of carrot seed and no root")
+
+
 def dig_level():
     """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
     live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
@@ -654,6 +684,16 @@ def saw_metal():
     check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
 
 
+def no_remake():
+    """R-ASSET-NO-REMAKE: the asset agent and its process forbid remaking any existing model; new ones only after approval."""
+    for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md", ".claude/skills/meshy-3d-generation/SKILL.md"):
+        txt = (ROOT / rel).read_text(encoding="utf-8")
+        check("R-ASSET-NO-REMAKE", "R-ASSET-NO-REMAKE" in txt and "never remake" in txt.lower(), f"{rel} forbids remaking a model already made (R-ASSET-NO-REMAKE)")
+    for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md"):
+        txt = (ROOT / rel).read_text(encoding="utf-8")
+        check("R-ART-STYLE", "photorealistic fantasy exaggerated" in txt, f"{rel} asks for Dave's style, photorealistic fantasy exaggerated (R-ART-STYLE)")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -663,8 +703,9 @@ def main():
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
-             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ITEM-SAW-METAL": saw_metal, "R-GOALS-ORDER": goals_order}
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-SOUND-HEART-POUND": heart_and_faint,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ITEM-SAW-METAL": saw_metal,
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-GOALS-ORDER": goals_order}
     for key, step in steps.items():
         try:
             step()

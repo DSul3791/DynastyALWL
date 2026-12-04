@@ -482,7 +482,7 @@ func _herb_seed_checks(crops: Dictionary) -> void:
 			for crop_id in crops:
 				sown = sown or str(crops[crop_id].get("seed", "")) == str(row[0])
 
-		if not sown:
+		if not sown and not (drops.get("seed_drops", {}) as Dictionary).has(str(entry.get("seeds_from", ""))):   # a first-year wild carrot: its seed is the second year's (R-FARM-WILD-CARROT)
 			missing.append(plant)
 
 	check(missing.is_empty(), "every real plant gives a wild seed that sows a garden crop (%s)" % str(missing))

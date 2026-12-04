@@ -870,6 +870,14 @@ func attacker_near(at: Vector3, max_m: float) -> Dictionary:
 	return best
 
 
+# The kind and node of a drawn body ({} when it is not drawn): a struck animal's pain call follows it (terrain_client.gd).
+func body_info(id: int) -> Dictionary:
+	if not _bodies.has(id) or not is_instance_valid(_bodies[id]["node"]):
+		return {}
+
+	return {"kind": str(_bodies[id]["kind"]), "node": _bodies[id]["node"]}
+
+
 # A hit the server reported (hit_number, protocol 85) at `at`: kept a moment so a body that then leaves the rows reads as killed.
 func note_hit(at: Vector3) -> void:
 	var now: int = Time.get_ticks_msec()
@@ -1800,8 +1808,9 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 				var clip_share: float = _height_share(player, anim, rig, answers, anim_name, rest)
 				FrameProbe.stop("clips: heights", t_step)
 
-				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused.
-				if clip_share >= 0.0 and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
+				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused. A flight clip is never refused
+				# as flat: a glide is flat by nature (Lane A 3 Dec 2026: the pheasant's glide was refused and it hung in the air standing).
+				if clip_share >= 0.0 and not flight_role(str(key)) and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
 					_model_note(kind, "clip %s lays the model flat (%.2f of its standing height): not used" % [anim_name, clip_share])
 					refused[refuse_as] = true
 					continue
@@ -3101,7 +3110,7 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		return      # a bite, hit or death clip is playing once (_play_once); a ground_clips lift is held through it (a few cm at most)
 
 	var roles: Dictionary = player.get_meta("roles", {})
-	var role: String = str(state) if roles.has(str(state)) else "0"
+	var role: String = role_for_state(state, roles)
 
 	# Drinking at the bank (state 21): the head comes up now and then to look round (role 3), then goes down again (docs/design/animals_drink_client_design.md).
 	if state == DRINK and speed <= 0.3 and roles.has("3") and drink_looking(int(b.get("id", 0)), _t):
@@ -3122,9 +3131,11 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 			player.speed_scale = AnimalGait.rate(speed, ref) if ref > 0.0 else 0.6
 			return
 
-	if ref > 0.0 and not (state in AIR_STATES and roles.has(str(state))):      # in the air a flock plays its flight clip at any speed
+	var in_air: bool = state in AIR_STATES and flight_role(role)
+
+	if ref > 0.0 and not in_air:      # in the air a flock plays its flight clip at any speed
 		role = moving
-	elif state in AIR_STATES and roles.has(str(state)):
+	elif in_air:
 		ref = 0.0
 
 	# A moving animal plays a moving clip: a model with a walk but no run (or the other way) uses the one it has, not its idle pose.
@@ -3158,6 +3169,20 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		ref = float(player.get_animation(clip).get_meta("travel_mps", ref))      # the speed the clip's feet were made for (_strip_root_drift)
 
 	player.speed_scale = AnimalGait.rate(speed, ref)
+
+
+# The role a state plays: its own where the model has it, else the standing role "0"; a glide with no glide clip (none, or one refused)
+# glides on its flight clip, never in a standing one (Lane A 3 Dec 2026: a pheasant hung in the air standing, legs down).
+static func role_for_state(state: int, roles: Dictionary) -> String:
+	if state == GLIDE and not roles.has(str(GLIDE)) and roles.has(str(FLY)):
+		return str(FLY)
+
+	return str(state) if roles.has(str(state)) else "0"
+
+
+# A flight role (15 fly, 17 glide): its clip is never refused as flat.
+static func flight_role(role: String) -> bool:
+	return role == str(FLY) or role == str(GLIDE)
 
 
 # How far a clip is moved to stand on the ground (models.json "ground_clips", by the clip's own name after its armature): 0 for any other.
@@ -3319,6 +3344,7 @@ void fragment() {
 
 static var _coat_shader: Shader
 const SHADOW_MIN_M := 0.09      # a piece this big (its radius times its largest scale) casts a shadow
+var _fine_balls: bool = false    # the next balls get smooth facets: set while the small code-built bodies build (_ball)
 var _coat: String = "fur"        # the coat the next pieces take: _make_frog, _make_fish and _make_seal switch it to "wet", the birds (FEATHERED) to "feather", while they build
 
 
@@ -3363,6 +3389,10 @@ func _ball(parent: Node3D, radius: float, scale_v: Vector3, at: Vector3, color: 
 	mesh.height = radius * 2.0
 	mesh.radial_segments = 8 if radius >= 0.05 else 5      # tiny balls (eyes, nostrils, tail tips) need few facets
 	mesh.rings = 4 if radius >= 0.05 else 2
+
+	if _fine_balls:   # a small code-built animal (songbird, frog, grouse) or the seal: every piece is "small" by the rule above, so they were drawn as faceted lumps
+		mesh.radial_segments = 10 if radius >= 0.008 else 6   # (Lane A live sheet 3 Dec 2026: the four code-built animals read as stacked blocks; Dave: "no more blocks")
+		mesh.rings = 5 if radius >= 0.008 else 3
 	mesh.material = _material(color)
 	var inst: MeshInstance3D = MeshInstance3D.new()
 	inst.mesh = mesh
@@ -3433,6 +3463,13 @@ func _make_boar() -> Node3D:
 # A songbird (refs: European robin and blackbird photographs): a plump round body tipped forward, a round head, a short pointed beak, a tail slanting down behind, folded wings along the sides, two thin legs;
 # the robin's colours: brown back, orange-red breast and face, pale belly. About 0.15 m long. Facing -Z.
 func _make_songbird() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _songbird_body()
+	_fine_balls = false
+	return node
+
+
+func _songbird_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3459,7 +3496,9 @@ func _make_songbird() -> Node3D:
 # About 0.08 m long, sitting. Facing -Z.
 func _make_frog() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
+	_fine_balls = true
 	var node: Node3D = _frog_body()
+	_fine_balls = false
 	_coat = "fur"
 	return node
 
@@ -3540,6 +3579,13 @@ func _fish_body() -> Node3D:
 # A red grouse (refs: red and black grouse photographs): a plump ground bird, round chunky body held horizontally, a short thick neck and small head with a short curved beak and a red comb over the eye, a short
 # rounded tail, feathered legs; rich reddish-brown barred plumage, darker on the back. About 0.38 m long. Facing -Z.
 func _make_grouse() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _grouse_body()
+	_fine_balls = false
+	return node
+
+
+func _grouse_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3571,7 +3617,9 @@ func _make_grouse() -> Node3D:
 # set low, the hind flippers joined behind; silver-grey coat with dark blotches. About 1.8 m long, lying on the shore. Facing -Z.
 func _make_seal() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
+	_fine_balls = true
 	var node: Node3D = _seal_body()
+	_fine_balls = false
 	_coat = "fur"
 	return node
 
@@ -3607,6 +3655,13 @@ func _seal_body() -> Node3D:
 # A gull (refs: herring gull photographs): a sturdy white body with a grey back and wings folded to black-tipped points, a white head, a heavy yellow bill with a red spot, pale eyes, pink legs and webbed feet; standing.
 # About 0.6 m long. Facing -Z.
 func _make_seabird() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _seabird_body()
+	_fine_balls = false
+	return node
+
+
+func _seabird_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"

@@ -511,6 +511,8 @@ var swath_mult: float = 0.0           # set round gather() by a sickle or scythe
 var _swath_ms: Dictionary = {}        # peer -> msec of the last sickle or scythe swing
 var _arrows: Array = []             # arrows in the air: {peer, number, tip, damage, pos, vel, age, flown}
 var _traps = null                   # server_traps.gd (snares), made in setup
+const KnockScript := preload("res://src/stream/server_knock.gd")
+var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
 var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
 var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
@@ -1041,6 +1043,7 @@ func peer_left(peer: int) -> void:
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
+	knock.forget(peer)
 	_energy_sent.erase(peer)
 	_asleep.erase(peer)
 	_waking.erase(peer)
@@ -18474,7 +18477,7 @@ func _load_ratio(peer: int) -> float:
 # Stance changes (0 stand, 1 crouch, 2 sit, 3 lie). Fainted or waking players cannot choose; the answer
 # (the confirmed stance) goes back in the next strain message.
 func _set_stance(peer: int, wanted: int) -> void:
-	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer):
+	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer) or knock.down(peer):
 		return
 
 	if wanted == 3 and int(_stance.get(peer, 0)) != 3 and _is_wet(peer) and _bed_near(peer):
@@ -19405,6 +19408,8 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 	if not _forced_sleep(peer):
 		_end_sleep(peer)   # any blow wakes a sleeper, maiming ones too
 
+	_knock_blow(peer, cause, from)
+
 	if not lethal and float(v["health"]) <= floor_hp:
 		v["health"] = minf(before, floor_hp)
 		_say(peer, "The wolves have crippled you. Get away while you can." if cause == "wolves" else "You are badly hurt. Get away while you can.")
@@ -19418,6 +19423,30 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 
 
 const NO_FROM := Vector3.INF   # hurt_player: the blow's origin is not known, so no shield can be judged against it
+const HAND_LADDER := 8          # held_item.gd HAND_LADDER: the client says it is on a ladder
+
+
+# A landed blow is felt (server_knock.gd, R-COMBAT-HIT-FELT): pushed back by the attacker's size, a big one knocks the player down (lying,
+# out of their hands, the strain stance bit 16) for down_s by the clock: an overlay on the stance the player chose, which is never changed,
+# so nothing has to stand them up again (animals, which read the chosen stance, see them as before). Not while swimming or on a ladder; never on a
+# player already down (fainted, passed out, asleep by force).
+func _knock_blow(peer: int, cause: String, from: Vector3) -> void:
+	var at: Variant = _peer_pos.get(peer, null)
+
+	if at == null or from == NO_FROM:
+		return
+
+	knock.ground_height = ground_height
+	knock.water_depth_at = water_depth_at
+	var free: bool = not is_swimming(peer) and (hand_flags(peer) & HAND_LADDER) == 0 and not fainted_of(peer) and not strain_going(peer) and not _forced_sleep(peer)
+
+	if float(knock.blow(peer, cause, from, at as Vector3, free).get("down_s", 0.0)) > 0.0:
+		_strain_sent.erase(peer)   # the strain message says lying at once; the chosen stance underneath is kept and comes back when it ends
+
+
+# Knocked down by a blow and not up yet (server_knock.gd): drawn lying to the others (server_players.gd), no stance choice.
+func knocked_down(peer: int) -> bool:
+	return knock.down(peer)
 const HAND_SHIELD_UP := 4       # held_item.gd HAND_SHIELD_UP: the client says B is held with a shield in the left hand (protocol 159 held_item)
 
 
@@ -20354,7 +20383,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		# crawl as twice that and stand the crawler up (review of PR #1939).
 		var told: Vector3 = _peer_move.get(peer, [Vector3.ZERO])[0]
 		var lying_pace: float = minf(speed, Vector2(told.x, told.z).length())
-		var crawl: bool = int(_stance.get(peer, 0)) == 3 and lying_pace > float(_exertion_cfg.get("crawl_from_mps", 0.15)) and not _asleep.has(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2
+		var crawl: bool = int(_stance.get(peer, 0)) == 3 and lying_pace > float(_exertion_cfg.get("crawl_from_mps", 0.15)) and not _asleep.has(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not knock.down(peer)   # a knockdown's push is no crawl
 
 		if crawl:
 			target = maxf(target, float(_exertion_cfg.get("crawl_effort", 0.4)))
@@ -20365,7 +20394,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		_moving[peer] = lerpf(float(_moving.get(peer, 0.0)), 1.0 if speed > 0.4 else 0.0, clampf(dt * 1.0, 0.0, 1.0))
 
 		# Walking off stands a sitting or lying player up.
-		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer):
+		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer) and not knock.down(peer):   # a knockdown's push (5 m/s) does not stand them up
 			_stance[peer] = 0
 			_asleep.erase(peer)
 			_crawling.erase(peer)
@@ -22080,6 +22109,7 @@ func kill(peer: int, cause: String) -> bool:
 	_head_under.erase(peer)
 	_exertion[peer] = 0.0
 	_stance[peer] = 0
+	knock.forget(peer)
 	_work_until.erase(peer)
 	_death_cause.erase(peer)
 	_energy_sent.erase(peer)
@@ -31043,7 +31073,7 @@ func _strain_tick(peer: int, spent: float) -> void:
 			_waking.erase(peer)
 
 	_sync_body(peer, state, st)
-	var points: Array = [int(strain * 50.0) * 20, state, int(fade * 200.0) * 5, int(_stance.get(peer, 0)) | (4 if _asleep.has(peer) else 0) | (8 if _forced_sleep(peer) else 0) | (16 if strain_going(peer) else 0)]
+	var points: Array = [int(strain * 50.0) * 20, state, int(fade * 200.0) * 5, (3 if knock.down(peer) else int(_stance.get(peer, 0))) | (4 if _asleep.has(peer) else 0) | (8 if _forced_sleep(peer) else 0) | (16 if strain_going(peer) or knock.down(peer) else 0)]   # knocked down: lying, out of their hands
 
 	if send_strain.is_valid() and _strain_sent.get(peer, []) != points:
 		_strain_sent[peer] = points

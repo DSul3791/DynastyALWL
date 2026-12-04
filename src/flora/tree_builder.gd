@@ -3770,6 +3770,8 @@ const FERN_LOOKS := {
 	"echo_moss": {"kind": "moss", "domes": 14, "color": Color(0.5, 0.68, 0.72), "stalk": Color(0.8, 0.9, 0.95)},
 	# Bog moss hummock (Dave 21 Nov 2026): a low cushion of sphagnum, rust-red and ochre-green domes in one mound, no spore stalks.
 	"moss_hummock": {"kind": "moss", "domes": 16, "color": Color(0.5, 0.2, 0.1), "color2": Color(0.5, 0.48, 0.18)},
+	# First-year wild carrot (Dave 3 Dec 2026, R-FARM-WILD-CARROT): a low rosette of feathery leaves, no stalk and no flowers; the second year is the umbel (WILDFLOWER_LOOKS).
+	"wild_carrot_young": {"kind": "fronds", "fronds": 8, "length": 0.55, "rise": 1.3, "width": 0.16, "tint": Color(0.95, 1.05, 0.85), "coils": false},
 }
 
 
@@ -3809,7 +3811,7 @@ static func _fern_rosette(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomN
 			_branch(bark, top, m_mid, maxf(length * 0.012, 0.002), maxf(length * 0.009, 0.0015), rib, 3)
 			_branch(bark, m_mid, m_tip, maxf(length * 0.009, 0.0015), maxf(length * 0.004, 0.001), rib, 3)
 
-	if not far:
+	if not far and bool(look.get("coils", true)):
 		# Fiddleheads: young fronds still curled in the middle, a short stalk ending in a tight coil of three beads.
 		for k in range(3):
 			var fa: float = rng.randf() * TAU
