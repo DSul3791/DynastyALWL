@@ -1508,6 +1508,7 @@ func _chop_one() -> String:
 
 	await r._wait(4.0)   # it lands and becomes a trunk
 	var work: int = 0
+	var blows: Dictionary = {}   # piece -> blows; a piece that gives nothing after PIECE_BLOWS is left (3 Dec run: 81 blows on one stump)
 	var until_work: int = Time.get_ticks_msec() + 120000
 
 	while Time.get_ticks_msec() < until_work:
@@ -1515,7 +1516,7 @@ func _chop_one() -> String:
 		var best: float = 25.0
 
 		for w in c.items._world:
-			if known.has(w):
+			if known.has(w) or int(blows.get(w, 0)) >= PIECE_BLOWS:
 				continue
 
 			var d: float = (c.items._world[w]["pos"] as Vector3).distance_to(c.body.global_position)
@@ -1535,6 +1536,7 @@ func _chop_one() -> String:
 		await r._wait(0.1)
 		c.held.mouse_button(MOUSE_BUTTON_LEFT, false)
 		work += 1
+		blows[piece] = int(blows.get(piece, 0)) + 1
 		await r._wait(1.0)
 
 		if work > 80:
@@ -1543,6 +1545,9 @@ func _chop_one() -> String:
 	_line("WOOD worked the tree in %d blows: %s" % [work, _pack()])
 	await _sweep_up(12.0)
 	return ""
+
+
+const PIECE_BLOWS := 15
 
 
 func _chop_shrubs(most: int) -> void:

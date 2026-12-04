@@ -212,7 +212,7 @@
 		{
 			"id": "stone_tools",
 			"title": "Make every stone tool",
-			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal, and a Stone - Saw (2 stones, 1 stick, 1 twine) cuts logs into boards by hand. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all five.",
+			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all four. There is no stone saw: the first saw is the Copper - Saw from the Primitive smithy.",
 			"after": [
 				"axe",
 				"hammer",
@@ -223,8 +223,7 @@
 					"stone_axe",
 					"stone_hammer",
 					"stone_knife",
-					"stone_pickaxe",
-					"stone_saw"
+					"stone_pickaxe"
 				],
 				"or_have": true
 			},
@@ -734,6 +733,32 @@
 			],
 			"check": {
 				"got_item": "owlpetals",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "wild_carrot_root",
+			"title": "Dig a first-year wild carrot",
+			"hint": "Wild carrots grow in patches in meadows and grassland. A first-year one is a low rosette of feathery leaves with no flower stalk: press E on it for its fresh root, good to eat raw or cooked.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "wild_carrot_roots",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "wild_carrot_seed",
+			"title": "Gather seed from a second-year wild carrot",
+			"hint": "In the same patches some wild carrots are in their second year: a tall stalk with flat white flower heads. In summer and autumn press E on one: it has gone to seed and gives a lot of carrot seed (and some parsnip seed) to sow in a tilled bed. Its root has turned woody and is no food.",
+			"after": [
+				"wild_carrot_root"
+			],
+			"check": {
+				"got_item": "carrot_seeds",
 				"count": 1
 			},
 			"stage": "start"

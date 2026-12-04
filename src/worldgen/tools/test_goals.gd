@@ -527,15 +527,15 @@ func _init() -> void:
 	camp._goal_made(1, camp.table.number_of("firewood"))
 	check(camp._goal_met(1, camp._goal_state_of(1), blocks_check, "chop_log_blocks"), "a block and a firewood made: met")
 	# made_item_all (Dave 25 Nov 2026, a tier's tool set): one of each id, the same one twice is still one; admin-given ones count nothing.
-	var set_check := {"made_item_all": ["stone_pickaxe", "stone_saw"], "or_have": true}
+	var set_check := {"made_item_all": ["stone_pickaxe", "stone_hammer"], "or_have": true}
 	var set_state: Dictionary = camp._goal_state_of(1)
-	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("stone_saw"), 0, 1, Vector3.ZERO)
-	check(camp._goal_progress(1, set_state, set_check) == Vector2i(0, 2), "an admin-given saw: the set is 0 of 2 (%s)" % str(camp._goal_progress(1, set_state, set_check)))
+	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)
+	check(camp._goal_progress(1, set_state, set_check) == Vector2i(0, 2), "an admin-given hammer: the set is 0 of 2 (%s)" % str(camp._goal_progress(1, set_state, set_check)))
 	camp._goal_made(1, camp.table.number_of("stone_pickaxe"))
 	camp._goal_made(1, camp.table.number_of("stone_pickaxe"))
 	check(camp._goal_progress(1, set_state, set_check) == Vector2i(1, 2) and not camp._goal_met(1, set_state, set_check, "stone_tools"), "two pickaxes made: the set is 1 of 2, still open")
-	camp._goal_made(1, camp.table.number_of("stone_saw"))
-	check(camp._goal_met(1, set_state, set_check, "stone_tools"), "a pickaxe and a saw made: the set is met")
+	camp._goal_made(1, camp.table.number_of("stone_hammer"))
+	check(camp._goal_met(1, set_state, set_check, "stone_tools"), "a pickaxe and a hammer made: the set is met")
 	# The spread's once-a-second look (_goals_poll, coordinator 25 Nov 2026): a have goal completes through it, admin-given units do not count, and
 	# a look with nothing moved since the last is skipped.
 	var poll_state: Dictionary = camp._goal_state_of(1)

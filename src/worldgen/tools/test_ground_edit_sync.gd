@@ -9,6 +9,8 @@ extends SceneTree
 #    only partly loaded, and their loaded blocks kept the ground from before it.
 # 2. The stream (network_voxel_stream.gd): a block asked for before an edit there and answered after it is not used (it may be the ground from
 #    before the edit); it is asked for again.
+# 3. A dig made while none of its ground is loaded here is redrawn once that ground loads (#2199: a player who walked back after a friend dug
+#    stood on the ground from before the dig, though the data held the hole).
 #   godot --headless --path . --script res://src/worldgen/tools/test_ground_edit_sync.gd
 
 const Apply := preload("res://src/client/ground_edit_apply.gd")
@@ -99,9 +101,12 @@ class FakeTool:
 	func get_voxel_f(at: Vector3i) -> float:
 		return ground.get_f(at)
 
+	var writes: int = 0
+
 	func set_voxel_f(at: Vector3i, v: float) -> void:
 		assert(bool(loaded.call(Vector3i((Vector3(at) / 16.0).floor()))), "an edit wrote ground that is not loaded")
 		ground.set_f(at, v)
+		writes += 1
 
 	func do_sphere(center: Vector3, radius: float) -> void:
 		ground.edit(mode == VoxelTool.MODE_ADD, center, radius)
@@ -124,6 +129,21 @@ func _load_rest(tool, server) -> void:
 	for block in server.blocks:
 		if not bool(tool.loaded.call(block)):
 			tool.ground.blocks[block].copy_channel_from(server.blocks[block], VoxelBuffer.CHANNEL_SDF)
+
+
+# The voxels within `reach` of `center` (what a redraw writes).
+func _within(center: Vector3, reach: float) -> int:
+	var n: int = 0
+	var lo: Vector3i = Vector3i((center - Vector3.ONE * reach).floor())
+	var hi: Vector3i = Vector3i((center + Vector3.ONE * reach).ceil())
+
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				if Vector3(x, y, z).distance_to(center) <= reach:
+					n += 1
+
+	return n
 
 
 # The largest difference from the server's ground, and where.
@@ -233,6 +253,52 @@ func _initialize() -> void:
 	stream._waiting[after] = true
 	stream.deliver(PackedInt32Array([after.x, after.y, after.z, after.w]), [PackedByteArray([7])])
 	check(stream._answers.has(after), "a block no edit touched is answered as before")
+
+	# 3. A late arrival (#2199, 3 Dec 2026): the dig came while none of its ground was loaded here; the ground then loads from the server with the
+	# hole in it, and the edit is redrawn there (written back unchanged, so Voxel Tools draws it and its coarser levels again).
+	var late_server = Ground.new(GROUND_Y)
+	var away: Dictionary = {"loaded": false}
+	var late = _client(func(_b): return bool(away["loaded"]))
+	var pending: Array = []
+	var hole: Vector3 = Vector3(40.0, GROUND_Y, 40.0)
+
+	for depth in [0.0, 0.75, 1.5]:
+		late_server.edit(false, hole - Vector3(0.0, depth, 0.0), 0.9)
+
+		if Apply.apply(late, hole - Vector3(0.0, depth, 0.0), 0.9, false) == Apply.NONE:
+			Apply.note_skipped(pending, hole - Vector3(0.0, depth, 0.0), 0.9)
+
+	check(pending.size() == 3 and late.writes == 0, "the three digs made while away are kept to redraw (%d), nothing written yet" % pending.size())
+	check(Apply.redraw_loaded(late, pending) == 0 and pending.size() == 3, "nothing is redrawn while that ground is still not loaded")
+	away["loaded"] = true
+
+	for block in late_server.blocks:   # walked back: the blocks come from the server with the hole
+		late.ground.blocks[block].copy_channel_from(late_server.blocks[block], VoxelBuffer.CHANNEL_SDF)
+
+	var reach_voxels: int = 0
+
+	for depth in [0.0, 0.75, 1.5]:
+		reach_voxels += _within(hole - Vector3(0.0, depth, 0.0), 0.9 + Apply.BAND_M)
+
+	var first: int = Apply.redraw_loaded(late, pending, 0)   # no time to spare: one edit per call
+	check(first == 1 and pending.size() == 2, "with no time to spare one edit is redrawn per call (%d), the rest wait (%d)" % [first, pending.size()])
+	var redrawn: int = first + Apply.redraw_loaded(late, pending, 1000000)
+	var wl: Array = _worst(late, late_server)
+	check(redrawn == 3 and pending.is_empty() and late.writes == reach_voxels, "once loaded, all three are redrawn (%d), every voxel within their reach written once each (%d of %d) and none is left" % [redrawn, late.writes, reach_voxels])
+	check(float(wl[0]) < 1.0e-6, "the redraw changes nothing: the late player's ground is the server's, hole and all (worst %.6f)" % wl[0])
+	var half: Dictionary = {"west": true}
+	var partly = _client(func(blk: Vector3i): return blk.x < 2 or not bool(half["west"]))
+	var edge: Array = []
+	Apply.note_skipped(edge, Vector3(32.0, GROUND_Y, 20.0), 0.9)   # across the 32 m line: only its west half loaded
+	check(Apply.redraw_loaded(partly, edge) == 0 and edge.size() == 1 and partly.writes == 0, "an edit only partly on loaded ground waits, nothing written")
+	half["west"] = false
+	check(Apply.redraw_loaded(partly, edge) == 1 and edge.is_empty(), "and is redrawn once the rest of its ground loads")
+	var many: Array = []
+
+	for n in range(Apply.PENDING_MOST + 5):
+		Apply.note_skipped(many, Vector3(float(n), 0.0, 0.0), 1.0)
+
+	check(many.size() == Apply.PENDING_MOST and is_equal_approx((many[0][0] as Vector3).x, 5.0), "at most %d are kept, the oldest dropped" % Apply.PENDING_MOST)
 
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)
