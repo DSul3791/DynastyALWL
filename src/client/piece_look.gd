@@ -4135,8 +4135,8 @@ static func rabbit_cage() -> Node3D:
 		for z in [-0.33, 0.33]:
 			_box(root, Vector3(0.05, 0.6, 0.05), Vector3(x, 0.3, z), _frame)                     # the corner posts
 
-	for i in 7:
-		var x: float = -0.45 + 0.15 * float(i)
+	for i in 6:   # 24 boxes in all: under the 300-triangle cap of a small structure
+		var x: float = -0.45 + 0.18 * float(i)
 
 		for z in [-0.34, 0.34]:
 			_box(root, Vector3(0.03, 0.58, 0.02), Vector3(x, 0.31, z), _frame)                   # the front and back slats
@@ -4152,23 +4152,29 @@ static func rabbit_cage() -> Node3D:
 
 
 # A Bird cage (Dave 4 Dec 2026: "there can be different sizes and qulities of bird cages"): wicker 0.7 x 0.7 for one bird, wooden 1.0 x 0.8
-# for two, iron 1.4 x 1.0 for four. A base, a roof, corner posts and thin bars all round, the birds in it (server_coops.gd) seen between them.
+# for two, iron 1.4 x 1.0 for four. A base, a roof, corner posts and bars all round (closer and thinner on the smaller cages), the birds in it (server_coops.gd) seen between them.
 static func bird_cage(tier: String = "wooden") -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var size: Vector3 = Vector3(0.7, 0.8, 0.7)
 	var bars: StandardMaterial3D = _tone_mat(Color(0.62, 0.47, 0.27))
 	var frame: StandardMaterial3D = _tone_mat(Color(0.44, 0.32, 0.18))
+	var gap: float = 0.12   # bar spacing: at most 16 bars, so the cage stays under the 300-triangle cap of a small structure
+	var thick: float = 0.015
 
 	match tier:
 		"wooden":
 			size = Vector3(1.0, 1.0, 0.8)
 			bars = _frame
 			frame = _planks
+			gap = 0.17
+			thick = 0.02
 		"iron":
 			size = Vector3(1.4, 1.3, 1.0)
 			bars = _iron_mat()
 			frame = _iron_mat()
+			gap = 0.24
+			thick = 0.025
 
 	_box(root, Vector3(size.x, 0.04, size.z), Vector3(0.0, 0.02, 0.0), frame)                 # the base
 	_box(root, Vector3(size.x + 0.04, 0.04, size.z + 0.04), Vector3(0.0, size.y - 0.02, 0.0), frame)   # the roof
@@ -4177,20 +4183,20 @@ static func bird_cage(tier: String = "wooden") -> Node3D:
 		for z in [-0.5, 0.5]:
 			_box(root, Vector3(0.04, size.y, 0.04), Vector3(x * (size.x - 0.04), size.y * 0.5, z * (size.z - 0.04)), frame)   # the corner posts
 
-	var across: int = int(size.x / 0.12)
-	var deep: int = int(size.z / 0.12)
+	var across: int = int(size.x / gap)
+	var deep: int = int(size.z / gap)
 
 	for i in range(1, across):
 		var x: float = -size.x * 0.5 + size.x * float(i) / float(across)
 
 		for z in [-0.5, 0.5]:
-			_box(root, Vector3(0.015, size.y - 0.08, 0.015), Vector3(x, size.y * 0.5, z * (size.z - 0.02)), bars)   # the front and back bars
+			_box(root, Vector3(thick, size.y - 0.08, thick), Vector3(x, size.y * 0.5, z * (size.z - 0.02)), bars)   # the front and back bars
 
 	for i in range(1, deep):
 		var z: float = -size.z * 0.5 + size.z * float(i) / float(deep)
 
 		for x in [-0.5, 0.5]:
-			_box(root, Vector3(0.015, size.y - 0.08, 0.015), Vector3(x * (size.x - 0.02), size.y * 0.5, z), bars)   # the side bars
+			_box(root, Vector3(thick, size.y - 0.08, thick), Vector3(x * (size.x - 0.02), size.y * 0.5, z), bars)   # the side bars
 
 	_solid(root, size, Vector3(0.0, size.y * 0.5, 0.0))
 	return root
