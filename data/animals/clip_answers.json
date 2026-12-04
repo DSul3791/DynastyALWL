@@ -4,15 +4,15 @@
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {
 			"shares": {
-				"Running": 2.6064976936517543,
-				"cat_idle2": 3.0369454356314454,
-				"cat_walk": 1.7763693520941932,
-				"fox_mon_xiaohuli_01_idle1": 2.1511418578068566,
-				"gait_19": 0.9927748177709764,
+				"Running": 2.606497862779927,
+				"cat_idle2": 3.0369456326901396,
+				"cat_walk": 1.7763693375834408,
+				"fox_mon_xiaohuli_01_idle1": 2.151141997388293,
+				"gait_19": 0.9927749470764289,
 				"gait_swim": 1.0,
-				"leopard_dead": 1.8677579471164678,
-				"leopard_skill_feipu": 1.4881418764943506,
-				"leopard_skill_shuaiwei": 2.0959639165250397
+				"leopard_dead": 1.8677579385356595,
+				"leopard_skill_feipu": 1.4881418432813425,
+				"leopard_skill_shuaiwei": 2.095964182300411
 			},
 			"skins": {
 				"output_unwrapped": false
@@ -245,8 +245,9 @@
 		},
 		"crow|res://assets/animals/crow/SK_Crow.fbx": {
 			"shares": {
+				"SKM_Crow|Float": 0.7312735976167262,
+				"SKM_Crow|Fly": 0.7312375338256053,
 				"SKM_Crow|Look": 0.8094918708496897,
-				"SKM_Crow|Look2": 0.7739090294215101,
 				"SKM_Crow|Walk": 0.8337433203910177,
 				"SKM_Crow|WalkSpeed": 0.8337433203910177
 			},
@@ -566,6 +567,8 @@
 		},
 		"guineafowl|res://assets/animals/guineafowl/SK_Guineafowl.fbx": {
 			"shares": {
+				"Guineafowl|FlyFlapping": 0.999999438501818,
+				"Guineafowl|FlyGliding": 0.4904543905320925,
 				"Guineafowl|Idle": 1.4018416017372004,
 				"Guineafowl|Idle_Breathing": 1.4018395429105333,
 				"Guineafowl|RunFast": 0.8137909194139681,
@@ -799,6 +802,8 @@
 		},
 		"pheasant|res://assets/animals/pheasant/SK_Pheasant.fbx": {
 			"shares": {
+				"Pheasant|FlyFlapping_NoRootMotion": 0.9996888315050412,
+				"Pheasant|FlyGliding_NoRootMotion": 0.49893196022191233,
 				"Pheasant|Idle": 1.7234792934980945,
 				"Pheasant|Idle_Breathing": 1.7234802751021796,
 				"Pheasant|RunFast_NoRootMotion": 1.2118593915407105,
@@ -912,7 +917,7 @@
 				"Eating": 1.0485456127441972,
 				"Flying_Flapping": 0.9012065346044594,
 				"Flying_Gliding": 0.6540134298457863,
-				"Idle_Alert": 1.048545520641616,
+				"Idle_Alert": 1.0485456127441972,
 				"Idle_Breathing": 1.0485456127441972
 			},
 			"skins": {
