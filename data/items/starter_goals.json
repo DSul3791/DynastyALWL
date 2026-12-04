@@ -738,6 +738,32 @@
 			"stage": "start"
 		},
 		{
+			"id": "wild_carrot_root",
+			"title": "Dig a first-year wild carrot",
+			"hint": "Wild carrots grow in patches in meadows and grassland. A first-year one is a low rosette of feathery leaves with no flower stalk: press E on it for its fresh root, good to eat raw or cooked.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "wild_carrot_roots",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "wild_carrot_seed",
+			"title": "Gather seed from a second-year wild carrot",
+			"hint": "In the same patches some wild carrots are in their second year: a tall stalk with flat white flower heads. In summer and autumn press E on one: it has gone to seed and gives a lot of carrot seed (and some parsnip seed) to sow in a tilled bed. Its root has turned woody and is no food.",
+			"after": [
+				"wild_carrot_root"
+			],
+			"check": {
+				"got_item": "carrot_seeds",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "clay_hearth",
 			"title": "Build a Clay hearth",
 			"hint": "Build a Clay hearth with the hammer from 10 bricks, 6 clay and 8 stones. Nuts, morels, fiddleheads and fruit roast on it.",
