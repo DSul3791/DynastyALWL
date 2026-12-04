@@ -14,7 +14,12 @@
   "stone_axe": {
    "shape": "axe",
    "color": "#7d7a74",
-   "size": 1.1
+   "size": 1.1,
+   "model": "res://assets/tools/starter/stone_axe.glb",
+   "model_turn": [[0, 0, -1], [1, 0, 0], [0, -1, 0]],
+   "model_length_m": 0.6,
+   "grip_from_end_m": 0.06,
+   "note_provisional": "Meshy model approved by Dave 4 Dec 2026 (\"they all look great. put them in\"); length and grip PROVISIONAL: adjust after he sees it held."
   },
   "spear": {
    "shape": "shaft",
@@ -35,12 +40,22 @@
   "stone_knife": {
    "shape": "knife",
    "color": "#8a8680",
-   "size": 1.35
+   "size": 1.35,
+   "model": "res://assets/tools/starter/stone_knife.glb",
+   "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+   "model_length_m": 0.19,
+   "grip_from_end_m": 0.03,
+   "note_provisional": "Meshy model approved by Dave 4 Dec 2026 (\"they all look great. put them in\"); length and grip PROVISIONAL: adjust after he sees it held."
   },
   "torch": {
    "shape": "torch",
    "color": "#e08a2a",
-   "size": 1.0
+   "size": 1.0,
+   "model": "res://assets/tools/starter/torch.glb",
+   "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+   "model_length_m": 0.6,
+   "grip_from_end_m": 0.12,
+   "note_provisional": "Meshy model approved by Dave 4 Dec 2026 (\"they all look great. put them in\"); length and grip PROVISIONAL: adjust after he sees it held."
   },
   "torch_doused": {
    "shape": "torch",
@@ -106,7 +121,12 @@
   "wooden_shovel": {
    "shape": "shovel",
    "color": "#8a6a3a",
-   "size": 0.7
+   "size": 0.7,
+   "model": "res://assets/tools/starter/wooden_shovel.glb",
+   "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+   "model_length_m": 1.2,
+   "grip_from_end_m": 0.15,
+   "note_provisional": "Meshy model approved by Dave 4 Dec 2026 (\"they all look great. put them in\"); length and grip PROVISIONAL: adjust after he sees it held."
   },
   "lean_to_kit": {
    "shape": "kit",
@@ -216,7 +236,11 @@
    "shape": "hammer",
    "color": "#7d7a74",
    "size": 1.0,
-   "placeholder": true
+   "model": "res://assets/tools/starter/stone_hammer.glb",
+   "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+   "model_length_m": 0.4,
+   "grip_from_end_m": 0.05,
+   "note_provisional": "Meshy model approved by Dave 4 Dec 2026 (\"they all look great. put them in\"); length and grip PROVISIONAL: adjust after he sees it held."
   },
   "hand_saw": {
    "shape": "saw",
@@ -1015,7 +1039,12 @@
   "wooden_hoe": {
    "shape": "hoe",
    "color": "#8a6a3a",
-   "size": 1.0
+   "size": 1.0,
+   "model": "res://assets/tools/starter/wooden_hoe.glb",
+   "model_turn": [[0, 0, -1], [1, 0, 0], [0, -1, 0]],
+   "model_length_m": 1.3,
+   "grip_from_end_m": 0.1,
+   "note_provisional": "Meshy model approved by Dave 4 Dec 2026 (\"they all look great. put them in\"); length and grip PROVISIONAL: adjust after he sees it held."
   },
   "stone_hoe": {
    "shape": "hoe",

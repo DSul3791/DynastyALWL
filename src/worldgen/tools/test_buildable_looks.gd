@@ -186,7 +186,9 @@ func _b1a_run() -> void:
 
 		if mesh != null:
 			var box: AABB = mesh.get_aabb()
-			var stone: AABB = BasicLook.mesh_for("stone_hammer").get_aabb()
+			# The stone hammer's procedural shape (its looks row), not its Meshy model (4 Dec 2026): the metal hammers are still drawn by shape.
+			var row: Dictionary = BasicLook.entry("stone_hammer")
+			var stone: AABB = BasicLook.mesh(str(row.get("shape", "hammer")), Color.html(str(row.get("color", "#7d7a74"))), float(row.get("size", 1.0)), row.get("bits", [])).get_aabb()
 			# The same haft as the stone hammer (its grip end and a hammer's length); the forged head across it is longer than the stone lump, so only its
 			# own span is checked (a cross-peen head about 15 cm, not a block).
 			check(_b1a_near(box.position.x, stone.position.x, 0.02) and box.size.x > 0.4 and box.size.x < 0.5 and box.size.z > 0.12 and box.size.z < 0.2,
