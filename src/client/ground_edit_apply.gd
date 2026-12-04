@@ -61,3 +61,49 @@ static func apply(tool, center: Vector3, radius: float, fill: bool) -> int:
 								tool.set_voxel_f(at, -d)
 
 	return PART if done else NONE
+
+
+# A dig or fill that came while none of its ground was loaded here (NONE) still needs the drawn ground redone once that ground loads: the 3 Dec
+# 2026 two-robot run (#2199) found a player who walked back after a friend dug saw and stood on the ground from before the dig for good, though the
+# block's data from the server held the hole (the server puts edits in its finest blocks only; the coarser shape stayed, and the finest was not
+# drawn again). Writing the loaded voxels round the edit back unchanged makes Voxel Tools redraw them and rebuild the coarser levels from them, as
+# its own edits do. `pending` holds [centre, radius] of such edits, oldest first; at most PENDING_MOST are kept (the oldest dropped).
+const PENDING_MOST := 4096
+
+
+static func note_skipped(pending: Array, center: Vector3, radius: float) -> void:
+	pending.append([center, radius])
+
+	if pending.size() > PENDING_MOST:
+		pending.remove_at(0)
+
+
+# The edits in `pending` whose whole reach is loaded now are redrawn and taken off. Returns how many.
+static func redraw_loaded(tool, pending: Array) -> int:
+	var done: int = 0
+	var n: int = 0
+
+	while n < pending.size():
+		var center: Vector3 = pending[n][0]
+		var reach: float = float(pending[n][1]) + BAND_M
+
+		if not tool.is_area_editable(AABB(center - Vector3.ONE * reach, Vector3.ONE * (2.0 * reach))):
+			n += 1
+			continue
+
+		tool.channel = VoxelBuffer.CHANNEL_SDF
+		var lo: Vector3i = Vector3i((center - Vector3.ONE * reach).floor())
+		var hi: Vector3i = Vector3i((center + Vector3.ONE * reach).ceil())
+
+		for z in range(lo.z, hi.z + 1):
+			for y in range(lo.y, hi.y + 1):
+				for x in range(lo.x, hi.x + 1):
+					var at: Vector3i = Vector3i(x, y, z)
+
+					if Vector3(at).distance_to(center) <= reach:
+						tool.set_voxel_f(at, tool.get_voxel_f(at))
+
+		pending.remove_at(n)
+		done += 1
+
+	return done
