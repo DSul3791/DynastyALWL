@@ -3968,7 +3968,7 @@ func _show_off_model(delta: float) -> void:
 			_off_model = null
 
 		if number != 0:
-			_off_model = _make_shield_model() if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else _make_torch_model(_left_id(), _slot_out(_left_slot())))
+			_off_model = _make_shield_model(_left_id()) if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else _make_torch_model(_left_id(), _slot_out(_left_slot())))
 			_mount_off_model()
 
 	if _off_model == null:
@@ -4101,8 +4101,8 @@ func _mount_off_model() -> void:
 
 
 # A plain round shield (placeholder until art supplies one): a wooden disc with an iron boss, face along -Z of the hand.
-func _make_shield_model() -> Node3D:
-	var drawn: Node3D = ModelFiles.held_node(_left_id())   # the shield's approved model when its file is here (data/look/model_files.json)
+func _make_shield_model(id: String = "") -> Node3D:
+	var drawn: Node3D = ModelFiles.held_node(id if id != "" else _left_id())   # id given: another player's shield (player_view.left_in)   # the shield's approved model when its file is here (data/look/model_files.json)
 
 	if drawn != null:
 		var held: Node3D = Node3D.new()
