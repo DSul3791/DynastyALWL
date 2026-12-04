@@ -3769,7 +3769,7 @@ func _dodge_check(input: Vector3, direction: Vector3) -> void:
 	var pressed: bool = key and not _dodge_key_was
 	_dodge_key_was = key
 
-	if not pressed or input == Vector3.ZERO or flying or swimming or not body.is_on_floor() or stance.stance > StanceScript.CROUCH or items == null:
+	if not pressed or input == Vector3.ZERO or flying or swimming or not body.is_on_floor() or stance.stance > StanceScript.CROUCH or items == null or ladder.climbing():
 		return
 
 	if items.body_out() or items.forced_sleep or items.asleep or Time.get_ticks_msec() < _dodge_ready_ms:
@@ -6670,7 +6670,7 @@ func _move_player(delta: float) -> void:
 			_dodge_left -= delta
 
 			if _dodge_left <= 0.0:
-				_dodge_end_report = true   # the step is over: the server hears where we stand now (send_position_now, after the move), so a blow is judged there
+				_dodge_end_report = true   # the step is over: the server hears where we stand (send_position_now, after the move; its anchor is a frame old, about 0.1 m), so a blow is judged there
 
 			if not swimming and not waiting_for_ground:
 				velocity.x = _dodge_vel.x   # the dodge's quick step (_dodge_check) takes the walk's place
@@ -6755,6 +6755,7 @@ func _move_player(delta: float) -> void:
 
 	if not walked:
 		_step_hover_m = 0.0   # a seat, a bed, a ladder or flying: no hop's level hold carries over
+		_dodge_left = 0.0     # nor a dodge begun as this frame took a ladder or a seat (review of #2209: it fired later, stale)
 
 		if motion_audit != null:
 			motion_audit.reset()   # the next walk frame starts fresh
