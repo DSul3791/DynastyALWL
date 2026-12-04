@@ -33,12 +33,7 @@
 		60.0
 	],
 	"cage_note": "Cages (Dave 4 Dec 2026: \"there should be some sort of a cage to put them in until they are tamed. we should probably make a large rabbit cage you can put a few rabbits in. you need to keep berries and or vegetables or leaves in the cages/pens inventory to feed them. the bird cage will be similar. you can put the bird in the inventory and it will show up as a bird in the cage. there can be different sizes and qulities of bird cages. they can also go in chicken coops.\"). A cage is a structures.json row with \"cage\" {room, takes, feed}: takes names a list in live below (the live items it holds), feed a group in feeds. Its animals eat by weight from its store (eat_kg_day by species, Claude's picks from real animals, PROVISIONAL CAGE-1); each game day they ate is one trust step for each kind that has untamed ones in it, and at the kind's taming.json days those are tame (a new wild one added restarts the count for the untamed ones only). Untamed ones are shown in the cage, held in place (penned); tame ones walk within keep_m of it. A coop takes the live birds too (only hens lay). A game day with no food and they all escape wild, as from a coop.",
-	"live": {
-		"birds": [
-			"live_chicken"
-		],
-		"rabbits": []
-	},
+	"live": {"birds": ["live_chicken", "live_pheasant", "live_grouse"], "rabbits": ["live_rabbit"]},
 	"feeds": {
 		"seed": {
 			"ids": [
