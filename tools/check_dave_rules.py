@@ -20,6 +20,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
     "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
+    "R-ANIMAL-CAGES": ["test_cages"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
@@ -576,6 +577,20 @@ def chicken_coop():
     check("R-ANIMAL-CHICKEN-COOP", "chicken" in stick["away_species"] and stick.get("live_items", {}).get("chicken") == "live_chicken", "the stick trap catches wild chickens, kept alive as a Live chicken")
 
 
+def cages():
+    """R-ANIMAL-CAGES: a Rabbit cage fed on berries, vegetables or leaves; bird cages in more than one size fed on seed; live birds also go
+    in chicken coops."""
+    coops = data("data/animals/coops.json")
+    rows = {k: v["cage"] for k, v in data("data/items/structures.json")["structures"].items() if "cage" in v}
+    rabbit = [r for r in rows.values() if r.get("takes") == "rabbits"]
+    birds = sorted({int(r.get("room", 0)) for r in rows.values() if r.get("takes") == "birds"})
+    check("R-ANIMAL-CAGES", rabbit and all(int(r["room"]) > 1 and r.get("feed") == "greens" for r in rabbit), "a large rabbit cage holds a few rabbits, fed on greens (\"a large rabbit cage you can put a few rabbits in\")")
+    greens = coops["feeds"]["greens"]
+    check("R-ANIMAL-CAGES", all(any(g == x or g.endswith(x) for x in greens["ids"] + greens["suffix"]) for g in ("berries", "carrot", "leaves")), "berries, vegetables and leaves feed them")
+    check("R-ANIMAL-CAGES", len(birds) >= 2 and all(r.get("feed") == "seed" for r in rows.values() if r.get("takes") == "birds"), f"bird cages in different sizes ({birds}), fed on seed")
+    check("R-ANIMAL-CAGES", "live_chicken" in coops["live"]["birds"] and len(coops["live"]["birds"]) > 1, "live birds also go in chicken coops (\"they can also go in chicken coops\")")
+
+
 def tame_feeding():
     """R-ANIMAL-TAME-FEEDING: every animal kind can be tamed by feeding (a row in taming.json, people excepted), and the kind sets how hard:
     a bear or moose takes at least 10 times the chicken's fed days; no row tames by force."""
@@ -759,7 +774,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order}

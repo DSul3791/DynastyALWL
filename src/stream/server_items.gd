@@ -2531,7 +2531,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg"]:   # a coop's hours with no seed, and the seed its hens are owed or have in hand
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen"]:   # a coop's or cage's hours with no food, the food owed, and its animals' taming
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -10163,7 +10163,7 @@ func _load_world_items() -> void:
 				if row.size() > 24 and typeof(row[24]) == TYPE_STRING and str(row[24]) != "":
 					_traps.restore_state(entry, str(row[24]))   # its run note, away clock and held catch (laid again by _traps.after_load)
 
-			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop")
+			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
 
 			if hours_kept and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				var trap_state: Variant = JSON.parse_string(str(row[24]))
@@ -10176,6 +10176,10 @@ func _load_world_items() -> void:
 
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
+
+				for k in ["pen_tame", "pen_trust", "pen_seen"]:   # a cage's or coop's taming (server_coops.gd)
+					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
+						entry["struct"][k] = trap_state[k]
 
 			if bool(_structures.get(str(entry["struct"]["kind"]), {}).get("feeder", false)) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				var bowl_state: Variant = JSON.parse_string(str(row[24]))
@@ -18000,7 +18004,7 @@ func _chest_of(peer: int, id: int):
 		if bool(def.get("fish_trap", false)):
 			_fish_trap_catch_up(id, it, chest)   # its hours are fished when someone comes to look
 
-		if def.has("coop"):
+		if def.has("coop") or def.has("cage"):
 			coops.catch_up(id)   # a chicken coop: its hens' hours, fed and laid, when someone comes to look
 
 		if bool(def.get("feeder", false)):

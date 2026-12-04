@@ -463,7 +463,7 @@ func may_attack(a: Dictionary, forced: bool = false) -> bool:
 	if a.has("mother"):
 		return false
 
-	if a.has("tamed_by"):
+	if a.has("tamed_by") or a.has("penned"):
 		return false   # tamed by feeding (server_taming.gd): it never charges (Dave: no violent taming; a bear "if you do it right")
 
 	if bool(a.get("starving", false)):
@@ -724,6 +724,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if companions != null and companions.owned_by(a, source_peer):
 		return false   # its owner's blow does nothing to their own companion
+
+	if a.has("penned"):
+		return false   # shown in its cage (server_coops.gd): its live item is in the cage's store, so a blow does nothing to it
 
 	if taming != null:
 		taming.struck(a, source_peer)   # trust at a Food bowl near by is gone; its tamer's blow makes a tame one wild (unties it: on as a wild one)
@@ -1828,6 +1831,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	ticks_run += 1
 	var def: Dictionary = species_def(a["sp"])
 
+	if a.has("penned"):
+		_penned(a, dt)   # in its cage (server_coops.gd): it sits where it is, no flight, no fear
+		return
+
 	if a.has("tamed_by") and _tamer_seen(a, seen_p):
 		seen_d = INF   # tamed by feeding (server_taming.gd): it never flees from or stands to its tamer
 		seen_p = Vector3.INF
@@ -2519,6 +2526,16 @@ func _hob_graze_spot(a: Dictionary, def: Dictionary) -> Vector3:
 			return to2
 
 	return pos
+
+
+# An animal shown in its cage (server_coops.gd pen_in): it stays where it sits, head down to nibble or peck, now and then turning a little.
+func _penned(a: Dictionary, dt: float) -> void:
+	a["state"] = GRAZE
+	a["timer"] = float(a.get("timer", 0.0)) - dt
+
+	if float(a["timer"]) <= 0.0:
+		a["heading"] = float(a["heading"]) + rng.randf_range(-0.8, 0.8)   # luck-exempt: which way a caged animal turns
+		a["timer"] = rng.randf_range(3.0, 9.0)   # luck-exempt: how long before it turns again
 
 
 # Whether the player seen at `p` is the one who tamed `a` by feeding (server_taming.gd).

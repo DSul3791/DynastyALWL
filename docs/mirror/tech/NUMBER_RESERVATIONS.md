@@ -101,3 +101,6 @@ Items 1556 `live_chicken`, 1557 `crude_chicken_coop`, 1558 `rustic_chicken_coop`
 
 ## Live rabbit, Live pheasant, Live grouse (Dave 4 Dec 2026, R-HUNT-STICK-LIVE)
 Items 1584 `live_rabbit`, 1585 `live_pheasant`, 1586 `live_grouse` (items.json and gathered.json next_number 1587). 1587 to 1589 were held for this and are not used. No recipes, blueprints, structure states, actions or protocol. The cages work holds items 1590 to 1593, blueprints 375 to 378, structure states 480 to 483.
+
+## Cages (Dave 4 Dec 2026, R-ANIMAL-CAGES)
+Items 1590 `rabbit_cage`, 1591 `wicker_bird_cage`, 1592 `wooden_bird_cage`, 1593 `iron_bird_cage` (coordinator gave 1590-1593; items.json and gathered.json next_number 1594). Blueprints 375 to 378, the same keys (next_number 379). Structure states 480 to 483, the same keys. No recipes.
