@@ -16,6 +16,7 @@
 ## Thread's picks (PROVISIONAL, open to Dave's change)
 | ID | Choice | Value |
 |---|---|---|
+| MS-0 | Finished look | Two timber sets in the game's squared-timber texture (posts 26 cm, a cap on each), lagging boards against the roof, sills along the walls and a board walk on the floor; the rough walls are the ground cut to shape. Look rig: `tools/look_rig.sh --admin --mine open|done` lays one 1 m ahead (stand at a slope's foot facing up it). |
 | MS-1 | Section size | 2 m long, 2 m wide, 2.4 m tall; tilt up to 30 degrees (walkable, Dave's ruling) |
 | MS-2 | Vein shape | from each copper, tin and iron source, uphill, 120-300 m, 1.5 m radius, dip 0.05-0.15 |
 | MS-3 | Ore per dig in a vein | 6 to 10 (about one Handcart load a section) |

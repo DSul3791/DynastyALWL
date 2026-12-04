@@ -1878,6 +1878,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			admin_set_skill(peer, a, count)
 
+	elif kind == Net.ACT_ADMIN_MINE:
+		if admin_ok.is_valid() and admin_ok.call(peer):
+			_mines.admin_lay(peer, at, count, b == 1)
+
 	elif kind == Net.ACT_NEW_PLAYER:
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			_become_new_player(peer)

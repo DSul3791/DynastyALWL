@@ -151,6 +151,26 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 	try_finish(peer, id)   # placed in the open air: nothing to dig
 
 
+# The look rig's section (ACT_ADMIN_MINE, admin only): one level section at `at` turned `yaw_deg`, with its timbers (free build); `dug`
+# cuts it out at once, rough walls, floor and timbers, as a finished one stands in the ground.
+func admin_lay(peer: int, at: Vector3, yaw_deg: int, dug: bool) -> void:
+	var was: bool = bool(host.free_build)
+	host.free_build = true
+	place(peer, at, yaw_deg, 0, {})
+	host.free_build = was
+
+	if not dug:
+		return
+
+	for id in host._items:
+		var it: Dictionary = host._items[id]
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == KIND and not bool(it["struct"].get("done", false)) and (it["pos"] as Vector3).distance_to(at) < 0.5:
+			(it["struct"]["mine"] as Dictionary)["left"] = 0
+			try_finish(peer, int(id))
+			return
+
+
 # The open guide whose walls hold a dig, or -1: the one the player stands in (Dave 4 Dec 2026: "When inside the guide box the box translucent
 # walls act like a ruler to stop you excavating material outside the box. But if you are outside the box you can still manipulate the terrain").
 # feet: the player's position. Standing outside every guide, a dig is an ordinary dig, even into a guide's ground (recount_near keeps its number).
