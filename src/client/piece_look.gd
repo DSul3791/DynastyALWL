@@ -4287,10 +4287,8 @@ static func tent() -> Node3D:
 
 	_mesh_of(root, sheet, hide_mat)
 
-	for k in [-1, 1]:   # the seams where the hides are sewn, two down each roof side
-		for side in [-1.0, 1.0]:
-			var z: float = float(k) * d / 3.0
-			_rod(root, Vector3(0.0, h + 0.01, z), Vector3(side * (w + 0.01), y, z), 0.025, seam)
+	for side in [-1.0, 1.0]:   # the seam where the hides are sewn, down the middle of each roof side (one each: the 300-triangle cap of a small structure)
+		_rod(root, Vector3(0.0, h + 0.01, 0.0), Vector3(side * (w + 0.01), y, 0.0), 0.025, seam)
 
 	_pole(root, Vector3(0.0, 0.0, d + 0.02), Vector3(0.0, h + 0.12, d + 0.02), 0.045, _frame, 5)     # the front upright
 	_pole(root, Vector3(0.0, 0.0, -d - 0.02), Vector3(0.0, h + 0.12, -d - 0.02), 0.045, _frame, 5)   # the back upright
