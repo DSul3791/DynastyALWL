@@ -9,7 +9,6 @@ extends RefCounted
 # into) and the client (the look) both size a pile with these, so they agree.
 
 const REPOSE_DEG := 35.0      # loose angular rock rests at about 35 degrees: the mound's steepest slope (PROVISIONAL PL-2)
-const MIN_DRAWN_R_M := 0.15   # a tiny pile is drawn at least this wide so it can be found (look only; the server uses the true size)
 const BELL_VOLUME := PI * (0.5 - 2.0 / (PI * PI))   # volume of the mound = BELL_VOLUME x R^2 x H
 
 

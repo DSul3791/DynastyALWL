@@ -175,7 +175,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	var max_piece: float = maxf(ROCK_R_M * float(kind.get("rock", 1.0)), piece_m)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_id * 2654435761 + 91
-	var wobble: PackedFloat32Array = PackedFloat32Array([rng.randf_range(0.06, 0.13), rng.randf() * TAU, rng.randf_range(0.03, 0.07), rng.randf() * TAU, rng.randf_range(0.02, 0.05), rng.randf() * TAU])
+	var wobble: PackedFloat32Array = PackedFloat32Array([rng.randf_range(0.06, 0.1), rng.randf() * TAU, rng.randf_range(0.03, 0.05), rng.randf() * TAU, rng.randf_range(0.02, 0.03), rng.randf() * TAU])   # the edge stays within 18% of the radius
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
 	var flat_r: float = _spill_radius(mini(count, FLAT_MAX), piece_m)
 	var verts: PackedVector3Array = PackedVector3Array()
@@ -215,7 +215,8 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		var strays: int = clampi(int(shown / 12.0), 1, 24)
 		var body: int = shown - strays
 		var skin: float = PI * radius * sqrt(radius * radius + 1.44 * height * height)
-		var size_base: float = clampf(sqrt(skin * SKIN_COVER / float(body)), minf(piece_m * 0.7, max_piece), max_piece)
+		var grown: float = maxf(piece_m, minf(max_piece, piece_m * pow(float(count) / float(FLAT_MAX), 1.0 / 3.0)))   # pieces grow from the spill's size, so the 13th stone does not swap them all for bigger ones (gate review #2237)
+		var size_base: float = clampf(sqrt(skin * SKIN_COVER / float(body)), minf(piece_m * 0.7, max_piece), grown)
 		var spacing: float = sqrt(PI / float(body))   # between neighbours on the unit disc
 
 		for i in range(body):
@@ -232,11 +233,11 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		for i in range(strays):   # rolled out past the foot
 			var angle: float = rng.randf() * TAU
 			var size: float = size_base * rng.randf_range(0.6, 1.0)
-			var reach: float = radius * _wobble(wobble, angle) * rng.randf_range(1.0, 1.3) + size * 0.5
+			var reach: float = radius * minf(_wobble(wobble, angle) * rng.randf_range(1.0, 1.15), 1.18) + size * 0.3   # the drawn edge stays near the server's (a building stops a pile there)
 			pieces.append([Vector3(cos(angle) * reach, size * 0.5, sin(angle) * reach), size, Vector3.UP])
 
-		# The core: the same lopsided mound a little inside the pieces, dark so a gap reads as shadow. A heap lower than a piece has none.
-		if height > size_base:
+		# The core: the same lopsided mound a little inside the pieces, dark so a gap reads as shadow. A heap under one and a half pieces high has none.
+		if height > size_base * 1.5:
 			var core_color: Color = base_color * 0.45
 			core_color.a = 1.0
 			var rings: Array = []

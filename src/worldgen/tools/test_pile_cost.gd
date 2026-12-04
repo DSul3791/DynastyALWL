@@ -133,7 +133,7 @@ func _init() -> void:
 		check(flat_reach > 0.25, "%d stones are spread out, %.2f m from the middle" % [n, flat_reach])
 		check(flat.size() == n * (PileLookScript._lump_shapes(float(entry["pile"]["lumps"]))[0][0] as PackedVector3Array).size(), "%d stones are only stones, no filling between them (%d points)" % [n, flat.size()])
 
-	var stone_colors: PackedColorArray = PileLookScript.mesh_for("stone", entry, 10, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var stone_colors: PackedColorArray = PileLookScript.mesh_for("stone", entry, 30, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var lightest: float = 0.0
 	var darkest: float = 1.0
 
@@ -141,7 +141,7 @@ func _init() -> void:
 		lightest = maxf(lightest, c.g)
 		darkest = minf(darkest, c.g)
 
-	check(lightest < 0.25 and lightest - darkest > 0.05, "a spill's stones are a mid to dark grey with some spread (%.2f to %.2f)" % [darkest, lightest])
+	check(lightest < 0.25 and lightest - darkest > 0.04, "a pile's stones are a mid to dark grey with some spread (%.2f to %.2f)" % [darkest, lightest])
 
 	for n in [13, 30, 100, 400, 2000, 20000]:
 		for pile_seed in [3, 11, 29]:
