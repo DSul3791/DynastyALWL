@@ -131,6 +131,21 @@ func _load_rest(tool, server) -> void:
 			tool.ground.blocks[block].copy_channel_from(server.blocks[block], VoxelBuffer.CHANNEL_SDF)
 
 
+# The voxels within `reach` of `center` (what a redraw writes).
+func _within(center: Vector3, reach: float) -> int:
+	var n: int = 0
+	var lo: Vector3i = Vector3i((center - Vector3.ONE * reach).floor())
+	var hi: Vector3i = Vector3i((center + Vector3.ONE * reach).ceil())
+
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				if Vector3(x, y, z).distance_to(center) <= reach:
+					n += 1
+
+	return n
+
+
 # The largest difference from the server's ground, and where.
 func _worst(tool, server) -> Array:
 	var worst: float = 0.0
@@ -260,10 +275,24 @@ func _initialize() -> void:
 	for block in late_server.blocks:   # walked back: the blocks come from the server with the hole
 		late.ground.blocks[block].copy_channel_from(late_server.blocks[block], VoxelBuffer.CHANNEL_SDF)
 
-	var redrawn: int = Apply.redraw_loaded(late, pending)
+	var reach_voxels: int = 0
+
+	for depth in [0.0, 0.75, 1.5]:
+		reach_voxels += _within(hole - Vector3(0.0, depth, 0.0), 0.9 + Apply.BAND_M)
+
+	var first: int = Apply.redraw_loaded(late, pending, 0)   # no time to spare: one edit per call
+	check(first == 1 and pending.size() == 2, "with no time to spare one edit is redrawn per call (%d), the rest wait (%d)" % [first, pending.size()])
+	var redrawn: int = first + Apply.redraw_loaded(late, pending, 1000000)
 	var wl: Array = _worst(late, late_server)
-	check(redrawn == 3 and pending.is_empty() and late.writes > 100, "once loaded, all three are redrawn (%d, %d voxels written) and none is left" % [redrawn, late.writes])
+	check(redrawn == 3 and pending.is_empty() and late.writes == reach_voxels, "once loaded, all three are redrawn (%d), every voxel within their reach written once each (%d of %d) and none is left" % [redrawn, late.writes, reach_voxels])
 	check(float(wl[0]) < 1.0e-6, "the redraw changes nothing: the late player's ground is the server's, hole and all (worst %.6f)" % wl[0])
+	var half: Dictionary = {"west": true}
+	var partly = _client(func(blk: Vector3i): return blk.x < 2 or not bool(half["west"]))
+	var edge: Array = []
+	Apply.note_skipped(edge, Vector3(32.0, GROUND_Y, 20.0), 0.9)   # across the 32 m line: only its west half loaded
+	check(Apply.redraw_loaded(partly, edge) == 0 and edge.size() == 1 and partly.writes == 0, "an edit only partly on loaded ground waits, nothing written")
+	half["west"] = false
+	check(Apply.redraw_loaded(partly, edge) == 1 and edge.is_empty(), "and is redrawn once the rest of its ground loads")
 	var many: Array = []
 
 	for n in range(Apply.PENDING_MOST + 5):

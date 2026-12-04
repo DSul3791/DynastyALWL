@@ -78,32 +78,46 @@ static func note_skipped(pending: Array, center: Vector3, radius: float) -> void
 		pending.remove_at(0)
 
 
-# The edits in `pending` whose whole reach is loaded now are redrawn and taken off. Returns how many.
-static func redraw_loaded(tool, pending: Array) -> int:
+# The edits in `pending` whose whole reach is loaded now are redrawn and taken off; one still not loaded goes to the back of the list, so the next
+# call looks at others first. Stops once `budget_usec` is spent (after at least one look), leaving the rest for later calls: a join can find
+# thousands waiting. Returns how many were redrawn.
+static func redraw_loaded(tool, pending: Array, budget_usec: int = 2000) -> int:
+	var started: int = Time.get_ticks_usec()
 	var done: int = 0
-	var n: int = 0
+	var looks: int = pending.size()
 
-	while n < pending.size():
-		var center: Vector3 = pending[n][0]
-		var reach: float = float(pending[n][1]) + BAND_M
+	while looks > 0 and not pending.is_empty():
+		looks -= 1
+		var edit: Array = pending.pop_front()
+		var center: Vector3 = edit[0]
+		var reach: float = float(edit[1]) + BAND_M
 
 		if not tool.is_area_editable(AABB(center - Vector3.ONE * reach, Vector3.ONE * (2.0 * reach))):
-			n += 1
-			continue
+			pending.append(edit)
+		else:
+			redraw(tool, center, reach)
+			done += 1
 
-		tool.channel = VoxelBuffer.CHANNEL_SDF
-		var lo: Vector3i = Vector3i((center - Vector3.ONE * reach).floor())
-		var hi: Vector3i = Vector3i((center + Vector3.ONE * reach).ceil())
-
-		for z in range(lo.z, hi.z + 1):
-			for y in range(lo.y, hi.y + 1):
-				for x in range(lo.x, hi.x + 1):
-					var at: Vector3i = Vector3i(x, y, z)
-
-					if Vector3(at).distance_to(center) <= reach:
-						tool.set_voxel_f(at, tool.get_voxel_f(at))
-
-		pending.remove_at(n)
-		done += 1
+		if Time.get_ticks_usec() - started >= budget_usec:
+			break
 
 	return done
+
+
+# Writes each voxel within `reach` of `center` back unchanged. Returns how many.
+static func redraw(tool, center: Vector3, reach: float) -> int:
+	tool.channel = VoxelBuffer.CHANNEL_SDF
+	var lo: Vector3i = Vector3i((center - Vector3.ONE * reach).floor())
+	var hi: Vector3i = Vector3i((center + Vector3.ONE * reach).ceil())
+	var written: int = 0
+
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				var at: Vector3i = Vector3i(x, y, z)
+
+				if Vector3(at).distance_to(center) <= reach:
+					tool.set_voxel_f(at, tool.get_voxel_f(at))
+					written += 1
+
+	return written
