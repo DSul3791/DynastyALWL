@@ -5,7 +5,9 @@ Prints JSON: triangles, vertices, meshes, materials, textures (size), bones, cli
 import bpy, sys, json, math, os
 from mathutils import Vector
 
-args = sys.argv[1:]
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+if len(args) < 2 or not os.path.isfile(args[0]):
+    sys.exit("usage: glb_inspect.py MODEL.glb OUT_DIR [--views 6] [--size 768]  (rest pose only; render clips separately)")
 src, out = args[0], args[1]
 views = int(args[args.index("--views") + 1]) if "--views" in args else 6
 size = int(args[args.index("--size") + 1]) if "--size" in args else 768
