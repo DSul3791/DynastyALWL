@@ -499,8 +499,11 @@ func try_finish(peer: int, id: int) -> void:
 	var spheres: Array = MineShaft.finish_spheres(c, it["pos"], yaw, pitch)
 	var left: int = int((st["mine"] as Dictionary).get("left", 0))
 
-	for s in spheres:
-		host.dig_ground.call(s[0], float(s[1]))
+	for s in spheres:   # never into a vein's ore: no pick took it, so it is left standing for one (Dave 4 Dec 2026; coordinator: no ore lost without a yield)
+		var r: float = minf(float(s[1]), float(_vein_near(s[0])[0]))
+
+		if r >= MIN_DIG_R_M:
+			host.dig_ground.call(s[0], r)
 
 	if left > 0 and host._peer_pos.has(peer):
 		give_yield(peer, MineShaft.middle(c, it["pos"], yaw, pitch), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore

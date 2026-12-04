@@ -228,6 +228,24 @@ func _server() -> void:
 		mines.try_finish(1, second)
 		check(bool(items._items[second]["struct"].get("done", false)), "its timbers in, it is done")
 
+		# Its finish cut, with a copper vein running 0.2 m outside its wall, keeps off the ore: no ore goes without a pick and a yield.
+		items.resource_context = FakeVeins.new([{"id": 8, "metal": "copper", "x": -10.0, "z": 1.7, "dir": Vector2(1.0, 0.0), "length": 30.0, "dip": 0.0, "r": 0.5, "top": 0.8}])
+		var bite_before: bool = false
+
+		for sp in MineShaft.finish_spheres(mines.cfg(), items._items[second]["pos"], 2.0, -3.0):
+			bite_before = bite_before or float(mines._vein_near(sp[0])[0]) < float(sp[1])
+
+		items._items[second]["struct"]["done"] = false
+		var finish_from: int = ops.size()
+		mines.try_finish(1, second)
+		var bite: bool = false
+
+		for k in range(finish_from, ops.size()):
+			bite = bite or float(mines._vein_near(ops[k][1])[0]) < float(ops[k][2]) - 0.001
+
+		check(bite_before and ops.size() > finish_from and not bite, "a finish cut beside a vein stops at its ore, the rest still cut (%d digs)" % (ops.size() - finish_from))
+		items.resource_context = null
+
 		# A restart keeps its tilt, share left and done (row 24).
 		var kept: Dictionary = {"kind": "mine_shaft", "yaw": 2.0}
 		mines.restore_state(kept, str(items._save_copy(second)["struct"]["state_json"]))
