@@ -7,6 +7,8 @@ extends Node
 # Hold right click to aim a throw; then left click throws. Letting go of right click returns to
 # the normal stance. The weapon is drawn as a simple first-person model until real art exists.
 
+const MineShaft := preload("res://src/shared/mine_shaft.gd")   # mine shaft ghosts snap by the shared rule
+const MINE_PITCH_OFFSET := 90   # server_mines.PITCH_OFFSET
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
 const FeelKicks := preload("res://src/client/feel_kicks.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
@@ -201,6 +203,8 @@ var _blueprint_kit: String = ""
 var _ghost_state: int = -1   # the structure state the ghost model shows (a roof corner swaps between its 45 and 65 shapes, A-37)
 var _ghost_material: StandardMaterial3D
 var _blueprint_at: Vector3 = Vector3.ZERO
+var _mine_ghost_on: bool = false   # the ghost is a mine shaft section: placed with its tilt (_mine_code) in the action's b
+var _mine_code: int = 90           # its tilt in whole degrees + server_mines.PITCH_OFFSET
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
@@ -1354,7 +1358,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			if blueprints.plan_picked >= 0:
 				_start_plan_place()
 			else:
-				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, lift_steps, _blueprint_yaw, _blueprint_at)
+				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, _mine_code if _mine_ghost_on else lift_steps, _blueprint_yaw, _blueprint_at)
 		elif button == MOUSE_BUTTON_LEFT and pressed:
 			_say_why_not()
 
@@ -2277,6 +2281,14 @@ func _update_blueprint() -> void:
 	if hit.is_empty():
 		return
 
+	var mine_cfg: Dictionary = PlacementRules.structure_of_kit(_placement, kit).get("mine", {})
+	_mine_ghost_on = not mine_cfg.is_empty()
+
+	if _mine_ghost_on:
+		_mine_ghost(mine_cfg, hit["position"])
+		return
+
+	_blueprint.rotation.z = 0.0   # only a mine shaft's ghost tilts
 	var attach: String = str(PlacementRules.structure_of_kit(_placement, kit).get("attach_to", ""))
 	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360), _inv.placement_rows() if attach == "fire" else (_inv.surface_rows(PlacementRules.attach_states(_placement, kit)) if attach == "table" else _inv.foundation_rows()), clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
@@ -2366,6 +2378,30 @@ func _update_blueprint() -> void:
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
 	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blocked else Color(0.3, 0.9, 0.3, 0.5)
+
+
+# A mine shaft's ghost (Dave 4 Dec 2026: "placed based on where you are facing and elevation counts so you can set the angle"; the next snaps to
+# the last one's open end, turned and tilted from it by up to 5 degrees as you look round): the shared rule (MineShaft.snap) the server places
+# by. It goes wherever there is ground to dig, so only the reach turns it red.
+func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
+	var look: Vector3 = -_camera.global_transform.basis.z
+	var yaw: float = MineShaft.yaw_of_camera(rad_to_deg(atan2(-look.x, -look.z)))
+	var pitch: float = rad_to_deg(asin(clampf(look.y, -1.0, 1.0)))
+	var snapped: Array = MineShaft.snap(cfg, _inv.mine_rows(), aim, yaw, pitch)
+	_blueprint_at = snapped[0]
+	_blueprint_yaw = int(round(float(snapped[1])))
+	_mine_code = int(round(float(snapped[2]))) + MINE_PITCH_OFFSET
+	_blueprint.global_position = _blueprint_at
+	_blueprint.rotation = Vector3(0.0, deg_to_rad(float(_blueprint_yaw)), deg_to_rad(float(_mine_code - MINE_PITCH_OFFSET)))
+	_ghost_on_base = false
+	_door_shape = ""
+	blueprint_state = "open"
+
+	if _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PLACE_REACH_M:
+		blueprint_state = "far"
+
+	_blueprint_ok = _blueprint_ok and blueprint_state == "open"
+	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blueprint_state != "open" else Color(0.3, 0.9, 0.3, 0.35)
 
 
 # The terrain height under (x, z) as the placement rules read it: the first ground below `near_y` + 3 m and no deeper than `depth` m under `near_y`,

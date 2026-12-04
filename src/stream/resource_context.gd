@@ -61,6 +61,7 @@ var receiver: PackedInt32Array = PackedInt32Array()
 var drain: PackedFloat32Array = PackedFloat32Array()
 var deposits: Array = []          # {"metal", "x", "z", "size" 0..1, "radius" m, "id" int, "assured" bool}
 var seams: Array = []             # {"id", "x", "z", "along" Vector2 (the contour), "up" Vector2 (into the hill), "length" m, "thick" m, "into" m, "out" m}
+var metal_veins: Array = []       # {"id", "metal", "x", "z" (its source's middle), "dir" Vector2 (into the hill), "length", "dip" (m down per m along), "r", "top"}: the ore a mine shaft follows (distribution mine_veins)
 var pockets: Array = []           # {"id", "find", "x", "z", "depth" m under the generated ground, "r" m, "source" deposit id; a vein's: "vein" id, "show" on the ground}
 var dangers: Array = []           # [x, z, radius m] of known dangers (hostile camps, bandit camps) the starting-island routes keep out of; set before building
 var first_bronze: Dictionary = {}   # copper and tin ore the starting island's sources must hold within their route budgets (supply_inputs; set before building)
@@ -186,6 +187,7 @@ func build(heights: PackedFloat32Array, classes: PackedByteArray, n_x: int, n_z:
 	_clues()
 	_seams()
 	_pockets()
+	_metal_veins()
 	_look_lines()
 	built = true   # last: a build that stopped part-way (a script error on the worker) is never published
 
@@ -1386,6 +1388,48 @@ func _pockets() -> void:
 		by_find[p["find"]] = int(by_find.get(p["find"], 0)) + 1
 
 	report.append("resources: %d pockets %s" % [pockets.size(), str(by_find)])
+
+
+# The ore veins mine shafts follow (distribution mine_veins; Dave 4 Dec 2026, mine shafts: "a way to find ore veins"). Every copper, tin and iron
+# source starts one at its middle: it runs into the hill (uphill, else a hashed way) for length_m, its line starting top_m under the ground
+# at the source and falling dip metres for every metre along, ore within r_m of the line. The server reads it at a dig in a mine shaft
+# (server_mines.gd). Nothing is saved: the same seed gives the same veins.
+func _metal_veins() -> void:
+	var cfg: Dictionary = _cfg.get("mine_veins", {})
+	metal_veins = []
+
+	if cfg.is_empty():
+		return
+
+	var lengths: Array = cfg.get("length_m", [120.0, 300.0])
+	var dips: Array = cfg.get("dip", [0.05, 0.15])
+
+	for d in deposits:
+		if not (cfg.get("metals", METALS) as Array).has(str(d["metal"])):
+			continue
+
+		var salt: int = _hash(int(d["id"]), 0x3a17)
+		var up: Vector2 = _uphill(float(d["x"]), float(d["z"]))
+		up = up if up != Vector2.ZERO else Vector2(1.0, 0.0).rotated(unit(salt, 2) * TAU)
+		metal_veins.append({"id": salt & 0x3fffffff, "metal": str(d["metal"]), "x": float(d["x"]), "z": float(d["z"]), "dir": up,
+			"length": lerpf(float(lengths[0]), float(lengths[1]), unit(salt, 4)), "dip": lerpf(float(dips[0]), float(dips[1]), unit(salt, 5)),
+			"r": float(cfg.get("r_m", 1.5)), "top": float(cfg.get("top_m", 1.0))})
+
+	report.append("resources: %d mine veins" % metal_veins.size())
+
+
+# The mine veins whose line passes within `reach` of (x, z) (a few dozen on an island: read straight through).
+func metal_veins_near(x: float, z: float, reach: float) -> Array:
+	var out: Array = []
+
+	for v in metal_veins:
+		var from: Vector2 = Vector2(float(v["x"]), float(v["z"]))
+		var along: float = clampf((Vector2(x, z) - from).dot(v["dir"]), 0.0, float(v["length"]))
+
+		if (from + (v["dir"] as Vector2) * along).distance_to(Vector2(x, z)) <= reach + float(v["r"]):
+			out.append(v)
+
+	return out
 
 
 # Gold and silver veins (distribution veins, R-RES-PRECIOUS, Dave 27 Nov 2026: "in veins along side the deeper iron, tin veins under the

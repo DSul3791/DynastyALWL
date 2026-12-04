@@ -1,6 +1,6 @@
 # Ore veins and mines (midgame mining)
 
-**Status: DESIGN, Dave's answers of 17 Nov 2026 folded in (section 9). Nothing is built. Building waits for Dave's go on stage 1. The values in "For Dave" are provisional and change on his word.**
+**Status: mining itself is now `MINE_SHAFTS.md` (Dave 4 Dec 2026: mine shafts dug out by hand from a placed guide); the free pick tunnelling below is replaced by it. Earlier status: DESIGN, Dave's answers of 17 Nov 2026 folded in (section 9). Nothing is built. Building waits for Dave's go on stage 1. The values in "For Dave" are provisional and change on his word.**
 
 ## 1. What Dave asked for
 > there should be ore veins which are midgame mining operations and there should be surface stones which are for early game

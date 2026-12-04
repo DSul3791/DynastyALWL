@@ -5,6 +5,8 @@
 			"line": "Inspection mode: looking at something names it. Press the inspect key again to stop."},
 		{"id": "food_effect", "name": "Food effect", "glyph": "bowl",
 			"line": "{text}"},
+		{"id": "mine", "name": "Mine shaft", "glyph": "shovel",
+			"line": "In a mine shaft's green guide: {n}% of it is still to dig. Dig it out to 10% or less and put its timbers in with the hammer to finish it."},
 		{"id": "cart", "name": "Pulling a cart", "glyph": "cart",
 			"line": "Pulling a handcart: you go no faster than the cart, {n} m/s. Let go of it to walk freely."},
 		{"id": "snow", "name": "Snow underfoot", "glyph": "snow_walk",
