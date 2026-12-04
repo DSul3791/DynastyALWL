@@ -434,6 +434,17 @@ def drink_fresh():
     check("R-WATER-DRINK-FRESH", all("drink fresh water" in w.lower() for w in words), f"the drink goal and hints say drink fresh water ({words})")
 
 
+def goals_order():
+    """R-GOALS-ORDER: the goals teach Dave's path in order: tools and their use on rock, food and traps, the lean-to, the camp's kiln,
+    smelter, smithy and kiln charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
+    order = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
+    path = ["stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
+            "smithy", "kiln_charcoal", "copper_ore", "copper_tool", "hardwood_boards", "small_chest", "copper_tools", "tin_ore", "bronze_ingot", "bronze_tools"]
+    at = [order.index(i) if i in order else -1 for i in path]
+    ok = -1 not in at and at[:9] == sorted(at[:9]) and max(at[:9]) < at[9] < at[10] and at[10:] == sorted(at[10:])
+    check("R-GOALS-ORDER", ok, f"the goal list follows the tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+
+
 def campfire_charcoal():
     """R-CRAFT-CAMPFIRE-CHARCOAL: a campfire gives half a kiln's charcoal from firewood and logs, none from sticks or kindling, twice as fast."""
     left = data("data/items/cooking.json")["charcoal_left"]
@@ -633,7 +644,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall}
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-GOALS-ORDER": goals_order}
     for key, step in steps.items():
         try:
             step()
