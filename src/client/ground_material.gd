@@ -480,8 +480,13 @@ void fragment() {
 			float t = clamp(dot(world_pos - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
 			float d = distance(world_pos, a + ab * t);
 			float r = vein_from[v].w;
+			if (d > r + 0.6) {
+				continue;   // far from this vein: no noise or colour work
+			}
+			// Full colour out to 0.2 m past the vein's surface, fading by 0.5 m: a shovel stops at the surface (server_mines.spare_ore), so the
+			// faces it leaves sit just outside it and must show the ore; a pick cuts inside it.
 			float edge = 0.12 * (vnoise(world_pos * 3.1 + vec3(float(v) * 5.3)) - 0.5);
-			float ore = 1.0 - smoothstep(r - 0.1, r + 0.04, d + edge);
+			float ore = 1.0 - smoothstep(r + 0.2, r + 0.5, d + edge);
 			if (ore > 0.001) {
 				int metal = int(vein_to[v].w + 0.5);
 				float grain = vnoise(world_pos * 7.0 + vec3(19.0));

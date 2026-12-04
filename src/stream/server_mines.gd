@@ -361,7 +361,7 @@ func _vein_near(centre: Vector3) -> Array:
 # The radius a dig at `centre` may take (Dave 4 Dec 2026: "Dirt and normal rock should break and excavate faster than metals and ores. By a
 # small margin say 20% so it's possible to break dirt without breaking the ore leaving an ore structure that needs a pickaxe"): a tool that
 # cannot take a vein's ore digs only up to its surface, so the ore is left standing; too close to dig at all, 0 with a word. The server's
-# ground holds no ore material, so the vein's shape is this rule (its look in the ground is a later picture pass).
+# ground holds no ore material, so the vein's shape is this rule; its look is the ground shader's ore colour (vein_rows_near).
 func spare_ore(peer: int, centre: Vector3, r: float, held: Dictionary) -> float:
 	var near: Array = _vein_near(centre)
 	var metal: String = str((near[1] as Dictionary).get("metal", ""))
