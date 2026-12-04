@@ -125,6 +125,7 @@ const MachineProbeScript := preload("res://src/debug/machine_probe.gd")
 const GpuProbeScript := preload("res://src/debug/gpu_probe.gd")
 const WeatherLookScript := preload("res://src/client/weather_look.gd")
 const FaintEffectScript := preload("res://src/client/faint_effect.gd")
+const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
@@ -484,6 +485,10 @@ var welcome_card = null                # the welcome card, once per character on
 var hint_card = null                   # the guide hints' OK box (hint_card.gd, R-HUD-HINT-BOX)
 var chat = null                        # the chat window (chat_box.gd, protocol 172); null for robots and headless runs
 var _hurt_msec: int = -100000          # the last blow that landed on this player (the hint card waits a while after it)
+var _knock_msec: int = -100000         # the last blow the server said landed on this player (action cue CUE_KNOCK): its pulse has a side
+var _knock_vel: Vector3 = Vector3.ZERO  # the push of that blow (flat, m/s), added to the walk while _knock_left lasts
+var _knock_left: float = 0.0
+const KNOCK_SPEED := 5.0               # m/s: a push of 1.6 m takes about a third of a second, a 0.7 m stagger about a seventh
 var robot: Node = null                 # --robot=NAME: a robot play-tester drives this client by key presses (src/client/robot_play.gd, tools/robots.sh)
 var _block_port_override: int = 0      # --block-port=N: the block line connects here instead of the port the server named (a test relay, tools/lossy_link.py)
 var test_shoot: bool = false            # --shoot: draw and loose one arrow with no key presses (SHOOT TEST lines)
@@ -537,6 +542,7 @@ var fresh_tracks                      # FreshTracks: prints left by live animals
 var map_knowledge = MapKnowledgeScript.new()   # this character's surveyed map cells (protocol 120); the Journal's Map page draws them (map_page.gd)
 var critters                          # AmbientCritters: butterflies, bees, dragonflies, birds and fireflies (client only)
 var faint                             # FaintEffect: tunnel vision, blur and black-out (set_state)
+var hurt_haze                         # HurtHaze: the blood at the screen's edges by health missing, and a red pulse on each blow (R-COMBAT-HIT-FELT)
 var sound                             # SoundStage: wind, footsteps, grass swish
 var _commit: String = GitStamp.short_commit()   # which checkout is running
 var _render_scale: float = 1.0            # 3D resolution scale now (render_scale.gd)
@@ -1733,6 +1739,9 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(under_layer)
 	_tint = UnderwaterLook.make()
 	under_layer.add_child(_tint)
+	hurt_haze = HurtHazeScript.new()
+	add_child(hurt_haze)
+	hurt_haze.setup(layer)  # blood at the edges by health missing, a red pulse on each blow; hidden at full health; under the faint's picture, so a blackout covers it
 	faint = FaintEffectScript.new()
 	add_child(faint)
 	faint.setup(layer)      # over-exertion and fainting picture (faint.set_state), hidden while normal
@@ -1843,6 +1852,7 @@ func _welcome_body(info: Dictionary) -> void:
 
 		if sound != null:
 			sound.spear.hit("flesh", at, 1.0)
+			_pain_call(id, at)
 
 		animal_view.flinch(id))
 	# Fish schools seen (protocol 169; server_fish_signs.gd sends them only within 100 m): a jump with its splash, rings and sound, and the dark
@@ -1851,6 +1861,10 @@ func _welcome_body(info: Dictionary) -> void:
 	net.fish_shadows_received.connect(func(rows: PackedFloat32Array) -> void: _fish_signs_view().set_shadows(rows))
 	# Another player's blow, pick or craft (protocol 156; server_action_cues.gd sends it only within earshot): heard where it happened.
 	net.action_cue_received.connect(func(_peer: int, cue: int, detail: int, at: Vector3) -> void:
+		if cue == SoundStageScript.CUE_KNOCK:
+			_on_knock(detail, at)   # to this player alone: a blow landed on us from `at`
+			return
+
 		if sound != null:
 			sound.other_action(cue, detail, at, harvest._flora_by_id.get(detail, {}) if cue == sound.CUE_PICK and harvest != null else {},
 					items.recipes.recipe(detail) if cue == sound.CUE_CRAFT and items != null and items.recipes != null else {},
@@ -2000,8 +2014,11 @@ func _welcome_body(info: Dictionary) -> void:
 	items.skill_up_event = func() -> void: sound.slots.play("skill_tock", body.global_position + Vector3(0.0, 1.5, 0.0))   # a skill rises: a soft wooden tock (the skill group cools down 20 s)
 	items.hurt_event = func(lost: int) -> void:
 		_hurt_msec = Time.get_ticks_msec()
-		sound.slots.play("player_hurt", body.global_position + Vector3(0.0, 1.5, 0.0), Vector3.INF, clampf(float(lost) / 25.0, 0.4, 1.0))   # a blow lands on you: a sharp breath, louder for a bigger hit
+		sound.slots.play("player_hurt", body.global_position + Vector3(0.0, 1.5, 0.0), Vector3.INF, clampf(float(lost) / 25.0, 0.7, 1.0))   # a blow lands on you: a sharp breath, louder for a bigger hit
 		_attacker_snarl()
+
+		if hurt_haze != null and Time.get_ticks_msec() - _knock_msec > 600:
+			hurt_haze.pulse(clampf(float(lost) / 25.0, 0.35, 1.0))   # a fall or other harm: all round (a blow's own pulse, with its side, came with CUE_KNOCK)
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
 	items.reject_event = func(reason): sound.itemfx.reject(reason)
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
@@ -2097,7 +2114,8 @@ func _welcome_body(info: Dictionary) -> void:
 	held.animal_aim_rows = func() -> Array: return _animal_view_node.aim_rows(camera.global_position, 80.0) if _animal_view_node != null else []   # the bow's aim assist
 	held.blow_landing.connect(func(id: int, at: Vector3) -> void:   # the player's own blow shows as it lands (animal_view.predict_hit)
 		if _animal_view_node != null and _animal_view_node.predict_hit(id) and sound != null:
-			sound.spear.hit("flesh", at, 1.0))
+			sound.spear.hit("flesh", at, 1.0)
+			_pain_call(id, at))
 	held.spyglass_look = _spyglass_item
 	held.light_block_fn = _light_block
 	Probe.stop("welcome: held item", tq_held_item)
@@ -2433,6 +2451,7 @@ func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) 
 
 	if how == GroundEditApply.PART:
 		edits_partial += 1
+		GroundEditApply.note_skipped(edits_unseen, center, radius)   # the blocks not loaded yet are redrawn when they come
 
 		if edits_partial == 1 or edits_partial % 50 == 0:
 			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) so far only partly on loaded ground, put into the loaded part" % edits_partial)
@@ -2445,6 +2464,9 @@ func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) 
 # edit is skipped quietly: _forget_edit already dropped its cached blocks, so they come from the server with the edit in them. Counted, and
 # said on one line every 30 s at most.
 var edits_skipped: int = 0
+var edits_unseen: Array = []        # [centre, radius] of skipped edits not yet redrawn (ground_edit_apply.gd redraw_loaded)
+var edits_redrawn: int = 0
+var _unseen_check_msec: int = 0
 var _edits_skipped_said_msec: int = -100000
 
 
@@ -2453,6 +2475,7 @@ func _edit_area_loaded(tool: VoxelTool, center: Vector3, radius: float) -> bool:
 		return true
 
 	edits_skipped += 1
+	GroundEditApply.note_skipped(edits_unseen, center, radius)
 
 	if Time.get_ticks_msec() - _edits_skipped_said_msec >= 30000:
 		_edits_skipped_said_msec = Time.get_ticks_msec()
@@ -3730,6 +3753,46 @@ func _look_points() -> Array:
 			out.append((who["pos"] as Vector3) + Vector3(0.0, 1.6, 0.0))
 
 	return out
+
+
+# A blow landed on this player (server_knock.gd, R-COMBAT-HIT-FELT): the impact thud, a red pulse from its side, and the push the server
+# decided (the walk carries it with the normal collision, so never through a wall or into the ground). A knockdown comes as the lying
+# stance with the body out of the player's hands (strain stance bit 16), the body thud with it.
+func _on_knock(detail: int, from: Vector3) -> void:
+	if body == null or not body.is_inside_tree() or not from.is_finite():
+		return
+
+	@warning_ignore("integer_division")
+	var push_m: float = float(detail / SoundStageScript.KNOCK_SCALE) / 100.0
+	var down_ms: int = detail % SoundStageScript.KNOCK_SCALE
+	var away: Vector3 = Vector3(body.global_position.x - from.x, 0.0, body.global_position.z - from.z)
+	var strength: float = 1.0 if down_ms > 0 else (0.8 if push_m > 0.0 else 0.5)
+	_knock_msec = Time.get_ticks_msec()
+
+	if sound != null:
+		sound.spear.hit("flesh", body.global_position + Vector3(0.0, 0.4, 0.0), strength)   # the impact, as loud as a spear in flesh
+
+		if down_ms > 0 and sound.slots != null:
+			sound.slots.play("animal_fall", body.global_position - Vector3(0.0, 0.6, 0.0), Vector3.INF, 1.0)   # the body hits the ground
+
+	if hurt_haze != null and camera != null:
+		var to: Vector3 = (from - camera.global_position)
+		var right: float = to.dot(camera.global_transform.basis.x)
+		var ahead: float = -to.dot(camera.global_transform.basis.z)
+		var side: Vector2 = Vector2(right, -ahead).normalized() if Vector2(right, ahead).length() > 0.01 else Vector2.ZERO   # ahead is up on the screen, behind is down
+		hurt_haze.pulse(strength, side)
+
+	if push_m > 0.0 and away.length() > 0.01:
+		_knock_left = push_m / KNOCK_SPEED
+		_knock_vel = away.normalized() * KNOCK_SPEED
+
+
+# A struck animal cries out in its own voice where it has one (creature_sounds.gd PAIN, R-COMBAT-HIT-FELT).
+func _pain_call(id: int, at: Vector3) -> void:
+	var who: Dictionary = _animal_view_node.body_info(id) if _animal_view_node != null else {}
+
+	if not who.is_empty() and sound != null and sound.creatures != null:
+		sound.creatures.call_at(str(who["kind"]), at, "hurt", who["node"])
 
 
 func _attacker_snarl() -> void:
@@ -6080,6 +6143,7 @@ func _step_player(delta: float) -> void:
 			shown = ["waking", items.strain_fade]
 
 		faint.set_state(shown[0], items.strain, shown[1])      # every frame: the picture eases toward it, so it is smooth (Dave 2026-10-21)
+		hurt_haze.set_health(float(items.health), 100.0)       # the blood at the edges follows the health missing (R-COMBAT-HIT-FELT)
 		var heard: String = shown[0]
 		var heard_progress: float = shown[1]
 
@@ -6564,6 +6628,13 @@ func _move_player(delta: float) -> void:
 				_step_hover_m = 0.0   # swimming, a jump, or no longer walking: gravity as ever
 			else:
 				velocity.y = 0.0
+
+		if _knock_left > 0.0:
+			_knock_left -= delta
+
+			if not swimming and not waiting_for_ground:
+				velocity.x += _knock_vel.x   # a blow's push (_on_knock), with the walk's own collision
+				velocity.z += _knock_vel.z
 
 		body.velocity = velocity
 
@@ -7283,6 +7354,17 @@ func _process(delta: float) -> void:
 
 		for wood in [true, false]:
 			FeelKicksScript.chips(trail_signs.get_parent(), body.global_position - Vector3(0.0, 40.0, 0.0), Vector3.UP, wood)   # the world root
+
+	# Edits that came for ground not loaded here: redrawn once their ground has loaded (#2199, a late arrival stood on a friend's hole), twice a second.
+	if not edits_unseen.is_empty() and terrain != null and Time.get_ticks_msec() - _unseen_check_msec >= 500:
+		_unseen_check_msec = Time.get_ticks_msec()
+		var t_redraw: int = Probe.start()
+		var redrawn: int = GroundEditApply.redraw_loaded(terrain.get_voxel_tool(), edits_unseen)
+		Probe.stop("ground: skipped edits redrawn", t_redraw)
+
+		if redrawn > 0:
+			edits_redrawn += redrawn
+			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) that came while their ground was not loaded redrawn now it is (%d so far, %d waiting)" % [redrawn, edits_redrawn, edits_unseen.size()])
 
 	if fresh_tracks != null and items != null:
 		fresh_tracks.tracking = int(items.skill_level_of("tracking"))

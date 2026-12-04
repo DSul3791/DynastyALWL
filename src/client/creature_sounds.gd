@@ -80,6 +80,10 @@ const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger":
 const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "tawny_owl"]   # the owl: its sharp ke-wick when it first sees you
 const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog", "alligator"]
 const NEVER_ROARS := ["black_bear", "lynx", "puma", "alligator"]   # the alligator: the low growl stands in for its hiss (Dave 29 Nov 2026) until a recording
+# A struck animal's cry (mood "hurt", R-COMBAT-HIT-FELT, 3 Dec 2026): the closest sound its own voice set has to pain; a kind not listed
+# (or speaking with another's voice, CALL_AS) stays silent rather than borrow a cry that is not its own.
+const PAIN := {"deer": "deer_grunt", "rabbit": "rabbit_squeak", "fox": "fox_scream", "moose": "moose_grunt", "wolf": "wolf_growl", "bear": "bear_growl",
+	"horse": "horse_whinny", "goblin": "goblin_hiss"}
 
 
 func mood_for(kind: String, state: int) -> String:
@@ -153,6 +157,9 @@ func call_at(kind: String, at: Vector3, mood: String = "idle", follow: Node3D = 
 	if kind == "bird":
 		return _bird(at, mood)
 
+	if mood == "hurt" and not PAIN.has(kind):
+		return false
+
 	kind = str(CALL_AS.get(kind, kind))
 
 	if not KINDS.has(kind):
@@ -166,7 +173,7 @@ func call_at(kind: String, at: Vector3, mood: String = "idle", follow: Node3D = 
 
 	_prune()
 
-	var danger: bool = mood == "threat" or mood == "warn"   # a danger cue: never lost to a full budget
+	var danger: bool = mood == "threat" or mood == "warn" or mood == "hurt"   # a danger cue (or a struck animal's cry): never lost to a full budget
 
 	if not danger and (_voices.size() >= int(_stage.preset["creature_voices"]) or not _stage.has_room()):
 		return false
@@ -180,7 +187,7 @@ func call_at(kind: String, at: Vector3, mood: String = "idle", follow: Node3D = 
 
 		_threat_until[kind] = now + THREAT_EVERY_MS
 
-	var sound_name: String = str(info["calls"].get(mood, info["calls"].get("alert", info["calls"]["idle"]) if mood == "warn" else info["calls"]["idle"]))
+	var sound_name: String = str(PAIN[kind]) if mood == "hurt" else str(info["calls"].get(mood, info["calls"].get("alert", info["calls"]["idle"]) if mood == "warn" else info["calls"]["idle"]))
 	var list: Array = _variants(sound_name)
 
 	if list.is_empty():

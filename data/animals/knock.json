@@ -1,0 +1,20 @@
+{
+	"note": "R-COMBAT-HIT-FELT (Dave 3 Dec 2026): a blow that lands on a player is felt. Sizes by the attacker (the cause hurt_player is given: the species, 'wolves' or 'bandit'): big animals push the player back and knock them down for a moment, medium ones stagger them back, small ones only nip. Numbers are the thread's picks (KNOCK-1): push_m over push_s, down_s lying, then safe_s in which no new push or knockdown comes (the damage is unchanged). src/stream/server_knock.gd.",
+	"sizes": {
+		"big": {"push_m": 1.6, "push_s": 0.3, "down_s": 1.2},
+		"medium": {"push_m": 0.7, "push_s": 0.25, "down_s": 0.0},
+		"small": {"push_m": 0.0, "push_s": 0.0, "down_s": 0.0}
+	},
+	"kinds": {
+		"big": ["moose", "elk", "bear", "black_bear", "boar", "warthog", "horse", "cow", "buffalo", "rhino", "elephant", "mammoth", "lion", "tiger", "camel", "wildebeest", "alligator"],
+		"medium": ["wolves", "wolf", "lynx", "puma", "leopard", "hyena", "deer", "goat", "mountain_goat", "chamois", "bighorn", "kangaroo", "pronghorn", "donkey", "goblin", "bandit", "honey_badger"]
+	},
+	"default_size": "small",
+	"safe_s": 3.0,
+	"note_safe": "After getting up from a knockdown, or after a stagger, safe_s seconds pass before the next blow can push or knock down again (no stun-lock: R-CORE-NO-DEATH).",
+	"step_m": 0.25,
+	"deep_water_m": 0.9,
+	"climb_m": 0.6,
+	"drop_m": 1.5,
+	"note_path": "The push is cut short at the last step_m before a wall or structure (server_animals blow_blocked), water deeper than deep_water_m, ground more than climb_m above the feet or more than drop_m below them."
+}

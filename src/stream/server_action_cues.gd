@@ -36,6 +36,15 @@ const CUE_STORE := 4
 const CUE_HURT := 5
 const CUE_DRINK := 6
 const CUE_PICKUP := 7
+# To the struck player alone (server_knock.gd send, R-COMBAT-HIT-FELT, 3 Dec 2026): a blow landed; at = where it came from (the attacker),
+# detail = KNOCK_SCALE * the push in cm + the knockdown in ms. Added without a new protocol number, as 4 to 7: an older client plays
+# nothing for it (sound_stage.gd other_action).
+const CUE_KNOCK := 8
+const KNOCK_SCALE := 10000
+
+
+static func knock_detail(push_m: float, down_ms: int) -> int:
+	return clampi(roundi(push_m * 100.0), 0, 1000) * KNOCK_SCALE + clampi(down_ms, 0, KNOCK_SCALE - 1)
 const HURT_MIN := 4                                               # inventory_view.gd HURT_MIN: a smaller loss is a drain, not a blow
 const HEAD_UP_M := 0.6                                            # the mouth, above the body's middle
 const STORE_OPEN := 0

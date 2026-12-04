@@ -53,8 +53,8 @@ Keep the numbers as they are (renumbering would touch digging.json tier_extra, h
 | tier | rung | stays / new |
 |---|---|---|
 | 1 | wooden or first tool | wooden hammer, hoe, shovel; stone axe, stone knife (no wooden axe or knife exists, so these are the first rung); torch, rod, net |
-| 2 | stone | stone hammer, hoe, shovel, adze (exist); **new:** stone pick, stone saw |
+| 2 | stone | stone hammer, hoe, shovel, adze (exist); **new:** stone pick (no stone saw: the first saw is metal, R-ITEM-SAW-METAL) |
 | 3 | iron | iron hoe, shovel (future), hand saw (exists); iron pick (future) |
 | 4 | steel | steel hoe, shovel, pick (future) |
 
-Not done on purpose: no copper or bronze rung until Dave asks for one. New early tools (stone saw, stone pick, sickle, scythe, rake) each come as their own plan from the reserved block (items 267-299, recipes 170-199), with the name sent to Kathleen first.
+Not done on purpose: no copper or bronze rung until Dave asks for one. New early tools (stone pick, sickle, scythe, rake) each come as their own plan from the reserved block (items 267-299, recipes 170-199), with the name sent to Kathleen first.
