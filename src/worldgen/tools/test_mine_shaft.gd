@@ -162,7 +162,15 @@ func _server() -> void:
 	var extra: Dictionary = items._struct_extra(items._items[id])
 	check(int(extra.get("left", -1)) == 100 and not bool(extra.get("done", true)) and is_equal_approx(float(extra.get("pitch", 1.0)), 0.0), "its row says 100%% left, not done, level (%s)" % str(extra))
 	check(items.support_strength_at(Vector3(3.0, 9.0, 0.0)) > 0.9, "its timbers hold the ground from the moment it is placed")
-	check(mines.guide_at(Vector3(3.0, 9.0, 0.0)) == id and mines.guide_at(Vector3(9.0, 9.0, 0.0)) == -1, "a dig aimed in it goes to it; one far off does not")
+	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == id, "standing in it, its walls hold a dig")
+	check(mines.guide_at(Vector3(1.0, 8.0, 0.0)) == -1 and mines.guide_at(Vector3(9.0, 9.0, 0.0)) == -1, "standing outside it, a dig is ordinary digging, even into its ground (Dave 4 Dec 2026)")
+	var outside_n: int = ops.size()
+	ops.append([0, Vector3(2.6, 8.8, 0.0), 0.9])   # an ordinary dig from outside reaches into its back end
+	mines.recount_near(1, Vector3(2.6, 8.8, 0.0), 0.9)
+	check(int(items._struct_extra(items._items[id]).get("left", 100)) < 100, "dug into from outside, its number still falls")
+	ops.resize(outside_n)
+	mines.count_left(id)
+	items.report_position(1, Vector3(3.0, 8.0, 0.0))   # in the guide from here on: its walls hold every dig
 
 	# Digs inside it: each kept to the box, the share left falls, stone comes up with a shovel.
 	var shovel: int = items.table.number_of("wooden_shovel")
@@ -191,11 +199,12 @@ func _server() -> void:
 	check(int(items._sync_record(id, items._items[id])[1]) != sig_before, "digging it out changes its sync signature: every player sees the new percent and the timbers")
 	check(bool(items._items[id]["struct"].get("done", false)), "dug to 10%% or less, it is done (%d%% left)" % int(items._struct_extra(items._items[id]).get("left", -1)))
 	check(said.has("The mine shaft is done."), "the player is told it is done")
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	said.clear()
 	items.place_piece(1, "mine_shaft_kit", Vector3(-3.0, 12.0, 0.0), 0, mines.PITCH_OFFSET)
 	check(said.has("There is no ground to dig there: a mine shaft goes into the ground."), "a mine shaft in the open air is refused (%s)" % str(said))
 	check(inv.count_of(items.table.number_of("stone")) > 0, "digging in rock brought up stone")
-	check(mines.guide_at(Vector3(3.0, 9.0, 0.0)) == -1, "a done shaft is no guide: digging past it is ordinary digging")
+	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == -1, "a done shaft is no guide: digging past it is ordinary digging")
 
 	# The next section snaps to its far end; with its timbers still owed (a blueprint site) it is not done when dug out.
 	var bp: Dictionary = items._blueprints[int(items._blueprint_of_kit["mine_shaft_kit"])]

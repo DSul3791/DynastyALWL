@@ -5426,10 +5426,10 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		return
 
 	_last_dig[peer] = now   # a refused dig waits out the stroke too (no notice and look-up per packet)
-	var guide: int = _mines.guide_at(at)
+	var guide: int = _mines.guide_at(_peer_pos.get(peer, Vector3(INF, INF, INF)))
 
 	if guide >= 0:
-		_mines.dig(peer, inv, guide, at, shovel, DIG_RADIUS_M * reach)   # in a mine shaft's guide: only the ground inside it (Dave 4 Dec 2026)
+		_mines.dig(peer, inv, guide, at, shovel, DIG_RADIUS_M * reach)   # standing in a mine shaft's guide: only the ground inside it (Dave 4 Dec 2026)
 		return
 
 	var standing: String = _edit_blocker(at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach, false)
@@ -5465,6 +5465,7 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_fell_undermined(peer, at)
 	_break_undermined_stumps(at)
 	settle_loose_near(at, DIG_RADIUS_M * reach + DIG_DEPTH_M)
+	_mines.recount_near(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach)   # dug from outside into a guide's ground: its number follows
 	_dirty = true
 
 
@@ -7274,10 +7275,10 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 	_last_mine[peer] = now
 
 	if not struck_nothing and str(table.entry(table.id_of(inv.numbers[tool])).get("tool_class", "")) == "pick" and dig_ground.is_valid() and _peer_pos[peer].distance_to(at) <= DIG_REACH_M:
-		var guide: int = _mines.guide_at(at)
+		var guide: int = _mines.guide_at(_peer_pos[peer])
 
 		if guide >= 0:
-			_mines.dig(peer, inv, guide, at, tool, DIG_RADIUS_M)   # a pick digs in a mine shaft's guide (Dave 4 Dec 2026), rock too
+			_mines.dig(peer, inv, guide, at, tool, DIG_RADIUS_M)   # standing in a mine shaft's guide, a pick digs it out (Dave 4 Dec 2026), rock too
 			return
 
 	if struck_nothing or not rock_at.is_valid() or not bool(rock_at.call(at.x, at.z)):

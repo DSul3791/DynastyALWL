@@ -3838,14 +3838,14 @@ func mine_rows() -> Array:
 
 # The share left to dig, in percent, of the open mine shaft guide `at` stands in, or -1 (the status strip's shovel, Dave 4 Dec 2026: "It should
 # show a percentage number over a shovel in the lower left icon section while you are within the green mining guide").
-func mine_left_at(at: Vector3) -> int:
+func mine_left_at(feet: Vector3) -> int:
 	for id in _world:
 		var w: Dictionary = _world[id]
 
 		if w.has("mine_left") and not bool(w.get("mine_done", false)):
 			var cfg: Dictionary = _structure_by_state(int(w["state"])).get("mine", {})
 
-			if MineShaft.inside(cfg, w["pos"], float(w.get("yaw", 0.0)), float(w.get("pitch", 0.0)), at, 0.3):
+			if MineShaft.standing_in(cfg, w["pos"], float(w.get("yaw", 0.0)), float(w.get("pitch", 0.0)), feet):   # the server's own rule (server_mines.guide_at)
 				return int(w["mine_left"])
 
 	return -1

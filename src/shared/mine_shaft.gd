@@ -53,6 +53,17 @@ static func inside(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: 
 	return l.x >= -pad and l.x <= len_m(cfg) + pad and l.y >= -pad and l.y <= h_m(cfg) + pad and absf(l.z) <= w_m(cfg) * 0.5 + pad
 
 
+# Whether a player standing with their feet at `feet` is inside the box (Dave 4 Dec 2026: "When inside the guide box the box translucent walls act
+# like a ruler to stop you excavating material outside the box. But if you are outside the box you can still manipulate the terrain"). The
+# server's dig rule and the status strip's number both ask this, so the number shows exactly where the walls hold a dig.
+const STAND_LIFT_M := 0.5    # a point this far above the feet, so a body on a rough or tilted floor is still in
+const STAND_PAD_M := 0.3
+
+
+static func standing_in(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: float, feet: Vector3) -> bool:
+	return inside(cfg, origin, yaw_deg, pitch_deg, feet + Vector3(0.0, STAND_LIFT_M, 0.0), STAND_PAD_M)
+
+
 # The middle of the box in the world.
 static func middle(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: float) -> Vector3:
 	return to_world(origin, yaw_deg, pitch_deg, Vector3(len_m(cfg) * 0.5, h_m(cfg) * 0.5, 0.0))

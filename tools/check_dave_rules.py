@@ -661,6 +661,8 @@ def mine_shafts():
     check("R-RES-MINE-SHAFTS", row.get("support") == beam, "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2)")
     src = (ROOT / "src/stream/server_mines.gd").read_text(encoding="utf-8")
     check("R-RES-MINE-SHAFTS", "MineShaft.clamp_dig(" in src and "_rebuild_supports()" in src, "a dig in the guide is kept to the box; supports are filed at placing")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-RES-MINE-SHAFTS", items.count("_mines.guide_at(_peer_pos") == 2 and "_mines.recount_near(" in items, "the walls hold a dig only while the player stands in the guide; from outside it is ordinary digging")
 
 
 def pit_fall():

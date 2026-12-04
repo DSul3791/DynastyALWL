@@ -150,25 +150,17 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 	try_finish(peer, id)   # placed in the open air: nothing to dig
 
 
-# The open guide a dig aimed at `at` goes into, or -1.
-func guide_at(at: Vector3) -> int:
+# The open guide whose walls hold a dig, or -1: the one the player stands in (Dave 4 Dec 2026: "When inside the guide box the box translucent
+# walls act like a ruler to stop you excavating material outside the box. But if you are outside the box you can still manipulate the terrain").
+# feet: the player's position. Standing outside every guide, a dig is an ordinary dig, even into a guide's ground (recount_near keeps its number).
+func guide_at(feet: Vector3) -> int:
 	if host == null:
 		return -1
 
-	if not _open_built:
-		_open_built = true
-
-		for id in host._items:
-			var it: Dictionary = host._items[id]
-
-			if it.has("struct") and str(it["struct"].get("kind", "")) == KIND and not bool(it["struct"].get("done", false)):
-				_open[id] = true
-
+	_build_open()
 	var c: Dictionary = cfg()
-	var pad: float = float(c.get("aim_pad_m", 0.5))
-	var reach: float = MineShaft.half_diagonal(c) + pad
-
-	var near: float = MineShaft.len_m(c) + reach   # the origin is at the back end: no guide whose origin is farther than this can hold `at`
+	var at: Vector3 = feet + Vector3(0.0, MineShaft.STAND_LIFT_M, 0.0)
+	var near: float = MineShaft.len_m(c) + MineShaft.half_diagonal(c) + MineShaft.STAND_PAD_M   # the origin is at the back end: no guide farther off can hold `at`
 	var padded: int = -1
 
 	for id in _open.keys():
@@ -186,13 +178,45 @@ func guide_at(at: Vector3) -> int:
 		if MineShaft.inside(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at, 0.0):
 			return int(id)   # truly inside one: that one, even where a neighbour's pad reaches too
 
-		if padded < 0 and MineShaft.inside(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at, pad):
+		if padded < 0 and MineShaft.standing_in(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), feet):
 			padded = int(id)
 
 	if padded >= 0:
 		return padded
 
 	return -1
+
+
+# An ordinary dig at `centre` (radius r) by a player outside every guide: any open guide it reached counts its ground again, and finishes when dug
+# out (server_items._dig).
+func recount_near(peer: int, centre: Vector3, r: float) -> void:
+	if host == null:
+		return
+
+	_build_open()
+	var c: Dictionary = cfg()
+	var reach: float = MineShaft.half_diagonal(c) + r
+
+	for id in _open.keys():
+		var it: Dictionary = host._items.get(id, {})
+
+		if it.has("struct") and (it["pos"] as Vector3).distance_to(centre) <= reach + MineShaft.len_m(c) and MineShaft.middle(c, it["pos"], float(it["struct"]["yaw"]), float(it["struct"].get("pitch", 0.0))).distance_to(centre) <= reach:
+			count_left(id)
+			try_finish(peer, id)
+
+
+# The guides not yet done, listed once after a load (place adds each new one).
+func _build_open() -> void:
+	if _open_built:
+		return
+
+	_open_built = true
+
+	for id in host._items:
+		var it: Dictionary = host._items[id]
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == KIND and not bool(it["struct"].get("done", false)):
+			_open[id] = true
 
 
 # One dig into guide `id` with the tool in pack slot `slot` (a shovel or a pick, already checked and paced by the caller): the sphere is kept
