@@ -11,6 +11,8 @@ const LookTable := preload("res://src/client/look_table.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const PieceLook := preload("res://src/client/piece_look.gd")
 
+const RAISED := ["wall_torch", "chandelier"]   # the wall torch's backplate at 1.5 m on the wall, the chandelier from its hook at 2.3 m
+
 var failures: int = 0
 
 
@@ -31,7 +33,11 @@ func _init() -> void:
 	for kind in placed:
 		var row: Dictionary = placed[kind]
 		check(structures.has(kind), "placed %s is a structures.json kind" % kind)
-		check(groups.has(str(row["file"]).get_slice("/", 0)) and str(row["file"]).ends_with(".glb"), "placed %s: %s is a .glb in an import group" % [kind, row["file"]])
+		check((groups.has(str(row["file"]).get_slice("/", 0)) or str(row["file"]).begins_with("res://")) and str(row["file"]).ends_with(".glb"), "placed %s: %s is a .glb in an import group or already in the game" % [kind, row["file"]])
+		check(row.get("fixture_shift", [0, 0, 0]).size() == 3, "placed %s: a fixture shift is x, y, z" % kind)
+		# Nothing standing on the ground is lifted off it (Lane A 4 Dec 2026: the standing torch drawn from the hand torch floated 0.28 m up); only a
+		# piece on a wall or hanging from its hook is raised, and the files stand with their foot at y = 0.
+		check(float(row.get("at", [0, 0, 0])[1]) <= 0.0 or kind in RAISED, "placed %s: its model is not lifted off the ground" % kind)
 		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage"], "placed %s: a known kind of moving part" % kind)
 		check(bool(row.get("open", false)) == str(kind).ends_with("_open"), "placed %s: open only for an open look" % kind)
 
@@ -43,7 +49,7 @@ func _init() -> void:
 	for kind in placed:
 		var state: int = int(structures[kind].get("state", -1))
 
-		if ModelFiles.scene(str(placed[kind]["file"])) != null:
+		if str(placed[kind]["file"]).begins_with("res://") or ModelFiles.scene(str(placed[kind]["file"])) != null:   # a model already in the game (an LFS stub where models are left out)
 			continue
 
 		var look: String = str(structures[kind].get("look", ""))
@@ -56,7 +62,21 @@ func _init() -> void:
 		check(ModelFiles.dress(state, built) == built and _count(built, "MeshInstance3D") == before and built.get_node_or_null(ModelFiles.MODEL_NODE) == null, "%s: no model file, the code-built look is drawn unchanged" % kind)
 		built.free()
 
+	check(ModelFiles.fixture_shift(int(structures["wall_torch"]["state"]), PieceLook.wall_torch(false)) == Vector3.ZERO, "a code-built wall torch's flames do not move")
+	var cold: Node3D = PieceLook.wall()
+	cold.name = "FireBase"
+	var ring: Node3D = Node3D.new()
+	ring.add_child(cold)
+
+	if ModelFiles.scene(str(placed["campfire"]["file"])) == null:
+		check(ModelFiles.dress_part(ring, "campfire", "FireBase") == ring and ring.get_node_or_null("FireBase") == cold, "no campfire model file: the stone ring stays")
+
+	ring.free()
+
 	for id in held:
+		if ModelFiles.scene(str(held[id]["file"])) == null:
+			check(ModelFiles.held_node(str(id)) == null, "%s: no model file, no held model node" % id)
+
 		if ModelFiles.held_look(str(id)).is_empty():
 			check(BasicLook.entry(str(id)) == BasicLook.base_entry(str(id)), "%s: no model file, its look row is unchanged" % id)
 
@@ -122,6 +142,24 @@ func _init() -> void:
 	check(is_instance_valid(coal) and coal.get_parent() == flames and coal.mesh != null, "a named hook and its meshes are kept")
 	check(absf(drawn.scale.x - 1.6) < 0.001 and absf(drawn.position.y - 1.5) < 0.001, "the row's scale and offset are used")
 	station.free()
+
+	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
+	var fire: Node3D = Node3D.new()
+	var stones: MeshInstance3D = MeshInstance3D.new()
+	stones.name = "FireBase"
+	stones.mesh = BoxMesh.new()
+	fire.add_child(stones)
+	var tongue: MeshInstance3D = MeshInstance3D.new()
+	tongue.mesh = BoxMesh.new()
+	fire.add_child(tongue)
+	ModelFiles._scenes["test/campfire.glb"] = fake
+	var saved: Dictionary = (ModelFiles.data()["placed"] as Dictionary).get("campfire", {})
+	ModelFiles.data()["placed"]["campfire"] = {"file": "test/campfire.glb"}
+	ModelFiles.dress_part(fire, "campfire", "FireBase", 1.3)
+	ModelFiles.data()["placed"]["campfire"] = saved
+	check(fire.get_node_or_null("FireBase") == null and is_instance_valid(tongue) and tongue.get_parent() == fire, "campfire: the ring goes, the flames stay")
+	check(absf((fire.get_node(ModelFiles.MODEL_NODE) as Node3D).scale.x - 1.3) < 0.001, "campfire: the model at the fire's size")
+	fire.free()
 
 	print("model files: %d placed, %d held, %d failures" % [placed.size(), held.size(), failures])
 	quit(failures)

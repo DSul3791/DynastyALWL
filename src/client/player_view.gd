@@ -805,7 +805,7 @@ static func left_in(rig: Node3D, number: int, lit: bool, item_table, made_by) ->
 	var kind: String
 
 	if tool_class == "shield":
-		model = made_by._make_shield_model()
+		model = made_by._make_shield_model(id)
 		kind = "shield"
 	elif tool_class in ["lantern", "lantern_dark"]:
 		model = made_by._make_lantern_model(id)

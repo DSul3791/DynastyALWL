@@ -1,5 +1,5 @@
 {
- "note": "The approved Meshy models (hand-off MODELS_READY_FOR_GAME.md, 4 Dec 2026) and what each one draws. src/client/model_files.gd reads this. A row whose file is not in the project changes nothing: the code-built look is drawn as before. placed: structures.json kind -> file under root, kind of moving part (whole when absent; door: one copy on each code-built leaf, the second leaf of a double mirrored; gate: the file's leaf node turns open; lid: hinged lid; lift_lid; cage: cage door), open true for the open look, scale and at (offset m) where the file's anchor differs from the code-built look. held: looks.json item id -> file plus the looks fields the held model needs (model_turn, model_length_m, grip_from_end_m, shape where the looks row is a placeholder). import: where Lane A copies each group from (/mnt/project-files/assets/<import> -> assets/models/<group>/). Turns, lengths and grips are PROVISIONAL until Lane A sees them in game.",
+ "note": "The approved Meshy models (hand-off MODELS_READY_FOR_GAME.md, 4 Dec 2026) and what each one draws. src/client/model_files.gd reads this. A row whose file is not in the project changes nothing: the code-built look is drawn as before. placed: structures.json kind -> file under root, kind of moving part (whole when absent; door: one copy on each code-built leaf, the second leaf of a double mirrored; gate: the file's leaf node turns open; lid: hinged lid; lift_lid; cage: cage door), open true for the open look, scale and at (offset m) where the file's anchor differs from the code-built look. fixture_shift (m): how far a lit fixture's flames and light move onto the model's own torch head or wick. A file starting res:// is a model already in the game. The standing torches keep their staked code-built look: the hand torch alone would float (Lane A 4 Dec 2026). held: looks.json item id -> file plus the looks fields the held model needs (model_turn, model_length_m, grip_from_end_m, shape where the looks row is a placeholder; hold_turn_deg and hold_at place a shield on the hand). import: where Lane A copies each group from (/mnt/project-files/assets/<import> -> assets/models/<group>/). Turns, lengths and grips are PROVISIONAL until Lane A sees them in game.",
  "root": "res://assets/models/",
  "import": {
   "stations_first": "stations_first/final_clean",
@@ -17,7 +17,8 @@
   "metal_tools": "metal_tools/final_clean",
   "weapons": "weapons/final_clean",
   "weapons2": "weapons2/final_clean",
-  "camp_items": "camp_items/final_clean"
+  "camp_items": "camp_items/final_clean",
+  "lights": "lights/final_clean"
  },
  "placed": {
   "carving_station": {"file": "stations_first/carving_station.glb"},
@@ -264,7 +265,23 @@
   "rabbit_cage": {"file": "farm_cages/rabbit_cage.glb", "kind": "cage"},
   "wicker_bird_cage": {"file": "farm_cages/wicker_bird_cage.glb", "kind": "cage"},
   "wooden_bird_cage": {"file": "farm_cages/wooden_bird_cage.glb", "kind": "cage"},
-  "iron_bird_cage": {"file": "farm_cages/iron_bird_cage.glb", "kind": "cage"}
+  "iron_bird_cage": {"file": "farm_cages/iron_bird_cage.glb", "kind": "cage"},
+  "wall_torch": {"file": "lights/wall_torch.glb", "at": [0, 1.52, 0], "fixture_shift": [0, 0, 0.09]},
+  "torch_sconce": {"file": "lights/wall_torch.glb", "at": [0, -0.18, 0], "fixture_shift": [0, 0, 0.09]},
+  "improved_torch_sconce": {"file": "lights/wall_torch.glb", "at": [0, -0.18, 0], "fixture_shift": [0, 0, 0.09]},
+  "wooden_torch_post": {"file": "lights/wooden_torch_post.glb", "fixture_shift": [0, -0.1, 0]},
+  "stone_torch_pillar": {"file": "lights/stone_torch_pillar.glb", "fixture_shift": [0, 0.22, 0]},
+  "iron_torch_stand": {"file": "lights/iron_torch_stand.glb", "fixture_shift": [-0.07, -0.1, 0]},
+  "wooden_lamp_post": {"file": "lights/wooden_lamp_post.glb", "fixture_shift": [0, -0.79, 0.62]},
+  "iron_lamp_post": {"file": "lights/iron_lamp_post.glb", "fixture_shift": [0, -0.68, 0.45]},
+  "stone_lamp_post": {"file": "lights/stone_lamp_post.glb", "fixture_shift": [0, -0.59, 0.32]},
+  "stone_brazier": {"file": "lights/stone_brazier.glb", "fixture_shift": [0, -0.17, 0]},
+  "iron_brazier": {"file": "lights/iron_brazier.glb", "fixture_shift": [0, -0.17, 0]},
+  "wooden_hanging_lantern": {"file": "lights/wooden_lantern.glb", "fixture_shift": [0, 0.03, 0]},
+  "iron_hanging_lantern": {"file": "lights/iron_lantern.glb", "fixture_shift": [0, 0.06, 0]},
+  "iron_wall_lantern": {"file": "lights/iron_wall_lantern.glb", "fixture_shift": [0, 0.02, 0.15]},
+  "chandelier": {"file": "lights/chandelier.glb", "at": [0, 2.3, 0], "fixture_shift": [0, -0.07, 0]},
+  "campfire": {"file": "stations_first/campfire.glb"}
  },
  "held": {
   "bone_club": {"file": "weapons/bone_club.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.55, "grip_from_end_m": 0.06, "shape": "club"},
@@ -338,6 +355,19 @@
   "wooden_club": {"file": "weapons/wooden_club.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.7, "grip_from_end_m": 0.06, "shape": "club"},
   "wooden_spear": {"file": "weapons/wooden_spear.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 1.8},
   "bedroll": {"file": "camp_items/bedroll.glb", "model_length_m": 0.62},
-  "waterskin": {"file": "camp_items/waterskin.glb", "model_length_m": 0.28}
+  "waterskin": {"file": "camp_items/waterskin.glb", "model_length_m": 0.28},
+  "improved_torch": {"file": "lights/improved_torch.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.6, "grip_from_end_m": 0.12},
+  "iron_lantern": {"file": "lights/iron_lantern.glb", "model_length_m": 0.14},
+  "wooden_lantern": {"file": "lights/wooden_lantern.glb", "model_length_m": 0.14},
+  "candle": {"file": "lights/candle.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.15, "shape": "candle", "color": "#e8dcb0"},
+  "plank_shield": {"file": "weapons/plank_shield.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.7, "hold_turn_deg": 180, "hold_at": [0, -0.35, -0.059]},
+  "wicker_shield": {"file": "weapons/wicker_shield.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.65, "hold_turn_deg": 180, "hold_at": [0, -0.325, -0.036]},
+  "bronze_shield": {"file": "weapons2/bronze_shield.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.8, "hold_turn_deg": 180, "hold_at": [0, -0.4, -0.089]},
+  "iron_shield": {"file": "weapons2/iron_shield.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.8, "hold_turn_deg": 180, "hold_at": [0, -0.4, -0.089]},
+  "steel_shield": {"file": "weapons2/steel_shield.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.8, "hold_turn_deg": 180, "hold_at": [0, -0.4, -0.089]},
+  "iron_buckler": {"file": "weapons2/iron_buckler.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.35, "hold_turn_deg": 180, "hold_at": [0, -0.175, -0.09]},
+  "light_crossbow": {"file": "weapons2/light_crossbow.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.75},
+  "heavy_crossbow": {"file": "weapons2/heavy_crossbow.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 1.0},
+  "sling": {"file": "weapons/sling.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 1.0}
  }
 }

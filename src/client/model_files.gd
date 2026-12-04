@@ -31,7 +31,7 @@ static func data() -> Dictionary:
 
 
 static func path_of(file: String) -> String:
-	return str(data().get("root", "res://assets/models/")) + file
+	return file if file.begins_with("res://") else str(data().get("root", "res://assets/models/")) + file   # a full path: a model already in the game (the starter torch)
 
 
 # The model file's scene, or null while it is not in the project. Held so the resource cache keeps it.
@@ -79,7 +79,7 @@ static func placed_row(state: int) -> Dictionary:
 static func dress(state: int, node: Node3D) -> Node3D:
 	var row: Dictionary = placed_row(state)
 
-	if row.is_empty():
+	if row.is_empty() or node.get_node_or_null(MODEL_NODE) != null:   # a campfire's ghost is dressed already (dress_part)
 		return node
 
 	var packed: PackedScene = scene(str(row["file"]))
@@ -108,6 +108,51 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 		set_open(node, true)
 
 	return node
+
+
+# One named part of a code-built look swapped for the piece's model (the campfire: its stone ring "FireBase" goes, the flames, coals, smoke and
+# light stay), the model scaled by `scale` (the fire's size).
+static func dress_part(node: Node3D, kind: String, part: String, scale: float = 1.0) -> Node3D:
+	var row: Dictionary = (data().get("placed", {}) as Dictionary).get(kind, {})
+	var packed: PackedScene = scene(str(row["file"])) if not row.is_empty() else null
+	var old: Node = node.get_node_or_null(part)
+
+	if packed == null or old == null:
+		return node
+
+	node.remove_child(old)
+	old.free()
+	var model: Node3D = _instance(packed, row)
+	model.scale *= scale
+	node.add_child(model)
+	return node
+
+
+# How far a lit fixture's flames and light move on a piece drawn from its model (the row's "fixture_shift": the model's flame spot less the code-built
+# one, BuildingLook.lit_fixture). Zero on a code-built piece.
+static func fixture_shift(state: int, node: Node3D) -> Vector3:
+	var shift: Array = placed_row(state).get("fixture_shift", [])
+
+	if shift.size() != 3 or node.get_node_or_null(MODEL_NODE) == null:
+		return Vector3.ZERO
+
+	return Vector3(float(shift[0]), float(shift[1]), float(shift[2]))
+
+
+# A held item's model as its own node, turned by the row's "hold_turn_deg" about y and placed by "hold_at" (the shields: the face toward the hand's
+# -z, the grip bar on the hand). Null while the file is not in the project.
+static func held_node(item_id: String) -> Node3D:
+	var row: Dictionary = (data().get("held", {}) as Dictionary).get(item_id, {})
+	var packed: PackedScene = scene(str(row["file"])) if not row.is_empty() else null
+
+	if packed == null:
+		return null
+
+	var model: Node3D = packed.instantiate() as Node3D
+	var at: Array = row.get("hold_at", [0.0, 0.0, 0.0])
+	model.rotation.y = deg_to_rad(float(row.get("hold_turn_deg", 0.0)))
+	model.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+	return model
 
 
 # Opens or shuts the moving part of a dressed piece (a chest lid, a crate lid lifted off, a gate leaf, a cage door). False when it has none
