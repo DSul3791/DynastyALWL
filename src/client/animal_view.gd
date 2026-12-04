@@ -870,6 +870,14 @@ func attacker_near(at: Vector3, max_m: float) -> Dictionary:
 	return best
 
 
+# The kind and node of a drawn body ({} when it is not drawn): a struck animal's pain call follows it (terrain_client.gd).
+func body_info(id: int) -> Dictionary:
+	if not _bodies.has(id) or not is_instance_valid(_bodies[id]["node"]):
+		return {}
+
+	return {"kind": str(_bodies[id]["kind"]), "node": _bodies[id]["node"]}
+
+
 # A hit the server reported (hit_number, protocol 85) at `at`: kept a moment so a body that then leaves the rows reads as killed.
 func note_hit(at: Vector3) -> void:
 	var now: int = Time.get_ticks_msec()

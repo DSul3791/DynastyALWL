@@ -64,6 +64,9 @@ class FakeItems:
 	func fainted_of(peer: int) -> bool:
 		return down.has(peer)
 
+	func knocked_down(_peer: int) -> bool:
+		return false
+
 	var left: Dictionary = {}
 	var flags: Dictionary = {}
 	var burning: Dictionary = {}

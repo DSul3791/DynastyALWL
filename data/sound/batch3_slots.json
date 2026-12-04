@@ -144,7 +144,9 @@
    ],
    "loop": false,
    "peak_db": -8,
-   "status": "filled"
+   "play_db": 6.0,
+   "status": "filled",
+   "note": "R-COMBAT-HIT-FELT (Dave 3 Dec 2026): a friend fought a moose without hearing it hit him; play_db raises every play 6 dB, with the flesh impact thud (spear_hit_flesh) over it"
   },
   "skill_tock": {
    "group": "skill",

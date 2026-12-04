@@ -978,6 +978,8 @@ func _ready() -> void:
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
+	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)
+	items.knock.send = func(peer, from, push, down_ms): net.action_cue.rpc_id(peer, peer, CuesScript.CUE_KNOCK, CuesScript.knock_detail(push.length(), down_ms), from)   # to the struck player only
 	animals.big_game.hurt_armed = func(peer, amount, lethal, cause, from, weapon):
 		var blow: Dictionary = ItemsScript.weapon_blow(items.table.entry(str(weapon)), {})
 		return items.hurt_player(peer, amount, lethal, cause, 10.0, str(blow["mode"]), float(blow["pen"]), from)

@@ -23,6 +23,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
+    "R-COMBAT-HIT-FELT": ["test_blow_knock"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
@@ -163,7 +164,7 @@ def pass_out():
     check("R-CORE-PASS-OUT", all(t in held for t in ("_right_held() or _body_out()", "func _start_swing() -> void:\n\tif _body_out():", "_swing_t >= 0.0 and _body_out()", 'hoe_mode != "smooth" or _body_out()')),
           "no swing, strike, drawn bow or hoe levelling while passing out")
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
-    check("R-CORE-PASS-OUT", '(16 if strain_going(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
+    check("R-CORE-PASS-OUT", '(16 if strain_going(peer) or knock.down(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
     check("R-CORE-PASS-OUT", '_strain[peer] = {"s": 0.0, "state": 3, "t": 0.0, "rescued": true}' in server and 'if cause != "cave-in" and cause != "passed out":' in inv,
           "a cold or water pass-out wakes lying until the sight is back (waking stage, no fade of its own)")
 
@@ -210,6 +211,18 @@ def names_and_storage():
     check("R-STORE", len(chests) >= 4, f"the chests are found ({len(chests)})")
     for cid, slots in chests.items():
         check("R-STORE", slots % 6 == 0, f"{cid} holds whole rows of 6 ({slots} slots)")
+
+
+def hit_felt():
+    """R-COMBAT-HIT-FELT: big animals knock down, medium ones stagger back, a safe moment after, and the hurt sound is not quiet."""
+    k = data("data/animals/knock.json")
+    size = {sp: s for s, kinds in k["kinds"].items() for sp in kinds}
+    rows = k["sizes"]
+    check("R-COMBAT-HIT-FELT", all(size.get(sp) == "big" for sp in ("moose", "elk", "bear", "boar")) and rows["big"]["down_s"] > 0 and rows["big"]["push_m"] > 0, "a moose, elk, bear or boar pushes back and knocks down")
+    check("R-COMBAT-HIT-FELT", all(size.get(sp) == "medium" for sp in ("wolves", "lynx")) and rows["medium"]["push_m"] > 0 and rows["medium"]["down_s"] == 0, "wolves and a lynx stagger the player back, no knockdown")
+    check("R-COMBAT-HIT-FELT", float(k["safe_s"]) >= 2.0, f"a safe moment after a knockdown (safe_s {k['safe_s']})")
+    slots = data("data/sound/batch3_slots.json")
+    check("R-COMBAT-HIT-FELT", float(slots.get("slots", slots)["player_hurt"].get("play_db", 0.0)) >= 0.0, "the hurt sound is not played under its file")
 
 
 def godot_guards():
@@ -633,7 +646,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall}
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-COMBAT-HIT-FELT": hit_felt}
     for key, step in steps.items():
         try:
             step()
