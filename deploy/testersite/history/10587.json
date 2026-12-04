@@ -1,0 +1,42 @@
+{
+  "build": 10587,
+  "date": "2026-11-24",
+  "fixes": [
+    {
+      "by": "slayervegeta",
+      "what": "Seeds weighed far too much (one linseed was 5 g).",
+      "how": "Seeds now weigh what real seeds weigh."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "A shrieking noise while the game loaded.",
+      "how": "Removed the noise."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Mud sounds too loud and odd gear sounds when running.",
+      "how": "Quieter mud, and the gear sounds are gone."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The fibre backpack could not be taken off.",
+      "how": "It is now the Fibre - Backpack and shows as something you wear and can take off."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The planting window did not match the tilled soil.",
+      "how": "Planting now matches the ground you tilled."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "No way to drink at the ocean, and no word why.",
+      "how": "It now says the sea water is too salty to drink."
+    },
+    {
+      "by": "*Dev",
+      "what": "Other players' grass trails did not show in multiplayer.",
+      "how": "Grass now flattens where any player walks, and everyone sees it."
+    }
+  ],
+  "ideas": []
+}

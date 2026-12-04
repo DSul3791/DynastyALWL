@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Version History</title>
+<!-- Made by tools/make_history_page.py from deploy/testersite/history/*.json; edit those, not this page. -->
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
+<style>
+.hist { width: 100%; border-collapse: collapse; margin: 0 0 18px; }
+.hist th { text-align: left; font: 700 0.8rem/1.2 "Cinzel", Georgia, serif; letter-spacing: 0.08em; color: var(--muted); padding: 6px 10px; }
+.hist td { vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 1.02rem; }
+.hist td.by { width: 1%; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.hist b { color: var(--red); }
+.build-date { font-weight: 400; color: var(--muted); }
+@media (max-width: 560px) { .hist td.by { font-size: 0.85rem; } .hist td { padding: 7px 5px; font-size: 0.98rem; } }
+</style>
+</head>
+<body>
+  <div class="who"></div>
+  <div class="hero short"><img src="/art/main.jpg" alt="" width="1672" height="941"></div>
+  <main class="form-page">
+    <section class="panel">
+      <a class="back" href="/">&larr; Front page</a>
+      <h1>Version History</h1>
+      <p class="note">Every build's bug fixes and the ideas we put in, newest first. The name is whoever reported it first; *Dev is the team.</p>
+    </section>
+    <section class="panel" id="build-12155">
+      <h1>Build 12155 <small class="build-date">2026-12-04</small></h1>
+      <p class="note">Also has everything from build 12104, which never went out.</p>
+      <h2>Updates and bug fixes</h2>
+      <table class="hist">
+        <caption class="sr">Updates and bug fixes</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Bug - Fix</th></tr></thead>
+        <tbody>
+          <tr><td class="by">slayervegeta</td><td>With a goal card up you could walk but not look around. <b>- Fix:</b> The card leaves the mouse alone; Enter closes it.</td></tr>
+          <tr><td class="by">slayervegeta</td><td>Players could push Hob&#x27;s horses around the camp. <b>- Fix:</b> The horses stand their ground.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The loading screen was full of technical text. <b>- Fix:</b> Plain steps and a bar that fills as the land loads.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Wild cabbage could not be eaten. <b>- Fix:</b> Raw cabbage, carrot, turnip, peas and beet are food.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Many items, such as seeds, had no picture. <b>- Fix:</b> Every item without its own picture borrows a fitting one, and 241 items got their own.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The character ran along the pond bottom instead of swimming. <b>- Fix:</b> Water 1 m deep floats you, and wading slows with depth.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Walking off while drinking glided the body across the ground. <b>- Fix:</b> Moving ends the drink and the legs walk.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The axe goal said to put the axe on the hotbar, but it goes there by itself. <b>- Fix:</b> The hint says where it goes and which key holds it.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The character screen spun too fast and the hips turned apart from the chest. <b>- Fix:</b> It turns slowly, without the leg motion.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The stick trap would not take raspberries as bait. <b>- Fix:</b> Every edible wild berry is bait.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Roast fiddleheads and roast chestnuts became the same food. <b>- Fix:</b> Each roast gives its own food.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>No sound when hovering a title page button. <b>- Fix:</b> A quiet click on hover.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Water stood like a wall near the spawn. <b>- Fix:</b> Water at a river&#x27;s edge now runs off instead of standing as a wall.</td></tr>
+          <tr><td class="by">*Dev</td><td>A chained craft worked for one player and not another at the same spot. <b>- Fix:</b> The crafting window sees what lies nearby and picks fibre twine first.</td></tr>
+          <tr><td class="by">*Dev</td><td>A dead grouse looked like a deer, and a dead gull held its wings up. <b>- Fix:</b> Each dead animal looks like what it is and lies flat.</td></tr>
+          <tr><td class="by">*Dev</td><td>Some birds stood in the air. <b>- Fix:</b> Flying birds fly and glide; no bird stands in the air.</td></tr>
+          <tr><td class="by">*Dev</td><td>Animals popped in and out where you could see them. <b>- Fix:</b> They come and go out of sight.</td></tr>
+          <tr><td class="by">*Dev</td><td>Digging under a river left a hole in the water. <b>- Fix:</b> The water stays level over the dug bed.</td></tr>
+          <tr><td class="by">*Dev</td><td>A friend saw different ground after digs and gardens. <b>- Fix:</b> Everyone sees the same ground, even if they join later.</td></tr>
+          <tr><td class="by">*Dev</td><td>Things the world lays down could sit under the ground. <b>- Fix:</b> Nothing sits under the ground, and nests sit on dry ground.</td></tr>
+          <tr><td class="by">*Dev</td><td>A hitch on the first axe or pick blow. <b>- Fix:</b> Gone.</td></tr>
+          <tr><td class="by">*Dev</td><td>Torches made a haze in fog. <b>- Fix:</b> No haze.</td></tr>
+          <tr><td class="by">*Dev</td><td>Changing ground looks (bog rust, falls, light under water) showed only on the newest ground. <b>- Fix:</b> They show on all ground.</td></tr>
+        </tbody>
+      </table>
+      <h2>Wishes and ideas put in</h2>
+      <table class="hist">
+        <caption class="sr">Wishes and ideas put in</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Idea - How</th></tr></thead>
+        <tbody>
+          <tr><td class="by">slayervegeta</td><td>Chat with other players. <b>- How:</b> T opens chat with Public, Clan and nearby (50 m) channels.</td></tr>
+          <tr><td class="by">slayervegeta</td><td>Groups or parties. <b>- How:</b> Clans with members and elders, and a Clan page in the Journal.</td></tr>
+          <tr><td class="by">slayervegeta</td><td>Tame animals; keep chickens for eggs. <b>- How:</b> Tame any animal by feeding it; catch live chickens in a stick trap and keep them in a coop for eggs.</td></tr>
+          <tr><td class="by">slayervegeta</td><td>A health bar. <b>- How:</b> A thin red health line under the heartbeat line.</td></tr>
+          <tr><td class="by">slayervegeta</td><td>The goal-done box stays up too long. <b>- How:</b> It now goes after 2.5 seconds.</td></tr>
+          <tr><td class="by">slayervegeta</td><td>Make stones easier to find. <b>- How:</b> Many more loose stones, small stone heaps you can spot, and digging gravel turns up stones.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Let the goals box follow the goal I pick. <b>- How:</b> Track a goal on the Goals page and it shows on the second line.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>A warning before passing out. <b>- How:</b> A message when you are gasping for breath or worn out.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The rain cloud icon: is it rain or wet? <b>- How:</b> The wet icon is now a dripping shirt.</td></tr>
+          <tr><td class="by">*Dev</td><td>Plants should not always give seeds. <b>- How:</b> Wild plants give seed 30% of the time, wild carrots grow in mixed patches, and carrot and turnip seed come from seed plants.</td></tr>
+          <tr><td class="by">*Dev</td><td>Mines. <b>- How:</b> Place a Mine shaft with the hammer and dig it out; copper, tin and iron run in veins with their colour in the walls.</td></tr>
+          <tr><td class="by">*Dev</td><td>Pit traps. <b>- How:</b> Dig Small, Large or Huge pits, spiked if you like; animals fall into a covered pit.</td></tr>
+          <tr><td class="by">*Dev</td><td>Live catches and cages. <b>- How:</b> The stick trap catches animals alive; rabbit cage and wicker, wooden and iron bird cages.</td></tr>
+          <tr><td class="by">*Dev</td><td>Sneaking. <b>- How:</b> A Stealth skill: animals must face you and see you clearly to notice you.</td></tr>
+          <tr><td class="by">*Dev</td><td>Fights that feel real. <b>- How:</b> Hits push back and knock down, with sounds and a red haze; dodge with Ctrl and a direction.</td></tr>
+          <tr><td class="by">*Dev</td><td>Trade anything. <b>- How:</b> Hob makes a deal for anything in your pack.</td></tr>
+          <tr><td class="by">*Dev</td><td>Bandits that rob. <b>- How:</b> Bandits can ask a toll or rob you, and say what they took.</td></tr>
+          <tr><td class="by">*Dev</td><td>Simple cooking on the fire. <b>- How:</b> Meat, fish, roots and nuts cook straight on a fire; apples and pears roast in a pan.</td></tr>
+          <tr><td class="by">*Dev</td><td>Goals that teach the basics first. <b>- How:</b> Tools, food, shelter, the kiln, then copper and tin; the Goals box shows your next goal first.</td></tr>
+          <tr><td class="by">*Dev</td><td>Skills explained. <b>- How:</b> The Skills page says how to raise each skill; trainers teach at 24, 49 and 74.</td></tr>
+          <tr><td class="by">*Dev</td><td>Make every trap at one place. <b>- How:</b> All traps are made at the workbench.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="panel" id="build-11689">
+      <h1>Build 11689 <small class="build-date">2026-12-01</small></h1>
+      <h2>Updates and bug fixes</h2>
+      <table class="hist">
+        <caption class="sr">Updates and bug fixes</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Bug - Fix</th></tr></thead>
+        <tbody>
+          <tr><td class="by">DungeonMaster</td><td>No animals or fish to be found. <b>- Fix:</b> Deer, bears, boar and other big game are now sent to your game out to 200 m instead of 120 m.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Inventory and gear empty after the update. <b>- Fix:</b> Each new build is a new world; the site and the game now say so, and a returning character is told once.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>No title music and no sound settings on the title page. <b>- Fix:</b> Title music added, with a Music slider on the title page.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The game asked for the password a second time while loading. <b>- Fix:</b> It asks once.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The character looked around too much, and odd jumps and chop. <b>- Fix:</b> Calmer idle, better jumps and a fixed chop.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>No clue where to find stones; the bed goal named the wrong bed. <b>- Fix:</b> The stone axe goal says stones lie loose on the ground (press E); the bed goal names the right bed.</td></tr>
+          <tr><td class="by">*Dev</td><td>Killing a bear said you hunted a rabbit. <b>- Fix:</b> The hunt message names the animal you killed.</td></tr>
+          <tr><td class="by">*Dev</td><td>Lying down always looked like sleeping; no crawl. <b>- Fix:</b> Z drops you flat to crawl; crouching and crawling make you much harder for animals to see and hear.</td></tr>
+          <tr><td class="by">*Dev</td><td>When passing out you kept running and working, and woke to loud footsteps. <b>- Fix:</b> You drop at once and lose control until you come round, and wake calm and quiet.</td></tr>
+          <tr><td class="by">*Dev</td><td>The animal sign sound was loud and always played. <b>- Fix:</b> Much quieter, and only with a hunting weapon, snare or trap in hand.</td></tr>
+          <tr><td class="by">*Dev</td><td>A bear could be outrun on foot and roared all the time. <b>- Fix:</b> Bears outrun you, fight back when chased down or cornered, and stay quiet.</td></tr>
+          <tr><td class="by">*Dev</td><td>A snared animal did not lie in the snare. <b>- Fix:</b> It lies in the snare; E takes it and resets the snare.</td></tr>
+          <tr><td class="by">*Dev</td><td>The witness tree&#x27;s whole canopy glowed violet at night. <b>- Fix:</b> Only the violet veins in the leaves glow, as designed.</td></tr>
+          <tr><td class="by">*Dev</td><td>A running animal&#x27;s call stayed where it started. <b>- Fix:</b> The sound follows the animal.</td></tr>
+          <tr><td class="by">*Dev</td><td>Every killed animal was just called &quot;Carcass&quot;. <b>- Fix:</b> It says Dead and the animal&#x27;s name.</td></tr>
+          <tr><td class="by">*Dev</td><td>Geese waddled around and never flew away. <b>- Fix:</b> A startled goose honks, takes off and flies away.</td></tr>
+          <tr><td class="by">*Dev</td><td>A far player&#x27;s spear stuck out of their body. <b>- Fix:</b> Other players&#x27; spears are held in the hand at any distance.</td></tr>
+          <tr><td class="by">*Dev</td><td>The bow sat between the eye and the crosshair when aiming. <b>- Fix:</b> The bow is held to the side so you can see the target.</td></tr>
+          <tr><td class="by">*Dev</td><td>Killed animals turned into a crude home-made body. <b>- Fix:</b> The animal&#x27;s own model falls over and lies dead.</td></tr>
+          <tr><td class="by">*Dev</td><td>Slow rivers sounded like a windstorm or roaring rapids. <b>- Fix:</b> Water sound follows how fast it really flows; slow water is quiet.</td></tr>
+          <tr><td class="by">*Dev</td><td>Backpacks had big blocks instead of straps. <b>- Fix:</b> Real straps over the shoulders.</td></tr>
+          <tr><td class="by">*Dev</td><td>Baby deer had antlers. <b>- Fix:</b> Fawns are drawn as hinds, and calves have no antlers.</td></tr>
+          <tr><td class="by">*Dev</td><td>The stone spear failed to craft when it had to make the wooden spear first. <b>- Fix:</b> Chained crafts make each part in turn.</td></tr>
+          <tr><td class="by">*Dev</td><td>Fish jumped where the river was too deep to fish, with no fish by the banks. <b>- Fix:</b> Some schools keep to the shallows, and fish shadows show at any depth.</td></tr>
+          <tr><td class="by">*Dev</td><td>Roast fish said 6 days but went off the same day. <b>- Fix:</b> Cooked food now keeps as long as it says.</td></tr>
+          <tr><td class="by">*Dev</td><td>Fighting skills showed as locked. <b>- Fix:</b> Every skill except magic is open from 1.</td></tr>
+          <tr><td class="by">*Dev</td><td>Traps caught nothing over a night you slept through; bird traps took no bait. <b>- Fix:</b> Traps check every hour you slept, and bird traps are baited with seeds or berries.</td></tr>
+          <tr><td class="by">*Dev</td><td>The fibre backpack gave more slots instead of more carry weight. <b>- Fix:</b> Backpacks raise how much you can carry, as designed.</td></tr>
+          <tr><td class="by">*Dev</td><td>Your wet number sat still while drying, then vanished. <b>- Fix:</b> It counts down a percent at a time; by a fire under cover you dry within 2 minutes.</td></tr>
+          <tr><td class="by">*Dev</td><td>A falling tree played an old fake sound as well as the real one. <b>- Fix:</b> Only the real recording plays.</td></tr>
+        </tbody>
+      </table>
+      <h2>Wishes and ideas put in</h2>
+      <table class="hist">
+        <caption class="sr">Wishes and ideas put in</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Idea - How</th></tr></thead>
+        <tbody>
+          <tr><td class="by">DungeonMaster</td><td>An aiming mark to see what you point at. <b>- How:</b> Inspect mode (/) shows a + in the middle of the screen.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="panel" id="build-10587">
+      <h1>Build 10587 <small class="build-date">2026-11-24</small></h1>
+      <h2>Updates and bug fixes</h2>
+      <table class="hist">
+        <caption class="sr">Updates and bug fixes</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Bug - Fix</th></tr></thead>
+        <tbody>
+          <tr><td class="by">slayervegeta</td><td>Seeds weighed far too much (one linseed was 5 g). <b>- Fix:</b> Seeds now weigh what real seeds weigh.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>A shrieking noise while the game loaded. <b>- Fix:</b> Removed the noise.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>Mud sounds too loud and odd gear sounds when running. <b>- Fix:</b> Quieter mud, and the gear sounds are gone.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The fibre backpack could not be taken off. <b>- Fix:</b> It is now the Fibre - Backpack and shows as something you wear and can take off.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>The planting window did not match the tilled soil. <b>- Fix:</b> Planting now matches the ground you tilled.</td></tr>
+          <tr><td class="by">DungeonMaster</td><td>No way to drink at the ocean, and no word why. <b>- Fix:</b> It now says the sea water is too salty to drink.</td></tr>
+          <tr><td class="by">*Dev</td><td>Other players&#x27; grass trails did not show in multiplayer. <b>- Fix:</b> Grass now flattens where any player walks, and everyone sees it.</td></tr>
+        </tbody>
+      </table>
+      <h2>Wishes and ideas put in</h2>
+      <p class="note">None in this build.</p>
+    </section>
+    <footer><span class="mark">Dynasty &middot; A Life Well Lived</span>Thank you for testing.</footer>
+  </main>
+</body>
+</html>

@@ -264,5 +264,22 @@ def main():
         return 0
 
 
+def check_history():
+    # The update history page (tools/make_history_page.py) matches its data, and the site and install.sh carry it.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ok = subprocess.run([sys.executable, os.path.join(root, "tools", "make_history_page.py"), "--check"]).returncode == 0
+    site = os.path.join(root, "deploy", "testersite", "site")
+    for page in ("index.html", "bug.html", "idea.html"):
+        with open(os.path.join(site, page), encoding="utf-8") as f:
+            ok = ok and 'href="/history.html"' in f.read()
+    with open(os.path.join(root, "deploy", "testersite", "service", "install.sh"), encoding="utf-8") as f:
+        ok = ok and "history.html" in f.read()
+    with open(os.path.join(site, "history.html"), encoding="utf-8") as f:
+        page = f.read()
+    ok = ok and "github.com" not in page and "HannibalSpecter" not in page
+    print(("ok   " if ok else "FAIL ") + "history page up to date, linked, installed, no outside links, no admin name")
+    return ok
+
+
 if __name__ == "__main__":
-    sys.exit(main() or (0 if check_weeks() and check_money() else 1))
+    sys.exit(main() or (0 if check_weeks() and check_money() and check_history() else 1))
