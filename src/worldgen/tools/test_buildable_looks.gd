@@ -181,12 +181,15 @@ func _b1a_run() -> void:
 		check(not _solid_at(node, Vector3(0.0, 1.3, 0.0)) and _solid_at(node, Vector3(0.0, 0.5, 0.0)) and _solid_at(node, Vector3(0.0, 2.1, 0.0)) and _solid_at(node, Vector3(0.75, 1.3, 0.0)), "%s: open at 1.3 m, solid under, over and beside the gap" % look)
 
 	for item in ["bronze_hammer", "iron_hammer", "steel_hammer"]:
-		var mesh: Mesh = BasicLook.mesh_for(item)
+		# Their procedural shape (base_entry), drawn where the approved Meshy model is not imported (data/look/model_files.json "held"; Lane A has the
+		# models since 4 Dec 2026, so mesh_for gives the model there).
+		var shaped: Dictionary = BasicLook.base_entry(item)
+		var mesh: Mesh = BasicLook.mesh(str(shaped.get("shape", "hammer")), Color.html(str(shaped.get("color", "#8a8a8a"))), float(shaped.get("size", 1.0)), shaped.get("bits", [])) if not shaped.is_empty() else null
 		check(mesh != null and mesh.get_surface_count() >= 2, "%s: a hammer with a metal surface" % item)
 
 		if mesh != null:
 			var box: AABB = mesh.get_aabb()
-			# The stone hammer's procedural shape (its looks row), not its Meshy model (4 Dec 2026): the metal hammers are still drawn by shape.
+			# The stone hammer's procedural shape (its looks row), not its Meshy model (4 Dec 2026), as the metal hammers' above.
 			var row: Dictionary = BasicLook.entry("stone_hammer")
 			var stone: AABB = BasicLook.mesh(str(row.get("shape", "hammer")), Color.html(str(row.get("color", "#7d7a74"))), float(row.get("size", 1.0)), row.get("bits", [])).get_aabb()
 			# The same haft as the stone hammer (its grip end and a hammer's length); the forged head across it is longer than the stone lump, so only its
