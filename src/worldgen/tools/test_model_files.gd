@@ -129,19 +129,19 @@ func _init() -> void:
 
 # A small stand-in for an imported .glb: a body, a lid on its hinge and a gate leaf named as Blender's copies import ("leaf.001" -> "leaf_001").
 func _fake_model() -> PackedScene:
-	var root: Node3D = Node3D.new()
+	var top: Node3D = Node3D.new()
 
 	for part in ["body", "lid", "leaf_001"]:
 		var mesh: MeshInstance3D = MeshInstance3D.new()
 		mesh.name = part
 		mesh.mesh = BoxMesh.new()
 		mesh.position = Vector3(-0.9, 0.3, -0.25) if part != "body" else Vector3.ZERO
-		root.add_child(mesh)
-		mesh.owner = root
+		top.add_child(mesh)
+		mesh.owner = top
 
 	var packed: PackedScene = PackedScene.new()
-	packed.pack(root)
-	root.free()
+	packed.pack(top)
+	top.free()
 	return packed
 
 
