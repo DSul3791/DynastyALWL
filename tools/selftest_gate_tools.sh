@@ -69,7 +69,7 @@ si() { "$PY" -c "import sys,json;sys.path.insert(0,'tools');import tests_for_dif
 G=$(si zz_no_such_row_x); N=$(si clay_jug); [ "${N%% *}" -lt "${G%% *}" ] && [ "${N##* }" = "True" ]; ok $? "item rows a test names select fewer tests than the whole group, with validate_items ($N vs $G)"
 [ "$(si clay_jug,zz_no_such_row_x)" = "$G" ]; ok $? "a changed row no test names takes the whole item group"
 sel data/items/looks.json | field "'test_eat_once' not in d['fast'] and 'test_item_looks' in d['fast'] and 'validate_items' in d['checks']" | grep -q True; ok $? "looks.json (client only) skips the item group, keeps its direct loaders and validate_items"
-"$PY" tools/tests_for_diff.py --paths src/worldgen/tile/tile_drainage.gd --full --no-slow | field "len(d['slow'])==0 and len(d['fast'])>60" | grep -q True; ok $? "--no-slow leaves the slow lane out (main gate Lane A)"
+"$PY" tools/tests_for_diff.py --paths src/worldgen/tile/tile_drainage.gd --full --no-slow | field "len(d['slow'])==0 and len(d['fast'])>60" | grep -q True; ok $? "--no-slow leaves the slow lane out (release gate)"
 sel data/items/items.json | field "'test_animals_weather' not in d['fast'] and 'test_death' not in d['fast']" | grep -q True; ok $? "item group name patterns match whole name parts ('eat' is not in test_animals_weather)"
 cat > "$T/fakegodot" <<'F'
 #!/bin/bash

@@ -5,7 +5,7 @@ extends SceneTree
 # Stone and Bronze. Every amount is read from the live data, so tuning keeps the test valid:
 #   1. the rows: copper material, durability between the Stone and Bronze tools of the same class, repaired with copper at the forge; made at
 #      the Primitive smithy from Copper ingots (the making itself: test_tool_ladder section 3);
-#   2. the Copper pick breaks more stone a blow than the Stone pick and less than the Bronze one (boulders.json tools);
+#   2. the Copper pick breaks more stone a blow than the Stone pick and less than the Bronze one, and at every tier a pick beats the hammer and the hammer the axe (boulders.json tools);
 #   3. no cycle: a Stone hammer (and a saved Stone pick) takes copper and tin ore but never iron; a Copper pick takes copper, tin and coal but no iron; a Bronze pick takes iron;
 #   4. the Copper axe fells a tree in fewer blows than the Stone axe and more than the Bronze one (drops.json wood_tools).
 #   godot --headless --path . --script res://src/worldgen/tools/test_copper_tools.gd
@@ -118,6 +118,20 @@ func _init() -> void:
 		w._finish_writer()
 
 	check(got["stone_pickaxe"] > 0 and got["copper_pickaxe"] > got["stone_pickaxe"] and got["bronze_pickaxe"] > got["copper_pickaxe"], "20 blows: a Stone pick breaks %d stones, a Copper pick %d, a Bronze pick %d" % [got["stone_pickaxe"], got["copper_pickaxe"], got["bronze_pickaxe"]])
+
+	# The right tool for rock (Dave 4 Dec 2026, R-GOALS-ORDER: "using the better tool will give you more of it faster", taught axe, hammer,
+	# pickaxe): at every tier a pick breaks more off a boulder in 20 blows than a hammer of its metal, and the hammer more than the axe.
+	for metal in ["stone", "copper", "bronze", "iron", "steel"]:
+		var trio: Array = [metal + "_pickaxe", metal + "_hammer", metal + "_axe"]
+		var by: Dictionary = {}
+
+		for id in trio:
+			var t = make("test_copper_tools_rock_" + id, [id])
+			boulder(t, "")
+			by[id] = blows(t, slot_of(t, id), 20)
+			t._finish_writer()
+
+		check(by[trio[0]] > by[trio[1]] and by[trio[1]] > by[trio[2]] and by[trio[2]] > 0, "%s: 20 blows on a boulder, pick %d > hammer %d > axe %d" % [metal, by[trio[0]], by[trio[1]], by[trio[2]]])
 
 	# --- 3. Ore: no cycle ---
 	for case in [["stone_hammer", "copper", "copper_ore", true], ["stone_hammer", "tin", "tin_ore", true], ["stone_hammer", "iron", "iron_ore", false],
