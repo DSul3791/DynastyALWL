@@ -9727,6 +9727,9 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
 		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind), is sent again
 
+	if it.has("struct") and _mines.is_mine(str(it["struct"]["kind"])):
+		signature += _mines.sync_part(it)   # a mine shaft's share left by a percent, or done, is sent again (the strip's number, the timbers)
+
 	var bin_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {}) if it.has("struct") else {}
 	var bin_box = _chests.get(int(it["struct"].get("uid", -1))) if BinRules.is_bin(bin_def) and it["struct"].has("uid") else null
 	var fill: int = _store_fill(it) if it.has("struct") and (_keeps_products(str(it["struct"]["kind"])) or _smelters.is_smelter(bin_def) or BinRules.is_bin(bin_def)) else -1

@@ -162,6 +162,7 @@ func _server() -> void:
 			for k in 5:
 				aims.append(Vector3(2.2 + 0.4 * float(i), 8.2 + 0.4 * float(j), -0.8 + 0.4 * float(k)))
 
+	var sig_before: int = int(items._sync_record(id, items._items[id])[1])
 	var outside: bool = false
 
 	for aim in aims:
@@ -174,8 +175,12 @@ func _server() -> void:
 		outside = outside or l.y - float(last[2]) < -0.001 or absf(l.z) + float(last[2]) > 1.21
 
 	check(not outside, "no dig went under the floor or past the walls")
+	check(int(items._sync_record(id, items._items[id])[1]) != sig_before, "digging it out changes its sync signature: every player sees the new percent and the timbers")
 	check(bool(items._items[id]["struct"].get("done", false)), "dug to 10%% or less, it is done (%d%% left)" % int(items._struct_extra(items._items[id]).get("left", -1)))
 	check(said.has("The mine shaft is done."), "the player is told it is done")
+	said.clear()
+	items.place_piece(1, "mine_shaft_kit", Vector3(-3.0, 12.0, 0.0), 0, mines.PITCH_OFFSET)
+	check(said.has("There is no ground to dig there: a mine shaft goes into the ground."), "a mine shaft in the open air is refused (%s)" % str(said))
 	check(inv.count_of(items.table.number_of("stone")) > 0, "digging in rock brought up stone")
 	check(mines.guide_at(Vector3(3.0, 9.0, 0.0)) == -1, "a done shaft is no guide: digging past it is ordinary digging")
 

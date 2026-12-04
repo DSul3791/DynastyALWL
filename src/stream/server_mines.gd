@@ -9,13 +9,17 @@ extends RefCounted
 # previously discussed in our design documentation"; DESIGN_IDEAS.md 11.2): structures.json mine_shaft "support", the Beam's numbers.
 
 const MineShaft := preload("res://src/shared/mine_shaft.gd")
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const KIND := "mine_shaft"
-const PITCH_OFFSET := 90          # the placing action's b carries the pitch in whole degrees + PITCH_OFFSET (inventory_action has no other free field)
+const PITCH_OFFSET := 0           # the placing action's b carries the pitch in whole signed degrees (+ PITCH_OFFSET); 0, as a saved plan or a test sends, is level
+const WORD_GAP_MS := 8000         # a "needs a pick" word is said at most this often to one player
 
 var host = null                   # the items module (server_items.gd)
 var _open: Dictionary = {}        # id -> true: the guides not yet done (stale ids dropped when read)
 var _open_built: bool = false
 var _vein_y: Dictionary = {}      # mine vein id -> where its line starts (y), from the generated ground at its source, once a run
+var _told_ms: Dictionary = {}     # peer -> when they were last told their tool breaks ore to stone
 
 
 func cfg() -> Dictionary:
@@ -67,7 +71,13 @@ static func restore_state(st: Dictionary, text: String) -> void:
 	st["done"] = bool(kept.get("done", false))
 
 	if typeof(kept.get("mine", null)) == TYPE_DICTIONARY:
-		st["mine"] = {"full": int(kept["mine"].get("full", 0)), "left": int(kept["mine"].get("left", 0))}
+		st["mine"] = {"full": int(kept["mine"].get("full", 0)), "left": int(kept["mine"].get("left", 0)), "site": bool(kept["mine"].get("site", false))}
+
+
+# The part of a section's sync signature (server_items._sync_record) that changes as it is dug: the percent left and done, so the strip's number
+# and the timbers reach every player.
+func sync_part(it: Dictionary) -> int:
+	return 313 * int(round(100.0 * _share_left(it["struct"]))) + (7919 if bool(it["struct"].get("done", false)) else 0)
 
 
 func _share_left(st: Dictionary) -> float:
@@ -88,10 +98,10 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, "Too far to place that.")
 		return
 
-	var snapped: Array = MineShaft.snap(c, rows(), at, float(yaw_deg), pitch_of_code(code))
-	var origin: Vector3 = snapped[0]
-	var yaw: float = float(snapped[1])
-	var pitch: float = float(snapped[2])
+	var spot: Array = MineShaft.snap(c, rows(), at, float(yaw_deg), pitch_of_code(code))
+	var origin: Vector3 = spot[0]
+	var yaw: float = float(spot[1])
+	var pitch: float = float(spot[2])
 	var middle: Vector3 = MineShaft.middle(c, origin, yaw, pitch)
 
 	if host.water_depth_at.is_valid() and float(host.water_depth_at.call(origin + Vector3(0.0, 0.1, 0.0))) > 0.05:
@@ -104,7 +114,17 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, "%s stands there: a mine shaft needs open ground." % standing)
 		return
 
+	if NpcCamp.within_keep(origin) or NpcCamp.within_keep(middle):
+		var why: String = PlacementRules.reason_text(NpcCamp.keep_reason(middle if NpcCamp.within_keep(middle) else origin))
+		host._say(peer, why.left(1).to_upper() + why.substr(1) + ".")   # the camp keep, as every other piece (server_items._place)
+		return
+
 	var full: int = _solid_now(c, origin, yaw, pitch)
+
+	if full <= 0 and host.ground_height.is_valid():
+		host._say(peer, "There is no ground to dig there: a mine shaft goes into the ground.")
+		return
+
 	var def: Dictionary = host._structures.get(KIND, {})
 	var entry: Dictionary = {"number": host.table.number_of(str(def.get("item", KIND))), "count": 1, "pos": origin, "left": 1.0e9,
 		"struct": {"kind": KIND, "yaw": yaw, "pitch": pitch, "owner": str(host._peer_key.get(peer, "")), "born": host._now_game_s(),
@@ -112,6 +132,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 
 	if not blueprint.is_empty() and not host.free_build:
 		entry["struct"]["site"] = {"bp": int(blueprint["number"]), "have": {}}
+		entry["struct"]["mine"]["site"] = true   # its timbers come by the hammer: finishing the site raises the "placed" goal (_after_built)
 
 	var id: int = host._next_id
 	host._items[id] = entry
@@ -147,6 +168,9 @@ func guide_at(at: Vector3) -> int:
 	var pad: float = float(c.get("aim_pad_m", 0.5))
 	var reach: float = MineShaft.half_diagonal(c) + pad
 
+	var near: float = MineShaft.len_m(c) + reach   # the origin is at the back end: no guide whose origin is farther than this can hold `at`
+	var padded: int = -1
+
 	for id in _open.keys():
 		var it: Dictionary = host._items.get(id, {})
 
@@ -154,10 +178,19 @@ func guide_at(at: Vector3) -> int:
 			_open.erase(id)
 			continue
 
+		if (it["pos"] as Vector3).distance_to(at) > near:
+			continue
+
 		var st: Dictionary = it["struct"]
 
-		if MineShaft.middle(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0))).distance_to(at) <= reach and MineShaft.inside(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at, pad):
-			return int(id)
+		if MineShaft.inside(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at, 0.0):
+			return int(id)   # truly inside one: that one, even where a neighbour's pad reaches too
+
+		if padded < 0 and MineShaft.inside(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at, pad):
+			padded = int(id)
+
+	if padded >= 0:
+		return padded
 
 	return -1
 
@@ -171,6 +204,12 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 	var kept: Array = MineShaft.clamp_dig(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at - Vector3(0.0, host.DIG_DEPTH_M, 0.0), radius)
 	var centre: Vector3 = kept[0]
 	var r: float = float(kept[1])
+	var standing: String = host._edit_blocker(centre, r, false)
+
+	if standing != "":
+		host._say(peer, "%s stands there: digging here would undermine it." % standing)   # a piece built over the guide since it was placed
+		return
+
 	var held: Dictionary = host.table.entry(host.table.id_of(inv.numbers[slot]))
 	host._wear_slot(peer, inv, slot, "dig")
 	var dug: Variant = host.dig_ground.call(centre, r)
@@ -184,6 +223,8 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 		return
 
 	give_yield(peer, centre, held, int(held.get("tier", 1)))
+	host._fell_undermined(peer, centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0))   # a tree over the guide falls, as an ordinary dig fells it (server_items._dig)
+	host._break_undermined_stumps(centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0))
 	host._open_pockets(peer, centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0), r)   # gold, silver and gems along their veins (distribution veins)
 	host._goal_event(peer, "dug_under")
 	host.settle_loose_near(centre, r + host.DIG_DEPTH_M)
@@ -216,7 +257,10 @@ func give_yield(peer: int, centre: Vector3, held: Dictionary, tier: int) -> void
 
 	if metal != "" and not takes:
 		var ore_name: String = host.table.name_of(host.table.number_of(host._ore_item_of(metal)))
-		host._say(peer, ("%s needs a bronze or better pick: this breaks it to stone." if metal == "iron" else "%s needs a pick: a shovel breaks it to stone.") % ore_name)
+
+		if Time.get_ticks_msec() - int(_told_ms.get(peer, -WORD_GAP_MS)) >= WORD_GAP_MS:
+			_told_ms[peer] = Time.get_ticks_msec()
+			host._say(peer, ("%s needs a bronze or better pick: this breaks it to stone." if metal == "iron" else "%s needs a pick: a shovel breaks it to stone.") % ore_name)
 		metal = ""
 
 	var ore: int = host.table.number_of(host._ore_item_of(metal)) if metal != "" else 0
@@ -234,6 +278,9 @@ func _vein_start(v: Dictionary) -> float:
 	var vid: int = int(v["id"])
 
 	if not _vein_y.has(vid):
+		if host.ground_ready.is_valid() and not bool(host.ground_ready.call(float(v["x"]), float(v["z"]))):
+			return NAN   # its source's ground is not in memory: never read a tile on the main thread (it is fetched now; this swing gives stone)
+
 		var top: float = float(host.ground_height.call(float(v["x"]), float(v["z"]))) if host.ground_height.is_valid() else NAN
 
 		if is_nan(top):
@@ -297,6 +344,8 @@ func try_finish(peer: int, id: int) -> void:
 	_open.erase(id)
 	host.settle_loose_near(MineShaft.middle(c, it["pos"], yaw, pitch), MineShaft.half_diagonal(c))
 	host._say(peer, "The mine shaft is done.")
-	host._goal_event(peer, "placed", KIND)
+	if not bool((st["mine"] as Dictionary).get("site", false)):
+		host._goal_event(peer, "placed", KIND)   # a hammered site raised it already when its timbers went in (_after_built)
+
 	host._dirty = true
 	host.save_soon([id])
