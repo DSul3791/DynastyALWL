@@ -3298,6 +3298,13 @@ func _drain_world_backlog() -> void:
 	_world_backlog = _world_backlog.slice(done)
 
 
+# A mine vein's row (server_mines.vein_rows_near): kept for the ground shader's ore colour (terrain_client hands veins on when veins_rev moves).
+func _note_vein(id: int, row: Array) -> void:
+	var vx: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
+	veins[id] = {"from": row[3], "to": vx.get("to", row[3]), "r": float(vx.get("r", 1.5)), "metal": str(vx.get("metal", ""))}
+	veins_rev += 1
+
+
 func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	var prof: Dictionary = {}   # section -> microseconds (bug 6, 2 Nov 2026: _on_world_items took 939 ms on a log cut; the breakdown line below says where)
 	var t_all: int = Time.get_ticks_usec()
@@ -3336,9 +3343,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			continue
 
 		if state == VEIN_STATE:
-			var vx: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
-			veins[id] = {"from": row[3], "to": vx.get("to", row[3]), "r": float(vx.get("r", 1.5)), "metal": str(vx.get("metal", ""))}
-			veins_rev += 1
+			_note_vein(id, row)
 			continue
 
 		if _world.has(id):

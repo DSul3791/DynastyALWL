@@ -2,7 +2,7 @@ extends SceneTree
 
 # Hillside spots for the mine shaft look rig (coordinator, 4 Dec 2026: nothing near the spawn is steeper than 10 degrees, so an adit into a hill
 # could not be judged). Scans the real generated ground around a spot and prints the nearest dry hillsides between --min and --max degrees,
-# steady over 10 m uphill, as look rig arguments: stand at the foot facing up it.
+# steady over 8 m uphill, as look rig arguments: stand at the foot facing up it.
 #   godot --headless --path . --script res://tools/mine_slope_spot.gd -- [--x=53316 --z=68476 --r=600 --min=12 --max=28]
 #   then: tools/look_rig.sh --mine done --at X,Z --yaw Y --nograss
 
@@ -37,6 +37,11 @@ func _init() -> void:
 
 	var errors: Array = []
 	var settings = WorldSettingsScript.load_from_file(world + "/world.json", errors)
+	if settings == null:
+		print("mine_slope_spot: cannot read %s/world.json: %s" % [world, str(errors)])
+		quit(1)
+		return
+
 	var rules: Dictionary = TileHeightScript.load_rules(world + "/plan/tile_rules.json", errors)
 	var tables = TableSetScript.new()
 	errors.append_array(tables.load_directory())
@@ -85,7 +90,7 @@ func _hillside(generator, x: float, z: float, lo_deg: float, hi_deg: float) -> A
 
 	var up: Vector2 = g.normalized()   # uphill
 
-	for d in [4.0, 8.0]:   # steady over 10 m: each 4 m step up the hill is within the range too
+	for d in [4.0, 8.0]:   # steady over 8 m: each 4 m step up the hill is within the range too
 		var a: float = _h(generator, x + up.x * (d - 4.0), z + up.y * (d - 4.0))
 		var b: float = _h(generator, x + up.x * d, z + up.y * d)
 		var deg: float = rad_to_deg(atan2(b - a, 4.0))

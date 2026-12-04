@@ -280,6 +280,53 @@ func _server() -> void:
 		taken = taken or (typeof(items._structures[k]) == TYPE_DICTIONARY and int(items._structures[k].get("state", -1)) == mines.VEIN_STATE)
 
 	check(not taken, "no structure takes the vein look's row state")
+
+	# Through the real sync: sent once near it, taken off when the player walks away; the client keeps it for the shader and forgets it.
+	var sends: Array = []
+	items.send_world_items = func(p, a, r) -> void:
+		if p == 1:
+			sends.append([a, r])
+	items._sync_world_items()
+	var vein_row: Array = []
+
+	for send in sends:
+		for row in send[0]:
+			if int(row[4]) == mines.VEIN_STATE:
+				vein_row = row
+
+	check(not vein_row.is_empty(), "the sync sends the vein's row to a player near it")
+	var vid: int = int(vein_row[0]) if not vein_row.is_empty() else -1
+	sends.clear()
+	items._sync_world_items()
+	var again: bool = false
+
+	for send in sends:
+		for row in send[0]:
+			again = again or int(row[0]) == vid
+
+	check(not again, "an unchanged vein is not sent again")
+	sends.clear()
+	items.report_position(1, Vector3(30.0, 10.0, 400.0))
+	items._sync_world_items()
+	var gone: bool = false
+
+	for send in sends:
+		gone = gone or Array(send[1]).has(vid)
+
+	check(gone, "walking away takes the vein's row off")
+	items.send_world_items = func(_p, _a, _r): pass
+	var view = load("res://src/client/inventory_view.gd").new()
+	var vrev: int = view.veins_rev
+
+	if not vein_row.is_empty():
+		view._note_vein(vid, vein_row)
+
+	check(view.veins.has(vid) and str(view.veins[vid]["metal"]) == "iron" and view.veins_rev > vrev and not view._world.has(vid), "the client keeps the vein for the ground shader, and no world piece for it")
+	vrev = view.veins_rev
+	view._forget(vid)
+	check(not view.veins.has(vid) and view.veins_rev > vrev, "taken off: the client forgets it and the shader is told")
+	check(FileAccess.get_file_as_string("res://src/client/inventory_view.gd").contains("_note_vein(id, row)"), "the world rows hand a vein row to _note_vein before any piece is made")
+	view.free()
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	GroundMaterial.set_veins(mat, {1: {"from": Vector3(0.0, 5.0, 50.0), "to": Vector3(100.0, 5.0, 50.0), "r": 1.5, "metal": "copper"}}, Vector3(30.0, 10.0, 50.0))
 	var froms: Variant = mat.get_shader_parameter("vein_from")
