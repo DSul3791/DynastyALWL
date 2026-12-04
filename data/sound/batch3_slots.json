@@ -144,9 +144,9 @@
    ],
    "loop": false,
    "peak_db": -8,
-   "play_db": 6.0,
+   "play_db": 3.0,
    "status": "filled",
-   "note": "R-COMBAT-HIT-FELT (Dave 3 Dec 2026): a friend fought a moose without hearing it hit him; play_db raises every play 6 dB, with the flesh impact thud (spear_hit_flesh) over it"
+   "note": "R-COMBAT-HIT-FELT (Dave 3 Dec 2026): a friend fought a moose without hearing it hit him; play_db raises every play 3 dB (the gasp file peaks at -4.8 dBFS: about -1.8 at a full hit, short of clipping; nothing on the buses limits), with the flesh impact thud (spear_hit_flesh, -4 dB: about -6 dBFS) over it"
   },
   "skill_tock": {
    "group": "skill",
