@@ -499,20 +499,28 @@ func try_finish(peer: int, id: int) -> void:
 	var spheres: Array = MineShaft.finish_spheres(c, it["pos"], yaw, pitch)
 	var left: int = int((st["mine"] as Dictionary).get("left", 0))
 
-	for s in spheres:   # never into a vein's ore: no pick took it, so it is left standing for one (Dave 4 Dec 2026; coordinator: no ore lost without a yield)
+	var unsure: bool = false   # a vein near whose source ground is not in memory yet (cold after a restart) is not known: no finish cut then, the
+	# section is done as dug (90% or more), so no ore is cut unseen and no section waits for a fetch nobody retries
+	var mid: Vector3 = MineShaft.middle(c, it["pos"], yaw, pitch)
+
+	if host.resource_context != null:
+		for v in host.resource_context.call("metal_veins_near", mid.x, mid.z, MineShaft.half_diagonal(c) + 2.0):
+			unsure = unsure or is_nan(_vein_start(v))
+
+	for s in ([] if unsure else spheres):   # never into a vein's ore: no pick took it, so it is left standing for one (Dave 4 Dec 2026; coordinator: no ore lost without a yield)
 		var r: float = minf(float(s[1]), float(_vein_near(s[0])[0]))
 
 		if r >= MIN_DIG_R_M:
 			host.dig_ground.call(s[0], r)
 
 	if left > 0 and host._peer_pos.has(peer):
-		give_yield(peer, MineShaft.middle(c, it["pos"], yaw, pitch), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore
+		give_yield(peer, mid, 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore
 
 	st["done"] = true
 	st.erase("told_dug")
 	(st["mine"] as Dictionary)["left"] = 0
 	_open.erase(id)
-	host.settle_loose_near(MineShaft.middle(c, it["pos"], yaw, pitch), MineShaft.half_diagonal(c))
+	host.settle_loose_near(mid, MineShaft.half_diagonal(c))
 	host._say(peer, "The mine shaft is done.")
 	if not bool((st["mine"] as Dictionary).get("site", false)):
 		host._goal_event(peer, "placed", KIND)   # a hammered site raised it already when its timbers went in (_after_built)

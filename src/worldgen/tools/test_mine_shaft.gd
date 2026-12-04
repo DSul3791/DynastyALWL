@@ -244,6 +244,13 @@ func _server() -> void:
 			bite = bite or float(mines._vein_near(ops[k][1])[0]) < float(ops[k][2]) - 0.001
 
 		check(bite_before and ops.size() > finish_from and not bite, "a finish cut beside a vein stops at its ore, the rest still cut (%d digs)" % (ops.size() - finish_from))
+		items._items[second]["struct"]["done"] = false
+		mines._vein_y.clear()
+		items.ground_ready = func(_x, _z): return false   # its source's ground not in memory (cold after a restart)
+		finish_from = ops.size()
+		mines.try_finish(1, second)
+		check(ops.size() == finish_from and bool(items._items[second]["struct"].get("done", false)), "with a vein near not known yet, it is done with no finish cut: no ore cut unseen")
+		items.ground_ready = Callable()
 		items.resource_context = null
 
 		# A restart keeps its tilt, share left and done (row 24).
