@@ -212,7 +212,7 @@
 		{
 			"id": "stone_tools",
 			"title": "Make every stone tool",
-			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal, and a Stone - Saw (2 stones, 1 stick, 1 twine) cuts logs into boards by hand. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all five.",
+			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all four. There is no stone saw: the first saw is the Copper - Saw from the Primitive smithy.",
 			"after": [
 				"axe",
 				"hammer",
@@ -223,8 +223,7 @@
 					"stone_axe",
 					"stone_hammer",
 					"stone_knife",
-					"stone_pickaxe",
-					"stone_saw"
+					"stone_pickaxe"
 				],
 				"or_have": true
 			},
