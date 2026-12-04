@@ -904,8 +904,9 @@ func _take_from_pit(peer: int, id: int) -> bool:
 	if str(found[0]) == "animal":
 		var live_n: int = 0
 
-		for k in kinds_cfg:
-			live_n = maxi(live_n, host.table.number_of(str((kinds_cfg[k].get("live_items", {}) as Dictionary).get(sp, ""))))
+		for k in kinds_cfg:   # only a hen comes out of a pit alive (R-ANIMAL-CHICKEN-COOP); other game is taken whole (R-HUNT-STICK-LIVE is the stick trap's)
+			if sp == "chicken":
+				live_n = maxi(live_n, host.table.number_of(str((kinds_cfg[k].get("live_items", {}) as Dictionary).get(sp, ""))))
 
 		var take: int = live_n if live_n > 0 else host.table.number_of(str((cfg.get("whole_items", {}) as Dictionary).get(sp, "")))
 

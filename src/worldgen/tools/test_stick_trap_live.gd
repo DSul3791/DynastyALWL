@@ -10,6 +10,8 @@ extends SceneTree
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
+const InventoryScript := preload("res://src/shared/inventory.gd")
 const DIR := "user://test_stick_trap_live"
 const KEY := "live-key-00000001"
 
@@ -109,9 +111,27 @@ func _init() -> void:
 	inv.remove(live_grouse, 1)
 	check(items.drop_in_world(live_grouse, 1, Vector3(200.0, 10.0, 200.0)) and items._items.size() == ground_before, "a Live grouse set down runs off: nothing lies there")
 
+	# Use through the action the client sends (ACT_EAT on the slot) kills the pheasant too.
+	var pheasant_slot: int = -1
+
+	for slot in range(inv.slot_count):
+		if inv.numbers[slot] == live_pheasant:
+			pheasant_slot = slot
+
+	items.action(1, Net.ACT_EAT, pheasant_slot, 0, 0, Vector3.ZERO)
+	check(inv.count_of(live_pheasant) == 0 and inv.count_of(items.table.number_of("whole_pheasant")) == 1, "Use on the Live pheasant (the client's action) kills it: a Whole pheasant")
+
 	# With both hands free again the axe swings.
-	inv.remove(live_pheasant, 1)
 	check(CarryRules.live_count(inv, items.table) == 0 and items._held_tool(inv, axe_slot, "axe") == axe_slot, "hands free, the axe swings again")
+
+	# Out of a store (a coop's hens): no more than two come into the hands.
+	var hen: int = items.table.number_of("live_chicken")
+	var store = InventoryScript.new(items.table, 4)
+	store.add(hen, 4)
+	said.clear()
+	check(items._box_take(1, inv, store, 0, 4) == 2 and store.count_of(hen) == 2 and said.has(CarryRules.LIVE_FULL_SAY), "only two hens come out of a coop into the hands")
+	check(items._box_take(1, inv, store, 0, 1) == 0 and inv.count_of(hen) == 2, "a third is refused while two are held")
+	check(items._live_in_hands(1, inv), "with live animals in hand no bow, rod, net or ice hole works")
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

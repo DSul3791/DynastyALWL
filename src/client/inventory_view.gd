@@ -1003,12 +1003,17 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 const PUSH_MIN_MPS := 0.3   # slower than this the walker leans on the log without pushing it
 
 
-# The item ids of the large logs in the pack, slot order: what is on the shoulders (up to weights.json shoulder_logs_max, as the server keeps it; protocol 64 names the first).
 # How many live animals the pack holds (R-HUNT-STICK-LIVE): while any, the hands hold them and tools and weapons are put away.
 func live_held() -> int:
 	return CarryRules.live_count(inventory, table) if inventory != null else 0
 
 
+# A live animal in this slot (items.json kill_to): Use, or its hotbar key, kills it into the whole catch (R-HUNT-STICK-LIVE).
+func killable_slot(slot: int) -> bool:
+	return slot >= 0 and slot < inventory.slot_count and inventory.numbers[slot] != 0 and table.entry(table.id_of(inventory.numbers[slot])).has("kill_to")
+
+
+# The item ids of the large logs in the pack, slot order: what is on the shoulders (up to weights.json shoulder_logs_max, as the server keeps it; protocol 64 names the first).
 func shoulder_logs() -> Array:
 	return CarryRules.shoulder_logs(inventory, table) if inventory != null else []
 
@@ -2982,7 +2987,7 @@ func eat_slot(slot: int) -> bool:
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
 		return true
 
-	if inventory.numbers[slot] != 0 and table.entry(table.id_of(inventory.numbers[slot])).has("kill_to"):
+	if killable_slot(slot):
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
 		return false
 

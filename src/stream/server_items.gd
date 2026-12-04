@@ -4486,6 +4486,9 @@ func shot_lag(peer: int, now: int) -> Array:
 # `loaded` is the arrow item the bow is loaded with (Dave 10 Nov 2026: arrows dragged onto the bow); 0, or one not in the pack: the first ammo there.
 # The bow skill (the hunting skill's working level) turns the shot by up to aim.spread_deg at random (luck narrows it) and sets aim.damage_mult (BowAim).
 func _shoot(peer: int, inv, slot: int, draw_ms: int, direction: Vector3, loaded: int = 0) -> void:
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
+
 	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or direction.length() < 0.1:
 		return
 
@@ -13219,6 +13222,15 @@ func _hands_full(inv) -> bool:
 
 
 const HANDS_FULL_SAY_GAP_MS := 3000
+
+
+# A live animal in hand (R-HUNT-STICK-LIVE): says so and is true, for the tool paths that do not go through _held_tool (bow, rod, net, ice hole).
+func _live_in_hands(peer: int, inv) -> bool:
+	if CarryRules.live_count(inv, table) <= 0:
+		return false
+
+	_say(peer, CarryRules.LIVE_HELD_SAY)
+	return true
 
 
 # Says why a swing did nothing when logs are carried; true when that was the reason.
@@ -23153,6 +23165,9 @@ func _fish_species(cell: Vector2i, hit: Dictionary = {}, near: Vector3 = Vector3
 
 
 func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
+
 	var cfg: Dictionary = _fishing_data()
 
 	if cfg.has("none") or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or _is_broken(inv, slot):
@@ -23225,6 +23240,9 @@ func _net_cast(peer: int, inv, slot: int, cancel: bool, at: Vector3) -> void:
 
 	if cfg.is_empty() or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or _is_broken(inv, slot):
 		return
+
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
 
 	if str(table.entry(table.id_of(inv.numbers[slot])).get("tool_class", "")) != "net" or not state.is_empty():
 		return
@@ -23440,6 +23458,9 @@ func _hole_near(pos: Vector3) -> bool:
 # Right click with an axe or pick on a bearing sheet: blows_needed blows (blow_gap_s apart) open a hole that stays open hole_game_h
 # game hours. The oldest of a player's holes closes when they cut a new one over their limit.
 func _cut_hole(peer: int, inv, slot: int) -> void:
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
+
 	var cfg: Dictionary = _fishing_data().get("ice", {})
 
 	if cfg.is_empty() or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or not _peer_key.has(peer):
