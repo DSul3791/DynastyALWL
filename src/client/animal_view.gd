@@ -1800,8 +1800,9 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 				var clip_share: float = _height_share(player, anim, rig, answers, anim_name, rest)
 				FrameProbe.stop("clips: heights", t_step)
 
-				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused.
-				if clip_share >= 0.0 and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
+				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused. A flight clip is never refused
+				# as flat: a glide is flat by nature (Lane A 3 Dec 2026: the pheasant's glide was refused and it hung in the air standing).
+				if clip_share >= 0.0 and not flight_role(str(key)) and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
 					_model_note(kind, "clip %s lays the model flat (%.2f of its standing height): not used" % [anim_name, clip_share])
 					refused[refuse_as] = true
 					continue
@@ -3101,7 +3102,7 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		return      # a bite, hit or death clip is playing once (_play_once); a ground_clips lift is held through it (a few cm at most)
 
 	var roles: Dictionary = player.get_meta("roles", {})
-	var role: String = str(state) if roles.has(str(state)) else "0"
+	var role: String = role_for_state(state, roles)
 
 	# Drinking at the bank (state 21): the head comes up now and then to look round (role 3), then goes down again (docs/design/animals_drink_client_design.md).
 	if state == DRINK and speed <= 0.3 and roles.has("3") and drink_looking(int(b.get("id", 0)), _t):
@@ -3122,9 +3123,11 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 			player.speed_scale = AnimalGait.rate(speed, ref) if ref > 0.0 else 0.6
 			return
 
-	if ref > 0.0 and not (state in AIR_STATES and roles.has(str(state))):      # in the air a flock plays its flight clip at any speed
+	var in_air: bool = state in AIR_STATES and flight_role(role)
+
+	if ref > 0.0 and not in_air:      # in the air a flock plays its flight clip at any speed
 		role = moving
-	elif state in AIR_STATES and roles.has(str(state)):
+	elif in_air:
 		ref = 0.0
 
 	# A moving animal plays a moving clip: a model with a walk but no run (or the other way) uses the one it has, not its idle pose.
@@ -3158,6 +3161,20 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		ref = float(player.get_animation(clip).get_meta("travel_mps", ref))      # the speed the clip's feet were made for (_strip_root_drift)
 
 	player.speed_scale = AnimalGait.rate(speed, ref)
+
+
+# The role a state plays: its own where the model has it, else the standing role "0"; a glide with no glide clip (none, or one refused)
+# glides on its flight clip, never in a standing one (Lane A 3 Dec 2026: a pheasant hung in the air standing, legs down).
+static func role_for_state(state: int, roles: Dictionary) -> String:
+	if state == GLIDE and not roles.has(str(GLIDE)) and roles.has(str(FLY)):
+		return str(FLY)
+
+	return str(state) if roles.has(str(state)) else "0"
+
+
+# A flight role (15 fly, 17 glide): its clip is never refused as flat.
+static func flight_role(role: String) -> bool:
+	return role == str(FLY) or role == str(GLIDE)
 
 
 # How far a clip is moved to stand on the ground (models.json "ground_clips", by the clip's own name after its armature): 0 for any other.
