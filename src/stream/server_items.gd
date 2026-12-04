@@ -1044,6 +1044,7 @@ func peer_left(peer: int) -> void:
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
 	knock.forget(peer)
+	_dodge_ms.erase(peer)
 	_energy_sent.erase(peer)
 	_asleep.erase(peer)
 	_waking.erase(peer)
@@ -1769,6 +1770,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_stuck_rescue(peer, at)
 	elif kind == Net.ACT_STARS:
 		stars_read(peer)
+	elif kind == Net.ACT_DODGE:
+		dodge(peer, at)
 	elif kind == Net.ACT_DIG_TRENCH:
 		dig_trench(peer, inv, at, a, b)   # a: the held pack slot (the hoe), b: the way the player faces, whole degrees (protocol 135)
 	elif kind == Net.ACT_TILL:
@@ -19434,6 +19437,35 @@ func _knock_blow(peer: int, cause: String, from: Vector3) -> void:
 
 	if float(knock.blow(peer, cause, from, at as Vector3, free).get("down_s", 0.0)) > 0.0:
 		_strain_sent.erase(peer)   # the strain message says lying at once; the chosen stance underneath is kept and comes back when it ends
+
+
+var _dodge_ms: Dictionary = {}   # peer -> server ms of its last dodge counted
+
+
+# A dodge (R-COMBAT-DODGE, exertion.json dodge): the client steps the player aside at once and says so; the movement is the player's own
+# (its position reports, judged by every blow as before: a blow that lands after the step is out of reach misses). The server holds the
+# body at the dodge's effort for work_s, so the heart climbs, and keeps the cool-down: one sooner, or one while swimming, down, passing
+# out or asleep, costs nothing and counts for nothing. Returns whether it counted.
+func dodge(peer: int, way: Vector3) -> bool:
+	var cfg: Dictionary = _exertion_cfg.get("dodge", {})
+	var now: int = Time.get_ticks_msec()
+
+	if cfg.is_empty() or not way.is_finite() or Vector2(way.x, way.z).length() < 0.1 or is_swimming(peer) or knock.down(peer) or fainted_of(peer) \
+			or strain_going(peer) or _asleep.has(peer) or int(_stance.get(peer, 0)) >= 2:
+		return false
+
+	if now - int(_dodge_ms.get(peer, -100000)) < int(float(cfg.get("cooldown_s", 1.0)) * 1000.0) - DODGE_SLACK_MS:
+		return false
+
+	_dodge_ms[peer] = now
+	var working: float = float(_work_level.get(peer, 0.0)) if now < int(_work_until.get(peer, 0)) else 0.0   # tool work still held: the harder of the two
+	_work_until[peer] = now + int(float(_exertion_cfg.get("work_s", 2.5)) * 1000.0)
+	_work_level[peer] = maxf(float(cfg.get("effort", 1.2)), working)
+	_goal_event(peer, "dodge")
+	return true
+
+
+const DODGE_SLACK_MS := 150   # two dodges a cool-down apart on the client can arrive closer together over the link
 
 
 # Knocked down by a blow and not up yet (server_knock.gd): drawn lying to the others (server_players.gd), no stance choice.

@@ -24,6 +24,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
     "R-COMBAT-HIT-FELT": ["test_blow_knock"],
+    "R-COMBAT-DODGE": ["test_dodge"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
@@ -224,6 +225,17 @@ def hit_felt():
     check("R-COMBAT-HIT-FELT", float(k["safe_s"]) >= 2.0, f"a safe moment after a knockdown (safe_s {k['safe_s']})")
     slots = data("data/sound/batch3_slots.json")
     check("R-COMBAT-HIT-FELT", float(slots.get("slots", slots)["player_hurt"].get("play_db", 0.0)) >= 0.0, "the hurt sound is not played under its file")
+
+
+def dodge():
+    """R-COMBAT-DODGE: Ctrl with a direction dodges about 2 m, slower than a run, with a cool-down and an effort on the heart."""
+    d = data("data/items/exertion.json")["dodge"]
+    check("R-COMBAT-DODGE", 1.5 <= float(d["distance_m"]) <= 2.5 and float(d["distance_m"]) / float(d["time_s"]) < 9.0, f"a {d['distance_m']} m step in {d['time_s']} s, under the run's 9 m/s")
+    check("R-COMBAT-DODGE", float(d["cooldown_s"]) >= 0.5 and float(d["effort"]) >= 1.0, "a cool-down, and each dodge works the heart")
+    keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
+    check("R-COMBAT-DODGE", '["down", "Dodge' in keys and "KEY_CTRL" in keys.split('["down",')[1].split("]")[0], "the dodge is on Ctrl, the key settings' down row")
+    goals = data("data/items/starter_goals.json")["goals"]
+    check("R-COMBAT-DODGE", any(g.get("check", {}).get("event") == "dodge" for g in goals), "a goal teaches the dodge")
 
 
 def godot_guards():
@@ -690,7 +702,7 @@ def main():
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ITEM-SAW-METAL": saw_metal,
-             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt}
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge}
     for key, step in steps.items():
         try:
             step()
