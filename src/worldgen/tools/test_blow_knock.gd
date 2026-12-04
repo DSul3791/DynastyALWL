@@ -125,7 +125,7 @@ func _stops() -> void:
 	k.ground_height = func(_x: float, _z: float) -> float: return 10.0
 	k.blocked = func(a: Vector3, b: Vector3) -> bool: return items.structure_blocks_step(a.x, a.z, b.x, b.z, 0.0)
 	var got: float = k.path(Vector3(-2.0, 10.9, 0.0), Vector3(0.0, 10.9, 0.0), 1.6).length()
-	check(wall != 0 and got < 1.0, "a log wall 1 m behind: never pushed through it (%.2f m)" % got)
+	check(wall != 0 and got >= 0.5 and got < 1.0, "a log wall 1 m behind: pushed up to it, never through it (%.2f m)" % got)
 	items._finish_writer()
 
 
@@ -162,6 +162,10 @@ func _server() -> void:
 	check(not strain.is_empty() and (int(strain.back()) & 16) != 0 and (int(strain.back()) & 3) == 3, "the strain stance says lying with the body out of the player's hands")
 	items._set_stance(1, 0)
 	check(items.stance_of(1) == 3, "no standing up by choice while down")
+	items.report_position(1, Vector3(0.5, 10.9, 0.0), Vector3(5.0, 0.0, 0.0))   # the push, reported at its 5 m/s
+	OS.delay_msec(60)
+	items.report_position(1, Vector3(0.8, 10.9, 0.0), Vector3(5.0, 0.0, 0.0))
+	check(items.stance_of(1) == 3 and not items.crawling_of(1), "the push's speed neither stands them up nor counts as crawling")
 	clock += 1300
 	items._strain_tick(1, 0.25)
 	check(items.stance_of(1) == 0 and not items.knocked_down(1) and (int(strain.back()) & 16) == 0, "after down_s a strain look stands them up")

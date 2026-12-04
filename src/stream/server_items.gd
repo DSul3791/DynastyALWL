@@ -20375,7 +20375,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		# crawl as twice that and stand the crawler up (review of PR #1939).
 		var told: Vector3 = _peer_move.get(peer, [Vector3.ZERO])[0]
 		var lying_pace: float = minf(speed, Vector2(told.x, told.z).length())
-		var crawl: bool = int(_stance.get(peer, 0)) == 3 and lying_pace > float(_exertion_cfg.get("crawl_from_mps", 0.15)) and not _asleep.has(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2
+		var crawl: bool = int(_stance.get(peer, 0)) == 3 and lying_pace > float(_exertion_cfg.get("crawl_from_mps", 0.15)) and not _asleep.has(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not knock.down(peer)   # a knockdown's push is no crawl
 
 		if crawl:
 			target = maxf(target, float(_exertion_cfg.get("crawl_effort", 0.4)))
@@ -20386,7 +20386,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		_moving[peer] = lerpf(float(_moving.get(peer, 0.0)), 1.0 if speed > 0.4 else 0.0, clampf(dt * 1.0, 0.0, 1.0))
 
 		# Walking off stands a sitting or lying player up.
-		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer):
+		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer) and not knock.down(peer):   # a knockdown's push (5 m/s) does not stand them up
 			_stance[peer] = 0
 			_asleep.erase(peer)
 			_crawling.erase(peer)
@@ -30927,7 +30927,7 @@ func _strain_tick(peer: int, spent: float) -> void:
 	var strain: float = float(st["s"])
 	st["t"] = float(st["t"]) + spent
 
-	if knock.ended(peer) and state < 2 and not bool(st.get("going", false)) and int(_stance.get(peer, 0)) == 3:
+	if knock.ended(peer) and state < 2 and not bool(st.get("going", false)) and not _asleep.has(peer) and int(_stance.get(peer, 0)) == 3:
 		_stance[peer] = 0   # up again after a knockdown (server_knock.gd): standing, the safe time running
 
 	if state >= 2:

@@ -86,14 +86,14 @@ func path(from: Vector3, at: Vector3, want_m: float) -> Vector3:
 	var dir: Vector3 = Vector3(away.x, 0.0, away.y).normalized()
 	var step: float = maxf(float(cfg.get("step_m", 0.25)), 0.05)
 	var got: float = 0.0
-	var d: float = step
 
-	while d <= want_m + 0.001:
+	while got < want_m - 0.001:
+		var d: float = minf(got + step, want_m)   # the last step lands on want_m itself
+
 		if not _clear(at, at + dir * d):
 			break
 
 		got = d
-		d += step
 
 	return dir * got
 
