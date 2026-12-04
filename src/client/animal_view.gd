@@ -720,6 +720,13 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 		_coat = "feather"
 		model = _make_seabird()
 		_coat = "fur"
+
+		for open_wing in ["Rig/Wing_L", "Rig/Wing_R"]:   # its hidden flight wings (0.9 m across) go: tipped on its side they stood a metre up in its bounds, a thin stick over the carcass (Lane A at 4b03b00c)
+			var gone: Node = model.get_node_or_null(open_wing)
+
+			if gone != null:
+				gone.get_parent().remove_child(gone)
+				gone.free()
 	elif model == null and number in CODE_BODY_DEAD:   # a kind drawn only in code (no model file) falls over as its own body (Dave 3 Dec 2026: a trapped grouse laid down was a deer)
 		model = _make_for_species(number, maxi(num, 0), num >= YOUNG_NUM)
 
