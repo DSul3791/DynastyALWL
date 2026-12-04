@@ -3015,6 +3015,9 @@ func _offer_welcome() -> void:
 func _setup_chat() -> void:
 	if items != null and items.journal != null:
 		net.clan_page_received.connect(items.journal.on_clan_page)
+		net.chat_received.connect(func(channel: int, from_name: String, text: String) -> void:
+			if channel == 1 and from_name == "":   # the Clan channel with no speaker: the clan's own notices (server_clans.gd CLAN)
+				items.journal.on_clan_note(text))
 		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
 
 	if robot != null or DisplayServer.get_name() == "headless":

@@ -56,6 +56,7 @@ var _list_scroll: ScrollContainer
 var map_knowledge = null                                # MapKnowledge (terrain_client.gd sets it): what this character has surveyed
 var clan: Dictionary = {}                               # the Clan page as the server last sent it (server_clans.gd page_of)
 var clan_act: Callable                                  # (kind, who, text): net.clan_act
+var clan_note: String = ""                               # the server's last clan line (on_clan_note), shown on the Clan page
 var _clan_name: LineEdit
 var _map_page: MapPageScript                            # made at the first look and kept
 var skill_sort: String = SkillTable.NAME                # the Skills table's column, and which way (view only)
@@ -110,6 +111,7 @@ func show_page(which: String) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	if page == CLAN and clan_act.is_valid():
+		clan_note = ""   # an old refusal is not shown on a fresh opening
 		clan_act.call(Net.CLAN_ASK, "", "")   # the page fills in when the server answers
 
 	if page == GOALS and (selected == "" or _book.row(selected).is_empty()):
@@ -396,6 +398,14 @@ func _one_line(button: Button) -> Button:
 	return button
 
 
+# A clan line from the server (a chat line with no speaker on the Clan channel): kept for the Clan page, where the chat's lines are hidden.
+func on_clan_note(text: String) -> void:
+	clan_note = text
+
+	if open and page == CLAN:
+		_show()
+
+
 func _clan_do(kind: int, who: String = "", text: String = "") -> void:
 	if clan_act.is_valid():
 		clan_act.call(kind, who, text)
@@ -404,9 +414,17 @@ func _clan_do(kind: int, who: String = "", text: String = "") -> void:
 func _show_clan() -> void:
 	var in_clan: bool = str(clan.get("clan", "")) != ""
 	var elder: bool = bool(clan.get("elder", false))
-	if not in_clan:
-		_left.add_child(_section("No clan"))
-		_left.add_child(_text("You are not in a clan. Found one on the right, or join a clan whose elder invites you.", 24, ArtKit.CREAM))
+
+	if clan_note != "":
+		_right.add_child(_text(clan_note, 22, ArtKit.WARN))   # the server's last clan word (a refused name, an invite): the chat's lines are hidden under the Journal
+
+	if not in_clan:   # how to found and how to join, on the page itself (Dave 4 Dec 2026: "its not clear how to found a clan or to join one", "On the clan page it should tell us")
+		_left.add_child(_section("You are not in a clan"))
+		_left.add_child(_text("There are two ways into a clan.", 24, ArtKit.CREAM))
+		_left.add_child(_section("Found a clan"))
+		_left.add_child(_text("Type a name for your clan in the box on the right (3 to 24 letters) and press Found the clan. You become its first elder, and you can invite other players.", 22, ArtKit.CREAM))
+		_left.add_child(_section("Join a clan"))
+		_left.add_child(_text("Clans take members by invite. Ask an elder of the clan to invite you while you are both playing: they press Invite beside your name on their own Clan page. Your invite then shows on the right of this page: press Join.", 22, ArtKit.CREAM))
 	else:
 		_left.add_child(_section(str(clan["clan"])))
 		var list: VBoxContainer = VBoxContainer.new()
@@ -455,10 +473,14 @@ func _show_clan() -> void:
 			_right.add_child(buttons)
 
 	if not in_clan:
+		_right.add_child(_section("Your invites"))
+
+		if (clan.get("invites", []) as Array).is_empty():
+			_right.add_child(_text("No invites yet.", 22, ArtKit.DIM))
+
 		for invite in clan.get("invites", []):   # [clan id, clan name, inviter]
 			var id: String = str(invite[0])
-			_right.add_child(_section("Invited to %s" % invite[1]))
-			_right.add_child(_text("%s invites you." % invite[2], 22, ArtKit.CREAM))
+			_right.add_child(_text("%s invites you to the clan %s." % [invite[2], invite[1]], 22, ArtKit.CREAM))
 			var buttons: HBoxContainer = HBoxContainer.new()
 			buttons.add_theme_constant_override("separation", 30)
 			buttons.add_child(_link("Join", func() -> void: _clan_do(Net.CLAN_ACCEPT, id)))
@@ -472,7 +494,9 @@ func _show_clan() -> void:
 		_clan_name.add_theme_font_size_override("font_size", _items.text_px(22))
 		_right.add_child(_clan_name)
 		var name_box: LineEdit = _clan_name
-		_right.add_child(_link("Found it (you become its first elder)", func() -> void: _clan_do(Net.CLAN_FOUND, "", name_box.text)))
+		var found_it: Callable = func() -> void: _clan_do(Net.CLAN_FOUND, "", name_box.text)
+		_clan_name.text_submitted.connect(func(_typed: String) -> void: found_it.call())   # Enter in the box founds it too
+		_right.add_child(_row("Found the clan", false, true, null, found_it))
 		return
 
 	if elder:
@@ -480,7 +504,9 @@ func _show_clan() -> void:
 		var loose: Array = clan.get("free", [])
 
 		if loose.is_empty():
-			_right.add_child(_text("Everyone online is in a clan or already invited.", 22, ArtKit.DIM))
+			_right.add_child(_text("Everyone playing now is in a clan or already invited.", 22, ArtKit.DIM))
+		else:
+			_right.add_child(_text("Players playing now who are not in a clan. Press one to invite them; they join from their own Clan page.", 20, ArtKit.DIM))
 
 		for other in loose:   # [tag, name]
 			var tag: String = str(other[0])
