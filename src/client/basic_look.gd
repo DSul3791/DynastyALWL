@@ -7,6 +7,7 @@ extends RefCounted
 # with its own textured material and up to his 5000 triangle cap), the procedural shape standing in until the file is imported.
 
 const LOOKS_PATH := "res://data/items/looks.json"
+const ModelFiles := preload("res://src/client/model_files.gd")
 const BOW_HALF_M := 0.85       # a self bow: nock to nock about the archer's height, 1.7 m (the "bow" shape; held_item.gd places the hands and the string by these)
 const BOW_BRACE_M := 0.16      # string to the back of the grip, braced
 const BOW_STRING_R := 0.0009   # a real bowstring is about 2 mm thick (Dave 10 Nov 2026: the string was "way too thick")
@@ -502,7 +503,25 @@ static func loose_structure_mesh(item_id: String) -> Mesh:
 	return _built[key]
 
 
+# An item's look row: base_entry, plus the fields of its approved model (data/look/model_files.json "held") when that file is in the project.
+static var _with_model: Dictionary = {}
+
+
 static func entry(item_id: String) -> Dictionary:
+	var row: Dictionary = base_entry(item_id)
+	var model: Dictionary = ModelFiles.held_look(item_id)   # cached; empty while the item has no model file here, so the look is the same as before
+
+	if model.is_empty():
+		return row
+
+	if not _with_model.has(item_id):
+		_with_model[item_id] = row.merged(model, true)
+
+	return _with_model[item_id]
+
+
+# An item's own look row (looks.json, the hand-made overrides, the seed looks), without an approved model's fields.
+static func base_entry(item_id: String) -> Dictionary:
 	if not _loaded:
 		_loaded = true
 		var file: FileAccess = FileAccess.open(LOOKS_PATH, FileAccess.READ)

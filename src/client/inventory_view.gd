@@ -15,6 +15,7 @@ const CharacterKeys := preload("res://src/client/character/character_keys.gd")
 const CharacterStore := preload("res://src/client/character/character_store.gd")
 const LogLookScript := preload("res://src/client/log_look.gd")
 const LookTable := preload("res://src/client/look_table.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const PileLookScript := preload("res://src/client/pile_look.gd")
 const CarcassLook := preload("res://src/client/carcass_look.gd")
 const RockLook := preload("res://src/client/rock_look.gd")
@@ -5913,6 +5914,8 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	if model == null:
 		return null
+
+	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
 
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
