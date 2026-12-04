@@ -45,6 +45,7 @@ extends Node
 # yaw 0 faces -Z (north), 90 faces -X, -90 faces +X (Godot rotation about Y). Quits after the last shot.
 
 const Net := preload("res://src/stream/terrain_net.gd")
+const GroundMaterial := preload("res://src/client/ground_material.gd")
 const LookTable := preload("res://src/client/look_table.gd")
 const ItemCam := preload("res://src/debug/item_cam.gd")
 const AvatarDriver := preload("res://src/client/character/avatar_driver.gd")
@@ -730,6 +731,9 @@ func _process(delta: float) -> void:
 			var wall_at: Vector3 = mouth + flat * MINE_LEN_M * 0.5 - side * 0.5
 			views.append({"name": "inside_along", "dist": 0.0, "pitch": -12.0, "above": 1.6, "cam_x": along_at.x, "cam_z": along_at.z, "cam": Vector3(along_at.x, eye_y, along_at.z), "yaw": rad_to_deg(atan2(-flat.x, -flat.z)), "first": true})
 			views.append({"name": "inside_wall", "dist": 0.0, "pitch": -20.0, "above": 1.6, "cam_x": wall_at.x, "cam_z": wall_at.z, "cam": Vector3(wall_at.x, eye_y, wall_at.z), "yaw": rad_to_deg(atan2(-side.x, -side.z)), "first": true})
+
+			if not vein_hit.is_empty():   # the same wall again with the ore painted magenta: a count of its pixels proves the colour reaches the ground
+				views.append({"name": "vein_check", "dist": 0.0, "pitch": -20.0, "above": 1.6, "cam_x": wall_at.x, "cam_z": wall_at.z, "cam": Vector3(wall_at.x, eye_y, wall_at.z), "yaw": rad_to_deg(atan2(-side.x, -side.z)), "first": true, "vein_check": true})
 			var lamp: OmniLight3D = OmniLight3D.new()
 			lamp.omni_range = 6.0
 			lamp.light_energy = 1.6
@@ -2049,6 +2053,9 @@ func _run_view(now: int) -> void:
 		if bool(view.get("first", false)):
 			_hold_first_person()   # a view from inside a mine section: the eye itself, no body or camera behind it in the rock
 
+		if bool(view.get("vein_check", false)):
+			_vein_check(true)
+
 		client.pitch = deg_to_rad(float(view["pitch"]))
 		client.camera.rotation.x = client.pitch
 		_view_msec = now
@@ -2076,6 +2083,11 @@ func _run_view(now: int) -> void:
 	var image: Image = get_viewport().get_texture().get_image()
 	var path: String = "%s/%s_%s.png" % [dir, shots[_index]["name"], view["name"]]
 	image.save_png(path)
+
+	if bool(view.get("vein_check", false)):
+		var magenta: int = _magenta_pixels(image)
+		_vein_check(false)
+		print("shot runner: vein check %s: %d magenta pixels of %d sampled (the ore colour %s the drawn ground)" % ["PASS" if magenta >= 50 else "FAIL", magenta, (image.get_width() / 4) * (image.get_height() / 4), "reaches" if magenta >= 50 else "does NOT reach"])
 
 	if not flora_names.is_empty():
 		_print_flora_row()   # the drawn pieces and vertex counts at this distance (near, mid, far models)
@@ -2661,7 +2673,26 @@ func _nearest_vein_point(at: Vector3) -> Array:
 
 func _vein_count() -> Variant:
 	var mat: ShaderMaterial = client.terrain.material as ShaderMaterial if client.terrain != null else null
-	return mat.get_shader_parameter("vein_count") if mat != null else null
+	return int(GroundMaterial.vein_head(mat).x) if mat != null else null
+
+
+# The rig's ore self-check (coordinator, 4 Dec 2026: prove the ore colour without eyes): the shared vein texture's check flag makes the ground
+# shader paint solid magenta wherever the ore colour reaches; on/off.
+func _vein_check(on: bool) -> void:
+	var mat: ShaderMaterial = client.terrain.material as ShaderMaterial if client.terrain != null else null
+	GroundMaterial.set_veins(mat, client.items.veins, client.body.global_position, on)
+
+
+# Pixels of the check's magenta in a picture, every 4th pixel each way.
+static func _magenta_pixels(image: Image) -> int:
+	var n: int = 0
+
+	for y in range(0, image.get_height(), 4):
+		for x in range(0, image.get_width(), 4):
+			var c: Color = image.get_pixel(x, y)
+			n += 1 if c.r > 0.6 and c.b > 0.6 and c.g < 0.35 else 0
+
+	return n
 
 
 # One line for the ore colour's evidence (coordinator, 4 Dec 2026: no ore showed and nothing said why): the vein rows the client holds, how many

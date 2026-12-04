@@ -341,9 +341,14 @@ func _server() -> void:
 	view.free()
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	GroundMaterial.set_veins(mat, {1: {"from": Vector3(0.0, 5.0, 50.0), "to": Vector3(100.0, 5.0, 50.0), "r": 1.5, "metal": "copper"}}, Vector3(30.0, 10.0, 50.0))
-	var froms: Variant = mat.get_shader_parameter("vein_from")
-	var tos: Variant = mat.get_shader_parameter("vein_to")
-	check(int(mat.get_shader_parameter("vein_count")) == 1 and froms is PackedVector4Array and is_equal_approx((froms as PackedVector4Array)[0].w, 1.5) and is_equal_approx((tos as PackedVector4Array)[0].w, 1.0), "the ground shader gets the vein's line, radius and metal (copper 1)")
+	var tex: Variant = mat.get_shader_parameter("vein_tex")
+	var sent: Image = mat.get_meta("vein_image", null)
+	check(tex is ImageTexture and sent != null and is_equal_approx(GroundMaterial.vein_head(mat).x, 1.0) and is_equal_approx(sent.get_pixel(0, 0).a, 1.5) and is_equal_approx(sent.get_pixel(0, 1).a, 1.0) and is_equal_approx(sent.get_pixel(0, 0).g, 5.0), "the ground shader gets the vein's line, radius and metal (copper 1) in its vein texture")
+	GroundMaterial.set_veins(mat, {}, Vector3(30.0, 10.0, 50.0), true)
+	check(mat.get_shader_parameter("vein_tex") == tex and is_equal_approx(GroundMaterial.vein_head(mat).x, 0.0) and is_equal_approx(GroundMaterial.vein_head(mat).y, 1.0), "a change updates the SAME texture in place (every ground chunk draws with its own copy of the material, sharing it), and the rig's check flag rides in it")
+	var shader: Shader = Shader.new()
+	shader.code = GroundMaterial.SHADER
+	check(not shader.code.contains("uniform vec4 vein_from") and shader.code.contains("uniform sampler2D vein_tex"), "no vein uniform the chunk copies would miss: the veins come in the shared texture")
 	items.resource_context = null
 
 
