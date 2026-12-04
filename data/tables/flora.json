@@ -1,8 +1,8 @@
 {
 	"table": "flora",
 	"format_version": 1,
-	"note": "IDs are append-only. Never renumber or reuse an ID; retire an entry with \"retired\": true and take the next ID from next_id for new entries. Placement (plan step 15) reads per_hectare (plants per hectare by biome name, before the density setting in tile_rules.json runtime_flora), moisture (0 to 255 map value), max_slope_deg, altitude_m (ground height above sea level) and water (water classes it may stand in; empty = dry land only). per_water (optional): plants per hectare by water class name (fen, bog, swamp): the species stands on cells of those classes at that density, in place of its per_hectare there, and nowhere else from it (Dave 21 Nov 2026: the wetland plants never grow on river banks). crown_m is the spacing radius of trees and shrubs, trunk_m the collision radius (0 = walk through). yields are names for the harvesting tables to come. season: when the main yield can be gathered (spring, summer, autumn, winter or all). rarity: common, uncommon, rare (a label for players; how often a plant appears comes from per_hectare). uses: what the yields are good for (food, seasoning, sauce, jam, tea, brewing, medicine, ointment, potion, poison, dye, fibre, timber and so on). properties: effects for the crafting tables to come (wound_healing, fever, sleep, toxic, ...). fantasy: true marks invented species (the owner chose real plus fantasy plants, 2026-10-16); they are rarer than real plants and carry magical properties (glow, arcane, revival, ghost_warding, water_breathing and so on). rarity can also be very_rare or legendary. Optional: time_of_day (dawn, dusk or night: when it can be found or gathered), discovery (true: rare enough that finding one is worth recording and protecting), bloom_years (flowers only every N game years). Placement does not read these yet; a flower with time_of_day \"night\" is drawn shut by day and can be picked only after sunset (Dave 30 Nov 2026, docs/design/NIGHT_LIFE.md). model (trees): a model of its own in src/flora/tree_builder.gd (for example balsam_fir); without it the shape picks the model. autumn_colors: the autumn leaf colors this species picks from (birch: golden yellow); without it a hardwood takes one from the shared autumn palette in flora_view.gd. A conifer with autumn_colors (wardpine) turns color like a hardwood. young_below_m (trees with a young and a mature model, beech): trees shorter than this use the young variants. leaf (trees): a leaf texture of its own (oak: lobed leaves, leaf_oak.png); without it the shape picks one. glow (trees): an emissive bark or leaf glow color; glow_energy and glow_height set the warm light near the player (everember). leaf_glow: only the violet veins of the leaves glow at night, and the tree sends no light of its own (witness tree; Dave 25 Nov 2026: the whole canopy glowing is not the design). grove: grows only in groves (everember; see flora_placer.gd). place_first: a landmark tree that claims its ground before the common woods (witness tree; grove species always do). canopy (trees): \"dense\" (default; little light below) or \"light\" (birch, alder, pines, fruit trees); young trees grow under a light canopy only. shade_tolerant: young ones grow fully under a light canopy (firs, beech). stand: dense stands of this species inside circles on a world grid (every_m, chance, radius_m, spacing_m apart, fill share, height scale), on top of the per-hectare trees (owner, 2026-10-18: birch in groups of hundreds about 10 ft apart; alder and young firs in thickets at least 6 ft apart). thicket_chance and thicket_fill in a stand: that share of the circles are thickets filled that full (hazel, owner 2026-10-19: mostly groups of 3 to 12 clumps, sometimes thickets of 20 to 50). young_share and young_height_m: that share of the trees are young, with heights from that range. young_color and young_m (trees): a tree at or below young_m[0] meters takes young_color, darkening to color by young_m[1]. patch (herbs, berry bushes): plants grow in patches close together (Dave 2026-10-23): every_m and chance pick patch cells like a stand, count [min, max] plants per patch, radius_m the patch radius and spacing_m the gap between plants at scale 1, scale [min, max] one size multiplier per patch (1 = the model as drawn, 3 = three times as big, the same for every plant of the patch; radius and spacing grow with it). near_m: the full model only this close (metres), then the far model. look_alikes: names of species this one might be mistaken for on sight (real-world or visual resemblance); the inspection check draws a wrong guess from this list. familiarity (0 to 100, on every inspectable table): the base chance in percent that a character already recognizes the thing the first time they see it; it feeds the inspection memory check. High for everyday things and for famous or legendary ones, low for obscure ones.",
-	"next_id": 166,
+	"note": "IDs are append-only. Never renumber or reuse an ID; retire an entry with \"retired\": true and take the next ID from next_id for new entries. Placement (plan step 15) reads per_hectare (plants per hectare by biome name, before the density setting in tile_rules.json runtime_flora), moisture (0 to 255 map value), max_slope_deg, altitude_m (ground height above sea level) and water (water classes it may stand in; empty = dry land only). per_water (optional): plants per hectare by water class name (fen, bog, swamp): the species stands on cells of those classes at that density, in place of its per_hectare there, and nowhere else from it (Dave 21 Nov 2026: the wetland plants never grow on river banks). crown_m is the spacing radius of trees and shrubs, trunk_m the collision radius (0 = walk through). yields are names for the harvesting tables to come. season: when the main yield can be gathered (spring, summer, autumn, winter or all). rarity: common, uncommon, rare (a label for players; how often a plant appears comes from per_hectare). uses: what the yields are good for (food, seasoning, sauce, jam, tea, brewing, medicine, ointment, potion, poison, dye, fibre, timber and so on). properties: effects for the crafting tables to come (wound_healing, fever, sleep, toxic, ...). fantasy: true marks invented species (the owner chose real plus fantasy plants, 2026-10-16); they are rarer than real plants and carry magical properties (glow, arcane, revival, ghost_warding, water_breathing and so on). rarity can also be very_rare or legendary. Optional: time_of_day (dawn, dusk or night: when it can be found or gathered), discovery (true: rare enough that finding one is worth recording and protecting), bloom_years (flowers only every N game years). Placement does not read these yet; a flower with time_of_day \"night\" is drawn shut by day and can be picked only after sunset (Dave 30 Nov 2026, docs/design/NIGHT_LIFE.md). model (trees): a model of its own in src/flora/tree_builder.gd (for example balsam_fir); without it the shape picks the model. autumn_colors: the autumn leaf colors this species picks from (birch: golden yellow); without it a hardwood takes one from the shared autumn palette in flora_view.gd. A conifer with autumn_colors (wardpine) turns color like a hardwood. young_below_m (trees with a young and a mature model, beech): trees shorter than this use the young variants. leaf (trees): a leaf texture of its own (oak: lobed leaves, leaf_oak.png); without it the shape picks one. glow (trees): an emissive bark or leaf glow color; glow_energy and glow_height set the warm light near the player (everember). leaf_glow: only the violet veins of the leaves glow at night, and the tree sends no light of its own (witness tree; Dave 25 Nov 2026: the whole canopy glowing is not the design). grove: grows only in groves (everember; see flora_placer.gd). place_first: a landmark tree that claims its ground before the common woods (witness tree; grove species always do). canopy (trees): \"dense\" (default; little light below) or \"light\" (birch, alder, pines, fruit trees); young trees grow under a light canopy only. shade_tolerant: young ones grow fully under a light canopy (firs, beech). stand: dense stands of this species inside circles on a world grid (every_m, chance, radius_m, spacing_m apart, fill share, height scale), on top of the per-hectare trees (owner, 2026-10-18: birch in groups of hundreds about 10 ft apart; alder and young firs in thickets at least 6 ft apart). thicket_chance and thicket_fill in a stand: that share of the circles are thickets filled that full (hazel, owner 2026-10-19: mostly groups of 3 to 12 clumps, sometimes thickets of 20 to 50). young_share and young_height_m: that share of the trees are young, with heights from that range. young_color and young_m (trees): a tree at or below young_m[0] meters takes young_color, darkening to color by young_m[1]. patch (herbs, berry bushes): plants grow in patches close together (Dave 2026-10-23): every_m and chance pick patch cells like a stand, count [min, max] plants per patch, radius_m the patch radius and spacing_m the gap between plants at scale 1, scale [min, max] one size multiplier per patch (1 = the model as drawn, 3 = three times as big, the same for every plant of the patch; radius and spacing grow with it); optional count_sizes [[min, max, share], ...] picks the count by size class, radius_per_root_m grows the radius with the square root of the count, and mix [species, share] makes that share of the patch's plants the other species, which has mixed_in and grows nowhere else (Dave 3 Dec 2026: wild carrot patches of 2 to 50, first- and second-year plants together). seeds_from: a first-year plant whose seed comes from its second-year form. near_m: the full model only this close (metres), then the far model. look_alikes: names of species this one might be mistaken for on sight (real-world or visual resemblance); the inspection check draws a wrong guess from this list. familiarity (0 to 100, on every inspectable table): the base chance in percent that a character already recognizes the thing the first time they see it; it feeds the inspection memory check. High for everyday things and for famous or legendary ones, low for obscure ones.",
+	"next_id": 167,
 	"entries": [
 		{
 			"id": 0,
@@ -2937,8 +2937,8 @@
 		{
 			"id": 50,
 			"name": "wild_carrot",
-			"patch": {"every_m": 60, "chance": 0.7, "count": [5, 9], "radius_m": [1.0, 2.0], "scale": [0.9, 1.3], "spacing_m": 0.6, "by_biome": true},
-			"display": "Wild carrot",
+			"patch": {"every_m": 60, "chance": 0.6, "count": [2, 48], "count_sizes": [[2, 5, 0.3], [5, 15, 0.55], [20, 48, 0.15]], "radius_m": [0.3, 0.8], "radius_per_root_m": 0.3, "scale": [0.9, 1.1], "spacing_m": 0.35, "by_biome": true, "mix": ["wild_carrot_young", 0.5]},
+			"display": "Second-year wild carrot",
 			"kind": "plant",
 			"shape": "shrub",
 			"model": "wildflower",
@@ -2955,9 +2955,11 @@
 			],
 			"per_hectare": {
 				"temperate_grassland": 15,
-				"beach": 3,
-				"temperate_forest": 6,
-				"mixed_forest": 3
+				"heath": 4,
+				"dry_scrub": 3,
+				"beach": 2,
+				"mixed_forest": 2,
+				"temperate_forest": 0.5
 			},
 			"moisture": [
 				50,
@@ -2969,10 +2971,7 @@
 				800
 			],
 			"water": [],
-			"yields": [
-				"wild_carrot_roots",
-				"seeds"
-			],
+			"yields": [],
 			"season": [
 				"summer",
 				"autumn"
@@ -2980,7 +2979,7 @@
 			"rarity": "common",
 			"familiarity": 65,
 			"uses": [
-				"food",
+				"seeds",
 				"seasoning"
 			],
 			"look_alikes": [
@@ -8461,6 +8460,65 @@
 			"properties": [],
 			"fantasy": true,
 			"time_of_day": "night"
+		},
+		{
+			"id": 166,
+			"name": "wild_carrot_young",
+			"mixed_in": "wild_carrot",
+			"display": "First-year wild carrot",
+			"kind": "plant",
+			"shape": "shrub",
+			"model": "fern_rosette",
+			"height_m": [
+				0.15,
+				0.35
+			],
+			"crown_m": 0.2,
+			"trunk_m": 0.0,
+			"color": [
+				0.3,
+				0.5,
+				0.2
+			],
+			"per_hectare": {
+				"temperate_grassland": 15,
+				"heath": 4,
+				"dry_scrub": 3,
+				"beach": 2,
+				"mixed_forest": 2,
+				"temperate_forest": 0.5
+			},
+			"moisture": [
+				50,
+				255
+			],
+			"max_slope_deg": 30,
+			"altitude_m": [
+				0.5,
+				800
+			],
+			"water": [],
+			"yields": [
+				"wild_carrot_roots"
+			],
+			"season": [
+				"spring",
+				"summer",
+				"autumn"
+			],
+			"seeds_from": "wild_carrot",
+			"rarity": "common",
+			"familiarity": 65,
+			"uses": [
+				"food"
+			],
+			"look_alikes": [
+				"wild_carrot",
+				"angelica",
+				"yarrow",
+				"fern"
+			],
+			"properties": []
 		}
 	]
 }

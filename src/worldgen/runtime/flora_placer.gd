@@ -220,6 +220,8 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 			"ledge": bool(entry.get("ledge", false)),
 			# Species whose low, dense evergreen patches take over toward hill and mountain slopes (needs "stand").
 			"montane": bool(entry.get("montane", false)),
+			# Grows only in another species' patches (patch "mix"; first-year wild carrot), never on its own.
+			"mixed_in": entry.has("mixed_in"),
 		}
 
 		# Shore species (reeds, riverbraid, alder...): in the listed biomes (all when none are listed) they only stand within within_m of inland water.
@@ -290,6 +292,13 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 				# A second ring of shorter plants round the clump (tall grass: 25 to 40 stems in about 2 m and 8 shorter ones round them).
 				"ring_count": clampi(int(patch.get("ring_count", 0)), 0, 12),
 				"ring_scale": float(patch.get("ring_scale", 0.7)),
+				# count_sizes: [[min, max, share], ...] patch sizes by share (wild carrot, Dave 3 Dec 2026: small 2-5, typical 5-15, colony 20-50); in place of count.
+				"count_sizes": patch.get("count_sizes", []),
+				# radius_per_root_m: the patch radius grows with the square root of its plant count, so a big colony keeps the same spacing as a small patch.
+				"radius_per_root": float(patch.get("radius_per_root_m", 0.0)),
+				# mix: [species name, share]: that share of the patch's plants are the other species (Dave 3 Dec 2026: first- and second-year wild carrots in one patch).
+				"mix_name": str((patch.get("mix", ["", 0.0]) as Array)[0]),
+				"mix_share": float((patch.get("mix", ["", 0.0]) as Array)[1]),
 			}
 
 		if entry.has("young_height_m"):
@@ -305,6 +314,12 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 
 	for list in _by_biome:
 		list.sort_custom(func(a, b): return a["id"] < b["id"])
+
+	for item in species:
+		if item.has("patch") and str(item["patch"]["mix_name"]) != "":
+			for other in species:
+				if str(other["name"]) == str(item["patch"]["mix_name"]):
+					item["patch"]["mix_item"] = other
 
 	_cover = _cover_rules(rules.get("spring_cover", {}))
 	_riparian = _riparian_rules()
@@ -476,6 +491,9 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 		var per_biome: PackedFloat32Array = item["per_biome"]
 		var per_water: PackedFloat32Array = item["per_water"]
 		var woody: bool = item["kind"] != KIND_PLANT
+
+		if item["mixed_in"]:
+			continue   # placed by the patches it is mixed into
 
 		if item.has("patch"):
 			_place_patches(item, data, chunk, origin, species_id, found)
@@ -1294,7 +1312,7 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 	var patch: Dictionary = item["patch"]
 	var every: float = patch["every_m"]
 	# radius_m and spacing_m are given for scale 1 and grow with the patch scale (a 3x bush would overlap its neighbours).
-	var reach: float = float(patch["radius_max"]) * float(patch["scale_max"])
+	var reach: float = (float(patch["radius_max"]) + float(patch["radius_per_root"]) * sqrt(float(patch["count_max"]))) * float(patch["scale_max"])
 	var per_biome: PackedFloat32Array = item["per_biome"]
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	var gi0: int = int(floor((origin.x - reach) / every))
@@ -1322,7 +1340,11 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 			var fs: float = float((h >> 54) % 1000) / 1000.0
 			# One scale for the whole patch, from the patch cell.
 			var scale: float = lerpf(patch["scale_min"], patch["scale_max"], fs)
-			var radius: float = lerpf(patch["radius_min"], patch["radius_max"], fr) * scale
+			var main_plants: int = int(round(lerpf(float(patch["count_min"]), float(patch["count_max"]), fn)))
+
+			if not (patch["count_sizes"] as Array).is_empty():
+				main_plants = _patch_size(patch["count_sizes"], fn)
+			var radius: float = lerpf(patch["radius_min"], patch["radius_max"], fr) * scale + float(patch["radius_per_root"]) * sqrt(float(main_plants)) * scale
 			var margin: float = minf(radius / every, 0.45)
 			var center: Vector2 = Vector2((float(gi) + lerpf(margin, 1.0 - margin, fx)) * every, (float(gj) + lerpf(margin, 1.0 - margin, fz)) * every)
 
@@ -1336,7 +1358,6 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 				if float((h >> 4) % 1000) / 1000.0 >= per_biome[data.biome[centre_k]] / float(item["peak"]):
 					continue
 
-			var main_plants: int = int(round(lerpf(float(patch["count_min"]), float(patch["count_max"]), fn)))
 			var plants: int = main_plants + int(patch["ring_count"])
 
 			for n in range(plants):
@@ -1366,8 +1387,31 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 				if is_nan(y):
 					continue
 
-				var height: float = lerpf(item["height_min"], item["height_max"], size) * scale * (float(patch["ring_scale"]) if ring else 1.0)
-				found.append([_tier(item, height), species_id, STAND_BASE + slot * PATCH_MAX_PLANTS + n, x, y, z, height, yaw, float(patch["spacing_m"]) * scale])
+				var grown: Dictionary = item
+
+				if patch.has("mix_item") and rng.randf() < float(patch["mix_share"]):   # drawn after the others, so a patch without a mix places as before
+					grown = patch["mix_item"]
+
+				var height: float = lerpf(grown["height_min"], grown["height_max"], size) * scale * (float(patch["ring_scale"]) if ring else 1.0)
+				found.append([_tier(grown, height), int(grown["id"]), STAND_BASE + slot * PATCH_MAX_PLANTS + n, x, y, z, height, yaw, float(patch["spacing_m"]) * scale])
+
+
+# A patch's plant count from its size classes ([[min, max, share], ...]): fn (0 to 1) picks the class by share, the rest of it the count inside.
+static func _patch_size(sizes: Array, fn: float) -> int:
+	var total: float = 0.0
+
+	for row in sizes:
+		total += float(row[2])
+
+	var at: float = fn * total
+
+	for row in sizes:
+		if at < float(row[2]) or row == sizes[-1]:
+			return clampi(int(round(lerpf(float(row[0]), float(row[1]), clampf(at / maxf(float(row[2]), 0.0001), 0.0, 1.0)))), 1, PATCH_MAX_PLANTS)
+
+		at -= float(row[2])
+
+	return 1
 
 
 # A table value that is either a number or a [low, high] pair, as (low, high).

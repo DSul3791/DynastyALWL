@@ -156,6 +156,7 @@ func _init() -> void:
 	var counts: Dictionary = {}
 	var area: Dictionary = {}
 	var data = generator.get_tile(Vector2i(3, 4))
+	var carrots: Dictionary = {}   # "chunk/patch slot" -> [[x, z, species name], ...]: wild carrot patches (Dave 3 Dec 2026, R-FARM-WILD-CARROT)
 
 	# Sample sizes (testing slim-down round 2, 22 Nov 2026; 113 s -> 56 s in the cloud): every 10th chunk (0.60 km2 of forest, the check needs
 	# 0.3), 3 x 3 chunks of shrubs (5332 shrubs) and young conifers in 3 x 3 chunks with their parents in 5 x 5 (6806 young). Same checks, all pass.
@@ -175,6 +176,14 @@ func _init() -> void:
 				var name: String = str(placer.species_of(made["ids"][n])["name"])
 				var key: String = "%d/%s" % [b, name]
 				counts[key] = int(counts.get(key, 0)) + 1
+
+				if name.begins_with("wild_carrot"):
+					var patch_key: String = "%d,%d/%d" % [cx, cz, floori(float((int(made["ids"][n]) & 0xffff) - PlacerScript.STAND_BASE) / float(PlacerScript.PATCH_MAX_PLANTS))]
+
+					if not carrots.has(patch_key):
+						carrots[patch_key] = []
+
+					(carrots[patch_key] as Array).append([p.x, p.z, name])
 
 	var forest: int = biome_ids["temperate_forest"]
 	var km2: float = float(area.get(forest, 0.0))
@@ -201,6 +210,35 @@ func _init() -> void:
 
 	if meadow_km2 > 0.05:
 		_check(float(counts.get("%d/tall_grass" % meadow, 0)) / meadow_km2 >= 3000.0, "meadows have tall grass (%.0f per km2)" % (float(counts.get("%d/tall_grass" % meadow, 0)) / meadow_km2))
+		# Wild carrots (Dave 3 Dec 2026, R-FARM-WILD-CARROT): patches in meadows, very rare in dense forest; first- and second-year plants together in a patch,
+		# patches of 2 to 50 (most 5 to 15), plants 15 to 60 cm apart.
+		var meadow_carrots: float = float(int(counts.get("%d/wild_carrot" % meadow, 0)) + int(counts.get("%d/wild_carrot_young" % meadow, 0))) / meadow_km2
+		var forest_carrots: float = float(int(counts.get("%d/wild_carrot" % forest, 0)) + int(counts.get("%d/wild_carrot_young" % forest, 0))) / maxf(km2, 0.001)
+		_check(meadow_carrots > 0.0 and forest_carrots < 0.2 * meadow_carrots, "wild carrots grow in meadows (%.0f per km2) and are rare in forest (%.0f per km2)" % [meadow_carrots, forest_carrots])
+		var both: int = 0
+		var young: int = 0
+		var plants: int = 0
+		var typical: int = 0
+		var closest: float = 1.0e9
+
+		for patch_key in carrots:
+			var row: Array = carrots[patch_key]
+			var kinds: Dictionary = {}
+
+			for a in range(row.size()):
+				kinds[row[a][2]] = true
+				young += 1 if row[a][2] == "wild_carrot_young" else 0
+
+				for b in range(a + 1, row.size()):
+					closest = minf(closest, Vector2(float(row[a][0]) - float(row[b][0]), float(row[a][1]) - float(row[b][1])).length())
+
+			plants += row.size()
+			both += 1 if kinds.size() == 2 else 0
+			typical += 1 if row.size() <= 15 else 0
+
+		print("wild carrot: %d patches, %d plants, %d first-year, %d patches with both kinds, closest pair %.2f m" % [carrots.size(), plants, young, both, closest])
+		_check(both > 0 and float(young) > 0.25 * float(plants) and float(young) < 0.75 * float(plants), "wild carrot patches mix first- and second-year plants (%d of %d first-year)" % [young, plants])
+		_check(2 * typical >= carrots.size() and closest >= 0.15, "most wild carrot patches are 15 plants or fewer (%d of %d) and no two stand closer than 15 cm (%.2f m)" % [typical, carrots.size(), closest])
 
 	# Thickets (Dave 2026-10-31): shrubs and berry bushes grow in clumps that read as one big bush: nearly all shrubs of the patch species belong to a clump of 4 or more
 	# (a clump = same-species shrubs chained within CLUMP_LINK_M of each other, across chunk borders too).
