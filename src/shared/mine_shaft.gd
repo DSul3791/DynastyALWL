@@ -203,12 +203,22 @@ static func finish_spheres(cfg: Dictionary, origin: Vector3, yaw_deg: float, pit
 # The ore vein a point lies in (boulders.json distribution mine_veins; resource_context metal_veins rows): the row, or {} for none. y0 of each row
 # is where its line starts (the generated ground over its source less top_m), given by `start_y.call(row)`.
 static func vein_at(veins: Array, p: Vector3, start_y: Callable) -> Dictionary:
+	var g: Array = vein_gap(veins, p, start_y)
+	return g[1] if float(g[0]) <= 0.0 else {}
+
+
+# How far `p` is from the nearest vein's surface: [metres (0 or less: inside it; INF: none near), that vein row or {}]. A dig sphere smaller than
+# this leaves the ore whole (Dave 4 Dec 2026: "it's possible to break dirt without breaking the ore leaving an ore structure that needs a pickaxe").
+static func vein_gap(veins: Array, p: Vector3, start_y: Callable) -> Array:
+	var best: float = INF
+	var row: Dictionary = {}
+
 	for v in veins:
 		var from2: Vector2 = Vector2(float(v["x"]), float(v["z"]))
 		var dir: Vector2 = v["dir"]
 		var along: float = (Vector2(p.x, p.z) - from2).dot(dir)
 
-		if along < -float(v["r"]) or along > float(v["length"]) + float(v["r"]):
+		if along < -float(v["r"]) - 2.0 or along > float(v["length"]) + float(v["r"]) + 2.0:
 			continue
 
 		var t: float = clampf(along, 0.0, float(v["length"]))
@@ -218,8 +228,10 @@ static func vein_at(veins: Array, p: Vector3, start_y: Callable) -> Dictionary:
 			continue
 
 		var on_line: Vector3 = Vector3(from2.x + dir.x * t, y0 - t * float(v["dip"]), from2.y + dir.y * t)
+		var gap: float = on_line.distance_to(p) - float(v["r"])
 
-		if on_line.distance_to(p) <= float(v["r"]):
-			return v
+		if gap < best:
+			best = gap
+			row = v
 
-	return {}
+	return [best, row]

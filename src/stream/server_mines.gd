@@ -14,6 +14,7 @@ const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const KIND := "mine_shaft"
 const PITCH_OFFSET := 0           # the placing action's b carries the pitch in whole signed degrees (+ PITCH_OFFSET); 0, as a saved plan or a test sends, is level
 const WORD_GAP_MS := 8000         # a "needs a pick" word is said at most this often to one player
+const MIN_DIG_R_M := 0.25         # a dig kept off the ore smaller than this is not dug at all
 
 var host = null                   # the items module (server_items.gd)
 var _open: Dictionary = {}        # id -> true: the guides not yet done (stale ids dropped when read)
@@ -230,6 +231,11 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 		return
 
 	var held: Dictionary = host.table.entry(host.table.id_of(inv.numbers[slot]))
+	r = spare_ore(peer, centre, r, held)   # a shovel or too soft a pick clears round the ore and leaves it standing
+
+	if r <= 0.0:
+		return
+
 	host._wear_slot(peer, inv, slot, "dig")
 	var dug: Variant = host.dig_ground.call(centre, r)
 
@@ -241,7 +247,8 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 		try_finish(peer, id)
 		return
 
-	give_yield(peer, centre, held, int(held.get("tier", 1)))
+	give_yield(peer, centre, r, held, int(held.get("tier", 1)))
+	_slow_for_ore(peer, centre, r, held)
 	host._fell_undermined(peer, centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0))   # a tree over the guide falls, as an ordinary dig fells it (server_items._dig)
 	host._break_undermined_stumps(centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0))
 	host._open_pockets(peer, centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0), r)   # gold, silver and gems along their veins (distribution veins)
@@ -252,35 +259,20 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 	host._dirty = true
 
 
-# What one dig at `centre` gives (boulders.json distribution mine_veins): ore inside a mine vein when the tool can take it (boulders.json ore
-# tool_classes, pick_only and needs_material: copper and tin a pick, iron a bronze or better pick), else stone with a word, as a boulder breaks, stone in rock under soil_m, else the ground's own shovel yield.
-func give_yield(peer: int, centre: Vector3, held: Dictionary, tier: int) -> void:
+# What one dig at `centre` (radius r) gives (boulders.json distribution mine_veins): ore when the dig cuts well into a mine vein with a tool that
+# takes it (boulders.json ore tool_classes, pick_only and needs_material: copper and tin a pick, iron a bronze or better pick), stone in rock
+# deeper than soil_m, else the ground's own shovel yield. A tool that cannot take the ore never reaches it (spare_ore).
+func give_yield(peer: int, centre: Vector3, r: float, held: Dictionary, tier: int) -> void:
 	var vc: Dictionary = (host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {})
-	var top: float = float(host.ground_height.call(centre.x, centre.z)) if host.ground_height.is_valid() else NAN
+	var near: Array = _vein_near(centre)
+	var metal: String = str((near[1] as Dictionary).get("metal", "")) if float(near[0]) < 0.5 * r and _takes(str((near[1] as Dictionary).get("metal", "")), held) else ""
 
-	if vc.is_empty() or is_nan(top) or top - centre.y < float(vc.get("soil_m", 1.5)):
-		host._give_dig_yield(peer, centre, tier, 1)
-		return
+	if metal == "":
+		var top: float = float(host.ground_height.call(centre.x, centre.z)) if host.ground_height.is_valid() else NAN
 
-	var vein: Dictionary = {}
-
-	if host.resource_context != null:
-		vein = MineShaft.vein_at(host.resource_context.call("metal_veins_near", centre.x, centre.z, 4.0), centre, _vein_start)
-
-	var ore_cfg: Dictionary = host._boulder_cfg.get("ore", {})
-	var metal: String = str(vein.get("metal", ""))
-	var mats: Array = (ore_cfg.get("needs_material", {}) as Dictionary).get(metal, [])
-
-	var cls: String = str(held.get("tool_class", ""))
-	var takes: bool = (ore_cfg.get("tool_classes", ["pick"]) as Array).has(cls) and not ((ore_cfg.get("pick_only", []) as Array).has(metal) and cls != "pick") and (mats.is_empty() or mats.has(str(held.get("material", ""))))
-
-	if metal != "" and not takes:
-		var ore_name: String = host.table.name_of(host.table.number_of(host._ore_item_of(metal)))
-
-		if Time.get_ticks_msec() - int(_told_ms.get(peer, -WORD_GAP_MS)) >= WORD_GAP_MS:
-			_told_ms[peer] = Time.get_ticks_msec()
-			host._say(peer, ("%s needs a bronze or better pick: this breaks it to stone." if metal == "iron" else "%s needs a pick: a shovel breaks it to stone.") % ore_name)
-		metal = ""
+		if vc.is_empty() or is_nan(top) or top - centre.y < float(vc.get("soil_m", 1.5)):
+			host._give_dig_yield(peer, centre, tier, 1)
+			return
 
 	var ore: int = host.table.number_of(host._ore_item_of(metal)) if metal != "" else 0
 	var row: Array = vc.get("ore_per_dig", [6, 10]) if ore > 0 else vc.get("stone_per_dig", [1, 2])
@@ -291,6 +283,64 @@ func give_yield(peer: int, centre: Vector3, held: Dictionary, tier: int) -> void
 		host.give(peer, number, amount)   # what does not fit lands at the feet (give's own rule)
 
 	host.practice(peer, "mine_rock" if str(held.get("tool_class", "")) == "pick" else "dig")
+
+
+# Whether `held` takes `metal`'s ore (boulders.json ore tool_classes, pick_only, needs_material).
+func _takes(metal: String, held: Dictionary) -> bool:
+	if metal == "":
+		return false
+
+	var ore_cfg: Dictionary = host._boulder_cfg.get("ore", {})
+	var mats: Array = (ore_cfg.get("needs_material", {}) as Dictionary).get(metal, [])
+	var cls: String = str(held.get("tool_class", ""))
+	return (ore_cfg.get("tool_classes", ["pick"]) as Array).has(cls) and not ((ore_cfg.get("pick_only", []) as Array).has(metal) and cls != "pick") and (mats.is_empty() or mats.has(str(held.get("material", ""))))
+
+
+# [metres to the nearest mine vein's surface (0 or less inside; INF none), its row].
+func _vein_near(centre: Vector3) -> Array:
+	if host.resource_context == null:
+		return [INF, {}]
+
+	return MineShaft.vein_gap(host.resource_context.call("metal_veins_near", centre.x, centre.z, 6.0), centre, _vein_start)
+
+
+# The radius a dig at `centre` may take (Dave 4 Dec 2026: "Dirt and normal rock should break and excavate faster than metals and ores. By a
+# small margin say 20% so it's possible to break dirt without breaking the ore leaving an ore structure that needs a pickaxe"): a tool that
+# cannot take a vein's ore digs only up to its surface, so the ore is left standing; too close to dig at all, 0 with a word. The server's
+# ground holds no ore material, so the vein's shape is this rule (its look in the ground is a later picture pass).
+func spare_ore(peer: int, centre: Vector3, r: float, held: Dictionary) -> float:
+	var near: Array = _vein_near(centre)
+	var metal: String = str((near[1] as Dictionary).get("metal", ""))
+
+	if float(near[0]) >= r or metal == "" or _takes(metal, held):
+		return r
+
+	if float(near[0]) >= MIN_DIG_R_M:
+		return float(near[0])
+
+	if Time.get_ticks_msec() - int(_told_ms.get(peer, -WORD_GAP_MS)) >= WORD_GAP_MS:
+		_told_ms[peer] = Time.get_ticks_msec()
+		var ore_name: String = host.table.name_of(host.table.number_of(host._ore_item_of(metal)))
+		host._say(peer, ("That is %s: it needs a bronze or better pick." if metal == "iron" else "That is %s: it needs a pick.") % ore_name)
+
+	return 0.0
+
+
+# A dig that cuts into ore with a tool that takes it is slower than one in dirt or rock by ore_slower (boulders.json mine_veins, 0.2: Dave's
+# "say 20%"): the next stroke or swing waits that much longer.
+func _slow_for_ore(peer: int, centre: Vector3, r: float, held: Dictionary) -> void:
+	var near: Array = _vein_near(centre)
+
+	if float(near[0]) >= r or not _takes(str((near[1] as Dictionary).get("metal", "")), held):
+		return
+
+	var more: int = int(float(host.DIG_COOLDOWN_MS) * float((host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {}).get("ore_slower", 0.2)))
+
+	if host._last_dig.has(peer):
+		host._last_dig[peer] = int(host._last_dig[peer]) + more
+
+	if host._last_mine.has(peer):
+		host._last_mine[peer] = int(host._last_mine[peer]) + more
 
 
 func _vein_start(v: Dictionary) -> float:
@@ -355,7 +405,7 @@ func try_finish(peer: int, id: int) -> void:
 		host.dig_ground.call(s[0], float(s[1]))
 
 	if left > 0 and host._peer_pos.has(peer):
-		give_yield(peer, MineShaft.middle(c, it["pos"], yaw, pitch), {"tool_class": "pick", "material": "copper"}, 1)   # the last of it: one dig's worth, as a copper pick takes it
+		give_yield(peer, MineShaft.middle(c, it["pos"], yaw, pitch), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore
 
 	st["done"] = true
 	st.erase("told_dug")

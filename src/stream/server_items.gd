@@ -5438,10 +5438,15 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		_say(peer, "%s stands on that ground: take it up before you dig under it." % standing)
 		return
 
+	var dig_r: float = _mines.spare_ore(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach, table.entry(table.id_of(inv.numbers[shovel])))   # a shovel clears round a mine vein's ore and leaves it standing (Dave 4 Dec 2026)
+
+	if dig_r <= 0.0:
+		return
+
 	for n in maxi(1, int(round(reach))):
 		_wear_slot(peer, inv, shovel, "dig")
 
-	var dug: Variant = dig_ground.call(at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach)
+	var dug: Variant = dig_ground.call(at - Vector3(0.0, DIG_DEPTH_M, 0.0), dig_r)
 
 	# The ground answers false when the dig changed nothing (a block is full, or the hole was already there): no yield, no fall.
 	if typeof(dug) == TYPE_BOOL and not bool(dug):
@@ -5465,7 +5470,7 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_fell_undermined(peer, at)
 	_break_undermined_stumps(at)
 	settle_loose_near(at, DIG_RADIUS_M * reach + DIG_DEPTH_M)
-	_mines.recount_near(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach)   # dug from outside into a guide's ground: its number follows
+	_mines.recount_near(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), dig_r)   # dug from outside into a guide's ground: its number follows
 	_dirty = true
 
 

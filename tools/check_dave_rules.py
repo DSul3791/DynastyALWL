@@ -663,6 +663,8 @@ def mine_shafts():
     check("R-RES-MINE-SHAFTS", "MineShaft.clamp_dig(" in src and "_rebuild_supports()" in src, "a dig in the guide is kept to the box; supports are filed at placing")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-RES-MINE-SHAFTS", items.count("_mines.guide_at(_peer_pos") == 2 and "_mines.recount_near(" in items, "the walls hold a dig only while the player stands in the guide; from outside it is ordinary digging")
+    mv = data("data/items/boulders.json")["distribution"]["mine_veins"]
+    check("R-RES-MINE-SHAFTS", abs(float(mv.get("ore_slower", 0)) - 0.2) < 1e-6 and "_mines.spare_ore(" in items and "func _slow_for_ore(" in src, "dirt and rock dig about 20% faster than ore; a shovel leaves the ore standing for a pick")
 
 
 def pit_fall():

@@ -238,17 +238,31 @@ func _server() -> void:
 	items.resource_context = FakeVeins.new([vein])
 	var copper: int = items.table.number_of("copper_ore")
 	var had: int = inv.count_of(copper)
-	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), {"tool_class": "pick", "material": "copper"}, 1)
+	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "copper"}, 1)
 	check(inv.count_of(copper) > had, "a pick in a copper vein brings up copper ore")
 	had = inv.count_of(copper)
-	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), {"tool_class": "shovel", "material": "wood"}, 1)
-	check(inv.count_of(copper) == had, "a shovel in it breaks it to stone")
+	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "shovel", "material": "wood"}, 1)
+	check(inv.count_of(copper) == had, "a shovel in it brings up no ore")
+
+	# Dirt and rock go faster than ore, and a shovel leaves the ore standing for a pick (Dave 4 Dec 2026).
+	var shovel_row: Dictionary = {"tool_class": "shovel", "material": "wood"}
+	check(is_equal_approx(mines.spare_ore(1, Vector3(10.0, 7.0, 50.0), 0.9, shovel_row), 0.5), "a shovel beside the vein digs only up to the ore")
+	said.clear()
+	check(mines.spare_ore(1, Vector3(10.0, 5.0, 50.0), 0.9, shovel_row) == 0.0 and said.size() == 1, "a shovel into the ore digs nothing, with a word (%s)" % str(said))
+	check(is_equal_approx(mines.spare_ore(1, Vector3(10.0, 5.0, 50.0), 0.9, {"tool_class": "pick", "material": "copper"}), 0.9), "a pick that takes it digs the ore")
+	check(is_equal_approx(mines.spare_ore(1, Vector3(10.0, 20.0, 50.0), 0.9, shovel_row), 0.9), "far from any vein a shovel digs in full")
+	items._last_mine[1] = 1000
+	items._last_dig[1] = 1000
+	mines._slow_for_ore(1, Vector3(10.0, 5.0, 50.0), 0.7, {"tool_class": "pick", "material": "copper"})
+	check(int(items._last_mine[1]) == 1000 + int(items.DIG_COOLDOWN_MS * 0.2) and int(items._last_dig[1]) == 1000 + int(items.DIG_COOLDOWN_MS * 0.2), "a stroke into ore waits 20%% longer than one in dirt or rock")
+	items._last_mine.erase(1)
+	items._last_dig.erase(1)
 	vein["metal"] = "iron"
 	var iron: int = items.table.number_of("iron_ore")
 	had = inv.count_of(iron)
-	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), {"tool_class": "pick", "material": "copper"}, 1)
+	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "copper"}, 1)
 	check(inv.count_of(iron) == had, "a copper pick does not take iron ore")
-	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), {"tool_class": "pick", "material": "bronze"}, 1)
+	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)
 	check(inv.count_of(iron) > had, "a bronze pick does")
 	items.resource_context = null
 
