@@ -269,6 +269,17 @@ func _server() -> void:
 	check(inv.count_of(iron) == had, "a copper pick does not take iron ore")
 	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)
 	check(inv.count_of(iron) > had, "a bronze pick does")
+
+	# Outside every guide, a pick that takes the ore digs the ore a shovel left standing; at rock or ore it cannot take it is an ordinary swing.
+	var bronze_pick: int = items.table.number_of("bronze_pickaxe")
+	var copper_pick: int = items.table.number_of("copper_pickaxe")
+	inv.add(bronze_pick, 1)
+	inv.add(copper_pick, 1)
+	var dug_n: int = ops.size()
+	had = inv.count_of(iron)
+	check(not mines.pick_vein(1, inv, Vector3(12.0, 6.7, 50.0), inv.numbers.find(copper_pick), 0.9) and ops.size() == dug_n, "a copper pick at iron ore digs nothing")
+	check(mines.pick_vein(1, inv, Vector3(12.0, 6.7, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1 and inv.count_of(iron) > had, "a bronze pick at the iron ore digs it out, iron ore up")
+	check(not mines.pick_vein(1, inv, Vector3(12.0, 9.0, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1, "a pick swing well above the ore is an ordinary swing")
 	# The vein's look: one row a vein near the player, its line from the source down the dip, for the ground's ore colour (no structure has its state).
 	items.report_position(1, Vector3(30.0, 10.0, 50.0))
 	var vrows: Array = mines.vein_rows_near(Vector3(30.0, 10.0, 50.0))

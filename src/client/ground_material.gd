@@ -469,7 +469,8 @@ void fragment() {
 
 	// Mine veins (Dave 4 Dec 2026: ore left standing "needs a pickaxe", so it must be seen to be ore): ground cut within a vein's radius of its
 	// line takes the ore's own colour with bright flecks, iron rust red, copper green with orange, tin dark brown with pale grains. The ore
-	// line lies 2 m under the ground at its source (boulders.json mine_veins top_m), so only dug ground shows it.
+	// line lies 2 m under the ground at its source (boulders.json mine_veins top_m): dug ground shows it, and where the vein's top comes within
+	// half a metre of the surface by its source it shows faintly through as an outcrop to find it by.
 	if (vein_count > 0) {
 		for (int v = 0; v < 8; v++) {
 			if (v >= vein_count) {
@@ -480,13 +481,14 @@ void fragment() {
 			float t = clamp(dot(world_pos - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
 			float d = distance(world_pos, a + ab * t);
 			float r = vein_from[v].w;
-			if (d > r + 0.6) {
+			if (d > r + 0.75) {
 				continue;   // far from this vein: no noise or colour work
 			}
-			// Full colour out to 0.2 m past the vein's surface, fading by 0.5 m: a shovel stops at the surface (server_mines.spare_ore), so the
-			// faces it leaves sit just outside it and must show the ore; a pick cuts inside it.
+			// Full colour out to 0.35 m past the vein's surface, fading by 0.65 m: a shovel stops at the surface (server_mines.spare_ore), and the
+			// smooth ground mesh lays the floor it leaves a little above the cut, so that floor must still show the ore (Lane A 4 Dec 2026: at
+			// +0.2 m it showed none); a pick cuts inside it.
 			float edge = 0.12 * (vnoise(world_pos * 3.1 + vec3(float(v) * 5.3)) - 0.5);
-			float ore = 1.0 - smoothstep(r + 0.2, r + 0.5, d + edge);
+			float ore = 1.0 - smoothstep(r + 0.35, r + 0.65, d + edge);
 			if (ore > 0.001) {
 				int metal = int(vein_to[v].w + 0.5);
 				float grain = vnoise(world_pos * 7.0 + vec3(19.0));

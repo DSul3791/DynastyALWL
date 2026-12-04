@@ -313,6 +313,44 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 	host._dirty = true
 
 
+# A pick outside every guide, struck at a mine vein's ore (Dave 4 Dec 2026: a shovel leaves "an ore structure that needs a pickaxe"): a pick that
+# takes the ore digs it out as a shovel digs dirt, ore up; false (nothing done) when the stroke is not at ore this pick takes, so the swing goes on
+# as an ordinary pick swing (a stone off bare rock).
+func pick_vein(peer: int, inv, at: Vector3, slot: int, radius: float) -> bool:
+	var centre: Vector3 = at - Vector3(0.0, host.DIG_DEPTH_M, 0.0)
+	var near: Array = _vein_near(centre)
+	var held: Dictionary = host.table.entry(host.table.id_of(inv.numbers[slot]))
+
+	if float(near[0]) >= radius or not _takes(str((near[1] as Dictionary).get("metal", "")), held):
+		return false
+
+	var standing: String = host._edit_blocker(centre, radius, false)
+
+	if standing != "":
+		host._say(peer, "%s stands there: digging here would undermine it." % standing)
+		return true
+
+	var dug: Variant = host.dig_ground.call(centre, radius)
+
+	if typeof(dug) == TYPE_BOOL and not bool(dug):
+		if host.dig_refusal.is_valid():
+			host._say(peer, str(host.dig_refusal.call()))
+
+		return true
+
+	host._wear_slot(peer, inv, slot, "dig")
+	give_yield(peer, centre, radius, held, int(held.get("tier", 1)))
+	_slow_for_ore(peer, centre, radius, held)
+	host._fell_undermined(peer, at)
+	host._break_undermined_stumps(at)
+	host._open_pockets(peer, at, radius)
+	host._goal_event(peer, "dug_under")
+	host.settle_loose_near(centre, radius + host.DIG_DEPTH_M)
+	recount_near(peer, centre, radius)   # a guide this cut reaches into keeps its number
+	host._dirty = true
+	return true
+
+
 # What one dig at `centre` (radius r) gives (boulders.json distribution mine_veins): ore when the dig cuts well into a mine vein with a tool that
 # takes it (boulders.json ore tool_classes, pick_only and needs_material: copper and tin a pick, iron a bronze or better pick), stone in rock
 # deeper than soil_m, else the ground's own shovel yield. A tool that cannot take the ore never reaches it (spare_ore).

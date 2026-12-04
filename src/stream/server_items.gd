@@ -7290,6 +7290,9 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 			_mines.dig(peer, inv, guide, at, tool, DIG_RADIUS_M)   # standing in a mine shaft's guide, a pick digs it out (Dave 4 Dec 2026), rock too
 			return
 
+		if _mines.pick_vein(peer, inv, at, tool, DIG_RADIUS_M):
+			return   # struck at a mine vein's ore it takes: it digs the ore out (the ore a shovel leaves standing needs a pick, Dave 4 Dec 2026)
+
 	if struck_nothing or not rock_at.is_valid() or not bool(rock_at.call(at.x, at.z)):
 		_note_work(peer, str(table.entry(table.id_of(inv.numbers[tool])).get("tool_class", "")))   # a swing at soil or into empty air (b = 1, a point 2.5 m ahead: rock_at is x/z only, so over bare rock a claimed miss still gives nothing): it tires, it breaks no stone, wears nothing, trains nothing
 		return

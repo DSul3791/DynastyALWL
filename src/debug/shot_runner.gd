@@ -94,6 +94,8 @@ var _item_spot: Vector3 = Vector3.ZERO
 var _item_failed: bool = false
 var _item_checked: int = 0         # item views judged; a run that ends with fewer than ITEM_VIEWS is a failure, not a silent pass
 const ITEM_VIEWS := 4
+const MINE_LEN_M := 2.0           # a Mine shaft section (structures.json mine_shaft mine: len_m, h_m)
+const MINE_H_M := 2.4
 const BODY_HALF_HEIGHT := 0.9      # half the standing capsule (stance.gd SHAPE_HEIGHT[STAND]): the body origin above the feet
 var _item_box: AABB = AABB()
 var _item_node: Node3D = null
@@ -113,7 +115,7 @@ var _fell_extra: Dictionary = {}   # the fallen tree's stump extra (yaw, length,
 var _fell_up: Vector2 = Vector2.ZERO
 var skill_set: String = ""      # --shot-skill=SKILL:VALUE: an admin skill set 6 s after connecting (e.g. tracking:5 for the trail signs)
 var _skill_sent: bool = false
-var mine_shot: String = ""      # --shot-mine=open|done: a Mine shaft section laid into the ground 1 m ahead once the body has landed (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers
+var mine_shot: String = ""      # --shot-mine=open|done[-vein]: a Mine shaft section laid into the ground 1 m ahead once the body has landed, its roof under the ground at its far end (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers; -vein lays it square across the nearest mine vein the client holds, floor 0.3 m under the line (the ore colour on its cut walls)
 var _mine_sent: bool = false
 var give_item: String = ""      # --shot-give=ITEM[:N]: an admin give 8 s after connecting (a large log goes onto the shoulder)
 var give_count: int = 1
@@ -670,17 +672,45 @@ func _process(delta: float) -> void:
 		_ground_steady = true
 
 	if mine_shot != "" and not _mine_sent and _ground_steady and now - client.connected_msec > 10000:
-		_mine_sent = true   # the section's back floor at the feet 1 m ahead, running the way the camera looks: stand at a slope's foot facing up it for an adit
+		var on_vein: bool = mine_shot.ends_with("-vein")
+		var vein_hit: Array = _nearest_vein_point(client.body.global_position) if on_vein else []
+
+		if on_vein and vein_hit.is_empty() and now - client.connected_msec < 25000:
+			return   # the vein rows come with the first world syncs
+
+		_mine_sent = true
+		var done: bool = mine_shot.begins_with("done")
 		var look: Vector3 = -client.camera.global_transform.basis.z
 		var flat: Vector3 = Vector3(look.x, 0.0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.01 else Vector3(0.0, 0.0, -1.0)
+		var mouth: Vector3
+
+		if on_vein and vein_hit.is_empty():
+			print("shot runner: FAIL mine shaft on a vein: no vein row reached the client within 25 s (%d held, vein_count %s); laid as a plain --mine" % [client.items.veins.size(), str(_vein_count())])
+
+		if not vein_hit.is_empty():
+			# Across the vein (coordinator, 4 Dec 2026: prove the ore colour on cut walls): the section runs square to the vein, its floor 0.3 m
+			# under the vein's line, so its walls and floor are cut through the ore band and its roof is near the ground where the vein is shallow.
+			var p: Vector3 = vein_hit[0]
+			var along: Vector3 = vein_hit[1]
+			flat = Vector3(-along.z, 0.0, along.x).normalized()
+			mouth = p - flat * MINE_LEN_M * 0.5 + Vector3(0.0, -0.3, 0.0)
+			print("shot runner: mine shaft across the vein at %s (%s, %.1f m from the body, the line %.1f m under the ground)" % [str(p), str(vein_hit[2]), Vector2(p.x - client.body.global_position.x, p.z - client.body.global_position.z).length(), _ground(p.x, p.z) - p.y])
+		else:
+			# The section's back floor 1 m ahead, running the way the camera looks; laid deep enough that its roof is under the ground at its
+			# far end too (coordinator, 4 Dec 2026: on a 16 degree slope a section 1 m in stood 1.5 m out like a hut).
+			mouth = client.body.global_position + flat * 1.0
+			var gy: float = _ground(mouth.x, mouth.z)
+			var back: Vector3 = mouth + flat * MINE_LEN_M
+			var gb: float = _ground(back.x, back.z)
+			var top: float = mouth.y - BODY_HALF_HEIGHT if is_nan(gy) else gy
+			mouth.y = minf(top - 1.0, (top if is_nan(gb) else gb) - MINE_H_M - 0.3)
+
 		var yaw: int = int(round(fposmod(rad_to_deg(atan2(-flat.x, -flat.z)) + 90.0, 360.0)))
-		var mouth: Vector3 = client.body.global_position + flat * 1.0
-		var gy: float = _ground(mouth.x, mouth.z)
-		mouth.y = (mouth.y - BODY_HALF_HEIGHT if is_nan(gy) else gy) - 1.0   # the floor a metre into the ground (the body origin is the waist): flat ground still has ground to dig
-		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_MINE, 0, 1 if mine_shot == "done" else 0, yaw, mouth)
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_MINE, 0, 1 if done else 0, yaw, mouth)
 		print("shot runner: mine shaft %s laid at %s, yaw %d" % [mine_shot, str(mouth), yaw])
-		_subject = mouth + flat * 1.0 + Vector3(0.0, 1.2, 0.0)   # the views look at the section's middle, not 4 m north (coordinator, 4 Dec 2026)
+		_subject = mouth + flat * MINE_LEN_M * 0.5 + Vector3(0.0, MINE_H_M * 0.5, 0.0)   # the views look at the section's middle, not 4 m north (coordinator, 4 Dec 2026)
 		_subject_set = true
+		_vein_report("mine")
 
 	if dig_steps > 0 and now - client.connected_msec > 12000:
 		if _dig_i < dig_steps:
@@ -715,13 +745,20 @@ func _process(delta: float) -> void:
 					return
 
 				print("shot runner: dig %d: pitch %.0f, ray hit %s" % [_dig_i, rad_to_deg(client.pitch), str(hit["position"]) if not hit.is_empty() else "none"])
-				client.held._dig_here()
+				var in_hand: int = client.held.held_slot
+				var pick: bool = in_hand >= 0 and str(client.items.table.entry(client.items.table.id_of(client.items.inventory.numbers[in_hand])).get("tool_class", "")) == "pick"
+
+				if pick:
+					client.items.net.inventory_action.rpc_id(1, Net.ACT_MINE, client.held.held_slot + 1, 0, 0, hit["position"])   # a pick in hand: a pick stroke, as the held pick swings (held_item)
+				else:
+					client.held._dig_here()
 				_dig_i += 1
 				_dig_next_msec = now + 900
 
 			return
 
 		if not _dig_dropped:
+			_vein_report("dig")
 			# Dirt on the ground by a real drop: a stack of what the digs gave goes on the ground 1.2 m ahead, beside the hole (Dave 2026-10-23).
 			_dig_dropped = true
 			var inv = client.items.inventory
@@ -2570,3 +2607,42 @@ func _in_frame(model: Node3D) -> String:
 		return "out of frame at (%.0f, %.0f) px of %.0fx%.0f, %.2f m %s" % [px.x, px.y, size.x, size.y, -local.z, "below" if px.y > size.y else ("above" if px.y < 0.0 else "to the side")]
 
 	return "in frame at (%.0f, %.0f) px, %.2f m ahead" % [px.x, px.y, -local.z]
+
+
+# [the point on the mine vein line nearest `at` that the client holds (inventory_view.veins), the line's direction, its metal], or [].
+func _nearest_vein_point(at: Vector3) -> Array:
+	var best: Array = []
+	var best_d: float = INF
+
+	for id in client.items.veins:
+		var v: Dictionary = client.items.veins[id]
+		var a: Vector3 = v["from"]
+		var ab: Vector3 = (v["to"] as Vector3) - a
+		var t: float = clampf((at - a).dot(ab) / maxf(ab.dot(ab), 0.0001), 0.0, 1.0)
+		var p: Vector3 = a + ab * t
+		var d: float = Vector2(p.x - at.x, p.z - at.z).length()
+
+		if d < best_d:
+			best_d = d
+			best = [p, ab.normalized(), str(v.get("metal", ""))]
+
+	return best
+
+
+func _vein_count() -> Variant:
+	var mat: ShaderMaterial = client.terrain.material as ShaderMaterial if client.terrain != null else null
+	return mat.get_shader_parameter("vein_count") if mat != null else null
+
+
+# One line for the ore colour's evidence (coordinator, 4 Dec 2026: no ore showed and nothing said why): the vein rows the client holds, how many
+# the ground shader was given, and the nearest vein line's distance and depth under the player.
+func _vein_report(when: String) -> void:
+	var hit: Array = _nearest_vein_point(client.body.global_position)
+	var p: Vector3 = client.body.global_position - Vector3(0.0, BODY_HALF_HEIGHT, 0.0)
+	var r: float = 1.5
+
+	for id in client.items.veins:
+		r = float(client.items.veins[id].get("r", 1.5))
+
+	print("shot runner: veins at %s: %d rows held, vein_count %s; %s" % [when, client.items.veins.size(), str(_vein_count()),
+		"none near" if hit.is_empty() else "nearest %s line %.1f m across, its line %.2f m below the feet (ore colour reaches %.2f m from it)" % [hit[2], Vector2((hit[0] as Vector3).x - p.x, (hit[0] as Vector3).z - p.z).length(), p.y - (hit[0] as Vector3).y, r + 0.35]])
