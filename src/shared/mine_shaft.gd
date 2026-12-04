@@ -95,7 +95,7 @@ static func ends_of(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg:
 # by no more than turn_max_deg each way; elsewhere it starts at the aim as the player looks. Pitch never passes pitch_max_deg.
 # Returns [origin, yaw, pitch, snapped].
 static func snap(cfg: Dictionary, rows: Array, aim: Vector3, look_yaw: float, look_pitch: float) -> Array:
-	var limit: float = float(cfg.get("pitch_max_deg", 40.0))
+	var limit: float = float(cfg.get("pitch_max_deg", 30.0))   # walkable (Dave 4 Dec 2026): the clamp holds however many 5 degree turns add up
 	var turn: float = float(cfg.get("turn_max_deg", 5.0))
 	var best: Array = []
 	var best_d: float = float(cfg.get("snap_m", 2.5))

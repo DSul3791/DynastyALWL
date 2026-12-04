@@ -35,7 +35,7 @@ func _init() -> void:
 
 
 func _shared() -> void:
-	var cfg: Dictionary = {"len_m": 2.0, "w_m": 2.0, "h_m": 2.4, "snap_m": 2.5, "turn_max_deg": 5.0, "pitch_max_deg": 40.0, "dig_r_m": 0.7, "overcut_m": 0.2}
+	var cfg: Dictionary = {"len_m": 2.0, "w_m": 2.0, "h_m": 2.4, "snap_m": 2.5, "turn_max_deg": 5.0, "pitch_max_deg": 30.0, "dig_r_m": 0.7, "overcut_m": 0.2}
 
 	# The frame: +X forward, the across axis level at any tilt.
 	var b: Basis = MineShaft.basis_of(30.0, -20.0)
@@ -46,7 +46,7 @@ func _shared() -> void:
 
 	# The first one goes where you look, at your tilt within the limit.
 	var first: Array = MineShaft.snap(cfg, [], Vector3(1.0, 2.0, 3.0), 10.0, -60.0)
-	check(not bool(first[3]) and (first[0] as Vector3).is_equal_approx(Vector3(1.0, 2.0, 3.0)) and is_equal_approx(float(first[2]), -40.0), "the first section starts at the aim, its tilt held to 40 degrees")
+	check(not bool(first[3]) and (first[0] as Vector3).is_equal_approx(Vector3(1.0, 2.0, 3.0)) and is_equal_approx(float(first[2]), -30.0), "the first section starts at the aim, its tilt held to 30 degrees (walkable)")
 
 	# The next snaps to the open end with at most 5 degrees of turn and tilt.
 	var rows: Array = [{"pos": Vector3.ZERO, "yaw": 0.0, "pitch": -10.0}]
@@ -56,6 +56,19 @@ func _shared() -> void:
 	check(is_equal_approx(float(next[1]), 5.0) and is_equal_approx(float(next[2]), -5.0), "looking well off turns and tilts it 5 degrees only (%s, %s)" % [next[1], next[2]])
 	var small: Array = MineShaft.snap(cfg, rows, far_end, 358.0, -12.0)
 	check(is_equal_approx(float(small[1]), 358.0) and is_equal_approx(float(small[2]), -12.0), "a small look turns it that little, either way round 0")
+
+	# However many sections each tilt 5 more, the tunnel never gets steeper than a character can walk (Dave 4 Dec 2026).
+	var chain: Array = [{"pos": Vector3.ZERO, "yaw": 0.0, "pitch": 0.0}]
+
+	for i in 12:
+		var last: Dictionary = chain[chain.size() - 1]
+		var end_at: Vector3 = MineShaft.to_world(last["pos"], 0.0, float(last["pitch"]), Vector3(2.0, 0.0, 0.0))
+		var step: Array = MineShaft.snap(cfg, chain, end_at, 0.0, -89.0)
+		chain.append({"pos": step[0], "yaw": step[1], "pitch": step[2]})
+
+	check(is_equal_approx(float(chain[chain.size() - 1]["pitch"]), -30.0), "twelve sections each tilted down stop at 30 degrees (%s)" % str(chain[chain.size() - 1]["pitch"]))
+	var real: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]["mine_shaft"]["mine"] as Dictionary)
+	check(float(real["pitch_max_deg"]) <= 35.0, "the game's own tilt limit is walkable: well under the 45 degree slide slope")
 
 	# A side tunnel starts level from the middle of a side wall, square off it.
 	var side: Vector3 = MineShaft.to_world(Vector3.ZERO, 0.0, -10.0, Vector3(1.0, 0.0, 0.0)) + Vector3(0.0, 0.0, 1.0)

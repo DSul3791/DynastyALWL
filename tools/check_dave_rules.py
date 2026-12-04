@@ -657,6 +657,7 @@ def mine_shafts():
     beam = data("data/items/structures.json")["structures"]["timber_set"]["support"]
     check("R-RES-MINE-SHAFTS", len(bp) == 1 and int(bp[0].get("hammer", 0)) >= 1 and "kit" not in bp[0]["name"].lower(), "placed with the hammer, named Mine shaft (no kit)")
     check("R-RES-MINE-SHAFTS", float(mine["turn_max_deg"]) == 5.0 and bool(mine["sides"]) and float(mine["done_left"]) == 0.1, "up to 5 degrees a section, side tunnels, done at 10% left")
+    check("R-RES-MINE-SHAFTS", 0.0 < float(mine["pitch_max_deg"]) <= 35.0, "every tunnel is walkable: tilt capped well under the 45 degree slide slope")
     check("R-RES-MINE-SHAFTS", row.get("support") == beam, "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2)")
     src = (ROOT / "src/stream/server_mines.gd").read_text(encoding="utf-8")
     check("R-RES-MINE-SHAFTS", "MineShaft.clamp_dig(" in src and "_rebuild_supports()" in src, "a dig in the guide is kept to the box; supports are filed at placing")
