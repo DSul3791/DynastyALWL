@@ -166,6 +166,9 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 
 			check(faceted == 0, "a %s is drawn smooth, not as faceted lumps (%d coarse pieces)" % [kind, faceted])
 
+		if dead != null and kind in ["seabird", "gull"]:   # no hidden flight wings left in the carcass (Lane A at 4b03b00c: 1 m high, a stick over the dead gull)
+			check(dead.find_children("Wing_*", "", true, false).is_empty(), "a dead %s lies with its wings folded, no open flight wings in it" % kind)
+
 		if dead != null:
 			dead.free()
 
