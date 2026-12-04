@@ -13,6 +13,15 @@
 	"pace_ms": 1200,
 	"warms": {
 		"roast_forage": 10,
+		"chestnuts_roasted": 10,
+		"hazelnuts_roasted": 10,
+		"walnuts_roasted": 10,
+		"beechnuts_roasted": 10,
+		"morels_roasted": 10,
+		"bananas_roasted": 10,
+		"fiddleheads_roasted": 10,
+		"wild_pears_roasted": 10,
+		"wild_apples_roasted": 10,
 		"herbal_tea": 12,
 		"stomach_tea": 12,
 		"chamomile_tea": 12,
@@ -274,7 +283,19 @@
 		"trout": "roast_fish",
 		"perch": "roast_fish",
 		"carp": "roast_fish",
-		"pike": "roast_fish"
+		"pike": "roast_fish",
+		"hazelnuts": "hazelnuts_roasted",
+		"chestnuts": "chestnuts_roasted",
+		"walnuts": "walnuts_roasted",
+		"beechnuts": "beechnuts_roasted",
+		"burdock_roots": "roast_roots",
+		"wild_carrot_roots": "roast_roots",
+		"potato": "baked_potato",
+		"carrot": "roast_roots",
+		"turnip": "roast_roots",
+		"beet": "roast_roots",
+		"radish": "roast_roots",
+		"parsnip": "roast_roots"
 	},
 	"raw_sick": {
 		"by_id": {

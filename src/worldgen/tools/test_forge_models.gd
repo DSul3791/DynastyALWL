@@ -132,7 +132,7 @@ func _init() -> void:
 		var flames: Node3D = m.get_node_or_null("Flames")
 
 		if not lit:
-			check(maxf(b.size.x, b.size.z) >= 2.74 - 0.005 and absf(b.size.z - 2.74) < 0.02 and b.size.x < 1.2 and b.size.y < 1.2, "Primitive kiln: its longest side 2.74 m along z (%.2f x %.2f x %.2f m)" % [b.size.x, b.size.y, b.size.z])
+			check(maxf(b.size.x, b.size.z) >= 2.74 - 0.005 and absf(b.size.z - 2.74) < 0.02 and absf(b.size.x - 1.96) < 0.05 and absf(b.size.y - 1.98) < 0.06, "Primitive kiln: its longest side 2.74 m along z, twice as wide and tall as Dave's file (Dave 3 Dec 2026) (%.2f x %.2f x %.2f m)" % [b.size.x, b.size.y, b.size.z])
 			check(absf(b.size.x - float(kiln["footprint_x"])) < 0.02 and absf(b.size.z - float(kiln["footprint_z"])) < 0.02, "Primitive kiln: its footprint %.2f x %.2f matches the mesh" % [kiln["footprint_x"], kiln["footprint_z"]])
 			check(absf(b.position.y) < 0.02 and absf(b.position.x + b.size.x * 0.5) < 0.02 and absf(b.position.z + b.size.z * 0.5) < 0.02, "Primitive kiln: on the ground, centred on the pivot")
 			check(light != null and plume != null and light.position.z > 0.5 and plume.position.z < -0.5 and plume.position.y > b.size.y * 0.9, "Primitive kiln: fire in the mouth at the front, smoke at the chimney top at the back")
@@ -153,6 +153,13 @@ func _init() -> void:
 		var lamp: OmniLight3D = light as OmniLight3D
 		check(lamp != null and is_equal_approx(lamp.light_energy, float(kiln_light[0])) and is_equal_approx(lamp.omni_range, float(kiln_light[1])) and is_equal_approx(float(lamp.get_meta("base_energy", -1.0)), float(kiln_light[0])) and is_equal_approx(float(lamp.get_meta("base_range", -1.0)), float(kiln_light[1])), "Primitive kiln: its light %s over %s m, kept by the flicker and the weather (base_energy, base_range)" % [kiln_light[0], kiln_light[1]])
 		check(flames == null and plume != null and plume.visible == lit, "Primitive kiln lit %s: no flames, only its painted embers; smoke %s" % [lit, "shown" if lit else "out"])
+		var kiln_smoke: GPUParticles3D = plume as GPUParticles3D
+		var camp: Node3D = BuildingLook.fire(true, false, BuildingLook.KILN_SMOKE_TIER)
+		var camp_smoke: GPUParticles3D = camp.get_node("Smoke") as GPUParticles3D
+		check(kiln_smoke != null and kiln_smoke.process_material == camp_smoke.process_material and kiln_smoke.draw_pass_1 == camp_smoke.draw_pass_1 and kiln_smoke.amount == camp_smoke.amount,
+			"Primitive kiln: its smoke is a campfire's, the same puffs, shader and wind (Dave 3 Dec 2026)")
+		check((m.get_node_or_null("ForgeTall") != null) == lit, "Primitive kiln lit %s: the campfire's tall column over it %s" % [lit, "shown" if lit else "none"])
+		camp.free()
 		m.free()
 
 	var kiln_ghost: Node3D = view._model_for_state(int(kiln["state"]), {"ghost": true})
@@ -167,7 +174,14 @@ func _init() -> void:
 	for kind in ["improved_kiln", "advanced_kiln"]:
 		var brick: Node3D = view._model_for_state(int(structures[kind]["state"]), {"lit": true})
 		check(brick.find_child("Kiln", true, false) == null and not brick.has_meta("coal_glow"), "the %s keeps the brick kiln" % kind)
+		var brick_smoke: GPUParticles3D = brick.get_node_or_null("ForgeSmoke") as GPUParticles3D
+		check(brick_smoke != null and brick_smoke.emitting and brick_smoke.position.y > 1.5 and brick.get_node_or_null("ForgeTall") != null and brick_smoke.process_material == BuildingLook._camp_smoke[BuildingLook.KILN_SMOKE_TIER],
+			"the lit %s smokes from its chimney with the campfire's smoke" % kind)
 		brick.free()
+		var cold_brick: Node3D = view._model_for_state(int(structures[kind]["state"]), {})
+		var cold_smoke: GPUParticles3D = cold_brick.get_node_or_null("ForgeSmoke") as GPUParticles3D
+		check((cold_smoke == null or not cold_smoke.emitting) and cold_brick.get_node_or_null("ForgeTall") == null, "a cold %s has no smoke" % kind)
+		cold_brick.free()
 
 	# The Brick - Forge (item system 10 Nov 2026): Dave's medium forge with its cut stone in the brick walls' surface, the iron straps and the
 	# rest as he made them.
@@ -255,7 +269,9 @@ func _init() -> void:
 
 	for kind in ["smelter", "improved_smelter"]:
 		var sm: Node3D = view._model_for_state(int(structures[kind]["state"]), {})
-		check(sm.find_child("Smithy", true, false) == null, "the %s keeps the basic forge" % kind)
+		check(sm.find_child("Smithy", true, false) == null and sm.get_node_or_null("Flames") != null, "the %s is its own furnace, not a smithy, with its fire" % kind)
+		var sfl: Node3D = sm.get_node_or_null("Flames") as Node3D
+		check(sfl != null and sfl.scale.x < 0.5 and sfl.position.y < 0.2, "the %s's fire is a glow at its mouth, not a bonfire (flames scale %.2f at y %.2f)" % [kind, sfl.scale.x if sfl != null else -1.0, sfl.position.y if sfl != null else -1.0])
 		sm.free()
 
 	# Every smithy's fire follows its row's "forge" (Dave 21 Nov 2026), coals only, never flames (Dave 22 Nov 2026: "just glowing coals. dim when

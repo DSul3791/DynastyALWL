@@ -249,12 +249,13 @@ func update(delta: float, _underwater: bool) -> void:   # the heart is heard und
 			heart_plays += 1
 
 
-# The pulse's level for a heart rate: rest_db at rest_bpm to peak_db at peak_bpm, in a straight line (Dave: "as it gets faster it gets
-# louder. very proportional"); a sleeping heart slower than rest stays at rest_db.
+# The pulse's level for a heart rate: rest_db at rest_bpm to peak_db at loudest_bpm (the faint's rate), in a straight line (Dave: "as it
+# gets faster it gets louder. very proportional"; 2 Dec 2026, R-SOUND-HEART-POUND: "pounding in your ear kind of loud if you are going to
+# faint"); faster than loudest_bpm stays at peak_db, and a sleeping heart slower than rest stays at rest_db.
 func heart_db(bpm: float) -> float:
 	var rest: float = float(heart.get("rest_bpm", 55.0))
-	var peak: float = float(heart.get("peak_bpm", 200.0))
-	return lerpf(float(heart.get("rest_db", -30.0)), float(heart.get("peak_db", -8.0)), clampf((bpm - rest) / maxf(peak - rest, 1.0), 0.0, 1.0))
+	var loudest: float = float(heart.get("loudest_bpm", heart.get("peak_bpm", 200.0)))
+	return lerpf(float(heart.get("rest_db", -30.0)), float(heart.get("peak_db", 0.0)), clampf((bpm - rest) / maxf(loudest - rest, 1.0), 0.0, 1.0))
 
 
 # Nothing is played into a muted or silent bus (the beat still counts, so the pulse bar keeps time).

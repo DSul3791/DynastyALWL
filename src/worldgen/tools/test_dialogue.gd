@@ -12,7 +12,7 @@ const SkillWebScript := preload("res://src/shared/skill_web.gd")
 const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 
-const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "min_rep", "rank"]
+const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "min_rep", "rank"]
 const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward", "ruin_place", "ghost_met", "ghost_lead"]
 const BARKS := ["greeting", "farewell", "idle", "complaint", "cooldown"]
 
@@ -166,7 +166,7 @@ func _init() -> void:
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
 	var again: Dictionary = said.back()
-	check(again["choices"].size() == 6 and str(again["choices"][2]).contains("help") and str(again["choices"][3]).contains("order") and str(again["choices"][4]).contains("thieves"), "a known visitor is offered the quest, the order of the day and the thieves (%s)" % str(again["choices"]))
+	check(again["choices"].size() == 7 and str(again["choices"][2]).contains("help") and str(again["choices"][3]) == "Teach me the trade." and str(again["choices"][4]).contains("order") and str(again["choices"][5]).contains("thieves"), "a known visitor is offered the quest, the lesson (answered with not ready yet), the order of the day and the thieves (%s)" % str(again["choices"]))
 	talk._last_msec.clear()
 	talk.talk(1, "hob", 2)
 	check(talk.flags_of("talk-key-000001", "hob").has("quest_firewood"), "taking the quest sets its flag")
@@ -214,12 +214,19 @@ func _init() -> void:
 	talk.talk(1, "hob", -1)
 	check(not str(said.back()["choices"]).contains("help") and not str(said.back()["choices"]).contains("firewood"), "after it is done the quest does not come back")
 
-	# Trainer: Hob teaches trades for three stones, at any value (Dave 23 Nov 2026: a visit before 25 jumps to 25).
+	# Trainer: Hob teaches trades for three stones, only at 24 (Dave 3 Dec 2026: "you must reach 24. if you go to a trainer early he will tell
+	# you you are not ready yet. come back when you have some experience").
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
-	check(not str(said.back()["choices"]).contains("Teach me"), "a beginner with no stones is not offered the lesson")
+	var early: int = (said.back()["choices"] as Array).find("Teach me the trade.")
+	check(early >= 0, "a beginner asking for the lesson is answered")
+	talk._last_msec.clear()
+	talk.talk(1, "hob", early)
+	check(str(said.back()["text"]) == "You are not ready yet. Come back when you have some experience." and int(items._skill_records(1).get("trades", {}).get("t", 0)) == 0, "before 24 Hob says not ready yet and trains nothing")
 	var rec: Dictionary = items._skill_records(1)
 	rec["trades"] = {"p": SkillWebScript.units_for(items._skills_cfg, "trades", 22.0), "peak": 0.0, "t": 0}
+	check(items.npc_train(1, "trades", 1, "stone", 3, true) == SkillWebScript.NOT_READY, "at 22 still not ready")
+	rec["trades"] = {"p": SkillWebScript.units_for(items._skills_cfg, "trades", 24.0), "peak": 0.0, "t": 0}
 	check(items.npc_train(1, "trades", 1, "stone", 3, true) == "not enough to pay", "no stones: cannot pay")
 	items.action(1, Net.ACT_ADMIN_GIVE, table.number_of("stone"), 0, 3, Vector3.ZERO)
 	check(items.npc_train(1, "trades", 0, "stone", 3, true) != "", "a trainer who only teaches level 0 refuses")

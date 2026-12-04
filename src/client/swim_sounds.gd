@@ -14,12 +14,12 @@ const GENERATED_DIR := "res://assets/audio/swim/"
 const RECORDED_DIR := "res://assets/audio/recorded/swim/"
 
 const LOOK_SEC := 0.1                  # the water and ground are read at 10 Hz; between reads the depth follows the feet
-const SWIM_M := 1.3                     # feet this far under the surface: swimming (same as the footsteps)
+const SWIM_M := 1.0                     # feet this far under the surface: swimming (swim.gd swim_depth_m, QA #32; was 1.3)
 const ENTER_M := 0.8                    # feet this far under: counts as having jumped in
 const FALL_SPLASH_MPS := 2.5            # a drop this fast splashes in any depth
 const BIG_SPLASH_MPS := 4.0
 const STROKE_MIN_MPS := 0.5
-const SPLASH_DB := -9.0
+const SPLASH_DB := -20.0                # Dave 3 Dec 2026: stepping into water "sounds like an airgun"; was -9, 30 dB over a walking step
 const STROKE_DB := -17.0
 const DIVE_DB := -13.0
 const SURFACE_DB := -11.0

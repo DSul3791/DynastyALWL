@@ -52,6 +52,13 @@ func _init() -> void:
 	bad["skills"]["parry"]["needs"] = [{"skill": "rapier", "value": 500}]
 	check(not Web.validate(bad).is_empty(), "an unreachable unlock is reported")
 	bad = cfg.duplicate(true)
+	bad["skills"]["foraging"].erase("helps")
+	bad["skills"]["mining"]["about"] = " "
+	check(Web.validate(bad).any(func(p: String) -> bool: return p == "foraging has no helps text for the Skills page") and Web.validate(bad).any(func(p: String) -> bool: return p == "mining has no about text for the Skills page"), "a skill without its Skills page text is reported")
+	bad = cfg.duplicate(true)
+	bad["skills"]["parry"].erase("about")
+	check(Web.validate(bad).is_empty(), "a hidden placeholder skill needs no page text yet")
+	bad = cfg.duplicate(true)
 	bad["skills"]["parry"]["needs"] = [{"skill": "rapier_master", "value": 65}]
 	check(not Web.validate(bad).is_empty(), "an unlock chain that loops is reported")
 	bad = cfg.duplicate(true)
@@ -113,15 +120,20 @@ func _init() -> void:
 	var top: float = Web.raw_value(cfg, "jumping", records["jumping"])
 	check(top > 20.0 and top < 25.0 and int(top) <= 24, "a year of work without a teacher stops under 25: 1 to 24 untrained (Dave 23 Nov 2026) (%.1f)" % top)
 
-	# Training (Dave 23 Nov 2026): at any value it jumps to the band floor (25 before 25), raises the cap, then waits out a cooldown.
+	# Training (Dave 3 Dec 2026: "you must reach 24"): refused before the top of the class; at 24 it jumps to the next class's start (25), raises
+	# the cap, then waits out a cooldown.
 	var fresh: Dictionary = {}
-	check(Web.train(cfg, "jumping", fresh, day0) == "" and absf(Web.raw_value(cfg, "jumping", fresh["jumping"]) - 25.0) < 0.01 and Web.cap_of(cfg, "jumping", fresh) == 50, "a beginner at 1 trained jumps straight to 25, cap 50")
+	check(Web.train(cfg, "jumping", fresh, day0) == Web.NOT_READY and not fresh.has("jumping"), "a beginner at 1 is not ready for a trainer")
+	fresh["jumping"] = {"p": Web.units_for(cfg, "jumping", 23.0)}
+	check(Web.train_problem(cfg, "jumping", fresh, day0) == Web.NOT_READY, "nor at 23")
+	fresh["jumping"] = {"p": Web.units_for(cfg, "jumping", 24.0)}
+	check(Web.train(cfg, "jumping", fresh, day0) == "" and absf(Web.raw_value(cfg, "jumping", fresh["jumping"]) - 25.0) < 0.01 and Web.cap_of(cfg, "jumping", fresh) == 50, "at 24 the training jumps to 25, cap 50")
 	var now: float = day0 + 500.0 * 86400.0
 	check(Web.train_problem(cfg, "jumping", records, now, 20.0, 1) != "", "a teacher at 20 is not skilled enough (needs 35)")
 	check(Web.train_problem(cfg, "jumping", records, now, 45.0, 0) == "the teacher is not trained that far", "and must be trained to the level taught")
 	check(Web.train(cfg, "jumping", records, now, 45.0, 1) == "", "a teacher at 45, trained to level 1, can train")
 	check(int(records["jumping"]["t"]) == 1 and Web.raw_value(cfg, "jumping", records["jumping"]) >= 24.99 and Web.cap_of(cfg, "jumping", records) == 50, "training jumps to 25 and raises the cap to 50")
-	check(Web.train_problem(cfg, "jumping", records, now + 86400.0) != "", "the cooldown stops a second training at once")
+	check(Web.train_problem(cfg, "jumping", records, now + 86400.0) != "", "a second training at once is refused (not ready, and the cooldown)")
 	var speed_before: float = float(records["jumping"]["p"])
 	Web.practice(cfg, "jumping", {}, records, 1.0, now + 5.0 * 86400.0)
 	check(float(records["jumping"]["p"]) - speed_before > 6.0, "after training gains are faster (x1.2)")
@@ -131,6 +143,9 @@ func _init() -> void:
 	var at: float = day0
 
 	for want in [25.0, 50.0, 75.0]:
+		var worked: Dictionary = bands.get("woodcutting", {})
+		worked["p"] = Web.units_for(cfg, "woodcutting", want - 1.0)   # worked up to the top of the class (24, 49, 74)
+		bands["woodcutting"] = worked
 		check(Web.train(cfg, "woodcutting", bands, at) == "" and absf(Web.raw_value(cfg, "woodcutting", bands["woodcutting"]) - want) < 0.01 and Web.cap_of(cfg, "woodcutting", bands) == int(want) + 25, "training %d jumps to %d, cap %d" % [int(want / 25.0), int(want), int(want) + 25])
 		at += 4.0 * 86400.0
 
@@ -168,15 +183,15 @@ func _init() -> void:
 	check(Web.validate(bad).any(func(p: String) -> bool: return p.contains("does not start at 50")), "a class that does not start where its training starts is reported")
 	bad["system"]["classes"].pop_back()
 	check(Web.validate(bad).any(func(p: String) -> bool: return p.contains("do not cover")), "classes that do not reach 100 are reported")
-	var idle: Dictionary = {}
+	var idle: Dictionary = {"woodcutting": {"p": Web.units_for(cfg, "woodcutting", 24.0)}}
 	Web.train(cfg, "woodcutting", idle, day0)
 	idle["woodcutting"]["p"] = 1.0   # months idle: practice decayed far under the floor
-	check(Web.train_problem(cfg, "woodcutting", idle, day0 + 400.0 * 86400.0) == "", "a decayed trained skill can still be trained (it reads its floor)")
+	check(absf(Web.effective(cfg, "woodcutting", idle) - 25.0) < 0.01 and Web.train_problem(cfg, "woodcutting", idle, day0 + 400.0 * 86400.0) == Web.NOT_READY, "a decayed trained skill reads its floor, 25, and is worked back to 49 before the next training")
 	check(Web.train_problem(cfg, "woodcutting", {}, day0, 30.0, 1) == "the teacher is not skilled enough", "a teacher at 30 cannot train level 1 (needs 35)")
 
 	# The family floor: training a foundation lifts every descendant when read, with nothing written into them.
-	var fam: Dictionary = {"athletics": {"p": Web.units_for(cfg, "athletics", 22.0)}}
-	check(Web.train(cfg, "athletics", fam, now) == "", "athletics can be trained at 22")
+	var fam: Dictionary = {"athletics": {"p": Web.units_for(cfg, "athletics", 24.0)}}
+	check(Web.train(cfg, "athletics", fam, now) == "", "athletics can be trained at 24")
 	check(Web.effective(cfg, "jumping", fam) >= 25.0 and not fam.has("jumping"), "jumping reads at least 25 through the family floor without a record")
 	check(Web.effective(cfg, "athletics", fam) >= 25.0, "and athletics itself jumped")
 	Web.practice(cfg, "jumping", {}, fam, 1.0, now + 86400.0)
@@ -258,7 +273,9 @@ func _init() -> void:
 
 	check(wood.size() == 9 and int(wood[5]) == 1 and int(wood[7]) >= 0 and int(wood[7]) <= 99, "a skill row carries the percent to the next level (%s)" % str(wood))
 	check(wood.size() == 9 and int(wood[8]) < 100 and int(wood[8]) > 0, "and what is left of today's gain after practising (%s)" % str(wood))
-	check(items.train_skill(1, "woodcutting") == "", "the server trains a skill well under its cap (Dave 23 Nov 2026)")
+	check(items.train_skill(1, "woodcutting") == Web.NOT_READY, "the server refuses a training under 24 (Dave 3 Dec 2026)")
+	items._characters["skill-key-0001"]["skills"]["woodcutting"]["p"] = Web.units_for(cfg, "woodcutting", 24.0)
+	check(items.train_skill(1, "woodcutting") == "", "and trains it at 24")
 	check(absf(Web.effective(cfg, "woodcutting", items._characters["skill-key-0001"]["skills"]) - 25.0) < 0.01, "and it reads 25 after")
 	items._dirty = true
 	items.save()

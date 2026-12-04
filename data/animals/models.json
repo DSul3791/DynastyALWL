@@ -715,8 +715,9 @@
 				"run": "RunFast_F",
 				"21": "GrazingOnSpot_1"
 			},
-			"note": "WildMesh Rabbit (Realistic Animals/Rabbit/SK_Rabbit.fbx, textures in its Textures folder). 32 clips.",
-			"length_m": 0.45,
+			"note": "WildMesh Rabbit (Realistic Animals/Rabbit/SK_Rabbit.fbx, textures in its Textures folder). 32 clips. Dave 4 Dec 2026 (R-ANIMAL-RABBIT-SIZE): \"the rabbit should be wild hare sized. much larger than this\". An adult is drawn 0.62 m long (a brown hare is 50 to 70 cm), the same model scaled, sized by its grazing pose (size_clip): by its rest-pose bones a grazing rabbit read about half its length_m (Lane A, pr2212_rabbit_live_zoom).",
+			"length_m": 0.62,
+			"size_clip": "GrazingOnSpot_1",
 			"materials": [
 				{
 					"match": "",
@@ -1439,51 +1440,29 @@
 			"stride_m": 0.2,
 			"clips": {
 				"0": "Look",
-				"3": "Look2",
+				"3": "Look",
 				"12": "Look",
 				"walk": "Walk",
-				"run": "WalkSpeed"
+				"run": "WalkSpeed",
+				"15": "Fly",
+				"17": "Float"
 			},
-			"note": "WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. bone_offsets (8 Nov 2026, Dave: pose its skeleton): the body is tipped up 25 degrees and the chest 15 more, and both wings turned down and back over every clip, so it stands upright with folded wings instead of hunched with them half raised.",
+			"note": "Lane A 3 Dec 2026 (tools/dead_sheet.gd --clips, every clip with and without the bone offsets, at 63f92a67): the bone_offsets were the fault. With them the bird tipped forward and its wings twisted unevenly in flight; without them every ground clip stands level with folded wings, Look best (feet under the body), Walk next. So no bone_offsets: idle, alert and recover play Look, the flight clips play as made. flat_share 0.3: a folded crow is lower than its import pose with the wings spread, and must not be refused as flat. Left for a new model (Dave): the tail is a wide fan and the legs short. WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. (8 Nov 2026 to 3 Dec 2026 it had bone_offsets tipping the body up and turning the wings down; removed, see above.)",
 			"length_m": 0.25,
 			"materials": [
 				{
 					"match": "",
-					"albedo": "res://assets/animals/crow/Textures/T_Crow.png"
+					"albedo": "res://assets/animals/crow/Textures/T_Crow.png",
+					"tint": [
+						0.16,
+						0.15,
+						0.17
+					]
 				}
 			],
 			"size_clip": "Walk",
-			"bone_offsets": {
-				"Bip001": [
-					0,
-					0,
-					-25
-				],
-				"Bip001-chest": [
-					0,
-					0,
-					-15
-				],
-				"Bip001--L-Wing01": [
-					-30,
-					0,
-					-25
-				],
-				"Bip001--R-Wing01": [
-					30,
-					0,
-					-25
-				]
-			},
-			"idle_variants": {
-				"0": [
-					"Look2"
-				]
-			},
-			"ground_m": 0.005,
-			"ground_clips": {
-				"Look2": 0.127
-			}
+			"flat_share": 0.3,
+			"ground_m": 0.005
 		},
 		"tawny_owl": {
 			"scene": "res://assets/animals/tawny_owl/tawny_owl.glb",
@@ -1527,7 +1506,9 @@
 				"3": "Idle_Breathing",
 				"12": "Idle",
 				"walk": "WalkMedium_NoRootMotion",
-				"run": "RunFast_NoRootMotion"
+				"run": "RunFast_NoRootMotion",
+				"15": "FlyFlapping_NoRootMotion",
+				"17": "FlyGliding_NoRootMotion"
 			},
 			"note": "WildMesh Pheasant (Realistic Animals/Pheasant/SK_Pheasant.fbx).",
 			"length_m": 0.8,
@@ -2407,6 +2388,8 @@
 				"12": "Idle",
 				"walk": "WalkMedium",
 				"run": "RunFast",
+				"15": "FlyFlapping",
+				"17": "FlyGliding",
 				"21": "StandGrazingA_1"
 			},
 			"note": "WildMesh Guineafowl (Realistic Animals/Guineafowl/SK_Guineafowl.fbx). Imported with its wings spread: sized by its Idle (size_clip). Checked 7 Nov 2026.",

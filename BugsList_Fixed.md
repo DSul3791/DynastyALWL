@@ -2,6 +2,126 @@
 
 All Fixed Bugs Go here.
 
+## 219. The paper doll moved off the inventory screen
+
+**Found by:** tester, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30), 2 Dec 2026: "paper doll moved from inventory screen, on purpose?" **Status: Answered, not a bug.** The paper doll left the inventory screen on purpose (R-HUD-INVENTORY-WORN, 27 Nov 2026); the issue is labelled "addressed".
+
+## 218. Fiddleheads and chestnuts "became the same food"
+
+**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), 2 Dec 2026. **Status: Fixed in dev by PR #2147.** The raw items were always separate (gathered.json 1051 and 1025); what merged was the cooking: every hearth roast gave one shared Roasted forage. Each roast now gives its own roasted food, which borrows its raw food's icon.
+
+## 224. A chain craft lights for one player and not another at the same spot
+
+**Found by:** Dave, play-testing build 11689 with a friend, 3 Dec 2026: "If I open my inventory and search for stone spear it comes up as highlighted and craftable. for him its not"; "he can make the twine, he can make the wooden spear. but it wont pre make them on his like it does on mine". **Status: Fixed in dev (this PR).** Not yet played. Two causes. (1) Twine has three recipes (fibre, bark, sinew); when the stock in a player's 12 m held more than one, the parts planner refused to pick and greyed the Stone spear. It now uses the first the stock covers in recipe order, fibre first (Dave: "always pick fiber first"; R-CRAFT-AUTO-PARTS, craft_planner.gd). (2) The open crafting window asked for the ground stock only when it opened or the pack changed, so with an empty pack a stack dropped nearby never reached the list; the window now asks once a second (ACT_CRAFT_STOCK a = 2, answered only when it changed). Tests: test_auto_craft, test_craft_stock.
+
+## 208. The stone heap cairn draws smaller than set
+
+**Found by:** coordinator, Lane A pictures cairnview_*_8b7cd881.png (project files), 2 Dec 2026, on the QA #28 fix (PR #2132). **Status: Fixed in dev (this PR).** Not yet played. The cairn now draws to its numbers (pile_look.gd _cone_mesh cairn branch: the outer stones reach r_m, the top stone's top h_m) and is bigger: the first fix's Lane A picture at 6 m (pr2144_cairn_6m_high_4b7fd1cf.png) still showed a small pale lump, its lower half behind the grass at the clearing's edge, so it is now a knee-high heap about 1 m across and 55 cm tall of 14 cm stones (items.json stone pile cairn). Test: test_pile_cost (an 8-stone heap reaches within 5 cm of 50 cm from its middle and 6 cm of 55 cm tall). Was: items.json stone pile `cairn` asks for 0.3 m radius (60 cm across) and 0.37 m tall; the pictures show about 45 cm across and 25 to 30 cm tall. On Low at 6 m the clearing and the cairn's top are plain; on High at 6 m the cairn's top is a small pale lump, easy to miss. Find why it draws under its numbers (pile_look.gd _cone_mesh: the stones sit inside the cone's skin, `at` minus `out * size * 0.3`, and the core is 0.9 of it), then draw it to its numbers.
+
+## 217. The character walks the river bottom instead of swimming
+
+**Found by:** tester, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32), build 11689, 2 Dec 2026: "character doesn't swim, runs along the bottom". **Status: Fixed in dev (this PR).** Not yet played. Lane A walked the real controller through the pond east of the spawn (x 57864-57897, z 71566, dev 937210db): the water was read right, but it is at most 1.1 m deep, under the old 1.3 m swim depth, and the body kept a full 3 m/s on the bed. Now water 1.0 m over the bed floats a player, and a wader is held to a top speed by depth: no running past the knee (3.2 m/s at 0.5 m), a slow push at the waist (1.4 m/s at 0.9 m) (data/movement.json swim_depth_m and wade_cap, swim.gd). Test: test_swim.
+
+## 222. A warning before passing out (wish)
+
+**Found by:** tester, [QA #38](https://github.com/DSul3791/DynastyALWL-QA/issues/38), 2 Dec 2026. **Status: Fixed in dev (this PR).** Not yet played. Coordinator's call: no new always-on readout (R-HUD-NO-HEALTH-BAR), a brief in-world cue. Going over-exerted already brings heavy breathing, the heartbeat and a slower pace; now one line comes with it, "You are gasping for breath. Slow down or you will pass out." (exertion.json say_over, not again within 2 minutes). Energy falling past 10 says once "You are worn out. Rest soon or you will collapse." (energy.json warn_at). Test: test_server_items. **Both lines removed** (Dave, 2 Dec 2026, R-HUD-NO-PASS-OUT-TEXT: "get rid of them"; the heartbeat line, the beating heart and the loud heartbeat are the warning).
+
+## 221. The wet icon looks like rain (wish)
+
+**Found by:** tester, [QA #39](https://github.com/DSul3791/DynastyALWL-QA/issues/39), 2 Dec 2026: is the storm-cloud icon rain or wetness? **Status: Fixed in dev (this PR).** Not yet played. It is wetness; the icon is now a dripping shirt (art_kit.gd "soaked"). Drying by a fire already follows Dave's R-SURV-DRYING (under cover by any heat source, soaked to dry in 2 real minutes at most; in the open by a fire, slower).
+
+## 220. The HUD goal follows the one picked on the G screen (wish)
+
+**Found by:** tester, [QA #37](https://github.com/DSul3791/DynastyALWL-QA/issues/37), 2 Dec 2026. **Status: Fixed in dev, redone.** Not yet played. #2140 made the goal picked on the Goals page lead the box; Dave, 3 Dec 2026, overruled that (an idea built without his input) and set R-HUD-GOAL-TRACK: the first line is always the next goal not done; a goal's page has "Track this goal on the Goals box", which puts it on the second line until it is done (goal_book.gd shown/track, journal_view.gd). Client only; goal notices still follow the first two not done. Test: test_goal_ui.
+
+## 216. The stick trap would not take raspberries as bait
+
+**Found by:** tester, [QA #35](https://github.com/DSul3791/DynastyALWL-QA/issues/35), build 11689, 2 Dec 2026: "tried to bait stick trap with raspberries, didn't work". **Status: Fixed in dev (this PR).** Not yet played. The stick trap's bait list named only the mixed "berries" item; every picked edible wild berry is bait now (traps.json bird_trap_set bait_items; no poison berries). Test: test_traps. His other question there, "snare trap needs no bait?": right, a snare catches without bait; food lying by it raises the chance.
+
+## 215. The paper doll spins too fast and its hips turn apart from the chest
+
+**Found by:** tester, [QA #34](https://github.com/DSul3791/DynastyALWL-QA/issues/34), build 11689, 2 Dec 2026: "paper doll on character screen, rotating too fast, paper doll hips moving separate from torso". **Status: Fixed in dev (this PR).** Not yet played. The character screen's body turned at 0.5 rad/s and its leg-turn kept the feet planted like a player turning on the spot, so the hips swung against the chest. It now turns at 0.2 rad/s (about half a minute round) with the leg-turn off (character_screen.gd).
+
+## 214. The axe goal says to put the axe on the hotbar, but it goes there by itself
+
+**Found by:** tester, [QA #33](https://github.com/DSul3791/DynastyALWL-QA/issues/33), build 11689, 2 Dec 2026. **Status: Fixed in dev (this PR).** The goal hint now says the axe goes to a free hotbar slot by itself (drag it there when the hotbar is full) and to press its number to hold it (starter_goals.json).
+
+## 213. Drinking and then walking off glides the body across the ground
+
+**Found by:** tester, [QA #32](https://github.com/DSul3791/DynastyALWL-QA/issues/32), build 11689, 2 Dec 2026: "when you're drinking and you move, the drink animation plays and you glide across the map". **Status: Fixed in dev (this PR).** Not yet played. Moving now ends the drink clip (and any other one-shot) at once, so the legs walk (avatar_driver.gd hook_clip). Test: test_avatar_hooks. His "can't turn when the goal notices pop up" in the same report is QA #24, fixed by #2128.
+
+## 212. Many items have no inventory picture (tree and plant seeds among them)
+
+**Found by:** tester, [QA #31](https://github.com/DSul3791/DynastyALWL-QA/issues/31), build 11689, 2 Dec 2026: "lots of the item icons, such as certain seeds, don't have thumbnails". **Status: Fixed in part in dev (this PR).** 662 of 1,517 items had no icon. An item without its own now borrows one (inventory_look.gd icon_ids): every tree and plant seed, cone, key, pod and propagule the seed pile; a kit, a doused torch or a sized shovel the thing itself; a log, lumber or beam of a wood without one the plain one. 283 are still name-only (mostly armour, weapons, clothing, carts, furniture and doors); painting those is a bigger art job for later. Test: test_inventory_look.
+
+## 211. The loading screen is full of technical text
+
+**Found by:** tester, [QA #29](https://github.com/DSul3791/DynastyALWL-QA/issues/29), build 11689, 2 Dec 2026: "loading screen, filled of technical instructions, maybe needs loading bar eventually?" **Status: Fixed in dev (this PR).** Not yet played. Joining now says "Looking for the server.", "Server found. Waiting for it to let you in." and "Loading the land around you." with a bar that fills as the ground arrives (connect_window.gd set_progress). The numbers come back only when it is slow (over a minute) and the failure messages are unchanged. His title art remark is AI art, ignored by the standing rule.
+
+## 210. Wild cabbage cannot be eaten
+
+**Found by:** tester, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30), build 11689, 2 Dec 2026: "can't seem to eat wild cabbage". **Status: Fixed in dev (this PR).** Not yet played. Sea cabbage gives the Cabbage item, which had no food value. Raw cabbage, carrot, turnip, peas and beet are food now (vitals.json, kcal by real weight: a 0.8 kg cabbage 200). Test: test_apples_edible. In the same report, "inventory and clothing wiped on first log in, on purpose?": yes, every release starts a fresh world (R-RELEASE-CLEAN); nothing can be restored, the old world was removed.
+
+## 209. Public, party and proximity chat (QA #22)
+
+**Found by:** tester, [QA #22](https://github.com/DSul3791/DynastyALWL-QA/issues/22): public, party and proximity chat. **Status: built in dev, not yet played.** Dave's design, 2 Dec 2026 (R-SOCIAL-CHAT, R-SOCIAL-CLANS): T opens a chat window bottom left with Public, Clan and 50m buttons; the party is a clan of members and elders, kept on the server (clans.json), with a Clan page in the Journal (L) and a vote of every elder to remove someone. Protocol 172 (src/stream/server_clans.gd, src/client/ui/chat_box.gd). Test: test_clans. Goal: "Join a clan".
+
+## 207. Loose stones are too hard to find
+
+**Found by:** tester, [QA #28](https://github.com/DSul3791/DynastyALWL-QA/issues/28), build 11689, 2 Dec 2026: "We need a way to find stones easier. Either make them bigger, or have bigger stones we would hit to break off pieces." Lane A pictures on fc3b43fa (stones_*_fc3b43fa.png, project files) showed 0 loose stones in view at the spawn on Low and High and 1 small chip 1 km off. **Status: Fixed by PR #2132, merged to dev.** Not yet played.
+- More lone stones (drops.json ground_scatter): flat ground 0 to 3 a 32 m cell (it was always 0), up to 4 on slopes, up to 5 a cell near the spawn (was 2). They keep their fist size (Dave 5 Nov 2026).
+- Small heaps: every cell lays 1 or 2 heaps of 6 to 9 stones (2 or 3 near the spawn), none in water, from their own random stream; one row each, picked up whole. A heap smaller than 60 cm draws as a cairn (items.json stone pile `cairn`, look only) in a patch of pressed grass about 3.5 m across. Lane A cairnview_*_8b7cd881.png: plain at 6 m on Low; on High a small pale top in a hole in the grass (entry 208 follows up).
+- A ground fault found on the way: a loose item's drawn height snap gave up after 10 s, so a stone could stay 0.45 m under the drawn ground; it now tries for up to a minute, and natural stones and sticks keep their own small sink (inventory_view _snap_loose). Lane A: drawn height within 0 to 5 cm of the collision ground everywhere.
+- Tests: test_server_items (stones far from the spawn, heaps in new cells), test_save_9257 (stone total 191).
+
+## 206. A cherry tree glows at night; no sound on hovering a title page button
+
+**Found by:** tester, [QA #8](https://github.com/DSul3791/DynastyALWL-QA/issues/8) and [QA #14](https://github.com/DSul3791/DynastyALWL-QA/issues/14), build 9257, 24-25 Nov 2026. **Status: Addressed.** Hover: title page buttons play the menu click, quieter, on hover (PR #2130, merged to dev; test_title_page). Glow: Lane A pictures on dev 22651158 at 23:00 1 km from the spawn (cherry2_*_22651158.png, project files) show the wild cherry as dark as an oak beside it, summer and winter; the first set at the spawn showed trees lit orange by Hob's camp fire, which is what the tester most likely saw. Not yet played.
+
+## 205. The Goal Achieved placard stays on screen too long
+
+**Found by:** tester, [QA #27](https://github.com/DSul3791/DynastyALWL-QA/issues/27), build 11689, 2 Dec 2026: "the little box/widget that pops up stays too long on the screen". **Status: Fixed by the PR after #2130.** It now stays 2.5 s instead of 4 (goal_placard.gd HOLD_S). No click to close: in play the mouse turns the view, so a click would swing the camera or strike. Not yet played.
+
+## 204. Players can push one of Hob's horses around the camp
+
+**Found by:** tester, [QA #26](https://github.com/DSul3791/DynastyALWL-QA/issues/26), build 11689, 2 Dec 2026: "After about half a second of "walking" into the horse, he moves. I am able to PUSH the horse around this way. This needs to be fixed as it could cause griefing". **Status: Fixed by the PR after #2130.** A big animal a player leans on shifts aside at 0.5 m/s (server_animals make_way), so walking on kept shoving it. Hob's tame horses now stand when leaned on; wild animals keep the nudge and step out if a player ends up inside them. Test: test_animal_contact. Not yet played.
+
+## 203. With a goal notice up the player can walk but not look round
+
+**Found by:** tester, [QA #24](https://github.com/DSul3791/DynastyALWL-QA/issues/24), build 11689, 2 Dec 2026: "When we have a dialog box up, discussing our quests, we lose the ability to look around. We can still move, but we can't look up, down, left, or right." **Status: Fixed by PR #2128, merged to dev.** Not yet played. The goal notice card freed the mouse for its OK button; it now never touches the mouse, and Enter closes it (Shift+Enter turns notices off). Test: test_hint_card.
+
+## 196. Crafting the Stone spear with no Wooden spear fails; each made separately works
+
+**Found by:** Dave, play on dev, 30 Nov 2026: "when I tried to make a stone spear it failed trying to make the wooden spear and then make the stone spear but if I did them individually it had no problem". **Status: Fixed by PR #2094, merged to dev.** Cause: the auto-make (src/shared/craft_planner.gd) queued the Wooden spear first, but the server takes every queued step's ingredients at once, so the Stone the Stone spear uses left the pack before the Wooden spear, which keeps a Stone to sharpen with, had run; the Wooden spear was cancelled for want of it and the Stone spear after it. Fix: an ingredient that an earlier step keeps is taken when its own step starts, and the plan is walked through in order before it is queued. Every recipe is covered; in recipes.json the same shape was also on the Stone shovels and Stone hoe, all retired. Test: test_auto_craft.gd (1 Stone, 1 Stick, 2 Twine makes the Stone spear in one go).
+
+## 199. Fish jump mid-river where it is too deep to fish, and no fish shadows by the banks
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "Im at a point in the river where its to deep in the middle to fish but thats where the fish jump keeps happening. when I explore both sides there are no fish shadows anywhere". **Status: Fixed by PR #2101, merged to dev.** Cause: a school was placed on the first point of suitable water at any depth (src/server/server_fish.gd placements), and shadows showed only in water no deeper than 2 m. Fix (Dave's ruling R-FISH-SHALLOWS, 1 Dec 2026: "fish shadows show no matter what the depth ... but there should also be some in the shallows"): shadows show at any depth. A cell's first school takes the first of up to 12 tries no deeper than fish_schools.json shallow_m (2 m), else a deeper one, and a school in the shallows never drifts out deeper; the others sit at any depth. Also built on his order the same night: a spear thrown into a school at any depth has a chance at a fish, and every caught fish has its own weight, bigger in deeper water, setting how many Roast fish it cooks into (R-FISH-WEIGHT). Then (R-FISH-GOALS): the goal list teaches a Fish trap, the Fishing spear and a Fishing rod before "Catch a fish", and a fish taken from a trap counts as a catch. **Acceptance:** by day, fish shadows show over deep water too, and along a river some schools jump and show in the shallows, within reach of a spear or a rod from the bank.
+
+## 201. A Roast fish said to last 6 game days was under half fresh the same day
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "I have fish that says it lasts 6 game days in a pack but it is still the same day and its below half fresh". **Status: Fixed by PR #2103, merged to dev.** Cause: the spoil clock was right (a game day ages a Roast fish 1/6), but cooking (server_items._cooked_age) gave the roast 2 times the raw item's hours left instead of its own life: raw Trout keeps 2 game days, so a fresh one roasted at 67 % fresh and one caught half a day earlier at 50 % or less. Every roast had it (meat too). Fix, by Dave's ruling R-FOOD-COOKED-FRESH (1 Dec 2026): a roast starts 100 % fresh whatever the raw item's freshness, so a Roast fish keeps its full 6 game days. Tests: test_server_items (hand and fire-store roast), test_hunting_loop.
+
+## 200. Weapon and fighting skills show "locked" in the Skills page
+
+**Found by:** Dave, play on dev, 1 Dec 2026 (picture of the Skills page: Broadswords, Daggers, Fighting, Hand to hand, Knives, Rapier, Spear, Swordplay "locked"): "no skill should ever be locked accept magic skills. you need training before you can even try a magic skill. all other skills always start at 1" (R-SKILLS-OPEN). **Status: Fixed by PR #2102, merged to dev.** Not yet played.
+
+Cause: `data/items/skills.json` gave those eight skills `needs` (Athleticism or a parent at 15); a locked skill showed "locked", gained nothing, and its practice went to the nearest open parent (Edda's sword lesson waited too). Fix: the `needs` are gone, so every non-magic skill is open at 1 for new and existing characters (no save change); the lock stays only for magic skills (none yet) and the hidden, unbuilt rapier moves. Using a weapon was never weaker for it: a locked skill already read 1.
+
+## 201. Traps catch nothing over a night slept through; bird traps take no bait
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "if you choose to sleep at night all traps and such should do all their hourly checks once you check them" (R-HUNT-TRAP-CATCH-UP); bird trap design the same night (R-HUNT-BIRD-BAIT). **Status: Fixed by PR #2105, merged to dev.**
+
+Cause: the bird trap only rolled when a live bird walked past (away_per_hour 0), so with everyone asleep it never caught; bait was any food dropped beside it. Snares, pits and nets already rolled the skipped night at dawn (`night_skip_finish`), fish traps on opening. Fix: the bird trap rolls each game hour (near or not, 5%, up to 24 hours, so a slept night is rolled at dawn), only once set with E, which takes one wild grain, grain, berries or seed from the pack; a catch eats the bait; anything a player made within 30 m takes 1% off per 5 m nearer (none under 10 m), and placing one says how near the nearest made thing is.
+
+**Acceptance:** set a bird trap 30 m from anything built, press E with seeds in the pack: it says it is baited. Sleep the night: at dawn it often holds a bird; E takes it, E again sets it with new bait. With no seeds or berries E says so and it never catches.
+
+## 202. The Fibre - Backpack gives more spaces instead of more carry weight
+
+**Found by:** Dave, play on dev, 1 Dec 2026: "fibre backpack doesnt work like backpacks are suppose to. it just gives me more spaces. check how our documents say backpacks should work and fix it."
+
+**Status: Fixed by PR #2106, merged to dev.** Cause: the Fibre - Shoulder bag was renamed Fibre - Backpack (entry 143, 24 Nov) but kept the shoulder bag's 4 slots and no carry bonus, against Dave's 13 Nov ruling that backpacks have no slots and only raise the carry weight (docs/design/BACKPACKS.md). Fix: no slots, worn on the back, +3 kg (below the Simple pack's +5; coordinator's pick). An older save's contents of a backpack are spilled at load into the same pack or chest, or beside it on the ground; a worn one's into the owner's pack, never lost.
+
 ## 199. A wide, slow river sounds like roaring rapids
 
 **Found by:** Dave, play on dev, 1 Dec 2026: "im traversing a river that is low flow very wide and it is slow moving with little to no waves but it sounds like a grand rapids. roaring water sounds. its too much". **Status: Fixed by PR #2100 (dev gate: independent review and Lane B before merge).** Not yet played.

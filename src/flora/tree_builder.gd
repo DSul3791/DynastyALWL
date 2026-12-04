@@ -3078,7 +3078,6 @@ const WILDFLOWER_LOOKS := {
 	"arnica": {"head": "daisy", "stems": 4, "tall": 0.45, "head_min": 0.16, "petal": Color(1.0, 0.68, 0.0), "centre": Color(0.9, 0.45, 0.0), "size": 0.08, "petals": 12},
 	"dandelion": {"head": "daisy", "stems": 5, "tall": 0.22, "head_min": 0.17, "petal": Color(1.0, 0.8, 0.0), "centre": Color(1.0, 0.6, 0.0), "size": 0.05, "petals": 14},
 	"st_johns_wort": {"head": "daisy", "stems": 6, "tall": 0.7, "head_min": 0.17, "petal": Color(1.0, 0.82, 0.0), "centre": Color(0.95, 0.55, 0.0), "size": 0.045, "petals": 5},
-	"wild_carrot": {"head": "umbel", "stems": 4, "tall": 0.9, "head_min": 0.22, "petal": Color(1.0, 1.0, 0.97), "size": 0.18, "rays": 9},
 	"angelica": {"head": "umbel", "stems": 3, "petal": Color(0.88, 0.95, 0.78), "size": 0.2, "rays": 11},
 	"yarrow": {"head": "umbel", "stems": 5, "tall": 0.55, "head_min": 0.2, "petal": Color(1.0, 0.96, 0.84), "stem": Color(0.3, 0.42, 0.18), "size": 0.14, "rays": 8},
 	"meadowsweet": {"head": "umbel", "stems": 4, "tall": 1.15, "head_min": 0.2, "petal": Color(1.0, 0.92, 0.62), "size": 0.15, "rays": 9},
@@ -3087,6 +3086,7 @@ const WILDFLOWER_LOOKS := {
 	# Wild crop plants (flora ids 153 to 160, future rows until placed; recolours of the flowers above, 3 Nov 2026).
 	"wild_potato": {"head": "daisy", "stems": 4, "tall": 0.55, "head_min": 0.14, "petal": Color(0.95, 0.92, 1.0), "centre": Color(1.0, 0.8, 0.1), "size": 0.04, "petals": 5},
 	"wild_turnip": {"head": "daisy", "stems": 5, "tall": 0.7, "head_min": 0.15, "petal": Color(1.0, 0.85, 0.1), "centre": Color(0.9, 0.7, 0.05), "size": 0.04, "petals": 4},
+	"wild_turnip_young": {"head": "daisy", "stems": 5, "tall": 0.58, "head_min": 0.15, "petal": Color(1.0, 0.85, 0.1), "centre": Color(0.9, 0.7, 0.05), "size": 0.04, "petals": 4},   # Dave 4 Dec 2026: the seed turnip is this look 20% bigger (wild_turnip)
 	"sea_cabbage": {"head": "spike", "stems": 5, "petal": Color(1.0, 0.9, 0.3), "size": 0.04, "beads": 10, "span": 0.3},
 	"ramsons": {"head": "umbel", "stems": 3, "tall": 0.35, "head_min": 0.16, "petal": Color(1.0, 1.0, 1.0), "size": 0.15, "rays": 5},
 	"wild_vetch": {"head": "spike", "stems": 6, "petal": Color(0.6, 0.35, 0.8), "size": 0.04, "beads": 9, "span": 0.3},
@@ -3770,6 +3770,10 @@ const FERN_LOOKS := {
 	"echo_moss": {"kind": "moss", "domes": 14, "color": Color(0.5, 0.68, 0.72), "stalk": Color(0.8, 0.9, 0.95)},
 	# Bog moss hummock (Dave 21 Nov 2026): a low cushion of sphagnum, rust-red and ochre-green domes in one mound, no spore stalks.
 	"moss_hummock": {"kind": "moss", "domes": 16, "color": Color(0.5, 0.2, 0.1), "color2": Color(0.5, 0.48, 0.18)},
+	# Wild carrot (Dave 3 Dec 2026, R-FARM-WILD-CARROT): a low rosette of feathery leaves, no stalk and no flowers. 4 Dec 2026: one gone to seed is the same
+	# look 20% bigger (flora.json height_m), so both rows are the same.
+	"wild_carrot_young": {"kind": "fronds", "fronds": 8, "length": 0.55, "rise": 1.3, "width": 0.16, "tint": Color(0.95, 1.05, 0.85), "coils": false},
+	"wild_carrot": {"kind": "fronds", "fronds": 8, "length": 0.55, "rise": 1.3, "width": 0.16, "tint": Color(0.95, 1.05, 0.85), "coils": false},
 }
 
 
@@ -3809,7 +3813,7 @@ static func _fern_rosette(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomN
 			_branch(bark, top, m_mid, maxf(length * 0.012, 0.002), maxf(length * 0.009, 0.0015), rib, 3)
 			_branch(bark, m_mid, m_tip, maxf(length * 0.009, 0.0015), maxf(length * 0.004, 0.001), rib, 3)
 
-	if not far:
+	if not far and bool(look.get("coils", true)):
 		# Fiddleheads: young fronds still curled in the middle, a short stalk ending in a tight coil of three beads.
 		for k in range(3):
 			var fa: float = rng.randf() * TAU

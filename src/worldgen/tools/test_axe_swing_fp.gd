@@ -8,6 +8,8 @@ extends SceneTree
 const RagdollBody := preload("res://src/client/ragdoll_body.gd")
 const HeldItem := preload("res://src/client/held_item.gd")
 
+const SWING_END_S := 0.9   # of the 0.95 s swing_fp: its last frames
+
 var failures: int = 0
 
 
@@ -59,5 +61,13 @@ func _run() -> void:
 		high = maxf(high, at[t].y)
 
 	check(high < 0.0 and high - low < 0.1, "level: the hand stays below the eye and within 10 cm of one height (%.2f to %.2f)" % [low, high])
+	# Dave 3 Dec 2026: "it swings once but makes two hit sounds". A chained chop starts while the last one's final frames still play:
+	# restart() begins it again from the start (play() alone goes on with the old one).
+	player.speed_scale = 1.0
+	arms.restart("swing_fp")
+	player.seek(SWING_END_S, true)
+	check(player.is_playing() and String(player.current_animation) == "swing_fp", "the chop is near its end and still playing (%.2f s)" % player.current_animation_position)
+	arms.restart("swing_fp")
+	check(player.is_playing() and player.current_animation_position < 0.01, "the next chop starts from the beginning (%.2f s)" % player.current_animation_position)
 	print("test_axe_swing_fp: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

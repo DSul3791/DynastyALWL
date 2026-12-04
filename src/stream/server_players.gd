@@ -77,6 +77,11 @@ func set_look(peer: int, char_name: String, body: String, code: String) -> void:
 				_tell(peer, other)
 
 
+# The name this player's client gave (server_clans.gd), "" before its look came.
+func name_of(peer: int) -> String:
+	return str((_looks.get(peer, [""]) as Array)[0])
+
+
 # A name for a Label3D: control characters (newlines, tabs) become spaces, trimmed, at most NAME_MAX.
 static func clean_name(raw: String) -> String:
 	raw = raw.left(NAME_MAX * 4)   # clipped first: a hostile client's very long name costs nothing (the loop below is per character)
@@ -223,7 +228,7 @@ func tick(delta: float) -> void:
 			heard[peer] = pos
 
 		var swing: Array = _swings.get(peer, [0, 0])
-		var down: bool = items.fainted_of(peer)
+		var down: bool = items.fainted_of(peer) or items.knocked_down(peer)   # knocked down by a blow (server_knock.gd): lying too
 		var stance: int = 3 if down else clampi(int(items.stance_of(peer)), 0, 3)   # fainted, or passed out from cold or in water: drawn lying, as it is
 		# a body down in water is not shown treading water (the swim clip wins over lying)
 		var state: int = stance | (SWIM if items.is_swimming(peer) and not down else 0) | (CARRY if items.carries_log(peer) else 0) \

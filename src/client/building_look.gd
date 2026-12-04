@@ -1146,6 +1146,9 @@ static func _fixture_flame_material() -> ShaderMaterial:
 static var _fixture_flame: ShaderMaterial
 
 
+const TORCH_FIXTURES := ["wall_torch", "torch_sconce", "standing_torch", "wooden_torch_post", "stone_torch_pillar", "iron_torch_stand"]   # torches light no fog (R-LOOK-TORCH-NO-HAZE)
+
+
 static func lit_fixture(kind: String) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var spots: Array = []
@@ -1239,7 +1242,12 @@ static func lit_fixture(kind: String) -> Node3D:
 	light.shadow_enabled = false
 	light.position = light_at
 	light.visible = false
-	FireWeather.fog_light(light)   # its share in the volumetric fog follows the fog (no orange haze on a clear night)
+
+	if kind in TORCH_FIXTURES:
+		light.light_volumetric_fog_energy = 0.0   # a torch makes no haze in any weather (Dave 3 Dec 2026: "the torches give off a weird haze that obscures vision. that shouldnt be.")
+	else:
+		FireWeather.fog_light(light)   # its share in the volumetric fog follows the fog (no orange haze on a clear night)
+
 	root.add_child(light)
 	return root
 
@@ -1452,30 +1460,8 @@ static func add_stone_anvil(model: Node3D, aside: float, at: float) -> void:
 # --------------------------------------------------------------- hooks for Dave's own station meshes
 
 # Hooks for Dave's forge models: the "Fire" and "Smoke" marker nodes in each .glb give the points (inventory_view.gd finds them).
-static var _smoke: ParticleProcessMaterial
 static var _embers: ParticleProcessMaterial
 static var _ember_mesh: QuadMesh
-static var _smoke_mesh: QuadMesh
-
-
-# Soft round puffs: a radial falloff on a camera-facing quad, growing and fading over the particle's life (colour ramp), no hard edge.
-const SMOKE_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
-
-void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-}
-
-void fragment() {
-	float d = length(UV - vec2(0.5)) * 2.0;
-	float puff = smoothstep(1.0, 0.15, d);
-	float lump = 0.85 + 0.15 * sin(UV.x * 9.0 + COLOR.r * 20.0) * sin(UV.y * 9.0 + COLOR.g * 20.0);
-	ALBEDO = vec3(0.42, 0.40, 0.38);
-	ALPHA = puff * puff * lump * COLOR.a * 0.55;
-}
-"""
 
 
 # Sparks over a lit campfire (Kathreen 3 Nov 2026): a few tiny bright embers that rise on the heat, waver and wink out, more for a bigger fire. Additive billboards, no shadows.
@@ -1528,7 +1514,6 @@ const SMOKE_DEFAULTS := {"rise_m_s": [0.30, 0.39, 0.53], "amount": [90, 130, 190
 		"wind_low_mps": 2.0, "wind_rise_mps": 1.5, "wind_fade_mps": 4.0, "min_rise_m_s": 0.15, "far_max_fires": 8}}
 const COALS_TIER := 0                     # _campfire_smoke(COALS_TIER): the thin wisp off a bed of glowing coals (fire_smoke.json "coals")
 static var _smoke_cfg: Dictionary = {}
-const FORGE_SMOKE_RISE := 0.7
 const SPARK_PUSH := 0.6                   # sideways gravity per m/s of wind: about 1 m of carry per m/s over a spark's life
 const SPARK_LEAN_DEG := 60.0              # how far the sparks start downwind in a gale
 const SPARK_LEAN_MPS := [5.0, 10.0]
@@ -1725,11 +1710,6 @@ static func set_fire_air(wind_ms: float, heading: float, still_night: float) -> 
 			ramp.set_meta("share", share)
 
 	_cap_tall_plumes()
-
-	if _smoke != null:
-		_aim_smoke(_smoke, plume_velocity(wind_ms, heading, FORGE_SMOKE_RISE, 0.0), 0.0)
-		_smoke.damping_min = 0.0
-		_smoke.damping_max = 0.0
 
 	if _embers != null:
 		_embers.gravity = spark_gravity(wind_ms, heading)
@@ -1974,54 +1954,21 @@ static func _ember_sparks(tier: int) -> GPUParticles3D:
 	return sparks
 
 
-static func _smoke_plume() -> GPUParticles3D:
-	if _smoke == null:
-		_smoke = ParticleProcessMaterial.new()
-		_smoke.direction = Vector3(0.0, 1.0, 0.0)
-		_smoke.spread = 10.0
-		_smoke.initial_velocity_min = 0.5
-		_smoke.initial_velocity_max = 0.9
-		_smoke.gravity = Vector3(0.25, 0.1, 0.0)
-		_smoke.damping_min = 0.1
-		_smoke.damping_max = 0.2
-		_smoke.turbulence_enabled = false     # as the campfire's: random steering made puffs hover instead of drifting with the wind (Dave 10 Nov 2026)
-		_smoke.scale_min = 0.5
-		_smoke.scale_max = 0.9
-		var grow: Curve = Curve.new()
-		grow.add_point(Vector2(0.0, 0.4))
-		grow.add_point(Vector2(1.0, 2.6))
-		var grow_tex: CurveTexture = CurveTexture.new()
-		grow_tex.curve = grow
-		_smoke.scale_curve = grow_tex
-		var fade: Gradient = Gradient.new()
-		fade.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
-		fade.add_point(0.15, Color(1.0, 1.0, 1.0, 0.9))
-		fade.set_color(2, Color(1.0, 1.0, 1.0, 0.0))
-		var fade_tex: GradientTexture1D = GradientTexture1D.new()
-		fade_tex.gradient = fade
-		_smoke.color_ramp = fade_tex
-		_smoke.color_initial_ramp = null
-		_smoke.angle_min = -180.0
-		_smoke.angle_max = 180.0
-		_smoke_mesh = QuadMesh.new()
-		_smoke_mesh.size = Vector2(0.6, 0.6)
-		var shader: Shader = Shader.new()
-		shader.code = SMOKE_SHADER
-		var material: ShaderMaterial = ShaderMaterial.new()
-		material.shader = shader
-		_smoke_mesh.material = material
+# Every station's smoke is the campfire's (Dave 3 Dec 2026: "the smoke from the kiln doesnt look the same as the smoke from the fire. it should"):
+# the same puffs, shader, colour, rise, fade and wind (set_fire_air aims them), sized by a fire tier. Forges, smithies and smelters smoke as a
+# small fire; a kiln as a medium one with the tall column over it (kiln_fire), as a working charcoal kiln smokes. PROVISIONAL (SM-1).
+const FORGE_SMOKE_TIER := 1
+const KILN_SMOKE_TIER := 2
 
-	var plume: GPUParticles3D = GPUParticles3D.new()
-	plume.amount = 14
-	plume.lifetime = 5.0
-	plume.process_material = _smoke
-	plume.draw_pass_1 = _smoke_mesh
-	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plume.visibility_aabb = AABB(Vector3(-25.0, 0.0, -25.0), Vector3(50.0, 10.0, 50.0))
+
+static func forge_smoke(tier: int) -> GPUParticles3D:
+	var plume: GPUParticles3D = _campfire_smoke(tier)
+	plume.name = "ForgeSmoke"
+	plume.set_meta("tier", tier)
 	return plume
 
 
-static func add_hooks(model: Node3D, fire_node: Variant, smoke: Variant, fx_scale: float = 1.0) -> Node3D:
+static func add_hooks(model: Node3D, fire_node: Variant, smoke: Variant, fx_scale: float = 1.0, plume_tier: int = FORGE_SMOKE_TIER) -> Node3D:
 	if fire_node != null and model.get_node_or_null("Light") == null:
 		var spot: Vector3 = Vector3(float(fire_node[0]), float(fire_node[1]), float(fire_node[2])) if typeof(fire_node) == TYPE_ARRAY else fire_node
 		var light: OmniLight3D = OmniLight3D.new()
@@ -2055,10 +2002,8 @@ static func add_hooks(model: Node3D, fire_node: Variant, smoke: Variant, fx_scal
 
 	if smoke != null:
 		var at: Vector3 = Vector3(float(smoke[0]), float(smoke[1]), float(smoke[2])) if typeof(smoke) == TYPE_ARRAY else smoke
-		var plume: GPUParticles3D = _smoke_plume()
-		plume.name = "ForgeSmoke"
+		var plume: GPUParticles3D = forge_smoke(plume_tier)   # the campfire's size whatever the model's scale: the same smoke
 		plume.position = at
-		plume.scale = Vector3.ONE * fx_scale
 		model.add_child(plume)
 
 	return model
@@ -2077,6 +2022,24 @@ static func show_forge_fire(model: Node3D, on: bool) -> void:
 	if plume != null:
 		plume.visible = on
 		plume.emitting = on
+
+	var tall: GPUParticles3D = model.get_node_or_null("ForgeTall") as GPUParticles3D
+
+	if tall != null and not on:   # gone, not hidden: _cap_tall_plumes would show a hidden one again
+		model.remove_child(tall)
+		tall.queue_free()
+
+
+# A kiln lit or cold (inventory_view draws it again when that changes): its chimney smoke as a campfire's, with the campfire's tall column over it while lit.
+static func kiln_fire(model: Node3D, lit: bool) -> void:
+	show_forge_fire(model, lit)
+	var plume: GPUParticles3D = model.get_node_or_null("ForgeSmoke") as GPUParticles3D
+
+	if lit and plume != null and model.get_node_or_null("ForgeTall") == null:
+		var tall: GPUParticles3D = _tall_smoke_plume(int(plume.get_meta("tier", KILN_SMOKE_TIER)))
+		tall.name = "ForgeTall"
+		tall.position = plume.position
+		model.add_child(tall)
 
 
 # A smithy's fire by its world row "forge" (Dave 21 Nov 2026: "they should have red coals when idle and flare really bright while making stuff";
@@ -2184,15 +2147,15 @@ static func _bellows_stroke(model: Node3D, stroke: Callable) -> void:
 		var puff: GPUParticles3D = model.get_node_or_null("BellowsPuff") as GPUParticles3D
 
 		if puff == null:   # a short burst of the forge's own smoke from its chimney
-			puff = _smoke_plume()
+			puff = forge_smoke(int(plume.get_meta("tier", FORGE_SMOKE_TIER)))
 			puff.name = "BellowsPuff"
-			puff.amount = 4
-			puff.lifetime = 3.5
+			puff.amount = 16   # a burst of the campfire's soft puffs (each only alpha of the full density)
+			puff.lifetime = 5.0
+			puff.preprocess = 0.0
 			puff.one_shot = true
 			puff.explosiveness = 0.8
 			puff.speed_scale = 1.6
 			puff.position = plume.position
-			puff.scale = plume.scale
 			model.add_child(puff)
 
 		puff.restart()

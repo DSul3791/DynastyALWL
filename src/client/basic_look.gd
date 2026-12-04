@@ -111,8 +111,8 @@ const ART_OVERRIDES := {
 	"iron_hammer": {"shape": "hammer", "color": "#6c6f75", "size": 1.0, "bits": ["iron", "forged"]},
 	"wooden_lantern": {"shape": "lantern", "color": "#5a3e22", "size": 1.0},
 	"iron_lantern": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal"]},
-	"wooden_lantern_dark": {"shape": "lantern", "color": "#5a3e22", "size": 1.0},   # the same lantern gone out (buildables plan B4): water or burned-out fuel
-	"iron_lantern_dark": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal"]},
+	"wooden_lantern_dark": {"shape": "lantern", "color": "#5a3e22", "size": 1.0, "bits": ["dark"]},   # the same lantern gone out (buildables plan B4): water or burned-out fuel
+	"iron_lantern_dark": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal", "dark"]},
 	"horn_pane": {"shape": "pane", "color": "#d6ad6a", "size": 1.0},
 	"lamp_oil": {"shape": "bottle", "color": "#9a7a32", "size": 1.0},
 	"steel_hammer": {"shape": "hammer", "color": "#9aa3ad", "size": 1.0, "bits": ["steel", "forged"]},
@@ -274,7 +274,7 @@ const ART_OVERRIDES := {
 	"potato_seeds": {"shape": "seedpile", "color": "#c9a878", "size": 1.1},
 	"turnip_seeds": {"shape": "seedpile", "color": "#3a2a22", "size": 0.9},
 	"flax_seeds": {"shape": "seedpile", "color": "#7a5230", "size": 0.9, "bits": ["long"]},
-	"stone_pickaxe": {"shape": "pick", "color": "#7d7a74", "size": 1.0, "bits": ["stone"]},
+	"stone_pickaxe": {"shape": "pick", "color": "#7d7a74", "size": 1.0, "bits": ["stone"], "model": "res://assets/tools/starter/stone_pickaxe.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.6, "grip_from_end_m": 0.06},   # Meshy model approved by Dave 4 Dec 2026; length and grip PROVISIONAL
 	"hide_scraper": {"shape": "scraper", "color": "#4a4238", "size": 1.0},
 	"sickle": {"shape": "sickle", "color": "#8a8d92", "size": 1.0},
 	"scythe": {"shape": "scythe", "color": "#8a8d92", "size": 1.0, "bits": ["metal", "iron"]},   # Iron - Scythe
@@ -287,7 +287,219 @@ const ART_OVERRIDES := {
 	"iron_chunk": {"shape": "ore", "color": "#2e2c2b", "size": 0.9, "bits": ["#8a8d92", "#6b3a1e"]},   # a dark pitted meteorite lump with bright metal and rust (Dave 21 Nov 2026)
 	"bog_iron_ore": {"shape": "bog_iron", "color": "#7a3a1c", "size": 1.0},     # a lumpy red-brown bog iron rock (Dave 19 Nov 2026)
 	"coal": {"shape": "coal", "color": "#0e0e10", "size": 1.0},
+	# The last grey and folded-cloth placeholders given looks of their own (Dave 3 Dec 2026: "no more blocks for everything mentality").
+	"animal_fat": {"shape": "clump", "color": "#f1ead2", "size": 0.8},
+	"fruit_leather": {"shape": "fruit_roll", "color": "#8a2418", "size": 0.8},     # a flat sheet of dried fruit, half rolled up
+	"cobblestone": {"shape": "pebble", "color": "#8b8982", "size": 1.0},
+	"sling_stone": {"shape": "pebble", "color": "#5e5a54", "size": 0.5, "bits": ["round"]},     # a small round dark river pebble, told from the cobblestone
+	"limestone": {"shape": "ore", "color": "#d8d2bc", "size": 1.0, "bits": ["#efe9d6"]},
+	"silver_ore": {"shape": "silver_ore", "color": "#26272a", "size": 0.9},     # dark rock, bright metallic silver flecks and veins (Lane A sheet: the pale ore rock read as limestone)
+	"gold_nugget": {"shape": "nugget", "color": "#d4a52a", "size": 0.6},
+	"amethyst": {"shape": "crystals", "color": "#8a5ab8", "size": 0.8},
+	"garnet": {"shape": "crystals", "color": "#8a1c24", "size": 0.7},
+	"agate": {"shape": "pebble", "color": "#c07a48", "size": 0.6},     # a rounded banded stone, not a crystal cluster
+	"crystal_lens": {"shape": "lens", "color": "#dcebf0", "size": 1.0},
+	"stone_shingle": {"shape": "shingle", "color": "#6d7076", "size": 1.0},
+	"carved_stone_shingle": {"shape": "shingle", "color": "#7a7d84", "size": 1.0, "bits": ["carved"]},
+	"wooden_shingle": {"shape": "shingle", "color": "#a07a4a", "size": 0.9, "bits": ["grain"]},
+	"bark_shingle": {"shape": "bark", "color": "#6a4a32", "size": 0.8},
+	"roast_joint": {"shape": "joint", "color": "#8a4a2a", "size": 1.0},
+	"charcoal": {"shape": "charcoal", "color": "#060505", "size": 0.9},     # black sticks of burnt wood, the grain still showing
+	"fuel": {"shape": "fuel", "color": "#08080a", "size": 1.0},     # a wooden scuttle of black coal lumps (the forge fuel; Lane A sheet: loose lumps read as rocks)
+	"wool_cloth": {"shape": "bolt", "color": "#a8987a", "size": 1.0},     # a bolt of woven wool cloth
+	"pitch": {"shape": "pot_goo", "color": "#3a2412", "size": 0.8},     # pine pitch kept in a small pot
+	"horn": {"shape": "tusk", "color": "#5a4a3a", "size": 0.9},
+	"leather_trousers": {"shape": "garment", "color": "#7a4a28", "size": 1.0, "bits": ["trousers"]},
+	"leather_gloves": {"shape": "garment", "color": "#7a4a28", "size": 0.9, "bits": ["gloves"]},
+	"straw_hat": {"shape": "garment", "color": "#d8c070", "size": 0.9, "bits": ["broad_brim"]},
+	"bronze_scale_shirt": {"shape": "jerkin", "color": "#b0803a", "size": 1.0, "bits": ["scale", "bronze"]},
+	"leather_belt": {"shape": "strap", "color": "#6a4024", "size": 0.7},
+	"parsnip": {"shape": "carrot", "color": "#e0d6a8", "size": 1.0},
+	"vegetable": {"shape": "turnip", "color": "#c07a3a", "size": 1.0},
+	"fishing_bait": {"shape": "bait", "color": "#c06a6a", "size": 0.6},     # cut worms in a small bait pot
+	"whetstone": {"shape": "whetstone", "color": "#6a6e72", "size": 1.0},
+	"wooden_snowshoes": {"shape": "snowshoes", "color": "#9a7a4a", "size": 1.0},
+	"whole_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "#8a5a3a"]},     # the catch itself, not a hide (Dave 3 Dec 2026)
+	"whole_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "#c99a5e"]},
+	"live_chicken": {"shape": "whole", "color": "#a36b3a", "size": 1.0, "bits": ["bird", "alive", "#e6d2b0"]},
+	"live_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "alive", "#c99a5e"]},     # a stick trap's live catch (Dave 4 Dec 2026)
+	"live_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "alive", "#8a5a3a"]},
+	"whole_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "#ebe5d8"]},
+	"live_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "alive", "#ebe5d8"]},
+	"whole_fox": {"shape": "whole", "color": "#b85620", "size": 1.3, "bits": ["beast", "brush", "#ede0cc"]},
+	"obsidian_knife": {"shape": "knife", "color": "#141418", "size": 1.35, "bits": ["glass"]},     # it lay as the crate: no look row (3 Dec 2026 audit)
+	"stone_adze": {"shape": "axe", "color": "#7d7a74", "size": 1.0, "bits": ["adze"]},
+	"pit_cover": {"shape": "pitkit", "color": "#6a6a3a", "size": 0.9},
+	"pit_large": {"shape": "pitkit", "color": "#6a6a3a", "size": 1.1, "bits": ["large"]},
+	"pit_huge": {"shape": "pitkit", "color": "#6a6a3a", "size": 1.3, "bits": ["huge"]},
+	"pit_spiked": {"shape": "pitkit", "color": "#6a6a3a", "size": 0.9, "bits": ["spiked"]},
+	"pit_spiked_large": {"shape": "pitkit", "color": "#6a6a3a", "size": 1.1, "bits": ["large", "spiked"]},
+	"pit_spiked_huge": {"shape": "pitkit", "color": "#6a6a3a", "size": 1.3, "bits": ["huge", "spiked"]},
+	"amadou": {"shape": "felt", "color": "#a87a4e", "size": 0.8},
+	"tinder_fungus": {"shape": "cap", "color": "#8a7a5a", "size": 0.9, "bits": ["#5a4a32"]},
+	"gum": {"shape": "pebble", "color": "#c9a05a", "size": 0.5, "bits": ["round"]},
+	"resin": {"shape": "pebble", "color": "#c98a2a", "size": 0.5, "bits": ["round"]},
+	"wardpine_resin": {"shape": "pebble", "color": "#9aaa5a", "size": 0.5, "bits": ["round"]},
+	"burrs": {"shape": "round_berries", "color": "#7a5a3a", "size": 0.8},
+	"cactus_pads": {"shape": "leaves", "color": "#4f8a4a", "size": 0.9},
+	"charcoal_wood": {"shape": "split_wood", "color": "#0a0908", "size": 1.0, "bits": ["charred"]},
+	"kindling_duplicate": {"shape": "sticks", "color": "#a8845a", "size": 0.6},
+	"clay_pipe": {"shape": "pipe", "color": "#b8703a", "size": 1.0},
+	"wooden_pipe": {"shape": "pipe", "color": "#7a5a36", "size": 1.4},
+	"copper_pipe": {"shape": "pipe", "color": "#b87333", "size": 1.2, "bits": ["metal"]},
+	"spyglass": {"shape": "spyglass", "color": "#5a3a22", "size": 1.0},
+	"hook": {"shape": "hook", "color": "#d8ccb0", "size": 0.6},
+	"mangrove_propagules": {"shape": "pods", "color": "#5a7a3a", "size": 0.9},
+	"hinges": {"shape": "hinge", "color": "#4f5359", "size": 0.8},
+	"bronze_hinges": {"shape": "hinge", "color": "#8c6a3a", "size": 0.8},
+	"iron_band": {"shape": "band", "color": "#55585e", "size": 0.8},
+	"iron_battleaxe": {"shape": "axe", "color": "#6c6f75", "size": 1.9, "bits": ["metal", "iron", "double"]},     # big weapons told apart from the small ones (3 Dec 2026 audit)
+	"iron_greataxe": {"shape": "axe", "color": "#6c6f75", "size": 2.4, "bits": ["metal", "iron", "double"]},
+	"steel_battleaxe": {"shape": "axe", "color": "#9aa3ad", "size": 1.9, "bits": ["metal", "steel", "double"]},
+	"steel_greataxe": {"shape": "axe", "color": "#9aa3ad", "size": 2.4, "bits": ["metal", "steel", "double"]},
+	"iron_greatsword": {"shape": "sword", "color": "#6c6f75", "size": 1.5, "bits": ["iron", "great"]},
+	"steel_greatsword": {"shape": "sword", "color": "#9aa3ad", "size": 1.5, "bits": ["steel", "great"]},
+	"iron_warhammer": {"shape": "hammer", "color": "#6c6f75", "size": 1.4, "bits": ["iron", "forged", "spike"]},
+	"steel_warhammer": {"shape": "hammer", "color": "#9aa3ad", "size": 1.4, "bits": ["steel", "forged", "spike"]},
+	"steel_maul": {"shape": "hammer", "color": "#9aa3ad", "size": 2.0, "bits": ["steel", "forged", "maul"]},
+	"iron_lance": {"shape": "shaft", "color": "#6c6f75", "size": 1.8, "bits": ["metal", "iron", "lance"]},
+	"iron_pike": {"shape": "shaft", "color": "#6c6f75", "size": 1.6, "bits": ["metal", "iron", "pike"]},
+	"iron_bolt": {"shape": "arrow", "color": "#6c6f75", "size": 0.85, "bits": ["iron", "bolt"]},
+	"steel_bolt": {"shape": "arrow", "color": "#9aa3ad", "size": 0.85, "bits": ["steel", "bolt"]},
+	"wooden_bolt": {"shape": "arrow", "color": "#d8b070", "size": 0.85, "bits": ["bolt"]},
+	"iron_buckler": {"shape": "metal_shield", "color": "#6c6f75", "size": 0.6, "bits": ["iron", "buckler"]},
+	"meat_skewer": {"shape": "skewer", "color": "#7a4424", "size": 0.8},
+	"meatballs": {"shape": "round_berries", "color": "#7a4424", "size": 0.7},
+	"iron_anvil_part": {"shape": "anvil_stump", "color": "#4a4c50", "size": 1.0},
+	"steel_anvil_part": {"shape": "anvil_stump", "color": "#8f989f", "size": 1.0},
+	"fish_trap": {"shape": "creel", "color": "#9a7a44", "size": 0.8},     # a wicker fish trap, not the kit box
+	"bird_trap": {"shape": "parcel", "color": "#8a6a3a", "size": 0.8, "bits": ["snare"]},
+	"rope_net": {"shape": "net", "color": "#b8a46a", "size": 0.9},
+	"copper_tap": {"shape": "tap", "color": "#b87333", "size": 0.8},
+	"copper_drip_head": {"shape": "tap", "color": "#b87333", "size": 0.7, "bits": ["drip"]},
+	"mug": {"shape": "jug", "color": "#a0583a", "size": 0.6},     # a fired clay cup (the jug, small); it had no look and drew a coloured lump
 }
+
+
+# Seeds drawn as what they are (Dave 3 Dec 2026: "no more blocks for everything"; the seed items' looks.json rows were the chunk): the kind of seed
+# each is, as the seed icons draw it (tools/paint_seed_icons.py TREES and CROP_SHAPES): nuts, cones, maple keys, pods, pips, fruit stones, down.
+# Any other seed whose row is still the chunk is a heap of tiny seeds (SEED_TINY) beside its pouch.
+const SEED_TINY := "#805e3a"
+const SEED_LOOKS := {
+	"birch_seeds": {"shape": "seedpile", "color": "#967a54"},
+	"willow_seeds": {"shape": "fluff", "color": "#ece8dc"},
+	"acacia_pods": {"shape": "pods", "color": "#785632"},
+	"maple_keys": {"shape": "keys", "color": "#ba9654"},
+	"wild_apple_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"wild_pear_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"wild_cherry_seed": {"shape": "pits", "color": "#c4a074"},
+	"wardpine_seed": {"shape": "cones", "color": "#606878"},
+	"hearthwood_seed": {"shape": "nut", "color": "#a04824"},
+	"everember_seed": {"shape": "cones", "color": "#963c28"},
+	"witness_tree_seed": {"shape": "nut", "color": "#b4aa8c"},
+	"apple_early_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_summer_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_autumn_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_keeping_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"apple_cooking_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"pear_summer_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"pear_autumn_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"pear_winter_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"sour_cherry_seed": {"shape": "pits", "color": "#c4a074"},
+	"plum_seed": {"shape": "pits", "color": "#c4a074"},
+	"damson_seed": {"shape": "pits", "color": "#c4a074"},
+	"quince_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"medlar_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"olive_seed": {"shape": "pits", "color": "#c4a074"},
+	"pomegranate_seed": {"shape": "seedpile", "color": "#be283c", "bits": ["long"]},
+	"wild_apple_sweet_seed": {"shape": "seedpile", "color": "#56341c", "bits": ["long"]},
+	"blackthorn_seed": {"shape": "pits", "color": "#c4a074"},
+	"hawthorn_seed": {"shape": "pits", "color": "#c4a074"},
+	"sea_buckthorn_seed": {"shape": "pits", "color": "#c4a074"},
+	"wild_banana_seed": {"shape": "seedpile", "color": "#1e1a16", "bits": ["long"]},
+	"prickly_pear_seed": {"shape": "seedpile", "color": "#3c2e1e", "bits": ["long"]},
+	"cotton_grass_seed": {"shape": "fluff", "color": "#ece8dc"},
+	"dandelion_seed": {"shape": "fluff", "color": "#ece8dc"},
+	"cattail_seed": {"shape": "fluff", "color": "#ece8dc"},
+	"moss_hummock_seed": {"shape": "seedpile", "color": "#78703e"},
+	"wild_rose_seed": {"shape": "seedpile", "color": "#b0783c", "bits": ["long"]},
+}
+
+
+# A built piece carried loose (dropped on the ground, Dave 3 Dec 2026 "no more blocks for everything": they drew a plain crate): a small bundle of
+# what it builds, as the kits draw it (the "parcel" families), chosen by the words in its id and tinted by its material. Cheap on purpose: one
+# shared mesh per family and tint, the costliest 272 triangles (pot); never the placed model, which can run to thousands.
+const LOOSE_FAMILIES := [
+	[["bed", "rug", "mattress"], "featherbed"],
+	[["chest", "crate", "cupboard", "cabinet", "wardrobe", "dresser", "bookcase", "_bin", "barrel", "jar", "sack", "basket", "cellar", "coop"], "plankchest"],
+	[["table", "desk", "workbench", "shelf", "rack", "pallet", "vice", "station", "loom", "press", "mixer", "quern", "mortar", "bellows", "mount", "armour"], "trestle"],
+	[["bench", "seat", "stool", "chair"], "plankbench"],
+	[["forge", "smithy", "kiln", "oven", "smelter", "hearth", "fireplace", "brazier", "smoker", "well", "cistern"], "masonry"],
+	[["pot", "crane", "grill", "griddle", "bowl", "platter"], "pot"],
+	[["mill", "wagon", "cart", "sled", "grindstone", "sawbuck"], "sawmill"],
+	[["trap", "snare", "net"], "snare"],
+	[["torch", "lantern", "lamp", "sconce", "chandelier", "post", "prop", "pillar", "scarecrow", "sign", "trellis", "railing", "fence", "gate", "palisade", "pile", "timber"], "prop"],
+]
+const LOOSE_TINTS := [
+	[["thatch", "straw", "reed", "hide", "wicker"], "#c8b068"],
+	[["brick"], "#9a4a32"],
+	[["stone", "cobble", "mason", "rock", "well", "kiln", "forge", "oven", "smelter", "smithy", "hearth", "fireplace", "cistern"], "#8a8780"],
+	[["iron", "steel"], "#4a4c50"],
+	[["fortified"], "#6a5a48"],
+	[["log", "crude", "rustic", "lean_to", "timber"], "#6a4a2e"],
+]
+
+
+# Extra bits on a loose bundle: [family, words in the id, bit].
+const LOOSE_EXTRAS := [
+	["planks", ["window"], "window"],
+	["masonry", ["kiln", "oven", "forge", "smithy", "smelter", "fireplace", "hearth", "smoker"], "chimney"],
+	["masonry", ["smelter", "forge", "smithy"], "glow"],
+	["plankchest", ["wardrobe", "cupboard", "cabinet", "bookcase", "dresser"], "tall"],
+	["trestle", ["workbench", "vice"], "vice"],
+	["trestle", ["loom"], "comb"],
+	["prop", ["fence", "railing", "gate", "palisade"], "rail"],
+	["prop", ["torch", "lantern", "lamp", "sconce", "chandelier"], "flame"],
+]
+
+
+static func loose_family(item_id: String) -> String:
+	for row in LOOSE_FAMILIES:
+		for word in row[0]:
+			if item_id.contains(str(word)):
+				return str(row[1])
+
+	if item_id.contains("stone") or item_id.contains("brick"):
+		return "masonry"   # a stone or brick wall, floor or roof: dressed blocks, not boards
+
+	return "planks"   # walls, floors, roofs, doors, windows, foundations, stairs, planters: a tied stack of boards
+
+
+static func loose_tint(item_id: String) -> Color:
+	for row in LOOSE_TINTS:
+		for word in row[0]:
+			if item_id.contains(str(word)):
+				return Color.html(str(row[1]))
+
+	return Color.html("#9a7448")
+
+
+static func loose_structure_mesh(item_id: String) -> Mesh:
+	var family: String = loose_family(item_id)
+	var tint: Color = loose_tint(item_id)
+
+	var bits: Array = [family]
+
+	for row in LOOSE_EXTRAS:   # one telling piece so families that share a bundle can be told apart (Lane A loose bake, 3 Dec 2026)
+		if str(row[0]) == family and (row[1] as Array).any(func(w): return item_id.contains(str(w))):
+			bits.append(str(row[2]))
+
+	var key: String = "loose:%s:%s" % [tint.to_html(false), ",".join(PackedStringArray(bits))]
+
+	if not _built.has(key):
+		_built[key] = mesh("parcel", tint, 1.0, bits)
+
+	return _built[key]
 
 
 static func entry(item_id: String) -> Dictionary:
@@ -304,7 +516,13 @@ static func entry(item_id: String) -> Dictionary:
 	if ART_OVERRIDES.has(item_id):   # the hand-made look always wins over a looks.json row (grey placeholder or the old kit box)
 		return ART_OVERRIDES[item_id]
 
-	return _table.get(item_id, {})
+	var row: Dictionary = _table.get(item_id, {})
+
+	if str(row.get("shape", "")) == "chunk" and (SEED_LOOKS.has(item_id) or item_id.ends_with("_seed") or item_id.ends_with("_seeds")):
+		var drawn: Dictionary = SEED_LOOKS.get(item_id, {"shape": "seedpile", "color": SEED_TINY})
+		return {"shape": drawn["shape"], "color": drawn["color"], "size": 0.9, "bits": drawn.get("bits", [])}
+
+	return row
 
 
 # The grey chunk that gen_looks.py and the item sessions write for an item that has no model yet.
@@ -569,10 +787,18 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				"saddle", "travellers_saddle", "war_saddle":
 					# A saddle on its wooden tree: a dished seat between a raised pommel and cantle, flaps down both sides, iron stirrups on their leathers lying beside it.
 					# A traveller's saddle adds a rolled blanket strapped behind the cantle; a war saddle a tall cantle and pommel, each faced with an iron plate.
+					# (3 Dec 2026 audit: the round seat and round pommel read as a sitting bird.) A saddle cloth under a flat dished seat, the pommel an arched
+					# fork at the front and the cantle a curved board standing up at the back, both well above the seat.
 					var tall: float = 2.0 if tk == "war_saddle" else 1.0
-					_sph(parts, 0.15, Vector3(1.0, 0.3, 1.4), Vector3(0.0, 0.03, 0.0), color, true)
-					_sph(parts, 0.05, Vector3(1.1, 0.8 * tall, 0.7), Vector3(0.0, 0.07 + 0.02 * tall, -0.17), color.darkened(0.08), true)
-					_box_rot(parts, Vector3(0.2, 0.05 * tall, 0.03), Vector3(0.0, 0.07 + 0.02 * tall, 0.19), Vector3(0.3, 0.0, 0.0), color.darkened(0.08))
+					_box(parts, Vector3(0.4, 0.012, 0.5), Vector3(0.0, -0.035, 0.0), Color(0.55, 0.42, 0.28))
+					_box(parts, Vector3(0.24, 0.035, 0.36), Vector3(0.0, 0.0, 0.0), color)
+					_box(parts, Vector3(0.18, 0.01, 0.24), Vector3(0.0, 0.021, 0.02), color.lightened(0.1))
+
+					for side in [-1.0, 1.0]:
+						_box_rot(parts, Vector3(0.03, 0.09 * tall, 0.04), Vector3(side * 0.065, 0.05 + 0.02 * tall, -0.16), Vector3(0.0, 0.0, side * 0.45), color.darkened(0.12))
+
+					_box(parts, Vector3(0.1, 0.03, 0.04), Vector3(0.0, 0.08 + 0.04 * tall, -0.16), color.darkened(0.12))
+					_box_rot(parts, Vector3(0.24, 0.08 * tall, 0.025), Vector3(0.0, 0.05 + 0.03 * tall, 0.18), Vector3(-0.35, 0.0, 0.0), color.darkened(0.08))
 
 					for side in [-1.0, 1.0]:
 						_box_rot(parts, Vector3(0.12, 0.012, 0.26), Vector3(side * 0.16, -0.02, 0.0), Vector3(0.0, 0.0, -side * 0.6), dark)
@@ -588,8 +814,8 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_cyl(parts, 0.04, 0.3, Vector3(0.0, 0.09, 0.27), Vector3(0.0, 0.0, PI * 0.5), Color(0.42, 0.34, 0.24))
 						_box(parts, Vector3(0.31, 0.012, 0.016), Vector3(0.0, 0.13, 0.27), strap)
 					elif tk == "war_saddle":
-						for z in [-0.215, 0.17]:
-							_box(parts, Vector3(0.12, 0.05, 0.012), Vector3(0.0, 0.12, z), fitting)
+						for plate in [Vector3(0.0, 0.14, -0.185), Vector3(0.0, 0.12, 0.205)]:   # on the front of the pommel fork and the back of the cantle board
+							_box(parts, Vector3(0.12, 0.05, 0.012), plate, fitting)
 							_metal(parts, 0.5, 0.7)
 				"pack_saddle":
 					# A sawbuck pack saddle: two crossed wooden bucks joined by side boards, on a thick pad.
@@ -1004,6 +1230,24 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_metal(parts, plate_r, 0.75)
 						_box(parts, Vector3(0.11, 0.02, 0.1), Vector3(side * 0.07, -0.01, 0.3), color.darkened(0.12))                                    # tasset
 						_metal(parts, plate_r, 0.75)
+			elif kind == "scale":
+				# A scale shirt (Bronze - Scale shirt; Lane A sheets 3 Dec: the plain panel under scales read as a mat): a shirt shape lying flat, a leather
+				# body narrowing to the waist, short sleeves flaring out at the shoulders and a dark neck opening, covered in rows of overlapping bright bronze
+				# scales (plain, not the metal surface, which the bake draws dark), each row shifted half a scale, laced at the hem with a leather edge.
+				var hide: Color = Color(0.36, 0.22, 0.12)
+				var bronze: Color = Color(0.82, 0.58, 0.28)
+				_box(parts, Vector3(0.26, 0.02, 0.32), Vector3(0.0, 0.0, 0.0), hide)
+				for side in [-1.0, 1.0]:
+					_box_rot(parts, Vector3(0.14, 0.02, 0.1), Vector3(side * 0.17, 0.0, -0.11), Vector3(0.0, side * 0.45, 0.0), hide)      # short sleeve
+					for k in 2:
+						_box_rot(parts, Vector3(0.04, 0.008, 0.05), Vector3(side * (0.15 + 0.045 * float(k)), 0.014, -0.1 - 0.02 * float(k)), Vector3(-0.2, side * 0.45, 0.0), _tone(bronze, k + 7, 0.1))
+				_box(parts, Vector3(0.08, 0.026, 0.06), Vector3(0.0, 0.002, -0.15), Color(0.05, 0.04, 0.035))                            # the neck opening
+				for rz in 7:
+					var shift: float = 0.019 if rz % 2 == 1 else 0.0
+					var row_w: int = 6 if rz < 5 else 5                                                                                       # the waist
+					for rx in row_w:
+						_box_rot(parts, Vector3(0.036, 0.008, 0.046), Vector3(-0.095 + 0.038 * float(rx) + shift + (0.019 if rz >= 5 else 0.0), 0.016 + 0.002 * float(rz), -0.11 + 0.038 * float(rz)), Vector3(-0.22, 0.0, 0.0), _tone(bronze, rx * 3 + rz * 5, 0.12))
+				_box(parts, Vector3(0.27, 0.024, 0.02), Vector3(0.0, 0.004, 0.16), hide.darkened(0.2))                                    # the laced hem
 			elif kind == "brigandine":
 				# A brigandine (Lane A pictures 22 Nov: the plain padded panel read as a brick tile): a dark dyed cloth coat with small iron plates riveted inside, shown as rows of
 				# rivet heads on the outside, a neck opening, shoulder pieces and a belt.
@@ -1072,12 +1316,13 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_metal(parts)
 			if bits.has("thin"):
 				_torus(parts, 0.035, 0.004, Vector3(-0.07, 0.0, 0.0), dark)                                      # the ring guard
-			_box(parts, Vector3(0.022, 0.016, 0.14), Vector3(-0.055, 0.0, 0.0), dark)
+			var great: bool = bits.has("great")   # a greatsword (3 Dec 2026 audit: drawn as the shortsword): a wide crossguard and a long two-hand grip
+			_box(parts, Vector3(0.022, 0.016, 0.22 if great else 0.14), Vector3(-0.055, 0.0, 0.0), dark)
 
-			for k in 4:
+			for k in (7 if great else 4):
 				_cyl(parts, 0.014, 0.022, Vector3(-0.1 - 0.024 * float(k), 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.25, 0.15, 0.08) if k % 2 == 0 else Color(0.15, 0.09, 0.05))
 
-			_sph(parts, 0.022, Vector3.ONE, Vector3(-0.21, 0.0, 0.0), dark)
+			_sph(parts, 0.026 if great else 0.022, Vector3.ONE, Vector3(-0.282 if great else -0.21, 0.0, 0.0), dark)
 		"flanged_mace":
 			# A metal mace (refs: Bronze Age flanged maces, medieval flanged mace): a haft with a wrapped grip and a head of six radial flanges round a central core, a spike on the end.
 			color = tier_metal(bits, color)
@@ -1101,6 +1346,11 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_cyl(parts, 0.25, 0.012, Vector3(0.0, -0.03, 0.0), Vector3.ZERO, color)
 			_torus(parts, 0.246, 0.012, Vector3(0.0, -0.026, 0.0), color.lightened(0.1))
 			_torus(parts, 0.16, 0.007, Vector3(0.0, -0.022, 0.0), color.darkened(0.12))
+			if bits.has("buckler"):   # a buckler (3 Dec 2026 audit: drawn as the shield): a big round boss and nothing else on the face
+				_sph(parts, 0.12, Vector3(1.0, 0.7, 1.0), Vector3(0.0, -0.01, 0.0), color.lightened(0.15))
+				_metal(parts)
+				return _combine(parts, size)
+
 			_sph(parts, 0.07, Vector3(1.0, 0.6, 1.0), Vector3(0.0, -0.015, 0.0), color.lightened(0.15))
 
 			for k in 8:
@@ -1369,7 +1619,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			for k in 3:
 				_box(parts, Vector3(0.018, 0.02, 0.06), Vector3(-0.09 + 0.09 * float(k), -0.026, 0.0), Color(0.9, 0.88, 0.8))
 		"garment":
-			# Clothing lying flat (bits[0]: tunic, shirt, trousers, skirt, dress, robe, coat, apron, tabard, gloves, mittens, cap, headwrap, broad_brim, cloak, boots, shoes, socks, scarf; colour tells the material: hide brown, wool cream, linen pale, fur dark): simple readable silhouettes,
+			# Clothing lying flat (bits[0]: tunic, shirt, trousers, skirt, dress, robe, coat, apron, tabard, gloves, mittens, cap, hood, headwrap, broad_brim, cloak, boots, shoes, sandals, socks, scarf; colour tells the material: hide brown, wool cream, linen pale, fur dark): simple readable silhouettes,
 			# a collar or seam line for each.
 			var gk: String = str(bits[0]) if bits.size() > 0 else "tunic"
 			if has_tier(bits):                                                                                    # metal armour drawn as a garment (mail coif, gauntlets, greaves, chausses, sabatons): its tier's colour
@@ -1449,13 +1699,23 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_metal(parts, 0.6, 0.75)
 						_box(parts, Vector3(0.09, 0.028, 0.012), Vector3(side * 0.055, 0.002, -0.2), Color(0.3, 0.18, 0.09))
 				"boots":
+					if bits.has("tall"):   # riding boots (3 Dec 2026 audit: read as stacked blocks): a pair standing, each a round shaft to the knee with a turned-down cuff, the foot forward with a rounded toe, a sole and a heel. 2 x 144 triangles.
+						for side in [-1.0, 1.0]:
+							var bx: float = side * 0.05
+							_cyl(parts, 0.033, 0.2, Vector3(bx, 0.13, 0.02), Vector3.ZERO, color)
+							_box(parts, Vector3(0.076, 0.04, 0.076), Vector3(bx, 0.225, 0.02), color.lightened(0.12))
+							_box(parts, Vector3(0.06, 0.05, 0.11), Vector3(bx, 0.03, -0.03), color)
+							_sph(parts, 0.031, Vector3(0.95, 0.8, 1.2), Vector3(bx, 0.027, -0.085), color.darkened(0.04), true)
+							_box(parts, Vector3(0.066, 0.012, 0.17), Vector3(bx, 0.0, -0.035), dark)
+							_box(parts, Vector3(0.062, 0.025, 0.04), Vector3(bx, -0.012, 0.03), dark)
+
+						return _combine(parts, size)
+
 					for side in [-1.0, 1.0]:
 						_box(parts, Vector3(0.07, 0.07, 0.12), Vector3(side * 0.05, 0.0, 0.0), color)
 						_box(parts, Vector3(0.075, 0.045, 0.1), Vector3(side * 0.05, -0.02, -0.1), color.darkened(0.1))
 						_box(parts, Vector3(0.078, 0.014, 0.2), Vector3(side * 0.05, -0.05, -0.04), dark)
 
-						if bits.has("tall"):                                                                          # riding boots: a tall shaft folded over at the top
-							_box(parts, Vector3(0.068, 0.05, 0.12), Vector3(side * 0.05, 0.0, 0.11), color.darkened(0.04))
 				"skirt", "dress":
 					# A skirt flares from its waistband to the hem in three widening tiers; a dress adds a fitted bodice with short sleeves above it.
 					var waist_z: float = -0.14
@@ -1521,6 +1781,21 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_cyl(parts, 0.15, 0.012, Vector3(0.0, -0.02, 0.0), Vector3.ZERO, color)
 					_cyl(parts, 0.07, 0.07, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, color.darkened(0.06))
 					_cyl(parts, 0.073, 0.016, Vector3(0.0, -0.006, 0.0), Vector3.ZERO, dark)
+				"hood":
+					# A hood laid flat (Dave 3 Dec 2026: clothing icons were folded blocks): a rounded crown with a dark face opening, a pointed tip behind and a short shoulder cape.
+					_sph(parts, 0.15, Vector3(1.0, 0.14, 0.7), Vector3(0.0, -0.01, 0.07), color.darkened(0.05))
+					_sph(parts, 0.09, Vector3(1.0, 0.5, 1.1), Vector3(0.0, 0.005, -0.03), color)
+					_sph(parts, 0.05, Vector3(1.0, 0.3, 0.9), Vector3(0.0, 0.03, 0.01), dark.darkened(0.3), true)
+					_box_rot(parts, Vector3(0.05, 0.03, 0.1), Vector3(0.0, 0.0, -0.14), Vector3(0.0, PI * 0.25, 0.0), color.darkened(0.08))
+				"sandals":
+					# A pair of woven soles, each with a toe strap, an ankle strap and the tie cords trailing.
+					for side in [-1.0, 1.0]:
+						_box(parts, Vector3(0.07, 0.014, 0.17), Vector3(side * 0.05, -0.02, 0.0), color)
+						for k in range(4):   # the plaited weave across the sole
+							_box(parts, Vector3(0.072, 0.003, 0.006), Vector3(side * 0.05, -0.012, -0.06 + 0.04 * float(k)), dark)
+						_box(parts, Vector3(0.074, 0.018, 0.016), Vector3(side * 0.05, -0.006, -0.045), color.darkened(0.12))
+						_box(parts, Vector3(0.074, 0.018, 0.016), Vector3(side * 0.05, -0.006, 0.035), color.darkened(0.12))
+						_box_rot(parts, Vector3(0.008, 0.006, 0.08), Vector3(side * 0.095, -0.012, 0.07), Vector3(0.0, side * 0.5, 0.0), dark)
 				"shoes":
 					# A low pair: an upper with an opening, a rounded toe, a darker sole.
 					for side in [-1.0, 1.0]:
@@ -1555,15 +1830,15 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var cord: Color = Color(0.7, 0.6, 0.38)
 
 			match fam:
-				"fire":
+				"fire":   # 252 triangles (was 756 with round stones and sticks; Lane A 3 Dec 2026): squared stones and sticks read the same at kit size
 					for k in 7:
 						var fa: float = TAU * float(k) / 7.0
-						_sph(parts, 0.032, Vector3(1.2, 0.8, 1.0), Vector3(cos(fa) * 0.1, -0.03, sin(fa) * 0.1), _tone(Color(0.52, 0.5, 0.47), k, 0.14), true)
+						_box_rot(parts, Vector3(0.06, 0.045, 0.05), Vector3(cos(fa) * 0.1, -0.03, sin(fa) * 0.1), Vector3(0.3 * float(k % 3), fa, 0.2 * float(k % 2)), _tone(Color(0.52, 0.5, 0.47), k, 0.14))
 
 					for k in 6:
-						_cyl(parts, 0.009, 0.26, Vector3(0.0, -0.02 + 0.012 * float(k % 3), (float(k) - 2.5) * 0.018), Vector3(0.0, 0.0, PI * 0.5), _tone(color, k, 0.12))
+						_box_rot(parts, Vector3(0.26, 0.016, 0.016), Vector3(0.0, -0.02 + 0.012 * float(k % 3), (float(k) - 2.5) * 0.018), Vector3(PI * 0.25, 0.0, 0.0), _tone(color, k, 0.12))
 
-					_cyl(parts, 0.03, 0.012, Vector3(0.0, -0.01, 0.0), Vector3(0.0, 0.0, PI * 0.5), cord)
+					_box(parts, Vector3(0.012, 0.06, 0.12), Vector3(0.0, -0.01, 0.0), cord)
 					# A tuft of dry tinder grass tucked in the bundle, so it reads as a fire kit and not a bundle of sticks.
 					for k in 7:
 						var ta: float = (float(k) - 3.0) * 0.22
@@ -1674,6 +1949,16 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 
 					for x in [-0.1, 0.1]:
 						_box_rot(parts, Vector3(0.02, 0.2, 0.16), Vector3(x, -0.07, 0.0), Vector3(0.0, 0.0, 1.35), color.darkened(0.3))
+
+					if bits.has("vice"):   # a loose workbench: a front vice block and its iron screw (+60)
+						_box(parts, Vector3(0.06, 0.05, 0.04), Vector3(0.15, 0.04, 0.12), color.darkened(0.35))
+						_cyl(parts, 0.007, 0.08, Vector3(0.15, 0.04, 0.16), Vector3(PI * 0.5, 0.0, 0.0), Color(0.2, 0.2, 0.22))
+
+					if bits.has("comb"):   # a loose loom: an upright beam with a comb of warp threads (+84)
+						_box(parts, Vector3(0.36, 0.03, 0.02), Vector3(0.0, 0.09, -0.1), color.darkened(0.2))
+
+						for k in 6:
+							_box(parts, Vector3(0.004, 0.08, 0.004), Vector3(-0.15 + 0.06 * float(k), 0.04, -0.1), Color(0.9, 0.86, 0.74))
 				"workbench":
 					# A workbench kit: a thick top with a row of dog holes, a front vice, two trestle legs, a mallet on top.
 					_box(parts, Vector3(0.38, 0.05, 0.16), Vector3(0.0, 0.02, 0.0), color)
@@ -1727,6 +2012,10 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_box(parts, Vector3(0.02, 0.18, 0.215), Vector3(x, 0.0, 0.0), Color(0.18, 0.18, 0.2))
 
 					_box(parts, Vector3(0.04, 0.05, 0.015), Vector3(0.0, 0.03, 0.108), Color(0.55, 0.5, 0.3))
+
+					if bits.has("tall"):   # a loose wardrobe or cupboard: a tall door panel standing up behind the chest, split down the middle (+24)
+						_box(parts, Vector3(0.3, 0.34, 0.03), Vector3(0.0, 0.1, -0.12), color.darkened(0.1))
+						_box(parts, Vector3(0.006, 0.3, 0.035), Vector3(0.0, 0.1, -0.12), Color(0.18, 0.12, 0.07))
 				"chopblock":
 					# A chopping block: a broad squat log with a pale top scarred by axe cuts, bark sides and a few split chips lying beside it.
 					_cyl(parts, 0.13, 0.15, Vector3(0.0, -0.01, 0.0), Vector3.ZERO, Color(0.34, 0.23, 0.13))
@@ -1781,6 +2070,16 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_cyl(parts, 0.041, 0.01, Vector3(0.15, -0.02, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.lightened(0.25))
 					_box(parts, Vector3(0.04, 0.03, 0.2), Vector3(0.1, 0.03, 0.0), color.darkened(0.15))
 					_cyl(parts, 0.044, 0.012, Vector3(-0.06, -0.02, 0.0), Vector3(0.0, 0.0, PI * 0.5), cord)
+
+					if bits.has("rail"):   # a loose fence or gate: a second post and two rails across both (+72)
+						_cyl(parts, 0.035, 0.3, Vector3(0.0, -0.02, 0.2), Vector3(0.0, 0.0, PI * 0.5), color.darkened(0.1))
+
+						for x in [-0.08, 0.06]:
+							_box(parts, Vector3(0.03, 0.025, 0.3), Vector3(x, 0.03, 0.1), color.lightened(0.1))
+
+					if bits.has("flame"):   # a loose torch or lamp: a dark pitch head with a flame on it (+60)
+						_box(parts, Vector3(0.05, 0.06, 0.06), Vector3(0.17, -0.02, 0.0), Color(0.12, 0.09, 0.07))
+						_sph(parts, 0.04, Vector3(1.4, 1.0, 1.0), Vector3(0.21, -0.02, 0.0), Color(1.0, 0.55, 0.12), true)
 				"sawmill":   # laid flat: two long posts, two cross rails, the blade between, and the log carriage under it
 					for sz in [-1.0, 1.0]:
 						_box(parts, Vector3(0.34, 0.025, 0.025), Vector3(0.0, -0.02, sz * 0.1), color)
@@ -1793,6 +2092,17 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 						_box(parts, Vector3(0.012, 0.008, 0.012), Vector3(-0.13 + 0.029 * float(k), 0.0, 0.012), Color(0.62, 0.64, 0.68))
 
 					_box(parts, Vector3(0.3, 0.025, 0.07), Vector3(0.0, -0.05, 0.0), color.darkened(0.25))
+				"masonry":   # a loose stone- or brick-built piece (3 Dec 2026): three dressed blocks bound with a cord; 48 triangles
+					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(-0.08, -0.05, 0.0), color)
+					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(0.08, -0.05, 0.0), _tone(color, 1, 0.12))
+					_box(parts, Vector3(0.15, 0.07, 0.1), Vector3(0.0, 0.02, 0.0), _tone(color, 2, 0.12))
+					_box(parts, Vector3(0.012, 0.15, 0.11), Vector3(0.0, -0.015, 0.0), cord)
+
+					if bits.has("chimney"):   # a loose kiln, oven or forge: a chimney stub on top (+12)
+						_box(parts, Vector3(0.06, 0.12, 0.06), Vector3(0.05, 0.11, 0.0), color.darkened(0.15))
+
+					if bits.has("glow"):   # a smelter or forge: a glowing mouth on the front block (+12)
+						_box(parts, Vector3(0.06, 0.04, 0.01), Vector3(0.0, 0.02, 0.052), Color(1.0, 0.45, 0.1))
 				_:
 					_box(parts, Vector3(0.3, 0.12, 0.2), Vector3(0.0, -0.01, 0.0), color)
 		"radish":
@@ -2165,7 +2475,8 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 		"lantern":
 			# A carried lantern (buildables plan B4): a frame round four horn panes (warm, half see-through horn; no glass yet), a base, a pointed cap and a bail
 			# handle over it; a candle stub (wood) or an oil cup (bits "metal": an iron frame) inside. Upright along y, about 0.3 m with the bail.
-			var horn: Color = Color(0.86, 0.68, 0.4)
+			var unlit: bool = bits.has("dark")   # gone out (3 Dec 2026 audit: drawn as the lit one): soot-darkened horn, the candle burnt to a stub with a black wick
+			var horn: Color = Color(0.36, 0.27, 0.16) if unlit else Color(0.86, 0.68, 0.4)   # gone out: dull brown horn, no candle behind it
 			_box(parts, Vector3(0.15, 0.17, 0.15), Vector3(0.0, 0.0, 0.0), horn)
 			for x in [-0.075, 0.075]:
 				for z in [-0.075, 0.075]:
@@ -2176,9 +2487,17 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_box(parts, Vector3(0.17, 0.018, 0.17), Vector3(0.0, y, 0.0), color)
 				if bits.has("metal"):
 					_metal(parts, 0.6, 0.5)
-			_frustum(parts, 0.11, 0.02, 0.06, Vector3(0.0, 0.13, 0.0), color.darkened(0.1))
+			_frustum(parts, 0.11, 0.02, 0.06, Vector3(0.0, 0.13, 0.0), color.darkened(0.5 if unlit else 0.1))
 			_torus_v(parts, 0.07, 0.006, Vector3(0.0, 0.17, 0.0), color.darkened(0.2))
-			_cyl(parts, 0.02, 0.05, Vector3(0.0, -0.06, 0.0), Vector3.ZERO, Color(0.85, 0.8, 0.65) if not bits.has("metal") else color.darkened(0.3))
+			_cyl(parts, 0.02, 0.025 if unlit else 0.05, Vector3(0.0, -0.072 if unlit else -0.06, 0.0), Vector3.ZERO, Color(0.85, 0.8, 0.65) if not bits.has("metal") else color.darkened(0.3))
+
+			if unlit:
+				_box(parts, Vector3(0.006, 0.02, 0.006), Vector3(0.0, -0.05, 0.0), Color(0.04, 0.035, 0.03))
+				_box(parts, Vector3(0.152, 0.035, 0.152), Vector3(0.0, 0.065, 0.0), Color(0.05, 0.04, 0.035))   # a band of soot under the cap
+
+				for k in 4:   # soot streaks running down each pane from the band
+					var face: Vector3 = Vector3(sin(float(k) * PI * 0.5), 0.0, cos(float(k) * PI * 0.5))
+					_box(parts, Vector3(0.03 + 0.02 * absf(face.z), 0.07, 0.03 + 0.02 * absf(face.x)), face * 0.068 + Vector3(0.02 * float(k % 2) - 0.01, 0.02, 0.0), Color(0.09, 0.07, 0.05))
 		"pane":
 			# A horn pane (buildables plan B4): a thin scraped plate of horn, warm and cloudy, a little curled, with a darker rim.
 			_box(parts, Vector3(0.12, 0.004, 0.16), Vector3(0.0, 0.0, 0.0), color)
@@ -2290,6 +2609,10 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				var ridge: float = 0.16 + 0.03 * float((k * 3) % 3)
 				_box_rot(parts, Vector3(ridge, 0.012, 0.014), Vector3(0.006 * float(k % 3 - 1), cos(turn) * 0.088, sin(turn) * 0.088), Vector3(turn, 0.0, 0.0), dark.darkened(0.1 * float(k % 2)))
 			_sph(parts, 0.016, Vector3(1.2, 0.5, 1.0), Vector3(0.03, 0.087, 0.012), dark.darkened(0.25), true)   # a knot where a branch was
+
+			if bits.has("large"):   # a large block (3 Dec 2026 audit: the small one scaled, so the icons matched): half as long again for its girth
+				for k in parts.size():
+					parts[k][1] = Transform3D(Basis.from_scale(Vector3(1.6, 1.0, 1.0)), Vector3.ZERO) * (parts[k][1] as Transform3D)
 		"split_wood":
 			# Split firewood: a small stack of wedge billets, bark on the rounded back, a pale cut face on the split side and on each end.
 			for k in 6:
@@ -2297,6 +2620,17 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				var col: int = k % 3
 				var len_k: float = 0.36 + 0.03 * float((k * 2) % 3)
 				var at: Vector3 = Vector3(0.012 * float((k * 2) % 3 - 1), -0.045 + 0.05 * float(row), (float(col) - 1.0) * 0.055 + 0.026 * float(row))
+				if bits.has("charred"):   # charcoal wood (Lane A 3 Dec: the first try baked grey-brown): near-black billets with charcoal's silvery sheen, the grain as faint grey lines, broken lumpy ends
+					_box(parts, Vector3(len_k, 0.045, 0.05), at, _tone(color, k, 0.25))
+					_metal(parts, 0.55, 0.35)
+					_box(parts, Vector3(len_k - 0.04, 0.003, 0.004), at + Vector3(0.0, 0.0235, 0.0), color.lightened(0.18))   # one grain line: 6 billets x 4 boxes = 288 triangles
+
+					for end in [-1.0, 1.0]:
+						_box_rot(parts, Vector3(0.03, 0.036, 0.04), at + Vector3(end * (len_k * 0.5 + 0.006), 0.003 * end, 0.004), Vector3(0.3 * end, 0.4, 0.25 * end), _tone(color, k + 3, 0.25))
+						_metal(parts, 0.55, 0.35)
+
+					continue
+
 				_box(parts, Vector3(len_k, 0.045, 0.05), at, _tone(color, k, 0.1))
 				_box(parts, Vector3(len_k - 0.01, 0.01, 0.046), at + Vector3(0.0, 0.026, 0.0), _tone(light, k, 0.05))
 				_box(parts, Vector3(0.008, 0.043, 0.048), at + Vector3(len_k * 0.5, 0.0, 0.0), light)
@@ -2399,6 +2733,142 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_sph(parts, 0.05, Vector3(1.4, 0.1, 0.8), Vector3(sx * 0.12, -0.05, sz * 0.1), color)
 			_sph(parts, 0.05, Vector3(1.4, 0.1, 0.8), Vector3(-0.2, -0.05, 0.0), color)
 			_sph(parts, 0.03, Vector3(1.8, 0.1, 0.5), Vector3(0.2, -0.05, 0.0), dark)
+		"whole":
+			# A trap's catch carried whole (Dave 3 Dec 2026: drawn as a flat hide, the grouse the same as the bedroll): the small animal itself lying on its
+			# side, head to -x. bits "bird": a plump bird with a beak, a folded wing, a fanned tail and tucked feet; "beast": a furred body, ears, four
+			# legs and a tail ("brush": the fox's thick one); "alive": a bird sitting up (the live chicken). Second colour in bits: belly or breast. Body 80 + belly 48 + head 48, bird +84 (260), beast +72 and a 12 or 48 tail (296 with the brush).
+			var bird: bool = bits.has("bird")
+			var alive: bool = bits.has("alive")
+			var under: Color = Color.html(str(bits[bits.size() - 1])) if bits.size() > 0 and str(bits[bits.size() - 1]).begins_with("#") else light
+			var tilt: float = 0.0 if alive else 1.25
+			var lie: Basis = Basis.from_euler(Vector3(tilt, 0.0, 0.0))
+			_sph(parts, 0.1, Vector3(1.5, 1.0, 0.95), Vector3(0.0, 0.0, 0.0), color)
+			_sph(parts, 0.07, Vector3(1.3, 0.8, 0.9), lie * Vector3(0.02, -0.03, 0.0), under, true)
+			var long_tail: bool = bits.has("long_tail")   # a pheasant: a long barred tail, a dark green head with a red face (the grouse's is short and plain)
+			_sph(parts, 0.055, Vector3(1.0, 1.0, 0.95), lie * Vector3(-0.17, 0.05 if bird else 0.02, 0.0), Color(0.12, 0.28, 0.16) if long_tail else color, true)
+
+			if bird:
+				_box_rot(parts, Vector3(0.035, 0.014, 0.016), lie * Vector3(-0.235, 0.045, 0.0), Vector3(tilt, 0.0, -0.3), Color(0.82, 0.66, 0.3))
+				_box_rot(parts, Vector3(0.16, 0.025, 0.11), lie * Vector3(0.02, 0.03, 0.06), Vector3(tilt, 0.0, -0.1), dark)
+
+				for k in 3:
+					var tail_len: float = 0.3 if long_tail else 0.12
+					_box_rot(parts, Vector3(tail_len, 0.012, 0.03), lie * Vector3(0.13 + tail_len * 0.5, 0.03, (float(k) - 1.0) * 0.022), Vector3(tilt, (float(k) - 1.0) * 0.12, 0.15), dark if k != 1 else color.lightened(0.15))
+
+				if long_tail:
+					_box_rot(parts, Vector3(0.03, 0.03, 0.035), lie * Vector3(-0.19, 0.06, 0.0), Vector3(tilt, 0.0, 0.0), Color(0.75, 0.12, 0.08))
+
+				for z in [-0.03, 0.03]:
+					_box_rot(parts, Vector3(0.012, 0.07, 0.012), lie * Vector3(0.0, -0.1, z), Vector3(tilt, 0.0, 0.3), Color(0.72, 0.6, 0.35))
+			else:
+				for z in [-0.022, 0.022]:
+					_box_rot(parts, Vector3(0.025, 0.06 if not bits.has("long_ears") else 0.1, 0.015), lie * Vector3(-0.19, 0.1, z), Vector3(tilt, 0.0, 0.35), color)
+
+				for x in [-0.08, 0.08]:
+					for z in [-0.03, 0.03]:
+						_box_rot(parts, Vector3(0.022, 0.1, 0.022), lie * Vector3(x, -0.1, z), Vector3(tilt, 0.0, 0.25 * signf(x)), dark)
+
+				if bits.has("brush"):
+					_sph(parts, 0.05, Vector3(2.4, 0.8, 0.8), lie * Vector3(0.24, 0.0, 0.0), color, true)
+				else:
+					_box_rot(parts, Vector3(0.04, 0.04, 0.04), lie * Vector3(0.15, 0.03, 0.0), Vector3(tilt, 0.4, 0.4), under)
+		"sling":
+			# A sling (Lane A 3 Dec 2026: drawn as a bundle of sticks): a cupped hide pouch in the middle, a long twisted cord out each side, a finger loop
+			# at the end of one and a knot at the end of the other, lying in a loose curve. 264 triangles.
+			var cord: Color = Color(0.62, 0.52, 0.34)
+			_sph(parts, 0.04, Vector3(1.3, 0.35, 1.0), Vector3.ZERO, color, true)
+			_sph(parts, 0.03, Vector3(1.2, 0.2, 0.9), Vector3(0.0, 0.009, 0.0), color.darkened(0.25), true)   # the hollow of the pouch
+
+			for side in [-1.0, 1.0]:
+				for k in 3:
+					var a: float = side * (0.15 + 0.2 * float(k))
+					var at: Vector3 = Vector3(side * (0.07 + 0.08 * float(k)), 0.0, 0.03 * float(k) * float(k) * 0.5)
+					_box_rot(parts, Vector3(0.085, 0.006, 0.006), at, Vector3(0.0, -a * 0.5, 0.0), _tone(cord, k, 0.08))
+
+			for k in 4:   # the finger loop: a small square of cord at the end of the right-hand cord
+				var ang: float = TAU * float(k) / 4.0
+				_box_rot(parts, Vector3(0.03, 0.006, 0.006), Vector3(0.3 + 0.015 * cos(ang), 0.0, 0.07 + 0.015 * sin(ang)), Vector3(0.0, ang + PI * 0.5, 0.0), cord.darkened(0.1))
+
+			_sph(parts, 0.009, Vector3.ONE, Vector3(-0.28, 0.0, 0.065), cord.darkened(0.15), true)   # the knot at the end of the other cord
+		"felt":
+			# Amadou (Lane A 3 Dec: as bark it read as a shaggy bundle): a flat, soft pad of tan-brown felt peeled from a tinder fungus, its pale underside
+			# showing at the rim, faint growth bands across the top and one edge curled up. 228 triangles.
+			_sph(parts, 0.125, Vector3(1.0, 0.11, 0.78), Vector3(0.0, -0.068, 0.0), color.lightened(0.22), true)
+			_sph(parts, 0.12, Vector3(1.0, 0.13, 0.74), Vector3(0.0, -0.064, 0.0), color, true)
+			_cyl(parts, 0.016, 0.15, Vector3(0.115, -0.052, 0.0), Vector3(PI * 0.5, 0.0, 0.0), color.darkened(0.06))
+			_cyl(parts, 0.01, 0.152, Vector3(0.115, -0.052, 0.0), Vector3(PI * 0.5, 0.0, 0.0), color.lightened(0.22))
+
+			for k in 3:
+				_box_rot(parts, Vector3(0.004, 0.003, 0.12 - 0.025 * float(k)), Vector3(-0.06 + 0.045 * float(k), -0.049, 0.0), Vector3(0.0, 0.1 * float(k - 1), 0.0), color.darkened(0.15))
+		"pitkit":
+			# A pit trap carried (Dave 3 Dec 2026: drawn as a plain kit box): its cover rolled up, a lattice of sticks with a mat of leaves on it, tied with
+			# twine; "large" and "huge" carry a second bundle of leaves, "spiked" three sharpened stakes. At most 252 triangles.
+			var cord: Color = Color(0.7, 0.6, 0.38)
+			_sph(parts, 0.1, Vector3(1.6, 0.3, 1.2), Vector3(0.0, 0.0, 0.0), color, true)
+
+			for k in 4:
+				_box(parts, Vector3(0.34, 0.014, 0.014), Vector3(0.0, 0.025, -0.075 + 0.05 * float(k)), Color(0.42, 0.3, 0.17))
+
+			for x in [-0.1, 0.1]:
+				_box(parts, Vector3(0.014, 0.014, 0.2), Vector3(x, 0.035, 0.0), Color(0.36, 0.25, 0.14))
+
+			_box(parts, Vector3(0.02, 0.06, 0.22), Vector3(0.0, 0.01, 0.0), cord)
+
+			if bits.has("large") or bits.has("huge"):
+				_sph(parts, 0.07, Vector3(1.3, 0.6, 1.0), Vector3(-0.06, 0.06, 0.03), color.lightened(0.12), true)
+
+			if bits.has("spiked"):
+				for k in 3:
+					var at: Vector3 = Vector3(0.0, -0.02, 0.13 + 0.025 * float(k))
+					_box(parts, Vector3(0.26, 0.018, 0.018), at, Color(0.5, 0.36, 0.2))
+					_box_rot(parts, Vector3(0.03, 0.013, 0.013), at + Vector3(0.14, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.25), Color(0.62, 0.48, 0.3))
+		"pipe":
+			# A length of pipe (Dave 3 Dec 2026: wooden, clay and copper pipes were drawn as the fishing rod): a plain tube with its dark bore showing at
+			# both ends. 144 triangles.
+			_cyl(parts, 0.03, 0.5, Vector3.ZERO, Vector3(0.0, 0.0, PI * 0.5), color)
+
+			if bits.has("metal"):
+				_metal(parts, 0.35, 0.8)
+
+			for x in [-0.251, 0.251]:
+				_cyl(parts, 0.02, 0.004, Vector3(x, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.05, 0.04, 0.03))
+		"spyglass":
+			# A spyglass (it was drawn as the fishing rod): a leather-covered main tube, a narrower brass draw tube out of it, a brass ring at each joint and a
+			# glass eye lens. 240 triangles.
+			_cyl(parts, 0.022, 0.16, Vector3(-0.04, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), color)
+			_cyl(parts, 0.016, 0.12, Vector3(0.09, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.78, 0.6, 0.3))
+			_metal(parts, 0.3, 0.85)
+
+			for x in [-0.12, 0.04]:
+				_cyl(parts, 0.025, 0.012, Vector3(x, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.78, 0.6, 0.3))
+				_metal(parts, 0.3, 0.85)
+
+			_cyl(parts, 0.019, 0.004, Vector3(-0.129, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), Color(0.55, 0.7, 0.8))
+			_metal(parts, 0.1, GLASS)
+		"hook":
+			# A carved bone fish hook (it was drawn as a wooden pin, the same as the toggle): a straight shank with a lashing knob at the top, the bend
+			# curving round to a point with a barb. 72 triangles.
+			_box(parts, Vector3(0.012, 0.09, 0.012), Vector3(-0.03, 0.02, 0.0), color)
+			_box(parts, Vector3(0.02, 0.014, 0.02), Vector3(-0.03, 0.068, 0.0), color.darkened(0.2))
+
+			for k in 3:
+				var a: float = PI * (0.15 + 0.3 * float(k))
+				_box_rot(parts, Vector3(0.012, 0.03, 0.012), Vector3(-0.03 + 0.03 * (1.0 - cos(a)), -0.03 - 0.025 * sin(a), 0.0), Vector3(0.0, 0.0, a), color)
+
+			_box_rot(parts, Vector3(0.008, 0.022, 0.008), Vector3(0.03, -0.012, 0.0), Vector3(0.0, 0.0, 0.5), color.lightened(0.1))
+		"hinge":
+			# A pair of strap hinges (they were drawn as a metal ingot): each two flat leaves on a round knuckle with its pin. 144 triangles.
+			for z in [-0.05, 0.05]:
+				_box(parts, Vector3(0.09, 0.006, 0.05), Vector3(-0.05, 0.0, z), color)
+				_metal(parts, 0.5, 0.7)
+				_box(parts, Vector3(0.05, 0.006, 0.04), Vector3(0.03, 0.0, z), color.darkened(0.1))
+				_metal(parts, 0.5, 0.7)
+				_cyl(parts, 0.008, 0.05, Vector3(0.0, 0.003, z), Vector3(PI * 0.5, 0.0, 0.0), color.lightened(0.1))
+				_metal(parts, 0.4, 0.8)
+		"band":
+			# An iron band (it was drawn as an ingot): a forged hoop for a barrel or a wheel, lying flat. 100 triangles.
+			_torus(parts, 0.12, 0.012, Vector3.ZERO, color)
+			_metal(parts, 0.45, 0.75)
 		"net":
 			# A shore net, folded: a flat round of crossing twine strands (a grid of thin bars) with a ring of small stone weights round the rim.
 			for k in 9:
@@ -2668,6 +3138,15 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					_metal(parts, 0.5, 0.5)
 					_box_rot(parts, Vector3(0.07, 0.01, 0.018), Vector3(0.53, 0.0, -0.045), Vector3(0.0, 0.5, 0.0), iron_head * 1.1)
 					_metal(parts, 0.5, 0.5)
+				if bits.has("lance"):   # a lance (3 Dec 2026 audit: drawn as the spear): a round vamplate guarding the hand
+					_cyl_taper(parts, 0.02, 0.07, 0.07, Vector3(0.0, 0.0, 0.0), iron_head * 1.2)
+					_metal(parts, 0.5, 0.5)
+
+				if bits.has("pike"):   # a pike: two long iron langets down the shaft from the head
+					for z in [-0.017, 0.017]:
+						_box(parts, Vector3(0.2, 0.012, 0.004), Vector3(0.36, 0.0, z), iron_head)
+						_metal(parts, 0.5, 0.5)
+
 				for k in range(5):                                                                                   # the twine binding below the socket: slanted turns in two tones, a visible wrap
 					_cyl(parts, 0.0245, 0.014, Vector3(0.43 + 0.012 * float(k), 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5 + 0.35), Color(0.55, 0.4, 0.18) if k % 2 == 0 else Color(0.34, 0.24, 0.1))
 			else:
@@ -2678,17 +3157,40 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# A hafted stone axe (modelled on a real hafted stone felling axe, Dave 2026-10-25: tools to the pickaxe standard): a straight ash haft with weathered grain and a swollen
 			# head end, a knapped stone wedge head lashed into it, thick at the poll and ground to a sharp edge that flares wider than the body, one chipped corner, and
 			# five cross-lashing bands of leather thong either side of the head. Mesh axes: haft along x (grip at -x), head at x = 0.22, edge toward +z.
-			color = tier_metal(bits, color if bits.has("metal") else _warm_stone(color))                           # darker and warmer: in sunlight the plain grey read pale blue (a metal head takes its tier's colour)
+			var knapped: bool = not bits.has("metal") and not has_tier(bits)   # a stone head (Lane A 3 Dec 2026: the wedge read as a flat grey cleaver like the iron one): its own knapped shape, below
+			color = tier_metal(bits, color if bits.has("metal") else Color(0.065, 0.058, 0.048))                      # dark flint-brown stone (the warm grey read pale in the sun, like the iron head); a metal head takes its tier's colour
 			dark = color.darkened(0.3)
-			light = color.lightened(0.18)
+			light = color.lightened(0.1 if knapped else 0.18)                                                         # a ground stone edge only a little paler than the body
 			var haft_wood: Color = Color(0.3, 0.2, 0.11)
 			var thong: Color = Color(0.3, 0.17, 0.09)
 			for k in range(10):                                                                                      # weathered grain along the haft
 				_cyl(parts, 0.021, 0.05, Vector3(-0.25 + 0.05 * float(k) + 0.025, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), _tone(haft_wood, k, 0.06))
 			_cyl(parts, 0.027, 0.1, Vector3(0.2, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), _tone(haft_wood, 2, 0.1))   # the haft swells where the head sits
-			_wedge(parts, 0.065, 0.15, 0.115, Vector3(0.22, 0.0, 0.05), _tone(color, 4, 0.08))                      # the wedge: base 6.5 cm, 15 cm out, 11.5 cm of edge
-			_wedge(parts, 0.026, 0.055, 0.15, Vector3(0.225, 0.0, 0.1), light)                                     # the ground edge, flared wider than the body
+			var head_from: int = parts.size()
+			if knapped:   # a knapped stone head: a thick lens of stone, flake scars on both faces, a thin ground edge along the far end. 108 triangles.
+				_sph(parts, 0.075, Vector3(0.85, 0.4, 1.0), Vector3(0.22, 0.0, 0.06), _tone(color, 4, 0.05), true)
+
+				for k in 4:
+					var face: float = 1.0 if k < 2 else -1.0
+					_box_rot(parts, Vector3(0.035, 0.006, 0.03), Vector3(0.2 + 0.035 * float(k % 2), face * 0.026, 0.04 + 0.04 * float(k % 2)), Vector3(face * 0.15, 0.5 * float(k % 2) - 0.25, 0.0), _tone(color, 6 + k, 0.12))
+
+				_box(parts, Vector3(0.1, 0.012, 0.016), Vector3(0.22, 0.0, 0.128), light)
+			else:
+				_wedge(parts, 0.065, 0.15, 0.115, Vector3(0.22, 0.0, 0.05), _tone(color, 4, 0.08))                      # the wedge: base 6.5 cm, 15 cm out, 11.5 cm of edge
+				_wedge(parts, 0.026, 0.055, 0.15, Vector3(0.225, 0.0, 0.1), light)                                     # the ground edge, flared wider than the body
 			# (the chipped-corner cube is gone: Dave 1 Nov, the grey cube at the end must not be there, the edge is one smooth blade across)
+			if bits.has("double"):   # a battleaxe or greataxe (3 Dec 2026 audit: drawn as the plain axe): a second blade on the back of the head
+				var back: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO)
+
+				for k in range(head_from, head_from + 2):
+					parts.append([parts[k][0], back * (parts[k][1] as Transform3D), parts[k][2]])
+
+			if bits.has("adze"):   # an adze (Dave 3 Dec 2026: the stone adze had no look): the same head turned across the haft, its edge square to it
+				var turn: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.22, 0.0, 0.0)) * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.22, 0.0, 0.0))   # about the head's own stem (z): the edge from along the haft to across it
+
+				for k in range(head_from, parts.size()):
+					parts[k][1] = turn * (parts[k][1] as Transform3D)
+
 			for k in range(5):                                                                                       # leather thong lashing, five turns each side of the head
 				_cyl(parts, 0.034, 0.012, Vector3(0.155 + 0.014 * float(k), 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), thong if k % 2 == 0 else thong.darkened(0.25))
 				_cyl(parts, 0.034, 0.012, Vector3(0.262 + 0.014 * float(k), 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), thong if k % 2 == 1 else thong.darkened(0.25))
@@ -2699,7 +3201,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# Test: src/worldgen/tools/test_pick_axes.gd.
 			var steel_head: bool = bits.has("steel")
 			var stone_head: bool = bits.has("stone")
-			var iron: Color = Color(0.3, 0.28, 0.25) if stone_head else (Color(0.085, 0.09, 0.1) if steel_head else Color(0.034, 0.036, 0.042))   # metallic charcoal, grey-black gunmetal (steel a lighter charcoal); vertex colours are linear, so these read as sRGB ~(85,88,95) and ~(52,54,59) on screen
+			var iron: Color = Color(0.13, 0.12, 0.1) if stone_head else (Color(0.085, 0.09, 0.1) if steel_head else Color(0.034, 0.036, 0.042))   # metallic charcoal, grey-black gunmetal (steel a lighter charcoal); vertex colours are linear, so these read as sRGB ~(85,88,95) and ~(52,54,59) on screen
 			iron = tier_metal(bits, iron)                                                                        # a metal tier's own colour (TIER_METAL: copper, bronze, iron, steel)
 
 			var wood: Color = Color(0.3, 0.2, 0.11)
@@ -2718,6 +3220,8 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_cyl(parts, 0.028, 0.01, Vector3(0.2 + 0.014 * float(k), 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), leather if k != 1 else leather.darkened(0.25))
 			_cyl(parts, 0.026, 0.01, Vector3(0.18, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), leather.darkened(0.2))
 			var sweeps: Array = [[1.0, 0.28, 0.9, 10], [-1.0, 0.3, 0.72, 6]]                                             # side, sweep (rad), radius, segments: the long pick and the short chisel (twice the old segment count, same outline)
+			if stone_head:   # a stone pick (Lane A 3 Dec 2026: drawn as the iron double pick, its head on the shiny metal surface, white in the sky's light): one short, thick knapped point, no chisel end
+				sweeps = [[1.0, 0.22, 0.55, 6]]
 			for side in sweeps:
 				var dir: float = side[0]
 				var count: int = side[3]
@@ -2726,14 +3230,15 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					var phi0: float = side[1] * t
 					var phi1: float = side[1] * float(seg + 1) / float(count)
 					var mid: float = 0.5 * (phi0 + phi1)
-					var thick: float = 0.045 * (1.0 - t * 0.8) + 0.004 if dir > 0.0 else 0.04 - 0.008 * t
+					var thick: float = (0.045 * (1.0 - t * 0.8) + 0.004 if dir > 0.0 else 0.04 - 0.008 * t) * (1.5 if stone_head else 1.0)
 					var length: float = side[2] * (phi1 - phi0) * 1.06
 					var at: Vector3 = Vector3(0.27 - side[2] * (1.0 - cos(mid)), 0.0, dir * (0.04 + side[2] * sin(mid)))
 					var tone: Color = _tone_mul(iron, seg + (0 if dir > 0.0 else 7), 0.3)                                     # hammered, pitted: each segment a little lighter or darker
-					if seg >= count - 2:
+					if seg >= count - 2 and not stone_head:
 						tone = tone * 1.45                                                                              # the worked, bright points and edge
 					_box_rot(parts, Vector3(thick, thick, length), at, Vector3(0.0, -dir * mid, 0.0), tone)
-					_metal(parts)
+					if not stone_head:
+						_metal(parts)
 			if steel_head:
 				_box(parts, Vector3(0.012, 0.012, 0.12), Vector3(0.302, 0.0, 0.0), iron * 1.7)                  # steel: a polished ridge along the top of the head
 				_metal(parts)
@@ -2781,6 +3286,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_cyl(parts, 0.045, 0.014, Vector3(0.437, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), blade * 1.5 if metal_blade else Color(0.16, 0.09, 0.045))   # a raised round collar at the socket mouth
 			if metal_blade:
 				_metal(parts, rough, sheen)
+			var blade_from: int = parts.size()
 			_plate(parts, 0.44, 0.3, 0.2, 0, 12, blade, true, metal_blade, rough, sheen)                             # the blade plate, 30 by 20 cm, one piece with a symmetric arched tip
 			_box(parts, Vector3(0.03, 0.01, 0.17), Vector3(0.46, 0.013, 0.0), blade * 1.5 if metal_blade else Color(0.16, 0.09, 0.045))   # the step plate across the shoulders (a leather strap on wood and stone)
 			if metal_blade:
@@ -2797,10 +3303,19 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_box_rot(parts, Vector3(0.05, 0.003, 0.15), Vector3(0.665, face * 0.0065, -0.005), Vector3(0.0, 0.12, 0.0), _tone(soil, 1, 0.15))
 				_box_rot(parts, Vector3(0.035, 0.003, 0.1), Vector3(0.695, face * 0.007, 0.012), Vector3(0.0, -0.2, 0.0), _tone(soil, 2, 0.15))
 				_box(parts, Vector3(0.03, 0.003, 0.08), Vector3(0.718, face * 0.0075, 0.0), soil.darkened(0.3))
+
+			var spread: float = 1.6 if bits.has("large") else (1.3 if bits.has("medium") else 1.0)   # medium and large shovels (3 Dec 2026 audit: the plain one scaled): a broader blade, the same length
+
+			if spread > 1.0:
+				var widen: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.44, 0.0, 0.0)) * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, spread)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.44, 0.0, 0.0))
+
+				for k in range(blade_from, parts.size()):
+					parts[k][1] = widen * (parts[k][1] as Transform3D)
 		"saw":
 			# A hand saw (modelled on a real panel saw): an ash pistol grip with a closed finger hole at -x, attached to the blade through a brass plate with three rivets (no gap), a thin
 			# neutral-grey blade plate 50 cm long, 14 cm at the heel tapering to 5 cm at a rounded toe, a thin dark spine along the top (-z) and a row of fine teeth along the cutting edge (+z).
-			var steel_blade: Color = tier_metal(bits, Color(0.3, 0.285, 0.25))                                 # the tier's metal (TIER_METAL)
+			var stone_saw: bool = bits.has("stone")   # a stone saw (Lane A 3 Dec 2026: it read as a steel saw): a wooden blade with knapped flint teeth set along its edge, no metal
+			var steel_blade: Color = Color(0.3, 0.2, 0.11) if stone_saw else tier_metal(bits, Color(0.3, 0.285, 0.25))   # the tier's metal (TIER_METAL)
 			var grip_wood: Color = Color(0.38, 0.25, 0.13)
 			var brass: Color = Color(0.13, 0.115, 0.1)
 			_box(parts, Vector3(0.025, 0.026, 0.13), Vector3(-0.3, 0.0, 0.0), _tone(grip_wood, 1, 0.1))                 # the rear of the grip, the bar the hand closes round
@@ -2809,13 +3324,15 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_box(parts, Vector3(0.05, 0.007, 0.13), Vector3(-0.165, 0.0, 0.0), brass)                                    # the brass plate the grip is riveted to the blade through
 			for k in range(3):
 				_sph(parts, 0.008, Vector3.ONE, Vector3(-0.18 + 0.014 * float(k), 0.006, 0.0), brass.lightened(0.3), true)   # brass rivets
-			_plate(parts, -0.17, 0.5, 0.14, 0, 12, steel_blade, true, true, 0.65, 0.3, Transform3D(Basis.IDENTITY, Vector3.ZERO), 2)
+			_plate(parts, -0.17, 0.5, 0.14, 0, 12, steel_blade, true, not stone_saw, 0.65, 0.3, Transform3D(Basis.IDENTITY, Vector3.ZERO), 2)
 			_box_rot(parts, Vector3(0.5, 0.007, 0.007), Vector3(0.08, 0.0, -0.0475), Vector3(0.0, -0.09, 0.0), Color(0.07, 0.07, 0.07))   # a thin dark spine along the top
-			_metal(parts, 0.65, 0.3)
-			for k in range(28):                                                                                       # fine teeth along the cutting edge
-				var t: float = (float(k) + 0.5) / 30.0
-				_wedge(parts, 0.006, 0.012, 0.0155, Vector3(-0.17 + 0.5 * t, 0.0, 0.07 * (1.0 - 0.64 * t) + 0.0055), steel_blade * 1.3)
+			if not stone_saw:
 				_metal(parts, 0.65, 0.3)
+			for k in range(28 if not stone_saw else 12):                                                             # fine teeth along the cutting edge (a stone saw: twelve flint flakes)
+				var t: float = (float(k) + 0.5) / (30.0 if not stone_saw else 13.0)
+				_wedge(parts, 0.006 if not stone_saw else 0.012, 0.012 if not stone_saw else 0.02, 0.0155 if not stone_saw else 0.03, Vector3(-0.17 + 0.5 * t, 0.0, 0.07 * (1.0 - 0.64 * t) + 0.0055), steel_blade * 1.3 if not stone_saw else _tone(Color(0.13, 0.12, 0.1), k, 0.2))
+				if not stone_saw:
+					_metal(parts, 0.65, 0.3)
 		"hammer":
 			# A hafted hammer (modelled on a real stone club hammer; a wooden mallet when bits has "wood"): a short ash haft with weathered grain, a heavy blunt head across
 			# the end with flat faces both sides (no edge), worn darker striking faces, and leather thong lashing either side of the head. Mesh axes: haft along x, head along z.
@@ -2846,6 +3363,14 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 				_metal(parts, 0.45, 0.8)
 				_box_rot(parts, Vector3(0.012, 0.03, 0.006), Vector3(0.223, 0.0, 0.0), Vector3.ZERO, Color(0.2, 0.2, 0.22))    # the iron wedge in the haft's end
 				_metal(parts, 0.5, 0.7)
+
+				if bits.has("spike"):   # a warhammer (3 Dec 2026 audit: drawn as the hammer): a long spike forward off the top of the head
+					_cone(parts, 0.014, 0.09, Vector3(0.265, 0.0, 0.0), color.lightened(0.1))
+					_metal(parts, 0.4, 0.8)
+
+				if bits.has("maul"):   # a maul: a heavy square block head, both faces flat
+					_box(parts, Vector3(0.07, 0.07, 0.17), Vector3(0.2, 0.0, 0.0), color.darkened(0.05))
+					_metal(parts, 0.45, 0.8)
 			else:
 				color = color if bits.has("bronze") else _warm_stone(color)
 				dark = color.darkened(0.3)
@@ -2991,25 +3516,30 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# An arrow (items 270 wooden, 271 stone-headed with bits ["stone"]), real size 0.7 m: a straight ash shaft, a nock at the back (-x), three feather vanes (one darker cock feather)
 			# and a point at +x: the wooden arrow is sharpened and fire-hardened, the stone arrow has a flaked leaf head lashed on with twine.
 			var shaft_wood: Color = Color(0.5, 0.36, 0.18)
-			_cyl_taper(parts, 0.0056, 0.0056, 0.62, Vector3(-0.04, 0.0, 0.0), _tone(shaft_wood, 1, 0.05), 8)
+			var bolt: bool = bits.has("bolt")   # a crossbow bolt (3 Dec 2026 audit): half the arrow's length, twice as thick, two leather vanes
+			_cyl_taper(parts, 0.014 if bolt else 0.0056, 0.012 if bolt else 0.0056, 0.32 if bolt else 0.62, Vector3(0.11 if bolt else -0.04, 0.0, 0.0), _tone(shaft_wood, 1, 0.05), 8)
 
-			for k in range(3):                                                                                            # the three feather vanes, 120 degrees apart
+			for k in range(0 if bolt else 3):                                                                # the three feather vanes, 120 degrees apart (a bolt has its two leather ones)
 				var ang: float = TAU * float(k) / 3.0
 				_box_rot(parts, Vector3(0.08, 0.014, 0.0025), Vector3(-0.3, 0.011 * cos(ang), 0.011 * sin(ang)), Vector3(ang, 0.0, 0.0), Color(0.5, 0.4, 0.3) if k != 0 else Color(0.25, 0.19, 0.14))
 
-			_box(parts, Vector3(0.012, 0.012, 0.012), Vector3(-0.355, 0.0, 0.0), Color(0.12, 0.08, 0.05))               # the nock
+			_box(parts, Vector3(0.024 if bolt else 0.012, 0.024 if bolt else 0.012, 0.024 if bolt else 0.012), Vector3(-0.055 if bolt else -0.355, 0.0, 0.0), Color(0.12, 0.08, 0.05))   # the nock
+
+			if bolt:
+				for y in [-1.0, 1.0]:
+					_box(parts, Vector3(0.06, 0.026, 0.004), Vector3(-0.015, 0.022 * y, 0.0), Color(0.3, 0.2, 0.12))
 
 			if bits.has("stone"):
 				_plate(parts, 0.285, 0.1, 0.05, 0, 12, Color(0.3, 0.27, 0.22), true, false, 0.9, 0.0, Transform3D(Basis.IDENTITY, Vector3.ZERO), 4, 1.6)
 				_cyl(parts, 0.0075, 0.012, Vector3(0.285, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5 + 0.3), Color(0.5, 0.36, 0.16))   # twine lashing under the head
 				_cyl(parts, 0.0075, 0.012, Vector3(0.298, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5 + 0.3), Color(0.34, 0.24, 0.1))
 			elif has_tier(bits):
-				_cyl(parts, 0.0072, 0.03, Vector3(0.27, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), tier_metal(bits, Color.BLACK) * 0.8)   # a forged socket on the shaft (bronze, iron or steel: TIER_METAL)
+				_cyl(parts, 0.015 if bolt else 0.0072, 0.03, Vector3(0.27, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5), tier_metal(bits, Color.BLACK) * 0.8)   # a forged socket on the shaft (bronze, iron or steel: TIER_METAL)
 				_metal(parts, 0.5, 0.5)
-				_cone(parts, 0.009, 0.06, Vector3(0.31, 0.0, 0.0), tier_metal(bits, Color.BLACK))                       # a bodkin point
+				_cone(parts, 0.017 if bolt else 0.009, 0.06, Vector3(0.31, 0.0, 0.0), tier_metal(bits, Color.BLACK))                       # a bodkin point
 				_metal(parts, 0.5, 0.5)
 			else:
-				_cone(parts, 0.0056, 0.07, Vector3(0.3, 0.0, 0.0), shaft_wood.darkened(0.35))                         # the sharpened, fire-hardened point
+				_cone(parts, 0.012 if bolt else 0.0056, 0.07, Vector3(0.3, 0.0, 0.0), shaft_wood.darkened(0.35))                         # the sharpened, fire-hardened point
 		"crossbow":
 			# A crossbow lying flat (refs: 13th-15th-century European crossbows): a wooden stock (tiller) along x with the butt at -x, a nut and trigger lever under it,
 			# a prod across the front bowed toward +x in five segments (wood and horn; a metal tier in bits gives a steel prod, the heavy crossbow), the string
@@ -3247,6 +3777,233 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			glass.rings = 8
 			parts.append([glass, Transform3D(Basis.from_scale(Vector3(1.1, 0.82, 0.95)), Vector3(0.0, -0.074, 0.0)), color.srgb_to_linear()])
 			_metal(parts, 0.3, GLASS)
+		"creel":
+			# A wicker fish trap: a long tapering cone of withies, open at the wide mouth, three binding bands round it; 176 triangles.
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.02
+			cone.bottom_radius = 0.07
+			cone.height = 0.3
+			cone.radial_segments = 8
+			cone.rings = 1
+			cone.cap_top = false
+			cone.cap_bottom = false
+			parts.append([cone, Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)), Vector3(0.0, -0.02, 0.0)), color])
+			for k in 3:
+				_cyl(parts, 0.066 - 0.016 * float(k), 0.012, Vector3(0.12 - 0.1 * float(k), -0.02, 0.0), Vector3(0.0, 0.0, PI * 0.5), dark)
+		"tap":
+			# A copper tap: a short pipe body with a flange, a spout turned down and a lever handle; bits "drip" a drip head instead: a short pipe with a
+			# perforated cap. 156 / 144 triangles.
+			_cyl(parts, 0.022, 0.1, Vector3(0.0, -0.05, 0.0), Vector3(0.0, 0.0, PI * 0.5), color)
+			_metal(parts, 0.4, 0.8)
+			_cyl(parts, 0.034, 0.012, Vector3(-0.05, -0.05, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.darkened(0.15))
+			_metal(parts, 0.4, 0.8)
+			if bits.has("drip"):
+				for k in 4:   # four holes in the cap
+					var hy: float = -0.008 if k % 2 == 0 else 0.008
+					var hz: float = -0.008 if k < 2 else 0.008
+					_box(parts, Vector3(0.006, 0.006, 0.006), Vector3(0.051, -0.05 + hy, hz), Color(0.08, 0.06, 0.05))
+			else:
+				_cyl(parts, 0.012, 0.05, Vector3(0.045, -0.07, 0.0), Vector3.ZERO, color)
+				_metal(parts, 0.4, 0.8)
+				_box(parts, Vector3(0.012, 0.05, 0.012), Vector3(0.0, -0.02, 0.0), dark)
+		"charcoal":
+			# Charcoal: black split sticks of burnt wood, the grain still showing as faint lines and a cracked end, a little black dust under them.
+			for k in 4:
+				var lie: Vector3 = Vector3(0.0, -0.35 + 0.3 * float(k), 0.0)
+				var at: Vector3 = Vector3(-0.02 + 0.014 * float(k), -0.065 + 0.016 * float(k % 2), -0.03 + 0.02 * float(k))
+				_box_rot(parts, Vector3(0.13 - 0.012 * float(k), 0.026, 0.028), at, lie, _tone(color, k, 0.25))
+				_metal(parts, 0.55, 0.35)   # charcoal's dull silvery sheen; the metal surface also keeps the bake from lifting it to grey (Lane A sheets 3 Dec)
+				_box_rot(parts, Vector3(0.11 - 0.012 * float(k), 0.003, 0.004), at + Vector3(0.0, 0.0135, 0.0), lie, color.lightened(0.18))
+			_sph(parts, 0.06, Vector3(1.4, 0.12, 1.0), Vector3(0.0, -0.08, 0.0), color.lightened(0.06), true)
+		"fruit_roll":
+			# Fruit leather: a thin glossy sheet of dried fruit, deep red, laid flat with one end rolled up into a loose tube, a paper of waxed cloth under it.
+			_box(parts, Vector3(0.16, 0.004, 0.12), Vector3(0.0, -0.08, 0.0), Color(0.86, 0.8, 0.66))
+			_box(parts, Vector3(0.11, 0.006, 0.1), Vector3(-0.02, -0.075, 0.0), color)
+			_cyl(parts, 0.016, 0.1, Vector3(0.045, -0.063, 0.0), Vector3(PI * 0.5, 0.0, 0.0), color.darkened(0.12))
+			_cyl(parts, 0.009, 0.102, Vector3(0.045, -0.063, 0.0), Vector3(PI * 0.5, 0.0, 0.0), dark)
+		"bolt":
+			# A bolt of woven cloth: a fat roll of cloth lying on its side, the spiral of layers on the end, the weave as fine lines round it and a loose end hanging down.
+			_cyl(parts, 0.05, 0.18, Vector3(0.0, -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), color)
+			for side in [-1.0, 1.0]:   # the dark layered end (5 cylinders of 48 triangles and the tail's 12: 252)
+				_cyl(parts, 0.036, 0.004, Vector3(side * 0.091, -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), dark)
+			for k in 2:
+				_cyl(parts, 0.0505, 0.004, Vector3(-0.03 + 0.06 * float(k), -0.04, 0.0), Vector3(0.0, 0.0, PI * 0.5), color.darkened(0.18))
+			_box_rot(parts, Vector3(0.16, 0.006, 0.07), Vector3(0.0, -0.085, 0.06), Vector3(0.12, 0.0, 0.0), color.lightened(0.06))
+		"bait":
+			# Fishing bait: a small clay bait pot with cut worms in it and two pink worms hanging over its rim.
+			_cyl(parts, 0.035, 0.04, Vector3(0.0, -0.06, 0.0), Vector3.ZERO, Color(0.55, 0.36, 0.24))
+			_cyl(parts, 0.03, 0.004, Vector3(0.0, -0.039, 0.0), Vector3.ZERO, Color(0.24, 0.16, 0.1))
+			for w in 2:
+				var side: float = -1.0 if w == 0 else 1.0
+				_box_rot(parts, Vector3(0.04, 0.011, 0.011), Vector3(side * 0.012, -0.034, 0.008 * side), Vector3(0.0, 0.0, 0.3 * side), color)   # worms as thin boxes: 96 + 72 = 168
+				_box_rot(parts, Vector3(0.011, 0.03, 0.011), Vector3(side * 0.04, -0.05, 0.01 * side), Vector3(0.0, 0.0, side * 0.4), color.darkened(0.08))
+				_box_rot(parts, Vector3(0.01, 0.025, 0.01), Vector3(side * 0.045, -0.072, 0.014 * side), Vector3.ZERO, color.lightened(0.05))
+		"silver_ore":
+			# Silver ore: a dark lump of rock (three blobs) with bright metallic silver flecks on its faces and a thin shining vein across the top.
+			_sph(parts, 0.075, Vector3(1.15, 0.72, 0.95), Vector3(0.0, -0.035, 0.0), color)
+			_sph(parts, 0.05, Vector3(1.0, 0.8, 1.0), Vector3(0.06, -0.045, 0.03), _tone(color, 2, 0.1), true)
+			_sph(parts, 0.045, Vector3(1.0, 0.75, 1.0), Vector3(-0.055, -0.04, -0.035), dark, true)
+			var shine: Color = Color(0.92, 0.94, 0.98)
+			for k in 7:
+				var a: float = TAU * float(k) / 7.0 + 0.2
+				_box_rot(parts, Vector3(0.018, 0.008, 0.014), Vector3(cos(a) * 0.05, -0.012 + 0.006 * float(k % 2), sin(a) * 0.04), Vector3(0.3 * float(k), 0.7 * float(k), 0.2), shine)
+				_metal(parts, 0.2, 1.0)
+			_box_rot(parts, Vector3(0.1, 0.006, 0.01), Vector3(0.0, 0.016, 0.0), Vector3(0.0, 0.6, 0.0), shine)
+			_metal(parts, 0.2, 1.0)
+		"fuel":
+			# Fuel for the forge: a low wooden scuttle heaped with black coal lumps, a few with a glinting facet.
+			var wood: Color = Color(0.46, 0.3, 0.17)
+			_box(parts, Vector3(0.18, 0.012, 0.12), Vector3(0.0, -0.08, 0.0), wood)
+			for side in [-1.0, 1.0]:
+				_box(parts, Vector3(0.012, 0.04, 0.12), Vector3(side * 0.084, -0.06, 0.0), wood.darkened(0.1))
+				_box(parts, Vector3(0.18, 0.04, 0.012), Vector3(0.0, -0.06, side * 0.054), wood.darkened(0.05))
+			for k in 7:
+				var at: Vector3 = Vector3(-0.055 + 0.018 * float(k), -0.05 + 0.012 * float(k % 3), -0.025 + 0.025 * float(k % 3))
+				_box_rot(parts, Vector3(0.04, 0.03, 0.035), at, Vector3(0.4 * float(k), 0.9 * float(k), 0.3), _tone(color, k, 0.1))
+			for k in 2:
+				_box_rot(parts, Vector3(0.022, 0.003, 0.018), Vector3(-0.02 + 0.04 * float(k), -0.022, 0.005), Vector3(0.1, 0.5 * float(k), 0.0), Color(0.36, 0.36, 0.42))
+		"pits":
+			# Fruit stones (cherry, plum, damson, olive, blackthorn): a few pale, pointed ovoid stones with a ridge round each, lying in a little group.
+			for k in 4:   # 4 stones of 48 + 12 triangles: 240
+				var a: float = TAU * float(k) / 4.0 + 0.5
+				var at: Vector3 = Vector3(cos(a) * 0.026, -0.06 + 0.006 * float(k % 2), sin(a) * 0.024)
+				_sph(parts, 0.014, Vector3(1.35, 0.9, 1.0), at, _tone(color, k, 0.12), true)
+				_box_rot(parts, Vector3(0.036, 0.004, 0.003), at + Vector3(0.0, 0.004, 0.0), Vector3(0.0, a, 0.0), dark)
+		"fluff":
+			# Seed on down (willow, cattail, cotton grass, dandelion): three white puffs of fluff, each round a small dark seed.
+			for k in 3:
+				var a: float = TAU * float(k) / 3.0 + 0.3
+				var at: Vector3 = Vector3(cos(a) * 0.035, -0.05 + 0.01 * float(k), sin(a) * 0.035)
+				_sph(parts, 0.026, Vector3(1.0, 0.75, 1.0), at, _tone(color, k, 0.06), true)
+				_box(parts, Vector3(0.012, 0.006, 0.006), at + Vector3(0.0, -0.018, 0.0), Color(0.36, 0.28, 0.18))
+		"cones":
+			# Two cones (pine, fir, wardpine, everember) lying on their sides: tapering bands of scales, darker in the gaps.
+			for c in 2:
+				var at: Vector3 = Vector3(-0.02 + 0.045 * float(c), -0.06 + 0.004 * float(c), -0.03 + 0.06 * float(c))
+				var turn: Basis = Basis.from_euler(Vector3(0.0, 0.5 + 0.7 * float(c), PI * 0.5))
+				for b in 3:
+					var band: CylinderMesh = CylinderMesh.new()
+					band.top_radius = 0.022 - 0.006 * float(b)
+					band.bottom_radius = 0.026 - 0.006 * float(b)
+					band.height = 0.024
+					band.radial_segments = 8
+					band.rings = 1
+					parts.append([band, Transform3D(turn, at + turn * Vector3(0.0, 0.024 * float(b) - 0.012, 0.0)), color if b % 2 == 0 else dark])
+		"keys":
+			# Maple keys: two winged seeds joined at the seed end, each a round seed and a thin veined wing flaring out.
+			for side in [-1.0, 1.0]:
+				_sph(parts, 0.012, Vector3(1.2, 0.8, 1.0), Vector3(side * 0.012, -0.07, 0.0), dark, true)
+				_box_rot(parts, Vector3(0.07, 0.003, 0.026), Vector3(side * 0.05, -0.072, side * 0.012), Vector3(0.0, side * 0.35, 0.0), color)
+				_box_rot(parts, Vector3(0.06, 0.004, 0.003), Vector3(side * 0.048, -0.07, side * 0.006), Vector3(0.0, side * 0.35, 0.0), dark)
+		"pods":
+			# Seed pods (acacia, hardwood): two long flat pods, the seeds showing as bumps along each.
+			for p in 2:
+				var at: Vector3 = Vector3(0.0, -0.068 + 0.012 * float(p), -0.018 + 0.036 * float(p))
+				_sph(parts, 0.05, Vector3(1.8, 0.2, 0.35), at, _tone(color, p, 0.1), true)
+				for k in 2:
+					_sph(parts, 0.011, Vector3(1.2, 0.6, 1.0), at + Vector3(-0.03 + 0.06 * float(k), 0.008, 0.0), dark, true)
+		"pebble":
+			# A smooth water-worn stone (cobblestone, sling stone; 3 Dec 2026, was the grey chunk): a rounded lump of overlapping ellipsoids, a lighter top, a darker foot.
+			if bits.has("round"):   # a sling stone: one round smooth pebble, a lighter crown
+				_sph(parts, 0.05, Vector3(1.0, 0.85, 1.0), Vector3(0.0, -0.045, 0.0), color)
+				_sph(parts, 0.03, Vector3(1.0, 0.5, 1.0), Vector3(0.004, -0.012, -0.004), color.lightened(0.12), true)
+			else:
+				_sph(parts, 0.07, Vector3(1.25, 0.7, 1.0), Vector3(0.0, -0.035, 0.0), color)
+				_sph(parts, 0.05, Vector3(1.2, 0.55, 0.95), Vector3(0.012, -0.012, -0.005), color.lightened(0.1))
+				_sph(parts, 0.045, Vector3(1.1, 0.6, 1.0), Vector3(-0.045, -0.05, 0.02), dark, true)
+		"nugget":
+			# A gold nugget: a few smooth knobs of metal grown together round a bigger middle one, bright where the light catches.
+			for k in 4:   # 4 low knobs (48 triangles each) and the middle (80): 272
+				var a: float = TAU * float(k) / 4.0 + 0.3
+				var r: float = 0.026 + 0.01 * float(k % 2)
+				_sph(parts, 0.021 + 0.006 * float(k % 3), Vector3(1.0, 0.7, 1.0), Vector3(cos(a) * r, -0.032 + 0.008 * float(k % 2), sin(a) * r), _tone(color, k, 0.12), true)
+			_sph(parts, 0.034, Vector3(1.15, 0.72, 1.0), Vector3(0.0, -0.022, 0.0), light)
+			_metal(parts, 0.3, 0.9)
+		"crystals":
+			# A gem cluster (amethyst, garnet): six-sided crystal points of different length leaning out of a small grey rock, each with a paler tip.
+			_sph(parts, 0.05, Vector3(1.3, 0.45, 1.1), Vector3(0.0, -0.055, 0.0), Color(0.42, 0.4, 0.38), true)
+			for k in 5:
+				var a: float = TAU * float(k) / 4.0 + 0.4
+				var lean: float = 0.0 if k == 4 else 0.45
+				var basis: Basis = Basis.from_euler(Vector3(lean * sin(a), 0.0, -lean * cos(a)))
+				var up: Vector3 = basis * Vector3.UP
+				var foot: Vector3 = Vector3(0.0, -0.045, 0.0) if k == 4 else Vector3(cos(a) * 0.018, -0.045, sin(a) * 0.018)
+				var tall: float = 0.075 if k == 4 else 0.045 + 0.012 * float(k % 2)
+				var prism: CylinderMesh = CylinderMesh.new()
+				prism.top_radius = 0.013
+				prism.bottom_radius = 0.013
+				prism.height = tall
+				prism.radial_segments = 6
+				prism.rings = 1
+				prism.cap_top = false      # hidden under the tip: 24 triangles a prism, 24 a tip, 48 the rock, 288 in all
+				prism.cap_bottom = false   # sunk in the rock
+				parts.append([prism, Transform3D(basis, foot + up * tall * 0.5), _tone(color, k, 0.12)])
+				var tip: CylinderMesh = CylinderMesh.new()
+				tip.top_radius = 0.0
+				tip.bottom_radius = 0.013
+				tip.height = 0.022
+				tip.radial_segments = 6
+				tip.rings = 1
+				tip.cap_top = false
+				tip.cap_bottom = false
+				parts.append([tip, Transform3D(basis, foot + up * (tall + 0.011)), color.lightened(0.2)])
+		"lens":
+			# A crystal lens: a clear quartz disc worn smooth, thick in the middle and thin at the rim, glassy like the river tin stone (GLASS).
+			var disc: SphereMesh = SphereMesh.new()
+			disc.radius = 0.03
+			disc.height = 0.06
+			disc.radial_segments = 16
+			disc.rings = 6
+			parts.append([disc, Transform3D(Basis.from_scale(Vector3(1.0, 0.3, 1.0)), Vector3(0.0, -0.081, 0.0)), color.srgb_to_linear()])
+			_metal(parts, 0.3, GLASS)
+		"shingle":
+			# Roof shingles (stone, carved stone, wooden): three thin flat tiles in a loose stack, the top one with its nail hole; bits "carved" a scalloped
+			# lower edge, "grain" the wood grain along the tile.
+			for k in 3:
+				_box_rot(parts, Vector3(0.12, 0.012, 0.2), Vector3(0.022 * float(k) - 0.022, -0.05 + 0.012 * float(k), 0.012 * float(k)), Vector3(0.0, 0.22 * float(k) - 0.22, 0.0), _tone(color, k, 0.1))
+			var top: Vector3 = Vector3(0.022, -0.019, 0.024)
+			var turn: Basis = Basis.from_euler(Vector3(0.0, 0.22, 0.0))
+			_cyl(parts, 0.007, 0.004, top + turn * Vector3(0.0, 0.0, -0.065), Vector3.ZERO, dark.darkened(0.3))
+			if bits.has("carved"):
+				for k in 3:
+					_sph(parts, 0.02, Vector3(1.0, 0.25, 1.0), top + turn * Vector3(-0.04 + 0.04 * float(k), 0.0, 0.085), light, true)
+			if bits.has("grain"):
+				for k in 3:
+					_box_rot(parts, Vector3(0.003, 0.002, 0.17), top + turn * Vector3(-0.035 + 0.035 * float(k), 0.0, 0.01), Vector3(0.0, 0.22, 0.0), dark)
+		"whetstone":
+			# A whetstone: a long flat honing stone with rounded ends, a worn hollow along the top face and a paler, finer face.
+			_box(parts, Vector3(0.18, 0.025, 0.05), Vector3(0.0, -0.06, 0.0), color)
+			for side in [-1.0, 1.0]:
+				_cyl(parts, 0.025, 0.025, Vector3(side * 0.09, -0.06, 0.0), Vector3.ZERO, color)
+			_box(parts, Vector3(0.14, 0.003, 0.03), Vector3(0.0, -0.047, 0.0), light)
+		"snowshoes":
+			# A pair of snowshoes: a bent wood oval frame, two cross bars and a lacing of hide thongs across it, a toe strap on each.
+			for side in [-1.0, 1.0]:
+				var frame: TorusMesh = TorusMesh.new()
+				frame.inner_radius = 0.075
+				frame.outer_radius = 0.085
+				frame.rings = 8
+				frame.ring_segments = 4
+				parts.append([frame, Transform3D(Basis.from_scale(Vector3(0.6, 1.0, 1.25)), Vector3(side * 0.06, -0.06, 0.0)), color])
+				for k in 2:
+					_box(parts, Vector3(0.09, 0.008, 0.008), Vector3(side * 0.06, -0.06, -0.03 + 0.07 * float(k)), dark)
+				for k in 2:
+					_box(parts, Vector3(0.004, 0.004, 0.18), Vector3(side * 0.06 - 0.015 + 0.03 * float(k), -0.061, 0.0), Color(0.72, 0.62, 0.42))
+				_box(parts, Vector3(0.05, 0.012, 0.016), Vector3(side * 0.06, -0.05, -0.02), Color(0.42, 0.28, 0.16))
+		"anvil_stump":
+			# An anvil on its banded log stump (Iron anvil, Steel anvil: the part an Advanced smithy is built with): a waisted body, a flat face and a horn
+			# on top of a round of trunk held by two iron bands; color is the anvil's metal.
+			var wood: Color = Color(0.42, 0.28, 0.16)
+			_cyl(parts, 0.06, 0.1, Vector3(0.0, -0.04, 0.0), Vector3.ZERO, wood)
+			_cyl(parts, 0.054, 0.003, Vector3(0.0, 0.011, 0.0), Vector3.ZERO, wood.lightened(0.2))
+			for k in 2:
+				_cyl(parts, 0.062, 0.01, Vector3(0.0, -0.07 + 0.055 * float(k), 0.0), Vector3.ZERO, Color(0.24, 0.24, 0.26))
+			_box(parts, Vector3(0.05, 0.03, 0.04), Vector3(0.0, 0.028, 0.0), color.darkened(0.15))
+			_metal(parts, 0.4, 0.8)
+			_box(parts, Vector3(0.11, 0.025, 0.05), Vector3(-0.01, 0.055, 0.0), color)
+			_metal(parts, 0.4, 0.8)
+			_cone(parts, 0.022, 0.05, Vector3(0.068, 0.058, 0.0), color)
+			_metal(parts, 0.4, 0.8)
 		"coal":
 			# A lump of coal: black, angular and blocky, a few flat shiny facets, one broken face a shade lighter, and crumbs of coal dust beside it.
 			_box_rot(parts, Vector3(0.1, 0.075, 0.085), Vector3(0.0, -0.025, 0.0), Vector3(0.2, 0.5, 0.15), color)

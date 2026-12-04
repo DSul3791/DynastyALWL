@@ -5,7 +5,8 @@ extends SceneTree
 #   Batch value = value of what the recipe gives x how many. Input value = sum of value x count of its needs.
 #   Foods:  batch <= 2.5 x inputs + craft_s / 4 + 4   (cooking is a small side income, never a profit engine)
 #   Others: batch <= 8 x inputs + craft_s / 4 + 8      (processing and tools may add value, cheap raw inputs most of all)
-#   All:    batch >= 0.4 x inputs                       (crafting should not lose money, kits least of all)
+#   All:    batch >= 0.4 x what the inputs sell for     (crafting should not lose money, kits least of all; cheap inputs by their sell_lot,
+#                                                         so 400 linseed sold 100 a copper are 4 copper, Dave 2 Dec 2026 R-TRADE-BUYS-ALL)
 #   godot --headless --path . --script res://src/worldgen/tools/test_economy_guard.gd
 
 var failures: int = 0
@@ -51,6 +52,8 @@ func _init() -> void:
 	var value_of := func(id: String) -> float:
 		var entry: Dictionary = items.get(id, gathered.get(id, {}))
 		return float(entry.get("value", 2))
+	var lot_of := func(id: String) -> float:   # cheap goods sell by the lot (sell_lot): what selling one really brings
+		return float(maxi(int(items.get(id, gathered.get(id, {})).get("sell_lot", 1)), 1))
 	var checked: int = 0
 
 	for rid in recipes:
@@ -67,15 +70,17 @@ func _init() -> void:
 		var out_kind: String = String(items.get(out_id, gathered.get(out_id, {})).get("kind", ""))
 		var batch: float = value_of.call(out_id) * float(r["gives"][1])
 		var inputs: float = 0.0
+		var inputs_sold: float = 0.0   # what selling the inputs would bring
 
 		for row in r["needs"]:
 			inputs += value_of.call(String(row[0])) * float(row[1])
+			inputs_sold += value_of.call(String(row[0])) * float(row[1]) / lot_of.call(String(row[0]))
 
 		var craft: float = float(r.get("craft_s", 0.0)) / 4.0
 		var cap: float = (2.5 * inputs + craft + 4.0) if out_kind == "food" else (8.0 * inputs + craft + 8.0)
 		checked += 1
 		check(batch <= cap, "recipe %s makes %s worth %d for inputs worth %d (cap %d): a profit engine" % [rid, out_id, int(batch), int(inputs), int(cap)])
-		check(batch >= 0.4 * inputs, "recipe %s makes %s worth %d for inputs worth %d: it loses money" % [rid, out_id, int(batch), int(inputs)])
+		check(batch >= 0.4 * inputs_sold, "recipe %s makes %s worth %d for inputs that sell for %d: it loses money" % [rid, out_id, int(batch), int(inputs_sold)])
 
 	print("economy guard: %d recipes checked, %d failures" % [checked, failures])
 	quit(1 if failures > 0 else 0)

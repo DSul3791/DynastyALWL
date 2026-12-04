@@ -2,12 +2,14 @@ extends SceneTree
 
 # The heartbeat (Dave 9 Nov 2026, docs/design/heartbeat_design.md): the Daggorath pulse always heard, 55 bpm at rest, faster with strain
 # and eased, played at pitch 1 every 60 / bpm seconds, louder in proportion; a muted bus plays nothing but keeps the beat; and the pulse
-# bar's colours and spread; passing out fades the whole HUD but the line (10 Nov).
+# bar's colours and spread; passing out fades the whole HUD but the line (10 Nov); the red health bar under the line (R-HUD-HEALTH-BAR, 2 Dec).
 #   godot --headless --path . --script res://src/worldgen/tools/test_heartbeat.gd
 
 const BreathScript := preload("res://src/client/breath_sounds.gd")
 const PulseScript := preload("res://src/client/heart_pulse.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
+const HealthBarScript := preload("res://src/client/health_bar.gd")
+const ArtKit := preload("res://src/client/ui/art_kit.gd")
 
 var failures: int = 0
 
@@ -56,7 +58,8 @@ func _init() -> void:
 	run(breath, 1.0)
 	check(breath.bpm_now > 90.0, "recovering, it slows gradually (%.0f after 1 s)" % breath.bpm_now)
 
-	check(is_equal_approx(breath.heart_db(55.0), -30.0) and is_equal_approx(breath.heart_db(200.0), -8.0), "volume: -30 dB at rest, -8 dB at the peak")
+	check(is_equal_approx(breath.heart_db(55.0), -30.0) and is_equal_approx(breath.heart_db(175.0), 0.0) and is_equal_approx(breath.heart_db(200.0), 0.0), "volume: -30 dB at rest, pounding 0 dB from the faint's rate up (R-SOUND-HEART-POUND)")
+	check(breath.heart_db(140.0) > -10.0, "over-exerted (about 140 bpm) is already loud (%.1f dB)" % breath.heart_db(140.0))
 	check(breath.heart_db(100.0) < breath.heart_db(140.0) and breath.heart_db(140.0) < breath.heart_db(175.0), "louder in proportion to the rate")
 	check(is_equal_approx(breath.heart_db(44.0), -30.0), "a sleeping heart stays at the rest level")
 
@@ -79,11 +82,47 @@ func _init() -> void:
 	check(PulseScript.spread(0.5, interval, 0.09) > 0.3 and PulseScript.spread(interval - 0.01, interval, 0.09) < 0.02, "and eases back in by the next beat")
 	check(is_equal_approx(PulseScript.spread(0.075, 0.3, 0.09), 1.0), "a fast heart (200 bpm) flicks out in a quarter of the beat")
 	check(absf(pulse.position.x + pulse.size.x * 0.5 - 960.0) < 0.01, "centred on the hotbar")
+	# R-HUD-HEART-ON-LINE (Dave 2 Dec 2026): a valentine's heart in the middle of the line, 10 percent bigger on each beat and back.
+	var heart_px: float = float(breath.heart["bar"].get("heart_px", 0.0))
+	var shape: PackedVector2Array = PulseScript.heart_points()
+	var box := Rect2(shape[0], Vector2.ZERO)
+
+	for p in shape:
+		box = box.expand(p)
+
+	check(heart_px >= 10.0 and absf(box.get_center().x) < 0.02 and absf(box.get_center().y) < 0.05 and box.size.x > 0.85 and box.size.y > 0.85, "a heart about heart_px across, centred on the line (%s)" % str(box))
+	check(is_equal_approx(PulseScript.heart_scale(0.0, interval, 0.09, 0.1), 1.0) and is_equal_approx(PulseScript.heart_scale(0.09, interval, 0.09, 0.1), 1.1), "the heart grows 10 percent on the beat")
+	check(PulseScript.heart_scale(interval - 0.01, interval, 0.09, 0.1) < 1.005, "and shrinks back by the next")
+	var heart_bottom: float = float(breath.heart["bar"]["centre"][1]) + box.end.y * heart_px * 1.1
+	check(pulse.size.y >= heart_px * 1.1 and heart_bottom <= ArtKit.HOTBAR_TRAY.position.y, "the beating heart fits above the hotbar's tray (bottom %.1f)" % heart_bottom)
 	pulse.free()
+	_check_health_bar(breath.heart.get("bar", {}))
 
 	_check_faint_hud()
 	print("test_heartbeat: ", "FAIL (%d)" % failures if failures > 0 else "ok")
 	quit(1 if failures > 0 else 0)
+
+
+# R-HUD-HEALTH-BAR (Dave 2 Dec 2026): a red bar directly under the beating heart line, the same thickness, the hotbar's full width, filled by health.
+func _check_health_bar(heart_bar: Dictionary) -> void:
+	var spec: Dictionary = HealthBarScript._load(HealthBarScript.SPEC_PATH)
+	var bar = HealthBarScript.new()
+	var hp: Array = [100]
+	bar.read_health = func() -> int: return hp[0]
+	bar.configure(heart_bar, spec, float(HealthBarScript._load(HealthBarScript.VITALS_PATH).get("health_max", 100)))
+	var line_bottom: float = float(heart_bar["centre"][1]) + float(heart_bar["thickness_px"]) * 0.5
+	check(is_equal_approx(bar.size.y, float(heart_bar["thickness_px"])), "the health bar is as thick as the pulse line (%.1f px)" % bar.size.y)
+	check(bar.position.y >= line_bottom and bar.position.y - line_bottom <= 4.0, "and sits directly under it (%.1f px below)" % (bar.position.y - line_bottom))
+	check(is_equal_approx(bar.position.x, ArtKit.HOTBAR_STRIP.position.x) and is_equal_approx(bar.size.x, ArtKit.HOTBAR_STRIP.size.x), "as wide as the hotbar (%.0f px)" % bar.size.x)
+	check(bar.position.y + bar.size.y <= ArtKit.HOTBAR_TRAY.position.y, "above the hotbar's tray")
+	check(bar._fill.r > 0.6 and bar._fill.g < 0.3 and bar._fill.b < 0.3, "red")
+	hp[0] = 40
+	bar._process(0.0)
+	check(is_equal_approx(bar.share, 0.4), "filled by health: 40 of 100 fills 40%% (%.2f)" % bar.share)
+	hp[0] = 100
+	bar._process(0.0)
+	check(is_equal_approx(bar.share, 1.0), "full at full health")
+	bar.free()
 
 
 # Passing out (Dave 10 Nov 2026): the whole HUD fades with the faint's blackout, hotbar and all; only the heartbeat line (and the black itself) stays.

@@ -2,6 +2,7 @@ extends SceneTree
 
 # Hob's board limit (Dave 2 Nov 2026, QA sal-lumber-vs-picking C): data/npcs/shops.json buy_rules. Hob pays about a copper for three
 # softwood boards, takes at most per_day boards a game day, and wants more again the next day. Items without a rule are unchanged.
+# And he buys anything in the pack (R-TRADE-BUYS-ALL): picked berries by the lot, a weapon.
 #   godot --headless --path . --script res://src/worldgen/tools/test_trade_buy_rules.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -68,6 +69,40 @@ func _init() -> void:
 
 	# Stones (no rule) still sell in their lots.
 	check(trade._buy_rule("hob", "stone").is_empty(), "stones have no board rule")
+
+	# Anything in the pack (Dave 2 Dec 2026, R-TRADE-BUYS-ALL): berries go by the bowl, 250 small berries to a bowl; Hob pays about 2 copper a
+	# bowl and sells one for about 5 (gathered.json value 4, sell_lot 250, lot_name "bowl"), and he buys a weapon too.
+	var berry: int = items.table.number_of("raspberries")
+	var season: Array = ["summer"]   # raspberries' and blueberries' season, at Hob's own place (server_items season_at)
+	items.season_at = func(_pos): return season[0]
+	check(int(items.table.entry("raspberries").get("sell_lot", 0)) == 250 and int(items.table.entry("cherries").get("sell_lot", 0)) == 20, "a bowl holds 250 raspberries or 20 cherries")
+	items.give_to(1, "raspberries", 200)
+	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(berry), 200)
+	check(items.count_for(1, "raspberries") == 200 and said.contains("by the bowl, 250"), "fewer than a bowl do not sell (%s)" % said)
+	items.give_to(1, "raspberries", 310)
+	start = items.coins_of(1)
+	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(berry), 510)
+	check(items.coins_of(1) - start == 4 and items.count_for(1, "raspberries") == 10, "two bowls of raspberries sell for 2 copper each, 10 left over (%s)" % said)
+	var shop_ids: Array = (trade._shops["hob"]["stock"] as Array).filter(func(id): return items.table.number_of(str(id)) > 0)
+	items.add_coins(1, 50)
+	trade._refresh("hob")["stock"]["blueberries"] = 500.0   # a full shelf
+	start = items.coins_of(1)
+	said = trade.deal(1, "hob", 0, shop_ids.find("blueberries"), 250)
+	check(start - items.coins_of(1) == 5 and items.count_for(1, "blueberries") == 250, "a bowl of blueberries off his shelf costs 5 copper (%s)" % said)
+
+	# Out of season (autumn) stored berries are dearer both ways (coins.json trade.off_season): a bowl pays 3 and costs 7.
+	season[0] = "autumn"
+	start = items.coins_of(1)
+	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("blueberries")), 250)
+	check(items.coins_of(1) - start == 3 and items.count_for(1, "blueberries") == 0, "in autumn a bowl of blueberries sells for 3 copper (%s)" % said)
+	trade._refresh("hob")["stock"]["blueberries"] = 500.0
+	start = items.coins_of(1)
+	said = trade.deal(1, "hob", 0, shop_ids.find("blueberries"), 250)
+	check(start - items.coins_of(1) == 7, "and costs 7 off his shelf (%s)" % said)
+	season[0] = "summer"
+	items.give_to(1, "wooden_club", 1)
+	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("wooden_club")), 1)
+	check(said.begins_with("Sold") and items.count_for(1, "wooden_club") == 0, "he buys a weapon (%s)" % said)
 	items._finish_writer()
 	print("test_trade_buy_rules: ", "FAIL (%d)" % failures if failures > 0 else "ok")
 	quit(1 if failures > 0 else 0)

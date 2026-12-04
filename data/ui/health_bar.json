@@ -1,0 +1,6 @@
+{
+	"note": "The health bar on the play screen (Dave 2 Dec 2026, R-HUD-HEALTH-BAR): a red bar directly under the beating heart (pulse) line, as thick as it (data/sound/heartbeat.json bar thickness_px) and as wide as the hotbar. src/client/health_bar.gd draws it. gap_px: canvas pixels between the pulse line's lower edge and the bar; fill: the health part, red; track: the empty part (RRGGBBAA).",
+	"gap_px": 2.0,
+	"fill": "#c8201a",
+	"track": "#000000a6"
+}

@@ -68,6 +68,9 @@ var canopy_ready: Callable         # (x, z) -> bool, whether the tree crowns rou
 var undergrowth: Callable          # (Vector3) -> bool, the spot is in bushes, ferns or tall grass (server_flora.in_undergrowth): moving through it rustles
 var player_loud: Callable          # () -> Array of the loud thing each player did lately (server_action_cues.loud_kinds: "blow", "craft", "hurt", "dig" or ""), player_positions order
 var player_stalk: Callable         # () -> Array of hunting skill factors (skills.json actions.stalk, 1.0 for a beginner) in player_positions order
+var player_stealth: Callable       # () -> Array of Stealth levels 1..100 in player_positions order (server_items.peer_stealth_levels; docs/design/STEALTH.md)
+var player_cover: Callable         # (Vector3) -> Array of [x, z, radius, top_y]: tree trunks and boulders near a player that can hide them from eyes
+var sneak_xp: Callable             # (player index) -> void: Stealth practice, something near would have noticed that player but for the crouch or crawl
 var fires: Callable                # () -> Array of Vector3, burning fires and torch bearers (server_items._lit_fires; wolves read the same list)
 var fire_radius: Callable          # (Vector3) -> how far animals keep from that fire (server_items.fire_protect_m: a campfire's tier, 9 m for a torch or lantern burning in hand, a placed light's protect_m)
 var wind: Callable                 # () -> the weather dictionary ("wind" 0..1 and "wind_dir" radians, the way it blows toward)
@@ -83,6 +86,7 @@ var trails = null                  # game trails (server_trails.gd): every step 
 var snare_pass: Callable            # (id, species, from, to): a step by an animal near a player, for the set traps it comes up to (server_traps.gd on_pass)
 var trap_freed: Callable            # (trap id, torn) when a held animal dies in its trap or tears out of it (server_traps.gd trap_freed); unset: none
 var bait_draw: Callable             # (species, at) -> the baited pit trap it smells and goes to (server_traps.gd bait_draw), Vector3.INF for none; unset: none
+var walk_cover: Callable            # (x, z) -> the top of a set pit trap's cover there (server_traps.gd cover_top), NAN for none: a walker crosses it on top; unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
 var water_level: Callable          # (x, z) -> water surface height, NAN on dry land (flocks float on it)
@@ -112,6 +116,7 @@ var berry_bushes: Callable           # (Vector3, radius) -> PackedVector3Array: 
 var bandit_camps = null              # server_bandits.gd: camp bandits and tethered horses take their own step (docs/design/BANDIT_CAMPS.md stage 2)
 var goblins = null                   # den life (server_goblins.gd): species with a "den_life" row sleep in the cave by day, watch fires and forage at night
 var flight = null                    # single birds in flight (server_flight.gd, bird_flight_server_design.md): species with a "flight" row fly when they bolt
+var taming = null                    # taming by feeding at a Food bowl (server_taming.gd, Dave 2 Dec 2026; terrain_server sets it): lure walks, tame ones
 var companions = null                # companions (server_companions.gd): the stray a player befriends with food, then their dog (Dave 8 Nov 2026, decisions 5 and 6)
 const CAVE_DEN_SPECIES := ["bear", "fox"]   # made at their cave dens by the top-up (TileTerrainData.ANIMAL_DEN_BY_SIZE); wolf packs take theirs in server_wolves
 var cave_den_mouths: Callable         # (x, z, sp) -> PackedVector2Array: the mouths (world x, z) of the caves that species dens in, in the tile there (TileTerrainData.animal_den_mouths; bears, wolves, foxes, Dave 19 Nov 2026)
@@ -121,6 +126,9 @@ var traits: bool = true            # temperaments and young (Dave 6 Nov 2026); s
 var town: Vector2 = Vector2(INF, INF)   # the starter town (x, z): the middle of its NPC markers (server_npcs.gd town_point), the centre of the island level and of the stray dogs; never the spawn (Dave 9 Nov 2026)
 var wolves = null                  # the pack brain (server_wolves.gd); wired by the server, tests may leave player_info unset
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var come_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the walk in's own draws (_come_in_spot), so it never shifts what rng decides (seeded tests)
+var _come_seeded: bool = false     # come_rng takes its seed from rng's on first use, so a seeded test stays the same run to run
+var come_in_on: bool = true        # new animals made out of sight walk in (_come_in_spot); off only in test_animal_open_refill's "before" run
 
 var blood: Array = []              # drops [position Vector3, born msec] a wounded animal left, oldest first
 var _next_id: int = 1
@@ -151,6 +159,10 @@ var _noise_from: Array = []       # player positions at the last sample
 var _player_vel: Array = []       # per player (the _noise_from order): ground velocity (x, z) over the last noise sample, m/s
 var _noisy: Array = []            # per player (player_positions order): how much farther they are sensed for rustling undergrowth (1.0 none)
 var _heard: Array = []            # per player (player_positions order): how far a loud action carries (senses.action_heard_x; 0.0 none), past stance and cover
+var _stealth: Array = []          # per player (player_positions order): Stealth 0..1 ((level - 1) / 99), from the last noise sample
+var _hides: Array = []            # per player: [x, z, radius, top_y] rows of what near them can hide them (player_cover), from the last noise sample
+var _in_brush: Array = []         # per player: whether they are in undergrowth (bushes, ferns, tall grass), from the last noise sample
+var _sneak_paid_ms: Dictionary = {}   # player index -> when their last Stealth practice was (senses.sneak_xp_s apart)
 
 
 # True when the step from (x0, z0) to (x1, z1) goes through a wall or heavy station, grown by the body margin.
@@ -451,6 +463,9 @@ func may_attack(a: Dictionary, forced: bool = false) -> bool:
 	if a.has("mother"):
 		return false
 
+	if a.has("tamed_by") or a.has("penned"):
+		return false   # tamed by feeding (server_taming.gd): it never charges (Dave: no violent taming; a bear "if you do it right")
+
 	if bool(a.get("starving", false)):
 		return true   # a starving animal fights whatever its temperament (gap 10)
 
@@ -591,6 +606,7 @@ func nests_near(point: Vector3, reach: float) -> Array:
 # [PackedVector3Array positions, PackedByteArray kinds (0 grouse, 1 songbird)]. The answer only depends on the point's
 # nest_send_cell_m square, so it is worked out once per square and kept (the spots never move).
 var _nest_send_cache: Dictionary = {}
+const NEST_DRY_M := 0.05            # a nest's ground stands at least this far above any water there (river, pond or sea)
 var _nest_pending: bool = false    # set by nests_near when some cell's tree crowns were not known yet: that answer is not kept
 
 
@@ -640,6 +656,12 @@ func _nest_in_cell(kind: String, cx: int, cz: int, cell: float, ncfg: Dictionary
 	var y: float = float(ground_height.call(x, z))
 
 	if is_nan(y) or (blocked.is_valid() and bool(blocked.call(x, z))):
+		return null
+
+	# Only on dry ground (Dave 3 Dec 2026: a nest with eggs on a river bed under the water): no water drawn over it, a shallow edge or the sea included.
+	var water: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
+
+	if not is_nan(water) and water > y - NEST_DRY_M:
 		return null
 
 	var steep: float = 0.0
@@ -702,6 +724,12 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if companions != null and companions.owned_by(a, source_peer):
 		return false   # its owner's blow does nothing to their own companion
+
+	if a.has("penned"):
+		return false   # shown in its cage (server_coops.gd): its live item is in the cage's store, so a blow does nothing to it
+
+	if taming != null:
+		taming.struck(a, source_peer)   # trust at a Food bowl near by is gone; its tamer's blow makes a tame one wild (unties it: on as a wild one)
 
 	if a.has("hob"):
 		_hob_hurt(a, source_peer)   # one of Hob's horses (server_hob_horses.gd): the blow hurts nothing, it bolts and comes back later
@@ -1038,14 +1066,23 @@ func bend_plan(a: Dictionary, was: Vector3, dt: float) -> void:
 
 
 # One walking step of any animal of this module (Steering.step, the same arguments). Where a dig or fill touches the walker's spot or the half metre ahead, a
-# hole's steep rim is a jump down of at most ground_step.drop_m or a scramble up of at most climb_m (data/animals/animals.json, provisional GS-1),
-# so no animal is caught in a hole; natural ground keeps Steering's slope rule.
+# hole's steep rim is a jump down of at most ground_step.drop_m or a scramble up of at most climb_m (data/animals/animals.json, provisional GS-1;
+# the drop never past the climb), so no animal walks into a hole it cannot leave; natural ground keeps Steering's slope rule.
 func walk_step(pos: Vector3, target: Vector3, speed: float, dt: float, ground: Callable, blocked_at: Callable, arrive_m: float = 0.4, heading: float = 0.0, cross: Callable = Callable()) -> Dictionary:
 	var ahead: Vector2 = Vector2(target.x - pos.x, target.z - pos.z).limit_length(0.5)   # the next half metre: the step itself, never the far goal
 
 	if ground_edited.is_valid() and (bool(ground_edited.call(pos.x, pos.z)) or bool(ground_edited.call(pos.x + ahead.x, pos.z + ahead.y))):
 		var gs: Dictionary = cfg.get("ground_step", {})
-		return Steering.step(pos, target, speed, dt, ground, blocked_at, arrive_m, heading, cross, float(gs.get("climb_m", 1.0)), float(gs.get("drop_m", 2.0)))
+		var on: Callable = ground
+
+		if walk_cover.is_valid():   # a set pit trap's cover bears a walker it did not take: it crosses on top, never drops into the pit under it and is stuck there (a 1.8 m wall is past climb_m)
+			on = func(x: float, z: float) -> float:
+				var top: float = float(walk_cover.call(x, z))
+				var h: float = float(ground.call(x, z))
+				return h if is_nan(top) or (not is_nan(h) and h >= top) else top
+
+		var climb_m: float = float(gs.get("climb_m", 1.0))
+		return Steering.step(pos, target, speed, dt, on, blocked_at, arrive_m, heading, cross, climb_m, minf(float(gs.get("drop_m", 1.0)), climb_m))   # never down further than it can climb back: no hole it cannot leave
 
 	return Steering.step(pos, target, speed, dt, ground, blocked_at, arrive_m, heading, cross)
 
@@ -1233,6 +1270,8 @@ func make_way(a: Dictionary, at: Vector3, dt: float, others: Array = []) -> bool
 		pace_mps = maxf(pace_mps, push.length() + 1.0)
 		out = AnimalContact.keep_off(a["pos"], at + Vector3(push.x, 0.0, push.y) * dt, AnimalContact.contact_m(str(a["sp"])))
 	elif AnimalContact.body_m(str(a["sp"])) >= AnimalContact.BLOCK_M and Vector2(out.x - a["pos"].x, out.z - a["pos"].z).length() <= AnimalContact.LEAN_M:
+		if a.has("hob"):
+			return false   # Hob's tame horses stand when leaned on: a player could push them about the camp (QA #26, build 11689)
 		pace_mps = minf(pace_mps, AnimalContact.LEANED_MPS)   # a walker stopped at its body leans on it (animal_view walker_stop): it shifts, never shoved along
 	var step: Vector3 = Vector3(out.x - a["pos"].x, 0.0, out.z - a["pos"].z).limit_length(pace_mps * dt)
 	# Inside two players at once (robots 23 Nov 2026: a rhino between two hunters 2 to 4 m apart, pushed out of each straight into the other,
@@ -1267,6 +1306,8 @@ func make_way(a: Dictionary, at: Vector3, dt: float, others: Array = []) -> bool
 func ground_changed(centre: Vector3, radius: float) -> void:
 	if not ground_height.is_valid():
 		return
+
+	_nest_send_cache.clear()   # the nests are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
 
 	for id in animals:
 		var a: Dictionary = animals[id]
@@ -1348,7 +1389,7 @@ func snare(id: int) -> bool:
 # A pit trap closes on the animal (Dave 30 Nov 2026: big traps "to catch and kill, deer, moose, bears"): it drops into the hole at `at`
 # and is held there alive (a["held"]), pacing within hold_m of the middle until it is killed; one held past held_max_s game seconds dies
 # there. Its strikes reach only someone level with it (server_big_game.in_reach), so the rim is safe and the pit is not. `c`: the trap
-# kind's numbers (traps.json). False when this animal is not taken (a companion, a pup at a den, a bird).
+# kind's numbers (traps.json); a spiked pit's kills it at once (its owner `killer` the hunter). False when this animal is not taken (a companion, a pup at a den, a bird).
 func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 	if not animals.has(id):
 		return false
@@ -1372,6 +1413,26 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 	a["pos"] = _held_spot(a, Vector2(at.x, at.z))   # it falls in: the middle of the hole, on its floor
 	a["target"] = a["pos"]
 	a["home"] = a["pos"]
+	a["timer"] = 1.0
+
+	if bool(c.get("spiked", false)):   # Dave 3 Dec 2026: "a spiked pit trap that kills the animal for you": the stakes kill it, a kill by the trap's owner
+		damage(id, float(a["hp"]) + 1.0, int(c.get("killer", -1)), "trap")
+
+	return true
+
+
+# A pit trap's cover broke under an animal too big for the hole (Dave 3 Dec 2026; the coordinator's call: a moose on a Small pit): it
+# stumbles on through and out past the far edge, the way it was going, onto the ground there; it is not held. False when it is not here.
+func stumble_out(id: int, at: Vector3, half: float) -> bool:
+	if not animals.has(id):
+		return false
+
+	var a: Dictionary = animals[id]
+	var way: Vector2 = Vector2(cos(float(a.get("heading", 0.0))), sin(float(a.get("heading", 0.0))))
+	var out: Vector2 = Vector2(at.x, at.z) + way * (half * sqrt(2.0) + 0.6)
+	var y: float = float(ground_height.call(out.x, out.y)) if ground_height.is_valid() else NAN
+	a["pos"] = Vector3(out.x, float(a["pos"].y) if is_nan(y) else y, out.y)
+	a["target"] = a["pos"]
 	a["timer"] = 1.0
 	return true
 
@@ -1564,7 +1625,13 @@ func tick(delta: float) -> void:
 				near_p = p
 
 			if d <= reach_m:
-				var sensed: float = d / _sense_factor(a, def_s, p, d, int(stances[pi]) if pi < stances.size() else 0, float(_noisy[pi]) if pi < _noisy.size() else 1.0, float(_heard[pi]) if pi < _heard.size() else 0.0)
+				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
+				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
+				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
+				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
+
+				if stance_p == 1 or stance_p == 3:
+					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
 
 				if sensed < seen_d:
 					seen_d = sensed
@@ -1583,12 +1650,13 @@ func tick(delta: float) -> void:
 		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp") or a.has("hob")   # a bandit camp's people and horses keep the camp's hours, Hob's horses stay by him
 		var trapped: bool = a.has("held")   # never sent off for its hours: it is in a trap
 
-		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it.
-		if not kept and not trapped and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(species_def(str(a["sp"]))) <= float(cfg.get("off_hours_chance", 0.05)):
+		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
+		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
+		if not kept and not trapped and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and _out_of_view_now(a, players):
 			gone.append(id)
 			continue
 
-		if near_d > active_r and not kept:
+		if near_d > active_r and not kept and not a.has("come_in"):   # one walking in to a player (_come_in_spot) is not frozen on the way
 			a["acc"] = 0.0
 			a["moving"] = false   # standing while frozen: rows_near (the spyglass sends out to 300 m) stamps it with the send time
 			a.erase("paced_moving")   # a pack wolf thawed is not "just stopped" (server_wolves pace)
@@ -1604,6 +1672,9 @@ func tick(delta: float) -> void:
 			hz = maxf(hz, float(cfg.get("hz_mid", 3.0)))   # watched through the spyglass: smooth enough to follow
 		elif near_d <= big_far and big_kinds.has(a["sp"]):
 			hz = maxf(hz, float(cfg.get("hz_mid", 3.0)))   # big game is sent out to 200 m (R-ANIMAL-SEEN-FAR): no half-speed 2 s jumps in view
+
+		if a.has("come_in"):
+			hz = maxf(hz, float(cfg.get("hz_mid", 3.0)))   # walking in at full pace, not in half-speed 2 s steps
 
 		if a["acc"] < 1.0 / hz:
 			continue
@@ -1622,6 +1693,9 @@ func tick(delta: float) -> void:
 		var was: Vector3 = a["pos"]
 		a.erase("step_by")
 		_step(a, dt, near_d, near_p, seen_d, seen_p)
+
+		if animals.has(id):   # one that has just run is on its guard: it looks all round for senses.wary_s after (_seen_share)
+			a["wary"] = float(cfg.get("senses", {}).get("wary_s", 30.0)) if int(a["state"]) == FLEE else maxf(float(a.get("wary", 0.0)) - dt, 0.0)
 
 		if animals.has(id) and a["pos"] != was:
 			_no_overstep(a, was, dt)   # the walking code's own step only: keep_off and make_way below are bounded by the contact circle and their pace
@@ -1757,6 +1831,16 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	ticks_run += 1
 	var def: Dictionary = species_def(a["sp"])
 
+	if a.has("penned"):
+		_penned(a, dt)   # in its cage (server_coops.gd): it sits where it is, no flight, no fear
+		return
+
+	if a.has("tamed_by") and _tamer_seen(a, seen_p):
+		seen_d = INF   # tamed by feeding (server_taming.gd): it never flees from or stands to its tamer
+		seen_p = Vector3.INF
+		near_d = INF
+		near_p = Vector3.INF
+
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
 		return
@@ -1776,6 +1860,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if companions != null and companions.handles(a):
 		companions.step(a, dt)   # a stray near the town, an orphan pup, or a player's companion: its own step (no wild fear, defence or bleeding)
 		return
+
+	if a.has("bowl_lure") and taming != null and taming.step_lure(a, dt, seen_d):
+		return   # walking up to a Food bowl to eat (server_taming.gd); a player near and it gives up, its wild step below takes over
 
 	# Den life (goblins): in the cave it moves only along the cave path, warnings included; at night on the surface it may watch a fire or forage.
 	if def.has("den_life") and goblins != null:
@@ -2030,6 +2117,11 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			if a["herd"] != 0 and _groups_on():
 				a["target"] = _group_target(a, def)   # herd groups: the leader drifts, the rest keep their place round it
 
+			if a.has("come_in") and _come_in_leader(a):
+				_come_in_leg(a, def)   # made out of sight, it walks in toward the player it was made for (leader of a herd only)
+			elif a.has("come_in") and not animals.get(_group_leader(int(a["herd"])), {}).has("come_in"):
+				a.erase("come_in")   # a follower stops walking in when its leader has
+
 			if a.has("den") or def.has("feeds"):
 				_ate(a, def)   # the meal it just had at its bush or fishing spot (a starving bear eats until it is fed)
 				a["target"] = _den_target(a, def)
@@ -2042,6 +2134,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 			if _fire_guard(a["target"]) != Vector3.INF:
 				a["target"] = a["pos"]   # never wanders into a fire's light
+				a.erase("come_in")   # nor walks in to a player by a fire
 				a.erase("feed_at")   # nor eats there
 
 			# A friendly horse is curious: it ambles toward a player it can see until it is stop_m away.
@@ -2170,8 +2263,14 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["state"] == FLEE and not stays_wet(def):
 			a["home"] = a["pos"]   # the alligator keeps the home it was made at ("they won't go to far from there")
 
+		if a["state"] == FLEE or (not r["arrived"] and _come_in_leader(a)):
+			a.erase("come_in")   # scared off, it does not walk back in; stopped short (a wall, a bank), it grazes where it is (a follower stopped by its mates walks on)
+
 		a["state"] = GRAZE
 		a["timer"] = _hob_graze_s(a, def) if a.has("hob") else _graze_time(def)
+
+		if a.has("come_in"):
+			a["timer"] = come_rng.randf_range(float(COME_IN_PAUSE_S[0]), float(COME_IN_PAUSE_S[1]))   # luck-exempt: a short graze while walking in
 
 		if not r["arrived"] and not on_trip:
 			# Blocked short of where it was going (a wall, a rock, another animal): it pauses a moment and picks another way, not stand
@@ -2429,6 +2528,28 @@ func _hob_graze_spot(a: Dictionary, def: Dictionary) -> Vector3:
 	return pos
 
 
+# An animal shown in its cage (server_coops.gd pen_in): it stays where it sits, head down to nibble or peck, now and then turning a little.
+func _penned(a: Dictionary, dt: float) -> void:
+	a["state"] = GRAZE
+	a["timer"] = float(a.get("timer", 0.0)) - dt
+
+	if float(a["timer"]) <= 0.0:
+		a["heading"] = float(a["heading"]) + rng.randf_range(-0.8, 0.8)   # luck-exempt: which way a caged animal turns
+		a["timer"] = rng.randf_range(3.0, 9.0)   # luck-exempt: how long before it turns again
+
+
+# Whether the player seen at `p` is the one who tamed `a` by feeding (server_taming.gd).
+func _tamer_seen(a: Dictionary, p: Vector3) -> bool:
+	if p == Vector3.INF or big_game == null or not big_game.player_info.is_valid() or companions == null or not companions.peer_key.is_valid():
+		return false
+
+	for info in big_game.player_info.call():
+		if Vector2(info["pos"].x - p.x, info["pos"].z - p.z).length() < 1.0 and str(companions.peer_key.call(int(info["peer"]))) == str(a["tamed_by"]):
+			return true
+
+	return false
+
+
 # A blow on one of Hob's horses: no hurt, no blood; it bolts from whoever struck (or straight on) and stays off for a while.
 func _hob_hurt(a: Dictionary, source_peer: int) -> void:
 	var from: Vector3 = a["pos"] - Vector3(cos(float(a["heading"])), 0.0, sin(float(a["heading"])))   # no striker known: it runs on the way it faces
@@ -2668,6 +2789,9 @@ func _top_up(players: Array, only: int) -> void:
 				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
 
+				if in_any_view(_spawn_feet(cx, cz), sp, players, 9.0 if not (def.get("herd", []) as Array).is_empty() else 0.0):
+					continue   # never made where a player sees it appear (coordinator 3 Dec 2026); asked after the cheap checks
+
 				var weight: float = biome_weight(def, cx, cz)
 
 				if weight <= 0.0 or (weight < 1.0 and rng.randf() > weight):   # luck-exempt: biome suits the species this much
@@ -2695,13 +2819,17 @@ func _top_up(players: Array, only: int) -> void:
 				x = edge.x
 				z = edge.y
 
-				if no_spawn_at(x, z) or _near_any(x, z, players, never):   # the edge can be nearer a player than the spot was
+				if no_spawn_at(x, z) or _near_any(x, z, players, never) or in_any_view(_spawn_feet(x, z), sp, players):   # the edge can be nearer a player than the spot was
 					continue
 
 			var herd: Array = def.get("herd", [])
+			var nearer: Vector2 = _made_nearer(sp, def, p, players, x, z, 0.0 if herd.is_empty() else 9.0)
+			x = nearer.x
+			z = nearer.y
+			var come: Vector3 = _come_in_spot(def, p, x, z)
 
 			if herd.is_empty():
-				spawn(sp, x, z)
+				_come_in(spawn(sp, x, z), come)
 				continue
 
 			var members: int = clampi(rng.randi_range(int(herd[0]), int(herd[1])), 1, maxi(per_player - all_near, 1))   # luck-exempt: how many deer in a herd
@@ -2712,7 +2840,7 @@ func _top_up(players: Array, only: int) -> void:
 			for k in members:
 				var hx: float = x + rng.randf_range(-6.0, 6.0)   # luck-exempt: herd spread
 				var hz: float = z + rng.randf_range(-6.0, 6.0)   # luck-exempt: herd spread
-				if _near_any(hx, hz, players, never) or no_spawn_at(hx, hz):   # a member spread toward a player is never made inside never_within_m either
+				if _near_any(hx, hz, players, never) or no_spawn_at(hx, hz) or in_any_view(_spawn_feet(hx, hz), sp, players):   # a member spread toward a player is never made inside never_within_m, nor in sight, either
 					continue
 
 				var id: int = spawn(sp, hx, hz)
@@ -2720,6 +2848,182 @@ func _top_up(players: Array, only: int) -> void:
 				if id != 0:
 					animals[id]["herd"] = hid
 					_herds[hid].append(id)
+					_come_in(id, come)   # the leader walks the herd in; the rest keep their places round it (_group_target)
+
+
+const COME_IN_NEAR_M := [50.0, 100.0]   # a new animal made out of sight walks in to ground this far from the player it was made for (it may graze inside never_within_m: that rule is for where animals are made, not where they walk)
+const COME_IN_LEG_M := 20.0             # in legs this long
+const COME_IN_HERD_M := 10.0            # a herd leader takes its next leg only with every mate this near
+const COME_IN_WAITS := 8                # or after waiting this many short grazes for a mate that cannot close up
+const COME_IN_PAUSE_S := [1.0, 3.0]     # with only a short graze between them, so the share near a player is back within a minute or two
+
+
+# Where a new animal made out of sight for player `p` at (x, z) walks in to (Dave: a target count NEAR every player, replaced 150 to
+# 250 m away out of sight; coordinator 3 Dec 2026: they arrive on foot, never appear): a spot COME_IN_NEAR_M from the player, roughly
+# on the line from the player out to where it was made. Vector3.INF for none: made near enough already, or a water or air animal.
+func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
+	var out: Vector2 = Vector2(x - p.x, z - p.z)
+
+	_come_seed()
+
+	if not come_in_on or out.length() <= float(COME_IN_NEAR_M[1]) or not _walks_in(def):
+		return Vector3.INF
+
+	var angle: float = out.angle() + come_rng.randf_range(-0.4, 0.4)   # luck-exempt: which way in it comes
+	var d: float = come_rng.randf_range(float(COME_IN_NEAR_M[0]), float(COME_IN_NEAR_M[1]))   # luck-exempt: how near it grazes
+	var spot: Vector3 = Vector3(p.x + cos(angle) * d, p.y, p.z + sin(angle) * d)
+
+	if no_spawn_at(spot.x, spot.z) or (blocked.is_valid() and bool(blocked.call(spot.x, spot.z))) or crosses_wall(spot.x, spot.z, spot.x, spot.z) or in_water(def, _spawn_feet(spot.x, spot.z)):
+		return Vector3.INF   # never to a spot in a player's base, a building or water (each leg also stops at deep water: dry_line)
+
+	return spot
+
+
+# Whether a species walks in to a player at all (_come_in_spot, _made_nearer).
+func _walks_in(def: Dictionary) -> bool:
+	if stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
+		return false   # water and air animals keep to their water and sky
+
+	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
+		return false   # a bear ranges round its den and its food, a frog or beaver keeps by its water
+
+	return not (def.has("hunter") or float((def.get("temperament", {}) as Dictionary).get("aggressive", 0.0)) > 0.1)   # a predator or a quick-tempered beast keeps to its own range and rules
+
+
+func _come_seed() -> void:
+	if not _come_seeded:
+		come_rng.seed = rng.seed + 1   # from rng's seed (a test's, or the server's random one), not its own random start
+		_come_seeded = true
+
+
+const MADE_NEAR_M := [125.0, 160.0]   # small game that walks in is made this far out on open ground, just past the 120 m it is drawn at
+
+
+# Where a new animal that walks in is made (coordinator 3 Dec 2026: on open ground the first minute was thin): a spot chosen farther out
+# than MADE_NEAR_M is brought in along the same line to MADE_NEAR_M, just out of sight, when that spot is out of every player's view and
+# fit to stand on; else the spot as chosen. Big game (drawn to 200 m) keeps its spot. Draws only from come_rng.
+func _made_nearer(sp: String, def: Dictionary, p: Vector3, players: Array, x: float, z: float, margin: float) -> Vector2:
+	var out: Vector2 = Vector2(x - p.x, z - p.z)
+
+	if not come_in_on or out.length() <= float(MADE_NEAR_M[1]) or (cfg.get("big_game", []) as Array).has(sp) or not _walks_in(def):
+		return Vector2(x, z)
+
+	_come_seed()
+	var lo: float = maxf(float(MADE_NEAR_M[0]), float(cfg.get("send_radius_m", 120.0)) + margin + 5.0)
+
+	if out.length() <= lo:
+		return Vector2(x, z)   # never pushed out farther than it was chosen
+	var d: float = come_rng.randf_range(lo, maxf(lo, float(MADE_NEAR_M[1])))   # luck-exempt: how far out a walker is made
+	var at: Vector2 = Vector2(p.x, p.z) + out.normalized() * d
+
+	if no_spawn_at(at.x, at.y) or (blocked.is_valid() and bool(blocked.call(at.x, at.y))) or crosses_wall(at.x, at.y, at.x, at.y) or biome_weight(def, at.x, at.y) <= 0.0 or _habitat_score(def, at.x, at.y, p.y) < 0.0:
+		return Vector2(x, z)
+
+	if _near_any(at.x, at.y, players, float(cfg.get("never_within_m", 60.0))) or in_any_view(_spawn_feet(at.x, at.y), sp, players, margin):
+		return Vector2(x, z)
+
+	return at
+
+
+func _come_in(id: int, spot: Vector3) -> void:
+	if id != 0 and spot != Vector3.INF and animals.has(id):
+		animals[id]["come_in"] = spot
+		animals[id]["timer"] = come_rng.randf_range(0.0, 1.0)   # luck-exempt: it sets off soon, not after a whole first graze
+
+
+# Whether this animal leads its own walk in: alone, or its herd's leader.
+func _come_in_leader(a: Dictionary) -> bool:
+	return int(a["herd"]) == 0 or not _groups_on() or _group_leader(int(a["herd"])) == int(a["id"])
+
+
+# One leg of a walk in (_come_in_spot): the next spot up to COME_IN_LEG_M along the way, set as its home and target. The walk ends there
+# (the key is dropped) once it is within half a leg, or when the way is across deep water.
+func _come_in_leg(a: Dictionary, def: Dictionary) -> void:
+	var goal: Vector3 = a["come_in"]
+	var flat: Vector2 = Vector2(goal.x - a["pos"].x, goal.z - a["pos"].z)
+
+	if int(a["herd"]) != 0:
+		for mate in _herds.get(int(a["herd"]), []):
+			if animals.has(mate) and Vector2(animals[mate]["pos"].x - a["pos"].x, animals[mate]["pos"].z - a["pos"].z).length() > COME_IN_HERD_M:
+				a["come_wait"] = int(a.get("come_wait", 0)) + 1
+
+				if int(a["come_wait"]) <= COME_IN_WAITS:
+					a["target"] = a["pos"]   # a herd leader waits for the rest to close up before the next leg: the herd walks in together
+					a["home"] = a["pos"]
+					return
+
+				break   # waited enough: on with this leg (a mate that never closes up costs the wait again on the next leg)
+
+	a.erase("come_wait")
+
+	if flat.length() <= COME_IN_LEG_M * 0.5:
+		a.erase("come_in")
+		return
+
+	var step: Vector2 = flat.normalized() * minf(COME_IN_LEG_M, flat.length())
+	var next: Vector3 = a["pos"] + Vector3(step.x, 0.0, step.y)
+
+	if not dry_line(def, a["pos"], next):
+		a.erase("come_in")
+		return
+
+	a["target"] = next
+	a["home"] = next
+
+
+const VIEW_LOOK_TICKS := 40   # an off-hours animal in view asks again whether it is still seen after this many server ticks (the ground reads are not free)
+
+
+# Whether any player could see an animal of kind `sp` standing at `pos` (Dave: animals are replaced 150 to 250 m away,
+# out of sight; and R-ANIMAL-FEEL, no teleporting): a player within the distance the kind is drawn at (send_radius_m, big game big_game_send_m)
+# with no ground between their eyes and its body. Trees do not count as cover here (the forest only thins sight); a hill, a bank or a ridge does.
+func in_any_view(pos: Vector3, sp: String, players: Array, margin: float = 0.0) -> bool:
+	var far: float = float(cfg.get("big_game_send_m", 200.0)) if (cfg.get("big_game", []) as Array).has(sp) else float(cfg.get("send_radius_m", 120.0))
+	var body: Vector3 = pos + Vector3.UP * 0.5
+
+	for q in players:
+		var d: float = Vector2(q.x - pos.x, q.z - pos.z).length()
+
+		if d <= far + margin and not _ground_between(body, q + Vector3.UP * STAND_EYE_M, d):
+			return true
+
+	return false
+
+
+# The spot a new animal of kind `sp` would stand at (x, z), its feet on the ground or on the water where it floats, for in_any_view.
+func _spawn_feet(x: float, z: float) -> Vector3:
+	var y: float = float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0
+	var w: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
+	return Vector3(x, maxf(0.0 if is_nan(y) else y, w) if not is_nan(w) else (0.0 if is_nan(y) else y), z)
+
+
+# Whether the ground rises above the straight line between two points `d` metres apart on the ground plan (the senses' los_step_m reads).
+func _ground_between(from: Vector3, to: Vector3, d: float) -> bool:
+	if not ground_height.is_valid():
+		return false
+
+	var n: int = clampi(int(d / float(cfg.get("senses", {}).get("los_step_m", 4.0))), 1, 24)
+
+	for i in range(1, n):
+		var t: float = float(i) / float(n)
+		var h: float = float(ground_height.call(lerpf(from.x, to.x, t), lerpf(from.z, to.z, t)))
+
+		if not is_nan(h) and h > lerpf(from.y, to.y, t) + 0.15:
+			return true
+
+	return false
+
+
+# For an off-hours animal: true when no player sees it, so it may leave. One that is seen asks again only every VIEW_LOOK_TICKS.
+func _out_of_view_now(a: Dictionary, players: Array) -> bool:
+	if _tick_no < int(a.get("view_tick", -1)):
+		return false
+
+	if in_any_view(a["pos"], str(a["sp"]), players):
+		a["view_tick"] = _tick_no + VIEW_LOOK_TICKS
+		return false
+
+	return true
 
 
 # Whether any player stands within `m` of (x, z) on the ground plan.
@@ -3387,6 +3691,7 @@ func info_of(id: int) -> Dictionary:
 
 
 func _bolt(a: Dictionary, from: Vector3, def: Dictionary) -> void:
+	a.erase("come_in")   # scared off, it does not walk back in to the player it ran from
 	a.erase("startle")   # whatever sent it off (the stare's end, an alarm, a wound), the stare is over
 	a.erase("bay")
 	a.erase("bedded")   # pushed from its bed it runs on (gap 8)
@@ -3434,7 +3739,7 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 	var edited: bool = ground_edited.is_valid() and bool(ground_edited.call(a["pos"].x, a["pos"].z))
 	var gs: Dictionary = cfg.get("ground_step", {})
 	var climb_m: float = float(gs.get("climb_m", 1.0)) if edited else 0.0
-	var drop_m: float = float(gs.get("drop_m", 2.0)) if edited else 0.0
+	var drop_m: float = minf(float(gs.get("drop_m", 1.0)), climb_m) if edited else 0.0
 
 	if person or (not open and _clear_m(a["pos"], Vector2(leg.x, leg.z).normalized(), leg.length(), moves[0], moves[1], crossing, climb_m, drop_m) >= leg.length() - 0.01):
 		a["target"] = a["pos"] + leg
@@ -3587,12 +3892,16 @@ func _sample_noise(players: Array, delta: float) -> void:
 	var sen: Dictionary = cfg.get("senses", {})
 	_noise_acc += delta
 
-	if _noise_acc < float(sen.get("noise_sample_s", 0.25)):
-		return
+	if _noise_acc < float(sen.get("noise_sample_s", 0.25)) and _noise_from.size() == players.size():
+		return   # (a first sample, or a change in the player count, is taken at once: their Stealth and cover from the first tick)
 
 	var stances: Array = player_stances.call() if player_stances.is_valid() else []
 	var stalk: Array = player_stalk.call() if player_stalk.is_valid() else []
 	var loud: Array = player_loud.call() if player_loud.is_valid() else []
+	var levels: Array = player_stealth.call() if player_stealth.is_valid() else []
+	var stealth_now: Array = []
+	var hides: Array = []
+	var brush: Array = []
 	var fresh: Array = []
 	var heard: Array = []
 	var vel: Array = []
@@ -3600,6 +3909,11 @@ func _sample_noise(players: Array, delta: float) -> void:
 	for pi in players.size():
 		var noise: float = 1.0
 		var moved: Vector2 = Vector2.ZERO
+		var sneak: float = clampf((float(levels[pi]) - 1.0) / 99.0, 0.0, 1.0) if pi < levels.size() else 0.0
+		stealth_now.append(sneak)
+		hides.append(player_cover.call(players[pi]) if player_cover.is_valid() else [])
+		var in_brush: bool = undergrowth.is_valid() and bool(undergrowth.call(players[pi]))
+		brush.append(in_brush)
 
 		if players.size() == _noise_from.size():
 			var was0: Vector3 = _noise_from[pi]
@@ -3615,10 +3929,9 @@ func _sample_noise(players: Array, delta: float) -> void:
 			noise *= float(sen.get("run_x", 1.5))
 
 		if players.size() == _noise_from.size() and undergrowth.is_valid():
-			var p: Vector3 = players[pi]
 			var speed: float = moved.length()
 
-			if speed >= float(sen.get("brush_moving_ms", 0.5)) and bool(undergrowth.call(p)):
+			if speed >= float(sen.get("brush_moving_ms", 0.5)) and in_brush:
 				var extra: float = float(sen.get("brush_noise_per_ms", 0.04)) * minf(speed, 12.0)
 				var skill: float = maxf(float(stalk[pi]) if pi < stalk.size() else 1.0, 1.0)
 
@@ -3627,13 +3940,16 @@ func _sample_noise(players: Array, delta: float) -> void:
 				elif pi < stances.size() and int(stances[pi]) >= 3:
 					extra *= float(sen.get("brush_crawl_share", 0.25))   # crawling (Dave, QA #10, 25 Nov 2026)
 
-				noise *= 1.0 + extra / (skill * skill)
+				noise *= 1.0 + extra / (skill * skill) * lerpf(1.0, float(sen.get("stealth_quiet", 0.5)), sneak)   # Stealth quietens it too
 
 		fresh.append(noise)
 		heard.append(heard_x(str(loud[pi])) if pi < loud.size() else 0.0)
 
 	_noisy = fresh
 	_heard = heard
+	_stealth = stealth_now
+	_hides = hides
+	_in_brush = brush
 	_player_vel = vel
 	_noise_from = players.duplicate()
 	_noise_acc = 0.0
@@ -3655,6 +3971,22 @@ func player_velocity_at(p: Vector3) -> Vector2:
 	return best if best_d <= float(cfg.get("senses", {}).get("velocity_match_m", 4.0)) else Vector2.ZERO
 
 
+# The index (player_positions order) of the player standing at p as of the last noise sample, -1 when none is within velocity_match_m:
+# the wolves' pack brain reads players by peer, not by index, and asks this for their Stealth and cover (_sense_factor).
+func player_index_at(p: Vector3) -> int:
+	var best: int = -1
+	var best_d: float = float(cfg.get("senses", {}).get("velocity_match_m", 4.0))
+
+	for pi in _noise_from.size():
+		var d: float = Vector2(_noise_from[pi].x - p.x, _noise_from[pi].z - p.z).length()
+
+		if d <= best_d:
+			best_d = d
+			best = pi
+
+	return best
+
+
 # How far a loud action named `name` carries to animals (senses.action_heard_x; server_action_cues LOUD_RANK names), 0.0 for "" or a quiet one.
 func heard_x(name: String) -> float:
 	return float(cfg.get("senses", {}).get("action_heard_x", {}).get(name, 0.0))
@@ -3665,9 +3997,14 @@ func heard_x(name: String) -> float:
 # through undergrowth (noise, _sample_noise: a little, more the faster they go, less the better a hunter) is sensed a little farther
 # off. It is added last, so it also carries where the animal can't see the player. A loud action (heard: a blow, a cry, craft work;
 # senses.action_heard_x, _sample_noise) carries that far whatever the stance and cover: a crouching woodcutter in the trees is still heard.
-func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, noise: float = 1.0, heard: float = 0.0) -> float:
+# Stealth (Dave 3 Dec 2026, docs/design/STEALTH.md; pi is the player's index, -1 for none): eyes need the animal looking that way and a
+# clear view (_seen_share: facing, trunks, boulders, walls, brush); the player's Stealth makes crouching and crawling work better
+# (stealth_crouch_factor, stealth_lie_factor at 100), makes them quieter by ear and nose (stealth_quiet) and lets a crouching or
+# crawling one come closer before cover stops helping (stealth_close_share of always_notice_m).
+func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, noise: float = 1.0, heard: float = 0.0, pi: int = -1) -> float:
 	var sen: Dictionary = cfg.get("senses", {})
 	var f: float = 1.0
+	var sneak: float = float(_stealth[pi]) if pi >= 0 and pi < _stealth.size() else 0.0
 
 	# Stances 4 and 5 are lying on a covered rough bed and lying in a closed room (server_items.peer_stances, bed.json): lying, and harder to sense.
 	if stance >= 4:
@@ -3681,19 +4018,105 @@ func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance:
 		f *= maxf(1.0 + float(sen.get("scent_gain", 0.5)) * along if along >= 0.0 else 1.0 + float(sen.get("scent_loss", 0.25)) * along, 0.5)   # times the bed's, never in place of it
 
 	if stance == 1:
-		f *= float(sen.get("crouch_factor", 0.6))
+		f *= lerpf(float(sen.get("crouch_factor", 0.6)), float(sen.get("stealth_crouch_factor", sen.get("crouch_factor", 0.6))), sneak)
 	elif stance == 3:
-		f *= float(sen.get("lie_factor", 0.5))
+		f *= lerpf(float(sen.get("lie_factor", 0.5)), float(sen.get("stealth_lie_factor", sen.get("lie_factor", 0.5))), sneak)
 	elif stance == 2:
 		f *= float(sen.get("sit_factor", 0.8))
 
-	if d > float(sen.get("always_notice_m", 8.0)):
-		var sight: float = _sight(a, def, p, d, float(sen.get("lie_eye_m", 0.6)) if stance == 3 else (float(sen.get("low_eye_m", 1.0)) if stance == 1 else STAND_EYE_M))
+	var close_m: float = float(sen.get("always_notice_m", 8.0))
+
+	if stance == 1 or stance == 3:
+		close_m *= lerpf(1.0, float(sen.get("stealth_close_share", 1.0)), sneak)
+
+	if d > close_m:
+		var eye_m: float = float(sen.get("lie_eye_m", 0.6)) if stance == 3 else (float(sen.get("low_eye_m", 1.0)) if stance == 1 else STAND_EYE_M)
+		var sight: float = _seen_share(a, def, p, d, stance, eye_m, pi) if pi >= 0 else _sight(a, def, p, d, eye_m)   # a dog is barked, smelt and seen as before
 
 		if sight < 1.0:
-			f *= lerpf(float(sen.get("blind_factor", 0.35)), 1.0, sight)
+			f *= lerpf(float(sen.get("blind_factor", 0.35)) * lerpf(1.0, float(sen.get("stealth_quiet", 1.0)), sneak), 1.0, sight)
 
 	return maxf(f * noise, heard)
+
+
+# How much of the player an animal's eyes have, 0 to 1 (Dave 3 Dec 2026: "they have to look toward you and you need to be visible ...
+# if you are behind a big rock or a tree or anything that hides you there is no way they can see you. it has to use common sense"):
+# 0 when a calm or staring animal faces away (outside its view_deg, the species row's or senses.view_deg), when a
+# tree trunk, a boulder taller than the sight line or a wall stands between, or when it is ground in the way (_sight). A crouching
+# player in undergrowth is brush_hide_crouch as visible, a crawling or lying one brush_hide_lie. Only for a calm or staring animal: one
+# fleeing, warning or fighting keeps the eyes it had (ground and crowns), so a chase or a fight is not changed by it; for senses.wary_s
+# after a flight it looks all round (a chased animal keeps an eye behind it). Only for players: a dog, a stalking pack or anything
+# else passed with no player index is sensed as before (_sense_factor).
+func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: int, eye_m: float, pi: int) -> float:
+	var sen: Dictionary = cfg.get("senses", {})
+	var to_p: Vector2 = Vector2(p.x - a["pos"].x, p.z - a["pos"].z)
+	var state: int = int(a.get("state", GRAZE))
+
+	if not (state in [GRAZE, HOP, ALERT]):
+		return _sight(a, def, p, d, eye_m)   # fleeing, warning or fighting: it keeps the eyes it had (ground and crowns only)
+
+	if d > 0.01 and not a.has("pack") and float(a.get("wary", 0.0)) <= 0.0:   # a staring animal turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one
+		var bird: bool = def.has("flock") or def.has("flight")   # eyes on the sides of the head: nearly all round
+		var half: float = deg_to_rad(float(def.get("view_deg", sen.get("bird_view_deg" if bird else "view_deg", 360.0)))) * 0.5
+
+		if half < PI and absf(angle_difference(float(a.get("heading", to_p.angle())), to_p.angle())) > half:
+			return 0.0
+
+	var eye_a: float = a["pos"].y + float(def.get("eye_m", 0.5))
+	var eye_p: float = p.y + eye_m
+
+	if pi >= 0 and pi < _hides.size() and d > 0.01:
+		for row in _hides[pi]:
+			var c: Vector2 = Vector2(float(row[0]) - a["pos"].x, float(row[1]) - a["pos"].z)
+			var t: float = clampf(c.dot(to_p) / (d * d), 0.0, 1.0)
+
+			if t <= 0.0 or t >= 1.0 or (c - to_p * t).length() > float(row[2]) or c.length() <= float(row[2]):
+				continue   # beside the line, behind the player, or the animal itself stands by it
+
+			if float(row[3]) > lerpf(eye_a, eye_p, t):
+				return 0.0   # the trunk or the rock stands over the sight line where it crosses
+
+	if walls.is_valid() and d > 1.0:
+		var back: Vector2 = -to_p / d   # from the player toward the animal: a wall within hide_reach_m of the player hides them
+		var reach: float = minf(float(sen.get("hide_reach_m", 6.0)), d - 0.5)
+		var from: Vector2 = Vector2(p.x, p.z) + back * 0.8   # not the floor or the foundation they stand on
+
+		if reach > 0.8 and bool(walls.call(from.x, from.y, p.x + back.x * reach, p.z + back.y * reach, 0.0)):
+			return 0.0
+
+	var sight: float = _sight(a, def, p, d, eye_m)
+
+	if pi >= 0 and pi < _in_brush.size() and bool(_in_brush[pi]):
+		if stance == 1:
+			sight *= float(sen.get("brush_hide_crouch", 1.0))
+		elif stance == 3:
+			sight *= float(sen.get("brush_hide_lie", 1.0))
+
+	return sight
+
+
+# Stealth practice (Dave 3 Dec 2026: "it gets xp anytime you are crawling or crouching in a range where something would normally notice
+# you but it doesn't because of your crouching and crawling"): a calm, wild animal or a bandit that would have noticed this player
+# standing (the same wind, cover, noise and Stealth) but has not because they crouch or crawl. At most once every senses.sneak_xp_s per player.
+func _sneak_check(a: Dictionary, def: Dictionary, p: Vector3, d: float, sensed: float, noise: float, heard: float, pi: int) -> void:
+	if not sneak_xp.is_valid() or not (int(a.get("state", GRAZE)) in [GRAZE, HOP]) or a.has("tamed_by") or a.has("companion_id") or a.has("held") or a.has("hob"):
+		return
+
+	var notice_m: float = maxf(maxf(float(def.get("alert_m", 0.0)), float(def.get("spook_m", 0.0))), float(def.get("watch_m", 0.0)))
+
+	if notice_m <= 0.0 or sensed <= notice_m or d > notice_m:
+		return   # it noticed them, or they are beyond where even a standing player is noticed
+
+	var now: int = Time.get_ticks_msec()
+
+	if now - int(_sneak_paid_ms.get(pi, -1000000)) < int(float(cfg.get("senses", {}).get("sneak_xp_s", 10.0)) * 1000.0):
+		return
+
+	if d / _sense_factor(a, def, p, d, 0, noise, heard, pi) > notice_m:
+		return   # standing would not have been noticed either: the crouch did not do it
+
+	_sneak_paid_ms[pi] = now
+	sneak_xp.call(pi)
 
 
 # How much of the player an animal can see, 0 to 1: 0 when the ground is in the way; otherwise less the more of the line runs under
@@ -4791,6 +5214,9 @@ func _place_spawn(sp: String, def: Dictionary, p: Vector3, players: Array, room:
 		if clear and not in_burrow and near_spot and rng.randf() >= float(cfg.get("near_share", 0.0)):   # luck-exempt: where wildlife appears, no outcome for the player
 			continue
 
+		if clear and not (in_burrow and near_spot) and in_any_view(_spawn_feet(spot.x, spot.y), sp, players):
+			continue   # never made where a player sees it appear (coordinator 3 Dec 2026); a warren group made down its hole (in_burrow and near_spot) comes up later
+
 		if not clear:
 			continue
 
@@ -4809,7 +5235,7 @@ func _place_spawn(sp: String, def: Dictionary, p: Vector3, players: Array, room:
 			var sx: float = spot.x + rng.randf_range(-3.0, 3.0)   # luck-exempt: where each of the group stands
 			var sz: float = spot.y + rng.randf_range(-3.0, 3.0)   # luck-exempt: as above
 
-			if no_spawn_at(sx, sz):
+			if no_spawn_at(sx, sz) or (not (in_burrow and near_spot) and in_any_view(_spawn_feet(sx, sz), sp, players)):
 				continue
 
 			var id: int = spawn(sp, sx, sz)

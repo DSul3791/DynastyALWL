@@ -39,7 +39,7 @@
 		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
-			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. Put the axe on the hotbar to use it.",
+			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it.",
 			"after": [
 				"twine"
 			],
@@ -51,24 +51,11 @@
 			"stage": "start"
 		},
 		{
-			"id": "fell",
-			"title": "Fell a tree",
-			"hint": "Hold the axe and strike a tree again and again. It breaks into logs, sticks and leaves when it lands.",
-			"after": [
-				"axe"
-			],
-			"check": {
-				"event": "tree_felled",
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
 			"id": "hammer",
 			"title": "Make a Stone - Hammer",
 			"hint": "Make a Stone - Hammer from a stone, a stick and a twine. You build and repair with it, and it breaks stones, copper ore, tin ore and coal from boulders (iron needs a bronze or better pick).",
 			"after": [
-				"fell"
+				"axe"
 			],
 			"check": {
 				"made_item_any": [
@@ -76,6 +63,101 @@
 				],
 				"count": 1,
 				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "knife",
+			"title": "Make a Stone - Knife",
+			"hint": "Open the inventory (I) and craft a Stone - Knife: 2 stones and a stick. You carve, skin and cut with it. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"after": [
+				"hammer"
+			],
+			"check": {
+				"made_item": "stone_knife",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "stone_tools",
+			"title": "Make every stone tool",
+			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all four. There is no stone saw: the first saw is the Copper - Saw from the Primitive smithy.",
+			"after": [
+				"axe",
+				"hammer",
+				"knife"
+			],
+			"check": {
+				"made_item_all": [
+					"stone_axe",
+					"stone_hammer",
+					"stone_knife",
+					"stone_pickaxe"
+				],
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "hoe",
+			"title": "Make the wooden tools",
+			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
+			"after": [
+				"stone_tools"
+			],
+			"check": {
+				"made_item_all": [
+					"wooden_hoe",
+					"wooden_shovel"
+				],
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "fell",
+			"title": "Fell a tree or break a rock with the axe",
+			"hint": "Hold the axe and strike a tree again and again: it breaks into logs, sticks and leaves when it lands. Or strike a boulder: the axe breaks off stone, but only half a stone a blow, it wears five times as fast as on wood, and it never takes ore. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
+			"after": [
+				"stone_tools"
+			],
+			"check": {
+				"event": "tool_work",
+				"what_any": [
+					"axe_tree",
+					"axe_rock"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "rock_hammer",
+			"title": "Break a rock with the hammer",
+			"hint": "Hold your Stone - Hammer and strike a boulder. It breaks off a whole stone a blow, twice what the stone axe does, wears far less, and also takes copper, tin and coal from a rock that holds them. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
+			"after": [
+				"fell"
+			],
+			"check": {
+				"event": "tool_work",
+				"what": "hammer_rock",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "rock_pick",
+			"title": "Break a rock with the pickaxe",
+			"hint": "Hold your Stone - Pickaxe and strike a boulder. It breaks off a stone and a half a blow, more than the hammer and three times the axe, and it is the tool for ore: only a pick of bronze or better takes iron. At every metal the pick beats the hammer and the hammer beats the axe. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
+			"after": [
+				"rock_hammer"
+			],
+			"check": {
+				"event": "tool_work",
+				"what": "pick_rock",
+				"count": 1
 			},
 			"stage": "start"
 		},
@@ -93,35 +175,6 @@
 			"stage": "start"
 		},
 		{
-			"id": "hoe",
-			"title": "Make the wooden tools",
-			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
-			"after": [
-				"fire"
-			],
-			"check": {
-				"made_item_all": [
-					"wooden_hoe",
-					"wooden_shovel"
-				],
-				"or_have": true
-			},
-			"stage": "start"
-		},
-		{
-			"id": "path",
-			"title": "Tread a path from camp to the water",
-			"hint": "Hold the hoe and left click along the ground from your fire towards the water. Or hold Shift and right click at one end (point A), then at the other (point B): the ground between is levelled and the path laid by itself. Paths are faster to walk. Each stroke on fresh ground lays one patch; a stroke on ground already trodden adds none.",
-			"after": [
-				"hoe"
-			],
-			"check": {
-				"event": "path_laid",
-				"count": 15
-			},
-			"stage": "start"
-		},
-		{
 			"id": "berries",
 			"title": "Eat something wild",
 			"hint": "Pick berries or fruit with E and eat them. Put raw meat in the fire with F; cook plants in a pot.",
@@ -135,43 +188,9 @@
 			"stage": "start"
 		},
 		{
-			"id": "shelter",
-			"title": "Build a lean-to",
-			"hint": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
-			"after": [
-				"fire",
-				"hammer"
-			],
-			"check": {
-				"event": "placed",
-				"what": "lean_to",
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
-			"id": "bed",
-			"title": "Make a bed",
-			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, press R and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
-			"after": [
-				"shelter"
-			],
-			"check": {
-				"event": "placed",
-				"what_any": [
-					"rough_bed",
-					"straw_bed",
-					"feather_bed",
-					"canopy_bed"
-				],
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
 			"id": "workbench",
 			"title": "Build a Workbench",
-			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -181,6 +200,34 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "snare",
+			"title": "Snare small game",
+			"hint": "At your Workbench, make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
+			"after": [
+				"workbench"
+			],
+			"check": {
+				"event": "snare_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You worked {what} from your snare"
+		},
+		{
+			"id": "stick_trap",
+			"title": "Catch a rabbit or bird in a stick trap",
+			"hint": "At your Workbench, make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant, a grouse or a wild chicken, so look after a night's sleep. A chicken stays alive in it: take it home to a chicken coop. Press E to take the catch, then E again to bait it again.",
+			"after": [
+				"workbench"
+			],
+			"check": {
+				"event": "stick_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your stick trap"
 		},
 		{
 			"id": "spear",
@@ -196,75 +243,13 @@
 			"stage": "start"
 		},
 		{
-			"id": "knife",
-			"title": "Make a Stone - Knife",
-			"hint": "Open the inventory (I) and craft a Stone - Knife: 2 stones and a stick. You carve, skin and cut with it. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
-			"after": [
-				"spear"
-			],
-			"check": {
-				"made_item": "stone_knife",
-				"count": 1,
-				"or_have": true
-			},
-			"stage": "start"
-		},
-		{
-			"id": "stone_tools",
-			"title": "Make every stone tool",
-			"hint": "Craft the rest of the stone set in the inventory (I): a Stone - Pickaxe (3 stones, 2 sticks, 2 twine) breaks boulders and takes copper, tin and coal, and a Stone - Saw (2 stones, 1 stick, 1 twine) cuts logs into boards by hand. With your Stone - Axe, Stone - Hammer and Stone - Knife that is all five.",
-			"after": [
-				"axe",
-				"hammer",
-				"knife"
-			],
-			"check": {
-				"made_item_all": [
-					"stone_axe",
-					"stone_hammer",
-					"stone_knife",
-					"stone_pickaxe",
-					"stone_saw"
-				],
-				"or_have": true
-			},
-			"stage": "start"
-		},
-		{
-			"id": "snare",
-			"title": "Snare small game",
-			"hint": "Make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
-			"after": [
-				"twine"
-			],
-			"check": {
-				"event": "snare_catch",
-				"count": 1
-			},
-			"stage": "start",
-			"done": "You worked {what} from your snare"
-		},
-		{
-			"id": "stick_trap",
-			"title": "Catch a rabbit or bird in a stick trap",
-			"hint": "Make a Stick trap (8 sticks and 2 twine) and set it 30 m or more from anything you have built: fires, buildings and other traps keep the animals off. Press E on it with berries or seeds in your pack to bait it. Each game hour it may catch a rabbit, a pheasant or a grouse, so look after a night's sleep. Press E to take the catch, then E again to bait it again.",
-			"after": [
-				"twine"
-			],
-			"check": {
-				"event": "stick_catch",
-				"count": 1
-			},
-			"stage": "start",
-			"done": "You caught {what} in your stick trap"
-		},
-		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
-			"hint": "Deer, moose, boar and bears are too fast or too strong to fight in the open. Dig a hole about 2 m deep with a shovel on a deer trail (the wide line of matted grass between their beds and feeding ground), make a Pit cover (10 sticks and 12 leaves) and lay it over the hole. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that steps on the cover falls in and cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
+			"hint": "Deer, boar and bears are too fast or too strong to fight in the open. At your Workbench make a Small pit trap (a wooden shovel, which it uses up, 20 sticks, 10 twine and 2000 leaves; it can draw them from your chests by the bench) and set it down on a deer trail, the wide line of matted grass between their beds and feeding ground: it digs its own pit and covers it, and the dirt, stones and clay land in piles behind you. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that falls in cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
 			"after": [
 				"spear",
-				"hoe"
+				"hoe",
+				"workbench"
 			],
 			"check": {
 				"event": "pit_catch",
@@ -276,9 +261,10 @@
 		{
 			"id": "net_trap",
 			"title": "Catch an animal in a net trap",
-			"hint": "Make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
+			"hint": "At your Workbench, make a Rope net (6 rope) and lay it on a deer trail within 3 m of a tree. A deer, boar or black bear that steps in is hoisted up into the tree, hanging where it cannot run: kill it with your spear or bow from a step back, as a bear or boar can still strike. Deer move along their trails at night, so set it in the evening and look at dawn. A black bear tears free in about two minutes. Elk, moose and brown bears are too heavy and tear the net, so use a pit trap for them. Press E on the empty net to lower it and set it again.",
 			"after": [
-				"spear"
+				"spear",
+				"workbench"
 			],
 			"check": {
 				"event": "net_catch",
@@ -308,9 +294,9 @@
 		{
 			"id": "fish_trap",
 			"title": "Make a Fish trap",
-			"hint": "Open the inventory (I) and craft a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
+			"hint": "At your Workbench, make a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
 			"after": [
-				"twine"
+				"workbench"
 			],
 			"check": {
 				"made_item": "fish_trap",
@@ -363,6 +349,529 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "shelter",
+			"title": "Build a lean-to",
+			"hint": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
+			"after": [
+				"fire",
+				"hammer"
+			],
+			"check": {
+				"event": "placed",
+				"what": "lean_to",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bed",
+			"title": "Make a bed",
+			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, press R and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
+			"after": [
+				"shelter"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"rough_bed",
+					"straw_bed",
+					"feather_bed",
+					"canopy_bed"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "dig_clay",
+			"title": "Dig clay",
+			"hint": "Craft a Wooden - Shovel (2 sticks; keep a stone in your pack), then dig where the ground is clay or under wet lowland soil. Clay makes pots, the smoker and the smelters.",
+			"after": [
+				"hoe"
+			],
+			"check": {
+				"got_item": "clay",
+				"count": 12
+			},
+			"stage": "start",
+			"needs_code": false
+		},
+		{
+			"id": "kiln",
+			"title": "Build a Primitive kiln",
+			"hint": "Hold your hammer, press R and pick Primitive kiln: 40 stones and 10 clay. Before you go far for copper or tin, set up your camp's kiln, smelter and smithy: the kiln turns logs into the charcoal they burn.",
+			"after": [
+				"hammer",
+				"dig_clay"
+			],
+			"check": {
+				"event": "placed",
+				"what": "kiln",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "smelter",
+			"title": "Build a Primitive smelter",
+			"hint": "Hold your hammer, press R and pick Primitive smelter: 24 clay and 20 stones. Dig clay with a shovel where the ground is clay or under wet lowland soil.",
+			"after": [
+				"kiln"
+			],
+			"check": {
+				"event": "placed",
+				"what": "smelter",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "smithy",
+			"title": "Build a Primitive smithy",
+			"hint": "Hold your hammer, press R and pick Primitive smithy: 24 stones, 10 clay and 2 logs. Keep charcoal or coal in its fuel slot; copper and bronze tools are made at it.",
+			"after": [
+				"smelter"
+			],
+			"check": {
+				"event": "placed",
+				"what": "stone_forge",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "kiln_charcoal",
+			"title": "Make charcoal in the kiln",
+			"hint": "Put logs or firewood in the Primitive kiln (F), then press E to light it. A log gives about ten times the charcoal of a firewood. Take the charcoal out with F: the smelter and the smithy burn it.",
+			"after": [
+				"kiln",
+				"fell"
+			],
+			"check": {
+				"event": "kiln_charcoal",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "charcoal",
+			"title": "Save some charcoal",
+			"hint": "Put a log on your lit campfire: in about a minute and a half it leaves a good pile of charcoal in the fire, plenty for smelting (a firewood leaves a little, sticks none). Take it out with F and keep it. For large amounts, a kiln gives twice as much from the same wood. Smelters and smithies burn charcoal or coal. Coal shows as dark outcrops on hillsides beside rivers, lakes and wet ground.",
+			"after": [
+				"kiln_charcoal"
+			],
+			"check": {
+				"have_item": "charcoal",
+				"count": 4
+			},
+			"stage": "start"
+		},
+		{
+			"id": "copper_ore",
+			"title": "Find copper ore",
+			"hint": "This is a journey, not a walk round camp. There is no copper by the sea: it lies inland, along rivers and streams toward the hills, richest round the foot of the mountains and on the first high ground. Expect well over a kilometre, so take food, water and a torch. Your campfire shows on the map (M), so you can find your way back. Follow a river upstream: green or blue-green stained pebbles in the stream bed mean copper further up. They get bigger and commoner until you reach green outcrops. Pick small pieces up with E; break bigger rocks with any pick or the Stone - Hammer. Nine pieces to start: three ingots for a Copper - Pickaxe, two for a Copper - Saw and one for nails, and more later for the rest of the copper tools and for bronze.",
+			"after": [
+				"smithy",
+				"kiln_charcoal",
+				"shelter"
+			],
+			"check": {
+				"got_item": "copper_ore",
+				"count": 9
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "copper_ingot",
+			"title": "Smelt copper",
+			"hint": "Put copper ore in the Primitive smelter and charcoal or coal in its fuel slot (F), then press E to light it. Each copper ore gives a Copper ingot and burns one charcoal or coal.",
+			"after": [
+				"smelter",
+				"copper_ore",
+				"kiln_charcoal"
+			],
+			"check": {
+				"made_item": "copper_ingot",
+				"count": 3
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "copper_tool",
+			"title": "Make a copper tool",
+			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper tools work faster and last longer than stone.",
+			"after": [
+				"smithy",
+				"copper_ingot"
+			],
+			"check": {
+				"made_item_any": [
+					"copper_pickaxe",
+					"copper_axe",
+					"copper_hammer",
+					"copper_knife",
+					"copper_saw",
+					"copper_shovel",
+					"copper_hoe",
+					"copper_sickle",
+					"copper_scythe",
+					"copper_chisel"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "hardwood_boards",
+			"title": "Saw hardwood boards",
+			"hint": "Make a Copper - Saw at the Primitive smithy (2 copper ingots, 2 sticks) and put it on the hotbar, then craft Hardwood boards by hand in the inventory (I): an oak log makes 4. A Sawbuck nearby saws twice as fast. Boards build storage like the Small chest.",
+			"after": [
+				"copper_tool",
+				"fell"
+			],
+			"check": {
+				"made_item": "hardwood_board",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "small_chest",
+			"title": "Build a Small chest",
+			"hint": "Make Copper nails at the Primitive smithy (1 copper ingot makes 100), then hold your hammer, press R and pick Small chest: 4 hardwood boards and 8 copper nails. It keeps your things safe at camp.",
+			"after": [
+				"hardwood_boards"
+			],
+			"check": {
+				"event": "placed",
+				"what": "small_chest",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "drying_rack",
+			"title": "Build a drying rack",
+			"hint": "Hold your knife, press R and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
+			"after": [
+				"hammer",
+				"knife"
+			],
+			"check": {
+				"event": "placed",
+				"what": "drying_rack",
+				"count": 1
+			},
+			"stage": "start",
+			"needs_code": false
+		},
+		{
+			"id": "tanning_rack",
+			"title": "Build a Tanning rack",
+			"hint": "Hold your knife, press R and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
+			"after": [
+				"hunt",
+				"hammer"
+			],
+			"check": {
+				"event": "placed",
+				"what": "tanning_rack",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "hide_scraper",
+			"title": "Make a Scraper",
+			"hint": "At the Wooden - Workbench make a Scraper: a flint, a stick and a twine. Flint now and then comes away when you break a boulder with a pick. The scraper is kept when you scrape a hide.",
+			"after": [
+				"workbench",
+				"tanning_rack"
+			],
+			"check": {
+				"made_item": "hide_scraper",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "leather",
+			"title": "Tan leather",
+			"hint": "With the Scraper in your pack, scrape a hide on the Drying rack into a Scraped hide. Then tan it on the Tanning rack with 2 Tanbark and a full water container. Tanbark lies beside the logs when you fell an oak. Each hide makes a Leather.",
+			"after": [
+				"tanning_rack",
+				"hide_scraper",
+				"drying_rack"
+			],
+			"check": {
+				"made_item": "leather",
+				"count": 2
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "leatherworking_table",
+			"title": "Build a Leatherworking table",
+			"hint": "Hold your hammer, press R and pick Leatherworking table: 4 logs, 4 sticks, 4 twine and 4 stones. Straps and leather goods are cut at it.",
+			"after": [
+				"leather"
+			],
+			"check": {
+				"event": "placed",
+				"what": "leatherworking_table",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "leather_strap",
+			"title": "Cut leather straps",
+			"hint": "At the Leatherworking table cut each Leather into 2 Leather straps. Every metal axe is bound with one, so cut both Leathers: 4 straps, one each for copper, bronze, iron and steel.",
+			"after": [
+				"leatherworking_table"
+			],
+			"check": {
+				"made_item": "leather_strap",
+				"count": 2
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "copper_tools",
+			"title": "Make every copper tool",
+			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each tool works faster and lasts longer than its stone one.",
+			"after": [
+				"copper_tool",
+				"leather_strap"
+			],
+			"check": {
+				"made_item_all": [
+					"copper_pickaxe",
+					"copper_axe",
+					"copper_hammer",
+					"copper_knife",
+					"copper_saw",
+					"copper_shovel",
+					"copper_hoe",
+					"copper_sickle",
+					"copper_scythe",
+					"copper_chisel"
+				],
+				"or_have": true
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "tin_ore",
+			"title": "Find tin ore",
+			"hint": "This is a journey, not a walk round camp. Tin is rarer than copper and farther inland still, below the high mountains, often beyond the copper. In streams it shows as small, glassy, dark brown to black pebbles, very heavy for their size; follow them upstream. At its source it is pale, speckled rock with white quartz veins and dark crystals. Plan a longer trip than for copper. Break it like copper ore, with any pick or the Stone - Hammer. Six pieces, each smelted with a copper ore, make the twelve bronze ingots the next steps need.",
+			"after": [
+				"copper_ingot"
+			],
+			"check": {
+				"got_item": "tin_ore",
+				"count": 6
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "bronze_ingot",
+			"title": "Smelt bronze",
+			"hint": "Put copper ore and tin ore in the Primitive smelter together: each copper ore with a tin ore makes two Bronze ingots. Twelve covers a Bronze - Pickaxe (3), one ingot each for Bronze nails and Bronze hinges at the Primitive smithy, and 6 for the Improved smithy. Each ore burns one charcoal or coal, so the 12 ore take 12.",
+			"after": [
+				"tin_ore"
+			],
+			"check": {
+				"made_item": "bronze_ingot",
+				"count": 12
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "bronze_tool",
+			"title": "Make a bronze tool",
+			"hint": "At the Primitive smithy make a Bronze - Pickaxe (3 bronze ingots, 2 sticks) or another bronze tool. A bronze pick can break iron rock.",
+			"after": [
+				"bronze_ingot",
+				"smithy"
+			],
+			"check": {
+				"made_item_any": [
+					"bronze_pickaxe",
+					"bronze_axe",
+					"bronze_hammer",
+					"bronze_knife",
+					"bronze_saw",
+					"bronze_shovel",
+					"bronze_hoe",
+					"bronze_sickle",
+					"bronze_scythe",
+					"bronze_chisel"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "bronze_tools",
+			"title": "Make every bronze tool",
+			"hint": "At the Primitive smithy make the whole bronze set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen bronze ingots in all; each copper ore smelted with a tin ore makes two, so with the pickaxe made, find eight more of each.",
+			"after": [
+				"bronze_tool",
+				"leather_strap"
+			],
+			"check": {
+				"made_item_all": [
+					"bronze_pickaxe",
+					"bronze_axe",
+					"bronze_hammer",
+					"bronze_knife",
+					"bronze_saw",
+					"bronze_shovel",
+					"bronze_hoe",
+					"bronze_sickle",
+					"bronze_scythe",
+					"bronze_chisel"
+				],
+				"or_have": true
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "path",
+			"title": "Tread a path from camp to the water",
+			"hint": "Hold the hoe and left click along the ground from your fire towards the water. Or hold Shift and right click at one end (point A), then at the other (point B): the ground between is levelled and the path laid by itself. Paths are faster to walk. Each stroke on fresh ground lays one patch; a stroke on ground already trodden adds none.",
+			"after": [
+				"hoe"
+			],
+			"check": {
+				"event": "path_laid",
+				"count": 15
+			},
+			"stage": "start"
+		},
+		{
+			"id": "chicken_coop",
+			"title": "Build a chicken coop",
+			"hint": "Build any Chicken coop with your hammer: Crude (sticks and thatch) up to Fortified, a bigger coop for each building tier. It is a store for your hens, their seed and their eggs.",
+			"after": [
+				"stick_trap"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"crude_chicken_coop",
+					"rustic_chicken_coop",
+					"chicken_coop",
+					"sturdy_chicken_coop",
+					"superior_chicken_coop",
+					"engineered_chicken_coop",
+					"fortified_chicken_coop"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "coop_egg",
+			"title": "Keep hens for eggs",
+			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with wild grain, grain or any seeds in the coop. While it has seed the hen stays within 10 m and lays about an egg a game day into the coop. With no seed for a game day the hens go wild.",
+			"after": [
+				"chicken_coop"
+			],
+			"check": {
+				"event": "coop_egg",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your hens laid their first egg"
+		},
+		{
+			"id": "cage_animal",
+			"title": "Keep a caught animal in a cage",
+			"hint": "Build a Rabbit cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). Keep berries, carrots or leaves in a rabbit cage and seeds in a bird cage: with no food for a game day the animals escape.",
+			"after": [
+				"stick_trap"
+			],
+			"check": {
+				"event": "caged",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caged {what}"
+		},
+		{
+			"id": "cage_tamed",
+			"title": "Tame a caged animal",
+			"hint": "Keep a caged animal fed: each game day it eats from the cage is a step. A bird takes 1 or 2 game days, a rabbit 4. Once tame it walks about within 10 m of its cage and never runs from you. A new wild one put in starts the count again for the untamed ones only.",
+			"after": [
+				"cage_animal"
+			],
+			"check": {
+				"event": "pen_tamed",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You tamed {what} in its cage"
+		},
+		{
+			"id": "tame_by_feeding",
+			"title": "Tame an animal by feeding it",
+			"hint": "Build a Food bowl with your hammer (one log) away from fires and leave food in it: seeds or a Suet cake (wild grain and animal fat) for birds, meat for a dog, fox or cat, grain, carrots or apples for deer and horses, berries or fish for a bear. Walk at least 15 m off: an animal comes to eat. Each game day one eats counts once. Chickens trust you after a day; a deer takes 6, a moose 20, a bear 30. Then it stays near the bowl and never runs from you. Keep its food in the bowl: a day with none sets it back. Strike that kind near the bowl and its trust is gone.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "animal_tamed",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You tamed {what} by feeding it"
+		},
+		{
+			"id": "tame_horse",
+			"title": "Tame a horse",
+			"hint": "Leave grain, carrots, turnips or apples in a Food bowl where wild horses graze and keep away while they eat. Fed on 8 different game days, a horse is yours: it grazes within 30 m of the bowl and never runs from you.",
+			"after": [
+				"tame_by_feeding"
+			],
+			"check": {
+				"event": "animal_tamed",
+				"what": "horse",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "big_pit_trap",
+			"title": "Catch a moose, elk or bigger game in a large pit trap",
+			"hint": "A Large pit trap (a wooden shovel, 40 sticks, 25 twine and 4000 leaves at your Workbench) digs a pit 3 m across: elk, moose, brown bears, horses and cattle fall in. For an elephant, a rhino or a mammoth make a Huge pit trap, 5.5 m across. Set it on a big animal's trail and kill the catch from the rim.",
+			"after": [
+				"pit_trap"
+			],
+			"check": {
+				"event": "big_pit_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "You caught {what} in your large pit trap"
+		},
+		{
+			"id": "spiked_pit_trap",
+			"title": "Take game with a spiked pit trap",
+			"hint": "A spiked pit trap has sharp stakes in its floor, so what falls in dies there and you need no spear or bow. Make one at your Workbench like the plain pit trap, with 10 more sticks for the stakes and a knife to point them (the knife is kept). Climb down to work the body with your knife.",
+			"after": [
+				"pit_trap"
+			],
+			"check": {
+				"event": "spiked_catch",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your spiked pit trap took {what}"
 		},
 		{
 			"id": "eel_night",
@@ -486,6 +995,19 @@
 			"stage": "copper_bronze"
 		},
 		{
+			"id": "bandit_toll",
+			"title": "Pay a bandit's toll",
+			"hint": "Near a bandit camp, by day, two bandits walk up and ask a few copper to let you pass. Pay and they leave you. Refuse, or walk on, and they come at you; if they beat you down they take your two most valuable things to their camp. Clear the camp and they lie by its fire.",
+			"after": [
+				"bounty"
+			],
+			"check": {
+				"event": "bandit_toll",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
 			"id": "bandit_night",
 			"title": "Take a bandit from his camp at night",
 			"hint": "At night most of a bandit camp sleeps by the fire, with one or two on watch out toward the road. Ask Edda: What about bandits?, then And at night? Go after dark, keep away from the watch and come in from the far side crouched or crawling, slowly. Hold Rope or Twine and strike a sleeping bandit to tie him before he wakes. A blow or getting too close wakes the whole camp.",
@@ -580,6 +1102,19 @@
 			"stage": "start"
 		},
 		{
+			"id": "dodge",
+			"title": "Dodge a blow",
+			"hint": "Hold a direction and tap Ctrl: you step quickly that way. When an animal lowers its head or rears up to strike, step out of its reach and the blow misses. Each dodge makes your heart work harder, so you cannot dodge for ever.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"event": "dodge",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "stars_south",
 			"title": "Find south by the Southern Cross",
 			"hint": "On a clear night, step out into the open, away from roofs and rock, and look up toward the south: by the hour it stands anywhere from a third of the way up the sky to nearly overhead. Find the small bright cross of four stars with two bright pointer stars beside it: the Southern Cross. Hold your view on it for a moment. Its long arm points to the sky's south pole; straight below that is south, and north is behind you. Clouds hide it.",
@@ -632,6 +1167,66 @@
 			"stage": "start"
 		},
 		{
+			"id": "wild_carrot_root",
+			"title": "Dig a wild carrot",
+			"hint": "Wild carrots grow in patches in meadows and grassland. A wild carrot is a low rosette of feathery leaves: press E on it for its fresh root, good to eat raw or cooked.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"got_item": "wild_carrot_roots",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "wild_carrot_seed",
+			"title": "Find a wild carrot gone to seed",
+			"hint": "About one wild carrot in three has grown a second year and gone to seed: the same rosette, a fifth bigger than the ones round it. In summer and autumn press E on one: it gives 200 carrot seed (and some parsnip seed) to sow in a tilled bed. Its root has turned woody and is no food. A garden carrot left in its bed through a winter goes to seed the same way.",
+			"after": [
+				"wild_carrot_root"
+			],
+			"check": {
+				"got_item": "carrot_seeds",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "clay_hearth",
+			"title": "Build a Clay hearth",
+			"hint": "Build a Clay hearth with the hammer from 10 bricks, 6 clay and 8 stones. Nuts, morels, fiddleheads and fruit roast on it.",
+			"after": [
+				"workbench",
+				"fire"
+			],
+			"check": {
+				"event": "placed",
+				"what": "clay_hearth",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "hearth_roast",
+			"title": "Roast nuts on a clay hearth",
+			"hint": "Roast chestnuts, hazelnuts, walnuts or beechnuts on the Clay hearth. Nuts, meat, fish and roots cook on a fire; most other food needs a pot or a pan.",
+			"after": [
+				"clay_hearth"
+			],
+			"check": {
+				"made_item_any": [
+					"chestnuts_roasted",
+					"hazelnuts_roasted",
+					"walnuts_roasted",
+					"beechnuts_roasted"
+				],
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "tawny_owl",
 			"title": "Spot a tawny owl at night",
 			"hint": "Tawny owls live in woods. By day they sleep up in the trees; after sunset they hunt, sitting on a branch and dropping onto mice. Listen for the hoot (hoo... hu-hoooo) or a sharp ke-wick, walk quietly toward it with a torch and look up. Get within about 25 m of the owl after dark.",
@@ -640,6 +1235,19 @@
 			],
 			"check": {
 				"event": "owl_seen",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "sneak",
+			"title": "Sneak up on a wild animal",
+			"hint": "Crouch (C) or crawl and creep toward a deer, a rabbit or a bird without it noticing you. Come from behind or from the side, keep a tree or a big rock between you and it, or creep through bushes and tall grass, and stay downwind. Each time something near would have seen you standing but did not, your Stealth grows, and a higher Stealth lets you get much closer.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"event": "sneaked",
 				"count": 1
 			},
 			"stage": "start"

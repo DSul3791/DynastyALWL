@@ -45,3 +45,8 @@ Crafted goods (twine, kits, tools) sell at their value x 0.55 with demand fall-o
 
 ## Lumber route (recheck 1 Nov 2026, after all-trees-logs and softwood boards)
 Every felled tree now gives logs, and spruce/pine saw to 7 lumber in 5 s. Lumber is worth 8, so Hob pays about 4 each: roughly 30 copper per spruce log, more than any gathered item per minute. Hob's purse (300 cap, +100 per game day = one real hour) still limits income, so this fills the purse fastest rather than breaking the economy. No change made; if Dave wants it slower, lower lumber `value` (8) or set a `sell_lot` on it. Eight items_check steps pass on the daily at ab8d5b9b.
+
+## Gathered yields priced (2 Dec 2026, R-TRADE-BUYS-ALL)
+The 175 flora yields in `data/items/gathered.json` had no value, so no trader listed them. `tools/price_gathered.py` prices each by weight and kind (copper a kg: fruit, berries, nuts, herbs 20; mushrooms 30 (chanterelles 2 each); roots 30; poisons 10; made-up rare plants 60; resin, bark and the like 30; bulk stuff 1; wood 0.5), cheap ones by the lot. Kindling sells 200 a copper (3 from a stick, a lot of 60), seeds 100. Water is never priced. Hob's purse stays the ceiling on picking income.
+
+Berries by the bowl (Dave 2 Dec 2026): 250 small berries or 20 large ones (cherries, haws, strawberries) to a bowl. Raspberries, blueberries, cherries: Hob pays 2 copper a bowl and asks 5; the rest 1/4 to 4/9 by kind. Out of a berry's season both prices rise by half (coins.json off_season 1.5): 3 paid, 7 asked. A raspberry bush (150 berries) is under a bowl; a patch fills several. Demand now falls a lot at a time, so a second bowl still pays 2.

@@ -201,6 +201,11 @@ func _init() -> void:
 		leaner.x = leaned["pos"].x - (el_m - AnimalContact.WALK_INTO_M)   # the walker follows, held at its body
 
 	check(leaned_moved > 0.0 and leaned_moved <= AnimalContact.LEANED_MPS * 2.0 + 0.001, "an elephant a walker leans on for 2 s shifts %.2f m, at most %.1f m/s" % [leaned_moved, AnimalContact.LEANED_MPS])
+	# One of Hob's horses a walker leans on stands (QA #26: a tester pushed it about the camp, a way to grief).
+	var horse_m: float = AnimalContact.contact_m("horse")
+	var hob_horse: Dictionary = {"sp": "horse", "hob": Vector3.ZERO, "pos": Vector3(horse_m - AnimalContact.WALK_INTO_M, 10.0, 0.0), "state": 0}
+	var hob_was: Vector3 = hob_horse["pos"]
+	check(not mw.make_way(hob_horse, Vector3(0.0, 10.0, 0.0), 0.1) and hob_horse["pos"] == hob_was, "one of Hob's horses a walker leans on stands")
 	var deep_el: Dictionary = {"sp": "elephant", "pos": Vector3(el_m - 1.0, 10.0, 0.0), "state": 0}
 	mw.make_way(deep_el, Vector3(0.0, 10.0, 0.0), 0.1)
 	check(deep_el["pos"].x - (el_m - 1.0) > AnimalContact.LEANED_MPS * 0.1 + 0.01, "an elephant a player is well inside (a late line) still steps out at its own pace (%.2f m in 0.1 s)" % (deep_el["pos"].x - (el_m - 1.0)))

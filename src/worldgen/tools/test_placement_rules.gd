@@ -62,7 +62,10 @@ func _init() -> void:
 	# Ground under WET_GROUND_M (shore mud): the server refuses it, so the ghost is red there too (hands-on screens check, 23 Nov 2026).
 	var held_src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	var server_src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
-	check(Rules.reason_text("wet") != "" and held_src.contains("terrain < PlacementRules.WET_GROUND_M") and server_src.contains("if ground < PlacementRules.WET_GROUND_M:"), "low wet ground is red on the ghost by the server's own limit")
+	check(Rules.reason_text("wet") != "" and held_src.contains("PlacementRules.wet_ground(_placement, kit, terrain)") and server_src.contains("if PlacementRules.wet_ground(_structures_cfg, kit_id, ground):"), "low wet ground is red on the ghost by the server's own limit")
+	# A fish trap is set in water on purpose: low wet ground never refuses it, only too little water does (Dave 2 Dec 2026, R-BUILD-FISH-TRAP-WATER).
+	check(Rules.wet_ground(cfg, "lean_to_kit", 0.5) and not Rules.wet_ground(cfg, "lean_to_kit", 1.5) and not Rules.wet_ground(cfg, "fish_trap", -3.0), "shore mud refuses a lean-to, never a fish trap")
+	check(Rules.water_short(cfg, "fish_trap", Vector3.ZERO, func(_x, _z): return 0.0) and not Rules.water_short(cfg, "fish_trap", Vector3.ZERO, func(_x, _z): return 0.3) and not Rules.water_short(cfg, "fish_trap", Vector3.ZERO, func(_x, _z): return 4.0), "a fish trap needs 0.3 m of water, deep or shallow")
 	# A water piece's ghost asks the server (its own _water_refusal) and shows the words; percent -1 marks the answer as a water piece's.
 	check(held_src.contains("blueprint_state = _water_piece_state(kit)") and held_src.contains("int(_wheel_answer[2]) != -1") and server_src.contains("send_wheel_share.call(peer, at, yaw_deg, -1, _water_refusal(def, judged[0], int(judged[1])))") and held_src.contains("if kit != _wheel_asked_kit:"), "a barrel or tank ghost is red with the server's refusal where placing would refuse it")
 

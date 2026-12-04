@@ -6,7 +6,7 @@
                                                           loads (the dev sweep over a batch of merges; also works with --paths)
    python3 tools/tests_for_diff.py <base> <head> --all    every fast test (the unknown-change answer)
    python3 tools/tests_for_diff.py <base> <head> --full   every test, slow lane included (nightly, before main; also works with --paths)
-   python3 tools/tests_for_diff.py <base> <head> --all --no-slow   every fast and timing test, no slow lane (main gate Lane A; Lane B runs the slow lane)
+   python3 tools/tests_for_diff.py <base> <head> --all --no-slow   every fast and timing test, no slow lane (release gate Lane B; the slow lane runs only when its inputs changed)
    python3 tools/tests_for_diff.py --print-lanes          the lanes with the serial list worked out (JSON)
    python3 tools/tests_for_diff.py --check-lanes          names in tools/test_lanes.json that are not tests (exit 1)
    python3 tools/tests_for_diff.py --explain TEST         the files and directory prefixes the scan found for one test
@@ -394,6 +394,18 @@ def select(paths, lanes, force_all=False, full=False, wide=False, names=None, it
         hit = next((p for p in live if (wide or p not in hub_files) and (p in files or any(p.startswith(x) for x in prefixes if x))), None)
         if hit:
             add([t], ("loads " if wide else "loads directly ") + hit)
+    if not wide:
+        # A changed asset (.glb, .png) is named by a list script, not the test (#2123: Hair_CrewCut.glb is in hair_models.gd, which
+        # test_hair_styles loads): one hop more, through a non-hub file the test loads directly.
+        assets = [p for p in live if not p.endswith(SCAN_EXT)]
+        named = {}   # file a test loads -> the changed asset it names ("" = none)
+        for t, (files, _) in closures.items() if assets else ():
+            for x in files - named.keys():
+                text = read(x) if x.endswith(SCAN_EXT) and x not in hub_files else None
+                named[x] = next((p for p in assets if text and '"res://' + p + '"' in text), "")
+            hit = next((named[x] for x in sorted(files) if named[x]), None)
+            if hit:
+                add([t], "loads a file naming " + hit)
 
     for rule in hubs:
         hit = next((p for p in live if p in rule["paths"]), None)
@@ -548,7 +560,7 @@ def main(argv):
     full = "--full" in argv
     force_all = "--all" in argv or full
     wide = "--wide" in argv
-    no_slow = "--no-slow" in argv   # main gate Lane A: the slow lane runs once, on Lane B (docs/ai-team/MAIN_GATE.md "Main gate jobs")
+    no_slow = "--no-slow" in argv   # main gate Lane A: the slow lane runs once, on Lane B (docs/ai-team/MAIN_GATE.md "Release gate: one hour")
     argv = [a for a in argv if a not in ("--all", "--full", "--wide", "--no-slow")]
     names = item_ids = None
     if argv and argv[0] == "--paths":

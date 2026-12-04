@@ -7,6 +7,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_bird_flight.gd
 
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
+const AnimalViewScript := preload("res://src/client/animal_view.gd")
 
 const GROUND := 10.0
 
@@ -143,6 +144,32 @@ func _init() -> void:
 	check(absf(goose["pos"].y - (GROUND - 0.1)) < 0.02, "it comes down on the water, riding the surface (%.2f m from it)" % (goose["pos"].y - GROUND))
 	var clips: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]["goose"]["clips"]
 	check(str(clips.get("15", "")) == "FlyFlapping" and str(clips.get("17", "")) == "FlyGliding", "it flies and glides with its own model's clips (%s)" % str(clips))
+	var crow_row: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]["crow"]
+	check(not crow_row.has("bone_offsets") and str((crow_row["clips"] as Dictionary).get("0", "")) == "Look", "a crow stands in its own Look clip with no bone offsets (Lane A 3 Dec 2026: the offsets tipped it forward and twisted its wings)")
+	# Every bird that flies (animals.json "flight") and is drawn from a model flies and glides with that model's own clips, never its walk or run
+	# in the air (Lane A 3 Dec 2026: the crow, pheasant and guineafowl rows had no 15 or 17 and walked through the air).
+	var model_rows: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
+	var flyers: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json")) as Dictionary)["species"]
+	var walk_in_air: PackedStringArray = PackedStringArray()
+
+	for sp in flyers:
+		if flyers[sp] is Dictionary and (flyers[sp] as Dictionary).has("flight") and model_rows.has(sp):
+			var sp_clips: Dictionary = (model_rows[sp] as Dictionary).get("clips", {})
+
+			if str(sp_clips.get("15", "")) == "" or str(sp_clips.get("17", "")) == "":
+				walk_in_air.append(str(sp))
+
+	check(walk_in_air.is_empty(), "every flying bird drawn from a model has its own fly (15) and glide (17) clips (lacking: %s)" % ", ".join(walk_in_air))
+	# In the air a bird never stands: a flight clip is never refused as flat (a glide is flat by nature), and a bird whose glide clip is missing
+	# or refused glides on its flight clip (Lane A 3 Dec 2026: the pheasant's glide was refused and it hung in the air standing, legs down).
+	check(AnimalViewScript.flight_role("15") and AnimalViewScript.flight_role("17") and not AnimalViewScript.flight_role("0"), "the fly and glide clips are never refused as flat")
+
+	for sp in flyers:
+		if flyers[sp] is Dictionary and (flyers[sp] as Dictionary).has("flight") and model_rows.has(sp):
+			var refused_glide: Dictionary = {"0": "stand", "15": "fly"}   # its roles as they would be with its glide clip refused
+			check(AnimalViewScript.role_for_state(17, refused_glide) == "15" and AnimalViewScript.role_for_state(15, refused_glide) == "15", "a %s with no usable glide clip glides on its flight clip, not standing" % sp)
+
+	check(AnimalViewScript.role_for_state(17, {"0": "stand", "15": "fly", "17": "glide"}) == "17" and AnimalViewScript.role_for_state(17, {"0": "stand"}) == "0", "a bird with its own glide glides in it; one with no flight clip keeps its standing clip")
 	lake = false
 
 	# 6. A crow flies to the trees and sits 8 m up.

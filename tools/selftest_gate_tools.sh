@@ -12,6 +12,8 @@ field() { "$PY" -c "import json,sys;d=json.loads(sys.stdin.read());print($1)"; }
 sel src/stream/terrain_net.gd | field "d['plan']=='change' and 'test_net_look' in d['fast'] and 'test_inventory' in d['fast'] and len(d['fast'])<60" | grep -q True; ok $? "a hub edit in a change plan selects its core list and the always set, not every fast test"
 [ "$(sel src/stream/server_items.gd --wide | field "len(d['fast'])")" -gt "$(sel src/stream/server_items.gd | field "len(d['fast'])")" ]; ok $? "--wide follows every chain of loads and selects more than the change plan"
 sel src/worldgen/tools/held_tool.gd | field "len(d['fast'])>11" | grep -q True; ok $? "a test helper selects the tests that use it"
+sel assets/character/Hair/Hair_CrewCut.glb | field "'test_hair_styles' in d['fast']" | grep -q True; ok $? "a changed asset selects the tests loading the script that names it (#2123)"
+sel data/items/drops.json | field "'test_save_9257' in d['fast']" | grep -q True; ok $? "ground scatter data selects test_save_9257 (#2132)"
 [ "$(sel weird/new.gd | field "len(d['fast'])")" -gt 60 ]; ok $? "an unknown path selects all fast tests"
 sel data/items/items.json | field "'test_eat_once' in d['fast'] and 'test_inventory' in d['fast']" | grep -q True; ok $? "item data selects the item group and the always set"
 sel src/client/piece_look.gd | field "'test_tool_looks' in d['fast'] and 'warnings' in d['checks'] and bool(d['pictures'])" | grep -q True; ok $? "a look file selects the look tests, the warnings check and the picture lane"
@@ -67,7 +69,7 @@ si() { "$PY" -c "import sys,json;sys.path.insert(0,'tools');import tests_for_dif
 G=$(si zz_no_such_row_x); N=$(si clay_jug); [ "${N%% *}" -lt "${G%% *}" ] && [ "${N##* }" = "True" ]; ok $? "item rows a test names select fewer tests than the whole group, with validate_items ($N vs $G)"
 [ "$(si clay_jug,zz_no_such_row_x)" = "$G" ]; ok $? "a changed row no test names takes the whole item group"
 sel data/items/looks.json | field "'test_eat_once' not in d['fast'] and 'test_item_looks' in d['fast'] and 'validate_items' in d['checks']" | grep -q True; ok $? "looks.json (client only) skips the item group, keeps its direct loaders and validate_items"
-"$PY" tools/tests_for_diff.py --paths src/worldgen/tile/tile_drainage.gd --full --no-slow | field "len(d['slow'])==0 and len(d['fast'])>60" | grep -q True; ok $? "--no-slow leaves the slow lane out (main gate Lane A)"
+"$PY" tools/tests_for_diff.py --paths src/worldgen/tile/tile_drainage.gd --full --no-slow | field "len(d['slow'])==0 and len(d['fast'])>60" | grep -q True; ok $? "--no-slow leaves the slow lane out (release gate)"
 sel data/items/items.json | field "'test_animals_weather' not in d['fast'] and 'test_death' not in d['fast']" | grep -q True; ok $? "item group name patterns match whole name parts ('eat' is not in test_animals_weather)"
 cat > "$T/fakegodot" <<'F'
 #!/bin/bash

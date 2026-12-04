@@ -2012,7 +2012,13 @@
 				"Used in Crude - Double door",
 				"Used in Crude - Arched door",
 				"Used in Crude - Double arched door",
-				"Used in Simple - Backpack"
+				"Used in Simple - Backpack",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -2084,7 +2090,7 @@
 		"twine": {
 			"name": "Twine",
 			"kind": "material",
-			"description": "Twisted fibre cord. Binds tools, frames and kits.",
+			"description": "Twisted fibre cord. Binds tools, frames and traps.",
 			"how_to_get": [
 				"Craft: 2 Bark",
 				"Craft: 3 Plant fibre",
@@ -2184,7 +2190,13 @@
 				"Used in Crude - Arched door",
 				"Used in Crude - Double arched door",
 				"Used in Simple - Backpack",
-				"Used in Improved - Backpack"
+				"Used in Improved - Backpack",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -2310,7 +2322,13 @@
 				"From a felled tree"
 			],
 			"used_for": [
-				"Used in Lean-to"
+				"Used in Lean-to",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -2374,7 +2392,13 @@
 				"Craft: 2 Stick (keep Stone)"
 			],
 			"used_for": [
-				"Used in Stone - Shovel"
+				"Used in Stone - Shovel",
+				"Used in Small pit trap",
+				"Used in Large pit trap",
+				"Used in Huge pit trap",
+				"Used in Spiked small pit trap",
+				"Used in Spiked large pit trap",
+				"Used in Spiked huge pit trap"
 			],
 			"obtainable_now": true
 		},
@@ -3885,7 +3909,7 @@
 		"baked_apples": {
 			"name": "Baked apples",
 			"kind": "food",
-			"description": "Crab apples baked sweet in the ashes.",
+			"description": "Crab apples baked sweet in the oven.",
 			"how_to_get": [
 				"Craft at a clay hearth: 3 Crab apples, 1 Honey"
 			],
@@ -4870,7 +4894,7 @@
 			"kind": "placeable",
 			"description": "A loop of twine on a bent stick. Set it on a worn animal path.",
 			"how_to_get": [
-				"Craft: 3 Twine, 2 Stick"
+				"Craft at a workbench: 3 Twine, 2 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4884,11 +4908,11 @@
 			"obtainable_now": true
 		},
 		"pit_cover": {
-			"name": "Pit cover",
+			"name": "Small pit trap",
 			"kind": "placeable",
-			"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
+			"description": "Set it down and it digs a pit 1.6 m across and covers it. Deer, boar and black bears fall in.",
 			"how_to_get": [
-				"Craft: 10 Stick, 12 Leaves"
+				"Craft at a workbench: 1 Wooden - Shovel, 20 Stick, 10 Twine, 2000 Leaves"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4898,7 +4922,7 @@
 			"kind": "placeable",
 			"description": "A rope net to lay by a tree. A deer, boar or black bear that steps in is hoisted up in it.",
 			"how_to_get": [
-				"Craft: 6 Rope"
+				"Craft at a workbench: 6 Rope"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4912,9 +4936,99 @@
 			"obtainable_now": true
 		},
 		"pit_trap_set": {
-			"name": "Pit trap",
+			"name": "Small pit trap",
 			"kind": "structure",
-			"description": "A hole with a cover of sticks and leaves over it.",
+			"description": "A pit 1.6 m across with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_large": {
+			"name": "Large pit trap",
+			"kind": "placeable",
+			"description": "Set it down and it digs a pit 3 m across and covers it. Elk, moose, bears and cattle fall in.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 40 Stick, 25 Twine, 4000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_large_set": {
+			"name": "Large pit trap",
+			"kind": "structure",
+			"description": "A pit 3 m across with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_huge": {
+			"name": "Huge pit trap",
+			"kind": "placeable",
+			"description": "Set it down and it digs a pit 5.5 m across and covers it. Even an elephant falls in.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 80 Stick, 50 Twine, 8000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_huge_set": {
+			"name": "Huge pit trap",
+			"kind": "structure",
+			"description": "A pit 5.5 m across with a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked": {
+			"name": "Spiked small pit trap",
+			"kind": "placeable",
+			"description": "A small pit trap with sharp stakes in the floor. Deer, boar and black bears fall in and die.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 30 Stick, 10 Twine, 2000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_set": {
+			"name": "Spiked small pit trap",
+			"kind": "structure",
+			"description": "A pit 1.6 m across, stakes in its floor, a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_large": {
+			"name": "Spiked large pit trap",
+			"kind": "placeable",
+			"description": "A large pit trap with sharp stakes in the floor. Elk, moose, bears and cattle fall in and die.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 60 Stick, 25 Twine, 4000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_large_set": {
+			"name": "Spiked large pit trap",
+			"kind": "structure",
+			"description": "A pit 3 m across, stakes in its floor, a cover of sticks and leaves over it.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_huge": {
+			"name": "Spiked huge pit trap",
+			"kind": "placeable",
+			"description": "A huge pit trap with sharp stakes in the floor. Even an elephant falls in and dies.",
+			"how_to_get": [
+				"Craft at a workbench: 1 Wooden - Shovel, 120 Stick, 50 Twine, 8000 Leaves"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"pit_spiked_huge_set": {
+			"name": "Spiked huge pit trap",
+			"kind": "structure",
+			"description": "A pit 5.5 m across, stakes in its floor, a cover of sticks and leaves over it.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -10100,7 +10214,7 @@
 		"kiln": {
 			"name": "Primitive kiln",
 			"kind": "structure",
-			"description": "A small kiln of stone and clay. Fires bricks and lime, and burns any wood to charcoal: a log gives a hundred, a firewood ten.",
+			"description": "A kiln of stone and clay. Fires bricks and lime, and burns logs and firewood to charcoal: a log gives a hundred, a firewood ten.",
 			"how_to_get": [
 				"Build with a hammer (press R): 40 Stone, 10 Clay"
 			],
@@ -10117,7 +10231,7 @@
 				"Build with a hammer (press R): 60 Stone, 15 Clay, 4 Iron ingot"
 			],
 			"used_for": [
-				"Fires bricks and lime, and burns any wood to charcoal like the Primitive kiln"
+				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
 		},
@@ -10129,7 +10243,7 @@
 				"Build with a hammer (press R): 80 Stone, 20 Clay, 6 Iron ingot, 4 Steel ingot"
 			],
 			"used_for": [
-				"Fires bricks and lime, and burns any wood to charcoal like the Primitive kiln"
+				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
 		},
@@ -10649,7 +10763,7 @@
 			"kind": "placeable",
 			"description": "A cone of woven sticks set in the water. Fish swim in and cannot find the way out.",
 			"how_to_get": [
-				"Craft: 10 Stick, 4 Twine"
+				"Craft at a workbench: 10 Stick, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10667,7 +10781,7 @@
 			"kind": "placeable",
 			"description": "Stick cage on a trigger. Put it 30 m from anything built, then press E to bait it with berries or seeds.",
 			"how_to_get": [
-				"Craft: 8 Stick, 2 Twine"
+				"Craft at a workbench: 8 Stick, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10809,13 +10923,14 @@
 			"obtainable_now": true
 		},
 		"chicken_coop": {
-			"name": "Chicken coop",
+			"name": "Refined - Chicken coop",
 			"kind": "structure",
-			"description": "A thatched coop for four chickens. They lay eggs.",
-			"how_to_get": [],
+			"description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.",
+			"how_to_get": [
+				"Build with a hammer (press R): 12 Plank, 6 Thatch, 2 Twine"
+			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"fodder_trough": {
 			"name": "Fodder trough",

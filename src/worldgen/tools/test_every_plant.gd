@@ -144,7 +144,9 @@ func wild_part(seed_drops: Dictionary, harvest: Dictionary, by_species: Dictiona
 
 		var seasons: Array = SEASONS if (entry.get("season", ["all"]) as Array).has("all") else entry.get("season", [])
 		var seed_def: Dictionary = seed_drops.get(species, {})
-		check(FUNGI.has(species) or not seed_def.is_empty() or crops.has(species), "%s %s: it gives no seed in the wild and is no garden crop (Dave: all herbs and plants produce seeds)" % [kind, species])
+		var seeds_from: String = str(entry.get("seeds_from", ""))   # a first-year plant whose seed is its second year's (wild carrot, Dave 3 Dec 2026, R-FARM-WILD-CARROT)
+		check(seeds_from == "" or seed_drops.has(seeds_from), "%s %s: seeds_from %s has no seed_drops row" % [kind, species, seeds_from])
+		check(FUNGI.has(species) or not seed_def.is_empty() or crops.has(species) or seed_drops.has(seeds_from), "%s %s: it gives no seed in the wild and is no garden crop (Dave: all herbs and plants produce seeds)" % [kind, species])
 		n += 1
 
 		if str(entry.get("time_of_day", "")) == "night":
@@ -258,6 +260,7 @@ func _init() -> void:
 		DirAccess.remove_absolute(dir + "/" + file)
 
 	items = ItemsScript.new()
+	items.seed_chance_override = 1.0   # every wild plant seeds here; the 30% chance is test_garden_loop seed_chance_part (R-FARM-SEED-CHANCE)
 	items.send_full = func(_p, _b): pass
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, _a, _r): pass

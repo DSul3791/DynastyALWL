@@ -11,6 +11,9 @@ extends RefCounted
 #      metres: dug ground does not fill from nowhere (F06), raised ground lifts the water's surface and the flow spreads it (F07, guide 25.2).
 #      If the edit roofed over a wet cell (it became STACKED), this one-surface grid cannot hold that water. The edit is undone when the
 #      source can undo (REJECTED_UNSUPPORTED_GEOMETRY). Otherwise the region is frozen with a blocking error, never silently committed.
+#      HELD LEVEL (Dave 3 Dec 2026, R-WATER-DIG-LEVEL): when `hold_level_m` is above zero (the live game), a cell that held at least that much
+#      water before the edit keeps its SURFACE instead: a bed dug lower fills from the river or pond it lies in, a bed raised gives water
+#      back, and one raised above the surface goes dry. Each change is booked in the ledger ("held level"). Off, every cell keeps its m3.
 #   D. COMMIT: water_revision rises with terrain_revision, and every listener hears affected_region_changed(cells box, revision).
 #
 # The edit runs between grid ticks, so the solver never sees half-edited geometry. That is the guide's tick barrier: the caller must not call
@@ -31,6 +34,7 @@ var terrain_revision: int = 0
 var water_revision: int = 0
 var frozen: bool = false            # a failed reconcile that could not be undone: no more edits until a person looks
 var frozen_reason: String = ""
+var hold_level_m: float = 0.0       # above 0: cells this deep before an edit keep their surface (see C above); 0 keeps every cell's m3
 var listeners: Array[Callable] = []  # each is called as listener.call(cells: Rect2i, revision: int)
 
 
@@ -71,6 +75,7 @@ func edit_sphere(center: Vector3, radius: float, add: bool, already_applied: boo
 		return _answer(REJECTED_UNLOADED, "the edit or its one-cell halo reaches ground that is not loaded", cells)
 
 	var before: float = grid.total_volume()
+	var held: Dictionary = _surfaces_held(i0, j0, i1, j1)
 
 	# B. Edit.
 	if already_applied:
@@ -107,9 +112,46 @@ func edit_sphere(center: Vector3, radius: float, add: bool, already_applied: boo
 		push_error("Sullivan water: " + frozen_reason)
 		return _answer(FROZEN, frozen_reason, cells)
 
+	_hold(held)
+
 	# D. Commit.
 	_tell(cells)
 	return _answer(COMMITTED, "", cells)
+
+
+# Cell index -> water surface, for the open cells in the box at least hold_level_m deep (empty when holding is off).
+func _surfaces_held(i0: int, j0: int, i1: int, j1: int) -> Dictionary:
+	var out: Dictionary = {}
+
+	if hold_level_m <= 0.0:
+		return out
+
+	for j in range(maxi(j0, 0), mini(j1, grid.h - 1) + 1):
+		for i in range(maxi(i0, 0), mini(i1, grid.w - 1) + 1):
+			var k: int = grid.index(i, j)
+
+			if adapter.classification[k] == adapter.OPEN_SURFACE and grid.depth(i, j) >= hold_level_m:
+				out[k] = grid.surface(i, j)
+	return out
+
+
+# Puts each held cell's water back at its old surface over the re-read bed, through the ledger.
+func _hold(held: Dictionary) -> void:
+	for k in held:
+		if adapter.classification[k] != adapter.OPEN_SURFACE:
+			continue
+
+		var i: int = k % grid.w
+		var j: int = floori(k / float(grid.w))
+		var change: float = maxf(0.0, float(held[k]) - grid.bed[k]) * grid.area_m2 - grid.volume[k]
+
+		if absf(change) < 1.0e-9:
+			continue
+
+		if change > 0.0:
+			grid.add_water(i, j, change, "held level")
+		elif change < 0.0:
+			grid.remove_water(i, j, -change, "held level")
 
 
 func _roofed_wet_cell(i0: int, j0: int, i1: int, j1: int) -> bool:

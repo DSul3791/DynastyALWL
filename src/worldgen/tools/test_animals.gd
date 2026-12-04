@@ -88,7 +88,7 @@ func _init() -> void:
 	for id in born:
 		nearest = minf(nearest, Vector2(born[id].x, born[id].z).length())
 
-	check(nearest >= 59.0, "they appear at least 60 m away, some within 120 m so a new player sees animals (%.0f)" % nearest)
+	check(nearest >= 59.0, "they appear at least 60 m away, nearer than 150 m only out of the player's sight (%.0f)" % nearest)
 	run(a, 30.0)
 	var count2: int = 0
 
@@ -111,6 +111,9 @@ func _init() -> void:
 	# A player walking up makes it bolt away.
 	var spot: Vector3 = a.animals[one]["pos"]
 	players[0] = Vector3(spot.x - 10.0, 10.0, spot.z)
+	a.animals[one]["heading"] = PI   # facing the player (stealth: a calm animal sees only within its view_deg)
+	a.animals[one]["timer"] = 100.0   # and grazing where it is, not hopping off another way
+	a.animals[one]["state"] = AnimalsScript.GRAZE
 	var before: float = 10.0
 
 	for n in 60:
@@ -127,6 +130,7 @@ func _init() -> void:
 	var watcher_zoo = make([Vector3(0.0, 10.0, 0.0)])
 	watcher_zoo.cfg["species"]["rabbit"]["target_per_player"] = 0
 	var wr: int = watcher_zoo.spawn("rabbit", 20.0, 0.0)
+	watcher_zoo.animals[wr]["heading"] = PI   # facing the player
 	run(watcher_zoo, 0.5)
 	check(watcher_zoo.animals[wr]["state"] == AnimalsScript.ALERT, "a rabbit 20 m from a player freezes and watches")
 	run(watcher_zoo, 3.0)
@@ -169,6 +173,9 @@ func _init() -> void:
 	var lead: Vector3 = deer_zoo.animals[deer[0]]["pos"]
 	var watcher: Array = deer_zoo.player_positions.call()
 	watcher[0] = Vector3(lead.x - 15.0, 10.0, lead.z)
+
+	for id in deer:
+		deer_zoo.animals[id]["heading"] = PI   # the herd faces the player's way (stealth: a calm animal sees only within its view_deg)
 	run(deer_zoo, 2.0)   # it stares first (about 1 s at 15 m: reactions.startle_s)
 	var fleeing: int = 0
 

@@ -43,6 +43,8 @@ signal fell(kind: String, at: Vector3, small: bool)            # an animal went 
 const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl"}
 const FELL_WINDOW_MS := 1500             # a body gone this soon after a hit near it fell from that hit
 const FELL_M := 3.0                      # how near the hit (the hit is placed at the chest; rows move up to a few metres between updates)
+const CODE_BODY_DEAD := [9, 10, 11, 12, 13]   # songbird, frog, grouse, seal, gull (one of the flock): no model file, their code-built body lies dead (the gulls are a flock, drawn by carcass_look)
+const DEAD_KIND := {"songbirds": "songbird", "raven": "crow", "owl": "tawny_owl", "gull": "seabird"}   # a carcass species named otherwise than the live kind (data/items/carcass.json): drawn as that kind's body
 const SMALL_FALL_KINDS := ["rabbit", "songbird", "frog", "grouse", "seabird", "duck", "fox"]   # fall softly
 const BURROW_KINDS := ["rabbit"]          # a wounded rabbit can go to ground on its trail: it leaves the rows alive
 const FLY := 15                       # server_flight.FLY: a bird in flight (climbing)
@@ -693,9 +695,10 @@ func _tip_over(node: Node3D, seconds: float) -> Node3D:
 
 # The dead body a carcass row is drawn with (inventory_view _make_carcass): the fallen body of its kind lying within DEAD_TAKE_M of `at`
 # when there is one (it moves under the returned node as it enters the tree, where it is), else the animal's own model (look: its id, num:
-# its row number, from the server's make_carcass) already lying in its last pose. null when there is no model to draw (the caller draws
-# the old hand-built body).
-func dead_body(kind: String, look: int, num: int, at: Vector3) -> Node3D:
+# its row number, from the server's make_carcass) already lying in its last pose, or for a kind drawn only in code (CODE_BODY_DEAD) its
+# code-built body tipped over. null when there is neither (the caller draws the hand-built body of carcass_look.gd).
+func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
+	var kind: String = str(DEAD_KIND.get(species, species))
 	var root: Node3D = Node3D.new()
 	root.name = "DeadBody"
 	root.set_meta("dead_body", true)   # the name can change when many are added under one parent (shot runner: DeadBody2 ...)
@@ -712,6 +715,20 @@ func dead_body(kind: String, look: int, num: int, at: Vector3) -> Node3D:
 			number = int(n)
 
 	var model: Node3D = _make_model(number, maxi(look, 0), num >= YOUNG_NUM) if number > 0 else null
+
+	if model == null and number == 13:   # one gull, not the standing flock
+		_coat = "feather"
+		model = _make_seabird()
+		_coat = "fur"
+
+		for open_wing in ["Rig/Wing_L", "Rig/Wing_R"]:   # its hidden flight wings (0.9 m across) go: tipped on its side they stood a metre up in its bounds, a thin stick over the carcass (Lane A at 4b03b00c)
+			var gone: Node = model.get_node_or_null(open_wing)
+
+			if gone != null:
+				gone.get_parent().remove_child(gone)
+				gone.free()
+	elif model == null and number in CODE_BODY_DEAD:   # a kind drawn only in code (no model file) falls over as its own body (Dave 3 Dec 2026: a trapped grouse laid down was a deer)
+		model = _make_for_species(number, maxi(num, 0), num >= YOUNG_NUM)
 
 	if model == null:
 		root.free()
@@ -858,6 +875,14 @@ func attacker_near(at: Vector3, max_m: float) -> Dictionary:
 			best = {"kind": str(b["kind"]), "at": where, "node": b["node"]}   # node: the snarl follows the body
 
 	return best
+
+
+# The kind and node of a drawn body ({} when it is not drawn): a struck animal's pain call follows it (terrain_client.gd).
+func body_info(id: int) -> Dictionary:
+	if not _bodies.has(id) or not is_instance_valid(_bodies[id]["node"]):
+		return {}
+
+	return {"kind": str(_bodies[id]["kind"]), "node": _bodies[id]["node"]}
 
 
 # A hit the server reported (hit_number, protocol 85) at `at`: kept a moment so a body that then leaves the rows reads as killed.
@@ -1658,7 +1683,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 	FrameProbe.stop("animal body: materials", t_part)
 	t_part = FrameProbe.start()
 
-	# Bone corrections laid over every clip (bone_offsets.gd: the crow stands up and folds its wings).
+	# Bone corrections laid over every clip (bone_offsets.gd; no row uses them since the crow's were removed, 3 Dec 2026: they tipped it forward).
 	if row.has("bone_offsets"):
 		var sks: Array = inst.find_children("*", "Skeleton3D", true, false)
 
@@ -1790,8 +1815,9 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 				var clip_share: float = _height_share(player, anim, rig, answers, anim_name, rest)
 				FrameProbe.stop("clips: heights", t_step)
 
-				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused.
-				if clip_share >= 0.0 and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
+				# A lying clip is low by nature: only one flatter than LIE_FLAT_SHARE of the standing height is refused. A flight clip is never refused
+				# as flat: a glide is flat by nature (Lane A 3 Dec 2026: the pheasant's glide was refused and it hung in the air standing).
+				if clip_share >= 0.0 and not flight_role(str(key)) and clip_share < (LIE_FLAT_SHARE if str(key) == "19" or str(key) == "die" else float(row.get("flat_share", 0.5))):      # flat_share: an upright animal (the kangaroo) bends lower than half its height to eat
 					_model_note(kind, "clip %s lays the model flat (%.2f of its standing height): not used" % [anim_name, clip_share])
 					refused[refuse_as] = true
 					continue
@@ -1971,10 +1997,13 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 				if match_text == "" or name_text.findn(match_text) >= 0:
 					# A hide entry (a horse's saddle on a wild horse) cuts that part away entirely.
 					if bool(entry.get("hide", false)):
-						var gone: StandardMaterial3D = StandardMaterial3D.new()
-						gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-						gone.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
-						mi.set_surface_override_material(surface, gone)
+						if not _body_mats.has("hide"):
+							var gone: StandardMaterial3D = StandardMaterial3D.new()
+							gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+							gone.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+							_body_mats["hide"] = gone
+
+						mi.set_surface_override_material(surface, _body_mats["hide"])
 						mi.set_meta("hidden_surfaces", (mi.get_meta("hidden_surfaces", []) as Array) + [surface])
 						_model_note(str(row.get("scene", "")).get_file(), "surface %d of %s [%s] hidden" % [surface, str(mi.name), name_text.strip_edges()])
 						break
@@ -1984,7 +2013,15 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 					var tex: Texture2D = load(str(entry.get("albedo", ""))) as Texture2D if ResourceLoader.exists(str(entry.get("albedo", ""))) else null
 					FrameProbe.stop("animal body: materials: load texture", t_tex)
 
-					if tex != null:
+					# One material per texture and settings, kept for every body of the kind (Dave's play logs 3 Dec 2026: "animal body:
+					# materials" held the frame 90-310 ms each time a kind came back into view, 14 times in one session; a fresh material per
+					# body let its shader go when the last body left and be made again for the next). Shared, so nothing may edit one for one
+					# body (none does: wounds, taming and death change clips and the blood trail, the carcass has its own look); duplicate first.
+					var mat_key: String = "%s|%s|%s|%s|%s|%s" % [str(entry.get("albedo", "")), str(entry.get("roughness", 0.9)), str(entry.get("tint", [])), str(entry.get("alpha", false)), str(entry.get("opaque", false)), str(entry.get("alpha_cut", 0.5))]
+
+					if tex != null and _body_mats.has(mat_key):
+						mi.set_surface_override_material(surface, _body_mats[mat_key])
+					elif tex != null:
 						var mat: StandardMaterial3D = StandardMaterial3D.new()
 						mat.albedo_texture = tex
 						mat.roughness = float(entry.get("roughness", 0.9))
@@ -2005,6 +2042,7 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 							mat.alpha_scissor_threshold = float(entry.get("alpha_cut", 0.5))
 							mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
+						_body_mats[mat_key] = mat
 						mi.set_surface_override_material(surface, mat)
 
 					# One line per surface, so a part that takes the wrong texture (a dark band, dark eyes) shows which name it matched.
@@ -2051,6 +2089,7 @@ void fragment() {
 }
 """
 static var _eye_shader: Shader = null
+var _body_mats: Dictionary = {}  # _model_materials: texture and settings -> the one material every body of that look shares
 var _eye_mats: Dictionary = {}   # albedo texture path -> its glowing material
 
 
@@ -3078,7 +3117,7 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		return      # a bite, hit or death clip is playing once (_play_once); a ground_clips lift is held through it (a few cm at most)
 
 	var roles: Dictionary = player.get_meta("roles", {})
-	var role: String = str(state) if roles.has(str(state)) else "0"
+	var role: String = role_for_state(state, roles)
 
 	# Drinking at the bank (state 21): the head comes up now and then to look round (role 3), then goes down again (docs/design/animals_drink_client_design.md).
 	if state == DRINK and speed <= 0.3 and roles.has("3") and drink_looking(int(b.get("id", 0)), _t):
@@ -3099,9 +3138,11 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 			player.speed_scale = AnimalGait.rate(speed, ref) if ref > 0.0 else 0.6
 			return
 
-	if ref > 0.0 and not (state in AIR_STATES and roles.has(str(state))):      # in the air a flock plays its flight clip at any speed
+	var in_air: bool = state in AIR_STATES and flight_role(role)
+
+	if ref > 0.0 and not in_air:      # in the air a flock plays its flight clip at any speed
 		role = moving
-	elif state in AIR_STATES and roles.has(str(state)):
+	elif in_air:
 		ref = 0.0
 
 	# A moving animal plays a moving clip: a model with a walk but no run (or the other way) uses the one it has, not its idle pose.
@@ -3135,6 +3176,20 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 		ref = float(player.get_animation(clip).get_meta("travel_mps", ref))      # the speed the clip's feet were made for (_strip_root_drift)
 
 	player.speed_scale = AnimalGait.rate(speed, ref)
+
+
+# The role a state plays: its own where the model has it, else the standing role "0"; a glide with no glide clip (none, or one refused)
+# glides on its flight clip, never in a standing one (Lane A 3 Dec 2026: a pheasant hung in the air standing, legs down).
+static func role_for_state(state: int, roles: Dictionary) -> String:
+	if state == GLIDE and not roles.has(str(GLIDE)) and roles.has(str(FLY)):
+		return str(FLY)
+
+	return str(state) if roles.has(str(state)) else "0"
+
+
+# A flight role (15 fly, 17 glide): its clip is never refused as flat.
+static func flight_role(role: String) -> bool:
+	return role == str(FLY) or role == str(GLIDE)
 
 
 # How far a clip is moved to stand on the ground (models.json "ground_clips", by the clip's own name after its armature): 0 for any other.
@@ -3296,6 +3351,7 @@ void fragment() {
 
 static var _coat_shader: Shader
 const SHADOW_MIN_M := 0.09      # a piece this big (its radius times its largest scale) casts a shadow
+var _fine_balls: bool = false    # the next balls get smooth facets: set while the small code-built bodies build (_ball)
 var _coat: String = "fur"        # the coat the next pieces take: _make_frog, _make_fish and _make_seal switch it to "wet", the birds (FEATHERED) to "feather", while they build
 
 
@@ -3340,6 +3396,10 @@ func _ball(parent: Node3D, radius: float, scale_v: Vector3, at: Vector3, color: 
 	mesh.height = radius * 2.0
 	mesh.radial_segments = 8 if radius >= 0.05 else 5      # tiny balls (eyes, nostrils, tail tips) need few facets
 	mesh.rings = 4 if radius >= 0.05 else 2
+
+	if _fine_balls:   # a small code-built animal (songbird, frog, grouse) or the seal: every piece is "small" by the rule above, so they were drawn as faceted lumps
+		mesh.radial_segments = 10 if radius >= 0.008 else 6   # (Lane A live sheet 3 Dec 2026: the four code-built animals read as stacked blocks; Dave: "no more blocks")
+		mesh.rings = 5 if radius >= 0.008 else 3
 	mesh.material = _material(color)
 	var inst: MeshInstance3D = MeshInstance3D.new()
 	inst.mesh = mesh
@@ -3410,6 +3470,13 @@ func _make_boar() -> Node3D:
 # A songbird (refs: European robin and blackbird photographs): a plump round body tipped forward, a round head, a short pointed beak, a tail slanting down behind, folded wings along the sides, two thin legs;
 # the robin's colours: brown back, orange-red breast and face, pale belly. About 0.15 m long. Facing -Z.
 func _make_songbird() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _songbird_body()
+	_fine_balls = false
+	return node
+
+
+func _songbird_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3436,7 +3503,9 @@ func _make_songbird() -> Node3D:
 # About 0.08 m long, sitting. Facing -Z.
 func _make_frog() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
+	_fine_balls = true
 	var node: Node3D = _frog_body()
+	_fine_balls = false
 	_coat = "fur"
 	return node
 
@@ -3517,6 +3586,13 @@ func _fish_body() -> Node3D:
 # A red grouse (refs: red and black grouse photographs): a plump ground bird, round chunky body held horizontally, a short thick neck and small head with a short curved beak and a red comb over the eye, a short
 # rounded tail, feathered legs; rich reddish-brown barred plumage, darker on the back. About 0.38 m long. Facing -Z.
 func _make_grouse() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _grouse_body()
+	_fine_balls = false
+	return node
+
+
+func _grouse_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3548,7 +3624,9 @@ func _make_grouse() -> Node3D:
 # set low, the hind flippers joined behind; silver-grey coat with dark blotches. About 1.8 m long, lying on the shore. Facing -Z.
 func _make_seal() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
+	_fine_balls = true
 	var node: Node3D = _seal_body()
+	_fine_balls = false
 	_coat = "fur"
 	return node
 
@@ -3584,6 +3662,13 @@ func _seal_body() -> Node3D:
 # A gull (refs: herring gull photographs): a sturdy white body with a grey back and wings folded to black-tipped points, a white head, a heavy yellow bill with a red spot, pale eyes, pink legs and webbed feet; standing.
 # About 0.6 m long. Facing -Z.
 func _make_seabird() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _seabird_body()
+	_fine_balls = false
+	return node
+
+
+func _seabird_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3609,7 +3694,7 @@ func _make_seabird() -> Node3D:
 	for side in [-1.0, 1.0]:
 		_ball(folded, 0.045, Vector3(0.3, 0.8, 2.3), Vector3(side * 0.06, 0.215, 0.06), grey, Vector3(0.0, 0.0, side * -0.12))   # a folded grey wing
 		_box(folded, Vector3(0.025, 0.01, 0.05), Vector3(side * 0.06, 0.22, 0.17), Color(0.08, 0.08, 0.1))                    # the black wing tip
-		_box(legs, Vector3(0.008, 0.11, 0.008), Vector3(side * 0.025, 0.055, 0.0), Color(0.9, 0.55, 0.55))                  # a pink leg
+		_box(legs, Vector3(0.008, 0.16, 0.008), Vector3(side * 0.025, 0.08, 0.0), Color(0.9, 0.55, 0.55))                   # a pink leg, up into the belly (the body's underside is 0.137 m up: a 0.11 m leg stood apart from it, and the dead gull's legs lay 10 cm off its body, Lane A at 24817376)
 		_box(legs, Vector3(0.03, 0.004, 0.04), Vector3(side * 0.025, 0.003, -0.015), Color(0.9, 0.55, 0.55))                # a webbed foot
 		# The open wing for flight, hidden on the ground: a long grey arm wing hinged at the shoulder, a narrower hand wing with a black tip, about 0.9 m across both.
 		var wing: Node3D = Node3D.new()

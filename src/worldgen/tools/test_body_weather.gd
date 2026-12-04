@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The body in weather (docs/design/body_in_weather_design.md; Jamie #703): with the flags off nothing changes; with warmth.json body_703 on,
-# soaked wool dries 0.4 an hour by a fire and 0.1 under a roof, soaked to dry in 2 real minutes under cover near any heat source (a kiln too), wet plus wind bites harder than wet alone and strips the clothes, moderate and
+# soaked wool dries 0.8 an hour by a fire and 0.2 under a roof (doubled, Dave 2 Dec 2026), soaked to dry in 2 real minutes under cover near any heat source (a kiln too), wet plus wind bites harder than wet alone and strips the clothes, moderate and
 # severe cold slow actions and severe doubles the drain (never below 1, no shivering); with sickness.json infection on, raw meat rolls once,
 # a hit waits 1 to 3 game days, then sickens with a line naming it and is learned, a miss teaches nothing, the wait survives a save, cooked
 # food never rolls and fiddleheads still sicken at once.
@@ -82,14 +82,14 @@ func _init() -> void:
 	# 2. Drying with body_703 on.
 	items._warmth_cfg["body_703"]["enabled"] = true
 	items._items[778] = fire
-	var by_fire_2h: float = soak_after(items, 2.0)
-	var by_fire_26: float = soak_after(items, 2.6)
+	var by_fire_2h: float = soak_after(items, 1.0)
+	var by_fire_26: float = soak_after(items, 1.3)
 	items._items.erase(778)
-	check(by_fire_2h > 0.1 and by_fire_26 == 0.0, "by a fire, soaked wool is still damp after 2 game hours and dry by 2.6 (%.2f, %.2f)" % [by_fire_2h, by_fire_26])
+	check(by_fire_2h > 0.1 and by_fire_26 == 0.0, "by a fire, soaked wool is still damp after 1 game hour and dry by 1.3 (%.2f, %.2f)" % [by_fire_2h, by_fire_26])
 	items.cover_at = func(_p): return 2.0
-	var roof_5h: float = soak_after(items, 5.0)
+	var roof_5h: float = soak_after(items, 2.5)
 	items.cover_at = Callable()
-	check(is_equal_approx(roof_5h, 0.5), "under a roof, 0.1 an hour (%.2f after 5 game hours)" % roof_5h)
+	check(is_equal_approx(roof_5h, 0.5), "under a roof, 0.2 an hour (%.2f after 2.5 game hours)" % roof_5h)
 	check(soak_after(items, 3.0) == 1.0, "in the open without rain, no drying")
 	# R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof near any heat source, soaked to dry in 2 real minutes at most (48 game minutes).
 	items.cover_at = func(_p): return 1.0

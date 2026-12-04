@@ -7,6 +7,7 @@ extends RefCounted
 const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Router := preload("res://src/stream/dialogue_router.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
+const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250
@@ -112,7 +113,8 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var points: int = items.rep_points(peer, npc_id)
 	var ctx: Dictionary = {"flags": flags_of(key, npc_id), "rep": points, "rank": items.rank_of(points), "rank_reached": func(rank: String) -> bool: return items.rank_reached(points, rank), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 		"has_item": func(id: String, n: int) -> bool: return items.count_fill_for(peer, id) >= n, "recent": _recent.get("%s|%s" % [key, npc_id], []), "rest_key": npc_id,
-		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == ""}
+		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == "",
+		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:

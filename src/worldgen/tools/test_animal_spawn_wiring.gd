@@ -84,8 +84,10 @@ func _init() -> void:
 	check(count(horse, "horse") > 0, "horses spawn by day on grassland (%d)" % count(horse, "horse"))
 
 	# Distance mix: with near_share 1 every rabbit stands 60 to 120 m from the player at spawn; with 0 none is closer than 150 m.
+	# Out of sight (coordinator 3 Dec 2026): a bank 4 m high 40 to 50 m round the player hides the near spots, so they may be used.
 	var near = make(players, "rabbit")
 	near.cfg["near_share"] = 1.0
+	near.ground_height = func(x, z): return 14.0 if Vector2(x, z).length() >= 40.0 and Vector2(x, z).length() <= 50.0 else 10.0
 	run(near, 40.0)
 	var inside: int = 0
 
@@ -94,6 +96,32 @@ func _init() -> void:
 		inside += 1 if d >= 55.0 and d <= 130.0 else 0   # a rabbit group (HB-4) spreads up to 6 m either way round its spot
 
 	check(near.animals.size() > 0 and inside == near.animals.size(), "near-share spawns land 60 to 120 m out, a group a few metres round that (%d of %d)" % [inside, near.animals.size()])
+
+	# No animal appears in a player's view (coordinator 3 Dec 2026, from R-ANIMAL-FEEL): on open flat ground no near-share rabbit is made
+	# within the 120 m it is drawn at, and no moose (big game, drawn to 200 m) within 200 m.
+	var open = make(players, "rabbit")
+	open.cfg["near_share"] = 1.0
+	run(open, 40.0)
+	var seen_made: int = 0
+
+	for id in open.animals:
+		seen_made += 1 if Vector2(open.animals[id]["home"].x, open.animals[id]["home"].z).length() <= 120.0 else 0
+
+	check(seen_made == 0, "on open ground no rabbit is made where the player sees it (%d of %d within 120 m)" % [seen_made, open.animals.size()])
+	var big_open = make(players, "moose")
+	big_open.cfg["species"]["moose"]["spawn_share"] = 1.0
+	big_open.biome_at = func(_x, _z): return "boreal_forest"
+	run(big_open, 40.0)
+	var big_seen: int = 0
+
+	for id in big_open.animals:
+		big_seen += 1 if Vector2(big_open.animals[id]["home"].x, big_open.animals[id]["home"].z).length() <= 200.0 else 0
+
+	check(big_seen == 0 and big_open.animals.size() > 0, "on open ground no moose is made within the 200 m big game is drawn at (%d of %d)" % [big_seen, big_open.animals.size()])
+	var seer = make(players, "rabbit")
+	check(seer.in_any_view(Vector3(100.0, 10.0, 0.0), "rabbit", players) and not seer.in_any_view(Vector3(130.0, 10.0, 0.0), "rabbit", players) and seer.in_any_view(Vector3(180.0, 10.0, 0.0), "deer", players) and not seer.in_any_view(Vector3(210.0, 10.0, 0.0), "deer", players), "in view: a rabbit to 120 m, big game to 200 m, on open ground")
+	seer.ground_height = func(x, _z): return 14.0 if x >= 40.0 and x <= 50.0 else 10.0
+	check(not seer.in_any_view(Vector3(80.0, 10.0, 0.0), "rabbit", players), "a bank between hides it")
 
 	# Starter island levels (Dave 6 Nov 2026, corrected): species live wherever is natural for them, the town too; only their level
 	# rises with distance from the town point (the real spawn): about 1 to 5 by the town, 5 to 10 half way, 10 to 20 on the far side.
@@ -215,6 +243,20 @@ func _init() -> void:
 	run(shift, 20.0)
 	check(before_birds > 0 and count(shift, "songbirds") < before_birds, "songbirds spawned by day leave at night (%d -> %d)" % [before_birds, count(shift, "songbirds")])
 
+	# ...but never in a player's sight (coordinator 3 Dec 2026): a horse 60 m off on open ground at 02:00 beds down and stays; behind a bank, or
+	# out past the 200 m big game is drawn at, it goes.
+	for case in [["open", 60.0, true], ["bank", 60.0, false], ["far", 230.0, false]]:
+		var dark = make(players, "horse")
+		dark.cfg["species"]["horse"]["target_per_player"] = 0
+		dark.hour_now = func(): return 2.0
+
+		if case[0] == "bank":
+			dark.ground_height = func(x, _z): return 14.0 if x >= 40.0 and x <= 50.0 else 10.0
+
+		var hid: int = dark.spawn("horse", float(case[1]), 0.0)
+		run(dark, 10.0)
+		check(dark.animals.has(hid) == bool(case[2]), "an off-hours horse %s (%s, %.0f m): %s" % ["stays" if case[2] else "leaves", case[0], case[1], "there" if dark.animals.has(hid) else "gone"])
+
 	# Resting (MikeW 2026-11-02): out of its hours a deer placed by hand beds down and stays put; by day the same deer wanders; resting shortens its spook distance.
 	var moved: Array = []
 
@@ -289,6 +331,18 @@ func _init() -> void:
 	var in_range: Array = nest_a.nests_near(Vector3(12.0, 0.0, 12.0), 120.0)
 	check((sent[0] as PackedVector3Array).size() == in_range.size() and in_range.size() > 0 and (sent[1] as PackedByteArray).count(1) == in_range.size(), "the client gets the nests within 120 m as songbird spots (%d)" % in_range.size())
 	check(nest_a.nest_spots_near(Vector3(20.0, 0.0, 1.0))[0] == sent[0], "a step inside the same square sends the same spots")
+	# Dug under (Dave 3 Dec 2026, a nest with eggs on a river bed he was digging): the spots sent follow the ground as it is now.
+	nest_a.ground_height = func(_x, _z): return 8.5
+	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
+	var dug: Array = nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))
+	check((dug[0] as PackedVector3Array).size() > 0 and Array(dug[0]).all(func(p): return is_equal_approx((p as Vector3).y, 8.5)), "after a dig the nests sent lie on the new ground (8.5 m)")
+	# Shallow water (under the 0.7 m the walkers wade, which `blocked` lets through) holds no nest: only dry ground does.
+	nest_a.water_level = func(_x, _z): return 8.8
+	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
+	check(nest_a.nests_near(Vector3.ZERO, 300.0).is_empty() and (nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))[0] as PackedVector3Array).is_empty(), "no nest under 0.3 m of water, and none sent")
+	nest_a.water_level = func(_x, _z): return 8.0
+	check(not nest_a.nests_near(Vector3.ZERO, 300.0).is_empty(), "water below the ground (a sheet under a bank) leaves the nests")
+	nest_a.water_level = Callable()
 	nest_a.blocked = func(x, z): return true
 	check(nest_a.nests_near(Vector3.ZERO, 300.0).is_empty(), "no nests on water")
 
@@ -314,8 +368,8 @@ func _init() -> void:
 	# Burrow spots for the client (MikeW, 3 Nov): rabbits near the player send their burrows, nearest first.
 	var holes_a = make(players, "rabbit")
 	holes_a.cfg["species"]["rabbit"]["burrow_m"] = 40.0
-	holes_a.cfg["send_radius_m"] = 400.0
 	run(holes_a, 20.0)
+	holes_a.cfg["send_radius_m"] = 400.0   # after the run: a 400 m draw distance would leave no spot out of sight to make them at
 	var holes: PackedVector3Array = holes_a.burrows_near(Vector3.ZERO)
 	var sorted_ok: bool = true
 

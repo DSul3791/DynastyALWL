@@ -1,0 +1,65 @@
+{
+	"note": "Chicken coops (Dave 2 Dec 2026: \"you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop. Something simple like that and overtime each chicken will produce eggs\"; src/stream/server_coops.gd). keep_m is his 10 m. The rest are Claude's picks from real hens, PROVISIONAL (COOP-1): a hen eats about 120 g of grain a day (feed_kg_day, taken by weight from any seed in the coop) and lays about one egg most days (eggs_per_day 0.8); a game day is one real hour. A coop with no seed for leave_h game hours (one game day) is left and its hens go wild. How many hens each tier holds is its structures.json coop.hens.",
+	"species": "chicken",
+	"hen_item": "live_chicken",
+	"egg_item": "egg",
+	"keep_m": 10.0,
+	"off_coop_m": 1.2,
+	"spawn_m": 3.0,
+	"wake_m": 150.0,
+	"birds_max": 6,
+	"birds_note": "At most birds_max of a coop's hens walk about it (the rest are in the coop): each walking hen counts against the animals' server cap (gate review of #2138).",
+	"feed_kg_day": 0.12,
+	"eggs_per_day": 0.8,
+	"leave_h": 24,
+	"catch_up_h": 240,
+	"feed": [
+		"seed_bundle",
+		"wheat",
+		"barley",
+		"oats",
+		"rye"
+	],
+	"graze_s": [
+		3.0,
+		10.0
+	],
+	"step_m": [
+		0.5,
+		2.5
+	],
+	"back_s": [
+		20.0,
+		60.0
+	],
+	"cage_note": "Cages (Dave 4 Dec 2026: \"there should be some sort of a cage to put them in until they are tamed. we should probably make a large rabbit cage you can put a few rabbits in. you need to keep berries and or vegetables or leaves in the cages/pens inventory to feed them. the bird cage will be similar. you can put the bird in the inventory and it will show up as a bird in the cage. there can be different sizes and qulities of bird cages. they can also go in chicken coops.\"). A cage is a structures.json row with \"cage\" {room, takes, feed}: takes names a list in live below (the live items it holds), feed a group in feeds. Its animals eat by weight from its store (eat_kg_day by species, Claude's picks from real animals, PROVISIONAL CAGE-1); each game hour they ate is one trust hour (taming.json days x 24 fed hours) for each kind that has untamed ones in it, and at the kind's taming.json days those are tame (a new wild one added restarts the count for the untamed ones only). Untamed ones are shown in the cage, held in place (penned); tame ones walk within keep_m of it. A coop takes the live birds too (only hens lay). A game day with no food and they all escape wild, as from a coop.",
+	"live": {"birds": ["live_chicken", "live_pheasant", "live_grouse"], "rabbits": ["live_rabbit"]},
+	"feeds": {
+		"seed": {
+			"ids": [
+				"seed_bundle",
+				"wheat",
+				"barley",
+				"oats",
+				"rye"
+			],
+			"suffix": [
+				"_seed",
+				"_seeds"
+			]
+		},
+		"greens": {
+			"ids": ["berries", "leaves", "carrot", "turnip", "wild_carrot_roots", "cabbage", "lettuce", "beet", "radish", "peas"],
+			"suffix": [
+				"berries"
+			]
+		}
+	},
+	"eat_kg_day": {
+		"chicken": 0.12,
+		"pheasant": 0.07,
+		"grouse": 0.05,
+		"rabbit": 0.15
+	},
+	"pen_spread_m": 0.25
+}

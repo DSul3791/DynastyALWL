@@ -2,6 +2,7 @@ extends SceneTree
 # Headless check of firelight in fog, rain and snow (docs/design/firelight_weather_design.md, Jamie #645 never-see checks).
 
 const FireWeather := preload("res://src/client/fire_weather.gd")
+const BuildingLook := preload("res://src/client/building_look.gd")
 
 var failures: int = 0
 
@@ -60,19 +61,28 @@ func _init() -> void:
 	_check(is_equal_approx(fire.light_volumetric_fog_energy, FireWeather.FIRE_FOG_SHARE) and is_zero_approx(held.light_volumetric_fog_energy), "thick fog: a fire has its soft halo in the fog (%.2f), the torch in hand still none" % fire.light_volumetric_fog_energy)
 	FireWeather.update(self, 0.0, 0.0, 0.0, 0.0)
 	_check(is_zero_approx(fire.light_volumetric_fog_energy), "the fog gone: the halo goes with it")
-	# A fixture fire (a wall torch, a brazier, a fireplace) follows the same fog share; the halo of a torch in hand shows only in thick fog.
+	# A fixture fire (a brazier, a fireplace) follows the same fog share.
 	var sconce: OmniLight3D = OmniLight3D.new()
 	root.add_child(sconce)
 	FireWeather.fog_light(sconce)
-	var held_halo: MeshInstance3D = held.get_node("Halo")
 	var fire_halo: MeshInstance3D = fire.get_node("Halo")
 	FireWeather.update(self, 0.2, 0.0, 0.0, 0.0)
-	var light_fog: Array = [sconce.light_volumetric_fog_energy, (fire_halo.material_override as StandardMaterial3D).albedo_color.a, (held_halo.material_override as StandardMaterial3D).albedo_color.a]
+	var light_fog: Array = [sconce.light_volumetric_fog_energy, (fire_halo.material_override as StandardMaterial3D).albedo_color.a]
 	FireWeather.update(self, 0.0, 0.0, 0.0, 0.0)
 	_check(is_zero_approx(sconce.light_volumetric_fog_energy) and float(light_fog[0]) > 0.0, "a fixture fire: none on a clear night, some in a light fog (%.2f)" % float(light_fog[0]))
-	_check(float(light_fog[1]) > 0.0 and is_zero_approx(float(light_fog[2])), "a light fog (0.2 at the eye): a fire's halo shows (%.2f), the held torch's not (%.2f)" % [float(light_fog[1]), float(light_fog[2])])
+	_check(float(light_fog[1]) > 0.0, "a light fog (0.2 at the eye): a fire's halo shows (%.2f)" % float(light_fog[1]))
+	# Dave 3 Dec 2026 (R-LOOK-TORCH-NO-HAZE): "the torches give off a weird haze that obscures vision. that shouldnt be." No halo on a torch or
+	# lantern in the hand, even on a foggy night, and a placed torch lights no fog.
 	FireWeather.update(self, 0.8, 0.0, 0.0, 0.0)
-	_check((held_halo.material_override as StandardMaterial3D).albedo_color.a > 0.3, "a foggy night (0.8): the held torch has its halo (%.2f)" % (held_halo.material_override as StandardMaterial3D).albedo_color.a)
+	_check(held.get_node_or_null("Halo") == null and is_zero_approx(held.light_volumetric_fog_energy), "a foggy night (0.8): the torch in hand has no halo and lights no fog")
+	# Built and checked in the fog, not read as source text (a Windows clone has CRLF line ends, so a "\n" source match failed on Lane A).
+	for kind in ["standing_torch", "wall_torch"]:
+		var placed: Node3D = BuildingLook.lit_fixture(kind)
+		root.add_child(placed)
+		FireWeather.update(self, 0.8, 0.0, 0.0, 0.0)
+		var placed_light: OmniLight3D = placed.get_node("Light")
+		_check(is_zero_approx(placed_light.light_volumetric_fog_energy), "a foggy night (0.8): a placed %s's light stays out of the fog (%.2f)" % [kind, placed_light.light_volumetric_fog_energy])
+		placed.queue_free()
 	sconce.queue_free()
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	_check(src.count("FireWeather.register(light, 1.0, true)") == 2, "held_item: the torch and the lantern register as held")

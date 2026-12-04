@@ -13,7 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const SkillWeb := preload("res://src/shared/skill_web.gd")
 const FIXTURE := "res://src/worldgen/tools/save_fixtures/build_9257"
 const DIR := "user://test_save_9257"
-const NEW_SKILLS := ["hand_to_hand", "spear"]   # skills.json skills added since 9257
+const NEW_SKILLS := ["hand_to_hand", "spear", "stealth"]   # skills.json skills added since 9257
 
 var failures: int = 0
 
@@ -61,7 +61,7 @@ func slots(table, inv) -> Array:
 
 
 # Today's scattered counts at the join spot (see _init), by item id: "#0" are the rock rows with no item.
-const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0}   # floats, as JSON reads them
+const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 210.0, "leaves": 1750.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026), more since Dave 3 Dec 2026 (R-RES-DIG-STONES: "spread out everywhere"); leaves: leaf litter beside the loose sticks since Dave 3 Dec 2026 (R-RES-LEAF-LITTER; the save's own 386 plus the new piles, scatter is never saved)
 
 
 func idn(table, number: int) -> String:
@@ -263,8 +263,8 @@ func _init() -> void:
 	check(out2.is_empty(), "saved and read again, every skill reads the same (%s)" % str(out2.slice(0, 5)))
 
 	# A character trained under today's rule (skills_v 3) is not lifted to the old floor.
-	var now_rule: Dictionary = {}
-	SkillWeb.train(cfg, "athletics", now_rule, 100.0)
+	var now_rule: Dictionary = {"athletics": {"p": SkillWeb.units_for(cfg, "athletics", 24.0)}}   # worked to 24: a trainer teaches only there (Dave 3 Dec 2026)
+	check(SkillWeb.train(cfg, "athletics", now_rule, 100.0) == "", "a training at 24 is given")
 	again._characters["fixture9257c03"]["skills"] = now_rule
 	again.save()
 	again._finish_writer()

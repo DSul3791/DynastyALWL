@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 754,
+	"next_number": 769,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -2431,7 +2431,7 @@
 				2
 			],
 			"craft_s": 8.0,
-			"station": "clay_hearth",
+			"station": "oven",
 			"known": true
 		},
 		"cook_mushroom_skewer": {"number": 107, "name": "Mushroom skewer", "category": "Food and drink", "needs": [["uncooked_mushroom_skewers", 2]], "gives": ["mushroom_skewer", 2], "craft_s": 8.0, "station": "campfire", "known": true},
@@ -3617,6 +3617,7 @@
 			"known": true
 		},
 		"snare": {
+			"station": "workbench",
 			"number": 177,
 			"name": "Snare",
 			"category": "Tools",
@@ -4967,9 +4968,9 @@
 			"station": "campfire_pot",
 			"known": true
 		},
-		"cook_crab_cakes": {"number": 259, "name": "Crab cakes", "category": "Food and drink", "needs": [["uncooked_crab_cakes", 2]], "gives": ["crab_cakes", 2], "craft_s": 10.0, "station": "campfire", "known": true},
-		"cook_egg_nettle_fry": {"number": 260, "name": "Egg and nettle fry", "category": "Food and drink", "needs": [["egg", 2], ["nettles", 1], ["animal_fat", 1]], "gives": ["egg_nettle_fry", 2], "craft_s": 8.0, "station": "campfire", "known": true},
-		"cook_herb_omelette": {"number": 261, "name": "Herb omelette", "category": "Food and drink", "needs": [["egg", 3], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "campfire", "known": true},
+		"cook_crab_cakes": {"number": 259, "name": "Crab cakes", "category": "Food and drink", "needs": [["uncooked_crab_cakes", 2]], "gives": ["crab_cakes", 2], "craft_s": 10.0, "station": "griddle", "known": true},
+		"cook_egg_nettle_fry": {"number": 260, "name": "Egg and nettle fry", "category": "Food and drink", "needs": [["egg", 2], ["nettles", 1], ["animal_fat", 1]], "gives": ["egg_nettle_fry", 2], "craft_s": 8.0, "station": "griddle", "known": true},
+		"cook_herb_omelette": {"number": 261, "name": "Herb omelette", "category": "Food and drink", "needs": [["egg", 3], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"cook_seal_stew": {
 			"number": 262,
 			"name": "Seal stew",
@@ -5121,7 +5122,7 @@
 			"station": "campfire_pot",
 			"known": true
 		},
-		"cook_banana_fritter": {"number": 273, "name": "Banana fritter", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "campfire", "known": true},
+		"cook_banana_fritter": {"number": 273, "name": "Banana fritter", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"cook_cactus_fry": {
 			"number": 274,
 			"name": "Cactus fry",
@@ -5141,7 +5142,7 @@
 				1
 			],
 			"craft_s": 8.0,
-			"station": "clay_hearth",
+			"station": "griddle",
 			"known": true
 		},
 		"tallow": {
@@ -5964,8 +5965,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"hazelnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -5982,8 +5983,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"chestnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6000,8 +6001,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"walnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6018,8 +6019,8 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"beechnuts_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -6027,21 +6028,18 @@
 		},
 		"roast_morels": {
 			"number": 315,
-			"name": "Roasted morels",
+			"name": "Stewed morels",
 			"category": "Food and drink",
 			"needs": [
-				[
-					"morels",
-					3
-				]
+				["morels", 3], ["water", 1]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"morels_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
-			"station": "clay_hearth"
+			"station": "campfire_pot"
 		},
 		"roast_bananas": {
 			"number": 316,
@@ -6054,30 +6052,27 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
+				"bananas_roasted",
 				2
 			],
 			"craft_s": 10.0,
 			"known": true,
-			"station": "clay_hearth"
+			"station": "griddle"
 		},
 		"roast_fiddleheads": {
 			"number": 317,
-			"name": "Roasted fiddleheads",
+			"name": "Boiled fiddleheads",
 			"category": "Food and drink",
 			"needs": [
-				[
-					"fiddleheads",
-					12
-				]
+				["fiddleheads", 12], ["water", 1]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"fiddleheads_roasted",
+				12
 			],
 			"craft_s": 10.0,
 			"known": true,
-			"station": "clay_hearth"
+			"station": "campfire_pot"
 		},
 		"roast_wild_pears": {
 			"number": 318,
@@ -6090,13 +6085,22 @@
 				]
 			],
 			"gives": [
-				"roast_forage",
-				2
+				"wild_pears_roasted",
+				3
 			],
 			"craft_s": 10.0,
 			"known": true,
-			"station": "clay_hearth"
+			"station": "griddle"
 		},
+		"roast_wild_apples": {"number": 755, "name": "Roasted wild apples", "category": "Food and drink", "needs": [["wild_apples", 3]], "gives": ["wild_apples_roasted", 2], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_early": {"number": 756, "name": "Roasted early apples", "category": "Food and drink", "needs": [["apple_early", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_summer": {"number": 757, "name": "Roasted summer apples", "category": "Food and drink", "needs": [["apple_summer", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_autumn": {"number": 758, "name": "Roasted autumn apples", "category": "Food and drink", "needs": [["apple_autumn", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_keeping": {"number": 759, "name": "Roasted keeping apples", "category": "Food and drink", "needs": [["apple_keeping", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_cooking": {"number": 760, "name": "Roasted cooking apples", "category": "Food and drink", "needs": [["apple_cooking", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_pear_summer": {"number": 761, "name": "Roasted summer pears", "category": "Food and drink", "needs": [["pear_summer", 3]], "gives": ["wild_pears_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_pear_autumn": {"number": 762, "name": "Roasted autumn pears", "category": "Food and drink", "needs": [["pear_autumn", 3]], "gives": ["wild_pears_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_pear_winter": {"number": 763, "name": "Roasted winter pears", "category": "Food and drink", "needs": [["pear_winter", 3]], "gives": ["wild_pears_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
 		"log_seat_kit": {
 			"number": 319,
 			"name": "Seat",
@@ -7379,6 +7383,7 @@
 			"station": "workbench"
 		},
 		"fish_trap": {
+			"station": "workbench",
 			"number": 390,
 			"name": "Fish trap",
 			"category": "Tools",
@@ -7401,6 +7406,7 @@
 			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
 		"bird_trap": {
+			"station": "workbench",
 			"number": 391,
 			"name": "Stick trap",
 			"category": "Tools",
@@ -7423,28 +7429,206 @@
 			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
 		"pit_cover": {
+			"station": "workbench",
 			"number": 752,
-			"name": "Pit cover",
+			"name": "Small pit trap",
 			"category": "Tools",
 			"needs": [
 				[
+					"wooden_shovel",
+					1
+				],
+				[
 					"stick",
+					20
+				],
+				[
+					"twine",
 					10
 				],
 				[
 					"leaves",
-					12
+					2000
 				]
 			],
 			"gives": [
 				"pit_cover",
 				1
 			],
-			"craft_s": 12.0,
+			"craft_s": 20.0,
 			"known": true,
-			"note": "The Pit trap (Dave 30 Nov 2026): made by hand like the Snare and laid over a hole dug with a shovel (data/animals/traps.json kinds.pit_trap_set)."
+			"note": "Pit traps (Dave 3 Dec 2026): \"the trap require sticks and a wooden shovel a lot of twine and a few thousand leaves\"; \"the shovel gets used up making the kit. this is symbolic of wearing out a shovel digging the hole.\" Made at a workbench (R-CRAFT-TRAPS-WORKBENCH); set down, it digs its own pit (data/animals/traps.json pit_note). Small, Large and Huge (the sizes, coordinator 3 Dec 2026); a spiked one adds sharpened stakes (more sticks, a knife kept to point them) and kills what falls in. Counts PROVISIONAL (PITKIT-1): twine and leaves double with each size; the leaves can come from chests and piles by the workbench (the craft stock)."
+		},
+		"pit_large": {
+			"station": "workbench",
+			"number": 764,
+			"name": "Large pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					40
+				],
+				[
+					"twine",
+					25
+				],
+				[
+					"leaves",
+					4000
+				]
+			],
+			"gives": [
+				"pit_large",
+				1
+			],
+			"craft_s": 40.0,
+			"known": true
+		},
+		"pit_huge": {
+			"station": "workbench",
+			"number": 765,
+			"name": "Huge pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					80
+				],
+				[
+					"twine",
+					50
+				],
+				[
+					"leaves",
+					8000
+				]
+			],
+			"gives": [
+				"pit_huge",
+				1
+			],
+			"craft_s": 60.0,
+			"known": true
+		},
+		"pit_spiked": {
+			"station": "workbench",
+			"number": 766,
+			"name": "Spiked small pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					30
+				],
+				[
+					"twine",
+					10
+				],
+				[
+					"leaves",
+					2000
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"pit_spiked",
+				1
+			],
+			"craft_s": 30.0,
+			"known": true
+		},
+		"pit_spiked_large": {
+			"station": "workbench",
+			"number": 767,
+			"name": "Spiked large pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					60
+				],
+				[
+					"twine",
+					25
+				],
+				[
+					"leaves",
+					4000
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"pit_spiked_large",
+				1
+			],
+			"craft_s": 60.0,
+			"known": true
+		},
+		"pit_spiked_huge": {
+			"station": "workbench",
+			"number": 768,
+			"name": "Spiked huge pit trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"wooden_shovel",
+					1
+				],
+				[
+					"stick",
+					120
+				],
+				[
+					"twine",
+					50
+				],
+				[
+					"leaves",
+					8000
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"pit_spiked_huge",
+				1
+			],
+			"craft_s": 90.0,
+			"known": true
 		},
 		"rope_net": {
+			"station": "workbench",
 			"number": 753,
 			"name": "Rope net",
 			"category": "Tools",
@@ -7460,7 +7644,7 @@
 			],
 			"craft_s": 20.0,
 			"known": true,
-			"note": "The Net trap (Dave 30 Nov 2026): knotted by hand like the Snare and laid by a tree (data/animals/traps.json kinds.net_trap_set)."
+			"note": "The Net trap (Dave 30 Nov 2026): knotted at a workbench like the Snare (Dave 3 Dec 2026) and laid by a tree (data/animals/traps.json kinds.net_trap_set)."
 		},
 		"pickled_vegetables": {"number": 393, "name": "Pickled vegetables", "category": "Food and drink", "needs": [["vegetable", 3], ["sea_salt", 1], ["water", 1]], "gives": ["pickled_vegetables", 2], "craft_s": 12.0, "known": false, "station": "preserving_jar", "locked": true, "ready_age": 72.0},
 		"copper_pot": {
@@ -8004,9 +8188,9 @@
 		"cook_cabbage_stew_cooking_pot": {"number": 445, "name": "Cabbage stew (cooking pot)", "category": "Food and drink", "needs": [["cabbage", 3], ["raw_meat", 3], ["onion", 3]], "gives": ["cabbage_stew", 6], "craft_s": 28.0, "station": "cooking_pot", "known": true},
 		"cook_mussel_stew_cooking_pot": {"number": 446, "name": "Mussel stew (cooking pot)", "category": "Food and drink", "needs": [["shellfish", 9], ["wild_garlic_leaves", 3], ["water", 3]], "gives": ["mussel_stew", 6], "craft_s": 24.0, "station": "cooking_pot", "known": true},
 		"prep_crab_cakes": {"number": 447, "name": "Uncooked crab cakes", "category": "Food and drink", "needs": [["crab_meat", 2], ["flour", 1]], "gives": ["uncooked_crab_cakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_crab_cakes_griddle": {"number": 448, "name": "Crab cakes (griddle)", "category": "Food and drink", "needs": [["uncooked_crab_cakes", 2]], "gives": ["crab_cakes", 2], "craft_s": 10.0, "station": "griddle", "known": true},
-		"cook_egg_nettle_fry_griddle": {"number": 449, "name": "Egg-nettle fry (griddle)", "category": "Food and drink", "needs": [["egg", 2], ["nettles", 1], ["animal_fat", 1]], "gives": ["egg_nettle_fry", 2], "craft_s": 8.0, "station": "griddle", "known": true},
-		"cook_herb_omelette_griddle": {"number": 450, "name": "Herb omelette (griddle)", "category": "Food and drink", "needs": [["egg", 3], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "griddle", "known": true},
+		"cook_crab_cakes_griddle": {"number": 448, "name": "Crab cakes (griddle)", "category": "Food and drink", "needs": [["uncooked_crab_cakes", 2]], "gives": ["crab_cakes", 2], "craft_s": 10.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_crab_cakes itself is at the Griddle now (dishes.json)"},
+		"cook_egg_nettle_fry_griddle": {"number": 449, "name": "Egg-nettle fry (griddle)", "category": "Food and drink", "needs": [["egg", 2], ["nettles", 1], ["animal_fat", 1]], "gives": ["egg_nettle_fry", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_egg_nettle_fry itself is at the Griddle now (dishes.json)"},
+		"cook_herb_omelette_griddle": {"number": 450, "name": "Herb omelette (griddle)", "category": "Food and drink", "needs": [["egg", 3], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_herb_omelette itself is at the Griddle now (dishes.json)"},
 		"cook_seal_stew_cooking_pot": {"number": 451, "name": "Seal stew (cooking pot)", "category": "Food and drink", "needs": [["seal_meat", 3], ["turnip", 3], ["water", 3]], "gives": ["seal_stew", 6], "craft_s": 28.0, "station": "cooking_pot", "known": true},
 		"prep_venison_pie": {"number": 452, "name": "Unbaked venison pie", "category": "Food and drink", "needs": [["raw_meat", 1], ["flour", 1], ["animal_fat", 1]], "gives": ["unbaked_venison_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"prep_fish_pie": {"number": 453, "name": "Unbaked fish pie", "category": "Food and drink", "needs": [["trout", 1], ["flour", 1], ["onion", 1]], "gives": ["unbaked_fish_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
@@ -8015,7 +8199,7 @@
 		"prep_oat_cakes": {"number": 456, "name": "Unbaked oatcakes", "category": "Food and drink", "needs": [["oats", 2], ["animal_fat", 1]], "gives": ["unbaked_oatcakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_oat_cakes_griddle": {"number": 457, "name": "Oat cakes (griddle)", "category": "Food and drink", "needs": [["unbaked_oatcakes", 2]], "gives": ["oat_cakes", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"prep_banana_fritter": {"number": 458, "name": "Banana fritter batter", "category": "Food and drink", "needs": [["bananas", 2], ["flour", 1]], "gives": ["banana_fritter_batter", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_banana_fritter_griddle": {"number": 459, "name": "Banana fritter (griddle)", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true},
+		"cook_banana_fritter_griddle": {"number": 459, "name": "Banana fritter (griddle)", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_banana_fritter itself is at the Griddle now (dishes.json)"},
 		"prep_apple_pie": {"number": 460, "name": "Unbaked apple pie", "category": "Food and drink", "needs": [["apple_cooking", 2], ["flour", 1], ["animal_fat", 1]], "gives": ["unbaked_apple_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"prep_meat_skewer": {"number": 461, "name": "Uncooked meat skewers", "category": "Food and drink", "needs": [["raw_meat", 2], ["stick", 1], ["wild_garlic_leaves", 1]], "gives": ["uncooked_meat_skewers", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_meat_skewer_grill": {"number": 462, "name": "Meat skewer (grill)", "category": "Food and drink", "needs": [["uncooked_meat_skewers", 4]], "gives": ["meat_skewer", 4], "craft_s": 8.0, "station": "grill", "known": true},
@@ -8130,7 +8314,7 @@
 		"copper_nails": {"number": 734, "name": "Copper nails", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_nails", 100], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (Dave 15 Nov 2026 asked for Copper nails; the recipe is assumed): Bronze nails' recipe in copper, at the Primitive smithy."},
 		"copper_hammer": {"number": 736, "name": "Copper - Hammer", "category": "Tools", "needs": [["copper_ingot", 2], ["stick", 1]], "gives": ["copper_hammer", 1], "craft_s": 20.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_knife": {"number": 737, "name": "Copper - Knife", "category": "Tools", "needs": [["copper_ingot", 1], ["stick", 1]], "gives": ["copper_knife", 1], "craft_s": 12.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
-		"stone_saw": {"number": 738, "name": "Stone - Saw", "category": "Tools", "needs": [["stone", 2], ["stick", 1], ["twine", 1]], "gives": ["stone_saw", 1], "craft_s": 10.0, "known": true, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
+		"stone_saw": { "retired": true, "number": 738, "name": "Stone - Saw", "category": "Tools", "needs": [["stone", 2], ["stick", 1], ["twine", 1]], "gives": ["stone_saw", 1], "craft_s": 10.0, "known": true, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_hoe": {"number": 739, "name": "Copper - Hoe", "category": "Tools", "needs": [["copper_ingot", 2], ["stick", 2]], "gives": ["copper_hoe", 1], "craft_s": 12.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"bronze_hoe": {"number": 740, "name": "Bronze - Hoe", "category": "Tools", "needs": [["bronze_ingot", 2], ["stick", 2]], "gives": ["bronze_hoe", 1], "craft_s": 12.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_shovel": {"number": 741, "name": "Copper - Shovel", "category": "Tools", "needs": [["copper_ingot", 2], ["stick", 2]], "gives": ["copper_shovel", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
@@ -8141,6 +8325,7 @@
 		"wooden_pipe": {"number": 746, "name": "Wooden - Pipe", "category": "Materials", "needs": [["log", 1]], "gives": ["wooden_pipe", 1], "craft_s": 30.0, "known": true, "keeps": [["knife", 1]], "station": "carving_station", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-1): 1 Log bored with a knife at the Carving station, no twine (Dave 21 Nov 2026: \"the wooden pipe should be made at the wood carving station with a knife. and it shouldnt need twine\")."},
 		"copper_pipe": {"number": 747, "name": "Copper - Pipe", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_pipe", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-2; Dave 19 Nov 2026: one copper makes about 3 m of pipe): at the Primitive smithy."},
 		"copper_tap": {"number": 748, "name": "Copper - Tap", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_tap", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-4): at the Primitive smithy."},
-		"copper_drip_head": {"number": 749, "name": "Copper - Drip head", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_drip_head", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-5): at the Primitive smithy."}
+		"copper_drip_head": {"number": 749, "name": "Copper - Drip head", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_drip_head", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-5): at the Primitive smithy."},
+		"suet_cake": {"number": 754, "name": "Suet cake", "category": "Food and drink", "needs": [["seed_bundle", 3], ["animal_fat", 1]], "gives": ["suet_cake", 2], "craft_s": 4.0, "known": true, "note_provisional": "Dave 2 Dec 2026: suet cake of seed and fat for the birds (coordinator: \"crafted from seed plus animal fat\"). Amounts are Claude's picks, PROVISIONAL (TAME-1)."}
 	}
 }

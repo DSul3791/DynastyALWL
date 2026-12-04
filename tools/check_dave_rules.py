@@ -9,7 +9,7 @@ ruling by its procedure. Never loosen a check to make it pass. KNOWN_OPEN holds 
 as OPEN and do not fail the merge; take a key out once its fix is in.
     python3 tools/check_dave_rules.py
 """
-import json, pathlib, re, sys
+import json, math, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
@@ -17,33 +17,56 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
+    "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
+    "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
+    "R-ANIMAL-TAME-FEEDING": ["test_taming"],
+    "R-ANIMAL-CAGES": ["test_cages"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
+    "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
+    "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
+    "R-COMBAT-HIT-FELT": ["test_blow_knock"],
+    "R-COMBAT-DODGE": ["test_dodge"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
     "R-CORE-COLD": ["test_cold_pass_out"],
     "R-HUD-STATUS": ["test_status_strip"],
+    "R-HUD-HEALTH-BAR": ["test_heartbeat"],
+    "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
+    "R-SOUND-HEART-POUND": ["test_heartbeat"],
+    "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
+    "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
     "R-HUD-HINT-BOX": ["test_hint_card"],
     "R-HUD-GOAL-NOTICES-OFF": ["test_hint_card"],
     "R-CTRL-E-CLOSEST": ["test_e_priority"],
     "R-CRAFT-KEPT-TOOL": ["test_server_items"],
+    "R-CRAFT-AUTO-PARTS": ["test_auto_craft"],
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
+    "R-CRAFT-KILN-WOOD": ["test_station_storage"],
+    "R-RES-LEAF-LITTER": ["test_server_items"],
+    "R-CRAFT-KILN-SIZE": ["test_forge_models"],
+    "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
     "R-HUNT-SNARE-CATCH": ["test_traps", "test_trap_collect_prompt"],
     "R-HUNT-TRAP-CATCH-UP": ["test_trap_catch_up", "test_fishing_loop"],
     "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
+    "R-HUNT-PIT-KITS": ["test_pit_trap"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
     "R-WATER-SEA": ["test_drinking_water"],
+    "R-WATER-DIG-LEVEL": ["test_sullivan_water_m3"],
+    "R-FARM-GARDEN-LEVEL": ["test_farming"],
+    "R-FARM-WILD-CARROT": ["test_garden_loop", "test_flora_density", "test_every_plant"],
+    "R-FARM-SEED-CHANCE": ["test_garden_loop"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
-    "R-MOVE-RUN-FEET": ["test_run_speed"],
+    "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
     "R-RES-BOULDER-PHYSICS": ["test_boulder_fall", "test_rock_fields"],
     "R-RES-BOULDER-HARM": ["test_boulder_fall"],
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
@@ -54,6 +77,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-COMFORT": ["test_comfort"],
+    "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
+    "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
 }
 
 results = []   # (key, ok, what)
@@ -89,12 +114,13 @@ def status_strip():
         check("R-HUD-STATUS", rows[rid].get("show_below") == 10, f"{rid} shows only below 10% (show_below {rows[rid].get('show_below')})")
     comfort = [r for r in rows.values() if "comfort" in r["id"]]
     check("R-HUD-STATUS", comfort and all(r.get("always") for r in comfort), "comfort is always shown")
+    check("R-HUD-STATUS", "strain" not in rows, "no over-exerted symbol: the exertion bar shows it (Dave 3 Dec 2026)")
 
 
 def wet_rules():
     warm = data("data/items/warmth.json")
     rate = float(warm["dry_heat_cover_per_h"])
-    check("R-SURV-DRYING", rate >= 1.25, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes (at most 2: dry_heat_cover_per_h {rate} >= 1.25 a game hour)")
+    check("R-SURV-DRYING", rate == 3.0, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes, 2% a step (Dave 2 Dec 2026: 2% each time instead of 1, his own change to the locked speed; still locked; dry_heat_cover_per_h {rate} == 3.0)")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
 
@@ -143,9 +169,24 @@ def pass_out():
     check("R-CORE-PASS-OUT", all(t in held for t in ("_right_held() or _body_out()", "func _start_swing() -> void:\n\tif _body_out():", "_swing_t >= 0.0 and _body_out()", 'hoe_mode != "smooth" or _body_out()')),
           "no swing, strike, drawn bow or hoe levelling while passing out")
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
-    check("R-CORE-PASS-OUT", '(16 if strain_going(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
+    check("R-CORE-PASS-OUT", '(16 if strain_going(peer) or knock.down(peer) else 0)' in server and "and not strain_going(peer):" in server, "the server tells the client and refuses a stance while passing out")
     check("R-CORE-PASS-OUT", '_strain[peer] = {"s": 0.0, "state": 3, "t": 0.0, "rescued": true}' in server and 'if cause != "cave-in" and cause != "passed out":' in inv,
           "a cold or water pass-out wakes lying until the sight is back (waking stage, no fade of its own)")
+
+
+def heart_and_faint():
+    """R-SOUND-HEART-POUND, R-HUD-HEART-ON-LINE, R-HUD-NO-PASS-OUT-TEXT: the heart pounds before a faint, a beating heart on the line, no text warning."""
+    heart = data("data/sound/heartbeat.json")
+    ex = data("data/items/exertion.json")
+    loudest = float(heart.get("loudest_bpm", heart["peak_bpm"]))
+    check("R-SOUND-HEART-POUND", float(heart["peak_db"]) >= -3.0 and loudest <= float(heart["faint_bpm"]), f"the heart is at its loudest ({heart['peak_db']} dB) by the faint's rate ({loudest} <= {heart['faint_bpm']} bpm)")
+    check("R-SOUND-HEART-POUND", float(heart["peak_db"]) - float(heart["rest_db"]) >= 20.0, f"and much louder than at rest ({heart['rest_db']} to {heart['peak_db']} dB)")
+    bar = heart["bar"]
+    check("R-HUD-HEART-ON-LINE", float(bar.get("heart_px", 0)) >= 10.0 and abs(float(bar.get("heart_grow", 0)) - 0.1) < 1e-6, f"a heart on the line ({bar.get('heart_px')} px), 10% bigger on each beat ({bar.get('heart_grow')})")
+    said = [k for k in ex if k.startswith("say_")] + [k for k in data("data/items/energy.json") if k.startswith("say_")]
+    check("R-HUD-NO-PASS-OUT-TEXT", not said, f"no text warning before a faint or collapse ({said or 'none'})")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-NO-PASS-OUT-TEXT", "say_over" not in server and '_energy_cfg.get("say_warn"' not in server, "the server says nothing on going over-exerted or running low")
 
 
 def seeds():
@@ -175,6 +216,29 @@ def names_and_storage():
     check("R-STORE", len(chests) >= 4, f"the chests are found ({len(chests)})")
     for cid, slots in chests.items():
         check("R-STORE", slots % 6 == 0, f"{cid} holds whole rows of 6 ({slots} slots)")
+
+
+def hit_felt():
+    """R-COMBAT-HIT-FELT: big animals knock down, medium ones stagger back, a safe moment after, and the hurt sound is not quiet."""
+    k = data("data/animals/knock.json")
+    size = {sp: s for s, kinds in k["kinds"].items() for sp in kinds}
+    rows = k["sizes"]
+    check("R-COMBAT-HIT-FELT", all(size.get(sp) == "big" for sp in ("moose", "elk", "bear", "boar")) and rows["big"]["down_s"] > 0 and rows["big"]["push_m"] > 0, "a moose, elk, bear or boar pushes back and knocks down")
+    check("R-COMBAT-HIT-FELT", all(size.get(sp) == "medium" for sp in ("wolves", "lynx")) and rows["medium"]["push_m"] > 0 and rows["medium"]["down_s"] == 0, "wolves and a lynx stagger the player back, no knockdown")
+    check("R-COMBAT-HIT-FELT", float(k["safe_s"]) >= 2.0, f"a safe moment after a knockdown (safe_s {k['safe_s']})")
+    slots = data("data/sound/batch3_slots.json")
+    check("R-COMBAT-HIT-FELT", float(slots.get("slots", slots)["player_hurt"].get("play_db", 0.0)) >= 0.0, "the hurt sound is not played under its file")
+
+
+def dodge():
+    """R-COMBAT-DODGE: Ctrl with a direction dodges about 2 m, slower than a run, with a cool-down and an effort on the heart."""
+    d = data("data/items/exertion.json")["dodge"]
+    check("R-COMBAT-DODGE", 1.5 <= float(d["distance_m"]) <= 2.5 and float(d["distance_m"]) / float(d["time_s"]) < 9.0, f"a {d['distance_m']} m step in {d['time_s']} s, under the run's 9 m/s")
+    check("R-COMBAT-DODGE", float(d["cooldown_s"]) >= 0.5 and float(d["effort"]) >= 1.0, "a cool-down, and each dodge works the heart")
+    keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
+    check("R-COMBAT-DODGE", '["down", "Dodge' in keys and "KEY_CTRL" in keys.split('["down",')[1].split("]")[0], "the dodge is on Ctrl, the key settings' down row")
+    goals = data("data/items/starter_goals.json")["goals"]
+    check("R-COMBAT-DODGE", any(g.get("check", {}).get("event") == "dodge" for g in goals), "a goal teaches the dodge")
 
 
 def godot_guards():
@@ -248,6 +312,22 @@ def stealth():
     check("R-PLAYER-CRAWL", re.search(r"^const SPEED := \[1\.0, [0-9.]+, 0\.0, CRAWL_MPS / 3\.2\]", stance, re.M), "lying off a bed moves (the crawl), sitting does not")
 
 
+def stealth_skill():
+    """R-SKILL-STEALTH: an open Stealth skill practised by sneaking; higher Stealth makes crouching, crawling and hearing work better;
+    a calm animal sees only within its view and not through cover (server_animals._seen_share)."""
+    sk = data("data/items/skills.json")
+    row = sk["skills"]["stealth"]
+    check("R-SKILL-STEALTH", not row.get("needs") and sk["actions"]["sneak"]["skill"] == "stealth", "Stealth is open at 1 and the sneak action practises it")
+    sen = data("data/animals/animals.json")["senses"]
+    check("R-SKILL-STEALTH", float(sen["stealth_crouch_factor"]) < float(sen["crouch_factor"]) and float(sen["stealth_lie_factor"]) < float(sen["lie_factor"]),
+          "at Stealth 100 crouching and crawling are sensed from nearer than at 1")
+    check("R-SKILL-STEALTH", 0.0 < float(sen["stealth_quiet"]) < 1.0 and 0.0 < float(sen["stealth_close_share"]) < 1.0, "higher Stealth is quieter and gets closer")
+    check("R-SKILL-STEALTH", float(sen["view_deg"]) < 360.0 and float(sen["trunk_m"]) > 0.0 and float(sen["hide_reach_m"]) > 0.0,
+          "an animal must look toward you, and trunks and rocks near you hide you")
+    src = (ROOT / "src/stream/server_animals.gd").read_text(encoding="utf-8")
+    check("R-SKILL-STEALTH", "_sneak_check(a, def_s" in src and "sneak_xp.call(pi)" in src, "sneaking near something that would have noticed you is practice")
+
+
 def dead_names():
     """R-HUNT-DEAD-NAME: every animal kind has a name for its body ("Dead " + name, carcass_look.gd dead_name), so none falls back to "Dead animal"
     or a bare "Carcass"; the duck's flock name ("Ducks") has its one-animal name."""
@@ -270,12 +350,13 @@ def seen_far():
 
 
 def run_feet():
-    """R-MOVE-RUN-FEET: the run clip plays faster past its 6 m/s, and the footsteps take the clip's own 1.7 m step."""
+    """R-MOVE-RUN-STRIDE: past its 6 m/s the run's stride widens (1.2 at the 9 m/s run), the clip plays pace / (6 x stride), and the footsteps take its lengthened step."""
     drv = (ROOT / "src/client/character/avatar_driver.gd").read_text(encoding="utf-8")
-    check("R-MOVE-RUN-FEET", "return clampf(pace / RUN_CLIP_PACE, 0.8, 1.6)" in drv, "the run clip plays at pace / 6 m/s, up to 1.6x (1.5x at the 9 m/s run)")
+    m = re.search(r"^const RUN_STRIDE_MOST := ([0-9.]+)", drv, re.M)
+    check("R-MOVE-RUN-STRIDE", m is not None and float(m.group(1)) > 1.1, f"the run's stride is wider at 9 m/s ({m.group(1) if m else 'missing'}), so fewer steps")
+    check("R-MOVE-RUN-STRIDE", "return clampf(pace / (RUN_CLIP_PACE * run_stride(pace)), 0.8, 1.6)" in drv, "the run clip plays slower by the stride, so the feet keep up")
     for rel in ("scenes/terrain_client/terrain_client.gd", "src/client/player_view.gd"):
-        m = re.search(r"^const STEP_M := \[([0-9.]+), ([0-9.]+)\]", (ROOT / rel).read_text(encoding="utf-8"), re.M)
-        check("R-MOVE-RUN-FEET", m is not None and abs(float(m.group(2)) - 1.7) < 0.05, f"{rel} run footstep is the clip's 1.7 m step ({m.group(2) if m else 'missing'})")
+        check("R-MOVE-RUN-STRIDE", "AvatarDriver.run_step_m(pace)" in (ROOT / rel).read_text(encoding="utf-8"), f"{rel} running footsteps take the lengthened step")
 
 
 def campfire_both():
@@ -287,6 +368,12 @@ def campfire_both():
     hammer = [b for b in bps.values() if not b.get("retired") and b.get("known", True) and b.get("lays") == "campfire_kit"]
     check("R-CRAFT-MAKING", len(hammer) == 1 and int(hammer[0].get("hammer", 1)) == 1, "the Campfire is also a known hammer blueprint any hammer builds")
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
+    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
+    check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, the pit traps, rope net) is made at the workbench, none by hand")
+    twine_ways = sorted((int(r["number"]), r["needs"][0][0]) for r in recipes.values() if not r.get("retired") and r.get("gives", [None])[0] == "twine")
+    check("R-CRAFT-AUTO-PARTS", bool(twine_ways) and twine_ways[0][1] == "plant_fibre", f"twine made on the way comes from fibre first: the fibre recipe has the lowest number ({twine_ways})")
+    planner = (ROOT / "src/shared/craft_planner.gd").read_text(encoding="utf-8")
+    check("R-CRAFT-AUTO-PARTS", "break   # the first way the stock affords is the one used" in planner and "Choose how to make" not in planner, "a chain with two ways to make a part uses the first in recipe order instead of asking")
 
 
 def iron_look():
@@ -356,14 +443,16 @@ def inventory_worn():
 
 
 def dig_stones():
-    """R-RES-DIG-STONES: every shovelful of soil or clay ground brings up at least one Stone, and clay is not cut for it (R-CRAFT-CLAY-DIG)."""
+    """R-RES-DIG-STONES: every shovelful of soil, clay or gravel ground brings up at least one Stone, clay is not cut for it (R-CRAFT-CLAY-DIG), and loose stones lie everywhere."""
     dig = data("data/items/digging.json")
-    grounds = {m: dig["yield"][m] for m in ("loam", "forest_humus", "silt", "alluvium", "stony_soil", "peat", "mud", "clay")}
+    grounds = {m: dig["yield"][m] for m in ("loam", "forest_humus", "silt", "alluvium", "stony_soil", "peat", "mud", "clay", "gravel")}   # gravel too (3 Dec 2026)
     grounds["default"] = dig["default"]
     short = [m for m, rows in grounds.items() if not any(r[0] == "stone" and int(r[1]) >= 1 for r in rows)]
     check("R-RES-DIG-STONES", not short, f"every soil and clay dig gives at least one stone (none in: {short})")
     clay = [r for r in dig["yield"]["clay"] if r[0] == "clay"]
     check("R-RES-DIG-STONES", clay and int(clay[0][1]) >= 2 and int(clay[0][2]) >= 4, f"clay ground still gives 2 to 4 clay ({clay})")
+    scatter = data("data/items/drops.json")["ground_scatter"]   # 3 Dec 2026: "stones should really be spread out everywhere"
+    check("R-RES-DIG-STONES", float(scatter["stones_flat"]) >= 3.5 and int(scatter["stones_max"]) >= 6, f"loose stones lie on flat ground everywhere, about 3 a 32 m cell (stones_flat {scatter['stones_flat']}, stones_max {scatter['stones_max']})")
 
 
 def drink_fresh():
@@ -372,6 +461,21 @@ def drink_fresh():
     hint = next(h for h in data("data/items/hints.json")["hints"] if h["id"] == "drink")
     words = [goal["title"], goal["hint"], hint["text"]]
     check("R-WATER-DRINK-FRESH", all("drink fresh water" in w.lower() for w in words), f"the drink goal and hints say drink fresh water ({words})")
+
+
+def goals_order():
+    """R-GOALS-ORDER: the goals teach Dave's path in order: tools and their use on rock, food and traps, the lean-to, the camp's kiln,
+    smelter, smithy and kiln charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
+    order = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
+    path = ["stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
+            "smithy", "kiln_charcoal", "copper_ore", "copper_tool", "hardwood_boards", "small_chest", "copper_tools", "tin_ore", "bronze_ingot", "bronze_tools"]
+    at = [order.index(i) if i in order else -1 for i in path]
+    ok = -1 not in at and at[:9] == sorted(at[:9]) and max(at[:9]) < at[9] < at[10] and at[10:] == sorted(at[10:])
+    check("R-GOALS-ORDER", ok, f"the goal list follows the tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+    tools = data("data/items/boulders.json")["tools"]
+    tiers = ["stone", "copper", "bronze", "iron", "steel"]
+    check("R-GOALS-ORDER", all(tools["pick"][t] > tools["hammer"][t] > tools["axe"][t] > 0 for t in tiers),
+          f"on a boulder the pick breaks more a blow than the hammer, and the hammer more than the axe, at every tier ({tools})")
 
 
 def campfire_charcoal():
@@ -384,6 +488,22 @@ def campfire_charcoal():
     weak = [w for w, c in data("data/items/cooking.json")["fuel_class"].items() if c == "weak"]
     check("R-CRAFT-CAMPFIRE-CHARCOAL", "stick" in weak and "kindling" in weak, f"sticks and kindling are the weak class, which gives none ({weak})")
     check("R-CRAFT-CAMPFIRE-CHARCOAL", int(kilns["yield"]["log"]) // 2 >= 12, f"one log on a campfire covers bronze's 12 charcoal ({int(kilns['yield']['log']) // 2})")
+
+
+def kiln_rules():
+    """R-CRAFT-KILN-WOOD, R-CRAFT-KILN-SIZE: the Primitive kiln takes logs and firewood only, and is drawn twice as wide and tall."""
+    kiln = data("data/items/structures.json")["structures"]["kiln"]
+    check("R-CRAFT-KILN-WOOD", sorted(kiln["takes"]) == ["firewood", "log"], f"the Primitive kiln takes only logs and firewood (takes {kiln['takes']})")
+    size = data("data/stations/forge_sizes.json")["primitive_kiln"]
+    check("R-CRAFT-KILN-SIZE", list(size)[:2] == [2.0, 2.0], f"the Primitive kiln twice as wide and twice as tall as Dave's file (forge_sizes {size})")
+    check("R-CRAFT-KILN-SIZE", abs(float(kiln["footprint_x"]) - 1.96) < 0.01, f"its footprint is as wide as the drawn model (footprint_x {kiln['footprint_x']})")
+
+
+def leaf_litter():
+    """R-RES-LEAF-LITTER: leaves lie in piles beside sticks and on the forest floor, many to a pile."""
+    leaves = data("data/items/drops.json")["ground_scatter"]["leaves"]
+    check("R-RES-LEAF-LITTER", float(leaves["by_stick"]) >= 0.5 and int(leaves["count"][0]) >= 50, f"most loose sticks have a pile of 50 or more leaves beside them (by_stick {leaves['by_stick']}, count {leaves['count']})")
+    check("R-RES-LEAF-LITTER", {8, 9, 12} <= {int(b) for b in leaves["forest_biomes"]} and int(leaves["forest_per_cell"][0]) >= 2, f"every temperate, mixed and boreal forest cell has leaf piles on its floor ({leaves['forest_biomes']}, {leaves['forest_per_cell']})")
 
 
 def cooked_fresh():
@@ -403,6 +523,18 @@ def skills_open():
     skills = data("data/items/skills.json")["skills"]
     shut = [k for k, v in skills.items() if v.get("needs") and not v.get("magic") and not v.get("placeholder")]
     check("R-SKILLS-OPEN", not shut, f"every non-magic skill starts open at 1 ({shut or 'all open'})")
+
+
+def skills_train_at_top():
+    """R-SKILLS: a trainer opens the next class only at its top (24, 49, 74); before that every trainer says the player is not ready yet."""
+    sk = data("data/items/skills.json")["system"]
+    check("R-SKILLS", int(sk["train_near_cap"]) == 1 and int(sk["step"]) == 25, "training only at cap minus 1: 24, 49, 74 (skills.json train_near_cap 1)")
+    for npc in ("hob", "edda"):
+        nodes = data(f"data/npcs/dialogue/{npc}.json")["nodes"]
+        taught = {str(c["if"]["can_train"][0]) for n in nodes.values() for c in n.get("choices", []) if "can_train" in c.get("if", {})}
+        early = {str(c["if"]["not_ready"][0]) for n in nodes.values() for c in n.get("choices", []) if "not_ready" in c.get("if", {}) and c.get("goto") == "not_ready"}
+        check("R-SKILLS", taught <= early and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
+              f"{npc} says 'not ready yet' for every lesson asked too early ({sorted(taught - early) or 'all'})")
 
 
 def ruling_lines():
@@ -431,14 +563,221 @@ def station_open_quiet():
     check("R-SOUND-NO-STATION-OPEN", "if not lid and op <= STORE_CLOSE:\n\t\treturn" in cues, "others hear no station opening either")
 
 
+def chicken_coop():
+    """R-ANIMAL-CHICKEN-COOP: hens stay within 10 m of a coop that has seed; a Chicken coop for each of the seven building tiers; the stick
+    trap catches wild chickens, taken out as a Live chicken."""
+    coops = data("data/animals/coops.json")
+    check("R-ANIMAL-CHICKEN-COOP", float(coops["keep_m"]) == 10.0, f"hens are kept within {coops['keep_m']} m (\"they will stay within 10 m of your chicken coop\")")
+    rows = {k: v for k, v in data("data/items/structures.json")["structures"].items() if "coop" in v}
+    bps = data("data/items/blueprints.json")["blueprints"]
+    tiers = sorted(str(bps[k]["name"]).split(" - ")[0] for k in rows if k in bps)
+    want = sorted(["Crude", "Rustic", "Refined", "Sturdy", "Superior", "Engineered", "Fortified"])
+    check("R-ANIMAL-CHICKEN-COOP", tiers == want, f"a Chicken coop for each building tier ({tiers})")
+    stick = data("data/animals/traps.json")["kinds"]["bird_trap_set"]
+    check("R-ANIMAL-CHICKEN-COOP", "chicken" in stick["away_species"] and stick.get("live_items", {}).get("chicken") == "live_chicken", "the stick trap catches wild chickens, kept alive as a Live chicken")
+
+
+def cages():
+    """R-ANIMAL-CAGES: a Rabbit cage fed on berries, vegetables or leaves; bird cages in more than one size fed on seed; live birds also go
+    in chicken coops."""
+    coops = data("data/animals/coops.json")
+    rows = {k: v["cage"] for k, v in data("data/items/structures.json")["structures"].items() if "cage" in v}
+    rabbit = [r for r in rows.values() if r.get("takes") == "rabbits"]
+    birds = sorted({int(r.get("room", 0)) for r in rows.values() if r.get("takes") == "birds"})
+    check("R-ANIMAL-CAGES", rabbit and all(int(r["room"]) > 1 and r.get("feed") == "greens" for r in rabbit), "a large rabbit cage holds a few rabbits, fed on greens (\"a large rabbit cage you can put a few rabbits in\")")
+    greens = coops["feeds"]["greens"]
+    check("R-ANIMAL-CAGES", all(any(g == x or g.endswith(x) for x in greens["ids"] + greens["suffix"]) for g in ("berries", "carrot", "leaves")), "berries, vegetables and leaves feed them")
+    check("R-ANIMAL-CAGES", len(birds) >= 2 and all(r.get("feed") == "seed" for r in rows.values() if r.get("takes") == "birds"), f"bird cages in different sizes ({birds}), fed on seed")
+    check("R-ANIMAL-CAGES", "live_chicken" in coops["live"]["birds"] and len(coops["live"]["birds"]) > 1, "live birds also go in chicken coops (\"they can also go in chicken coops\")")
+
+
+def tame_feeding():
+    """R-ANIMAL-TAME-FEEDING: every animal kind can be tamed by feeding (a row in taming.json, people excepted), and the kind sets how hard:
+    a bear or moose takes at least 10 times the chicken's fed days; no row tames by force."""
+    tame = data("data/animals/taming.json")
+    kinds = tame["kinds"]
+    species = data("data/animals/animals.json")["species"]
+    missing = sorted(s for s in species if s not in kinds and s not in tame.get("never", {}))
+    check("R-ANIMAL-TAME-FEEDING", not missing, f"every animal kind has a taming row (missing {missing})")
+    hard = min(float(kinds[k]["days"]) for k in ("bear", "black_bear", "moose"))
+    check("R-ANIMAL-TAME-FEEDING", hard >= 10.0 * float(kinds["chicken"]["days"]), f"a bear or moose takes 10x the chicken's fed days or more ({hard} vs {kinds['chicken']['days']})")
+    check("R-ANIMAL-TAME-FEEDING", all(r.get("eats") for r in kinds.values()), "every kind is tamed by food it eats (Dave: \"I don't want to use violent taming\")")
+
+
+def trade_buys_all():
+    """R-TRADE-BUYS-ALL: Hob makes a deal for anything in the pack: he buys every item kind but coins, and every item a pack can hold has a
+    price (structures are built, not carried; water and rotten food are worth nothing)."""
+    worthless = {"water", "pilgrims_cup_water", "sea_water", "rotten_food"}
+    rows = {**data("data/items/items.json")["items"], **data("data/items/gathered.json")["items"]}
+    groups = set(data("data/items/wood_species.json")["ingredient_groups"])   # a recipe's "any of" id, never in a pack itself
+    kinds = {r.get("kind") for r in rows.values()} - {"coin"}
+    buys = set(data("data/npcs/shops.json")["hob"]["buys"])
+    check("R-TRADE-BUYS-ALL", "all" in buys or kinds <= buys, f"Hob buys every kind but coins (missing {sorted(kinds - buys)})")
+    unpriced = sorted(k for k, r in rows.items() if not r.get("retired") and r.get("kind") != "structure" and k not in worthless and k not in groups and int(r.get("value", 0)) <= 0)
+    check("R-TRADE-BUYS-ALL", not unpriced, f"every item a pack holds has a price ({len(unpriced)} without: {unpriced[:8]})")
+    gathered = data("data/items/gathered.json")["items"]
+    trade = data("data/items/coins.json")["trade"]
+    for berry, size in (("raspberries", 250), ("blueberries", 250), ("cherries", 20)):
+        row = gathered[berry]
+        value = int(row["value"])
+        paid, asked = int(value * float(trade["buy_discount"]) + 0.0001), math.ceil(value * float(trade["sell_markup"]) * float(trade["stock"]["supply_min"]) - 0.0001)
+        check("R-TRADE-BUYS-ALL", row.get("lot_name") == "bowl" and int(row["sell_lot"]) == size, f"{berry} go by the bowl of {size} (sell_lot {row.get('sell_lot')})")
+        check("R-TRADE-BUYS-ALL", paid == 2 and asked == 5, f"Hob pays 2 copper a bowl of {berry} and asks 5 off a full shelf (pays {paid}, asks {asked})")
+        check("R-TRADE-BUYS-ALL", berry in data("data/npcs/shops.json")["hob"]["stock"], f"Hob sells bowls of {berry}")
+        off = round(value * float(trade["off_season"]))
+        off_paid, off_asked = int(off * float(trade["buy_discount"]) + 0.0001), math.ceil(off * float(trade["sell_markup"]) * float(trade["stock"]["supply_min"]) - 0.0001)
+        check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
+
+
+def pit_kits():
+    """R-HUNT-PIT-KITS: a pit trap is made at the workbench from a wooden shovel (used up), sticks, a lot of twine and thousands of leaves; set
+    down it digs its own square pit; Small, Large and Huge, each also spiked (the spiked ones kill what falls in)."""
+    recipes = data("data/items/recipes.json")["recipes"]
+    kinds = data("data/animals/traps.json")["kinds"]
+    sets = {"pit_cover": "pit_trap_set", "pit_large": "pit_large_set", "pit_huge": "pit_huge_set", "pit_spiked": "pit_spiked_set", "pit_spiked_large": "pit_spiked_large_set", "pit_spiked_huge": "pit_spiked_huge_set"}
+    for kit, kind in sets.items():
+        needs = dict((a, b) for a, b in recipes[kit]["needs"])
+        check("R-HUNT-PIT-KITS", needs.get("wooden_shovel") == 1 and needs.get("stick", 0) > 0 and needs.get("twine", 0) >= 10 and needs.get("leaves", 0) >= 2000, f"{kit}: a wooden shovel (used up), sticks, twine and thousands of leaves ({needs})")
+        row = {**kinds["pit_trap_set"], **kinds.get(kinds[kind].get("like", ""), {}), **kinds[kind]}
+        check("R-HUNT-PIT-KITS", float(row.get("pit_w_m", 0)) > 0 and float(row.get("depth_min_m", 0)) <= float(row.get("pit_d_m", 0)) <= float(row.get("depth_max_m", 0)), f"{kind} digs its own pit, deep enough and no deeper than an animal will drop ({row.get('pit_w_m')} x {row.get('pit_d_m')} m)")
+        check("R-HUNT-PIT-KITS", bool(row.get("spiked", False)) == ("spiked" in kit), f"{kind}: only the spiked pit traps kill what falls in")
+    widths = [float({**kinds["pit_trap_set"], **kinds[k]}.get("pit_w_m", 0)) for k in ("pit_trap_set", "pit_large_set", "pit_huge_set")]
+    check("R-HUNT-PIT-KITS", widths == sorted(widths) and len(set(widths)) == 3 and kinds["pit_huge_set"]["species_weight"].get("elephant", 0) > 0, f"three sizes, the Huge for elephants ({widths})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-PIT-KITS", "func _dig_pit(" in src and "_traps.needs_dig(spot" in src and "func _pit_piles(" in src, "placing a pit trap digs its pit and lays the spoil in piles behind the player")
+
+
+def pit_fall():
+    """R-HUNT-PIT-FALL: any animal that steps on a pit trap's cover falls in (no roll); big game breaks the cover, a small one falls through
+    and the cover stays; a pit trap set down near an open pit goes over it and digs nothing."""
+    kinds = data("data/animals/traps.json")["kinds"]
+    check("R-HUNT-PIT-FALL", bool(kinds["pit_trap_set"].get("falls_in", False)), "a pit trap's cover takes whatever steps on it (falls_in)")
+    src = (ROOT / "src/stream/server_traps.gd").read_text(encoding="utf-8")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-PIT-FALL", "func find_hole(" in src and "_traps.find_hole(spot" in items, "a pit trap set down near an open pit goes over it")
+    check("R-HUNT-PIT-FALL", "elif big:" in src, "only big game breaks the cover")
+
+
+def rabbit_size():
+    """R-ANIMAL-RABBIT-SIZE: an adult rabbit is wild hare sized (50 to 70 cm long, a whole one 3 to 5 kg)."""
+    models = data("data/animals/models.json")["species"]["rabbit"]
+    check("R-ANIMAL-RABBIT-SIZE", 0.5 <= float(models["length_m"]) <= 0.7, "an adult rabbit is drawn 0.5 to 0.7 m long (%s)" % models["length_m"])
+    check("R-ANIMAL-RABBIT-SIZE", 0.5 <= float(data("data/animals/carcass.json")["species"]["rabbit"]["len"]) <= 0.7, "the code-built rabbit body matches")
+    check("R-ANIMAL-RABBIT-SIZE", 3.0 <= float(data("data/items/weights.json")["by_id"]["whole_rabbit"]) <= 5.0, "a whole rabbit weighs 3 to 5 kg")
+
+
+def stick_live():
+    """R-HUNT-STICK-LIVE: the stick trap gives live animals, two at most in hand, no tool while holding one, Use kills it."""
+    live = data("data/animals/traps.json")["kinds"]["bird_trap_set"].get("live_items", {})
+    items = data("data/items/items.json")["items"]
+    check("R-HUNT-STICK-LIVE", all(sp in live for sp in ("rabbit", "pheasant", "grouse", "chicken")), "the stick trap keeps rabbits, pheasants, grouse and chickens alive")
+    check("R-HUNT-STICK-LIVE", all(items.get(i, {}).get("live_of") == sp for sp, i in live.items()), "each live item names its animal (live_of)")
+    check("R-HUNT-STICK-LIVE", all(items.get(items.get(i, {}).get("kill_to", ""), None) for sp, i in live.items() if sp != "chicken"), "each live catch is killed into a whole item (kill_to)")
+    carry = (ROOT / "src/shared/carry_rules.gd").read_text(encoding="utf-8")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-STICK-LIVE", "const LIVE_MAX := 2" in carry, "two live animals at most, one in each hand")
+    check("R-HUNT-STICK-LIVE", "CarryRules.live_count(inv, table) > 0" in src, "no tool or weapon works while a live animal is held")
+
+
+def garden_level():
+    """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FARM-GARDEN-LEVEL", "var off: String = _garden_off_level(job, worked)" in items, "the garden job checks its beds are level before tilling")
+    check("R-FARM-GARDEN-LEVEL", "tilled as it lies" not in items, "no garden is tilled over unlevelled ground")
+
+
+def wild_carrot():
+    """R-FARM-WILD-CARROT: wild carrots and turnips in patches, 30 percent seed plants (the same look 20 percent bigger): fresh ones give food and no seed,
+    seed ones 200 seed and no food; garden carrots and turnips left into a second year give 200 seed a plant."""
+    flora = {e["name"]: e for e in data("data/tables/flora.json")["entries"]}
+    drops = data("data/items/drops.json")
+    crops = data("data/items/crops.json")["crops"]
+    for seed_kind, food in (("wild_carrot", "wild_carrot_roots"), ("wild_turnip", "turnip")):
+        old, young = flora[seed_kind], flora[seed_kind + "_young"]
+        check("R-FARM-WILD-CARROT", old["patch"]["mix"][0] == seed_kind + "_young" and abs(float(old["patch"]["mix"][1]) - 0.7) < 0.01 and young.get("mixed_in") == seed_kind,
+              f"{seed_kind}: 30 percent of a patch are seed plants")
+        check("R-FARM-WILD-CARROT", young["model"] == old["model"] and abs(float(old["height_m"][1]) / float(young["height_m"][1]) - 1.2) < 0.03,
+              f"{seed_kind}: a seed plant is the same look 20 percent bigger")
+        check("R-FARM-WILD-CARROT", seed_kind + "_young" not in drops["seed_drops"] and drops["harvest_yield"][seed_kind + "_young"]["item"] == food,
+              f"{seed_kind}: a fresh one gives {food} and no seed")
+        row = drops["seed_drops"][seed_kind]
+        check("R-FARM-WILD-CARROT", seed_kind not in drops["harvest_yield"] and not old["yields"] and row.get("always") and row["rows"][0][1] == 200,
+              f"{seed_kind}: a seed plant gives 200 seed, always, and no food")
+    sizes = flora["wild_carrot"]["patch"]["count_sizes"]
+    check("R-FARM-WILD-CARROT", min(r[0] for r in sizes) <= 5 and 20 <= max(r[1] for r in sizes) <= 50, f"carrot patches of 2 to 50 plants ({sizes})")
+    check("R-FARM-WILD-CARROT", flora["wild_carrot"]["per_hectare"].get("temperate_grassland", 0) > 5 * flora["wild_carrot"]["per_hectare"].get("temperate_forest", 0), "carrots mostly in meadows, very rare in dense forest")
+    for crop in ("carrot", "turnip"):
+        check("R-FARM-WILD-CARROT", crops[crop]["second_year"]["seeds_per_plant"] == 200, f"a garden {crop} left into its second year gives 200 seed a plant")
+
+
+def seed_chance():
+    """R-FARM-SEED-CHANCE: a wild plant has seed 30 percent of the time, shared by its neighbours; grains, fruit and berries always."""
+    drops = data("data/items/drops.json")
+    cfg = drops["seed_chance"]
+    check("R-FARM-SEED-CHANCE", abs(float(cfg["chance"]) - 0.3) < 0.001 and 0.5 <= float(cfg["follow"]) < 1.0, f"30 percent, neighbours mostly agree ({cfg['chance']}, follow {cfg['follow']})")
+    rows = drops["seed_drops"]
+    fruit = set(drops.get("berry_yield", {})) | {"hawthorn", "sea_buckthorn", "wild_banana", "prickly_pear", "drakethorn", "sunberry", "sleetberry", "wild_rose"}
+    for species in ["tall_grass", "flax"] + sorted(s for s in fruit if s in rows):
+        check("R-FARM-SEED-CHANCE", rows[species].get("always") is True, f"{species} always seeds (grain or fruit)")
+    check("R-FARM-SEED-CHANCE", not rows["dandelion"].get("always"), "an ordinary wild plant (dandelion) takes the chance")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FARM-SEED-CHANCE", 'not bool(def.get("always", false)) and not has_seed(species_name, flora_key, at)' in items, "the server rolls the chance on wild seed rows")
+
+
+def dig_level():
+    """R-WATER-DIG-LEVEL: the live dig regions hold a water cell's surface through a dig or fill, so a dug river bed is deeper water, not a hole."""
+    live = (ROOT / "src/sullivan_water/live/dig_windows.gd").read_text(encoding="utf-8")
+    coord = (ROOT / "src/sullivan_water/freshwater/terrain_water_edit_coordinator.gd").read_text(encoding="utf-8")
+    check("R-WATER-DIG-LEVEL", "coordinator.hold_level_m = LEVEL_M" in live, "the live dig regions hold the water's surface through digs")
+    check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
+
+
+def fish_trap_water():
+    """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
+    trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
+    check("R-BUILD-FISH-TRAP-WATER", 0.0 < float(trap["min_water_m"]) <= 0.5, f"a fish trap needs only a little water (min_water_m {trap['min_water_m']})")
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
+
+
+def saw_metal():
+    """R-ITEM-SAW-METAL: no stone saw; every live saw, and every member of the "Any saw" group, is metal (copper first)."""
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    check("R-ITEM-SAW-METAL", items["stone_saw"].get("retired") is True and recipes["stone_saw"].get("retired") is True, "the Stone - Saw and its recipe are retired")
+    check("R-ITEM-SAW-METAL", "tool_class" not in items["stone_saw"], "the retired Stone - Saw is not a saw-class tool, so it never serves a saw craft")
+    metals = ("copper", "bronze", "iron", "steel")
+    saws = [k for k, v in items.items() if isinstance(v, dict) and v.get("tool_class") == "saw" and not v.get("retired") and not v.get("future")]
+    shown = ", ".join(f"{k} {items[k].get('material')}" for k in saws)
+    check("R-ITEM-SAW-METAL", saws and all(items[k].get("material") in metals for k in saws), f"every live saw is metal ({shown})")
+    group = data("data/items/wood_species.json")["ingredient_groups"]["saw"]
+    check("R-ITEM-SAW-METAL", all(items[k].get("material") in metals and not items[k].get("retired") for k in group), f"the Any saw group is metal only ({group})")
+    goals = json.dumps(data("data/items/starter_goals.json"))
+    check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
+
+
+def no_remake():
+    """R-ASSET-NO-REMAKE: the asset agent and its process forbid remaking any existing model; new ones only after approval."""
+    for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md", ".claude/skills/meshy-3d-generation/SKILL.md"):
+        txt = (ROOT / rel).read_text(encoding="utf-8")
+        check("R-ASSET-NO-REMAKE", "R-ASSET-NO-REMAKE" in txt and "never remake" in txt.lower(), f"{rel} forbids remaking a model already made (R-ASSET-NO-REMAKE)")
+    for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md"):
+        txt = (ROOT / rel).read_text(encoding="utf-8")
+        check("R-ART-STYLE", "photorealistic fantasy exaggerated" in txt, f"{rel} asks for Dave's style, photorealistic fantasy exaggerated (R-ART-STYLE)")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
-             "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-FEET": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
+             "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SURV-DRYING": wet_rules}
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order}
     for key, step in steps.items():
         try:
             step()

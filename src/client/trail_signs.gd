@@ -66,6 +66,10 @@ var _glow_texture: Texture2D = null
 var _warm: Node3D = null           # the join-time drawings of each sign look (_warm_looks), freed WARM_S after the world loads
 var _warm_until_msec: int = 0
 const WARM_S := 3.0
+# The warm glow's plane, kept for the whole game: each glow has its own material (its tween fades it), so once the warm drawing and the last
+# glow were freed the renderer let that look go and built it again for the next sign, a 100 ms frame each time (Lane A proof run
+# 3 Dec 2026: "trail signs: spotted ..." then a 100-109 ms frame with "pipelines built: surface 2"). One kept material holds the look.
+var _glow_keeper: PlaneMesh = null
 const WARM_DEPTH_M := 40.0         # the warm drawings lie this far under the player, behind the loading screen and under the ground
 var last_spot: Vector3 = Vector3.INF   # the last sign spotted, on the ground (the look rig aims its views there)
 var glow_keep: bool = false        # the look rig (--skill tracking:N): the glow stays lit for the pictures instead of fading
@@ -854,7 +858,8 @@ func _warm_looks(player: Vector3) -> void:
 		_warm.add_child(node)
 
 	var glow: MeshInstance3D = MeshInstance3D.new()
-	glow.mesh = _glow_mesh(1.0)
+	_glow_keeper = _glow_mesh(1.0)
+	glow.mesh = _glow_keeper
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_warm.add_child(glow)
 

@@ -323,7 +323,7 @@ func set_avatar(avatar) -> void:
 func _arm_play(clip: String, seconds: float) -> void:
 	if _arms != null and _arms.visible:
 		var length: float = _arms.animation_player.get_animation(clip).length
-		_arms.play(clip, length / maxf(seconds, 0.05))
+		_arms.restart(clip, length / maxf(seconds, 0.05))   # from the start every time, so each chained chop swings (Dave 3 Dec 2026)
 
 
 # The item in a hotbar key's slot, 0 when it is empty.
@@ -334,6 +334,11 @@ func _key_number(key: int) -> int:
 
 # A hotbar key (0 to 9): hold what is in its slot, or put it away when it is the one already held.
 func press_slot(slot: int) -> void:
+	# A live animal on the hotbar is killed by its key, not held (R-HUNT-STICK-LIVE): the whole catch takes its place.
+	if _inv.killable_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1)))):
+		_inv.eat_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1))))
+		return
+
 	# Food on the hotbar is eaten, not held (Dave's play test 19 Nov 2026); holding the key keeps eating (InventoryView.eat_from_hotbar).
 	if _inv.edible_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1)))) and _inv.eat_from_hotbar(clampi(slot, 0, HOTBAR_SLOTS - 1)):
 		return
@@ -2332,7 +2337,7 @@ func _update_blueprint() -> void:
 		if not is_nan(terrain):
 			blueprint_state = PlacementRules.off_ground(_placement, kit, _blueprint_at.y - lifted, terrain, on_base and attach != "table", on_grid.size() > 3)   # a platter's base is a table: the server snaps with foundation rows only, so no exemption
 
-			if blueprint_state == "" and terrain < PlacementRules.WET_GROUND_M:
+			if blueprint_state == "" and PlacementRules.wet_ground(_placement, kit, terrain):
 				blueprint_state = "wet"   # ground this low is shore mud: the server refuses it (server_items _place)
 
 	if blueprint_state == "" and _over_tree(kit):

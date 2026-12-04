@@ -276,7 +276,7 @@ func _init() -> void:
 		items._last_hit.clear()
 		items.action(1, Net.ACT_HIT, 7, 0, 0, HeldTool.at_axe(items))
 
-	check(standing.is_empty() and done("fell") and count("kindling") == kindling_fell and said.slice(fell_lines).any(func(t): return t.begins_with("Goal done: Fell a tree") and t.contains("You earn 5 copper.")), "felling a tree completes the fell goal and pays 5 copper, no kindling (coins only)")
+	check(standing.is_empty() and done("fell") and count("kindling") == kindling_fell and said.slice(fell_lines).any(func(t): return t.begins_with("Goal done: Fell a tree or break a rock with the axe") and t.contains("You earn 5 copper.")), "felling a tree completes the fell goal and pays 5 copper, no kindling (coins only)")
 	# QA #9 (Dave 25 Nov 2026, a bear): the hunt goal's done line names the animal really worked, not a rabbit.
 	var hunt_lines: int = said.size()
 	var hunt_was_done: bool = done("hunt")
@@ -434,9 +434,9 @@ func _init() -> void:
 	var seen: Dictionary = hinter._goal_state_of(1)["hints_seen"]
 	check(seen.has("move") and seen.has("bars") and seen.has("fibre"), "the said hints are saved with the character (%s)" % str(seen.keys()))
 	# A goal's hint waits until its goal is on the Goals box (Dave 1 Dec 2026: the lean-to's "Click to build it" with only drink and fire listed).
-	var turn_state: Dictionary = {"goals_done": {"fibre": true, "twine": true, "axe": true, "fell": true, "hammer": true}, "hints_seen": {}}
+	var turn_state: Dictionary = {"goals_done": {"fibre": true, "twine": true, "axe": true, "hammer": true, "knife": true, "stone_tools": true, "hoe": true, "fell": true, "rock_hammer": true, "rock_pick": true}, "hints_seen": {}}
 	check(hinter._goal_on_box(turn_state, "drink") and hinter._goal_on_box(turn_state, "fire"), "drink and fire are on the box")
-	check(not hinter._goal_on_box(turn_state, "shelter") and not hinter._goal_on_box(turn_state, "hoe"), "the lean-to is not: its hints wait")
+	check(not hinter._goal_on_box(turn_state, "shelter") and not hinter._goal_on_box(turn_state, "workbench"), "the lean-to is not: its hints wait")
 	check(not hinter._hint_trigger_true(1, turn_state, "leanto_made"), "the lean-to placing hint also waits for the lean-to hint before it")
 	# Camp goals: worn_warmth, talked (npc and hours), moved_lit_night (metres), through the same machinery.
 	var camp = make("user://test_goals_camp", {}, [false])
@@ -527,15 +527,15 @@ func _init() -> void:
 	camp._goal_made(1, camp.table.number_of("firewood"))
 	check(camp._goal_met(1, camp._goal_state_of(1), blocks_check, "chop_log_blocks"), "a block and a firewood made: met")
 	# made_item_all (Dave 25 Nov 2026, a tier's tool set): one of each id, the same one twice is still one; admin-given ones count nothing.
-	var set_check := {"made_item_all": ["stone_pickaxe", "stone_saw"], "or_have": true}
+	var set_check := {"made_item_all": ["stone_pickaxe", "stone_hammer"], "or_have": true}
 	var set_state: Dictionary = camp._goal_state_of(1)
-	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("stone_saw"), 0, 1, Vector3.ZERO)
-	check(camp._goal_progress(1, set_state, set_check) == Vector2i(0, 2), "an admin-given saw: the set is 0 of 2 (%s)" % str(camp._goal_progress(1, set_state, set_check)))
+	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)
+	check(camp._goal_progress(1, set_state, set_check) == Vector2i(0, 2), "an admin-given hammer: the set is 0 of 2 (%s)" % str(camp._goal_progress(1, set_state, set_check)))
 	camp._goal_made(1, camp.table.number_of("stone_pickaxe"))
 	camp._goal_made(1, camp.table.number_of("stone_pickaxe"))
 	check(camp._goal_progress(1, set_state, set_check) == Vector2i(1, 2) and not camp._goal_met(1, set_state, set_check, "stone_tools"), "two pickaxes made: the set is 1 of 2, still open")
-	camp._goal_made(1, camp.table.number_of("stone_saw"))
-	check(camp._goal_met(1, set_state, set_check, "stone_tools"), "a pickaxe and a saw made: the set is met")
+	camp._goal_made(1, camp.table.number_of("stone_hammer"))
+	check(camp._goal_met(1, set_state, set_check, "stone_tools"), "a pickaxe and a hammer made: the set is met")
 	# The spread's once-a-second look (_goals_poll, coordinator 25 Nov 2026): a have goal completes through it, admin-given units do not count, and
 	# a look with nothing moved since the last is skipped.
 	var poll_state: Dictionary = camp._goal_state_of(1)

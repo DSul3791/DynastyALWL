@@ -67,6 +67,7 @@ const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const TrailsScript := preload("res://src/stream/server_trails.gd")
 const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
+const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const MapScript := preload("res://src/stream/server_map.gd")
 const MapCodec := preload("res://src/shared/map_codec.gd")
@@ -135,6 +136,7 @@ var flora
 var trails                             # ServerTrails: worn game trails the animals leave
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
+var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var map_knowledge                      # ServerMap: what each character has surveyed for its charcoal Map (protocol 120)
 var animals                            # ServerAnimals: wildlife around the players (rabbits)
@@ -521,6 +523,18 @@ func _ready() -> void:
 	items.craft_working = cues.craft_working
 	items.hurt_heard = cues.hurt   # an attack on a player: the gasp for the others near
 	net.look_reported.connect(players.set_look)
+	clans = ClansScript.new()
+	clans.key_of = items.key_of
+	clans.name_of = players.name_of
+	clans.online = func() -> Array: return items._peer_key.keys()
+	clans.position_of = items.position_of
+	clans.send_chat = func(peer, channel, from_name, text): net.chat.rpc_id(peer, channel, from_name, text)
+	clans.send_page = func(peer, page): net.clan_page.rpc_id(peer, page)
+	clans.goal_event = func(peer, event): items._goal_event(peer, event)
+	clans.setup(store_dir)
+	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
+	net.chat_said.connect(clans.say)
+	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
 	items.send_remains = func(peer, rows): net.remains_marks.rpc_id(peer, rows)
 	@warning_ignore("confusable_local_declaration")
@@ -843,6 +857,12 @@ func _ready() -> void:
 	animals.canopy_ready = func(x, z): return _cover_ready(Vector3(x, 0.0, z))
 	animals.undergrowth = func(point): return flora.in_undergrowth(point)
 	animals.player_stalk = func(): return items.peer_stalk_factors()
+	animals.player_stealth = func(): return items.peer_stealth_levels()   # Stealth (docs/design/STEALTH.md)
+	animals.sneak_xp = func(index): items.practice_sneak(index)
+	animals.player_cover = func(at):   # trunks and boulders near a player that can hide them from eyes (senses.hide_reach_m, trunk_m)
+		var sen: Dictionary = animals.cfg.get("senses", {})
+		var reach: float = float(sen.get("hide_reach_m", 6.0))
+		return flora.trunks_near(at, reach, float(sen.get("trunk_m", 0.35))) + items.boulders_near(at, reach)
 	animals.player_loud = func(): return cues.loud_kinds()   # a blow, a cry or craft work carries farther to animals (hearing-range pass)
 	animals.hour_now = func(): return game_clock.hour()
 	animals.sun_row_m = float(settings.tile_size_m)
@@ -958,6 +978,8 @@ func _ready() -> void:
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
+	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)
+	items.knock.send = func(peer, from, push, down_ms): net.action_cue.rpc_id(peer, peer, CuesScript.CUE_KNOCK, CuesScript.knock_detail(push.length(), down_ms), from)   # to the struck player only
 	animals.big_game.hurt_armed = func(peer, amount, lethal, cause, from, weapon):
 		var blow: Dictionary = ItemsScript.weapon_blow(items.table.entry(str(weapon)), {})
 		return items.hurt_player(peer, amount, lethal, cause, 10.0, str(blow["mode"]), float(blow["pen"]), from)
@@ -998,11 +1020,13 @@ func _ready() -> void:
 	items.animals_near = func(point, radius): return animals.list_near(point, radius)
 	items.animal_snare = func(id): return animals.snare(id)
 	items.animal_hold = func(id, at, c): return animals.hold(id, at, c)
+	items.animal_clear = func(id, at, half): return animals.stumble_out(id, at, half)
 	items.animal_put = func(sp, at): return animals.spawn(sp, at.x, at.z, true)
 	animals.trap_freed = func(trap_id, torn) -> void:
 		if items._traps != null:
 			items._traps.trap_freed(trap_id, torn)
 	animals.bait_draw = func(sp, at): return items._traps.bait_draw(sp, at) if items._traps != null else Vector3.INF
+	animals.walk_cover = func(x, z): return items._traps.cover_top(x, z) if items._traps != null else NAN   # a walker crosses a set pit cover on top
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
@@ -1101,6 +1125,11 @@ func _ready() -> void:
 	hob_horses = HobHorsesScript.new()
 	hob_horses.animals = animals
 	hob_horses.ground_ready = func(x, z): return generator.tile_cached(x, z)   # never read a tile on the main thread for them
+	items.coops.animals = animals   # chicken coops (Dave 2 Dec 2026): their hens walk about them as chickens
+	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
+	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
+	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
+	animals.taming = items.taming
 	TreeTrunks.warm()   # the trunk collider table (_cached_trees), read once at start
 	bandits.trees_at = func(camp_at: Vector2, camp_reach: float) -> Variant:   # the trunks round a camp fire, null until every chunk under it is made (no flora is made for it)
 		var made: float = camp_reach + TreeTrunks.widest_m()   # a wide trunk (everember) is listed from its root, up to widest_m beyond the camp
@@ -1129,7 +1158,7 @@ func _ready() -> void:
 	bandits.drop_stash = func(stash_id, stash_count, stash_wear, stash_inst, stash_at): return items.drop_in_world(items.table.number_of(stash_id), stash_count, stash_at, stash_wear, 2.0e8, NAN, NAN, "", stash_inst)   # a lifetime over 1e8 never ages away
 	bandits.flush_world = func(): items.save()
 	animals.big_game.struck = func(struck_animal, struck_peer, struck_result): bandits.struck(struck_animal, struck_peer, struck_result)   # a landed charge (it changes nothing about the blow)
-	bandits.goal_event = func(bandit_peer, bandit_event): items._goal_event(bandit_peer, bandit_event)   # the goal "Take a bandit from his camp at night"
+	bandits.goal_event = func(bandit_peer, bandit_event): items._goal_event(bandit_peer, bandit_event)   # the goals "Take a bandit from his camp at night" and "Pay a bandit's toll"
 	bandits.pay_bounty = func(bandit_peer, bandit_copper):   # the guard pays for a tied bandit (stage 5); the goal "Bring a bandit to Edda"
 		items.add_coins(bandit_peer, bandit_copper, "trade")
 		items._goal_event(bandit_peer, "bandit_bounty")
@@ -1905,6 +1934,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_trap_marks_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
+	clans.forget_peer(peer_id)
 
 	if fish_signs != null:
 		fish_signs.forget(peer_id)
@@ -3824,6 +3854,8 @@ func _process(delta: float) -> void:
 	bandits.tick()
 	bandits.camp_tick(delta, items.peer_positions())
 	hob_horses.tick(delta, items.peer_positions())
+	items.coops.tick(delta, items.peer_positions())
+	items.taming.tick(delta, items.peer_positions())
 	_events.mark("ruins")
 	ruins.tick(delta, items.peer_positions())
 	_events.mark("sightings")
@@ -3834,6 +3866,7 @@ func _process(delta: float) -> void:
 	_send_npcs(delta)
 	_events.mark("send players")
 	players.tick(delta)
+	clans.tick(delta)   # the save interval only
 	_events.mark("deliver blocks")
 
 	# Send what the workers made, batched per peer.
@@ -4470,6 +4503,9 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.goblins != null:
 		animals.goblins.trust.save()   # goblin friendship (goblin_trust.json)
+
+	if clans != null and not _refused_start:
+		clans.save()   # clans (clans.json)
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)

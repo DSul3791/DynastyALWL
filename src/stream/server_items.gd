@@ -175,7 +175,7 @@ var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing 
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
-var dig_ground: Callable         # (centre, radius) -> void: cut a hole in the ground and tell everyone; set by the server scene
+var dig_ground: Callable         # (centre, radius) -> bool: cut a hole in the ground and tell everyone (false: nothing changed); set by the server scene
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
 var trees_near_cached: Callable # (point, radius) -> Array of [position, species name]: the same trees from chunks already made only, cheap (the hint triggers); unset = trees_near
@@ -483,6 +483,8 @@ const FishSchoolsScript := preload("res://src/server/server_fish.gd")
 const BowScript := preload("res://src/stream/server_bow.gd")
 const BowAim := preload("res://src/shared/bow_aim.gd")
 const TrapsScript := preload("res://src/stream/server_traps.gd")
+const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
+const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
 const BinRules := preload("res://src/shared/bin_rules.gd")             # resource bins: one kind, units capacity (master s2.5, R6)
@@ -509,7 +511,11 @@ var swath_mult: float = 0.0           # set round gather() by a sickle or scythe
 var _swath_ms: Dictionary = {}        # peer -> msec of the last sickle or scythe swing
 var _arrows: Array = []             # arrows in the air: {peer, number, tip, damage, pos, vel, age, flown}
 var _traps = null                   # server_traps.gd (snares), made in setup
+const KnockScript := preload("res://src/stream/server_knock.gd")
+var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
+var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
+var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
@@ -520,6 +526,7 @@ var animals_near: Callable           # (point, radius) -> Array of {id, sp, pos}
 var animal_snare: Callable           # (animal id) -> bool: a snare closes on it, it leaves the world (set by the server)
 var animal_put: Callable             # (species, at) -> the id of an animal of that kind made there (server_animals.spawn), 0 when none; a pit's or net's catch while nobody was near
 var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
+var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
@@ -587,6 +594,10 @@ func setup(item_table, store_dir: String) -> void:
 	table = item_table
 	_traps = TrapsScript.new()
 	_traps.host = self
+	coops = CoopsScript.new()
+	coops.host = self
+	taming = TamingScript.new()
+	taming.host = self
 	_carts = CartsScript.new()
 	_carts.host = self
 	recipes = RecipeTableScript.load_default(item_table)
@@ -1032,6 +1043,8 @@ func peer_left(peer: int) -> void:
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
+	knock.forget(peer)
+	_dodge_ms.erase(peer)
 	_energy_sent.erase(peer)
 	_asleep.erase(peer)
 	_waking.erase(peer)
@@ -1496,6 +1509,9 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	if table.entry(table.id_of(number)).has("carcass_of") and _lay_whole(number, count, position, item_wear):
 		return true   # a whole catch on the ground is its carcass again (Dave 25 Nov 2026), worked with the knife
 
+	if table.entry(table.id_of(number)).has("live_of") and coops != null:
+		return coops.set_down(number, count, position)   # a Live chicken: into a coop within 10 m with room, or it runs off (Dave 2 Dec 2026)
+
 	position = _settled_loose(position)
 
 	# Same kind within MERGE_M joins the item already lying there (stackables without wear or instance data only), so a heap grows as one ground item.
@@ -1650,6 +1666,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 			return
 
 		_use_struct(peer, inv, a, b, count - 1)   # count: the held pack slot + 1, for the chopping block's axe (protocol 117)
+	elif kind == Net.ACT_EAT and _kill_live(peer, inv, a):
+		pass   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
 	elif kind == Net.ACT_EAT:
 		var fed_before: float = float(vitals_of(peer).get("fed", 0.0))
 		var eaten: String = table.id_of(int(inv.numbers[a])) if a >= 0 and a < inv.slot_count else ""   # before it is eaten: the goal counter names the food
@@ -1726,7 +1744,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_CART:
 		_carts.action(peer, b, a)
 	elif kind == Net.ACT_CRAFT_STOCK:
-		_send_stock(peer, a == 1)   # a = 1: the hammer list's poll while walking (held_item.gd), answered cheaply and only when the stock changed
+		_send_stock(peer, a >= 1, false, a == 1)   # a = 1: the hammer list's poll while walking (held_item.gd), a = 2: the open crafting window's (inventory_view.gd), both answered cheaply and only when the stock changed
 	elif kind == Net.ACT_FAVOURITE:
 		if a >= 0 and a < inv.slot_count and inv.numbers[a] != 0:
 			inv.set_fav(a, b == 1)
@@ -1754,6 +1772,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_stuck_rescue(peer, at)
 	elif kind == Net.ACT_STARS:
 		stars_read(peer)
+	elif kind == Net.ACT_DODGE:
+		dodge(peer, at)
 	elif kind == Net.ACT_DIG_TRENCH:
 		dig_trench(peer, inv, at, a, b)   # a: the held pack slot (the hoe), b: the way the player faces, whole degrees (protocol 135)
 	elif kind == Net.ACT_TILL:
@@ -2509,7 +2529,15 @@ func _save_copy(id: int) -> Dictionary:
 	if out.has("struct") and _traps != null and _traps.is_kind(str(out["struct"].get("kind", ""))):
 		out["struct"]["state_json"] = _traps.saved_state(_items[id])
 	elif out.has("struct") and out["struct"].has("rolled_s"):
-		out["struct"]["state_json"] = JSON.stringify({"rolled_s": float(out["struct"]["rolled_s"])})   # a fish trap: up to when its hours are fished
+		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
+
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen"]:   # a coop's or cage's hours with no food, the food owed, and its animals' taming
+			if out["struct"].has(k):
+				hours[k] = out["struct"][k]
+
+		out["struct"]["state_json"] = JSON.stringify(hours)
+	elif out.has("struct") and out["struct"].has("taming"):
+		out["struct"]["state_json"] = JSON.stringify({"taming": out["struct"]["taming"]})   # a Food bowl: each kind's trust and its tame kinds (server_taming.gd)
 	elif out.has("struct") and _kept_transient(out["struct"]):
 		var st: Dictionary = out["struct"]
 		var kept: Dictionary = {"species": str(st.get("species", "")), "blows": int(st.get("blows", 0)), "parts": st.get("parts", null), "snared": bool(st.get("snared", false)), "left": float(out.get("left", CARCASS_LIFE_S))}
@@ -2922,7 +2950,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	var berry: Dictionary = GatherRules.harvest_row(_drops, species_name)      # berries and every other harvest plant: one path
 
 	if not berry.is_empty():
-		return _gather_berries(peer, species_name, flora_key, berry, plant_height)
+		return _gather_berries(peer, species_name, flora_key, berry, plant_height, plant_position)
 
 	var rows: Array = _drops.get("by_species", {}).get(species_name, _drops.get("by_kind", {}).get(kind, []))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -2966,10 +2994,17 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 				_reject(peer, 1)
 				return false   # the plant is not picked at all: its seeds come with the roots or bark it is taken for, so it stays for when the tool is there (Dave 2026-10-20: roots need a shovel)
 
-	var seed_rows: Array = _seed_rows(species_name, flora_key)
+	var seed_rows: Array = _seed_rows(species_name, flora_key, plant_position)
+	var seedless: bool = _seedless   # this plant's seed season, but it set none this year (R-FARM-SEED-CHANCE)
 
 	if rows.is_empty() and natural == "" and seed_rows.is_empty():
+		if seedless:
+			_say(peer, "This one has set no seed this year. Plants growing near it most likely have none either: try another patch.")
+
 		return false
+
+	if seedless:
+		_say(peer, "No seed on this one this year.")
 
 	var more: float = skill_factor(peer, "gather_plant")
 	practice(peer, "gather_plant")
@@ -2992,8 +3027,9 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	return true
 
 
-# Wild seeds a plant gives in this season (drops.json seed_drops), [] when none.
-func _seed_rows(species_name: String, flora_key: String = "") -> Array:
+# Wild seeds a plant gives in this season (drops.json seed_drops), [] when none. _seedless is set when it is the seed season but this plant set no seed.
+func _seed_rows(species_name: String, flora_key: String = "", at: Vector3 = Vector3.INF) -> Array:
+	_seedless = false
 	var def: Dictionary = (_drops.get("seed_drops", {}) as Dictionary).get(species_name, {})
 
 	if def.is_empty():
@@ -3003,12 +3039,44 @@ func _seed_rows(species_name: String, flora_key: String = "") -> Array:
 	if not (def.get("seasons", []) as Array).has(season):
 		return []
 
+	if not bool(def.get("always", false)) and not has_seed(species_name, flora_key, at):
+		_seedless = true
+		return []
+
 	var rows: Array = def.get("rows", [])
 
 	if bool(def.get("one_of", false)) and rows.size() > 1:   # one of the rows, fixed per plant by its key (tall grass: one grain a tuft, a patch a mix; coordinator for Dave 24 Nov 2026)
 		return [rows[posmod(hash(flora_key if flora_key != "" else species_name), rows.size())]]
 
 	return rows
+
+
+# Dave 4 Dec 2026 (R-FARM-SEED-CHANCE): a wild plant has seed seed_chance of the time (drops.json "seed_chance"), decided when it is picked and kept for the
+# game year, so picking it again cannot roll again. Plants near each other mostly agree: with chance "follow" a plant takes its neighbourhood's result
+# (species, cell_m square and year), else its own. Grains, fruit and berries, and wild carrot (its year decides) are "always" rows in seed_drops.
+var _seedless: bool = false
+var seed_chance_override: float = -1.0   # tests: 1.0 makes every wild plant seed, 0.0 none; below 0 the data's chance
+
+
+func has_seed(species_name: String, flora_key: String, at: Vector3 = Vector3.INF) -> bool:
+	var cfg: Dictionary = _drops.get("seed_chance", {})
+	var chance: float = seed_chance_override if seed_chance_override >= 0.0 else float(cfg.get("chance", 1.0))
+
+	if chance >= 1.0:
+		return true
+
+	var year: int = int(floor(float(_game_day()) / float(cfg.get("year_days", 365))))
+	var cell: float = maxf(float(cfg.get("cell_m", 16.0)), 1.0)
+	var draw: float = _unit_hash([species_name, flora_key, year, "own"])
+
+	if at.is_finite() and _unit_hash([species_name, flora_key, year, "follow"]) < float(cfg.get("follow", 0.85)):
+		draw = _unit_hash([species_name, int(floor(at.x / cell)), int(floor(at.z / cell)), year, "near"])
+
+	return draw < chance
+
+
+static func _unit_hash(parts: Array) -> float:
+	return float(posmod(hash(parts), 100003)) / 100003.0
 
 
 # A berry bush (data/items/drops.json "berry_yield"): E gives that berry only, count scaled by the plant's size, in its season, once a season;
@@ -3125,7 +3193,7 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	return true
 
 
-func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float) -> bool:
+func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float, plant_position: Vector3 = Vector3.INF) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var seasons: Array = entry.get("season", [])
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
@@ -3162,8 +3230,11 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	var seed_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	seed_rng.seed = hash(flora_key) ^ stamp ^ 0x2545f491
 
-	for row in _seed_rows(species_name, flora_key):   # wild seeds beside the harvest (drops.json seed_drops, e.g. wild carrot)
+	for row in _seed_rows(species_name, flora_key, plant_position):   # wild seeds beside the harvest (drops.json seed_drops, e.g. wild carrot)
 		give(peer, table.number_of(str(row[0])), roll_amount(peer, seed_rng, int(row[1]), int(row[2])))
+
+	if _seedless:
+		_say(peer, "No seed on this one this year.")
 
 	if not _stripped.has(parts[0]):
 		_stripped[parts[0]] = {}
@@ -3743,11 +3814,21 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 						info["skirt"][2] = snappedf(float(info["skirt"][2]) + from.y - rest.y, 0.01)   # its talus stays on the ground where it lay
 
 					_boulder_fell(from, rest, size_now)
+				elif fill:
+					# A boulder a fill heaped over comes up onto it (Dave 3 Dec 2026, R-WORLD-ON-GROUND: nothing that lies on the ground is hidden under it).
+					var up: Vector3 = _edit_rest(it["pos"], centre, radius, _ids_near(it["pos"], FLOOR_ROWS_REACH_M).filter(func(n): return n != id) + [-1], true)   # -1: never an empty list, which would look the boulder itself up
+
+					if up.y > it["pos"].y + 0.05:
+						it["pos"] = up
+						_refile(id)
+						_dirty = true
 
 			continue
 
 		if it.has("struct") and _follows_ground(str(it["struct"].get("kind", ""))) and not it["struct"].has("site"):
 			pass   # remains, a carcass, a snare and the hoe's patches lie on the ground like a stack: they follow it down into a dig and up onto a fill
+		elif _loose_scatter(it):
+			pass   # stones, sticks, leaf piles and loose ore pieces the world laid follow it too (R-WORLD-ON-GROUND)
 		elif it.has("scatter") or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder"):
 			continue
 
@@ -3818,6 +3899,54 @@ const EDIT_LIFT_M := 0.3   # how far over a fill's top the ground under a buried
 const HOE_EDGE_SLOPE := 0.6   # the hoe leaves ground falling or rising from a placed thing's footprint no steeper than this (m per m; Steering.MAX_SLOPE 0.9)
 const HOE_EDGE_FACE_M := 1.5   # ...and within this of the footprint a cut's or fill's face is no steeper than 1.5 times that
 const EDIT_ON_BASE_M := 0.15   # a thing whose foot is this far over the ground at its middle stands on a foundation or floor (the hoe's strokes)
+
+
+# A piece the world laid on the surface that lies loose on it (a stone, stick, heap, leaf pile, loose ore piece), not a rock and not on a cave floor.
+func _loose_scatter(it: Dictionary) -> bool:
+	return it.has("scatter") and not it.has("boulder") and not _cave_key(int(it["scatter"]))
+
+
+# A key of a cave floor piece (CAVE_KEY without bit 49, which LEAF_KEY adds): laid on the cave floor under the hill, on purpose.
+static func _cave_key(key: int) -> bool:
+	return (key & CAVE_KEY) != 0 and (key & (1 << 49)) == 0
+
+
+# A cell is laid out from the seed on the generated ground (a restart, or a player coming back to it). Where saved digs and fills changed the
+# ground there, each surface piece laid comes onto the ground as it is now (Dave 3 Dec 2026, R-WORLD-ON-GROUND: "anything that's supposed to
+# spawn on top of the ground does not spawn under the ground"): a loose piece moves by the change at its spot (down into a pit, up onto a
+# fill), a boulder up onto a fill (one dug under is let down already, _settled). An opened pocket's rock lies where it was dug out and stays.
+# Cells with no edit near cost one look at the edit list.
+const ON_EDITS_REACH_M := 32.0   # past a cell's half diagonal: an edit this far from its middle (plus its own radius) may touch its ground
+
+
+func _seat_cell_on_edits(cell: Vector2i, cell_m: float, first: int) -> void:
+	if first >= _next_id or not ground_now.is_valid() or not edits_near.is_valid() or not ground_height.is_valid():
+		return
+
+	var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
+	var h: float = float(ground_height.call(mid.x, mid.y))
+
+	if is_nan(h) or (edits_near.call(Vector3(mid.x, h, mid.y), cell_m * 0.75 + ON_EDITS_REACH_M) as Array).is_empty():
+		return
+
+	for id in range(first, _next_id):
+		if not _items.has(id) or not _items[id].has("scatter"):
+			continue
+
+		var it: Dictionary = _items[id]
+		var key: int = int(it["scatter"])
+
+		if _cave_key(key) or (key & POCKET_KEY) == POCKET_KEY:
+			continue
+
+		var at: Vector3 = it["pos"]
+		var lift: float = float(ground_now.call(at.x, at.z)) - float(ground_height.call(at.x, at.z))
+
+		if is_nan(lift) or absf(lift) <= 0.05 or (it.has("boulder") and lift < 0.0):
+			continue
+
+		it["pos"] = Vector3(at.x, at.y + lift, at.z)
+		_refile(id)
 
 
 # A placed kind that lies on the ground and follows it into a dig and onto a fill.
@@ -4207,6 +4336,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 	if held != 0:
 		extra["catch"] = held   # a trap holding its catch: which carcass (the client sends E to the trap, not the carcass in it)
 
+	if _traps != null and _traps.is_snare(it) and it["struct"].has("live"):
+		extra["live"] = str(it["struct"]["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026): E takes it out
+
 	return extra
 
 
@@ -4235,6 +4367,10 @@ func can_take_whole(peer: int, number: int, age: int) -> bool:
 	var inv = inventory_of(peer)
 
 	if inv == null:
+		return false
+
+	if table.entry(table.id_of(number)).has("live_of") and CarryRules.live_count(inv, table) >= CarryRules.LIVE_MAX:
+		_say(peer, CarryRules.LIVE_FULL_SAY)   # one in each hand (R-HUNT-STICK-LIVE)
 		return false
 
 	if _fit(peer, inv, number, 1) < 1:
@@ -4396,6 +4532,9 @@ func shot_lag(peer: int, now: int) -> Array:
 # `loaded` is the arrow item the bow is loaded with (Dave 10 Nov 2026: arrows dragged onto the bow); 0, or one not in the pack: the first ammo there.
 # The bow skill (the hunting skill's working level) turns the shot by up to aim.spread_deg at random (luck narrows it) and sets aim.damage_mult (BowAim).
 func _shoot(peer: int, inv, slot: int, draw_ms: int, direction: Vector3, loaded: int = 0) -> void:
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
+
 	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or direction.length() < 0.1:
 		return
 
@@ -5313,6 +5452,135 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_break_undermined_stumps(at)
 	settle_loose_near(at, DIG_RADIUS_M * reach + DIG_DEPTH_M)
 	_dirty = true
+
+
+# A pit trap set down digs its own hole (Dave 3 Dec 2026: "its really hard to dig a proper hole with a shovel in this game so in order to make a
+# pit trap you should make a pit trap kit and when you place it it will automatically excavate the hole under the cover and place the cover";
+# "it excavates all the dirt in a good cube big enough to trap the animals we expect for that trap and then it throws the dirt on the ground
+# behind the player. the same way we stack up stone. we should throw the dirt in one pile, the stones in another pile and the clay in another.
+# any worms just go in your inventory."). `spot`: the cover's spot on the ground (its rim); traps.json kinds pit_w_m (across) and pit_d_m
+# (deep). The square hole, turned `yaw_deg` with the cover, is dug as overlapping spheres on a grid (the ground takes no other shape), so its
+# walls and floor are flat to about a tenth of a metre. What comes out is what digging that much would give (digging.json, one stroke a
+# spoil_m3), laid in piles behind the player (_pit_piles); worms go to the pack. False, with a word, where it cannot be dug: under water, solid
+# rock or ice, a tree or a building in it, or ground too steep; then nothing is dug and the trap stays in the pack.
+const PIT_TOP_CLEAR_M := 0.3   # the top row of spheres sits this far above the rim, so a bump in the ground over the hole is cut away too
+const PIT_SAMPLE_M := 1.2      # water, rock and slope are read across the square at most this far apart
+const PIT_GAP_ACROSS := 1.0    # the spheres of a row stand at most a radius apart, so the floor ridges by about 0.13 radii (7 cm Small, 13 cm Huge)...
+const PIT_GAP_UP := 1.3        # ...and the rows at most 1.3 radii (the walls scallop a little): 36 ground edits for the Small pit trap, 27 the Large, 50 the Huge
+
+
+func _dig_pit(peer: int, spot: Vector3, kind: String, yaw_deg: int) -> bool:
+	var c: Dictionary = _traps.of(kind)
+	var w: float = float(c.get("pit_w_m", 0.0))
+
+	if w <= 0.0:
+		return true
+
+	if not dig_ground.is_valid():
+		_say(peer, str(c.get("say_shallow", "")))   # nothing here can dig: only a hole already dug takes the cover
+		return false
+
+	var half: float = w * 0.5
+	var deep: float = float(c.get("pit_d_m", 1.8))
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(yaw_deg)))
+	var low: float = INF
+	var high: float = -INF
+
+	var cells: int = maxi(2, ceili(w / PIT_SAMPLE_M))   # the square read every PIT_SAMPLE_M or closer, edges and corners included
+
+	for i in cells + 1:
+		for j in cells + 1:
+			var at: Vector3 = spot + turn * Vector3(-half + w * float(i) / float(cells), 0.0, -half + w * float(j) / float(cells))
+			var h: float = _traps._ground(at.x, at.z)
+
+			if is_nan(h):
+				_say(peer, str(c.get("say_unloaded", "")))
+				return false
+
+			if water_depth_at.is_valid() and float(water_depth_at.call(Vector3(at.x, h, at.z))) > 0.05:
+				_say(peer, str(c.get("say_water", "")))
+				return false
+
+			if ground_material.is_valid() and str(ground_material.call(at.x, at.z)) in c.get("pit_no_dig", []):
+				_say(peer, str(c.get("say_rock", "")))
+				return false
+
+			low = minf(low, h)
+			high = maxf(high, h)
+
+	if high - low > float(c.get("pit_slope_m", 1.0)):
+		_say(peer, str(c.get("say_steep", "")))
+		return false
+
+	var trees: Callable = trees_near_cached if trees_near_cached.is_valid() else trees_near
+
+	if trees.is_valid() and not (trees.call(spot, half * sqrt(2.0) + 0.3) as Array).is_empty():
+		_say(peer, str(c.get("say_tree", "")))
+		return false
+
+	var standing: String = _edit_blocker(spot - Vector3(0.0, deep * 0.5, 0.0), half * sqrt(2.0) + 0.3, false)
+
+	if standing != "":
+		_say(peer, "%s stands there: a pit trap needs open ground." % standing)
+		return false
+
+	# The spheres: radius r, n a side (their edges on the hole's walls), m rows from the floor up to PIT_TOP_CLEAR_M over the rim.
+	var r: float = clampf(w / 4.0, 0.5, 1.0)
+	var n: int = maxi(1, ceili((w - 2.0 * r) / (PIT_GAP_ACROSS * r) - 0.001) + 1)
+	var step: float = (w - 2.0 * r) / float(n - 1) if n > 1 else 0.0
+	var span: float = deep - r + PIT_TOP_CLEAR_M
+	var m: int = maxi(2, ceili(span / (PIT_GAP_UP * r) - 0.001) + 1)
+	var rise: float = span / float(m - 1)
+	var changed: bool = false
+
+	for k in m:
+		for i in n:
+			for j in n:
+				var off: Vector3 = Vector3(-half + r + step * float(i) if n > 1 else 0.0, 0.0, -half + r + step * float(j) if n > 1 else 0.0)
+				var dug: Variant = dig_ground.call(spot + turn * off + Vector3(0.0, -deep + r + rise * float(k), 0.0), r)
+				changed = changed or not (typeof(dug) == TYPE_BOOL and not bool(dug))
+
+	if not changed or _traps.needs_dig(spot, kind):   # nothing dug, or the ground took too few of the edits (a block's log full): no trap over it
+		if dig_refusal.is_valid():
+			_say(peer, str(dig_refusal.call()))
+
+		return false
+
+	# What came out: one shovel stroke (a small shovel's) for each spoil_m3 of the hole, the usual yields of the ground here.
+	_pit_digging = true
+	_dig_spoil = {}
+
+	for stroke in maxi(1, ceili(w * w * deep / maxf(float(c.get("spoil_m3", 1.5)), 0.1))):
+		_give_dig_yield(peer, spot, 1, 1)
+
+	_pit_digging = false
+	_pit_piles(peer, spot, w, _dig_spoil, float(c.get("pile_apart_m", 2.5)))
+	_dig_spoil = {}
+	_fell_undermined(peer, spot)
+	_break_undermined_stumps(spot)
+	settle_loose_near(spot, half * sqrt(2.0) + deep)
+	_say(peer, str(c.get("say_dug", "")))
+	_dirty = true
+	return true
+
+
+# The spoil of a pit dug at `spot` (`w` across) lies on the ground behind the player, one pile a kind (soil, stones, clay ...), `apart` metres
+# apart side by side, the biggest in the middle, all clear of the hole (Dave 3 Dec 2026: "the same way we stack up stone").
+func _pit_piles(peer: int, spot: Vector3, w: float, spoil: Dictionary, apart: float) -> void:
+	var feet: Vector3 = _peer_pos.get(peer, spot)
+	var away: Vector2 = Vector2(feet.x - spot.x, feet.z - spot.z)
+	var dist: float = away.length()
+	away = away / dist if dist > 0.1 else Vector2(0.0, 1.0)
+	var side: Vector2 = Vector2(-away.y, away.x)
+	var back: float = maxf(dist + 1.5, w * 0.5 * sqrt(2.0) + 2.0)
+	var kinds: Array = spoil.keys()
+	kinds.sort_custom(func(a, b): return int(spoil[a]) > int(spoil[b]))
+
+	for i in kinds.size():
+		var lane: float = floorf(float(i + 1) * 0.5) * (1.0 if i % 2 == 1 else -1.0)   # 0, then 1 and -1, 2 and -2 piles to the side
+		var at: Vector2 = Vector2(spot.x, spot.z) + away * back + side * lane * apart
+		var h: float = _traps._ground(at.x, at.y)
+		drop_in_world(int(kinds[i]), int(spoil[kinds[i]]), Vector3(at.x, feet.y if is_nan(h) else h, at.y))
 
 
 # One shovel fill (ACT_FILL, saved edits step 3): a sphere of ground added at the point struck, using up one shovelful
@@ -6485,6 +6753,19 @@ func _shovel_tier(inv, slot: int) -> int:
 	return int(table.entry(table.id_of(inv.numbers[slot])).get("tier", 1)) if slot >= 0 else 1
 
 
+var _pit_digging: bool = false   # while a pit trap digs its hole (_dig_pit): what comes out is counted in _dig_spoil, laid in piles, not given
+var _dig_spoil: Dictionary = {}   # item number -> how many came out of the pit being dug
+
+
+# What a dig brings up goes to the pack; while a pit trap digs (_pit_digging) it is counted for the piles instead.
+func _dig_out(peer: int, number: int, count: int) -> void:
+	if not _pit_digging:
+		give(peer, number, count)
+		return
+
+	_dig_spoil[number] = int(_dig_spoil.get(number, 0)) + count
+
+
 func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> void:
 	if not ground_material.is_valid() or _dig_cfg.is_empty():
 		return
@@ -6498,11 +6779,14 @@ func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> 
 		var amount: int = roll_amount(peer, _fate_rng, int(row[1]), int(row[2]) + extra)
 
 		if number > 0 and amount > 0:
-			give(peer, number, maxi(1, int(round(float(amount) * skill_factor(peer, "dig")))) * pieces)
+			_dig_out(peer, number, maxi(1, int(round(float(amount) * skill_factor(peer, "dig")))) * pieces)
 
 	_dig_bog_iron(peer, at, tier, pieces)
 	_dig_seam_coal(peer, at, tier, pieces)
-	practice(peer, "dig")
+
+	if not _pit_digging:
+		practice(peer, "dig")   # a pit trap that digs its own hole is no Digging practice
+
 	var under: Array = _dig_cfg.get("under", {}).get(material, [])
 
 	if under.size() >= 2 and roll_chance(peer, _fate_rng, float(under[1])):
@@ -6510,7 +6794,7 @@ func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> 
 		var count: int = roll_amount(peer, _fate_rng, int(under[2]), int(under[3])) if under.size() >= 4 else 1   # [item, chance, min, max]; min..max as a soil row
 
 		if layer > 0 and count > 0:
-			give(peer, layer, count * pieces)
+			_dig_out(peer, layer, count * pieces)
 
 	# digging.json finds: a small chance of something living in the soil (a worm in moist living soil), one per stroke at most.
 	for find in _dig_cfg.get("finds", []):
@@ -6548,7 +6832,7 @@ func _dig_bog_iron(peer: int, at: Vector3, tier: int, pieces: int) -> void:
 	var per: Array = cfg.get("per_dig", [1, 2])
 	var extra: int = int(_dig_cfg.get("tier_extra", {}).get(str(tier), 0))
 	var amount: int = mini(maxi(1, int(round(float(roll_amount(peer, _fate_rng, int(per[0]), int(per[1]) + extra)) * skill_factor(peer, "dig")))) * pieces, left)
-	give(peer, number, amount)
+	_dig_out(peer, number, amount)
 	_bog_left[key] = [left - amount, float(row[1])]
 	_dirty = true
 	_say_once(peer, "found_bog_iron", str(cfg.get("first_find", "")))
@@ -7010,6 +7294,9 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 	_take_in(peer, inv, table.number_of("stone"), stones)
 	practice(peer, "mine_rock")
 
+	if stones > 0:
+		_goal_event(peer, "tool_work", str(entry.get("tool_class", "")) + "_rock", true)   # the first-hour tool goals (R-GOALS-ORDER): an axe, hammer or pick on rock
+
 	_send_changes(peer, inv, before)
 	_dirty = true
 
@@ -7293,7 +7580,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, "The ground there is not ready yet. Try again in a moment.")   # the terrain under the ghost has not streamed in
 		return
 
-	if ground < PlacementRules.WET_GROUND_M:
+	if PlacementRules.wet_ground(_structures_cfg, kit_id, ground):
 		_say(peer, "The ground is too wet here.")   # the ghost's own rule (held_item "wet")
 		return
 
@@ -7314,7 +7601,9 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 	if water_depth_at.is_valid() and PlacementRules.water_short(_structures_cfg, kit_id, spot, func(x, z): return float(water_depth_at.call(Vector3(x, spot.y, z)))):
 		var trap_def: Dictionary = _structure_of_kit(kit_id)
-		_say(peer, "A %s needs water at least %s m deep." % [table.sentence_name(table.number_of(str(trap_def.get("item", kit_id)))), str(float(trap_def["min_water_m"]))])
+		var trap_name: String = table.sentence_name(table.number_of(str(trap_def.get("item", kit_id))))
+		var wet: float = float(water_depth_at.call(spot))
+		_say(peer, "A %s must sit in water." % trap_name if is_nan(wet) or wet <= 0.0 else "A %s needs water at least %s m deep." % [trap_name, str(float(trap_def["min_water_m"]))])
 		return
 
 	if not on_base and ground_height.is_valid() and PlacementRules.steep(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), surface) == "steep":
@@ -8651,7 +8940,7 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	# A pile gives a handful (or the count the client asks for), anything smaller is taken whole.
 	var want: int = int(it["count"])
 
-	if want >= PILE_MIN:
+	if want >= PILE_MIN and not it.has("scatter"):   # a heap from the ground scatter (stones, leaf litter) is taken whole: a part left would come back full when the cell is laid out again (QA #28 heaps)
 		want = mini(want, wanted if wanted > 0 else int(table.entry(table.id_of(int(it["number"]))).get("pile", {}).get("handful", PILE_HANDFUL)))
 
 	want = mini(want, table.COUNT_MAX)   # one action moves at most a full stack's worth; the rest stays on the ground
@@ -8683,6 +8972,15 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	_take_from(id, int(it["count"]) - left)
 
 
+# A scatter item some of which was taken: its key is taken (the cell does not lay it again, full) and what is left becomes an ordinary ground
+# item, kept and saved like a drop, ageing like a dropped heap.
+func _scatter_part_taken(it: Dictionary) -> void:
+	_taken[it["scatter"]] = true
+	it.erase("scatter")
+	it["left"] = PILE_LIFETIME_S
+	_dirty = true
+
+
 # `n` of the ground item `id` were picked up: it holds fewer, or is gone with its last (a natural scatter one stays gone).
 func _take_from(id: int, n: int) -> void:
 	var it: Dictionary = _items.get(id, {})
@@ -8700,6 +8998,9 @@ func _take_from(id: int, n: int) -> void:
 	else:
 		it["count"] = left
 
+		if it.has("scatter"):   # part of a scatter pile (a leaf pile taken a batch at a time): the rest lies as an ordinary heap, saved like a drop, and the cell never lays the pile full again
+			_scatter_part_taken(it)
+
 		if left >= PILE_MIN and float(it["left"]) <= 1.0e8:   # a never-expiring heap stays so when some is taken
 			it["left"] = PILE_LIFETIME_S
 			_tick_ageing(id)
@@ -8713,6 +9014,10 @@ func _take_from(id: int, n: int) -> void:
 func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 	var it: Dictionary = _items[id]
 	var number: int = int(it["number"])
+
+	if it.has("scatter") and int(it["count"]) >= PILE_MIN:
+		batch = maxi(batch, int(it["count"]))   # a leaf pile on the forest floor comes up whole, as much as fits (pit traps take leaves by the thousand)
+
 	var fits: int = _fit(peer, inv, number, mini(batch, table.COUNT_MAX))
 
 	if fits == 0:
@@ -9395,7 +9700,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if it.has("struct"):
 		signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if it["struct"].has("on") else 0)   # a cart or crate that moved, or a crate lifted or set down, is sent again
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
-		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it)   # a catch cut with the knife, or a trap that caught or was emptied, is sent again
+		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind), is sent again
 
 	var bin_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {}) if it.has("struct") else {}
 	var bin_box = _chests.get(int(it["struct"].get("uid", -1))) if BinRules.is_bin(bin_def) and it["struct"].has("uid") else null
@@ -9858,11 +10163,29 @@ func _load_world_items() -> void:
 				if row.size() > 24 and typeof(row[24]) == TYPE_STRING and str(row[24]) != "":
 					_traps.restore_state(entry, str(row[24]))   # its run note, away clock and held catch (laid again by _traps.after_load)
 
-			if bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
+
+			if hours_kept and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				var trap_state: Variant = JSON.parse_string(str(row[24]))
 
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("rolled_s"):
 					entry["struct"]["rolled_s"] = float(trap_state["rolled_s"])
+
+				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("hungry_h"):
+					entry["struct"]["hungry_h"] = int(trap_state["hungry_h"])
+
+				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
+					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
+
+				for k in ["pen_tame", "pen_trust", "pen_seen"]:   # a cage's or coop's taming (server_coops.gd)
+					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
+						entry["struct"][k] = trap_state[k]
+
+			if bool(_structures.get(str(entry["struct"]["kind"]), {}).get("feeder", false)) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+				var bowl_state: Variant = JSON.parse_string(str(row[24]))
+
+				if typeof(bowl_state) == TYPE_DICTIONARY and typeof(bowl_state.get("taming", null)) == TYPE_DICTIONARY:
+					entry["struct"]["taming"] = bowl_state["taming"]   # a Food bowl's trust and tame kinds (server_taming.gd)
 
 			if str(entry["struct"]["kind"]) == "carcass":
 				var body: Variant = JSON.parse_string(str(row[24])) if row.size() > 24 and typeof(row[24]) == TYPE_STRING else null
@@ -10674,6 +10997,8 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	for n in sticks:
 		kinds.append("stick")
 
+	var stick_spots: Dictionary = {}   # key number -> where that stick lies: leaf litter lies round it (_lay_out_leaves)
+
 	for n in kinds.size():
 		var key: int = ((cell.x & 0xfffff) << 24) | ((cell.y & 0xfffff) << 4) | n
 
@@ -10688,9 +11013,45 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 		if is_nan(y) or y < 1.0:
 			continue
 
+		if kinds[n] == "stone" and water_near.is_valid() and bool(water_near.call(spot, 0.0)):
+			continue   # a loose stone lies on dry ground, never on a stream or pond bed (Dave 3 Dec 2026, stones everywhere: more of them, none in the water)
+
 		_items[_next_id] = {"number": table.number_of(kinds[n]), "count": 1, "pos": Vector3(x, y, z), "left": 1.0e9, "scatter": key}
 		_next_id += 1
 
+		if kinds[n] == "stick":
+			stick_spots[n] = Vector3(x, y, z)
+
+	# Small heaps of stones (QA #28, 2 Dec 2026: single fist-sized stones were too few to come across): each is one row of heap_count stones,
+	# drawn as a little cairn (PileLook, 6 or more) and picked up whole. Their own random stream (_layout_rng), so the stones and sticks above
+	# lie where they did and a heap does not move with the flora cover; their key numbers follow the stones and sticks (at most 3 heaps: with
+	# 5 stones, 2 sticks and the bank stones, which stop at 15, every key number stays under 16).
+	var heap_cfg: Dictionary = cfg.get("heaps", {})
+
+	if not heap_cfg.is_empty():
+		var heap_rng: RandomNumberGenerator = _layout_rng(cell, "heaps")
+		var near_spawn: bool = Vector2(centre.x - respawn_point.x, centre.y - respawn_point.z).length() <= float(boost.get("radius_m", 0.0))
+		var heaps_roll: Array = heap_cfg.get("near_spawn" if near_spawn else "per_cell", [0, 0])
+		var heap_range: Array = heap_cfg.get("heap_count", [6, 9])
+		var heaps: int = mini(heap_rng.randi_range(int(heaps_roll[0]), int(heaps_roll[1])), 3)   # luck-exempt: seeded world layout
+
+		for h in heaps:
+			var heap_key: int = ((cell.x & 0xfffff) << 24) | ((cell.y & 0xfffff) << 4) | (kinds.size() + h)
+			var heap_spot: Vector3 = _scatter_spot(heap_rng, cell, cell_m, true)
+			var heap_n: int = heap_rng.randi_range(int(heap_range[0]), int(heap_range[1]))   # luck-exempt: seeded world layout
+
+			if _taken.has(heap_key) or is_nan(heap_spot.y) or heap_spot.y < 1.0:
+				continue
+
+			if water_near.is_valid() and bool(water_near.call(heap_spot, 0.0)):
+				continue   # not on a stream or pond bed (Lane A, 2c8276c2: a heap lay under water)
+
+			_items[_next_id] = {"number": table.number_of("stone"), "count": heap_n, "pos": heap_spot, "left": 1.0e9, "scatter": heap_key}
+			_next_id += 1
+
+		kinds.resize(kinds.size() + heaps)   # the bank stones' key numbers start after the heaps
+
+	_lay_out_leaves(cell, cell_m, cfg.get("leaves", {}), stick_spots)
 	part_usec = _cell_part("stones and sticks", part_usec)
 	_bank_ground_usec = 0
 	_bank_water_usec = 0
@@ -10713,6 +11074,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	part_usec = _cell_part("copper, tin and iron rocks and meteorites", part_usec)
 	_lay_out_rock_fields(cell, cell_m, reads)
 	_cell_part("rocky ground", part_usec)
+	_seat_cell_on_edits(cell, cell_m, _cell_first_id)
 	var by_ore: PackedStringArray = PackedStringArray()
 
 	for ore in _ore_split:
@@ -10726,6 +11088,75 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 
 	_cell_parts[-2] += " (reads bound %.1f, ore bodies %.1f in %d looks, ground %.1f, water %.1f, settling %.1f, foot %.1f, rest %.1f; %s)" % [float(_ore_usec[0]) / 1000.0, float(_ore_usec[1]) / 1000.0, _ore_usec[5],
 		float(_ore_usec[6]) / 1000.0, float(_ore_usec[2]) / 1000.0, float(_ore_usec[3]) / 1000.0, float(_ore_usec[4]) / 1000.0, float(spent - listed) / 1000.0, ", ".join(by_ore)]
+
+
+# Leaf litter (Dave 3 Dec 2026: "leaves should be abundant because we can see them on the forest floor in the textures. start throwing
+# leaves down around sticks in general"): a pile of leaves (drops.json ground_scatter leaves "count", picked up whole like a heap of stones)
+# beside a share of the cell's loose sticks, and a few more on the floor of a forest cell (its centre's biome in "forest_biomes"); none on
+# bare rock or in water. Keys LEAF_KEY | cell bits | slot: by a stick its key number, the forest piles from 16 on. Each from its own random stream, so nothing else in the cell moves; a pile taken stays gone.
+const LEAF_KEY := (1 << 49) | CAVE_KEY   # bits 49 and 51 together are in no other key (POCKET_KEY's bit 49 goes with 50 and 52, never 51)
+const LEAF_FOREST_FIRST := 16   # the forest floor's piles after the sticks' (stick key numbers stay under 16)
+
+
+func _lay_out_leaves(cell: Vector2i, cell_m: float, lcfg: Dictionary, stick_spots: Dictionary) -> void:
+	if lcfg.is_empty():
+		return
+
+	var cell_bits: int = ((cell.x & 0xfffff) << 28) | ((cell.y & 0xfffff) << 8)
+	var count: Array = lcfg.get("count", [50, 150])
+	var near_m: float = float(lcfg.get("near_stick_m", 1.5))
+	var spots: Dictionary = {}   # slot -> [rng, spot]
+
+	for n in stick_spots:
+		var by_stick: RandomNumberGenerator = _layout_rng(cell, "leaves %d" % n)
+
+		if by_stick.randf() < float(lcfg.get("by_stick", 0.6)):   # luck-exempt: seeded world layout
+			var turn: float = by_stick.randf() * TAU   # luck-exempt: seeded world layout
+			var off: float = by_stick.randf_range(0.4, near_m)   # luck-exempt: seeded world layout
+			var at: Vector3 = stick_spots[n]
+			spots[int(n)] = [by_stick, Vector3(at.x + cos(turn) * off, NAN, at.z + sin(turn) * off)]
+
+	var centre: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
+
+	var forest_floor: bool = false
+
+	if zone_at.is_valid():
+		var biome: int = int(zone_at.call(Vector3(centre.x, 0.0, centre.y)))
+
+		for b in lcfg.get("forest_biomes", []):
+			forest_floor = forest_floor or int(b) == biome
+
+	if forest_floor:
+		var forest: RandomNumberGenerator = _layout_rng(cell, "leaves")
+		var roll: Array = lcfg.get("forest_per_cell", [2, 4])
+		var piles: int = mini(forest.randi_range(int(roll[0]), int(roll[1])), 256 - LEAF_FOREST_FIRST)   # luck-exempt: seeded world layout
+
+		for k in piles:
+			var spot: Vector3 = _scatter_spot(forest, cell, cell_m, false)   # where a stick would lie: under and round the crowns
+			spots[LEAF_FOREST_FIRST + k] = [forest, Vector3(spot.x, NAN, spot.z) if not is_nan(spot.y) else Vector3(NAN, NAN, NAN)]
+
+	for slot in spots:
+		var key: int = LEAF_KEY | cell_bits | int(slot)
+		var rng: RandomNumberGenerator = spots[slot][0]
+		var spot: Vector3 = spots[slot][1]
+		var amount: int = rng.randi_range(int(count[0]), int(count[1]))   # luck-exempt: seeded world layout
+
+		if _taken.has(key) or is_nan(spot.x):
+			continue
+
+		spot.y = float(ground_height.call(spot.x, spot.z))
+
+		if is_nan(spot.y) or spot.y < 1.0:
+			continue
+
+		if rock_at.is_valid() and bool(rock_at.call(spot.x, spot.z)):
+			continue   # not on bare rock
+
+		if water_near.is_valid() and bool(water_near.call(spot, 0.0)):
+			continue   # never in a stream or pond
+
+		_items[_next_id] = {"number": table.number_of("leaves"), "count": amount, "pos": spot, "left": 1.0e9, "scatter": key}
+		_next_id += 1
 
 
 # A cell's own random stream for one part of its layout (Sonny, 10 Nov 2026). The loose stones and sticks drew first from one stream, and a stick's spot
@@ -11781,7 +12212,7 @@ func _dig_seam_coal(peer: int, at: Vector3, tier: int, pieces: int) -> void:
 	var per: Array = cfg.get("per_dig", [1, 2])
 	var extra: int = int(_dig_cfg.get("tier_extra", {}).get(str(tier), 0))
 	var amount: int = mini(maxi(1, int(round(float(roll_amount(peer, _fate_rng, int(per[0]), int(per[1]) + extra)) * skill_factor(peer, "dig")))) * pieces, left)
-	give(peer, number, amount)
+	_dig_out(peer, number, amount)
 	_seam_left[id] = left - amount
 	_dirty = true
 	_say_once(peer, "found_coal_seam", str(cfg.get("first_find", "")))
@@ -12217,6 +12648,10 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 		taken += out
 
 	practice(peer, "mine_rock")   # breaking a boulder is Mining too
+
+	if taken > 0:
+		_goal_event(peer, "tool_work", held_class + "_rock", true)   # the first-hour tool goals (R-GOALS-ORDER): an axe, hammer or pick on a rock
+
 	it["count"] = maxi(int(it["count"]) - taken, 0)
 	_boulder_left[it["scatter"]] = int(it["count"])
 	_dirty = true
@@ -12524,6 +12959,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 	_chops.erase(key)
 	_fell_record(chunk, info, Vector2(spot.x - _peer_pos[peer].x, spot.z - _peer_pos[peer].z), str(_peer_key.get(peer, "")))
 	_goal_event(peer, "tree_felled")
+	_goal_event(peer, "tool_work", str(tool[1]) + "_tree", true)   # the axe goal: a tree or a rock (R-GOALS-ORDER); a pick that fells one is pick_tree
 	practice(peer, "fell_tree", clampf(float(info["trunk"]) * 3.0, 0.4, 2.0))   # a thick trunk teaches more than a sapling
 
 
@@ -12800,6 +13236,32 @@ func _crushed(peer: int, amount: float) -> void:
 	_sync_vitals(peer, true)
 
 
+# Use (E) on a live animal in the pack (items.json kill_to; Dave 4 Dec 2026, R-HUNT-STICK-LIVE): it is killed and becomes the whole catch in the
+# same place (a Live rabbit the Whole rabbit), to lay down and cut with the knife as any trap's catch. True when the slot held one.
+func _kill_live(peer: int, inv, slot: int) -> bool:
+	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0:
+		return false
+
+	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
+	var whole: int = table.number_of(str(entry.get("kill_to", "")))
+
+	if whole <= 0:
+		return false
+
+	var live_name: String = table.in_sentence(table.name_of(inv.numbers[slot]))
+	var before: Array = _snapshot(inv)
+	inv.take_from_slot(slot, 1)
+	var left: int = inv.add(whole, 1)
+	_send_changes(peer, inv, before)
+	_dirty = true
+
+	if left > 0:
+		drop_in_world(whole, left, _peer_pos.get(peer, Vector3.ZERO))   # no slot for it: it lies at the feet as the carcass
+
+	_say(peer, "You kill the %s." % live_name)
+	return true
+
+
 # THE place a swing resolves its tool: the held pack slot when it is a usable tool of this class on the hotbar, else -1. Every hit, strike or
 # stroke goes through here (or _swing_tool, which also says why), never through "the first tool of the class on the hotbar" (Dave 13 Nov
 # 2026: "if you do an attack on anything at anytime it needs to know what weapon is in hand"; "swinging any tool or weapon needs to always
@@ -12814,10 +13276,19 @@ func _held_tool(inv, slot: int, tool_class: String) -> int:
 # Logs on the shoulder keep both hands busy: the tool in hand is stowed and no swing uses it (TREE_WOOD_TOOLS_DESIGN.md s1.2; the client puts it away, held_item.gd
 # carrying_log). Eating and drinking are not tool work and still go through.
 func _hands_full(inv) -> bool:
-	return not CarryRules.shoulder_logs(inv, table).is_empty()
+	return not CarryRules.shoulder_logs(inv, table).is_empty() or CarryRules.live_count(inv, table) > 0   # or a live animal in hand (R-HUNT-STICK-LIVE)
 
 
 const HANDS_FULL_SAY_GAP_MS := 3000
+
+
+# A live animal in hand (R-HUNT-STICK-LIVE): says so and is true, for the tool paths that do not go through _held_tool (bow, rod, net, ice hole).
+func _live_in_hands(peer: int, inv) -> bool:
+	if CarryRules.live_count(inv, table) <= 0:
+		return false
+
+	_say(peer, CarryRules.LIVE_HELD_SAY)
+	return true
 
 
 # Says why a swing did nothing when logs are carried; true when that was the reason.
@@ -12825,7 +13296,7 @@ func _say_hands_full(peer: int, inv) -> bool:
 	if not _hands_full(inv):
 		return false
 
-	_say(peer, "Your hands are full of logs. Put them down first (Q).")
+	_say(peer, "Your hands are full of logs. Put them down first (Q)." if not CarryRules.shoulder_logs(inv, table).is_empty() else CarryRules.LIVE_HELD_SAY)
 	return true
 
 
@@ -14630,14 +15101,14 @@ func _cook(peer: int, inv, id: int) -> void:
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
 			_take_in(peer, inv, cooked, _fish_portions(raw), age)
 			_gain_source = was_src
-			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (the campfire cooks only meat and fish, cooking.json cooks_into)
+			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT)
 
 			return
 
 	# Nothing in the pack the fire can cook: say what it does cook, at most every 5 s while E is held (Sal: the refusal for plants was silent).
 	if now - int(_last_cook.get(peer, -100000)) > 5000:
 		_last_cook[peer] = now
-		_say(peer, "The campfire cooks meat and fish. Plants go in a pot or on the clay hearth.")
+		_say(peer, "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
 
 
 # Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
@@ -15356,6 +15827,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 				_say(peer, "There is a platter there already.")
 				return
 
+	if _traps.is_kind(str(def["kind"])) and site_row.is_empty():
+		spot = _traps.find_hole(spot, str(def["kind"]))   # a pit trap goes over an open pit near where it is put, if there is one (Dave 3 Dec 2026), else digs its own
+
 	if _traps.is_kind(str(def["kind"])) and (not _traps.allow_place(peer, spot, str(def["kind"])) or not _traps.pit_ok(peer, spot, str(def["kind"]))):
 		return
 
@@ -15403,6 +15877,11 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		_say(peer, water_why)
 		return
 
+	var dug_pit: bool = _traps.is_kind(str(def["kind"])) and site_row.is_empty() and _traps.needs_dig(spot, str(def["kind"]))
+
+	if dug_pit and not _dig_pit(peer, spot, str(def["kind"]), yaw_deg):
+		return   # a pit trap digs its own hole as it goes down (Dave 3 Dec 2026), or says why it cannot here
+
 	if slot < 0 and free_build:
 		pass   # a test or admin piece: nothing is taken
 	elif slot < 0:
@@ -15413,6 +15892,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	var entry: Dictionary = {"number": table.number_of(str(def["item"])), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": str(def["kind"]), "yaw": float(posmod(yaw_deg, 360))}}
 
 	entry["struct"]["owner"] = str(_peer_key.get(peer, ""))   # the builder: only they take it down (_may_take_down); crafting draws only on the owner's containers (CraftStock.owner_ok)
+
+	if dug_pit:
+		entry["struct"]["dug"] = true   # its shovel was worn out on this pit: taken up, it gives nothing back (_take_down)
 
 	if int(def.get("slots", 0)) > 0:
 		entry["struct"]["uid"] = _next_uid
@@ -15977,6 +16459,9 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 				else:
 					g["count"] = int(g["count"]) - from_ground
 
+					if g.has("scatter"):
+						_scatter_part_taken(g)
+
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
 			_note_kinds(site, str(need[0]), taken)
@@ -16086,6 +16571,12 @@ func _grid_add(id: int, entry: Dictionary) -> void:
 		return   # a blueprint site is walked through and blocks nothing until it is finished (_finish_site)
 
 	var kind: String = str(entry["struct"]["kind"])
+
+	if coops != null and coops.is_coop(kind):
+		coops.note(id)   # a chicken coop: its hens are kept about it while a player is near
+
+	if taming != null and taming.is_bowl(kind):
+		taming.note(id)   # a Food bowl: animals come to it to eat, and its tame ones are kept about it while a player is near
 	var def: Dictionary = _structures.get(kind, {})
 
 	if bool(def.get("blocks_walk", false)):
@@ -16466,7 +16957,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 
 	var into = InventoryScript.pack(table) if for_builder else inv
 
-	if _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
+	if bool(it["struct"].get("dug", false)):
+		_say(peer, str(_traps.of(str(it["struct"]["kind"])).get("say_taken_up", "")))   # a pit trap that dug its pit (Dave 3 Dec 2026: the shovel is used up): one kit, one pit
+	elif _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
 		if not _refund_blueprint(peer, into, _blueprints[int(_blueprint_of_kit[str(def["kit"])])], true, it["struct"].get("kinds", {})):
 			return
 	elif into.add(table.number_of(str(def["kit"])), 1, int(it.get("wear", 0))) > 0:
@@ -17163,6 +17656,9 @@ func _struct_empty(id: int) -> bool:
 	if int(_items.get(id, {}).get("struct", {}).get("kiln", {}).get("left", 0)) > 0:
 		return false   # a Kiln with a log still turning to charcoal holds that log
 
+	if _items.get(id, {}).get("struct", {}).has("live"):
+		return false   # a stick trap with a live chicken in it (Dave 2 Dec 2026): take the chicken out first
+
 	if chest == null:
 		return true
 
@@ -17508,6 +18004,12 @@ func _chest_of(peer: int, id: int):
 		if bool(def.get("fish_trap", false)):
 			_fish_trap_catch_up(id, it, chest)   # its hours are fished when someone comes to look
 
+		if def.has("coop") or def.has("cage"):
+			coops.catch_up(id)   # a chicken coop: its hens' hours, fed and laid, when someone comes to look
+
+		if bool(def.get("feeder", false)):
+			taming.catch_up(id)   # a Food bowl: its tame ones' days, fed or not, when someone comes to look
+
 	return chest
 
 
@@ -17732,6 +18234,17 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 			return 1
 
 		return 0
+
+	if table.entry(table.id_of(number)).has("live_of"):   # a live animal out of a store (a hen from a coop): one in each hand at most (R-HUNT-STICK-LIVE)
+		var room: int = CarryRules.LIVE_MAX - CarryRules.live_count(inv, table)
+
+		if room < amount:
+			_say(peer, CarryRules.LIVE_FULL_SAY)
+
+		amount = maxi(mini(amount, room), 0)
+
+		if amount == 0:
+			return 0
 
 	var asked: int = amount
 	amount = amount if weighed else _fit(peer, inv, number, amount, held_inst)   # a full bag weighs with its contents
@@ -18069,7 +18582,7 @@ func _load_ratio(peer: int) -> float:
 # Stance changes (0 stand, 1 crouch, 2 sit, 3 lie). Fainted or waking players cannot choose; the answer
 # (the confirmed stance) goes back in the next strain message.
 func _set_stance(peer: int, wanted: int) -> void:
-	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer):
+	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer) or knock.down(peer):
 		return
 
 	if wanted == 3 and int(_stance.get(peer, 0)) != 3 and _is_wet(peer) and _bed_near(peer):
@@ -18686,6 +19199,44 @@ func peer_stalk_factors() -> Array:
 	return out
 
 
+# Stealth levels 1..100 (skills.json skills.stealth) for each player, in the same order as peer_positions (server_animals senses).
+func peer_stealth_levels() -> Array:
+	var out: Array = []
+
+	for peer in _peer_pos:
+		out.append(working_level(peer, "stealth"))
+
+	return out
+
+
+# Stealth practice for the player at `index` in peer_positions order (server_animals._sneak_check: something near would have noticed
+# them but for their crouch or crawl).
+func practice_sneak(index: int) -> void:
+	var peers: Array = _peer_pos.keys()
+
+	if index >= 0 and index < peers.size():
+		practice(int(peers[index]), "sneak")
+		_goal_event(int(peers[index]), "sneaked")   # the goal "Sneak up on a wild animal"
+
+
+# The boulders within reach of a spot, as [x, z, radius, top_y] rows: what could hide a player from an animal's eyes (stealth,
+# server_animals._seen_share): its size now (BoulderWear, a mined rock shrinks) and its drawn top, BOULDER_TOP_SHARE x that radius over its spot.
+func boulders_near(at: Vector3, reach: float) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(at, reach):
+		if not _items.has(id) or not _items[id].has("boulder"):
+			continue
+
+		var it: Dictionary = _items[id]
+		var r: float = BoulderWear.radius_now(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
+
+		if r > 0.0 and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach + r:
+			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + BOULDER_TOP_SHARE * r])
+
+	return out
+
+
 # What the wolf pack brain may know about each player: where, how they stand, health share, whether they carry raw meat, a
 # spear or a torch on the hotbar (the server does not know the selected slot).
 # The wolves ask every frame; the carried gear is worked out again only when the pack or what they wear changed (a native hash of the pack's
@@ -18962,6 +19513,8 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 	if not _forced_sleep(peer):
 		_end_sleep(peer)   # any blow wakes a sleeper, maiming ones too
 
+	_knock_blow(peer, cause, from)
+
 	if not lethal and float(v["health"]) <= floor_hp:
 		v["health"] = minf(before, floor_hp)
 		_say(peer, "The wolves have crippled you. Get away while you can." if cause == "wolves" else "You are badly hurt. Get away while you can.")
@@ -18975,6 +19528,59 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 
 
 const NO_FROM := Vector3.INF   # hurt_player: the blow's origin is not known, so no shield can be judged against it
+const HAND_LADDER := 8          # held_item.gd HAND_LADDER: the client says it is on a ladder
+
+
+# A landed blow is felt (server_knock.gd, R-COMBAT-HIT-FELT): pushed back by the attacker's size, a big one knocks the player down (lying,
+# out of their hands, the strain stance bit 16) for down_s by the clock: an overlay on the stance the player chose, which is never changed,
+# so nothing has to stand them up again (animals, which read the chosen stance, see them as before). Not while swimming or on a ladder; never on a
+# player already down (fainted, passed out, asleep by force).
+func _knock_blow(peer: int, cause: String, from: Vector3) -> void:
+	var at: Variant = _peer_pos.get(peer, null)
+
+	if at == null or from == NO_FROM:
+		return
+
+	knock.ground_height = ground_height
+	knock.water_depth_at = water_depth_at
+	var free: bool = not is_swimming(peer) and (hand_flags(peer) & HAND_LADDER) == 0 and not fainted_of(peer) and not strain_going(peer) and not _forced_sleep(peer)
+
+	if float(knock.blow(peer, cause, from, at as Vector3, free).get("down_s", 0.0)) > 0.0:
+		_strain_sent.erase(peer)   # the strain message says lying at once; the chosen stance underneath is kept and comes back when it ends
+
+
+var _dodge_ms: Dictionary = {}   # peer -> server ms of its last dodge counted
+
+
+# A dodge (R-COMBAT-DODGE, exertion.json dodge): the client steps the player aside at once and says so; the movement is the player's own
+# (its position reports, judged by every blow as before: a blow that lands after the step is out of reach misses). The server holds the
+# body at the dodge's effort for work_s, so the heart climbs, and keeps the cool-down: one sooner, or one while swimming, down, passing
+# out or asleep, costs nothing and counts for nothing. Returns whether it counted.
+func dodge(peer: int, way: Vector3) -> bool:
+	var cfg: Dictionary = _exertion_cfg.get("dodge", {})
+	var now: int = Time.get_ticks_msec()
+
+	if cfg.is_empty() or not way.is_finite() or Vector2(way.x, way.z).length() < 0.1 or is_swimming(peer) or knock.down(peer) or fainted_of(peer) \
+			or strain_going(peer) or _asleep.has(peer) or int(_stance.get(peer, 0)) >= 2:
+		return false
+
+	if now - int(_dodge_ms.get(peer, -100000)) < int(float(cfg.get("cooldown_s", 1.0)) * 1000.0) - DODGE_SLACK_MS:
+		return false
+
+	_dodge_ms[peer] = now
+	var working: float = float(_work_level.get(peer, 0.0)) if now < int(_work_until.get(peer, 0)) else 0.0   # tool work still held: the harder of the two
+	_work_until[peer] = now + int(float(_exertion_cfg.get("work_s", 2.5)) * 1000.0)
+	_work_level[peer] = maxf(float(cfg.get("effort", 1.2)), working)
+	_goal_event(peer, "dodge")
+	return true
+
+
+const DODGE_SLACK_MS := 150   # two dodges a cool-down apart on the client can arrive closer together over the link
+
+
+# Knocked down by a blow and not up yet (server_knock.gd): drawn lying to the others (server_players.gd), no stance choice.
+func knocked_down(peer: int) -> bool:
+	return knock.down(peer)
 const HAND_SHIELD_UP := 4       # held_item.gd HAND_SHIELD_UP: the client says B is held with a shield in the left hand (protocol 159 held_item)
 
 
@@ -19220,9 +19826,13 @@ func rob_stacks(peer: int, stacks: int) -> Array:
 		if number == 0 or number == held or not (inv.inst_of(i).get("bag", []) as Array).is_empty():
 			continue
 
-		rows.append([int(table.entry(table.id_of(number)).get("value", 0)) * int(inv.counts[i]), i])
+		var item_row: Dictionary = table.entry(table.id_of(number))
+		var worth: float = float(item_row.get("value", 0)) * float(inv.counts[i]) / float(maxi(int(item_row.get("sell_lot", 1)), 1))   # by the lot, as a trader pays: 600 raspberries are not worth more than a sword
 
-	rows.sort_custom(func(x, y): return int(x[0]) > int(y[0]) or (int(x[0]) == int(y[0]) and int(x[1]) < int(y[1])))
+		if worth > 0.0:
+			rows.append([worth, i])   # a stack worth nothing is never taken
+
+	rows.sort_custom(func(x, y): return float(x[0]) > float(y[0]) or (float(x[0]) == float(y[0]) and int(x[1]) < int(y[1])))
 	var out: Array = []
 	var before: Array = _snapshot(inv)
 
@@ -19907,7 +20517,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		# crawl as twice that and stand the crawler up (review of PR #1939).
 		var told: Vector3 = _peer_move.get(peer, [Vector3.ZERO])[0]
 		var lying_pace: float = minf(speed, Vector2(told.x, told.z).length())
-		var crawl: bool = int(_stance.get(peer, 0)) == 3 and lying_pace > float(_exertion_cfg.get("crawl_from_mps", 0.15)) and not _asleep.has(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2
+		var crawl: bool = int(_stance.get(peer, 0)) == 3 and lying_pace > float(_exertion_cfg.get("crawl_from_mps", 0.15)) and not _asleep.has(peer) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not knock.down(peer)   # a knockdown's push is no crawl
 
 		if crawl:
 			target = maxf(target, float(_exertion_cfg.get("crawl_effort", 0.4)))
@@ -19918,7 +20528,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		_moving[peer] = lerpf(float(_moving.get(peer, 0.0)), 1.0 if speed > 0.4 else 0.0, clampf(dt * 1.0, 0.0, 1.0))
 
 		# Walking off stands a sitting or lying player up.
-		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer):
+		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer) and not knock.down(peer):   # a knockdown's push (5 m/s) does not stand them up
 			_stance[peer] = 0
 			_asleep.erase(peer)
 			_crawling.erase(peer)
@@ -21633,6 +22243,7 @@ func kill(peer: int, cause: String) -> bool:
 	_head_under.erase(peer)
 	_exertion[peer] = 0.0
 	_stance[peer] = 0
+	knock.forget(peer)
 	_work_until.erase(peer)
 	_death_cause.erase(peer)
 	_energy_sent.erase(peer)
@@ -22641,6 +23252,9 @@ func _fish_species(cell: Vector2i, hit: Dictionary = {}, near: Vector3 = Vector3
 
 
 func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
+
 	var cfg: Dictionary = _fishing_data()
 
 	if cfg.has("none") or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or _is_broken(inv, slot):
@@ -22713,6 +23327,9 @@ func _net_cast(peer: int, inv, slot: int, cancel: bool, at: Vector3) -> void:
 
 	if cfg.is_empty() or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or _is_broken(inv, slot):
 		return
+
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
 
 	if str(table.entry(table.id_of(inv.numbers[slot])).get("tool_class", "")) != "net" or not state.is_empty():
 		return
@@ -22928,6 +23545,9 @@ func _hole_near(pos: Vector3) -> bool:
 # Right click with an axe or pick on a bearing sheet: blows_needed blows (blow_gap_s apart) open a hole that stays open hole_game_h
 # game hours. The oldest of a player's holes closes when they cut a new one over their limit.
 func _cut_hole(peer: int, inv, slot: int) -> void:
+	if _live_in_hands(peer, inv):
+		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
+
 	var cfg: Dictionary = _fishing_data().get("ice", {})
 
 	if cfg.is_empty() or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or not _peer_key.has(peer):
@@ -25326,7 +25946,7 @@ const GARDEN_EDITS_A_STEP := 8         # TG-3: ground edits each HOE_COOLDOWN_MS
 const GARDEN_TILLS_A_STEP := 4         # beds tilled each HOE_COOLDOWN_MS once the ground is level (times the hoe's till_speed)
 const GARDEN_COOLDOWN_MS := 20000      # Dave: 20 s before the next Garden Grid
 const SOIL_PATCH_BEDS := 2             # Till Soil 2m: a 2 m patch, 2 by 2 metre beds
-const GARDEN_GIVE_UP_MS := 120000    # a garden whose ground will not load or take the edits for this long is tilled as it lies
+const GARDEN_GIVE_UP_MS := 120000    # a garden whose ground will not load or take the edits for this long stops, untilled (_garden_off_level)
 const SOIL_SPHERE_M := 0.9             # TG-4: its cut and fill spheres (no blend: the change stays inside about a metre of the patch)
 const HOE_CHECK_MS := 250              # TG-5: a preview's question is answered at most this often per player
 const TILL_GARDEN := 0
@@ -25638,7 +26258,18 @@ func _garden_jobs_tick() -> void:
 			if (worked < 0 or _level_refused) and now < int(job.get("give_up_ms", 0)):
 				continue   # ground not loaded yet, or it took no more this step: try again next step rather than till unlevelled ground
 
-			job["worked"] = GARDEN_MAX_EDITS   # level (or the ground takes no more): on to the beds
+			# HOE_GARDENING_DESIGN.md item 4 and CONTROLS.md: the garden is levelled to the beds' average, THEN every bed is tilled. Dave 3 Dec 2026:
+			# "per our design the garden should never have a bump in it." The job used to till the beds as they lay once the ground stopped taking
+			# edits (a full block, ground not loaded for GARDEN_GIVE_UP_MS, a fire or station in the way, or GARDEN_MAX_EDITS used up). Now a garden
+			# whose beds are not level is not tilled at all; the player is told why.
+			var off: String = _garden_off_level(job, worked)
+
+			if off != "":
+				_garden_jobs.erase(peer)
+				_say(peer, "The garden was not tilled: %s" % off)
+				continue
+
+			job["worked"] = GARDEN_MAX_EDITS   # level: on to the beds
 
 		var cells: Array = job["cells"]
 
@@ -25654,6 +26285,40 @@ func _garden_jobs_tick() -> void:
 		if cells.is_empty():
 			_garden_jobs.erase(peer)
 			_say(peer, "The garden is ready: %d beds tilled." % int(job["made"]) if int(job["mode"]) == TILL_GARDEN else "The soil is tilled: %d beds." % int(job["made"]))
+
+
+# Why a garden's beds are not level yet ("" when every bed's centre is within LEVEL_MIN_M of the garden's height; a soil patch: its spots within the slack): read through the job's edits,
+# as _level_ground reads them. `worked` and the _level_* flags are the last levelling step's.
+func _garden_off_level(job: Dictionary, worked: int) -> String:
+	var centre: Vector3 = job["centre"]
+	var grid: Dictionary = _edit_buckets(job["edits"])
+	var soil: bool = int(job["mode"]) == TILL_SOIL
+	# A garden's own spots are its beds' centres, levelled to LEVEL_MIN_M. Till Soil 2m levels a half-metre lattice with 0.9 m spheres and
+	# GARDEN_FEATHER_SLACK_M, so its spots are checked against their own targets with that slack instead.
+	var points: Array = []
+
+	if soil:
+		for n in (job["spots"] as Array).size():
+			points.append([Vector2(centre.x, centre.z) + (job["spots"][n] as Vector2), float(job["targets"][n]), GARDEN_FEATHER_SLACK_M + 0.01])
+	else:
+		for c in job["cells"]:
+			points.append([c, centre.y, LEVEL_MIN_M + 0.01])
+
+	for p in points:
+		var h: float = _bucket_height(p[0].x, p[0].y, grid)
+
+		if not is_nan(h) and absf(h - float(p[1])) <= float(p[2]):
+			continue
+
+		if worked < 0 or is_nan(h):
+			return "the ground there did not load in time. Try again."
+		if _level_refused:
+			return "the ground there has been dug and filled too many times to change. Pick other ground."
+		if _level_skipped:
+			return "a campfire, chest or station stands where the ground must change. Move it and try again."
+		return "the ground would not come level within %d edits. Pick flatter ground or a smaller garden." % GARDEN_MAX_EDITS
+
+	return ""
 
 
 # Plant (BugsList entry 6, Dave 18 Nov 2026): the picked plant goes into every usable point of the hoe's grid in one click, spaced for the plant (FarmRules.spacing_of),
@@ -26022,6 +26687,13 @@ func crop_row_extra(it: Dictionary) -> Dictionary:
 	return {"crop": shown[0], "stage": shown[1], "cells": rows, "moist": moist}
 
 
+# A ripe carrot or turnip left in its bed through a winter and grown second_year.seed_days more since (crops.json second_year): a seed crop.
+# shortcut: a seed crop is drawn as a ripe one (crop_look stage 3); the harvest says it went to seed. Revisit if Dave wants it seen in the bed.
+func seed_crop(crop: Dictionary) -> bool:
+	var def: Dictionary = _crop_table().get(str(crop["crop"]), {})
+	return def.has("second_year") and crop.has("wintered_at") and float(crop["age"]) - float(crop["wintered_at"]) >= float((def["second_year"] as Dictionary).get("seed_days", 10))
+
+
 # The stage of a crop 0 seedling .. 3 ripe; a crop short of water stays at 2.
 func crop_stage(crop: Dictionary) -> int:
 	var def: Dictionary = _crop_table().get(str(crop["crop"]), {})
@@ -26050,7 +26722,12 @@ func _crops_tick() -> void:
 
 		while int(crop["day"]) < today:
 			crop["day"] = int(crop["day"]) + 1
-			var winter: bool = _season_of(_bed_key_pos(key)) == "winter" and not bool(def.get("grows_in_winter", str(crop["crop"]) == "turnip"))   # data flag grows_in_winter; turnip by default
+			var in_winter: bool = _season_of(_bed_key_pos(key)) == "winter"
+			var winter: bool = in_winter and not bool(def.get("grows_in_winter", str(crop["crop"]) == "turnip"))   # data flag grows_in_winter; turnip by default
+
+			if in_winter and def.has("second_year") and not crop.has("wintered_at") and crop_stage(crop) >= 3:
+				crop["wintered_at"] = float(crop["age"])   # a ripe carrot or turnip left in through a winter goes to seed in its second year (R-FARM-WILD-CARROT)
+				_dirty = true
 
 			if winter:
 				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)):   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
@@ -26111,6 +26788,19 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		full = true
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(key) ^ int(crop["sown"])
+
+	if seed_crop(crop):   # left into its second year: seed, no food (Dave 4 Dec 2026, R-FARM-WILD-CARROT)
+		var plants: int = 0
+
+		for row in def.get("yields", []):
+			plants += int(row[1])
+
+		give(peer, table.number_of(str(def["seed"])), maxi(plants, 1) * int((def["second_year"] as Dictionary).get("seeds_per_plant", 200)))
+		_say(peer, "It went to seed in its second year: the roots are woody, but it gave a lot of seed.")
+		_crops.erase(key)
+		_dirty = true
+		_goal_event(peer, "crop_harvested")
+		return true
 
 	for row in def.get("yields", []):
 		var n: int = int(row[1]) if full else maxi(int(ceil(float(row[1]) / 2.0)), 1)
@@ -27272,13 +27962,13 @@ func _plant_food_at_fire(peer: int, inv) -> bool:
 			continue
 
 		for need in r["needs"]:
-			if int(need[0]) > 0 and inv.count_of(int(need[0])) >= int(need[1]) and not _cooking.get("cooks_into", {}).has(table.id_of(int(need[0]))):   # meat and fish are what the plain campfire cooks
+			if int(need[0]) > 0 and inv.count_of(int(need[0])) >= int(need[1]) and not _cooking.get("cooks_into", {}).has(table.id_of(int(need[0]))):   # what the plain campfire roasts (cooks_into) needs no pot
 				return true
 
 	return false
 
 
-# True when the pack holds something the plain campfire cooks (cooking.json cooks_into: raw meat and fish).
+# True when the pack holds something the plain campfire cooks (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts).
 func _has_raw_meat(inv) -> bool:
 	for id in _cooking.get("cooks_into", {}):
 		var number: int = table.number_of(str(id))
@@ -28482,7 +29172,7 @@ const STOCK_POLL_MS := 500   # a hammer poll is answered at most this often per 
 # request and after a "keep out" change: item number -> count, the ground near them and their containers in reach. The client adds the pack.
 # `poll` (the hammer list while the player walks, ACT_CRAFT_STOCK a = 1): at most once per STOCK_POLL_MS, from the sync grid, and nothing is sent
 # when the stock is what this player was last sent (the client keeps the old counts).
-func _send_stock(peer: int, poll: bool = false, building: bool = false) -> void:
+func _send_stock(peer: int, poll: bool = false, building: bool = false, hammer_poll: bool = true) -> void:   # hammer_poll false: the crafting window's poll, at the craft reach
 	if not send_craft_stock.is_valid() or not _peer_pos.has(peer):
 		return
 
@@ -28495,7 +29185,7 @@ func _send_stock(peer: int, poll: bool = false, building: bool = false) -> void:
 		_stock_poll_ms[peer] = now_ms
 
 	var counts: Dictionary = {}
-	var stock: Dictionary = _stock_of(peer, poll, _hammer_x(peer) if poll or building else 1.0)   # the hammer list counts what that hammer reaches (master s2.1)
+	var stock: Dictionary = _stock_of(peer, poll, _hammer_x(peer) if (poll and hammer_poll) or building else 1.0)   # the hammer list counts what that hammer reaches (master s2.1)
 
 	for row in stock["near"]:
 		var it: Dictionary = _items[int(row[0])]
@@ -30551,7 +31241,7 @@ func _strain_tick(peer: int, spent: float) -> void:
 			_waking.erase(peer)
 
 	_sync_body(peer, state, st)
-	var points: Array = [int(strain * 50.0) * 20, state, int(fade * 200.0) * 5, int(_stance.get(peer, 0)) | (4 if _asleep.has(peer) else 0) | (8 if _forced_sleep(peer) else 0) | (16 if strain_going(peer) else 0)]
+	var points: Array = [int(strain * 50.0) * 20, state, int(fade * 200.0) * 5, (3 if knock.down(peer) else int(_stance.get(peer, 0))) | (4 if _asleep.has(peer) else 0) | (8 if _forced_sleep(peer) else 0) | (16 if strain_going(peer) or knock.down(peer) else 0)]   # knocked down: lying, out of their hands
 
 	if send_strain.is_valid() and _strain_sent.get(peer, []) != points:
 		_strain_sent[peer] = points

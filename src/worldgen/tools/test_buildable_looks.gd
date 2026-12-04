@@ -186,7 +186,9 @@ func _b1a_run() -> void:
 
 		if mesh != null:
 			var box: AABB = mesh.get_aabb()
-			var stone: AABB = BasicLook.mesh_for("stone_hammer").get_aabb()
+			# The stone hammer's procedural shape (its looks row), not its Meshy model (4 Dec 2026): the metal hammers are still drawn by shape.
+			var row: Dictionary = BasicLook.entry("stone_hammer")
+			var stone: AABB = BasicLook.mesh(str(row.get("shape", "hammer")), Color.html(str(row.get("color", "#7d7a74"))), float(row.get("size", 1.0)), row.get("bits", [])).get_aabb()
 			# The same haft as the stone hammer (its grip end and a hammer's length); the forged head across it is longer than the stone lump, so only its
 			# own span is checked (a cross-peen head about 15 cm, not a block).
 			check(_b1a_near(box.position.x, stone.position.x, 0.02) and box.size.x > 0.4 and box.size.x < 0.5 and box.size.z > 0.12 and box.size.z < 0.2,
@@ -444,12 +446,15 @@ const C34_SIZES := {
 	"log_shelf": Vector3(1.2, 1.25, 0.3), "iron_chest": Vector3(1.0, 0.65, 0.6), "wooden_crate": Vector3(0.8, 0.85, 0.8),
 	"engineered_pillar": Vector3(0.5, 2.6, 0.5), "fortified_pillar": Vector3(0.6, 2.6, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),
 	"fortified_wall_top": Vector3(2.0, 0.85, 0.4), "mixer": Vector3(1.2, 1.1, 0.8),
-	"chicken_coop": Vector3(1.6, 1.5, 1.2), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
+	"chicken_coop": Vector3(1.6, 1.5, 2.0), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
-	"carpenters_bench": Vector3(2.0, 1.1, 1.0),
+	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
 	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.45, 2.0), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough
+	"bellows": Vector3(0.8, 0.5, 0.5), "grindstone": Vector3(0.9, 0.9, 0.6), "cooking_crane": Vector3(0.6, 1.25, 0.4),   # stations with their own looks (3 Dec 2026)
+	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
+	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
 }
-const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap"]   # hung on a wall, or a trap you can walk over (no blocks_walk)
+const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
 const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3, "small_log_sled": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
 
 

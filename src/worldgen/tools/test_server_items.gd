@@ -635,12 +635,26 @@ func _init() -> void:
 	check(ItemsScript.fire_is_lit(int(f._items[open_id]["fire"]["state"])) and f.inventory_of(1).count_of(f.table.number_of("plant_fibre")) == fibre_held, "it lights once the rain stops (wet kindling: %d tries), and no starter is used up" % relight_tries)
 	f.action(1, Net.ACT_FUEL, open_id, 0, 0, Vector3.ZERO)
 	check(f.inventory_of(1).count_of(f.table.number_of("stick")) == 1, "a lit fire takes another stick")
-	# A campfire cooks only meat (Dave 31 Oct 2026): berries, nuts and roots do nothing on it (they are pot and hearth recipes).
+	# Berries do nothing on a campfire (they are pot recipes; R-FOOD-FIRE-OR-POT, Dave 3 Dec 2026).
 	var berries: int = f.table.number_of("blueberries") if f.table.has_id("blueberries") else 0
 	f.action(1, Net.ACT_ADMIN_GIVE, berries, 0, 2, Vector3.ZERO)
 	f._last_cook.clear()
 	f.action(1, Net.ACT_COOK, open_id, 0, 0, Vector3.ZERO)
 	check(f.inventory_of(1).count_of(f.table.number_of("stewed_berries")) == 0 and f.inventory_of(1).count_of(f.table.number_of("roast_forage")) == 0 and f.inventory_of(1).count_of(berries) == 2, "a campfire does not cook berries")
+	# R-FOOD-FIRE-OR-POT (Dave 3 Dec 2026): meat, fish, potatoes and roots, and nuts go straight on a fire; a campfire roasts hazelnuts one for one.
+	var nuts: int = f.table.number_of("hazelnuts")
+	var roasted_before: int = f.inventory_of(1).count_of(f.table.number_of("hazelnuts_roasted"))
+	f.action(1, Net.ACT_ADMIN_GIVE, nuts, 0, 1, Vector3.ZERO)
+
+	for _try in range(8):   # one raw item a press, the first in the pack: anything cookable held from earlier steps goes first
+		if f.inventory_of(1).count_of(nuts) == 0:
+			break
+
+		f._last_cook.clear()
+		f.action(1, Net.ACT_COOK, open_id, 0, 0, Vector3.ZERO)
+
+	check(f.inventory_of(1).count_of(nuts) == 0 and f.inventory_of(1).count_of(f.table.number_of("hazelnuts_roasted")) == roasted_before + 1, "a campfire roasts hazelnuts")
+	check(not f._cookable("tree_roots"), "tree roots are fuel, never food: the campfire does not roast them")
 	# Cooking: half-stale raw meat roasts into fresh roast meat (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026), and a hot meal warms.
 	var ck_inv: Variant = f.inventory_of(1)
 	var ck_meat: int = f.table.number_of("raw_meat")
@@ -2261,6 +2275,8 @@ func _init() -> void:
 	var strains: Array = []
 	sx.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
 	sx.send_strain = func(_p, s, st, fa, sn): strains.append([s, st, fa, sn])
+	var sx_said: Array = []
+	sx.send_notice = func(_p, text): sx_said.append(text)
 	sx.peer_connected_hello(1, "strainkey001")
 	sx._exertion[1] = 1.0
 	var seen: Dictionary = {}
@@ -2271,6 +2287,7 @@ func _init() -> void:
 		seen[int(sx.strain_of(1).get("state", 0))] = true
 
 	check(seen.has(1) and seen.has(2) and seen.has(3), "running without rest goes over-exerted, faints and wakes: %s" % str(seen.keys()))
+	check(sx_said.filter(func(line): return str(line).to_lower().contains("slow down")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before a faint, the heartbeat line, heart and sound say it (%s)" % str(sx_said))
 	# Dave 25 Nov 2026 (QA #19): the client is told the moment passing out starts (stance bit 16), and a faint wakes calm (not over-exerted).
 	var going_sent: bool = false
 	var after_wake: int = -1
@@ -2493,6 +2510,8 @@ func _init() -> void:
 	en.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
 	var energy_sent: Array = []
 	en.send_energy = func(_p, pct): energy_sent.append(pct)
+	var en_said: Array = []
+	en.send_notice = func(_p, text): en_said.append(text)
 	en.peer_connected_hello(1, "energykey001")
 	check(en.energy_of(1) == 100.0 and energy_sent[0] == 100, "a new character has full energy and is told so")
 	en._exertion[1] = 0.5
@@ -2506,6 +2525,7 @@ func _init() -> void:
 	var hours: float = float(steps) * 24.0 / 3600.0
 	check(hours > 66.0 and hours < 78.0, "ordinary play (exertion 0.5) drains energy in about 3 game days (%.1f game hours)" % hours)
 	check(en.sleeping_of(1) and en._forced_sleep(1) and en.stance_of(1) == 3, "at 0 the character collapses asleep")
+	check(en_said.filter(func(line): return str(line).to_lower().contains("rest soon")).is_empty(), "R-HUD-NO-PASS-OUT-TEXT: no text warning before the collapse (%s)" % str(en_said))
 	en.action(1, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
 	en.action(1, Net.ACT_SLEEP, 0, 0, 0, Vector3.ZERO)
 	check(en._forced_sleep(1) and en.stance_of(1) == 3, "a collapsed character cannot get up or wake themselves")
@@ -3190,7 +3210,7 @@ func _init() -> void:
 
 		if it.has("scatter") and it["pos"].z >= 32.0 and it["number"] == sc.table.number_of("stone"):
 			on_bank += 1 if it["pos"].x > 96.9 and it["pos"].x < 107.1 else 0
-			in_water += 1 if it["pos"].x > 100.0 and it["pos"].x < 104.0 and it["scatter"] & 15 >= 6 else 0
+			in_water += 1 if it["pos"].x > 100.0 and it["pos"].x < 104.0 and it["scatter"] & 15 >= 6 and int(it["count"]) == 1 else 0   # a heap (count 6 or more) is not a bank stone
 
 	check(on_bank >= 8, "four cells by a stream get stones along its banks (%d on the bank)" % on_bank)
 	check(in_water == 0, "bank stones are never put in the water")
@@ -3198,9 +3218,9 @@ func _init() -> void:
 
 	for bid in sc._items:
 		var row: Dictionary = sc._items[bid]
-		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "") else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
+		ore_rocks += 1 if row.has("scatter") and ((int(row["scatter"]) & (sc.ORE_KEY | sc.FIELD_KEY)) != 0 or str(row.get("boulder", {}).get("ore", "")) != "" or int(row["number"]) == sc.table.number_of("leaves")) else 0   # and the rocky ground's rounded river rocks (rock_fields), not bank stones either
 
-	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + int(bank_cfg["stones_max"]) + int(bank_cfg["sticks_max"])), "bank stones stay within the per-cell limit")
+	check(sc.world_item_count() - bank_before - ore_rocks <= 4 * (6 + maxi(int(bank_cfg["stones_max"]), int(bank_cfg["spawn_boost"]["stones_max_boost"])) + maxi(int(bank_cfg["sticks_max"]), int(bank_cfg["spawn_boost"]["sticks_max_boost"])) + 3), "bank stones stay within the per-cell limit (6 bank, stones, sticks, 3 heaps)")
 
 	# Driftwood on the banks: a share of the bank spots, a real item that burns.
 	bank_cfg["bank"]["driftwood"] = 1.0
@@ -3467,10 +3487,10 @@ func _init() -> void:
 		bo._last_hit.clear()
 		bo.action(1, Net.ACT_HIT, 900001, Net.HIT_BOULDER, pick_slot + 1, Vector3.ZERO)   # count: the held pack slot + 1 (protocol 115)
 
-	check(bo.inventory_of(1).count_of(stone_id) == 30 and int(bo._items[900001]["count"]) == small_total - 30, "an iron pick takes three stones a blow (boulders.json tools: stone 1, bronze 2, iron 3, steel 4): 10 blows, 30 stones (%d stones, %d left)" % [bo.inventory_of(1).count_of(stone_id), int(bo._items[900001]["count"])])
+	check(bo.inventory_of(1).count_of(stone_id) == 30 and int(bo._items[900001]["count"]) == small_total - 30, "an iron pick takes three stones a blow (boulders.json tools: stone 1.5, copper 1.75, bronze 2, iron 3, steel 4): 10 blows, 30 stones (%d stones, %d left)" % [bo.inventory_of(1).count_of(stone_id), int(bo._items[900001]["count"])])
 	check(int(bo.inventory_of(1).wear[pick_slot]) == 10, "every blow wears the pick one (%d)" % int(bo.inventory_of(1).wear[pick_slot]))
 	# TEST-013 (Dave 12 Nov 2026): the tool IN HAND does the work, not the best one on the hotbar. With the iron pick still on the hotbar,
-	# a held stone axe takes half a stone a blow (half a stone pick's one; Dave 12 Nov 2026) and wears five a blow (drops.json tool_wear axe rock: it dulls fast on stone).
+	# a held stone axe takes half a stone a blow (the fewest of the three; Dave 12 Nov 2026) and wears five a blow (drops.json tool_wear axe rock: it dulls fast on stone).
 	bo.action(1, Net.ACT_ADMIN_GIVE, bo.table.number_of("stone_axe"), 0, 1, Vector3.ZERO)
 	var boulder_axe_slot: int = bo.inventory_of(1).numbers.find(bo.table.number_of("stone_axe"))
 
@@ -3633,7 +3653,7 @@ func _init() -> void:
 
 			if int(lay._items[lid]["number"]) == lay.table.number_of("stick"):
 				stick_spots.append(row)
-			else:
+			elif int(lay._items[lid]["number"]) != lay.table.number_of("leaves"):   # leaf litter lies beside the sticks, which follow the cover (R-RES-LEAF-LITTER)
 				kept.append(row)
 
 		kept.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
@@ -3724,12 +3744,100 @@ func _init() -> void:
 		far._scatter_around_players()
 
 	var far_total: int = 0
+	var far_stones: int = 0
 
 	for id9 in far._items:
-		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+		far_total += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] != far.table.number_of("leaves") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0   # leaf litter is its own count (below)
+		far_stones += 1 if far._items[id9].has("scatter") and far._items[id9]["number"] == far.table.number_of("stone") and far._items[id9]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+
+	check(far_stones >= 4, "flat ground far from spawn still has loose stones to find (QA #28: %d within 48 m)" % far_stones)
+	var heaps_near: int = 0
+	var heaps_far: int = 0
+
+	for idh in bs._items:
+		heaps_near += 1 if bs._items[idh].has("scatter") and int(bs._items[idh]["count"]) >= 6 and bs._items[idh]["number"] == bs.table.number_of("stone") else 0
+
+	for idh in far._items:
+		heaps_far += 1 if far._items[idh].has("scatter") and int(far._items[idh]["count"]) >= 6 and far._items[idh]["number"] == far.table.number_of("stone") else 0
+
+	check(heaps_near >= 20 and heaps_far >= 10, "new cells lay small heaps of stones, more near the spawn (QA #28: %d near, %d far)" % [heaps_near, heaps_far])
 
 	print("scatter within 48 m: spawn %d stones %d sticks; far %d things" % [near_stones, near_sticks, far_total])
 	check(far_total < near_stones + near_sticks, "far from spawn the scatter stays sparse (%d against %d)" % [far_total, near_stones + near_sticks])
+
+	# Leaf litter (Dave 3 Dec 2026, R-RES-LEAF-LITTER: "leaves should be abundant ... start throwing leaves down around sticks in general"):
+	# piles of leaves beside loose sticks anywhere, more on a forest floor, never in water; each pile picked up whole.
+	var leaf_cfg: Dictionary = bs._drops["ground_scatter"]["leaves"]
+	var leaves_n: int = bs.table.number_of("leaves")
+	var stick_piles: int = 0
+	var pile_sizes_ok: bool = true
+
+	for idl in bs._items:
+		if bs._items[idl].has("scatter") and bs._items[idl]["number"] == leaves_n:
+			stick_piles += 1
+			var near_stick: bool = false
+
+			for ids in bs._items:
+				near_stick = near_stick or (bs._items[ids]["number"] == bs.table.number_of("stick") and bs._items[ids]["pos"].distance_to(bs._items[idl]["pos"]) <= float(leaf_cfg["near_stick_m"]) + 0.01)
+
+			pile_sizes_ok = pile_sizes_ok and near_stick and int(bs._items[idl]["count"]) >= int(leaf_cfg["count"][0]) and int(bs._items[idl]["count"]) <= int(leaf_cfg["count"][1])
+
+	check(stick_piles >= 4 and pile_sizes_ok, "piles of %d to %d leaves lie beside loose sticks outside the forest too (%d piles, each by a stick)" % [int(leaf_cfg["count"][0]), int(leaf_cfg["count"][1]), stick_piles])
+	var wood = make(qd8 + "_wood")
+	wood.respawn_point = Vector3(0.0, 10.0, 0.0)
+	wood.ground_height = func(_x, _z): return 10.0
+	wood.zone_at = func(_pos): return 8   # temperate forest
+	wood.peer_connected_hello(1, "boostkey0003")
+	wood.report_position(1, Vector3(5000.0, 10.0, 5000.0))
+
+	for n in 12:
+		wood._scatter_around_players()
+
+	var forest_leaves: int = 0
+
+	for idw in wood._items:
+		forest_leaves += int(wood._items[idw]["count"]) if wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n and wood._items[idw]["pos"].distance_to(Vector3(5016.0, 10.0, 5016.0)) <= 48.0 else 0
+
+	check(forest_leaves >= 1000, "a forest floor holds over a thousand leaves within 48 m (%d)" % forest_leaves)
+	var some_pile: int = -1
+
+	for idw in wood._items:
+		if some_pile < 0 and wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n:
+			some_pile = idw
+
+	var pile_key: int = int(wood._items[some_pile]["scatter"]) if some_pile >= 0 else -1
+	var pile_had: int = int(wood._items[some_pile]["count"]) if some_pile >= 0 else 0
+	wood._take_from(some_pile, 20)   # part of it (a full pack)
+	check(some_pile >= 0 and wood._items.has(some_pile) and int(wood._items[some_pile]["count"]) == pile_had - 20 and not wood._items[some_pile].has("scatter") and wood._taken.has(pile_key),
+		"a leaf pile taken in part: the rest lies as an ordinary heap and the cell never lays the pile full again (%d left of %d)" % [int(wood._items.get(some_pile, {}).get("count", -1)), pile_had])
+	var whole_pile: int = -1
+
+	for idw in wood._items:
+		if whole_pile < 0 and wood._items[idw].has("scatter") and wood._items[idw]["number"] == leaves_n:
+			whole_pile = idw
+
+	var whole_had: int = int(wood._items[whole_pile]["count"]) if whole_pile >= 0 else 0
+	var leaves_before: int = wood.inventory_of(1).count_of(leaves_n)
+	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it (pickup_batch.json leaves 20)
+	check(whole_pile >= 0 and not wood._items.has(whole_pile) and wood.inventory_of(1).count_of(leaves_n) - leaves_before >= whole_had,
+		"one E takes a whole leaf pile (%d leaves), not a batch of 20" % whole_had)
+	var wet = make(qd8 + "_wet")
+	wet.respawn_point = Vector3(0.0, 10.0, 0.0)
+	wet.ground_height = func(_x, _z): return 10.0
+	wet.zone_at = func(_pos): return 8
+	wet.water_near = func(_pos, _reach): return true   # all of it under water
+	wet.peer_connected_hello(1, "boostkey0004")
+	wet.report_position(1, Vector3(5000.0, 10.0, 5000.0))
+
+	for n in 6:
+		wet._scatter_around_players()
+
+	var wet_leaves: int = 0
+
+	for idv in wet._items:
+		wet_leaves += 1 if wet._items[idv]["number"] == leaves_n else 0
+
+	check(wet_leaves == 0, "no leaf litter in water (%d piles)" % wet_leaves)
 
 	# Zone (protocol 76): the biome under a player goes to the client at login, at once after a teleport or respawn, and after a change that reads the same
 	# twice running (about 4 s); nothing is sent while it stays the same. Bytes and sample cost are printed.
@@ -3912,7 +4020,7 @@ func _init() -> void:
 	for n in 40:
 		bw._craft_tick(0.25)
 
-	check(str(bw.recipes.recipe(177)["id"]) == "snare" and bool(bw.recipes.recipe(177).get("known", false)) and bw.inventory_of(1).count_of(bw.table.number_of("snare")) == 1, "a snare by hand from 3 twine and 2 sticks")
+	check(str(bw.recipes.recipe(177)["id"]) == "snare" and bool(bw.recipes.recipe(177).get("known", false)) and str(bw.recipes.recipe(177).get("station", "")) == "workbench" and bw.inventory_of(1).count_of(bw.table.number_of("snare")) == 0, "a snare is not made by hand: at a workbench (Dave 3 Dec 2026: \"all traps should be made at the work bench\")")
 	for rid in ["hide_cloak", "hide_boots", "hide_hood", "hide_mittens", "hide_trousers", "simple_backpack"]:
 		check(bw_rec.has(rid) and bool(bw.recipes.recipe(int(bw_rec[rid]["number"])).get("known", false)) and str(bw.recipes.recipe(int(bw_rec[rid]["number"])).get("station", "")) == "" and not bool(bw.table.entry(rid).get("future", false)), "%s is live, known from the start and made by hand" % rid)
 

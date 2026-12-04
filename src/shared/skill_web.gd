@@ -7,6 +7,7 @@ extends RefCounted
 const Old := preload("res://src/shared/skill_rules.gd")   # decay and rusty are unchanged
 const Attributes := preload("res://src/shared/attributes.gd")
 const DAY_S := 86400.0
+const NOT_READY := "not at the top of its class yet"   # train_problem's reason when the skill has not reached 24, 49 or 74 (the trainer's "not ready yet")
 
 static var _graph_cache: Dictionary = {}
 
@@ -303,19 +304,20 @@ static func train_problem(cfg: Dictionary, skill: String, records: Dictionary, n
 	if not unlocked(cfg, skill, records):
 		return "locked"
 
-	# The value it reads as (a decayed or unpractised skill still reads its training floor), with a hair of slack for float round trips.
-	if effective(cfg, skill, records) + 0.001 < float(cap_of(cfg, skill, records) - int(system.get("train_near_cap", 5))):
-		return "not near the cap yet"
-
-	if now_s - float(record.get("tlast", -1.0e12)) < float(system.get("train_cooldown_days", 3.0)) * DAY_S:
-		return "trained too recently"
-
 	if teacher_value >= 0.0:
 		if teacher_value < float(level * int(system.get("step", 25)) + int(system.get("floor_over_cap", 5)) + int(system.get("teacher_margin", 10))):
 			return "the teacher is not skilled enough"
 
 		if teacher_level < level:
 			return "the teacher is not trained that far"
+
+	# Dave 3 Dec 2026: "you must reach 24": only at the top of its class (24, 49, 74; train_near_cap 1) does a trainer open the next. The value it
+	# reads as (a decayed skill reads its training floor, the start of its class, so it must be worked back up), a hair of slack for floats.
+	if effective(cfg, skill, records) + 0.001 < float(cap_of(cfg, skill, records) - int(system.get("train_near_cap", 1))):
+		return NOT_READY
+
+	if now_s - float(record.get("tlast", -1.0e12)) < float(system.get("train_cooldown_days", 3.0)) * DAY_S:
+		return "trained too recently"
 
 	return ""
 
@@ -442,6 +444,12 @@ static func validate(cfg: Dictionary) -> Array:
 
 		if float(def.get("max_factor", 1.0)) < 1.0:
 			problems.append("%s max_factor under 1" % id)
+
+		# The Skills page explains every skill a player can see (Dave 2 Dec 2026); a hidden placeholder needs none yet.
+		if not bool(def.get("placeholder", false)):
+			for key in ["about", "raise", "helps"]:
+				if str(def.get(key, "")).strip_edges() == "":
+					problems.append("%s has no %s text for the Skills page" % [id, key])
 
 	# An unlock chain must not loop: follow needs and parents together.
 	for id in skills:

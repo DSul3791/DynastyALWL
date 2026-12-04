@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1556,
+	"next_number": 1594,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -13,7 +13,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "density_kg_m3": 2600}
+			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "density_kg_m3": 2600, "cairn": {"r_m": 0.5, "h_m": 0.55, "rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Colour (coordinator 2 Dec 2026, Lane A on e82afc86: very light pinkish-white, like a pile of eggs): a mid to dark grey, linear vertex colour, about 45% grey on screen. Entry 208 (coordinator 2 Dec 2026, Lane A picture pr2144_cairn_6m_high_4b7fd1cf: still a small pale lump at 6 m): a knee-high heap about a metre across, of stones a little over fist size. Before, QA #28 (coordinator 2 Dec 2026, from Lane A pictures: an 8-stone heap drew as a 25 cm plate of egg-sized pebbles nobody noticed): a heap smaller than this is drawn as a cairn r_m wide (radius) and h_m tall, of stones rock_m across (a fist, Dave 5 Nov 2026). Look only: the server keeps the true size."}}
 		},
 		"stick": {
 			"number": 2,
@@ -47,7 +47,7 @@
 		"twine": {
 			"number": 5,
 			"name": "Twine",
-			"description": "Twisted fibre cord. Binds tools, frames and kits.",
+			"description": "Twisted fibre cord. Binds tools, frames and traps.",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [],
@@ -155,7 +155,7 @@
 			"name": "Leaves",
 			"description": "A handful of green leaves from a felled tree. Roofs a shelter.",
 			"kind": "material",
-			"stack": 40,
+			"stack": 999,
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
@@ -164,7 +164,7 @@
 		"roast_forage": {
 			"number": 15,
 			"name": "Roasted forage",
-			"description": "Nuts, mushrooms, fruit or fiddleheads roasted on the clay hearth.",
+			"description": "A mixed roast of nuts, mushrooms and fruit.",
 			"kind": "food",
 			"stack": 20,
 			"look_alikes": [],
@@ -2040,7 +2040,7 @@
 		"baked_apples": {
 			"number": 179,
 			"name": "Baked apples",
-			"description": "Crab apples baked sweet in the ashes.",
+			"description": "Crab apples baked sweet in the oven.",
 			"kind": "food",
 			"stack": 10,
 			"value": 10,
@@ -5866,7 +5866,7 @@
 			"look_alikes": [],
 			"value": 6
 		},
-			"charcoal": {"number": 547, "name": "Charcoal", "description": "Wood burned slow and starved of air: a kiln makes a hundred from a log. The best fuel.", "kind": "material", "stack": 100, "look_alikes": [], "value": 0.15},
+			"charcoal": {"number": 547, "name": "Charcoal", "description": "Wood burned slow and starved of air: a kiln makes a hundred from a log. The best fuel.", "kind": "material", "stack": 100, "look_alikes": [], "value": 1, "sell_lot": 8},
 			"wool_cloth": {
 				"number": 548,
 				"name": "Wool cloth",
@@ -8315,7 +8315,7 @@
 				"look_alikes": [],
 				"value": 152
 			},
-			"kiln": {"number": 771, "name": "Primitive kiln", "description": "A small kiln of stone and clay. Fires bricks and lime, and burns any wood to charcoal.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed station: row state 188 (the Primitive kiln, Dave 17 Nov 2026; was the brick Kiln).", "slots": 14},
+			"kiln": {"number": 771, "name": "Primitive kiln", "description": "A kiln of stone and clay. Fires bricks and lime, and burns logs and firewood to charcoal.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed station: row state 188 (the Primitive kiln, Dave 17 Nov 2026; was the brick Kiln).", "slots": 14},
 			"improved_kiln": {"number": 1492, "name": "Improved kiln", "description": "A bigger kiln of stone and clay bound with iron. Holds four logs' worth of wood to burn to charcoal.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed station: row state 450 (Dave 17 Nov 2026).", "slots": 14},
 			"advanced_kiln": {"number": 1493, "name": "Advanced kiln", "description": "A great kiln of stone and clay bound with iron and steel. Holds six logs' worth of wood to burn to charcoal.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed station: row state 451 (Dave 17 Nov 2026).", "slots": 16},
 			"grill": {"number": 1494, "name": "Grill", "description": "A brick barbecue with an iron grate over the coals. Grills skewers, sausages and joints.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed cooking station (Dave 17 Nov 2026: \"We dont use things like pots pans and griddles we use cooking stations\", and he chose this station plan). Hammer blueprint 360, row state 452."},
@@ -8907,23 +8907,124 @@
 			},
 			"pit_cover": {
 				"number": 1550,
-				"name": "Pit cover",
-				"description": "Sticks and leaves to lay over a hole dug 2 m deep. A deer, moose or bear that steps on it falls in.",
+				"name": "Small pit trap",
+				"description": "Set it down and it digs a pit 1.6 m across and covers it. Deer, boar and black bears fall in.",
 				"kind": "placeable",
 				"stack": 2,
 				"unstackable": true,
-				"value": 12,
-				"look_alikes": []
+				"value": 40,
+				"look_alikes": [],
+				"note": "The id stays pit_cover (the Pit cover before 3 Dec 2026), so saved packs and placed covers keep working."
 			},
 			"pit_trap_set": {
 				"number": 1551,
-				"name": "Pit trap",
-				"description": "A hole with a cover of sticks and leaves over it.",
+				"name": "Small pit trap",
+				"description": "A pit 1.6 m across with a cover of sticks and leaves over it.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 465."
+			},
+			"pit_large": {
+				"number": 1574,
+				"name": "Large pit trap",
+				"description": "Set it down and it digs a pit 3 m across and covers it. Elk, moose, bears and cattle fall in.",
+				"kind": "placeable",
+				"stack": 1,
+				"unstackable": true,
+				"value": 80,
+				"look_alikes": []
+			},
+			"pit_large_set": {
+				"number": 1575,
+				"name": "Large pit trap",
+				"description": "A pit 3 m across with a cover of sticks and leaves over it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 475."
+			},
+			"pit_huge": {
+				"number": 1576,
+				"name": "Huge pit trap",
+				"description": "Set it down and it digs a pit 5.5 m across and covers it. Even an elephant falls in.",
+				"kind": "placeable",
+				"stack": 1,
+				"unstackable": true,
+				"value": 150,
+				"look_alikes": []
+			},
+			"pit_huge_set": {
+				"number": 1577,
+				"name": "Huge pit trap",
+				"description": "A pit 5.5 m across with a cover of sticks and leaves over it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 476."
+			},
+			"pit_spiked": {
+				"number": 1578,
+				"name": "Spiked small pit trap",
+				"description": "A small pit trap with sharp stakes in the floor. Deer, boar and black bears fall in and die.",
+				"kind": "placeable",
+				"stack": 1,
+				"unstackable": true,
+				"value": 45,
+				"look_alikes": []
+			},
+			"pit_spiked_set": {
+				"number": 1579,
+				"name": "Spiked small pit trap",
+				"description": "A pit 1.6 m across, stakes in its floor, a cover of sticks and leaves over it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 477."
+			},
+			"pit_spiked_large": {
+				"number": 1580,
+				"name": "Spiked large pit trap",
+				"description": "A large pit trap with sharp stakes in the floor. Elk, moose, bears and cattle fall in and die.",
+				"kind": "placeable",
+				"stack": 1,
+				"unstackable": true,
+				"value": 85,
+				"look_alikes": []
+			},
+			"pit_spiked_large_set": {
+				"number": 1581,
+				"name": "Spiked large pit trap",
+				"description": "A pit 3 m across, stakes in its floor, a cover of sticks and leaves over it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 478."
+			},
+			"pit_spiked_huge": {
+				"number": 1582,
+				"name": "Spiked huge pit trap",
+				"description": "A huge pit trap with sharp stakes in the floor. Even an elephant falls in and dies.",
+				"kind": "placeable",
+				"stack": 1,
+				"unstackable": true,
+				"value": 160,
+				"look_alikes": []
+			},
+			"pit_spiked_huge_set": {
+				"number": 1583,
+				"name": "Spiked huge pit trap",
+				"description": "A pit 5.5 m across, stakes in its floor, a cover of sticks and leaves over it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 479."
 			},
 			"rope_net": {
 				"number": 1552,
@@ -9066,17 +9167,7 @@
 				"note": "Jewellery: worn once a neck slot exists (item_system.md jewellery).",
 				"future": true
 			},
-			"chicken_coop": {
-				"number": 840,
-				"name": "Chicken coop",
-				"description": "A thatched coop for four chickens. They lay eggs.",
-				"kind": "structure",
-				"stack": 1,
-				"unstackable": true,
-				"look_alikes": [],
-				"future": true,
-				"note": "Future placeholder (item_system.md): no blueprint or structure row until its system lands. Plan: 12 Plank, 6 Thatch, 2 Twine; holds 4 chickens; gives eggs; hammer 1."
-			},
+			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
 			"fodder_trough": {
 				"number": 841,
 				"name": "Fodder trough",
@@ -9996,7 +10087,7 @@
 			"wicker_pack_basket": {"number": 983, "name": "Wicker - Pack basket", "description": "A woven basket worn on the back. Cheap, lets you carry a little more, but awkward and poor in the wet.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 20, "retired": true, "note": "Retired 15 Nov 2026 (Dave: the four backpack tiers replace the old packs); the row stays for its number, renames.json loads a saved one as simple_backpack."},
 			"leather_satchel": {"number": 984, "name": "Leather - Satchel", "description": "A small leather bag worn on the shoulder for light things.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 45, "slot": "shoulder", "bag_slots": 6, "bag_takes": "small"},
 			"belt_pouch": {"number": 985, "name": "Belt pouch", "description": "A small pouch worn on the belt for quick reach.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 12, "slot": "waist", "wear_layer": "pouch", "bag_slots": 4, "bag_takes": "small"},
-			"tool_roll": {"number": 986, "name": "Tool roll", "description": "A rolled cloth or leather case that keeps small tools and repair kit in order.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 25, "slot": "waist", "wear_layer": "tools", "bag_slots": 6, "bag_takes": "small_tool"},
+			"tool_roll": {"number": 986, "name": "Tool roll", "description": "A rolled cloth or leather case that keeps small tools and mending things in order.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 25, "slot": "waist", "wear_layer": "tools", "bag_slots": 6, "bag_takes": "small_tool"},
 			"travellers_rucksack": {"number": 987, "name": "Traveller's rucksack", "description": "A large cloth and leather pack for long journeys. Spreads the load, so you can carry much more weight.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 130, "retired": true, "note": "Retired 15 Nov 2026 (Dave: the four backpack tiers replace the old packs); the row stays for its number, renames.json loads a saved one as quality_backpack."},
 			"wooden_pack_frame": {"number": 988, "name": "Wooden - Pack frame", "description": "A wooden frame with straps for awkward loads such as logs and ore sacks.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 30, "retired": true},
 			"weapon_scabbard": {"number": 989, "name": "Weapon scabbard", "description": "A leather scabbard worn on the hip or back. Sheathes a sword.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 25, "slot": "waist", "wear_layer": "scabbard", "bag_slots": 1, "bag_takes": "blade"},
@@ -12738,7 +12829,7 @@
 		},
 		"copper_hammer": {"number": 1497, "name": "Copper - Hammer", "description": "A cast copper head on a short haft. Builds from blueprints, repairs, and breaks stone from boulders.", "kind": "tool", "tool_class": "hammer", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 5000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_knife": {"number": 1498, "name": "Copper - Knife", "description": "A copper blade on a wooden handle. Dresses a kill and cuts bark.", "kind": "tool", "tool_class": "knife", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 1000, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 20, "look_alikes": [], "edge": true, "cut": 1.1, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
-		"stone_saw": {"number": 1499, "name": "Stone - Saw", "description": "A notched stone blade on a stick. Saws logs into wooden blocks, planks and boards, very slowly.", "kind": "tool", "tool_class": "saw", "material": "stone", "tier": 2, "stack": 1, "unstackable": true, "durability": 600, "value": 15, "look_alikes": [], "saw_speed": 0.3, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
+		"stone_saw": { "retired": true, "number": 1499, "name": "Stone - Saw", "description": "A notched stone blade on a stick. Retired: there is no stone saw.", "kind": "tool", "material": "stone", "tier": 2, "stack": 1, "unstackable": true, "durability": 600, "value": 15, "look_alikes": [], "saw_speed": 0.3, "note": "Retired 3 Dec 2026 (Dave: \"I don't think there is such a thing as a stone saw saw should only be available once we have metal\", R-ITEM-SAW-METAL): the row stays for its number so old saves holding one still load, with no tool_class so it never serves or wears as a saw; the Copper - Saw is the first saw."},
 		"copper_hoe": {"number": 1500, "name": "Copper - Hoe", "description": "A hoe with a copper blade.", "kind": "tool", "tool_class": "hoe", "till_speed": 1.25, "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"bronze_hoe": {"number": 1501, "name": "Bronze - Hoe", "description": "A hoe with a bronze blade.", "kind": "tool", "tool_class": "hoe", "till_speed": 1.5, "material": "bronze", "tier": 3, "stack": 1, "unstackable": true, "durability": 12000, "repair": [["bronze_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 60, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_shovel": {"number": 1502, "name": "Copper - Shovel", "description": "A shovel with a copper blade.", "kind": "tool", "tool_class": "shovel", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "shovel_size": "medium", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
@@ -12752,6 +12843,31 @@
 		"whole_rabbit": {"number": 1546, "name": "Whole rabbit", "description": "A rabbit from a snare, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 20, "carcass_of": "rabbit", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
 		"whole_fox": {"number": 1547, "name": "Whole fox", "description": "A fox from a snare, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 45, "carcass_of": "fox", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
 		"whole_grouse": {"number": 1548, "name": "Whole grouse", "description": "A grouse from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 14, "carcass_of": "grouse", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
-		"whole_pheasant": {"number": 1549, "name": "Whole pheasant", "description": "A pheasant from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 16, "carcass_of": "pheasant", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."}
+		"whole_pheasant": {"number": 1549, "name": "Whole pheasant", "description": "A pheasant from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 16, "carcass_of": "pheasant", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
+		"live_chicken": {"number": 1556, "name": "Live chicken", "description": "A live hen from a stick trap, legs tied. Put it in a chicken coop or bird cage, or set it down to let it go.", "kind": "material", "stack": 5, "look_alikes": [], "value": 25, "live_of": "chicken", "note": "Dave 2 Dec 2026: \"you get them as an item probably called live chicken and you can throw that item down if you build a chicken coop\". Set down within 10 m of a coop with room it goes into that coop; anywhere else it runs off wild (server_coops.gd release)."},
+		"live_rabbit": {"number": 1584, "name": "Live rabbit", "description": "A live rabbit from a stick trap. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "rabbit", "kill_to": "whole_rabbit", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
+		"live_pheasant": {"number": 1585, "name": "Live pheasant", "description": "A live pheasant from a stick trap. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "pheasant", "kill_to": "whole_pheasant", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
+		"live_grouse": {"number": 1586, "name": "Live grouse", "description": "A live grouse from a stick trap. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "grouse", "kill_to": "whole_grouse", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
+		"crude_chicken_coop": {"number": 1557, "name": "Crude - Chicken coop", "description": "A hen house of sticks and thatch on short legs. Room for 3 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 467. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"rustic_chicken_coop": {"number": 1558, "name": "Rustic - Chicken coop", "description": "A hen house of split logs under thatch. Room for 4 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 468. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"sturdy_chicken_coop": {"number": 1559, "name": "Sturdy - Chicken coop", "description": "A stone hen house with a slate roof. Room for 8 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 470. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"superior_chicken_coop": {"number": 1560, "name": "Superior - Chicken coop", "description": "A brick hen house with a tiled roof. Room for 10 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 18, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 471. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"engineered_chicken_coop": {"number": 1561, "name": "Engineered - Chicken coop", "description": "A cast concrete hen house. Room for 12 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 18, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 472. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"fortified_chicken_coop": {"number": 1562, "name": "Fortified - Chicken coop", "description": "A concrete hen house bound with iron. Room for 16 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 24, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 473. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"suet_cake": {"number": 1563, "name": "Suet cake", "description": "Seed pressed into animal fat. Bird food for a Food bowl; a person can eat it in a pinch.", "kind": "material", "stack": 10, "look_alikes": [], "value": 4, "note": "Dave 2 Dec 2026 (R-ANIMAL-TAME-FEEDING): \"a ball of birdseed mixed in some sort of lard could be for birds\". Crafted from wild grain and animal fat (recipe suet_cake); fowl eat it (data/animals/taming.json foods.seed)."},
+		"food_bowl": {"number": 1564, "name": "Food bowl", "description": "A wide wooden bowl. Leave food in it and walk off: animals come to eat, and in time grow tame.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 474. Dave 2 Dec 2026: \"some sort of a food bowl that you leave out for the foxes or the dogs and overtime you might gain the loyalty\" (server_taming.gd)."},
+		"chestnuts_roasted": {"number": 1565, "name": "Roasted chestnuts", "description": "Chestnuts roasted in their shells on the hearth: soft, sweet and floury inside.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"hazelnuts_roasted": {"number": 1566, "name": "Roasted hazelnuts", "description": "Hazelnuts roasted on the hearth, their skins cracked and toasted.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"walnuts_roasted": {"number": 1567, "name": "Roasted walnuts", "description": "Walnuts roasted on the hearth, rich and a little bitter.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"beechnuts_roasted": {"number": 1568, "name": "Roasted beechnuts", "description": "Tiny beechnuts roasted on the hearth, which takes the bitterness out.", "kind": "food", "stack": 50, "look_alikes": [], "value": 1, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"morels_roasted": {"number": 1569, "name": "Stewed morels", "description": "Morels stewed in a pot over the fire until they are safe to eat, dark and earthy.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"bananas_roasted": {"number": 1570, "name": "Roasted banana", "description": "A banana roasted soft in a pan on the griddle, sweet and hot.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"fiddleheads_roasted": {"number": 1571, "name": "Boiled fiddleheads", "description": "Fiddleheads boiled in a pot over the fire, safe to eat now, green and nutty.", "kind": "food", "stack": 50, "look_alikes": [], "value": 1, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"wild_pears_roasted": {"number": 1572, "name": "Roasted pears", "description": "Pears roasted soft in a pan on the griddle, sweet and juicy.", "kind": "food", "stack": 50, "look_alikes": [], "value": 7, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
+		"wild_apples_roasted": {"number": 1573, "name": "Roasted apples", "description": "Apples roasted soft in a pan on the griddle, sweet and hot.", "kind": "food", "stack": 50, "look_alikes": [], "value": 7, "note": "Dave 3 Dec 2026: \"if we can roast pears can we also roast apples\"; \"they should be roasted in a pan of some sort because they would just turn into a blob like a pear in the fire\". Roasted on the Griddle station (the pan; Dave 17 Nov 2026: cooking stations, not pots and pans)."},
+		"rabbit_cage": {"number": 1590, "name": "Rabbit cage", "description": "A wooden hutch with slatted sides. Holds 4 live rabbits; keep berries, carrots or leaves in it.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 480. Dave 4 Dec 2026 rabbit cage (\"a large rabbit cage you can put a few rabbits in\"): live animals kept and fed in it until tame (server_coops.gd)."},
+		"wicker_bird_cage": {"number": 1591, "name": "Wicker - Bird cage", "description": "A small woven cage for one live bird. Keep seed in it to feed the bird.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 481. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
+		"wooden_bird_cage": {"number": 1592, "name": "Wooden - Bird cage", "description": "A slatted wooden cage for two live birds. Keep seed in it to feed them.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 482. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
+		"iron_bird_cage": {"number": 1593, "name": "Iron - Bird cage", "description": "A tall iron-barred cage for four live birds. Keep seed in it to feed them.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 483. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."}
 	}
 }

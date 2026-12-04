@@ -159,7 +159,7 @@ ITEMS["engineered_window"] = ("engineered_window", WALL_VIEW)
 ITEMS["engineered_stairs"] = ("engineered_stairs", STAIR_VIEW)
 ITEMS["engineered_floor"] = ("engineered_floor", SLAB_VIEW)
 # The tier roofs are roof panels since GOALS-REPAIR A-35/A-36 (piece_look.tier_panel) and the roof corners hips since A-37 (piece_look.roof_hip), not
-# drawn here yet: tools/look_runtime.py has neither, and their old icons in assets/ui/item_icons wait for a PC re-render (the 65s have none, as Crude - Roof 65).
+# drawn here before 3 Dec 2026; the 65s and fortified roofs are now (ROOF_VIEW below), the older roof icons still wait for a re-render.
 ITEMS["fortified_gate"] = ("fortified_gate", WALL_VIEW)
 ITEMS["fortified_wall_top"] = ("fortified_wall_top", WALL_VIEW)
 ITEMS["mixer"] = ("mixer", STATION_VIEW)
@@ -171,6 +171,126 @@ ITEMS["wooden_lantern"] = (lambda: carried_lantern(False), STATION_VIEW)
 ITEMS["iron_lantern"] = (lambda: carried_lantern(True), STATION_VIEW)
 ITEMS["wooden_lantern_dark"] = (lambda: carried_lantern(False, True), STATION_VIEW)   # the put-out twins (Steve, 892 and 893)
 ITEMS["iron_lantern_dark"] = (lambda: carried_lantern(True, True), STATION_VIEW)
+# Every item its own icon (Dave 3 Dec 2026, "no more blocks for everything"): pieces whose look already exists in look_table but had no icon.
+for _item, _view in (
+        ("apothecary_cabinet", STATION_VIEW),
+        ("board_rack", STATION_VIEW),
+        ("bookcase", STATION_VIEW),
+        ("bottle_and_jar_rack", STATION_VIEW),
+        ("brick_arched_doorway", WALL_VIEW),
+        ("brick_double_arched_doorway", WALL_VIEW),
+        ("brick_double_doorway", WALL_VIEW),
+        ("carving_station", STATION_VIEW),
+        ("cooking_pot", STATION_VIEW),
+        ("crude_arched_door", WALL_VIEW),
+        ("crude_chair", FURNITURE_VIEW),
+        ("crude_chicken_coop", STATION_VIEW),
+        ("crude_door", WALL_VIEW),
+        ("crude_double_arched_door", WALL_VIEW),
+        ("crude_double_door", WALL_VIEW),
+        ("crude_table", FURNITURE_VIEW),
+        ("dresser", STATION_VIEW),
+        ("engineered_arched_door", WALL_VIEW),
+        ("engineered_arched_doorway", WALL_VIEW),
+        ("engineered_chicken_coop", STATION_VIEW),
+        ("engineered_door", WALL_VIEW),
+        ("engineered_double_arched_door", WALL_VIEW),
+        ("engineered_double_arched_doorway", WALL_VIEW),
+        ("engineered_double_door", WALL_VIEW),
+        ("engineered_double_doorway", WALL_VIEW),
+        ("engineered_fence", FENCE_VIEW),
+        ("engineered_gate", FENCE_VIEW),
+        ("firewood_rack", STATION_VIEW),
+        ("food_bowl", STATION_VIEW),
+        ("fortified_arched_door", WALL_VIEW),
+        ("fortified_arched_doorway", WALL_VIEW),
+        ("fortified_chicken_coop", STATION_VIEW),
+        ("fortified_door", WALL_VIEW),
+        ("fortified_double_arched_door", WALL_VIEW),
+        ("fortified_double_arched_doorway", WALL_VIEW),
+        ("fortified_double_door", WALL_VIEW),
+        ("fortified_double_doorway", WALL_VIEW),
+        ("fortified_fence", FENCE_VIEW),
+        ("fortified_floor", SLAB_VIEW),
+        ("fortified_stairs", STAIR_VIEW),
+        ("fortified_window", WALL_VIEW),
+        ("griddle", STATION_VIEW),
+        ("grill", STATION_VIEW),
+        ("handcart", FURNITURE_VIEW),
+        ("large_resource_bin", FURNITURE_VIEW),
+        ("large_wooden_chest", FURNITURE_VIEW),
+        ("log_arched_doorway", WALL_VIEW),
+        ("log_backed_bench", FURNITURE_VIEW),
+        ("log_double_arched_doorway", WALL_VIEW),
+        ("log_double_bench", FURNITURE_VIEW),
+        ("log_double_doorway", WALL_VIEW),
+        ("log_rack", STATION_VIEW),
+        ("masons_pallet", STATION_VIEW),
+        ("medium_resource_bin", FURNITURE_VIEW),
+        ("net_trap_set", STATION_VIEW),
+        ("open_storage_bin", FURNITURE_VIEW),
+        ("ore_and_metal_rack", STATION_VIEW),
+        ("ornate_chair", FURNITURE_VIEW),
+        ("ornate_table", FURNITURE_VIEW),
+        ("pit_trap_set", STATION_VIEW),
+        ("refined_arched_door", WALL_VIEW),
+        ("refined_door", WALL_VIEW),
+        ("refined_double_arched_door", WALL_VIEW),
+        ("refined_double_door", WALL_VIEW),
+        ("rustic_arched_door", WALL_VIEW),
+        ("rustic_chicken_coop", STATION_VIEW),
+        ("rustic_door", WALL_VIEW),
+        ("rustic_double_arched_door", WALL_VIEW),
+        ("rustic_double_door", WALL_VIEW),
+        ("sawbuck", STATION_VIEW),
+        ("small_log_sled", FURNITURE_VIEW),
+        ("small_wagon", FURNITURE_VIEW),
+        ("stone_arched_doorway", WALL_VIEW),
+        ("stone_double_arched_doorway", WALL_VIEW),
+        ("stone_double_doorway", WALL_VIEW),
+        ("storage_sign", STATION_VIEW),
+        ("sturdy_arched_door", WALL_VIEW),
+        ("sturdy_chicken_coop", STATION_VIEW),
+        ("sturdy_door", WALL_VIEW),
+        ("sturdy_double_arched_door", WALL_VIEW),
+        ("sturdy_double_door", WALL_VIEW),
+        ("superior_arched_door", WALL_VIEW),
+        ("superior_chicken_coop", STATION_VIEW),
+        ("superior_door", WALL_VIEW),
+        ("superior_double_arched_door", WALL_VIEW),
+        ("superior_double_door", WALL_VIEW),
+        ("thatch_arched_doorway", WALL_VIEW),
+        ("thatch_double_arched_doorway", WALL_VIEW),
+        ("thatch_double_doorway", WALL_VIEW),
+        ("tool_cabinet", STATION_VIEW),
+        ("wardrobe", STATION_VIEW),
+        ("warehouse_crate", FURNITURE_VIEW),
+        ("warehouse_desk", FURNITURE_VIEW),
+        ("wood_arched_doorway", WALL_VIEW),
+        ("wood_double_arched_doorway", WALL_VIEW),
+):
+    ITEMS[_item] = (_item, _view)
+ROOF_VIEW = rot_y(math.radians(60.0))   # the panel face on; the 65-degree roofs and the fortified roof, now that look_runtime draws their panels
+for _item in ("thatch_roof_65", "log_roof_65", "stone_roof_65", "brick_roof_65", "engineered_roof_65", "fortified_roof", "fortified_roof_65"):
+    ITEMS[_item] = (_item, ROOF_VIEW)
+ITEMS["fortified_roof_corner"] = ("fortified_roof_corner", rot_y(math.radians(-30.0)) @ rot_x(math.radians(10.0)))   # a hip: from the corner
+ITEMS["serving_platter"] = ("serving_platter", FURNITURE_VIEW)   # carried pieces that show the look they make (3 Dec 2026)
+ITEMS["pit_cover"] = ("pit_trap_set", STATION_VIEW)   # the woven cover is the pit trap's top
+for _item in ("pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "pit_large_set", "pit_huge_set", "pit_spiked_set",
+              "pit_spiked_large_set", "pit_spiked_huge_set"):
+    ITEMS[_item] = ("pit_trap_set", STATION_VIEW)   # every pit trap size and the spiked ones (3 Dec 2026 audit: no icon)
+ITEMS["rope_net"] = ("net_trap_set", STATION_VIEW)
+ITEMS["iron_anvil_part"] = ("iron_anvil", STATION_VIEW)   # the anvil before it is set on the forge
+ITEMS["steel_anvil_part"] = ("iron_anvil", STATION_VIEW)
+for _item, _look in (("improved_kiln", "kiln"), ("advanced_kiln", "kiln"), ("storage_barrel", "wooden_barrel"), ("quenching_trough", "log_trough")):
+    ITEMS[_item] = (_look, STATION_VIEW)   # pieces built with another piece's look (structures.json "look"): the icon shows what stands in the world
+ITEMS["roof_section_65"] = ("roof_65", ROOF_VIEW)
+for _item, _look, _view in (("bellows", "bellows", STATION_VIEW), ("grindstone", "grindstone", STATION_VIEW), ("fireplace_cooking_crane", "cooking_crane", STATION_VIEW),
+                            ("tailors_table", "tailors_table", FURNITURE_VIEW), ("food_preparation_table", "food_preparation_table", FURNITURE_VIEW),
+                            ("leatherworking_table", "leatherworking_table", FURNITURE_VIEW)):
+    ITEMS[_item] = (_look, _view)   # stations with looks of their own since 3 Dec 2026 (before: a tool rack, a chopping block, a plain table)
+for _item, _view in (("smelter", STATION_VIEW), ("improved_smelter", STATION_VIEW), ("small_chest", FURNITURE_VIEW), ("fine_chest", FURNITURE_VIEW)):
+    ITEMS[_item] = (_item, _view)   # the smelters (before: the smithy's forge) and the two chests (before: the woven Chest), 3 Dec 2026
 NAMES = tuple(ITEMS)
 LIFT = ()   # too dark to read on the slot: brightened after the render (as paint_structure_icons LIFT)
 

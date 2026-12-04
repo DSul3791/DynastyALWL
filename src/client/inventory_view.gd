@@ -286,6 +286,7 @@ var pick_hand: Callable = Callable()         # (hotbar key 0-9) -> takes that ke
 var hotbar_strip                              # HotbarStrip, set by the client
 var status_strip                              # StatusIcons, the status strip left of the hotbar, set by the client
 var heart_pulse                               # HeartPulse (the line over the hotbar), set by the client
+var health_bar                                # HealthBar (the red health line under it, R-HUD-HEALTH-BAR), set by the client
 var heart_bpm: Callable = Callable()   # () -> the heart rate now (the heartbeat sound's), set by the client
 var _character                         # CharacterScreen, built the first time Tab is pressed
 var _panel_bars: Dictionary = {}       # "Health", "Exertion", "Food", "Water" -> ProgressBar at the top of the inventory screen (the only bars in the game)
@@ -1002,6 +1003,16 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 const PUSH_MIN_MPS := 0.3   # slower than this the walker leans on the log without pushing it
 
 
+# How many live animals the pack holds (R-HUNT-STICK-LIVE): while any, the hands hold them and tools and weapons are put away.
+func live_held() -> int:
+	return CarryRules.live_count(inventory, table) if inventory != null else 0
+
+
+# A live animal in this slot (items.json kill_to): Use, or its hotbar key, kills it into the whole catch (R-HUNT-STICK-LIVE).
+func killable_slot(slot: int) -> bool:
+	return slot >= 0 and slot < inventory.slot_count and inventory.numbers[slot] != 0 and table.entry(table.id_of(inventory.numbers[slot])).has("kill_to")
+
+
 # The item ids of the large logs in the pack, slot order: what is on the shoulders (up to weights.json shoulder_logs_max, as the server keeps it; protocol 64 names the first).
 func shoulder_logs() -> Array:
 	return CarryRules.shoulder_logs(inventory, table) if inventory != null else []
@@ -1243,9 +1254,19 @@ func _probe_structure_for(id: int) -> Dictionary:
 			clear_prompt()
 			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
+	if item.begins_with("pit_") and item.ends_with("_set") and _world[id].has("live"):   # small game fallen through a pit trap's cover (the coordinator, 3 Dec 2026): E takes it out
+		return {"prompt": "Press E to take the %s out of the pit trap" % str(_world[id]["live"]).replace("_", " "), "tap": func():
+			clear_prompt()
+			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+
 	if item in TRAP_ITEMS:   # a snare or bird trap: one holding its catch offers it (Dave 25 Nov 2026: E collects the animal and resets the snare)
 		var trap_name: String = "snare" if item == "snare_trap" else "stick trap"
 		var held: int = catch_in(id)
+
+		if _world[id].has("live"):   # a live catch in the stick trap (Dave 2 and 4 Dec 2026): E takes it out alive (the trap cannot be taken down with it in)
+			return {"prompt": "Press E to take the live %s out of the %s" % [str(_world[id]["live"]).replace("_", " "), trap_name], "tap": func():
+				clear_prompt()
+				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 		if held != 0 and bool(_world[held].get("whole", false)):
 			var after: String = "" if item == "bird_trap_set" else " and reset the %s" % trap_name   # a bird trap is set again with bait (E again)
@@ -1692,6 +1713,7 @@ func _process_body(_delta: float) -> void:
 		_rock_tick()
 		FrameProbe.stop("inventory: rocks near and drawn", t_rocks)
 
+	_window_stock_tick(_delta)
 	var t: int = FrameProbe.start()
 	_drain_world_backlog()
 	FrameProbe.stop("inventory: world items", t)   # the pieces of a 65 ms "inventory view" in the 5 Nov lag run's one HITCH
@@ -1830,6 +1852,11 @@ func _note_catch(id: int, extra: Variant, state: int) -> void:
 		_world[id]["catch"] = int(extra["catch"])
 	else:
 		_world[id].erase("catch")
+
+	if (extra as Dictionary).has("live"):
+		_world[id]["live"] = str(extra["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026)
+	else:
+		_world[id].erase("live")
 
 	if state == CARCASS_STATE:
 		_world[id]["sp"] = str(extra.get("sp", ""))
@@ -2693,6 +2720,11 @@ func body_out() -> bool:
 	return strain_state >= 2 or passing_out
 
 
+# The dodge's numbers (exertion.json dodge: distance_m, time_s, cooldown_s), {} when the data has none.
+func dodge_cfg() -> Dictionary:
+	return _exertion_cfg.get("dodge", {})
+
+
 # Movement the over-exertion allows: -1 none (passing out, fainted or waking), else a speed cap in m/s (0 = no cap).
 func move_cap() -> float:
 	if body_out() or forced_sleep:
@@ -2959,6 +2991,10 @@ func eat_slot(slot: int) -> bool:
 		_drink_msec = Time.get_ticks_msec()
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
 		return true
+
+	if killable_slot(slot):
+		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
+		return false
 
 	if not edible_slot(slot):
 		if equippable_slot(slot) and equip_requested.is_valid():
@@ -3448,9 +3484,12 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		var t_d: int = Time.get_ticks_usec()
 
+		var natural: bool = false
+
 		if state == 0:
 			var box: MeshInstance3D = MeshInstance3D.new()
 			var real: Mesh = _natural_mesh(int(row[1]), int(row[0]))
+			natural = real != null
 			box.mesh = real if real != null else _mesh_for(row[1])
 			node = box
 			node.position = row[3] + Vector3(0.0, 0.12, 0.0)
@@ -3492,6 +3531,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_root.add_child(node)
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
 		_note_first_shown(int(row[1]), state)
+
+		if natural:
+			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
 		if state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
@@ -3551,7 +3593,7 @@ func _note_slowest_row(since_usec: int, row_name: String) -> void:
 # drawn yet is tried again each second.
 const SNAP_UP_M := 0.6               # the drawn ground may be this far above the server's height (a lump rests on a rim)
 const SNAP_DOWN_M := 8.0             # and an item that hangs this far above the ground comes down to it (a deep shaft: the rig saw 1.6 and 4.3 m)
-const SNAP_TRIES := 10               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later
+const SNAP_TRIES := 60               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later; a far chunk's collision can take longer than 10 s (QA #28: a loose stone 5 m from the player still lay 0.45 m under the drawn ground at its server height)
 var _snap_next_msec: int = 0
 var _unsnapped: Dictionary = {}      # world item id -> tries left
 
@@ -3577,9 +3619,13 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0
 		return
 
-	_unsnapped[id] = tries - 1
+	_unsnapped[id] = mini(tries - 1, 10)   # once it rests on the drawn ground, looked at again only for the old 10 s (a fresh dig under it); the 60 tries are for a ground not built yet
 	var node: Node3D = entry["node"]
-	node.position = Vector3(at.x, ground + (0.02 if on_fire else 0.12), at.z)
+
+	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else 0.12)
+
+	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
 
 # A loose log is drawn as the server's physics laid it (stacked on another log, tilted on a rock): it is only lifted where the drawn ground, which can
@@ -3604,7 +3650,7 @@ func _snap_log(id: int, entry: Dictionary, tries: int) -> void:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0   # the ground under it is not drawn yet: tried again
 		return
 
-	_unsnapped[id] = tries - 1
+	_unsnapped[id] = mini(tries - 1, 10)
 	entry["lift"] = lift   # kept while it glides on (_log_target), so a rolling log is not drawn sunk between settles
 	node.position = base + Vector3(0.0, lift, 0.0)
 
@@ -3643,6 +3689,9 @@ func _refresh_pile(id: int) -> void:
 	elif entry.get("pile", false):
 		entry["pile"] = false
 		box.mesh = _mesh_for(int(entry["number"]))
+		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
+		entry.erase("snap_dy")
+		_snap_loose(id)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
@@ -4975,6 +5024,27 @@ func ask_stock_now() -> void:
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_STOCK, 1, 0, 0, Vector3.ZERO)
 
 
+const WINDOW_STOCK_S := 1.0   # how often the open crafting window asks what lies in reach
+var _window_stock_age: float = 0.0
+
+
+# While the window is open the ground stock is asked for once a second (a = 2: the server answers from its sync grid, at the craft reach, and
+# only when it changed). Before, it was asked only when the window opened or the pack changed, so with an empty pack a stack dropped nearby, or
+# walking up to one, never reached the list (Dave 3 Dec 2026: his friend's Stone spear stayed grey beside the same ground stock as his).
+func _window_stock_tick(delta: float) -> void:
+	if not open or _recipe_list == null or net == null or inventory == null:
+		_window_stock_age = 0.0
+		return
+
+	_window_stock_age += delta
+
+	if _window_stock_age < WINDOW_STOCK_S:
+		return
+
+	_window_stock_age = 0.0
+	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_STOCK, 2, 0, 0, Vector3.ZERO)
+
+
 # The log on the shoulder plus log items lying within 3 m of the player (the server uses them for a craft that needs logs: server_items.gd _pull_nearby_logs).
 var _logs_memo: int = -1   # nearby_logs for this frame, -1 not worked out (cleared with station_near's memo)
 
@@ -5253,7 +5323,7 @@ func _own_glow(model: Node3D) -> Array:
 
 
 # The Primitive kiln: Dave's model (21 Nov 2026), a long low tunnel of clay and field stones, its mouth at the front (+Z) and its chimney at the
-# back, "sized so its longest side is a minimum 2.74 meters" (2.74 m long, 0.98 m wide and high). Its embers are painted in its emission
+# back, "sized so its longest side is a minimum 2.74 meters" (2.74 m long; drawn 1.96 m wide and 1.98 m high, twice his file, Dave 3 Dec 2026). Its embers are painted in its emission
 # texture: dark when cold; while lit they glow really bright, with the light at its mouth and smoke from the chimney, and no flames (Dave 22 Nov
 # 2026: "the forges and kilns dont really need flames just glowing coals ... glowing really bright while busy"; a kiln is busy whenever it is
 # lit). The Improved and Advanced kilns keep the brick kiln (PieceLook.kiln), which also stands in when the file is missing. Values PROVISIONAL (PK-3).
@@ -5262,10 +5332,10 @@ const KILN_LIGHT := [2.0, 6.0]    # its light while lit: [energy, range m]
 
 
 func _make_primitive_kiln(lit: bool) -> Node3D:
-	var model: Node3D = _forge_glb("primitive_kiln", false)
+	var model: Node3D = _forge_glb("primitive_kiln", false, BuildingLook.KILN_SMOKE_TIER)
 
 	if model == null:
-		return LookTable.build("kiln")
+		return _make_brick_kiln(lit)
 
 	var flames: Node = model.get_node_or_null("Flames")
 
@@ -5286,7 +5356,19 @@ func _make_primitive_kiln(lit: bool) -> Node3D:
 		light.set_meta("base_energy", light.light_energy)   # the nearest-lights pass flickers it round this
 		light.set_meta("base_range", light.omni_range)   # FireWeather scales the reach from this in fog and snow
 
-	BuildingLook.show_forge_fire(model, lit)
+	BuildingLook.kiln_fire(model, lit)
+	return model
+
+
+# The Improved and Advanced kilns' brick kiln (PieceLook.kiln), also the Primitive kiln's stand-in: the campfire's smoke from its chimney mouth
+# while lit (Dave 3 Dec 2026: kiln smoke looks as the fire's), none cold.
+const BRICK_KILN_CHIMNEY := Vector3(0.0, 1.62, 0.0)   # the top of PieceLook.kiln's sooted chimney mouth
+
+
+func _make_brick_kiln(lit: bool) -> Node3D:
+	var model: Node3D = LookTable.build("kiln")
+	BuildingLook.add_hooks(model, null, BRICK_KILN_CHIMNEY, 1.0, BuildingLook.KILN_SMOKE_TIER)
+	BuildingLook.kiln_fire(model, lit)
 	return model
 
 
@@ -5315,7 +5397,7 @@ const ANVIL_AT_M := 0.45       # where the anvil stands along x, beside the fire
 # centre of the footprint at the pivot and the base on the ground, and takes the flame light and smoke from the Fire and Smoke empties
 # in the file. Returns null when the file is not there yet. A model made Y up already (improved_smithy.glb, from
 # tools/stations/prepare_station_model.py) passes z_up false and is not turned.
-func _forge_glb(file: String, z_up: bool = true) -> Node3D:
+func _forge_glb(file: String, z_up: bool = true, plume_tier: int = BuildingLook.FORGE_SMOKE_TIER) -> Node3D:
 	var path: String = "res://assets/stations/%s.glb" % file
 
 	if not ResourceLoader.exists(path):
@@ -5335,10 +5417,11 @@ func _forge_glb(file: String, z_up: bool = true) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.add_child(turned)
 	var box: AABB = _bounds_in(model, root)
-	var fit: float = _forge_scale(file)
-	turned.scale = Vector3.ONE * fit
-	turned.position = -Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5) * fit
-	box = AABB(box.position * fit, box.size * fit)
+	var fit3: Vector3 = _forge_scale3(file)
+	var fit: float = minf(fit3.x, minf(fit3.y, fit3.z))
+	turned.scale = fit3
+	turned.position = -Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5) * fit3
+	box = AABB(box.position * fit3, box.size * fit3)
 	var fire: Node3D = model.get_node_or_null("Fire") as Node3D
 	var smoke: Node3D = model.get_node_or_null("Smoke") as Node3D
 	var hook_fire: Variant = null
@@ -5359,18 +5442,33 @@ func _forge_glb(file: String, z_up: bool = true) -> Node3D:
 	shape.position = Vector3(0.0, solid.size.y * 0.5, 0.0)
 	body.add_child(shape)
 	root.add_child(body)
-	return BuildingLook.add_hooks(root, hook_fire, hook_smoke, clampf(fit, 0.3, 1.0))
+	return BuildingLook.add_hooks(root, hook_fire, hook_smoke, clampf(fit, 0.3, 1.0), plume_tier)
 
 
-# The uniform scale of a forge model as a share of the size Dave imported it at (data/stations/forge_sizes.json; 1 when missing).
+# The uniform scale of a forge model as a share of the size Dave imported it at (data/stations/forge_sizes.json; 1 when missing; the width's share
+# for a model sized per axis).
 func _forge_scale(file: String) -> float:
+	return _forge_scale3(file).x
+
+
+# A forge model's scale per axis [wide x, tall y, long z]: forge_sizes.json gives one share for all three, or three (Dave 3 Dec 2026: the
+# Primitive kiln "twice as wide and twice as tall").
+func _forge_scale3(file: String) -> Vector3:
 	if _forge_sizes.is_empty():
 		var text: String = FileAccess.get_file_as_string("res://data/stations/forge_sizes.json")
 		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
 		_forge_sizes = parsed if parsed is Dictionary else {"none": 0.0}
 
-	var share: float = float(_forge_sizes.get(file, 0.0))
-	return share if share > 0.0 else 1.0
+	var share: Variant = _forge_sizes.get(file, 0.0)
+
+	if share is Array:
+		if (share as Array).size() != 3:
+			return Vector3.ONE
+
+		var axes: Vector3 = Vector3(float(share[0]), float(share[1]), float(share[2]))
+		return axes if axes.x > 0.0 and axes.y > 0.0 and axes.z > 0.0 else Vector3.ONE
+
+	return Vector3.ONE * (float(share) if float(share) > 0.0 else 1.0)
 
 
 # The box of every mesh under `node`, in the space of `space` (a Node3D above it), without needing the tree.
@@ -5837,6 +5935,13 @@ static func _has_solid(node: Node) -> bool:
 
 
 func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
+	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
+		return _make_brick_kiln(bool(extra.get("lit", false)))
+
+	if look == "smelter" or look == "improved_smelter":   # a furnace of its own (3 Dec 2026), its fire and smoke shown only while lit (_forge_fire)
+		var tier: int = 0 if look == "smelter" else 1
+		return _forge_fire(BuildingLook.add_hooks(LookTable.build(look), PieceLook.SMELTER_FIRE[tier], PieceLook.SMELTER_SMOKE[tier], PieceLook.SMELTER_FX[tier]), state, extra)
+
 	if LookTable.has_look(look):
 		var piece: Node3D = LookTable.build(look)   # building pieces: one table in look_table.gd
 		var surface: String = StructureLook.step_surface(state)
@@ -5976,6 +6081,10 @@ func _mesh_for(number: int) -> Mesh:
 			_meshes[number] = basic
 			return basic
 
+		if str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # log_wall and the other log_ pieces too: the lying 3 m logs are kind "material"
+			_meshes[number] = BasicLook.loose_structure_mesh(id)      # a built piece carried loose: a small bundle of what it builds, not a crate (3 Dec 2026)
+			return _meshes[number]
+
 		if id == "log" or id.begins_with("log_"):
 			_meshes[number] = _log_mesh(id)      # a lying log: the standing trees' bark shader and a pale cut face at each end (guide 2026-10-31: logs were plain flat cylinders)
 			return _meshes[number]
@@ -5991,7 +6100,7 @@ func _mesh_for(number: int) -> Mesh:
 		elif id == "stone":
 			mesh = RockLook.mesh()      # a weathered field stone with its own vertex colours and grain (src/client/rock_look.gd)
 			material = RockLook.material()      # the stone's own grain material: the mesh is shared with the rock piles, so it keeps the one material
-		elif str(table.entry(id).get("kind", "")) in ["placeable", "structure", "tool", "weapon"]:
+		elif str(table.entry(id).get("kind", "")) in ["tool", "weapon"]:
 			var crate: BoxMesh = BoxMesh.new()
 			crate.size = Vector3(0.3, 0.12, 0.2)
 			material.albedo_color = Color(0.45, 0.33, 0.2)
@@ -6127,7 +6236,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 
 	node.rotation = Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)
 
-	if BasicLook.has_look(id):
+	if BasicLook.has_look(id) or str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # loose built pieces are basic-look bundles too (3 Dec 2026)
 		node.scale = Vector3.ONE * (1.0 if str(BasicLook.entry(id).get("shape", "")) == "board" else BASIC_DROP_SCALE)      # big enough to find in the tall grass (the natural stones and sticks are 3 times); a sawn board is drawn at its real 8 ft
 		node.position.y += 0.04
 		return
@@ -6479,7 +6588,7 @@ func _dress_natural(node: MeshInstance3D, id: String, rng: RandomNumberGenerator
 		var size: float = rng.randf_range(STONE_SCALE.x, STONE_SCALE.y)
 		node.scale = Vector3(size * rng.randf_range(0.9, 1.15), size * rng.randf_range(0.75, 1.0), size * rng.randf_range(0.9, 1.15))
 		node.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3))
-		node.position.y += STONE_LIFT_M - height * node.scale.y * rng.randf_range(0.05, 0.4)
+		node.position.y += STONE_LIFT_M - height * node.scale.y * rng.randf_range(0.05, 0.2)   # sunk a fifth at most (was 0.4), so it shows over short grass (QA #28)
 		node.visibility_range_end = STONE_VIEW_M
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	else:
@@ -7118,8 +7227,11 @@ func _build_panel() -> void:
 	if status_strip != null and is_instance_valid(status_strip) and status_strip.get_parent() == _layer:
 		_layer.move_child(status_strip, -1)   # the status strip beside it too, so its hover lines can be read with the window up
 
+	if health_bar != null and is_instance_valid(health_bar) and health_bar.get_parent() == _layer:
+		_layer.move_child(health_bar, -1)      # the health line under the pulse line, over the backdrop
+
 	if heart_pulse != null and is_instance_valid(heart_pulse) and heart_pulse.get_parent() == _layer:
-		_layer.move_child(heart_pulse, -1)     # the pulse line with it, over the backdrop
+		_layer.move_child(heart_pulse, -1)     # the pulse line last, so its beating heart is drawn over the health line (R-HUD-HEART-ON-LINE)
 
 
 # Chest mode (redesign 4.4): with a container open the Craft column shows it, named on the plate, or the recipes, by the Chest and

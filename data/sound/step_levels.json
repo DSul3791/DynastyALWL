@@ -1,5 +1,5 @@
 {
- "_about": "Footstep loudness (dB) by surface and gait, read by src/client/sound_stage.gd at start. Edit and restart. Final step level = surface_db + gait_db + surface_gait_db[surface][gait]. Quiet is more negative. A missing or broken file falls back to the built-in numbers. Table: sound/STEP_LEVELS.md (python3 tools/step_levels.py).",
+ "_about": "Footstep loudness (dB) by surface and gait, read by src/client/sound_stage.gd at start. Edit and restart. Final step level = surface_db + gait_db + surface_gait_db[surface][gait]; a puddle splash plays puddle_db under the step it joins. Quiet is more negative. A missing or broken file falls back to the built-in numbers. Table: sound/STEP_LEVELS.md (python3 tools/step_levels.py).",
  "gait_db": [
   -25.0,
   -19.0,
@@ -20,7 +20,7 @@
   "mud": -16.0,
   "snow": -11.0,
   "ice": -9.0,
-  "water": -10.0,
+  "water": -16.0,
   "grass_tall": -14.0,
   "bushes": -13.0
  },
@@ -38,5 +38,5 @@
    -9.0
   ]
  },
- "puddle_db": -13.0
+ "puddle_db": -4.0
 }

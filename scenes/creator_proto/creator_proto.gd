@@ -564,6 +564,9 @@ func _read_bones(skeleton: Skeleton3D) -> void:
 	if not is_instance_valid(_watched) or not _watched.is_ancestor_of(skeleton):     # an old body still drawing before it is freed
 		return
 
+	if not skeleton.is_inside_tree():
+		return   # a body made but not yet shown: its global transform is not there (Dave's play logs, 1 Dec 2026: ten "!is_inside_tree()" errors a join); the next update reads it
+
 	for part in PARTS.values():
 		for bone in part["bones"]:
 			var index: int = skeleton.find_bone(DynastyBody.P + str(bone))

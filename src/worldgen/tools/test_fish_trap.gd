@@ -145,6 +145,10 @@ func _init() -> void:
 	check(Rules.reason_text("shallow") != "", "the red ghost says why")
 	var at: Vector3 = Vector3(7.0, 10.0, 5.0)
 	items.action(1, Net.ACT_ADMIN_GIVE, kit, 0, 2, Vector3.ZERO)
+	depth[0] = 0.0
+	said.clear()
+	items.action(1, Net.ACT_PLACE, inv.numbers.find(kit), 0, 0, at)
+	check(said.has("A fish trap must sit in water.") and inv.count_of(kit) == 2, "on dry land it is refused: it must sit in water (%s)" % str(said))   # Dave 2 Dec 2026, R-BUILD-FISH-TRAP-WATER
 	depth[0] = 0.2
 	said.clear()
 	items.action(1, Net.ACT_PLACE, inv.numbers.find(kit), 0, 0, at)

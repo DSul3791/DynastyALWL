@@ -2,7 +2,7 @@
 	"table": "gathered_items",
 	"format_version": 1,
 	"note": "Generated from data/tables/flora.json yields by tools/gen_gathered_items.py. Numbers start at 1000 and are append-only: re-running only adds new yields. Each yield becomes a plain material until food, herb and potion systems give them effects. Numbers 1008 and 1083 are retired (bark and leaves became core items 13 and 14); never reuse them.",
-	"next_number": 1556,
+	"next_number": 1594,
 	"items": {
 		"acorns": {
 			"number": 1000,
@@ -17,7 +17,9 @@
 				"Hearthwood"
 			],
 			"familiarity": 98,
-			"description": "Oak nuts, bitter raw. Soaked and mashed they make a poor but filling food."
+			"description": "Oak nuts, bitter raw. Soaked and mashed they make a poor but filling food.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"aloe_gel": {
 			"number": 1001,
@@ -31,7 +33,8 @@
 				"Water mint"
 			],
 			"familiarity": 92,
-			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin."
+			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin.",
+			"value": 2
 		},
 		"amadou": {
 			"number": 1002,
@@ -43,7 +46,9 @@
 				"Giant puffball"
 			],
 			"familiarity": 35,
-			"description": "Soft felt peeled from a tinder fungus. Dried, it takes a spark and holds an ember."
+			"description": "Soft felt peeled from a tinder fungus. Dried, it takes a spark and holds an ember.",
+			"value": 1,
+			"sell_lot": 1
 		},
 		"angelica_roots": {
 			"number": 1003,
@@ -57,7 +62,8 @@
 				"Valerian"
 			],
 			"familiarity": 25,
-			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy."
+			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy.",
+			"value": 3
 		},
 		"angelica_stems": {
 			"number": 1004,
@@ -71,7 +77,8 @@
 				"Valerian"
 			],
 			"familiarity": 25,
-			"description": "Hollow green stems of angelica, sweet and sharp. Eaten fresh or candied."
+			"description": "Hollow green stems of angelica, sweet and sharp. Eaten fresh or candied.",
+			"value": 1
 		},
 		"arnica_flowers": {
 			"number": 1005,
@@ -84,7 +91,9 @@
 				"Marrowroot"
 			],
 			"familiarity": 20,
-			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them."
+			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"banana_leaves": {
 			"number": 1006,
@@ -96,7 +105,9 @@
 				"Date palm"
 			],
 			"familiarity": 90,
-			"description": "Broad glossy leaves of the wild banana. Nothing uses it yet."
+			"description": "Broad glossy leaves of the wild banana. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 20
 		},
 		"bananas": {
 			"number": 1007,
@@ -108,7 +119,8 @@
 				"Date palm"
 			],
 			"familiarity": 90,
-			"description": "Short sweet wild bananas, full of seeds. Ripe ones are soft and yellow."
+			"description": "Short sweet wild bananas, full of seeds. Ripe ones are soft and yellow.",
+			"value": 3
 		},
 		"bedding": {
 			"number": 1009,
@@ -122,7 +134,9 @@
 				"Echo moss"
 			],
 			"familiarity": 100,
-			"description": "Soft dry stuff to lie on. A bed is stuffed with it."
+			"description": "Soft dry stuff to lie on. A bed is stuffed with it.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"beechnuts": {
 			"number": 1010,
@@ -137,7 +151,9 @@
 				"Hearthwood"
 			],
 			"familiarity": 85,
-			"description": "Small three-sided beech nuts in prickly husks. Eaten roasted or pressed for oil."
+			"description": "Small three-sided beech nuts in prickly husks. Eaten roasted or pressed for oil.",
+			"value": 1,
+			"sell_lot": 200
 		},
 		"belladonna_berries": {
 			"number": 1011,
@@ -153,7 +169,14 @@
 				"Sleetberry"
 			],
 			"familiarity": 60,
-			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat."
+			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat.",
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"belladonna_leaves": {
 			"number": 1012,
@@ -169,7 +192,9 @@
 				"Sleetberry"
 			],
 			"familiarity": 60,
-			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best."
+			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"birch_bark": {
 			"number": 1013,
@@ -183,7 +208,8 @@
 				"Everember"
 			],
 			"familiarity": 97,
-			"description": "Papery white bark that peels in sheets. Burns even when damp; useful as tinder or for containers."
+			"description": "Papery white bark that peels in sheets. Burns even when damp; useful as tinder or for containers.",
+			"value": 2
 		},
 		"blackberries": {
 			"number": 1014,
@@ -198,7 +224,14 @@
 				"Tanglewort"
 			],
 			"familiarity": 97,
-			"description": "Dark juicy brambles berries, sweet when fully black. Eaten fresh or cooked."
+			"description": "Dark juicy brambles berries, sweet when fully black. Eaten fresh or cooked.",
+			"value": 4,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"blueberries": {
 			"number": 1015,
@@ -214,7 +247,13 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 95,
-			"description": "Small blue berries from low bushes. Ripe in summer."
+			"description": "Small blue berries from low bushes. Ripe in summer.",
+			"value": 4,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"brinebells": {
 			"number": 1016,
@@ -226,7 +265,9 @@
 				"Dewlantern"
 			],
 			"familiarity": 70,
-			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste. Nothing uses it yet."
+			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"burdock_roots": {
 			"number": 1017,
@@ -241,7 +282,8 @@
 				"Mountain avens"
 			],
 			"familiarity": 50,
-			"description": "A long dark taproot, earthy and sweet when cooked. Dug from disturbed ground."
+			"description": "A long dark taproot, earthy and sweet when cooked. Dug from disturbed ground.",
+			"value": 3
 		},
 		"burrs": {
 			"number": 1018,
@@ -256,7 +298,9 @@
 				"Mountain avens"
 			],
 			"familiarity": 50,
-			"description": "Hooked seed heads of burdock that cling to cloth and fur. Nothing uses it yet."
+			"description": "Hooked seed heads of burdock that cling to cloth and fur. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 100
 		},
 		"cactus_pads": {
 			"number": 1019,
@@ -268,7 +312,8 @@
 				"Aloe"
 			],
 			"familiarity": 85,
-			"description": "Flat fleshy cactus pads, spines still on. Nothing uses it yet."
+			"description": "Flat fleshy cactus pads, spines still on. Nothing uses it yet.",
+			"value": 6
 		},
 		"chamomile_flowers": {
 			"number": 1020,
@@ -280,7 +325,9 @@
 				"Yarrow"
 			],
 			"familiarity": 25,
-			"description": "Small white daisies. Make a calming tea."
+			"description": "Small white daisies. Make a calming tea.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"chanterelles": {
 			"number": 1021,
@@ -293,7 +340,8 @@
 				"Field mushroom"
 			],
 			"familiarity": 55,
-			"description": "Golden funnel-shaped mushrooms with a fruity smell. A good find in the woods."
+			"description": "Golden funnel-shaped mushrooms with a fruity smell. A good find in the woods.",
+			"value": 2
 		},
 		"charcoal_wood": {
 			"number": 1022,
@@ -309,7 +357,9 @@
 				"Hag willow"
 			],
 			"familiarity": 60,
-			"description": "Alder wood fit for burning down to charcoal. Hotter and cleaner than a wood fire."
+			"description": "Alder wood fit for burning down to charcoal. Hotter and cleaner than a wood fire.",
+			"value": 1,
+			"sell_lot": 6
 		},
 		"cherries": {
 			"number": 1023,
@@ -322,7 +372,13 @@
 				"Hawthorn"
 			],
 			"familiarity": 88,
-			"description": "Small dark wild cherries, tart. Eaten fresh, or pitted and cooked."
+			"description": "Small dark wild cherries, tart. Eaten fresh, or pitted and cooked.",
+			"value": 4,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"cherry_wood": {
 			"number": 1024,
@@ -335,7 +391,8 @@
 				"Hawthorn"
 			],
 			"familiarity": 88,
-			"description": "Reddish close-grained wood of the wild cherry. Takes a polish; makes fine small work."
+			"description": "Reddish close-grained wood of the wild cherry. Takes a polish; makes fine small work.",
+			"value": 1
 		},
 		"chestnuts": {
 			"number": 1025,
@@ -350,7 +407,9 @@
 				"Hearthwood"
 			],
 			"familiarity": 80,
-			"description": "Glossy brown nuts in spiny husks. Roasted, they are sweet and starchy."
+			"description": "Glossy brown nuts in spiny husks. Roasted, they are sweet and starchy.",
+			"value": 1,
+			"sell_lot": 6
 		},
 		"cinderfoot_caps": {
 			"number": 1026,
@@ -364,7 +423,9 @@
 				"Fly agaric"
 			],
 			"familiarity": 40,
-			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified."
+			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"cloudberries": {
 			"number": 1027,
@@ -376,7 +437,13 @@
 				"Wild rose"
 			],
 			"familiarity": 40,
-			"description": "Amber northern berries on low bogs. Rare, tart and prized."
+			"description": "Amber northern berries on low bogs. Rare, tart and prized.",
+			"value": 8,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"coconuts": {
 			"number": 1028,
@@ -388,7 +455,8 @@
 				"Wild banana"
 			],
 			"familiarity": 95,
-			"description": "A heavy husked nut with sweet water and white flesh inside. Eat it."
+			"description": "A heavy husked nut with sweet water and white flesh inside. Eat it.",
+			"value": 24
 		},
 		"comfrey_leaves": {
 			"number": 1029,
@@ -403,7 +471,9 @@
 				"Mugwort"
 			],
 			"familiarity": 25,
-			"description": "Rough hairy leaves. Bruise and bind on sprains."
+			"description": "Rough hairy leaves. Bruise and bind on sprains.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"comfrey_roots": {
 			"number": 1030,
@@ -418,7 +488,8 @@
 				"Mugwort"
 			],
 			"familiarity": 25,
-			"description": "A thick black root of comfrey, mucky and slimy inside. Ground into a poultice; not for eating."
+			"description": "A thick black root of comfrey, mucky and slimy inside. Ground into a poultice; not for eating.",
+			"value": 3
 		},
 		"crab_apples": {
 			"number": 1031,
@@ -431,7 +502,8 @@
 				"Hawthorn"
 			],
 			"familiarity": 85,
-			"description": "Hard, sour little green apples. Edible raw, better cooked with honey."
+			"description": "Hard, sour little green apples. Edible raw, better cooked with honey.",
+			"value": 2
 		},
 		"cranberries": {
 			"number": 1032,
@@ -447,7 +519,13 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 75,
-			"description": "Tart red berries of the bog. They keep a long time."
+			"description": "Tart red berries of the bog. They keep a long time.",
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"crowberries": {
 			"number": 1033,
@@ -463,7 +541,13 @@
 				"Sunberry"
 			],
 			"familiarity": 40,
-			"description": "Black berries of low moorland shrubs. Watery and mild; better than nothing."
+			"description": "Black berries of low moorland shrubs. Watery and mild; better than nothing.",
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"dandelion_flowers": {
 			"number": 1034,
@@ -476,7 +560,9 @@
 				"Marrowroot"
 			],
 			"familiarity": 99,
-			"description": "Bright yellow flower heads. Fried or steeped for tea."
+			"description": "Bright yellow flower heads. Fried or steeped for tea.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"dandelion_leaves": {
 			"number": 1035,
@@ -489,7 +575,9 @@
 				"Marrowroot"
 			],
 			"familiarity": 99,
-			"description": "Bitter toothed leaves. Eaten as a spring salad or boiled."
+			"description": "Bitter toothed leaves. Eaten as a spring salad or boiled.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"dandelion_roots": {
 			"number": 1036,
@@ -502,7 +590,8 @@
 				"Marrowroot"
 			],
 			"familiarity": 99,
-			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled."
+			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled.",
+			"value": 3
 		},
 		"dates": {
 			"number": 1037,
@@ -514,7 +603,9 @@
 				"Wild banana"
 			],
 			"familiarity": 95,
-			"description": "Sticky sweet dates from a date palm. They keep well and travel well."
+			"description": "Sticky sweet dates from a date palm. They keep well and travel well.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"drakethorn_berries": {
 			"number": 1038,
@@ -526,7 +617,13 @@
 				"Hawthorn"
 			],
 			"familiarity": 40,
-			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified."
+			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified.",
+			"value": 8,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"duskmallow_flowers": {
 			"number": 1039,
@@ -542,7 +639,9 @@
 				"Mournbloom"
 			],
 			"familiarity": 40,
-			"description": "Soft violet blooms that open at dusk. Their scent is calming."
+			"description": "Soft violet blooms that open at dusk. Their scent is calming.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"duskmallow_roots": {
 			"number": 1040,
@@ -558,7 +657,8 @@
 				"Mournbloom"
 			],
 			"familiarity": 40,
-			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat."
+			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat.",
+			"value": 3
 		},
 		"dye": {
 			"number": 1041,
@@ -573,7 +673,8 @@
 				"Burdock"
 			],
 			"familiarity": 70,
-			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood."
+			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood.",
+			"value": 3
 		},
 		"echo_moss": {
 			"number": 1042,
@@ -587,7 +688,8 @@
 				"Whisperfern"
 			],
 			"familiarity": 20,
-			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows."
+			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows.",
+			"value": 1
 		},
 		"elderberries": {
 			"number": 1043,
@@ -600,7 +702,14 @@
 				"Honeyspindle"
 			],
 			"familiarity": 85,
-			"description": "Dark purple berries in drooping clusters. Cooked, they are good; raw they upset the stomach."
+			"description": "Dark purple berries in drooping clusters. Cooked, they are good; raw they upset the stomach.",
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"elderflowers": {
 			"number": 1044,
@@ -613,7 +722,9 @@
 				"Honeyspindle"
 			],
 			"familiarity": 85,
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it yet."
+			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"emberroots": {
 			"number": 1045,
@@ -626,7 +737,8 @@
 				"Wild carrot"
 			],
 			"familiarity": 40,
-			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice."
+			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice.",
+			"value": 3
 		},
 		"everember_needles": {
 			"number": 1046,
@@ -639,7 +751,8 @@
 				"Wardpine"
 			],
 			"familiarity": 3,
-			"description": "Needles of the everember tree, dark green and resinous. They smoulder rather than burn."
+			"description": "Needles of the everember tree, dark green and resinous. They smoulder rather than burn.",
+			"value": 1
 		},
 		"everember_sap": {
 			"number": 1047,
@@ -652,7 +765,8 @@
 				"Wardpine"
 			],
 			"familiarity": 3,
-			"description": "A sticky amber sap that smells of warm spice. Burns slowly."
+			"description": "A sticky amber sap that smells of warm spice. Burns slowly.",
+			"value": 3
 		},
 		"everember_wood": {
 			"number": 1048,
@@ -665,7 +779,8 @@
 				"Wardpine"
 			],
 			"familiarity": 3,
-			"description": "Dense dark wood of the everember, slow to burn and warm to hold."
+			"description": "Dense dark wood of the everember, slow to burn and warm to hold.",
+			"value": 1
 		},
 		"feverfew": {
 			"number": 1049,
@@ -677,7 +792,9 @@
 				"Yarrow"
 			],
 			"familiarity": 15,
-			"description": "Small daisy-like flowers with bitter leaves. A headache remedy."
+			"description": "Small daisy-like flowers with bitter leaves. A headache remedy.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"fibre": {
 			"number": 1050,
@@ -692,7 +809,9 @@
 				"Ribwort plantain"
 			],
 			"familiarity": 100,
-			"description": "Tough plant strands. Twisted into twine."
+			"description": "Tough plant strands. Twisted into twine.",
+			"value": 1,
+			"sell_lot": 200
 		},
 		"fiddleheads": {
 			"number": 1051,
@@ -706,7 +825,9 @@
 				"Echo moss"
 			],
 			"familiarity": 97,
-			"description": "Tightly curled young fern fronds. Cooked, they taste green and nutty."
+			"description": "Tightly curled young fern fronds. Cooked, they taste green and nutty.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"fine_wood": {
 			"number": 1052,
@@ -722,7 +843,8 @@
 				"Hearthwood"
 			],
 			"familiarity": 92,
-			"description": "Well-grown timber chosen for its grain. Makes quality planks and furniture."
+			"description": "Well-grown timber chosen for its grain. Makes quality planks and furniture.",
+			"value": 1
 		},
 		"fly_agaric_caps": {
 			"number": 1053,
@@ -738,7 +860,9 @@
 				"Mirrorcap"
 			],
 			"familiarity": 88,
-			"description": "Bright red caps with white flecks. Poisonous: do not eat."
+			"description": "Bright red caps with white flecks. Poisonous: do not eat.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"fodder": {
 			"number": 1054,
@@ -750,7 +874,9 @@
 				"Sea buckthorn"
 			],
 			"familiarity": 70,
-			"description": "Coarse leaves and twigs that animals will eat. No good for people."
+			"description": "Coarse leaves and twigs that animals will eat. No good for people.",
+			"value": 1,
+			"sell_lot": 2
 		},
 		"food": {
 			"number": 1055,
@@ -764,7 +890,8 @@
 				"Fly agaric"
 			],
 			"familiarity": 92,
-			"description": "Plain edible things gathered in the wild. Eat to stay on your feet."
+			"description": "Plain edible things gathered in the wild. Eat to stay on your feet.",
+			"value": 3
 		},
 		"foxglove_leaves": {
 			"number": 1056,
@@ -777,7 +904,9 @@
 				"Wolfsbane"
 			],
 			"familiarity": 75,
-			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands."
+			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"frostglass_petals": {
 			"number": 1057,
@@ -790,7 +919,9 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 8,
-			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch."
+			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"gloaming_star": {
 			"number": 1058,
@@ -803,7 +934,8 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 3,
-			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning."
+			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning.",
+			"value": 1
 		},
 		"gloomthistle_down": {
 			"number": 1059,
@@ -815,7 +947,9 @@
 				"Mountain avens"
 			],
 			"familiarity": 40,
-			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick."
+			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick.",
+			"value": 1,
+			"sell_lot": 100
 		},
 		"gloomthistle_heads": {
 			"number": 1060,
@@ -827,7 +961,9 @@
 				"Mountain avens"
 			],
 			"familiarity": 40,
-			"description": "Spiny dark thistle heads. Handle with gloves."
+			"description": "Spiny dark thistle heads. Handle with gloves.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"greens": {
 			"number": 1061,
@@ -841,7 +977,8 @@
 				"Comfrey"
 			],
 			"familiarity": 97,
-			"description": "Mixed wild leaves, nettle and the like. Boiled they are a plain green food."
+			"description": "Mixed wild leaves, nettle and the like. Boiled they are a plain green food.",
+			"value": 1
 		},
 		"gum": {
 			"number": 1062,
@@ -853,7 +990,9 @@
 				"Mangrove"
 			],
 			"familiarity": 70,
-			"description": "Sticky tree gum, hardened in lumps. Chewed, or used as glue."
+			"description": "Sticky tree gum, hardened in lumps. Chewed, or used as glue.",
+			"value": 1,
+			"sell_lot": 1
 		},
 		"hagwillow_bark": {
 			"number": 1063,
@@ -865,7 +1004,8 @@
 				"Alder"
 			],
 			"familiarity": 20,
-			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches."
+			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches.",
+			"value": 2
 		},
 		"hagwillow_withies": {
 			"number": 1064,
@@ -877,7 +1017,9 @@
 				"Alder"
 			],
 			"familiarity": 20,
-			"description": "Springy shoots of the hag willow. Woven into baskets and fences."
+			"description": "Springy shoots of the hag willow. Woven into baskets and fences.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"hard_wood": {
 			"number": 1065,
@@ -895,7 +1037,8 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "Heavy dense wood, slow to cut. Makes strong tool handles and posts."
+			"description": "Heavy dense wood, slow to cut. Makes strong tool handles and posts.",
+			"value": 1
 		},
 		"hardwood": {
 			"number": 1066,
@@ -912,7 +1055,8 @@
 				"Hearthwood"
 			],
 			"familiarity": 98,
-			"description": "Heavy timber from broadleaf trees such as oak and beech. Strong, and slow to burn."
+			"description": "Heavy timber from broadleaf trees such as oak and beech. Strong, and slow to burn.",
+			"value": 1
 		},
 		"haws": {
 			"number": 1067,
@@ -928,7 +1072,13 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "Small red berries of the hawthorn, mealy and mild. Cooked into jelly."
+			"description": "Small red berries of the hawthorn, mealy and mild. Cooked into jelly.",
+			"value": 3,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"hawthorn_blossom": {
 			"number": 1068,
@@ -944,7 +1094,9 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it yet."
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"hazelnuts": {
 			"number": 1069,
@@ -957,7 +1109,9 @@
 				"Honeyspindle"
 			],
 			"familiarity": 88,
-			"description": "Round hard-shelled nuts. Crack and eat; they keep well."
+			"description": "Round hard-shelled nuts. Crack and eat; they keep well.",
+			"value": 1,
+			"sell_lot": 20
 		},
 		"hearthwood_logs": {
 			"number": 1070,
@@ -972,7 +1126,8 @@
 				"Witness tree"
 			],
 			"familiarity": 20,
-			"description": "Heavy logs of the hearthwood tree, said to burn all night and never spit."
+			"description": "Heavy logs of the hearthwood tree, said to burn all night and never spit.",
+			"value": 8
 		},
 		"heartroots": {
 			"number": 1071,
@@ -985,7 +1140,8 @@
 				"Wild carrot"
 			],
 			"familiarity": 20,
-			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy."
+			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy.",
+			"value": 3
 		},
 		"henbane_leaves": {
 			"number": 1072,
@@ -997,11 +1153,13 @@
 				"Mugwort"
 			],
 			"familiarity": 8,
-			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat."
+			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"henbane_seeds": {
 			"number": 1073,
-			"value": 0,
+			"value": 1,
 			"name": "Henbane seeds",
 			"kind": "material",
 			"stack": 20,
@@ -1010,7 +1168,8 @@
 				"Mugwort"
 			],
 			"familiarity": 8,
-			"description": "Tiny grey seeds from a henbane pod. Poisonous: do not eat."
+			"description": "Tiny grey seeds from a henbane pod. Poisonous: do not eat.",
+			"sell_lot": 100
 		},
 		"herbs": {
 			"number": 1074,
@@ -1025,7 +1184,9 @@
 				"Burdock"
 			],
 			"familiarity": 70,
-			"description": "Any kitchen herb: thyme, rosemary, marjoram, sage or mint. Flavours food."
+			"description": "Any kitchen herb: thyme, rosemary, marjoram, sage or mint. Flavours food.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"honey_flowers": {
 			"number": 1075,
@@ -1040,7 +1201,9 @@
 				"Duskmallow"
 			],
 			"familiarity": 88,
-			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey."
+			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"honeyspindle_nectar": {
 			"number": 1076,
@@ -1053,7 +1216,8 @@
 				"Hawthorn"
 			],
 			"familiarity": 70,
-			"description": "Sweet golden honey drained from honeyspindle flowers. Sweetens any dish."
+			"description": "Sweet golden honey drained from honeyspindle flowers. Sweetens any dish.",
+			"value": 3
 		},
 		"honeyspindle_pods": {
 			"number": 1077,
@@ -1066,7 +1230,9 @@
 				"Hawthorn"
 			],
 			"familiarity": 70,
-			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew."
+			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"hushfern_fronds": {
 			"number": 1078,
@@ -1080,7 +1246,9 @@
 				"Echo moss"
 			],
 			"familiarity": 40,
-			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat."
+			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"juniper_berries": {
 			"number": 1079,
@@ -1092,7 +1260,14 @@
 				"Sea buckthorn"
 			],
 			"familiarity": 75,
-			"description": "Dark blue aromatic berries. Flavour meats and ferment drinks."
+			"description": "Dark blue aromatic berries. Flavour meats and ferment drinks.",
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"winter"
+			]
 		},
 		"kindling": {
 			"number": 1080,
@@ -1104,7 +1279,9 @@
 				"Sea buckthorn"
 			],
 			"familiarity": 70,
-			"description": "Thin dry twigs. The start of any fire."
+			"description": "Thin dry twigs. The start of any fire.",
+			"value": 1,
+			"sell_lot": 200
 		},
 		"lantern_dew": {
 			"number": 1081,
@@ -1119,7 +1296,8 @@
 				"Quenchbell"
 			],
 			"familiarity": 70,
-			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner."
+			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner.",
+			"value": 6
 		},
 		"lavender_flowers": {
 			"number": 1082,
@@ -1135,7 +1313,9 @@
 				"Mountain avens"
 			],
 			"familiarity": 90,
-			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen."
+			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"lingonberries": {
 			"number": 1084,
@@ -1151,11 +1331,17 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 65,
-			"description": "Small tart red berries. Keep well and cook well."
+			"description": "Small tart red berries. Keep well and cook well.",
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"linseed": {
 			"number": 1085,
-			"value": 0,
+			"value": 1,
 			"name": "Linseed",
 			"kind": "material",
 			"stack": 20,
@@ -1165,7 +1351,8 @@
 				"Ribwort plantain"
 			],
 			"familiarity": 55,
-			"description": "Small shiny brown flax seeds, rich in oil. Pressed for oil, or baked into cakes and bread."
+			"description": "Small shiny brown flax seeds, rich in oil. Pressed for oil, or baked into cakes and bread.",
+			"sell_lot": 100
 		},
 		"lumencap_caps": {
 			"number": 1086,
@@ -1179,7 +1366,9 @@
 				"Fly agaric"
 			],
 			"familiarity": 40,
-			"description": "Pale mushroom caps that glow softly in the dark. Not for eating until identified."
+			"description": "Pale mushroom caps that glow softly in the dark. Not for eating until identified.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"marjoram": {
 			"number": 1087,
@@ -1193,7 +1382,9 @@
 				"Water mint"
 			],
 			"familiarity": 55,
-			"description": "A sweet herb with oval leaves. Flavours meat and stews."
+			"description": "A sweet herb with oval leaves. Flavours meat and stews.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"marrowroots": {
 			"number": 1088,
@@ -1209,7 +1400,8 @@
 				"Wild carrot"
 			],
 			"familiarity": 70,
-			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling."
+			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling.",
+			"value": 3
 		},
 		"meadowsweet_flowers": {
 			"number": 1089,
@@ -1223,7 +1415,9 @@
 				"Valerian"
 			],
 			"familiarity": 30,
-			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches."
+			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"mint": {
 			"number": 1090,
@@ -1239,7 +1433,9 @@
 				"Pilgrim's cup"
 			],
 			"familiarity": 75,
-			"description": "Fresh green leaves with a cool sharp scent. Flavours food and tea."
+			"description": "Fresh green leaves with a cool sharp scent. Flavours food and tea.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"mirrorbark_bark": {
 			"number": 1091,
@@ -1253,7 +1449,8 @@
 				"Everember"
 			],
 			"familiarity": 20,
-			"description": "Smooth silver bark that gleams like a mirror in sunlight. Peels in bright sheets."
+			"description": "Smooth silver bark that gleams like a mirror in sunlight. Peels in bright sheets.",
+			"value": 2
 		},
 		"mirrorbark_wood": {
 			"number": 1092,
@@ -1267,7 +1464,8 @@
 				"Everember"
 			],
 			"familiarity": 20,
-			"description": "Fine pale wood from the mirrorbark tree. Takes a bright polish."
+			"description": "Fine pale wood from the mirrorbark tree. Takes a bright polish.",
+			"value": 1
 		},
 		"mirrorcap_caps": {
 			"number": 1093,
@@ -1281,7 +1479,9 @@
 				"Fly agaric"
 			],
 			"familiarity": 20,
-			"description": "Shiny silver-grey mushroom caps. Not for eating until identified."
+			"description": "Shiny silver-grey mushroom caps. Not for eating until identified.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"morels": {
 			"number": 1094,
@@ -1293,7 +1493,9 @@
 				"Giant puffball"
 			],
 			"familiarity": 35,
-			"description": "Honeycombed brown mushroom caps found in spring. Eaten cooked, never raw."
+			"description": "Honeycombed brown mushroom caps found in spring. Eaten cooked, never raw.",
+			"value": 1,
+			"sell_lot": 1
 		},
 		"mournbloom_petals": {
 			"number": 1095,
@@ -1306,7 +1508,9 @@
 				"Duskmallow"
 			],
 			"familiarity": 20,
-			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating."
+			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"mugwort": {
 			"number": 1096,
@@ -1320,7 +1524,9 @@
 				"Comfrey"
 			],
 			"familiarity": 25,
-			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned."
+			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"nightcrown_blooms": {
 			"number": 1097,
@@ -1333,7 +1539,8 @@
 				"Mournbloom"
 			],
 			"familiarity": 20,
-			"description": "Large pale flowers that open only at night. Scent heavy and sweet."
+			"description": "Large pale flowers that open only at night. Scent heavy and sweet.",
+			"value": 1
 		},
 		"oil": {
 			"number": 1098,
@@ -1345,7 +1552,8 @@
 				"Gorse"
 			],
 			"familiarity": 35,
-			"description": "A small jar of pressed plant oil. Nothing uses it yet."
+			"description": "A small jar of pressed plant oil. Nothing uses it yet.",
+			"value": 6
 		},
 		"owlpetals": {
 			"number": 1099,
@@ -1358,7 +1566,8 @@
 				"Mournbloom"
 			],
 			"familiarity": 20,
-			"description": "Round pale petals marked like eyes. Said to help one see in the dark."
+			"description": "Round pale petals marked like eyes. Said to help one see in the dark.",
+			"value": 1
 		},
 		"palm_fronds": {
 			"number": 1100,
@@ -1370,7 +1579,8 @@
 				"Wild banana"
 			],
 			"familiarity": 95,
-			"description": "Long woody fronds. Woven into mats and roofs."
+			"description": "Long woody fronds. Woven into mats and roofs.",
+			"value": 1
 		},
 		"palm_wood": {
 			"number": 1101,
@@ -1382,7 +1592,8 @@
 				"Wild banana"
 			],
 			"familiarity": 95,
-			"description": "Fibrous trunk wood of palms. Soft to cut, poor for fuel."
+			"description": "Fibrous trunk wood of palms. Soft to cut, poor for fuel.",
+			"value": 1
 		},
 		"pilgrims_cup_pitchers": {
 			"number": 1102,
@@ -1394,7 +1605,9 @@
 				"Water mint"
 			],
 			"familiarity": 20,
-			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain."
+			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain.",
+			"value": 1,
+			"sell_lot": 20
 		},
 		"pilgrims_cup_water": {
 			"number": 1103,
@@ -1418,7 +1631,8 @@
 				"Wardpine"
 			],
 			"familiarity": 93,
-			"description": "Thick black tar boiled from pine. Seals roofs and soaks wood against rot."
+			"description": "Thick black tar boiled from pine. Seals roofs and soaks wood against rot.",
+			"value": 2
 		},
 		"plantain_leaves": {
 			"number": 1105,
@@ -1431,7 +1645,9 @@
 				"Wild flax"
 			],
 			"familiarity": 55,
-			"description": "Broad ribbed leaves. Chew and bind on stings and cuts."
+			"description": "Broad ribbed leaves. Chew and bind on stings and cuts.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"poles": {
 			"number": 1106,
@@ -1445,7 +1661,8 @@
 				"Honeyspindle"
 			],
 			"familiarity": 88,
-			"description": "Long straight shoots cut for fencing and frames. Strong and light."
+			"description": "Long straight shoots cut for fencing and frames. Strong and light.",
+			"value": 2
 		},
 		"porcini": {
 			"number": 1107,
@@ -1458,7 +1675,8 @@
 				"Field mushroom"
 			],
 			"familiarity": 55,
-			"description": "Fat brown-capped mushrooms with a thick pale stem. A fine meal."
+			"description": "Fat brown-capped mushrooms with a thick pale stem. A fine meal.",
+			"value": 4
 		},
 		"field_mushrooms": {
 			"number": 1176,
@@ -1471,7 +1689,8 @@
 				"Chanterelle"
 			],
 			"familiarity": 80,
-			"description": "White-capped mushrooms of open grass, pink gills turning brown. Good fried or in a stew."
+			"description": "White-capped mushrooms of open grass, pink gills turning brown. Good fried or in a stew.",
+			"value": 4
 		},
 		"potash": {
 			"number": 1108,
@@ -1483,7 +1702,8 @@
 				"Tideglass weed"
 			],
 			"familiarity": 30,
-			"description": "Grey ash of salt-bush, rich in lye. Used for soap and glass."
+			"description": "Grey ash of salt-bush, rich in lye. Used for soap and glass.",
+			"value": 9
 		},
 		"prickly_pears": {
 			"number": 1109,
@@ -1495,7 +1715,8 @@
 				"Aloe"
 			],
 			"familiarity": 85,
-			"description": "Red-purple fruit of the prickly pear, covered in fine spines. Peel before eating."
+			"description": "Red-purple fruit of the prickly pear, covered in fine spines. Peel before eating.",
+			"value": 3
 		},
 		"puffball": {
 			"number": 1110,
@@ -1507,7 +1728,8 @@
 				"Tinder fungus"
 			],
 			"familiarity": 60,
-			"description": "A round white mushroom the size of a head. Sliced and fried; spoils in a day."
+			"description": "A round white mushroom the size of a head. Sliced and fried; spoils in a day.",
+			"value": 6
 		},
 		"quenchbell_heads": {
 			"number": 1111,
@@ -1519,7 +1741,9 @@
 				"Dewlantern"
 			],
 			"familiarity": 40,
-			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water."
+			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"raspberries": {
 			"number": 1112,
@@ -1534,7 +1758,13 @@
 				"Tanglewort"
 			],
 			"familiarity": 96,
-			"description": "Soft red berries that crumble when picked. Ripe in summer."
+			"description": "Soft red berries that crumble when picked. Ripe in summer.",
+			"value": 4,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"raspberry_leaves": {
 			"number": 1113,
@@ -1549,7 +1779,9 @@
 				"Tanglewort"
 			],
 			"familiarity": 96,
-			"description": "Toothed leaves of the raspberry cane. Nothing uses it yet."
+			"description": "Toothed leaves of the raspberry cane. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"reed_stems": {
 			"number": 1114,
@@ -1564,7 +1796,9 @@
 				"Wispbloom"
 			],
 			"familiarity": 100,
-			"description": "Long hollow stems of reed. Woven or bundled."
+			"description": "Long hollow stems of reed. Woven or bundled.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"resin": {
 			"number": 1115,
@@ -1576,7 +1810,8 @@
 				"Wardpine"
 			],
 			"familiarity": 93,
-			"description": "Sticky sap from softwood trees, hardened into amber lumps. Soaks a torch head, burns hot and seals wood."
+			"description": "Sticky sap from softwood trees, hardened into amber lumps. Soaks a torch head, burns hot and seals wood.",
+			"value": 2
 		},
 		"rimecap_caps": {
 			"number": 1116,
@@ -1590,7 +1825,9 @@
 				"Fly agaric"
 			],
 			"familiarity": 40,
-			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified."
+			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"riverbraid_stems": {
 			"number": 1117,
@@ -1605,7 +1842,9 @@
 				"Wispbloom"
 			],
 			"familiarity": 70,
-			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets."
+			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"rose_hips": {
 			"number": 1118,
@@ -1621,7 +1860,14 @@
 				"Wild strawberry"
 			],
 			"familiarity": 93,
-			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup."
+			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup.",
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn",
+				"summer"
+			]
 		},
 		"rose_petals": {
 			"number": 1119,
@@ -1637,7 +1883,9 @@
 				"Wild strawberry"
 			],
 			"familiarity": 93,
-			"description": "Soft pink wild rose petals. Scent a room or steep in water."
+			"description": "Soft pink wild rose petals. Scent a room or steep in water.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"rosemary": {
 			"number": 1120,
@@ -1651,7 +1899,9 @@
 				"Truthsage"
 			],
 			"familiarity": 88,
-			"description": "A woody herb with narrow needle-like leaves and a strong resinous scent."
+			"description": "A woody herb with narrow needle-like leaves and a strong resinous scent.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"rowan_berries": {
 			"number": 1121,
@@ -1665,7 +1915,13 @@
 				"Everember"
 			],
 			"familiarity": 75,
-			"description": "Bright orange-red berries in clusters. Bitter raw; fine cooked into jelly."
+			"description": "Bright orange-red berries in clusters. Bitter raw; fine cooked into jelly.",
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"sage": {
 			"number": 1122,
@@ -1679,7 +1935,9 @@
 				"Truthsage"
 			],
 			"familiarity": 70,
-			"description": "Soft grey-green leaves with a musky scent. Flavours meat and a remedy for sore throats."
+			"description": "Soft grey-green leaves with a musky scent. Flavours meat and a remedy for sore throats.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"samphire": {
 			"number": 1123,
@@ -1691,7 +1949,9 @@
 				"Tideglass weed"
 			],
 			"familiarity": 40,
-			"description": "Crisp salty green shoots of the shore. Eaten fresh, or pickled."
+			"description": "Crisp salty green shoots of the shore. Eaten fresh, or pickled.",
+			"value": 1,
+			"sell_lot": 2
 		},
 		"sap": {
 			"number": 1124,
@@ -1705,7 +1965,8 @@
 				"Everember"
 			],
 			"familiarity": 97,
-			"description": "Sweet watery sap tapped from a tree. Boils down to syrup."
+			"description": "Sweet watery sap tapped from a tree. Boils down to syrup.",
+			"value": 3
 		},
 		"sea_buckthorn_berries": {
 			"number": 1125,
@@ -1717,11 +1978,17 @@
 				"Gorse"
 			],
 			"familiarity": 35,
-			"description": "Bright orange berries on thorny shore bushes. Sour and oily, rich in vitamins."
+			"description": "Bright orange berries on thorny shore bushes. Sour and oily, rich in vitamins.",
+			"value": 5,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"seeds": {
 			"number": 1126,
-			"value": 0,
+			"value": 1,
 			"name": "Seeds",
 			"kind": "material",
 			"stack": 20,
@@ -1734,7 +2001,8 @@
 				"Marrowroot"
 			],
 			"familiarity": 65,
-			"description": "A handful of plant seeds. Nothing uses it yet."
+			"description": "A handful of plant seeds. Nothing uses it yet.",
+			"sell_lot": 100
 		},
 		"sevenyear_blossoms": {
 			"number": 1127,
@@ -1747,7 +2015,8 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 8,
-			"description": "Rare white lily blooms, they flower once in seven years. Treasured."
+			"description": "Rare white lily blooms, they flower once in seven years. Treasured.",
+			"value": 1
 		},
 		"sevenyear_bulbs": {
 			"number": 1128,
@@ -1760,7 +2029,8 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 8,
-			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season."
+			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season.",
+			"value": 3
 		},
 		"sleetberries": {
 			"number": 1129,
@@ -1776,7 +2046,13 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 70,
-			"description": "Small blue-white berries that ripen after the first frost. Sharp and sweet."
+			"description": "Small blue-white berries that ripen after the first frost. Sharp and sweet.",
+			"value": 6,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"winter"
+			]
 		},
 		"sloes": {
 			"number": 1130,
@@ -1792,7 +2068,13 @@
 				"Drakethorn"
 			],
 			"familiarity": 60,
-			"description": "Small hard blue-black plums of the blackthorn. Very sour; ripe after frost."
+			"description": "Small hard blue-black plums of the blackthorn. Very sour; ripe after frost.",
+			"value": 3,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"autumn"
+			]
 		},
 		"softwood": {
 			"number": 1131,
@@ -1805,7 +2087,8 @@
 				"Wardpine"
 			],
 			"familiarity": 93,
-			"description": "Light timber from pine, spruce and fir. Easy to work, fast to burn."
+			"description": "Light timber from pine, spruce and fir. Easy to work, fast to burn.",
+			"value": 1
 		},
 		"sorrel_leaves": {
 			"number": 1132,
@@ -1820,7 +2103,9 @@
 				"Dewlantern"
 			],
 			"familiarity": 60,
-			"description": "Sharp lemony arrow-shaped leaves. Eaten fresh or cooked into soup."
+			"description": "Sharp lemony arrow-shaped leaves. Eaten fresh or cooked into soup.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"spines": {
 			"number": 1133,
@@ -1832,7 +2117,9 @@
 				"Aloe"
 			],
 			"familiarity": 97,
-			"description": "Long sharp cactus spines. Used as needles and pins."
+			"description": "Long sharp cactus spines. Used as needles and pins.",
+			"value": 1,
+			"sell_lot": 100
 		},
 		"st_johns_wort": {
 			"number": 1134,
@@ -1845,7 +2132,9 @@
 				"Marrowroot"
 			],
 			"familiarity": 30,
-			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy."
+			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"staunchmoss": {
 			"number": 1135,
@@ -1859,7 +2148,9 @@
 				"Echo moss"
 			],
 			"familiarity": 40,
-			"description": "Spongy moss that stops bleeding when packed on a wound."
+			"description": "Spongy moss that stops bleeding when packed on a wound.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"stillwater_petals": {
 			"number": 1136,
@@ -1872,11 +2163,12 @@
 				"Sevenyear lily"
 			],
 			"familiarity": 8,
-			"description": "Pale petals of the stillwater lotus. Float on calm pools."
+			"description": "Pale petals of the stillwater lotus. Float on calm pools.",
+			"value": 1
 		},
 		"stillwater_seeds": {
 			"number": 1137,
-			"value": 0,
+			"value": 1,
 			"name": "Stillwater seeds",
 			"kind": "material",
 			"stack": 20,
@@ -1886,7 +2178,8 @@
 				"Sevenyear lily"
 			],
 			"familiarity": 8,
-			"description": "Round seeds of the stillwater lotus. Sown to grow the lotus; they keep well."
+			"description": "Round seeds of the stillwater lotus. Sown to grow the lotus; they keep well.",
+			"sell_lot": 100
 		},
 		"stormreed_stalks": {
 			"number": 1138,
@@ -1901,7 +2194,9 @@
 				"Wispbloom"
 			],
 			"familiarity": 40,
-			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible."
+			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"straw": {
 			"number": 1139,
@@ -1917,7 +2212,9 @@
 				"Cotton grass"
 			],
 			"familiarity": 100,
-			"description": "Dry grass stalks. Good for bedding and thatch."
+			"description": "Dry grass stalks. Good for bedding and thatch.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"strawberries": {
 			"number": 1140,
@@ -1929,7 +2226,13 @@
 				"Wild rose"
 			],
 			"familiarity": 96,
-			"description": "Small sweet red wild strawberries. Better than any garden berry."
+			"description": "Small sweet red wild strawberries. Better than any garden berry.",
+			"value": 4,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"stuffing": {
 			"number": 1141,
@@ -1942,7 +2245,9 @@
 				"Wild flax"
 			],
 			"familiarity": 100,
-			"description": "Soft fluff for filling a bed or a pack."
+			"description": "Soft fluff for filling a bed or a pack.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"sunberries": {
 			"number": 1142,
@@ -1958,7 +2263,13 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 40,
-			"description": "Warm golden berries that grow in full sun. Sweet and juicy."
+			"description": "Warm golden berries that grow in full sun. Sweet and juicy.",
+			"value": 6,
+			"sell_lot": 250,
+			"lot_name": "bowl",
+			"seasons": [
+				"summer"
+			]
 		},
 		"sunsilver_leaves": {
 			"number": 1143,
@@ -1973,7 +2284,8 @@
 				"Tanglewort"
 			],
 			"familiarity": 8,
-			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic."
+			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic.",
+			"value": 1
 		},
 		"tanglewort_vines": {
 			"number": 1144,
@@ -1988,7 +2300,9 @@
 				"Sunsilver vine"
 			],
 			"familiarity": 40,
-			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted."
+			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"tannin_bark": {
 			"number": 1145,
@@ -2000,7 +2314,8 @@
 				"Mahogany"
 			],
 			"familiarity": 65,
-			"description": "Bark rich in tannin. Used for tanning hides."
+			"description": "Bark rich in tannin. Used for tanning hides.",
+			"value": 2
 		},
 		"thatch": {
 			"number": 1146,
@@ -2015,7 +2330,9 @@
 				"Duskmallow"
 			],
 			"familiarity": 100,
-			"description": "Bundled dry grass and reed. Roofs, walls and beds are made of it."
+			"description": "Bundled dry grass and reed. Roofs, walls and beds are made of it.",
+			"value": 1,
+			"sell_lot": 25
 		},
 		"thorny_canes": {
 			"number": 1147,
@@ -2030,7 +2347,9 @@
 				"Tanglewort"
 			],
 			"familiarity": 97,
-			"description": "Long thorny bramble canes. Nothing uses it yet."
+			"description": "Long thorny bramble canes. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 6
 		},
 		"thorny_wood": {
 			"number": 1148,
@@ -2046,7 +2365,8 @@
 				"Drakethorn"
 			],
 			"familiarity": 60,
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it yet."
+			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it yet.",
+			"value": 1
 		},
 		"thyme": {
 			"number": 1149,
@@ -2062,7 +2382,9 @@
 				"Water mint"
 			],
 			"familiarity": 72,
-			"description": "A small tough herb with tiny leaves. A fine flavour for meat and fish."
+			"description": "A small tough herb with tiny leaves. A fine flavour for meat and fish.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"tidecrown_pearls": {
 			"number": 1150,
@@ -2077,7 +2399,9 @@
 				"Wispbloom"
 			],
 			"familiarity": 3,
-			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued."
+			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued.",
+			"value": 1,
+			"sell_lot": 2
 		},
 		"tideglass_fronds": {
 			"number": 1151,
@@ -2089,7 +2413,8 @@
 				"Samphire"
 			],
 			"familiarity": 40,
-			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust."
+			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust.",
+			"value": 1
 		},
 		"timber": {
 			"number": 1152,
@@ -2106,7 +2431,8 @@
 				"Hearthwood"
 			],
 			"familiarity": 80,
-			"description": "Rough cut trunk wood for building. Squared up it becomes planks."
+			"description": "Rough cut trunk wood for building. Squared up it becomes planks.",
+			"value": 2
 		},
 		"tinder": {
 			"number": 1153,
@@ -2119,7 +2445,9 @@
 				"Wild flax"
 			],
 			"familiarity": 100,
-			"description": "Fine dry stuff that takes a spark. Two thatch make two."
+			"description": "Fine dry stuff that takes a spark. Two thatch make two.",
+			"value": 1,
+			"sell_lot": 50
 		},
 		"tinder_fungus": {
 			"number": 1154,
@@ -2132,7 +2460,8 @@
 				"Fly agaric"
 			],
 			"familiarity": 92,
-			"description": "A woody hoof-shaped fungus. Its inner flesh takes a spark."
+			"description": "A woody hoof-shaped fungus. Its inner flesh takes a spark.",
+			"value": 2
 		},
 		"truthsage_leaves": {
 			"number": 1155,
@@ -2146,7 +2475,8 @@
 				"Wild thyme"
 			],
 			"familiarity": 20,
-			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue."
+			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue.",
+			"value": 1
 		},
 		"valerian_roots": {
 			"number": 1156,
@@ -2160,7 +2490,8 @@
 				"Meadowsweet"
 			],
 			"familiarity": 20,
-			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep."
+			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep.",
+			"value": 3
 		},
 		"walnut_husks": {
 			"number": 1157,
@@ -2175,7 +2506,8 @@
 				"Hearthwood"
 			],
 			"familiarity": 92,
-			"description": "Green-black husks of the walnut. Stain the hands brown; used as dye."
+			"description": "Green-black husks of the walnut. Stain the hands brown; used as dye.",
+			"value": 2
 		},
 		"walnuts": {
 			"number": 1158,
@@ -2190,7 +2522,9 @@
 				"Hearthwood"
 			],
 			"familiarity": 92,
-			"description": "Wrinkled walnut kernels in hard shells. Rich and oily; keep well."
+			"description": "Wrinkled walnut kernels in hard shells. Rich and oily; keep well.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"wardpine_resin": {
 			"number": 1159,
@@ -2202,7 +2536,8 @@
 				"Spruce"
 			],
 			"familiarity": 20,
-			"description": "Sweet clean resin of the wardpine, believed to keep ill luck away."
+			"description": "Sweet clean resin of the wardpine, believed to keep ill luck away.",
+			"value": 2
 		},
 		"wardpine_wood": {
 			"number": 1160,
@@ -2214,7 +2549,8 @@
 				"Spruce"
 			],
 			"familiarity": 20,
-			"description": "Straight clean wood of the wardpine, light and strongly scented."
+			"description": "Straight clean wood of the wardpine, light and strongly scented.",
+			"value": 1
 		},
 		"water": {
 			"number": 1161,
@@ -2241,7 +2577,9 @@
 				"Dewlantern"
 			],
 			"familiarity": 75,
-			"description": "Peppery green leaves from running water. Eaten raw or in soup."
+			"description": "Peppery green leaves from running water. Eaten raw or in soup.",
+			"value": 1,
+			"sell_lot": 2
 		},
 		"whisperfern_fronds": {
 			"number": 1163,
@@ -2255,7 +2593,8 @@
 				"Echo moss"
 			],
 			"familiarity": 40,
-			"description": "Long fronds that rustle in still air. Said to hear secrets."
+			"description": "Long fronds that rustle in still air. Said to hear secrets.",
+			"value": 1
 		},
 		"wild_carrot_roots": {
 			"number": 1164,
@@ -2271,7 +2610,8 @@
 				"Marrowroot"
 			],
 			"familiarity": 65,
-			"description": "Thin pale roots, tough but sweet. Cook them or chew them raw."
+			"description": "Thin pale roots, tough but sweet. Cook them or chew them raw.",
+			"value": 3
 		},
 		"wild_garlic_bulbs": {
 			"number": 1165,
@@ -2283,7 +2623,8 @@
 				"Wild marjoram"
 			],
 			"familiarity": 78,
-			"description": "Small white bulbs with a sharp smell. Flavour any dish."
+			"description": "Small white bulbs with a sharp smell. Flavour any dish.",
+			"value": 2
 		},
 		"wild_garlic_leaves": {
 			"number": 1166,
@@ -2295,7 +2636,9 @@
 				"Wild marjoram"
 			],
 			"familiarity": 78,
-			"description": "Broad green leaves smelling strongly of garlic. Eaten raw or cooked in spring."
+			"description": "Broad green leaves smelling strongly of garlic. Eaten raw or cooked in spring.",
+			"value": 1,
+			"sell_lot": 3
 		},
 		"wild_pears": {
 			"number": 1167,
@@ -2308,7 +2651,8 @@
 				"Hawthorn"
 			],
 			"familiarity": 80,
-			"description": "Small hard pears, gritty and sour. Better cooked."
+			"description": "Small hard pears, gritty and sour. Better cooked.",
+			"value": 3
 		},
 		"willow_bark": {
 			"number": 1168,
@@ -2320,7 +2664,8 @@
 				"Hag willow"
 			],
 			"familiarity": 92,
-			"description": "Bitter grey bark. Steeped, it eases pain and fever."
+			"description": "Bitter grey bark. Steeped, it eases pain and fever.",
+			"value": 2
 		},
 		"wispbloom_heads": {
 			"number": 1169,
@@ -2335,7 +2680,8 @@
 				"Tidecrown"
 			],
 			"familiarity": 20,
-			"description": "Light seed heads that float away at a breath. Drifts on the wind."
+			"description": "Light seed heads that float away at a breath. Drifts on the wind.",
+			"value": 1
 		},
 		"withies": {
 			"number": 1170,
@@ -2347,7 +2693,9 @@
 				"Hag willow"
 			],
 			"familiarity": 92,
-			"description": "Long thin willow shoots. Nothing uses it yet."
+			"description": "Long thin willow shoots. Nothing uses it yet.",
+			"value": 1,
+			"sell_lot": 10
 		},
 		"witness_bark": {
 			"number": 1171,
@@ -2362,7 +2710,8 @@
 				"Hearthwood"
 			],
 			"familiarity": 3,
-			"description": "Deep-furrowed bark of the witness tree, said to carry old marks and scars."
+			"description": "Deep-furrowed bark of the witness tree, said to carry old marks and scars.",
+			"value": 2
 		},
 		"witness_leaves": {
 			"number": 1172,
@@ -2377,7 +2726,9 @@
 				"Hearthwood"
 			],
 			"familiarity": 3,
-			"description": "Dark leathery leaves of the old witness tree. Not for eating."
+			"description": "Dark leathery leaves of the old witness tree. Not for eating.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"wolfsbane_roots": {
 			"number": 1173,
@@ -2390,7 +2741,9 @@
 				"Burdock"
 			],
 			"familiarity": 18,
-			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat."
+			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat.",
+			"value": 1,
+			"sell_lot": 5
 		},
 		"wood": {
 			"number": 1174,
@@ -2406,7 +2759,8 @@
 				"Everember"
 			],
 			"familiarity": 97,
-			"description": "Plain cut branches and trunk wood. Burns, or is worked into tools and frames."
+			"description": "Plain cut branches and trunk wood. Burns, or is worked into tools and frames.",
+			"value": 1
 		},
 		"yarrow": {
 			"number": 1175,
@@ -2422,7 +2776,9 @@
 				"Feverfew"
 			],
 			"familiarity": 40,
-			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding."
+			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding.",
+			"value": 1,
+			"sell_lot": 3
 		}
 	}
 }

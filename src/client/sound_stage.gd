@@ -82,6 +82,8 @@ const CUE_STORE := 4                    # server_action_cues.gd: detail = op (0 
 const CUE_HURT := 5                     # detail = the health lost: the gasp at the head
 const CUE_DRINK := 6                    # a mouthful of water at the mouth
 const CUE_PICKUP := 7                   # detail = the item number (terrain_client passes its id): picked up off the ground where it lay
+const CUE_KNOCK := 8                    # to the struck player alone (server_action_cues.gd): detail = KNOCK_SCALE * push cm + knockdown ms, at = the attacker
+const KNOCK_SCALE := 10000
 const KNIFE_CUT_STRENGTH := 0.35       # a knife cut on a carcass: the flesh hit clip, soft (held_item.gd plays the own; other_action material 5)
 const OTHER_WORK_UNIT_M := 1.5         # craft work is as loud at 1.5 m as the own is at the own ears (item_sounds WORK_DB, flat)
 const OTHER_WORK_REACH_M := 25.0
@@ -98,7 +100,7 @@ const SOIL_SURFACE := {
 }
 const SURFACE_DB := {
 	"grass": -15.0, "dirt": -10.0, "sand": -11.0, "gravel": -9.0, "stone": -8.0,
-	"leaves": -6.0, "mud": -16.0, "snow": -11.0, "ice": -9.0, "water": -10.0,
+	"leaves": -6.0, "mud": -16.0, "snow": -11.0, "ice": -9.0, "water": -16.0,
 	"grass_tall": -14.0, "bushes": -13.0,
 }
 # Exposed rock under the soles (rock id = material - MATERIAL_ROCK; data/tables/rocks.json):
@@ -122,7 +124,7 @@ const SNOW_SURFACES := ["grass", "grass_tall", "dirt", "leaves", "sand", "gravel
 # Built floors (hooks for the building system): plank, slab (stone slabs), carpet, thatch, path (a gravel path).
 const FLOOR_SURFACES := {"plank": -9.0, "slab": -8.0, "carpet": -13.0, "thatch": -11.0, "path": -9.0}
 const PUDDLE_SURFACES := ["grass", "grass_tall", "stone", "gravel", "sand", "bushes", "path", "slab"]
-const PUDDLE_DB := -13.0
+const PUDDLE_DB := -4.0                # the puddle splash, under the footstep it joins (Dave 3 Dec 2026: water and mud steps "sounds like an airgun")
 # Esc > Settings mixer groups: name -> the buses it sets. Shares step through VOLUME_STEPS.
 const MIX_GROUPS := {"wind": ["Wind"], "surf": ["Surf"], "nature": ["Nature", "Weather"], "steps": ["Foley"]}
 const SETTINGS_PATH := "user://sound_settings.cfg"
@@ -1088,7 +1090,7 @@ func footstep(body: CharacterBody3D, gait: int, boost_db: float = 0.0, foot: Str
 
 	if splash:
 		puddles_played += 1
-		_play("step_water", puddle_db + float(gait_db[gait]) - float(gait_db[0]) + _rng.randf_range(-2.0, 1.0), _rng.randf_range(0.95, 1.15) * float(gait_pitch[gait]), foot)
+		_play("step_water", step_db + puddle_db + _rng.randf_range(-2.0, 1.0), _rng.randf_range(0.95, 1.15) * float(gait_pitch[gait]), foot)
 
 	# The recorded grass, tall grass and bush steps carry the swish of the blades themselves.
 
@@ -1178,7 +1180,10 @@ func other_action(cue: int, detail: int, at: Vector3, flora_row: Dictionary = {}
 			elif placed != null and op <= 3:
 				done = placed.container(op == 2, at)
 		CUE_HURT:
-			done = slots != null and slots.play("player_hurt", at, Vector3.INF, clampf(float(detail) / 25.0, 0.4, 1.0))
+			if spear != null:
+				spear.hit("flesh", at - Vector3(0.0, 0.5, 0.0), 0.8)   # the blow's impact on the body, heard by the others too (R-COMBAT-HIT-FELT)
+
+			done = slots != null and slots.play("player_hurt", at, Vector3.INF, clampf(float(detail) / 25.0, 0.6, 1.0))
 		CUE_DRINK:
 			done = itemfx != null and itemfx.other_at("", at)
 		CUE_PICKUP:

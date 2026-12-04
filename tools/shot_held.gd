@@ -12,6 +12,10 @@ extends SceneTree
 #            --clip=idle   the body's clip (any clip of the body: walk, run, crouch ...)
 #            --measure     also print how the handle lies on the hand, in the mount's frame: the palm's facing, the hand's line and the handle's line, and
 #                          the handle's angle out of the palm's plane (0: it lies flat across the palm; 90: it runs straight through it)
+#            --unlit       a torch or lantern that is out (default lit: its flame burns)
+#            torches and lanterns are left-hand items: drawn as the game draws them (player_view.gd left_in: held_item.gd's own makers, the torch stood
+#            upright out of the fist by stand_torch with the body's torch-carry clip, the lantern hanging straight down by its bail) (3 Dec 2026: the
+#            first pictures put them in the right hand as a plain look, flat and sideways, which the game never does)
 #            --fist=ball   the old ball fist round the grip instead of the body's own hand closed on it (dynasty_grip.gd, BugsList 177: before pictures)
 # Needs a window and a GPU like tools/shot_node.gd (a window flashes up for a few seconds); under --headless nothing is drawn and it exits 4.
 # Prints one "shot held: saved PATH" line per picture and "shot held: N picture(s) in T s"; exit 4 when a picture was not saved, 2 on a bad item.
@@ -21,6 +25,7 @@ const BasicLook := preload("res://src/client/basic_look.gd")
 const MyCharacter := preload("res://src/client/character/my_character.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
+const PlayerView := preload("res://src/client/player_view.gd")
 
 const SIZE := Vector2i(1280, 720)
 const FOV := 75.0          # the game's FOV_BASE
@@ -34,6 +39,7 @@ func _init() -> void:
 	var prefix: String = ""
 	var clip: String = "idle"
 	var measure: bool = false
+	var lit: bool = true
 	var angles_text: String = "right:-90:1.6;left:90:1.6;hand:-90:0.7;front:0:1.6"
 
 	for a in OS.get_cmdline_user_args():
@@ -47,6 +53,8 @@ func _init() -> void:
 			clip = a.trim_prefix("--clip=")
 		elif a.begins_with("--angles="):
 			angles_text = a.trim_prefix("--angles=")
+		elif a == "--unlit":
+			lit = false
 		elif a == "--measure":
 			measure = true
 		elif a == "--fist=ball":
@@ -56,7 +64,10 @@ func _init() -> void:
 
 	var plain: bool = item != "" and HeldItem.holds_plain_look(item, str(ItemTableScript.load_default().entry(item).get("kind", "")))   # a look held along the hand (a crossbow, a whetstone), as the game does
 
-	if item == "" or not (HeldItem.HELD_LOOK_TURN.has(shape) or plain) or shape in ["bow", "hand_net", "shaft"]:
+	var row: Dictionary = ItemTableScript.load_default().entry(item) if item != "" else {}
+	var left_kind: String = str(row.get("tool_class", "")) if bool(row.get("offhand", false)) and str(row.get("tool_class", "")) in ["torch", "lantern", "lantern_dark"] else ""
+
+	if left_kind == "" and (item == "" or not (HeldItem.HELD_LOOK_TURN.has(shape) or plain) or shape in ["bow", "hand_net", "shaft"]):
 		print("shot held: FAIL %s has no held look this tool can pose (shape '%s'; bows, nets and spears are held by code of their own, use tools/look_rig.sh)" % [item, shape])
 		quit(2)
 		return
@@ -96,7 +107,34 @@ func _init() -> void:
 	await process_frame
 
 	if avatar.has_method("play"):
-		avatar.call("play", clip)
+		avatar.call("play", clip + "_torch" if left_kind == "torch" and clip in ["idle", "walk", "jog", "run"] else clip)   # the left arm up in the torch carry (dynasty_body.gd _torch_carry)
+
+	if left_kind != "":
+		var table = ItemTableScript.load_default()
+		var maker = HeldItem.new()   # as player_view.gd maker(): a HeldItem never in the tree, for its torch and lantern makers
+		maker._inv = PlayerView.MakerTable.new()
+		maker._inv.table = table
+		var world_root: Node3D = Node3D.new()   # held_item.gd _root is a Node3D (the flame and its sparks go under it)
+		vp.add_child(world_root)
+		maker._root = world_root
+		var made: Array = PlayerView.left_in(avatar, int(table.number_of(item)), lit, table, maker)
+
+		if made.is_empty():
+			print("shot held: FAIL %s: the game's left-hand maker made nothing" % item)
+			quit(2)
+			return
+
+		var left_model: Node3D = made[0]
+		await create_timer(0.4).timeout   # the carry clip blends in and the hand takes its pose
+
+		if str(made[1]) == "torch":
+			HeldItem.stand_torch(left_model, avatar)
+		else:
+			left_model.global_basis = Basis.IDENTITY   # the lantern hangs straight down by its bail (player_view.gd _show_left)
+
+		await _shoot(vp, avatar, left_model, out, prefix, angles_text, started, str(made[1]))
+		maker.free()
+		return
 
 	var tool_class: String = str(ItemTableScript.load_default().entry(item).get("tool_class", ""))
 	var model: Node3D = HeldItem.look_tool_node(item)
@@ -120,6 +158,11 @@ func _init() -> void:
 		await create_timer(0.4).timeout
 		_measure(avatar, mount, model, item)
 
+	await _shoot(vp, avatar, model, out, prefix, angles_text, started, tool_class)
+
+
+# One picture per --angles entry of `model` in the body's hand, then quit (exit 4 when one was not saved).
+func _shoot(vp: SubViewport, avatar: Node3D, model: Node3D, out: String, prefix: String, angles_text: String, started: int, tool_class: String = "") -> void:
 	var cam: Camera3D = Camera3D.new()
 	cam.fov = FOV
 	vp.add_child(cam)
@@ -139,6 +182,9 @@ func _init() -> void:
 		var deg: float = deg_to_rad(float(bits[1]))
 		var dist: float = float(bits[2])
 		var aim: Vector3 = model.global_position if dist < 2.0 else avatar.global_position + Vector3(0.0, CHEST_Y, 0.0)
+
+		if dist < 2.0 and tool_class == "torch":
+			aim += Vector3(0.0, 0.3, 0.0)   # the head and its flame, not the grip (3 Dec 2026: the flame was out of frame)
 		var side: Vector3 = avatar.global_transform.basis * Vector3(-sin(deg), 0.0, -cos(deg))
 		cam.global_position = aim + side * dist + Vector3(0.0, 0.1, 0.0)
 		cam.look_at(aim, Vector3.UP)

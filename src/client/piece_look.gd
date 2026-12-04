@@ -1675,6 +1675,163 @@ static func table() -> Node3D:
 	return root
 
 
+# Station looks of their own (Dave 3 Dec 2026, "no more blocks for everything": these stood as a plain table, a tool rack or a chopping block).
+# A worktable with its trade on top: the table above, and what the trade leaves lying on it.
+static func work_table(trade: String) -> Node3D:
+	var root: Node3D = table()
+
+	match trade:
+		"tailor":   # a bolt of cloth, a folded length, shears and a spool of thread
+			_cyl(root, 0.09, 0.5, Vector3(-0.35, 0.815, -0.12), _tone_mat(Color(0.72, 0.64, 0.5)), 10).rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_box(root, Vector3(0.42, 0.04, 0.3), Vector3(0.2, 0.745, 0.08), _tone_mat(Color(0.36, 0.4, 0.52)))
+			_box_rot(root, Vector3(0.18, 0.012, 0.025), Vector3(0.5, 0.731, -0.18), Vector3(0.0, 0.5, 0.0), _iron_mat())
+			_box_rot(root, Vector3(0.18, 0.012, 0.025), Vector3(0.5, 0.731, -0.18), Vector3(0.0, -0.3, 0.0), _iron_mat())
+			_cyl(root, 0.035, 0.07, Vector3(-0.05, 0.76, 0.2), _tone_mat(Color(0.62, 0.22, 0.16)), 8)
+		"food":   # a cutting board with a knife, a cabbage and a few carrots
+			_box(root, Vector3(0.45, 0.03, 0.3), Vector3(-0.2, 0.74, 0.0), _tone_mat(Color(0.66, 0.5, 0.3)))
+			_box_rot(root, Vector3(0.22, 0.008, 0.03), Vector3(-0.2, 0.76, 0.05), Vector3(0.0, 0.4, 0.0), _iron_mat())
+			_dome(root, 0.11, Vector3(0.3, 0.725, -0.1), Vector3(1.0, 0.9, 1.0), _tone_mat(Color(0.45, 0.62, 0.3)), 8, 3)
+			for k in 3:
+				_box_rot(root, Vector3(0.03, 0.03, 0.16), Vector3(0.12 + 0.05 * float(k), 0.74, 0.18), Vector3(0.0, 0.2 * float(k), 0.0), _tone_mat(Color(0.86, 0.45, 0.14)))
+		"leather":   # a tanned hide spread across the top, an awl and a round knife
+			_box(root, Vector3(0.9, 0.01, 0.55), Vector3(0.0, 0.73, 0.0), _tone_mat(Color(0.55, 0.36, 0.2)))
+			_box_rot(root, Vector3(0.3, 0.012, 0.22), Vector3(0.48, 0.73, 0.12), Vector3(0.0, 0.6, 0.0), _tone_mat(Color(0.5, 0.32, 0.18)))   # a corner hanging past the edge
+			_cyl(root, 0.012, 0.12, Vector3(-0.55, 0.74, 0.25), _frame, 6).rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_cyl(root, 0.06, 0.008, Vector3(-0.55, 0.733, -0.2), _iron_mat(), 12)
+	return root
+
+
+# A forge bellows: two wooden boards hinged at the nozzle with dark leather between, a handle at the back, on a low trestle.
+static func bellows() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leather: StandardMaterial3D = _tone_mat(Color(0.24, 0.15, 0.09))
+	_box(root, Vector3(0.56, 0.06, 0.06), Vector3(0.02, 0.15, -0.15), _frame)                # the trestle
+	_box(root, Vector3(0.56, 0.06, 0.06), Vector3(0.02, 0.15, 0.15), _frame)
+	for x in [-0.2, 0.25]:
+		_box(root, Vector3(0.06, 0.15, 0.36), Vector3(x, 0.075, 0.0), _frame)
+	_box(root, Vector3(0.5, 0.04, 0.4), Vector3(0.05, 0.2, 0.0), _planks)                   # the lower board
+	_box_rot(root, Vector3(0.5, 0.04, 0.4), Vector3(0.05, 0.33, 0.0), Vector3(0.0, 0.0, -0.18), _planks)   # the upper board, raised at the back
+	_box_rot(root, Vector3(0.45, 0.12, 0.36), Vector3(0.07, 0.26, 0.0), Vector3(0.0, 0.0, -0.09), leather)  # the leather sides
+	_cyl(root, 0.035, 0.16, Vector3(-0.3, 0.22, 0.0), _iron_mat(), 8, 0.02).rotation = Vector3(0.0, 0.0, PI * 0.5)   # the iron nozzle
+	_cyl(root, 0.018, 0.18, Vector3(0.33, 0.4, 0.0), _frame, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)               # the handle
+	_solid(root, Vector3(0.8, 0.45, 0.5), Vector3(0.0, 0.225, 0.0))
+	return root
+
+
+# A grindstone: a round sandstone wheel on an iron axle in a wooden frame, a crank on one side and a little water trough under the wheel.
+static func grindstone() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	for z in [-0.14, 0.14]:
+		_box(root, Vector3(0.8, 0.07, 0.07), Vector3(0.0, 0.035, z), _frame)                 # the sills
+		_box(root, Vector3(0.07, 0.62, 0.07), Vector3(0.0, 0.31, z), _frame)                 # the uprights holding the axle
+	_box(root, Vector3(0.36, 0.1, 0.18), Vector3(0.0, 0.16, 0.0), _planks)                  # the trough
+	_box(root, Vector3(0.3, 0.02, 0.12), Vector3(0.0, 0.205, 0.0), _tone_mat(Color(0.32, 0.38, 0.4)))   # water in it
+	var wheel: MeshInstance3D = _cyl(root, 0.3, 0.1, Vector3(0.0, 0.52, 0.0), _tone_mat(Color(0.66, 0.6, 0.5)), 14)
+	wheel.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	_cyl(root, 0.025, 0.42, Vector3(0.0, 0.52, 0.0), _iron_mat(), 8).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # the axle
+	_box(root, Vector3(0.03, 0.2, 0.03), Vector3(0.0, 0.43, 0.21), _iron_mat())            # the crank arm
+	_cyl(root, 0.02, 0.08, Vector3(0.0, 0.34, 0.25), _frame, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # its wooden grip
+	_solid(root, Vector3(0.9, 0.82, 0.6), Vector3(0.0, 0.41, 0.0))
+	return root
+
+
+# A fireplace cooking crane: an iron post with a swinging arm, a hook chain and a pot hanging from it.
+static func cooking_crane() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var iron: StandardMaterial3D = _iron_mat()
+	_box(root, Vector3(0.1, 0.04, 0.2), Vector3(-0.22, 0.02, 0.0), iron)                   # the foot plate
+	_box(root, Vector3(0.05, 1.2, 0.05), Vector3(-0.22, 0.6, 0.0), iron)                   # the post
+	_box(root, Vector3(0.44, 0.04, 0.04), Vector3(-0.02, 1.12, 0.0), iron)                 # the arm
+	_box_rot(root, Vector3(0.04, 0.3, 0.03), Vector3(-0.12, 0.99, 0.0), Vector3(0.0, 0.0, -0.75), iron)   # its brace
+	_box(root, Vector3(0.015, 0.4, 0.015), Vector3(0.14, 0.9, 0.0), iron)                  # the hook chain
+	_cyl(root, 0.12, 0.18, Vector3(0.14, 0.61, 0.0), _pot, 12, 0.13)                       # the pot
+	_cyl(root, 0.14, 0.02, Vector3(0.14, 0.7, 0.0), _pot, 12)                              # its rim
+	return root
+
+
+# Smelters (Dave 3 Dec 2026: they stood as the smithy's forge; a smelter is a furnace, not a forge: no anvil, no hood).
+# tier 0, the Primitive smelter: a squat clay bowl furnace on a stone ring, its mouth at the front, a crucible and a charcoal heap beside it and a hand bellows (under the 300 triangle cap).
+# tier 1, the Improved smelter: a square stone-cased shaft with a clay top, a tapping arch over an ingot mould at the front and a leather bellows on a frame.
+# The fire (inventory_view adds the flames and smoke at SMELTER_FIRE and SMELTER_SMOKE) shows only while it is lit.
+# The fire is a glow at the mouth, not a bonfire (Lane A pictures 3 Dec 2026: the campfire-sized flames stood taller than the furnace): small coals
+# and low tongues on the sill of the mouth (or tapping arch), at SMELTER_FX of add_hooks' campfire size; the smoke rises from the top.
+const SMELTER_FIRE := [Vector3(0.0, 0.12, 0.44), Vector3(0.0, 0.13, 0.6)]   # the tier 1 spot clear of the arch lintel
+const SMELTER_FX := [0.17, 0.22]
+const SMELTER_SMOKE := [Vector3(0.0, 0.85, 0.0), Vector3(0.0, 1.75, 0.0)]
+
+
+static func smelter(tier: int) -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leather: StandardMaterial3D = _tone_mat(Color(0.24, 0.15, 0.09))
+
+	if tier == 0:
+		_cyl(root, 0.5, 0.12, Vector3(0.0, 0.06, 0.0), _stone, 8)                           # the stone ring
+		_dome(root, 0.42, Vector3(0.0, 0.1, 0.0), Vector3(1.0, 1.5, 1.0), _clay, 8, 4)       # the clay bowl furnace
+		_cyl(root, 0.12, 0.08, Vector3(0.0, 0.78, 0.0), _pot, 8)                             # its sooted top vent
+		_box(root, Vector3(0.24, 0.2, 0.06), Vector3(0.0, 0.22, 0.4), _pot)                  # the mouth
+		_cyl(root, 0.07, 0.12, Vector3(0.38, 0.06, 0.4), _tone_mat(Color(0.52, 0.42, 0.34)), 5, 0.09)   # a clay crucible
+		_dome(root, 0.16, Vector3(-0.38, 0.0, 0.38), Vector3(1.0, 0.7, 1.0), _tone_mat(Color(0.1, 0.09, 0.09)), 6, 2)   # charcoal
+		_box_rot(root, Vector3(0.26, 0.08, 0.16), Vector3(-0.42, 0.12, -0.12), Vector3(0.0, 0.5, 0.0), leather)   # the hand bellows
+		_box_rot(root, Vector3(0.2, 0.05, 0.05), Vector3(-0.32, 0.12, 0.02), Vector3(0.0, 0.5, 0.0), _clay)        # the clay pipe into the furnace
+		_solid(root, Vector3(1.0, 0.8, 1.0), Vector3(0.0, 0.4, 0.0))
+		return root
+
+	_box(root, Vector3(1.0, 0.9, 1.0), Vector3(0.0, 0.45, 0.0), _stone)                       # the stone case
+	_cyl(root, 0.36, 0.7, Vector3(0.0, 1.25, 0.0), _clay, 10, 0.24)                           # the clay shaft
+	_cyl(root, 0.26, 0.06, Vector3(0.0, 1.63, 0.0), _pot, 8, 0.24)                            # its sooted mouth
+	_box(root, Vector3(0.36, 0.34, 0.06), Vector3(0.0, 0.3, 0.52), _pot)                      # the tapping arch
+	_box(root, Vector3(0.46, 0.08, 0.12), Vector3(0.0, 0.5, 0.53), _flag)                     # its lintel
+	_box(root, Vector3(0.36, 0.06, 0.16), Vector3(0.0, 0.03, 0.6), _iron_mat())               # the ingot mould
+	for x in [-0.08, 0.08]:
+		_box(root, Vector3(0.1, 0.02, 0.12), Vector3(x, 0.065, 0.6), _tone_mat(Color(0.12, 0.11, 0.1)))
+	_box(root, Vector3(0.06, 0.5, 0.06), Vector3(-0.62, 0.25, -0.2), _frame)                  # the bellows frame
+	_box(root, Vector3(0.06, 0.5, 0.06), Vector3(-0.62, 0.25, 0.2), _frame)
+	_box_rot(root, Vector3(0.14, 0.2, 0.36), Vector3(-0.6, 0.55, 0.0), Vector3(0.0, 0.0, 0.2), leather)   # the leather bellows
+	_cyl(root, 0.04, 0.16, Vector3(-0.5, 0.55, 0.0), _iron_mat(), 6).rotation = Vector3(0.0, 0.0, PI * 0.5)   # its nozzle into the case
+	_solid(root, Vector3(1.0, 1.65, 1.0), Vector3(0.0, 0.825, 0.0))
+	return root
+
+
+# Chests beside the woven Chest: the Small chest a plain nailed board box with rope handles; the Fine chest a dark hardwood chest with a rounded
+# lid, iron bands and corners, a brass lock plate and little feet.
+static func small_chest() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(0.74, 0.36, 0.46), Vector3(0.0, 0.18, 0.0), _planks)                   # the box
+	_box(root, Vector3(0.78, 0.05, 0.5), Vector3(0.0, 0.385, 0.0), _frame)                    # the flat lid
+	for x in [-0.385, 0.385]:
+		_cyl(root, 0.012, 0.16, Vector3(x, 0.26, 0.0), _tone_mat(Color(0.62, 0.52, 0.34)), 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # rope handles
+	_box(root, Vector3(0.06, 0.08, 0.02), Vector3(0.0, 0.33, 0.24), _iron_mat())               # a plain hasp
+	_solid(root, Vector3(0.8, 0.41, 0.52), Vector3(0.0, 0.205, 0.0))
+	return root
+
+
+static func fine_chest() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var wood: StandardMaterial3D = _tone_mat(Color(0.3, 0.17, 0.09))
+	var iron: StandardMaterial3D = _iron_mat()
+	for x in [-0.4, 0.4]:
+		for z in [-0.24, 0.24]:
+			_box(root, Vector3(0.08, 0.06, 0.08), Vector3(x, 0.03, z), wood)                   # the feet
+	_box(root, Vector3(0.9, 0.4, 0.56), Vector3(0.0, 0.26, 0.0), wood)                        # the body
+	var lid: MeshInstance3D = _cyl(root, 0.28, 0.9, Vector3(0.0, 0.46, 0.0), wood, 10)        # the rounded lid (half shows above the body)
+	lid.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	lid.scale = Vector3(0.55, 1.0, 1.0)   # flatten the arch (local x is up after the turn), the full depth kept
+	for x in [-0.3, 0.0, 0.3]:
+		_box(root, Vector3(0.05, 0.42, 0.58), Vector3(x, 0.26, 0.0), iron)                   # iron bands round the body
+	for x in [-0.44, 0.44]:
+		for z in [-0.27, 0.27]:
+			_box(root, Vector3(0.05, 0.42, 0.05), Vector3(x, 0.26, z), iron)                  # the iron corners
+	_box(root, Vector3(0.12, 0.14, 0.02), Vector3(0.0, 0.4, 0.29), _tone_mat(Color(0.72, 0.56, 0.24)))   # the brass lock plate
+	_solid(root, Vector3(0.96, 0.62, 0.63), Vector3(0.0, 0.31, 0.0))
+	return root
+
+
 # A flat colour material (cached by colour) for small decorative parts.
 static var _flat_mats: Dictionary = {}
 
@@ -3966,6 +4123,92 @@ static func wicker_basket() -> Node3D:
 	return root
 
 
+# The Rabbit cage, 1.2 x 0.7 (Dave 4 Dec 2026: "a large rabbit cage you can put a few rabbits in"): a plank floor and lid on four corner posts,
+# slatted on every side with gaps between the slats, so the rabbits in it (server animals held in place, server_coops.gd) show through.
+static func rabbit_cage() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(1.2, 0.03, 0.7), Vector3(0.0, 0.015, 0.0), _planks)                    # the floor
+	_box(root, Vector3(1.24, 0.04, 0.74), Vector3(0.0, 0.62, 0.0), _planks)                   # the lid
+
+	for x in [-0.58, 0.58]:
+		for z in [-0.33, 0.33]:
+			_box(root, Vector3(0.05, 0.6, 0.05), Vector3(x, 0.3, z), _frame)                     # the corner posts
+
+	for i in 6:   # 24 boxes in all: under the 300-triangle cap of a small structure
+		var x: float = -0.45 + 0.18 * float(i)
+
+		for z in [-0.34, 0.34]:
+			_box(root, Vector3(0.03, 0.58, 0.02), Vector3(x, 0.31, z), _frame)                   # the front and back slats
+
+	for i in 3:
+		var z: float = -0.17 + 0.17 * float(i)
+
+		for x in [-0.59, 0.59]:
+			_box(root, Vector3(0.02, 0.58, 0.03), Vector3(x, 0.31, z), _frame)                   # the end slats
+
+	_solid(root, Vector3(1.2, 0.64, 0.7), Vector3(0.0, 0.32, 0.0))
+	return root
+
+
+# A Bird cage (Dave 4 Dec 2026: "there can be different sizes and qulities of bird cages"): wicker 0.7 x 0.7 for one bird, wooden 1.0 x 0.8
+# for two, iron 1.4 x 1.0 for four. A base, a roof, corner posts and bars all round (closer and thinner on the smaller cages), the birds in it (server_coops.gd) seen between them.
+static func bird_cage(tier: String = "wooden") -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var size: Vector3 = Vector3(0.7, 0.8, 0.7)
+	var bars: StandardMaterial3D = _tone_mat(Color(0.62, 0.47, 0.27))
+	var frame: StandardMaterial3D = _tone_mat(Color(0.44, 0.32, 0.18))
+	var gap: float = 0.12   # bar spacing: at most 16 bars, so the cage stays under the 300-triangle cap of a small structure
+	var thick: float = 0.015
+
+	match tier:
+		"wooden":
+			size = Vector3(1.0, 1.0, 0.8)
+			bars = _frame
+			frame = _planks
+			gap = 0.17
+			thick = 0.02
+		"iron":
+			size = Vector3(1.4, 1.3, 1.0)
+			bars = _iron_mat()
+			frame = _iron_mat()
+			gap = 0.24
+			thick = 0.025
+
+	_box(root, Vector3(size.x, 0.04, size.z), Vector3(0.0, 0.02, 0.0), frame)                 # the base
+	_box(root, Vector3(size.x + 0.04, 0.04, size.z + 0.04), Vector3(0.0, size.y - 0.02, 0.0), frame)   # the roof
+
+	for x in [-0.5, 0.5]:
+		for z in [-0.5, 0.5]:
+			_box(root, Vector3(0.04, size.y, 0.04), Vector3(x * (size.x - 0.04), size.y * 0.5, z * (size.z - 0.04)), frame)   # the corner posts
+
+	if tier != "wicker":   # the bigger cages: a bottom rail all round that every bar stands on (the bars read as reaching the floor; 24 boxes in all)
+		for z in [-0.5, 0.5]:
+			_box(root, Vector3(size.x - 0.04, 0.06, thick + 0.02), Vector3(0.0, 0.07, z * (size.z - 0.02)), frame)
+
+		for x in [-0.5, 0.5]:
+			_box(root, Vector3(thick + 0.02, 0.06, size.z - 0.04), Vector3(x * (size.x - 0.02), 0.07, 0.0), frame)
+
+	var across: int = int(size.x / gap)
+	var deep: int = int(size.z / gap)
+
+	for i in range(1, across):
+		var x: float = -size.x * 0.5 + size.x * float(i) / float(across)
+
+		for z in [-0.5, 0.5]:
+			_box(root, Vector3(thick, size.y - 0.06, thick), Vector3(x, size.y * 0.5, z * (size.z - 0.02)), bars)   # the front and back bars
+
+	for i in range(1, deep):
+		var z: float = -size.z * 0.5 + size.z * float(i) / float(deep)
+
+		for x in [-0.5, 0.5]:
+			_box(root, Vector3(thick, size.y - 0.06, thick), Vector3(x * (size.x - 0.02), size.y * 0.5, z), bars)   # the side bars
+
+	_solid(root, size, Vector3(0.0, size.y * 0.5, 0.0))
+	return root
+
+
 # The Weapon rack, 1.2 x 0.3, its back at -Z: two plank uprights on feet, a notched top rail and a footboard, holding two spears, a bow and a sword.
 static func weapon_rack() -> Node3D:
 	_tier_materials()
@@ -4160,8 +4403,10 @@ static func bird_trap() -> Node3D:
 
 
 # The Pit trap (Dave 30 Nov 2026), 1.6 x 1.6, its y 0 the hole's rim: sticks laid across the hole one way and then the other, their ends on
-# the ground either side, and a mat of dead leaves over them in a few low heaps, so from a step away it reads as forest litter.
-static func pit_trap() -> Node3D:
+# the ground either side, and a mat of dead leaves over them in a few low heaps, so from a step away it reads as forest litter. `wide`: the
+# Large (3 m) and Huge (5.5 m) pit traps (Dave 3 Dec 2026) are the same cover stretched across, as thin as the small one (a spiked pit's
+# stakes are under it, out of sight).
+static func pit_trap(wide: float = 1.6) -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var leaf: StandardMaterial3D = _tone_mat(Color(0.42, 0.34, 0.2))
@@ -4175,23 +4420,35 @@ static func pit_trap() -> Node3D:
 	_box(root, Vector3(1.5, 0.03, 1.5), Vector3(0.0, 0.085, 0.0), leaf)                            # the leaf mat
 	for at in [Vector3(-0.4, 0.09, -0.35), Vector3(0.35, 0.09, -0.2), Vector3(0.05, 0.09, 0.4), Vector3(-0.3, 0.09, 0.3), Vector3(0.45, 0.09, 0.45)]:
 		_dome(root, 0.3, at, Vector3(1.0, 0.18, 0.8), leaf_dark, 6, 2)                              # its heaps
+
+	if wide > 1.6:
+		root.scale = Vector3(wide / 1.6, 1.0, wide / 1.6)
+
 	return root
 
 
-# The Net trap (Dave 30 Nov 2026), 1.4 x 1.4: a square rope net laid flat on the ground, its four corners gathered to one rope that runs up
-# out of it toward the branch it hangs from, a coil of spare rope by it. A caught animal hangs in the tree; the net piece stays drawn here.
+# The Net trap (Dave 30 Nov 2026), 1.4 x 1.4: a square rope net, its four corners gathered to one rope that runs up out of it toward the branch
+# it hangs from, a coil of spare rope by it. A caught animal hangs in the tree; the net piece stays drawn here. Drawn 1.5 m across, held a hand
+# off the ground on five short pegs, its ropes 3.5 cm thick so it reads from a few steps away (Dave 3 Dec 2026: "almost in the ground and hard
+# to see"; looks only, the footprint and what it catches unchanged).
+const NET_LIFT_M := 0.12
 static func net_trap() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var rope: StandardMaterial3D = _tone_mat(Color(0.62, 0.53, 0.36))
+	var half: float = 0.75
+	var line: float = 0.035
 
-	for k in 6:
-		var at: float = -0.6 + 0.24 * float(k)
-		_box(root, Vector3(1.3, 0.015, 0.015), Vector3(0.0, 0.01, at), rope)                       # the mesh one way
-		_box(root, Vector3(0.015, 0.015, 1.3), Vector3(at, 0.02, 0.0), rope)                       # and the other
+	for at in [Vector3(-0.65, 0.0, -0.65), Vector3(0.65, 0.0, -0.65), Vector3(-0.65, 0.0, 0.65), Vector3(0.65, 0.0, 0.65), Vector3.ZERO]:
+		_box(root, Vector3(0.05, NET_LIFT_M, 0.05), at + Vector3(0.0, NET_LIFT_M * 0.5, 0.0), _frame)   # the pegs it rests on (boxes: under the 420-triangle cap)
 
-	_rod(root, Vector3(0.65, 0.02, 0.65), Vector3(0.0, 1.6, 0.0), 0.012, rope)                      # the lift rope, from a corner up to the branch
-	_cyl(root, 0.12, 0.05, Vector3(0.85, 0.025, 0.4), rope, 10)                                    # the coil
+	for k in 7:
+		var at: float = -half + 0.25 * float(k)
+		_box(root, Vector3(half * 2.0, line, line), Vector3(0.0, NET_LIFT_M + line * 0.5, at), rope)            # the mesh one way
+		_box(root, Vector3(line, line, half * 2.0), Vector3(at, NET_LIFT_M + line * 1.5, 0.0), rope)            # and over it the other
+
+	_rod(root, Vector3(half, NET_LIFT_M + line, half), Vector3(0.0, 1.6, 0.0), 0.025, rope)        # the lift rope, from a corner up to the branch
+	_cyl(root, 0.14, 0.07, Vector3(0.95, 0.035, 0.4), rope, 10)                                    # the coil
 	return root
 
 
@@ -4555,24 +4812,49 @@ static func mixer() -> Node3D:
 # --- C7 future placeholders (item system, 10 Nov 2026): looks ready before their rows, so each has its icon and a model when its system lands.
 # Footprints are first guesses, written on each; the rows can change them.
 
-# The Chicken coop, 1.6 x 1.2: a plank hen house on four short legs, a thatched ridge roof over it, a little door at the front (+Z) and a slatted ramp
-# down from it.
-static func chicken_coop() -> Node3D:
+# The Chicken coop, 1.6 x 1.2: a hen house on four short legs, a ridge roof over it, a little door at the front (+Z) and a slatted ramp down from it.
+# One shape for every building tier (Dave 2 Dec 2026: "a chicken coop for each building tier"); `tier` picks the walls and the roof.
+static func chicken_coop(tier: String = "refined") -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
+	var walls: StandardMaterial3D = _planks
+	var roof: StandardMaterial3D = _thatch
+
+	match tier:
+		"crude":
+			walls = _daub
+		"rustic":
+			walls = _logs
+		"sturdy":
+			walls = _stone
+			roof = _slate
+		"superior":
+			walls = _bricks
+			roof = _tile
+		"engineered":
+			walls = _concrete
+			roof = _concrete
+		"fortified":
+			walls = _concrete
+			roof = _slate
 
 	for x in [-0.6, 0.6]:
 		for z in [-0.4, 0.4]:
 			_box(root, Vector3(0.08, 0.35, 0.08), Vector3(x, 0.175, z), _frame)                 # the legs
 
-	_box(root, Vector3(1.4, 0.65, 1.0), Vector3(0.0, 0.67, 0.0), _planks)                      # the house
+	_box(root, Vector3(1.4, 0.65, 1.0), Vector3(0.0, 0.67, 0.0), walls)                        # the house
 	_box(root, Vector3(0.28, 0.32, 0.02), Vector3(0.3, 0.58, 0.51), _pot)                      # its door, dark inside
 
 	for side in [-1.0, 1.0]:
-		_box_rot(root, Vector3(1.6, 0.12, 0.72), Vector3(0.0, 1.17, side * 0.3), Vector3(side * 0.62, 0.0, 0.0), _thatch)   # the thatched roof
+		_box_rot(root, Vector3(1.6, 0.12, 0.72), Vector3(0.0, 1.17, side * 0.3), Vector3(side * 0.62, 0.0, 0.0), roof)   # the roof
 
-	_box(root, Vector3(1.62, 0.1, 0.12), Vector3(0.0, 1.38, 0.0), _thatch)                     # the ridge
-	_box_rot(root, Vector3(0.24, 0.03, 0.4), Vector3(0.3, 0.19, 0.53), Vector3(1.1, 0.0, 0.0), _planks)    # the ramp
+	_box(root, Vector3(1.62, 0.1, 0.12), Vector3(0.0, 1.38, 0.0), roof)                       # the ridge
+	_box_rot(root, Vector3(0.24, 0.03, 0.62), Vector3(0.3, 0.216, 0.735), Vector3(0.75, 0.0, 0.0), _planks)    # the ramp: from the door sill (0.42 m up) down to the ground 0.45 m out in front
+
+	if tier == "fortified":
+		for x in [-0.5, 0.5]:
+			_box(root, Vector3(0.05, 0.67, 1.02), Vector3(x, 0.67, 0.0), _iron_mat())    # the iron bands
+
 	_solid(root, Vector3(1.4, 1.0, 1.0), Vector3(0.0, 0.5, 0.0))
 	return root
 
@@ -4590,6 +4872,17 @@ static func fodder_trough() -> Node3D:
 
 	_dome(root, 0.6, Vector3(0.0, 0.44, 0.0), Vector3(1.15, 0.22, 0.28), _thatch, 10, 3)        # the hay
 	_solid(root, Vector3(1.5, 0.5, 0.46), Vector3(0.0, 0.25, 0.0))
+	return root
+
+
+# The Food bowl, 0.6 x 0.6 (Dave 2 Dec 2026: "some sort of a food bowl that you leave out for the foxes or the dogs"): a wide, shallow bowl
+# hollowed from a log, sitting on the ground, a little food showing in it. Animals come to eat from it (server_taming.gd).
+static func food_bowl() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_cyl(root, 0.2, 0.14, Vector3(0.0, 0.07, 0.0), _planks, 12, 0.28)                          # the bowl, wider at the rim
+	_dome(root, 0.22, Vector3(0.0, 0.12, 0.0), Vector3(1.0, 0.25, 1.0), _thatch, 8, 2)          # the food in it
+	_solid(root, Vector3(0.6, 0.15, 0.6), Vector3(0.0, 0.075, 0.0))
 	return root
 
 

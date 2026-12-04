@@ -1,6 +1,6 @@
 {
 	"version": 2,
-	"note": "Skills web (Dave 2026-10-21; design items/SKILLS_WEB_DESIGN.md, approved by Steve). Every skill is 1 to 100; everyone starts at 1. A skill's practice (xp, 'p' in the record) maps to a value by value = 1 + ln(1 + xp/generation_mult^depth x (growth-1)/base_cost) / ln(growth), so the cost of the next point is base_cost x growth^(value-1) x generation_mult^depth (depth = generations below the trait roots). Untrained cap 25; each training level adds step (25): caps 25, 50, 75, 100. Training (Dave 23 Nov 2026: 1 to 24 by use alone, a trainer is needed for 25 to 49; a trainer visit before 25 jumps the skill straight to 25, and so on for every band; docs/design/SKILL_TRAINING.md) can be done at any value in a band (train_near_cap = step) and sets a family floor at the old cap (floor_over_cap 0: 25, 50, 75): a skill's effective value is max(own value, the floor from training of itself or any ancestor), read at use, never written into descendants; the first time a skill is practised below its floor its xp is lifted to the floor (lazy catch-up). Gain slows to zero in the last slow_last points under the cap; training gives train_speed per level. A skill with `needs` is locked until every entry {skill, value} holds (effective values); locked skills cannot be practised. Only magic skills (none yet) and the unbuilt placeholder moves may have `needs`: every other skill is open at 1 from the start (Dave 1 Dec 2026, R-SKILLS-OPEN). parents: weighted links (side links welcome); practice goes specific_share to the skill and the rest up the parents, feed_ratio per generation; the working value adds parent_bonus x the weighted parents above 1. traits: weighted trait roots; they change learning speed (trait_speed per point) and effectiveness (trait_effect per point), never the cap. factor = 1 + (max_factor-1) x (working-1)/(max_value-1), times (1 + trait_effect x weighted trait points), never under min_factor: 1.0 exactly for a fresh average character. Decay is as before (lazy, floor at floor_share of the peak, regain x). The graph also drives the family-tree screen (depth = row, order = place among siblings). Every number is data so Dave can tune in playtest.",
+	"note": "Skills web (Dave 2026-10-21; design items/SKILLS_WEB_DESIGN.md, approved by Steve). Every skill is 1 to 100; everyone starts at 1. A skill's practice (xp, 'p' in the record) maps to a value by value = 1 + ln(1 + xp/generation_mult^depth x (growth-1)/base_cost) / ln(growth), so the cost of the next point is base_cost x growth^(value-1) x generation_mult^depth (depth = generations below the trait roots). Untrained cap 25; each training level adds step (25): caps 25, 50, 75, 100. Training (Dave 23 Nov 2026: 1 to 24 by use alone, a trainer is needed for 25 to 49; and Dave 3 Dec 2026: \"you must reach 24. if you go to a trainer early he will tell you you are not ready yet. come back when you have some experience\"; docs/design/SKILL_TRAINING.md) is only done at the top of a band, 24, 49 or 74 (train_near_cap 1), jumps the skill to the next band's start and sets a family floor at the old cap (floor_over_cap 0: 25, 50, 75): a skill's effective value is max(own value, the floor from training of itself or any ancestor), read at use, never written into descendants; the first time a skill is practised below its floor its xp is lifted to the floor (lazy catch-up). Gain slows to zero in the last slow_last points under the cap; training gives train_speed per level. A skill with `needs` is locked until every entry {skill, value} holds (effective values); locked skills cannot be practised. Only magic skills (none yet) and the unbuilt placeholder moves may have `needs`: every other skill is open at 1 from the start (Dave 1 Dec 2026, R-SKILLS-OPEN). parents: weighted links (side links welcome); practice goes specific_share to the skill and the rest up the parents, feed_ratio per generation; the working value adds parent_bonus x the weighted parents above 1. traits: weighted trait roots; they change learning speed (trait_speed per point) and effectiveness (trait_effect per point), never the cap. factor = 1 + (max_factor-1) x (working-1)/(max_value-1), times (1 + trait_effect x weighted trait points), never under min_factor: 1.0 exactly for a fresh average character. Decay is as before (lazy, floor at floor_share of the peak, regain x). The graph also drives the family-tree screen (depth = row, order = place among siblings). Every number is data so Dave can tune in playtest.",
 	"system": {
 		"max_value": 100,
 		"step": 25,
@@ -25,7 +25,7 @@
 		"floor_share": 0.2,
 		"regain_mult": 3.0,
 		"rusty_below": 0.7,
-		"train_near_cap": 25,
+		"train_near_cap": 1,
 		"train_cooldown_days": 3.0,
 		"teacher_margin": 10,
 		"send_every_s": 5.0,
@@ -147,11 +147,18 @@
 		"strike_spear": {
 			"skill": "spear",
 			"effect": "damage"
+		},
+		"sneak": {
+			"skill": "stealth",
+			"effect": "quiet"
 		}
 	},
 	"skills": {
 		"gathering": {
 			"name": "Gathering",
+			"about": "Your general knack for living off the land.",
+			"raise": "Rises a little whenever you practise Foraging, Fishing, Hunting or Tracking.",
+			"helps": "Each level adds a little to Foraging, Fishing, Hunting and Tracking.",
 			"parents": {},
 			"traits": {
 				"memory": 0.5,
@@ -162,6 +169,9 @@
 		},
 		"woodwork": {
 			"name": "Woodwork",
+			"about": "Your general skill with timber.",
+			"raise": "Rises a little whenever you practise Woodcutting.",
+			"helps": "Each level adds a little to Woodcutting.",
 			"parents": {},
 			"traits": {
 				"strength": 0.6,
@@ -172,6 +182,9 @@
 		},
 		"stonework": {
 			"name": "Stonework",
+			"about": "Your general skill with rock and stone.",
+			"raise": "Rises a little whenever you practise Mining.",
+			"helps": "Each level adds a little to Mining.",
 			"parents": {},
 			"traits": {
 				"strength": 0.7,
@@ -182,6 +195,9 @@
 		},
 		"earthwork": {
 			"name": "Earthwork",
+			"about": "Your general skill at working the ground.",
+			"raise": "Rises a little whenever you practise Digging.",
+			"helps": "Each level adds a little to Digging.",
 			"parents": {},
 			"traits": {
 				"strength": 0.6,
@@ -192,6 +208,9 @@
 		},
 		"athletics": {
 			"name": "Athleticism",
+			"about": "Your body's general fitness for jumping and fighting.",
+			"raise": "Rises a little whenever you practise Jumping, Fighting or any weapon skill.",
+			"helps": "Each level adds a little to Jumping and to every fighting skill.",
 			"parents": {},
 			"traits": {
 				"fitness": 0.6,
@@ -203,6 +222,9 @@
 		},
 		"trades": {
 			"name": "Trades",
+			"about": "Your general hand at making things.",
+			"raise": "Rises a little whenever you practise Crafting.",
+			"helps": "Each level adds a little to Crafting.",
 			"parents": {},
 			"traits": {
 				"dexterity": 0.5,
@@ -213,6 +235,9 @@
 		},
 		"foraging": {
 			"name": "Foraging",
+			"about": "Picking wild plants: berries, greens, roots, bark and seeds.",
+			"raise": "Pick any wild plant.",
+			"helps": "You get more greens, roots, bark and seeds from each plant you pick. Berry bushes and fruit trees give the same at any level.",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -225,6 +250,9 @@
 		},
 		"woodcutting": {
 			"name": "Woodcutting",
+			"about": "Felling trees and working the timber.",
+			"raise": "Fell trees (a thick trunk teaches more than a sapling), work trunks into logs and split logs.",
+			"helps": "Trees come down in fewer blows, and you work trunks and split logs faster.",
 			"parents": {
 				"woodwork": 1.0
 			},
@@ -237,6 +265,9 @@
 		},
 		"mining": {
 			"name": "Mining",
+			"about": "Breaking rock and ore with a pick.",
+			"raise": "Mine rock and break boulders.",
+			"helps": "You mine faster.",
 			"parents": {
 				"stonework": 1.0
 			},
@@ -249,6 +280,9 @@
 		},
 		"digging": {
 			"name": "Digging",
+			"about": "Digging into the ground for what it holds.",
+			"raise": "Dig.",
+			"helps": "You get more from each dig.",
 			"parents": {
 				"earthwork": 1.0
 			},
@@ -261,6 +295,9 @@
 		},
 		"jumping": {
 			"name": "Jumping",
+			"about": "Landing well when you jump down or fall.",
+			"raise": "Live through a fall that hurts you; a longer drop teaches more.",
+			"helps": "You can drop further without harm and take less damage from a bad fall.",
 			"parents": {
 				"athletics": 1.0
 			},
@@ -273,6 +310,9 @@
 		},
 		"crafting": {
 			"name": "Crafting",
+			"about": "Making things by hand and at stations, and caring for your tools.",
+			"raise": "Finish any recipe (a long craft teaches more than a quick one), and repair or sharpen tools.",
+			"helps": "You craft faster and your tools wear more slowly.",
 			"parents": {
 				"trades": 1.0
 			},
@@ -286,6 +326,9 @@
 		},
 		"fishing": {
 			"name": "Fishing",
+			"about": "Catching fish.",
+			"raise": "Land a fish.",
+			"helps": "A better chance of a catch each time you fish.",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -298,6 +341,9 @@
 		},
 		"fighting": {
 			"name": "Fighting",
+			"about": "Fighting with whatever is in your hand.",
+			"raise": "Land blows with an axe, club, mace, stone or any tool that is not a sword, knife or spear. Practising any weapon skill adds a little too.",
+			"helps": "Those blows hit harder, and each level adds a little to every weapon skill.",
 			"parents": {
 				"athletics": 1.0
 			},
@@ -311,6 +357,9 @@
 		},
 		"hand_to_hand": {
 			"name": "Hand to hand",
+			"about": "Fighting with your bare hands.",
+			"raise": "Land punches.",
+			"helps": "Your punches hit harder.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -325,6 +374,9 @@
 		},
 		"spear": {
 			"name": "Spear",
+			"about": "Fighting with a spear or javelin.",
+			"raise": "Land blows with a spear, javelin or fishing spear.",
+			"helps": "Your spear blows hit harder.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -338,6 +390,9 @@
 		},
 		"swordplay": {
 			"name": "Swordplay",
+			"about": "Fighting with a sword.",
+			"raise": "Land blows with a sword. Practising Rapier or Broadswords adds a little too.",
+			"helps": "Your sword blows hit harder, and each level adds a little to Rapier and Broadswords.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -351,6 +406,9 @@
 		},
 		"knives": {
 			"name": "Knives",
+			"about": "Fighting with a knife.",
+			"raise": "Land blows with a knife. Practising Daggers adds a little too.",
+			"helps": "Your knife blows hit harder, and each level adds a little to Daggers.",
 			"parents": {
 				"fighting": 1.0
 			},
@@ -363,6 +421,9 @@
 		},
 		"daggers": {
 			"name": "Daggers",
+			"about": "Fighting with a dagger.",
+			"raise": "Land blows with a dagger.",
+			"helps": "Your dagger blows hit harder.",
 			"parents": {
 				"knives": 0.6,
 				"athletics": 0.4
@@ -376,6 +437,9 @@
 		},
 		"rapier": {
 			"name": "Rapier",
+			"about": "Fighting with a rapier.",
+			"raise": "Land blows with a rapier.",
+			"helps": "Your rapier blows hit harder.",
 			"parents": {
 				"swordplay": 0.6,
 				"athletics": 0.4
@@ -389,6 +453,9 @@
 		},
 		"broadswords": {
 			"name": "Broadswords",
+			"about": "Fighting with a broadsword, longsword or greatsword.",
+			"raise": "Land blows with a broadsword, longsword or greatsword.",
+			"helps": "Those blows hit harder.",
 			"parents": {
 				"swordplay": 0.6,
 				"athletics": 0.4
@@ -486,6 +553,9 @@
 		},
 		"hunting": {
 			"name": "Hunting",
+			"about": "Hunting game: stalking, shooting and dressing the kill.",
+			"raise": "Kill game (harder animals teach more), hit an animal with an arrow and dress a carcass. Practising Tracking adds a little too.",
+			"helps": "Your arrows fly truer and hit harder, you rustle less pushing through bushes, and you get more from each carcass.",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -499,6 +569,9 @@
 		},
 		"tracking": {
 			"name": "Tracking",
+			"about": "Reading animal trails and the signs animals leave.",
+			"raise": "Follow animal trails, find signs such as droppings and prints, set snares on a trail, and kill game.",
+			"helps": "Trampled trails stay visible longer for you. From level 10 a sign tells you which way its trail runs; from 25, when its animal uses it.",
 			"parents": {
 				"hunting": 1.0
 			},
@@ -511,6 +584,9 @@
 		},
 		"mapping": {
 			"name": "Mapping",
+			"about": "Drawing the land you see on your map.",
+			"raise": "Walk over ground you have not mapped before.",
+			"helps": "Ground you map is drawn with finer heights, and from level 25 it shows how thick the trees are.",
 			"parents": {},
 			"traits": {
 				"perception": 0.6,
@@ -519,6 +595,21 @@
 			"max_factor": 1.5,
 			"order": 7,
 			"_provisional": "PROVISIONAL (GOALS-REPAIR A-5): the skill is required by PLAYER_CARTOGRAPHY_MAP_DESIGN s1.3; a root of its own (no parent, so nothing but surveying raises it), its traits, max_factor and order are engineering defaults"
+		},
+		"stealth": {
+			"name": "Stealth",
+			"about": "Stealth is how well you move unseen and unheard, crouching and crawling past animals and people.",
+			"raise": "Crouch or crawl close to an animal or a bandit that would have noticed you standing; each time it does not, your Stealth grows.",
+			"helps": "Crouching and crawling hide you far better and you are quieter, so you get much closer to game and to people before they notice you.",
+			"parents": {},
+			"traits": {
+				"dexterity": 0.5,
+				"perception": 0.3,
+				"fitness": 0.2
+			},
+			"max_factor": 1.5,
+			"order": 8,
+			"_note": "Dave 3 Dec 2026 (R-SKILL-STEALTH, docs/design/STEALTH.md): \"it gets xp anytime you are crawling or crouching in a range where something would normally notice you but it doesn't because of your crouching and crawling. the higher your Stealth skill the quieter you are in general and the better your crouching and crawling will work.\" Practised by actions.sneak (server_animals._sneak_check); what each level does is animals.json senses (stealth_*). A root of its own; traits, max_factor and order are engineering defaults."
 		}
 	},
 	"migration": {

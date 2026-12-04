@@ -40,7 +40,8 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 171  # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
+const PROTOCOL_VERSION := 172  # 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
+# 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
 # 170 (24 Nov 2026, Dave: skip the night when everyone sleeps): game_time(game_seconds) tells every client the clock after a night skip, and their copy jumps to it (sky, sun, weather). Client and server must be updated together.
 # 169 (24 Nov 2026, Dave: "are fish pools actually a thing in the rivers yet because I have never seen any"): fish_jump(at, kind, seed), server to client, unreliable: a fish of a school jumped there (kind = size class * 4 + group); fish_shadows(rows), server to client, reliable: the schools within 40 m in shallow water, [x, y, z, radius, size class] per school (src/server/server_fish_signs.gd). Client and server must be updated together.
 # 168 (24 Nov 2026, Dave: "give as much control to the client as it takes to make them feel natural"): a moving animal's row carries its plan, a Vector2 (x, z) of where it is walking to, after the six fixed fields and a dog foe, before the health share (server_animals plan, rows_near); the client draws every animal on the ground at the present, carried on along its way but never past its plan, and the server judges blows on all of them at present_ms (docs/design/ANIMAL_NETCODE.md "Plans"). Client and server must be updated together.
@@ -117,6 +118,10 @@ signal purse_received(counts: PackedInt32Array)
 signal carry_received(item_id: String)
 signal trails_received(block_x: int, block_z: int, bytes: PackedByteArray, routes: PackedByteArray)
 signal map_block_received(block_x: int, block_z: int, bytes: PackedByteArray, marks: Array, paths: PackedInt32Array)
+signal chat_said(peer_id: int, channel: int, text: String)
+signal chat_received(channel: int, from_name: String, text: String)
+signal clan_acted(peer_id: int, kind: int, who: String, text: String)
+signal clan_page_received(page: Dictionary)
 signal reputation_received(ids: PackedStringArray, names: PackedStringArray, points: PackedInt32Array)
 signal item_received(item_id: String, count: int, source: String)
 signal notice_received(text: String)
@@ -247,6 +252,7 @@ const ACT_DIG_TRENCH := 83   # a = the held pack slot (the hoe), b = the way the
 const ACT_ADMIN_SKILL := 85   # admin only, tests and the look rig (--shot-skill): a = the skill's place in skills.json "skills", count = the value it is set to (no protocol change)
 const ACT_STUCK := 87   # at = where the body was stuck inside rock (feet, middle and eyes in solid ground) when the client stood it on a cave's or tunnel's floor near by (rescue.gd): the server, finding that point inside rock under the ground, carries the player to the nearest campfire out of the rock (Dave 23 Nov 2026); no protocol change: an older server ignores it and the client's own rescue stands
 const ACT_STARS := 88   # the player looked at the Southern Cross on a clear night (star_reading.gd): the server counts it for the goal stars_south when it is night, the sky over them is clear and they are out under it (docs/design/STARS.md); no protocol change: an older server ignores it
+const ACT_DODGE := 89   # at = the flat way of the step (R-COMBAT-DODGE): the client has started a dodge; the server holds the body at the dodge's effort (exertion.json dodge) and keeps its cool-down; no protocol change: an older server ignores it
 const ACT_SEEN := 86   # b = the server ms this screen showed the animals at, count = the same for a committed charge (the row clock, as ACT_STRIKE's b and count), sent just before ACT_SHOOT or ACT_THROW: the arrow or spear is judged against the animals where this player saw them, at most rewind_max_ms back (protocol 157)
 const ACT_AUTOLOAD := 84   # a = a storage container's world id, b = the item number (0: stop its standing autoload), count = 1: keep loading it every 10 minutes: the container takes that item from the ground within 30 m of it, nearest first, as much as it holds (139); answered with autoload_info and a notice
 # 51 was ACT_SOW (E on a bed sowed a seed from the pack), retired 19 Nov 2026 (Dave play test: seeds went in without the hoe in hand); sowing is ACT_PLANT_GRID only. A server ignores an unknown kind, so no protocol bump.
@@ -279,7 +285,7 @@ const ACT_DUMP_WATER := 41   # at = the point (admin only): the server writes th
 const ACT_LAND_TYPES := 46   # at = the point (admin only): the server classifies the land round it from the live water (lake, river, marsh, swamp, bog, floodplain), checks the springs near it and writes land_types_X_Z.txt (water land types, R1)
 const ACT_THROW := 5      # a = slot, at = aim direction (the server starts the throw from the player)
 const ACT_CHEST_KEEP_OUT := 64   # a = container world id, b = 1 keep it out of crafting and blueprint sites, 0 let them use it (the owner only, within chest reach; protocol 98)
-const ACT_CRAFT_STOCK := 65      # ask for craft_stock: what a craft may use besides the pack (sent when the crafting window opens and when the pack changes while it is open; protocol 98)
+const ACT_CRAFT_STOCK := 65      # ask for craft_stock: what a craft may use besides the pack (sent when the crafting window opens and when the pack changes while it is open; protocol 98). a = 1 the hammer list's poll, a = 2 the open window's poll (once a second)
 const ACT_BULK := 66             # a = 0 Take all, 1 Store all (the open container), 2 Stack to nearby (own chests within 12 m holding the item), 3 Sort (the pack and an open chest; b = the sort key: 1 name, 2/3 weight, 4/5 value, 0 name); favourites and pack slots 1 to 10 never move; answered with bulk_done (protocol 99)
 const ACT_FAVOURITE := 67        # a = pack slot, b = 1 favourite, 0 not: bulk buttons and Sort leave a favourite where it is; answered with favourites (protocol 99)
 const ACT_SPYGLASS := 69         # a = 1 looking through the admin spyglass, 0 not; b = the watched animal id (0 none). Admin only: the server sends animals out to the spyglass radius and animal_info for the watched one; a non-admin gets animal_info(-1, {}). a = 2 (10 Nov 2026): looking through the spyglass item in pack slot `count` (no admin; the tier's radius, data/items/spyglass.json; refused without one)
@@ -1082,6 +1088,44 @@ func purse(counts: PackedInt32Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func reputation(ids: PackedStringArray, names: PackedStringArray, points: PackedInt32Array) -> void:
 	reputation_received.emit(ids, names, points)
+
+
+# Chat (protocol 172, server_clans.gd): a line the player typed on a channel (0 Public, 1 Clan, 2 Near); the server cleans, paces and sends it on.
+@rpc("any_peer", "call_remote", "reliable")
+func chat_say(channel: int, text: String) -> void:
+	if multiplayer.is_server():
+		chat_said.emit(multiplayer.get_remote_sender_id(), channel, text)
+
+
+# A chat line for this player: its channel, the speaker's name ("" for a clan notice from the server) and the text.
+@rpc("authority", "call_remote", "reliable")
+func chat(channel: int, from_name: String, text: String) -> void:
+	chat_received.emit(channel, from_name, text)
+
+
+# clan_act kinds (protocol 172; server_clans.gd checks each): who is a character's tag, or a clan id for ACCEPT and DECLINE; text a new clan's name.
+const CLAN_ASK := 0          # send me the Clan page
+const CLAN_FOUND := 1        # text = the clan's name
+const CLAN_INVITE := 2
+const CLAN_ACCEPT := 3
+const CLAN_DECLINE := 4
+const CLAN_LEAVE := 5
+const CLAN_MAKE_ELDER := 6
+const CLAN_VOTE_KICK := 7    # start the vote (the starter's vote is yes)
+const CLAN_VOTE_YES := 8
+const CLAN_VOTE_NO := 9
+
+# A clan action from the Journal's Clan page (protocol 172, CLAN_* above): who is a character's tag or a clan id, text a new clan's name.
+@rpc("any_peer", "call_remote", "reliable")
+func clan_act(kind: int, who: String, text: String) -> void:
+	if multiplayer.is_server():
+		clan_acted.emit(multiplayer.get_remote_sender_id(), kind, who, text)
+
+
+# The Clan page as this player sees it (server_clans.gd page_of): clan, elder, members, votes, invites, free.
+@rpc("authority", "call_remote", "reliable")
+func clan_page(page: Dictionary) -> void:
+	clan_page_received.emit(page)
 
 
 # The road builder has reached (or dropped) the marker at this point: the client takes the red flag down (protocol 89, Dave 3 Nov 2026).

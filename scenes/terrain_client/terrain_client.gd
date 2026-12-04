@@ -36,6 +36,7 @@ extends Node
 # Controls (see CONTROLS.md): mouse look, W A S D, Space and Ctrl, walk WASD,
 # run Shift+W, G or F fly or walk, Esc opens the options menu.
 
+const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const NpcCampScript := preload("res://src/shared/npc_camp.gd")   # facing at the spawn (face_fire_yaw)
@@ -60,6 +61,7 @@ const CompassScript := preload("res://src/client/admin_compass.gd")
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
 const HobWagonScript := preload("res://src/client/hob_wagon.gd")
+const HEAP_BARE_OFFSETS: Array[Vector2] = [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8)]   # the grass pressed round a stone heap (QA #28): centre and four 0.8 m out
 const PlayerViewScript := preload("res://src/client/player_view.gd")
 const GroundDebugScript := preload("res://src/client/ground_debug.gd")
 const ShowroomScript := preload("res://src/client/showroom.gd")
@@ -68,6 +70,8 @@ const DeathScreenScript := preload("res://src/client/death_screen.gd")
 const CharacterStoreScript := preload("res://src/client/character/character_store.gd")
 const WelcomeCardScript := preload("res://src/client/welcome_card.gd")
 const HintCardScript := preload("res://src/client/hint_card.gd")
+const ChatBoxScript := preload("res://src/client/ui/chat_box.gd")   # the chat window, T (R-SOCIAL-CHAT)
+const InteractRules := preload("res://src/shared/interact_rules.gd")
 const DripViewScript := preload("res://src/client/drip_view.gd")
 const ThunderScript := preload("res://src/shared/thunder.gd")
 const GameMenuScript := preload("res://src/client/game_menu.gd")
@@ -121,6 +125,7 @@ const MachineProbeScript := preload("res://src/debug/machine_probe.gd")
 const GpuProbeScript := preload("res://src/debug/gpu_probe.gd")
 const WeatherLookScript := preload("res://src/client/weather_look.gd")
 const FaintEffectScript := preload("res://src/client/faint_effect.gd")
+const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
@@ -168,6 +173,7 @@ const WaterVolume := preload("res://src/shared/water_volume.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const HotbarStripScript := preload("res://src/client/hotbar_strip.gd")
 const HeartPulseScript := preload("res://src/client/heart_pulse.gd")
+const HealthBarScript := preload("res://src/client/health_bar.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
 const NetSettings := preload("res://src/shared/net_settings.gd")
@@ -230,13 +236,13 @@ const STILL_MSEC := 3000              # flying: ground loads again after staying
 const SPACE_WAKE_S := 1.0               # hold Space this long to wake from sleep early
 const WALK_SPEED := 3.2               # the old jog speed (the old walk was 1.4)
 const FAST := 3.0                     # flying: Shift multiplier
-const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run clip plays faster to keep up (R-MOVE-RUN-FEET, avatar_driver RUN_CLIP_PACE) and the footsteps follow its feet: STEP_M[1]
+const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run's stride lengthens to keep up (R-MOVE-RUN-STRIDE, avatar_driver run_stride) and the footsteps follow its feet
 # Walking camera (all tuning is here; each list is [walk, run], the walk taking the old jog's numbers). A footfall
 # is the lowest point of the bob and the far end of the sway: left foot, camera
 # down and leaning left; midway it rises back to the middle; right foot, down
 # and leaning right. The bob therefore repeats every step and the sway every
 # two steps.
-const STEP_M := [1.2, 1.7]               # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 1.7 m, so at 9 m/s about 5.3 steps a second (R-MOVE-RUN-FEET)
+const STEP_M := [1.2, 1.7]               # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 1.7 m at its own 6 m/s, longer faster (avatar_driver run_step_m: 2.05 m at 9 m/s, 4.4 steps a second)
 const BOB_M := [0.052, 0.064]            # how far the camera dips at a footfall
 const SWAY_M := [0.016, 0.020]           # sideways shift at a footfall
 const SWAY_DEG := [0.13, 0.16]           # roll toward the stepping side at a footfall
@@ -318,6 +324,7 @@ var tunnel_on: bool = false               # the server's tunnel collapse switch 
 var tunnel_cave_in_s: int = 1200
 var _health_seen: float = -1.0           # last frame's health, to jolt the view when it drops
 var _swim_t: float = 0.0                 # swimming bob clock
+var _chips_warmed: bool = false            # the chip looks thrown once at join (feel_kicks.gd chips)
 var feel = FeelKicksScript.new()                 # landing dip and tool-blow jolt on the eye (feel_kicks.gd)
 var quake_view = QuakeViewScript.new()        # shake, dust and notices while a tunnel is failing (quake_view.gd)
 var _ladder_climbed_m: float = 0.0           # metres climbed since the last rung sound
@@ -476,7 +483,17 @@ var lag_run: Node = null               # --lag-run: the scripted early-game lag 
 var motion_audit = null                 # --motion-audit or a robot: the walk measured against the keys (src/client/motion_audit.gd)
 var welcome_card = null                # the welcome card, once per character on this computer (welcome_card.gd)
 var hint_card = null                   # the guide hints' OK box (hint_card.gd, R-HUD-HINT-BOX)
+var chat = null                        # the chat window (chat_box.gd, protocol 172); null for robots and headless runs
 var _hurt_msec: int = -100000          # the last blow that landed on this player (the hint card waits a while after it)
+var _knock_msec: int = -100000         # the last blow the server said landed on this player (action cue CUE_KNOCK): its pulse has a side
+var _knock_vel: Vector3 = Vector3.ZERO  # the push of that blow (flat, m/s), added to the walk while _knock_left lasts
+var _knock_left: float = 0.0
+var _dodge_vel: Vector3 = Vector3.ZERO  # a dodge's step (flat, m/s), the walk's own velocity while _dodge_left lasts (R-COMBAT-DODGE)
+var _dodge_left: float = 0.0
+var _dodge_ready_ms: int = 0           # no new dodge before this (exertion.json dodge cooldown_s)
+var _dodge_end_report: bool = false   # a dodge just ended: report the position after this frame's move
+var _dodge_key_was: bool = false       # the dodge key was down last frame: a dodge starts on the press only
+const KNOCK_SPEED := 5.0               # m/s: a push of 1.6 m takes about a third of a second, a 0.7 m stagger about a seventh
 var robot: Node = null                 # --robot=NAME: a robot play-tester drives this client by key presses (src/client/robot_play.gd, tools/robots.sh)
 var _block_port_override: int = 0      # --block-port=N: the block line connects here instead of the port the server named (a test relay, tools/lossy_link.py)
 var test_shoot: bool = false            # --shoot: draw and loose one arrow with no key presses (SHOOT TEST lines)
@@ -521,6 +538,7 @@ var harvest                           # Harvest: E prompt, tap to pick, hold to 
 var pickup_feed                       # PickupFeed: "+3 Firewood" notices on the left of the screen
 var hotbar_strip                      # HotbarStrip: keys 1 to 0 on screen, drag items onto a key (the keys are pack slots 0 to 9)
 var heart_pulse                       # HeartPulse: the line of light over the hotbar that pulses with the heartbeat (heartbeat_design.md)
+var health_bar                        # HealthBar: the red health line just under the pulse line, the hotbar's width (R-HUD-HEALTH-BAR)
 var hud_fade                          # HudFade: passing out fades the whole HUD but the heartbeat line (heartbeat_design.md "Passing out")
 var held                              # HeldItem: hotbar keys 1 to 8, spear jab and throw
 var grass                             # GrassView
@@ -529,6 +547,7 @@ var fresh_tracks                      # FreshTracks: prints left by live animals
 var map_knowledge = MapKnowledgeScript.new()   # this character's surveyed map cells (protocol 120); the Journal's Map page draws them (map_page.gd)
 var critters                          # AmbientCritters: butterflies, bees, dragonflies, birds and fireflies (client only)
 var faint                             # FaintEffect: tunnel vision, blur and black-out (set_state)
+var hurt_haze                         # HurtHaze: the blood at the screen's edges by health missing, and a red pulse on each blow (R-COMBAT-HIT-FELT)
 var sound                             # SoundStage: wind, footsteps, grass swish
 var _commit: String = GitStamp.short_commit()   # which checkout is running
 var _render_scale: float = 1.0            # 3D resolution scale now (render_scale.gd)
@@ -1046,15 +1065,15 @@ func _update_connect_window() -> void:
 
 			_connect_window.fail("The server is not sending ground", "1. Server found at %s: done\n2. Welcome received\n3. Loading the ground under you: nothing arriving\n\n%s" % [where, advice], func(): _finish(1))
 
-		_connect_window.update("1. Server found at %s: done\n2. Welcome received, server protocol %s, this game %d: matches\n3. Loading the ground under you: %d blocks still arriving, %d received, %d s so far\n\nThe game opens as soon as there is ground to stand on.%s%s" % [where, str(world.get("protocol", "?")), NetScript.PROTOCOL_VERSION, stream.pending() if stream != null else 0, _ground_received(), since, ("\n\n" + _ground_watchdog.note()) if _ground_watchdog.tries > 0 else "", ("\n\nThe ground is taking long: %d blocks received, %d failed, %d still arriving, player height %.0f m." % [_ground_received(), _ground_failed(), stream.pending() if stream != null else 0, body.global_position.y]) if since > 60 and body != null else ""])
+		# QA #29 (2 Dec 2026): plain words and a bar while it goes well; the numbers only once it is slow.
+		var arriving: int = stream.pending() if stream != null else 0
+		_connect_window.set_progress(float(_ground_received()) / float(maxi(_ground_received() + arriving, 1)) if _ground_received() + arriving > 0 else 0.0)
+		_connect_window.update("Loading the land around you.\n\nThe game opens as soon as there is ground to stand on.%s%s" % [("\n\n" + _ground_watchdog.note()) if _ground_watchdog.tries > 0 else "", ("\n\nThe ground is taking long (%d s): %d pieces received, %d failed, %d still arriving, player height %.0f m." % [since, _ground_received(), _ground_failed(), arriving, body.global_position.y]) if since > 60 and body != null else ""])
 		return
-
-	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
-	var status: int = peer.get_connection_status() if peer != null else MultiplayerPeer.CONNECTION_DISCONNECTED
 
 	if _link_up_msec > 0:
 		var quiet: int = int(float(now - _link_up_msec) * 0.001)
-		var text: String = "1. Opening the connection to %s: done\n2. Waiting for the server's welcome: %d s" % [where, quiet]
+		var text: String = "Server found. Waiting for it to let you in."
 
 		if quiet >= 8:
 			if _remote:
@@ -1075,7 +1094,7 @@ func _update_connect_window() -> void:
 		_connect_window.fail("The server did not start", refused, func(): _finish(1))
 		return
 
-	var trying: String = "1. Opening the connection to %s: %s, %d s\n2. Waiting for the server's welcome\n3. Loading the ground under you" % [where, "trying" if status == MultiplayerPeer.CONNECTION_CONNECTING else "not connected", waited]
+	var trying: String = "Looking for the server."
 
 	if waited >= 20 and _remote:
 		trying += "\n\nNo server has answered yet at %s. The game keeps trying for about half a minute." % where
@@ -1109,6 +1128,7 @@ func _connect() -> void:
 	FreezeWatchScript.printer.line("Terrain client: connecting to %s:%d" % [_host, _port])
 	GroundMaterialScript.start_early(quality)   # the ground photos are sized on a worker while the welcome is on its way
 	SoundStageScript.prewarm()   # every sound file starts loading now, not in the welcome frame (181 ms there in the 5 Nov lag run)
+	HobWagonScript.low = quality == 0   # Low draws the light wagon
 	HobWagonScript.prewarm()   # Hob's wagon model loads on a worker from now, so it stands at the camp before the connect window closes
 
 
@@ -1724,6 +1744,9 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(under_layer)
 	_tint = UnderwaterLook.make()
 	under_layer.add_child(_tint)
+	hurt_haze = HurtHazeScript.new()
+	add_child(hurt_haze)
+	hurt_haze.setup(layer)  # blood at the edges by health missing, a red pulse on each blow; hidden at full health; under the faint's picture, so a blackout covers it
 	faint = FaintEffectScript.new()
 	add_child(faint)
 	faint.setup(layer)      # over-exertion and fainting picture (faint.set_state), hidden while normal
@@ -1834,6 +1857,7 @@ func _welcome_body(info: Dictionary) -> void:
 
 		if sound != null:
 			sound.spear.hit("flesh", at, 1.0)
+			_pain_call(id, at)
 
 		animal_view.flinch(id))
 	# Fish schools seen (protocol 169; server_fish_signs.gd sends them only within 100 m): a jump with its splash, rings and sound, and the dark
@@ -1842,6 +1866,10 @@ func _welcome_body(info: Dictionary) -> void:
 	net.fish_shadows_received.connect(func(rows: PackedFloat32Array) -> void: _fish_signs_view().set_shadows(rows))
 	# Another player's blow, pick or craft (protocol 156; server_action_cues.gd sends it only within earshot): heard where it happened.
 	net.action_cue_received.connect(func(_peer: int, cue: int, detail: int, at: Vector3) -> void:
+		if cue == SoundStageScript.CUE_KNOCK:
+			_on_knock(detail, at)   # to this player alone: a blow landed on us from `at`
+			return
+
 		if sound != null:
 			sound.other_action(cue, detail, at, harvest._flora_by_id.get(detail, {}) if cue == sound.CUE_PICK and harvest != null else {},
 					items.recipes.recipe(detail) if cue == sound.CUE_CRAFT and items != null and items.recipes != null else {},
@@ -1897,6 +1925,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.setup(net, layer, root, func(): return body.global_position, _ground_below)
 	Probe.stop("welcome: items setup", tw_items_setup)
 	_setup_hint_card()
+	_setup_chat()
 	var tw_strip: int = Probe.start()
 	_setup_status_strip(layer)   # after items.setup: its reads use the vitals data the view loads there
 	Probe.stop("welcome: status strip", tw_strip)
@@ -1935,6 +1964,7 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.name = "Dialogue"
 	add_child(dialogue_view)
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
+	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
 	var npc_voice: Node = NpcVoiceScript.new()
@@ -1989,8 +2019,11 @@ func _welcome_body(info: Dictionary) -> void:
 	items.skill_up_event = func() -> void: sound.slots.play("skill_tock", body.global_position + Vector3(0.0, 1.5, 0.0))   # a skill rises: a soft wooden tock (the skill group cools down 20 s)
 	items.hurt_event = func(lost: int) -> void:
 		_hurt_msec = Time.get_ticks_msec()
-		sound.slots.play("player_hurt", body.global_position + Vector3(0.0, 1.5, 0.0), Vector3.INF, clampf(float(lost) / 25.0, 0.4, 1.0))   # a blow lands on you: a sharp breath, louder for a bigger hit
+		sound.slots.play("player_hurt", body.global_position + Vector3(0.0, 1.5, 0.0), Vector3.INF, clampf(float(lost) / 25.0, 0.7, 1.0))   # a blow lands on you: a sharp breath, louder for a bigger hit
 		_attacker_snarl()
+
+		if hurt_haze != null and Time.get_ticks_msec() - _knock_msec > 600:
+			hurt_haze.pulse(clampf(float(lost) / 25.0, 0.35, 1.0))   # a fall or other harm: all round (a blow's own pulse, with its side, came with CUE_KNOCK)
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
 	items.reject_event = func(reason): sound.itemfx.reject(reason)
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
@@ -2086,7 +2119,8 @@ func _welcome_body(info: Dictionary) -> void:
 	held.animal_aim_rows = func() -> Array: return _animal_view_node.aim_rows(camera.global_position, 80.0) if _animal_view_node != null else []   # the bow's aim assist
 	held.blow_landing.connect(func(id: int, at: Vector3) -> void:   # the player's own blow shows as it lands (animal_view.predict_hit)
 		if _animal_view_node != null and _animal_view_node.predict_hit(id) and sound != null:
-			sound.spear.hit("flesh", at, 1.0))
+			sound.spear.hit("flesh", at, 1.0)
+			_pain_call(id, at))
 	held.spyglass_look = _spyglass_item
 	held.light_block_fn = _light_block
 	Probe.stop("welcome: held item", tq_held_item)
@@ -2112,6 +2146,10 @@ func _welcome_body(info: Dictionary) -> void:
 	heart_pulse = HeartPulseScript.new()
 	heart_pulse.setup(sound.breath, layer)
 	items.heart_pulse = heart_pulse
+	health_bar = HealthBarScript.new()
+	health_bar.setup(func() -> int: return items.health, layer, heart_pulse.bar)   # the pulse line as configured: the same thickness and height
+	items.health_bar = health_bar
+	layer.move_child(health_bar, heart_pulse.get_index())   # under the pulse line, so the beating heart in its middle is drawn over the bar
 	hud_fade = HudFadeScript.new()
 	add_child(hud_fade)
 	hud_fade.setup(layer, [heart_pulse, faint._rect], sound.breath.heart.get("faint_hud", {}))
@@ -2368,13 +2406,10 @@ func _on_dug(center: Vector3, radius: float) -> void:
 	_note_dig(center)   # even on ground not loaded yet: a player rejoining in their own tunnel must not be lifted to the surface
 	Probe.stop("dig: note", t_note)
 
-	if not _edit_area_loaded(tool, center, radius):
+	if not _edit_applied(tool, center, radius, false):
 		Probe.stop("dig: ground edit", t_edit)
 		return
 
-	tool.channel = VoxelBuffer.CHANNEL_SDF
-	tool.mode = VoxelTool.MODE_REMOVE
-	tool.do_sphere(center, radius)
 	Probe.stop("dig: ground edit", t_edit)
 	dig_applied += 1
 
@@ -2398,13 +2433,10 @@ func _on_filled(center: Vector3, radius: float, _material: int) -> void:
 	var t_edit: int = Probe.start()
 	var tool: VoxelTool = terrain.get_voxel_tool()
 
-	if not _edit_area_loaded(tool, center, radius):
+	if not _edit_applied(tool, center, radius, true):
 		Probe.stop("fill: ground edit", t_edit)
 		return
 
-	tool.channel = VoxelBuffer.CHANNEL_SDF
-	tool.mode = VoxelTool.MODE_ADD
-	tool.do_sphere(center, radius)
 	Probe.stop("fill: ground edit", t_edit)
 
 	if grass != null:
@@ -2413,11 +2445,33 @@ func _on_filled(center: Vector3, radius: float, _material: int) -> void:
 		Probe.stop("fill: grass", t_grass)
 
 
+# The dig or fill put into the loaded ground (src/client/ground_edit_apply.gd): the whole sphere when its box is loaded, else the loaded blocks
+# voxel by voxel (Dave 3 Dec 2026: a friend kept seeing the ground from before a garden's levelling until he rejoined). False when none of it
+# is loaded here.
+var edits_partial: int = 0
+
+
+func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) -> bool:
+	var how: int = GroundEditApply.apply(tool, center, radius, fill)
+
+	if how == GroundEditApply.PART:
+		edits_partial += 1
+		GroundEditApply.note_skipped(edits_unseen, center, radius)   # the blocks not loaded yet are redrawn when they come
+
+		if edits_partial == 1 or edits_partial % 50 == 0:
+			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) so far only partly on loaded ground, put into the loaded part" % edits_partial)
+
+	return how != GroundEditApply.NONE or _edit_area_loaded(tool, center, radius)
+
+
 # A dig or fill the server sends for ground this game has not loaded (often far away: the replay of other players' edits) cannot be applied:
 # do_sphere then only prints "Area not editable" with a backtrace, 5,560 of them in Dave's 21 Nov play, each a main-thread print. Such an
 # edit is skipped quietly: _forget_edit already dropped its cached blocks, so they come from the server with the edit in them. Counted, and
 # said on one line every 30 s at most.
 var edits_skipped: int = 0
+var edits_unseen: Array = []        # [centre, radius] of skipped edits not yet redrawn (ground_edit_apply.gd redraw_loaded)
+var edits_redrawn: int = 0
+var _unseen_check_msec: int = 0
 var _edits_skipped_said_msec: int = -100000
 
 
@@ -2426,6 +2480,7 @@ func _edit_area_loaded(tool: VoxelTool, center: Vector3, radius: float) -> bool:
 		return true
 
 	edits_skipped += 1
+	GroundEditApply.note_skipped(edits_unseen, center, radius)
 
 	if Time.get_ticks_msec() - _edits_skipped_said_msec >= 30000:
 		_edits_skipped_said_msec = Time.get_ticks_msec()
@@ -2577,6 +2632,15 @@ func _sync_cleared() -> void:
 				key = key ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
 				continue
 
+		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
+			# A heap of stones (the ground scatter's, QA #28, or one a player dropped): the grass round it is pressed out like a path's, so it shows.
+			var heap_at: Vector3 = row["pos"]
+
+			for offset: Vector2 in HEAP_BARE_OFFSETS:   # five path patches: about 3.5 to 4 m of short ground round it (grass_view BARE_M and BARE_EDGE_M)
+				paths.append(Vector3(snappedf(heap_at.x + offset.x, 0.01), heap_at.y, snappedf(heap_at.z + offset.y, 0.01)))
+			key = key ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
+			continue
+
 		if int(row.get("state", 0)) == 32:
 			# A trodden hoe path (Dave 2 Nov 2026): a round patch, so the grass is pressed out of its brown middle only, not cleared 5 m round like a bench.
 			var path_at: Vector3 = row["pos"]
@@ -2685,7 +2749,7 @@ func _shore_prompt() -> String:
 		nest_view.set_season(season_here(), int(floor(game_clock.seconds / 86400.0)))   # eggs show in the laying season only, and not in a nest robbed lately
 
 	if shore_props != null:
-		shore_props.update(here, _shore_cfg, int(floor(game_clock.seconds / 86400.0)), game_clock.hour(), season_here(), _shore_used, _ground_below)
+		shore_props.update(here, _shore_cfg, int(floor(game_clock.seconds / 86400.0)), game_clock.hour(), season_here(), _shore_used, _ground_below, flora.water_surface_at if flora != null else Callable())
 
 	var ground: float = _ground_below(here)
 
@@ -2943,6 +3007,22 @@ func _offer_welcome() -> void:
 	_welcome().offer(CharacterStoreScript.active_id(), str(world.get("world_name", "")), build)
 
 
+# The chat window (R-SOCIAL-CHAT) and the Journal's Clan page wiring (R-SOCIAL-CLANS), for a real player.
+func _setup_chat() -> void:
+	if items != null and items.journal != null:
+		net.clan_page_received.connect(items.journal.on_clan_page)
+		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+
+	if robot != null or DisplayServer.get_name() == "headless":
+		return
+
+	chat = ChatBoxScript.new()
+	add_child(chat)
+	chat.send_line = func(channel: int, text: String) -> void: net.chat_say.rpc_id(1, channel, text)
+	chat.covered = func() -> bool: return menu_open or _screen_up()   # the Journal, inventory, Tab, a talk, the build screen or the menu: the passing lines hide
+	net.chat_received.connect(chat.add_line)
+
+
 # The hint card (R-HUD-HINT-BOX) for a real player: robots and the test runs keep the passing line they read.
 func _setup_hint_card() -> void:
 	if robot != null or test_screen_audit or DisplayServer.get_name() == "headless" or items == null:
@@ -2955,7 +3035,7 @@ func _setup_hint_card() -> void:
 
 func _tick_hint_card() -> void:
 	if hint_card != null:
-		hint_card.tick(_hint_safe(), Time.get_ticks_msec(), menu_open or items.screen_open() or (held != null and held.blueprints.is_open))
+		hint_card.tick(_hint_safe(), Time.get_ticks_msec())
 
 
 const HINT_CALM_MS := 10000     # no blow landed on the player this long
@@ -2983,11 +3063,10 @@ func _hint_safe() -> bool:
 var _audit_card = null
 
 
-# The screen audit's own hint card (the audit run has none of its own): it never touches the mouse.
+# The screen audit's own hint card (the audit run has none of its own).
 func _audit_hint_card():
 	if _audit_card == null:
 		_audit_card = HintCardScript.new()
-		_audit_card.mouse_free = false
 		add_child(_audit_card)
 
 	return _audit_card
@@ -3681,6 +3760,77 @@ func _look_points() -> Array:
 	return out
 
 
+# Ctrl (the "down" key: dive or fly down elsewhere) pressed with a direction held, on the ground, standing or crouched: a quick step that way
+# (R-COMBAT-DODGE, exertion.json dodge: distance_m over time_s, one every cooldown_s). The step is the player's own movement, carried
+# by the walk with its collision (never through a wall; off an edge is the player's risk); the server is told, for the effort on the
+# heart and its cool-down (ACT_DODGE). Nothing while swimming, flying, sitting, lying, passing out or with a screen up.
+func _dodge_check(input: Vector3, direction: Vector3) -> void:
+	var key: bool = _move_held("down")
+	var pressed: bool = key and not _dodge_key_was
+	_dodge_key_was = key
+
+	if not pressed or input == Vector3.ZERO or flying or swimming or not body.is_on_floor() or stance.stance > StanceScript.CROUCH or items == null or ladder.climbing():
+		return
+
+	if items.body_out() or items.forced_sleep or items.asleep or Time.get_ticks_msec() < _dodge_ready_ms:
+		return
+
+	var cfg: Dictionary = items.dodge_cfg()
+	var way: Vector3 = Vector3(direction.x, 0.0, direction.z)
+
+	if cfg.is_empty() or way.length() < 0.01:
+		return
+
+	var time_s: float = maxf(float(cfg.get("time_s", 0.25)), 0.05)
+	_dodge_vel = way.normalized() * float(cfg.get("distance_m", 2.0)) / time_s
+	_dodge_left = time_s
+	_dodge_ready_ms = Time.get_ticks_msec() + int(float(cfg.get("cooldown_s", 1.0)) * 1000.0)
+	net.inventory_action.rpc_id(1, NetScript.ACT_DODGE, 0, 0, 0, way.normalized())
+
+	if sound != null:
+		sound.footstep(body, 2, 0.0, "left")   # the push off: a running step
+
+
+# A blow landed on this player (server_knock.gd, R-COMBAT-HIT-FELT): the impact thud, a red pulse from its side, and the push the server
+# decided (the walk carries it with the normal collision, so never through a wall or into the ground). A knockdown comes as the lying
+# stance with the body out of the player's hands (strain stance bit 16), the body thud with it.
+func _on_knock(detail: int, from: Vector3) -> void:
+	if body == null or not body.is_inside_tree() or not from.is_finite():
+		return
+
+	@warning_ignore("integer_division")
+	var push_m: float = float(detail / SoundStageScript.KNOCK_SCALE) / 100.0
+	var down_ms: int = detail % SoundStageScript.KNOCK_SCALE
+	var away: Vector3 = Vector3(body.global_position.x - from.x, 0.0, body.global_position.z - from.z)
+	var strength: float = 1.0 if down_ms > 0 else (0.8 if push_m > 0.0 else 0.5)
+	_knock_msec = Time.get_ticks_msec()
+
+	if sound != null:
+		sound.spear.hit("flesh", body.global_position + Vector3(0.0, 0.4, 0.0), strength)   # the impact, as loud as a spear in flesh
+
+		if down_ms > 0 and sound.slots != null:
+			sound.slots.play("animal_fall", body.global_position - Vector3(0.0, 0.6, 0.0), Vector3.INF, 1.0)   # the body hits the ground
+
+	if hurt_haze != null and camera != null:
+		var to: Vector3 = (from - camera.global_position)
+		var right: float = to.dot(camera.global_transform.basis.x)
+		var ahead: float = -to.dot(camera.global_transform.basis.z)
+		var side: Vector2 = Vector2(right, -ahead).normalized() if Vector2(right, ahead).length() > 0.01 else Vector2.ZERO   # ahead is up on the screen, behind is down
+		hurt_haze.pulse(strength, side)
+
+	if push_m > 0.0 and away.length() > 0.01:
+		_knock_left = push_m / KNOCK_SPEED
+		_knock_vel = away.normalized() * KNOCK_SPEED
+
+
+# A struck animal cries out in its own voice where it has one (creature_sounds.gd PAIN, R-COMBAT-HIT-FELT).
+func _pain_call(id: int, at: Vector3) -> void:
+	var who: Dictionary = _animal_view_node.body_info(id) if _animal_view_node != null else {}
+
+	if not who.is_empty() and sound != null and sound.creatures != null:
+		sound.creatures.call_at(str(who["kind"]), at, "hurt", who["node"])
+
+
 func _attacker_snarl() -> void:
 	if _animal_view_node == null or sound == null or Time.get_ticks_msec() < _snarl_ms:
 		return
@@ -3926,12 +4076,16 @@ func _on_fine_water(keys: PackedStringArray, packets: Array) -> void:
 		var w: int = int(p[2])
 		var h: int = int(p[3])
 		var cell_m: float = float(p[4])
+		var tu: int = Probe.start()   # the pieces named (Dave's 3 Dec log: each 2 m water message took 30-38 ms, 75 times; which step was not shown)
 		var im: Image = FlowTexture.unpack(w, h, int(p[5]), p[6])
+		Probe.stop("fine water: unpack", tu)
 
 		if im == null:
 			continue
 
+		tu = Probe.start()
 		FlowTexture.tuck_dry_edges(im)
+		Probe.stop("fine water: dry edges", tu)
 
 		var key: String = String(p[0])
 		var origin: Vector2 = p[1]
@@ -3958,7 +4112,9 @@ func _on_fine_water(keys: PackedStringArray, packets: Array) -> void:
 
 		var corner: Vector2 = origin - Vector2(0.5, 0.5) * cell_m
 		_fine_sheets[key]["rect"] = Vector4(corner.x, corner.y, float(w) * cell_m, float(h) * cell_m)
+		tu = Probe.start()
 		_fine_sheets[key]["sheet"].show_fine(im, origin, cell_m)
+		Probe.stop("fine water: show", tu)
 
 	var holes: PackedVector4Array = PackedVector4Array()
 
@@ -3967,10 +4123,13 @@ func _on_fine_water(keys: PackedStringArray, packets: Array) -> void:
 			holes.append(_fine_sheets[key]["rect"])
 
 	_fine_holes = holes
+	var th: int = Probe.start()
 	flora.set_liquid_fine_holes(holes)
 
 	if _liquid != null:
 		_liquid.set_fine_holes(holes)
+
+	Probe.stop("fine water: holes", th)
 
 
 func _on_water_rate(rate: float, busy: bool, spring_m3_s: float) -> void:
@@ -4489,6 +4648,7 @@ func _make_player(root: Node3D, start: Vector3) -> void:
 # Applies the current quality preset to ground view distance, flora distances
 # and shadows.
 func _apply_quality() -> void:
+	HobWagonScript.low = quality == 0   # Low draws the light wagon (hob_wagon.gd swaps it in on a change)
 	for n in range(_quality_buttons.size()):
 		_quality_buttons[n].text = QUALITY_NAMES[n] + ("  (active)" if n == quality else "")
 
@@ -4685,8 +4845,7 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons.add("tired", func() -> Dictionary:
 		var tone: int = level_tone.call("tired", float(items.energy))
 		return {} if tone == 0 else {"value": "%d%%" % items.energy, "tone": tone, "vars": {"n": items.energy}})
-	status_icons.add("strain", func() -> Dictionary:
-		return {} if items.strain_state != 1 else {"tone": 1, "vars": {"n": int(round((1.0 - items.over_pace_factor()) * 100.0))}})
+	# No over-exerted symbol: the heartbeat (exertion) bar shows it (Dave 3 Dec 2026, R-HUD-STATUS).
 	status_icons.add("load", func() -> Dictionary:
 		if items._carry_cfg.is_empty():
 			return {}
@@ -4930,7 +5089,7 @@ K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise an
 Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
-J: Journal   G: goals   O: skills   M: map   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
+J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
 /: inspection mode
 Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
 Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
@@ -5141,10 +5300,16 @@ func _inspect_target() -> String:
 	var water_m: float = _water_on_look(origin, direction, 30.0 if hit.is_empty() else origin.distance_to(hit["position"]))
 
 	if water_m >= 0.0:
+		if not _inspect_near(origin + direction * water_m):
+			return ""
+
 		return "Water"   # the drink prompt says what E does (the look label said it too, so two drink lines showed at once: Dave 24 Nov 2026)
 
 	if hit.is_empty():
 		return ""
+
+	if not _inspect_near(hit["position"]):
+		return ""   # too far: inspection names only what is within reach (Dave 2 Dec 2026)
 
 	var collider: Object = hit["collider"]
 	var species: int = -1
@@ -5181,6 +5346,13 @@ func _inspect_target() -> String:
 		return lying
 
 	return _ground_name(point - hit["normal"] * 0.4)
+
+
+# Whether a looked-at point is near enough to name: flat distance from the player, not the camera, so the third-person camera's distance
+# behind does not eat the reach (interact.json inspect_reach_m; Dave 2 Dec 2026: "it should only work on stuff withing 2m maybe as a starting point").
+func _inspect_near(point: Vector3) -> bool:
+	var from: Vector3 = body.global_position
+	return Vector2(point.x - from.x, point.z - from.z).length() <= InteractRules.inspect_reach_m()
 
 
 # How far along a look the water surface is first crossed going down into it, -1 when it is not (steps of half a metre).
@@ -5509,7 +5681,7 @@ func _update_view(delta: float) -> void:
 	if held != null:
 		held.set_avatar(_avatar)
 		held.set_first_person(_view_now <= 0.5)
-		held.carrying_log = items != null and items.shoulder_id != ""
+		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0)   # logs on the shoulder, or a live animal in hand: tools put away
 		held.set_shoulder(items != null and items.shoulder_id != "" and _view_now <= 0.5, CARRY_LOG_LENGTH_M, CARRY_LOG_RADIUS_M, LogLookScript.color_of(items.shoulder_id if items != null else ""), _second_log_color())
 	if _avatar.animation_player != null:
 		_avatar.animation_player.active = _avatar.visible      # no animation cost in first person
@@ -5776,6 +5948,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if hint_card != null and event is InputEventKey and hint_card.take_key(event):
 		return   # Enter is the hint card's OK
 
+	if chat != null and chat.typing:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			chat.close_box()
+
+		return   # the chat line has the keys (its LineEdit takes the letters before they get here)
+
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if spyglass.active:
 			_toggle_spyglass()   # Esc lowers the spyglass first
@@ -5805,6 +5983,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		items.toggle()
 		return
 
+	if chat != null and event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "chat") and not _screen_up():
+		chat.open_box()   # T for talk (Dave 2 Dec 2026)
+		get_viewport().set_input_as_handled()   # the T is not typed into the line
+		return
+
 	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "character") and items != null:
 		items.toggle_character()
 		return
@@ -5826,6 +6009,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		if KeyBindings.matches(event, "map"):
 			items.journal.show_page("map")
+			return
+
+		if KeyBindings.matches(event, "clan"):
+			items.journal.show_page("clan")
 			return
 
 	if items != null and items.journal != null and items.journal.open:
@@ -5863,7 +6050,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_scroll_view(event.button_index == MOUSE_BUTTON_WHEEL_DOWN)
 	elif event is InputEventMouseButton and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and held != null and held.mouse_button(event.button_index, event.pressed):
 		pass
-	elif event is InputEventMouseButton and event.pressed and not (hint_card != null and hint_card.showing != ""):   # a click beside the hint card's OK keeps the mouse free for it
+	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shot_lock else Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and KeyBindings.released(event, "interact") and items != null:
 		items.release_e()
@@ -5992,6 +6179,7 @@ func _step_player(delta: float) -> void:
 			shown = ["waking", items.strain_fade]
 
 		faint.set_state(shown[0], items.strain, shown[1])      # every frame: the picture eases toward it, so it is smooth (Dave 2026-10-21)
+		hurt_haze.set_health(float(items.health), 100.0)       # the blood at the edges follows the health missing (R-COMBAT-HIT-FELT)
 		var heard: String = shown[0]
 		var heard_progress: float = shown[1]
 
@@ -6302,7 +6490,7 @@ func _move_held(id: String) -> bool:
 # A screen that takes the keys is up: the inventory, character, Journal, a talk, or the hammer or knife build screen (letters typed in its search
 # box are not walking).
 func _screen_up() -> bool:
-	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open)
+	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open) or (chat != null and chat.typing)
 
 
 func _move_player(delta: float) -> void:
@@ -6343,6 +6531,7 @@ func _move_player(delta: float) -> void:
 			_set_stance(StanceScript.STAND)
 
 	stance.step(delta)
+	_dodge_check(input, direction)
 
 	if test_walk:
 		_walk_step()
@@ -6446,11 +6635,15 @@ func _move_player(delta: float) -> void:
 		else:
 			velocity.y = body.velocity.y - GRAVITY * delta
 
-			# Wading: water over the knees slows a walker.
-			if not water.is_empty() and body.is_on_floor():
-				var slow: float = SwimScript.wade_factor(WaterVolume.depth(float(water["surface"]), float(water["ground"])))
-				velocity.x *= slow
-				velocity.z *= slow
+			# Wading (QA #32): no running past the knee, a slow push at the waist (swim.gd wade_cap).
+			if not water.is_empty() and body.is_on_floor() and SwimScript.wading(body.global_position.y, float(water["surface"])):   # not on ice over it
+				var cap: float = SwimScript.wade_cap(WaterVolume.depth(float(water["surface"]), float(water["ground"])))
+				var flat: Vector2 = Vector2(velocity.x, velocity.z)
+
+				if flat.length() > cap:
+					flat = flat.normalized() * cap
+					velocity.x = flat.x
+					velocity.z = flat.y
 
 			# An ankle-deep wetland pool (the last step splashed in one, sound_stage.gd pool_pace) slows a walker a little.
 			if body.is_on_floor() and sound != null:
@@ -6472,6 +6665,23 @@ func _move_player(delta: float) -> void:
 				_step_hover_m = 0.0   # swimming, a jump, or no longer walking: gravity as ever
 			else:
 				velocity.y = 0.0
+
+		if _dodge_left > 0.0:
+			_dodge_left -= delta
+
+			if _dodge_left <= 0.0:
+				_dodge_end_report = true   # the step is over: the server hears where we stand (send_position_now, after the move; its anchor is a frame old, about 0.1 m), so a blow is judged there
+
+			if not swimming and not waiting_for_ground:
+				velocity.x = _dodge_vel.x   # the dodge's quick step (_dodge_check) takes the walk's place
+				velocity.z = _dodge_vel.z
+
+		if _knock_left > 0.0:
+			_knock_left -= delta
+
+			if not swimming and not waiting_for_ground:
+				velocity.x += _knock_vel.x   # a blow's push (_on_knock), with the walk's own collision
+				velocity.z += _knock_vel.z
 
 		body.velocity = velocity
 
@@ -6529,6 +6739,10 @@ func _move_player(delta: float) -> void:
 		var before_rescue: Vector3 = body.global_position
 		rescue.step()
 
+		if _dodge_end_report:
+			_dodge_end_report = false
+			send_position_now()
+
 		if motion_audit != null:
 			var gait: String = "swim" if swimming else ("crouch" if stance.stance == StanceScript.CROUCH else ("prone" if stance.stance != StanceScript.STAND else ("run" if running else "walk")))
 			motion_audit.frame(delta, gait, wanted_move, slide_from, slid_at, before_rescue, body.global_position, touched, body.get_floor_normal().y if body.is_on_floor() else 0.0)
@@ -6541,6 +6755,7 @@ func _move_player(delta: float) -> void:
 
 	if not walked:
 		_step_hover_m = 0.0   # a seat, a bed, a ladder or flying: no hop's level hold carries over
+		_dodge_left = 0.0     # nor a dodge begun as this frame took a ladder or a seat (review of #2209: it fired later, stale)
 
 		if motion_audit != null:
 			motion_audit.reset()   # the next walk frame starts fresh
@@ -6821,7 +7036,8 @@ func _update_bob(delta: float) -> void:
 	if moving:
 		# One full turn of the phase is one step (a footfall at 0, then at TAU).
 		var before: float = _bob_phase
-		_bob_phase = fposmod(_bob_phase + delta * pace / (float(STEP_M[stride]) * _ice_step_scale()) * TAU, 2.0 * TAU)
+		var step_m: float = AvatarDriver.run_step_m(pace) if stride == 1 else float(STEP_M[0])   # the run's step lengthens with its stride (R-MOVE-RUN-STRIDE)
+		_bob_phase = fposmod(_bob_phase + delta * pace / (step_m * _ice_step_scale()) * TAU, 2.0 * TAU)
 
 		if floor(before / TAU) != floor(_bob_phase / TAU):
 			sound.footstep(body, gait, 0.0, "left" if _bob_phase < TAU else "right")
@@ -7182,6 +7398,25 @@ func _process(delta: float) -> void:
 
 	if body != null and items != null and trail_signs != null:
 		trail_signs.update(body.global_position, int(items.skill_level_of("tracking")), _world_loading())   # at most twice a second, never while loading
+
+	# The first axe or hammer blow built the chip look on the spot, about 335 ms (Lane A 3 Dec 2026, PR #2193 hammer run): one wood and one
+	# stone burst are thrown once under the ground behind the loading screen, as the trail signs' looks are, so the kept looks are ready.
+	if not _chips_warmed and body != null and trail_signs != null and _world_loading():
+		_chips_warmed = true
+
+		for wood in [true, false]:
+			FeelKicksScript.chips(trail_signs.get_parent(), body.global_position - Vector3(0.0, 40.0, 0.0), Vector3.UP, wood)   # the world root
+
+	# Edits that came for ground not loaded here: redrawn once their ground has loaded (#2199, a late arrival stood on a friend's hole), twice a second.
+	if not edits_unseen.is_empty() and terrain != null and Time.get_ticks_msec() - _unseen_check_msec >= 500:
+		_unseen_check_msec = Time.get_ticks_msec()
+		var t_redraw: int = Probe.start()
+		var redrawn: int = GroundEditApply.redraw_loaded(terrain.get_voxel_tool(), edits_unseen)
+		Probe.stop("ground: skipped edits redrawn", t_redraw)
+
+		if redrawn > 0:
+			edits_redrawn += redrawn
+			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) that came while their ground was not loaded redrawn now it is (%d so far, %d waiting)" % [redrawn, edits_redrawn, edits_unseen.size()])
 
 	if fresh_tracks != null and items != null:
 		fresh_tracks.tracking = int(items.skill_level_of("tracking"))

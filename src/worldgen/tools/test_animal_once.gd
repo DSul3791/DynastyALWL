@@ -149,6 +149,29 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 		moose.queue_free()
 		other.queue_free()
 
+	# A kind drawn only in code lies as its own body (Dave 3 Dec 2026: "I caught a dead grouse in a trap, and when I threw it on the ground to cut
+	# it up, it was a deer"): no model file, so its code-built body is tipped over, never the stand-in carcass that fell back to the deer.
+	for kind in ["grouse", "frog", "seal", "songbirds", "seabird", "gull"]:   # songbirds and gulls: the server's names for one songbird and one gull (DEAD_KIND)
+		var dead: Node3D = v.dead_body(kind, -1, 0, Vector3.INF)
+		check(dead != null and dead.get_child_count() == 1 and str(dead.get_child(0).name) == "Fallen", "a dead %s is its own code-built body, lying on its side" % kind)
+
+		if dead != null and kind in ["grouse", "frog", "seal", "songbirds", "seabird", "gull"]:   # and smooth, alive or dead (Lane A live sheet 3 Dec 2026: they read as stacked blocks)
+			var faceted: int = 0
+
+			for piece in dead.find_children("*", "MeshInstance3D", true, false):
+				var ball: SphereMesh = (piece as MeshInstance3D).mesh as SphereMesh
+
+				if ball != null and ball.radius >= 0.008 and ball.radial_segments < 10:
+					faceted += 1
+
+			check(faceted == 0, "a %s is drawn smooth, not as faceted lumps (%d coarse pieces)" % [kind, faceted])
+
+		if dead != null and kind in ["seabird", "gull"]:   # no hidden flight wings left in the carcass (Lane A at 4b03b00c: 1 m high, a stick over the dead gull)
+			check(dead.find_children("Wing_*", "", true, false).is_empty(), "a dead %s lies with its wings folded, no open flight wings in it" % kind)
+
+		if dead != null:
+			dead.free()
+
 	for fresh_root in fresh_roots:
 		(fresh_root as Node3D).queue_free()
 
