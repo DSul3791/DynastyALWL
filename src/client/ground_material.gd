@@ -63,7 +63,7 @@ uniform int bog_count = 0;              // how many of them are set; 0 skips the
 // own copy of this material, so a uniform set on it later never reaches the chunks already drawn (Lane A 4 Dec 2026: no ore ever showed, even
 // forced magenta), but a texture is shared and updated in place. Column v (0..7): row 0 its line's start x, y, z and radius, row 1 its end
 // x, y, z and metal (0 iron, 1 copper, 2 tin); row 2 column 0: r how many are set (0 skips the ore), g 1 = the rig's check (solid magenta).
-uniform sampler2D vein_tex : filter_nearest, repeat_disable;
+uniform sampler2D vein_tex : hint_default_black, filter_nearest, repeat_disable;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 material_indices;
@@ -496,7 +496,8 @@ void fragment() {
 			float edge = 0.15 * (vnoise(world_pos * 3.1 + vec3(float(v) * 5.3)) - 0.5);
 			float ore = 1.0 - smoothstep(r + 0.6, r + 1.0, d + edge);
 			if (vein_head.g > 0.5 && ore > 0.5) {
-				color = vec3(1.0, 0.0, 1.0);   // the rig's check: solid magenta wherever the ore colour reaches
+				color = vec3(1.0, 0.0, 1.0);   // the rig's check: solid magenta wherever the ore colour reaches,
+				EMISSION = vec3(1.0, 0.0, 1.0);   // glowing too, so a dark view cannot hide it
 				continue;
 			}
 			if (ore > 0.001) {

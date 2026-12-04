@@ -115,12 +115,12 @@ class Fit extends Node3D:
 			return
 
 		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-		var to_local: Transform3D = (get_parent() as Node3D).global_transform.affine_inverse()
+		var inv: Transform3D = (get_parent() as Node3D).global_transform.affine_inverse()
 
 		for row in posts:
 			var post: MeshInstance3D = row[0]
 			var top: float = float(row[1])
-			var floor_y: float = _floor_under(space, to_local, post, top - 0.05)
+			var floor_y: float = _floor_under(space, inv, post, top - 0.05)
 
 			if is_nan(floor_y) or floor_y >= top - 0.2:
 				continue
@@ -132,13 +132,13 @@ class Fit extends Node3D:
 
 		for row in lay:
 			var piece: MeshInstance3D = row[0]
-			var floor_y: float = _floor_under(space, to_local, piece, 1.2)
+			var floor_y: float = _floor_under(space, inv, piece, 1.2)
 
 			if not is_nan(floor_y):
 				piece.position.y = floor_y + float(row[1])
 
 	# The ground's height (in the section's frame) straight under `piece`, from `from_y` down 2.5 m; NAN when the ray finds nothing.
-	func _floor_under(space: PhysicsDirectSpaceState3D, to_local: Transform3D, piece: MeshInstance3D, from_y: float) -> float:
+	func _floor_under(space: PhysicsDirectSpaceState3D, inv: Transform3D, piece: MeshInstance3D, from_y: float) -> float:
 		var section: Node3D = get_parent() as Node3D
 		var start: Vector3 = section.global_transform * Vector3(piece.position.x, from_y, piece.position.z)
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(start, start - section.global_transform.basis.y.normalized() * 2.5, 1)
@@ -158,6 +158,6 @@ class Fit extends Node3D:
 				skip.append(hit["rid"])
 				continue
 
-			return (to_local * (hit["position"] as Vector3)).y
+			return (inv * (hit["position"] as Vector3)).y
 
 		return NAN
