@@ -1,18 +1,25 @@
-# Puts a Dynasty build out in one go: web page + tester site + new game server (Dave 4 Dec 2026: "one script that will do everything to deploy the website and the new server"; deploy/server/SERVER.md steps).
-# Run on Dave's PC in PowerShell. No passwords or keys in this file; ssh/scp ask for your password 2 times (one copy, one run), and sudo on the server may ask once more.
-#   powershell -ExecutionPolicy Bypass -File deploy_release.ps1 -Build 12104 -World Fresh -InstallerSha256 <hash> -ServerSha256 <hash>
-# -World Fresh  : new world (old world deleted; prebuilt ground installed). -World Keep : world kept. No default: you must pick.
+# Puts a Dynasty build out in one go: web page + tester site + new game server (Dave 4 Dec 2026: "one script that will do everything to
+# deploy the website and the new server"; the steps of deploy/server/SERVER.md). Run on Dave's PC in Windows PowerShell.
+# No passwords or keys in this file. ssh/scp ask for your password: -DryRun once; a real run three times (two copies, one run), and
+# sudo on the server may ask once more.
+#   1. powershell -ExecutionPolicy Bypass -File deploy_release.ps1 -Build 12104 -World Fresh -InstallerSha256 <hash> -ServerSha256 <hash> -DryRun
+#   2. the same without -DryRun
+# -World Fresh : new world (old world deleted, prebuilt ground installed). -World Keep : world kept. No default: you must pick.
 # -Ground (Fresh only; Dave 4 Dec 2026: "allow for pre-building the ground"):
-#    Use      (default) copy and install the pack already in -GroundPack (the server refuses a pack not built for this build's tiles)
+#    Use      (default) copy and install the pack already in -GroundPack (install_ground refuses a pack not built for this build's tiles)
 #    Prebuild build the pack first in C:\DynastyBuild from the release clone of this build (C:\DynastyBuild\release_<build>), then copy and
-#             install it: about 25 minutes when only the plants changed (the ground part is kept), about an hour from nothing
+#             install it: about 25 minutes when only the plants changed (the ground part is kept), about an hour from nothing. Refused
+#             while any Godot runs from C:\DynastyLane (the test lane) or from the release clone.
 #    Skip     no pack: the server makes the ground as players walk
-# Stops with a plain message at the first failed step. Nothing is deleted on the server before every file has arrived and checked.
+# -DryRun : only the harmless checks (files, hashes, server reachable, disk space, current server state) and the plan; changes nothing.
+# Order on the server: every file arrives and is checked, the new image is loaded and verified, and only then is the old server
+# stopped and (Fresh) the world deleted. It stops with a plain message at the first failed step.
 param(
 	[Parameter(Mandatory = $true)][int]$Build,
 	[Parameter(Mandatory = $true)][ValidateSet("Fresh", "Keep")][string]$World,
 	[Parameter(Mandatory = $true)][string]$InstallerSha256,
 	[Parameter(Mandatory = $true)][string]$ServerSha256,
+	[switch]$DryRun,
 	[string]$Server = "dave@192.168.0.108",
 	[string]$Export = "C:\DynastyBuild\dynasty_export",
 	[string]$GroundPack = "C:\DynastyBuild\ground_pack_3_4_p24",
@@ -21,6 +28,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $World = if ($World -ieq "Fresh") { "Fresh" } else { "Keep" }   # the server side compares the exact word
+$Ground = (Get-Culture).TextInfo.ToTitleCase($Ground.ToLower())
 function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
 function Stop-Here($text) { Write-Host ""; Write-Host "STOPPED: $text" -ForegroundColor Red; Write-Host "Nothing after this step was done."; exit 1 }
 
@@ -29,99 +37,143 @@ $installer = Join-Path $dir "DynastySetup-$Build.exe"
 $tar = Join-Path $dir "dynasty-server-build-$Build.tar"
 $compose = Join-Path $dir "compose.yaml"
 $site = Join-Path $dir "site"
+$withGround = ($World -eq "Fresh" -and $Ground -ne "Skip")
+$packName = Split-Path $GroundPack -Leaf
+$incoming = "dynasty_incoming_$Build"   # the server folder /home/dave/dynasty/<this> that holds everything until it is checked
 
 Step "1. Checking the build files in $dir"
-foreach ($f in $installer, $tar, $compose, $site) { if (-not (Test-Path -LiteralPath $f)) { Stop-Here "missing $f" } }
+foreach ($f in $installer, $tar, $compose, (Join-Path $site "latest.json")) { if (-not (Test-Path -LiteralPath $f)) { Stop-Here "missing $f" } }
 if (-not $GroundPack.StartsWith("C:\DynastyBuild\", [StringComparison]::OrdinalIgnoreCase)) { Stop-Here "the ground pack must live under C:\DynastyBuild" }
-$withGround = ($World -eq "Fresh" -and $Ground -ne "Skip")
+if ($packName -notmatch '^[A-Za-z0-9_.-]+$') { Stop-Here "the ground pack folder name may only use letters, digits, _ . -" }
+if ($InstallerSha256 -notmatch '^[0-9a-fA-F]{64}$' -or $ServerSha256 -notmatch '^[0-9a-fA-F]{64}$') { Stop-Here "a hash is not 64 hex characters" }
 $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLower()
 if ($h -ne $InstallerSha256.ToLower()) { Stop-Here "installer hash is $h, expected $InstallerSha256" }
-Write-Host "installer ok"
+Write-Host "installer hash ok"
 $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $tar).Hash.ToLower()
 if ($h -ne $ServerSha256.ToLower()) { Stop-Here "server file hash is $h, expected $ServerSha256" }
-Write-Host "server file ok"
+Write-Host "server file hash ok"
 
 if ($withGround -and $Ground -eq "Prebuild") {
-	Step "1b. Prebuilding the ground for build $Build in $GroundPack (about 25 minutes if only the plants changed, about an hour from nothing)"
 	$clone = "C:\DynastyBuild\release_$Build"
 	if (-not (Test-Path -LiteralPath (Join-Path $clone "project.godot"))) { Stop-Here "no release clone $clone (the pack must come from the same commit as the server)" }
+	$busy = @(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue | Where-Object { $p = $null; try { $p = $_.Path } catch {}; $p -and ($p -like "C:\DynastyLane\*" -or $p -like "$clone\*") })
+	if ($busy.Count -gt 0) { Stop-Here "a test-lane Godot is running ($($busy[0].Path)); wait until the lane is idle, or use -Ground Use" }
 	if (-not $Godot) { $Godot = (Get-ChildItem -LiteralPath "C:\DynastyLane\godot" -Recurse -Filter "Godot*console*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
 	if (-not $Godot -or -not (Test-Path -LiteralPath $Godot)) { Stop-Here "no Godot console exe found; pass -Godot <path>" }
 	$out = $GroundPack -replace '\\', '/'
-	& $Godot --headless --path $clone --script res://src/worldgen/tools/prebuild_ground.gd -- --tiles=3_4 "--out=$out"
-	if ($LASTEXITCODE -ne 0) { Stop-Here "prebuild_ground failed (exit $LASTEXITCODE); run it again and it goes on where it stopped" }
+	if ($DryRun) {
+		Write-Host "would run: $Godot --headless --path $clone --script res://src/worldgen/tools/prebuild_ground.gd -- --tiles=3_4 --out=$out"
+	} else {
+		Step "1b. Prebuilding the ground for build $Build in $GroundPack (about 25 minutes if only the plants changed, about an hour from nothing)"
+		& $Godot --headless --path $clone --script res://src/worldgen/tools/prebuild_ground.gd -- --tiles=3_4 "--out=$out"
+		if ($LASTEXITCODE -ne 0) { Stop-Here "prebuild_ground failed (exit $LASTEXITCODE); run it again and it goes on where it stopped" }
+	}
 }
-if ($withGround -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (use -Ground Prebuild, or -Ground Skip)" }
+if ($withGround -and -not $DryRun -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (use -Ground Prebuild, or -Ground Skip)" }
+if ($withGround -and $Ground -eq "Use" -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (use -Ground Prebuild, or -Ground Skip)" }
 
-# The server side, run there by bash (written with Unix line ends).
+# Bytes the copy needs on the server, plus room for docker load (about the tar again).
+$needGB = [math]::Ceiling(((Get-ChildItem -LiteralPath $site -Recurse -File | Measure-Object Length -Sum).Sum + 2 * (Get-Item -LiteralPath $tar).Length) / 1GB)
+if ($withGround -and (Test-Path -LiteralPath $GroundPack)) { $needGB += [math]::Ceiling((Get-ChildItem -LiteralPath $GroundPack -Recurse -File | Measure-Object Length -Sum).Sum / 1GB) }
+$needGB += 2
+
+if ($DryRun) {
+	Step "2. DRY RUN: checking the server (asks for your password once). Nothing is changed."
+	$check = "echo FREE_GB=`$(df --output=avail -BG /home/dave/dynasty | tail -1 | tr -dc 0-9); docker ps -a --filter name=dynasty-server --format 'server: {{.Names}} {{.Image}} {{.Status}}'; docker volume ls -q --filter name=dynasty_dynasty-data | sed 's/^/world volume: /'; docker images dynasty-server --format 'image: {{.Repository}}:{{.Tag}}'; ls /home/dave/dynasty/compose.yaml /data/game-web/site/latest.json; command -v sha256sum >/dev/null && echo sha256sum ok"
+	$answer = & ssh $Server $check
+	if ($LASTEXITCODE -ne 0) { $answer; Stop-Here "the server check failed (unreachable, or a file above is missing)" }
+	$answer | ForEach-Object { Write-Host "  $_" }
+	$free = [int](($answer | Where-Object { $_ -like "FREE_GB=*" }) -replace '\D', '')
+	if ($free -lt $needGB) { Stop-Here "the server has $free GB free in /home/dave/dynasty; this needs about $needGB GB" }
+	Write-Host "disk space ok ($free GB free, about $needGB GB needed)"
+	Step "The real run would do, in this order:"
+	Write-Host "  scp -r <a small folder with compose.yaml and the server script> $site $tar$(if ($withGround) { " $GroundPack" }) to $($Server):/home/dave/dynasty/$incoming/"
+	Write-Host "  on the server: check every file and the server file's hash; check disk space"
+	Write-Host "  load the new image dynasty-server:build-$Build and check it (the running server is not touched yet)"
+	Write-Host "  copy the web page into /data/game-web/site; update the tester site (sudo)"
+	Write-Host "  stop the game server; back up admin.json and server.json (stops if the backup fails)"
+	if ($World -eq "Fresh") { Write-Host "  DELETE the world: docker volume dynasty_dynasty-data (after a 15 s warning)" -ForegroundColor Yellow } else { Write-Host "  keep the world" }
+	if ($withGround) { Write-Host "  install the ground pack $packName into the new world" }
+	Write-Host "  put the new compose.yaml in place, start the server, put the settings back, wait until healthy on build $Build"
+	Write-Host "  remove older dynasty-server images (only after the new one is running)"
+	Write-Host ""
+	Write-Host "DRY RUN OK. Run the same command without -DryRun to do it." -ForegroundColor Green
+	exit 0
+}
+
+# The server side, run there by bash (written with Unix line ends). Arguments: build, world, ground yes/no, pack folder name, tar hash.
 $remote = @'
 #!/usr/bin/env bash
 set -u
-BUILD="$1"; WORLD="$2"; GROUND="$3"; PACK="${4:-ground_pack_3_4_p24}"; TARSUM="${5:-}"
-IN=/home/dave/dynasty   # scp put the files here: site/, the tar, compose.yaml, ground_pack_3_4_p24/, this script
-cd /home/dave/dynasty || { echo "STOPPED: no /home/dave/dynasty"; exit 1; }
+BUILD="$1"; WORLD="$2"; GROUND="$3"; PACK="$4"; TARSUM="$5"
+HOME_DIR=/home/dave/dynasty
+IN="$HOME_DIR/dynasty_incoming_$BUILD"
+TAR="$IN/dynasty-server-build-$BUILD.tar"
+cd "$HOME_DIR" || { echo "STOPPED: no $HOME_DIR"; exit 1; }
 fail() { echo; echo "STOPPED: $*"; echo "Nothing after this step was done."; exit 1; }
+down_fail() { echo; echo "STOPPED: $*"; echo "The game server is stopped. Fix the cause and run the script again, or start it as it is with:"; echo "  cd $HOME_DIR && docker compose -f compose.yaml up -d"; exit 1; }
 step() { echo; echo "== $*"; }
 
-step "3. Checking that every file arrived (before anything is changed)"
-[ -f "$IN/dynasty-server-build-$BUILD.tar" ] || fail "the server file did not arrive"
-[ -f "$IN/compose.yaml" ] || fail "compose.yaml did not arrive"
-if [ "$GROUND" = "yes" ]; then [ -f "$IN/$PACK/generated_g1.sqlite" ] || fail "the ground pack did not arrive"; fi
-if [ -n "$TARSUM" ]; then echo "$TARSUM  $IN/dynasty-server-build-$BUILD.tar" | sha256sum -c --quiet - || fail "the server file arrived damaged (hash differs)"; fi
-if [ "$GROUND" = "yes" ] && [ "$PACK" != "ground_pack" ]; then
-  rm -rf /home/dave/dynasty/ground_pack && mv "$IN/$PACK" /home/dave/dynasty/ground_pack || fail "could not put the ground pack in place"
-fi
-echo "all files here"
-
-step "3b. Web page (installer download)"
+step "3. Checking that every file arrived (nothing is changed before this passes)"
+[ -f "$TAR" ] || fail "the server file did not arrive"
+[ -f "$IN/stage/compose.yaml" ] || fail "compose.yaml did not arrive"
 [ -f "$IN/site/latest.json" ] || fail "the site files did not arrive"
+grep -q "\"build\": *$BUILD[,}]" "$IN/site/latest.json" || fail "the site's latest.json is not build $BUILD"
+if [ "$GROUND" = "yes" ]; then [ -f "$IN/$PACK/generated_g1.sqlite" ] || fail "the ground pack did not arrive"; fi
+echo "$TARSUM  $TAR" | sha256sum -c --quiet - || fail "the server file arrived damaged (hash differs)"
+FREE=$(df --output=avail -BG "$HOME_DIR" | tail -1 | tr -dc 0-9)
+[ "${FREE:-0}" -ge 3 ] || fail "only ${FREE:-0} GB free on the server; docker load needs about 3 GB"
+echo "all files here, server file hash ok"
+
+step "4. Loading the new server build $BUILD (the running server is not touched)"
+docker load -i "$TAR" || fail "docker load"
+docker image inspect "dynasty-server:build-$BUILD" >/dev/null 2>&1 || fail "image dynasty-server:build-$BUILD is not there after loading"
+[ "$(docker image inspect -f '{{.Id}}' dynasty-server:latest)" = "$(docker image inspect -f '{{.Id}}' dynasty-server:build-$BUILD)" ] || fail "dynasty-server:latest is not build $BUILD after loading"
+rm -f "$TAR"
+echo "image ok"
+
+step "5. Web page (installer download)"
 cp -r "$IN/site/." /data/game-web/site/ || fail "could not copy the site into /data/game-web/site"
-grep -q "\"build\": *$BUILD" /data/game-web/site/latest.json || fail "latest.json does not say build $BUILD"
 echo "web page ok"
 
-step "4. Tester site (forms and contest; keeps your token and reports). sudo may ask for your password."
-sudo mkdir -p /data/game-web/reports && cd /data/game-web/reports \
+step "6. Tester site (forms and contest; keeps your token and reports). sudo may ask for your password."
+( sudo mkdir -p /data/game-web/reports && cd /data/game-web/reports \
   && sudo curl -fsSLO https://raw.githubusercontent.com/DSul3791/DynastyALWL/main/deploy/testersite/service/install.sh \
-  && sudo BRANCH=main bash install.sh || fail "tester site update"
-cd /home/dave/dynasty
+  && sudo BRANCH=main bash install.sh ) || fail "tester site update"
 
-step "5. Stopping the game server and keeping your admin and server settings"
-[ -f compose.yaml ] || fail "compose.yaml did not arrive"
+step "7. Stopping the game server and backing up your admin and server settings"
 docker compose -f compose.yaml down || fail "could not stop the server"
-docker run --rm -v dynasty_dynasty-data:/data -v /home/dave/dynasty:/keep ubuntu sh -c 'cp /data/store/admin.json /data/store/server.json /keep/ 2>/dev/null; chmod a+r /keep/admin.json /keep/server.json 2>/dev/null; true' || fail "could not back up your admin and server settings"
+docker run --rm -v dynasty_dynasty-data:/data -v "$HOME_DIR":/keep ubuntu sh -c 'cp /data/store/admin.json /data/store/server.json /keep/ 2>/dev/null; chmod a+r /keep/admin.json /keep/server.json 2>/dev/null; true' || down_fail "could not back up your admin and server settings"
 ls -l admin.json server.json 2>/dev/null
 
 if [ "$WORLD" = "Fresh" ]; then
-  step "6. FRESH WORLD: about to DELETE the world (docker volume dynasty_dynasty-data). Ctrl+C in the next 15 s to stop."
+  step "8. FRESH WORLD: about to DELETE the world (docker volume dynasty_dynasty-data). Ctrl+C in the next 15 s to stop."
   sleep 15
   if docker volume inspect dynasty_dynasty-data >/dev/null 2>&1; then
-    docker volume rm dynasty_dynasty-data || fail "could not remove the old world"
+    docker volume rm dynasty_dynasty-data || down_fail "could not remove the old world"
   fi
 else
-  step "6. KEEP WORLD: the world stays"
+  step "8. KEEP WORLD: the world stays"
 fi
 
-step "7. Loading the new server build $BUILD"
-docker images dynasty-server --format '{{.Repository}}:{{.Tag}}' | xargs -r docker image rm
-docker load -i "$IN/dynasty-server-build-$BUILD.tar" || fail "docker load"
-rm -f "$IN/dynasty-server-build-$BUILD.tar"
-docker images dynasty-server --format '{{.Tag}}' | grep -q "build-$BUILD" || fail "image dynasty-server:build-$BUILD not loaded"
+cp "$IN/stage/compose.yaml" compose.yaml || down_fail "could not put the new compose.yaml in place"
 
-if [ "$WORLD" = "Fresh" ] && [ "$GROUND" = "yes" ]; then
-  step "8. Installing the prebuilt ground into the new world"
-  docker compose -f compose.yaml run --rm --no-deps -v /home/dave/dynasty/ground_pack:/pack:ro --entrypoint godot dynasty-server \
-    --headless --path /game --script res://src/worldgen/tools/install_ground.gd -- --pack=/pack --store=/data/store | tee /tmp/install_ground.log
-  grep -q "install_ground: DONE" /tmp/install_ground.log || fail "install_ground did not end with DONE"
+if [ "$GROUND" = "yes" ]; then
+  step "9. Installing the prebuilt ground into the new world"
+  docker compose -f compose.yaml run --rm --no-deps -v "$IN/$PACK":/pack:ro --entrypoint godot dynasty-server \
+    --headless --path /game --script res://src/worldgen/tools/install_ground.gd -- --pack=/pack --store=/data/store | tee "$IN/install_ground.log"
+  grep -q "install_ground: DONE" "$IN/install_ground.log" || down_fail "install_ground did not end with DONE"
 fi
 
-step "9. Starting the server and putting your settings back"
-docker compose -f compose.yaml up -d || fail "server start"
+step "10. Starting the server and putting your settings back"
+docker compose -f compose.yaml up -d || down_fail "server start"
 for i in $(seq 1 24); do docker exec dynasty-server test -d /data/store 2>/dev/null && break; sleep 5; done
-if [ -f admin.json ]; then docker exec -i -u dynasty dynasty-server sh -c 'cat > /data/store/admin.json' < admin.json || fail "could not put admin.json back"; fi
-if [ -f server.json ]; then docker exec -i -u dynasty dynasty-server sh -c 'cat > /data/store/server.json' < server.json || fail "could not put server.json back"; fi
-docker restart dynasty-server >/dev/null || fail "server restart"
+if [ -f admin.json ]; then docker exec -i -u dynasty dynasty-server sh -c 'cat > /data/store/admin.json' < admin.json || fail "could not put admin.json back (the server is running)"; fi
+if [ -f server.json ]; then docker exec -i -u dynasty dynasty-server sh -c 'cat > /data/store/server.json' < server.json || fail "could not put server.json back (the server is running)"; fi
+docker restart dynasty-server >/dev/null || down_fail "server restart"
 
-step "10. Waiting for the server to be healthy (up to 12 minutes; a fresh world makes its first ground)"
+step "11. Waiting for the server to be healthy (up to 12 minutes; a fresh world makes its first ground)"
+s=none
 for i in $(seq 1 144); do
   s=$(docker inspect -f '{{.State.Health.Status}}' dynasty-server 2>/dev/null || echo none)
   [ "$s" = "healthy" ] && break
@@ -130,20 +182,33 @@ done
 docker ps --filter name=dynasty-server --format '{{.Names}}: {{.Image}} {{.Status}}'
 [ "$(docker inspect -f '{{.Image}}' dynasty-server)" = "$(docker image inspect -f '{{.Id}}' dynasty-server:build-$BUILD)" ] || fail "the running server is not build $BUILD"
 [ "$s" = "healthy" ] || fail "the server did not report healthy in 12 minutes (check again with: docker ps)"
-rm -rf "$IN/site" "$IN/dynasty_deploy_remote.sh"
+
+step "12. Tidying up: older server images and the copied files"
+docker images dynasty-server --format '{{.Repository}}:{{.Tag}}' | grep -v -e ":build-$BUILD\$" -e ':latest$' | xargs -r docker image rm || true
+rm -rf "$IN"
 echo; echo "DONE: build $BUILD is live ($WORLD world)."
 '@
-$remoteFile = Join-Path $env:TEMP "dynasty_deploy_remote.sh"
-[IO.File]::WriteAllText($remoteFile, ($remote -replace "`r`n", "`n"))
+$stage = Join-Path $env:TEMP "dynasty_stage_$Build"
+if (Test-Path -LiteralPath $stage) { Remove-Item -Recurse -Force -LiteralPath $stage }
+New-Item -ItemType Directory -Path (Join-Path $stage "stage") | Out-Null
+Copy-Item -LiteralPath $compose -Destination (Join-Path $stage "stage\compose.yaml")
+[IO.File]::WriteAllText((Join-Path $stage "stage\deploy_remote.sh"), ($remote -replace "`r`n", "`n"))
+$top = Join-Path $env:TEMP $incoming
+if (Test-Path -LiteralPath $top) { Remove-Item -Recurse -Force -LiteralPath $top }
+Rename-Item -LiteralPath $stage -NewName $incoming
 
-Step "2. Copying everything to the server in one go (asks for your password once$(if ($withGround) { '; the ground is about 9 GB' }))"
-$sources = @($site, $tar, $compose, $remoteFile)
+Step "2. Copying everything to the server (asks for your password twice$(if ($withGround) { '; the ground is about 9 GB' }))"
+# One scp: the small local folder becomes /home/dave/dynasty/<incoming>; the big files go into it after it (scp copies sources in order).
+& scp -r $top "$($Server):/home/dave/dynasty/"
+if ($LASTEXITCODE -ne 0) { Stop-Here "copying to the server failed (nothing on the server was changed)" }
+$sources = @($site, $tar)
 if ($withGround) { $sources += $GroundPack }
-& scp -r @sources "$($Server):/home/dave/dynasty/"
-if ($LASTEXITCODE -ne 0) { Stop-Here "copying to the server failed" }
+& scp -r @sources "$($Server):/home/dave/dynasty/$incoming/"
+if ($LASTEXITCODE -ne 0) { Stop-Here "copying to the server failed (nothing on the server was changed)" }
 
-Step "Running the server steps (asks for your password once; sudo may ask once more)"
-& ssh -t $Server "bash /home/dave/dynasty/dynasty_deploy_remote.sh $Build $World $(if ($withGround) { 'yes' } else { 'no' }) $(Split-Path $GroundPack -Leaf) $($ServerSha256.ToLower())"
+Step "3. Running the server steps (asks for your password once; sudo may ask once more)"
+& ssh -t $Server "bash /home/dave/dynasty/$incoming/stage/deploy_remote.sh $Build $World $(if ($withGround) { 'yes' } else { 'no' }) $packName $($ServerSha256.ToLower())"
 if ($LASTEXITCODE -ne 0) { Stop-Here "a server step failed (see the message above)" }
+Remove-Item -Recurse -Force -LiteralPath $top
 Write-Host ""
 Write-Host "All done. Install $installer yourself and join Hannibal's House. Testers must install build $Build." -ForegroundColor Green
