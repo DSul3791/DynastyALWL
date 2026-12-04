@@ -661,6 +661,9 @@ def no_remake():
     for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md", ".claude/skills/meshy-3d-generation/SKILL.md"):
         txt = (ROOT / rel).read_text(encoding="utf-8")
         check("R-ASSET-NO-REMAKE", "R-ASSET-NO-REMAKE" in txt and "never remake" in txt.lower(), f"{rel} forbids remaking a model already made (R-ASSET-NO-REMAKE)")
+    for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md"):
+        txt = (ROOT / rel).read_text(encoding="utf-8")
+        check("R-ART-STYLE", "photorealistic fantasy exaggerated" in txt, f"{rel} asks for Dave's style, photorealistic fantasy exaggerated (R-ART-STYLE)")
 
 
 def main():

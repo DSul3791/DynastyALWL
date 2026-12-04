@@ -4,6 +4,7 @@
 Dave's plan: Meshy **Ultra** (CA$140 a month, 4 Dec 2026): 8,000 credits a month, reset 00:00 UTC on the 1st, no roll-over; API and MCP included.
 
 ## Rules
+- **Style (R-ART-STYLE)**, Dave 4 Dec 2026: "as an art direction I have been using photorealistic fantasy exaggerated". Every prompt and reference picture asks for photorealistic fantasy, exaggerated (`art/Art_Direction.md`: about 85% realism, 15% exaggeration); never cartoon, anime, low-poly or plastic.
 - **Never remake** an asset or model already made (R-ASSET-NO-REMAKE, Dave 4 Dec 2026: "I do not want you to remake any assets or models we have already made. but you have my full support to make any models we approve going forward."). The crow with the raised wing is an existing model: not remade unless he asks. A new model starts only after Dave approves it.
 - A finished Meshy task is not a correct asset. Every model is checked from every side and fixed in rounds before anyone calls it done; animals get extra care (anatomy, rig, gait).
 - No credit is spent without Dave's approval in the ledger. While testing: every paid job. Later: a budget per batch. A redo, an extra stage or a second variant is a new cost.
