@@ -26,7 +26,7 @@ const ACTIONS := [
 	["move_right", "Step right", "Movement", CONTEXT_WORLD, KEY_D, false, false, true],
 	["run", "Run (with forward) / fly faster", "Movement", CONTEXT_WORLD, KEY_SHIFT, false, false, true],
 	["jump", "Jump / swim up / fly up", "Movement", CONTEXT_WORLD, KEY_SPACE, false, false, true],
-	["down", "Dive / fly down", "Movement", CONTEXT_WORLD, KEY_CTRL, false, false, true],
+	["down", "Dodge (with a direction, on land) / dive / fly down", "Movement", CONTEXT_WORLD, KEY_CTRL, false, false, true],
 	["crouch", "Crouch (toggle)", "Stances", CONTEXT_WORLD, KEY_C, false, false, false],
 	["sit", "Sit (toggle)", "Stances", CONTEXT_WORLD, KEY_X, false, false, false],
 	["lie", "Lie down (toggle; hold to sleep)", "Stances", CONTEXT_WORLD, KEY_Z, false, false, true],

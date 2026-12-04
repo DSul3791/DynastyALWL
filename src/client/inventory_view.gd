@@ -2720,6 +2720,11 @@ func body_out() -> bool:
 	return strain_state >= 2 or passing_out
 
 
+# The dodge's numbers (exertion.json dodge: distance_m, time_s, cooldown_s), {} when the data has none.
+func dodge_cfg() -> Dictionary:
+	return _exertion_cfg.get("dodge", {})
+
+
 # Movement the over-exertion allows: -1 none (passing out, fainted or waking), else a speed cap in m/s (0 = no cap).
 func move_cap() -> float:
 	if body_out() or forced_sleep:
