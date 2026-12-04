@@ -260,6 +260,7 @@ func _init() -> void:
 		DirAccess.remove_absolute(dir + "/" + file)
 
 	items = ItemsScript.new()
+	items.seed_chance_override = 1.0   # every wild plant seeds here; the 30% chance is test_garden_loop seed_chance_part (R-FARM-SEED-CHANCE)
 	items.send_full = func(_p, _b): pass
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, _a, _r): pass
