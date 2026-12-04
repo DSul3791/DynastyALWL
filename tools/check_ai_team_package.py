@@ -22,8 +22,8 @@ if errors:
     sys.exit(1)
 agent_files = sorted((root/'.claude/agents').glob('*.md'))
 skill_files = sorted((root/'.claude/skills').glob('*/SKILL.md'))
-if len(agent_files) != 8: errors.append(f'EXPECTED 8 agent definitions, got {len(agent_files)}')
-if len(skill_files) != 10: errors.append(f'EXPECTED 10 skill definitions, got {len(skill_files)}')
+if len(agent_files) != 9: errors.append(f'EXPECTED 9 agent definitions, got {len(agent_files)}')
+if len(skill_files) != 12: errors.append(f'EXPECTED 12 skill definitions, got {len(skill_files)}')
 
 def frontmatter(path):
     raw=path.read_text(encoding='utf-8')
@@ -128,6 +128,16 @@ for name in ('ponytail-review','ponytail-audit','ponytail-debt'):
     t=p.read_text(encoding='utf-8') if p.is_file() else ''
     for term in (PONYTAIL_COMMIT[:8],'PONYTAIL_RULES.md'):
         if term not in t: errors.append(f'PONYTAIL SKILL {name} MISSING: {term}')
+# Meshy skill (docs/assets/MESHY_INSTALL.md): vendored release pinned, Dynasty note on top, no scripts beside the text.
+MESHY_SKILL_VERSION='0.9.8'
+for mname in ('meshy-3d-generation','meshy-3d-printing'):
+    mt=(root/f'.claude/skills/{mname}/SKILL.md').read_text(encoding='utf-8') if (root/f'.claude/skills/{mname}/SKILL.md').is_file() else ''
+    for term in ('Dynasty note','MESHY_LEDGER.md','MESHY_PIPELINE.md',f'meshy-3d-agent {MESHY_SKILL_VERSION}','R-ASSET-NO-REMAKE'):
+        if term not in mt: errors.append(f'MESHY SKILL {mname} MISSING: {term}')
+if MESHY_SKILL_VERSION not in ((root/'docs/assets/MESHY_INSTALL.md').read_text(encoding='utf-8') if (root/'docs/assets/MESHY_INSTALL.md').is_file() else ''):
+    errors.append('MESHY INSTALL RECORD MISSING OR UNPINNED')
+for path in [*(root/'.claude/skills/meshy-3d-generation').rglob('*'),*(root/'.claude/skills/meshy-3d-printing').rglob('*')]:
+    if path.is_file() and path.suffix not in {'.md',''}: errors.append(f'MESHY SKILL HOLDS A NON-TEXT FILE: {path.relative_to(root)}')
 gate_fm=re.match(r'\A---\n(.*?)\n---\n',(root/'.claude/agents/gate-reviewer.md').read_text(encoding='utf-8'),re.S)
 if not gate_fm or not re.search(r'^skills:\n(?:\s+- .*\n)*?\s+- ponytail-review$', gate_fm.group(1)+'', re.M):
     errors.append('GATE REVIEWER DOES NOT PRELOAD ponytail-review')
