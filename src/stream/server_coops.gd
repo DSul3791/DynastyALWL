@@ -422,7 +422,7 @@ func _kg_hour(box, p: Dictionary, h: Dictionary) -> float:
 
 
 # The coop's list of its chicks and young birds (st.brood: item key -> [[fed hours grown, male], ...]) made to match its store: one put in from
-# outside counts moved_grow_share of its stage as grown already (a chick's sex rolled then); ones taken out leave the least grown first.
+# outside counts moved_grow_share of its stage as grown already (a chick's sex rolled then); ones taken out leave the most grown first.
 func _brood_sync(st: Dictionary, box) -> void:
 	var brood: Dictionary = st.get("brood", {})
 
@@ -434,7 +434,7 @@ func _brood_sync(st: Dictionary, box) -> void:
 			var r: String = str(role[k][1])
 			list.append([floori(float(cfg.get("grow_h", 168)) * float(cfg.get("moved_grow_share", 0.5))), host._fate_rng.randf() < 0.5 if r == "chick" else r == "young_male"])   # luck-exempt
 
-		list.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+		list.sort_custom(func(a, b): return int(a[0]) < int(b[0]))   # least grown first: the ones taken out are the nearest to grown (Dave: move them before they grow up)
 		list.resize(n)
 
 		if n > 0:

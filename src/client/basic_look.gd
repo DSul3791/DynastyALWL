@@ -2771,7 +2771,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 		"whole":
 			# A trap's catch carried whole (Dave 3 Dec 2026: drawn as a flat hide, the grouse the same as the bedroll): the small animal itself lying on its
 			# side, head to -x. bits "bird": a plump bird with a beak, a folded wing, a fanned tail and tucked feet; "beast": a furred body, ears, four
-			# legs and a tail ("brush": the fox's thick one); "alive": a bird sitting up (the live chicken). Second colour in bits: belly or breast. Body 80 + belly 48 + head 48, bird +84 (260), beast +72 and a 12 or 48 tail (296 with the brush).
+			# legs and a tail ("brush": the fox's thick one); "alive": a bird sitting up (the live chicken). Second colour in bits: belly or breast. Body 80 + belly 48 + head 48, bird +84 (260; a long tail +12, a comb +24: a pheasant cock 296; a chick 212), beast +72 and a 12 or 48 tail (296 with the brush).
 			var bird: bool = bits.has("bird")
 			var alive: bool = bits.has("alive")
 			var under: Color = Color.html(str(bits[bits.size() - 1])) if bits.size() > 0 and str(bits[bits.size() - 1]).begins_with("#") else light
