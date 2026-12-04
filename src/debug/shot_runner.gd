@@ -673,6 +673,8 @@ func _process(delta: float) -> void:
 		var flat: Vector3 = Vector3(look.x, 0.0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.01 else Vector3(0.0, 0.0, -1.0)
 		var yaw: int = int(round(fposmod(rad_to_deg(atan2(-flat.x, -flat.z)) + 90.0, 360.0)))
 		var mouth: Vector3 = client.body.global_position + flat * 1.0
+		var gy: float = _ground(mouth.x, mouth.z)
+		mouth.y = (mouth.y - BODY_HALF_HEIGHT if is_nan(gy) else gy) - 1.0   # the floor a metre into the ground (the body origin is the waist): flat ground still has ground to dig
 		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_MINE, 0, 1 if mine_shot == "done" else 0, yaw, mouth)
 		print("shot runner: mine shaft %s laid at %s, yaw %d" % [mine_shot, str(mouth), yaw])
 
