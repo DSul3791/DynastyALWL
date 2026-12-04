@@ -326,21 +326,23 @@ const ART_OVERRIDES := {
 	"whole_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "#c99a5e"]},
 	"live_chicken": {"shape": "whole", "color": "#a36b3a", "size": 1.0, "bits": ["bird", "alive", "#e6d2b0"]},
 	"whole_chicken": {"shape": "whole", "color": "#c98a4a", "size": 1.0, "bits": ["bird", "#e6d2b0"]},     # a hen dead in its coop (R-ANIMAL-COOP-TIERS)
-	"live_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "alive", "#c99a5e"]},     # a stick trap's live catch (Dave 4 Dec 2026)
+	"live_pheasant": {"shape": "whole", "color": "#a0703e", "size": 1.1, "bits": ["bird", "hen_tail", "stripe", "alive", "#c99a5e"]},     # a stick trap's live catch (Dave 4 Dec 2026), a hen now: plain brown, the cock has the green head
 	"live_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "alive", "#8a5a3a"]},
-	# Breeding (R-ANIMAL-COOP-BREEDING): each sex and age its own look. "comb": a male's red comb or wattle; "chick": a downy ball, no wing or tail.
+	# Breeding (R-ANIMAL-COOP-BREEDING): each sex and age its own look. "comb": a male's red comb or wattle; "chick": a downy ball with a big
+	# head, no wing or tail; "hen_tail": a pheasant hen's long plain tail (no green head or red face); "stripe": a dark band down the back (pheasant
+	# and grouse young: their mottling and barring).
 	"live_rooster": {"shape": "whole", "color": "#a8461c", "size": 1.1, "bits": ["bird", "alive", "comb", "#2a3a2a"]},
 	"live_pheasant_cock": {"shape": "whole", "color": "#c86a2a", "size": 1.2, "bits": ["bird", "long_tail", "alive", "comb", "#d9a860"]},
 	"live_grouse_cock": {"shape": "whole", "color": "#4a2a1a", "size": 1.05, "bits": ["bird", "alive", "comb", "#3a2a20"]},
-	"young_hen": {"shape": "whole", "color": "#b8844e", "size": 0.75, "bits": ["bird", "alive", "#ecdcc0"]},
+	"young_hen": {"shape": "whole", "color": "#e0c07a", "size": 0.75, "bits": ["bird", "alive", "#f4e8c8"]},
 	"young_rooster": {"shape": "whole", "color": "#b05a2a", "size": 0.8, "bits": ["bird", "alive", "comb", "#5a4a3a"]},
-	"young_pheasant_hen": {"shape": "whole", "color": "#a87a4a", "size": 0.8, "bits": ["bird", "alive", "#d6c09a"]},
+	"young_pheasant_hen": {"shape": "whole", "color": "#9a6a3a", "size": 0.8, "bits": ["bird", "hen_tail", "stripe", "alive", "#c8a878"]},
 	"young_pheasant_cock": {"shape": "whole", "color": "#b8682e", "size": 0.85, "bits": ["bird", "long_tail", "alive", "comb", "#d0a870"]},
-	"young_grouse_hen": {"shape": "whole", "color": "#86664a", "size": 0.7, "bits": ["bird", "alive", "#a88a66"]},
+	"young_grouse_hen": {"shape": "whole", "color": "#5e4632", "size": 0.7, "bits": ["bird", "stripe", "alive", "#8a7056"]},
 	"young_grouse_cock": {"shape": "whole", "color": "#5a3a26", "size": 0.75, "bits": ["bird", "alive", "comb", "#4a3628"]},
-	"chick": {"shape": "whole", "color": "#f0d060", "size": 0.5, "bits": ["bird", "alive", "chick", "#f6e6a0"]},
-	"pheasant_chick": {"shape": "whole", "color": "#c8a060", "size": 0.5, "bits": ["bird", "alive", "chick", "#e6d0a0"]},
-	"grouse_chick": {"shape": "whole", "color": "#a88a5a", "size": 0.45, "bits": ["bird", "alive", "chick", "#d0bc90"]},
+	"chick": {"shape": "whole", "color": "#f4d83c", "size": 0.5, "bits": ["bird", "alive", "chick", "#faf0a0"]},
+	"pheasant_chick": {"shape": "whole", "color": "#b88a4e", "size": 0.5, "bits": ["bird", "alive", "chick", "stripe", "#e0c890"]},
+	"grouse_chick": {"shape": "whole", "color": "#6e5a40", "size": 0.45, "bits": ["bird", "alive", "chick", "stripe", "#a89070"]},
 	"whole_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "#ebe5d8"]},
 	"live_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "alive", "#ebe5d8"]},
 	"whole_fox": {"shape": "whole", "color": "#b85620", "size": 1.3, "bits": ["beast", "brush", "#ede0cc"]},
@@ -2779,8 +2781,12 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var lie: Basis = Basis.from_euler(Vector3(tilt, 0.0, 0.0))
 			_sph(parts, 0.1, Vector3(1.5, 1.0, 0.95), Vector3(0.0, 0.0, 0.0), color)
 			_sph(parts, 0.07, Vector3(1.3, 0.8, 0.9), lie * Vector3(0.02, -0.03, 0.0), under, true)
-			var long_tail: bool = bits.has("long_tail")   # a pheasant: a long barred tail, a dark green head with a red face (the grouse's is short and plain)
-			_sph(parts, 0.055, Vector3(1.0, 1.0, 0.95), lie * Vector3(-0.17, 0.05 if bird else 0.02, 0.0), Color(0.12, 0.28, 0.16) if long_tail else color, true)
+			var long_tail: bool = bits.has("long_tail") or bits.has("hen_tail")   # a pheasant: a long barred tail, a cock's dark green head with a red face (the grouse's is short and plain)
+			var cock_head: bool = bits.has("long_tail")
+			_sph(parts, 0.075 if bits.has("chick") else 0.055, Vector3(1.0, 1.0, 0.95), lie * Vector3(-0.17, 0.05 if bird else 0.02, 0.0), Color(0.12, 0.28, 0.16) if cock_head else color, true)
+
+			if bits.has("stripe"):   # a dark band down the back (12)
+				_box_rot(parts, Vector3(0.18, 0.02, 0.035), lie * Vector3(0.0, 0.095, 0.0), Vector3(tilt, 0.0, 0.0), dark)
 
 			if bird and bits.has("comb"):   # a male: a red comb on the crown and a wattle under the beak (12 + 12)
 				_box_rot(parts, Vector3(0.05, 0.035, 0.012), lie * Vector3(-0.17, 0.115, 0.0), Vector3(tilt, 0.0, 0.0), Color(0.78, 0.1, 0.08))
@@ -2799,7 +2805,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					var tail_len: float = 0.3 if long_tail else 0.12
 					_box_rot(parts, Vector3(tail_len, 0.012, 0.03), lie * Vector3(0.13 + tail_len * 0.5, 0.03, (float(k) - 1.0) * 0.022), Vector3(tilt, (float(k) - 1.0) * 0.12, 0.15), dark if k != 1 else color.lightened(0.15))
 
-				if long_tail:
+				if cock_head:
 					_box_rot(parts, Vector3(0.03, 0.03, 0.035), lie * Vector3(-0.19, 0.06, 0.0), Vector3(tilt, 0.0, 0.0), Color(0.75, 0.12, 0.08))
 
 				for z in [-0.03, 0.03]:
