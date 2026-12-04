@@ -488,7 +488,9 @@ func _show_clan() -> void:
 			_right.add_child(buttons)
 
 		_right.add_child(_section("Found a clan"))
+		var typed: String = _clan_name.text if _clan_name != null and is_instance_valid(_clan_name) else ""   # a redraw (a refused name) keeps what was typed
 		_clan_name = LineEdit.new()
+		_clan_name.text = typed
 		_clan_name.placeholder_text = "The clan's name"
 		_clan_name.max_length = 24
 		_clan_name.add_theme_font_size_override("font_size", _items.text_px(22))
