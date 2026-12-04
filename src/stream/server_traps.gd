@@ -746,10 +746,11 @@ func collect(peer: int, id: int) -> bool:
 		if live <= 0 or not host.can_take_whole(peer, live, 0):
 			return true   # too heavy or no room: said, and it stays in the trap
 
+		var sp_taken: String = str(st["live"])
 		st.erase("live")
 		host._dirty = true
 		host.give(peer, live, 1)
-		host._say(peer, str(c.get("say_live_taken", "")))
+		host._say(peer, str(c.get("say_live_taken_hen", "")) if sp_taken == "chicken" and c.has("say_live_taken_hen") else str(c.get("say_live_taken", "")).replace("%s", sp_taken.replace("_", " ")))
 		return true
 
 	if str(body.get("struct", {}).get("kind", "")) != "carcass":
@@ -903,7 +904,7 @@ func _take_from_pit(peer: int, id: int) -> bool:
 	if str(found[0]) == "animal":
 		var live_n: int = 0
 
-		for k in kinds_cfg:
+		for k in (kinds_cfg if sp == "chicken" else {}):   # only a hen comes out of a pit alive (R-ANIMAL-CHICKEN-COOP); other game is taken whole (R-HUNT-STICK-LIVE is the stick trap's)
 			live_n = maxi(live_n, host.table.number_of(str((kinds_cfg[k].get("live_items", {}) as Dictionary).get(sp, ""))))
 
 		var take: int = live_n if live_n > 0 else host.table.number_of(str((cfg.get("whole_items", {}) as Dictionary).get(sp, "")))
