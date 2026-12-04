@@ -3,6 +3,7 @@ extends SceneTree
 # and thin in y, metal tiers (iron, steel) on the metal surface, wood and stone tiers on one plain surface, the blade narrowing to a point.
 
 const BasicLook := preload("res://src/client/basic_look.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const HeldItem := preload("res://src/client/held_item.gd")
 const ItemTable := preload("res://src/shared/item_table.gd")
 
@@ -705,8 +706,8 @@ func _z_width(mesh: Mesh, from_x: float, to_x: float) -> float:
 
 # A look's procedural shape: a starter tool's stand-in (its row's shape, colour, size and bits; drawn while its model is missing), any other item's look as drawn.
 func _look(id: String) -> Mesh:
-	if id not in STARTER_MODELS:
+	if id not in STARTER_MODELS and ModelFiles.held_look(id).is_empty():   # the metal tools' approved models (data/look/model_files.json), once imported, are not these shapes
 		return BasicLook.mesh_for(id)
 
-	var def: Dictionary = BasicLook.entry(id)
+	var def: Dictionary = BasicLook.base_entry(id)
 	return BasicLook.mesh(str(def.get("shape", "")), Color.html(str(def.get("color", "#808080"))), float(def.get("size", 1.0)), def.get("bits", []))

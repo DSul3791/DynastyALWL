@@ -15,6 +15,7 @@ const CharacterKeys := preload("res://src/client/character/character_keys.gd")
 const CharacterStore := preload("res://src/client/character/character_store.gd")
 const LogLookScript := preload("res://src/client/log_look.gd")
 const LookTable := preload("res://src/client/look_table.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const PileLookScript := preload("res://src/client/pile_look.gd")
 const CarcassLook := preload("res://src/client/carcass_look.gd")
 const RockLook := preload("res://src/client/rock_look.gd")
@@ -3446,6 +3447,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				fixture_light = node.get_node_or_null("Light")   # a smithy with fuel: its coals' glow or its flare (BuildingLook.forge_state)
 			elif row.size() > 5 and bool((row[5] as Dictionary).get("lit", false)):
 				var fixture: Node3D = BuildingLook.lit_fixture(StructureLook.look_of(state))
+				fixture.position += ModelFiles.fixture_shift(state, node)   # flames and light on the model's own wick or torch head
 				node.add_child(fixture)
 				fixture_light = fixture.get_node_or_null("Light")
 				var light_m: float = float(_structure_by_state(state).get("light_m", 0.0))   # structures.json light_m: the reach of its light (buildables plan, batch B4)
@@ -5933,6 +5935,8 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 	if model == null:
 		return null
 
+	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
+
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
 
@@ -6101,8 +6105,11 @@ func ghost_model(state: int) -> Node3D:
 	return _model_for_state(state, {"ghost": true})
 
 
+# A burning or laid fire takes the campfire's model for its stone ring when the file is here (its log teepee is the laid and burning wood); a
+# burnt-out fire keeps the code-built ring of ash.
 func _make_fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
-	return BuildingLook.fire(lit, loaded, tier)
+	var fire: Node3D = BuildingLook.fire(lit, loaded, tier)
+	return ModelFiles.dress_part(fire, "campfire", "FireBase", float(BuildingLook.FIRE_RING_SCALE[clampi(tier, 1, 3)])) if lit or loaded else fire
 
 
 # Lit fire states (cooking.json fire_tiers): 1 campfire, 40 survival fire, 41 bonfire.
