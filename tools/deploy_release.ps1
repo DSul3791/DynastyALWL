@@ -138,7 +138,7 @@ if [ "$PART" = "two" ]; then
   cp "$IN/stage/compose.yaml" compose.yaml || down_fail "could not put the new compose.yaml in place"
   if [ "$GROUND" = "yes" ]; then
     step "10. Installing the prebuilt ground into the new world"
-    docker compose -f compose.yaml run --rm --no-deps -v "$IN/$PACK":/pack:ro --entrypoint godot dynasty-server \
+    docker compose -f compose.yaml run -T --rm --no-deps -v "$IN/$PACK":/pack:ro --entrypoint godot dynasty-server \
       --headless --path /game --script res://src/worldgen/tools/install_ground.gd -- --pack=/pack --store=/data/store > "$IN/install_ground.log" 2>&1
     tail -n 20 "$IN/install_ground.log"
     grep -q "install_ground: DONE" "$IN/install_ground.log" || down_fail "install_ground did not end with DONE"
@@ -220,7 +220,7 @@ rm -f "$IN/part2.result"
 setsid nohup bash "$SELF" "$BUILD" "$WORLD" "$GROUND" "$PACK" "$TARSUM" two > "$IN/part2.log" 2>&1 < /dev/null &
 PID=$!
 tail --pid="$PID" -n +1 -f "$IN/part2.log"
-wait "$PID" 2>/dev/null
+for i in $(seq 1 720); do [ -f "$IN/part2.result" ] && break; sleep 5; done   # if setsid forked, part two may still be running
 if [ "$(cat "$IN/part2.result" 2>/dev/null)" = "ok" ]; then
   rm -rf "$IN"
   echo; echo "DONE: build $BUILD is live ($WORLD world)."
