@@ -770,6 +770,22 @@ func _init() -> void:
 			want_item.call(String(live_items[species_id]), "traps.json live_items")
 			obtainable[String(live_items[species_id])] = true
 
+	# Chicken coops (R-ANIMAL-COOP-TIERS, server_coops.gd): the birds lay their own eggs (coops.json lay), and a bird that starves is left as the item
+	# its live item names in kill_to (the Live chicken's Whole chicken).
+	var coops_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/coops.json"))
+	var lays: Dictionary = (coops_parsed as Dictionary).get("lay", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
+
+	for live_id in lays:
+		var laid: String = String(lays[live_id][0])
+		want_item.call(String(live_id), "coops.json lay")
+		want_item.call(laid, "coops.json lay")
+		obtainable[laid] = true
+
+	for id in all:
+		if String(all[id].get("kill_to", "")) != "":
+			want_item.call(String(all[id]["kill_to"]), "%s kill_to" % id)
+			obtainable[String(all[id]["kill_to"])] = true
+
 		# Cooking.
 	want_item.call(String(cooking.get("gives", "")), "cooking.json gives")
 	obtainable[String(cooking.get("gives", ""))] = true

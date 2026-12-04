@@ -6,7 +6,7 @@ extends SceneTree
 # different sizes and qulities of bird cages. they can also go in chicken coops."
 # On the real items module and data: a Rabbit cage and three bird cages of different sizes; a live animal set down by a cage goes into it up
 # to its room; rabbits eat greens by weight (not seed), birds eat seed; each fed game hour builds trust and at the kind's taming days they are
-# tame; a new wild one restarts the count for the untamed ones only; the taming survives a restart; a game day with no food and they escape;
+# tame; a new wild one restarts the count for the untamed ones only; the taming survives a restart; with no food no taming, and after 3 game days one dies each game day, left as its carcass (R-ANIMAL-COOP-TIERS: cages the same as coops);
 # untamed ones sit in the cage, tame ones walk about it.
 #   godot --headless --path . --script res://src/worldgen/tools/test_cages.gd      Prints "Test done: N pass, N fail".
 
@@ -138,8 +138,10 @@ func _init() -> void:
 	check(int(st2.get("pen_tame", {}).get("live_rabbit", 0)) == 2 and int(st2.get("pen_trust", {}).get("live_rabbit", 0)) == 48, "its taming survives the restart")
 	check(found != 0 and pass_hours(again.coops, found, 48.0) and int(st2["pen_tame"].get("live_rabbit", 0)) == 3, "two more fed days and all three are tame")
 
-	# The food runs out: a game day with nothing to eat and they escape; the wheat stays.
-	check(found != 0 and pass_hours(again.coops, found, 72.0) and box_of(again, found).count_of(rabbit) == 0 and not st2.has("pen_tame"), "a game day with no greens and the rabbits escape")
+	# The food runs out (about 26 h left for three): after 3 game days with nothing to eat one rabbit dies, left in the cage as a Whole rabbit;
+	# the wheat stays.
+	check(found != 0 and pass_hours(again.coops, found, 110.0) and box_of(again, found).count_of(rabbit) == 2 and box_of(again, found).count_of(again.table.number_of("whole_rabbit")) == 1, "past 3 game days with no greens one rabbit has died, its carcass in the cage")
+	check(found != 0 and int(st2["pen_tame"].get("live_rabbit", 0)) == 2, "the two left are still tame")
 	check(found != 0 and box_of(again, found).count_of(wheat) == 5, "what they do not eat stays in the cage")
 
 	# A Wicker bird cage holds one bird, fed on seed; the second set down runs off.

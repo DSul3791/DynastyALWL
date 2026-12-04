@@ -165,6 +165,13 @@ func _init() -> void:
 	check(absf(drawn.scale.x - 1.6) < 0.001 and absf(drawn.position.y - 1.5) < 0.001, "the row's scale and offset are used")
 	station.free()
 
+	# A chicken coop's tier (R-ANIMAL-COOP-TIERS): its floor scaled by its birds, its height less (scale_xyz).
+	var coop: Node3D = PieceLook.chicken_coop("sturdy", 2.0, 1.25)
+	ModelFiles.dress_as(coop, {"file": "x.glb", "scale_xyz": [2.0, 1.25, 2.0]}, fake)
+	var coop_model: Node3D = coop.get_node(ModelFiles.MODEL_NODE)
+	check(coop_model.scale.is_equal_approx(Vector3(2.0, 1.25, 2.0)), "a coop's model is scaled by its row's scale_xyz (%s)" % coop_model.scale)
+	coop.free()
+
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
 	var fire: Node3D = Node3D.new()
 	var stones: MeshInstance3D = MeshInstance3D.new()

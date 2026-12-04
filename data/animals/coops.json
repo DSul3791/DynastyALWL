@@ -1,5 +1,5 @@
 {
-	"note": "Chicken coops (Dave 2 Dec 2026: \"you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop. Something simple like that and overtime each chicken will produce eggs\"; src/stream/server_coops.gd). keep_m is his 10 m. The rest are Claude's picks from real hens, PROVISIONAL (COOP-1): a hen eats about 120 g of grain a day (feed_kg_day, taken by weight from any seed in the coop) and lays about one egg most days (eggs_per_day 0.8); a game day is one real hour. A coop with no seed for leave_h game hours (one game day) is left and its hens go wild. How many hens each tier holds is its structures.json coop.hens.",
+	"note": "Chicken coops (Dave 2 Dec 2026: \"you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop. Something simple like that and overtime each chicken will produce eggs\"; src/stream/server_coops.gd). keep_m is his 10 m. The rest are Claude's picks from real hens, PROVISIONAL (COOP-1): a hen eats about 120 g of grain a day (feed_kg_day, taken by weight from any seed in the coop) and lays about one egg most days (eggs_per_day 0.8); a game day is one real hour. With no food a pen stops laying and taming and after starve_h hours its animals start to die (hunger_note). How many birds each tier holds is its structures.json coop.hens (tiers_note); what feeds them is coop_feed.",
 	"species": "chicken",
 	"hen_item": "live_chicken",
 	"egg_item": "egg",
@@ -11,7 +11,15 @@
 	"birds_note": "At most birds_max of a coop's hens walk about it (the rest are in the coop): each walking hen counts against the animals' server cap (gate review of #2138).",
 	"feed_kg_day": 0.12,
 	"eggs_per_day": 0.8,
-	"leave_h": 24,
+	"lay": {"live_chicken": ["egg", 0.8], "live_pheasant": ["pheasant_egg", 0.3], "live_grouse": ["grouse_egg", 0.3]},
+	"lay_note": "Dave 4 Dec 2026: \"pheasant and grouse lay egss too\". Eggs a game day for each bird in a coop while it is fed (a pheasant or grouse fewer than a hen: Claude's pick).",
+	"coop_feed": "poultry",
+	"tiers": ["crude_chicken_coop", "rustic_chicken_coop", "chicken_coop", "sturdy_chicken_coop", "superior_chicken_coop", "engineered_chicken_coop", "fortified_chicken_coop"],
+	"tiers_note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-TIERS): 5 birds in the first tier, 5 more each tier up, the coop bigger \"by the math of bird numbers\" (structures.json coop.scale = the square root of the tier's bird count over 5, so its floor grows with the birds; coop.height only to 1.5 times at Fortified, coordinator 4 Dec 2026, so it is not a tall coop). Hammer, Repair mode, on a coop in good repair builds it up to the next tier in place (coordinator's call; ServerItems._upgrade_coop).",
+	"starve_h": 72,
+	"die_every_h": 24,
+	"low_food_h": 24,
+	"hunger_note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-TIERS): \"there must also be some food in there or the birds stop laying eggs for a few days then they start dying\"; his yes to: laying stops when the food runs out, after 3 game days unfed one bird dies each game day, the dead bird stays in the pen as its carcass, and cages the same. \"it should be a very forgiving and fun system\": a notice when a pen has under low_food_h of food left, when it runs out, and at each death.",
 	"catch_up_h": 240,
 	"feed": [
 		"seed_bundle",
@@ -32,7 +40,7 @@
 		20.0,
 		60.0
 	],
-	"cage_note": "Cages (Dave 4 Dec 2026: \"there should be some sort of a cage to put them in until they are tamed. we should probably make a large rabbit cage you can put a few rabbits in. you need to keep berries and or vegetables or leaves in the cages/pens inventory to feed them. the bird cage will be similar. you can put the bird in the inventory and it will show up as a bird in the cage. there can be different sizes and qulities of bird cages. they can also go in chicken coops.\"). A cage is a structures.json row with \"cage\" {room, takes, feed}: takes names a list in live below (the live items it holds), feed a group in feeds. Its animals eat by weight from its store (eat_kg_day by species, Claude's picks from real animals, PROVISIONAL CAGE-1); each game hour they ate is one trust hour (taming.json days x 24 fed hours) for each kind that has untamed ones in it, and at the kind's taming.json days those are tame (a new wild one added restarts the count for the untamed ones only). Untamed ones are shown in the cage, held in place (penned); tame ones walk within keep_m of it. A coop takes the live birds too (only hens lay). A game day with no food and they all escape wild, as from a coop.",
+	"cage_note": "Cages (Dave 4 Dec 2026: \"there should be some sort of a cage to put them in until they are tamed. we should probably make a large rabbit cage you can put a few rabbits in. you need to keep berries and or vegetables or leaves in the cages/pens inventory to feed them. the bird cage will be similar. you can put the bird in the inventory and it will show up as a bird in the cage. there can be different sizes and qulities of bird cages. they can also go in chicken coops.\"). A cage is a structures.json row with \"cage\" {room, takes, feed}: takes names a list in live below (the live items it holds), feed a group in feeds. Its animals eat by weight from its store (eat_kg_day by species, Claude's picks from real animals, PROVISIONAL CAGE-1); each game hour they ate is one trust hour (taming.json days x 24 fed hours) for each kind that has untamed ones in it, and at the kind's taming.json days those are tame (a new wild one added restarts the count for the untamed ones only). Untamed ones are shown in the cage, held in place (penned); tame ones walk within keep_m of it. A coop takes the live birds too (only hens lay). With no food no taming; after 3 game days without food one dies each game day, left as its carcass, as in a coop (R-ANIMAL-COOP-TIERS).",
 	"live": {"birds": ["live_chicken", "live_pheasant", "live_grouse"], "rabbits": ["live_rabbit"]},
 	"feeds": {
 		"seed": {
@@ -47,6 +55,15 @@
 				"_seed",
 				"_seeds"
 			]
+		},
+		"poultry": {
+			"note": "Dave 4 Dec 2026: \"chicken coops can take worms, any seeds, grasses, plant fibers, plant materials of any kind, fruits, vegetables etc as food. so you can throw any food in there and they will eat it over time.\" Any gathered plant yield (gathered.json) but wood, bark, sap and the like, plus these ids, prefixes and suffixes.",
+			"gathered": true,
+			"not_ids": ["wood", "softwood", "timber", "sap", "resin", "wardpine_resin", "water", "potash", "tidecrown_pearls", "spines", "withies", "thorny_canes", "tinder", "charcoal_wood", "hardwood", "hard_wood", "fine_wood", "kindling", "poles", "dye", "oil", "gum", "pine_tar", "amadou", "pilgrims_cup_water", "lantern_dew", "honeyspindle_nectar", "everember_sap"],
+			"not_suffix": ["_wood", "_bark", "_logs", "_withies"],
+			"ids": ["worm", "plant_fibre", "straw", "leaves", "berries", "fruit", "nuts", "acorns", "seed_bundle", "wheat", "barley", "oats", "rye", "carrot", "turnip", "wild_carrot_roots", "cabbage", "lettuce", "beet", "radish", "peas", "potato", "onion", "parsnip", "strawberries", "cherries", "plums", "wild_apples", "mushrooms", "field_mushrooms"],
+			"prefix": ["apple_", "pear_"],
+			"suffix": ["_seed", "_seeds", "berries", "_leaves", "_roots", "_petals", "_flowers"]
 		},
 		"greens": {
 			"ids": ["berries", "leaves", "carrot", "turnip", "wild_carrot_roots", "cabbage", "lettuce", "beet", "radish", "peas"],

@@ -9,9 +9,10 @@ extends RefCounted
 # takes, feed): a store like a chest whose animals are the live items in it (up to its room; the rest wait in it, doing nothing).
 # Its game hours since struct.rolled_s are worked out when someone opens it or a player is near (no server work while nobody is there, like
 # the fish trap; saved with it, so a restart or a night slept through is caught up): each animal eats its eat_kg_day of the pen's food a game
-# day, taken by weight; a coop's hens lay eggs into it. Each game hour they ate is a trust hour for each kind with untamed ones in the pen;
+# day, taken by weight; a coop's birds lay eggs into it (a coop for each building tier holds 5 to 35 birds and is bigger by the bird count:
+# Dave 4 Dec 2026, R-ANIMAL-COOP-TIERS). Each game hour they ate is a trust hour for each kind with untamed ones in the pen;
 # at the kind's taming.json days of fed hours they are tame (pen_tame), and a new wild one added restarts the count for the untamed ones only. A pen with
-# no food for leave_h game hours running is left: its animals go wild (their live items leave the store). While a player is within wake_m,
+# no food stops laying and taming; after starve_h hungry hours one animal starves every die_every_h, its carcass left in the store. While a player is within wake_m,
 # a coop's hens and every tame animal walk about it within keep_m (ServerAnimals' tether, the same as Hob's horses), and a cage's untamed
 # ones are shown in it, held in place (penned); far off they are taken away and made again on the next visit.
 
@@ -23,6 +24,7 @@ var animals = null                # ServerAnimals (terrain_server sets it; none 
 var ground_ready: Callable        # (x, z) -> bool: the ground there is loaded (never read a tile on the main thread here)
 var cfg: Dictionary = {}
 var tame_days: Dictionary = {}    # species -> fed game days to tame (data/animals/taming.json kinds)
+var gathered: Dictionary = {}     # every plant yield's key (data/items/gathered.json): the coops' "any plant material" food (R-ANIMAL-COOP-TIERS)
 var coops: Dictionary = {}        # world id -> true: every pen built (note, from server_items _grid_add)
 var birds: Dictionary = {}        # world id -> Array of the animal ids shown at it (walking about it, or penned in it)
 var _wait: float = 0.0
@@ -37,6 +39,12 @@ func _init() -> void:
 		for sp in tame.get("kinds", {}):
 			tame_days[sp] = int(tame["kinds"][sp].get("days", 1))
 
+	var yields: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/gathered.json"))
+
+	if typeof(yields) == TYPE_DICTIONARY:
+		for key in yields.get("items", {}):
+			gathered[str(key)] = true
+
 
 # A coop or a cage.
 func is_coop(kind: String) -> bool:
@@ -45,6 +53,13 @@ func is_coop(kind: String) -> bool:
 
 	var row: Dictionary = host._structures.get(kind, {})
 	return row.has("coop") or row.has("cage")
+
+
+# The coop tier a coop of `kind` is built up to with the hammer (coops.json tiers, lowest first); "" at the top or for anything else.
+func next_tier(kind: String) -> String:
+	var tiers: Array = cfg.get("tiers", [])
+	var at: int = tiers.find(kind)
+	return str(tiers[at + 1]) if at >= 0 and at + 1 < tiers.size() else ""
 
 
 func note(id: int) -> void:
@@ -56,10 +71,10 @@ func pen(kind: String) -> Dictionary:
 	var row: Dictionary = host._structures.get(kind, {})
 
 	if row.has("coop"):
-		return {"room": int(row["coop"].get("hens", 0)), "takes": cfg.get("live", {}).get("birds", [str(cfg.get("hen_item", "live_chicken"))]), "feed": "seed", "coop": true}
+		return {"room": int(row["coop"].get("hens", 0)), "takes": cfg.get("live", {}).get("birds", [str(cfg.get("hen_item", "live_chicken"))]), "feed": str(cfg.get("coop_feed", "seed")), "coop": true, "scale": float(row["coop"].get("scale", 1.0))}
 
 	var cage: Dictionary = row.get("cage", {})
-	return {"room": int(cage.get("room", 0)), "takes": cfg.get("live", {}).get(str(cage.get("takes", "")), []), "feed": str(cage.get("feed", "seed")), "coop": false}
+	return {"room": int(cage.get("room", 0)), "takes": cfg.get("live", {}).get(str(cage.get("takes", "")), []), "feed": str(cage.get("feed", "seed")), "coop": false, "scale": 1.0}
 
 
 # The animals a pen holds: {live item key: count}, in its takes order, up to its room in all.
@@ -109,12 +124,27 @@ func _box(it: Dictionary):
 	return host._chests.get(int(it["struct"].get("uid", -1)))
 
 
-# Whether item `key` is in food group `group` (coops.json feeds: its ids, or an id ending in one of its suffixes).
+# Whether item `key` is in food group `group` (coops.json feeds: its ids, an id starting or ending as listed, or with "gathered" any plant
+# yield but its not_ids and not_suffix ones).
 func is_food(group: String, key: String) -> bool:
 	var g: Dictionary = cfg.get("feeds", {}).get(group, {})
 
 	if (g.get("ids", []) as Array).has(key):
 		return true
+
+	for s in g.get("not_suffix", []):
+		if key.ends_with(str(s)):
+			return false
+
+	if (g.get("not_ids", []) as Array).has(key):
+		return false
+
+	if bool(g.get("gathered", false)) and gathered.has(key):
+		return true
+
+	for s in g.get("prefix", []):
+		if key.begins_with(str(s)):
+			return true
 
 	for s in g.get("suffix", []):
 		if key.ends_with(str(s)):
@@ -123,9 +153,9 @@ func is_food(group: String, key: String) -> bool:
 	return false
 
 
-# Whether an item key is coop feed: any seed (Dave: "seeds of any type").
+# Whether an item key is coop food (Dave 4 Dec 2026: "worms, any seeds, grasses, plant fibers, plant materials of any kind, fruits, vegetables").
 func is_feed(key: String) -> bool:
-	return is_food("seed", key) or (cfg.get("feed", []) as Array).has(key)
+	return is_food(str(cfg.get("coop_feed", "seed")), key)
 
 
 # shortcut: an animal put in through the store window is seen at the next catch_up (the next second while a player is near); if nobody is near
@@ -161,6 +191,20 @@ func _sync(st: Dictionary, h: Dictionary) -> void:
 	st["pen_seen"] = seen
 
 
+# After a coop is built up a tier (ServerItems._upgrade_coop): birds that waited in its store and now have room are noted as seen, so the
+# untamed ones' taming hours do not start again (R-ANIMAL-COOP-FORGIVING).
+func settle(id: int) -> void:
+	var st: Dictionary = host._items[id]["struct"]
+	var h: Dictionary = held(id)
+	var seen: Dictionary = st.get("pen_seen", {})
+
+	for k in h:
+		seen[k] = int(h[k])
+
+	st["pen_seen"] = seen
+	_sync(st, h)
+
+
 # A goal event for the pen's owner, its done line naming the animal.
 func _goal(st: Dictionary, event: String, sp: String) -> void:
 	var peer: int = host._traps._owner_peer(st) if host._traps != null else -1
@@ -189,8 +233,8 @@ func _fed_hour(st: Dictionary, h: Dictionary) -> void:
 			_goal(st, "pen_tamed", _species_of(str(k)))   # the goal "Tame a caged animal"
 
 
-# The game hours of pen `id` since it was last worked out, at most catch_up_h of them: food eaten, eggs laid, trust grown, or the animals
-# gone after leave_h hours with no food. True when its store changed (the caller sends it to whoever has it open).
+# The game hours of pen `id` since it was last worked out, at most catch_up_h of them: food eaten, eggs laid, trust grown, or animals
+# starved after starve_h hours with no food. True when its store changed (the caller sends it to whoever has it open).
 func catch_up(id: int) -> bool:
 	var it: Dictionary = host._items.get(id, {})
 	var box = _box(it)
@@ -218,7 +262,6 @@ func catch_up(id: int) -> bool:
 	box.usable = host._store_usable(str(st["kind"]), box)
 	var changed: bool = false
 	var laid: int = 0
-	var egg: int = host.table.number_of(str(cfg.get("egg_item", "egg")))
 	var skip: int = maxi(whole_h - int(cfg.get("catch_up_h", 240)), 0)
 
 	for hour in range(skip, whole_h):
@@ -235,11 +278,17 @@ func catch_up(id: int) -> bool:
 			kg += float(h[k]) * float(cfg.get("eat_kg_day", {}).get(_species_of(str(k)), cfg.get("feed_kg_day", 0.12))) / 24.0
 
 		if not _eat(st, box, kg, str(p["feed"])):
+			# Dave 4 Dec 2026: "there must also be some food in there or the birds stop laying eggs for a few days then they start dying": no
+			# laying and no taming while hungry; from starve_h hungry hours on, one animal dies each die_every_h, its carcass left in the pen.
 			st["hungry_h"] = int(st.get("hungry_h", 0)) + 1
+			var starve: int = int(cfg.get("starve_h", 72))
 
-			if int(st["hungry_h"]) >= int(cfg.get("leave_h", 24)):
-				_leave(id, box)
-				return true
+			if int(st["hungry_h"]) == 1:
+				_tell(st, "The %s has no food left. Its animals stop %s until you put food in it; after %d game days without food they start to die." % [_pen_name(st), "laying" if bool(p["coop"]) else "taming", int(starve / 24.0)])
+
+			if int(st["hungry_h"]) >= starve and (int(st["hungry_h"]) - starve) % maxi(int(cfg.get("die_every_h", 24)), 1) == 0:
+				_starve_one(id, box)
+				changed = true
 
 			continue
 
@@ -248,9 +297,10 @@ func catch_up(id: int) -> bool:
 		_fed_hour(st, h)
 
 		if bool(p["coop"]):
-			for _k in int(h.get(str(cfg.get("hen_item", "live_chicken")), 0)):
-				if host._fate_rng.randf() < float(cfg.get("eggs_per_day", 0.8)) / 24.0 and egg > 0 and box.add(egg, 1) == 0:   # luck-exempt: nobody stands at a coop while its hens lay; a full store takes no more
-					laid += 1
+			laid += _lay(box, h)
+
+	if changed and not held(id).is_empty() and not st.has("hungry_h"):
+		_low_food_check(st, box, held(id), str(p["feed"]))
 
 	if laid > 0 and host._traps != null and host._traps._owner_peer(st) >= 0:
 		host._goal_event(host._traps._owner_peer(st), "coop_egg")   # the goal "Keep hens for eggs" (Dave: every new thing gets a goal)
@@ -274,7 +324,7 @@ func _eat(st: Dictionary, box, kg: float, group: String = "seed") -> bool:
 
 		var key: String = str(host.table.id_of(number))
 
-		if not (is_feed(key) if group == "seed" else is_food(group, key)):
+		if not is_food(group, key):
 			continue
 
 		var each: float = maxf(CarryRules.weight_of(key, host._carry_cfg), 0.000001)
@@ -290,19 +340,85 @@ func _eat(st: Dictionary, box, kg: float, group: String = "seed") -> bool:
 	return true
 
 
-# A pen left unfed (Dave: the chickens stay "as long as you keep seeds"): its animals go wild. Their live items leave the store and the
-# ones shown at it are let go, ordinary animals now.
-func _leave(id: int, box) -> void:
+# One game hour's laying in a fed coop: each bird of a laying kind (coops.json lay: its egg and eggs a game day) may lay one into the store.
+func _lay(box, h: Dictionary) -> int:
+	var laid: int = 0
+
+	for k in h:
+		var row: Array = cfg.get("lay", {}).get(str(k), [])
+		var egg: int = host.table.number_of(str(row[0])) if row.size() == 2 else 0
+
+		if egg <= 0:
+			continue
+
+		for _n in int(h[k]):
+			if host._fate_rng.randf() < float(row[1]) / 24.0 and box.add(egg, 1) == 0:   # luck-exempt: nobody stands at a coop while its birds lay; a full store takes no more
+				laid += 1
+
+	return laid
+
+
+# One animal of a pen left without food starves (R-ANIMAL-COOP-TIERS): one of the kind with the most in the pen (the tame count follows, _sync); its
+# live item leaves the store and its carcass (items.json kill_to) lies in it in its place. The owner is told.
+func _starve_one(id: int, box) -> void:
 	var st: Dictionary = host._items[id]["struct"]
+	var h: Dictionary = held(id)
+	var key: String = ""
 
-	for key in pen(str(st["kind"]))["takes"]:
-		var n: int = host.table.number_of(str(key))
-		box.remove(n, box.count_of(n))
+	for k in h:
+		if key == "" or int(h[k]) > int(h[key]):
+			key = str(k)
 
-	for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen"]:
-		st.erase(k)
+	if key == "":
+		return
 
-	_let_go(id, true)
+	var number: int = host.table.number_of(key)
+	box.remove(number, 1)
+	var carcass: int = host.table.number_of(str(host.table.entry(key).get("kill_to", "")))
+
+	if carcass > 0 and box.add(carcass, 1) > 0:
+		host.drop_in_world(carcass, 1, host._items[id]["pos"])   # a full store: the carcass lies by the pen
+
+	_sync(st, held(id))
+	_tell(st, "A %s in your %s died of hunger. Put food in it." % [_species_of(key).replace("_", " "), _pen_name(st)])
+
+
+# Dave 4 Dec 2026: "it should be a very forgiving and fun system": the owner is told once when a fed pen has less than low_food_h of food
+# left (told again after it is topped up and runs low again).
+func _low_food_check(st: Dictionary, box, h: Dictionary, group: String) -> void:
+	var need: float = 0.0
+
+	for k in h:
+		need += float(h[k]) * float(cfg.get("eat_kg_day", {}).get(_species_of(str(k)), cfg.get("feed_kg_day", 0.12))) / 24.0
+
+	var have: float = 0.0
+
+	for i in box.slot_count:
+		var number: int = int(box.numbers[i])
+
+		if number != 0 and is_food(group, str(host.table.id_of(number))):
+			have += float(box.counts[i]) * CarryRules.weight_of(str(host.table.id_of(number)), host._carry_cfg)
+
+	var low: bool = have < need * float(cfg.get("low_food_h", 24))
+
+	if low and not st.has("warned_low"):
+		st["warned_low"] = true
+		_tell(st, "The %s is low on food: less than a game day left." % _pen_name(st))
+	elif not low:
+		st.erase("warned_low")
+
+
+# A notice to the pen's owner, when online.
+func _tell(st: Dictionary, text: String) -> void:
+	var peer: int = host._traps._owner_peer(st) if host._traps != null else -1
+
+	if peer >= 0:
+		host._say(peer, text)
+
+
+func _pen_name(st: Dictionary) -> String:
+	var kind: String = str(st.get("kind", ""))
+	return str(host.table.in_sentence(host.table.name_of(host.table.number_of(str(host._structures.get(kind, {}).get("item", kind))))))
 
 
 # Once a second: each pen near a player has its animals shown at it; a pen far from everyone has none. Its hours are worked out while a
@@ -395,7 +511,7 @@ func _keep_birds(id: int, it: Dictionary, _want: int = -1) -> void:
 	for k in want.size():
 		var penned: bool = bool(want[k][1])
 		var ang: float = TAU * float(kept.size()) / float(maxi(int(cfg.get("birds_max", 6)), 1)) + 0.7
-		var r: float = float(cfg.get("pen_spread_m", 0.25)) if penned else float(cfg.get("spawn_m", 3.0))
+		var r: float = float(cfg.get("pen_spread_m", 0.25)) if penned else float(cfg.get("spawn_m", 3.0)) * float(pen(str(it["struct"]["kind"]))["scale"])   # outside a bigger coop
 		var x: float = c.x + cos(ang) * r
 		var z: float = c.z + sin(ang) * r
 
@@ -433,7 +549,8 @@ func tether(a: Dictionary, id: int, at: Vector3) -> void:
 	a["coop"] = id
 	a["hob"] = Vector3(at.x, 0.0, at.z)
 	a["hob_m"] = float(cfg.get("keep_m", 10.0))
-	a["hob_avoid"] = [[Vector2(at.x, at.z), float(cfg.get("off_coop_m", 1.2))]]
+	var scale: float = float(pen(str(host._items[id]["struct"]["kind"]))["scale"]) if host != null and host._items.has(id) else 1.0
+	a["hob_avoid"] = [[Vector2(at.x, at.z), float(cfg.get("off_coop_m", 1.2)) * scale]]   # off the coop itself, however big its tier
 	a["hob_graze_s"] = cfg.get("graze_s", [3.0, 10.0])
 	a["hob_step_m"] = cfg.get("step_m", [0.5, 2.5])
 	a["hob_back_s"] = cfg.get("back_s", [20.0, 60.0])
@@ -453,8 +570,8 @@ func pen_in(a: Dictionary, id: int, at: Vector3) -> void:
 	a["protective"] = false
 
 
-# The animals at pen `id` are taken away (nobody near: they are made again on the next visit), or let go wild (`wild`: the pen was left
-# unfed or taken down): untied, ordinary animals that wander off and leave like any animal.
+# The animals at pen `id` are taken away (nobody near: they are made again on the next visit), or let go wild (`wild`: the pen was
+# taken down): untied, ordinary animals that wander off and leave like any animal.
 func _let_go(id: int, wild: bool) -> void:
 	if animals == null:
 		birds.erase(id)

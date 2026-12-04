@@ -5526,6 +5526,21 @@
    "shape": "fruit",
    "color": "#8a3a1e",
    "size": 0.9
+  },
+  "pheasant_egg": {
+   "shape": "chunk",
+   "color": "#a8a07a",
+   "size": 0.85
+  },
+  "grouse_egg": {
+   "shape": "chunk",
+   "color": "#c9a467",
+   "size": 0.75
+  },
+  "whole_chicken": {
+   "shape": "hide",
+   "color": "#c9a06a",
+   "size": 0.75
   }
  }
 }

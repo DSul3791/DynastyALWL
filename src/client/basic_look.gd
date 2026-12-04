@@ -178,6 +178,8 @@ const ART_OVERRIDES := {
 	"down": {"shape": "crumble", "color": "#f0ead8", "size": 1.0},
 	"egg": {"shape": "egg", "color": "#e9dcc0", "size": 1.0},
 	"boiled_egg": {"shape": "egg", "color": "#f4f0e4", "size": 1.0, "bits": ["boiled"]},
+	"pheasant_egg": {"shape": "egg", "color": "#a8a07a", "size": 0.85},     # olive-brown, smaller than a hen's (R-ANIMAL-COOP-TIERS)
+	"grouse_egg": {"shape": "egg", "color": "#c9a467", "size": 0.75},       # buff, the smallest
 	"shellfish": {"shape": "shellfish", "color": "#2e3a4a", "size": 1.0},
 	"roast_shellfish": {"shape": "shellfish", "color": "#2e3a4a", "size": 1.0, "bits": ["steamed"]},
 	"crab_meat": {"shape": "crab", "color": "#e88a6a", "size": 1.0},
@@ -323,6 +325,7 @@ const ART_OVERRIDES := {
 	"whole_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "#8a5a3a"]},     # the catch itself, not a hide (Dave 3 Dec 2026)
 	"whole_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "#c99a5e"]},
 	"live_chicken": {"shape": "whole", "color": "#a36b3a", "size": 1.0, "bits": ["bird", "alive", "#e6d2b0"]},
+	"whole_chicken": {"shape": "whole", "color": "#c98a4a", "size": 1.0, "bits": ["bird", "#e6d2b0"]},     # a hen dead in its coop (R-ANIMAL-COOP-TIERS)
 	"live_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "alive", "#c99a5e"]},     # a stick trap's live catch (Dave 4 Dec 2026)
 	"live_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "alive", "#8a5a3a"]},
 	"whole_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "#ebe5d8"]},
