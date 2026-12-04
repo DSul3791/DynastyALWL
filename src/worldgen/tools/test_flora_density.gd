@@ -216,7 +216,7 @@ func _init() -> void:
 		var forest_carrots: float = float(int(counts.get("%d/wild_carrot" % forest, 0)) + int(counts.get("%d/wild_carrot_young" % forest, 0))) / maxf(km2, 0.001)
 		_check(meadow_carrots > 0.0 and forest_carrots < 0.2 * meadow_carrots, "wild carrots grow in meadows (%.0f per km2) and are rare in forest (%.0f per km2)" % [meadow_carrots, forest_carrots])
 		var both: int = 0
-		var young: int = 0
+		var first_year: int = 0
 		var plants: int = 0
 		var typical: int = 0
 		var closest: float = 1.0e9
@@ -227,7 +227,7 @@ func _init() -> void:
 
 			for a in range(row.size()):
 				kinds[row[a][2]] = true
-				young += 1 if row[a][2] == "wild_carrot_young" else 0
+				first_year += 1 if row[a][2] == "wild_carrot_young" else 0
 
 				for b in range(a + 1, row.size()):
 					closest = minf(closest, Vector2(float(row[a][0]) - float(row[b][0]), float(row[a][1]) - float(row[b][1])).length())
@@ -236,8 +236,8 @@ func _init() -> void:
 			both += 1 if kinds.size() == 2 else 0
 			typical += 1 if row.size() <= 15 else 0
 
-		print("wild carrot: %d patches, %d plants, %d first-year, %d patches with both kinds, closest pair %.2f m" % [carrots.size(), plants, young, both, closest])
-		_check(both > 0 and float(young) > 0.25 * float(plants) and float(young) < 0.75 * float(plants), "wild carrot patches mix first- and second-year plants (%d of %d first-year)" % [young, plants])
+		print("wild carrot: %d patches, %d plants, %d first-year, %d patches with both kinds, closest pair %.2f m" % [carrots.size(), plants, first_year, both, closest])
+		_check(both > 0 and float(first_year) > 0.25 * float(plants) and float(first_year) < 0.75 * float(plants), "wild carrot patches mix first- and second-year plants (%d of %d first-year)" % [first_year, plants])
 		_check(2 * typical >= carrots.size() and closest >= 0.15, "most wild carrot patches are 15 plants or fewer (%d of %d) and no two stand closer than 15 cm (%.2f m)" % [typical, carrots.size(), closest])
 
 	# Thickets (Dave 2026-10-31): shrubs and berry bushes grow in clumps that read as one big bush: nearly all shrubs of the patch species belong to a clump of 4 or more

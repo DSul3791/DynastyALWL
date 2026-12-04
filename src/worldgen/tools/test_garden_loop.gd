@@ -267,10 +267,10 @@ func seeds_part() -> void:
 	check(count("parsnip_seeds") >= 2 * pinch("parsnip"), "and %d parsnip seeds (%d a spot): parsnip can be started now" % [count("parsnip_seeds"), pinch("parsnip")])
 	check(count("wild_carrot_roots") == 0, "a second-year wild carrot has gone to seed: its woody root is no food (%d roots)" % count("wild_carrot_roots"))
 	# A first-year wild carrot (Dave 3 Dec 2026, R-FARM-WILD-CARROT): a fresh root to eat and no seed.
-	empty_pack()
+	var seeds_before: Array = [count("carrot_seeds"), count("parsnip_seeds")]   # kept: the parsnip seed is sown below
 	items._last_gather.clear()
 	items.gather(1, "wild_carrot_young", "plant", "0,0,902", 902, Vector3(501.0, 10.0, 500.0))
-	check(count("wild_carrot_roots") >= 1 and count("carrot_seeds") == 0 and count("parsnip_seeds") == 0, "a first-year wild carrot gives its fresh root (%d) and no seed (%d carrot, %d parsnip)" % [count("wild_carrot_roots"), count("carrot_seeds"), count("parsnip_seeds")])
+	check(count("wild_carrot_roots") >= 1 and count("carrot_seeds") == seeds_before[0] and count("parsnip_seeds") == seeds_before[1], "a first-year wild carrot gives its fresh root (%d) and no seed (%d carrot, %d parsnip)" % [count("wild_carrot_roots"), count("carrot_seeds") - int(seeds_before[0]), count("parsnip_seeds") - int(seeds_before[1])])
 
 	# Parsnip all the way: sown in spring, grown in rain, harvested by hand, more seed back than went in.
 	season[0] = "spring"
