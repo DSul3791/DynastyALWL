@@ -4564,7 +4564,7 @@ func _together() -> void:
 		FreezeWatchScript.printer.line("ROBOT %s step together: link held %.0f s (udp port %d)" % [robot_name, TG_HOLD_S, port])
 		var was_ms: int = _tg_chest_ms
 		await _wait(TG_HOLD_S + 2.0)
-		var until3: int = Time.get_ticks_msec() + 8000
+		var until3: int = Time.get_ticks_msec() + 40000   # a reliable packet lost in the hold is sent again on ENet's backed-off timer: up to about 30 s later
 
 		while _tg_chest_ms == was_ms and Time.get_ticks_msec() < until3:
 			await get_tree().process_frame
@@ -4591,6 +4591,7 @@ func _together() -> void:
 	await _tg_door()
 	await _tg_seen()
 	await _tg_stock()
+	await _tg_late()
 	FreezeWatchScript.printer.line("ROBOT %s step together: done" % robot_name)
 
 
@@ -4632,6 +4633,210 @@ func _tg_stock() -> void:
 
 	if got[0] != TG_STOCK_STICKS or got[1] != TG_STOCK_FIBRE:
 		_fail("together", "stock", "Robot 1 dropped %d sticks and %d plant fibre a metre away: this robot's craft stock gained %d and %d" % [TG_STOCK_STICKS, TG_STOCK_FIBRE, got[0], got[1]])
+
+
+const TG_LATE_AWAY_M := 180.0   # _tg_late: Robot 2 waits this far off, well past the 100 m a player is sent things within (server_items NEAR_M)
+const TG_LATE_TOL_M := 0.15     # the ground heights the two robots read at one point may differ this much
+const TG_LATE_DIGS := 3
+const TG_LATE_AGAIN_S := 30.0  # a difference is looked at once more after this
+
+
+# 6. A late arrival sees what was done while it was away (Dave 2-3 Dec 2026: his friend saw the ground and a garden wrong; #2173, R-WORLD-ON-GROUND).
+# Robot 2 waits TG_LATE_AWAY_M off. Robot 1 lays a campfire, feeds and lights it, digs a hole and fills part of it back, tills a bed and a 2 x 2 garden, then
+# writes what it sees: the fire's state, the bed, and its ground heights round the hole and the bed. Robot 2 walks in and must see the same.
+func _tg_late() -> void:
+	var one: bool = robot_name.ends_with("1")
+	var spot: Vector3 = Vector3(58232.0, client.body.global_position.y, 71400.0)
+
+	if not one:
+		var _away: bool = await _run_to(Vector3(58232.0 + TG_LATE_AWAY_M, client.body.global_position.y, 71364.0), 90.0, 4.0)
+		_release_all()
+		_write(_share("tg_late_away.txt"), str(_now_ms()))
+		var said: String = await _tg_read("tg_late_done.txt", 300.0)
+
+		if said == "":
+			_fail("together", "late", "Robot 1 never finished its work for the late arrival in 300 s: nothing compared")
+			return
+
+		var _back: bool = await _run_to(spot + Vector3(3.0, 0.0, 3.0), 90.0, 1.5)
+		_release_all()
+		await _wait(8.0)   # the world rows (each second) and the ground's edits (block by block) come in
+		var wrong: Array = _tg_late_compare(JSON.parse_string(said))
+
+		if not wrong.is_empty():
+			# Slow or never? Looked at again after TG_LATE_AGAIN_S, with whether the ground there is loaded finely enough to be edited here.
+			var dug_at: Vector3 = Vector3(spot.x - 2.5, client.body.global_position.y, spot.z)
+			var editable: bool = client.terrain != null and client.terrain.get_voxel_tool().is_area_editable(AABB(dug_at - Vector3.ONE * 2.0, Vector3.ONE * 4.0))
+			await _wait(TG_LATE_AGAIN_S)
+			var again: Array = _tg_late_compare(JSON.parse_string(said))
+			_fail("together", "late", "walked in after Robot 1's work and saw it differently (hole ground editable here: %s): %s; %.0f s later %s; why: %s" % [str(editable),
+				"; ".join(PackedStringArray(wrong.map(func(w): return str(w)))), TG_LATE_AGAIN_S, "the same" if again.size() == wrong.size() else "%d differences left" % again.size(),
+				_tg_ground_why(JSON.parse_string(said))])
+
+		return
+
+	if await _tg_read("tg_late_away.txt", 150.0) == "":
+		_fail("together", "late", "Robot 2 never got away: nothing compared")
+		return
+
+	var _there: bool = await _run_to(spot, 30.0, 0.8)
+	_release_all()
+
+	for kit in [["campfire_kit", 1], ["stick", 6], ["plant_fibre", 4], ["wooden_shovel", 1], ["wooden_hoe", 1]]:
+		_give(str(kit[0]), int(kit[1]))
+
+	await _check_pack("together late kit")
+	var here: Vector3 = client.body.global_position
+	var out: Dictionary = {"fire": -1, "fire_state": -1, "bed": -1, "garden": -1, "ground": []}
+
+	# The fire: laid 2.5 m ahead, four sticks on it, lit with fibre.
+	var known: Dictionary = client.items._world.duplicate()
+	var fire_at: Vector3 = _tg_ground_at(here + Vector3(0.0, 0.0, 2.5))
+	client.net.inventory_action.rpc_id(1, NetScript.ACT_PLACE, _slot_of("campfire_kit"), 0, 0, fire_at)
+	out["fire"] = await _tg_new_row(known, _num("campfire_kit"), fire_at)
+
+	if int(out["fire"]) >= 0:
+		for _f in 4:   # four sticks: a one-stick fire can burn down to coals before Robot 2 walks back
+			client.net.inventory_action.rpc_id(1, NetScript.ACT_FUEL, int(out["fire"]), 0, 0, Vector3.ZERO)
+			await _wait(1.0)
+
+		client.net.inventory_action.rpc_id(1, NetScript.ACT_LIGHT, int(out["fire"]), 0, 0, Vector3.ZERO)
+		await _wait(3.0)
+
+	# The hole: dug TG_LATE_DIGS times 2.5 m to the side, then one shovelful put back.
+	var hole: Vector3 = _tg_ground_at(here + Vector3(-2.5, 0.0, 0.0))
+
+	for _d in TG_LATE_DIGS:
+		client.net.inventory_action.rpc_id(1, NetScript.ACT_DIG, _slot_of("wooden_shovel"), 0, 0, _tg_ground_at(hole))
+		await _wait(2.0)
+
+	client.net.inventory_action.rpc_id(1, NetScript.ACT_FILL, _slot_of("wooden_shovel"), 0, 0, _tg_ground_at(hole))
+	await _wait(2.0)
+
+	# The bed: one hoe stroke 2.5 m behind.
+	known = client.items._world.duplicate()
+	var bed_at: Vector3 = _tg_ground_at(here + Vector3(0.0, 0.0, -2.5))
+	client.net.inventory_action.rpc_id(1, NetScript.ACT_TILL, _slot_of("wooden_hoe"), 0, 0, bed_at)
+	out["bed"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), bed_at)
+	await _wait(2.0)
+
+	# The garden: a 2 x 2 bed garden levelled and tilled with the hoe (ACT_TILL_GARDEN mode 0, HOE_GARDENING_DESIGN.md), 3 m to the side: inside the
+	# 4.5 m reach (the 3 Dec run put it 5.7 m off and was told "Too far away").
+	known = client.items._world.duplicate()
+	var garden_at: Vector3 = _tg_ground_at(here + Vector3(3.0, 0.0, 0.0))
+	client.net.inventory_action.rpc_id(1, NetScript.ACT_TILL_GARDEN, _slot_of("wooden_hoe"), 0, 2 * 100 + 2, garden_at)
+	out["garden"] = await _tg_new_row(known, int(client.items.table.number_of("tilled_bed")), garden_at)
+	var beds_until: int = Time.get_ticks_msec() + 20000   # the garden is a server job: all 4 beds shown means its levelling is done
+
+	while Time.get_ticks_msec() < beds_until and _tg_beds_near(garden_at, 3.0) < 4:
+		await _wait(0.5)
+
+	await _wait(4.0)   # the ground settles here first
+
+	if int(out["fire"]) >= 0 and client.items._world.has(int(out["fire"])):
+		out["fire_state"] = int(client.items._world[int(out["fire"])].get("state", -1))
+
+	for centre in [hole, bed_at, garden_at]:
+		for off in [Vector3.ZERO, Vector3(0.7, 0.0, 0.0), Vector3(-0.7, 0.0, 0.0), Vector3(0.0, 0.0, 0.7), Vector3(0.0, 0.0, -0.7)]:
+			var p: Vector3 = (centre as Vector3) + off
+			var y: float = float(client.items._ground_below.call(Vector3(p.x, here.y + 4.0, p.z)))
+			(out["ground"] as Array).append([p.x, p.z, -9999.0 if is_nan(y) else y])   # NaN would not survive JSON
+
+	FreezeWatchScript.printer.line("ROBOT %s step together: late work done %s" % [robot_name, JSON.stringify(out)])
+
+	if int(out["fire"]) < 0 or int(out["bed"]) < 0:
+		_fail("together", "late_work", "Robot 1's own fire (%d) or tilled bed (%d) never showed: the late check has less to compare" % [int(out["fire"]), int(out["bed"])])
+
+	_write(_share("tg_late_done.txt"), JSON.stringify(out))
+
+
+func _tg_beds_near(at: Vector3, within: float) -> int:
+	var bed_number: int = int(client.items.table.number_of("tilled_bed"))
+	var n: int = 0
+
+	for w in client.items._world:
+		var row: Dictionary = client.items._world[w]
+
+		if int(row.get("number", 0)) == bed_number and (row["pos"] as Vector3).distance_to(at) <= within:
+			n += 1
+
+	return n
+
+
+# Where a late arrival's wrong ground comes from, at the first ground point Robot 1 wrote: the voxel data just below Robot 1's height (air there means
+# the data holds the hole and only the shape or collision is old), what the ray hits, and whether this client's saved copy of the block is marked outdated.
+func _tg_ground_why(said: Variant) -> String:
+	if not said is Dictionary or (said.get("ground", []) as Array).is_empty() or client.terrain == null:
+		return "nothing to look at"
+
+	var g: Array = (said["ground"] as Array)[0]
+	var at: Vector3 = Vector3(float(g[0]), float(g[2]) + 0.3, float(g[1]))
+	var tool: VoxelTool = client.terrain.get_voxel_tool()
+	tool.channel = VoxelBuffer.CHANNEL_SDF
+	var sdf: float = tool.get_voxel_f(Vector3i(at.round()))
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3(0.0, 4.0, 0.0), at + Vector3(0.0, -10.0, 0.0))
+	query.exclude = [client.body.get_rid()]
+	var hit: Dictionary = client.body.get_world_3d().direct_space_state.intersect_ray(query)
+	var collider: String = "nothing" if hit.is_empty() else "%s at y %.2f" % [str(hit["collider"]), float(hit["position"].y)]
+	var block: Vector3i = Vector3i((at / 16.0).floor())
+	var stale: String = "no cache"
+
+	if client.cache != null:
+		stale = str(client.cache._stale.has(Vector4i(block.x, block.y, block.z, 0)))
+
+	return "voxel data at %s (0.3 m above Robot 1's ground) %.2f (above 0 is air: the data has the hole), ray hits %s, saved block %s marked outdated %s" % [str(Vector3i(at.round())), sdf, collider, str(block), stale]
+
+
+# Robot 2, walked in late: the same fire state, the same bed, the same ground as Robot 1 saw. Returns the differences.
+func _tg_late_compare(said: Variant) -> Array:
+	if not said is Dictionary:
+		return ["Robot 1's late note could not be read"]
+
+	var fire: int = int(said.get("fire", -1))
+	var bed: int = int(said.get("bed", -1))
+	var wrong: Array = []
+
+	if fire >= 0 and (not client.items._world.has(fire) or int(client.items._world[fire].get("state", -2)) != int(said.get("fire_state", -1))):
+		wrong.append("fire %d: Robot 1 saw state %d, this robot %s" % [fire, int(said.get("fire_state", -1)), str(client.items._world[fire].get("state", -2)) if client.items._world.has(fire) else "none"])
+
+	if bed >= 0 and not client.items._world.has(bed):
+		wrong.append("tilled bed %d not here" % bed)
+
+	var garden: int = int(said.get("garden", -1))
+
+	if garden >= 0 and not client.items._world.has(garden):
+		wrong.append("garden bed %d not here" % garden)
+
+	for g in (said.get("ground", []) as Array):
+		var mine: float = float(client.items._ground_below.call(Vector3(float(g[0]), client.body.global_position.y + 4.0, float(g[1]))))
+
+		if is_nan(mine) or float(g[2]) < -9000.0 or absf(mine - float(g[2])) > TG_LATE_TOL_M:
+			wrong.append("ground at %.1f, %.1f: Robot 1 %.2f, this robot %.2f" % [float(g[0]), float(g[1]), float(g[2]), mine])
+
+	FreezeWatchScript.printer.line("ROBOT %s step together: late arrival compared, %d differences %s" % [robot_name, wrong.size(), str(wrong)])
+	return wrong
+
+
+# The ground under a point as this client has it (the point itself when none is found).
+func _tg_ground_at(p: Vector3) -> Vector3:
+	var g: float = float(client.items._ground_below.call(Vector3(p.x, client.body.global_position.y + 4.0, p.z)))
+	return Vector3(p.x, g if not is_nan(g) else p.y - 0.9, p.z)
+
+
+# The first world row of `number` (a laid fire is its campfire_kit) that was not in `known` and lies within 3 m of `near`, waited for up to 8 s; -1 when none came.
+func _tg_new_row(known: Dictionary, number: int, near: Vector3) -> int:
+	var until: int = Time.get_ticks_msec() + 8000
+
+	while Time.get_ticks_msec() < until:
+		for id in client.items._world:
+			var row: Dictionary = client.items._world[id]
+
+			if not known.has(id) and int(row.get("number", 0)) == number and (row["pos"] as Vector3).distance_to(near) <= 3.0:
+				return int(id)
+
+		await get_tree().process_frame
+
+	return -1
 
 
 # This robot's craft stock as the crafting window asks for it (ACT_CRAFT_STOCK a = 2, the craft reach): [sticks, fibre] off the ground and own containers.

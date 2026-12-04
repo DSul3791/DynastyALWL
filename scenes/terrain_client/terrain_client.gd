@@ -2433,6 +2433,7 @@ func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) 
 
 	if how == GroundEditApply.PART:
 		edits_partial += 1
+		GroundEditApply.note_skipped(edits_unseen, center, radius)   # the blocks not loaded yet are redrawn when they come
 
 		if edits_partial == 1 or edits_partial % 50 == 0:
 			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) so far only partly on loaded ground, put into the loaded part" % edits_partial)
@@ -2445,6 +2446,9 @@ func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) 
 # edit is skipped quietly: _forget_edit already dropped its cached blocks, so they come from the server with the edit in them. Counted, and
 # said on one line every 30 s at most.
 var edits_skipped: int = 0
+var edits_unseen: Array = []        # [centre, radius] of skipped edits not yet redrawn (ground_edit_apply.gd redraw_loaded)
+var edits_redrawn: int = 0
+var _unseen_check_msec: int = 0
 var _edits_skipped_said_msec: int = -100000
 
 
@@ -2453,6 +2457,7 @@ func _edit_area_loaded(tool: VoxelTool, center: Vector3, radius: float) -> bool:
 		return true
 
 	edits_skipped += 1
+	GroundEditApply.note_skipped(edits_unseen, center, radius)
 
 	if Time.get_ticks_msec() - _edits_skipped_said_msec >= 30000:
 		_edits_skipped_said_msec = Time.get_ticks_msec()
@@ -7283,6 +7288,17 @@ func _process(delta: float) -> void:
 
 		for wood in [true, false]:
 			FeelKicksScript.chips(trail_signs.get_parent(), body.global_position - Vector3(0.0, 40.0, 0.0), Vector3.UP, wood)   # the world root
+
+	# Edits that came for ground not loaded here: redrawn once their ground has loaded (#2199, a late arrival stood on a friend's hole), twice a second.
+	if not edits_unseen.is_empty() and terrain != null and Time.get_ticks_msec() - _unseen_check_msec >= 500:
+		_unseen_check_msec = Time.get_ticks_msec()
+		var t_redraw: int = Probe.start()
+		var redrawn: int = GroundEditApply.redraw_loaded(terrain.get_voxel_tool(), edits_unseen)
+		Probe.stop("ground: skipped edits redrawn", t_redraw)
+
+		if redrawn > 0:
+			edits_redrawn += redrawn
+			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) that came while their ground was not loaded redrawn now it is (%d so far, %d waiting)" % [redrawn, edits_redrawn, edits_unseen.size()])
 
 	if fresh_tracks != null and items != null:
 		fresh_tracks.tracking = int(items.skill_level_of("tracking"))

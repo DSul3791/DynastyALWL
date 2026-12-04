@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import encyclopedia_reach as er   # noqa: E402
 
 KITS = {
-    "stone": {"items": ["stone_axe", "stone_pickaxe", "stone_knife", "stone_hammer", "stone_saw", "wooden_shovel", "wooden_hoe", "wooden_spear",
+    "stone": {"items": ["stone_axe", "stone_pickaxe", "stone_knife", "stone_hammer", "wooden_shovel", "wooden_hoe", "wooden_spear",
                         "hide_tunic", "hide_trousers", "hide_boots"], "pieces": ["wicker_basket"]},
     "copper": {"items": ["copper_axe", "copper_pickaxe", "copper_knife", "copper_hammer", "copper_saw", "copper_shovel", "copper_hoe",
                          "leather_jerkin", "leather_trousers", "leather_boots"], "pieces": ["small_chest"]},

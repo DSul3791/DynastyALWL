@@ -638,6 +638,22 @@ def fish_trap_water():
     check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
 
 
+def saw_metal():
+    """R-ITEM-SAW-METAL: no stone saw; every live saw, and every member of the "Any saw" group, is metal (copper first)."""
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    check("R-ITEM-SAW-METAL", items["stone_saw"].get("retired") is True and recipes["stone_saw"].get("retired") is True, "the Stone - Saw and its recipe are retired")
+    check("R-ITEM-SAW-METAL", "tool_class" not in items["stone_saw"], "the retired Stone - Saw is not a saw-class tool, so it never serves a saw craft")
+    metals = ("copper", "bronze", "iron", "steel")
+    saws = [k for k, v in items.items() if isinstance(v, dict) and v.get("tool_class") == "saw" and not v.get("retired") and not v.get("future")]
+    shown = ", ".join(f"{k} {items[k].get('material')}" for k in saws)
+    check("R-ITEM-SAW-METAL", saws and all(items[k].get("material") in metals for k in saws), f"every live saw is metal ({shown})")
+    group = data("data/items/wood_species.json")["ingredient_groups"]["saw"]
+    check("R-ITEM-SAW-METAL", all(items[k].get("material") in metals and not items[k].get("retired") for k in group), f"the Any saw group is metal only ({group})")
+    goals = json.dumps(data("data/items/starter_goals.json"))
+    check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -648,7 +664,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-GOALS-ORDER": goals_order}
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ITEM-SAW-METAL": saw_metal, "R-GOALS-ORDER": goals_order}
     for key, step in steps.items():
         try:
             step()
