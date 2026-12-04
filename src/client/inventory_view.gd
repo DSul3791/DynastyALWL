@@ -217,6 +217,7 @@ var eat_event: Callable                # (item id) when something eaten or appli
 var bellows_event: Callable            # (where) each stroke of a smelter's worked bellows (sounds)
 var worn_event: Callable               # (changed item ids Array, all worn item ids Array) when what is worn changes; changed is empty for the first list after joining (sounds)
 var skill_up_event: Callable           # () when a skills message shows a skill's level higher than the last one (sounds; not on the first list after joining)
+var skill_gain_event: Callable         # (skill name String, whole levels gained int) for each skill that rose, same rule: the "Stealth +1" notice (R-HUD-SKILL-UP)
 var hurt_event: Callable               # (health lost int) when a vitals update drops health by HURT_MIN or more (a bite, a fall): sounds
 var _vitals_seen: bool = false          # the first vitals after joining sets health; it is not a hurt
 const HURT_MIN := 4                     # a smaller drop is a slow drain (hunger, cold, bleeding), not a blow
@@ -257,6 +258,7 @@ var strength: int = 50                      # attributes the server sends with t
 var memory: int = 50
 var bow_arrow: int = 0                     # the arrow item the bow is loaded with (dragged onto the bow on the hotbar, Dave 10 Nov 2026); 0 = the first one in the pack
 var _skill_order: Array = []                # data/items/skills.json "skills" names, in the order the skill rows number them
+var _skill_defs: Dictionary = {}            # data/items/skills.json "skills", read with _skill_order
 var skill_rows: Array = []                  # [[skill index, working level, rusty], ...] in skills.json order
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
@@ -6851,12 +6853,16 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 	strength = attributes[0] if attributes.size() > 0 else 50
 	memory = attributes[1] if attributes.size() > 1 else 50
-	var rose: bool = not skill_rows.is_empty() and skill_rose(skill_rows, rows)
+	var rises: Array = [] if skill_rows.is_empty() else skill_rises(skill_rows, rows)
 	skill_rows = rows
 	_update_trail_mult()
 
-	if rose and skill_up_event.is_valid():
+	if not rises.is_empty() and skill_up_event.is_valid():
 		skill_up_event.call()
+
+	if skill_gain_event.is_valid():
+		for rise in rises:
+			skill_gain_event.call(skill_name_at(int(rise[0])), int(rise[1]))
 
 	if _character != null:
 		_character.refresh()
@@ -6867,16 +6873,41 @@ func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 
 # True when some skill's whole working level (row[1]) is higher in `new_rows` than in `old_rows`. Rust (a drop) and new rows do not count.
 static func skill_rose(old_rows: Array, new_rows: Array) -> bool:
+	return not skill_rises(old_rows, new_rows).is_empty()
+
+
+# Each skill whose whole working level (row[1]) is higher in `new_rows` than in `old_rows`: [skill index, whole levels gained], in row order.
+# Rust (a drop) and new rows do not count; progress inside a level is not a rise.
+static func skill_rises(old_rows: Array, new_rows: Array) -> Array:
 	var before: Dictionary = {}
+	var out: Array = []
 
 	for row in old_rows:
 		before[int(row[0])] = int(row[1])
 
 	for row in new_rows:
 		if before.has(int(row[0])) and int(row[1]) > int(before[int(row[0])]):
-			return true
+			out.append([int(row[0]), int(row[1]) - int(before[int(row[0])])])
 
-	return false
+	return out
+
+
+# The shown name of the skill a skills row numbers (skills.json "skills" in order: 0 Gathering ...); the id when it has no name.
+func skill_name_at(index: int) -> String:
+	if _skill_order.is_empty():
+		_read_skill_order()
+
+	if index < 0 or index >= _skill_order.size():
+		return "Skill"
+
+	return str(_skill_defs.get(_skill_order[index], {}).get("name", _skill_order[index]))
+
+
+func _read_skill_order() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
+	var defs: Variant = (parsed as Dictionary).get("skills", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+	_skill_defs = defs if typeof(defs) == TYPE_DICTIONARY else {}
+	_skill_order = _skill_defs.keys() if not _skill_defs.is_empty() else ["-"]
 
 
 # The inner voice (protocol 38): the text as a subtitle for a few seconds; Sounds plays the line's recording when there is one.
@@ -6894,8 +6925,7 @@ func _on_thought(line_id: String, text: String, kind: String) -> void:
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
 func skill_level_of(skill: String) -> float:
 	if _skill_order.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
-		_skill_order = (parsed.get("skills", {}) as Dictionary).keys() if typeof(parsed) == TYPE_DICTIONARY else ["-"]
+		_read_skill_order()
 
 	var index: int = _skill_order.find(skill)
 
