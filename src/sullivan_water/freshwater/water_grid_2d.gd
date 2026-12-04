@@ -73,15 +73,17 @@ var springs: Dictionary = {}       # cell index -> {"id": String, "m3_per_s": fl
 var sinks: Dictionary = {}         # cell index -> {"id": String, "m3_per_s": float} (the most it asks for)
 var fixed: Dictionary = {}         # cell index -> surface level held there: a fixed-stage reservoir boundary (guide 3.5), e.g. the river
                                    # where it enters and leaves a window. What it adds or takes each tick is booked as boundary_in/out.
+var drains: Dictionary = {}        # cell index -> surface ceiling: an open edge, water standing above the ceiling there flows on out of the
+                                   # region (booked as boundary_out). Dave 4 Dec 2026: a closed edge held water up as a flat wall over the grass.
 
-# Ledger (guide 26.3): expected = start + added + springs - removed - sinks - rounding. Interior faces cancel and never appear here.
+# Ledger (guide 26.3): expected = start + added + springs + boundary in - removed - sinks - boundary out - rounding. Interior faces cancel and never appear here.
 var start_m3: float = 0.0
 var added_m3: float = 0.0          # add_water calls
 var removed_m3: float = 0.0        # remove_water calls (what was actually granted)
 var spring_m3: float = 0.0
 var sink_m3: float = 0.0           # what sinks were actually granted
 var boundary_in_m3: float = 0.0   # fixed-level cells topped up (water coming in from outside the region)
-var boundary_out_m3: float = 0.0  # fixed-level cells drained (water leaving the region)
+var boundary_out_m3: float = 0.0  # fixed-level cells drained and open edges emptied (water leaving the region)
 var rounding_m3: float = 0.0       # float traces under zero set back to zero (step 6); reported, so a real leak cannot hide here
 var by_id: Dictionary = {}         # source or sink id -> signed m^3 (positive = into the water)
 
@@ -247,6 +249,14 @@ func step() -> void:
 			boundary_out_m3 -= delta
 
 		volume[k] = want_m3
+
+	# 0c. Open edges: water standing above the ceiling there leaves the region.
+	for k in drains:
+		var keep_m3: float = maxf(0.0, float(drains[k]) - bed[k]) * area_m2
+
+		if volume[k] > keep_m3:
+			boundary_out_m3 += volume[k] - keep_m3
+			volume[k] = keep_m3
 
 	# 1. Snapshot.
 	for k in range(n):
