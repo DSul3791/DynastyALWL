@@ -237,7 +237,7 @@ func _init() -> void:
 			typical += 1 if row.size() <= 15 else 0
 
 		print("wild carrot: %d patches, %d plants, %d first-year, %d patches with both kinds, closest pair %.2f m" % [carrots.size(), plants, first_year, both, closest])
-		_check(both > 0 and float(first_year) > 0.25 * float(plants) and float(first_year) < 0.75 * float(plants), "wild carrot patches mix first- and second-year plants (%d of %d first-year)" % [first_year, plants])
+		_check(both > 0 and float(first_year) > 0.55 * float(plants) and float(first_year) < 0.85 * float(plants), "wild carrot patches mix fresh carrots and about 30%% gone to seed (%d of %d fresh; Dave 4 Dec 2026)" % [first_year, plants])
 		_check(2 * typical >= carrots.size() and closest >= 0.15, "most wild carrot patches are 15 plants or fewer (%d of %d) and no two stand closer than 15 cm (%.2f m)" % [typical, carrots.size(), closest])
 
 	# Thickets (Dave 2026-10-31): shrubs and berry bushes grow in clumps that read as one big bush: nearly all shrubs of the patch species belong to a clump of 4 or more

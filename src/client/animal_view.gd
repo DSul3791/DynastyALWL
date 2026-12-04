@@ -720,6 +720,13 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 		_coat = "feather"
 		model = _make_seabird()
 		_coat = "fur"
+
+		for open_wing in ["Rig/Wing_L", "Rig/Wing_R"]:   # its hidden flight wings (0.9 m across) go: tipped on its side they stood a metre up in its bounds, a thin stick over the carcass (Lane A at 4b03b00c)
+			var gone: Node = model.get_node_or_null(open_wing)
+
+			if gone != null:
+				gone.get_parent().remove_child(gone)
+				gone.free()
 	elif model == null and number in CODE_BODY_DEAD:   # a kind drawn only in code (no model file) falls over as its own body (Dave 3 Dec 2026: a trapped grouse laid down was a deer)
 		model = _make_for_species(number, maxi(num, 0), num >= YOUNG_NUM)
 
@@ -3687,7 +3694,7 @@ func _seabird_body() -> Node3D:
 	for side in [-1.0, 1.0]:
 		_ball(folded, 0.045, Vector3(0.3, 0.8, 2.3), Vector3(side * 0.06, 0.215, 0.06), grey, Vector3(0.0, 0.0, side * -0.12))   # a folded grey wing
 		_box(folded, Vector3(0.025, 0.01, 0.05), Vector3(side * 0.06, 0.22, 0.17), Color(0.08, 0.08, 0.1))                    # the black wing tip
-		_box(legs, Vector3(0.008, 0.11, 0.008), Vector3(side * 0.025, 0.055, 0.0), Color(0.9, 0.55, 0.55))                  # a pink leg
+		_box(legs, Vector3(0.008, 0.16, 0.008), Vector3(side * 0.025, 0.08, 0.0), Color(0.9, 0.55, 0.55))                   # a pink leg, up into the belly (the body's underside is 0.137 m up: a 0.11 m leg stood apart from it, and the dead gull's legs lay 10 cm off its body, Lane A at 24817376)
 		_box(legs, Vector3(0.03, 0.004, 0.04), Vector3(side * 0.025, 0.003, -0.015), Color(0.9, 0.55, 0.55))                # a webbed foot
 		# The open wing for flight, hidden on the ground: a long grey arm wing hinged at the shoulder, a narrower hand wing with a black tip, about 0.9 m across both.
 		var wing: Node3D = Node3D.new()

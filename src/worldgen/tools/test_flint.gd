@@ -41,6 +41,7 @@ func make(dir_name: String):
 	items.report_position(1, Vector3(5.0, 11.5, 5.0))
 	items.vitals_of(1)["weight"] = 5000.0
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_pickaxe"), 0, 1, Vector3.ZERO)
+	items._boulder_cfg["tools"]["pick"]["stone"] = 1.0   # one piece a blow, so the counts below are blows (the live stone pick breaks 1.5)
 	items._items[900001] = {"number": 0, "count": 5000, "pos": Vector3(5.0, 11.5, 6.0), "left": 1.0e9, "scatter": items.BOULDER_KEY | 7, "boulder": {"radius": 1.0, "yaw": 0.0, "total": 5000}}
 	return items
 

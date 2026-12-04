@@ -715,8 +715,9 @@
 				"run": "RunFast_F",
 				"21": "GrazingOnSpot_1"
 			},
-			"note": "WildMesh Rabbit (Realistic Animals/Rabbit/SK_Rabbit.fbx, textures in its Textures folder). 32 clips.",
-			"length_m": 0.45,
+			"note": "WildMesh Rabbit (Realistic Animals/Rabbit/SK_Rabbit.fbx, textures in its Textures folder). 32 clips. Dave 4 Dec 2026 (R-ANIMAL-RABBIT-SIZE): \"the rabbit should be wild hare sized. much larger than this\". An adult is drawn 0.62 m long (a brown hare is 50 to 70 cm), the same model scaled, sized by its grazing pose (size_clip): by its rest-pose bones a grazing rabbit read about half its length_m (Lane A, pr2212_rabbit_live_zoom).",
+			"length_m": 0.62,
+			"size_clip": "GrazingOnSpot_1",
 			"materials": [
 				{
 					"match": "",

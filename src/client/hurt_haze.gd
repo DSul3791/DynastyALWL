@@ -30,7 +30,8 @@ void fragment() {
 	// The ragged tear along the border: waves round the screen by angle (whole numbers of waves, so it joins up where the angle wraps)
 	// and a little by distance. No hashed noise cells (Lane A, 16d4acdb: hard rectangles where the hash jumped at its cell edges).
 	float ang = atan(c.y, c.x);
-	float ragged = 0.5 + 0.2 * sin(ang * 7.0 + 1.3) + 0.14 * sin(ang * 13.0 + 4.1) + 0.09 * sin(ang * 23.0 + 0.7) + 0.07 * sin(length(c) * 17.0 + ang * 5.0);
+	// Many small waves rather than a few big ones (Lane A, 0d33cf3e: a few big ones drew a starburst of spikes, not a tear).
+	float ragged = 0.5 + 0.08 * sin(ang * 11.0 + 1.3) + 0.08 * sin(ang * 29.0 + 4.1) + 0.07 * sin(ang * 53.0 + 0.7) + 0.06 * sin(ang * 97.0 + 2.2) + 0.06 * sin(length(c) * 23.0 + ang * 17.0);
 	// The haze creeps in from the border as health falls: a ragged edge, darker towards the outside.
 	float reach = mix(0.97, 0.55, haze);
 	float h = smoothstep(reach, reach + 0.3, edge + (ragged - 0.5) * 0.22) * haze;

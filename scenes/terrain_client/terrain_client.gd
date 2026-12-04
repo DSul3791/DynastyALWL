@@ -488,6 +488,11 @@ var _hurt_msec: int = -100000          # the last blow that landed on this playe
 var _knock_msec: int = -100000         # the last blow the server said landed on this player (action cue CUE_KNOCK): its pulse has a side
 var _knock_vel: Vector3 = Vector3.ZERO  # the push of that blow (flat, m/s), added to the walk while _knock_left lasts
 var _knock_left: float = 0.0
+var _dodge_vel: Vector3 = Vector3.ZERO  # a dodge's step (flat, m/s), the walk's own velocity while _dodge_left lasts (R-COMBAT-DODGE)
+var _dodge_left: float = 0.0
+var _dodge_ready_ms: int = 0           # no new dodge before this (exertion.json dodge cooldown_s)
+var _dodge_end_report: bool = false   # a dodge just ended: report the position after this frame's move
+var _dodge_key_was: bool = false       # the dodge key was down last frame: a dodge starts on the press only
 const KNOCK_SPEED := 5.0               # m/s: a push of 1.6 m takes about a third of a second, a 0.7 m stagger about a seventh
 var robot: Node = null                 # --robot=NAME: a robot play-tester drives this client by key presses (src/client/robot_play.gd, tools/robots.sh)
 var _block_port_override: int = 0      # --block-port=N: the block line connects here instead of the port the server named (a test relay, tools/lossy_link.py)
@@ -3755,6 +3760,37 @@ func _look_points() -> Array:
 	return out
 
 
+# Ctrl (the "down" key: dive or fly down elsewhere) pressed with a direction held, on the ground, standing or crouched: a quick step that way
+# (R-COMBAT-DODGE, exertion.json dodge: distance_m over time_s, one every cooldown_s). The step is the player's own movement, carried
+# by the walk with its collision (never through a wall; off an edge is the player's risk); the server is told, for the effort on the
+# heart and its cool-down (ACT_DODGE). Nothing while swimming, flying, sitting, lying, passing out or with a screen up.
+func _dodge_check(input: Vector3, direction: Vector3) -> void:
+	var key: bool = _move_held("down")
+	var pressed: bool = key and not _dodge_key_was
+	_dodge_key_was = key
+
+	if not pressed or input == Vector3.ZERO or flying or swimming or not body.is_on_floor() or stance.stance > StanceScript.CROUCH or items == null or ladder.climbing():
+		return
+
+	if items.body_out() or items.forced_sleep or items.asleep or Time.get_ticks_msec() < _dodge_ready_ms:
+		return
+
+	var cfg: Dictionary = items.dodge_cfg()
+	var way: Vector3 = Vector3(direction.x, 0.0, direction.z)
+
+	if cfg.is_empty() or way.length() < 0.01:
+		return
+
+	var time_s: float = maxf(float(cfg.get("time_s", 0.25)), 0.05)
+	_dodge_vel = way.normalized() * float(cfg.get("distance_m", 2.0)) / time_s
+	_dodge_left = time_s
+	_dodge_ready_ms = Time.get_ticks_msec() + int(float(cfg.get("cooldown_s", 1.0)) * 1000.0)
+	net.inventory_action.rpc_id(1, NetScript.ACT_DODGE, 0, 0, 0, way.normalized())
+
+	if sound != null:
+		sound.footstep(body, 2, 0.0, "left")   # the push off: a running step
+
+
 # A blow landed on this player (server_knock.gd, R-COMBAT-HIT-FELT): the impact thud, a red pulse from its side, and the push the server
 # decided (the walk carries it with the normal collision, so never through a wall or into the ground). A knockdown comes as the lying
 # stance with the body out of the player's hands (strain stance bit 16), the body thud with it.
@@ -5645,7 +5681,7 @@ func _update_view(delta: float) -> void:
 	if held != null:
 		held.set_avatar(_avatar)
 		held.set_first_person(_view_now <= 0.5)
-		held.carrying_log = items != null and items.shoulder_id != ""
+		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0)   # logs on the shoulder, or a live animal in hand: tools put away
 		held.set_shoulder(items != null and items.shoulder_id != "" and _view_now <= 0.5, CARRY_LOG_LENGTH_M, CARRY_LOG_RADIUS_M, LogLookScript.color_of(items.shoulder_id if items != null else ""), _second_log_color())
 	if _avatar.animation_player != null:
 		_avatar.animation_player.active = _avatar.visible      # no animation cost in first person
@@ -6495,6 +6531,7 @@ func _move_player(delta: float) -> void:
 			_set_stance(StanceScript.STAND)
 
 	stance.step(delta)
+	_dodge_check(input, direction)
 
 	if test_walk:
 		_walk_step()
@@ -6629,6 +6666,16 @@ func _move_player(delta: float) -> void:
 			else:
 				velocity.y = 0.0
 
+		if _dodge_left > 0.0:
+			_dodge_left -= delta
+
+			if _dodge_left <= 0.0:
+				_dodge_end_report = true   # the step is over: the server hears where we stand (send_position_now, after the move; its anchor is a frame old, about 0.1 m), so a blow is judged there
+
+			if not swimming and not waiting_for_ground:
+				velocity.x = _dodge_vel.x   # the dodge's quick step (_dodge_check) takes the walk's place
+				velocity.z = _dodge_vel.z
+
 		if _knock_left > 0.0:
 			_knock_left -= delta
 
@@ -6692,6 +6739,10 @@ func _move_player(delta: float) -> void:
 		var before_rescue: Vector3 = body.global_position
 		rescue.step()
 
+		if _dodge_end_report:
+			_dodge_end_report = false
+			send_position_now()
+
 		if motion_audit != null:
 			var gait: String = "swim" if swimming else ("crouch" if stance.stance == StanceScript.CROUCH else ("prone" if stance.stance != StanceScript.STAND else ("run" if running else "walk")))
 			motion_audit.frame(delta, gait, wanted_move, slide_from, slid_at, before_rescue, body.global_position, touched, body.get_floor_normal().y if body.is_on_floor() else 0.0)
@@ -6704,6 +6755,7 @@ func _move_player(delta: float) -> void:
 
 	if not walked:
 		_step_hover_m = 0.0   # a seat, a bed, a ladder or flying: no hop's level hold carries over
+		_dodge_left = 0.0     # nor a dodge begun as this frame took a ladder or a seat (review of #2209: it fired later, stale)
 
 		if motion_audit != null:
 			motion_audit.reset()   # the next walk frame starts fresh

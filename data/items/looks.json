@@ -5437,7 +5437,7 @@
   "whole_rabbit": {
    "shape": "hide",
    "color": "#73593f",
-   "size": 0.9
+   "size": 1.15
   },
   "whole_fox": {
    "shape": "hide",
@@ -5457,6 +5457,21 @@
   "live_chicken": {
    "shape": "hide",
    "color": "#a36b3a",
+   "size": 0.7
+  },
+  "live_rabbit": {
+   "shape": "hide",
+   "color": "#73593f",
+   "size": 1.15
+  },
+  "live_pheasant": {
+   "shape": "hide",
+   "color": "#8a4a22",
+   "size": 0.8
+  },
+  "live_grouse": {
+   "shape": "hide",
+   "color": "#7a5a3a",
    "size": 0.7
   },
   "suet_cake": {

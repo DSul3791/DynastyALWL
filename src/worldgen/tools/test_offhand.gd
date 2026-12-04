@@ -39,6 +39,9 @@ class FakeView:
 	func edible_slot(_slot: int) -> bool:
 		return false
 
+	func killable_slot(_slot: int) -> bool:
+		return false
+
 	func is_broken(_slot: int) -> bool:
 		return false
 
