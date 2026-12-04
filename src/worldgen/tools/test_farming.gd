@@ -36,6 +36,7 @@ func check(ok: bool, what: String) -> void:
 func make(dir: String):
 	DirAccess.make_dir_recursive_absolute(dir)
 	var it = ItemsScript.new()
+	it.seed_chance_override = 1.0   # every wild plant seeds here; the 30% chance is test_garden_loop seed_chance_part (R-FARM-SEED-CHANCE)
 	it.send_full = func(_p, _b): pass
 	it.send_slots = func(_p, _b): pass
 	it.send_world_items = func(p, a, r): sent.append([p, a, r])

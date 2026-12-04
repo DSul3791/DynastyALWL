@@ -211,3 +211,21 @@ static func shoulder_logs(inventory, table) -> Array:
 			out.append(table.id_of(inventory.numbers[slot]))
 
 	return out
+
+
+# --- Live animals in the hands (Dave 4 Dec 2026, R-HUNT-STICK-LIVE: "you can only carry 2 because one in each hand and you cant use tools or
+# weapons while holding them") --- A live animal is any pack item with items.json "live_of" (Live rabbit, pheasant, grouse, chicken).
+const LIVE_MAX := 2
+const LIVE_FULL_SAY := "Your hands are full: you can carry two live animals, one in each hand. Set one down or use it first."
+const LIVE_HELD_SAY := "Your hands are full holding a live animal. Set it down or use it first."
+
+
+# How many live animals an inventory holds, all kinds together.
+static func live_count(inventory, table) -> int:
+	var n: int = 0
+
+	for slot in range(inventory.slot_count):
+		if inventory.numbers[slot] != 0 and table.entry(table.id_of(inventory.numbers[slot])).has("live_of"):
+			n += int(inventory.counts[slot])
+
+	return n

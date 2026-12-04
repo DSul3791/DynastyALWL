@@ -13,8 +13,10 @@ extends RefCounted
 #   face has one owner, so a ditch crossing a tile edge flows across it like any other face; there is no seam). The joined grid reads its
 #   ground once and copies each old cell's water exactly; only the new tiles take water from the hub's 8 m levels (`level_at`).
 # - A region's border cells that are wet in the 8 m levels are held at that level (fixed-stage boundaries, booked in the ledger), so a
-#   river flows in and out. Its dry border is closed: guide 26.2 FROZEN_CLOSED, a labelled limitation until the 8 m field takes 2 m
-#   water back (later in M4).
+#   river flows in and out. Its other open-ground border cells are open edges: water standing there above the 8 m water level near it
+#   (or above its own ground where there is none: the ground goes on outside) flows on out of the region (booked in the ledger as water
+#   leaving). A river cell the 8 m samples just miss keeps the river's level, so the river and the ditches it feeds are not drained. Dave 4 Dec 2026, build 11689: a closed dry border (guide 26.2 FROZEN_CLOSED) held the river's water up a
+#   metre inside a region near spawn, ending at the region's edge in a flat wall over the grass.
 # - When the tiles would pass MAX_TILES, the region nearest rest (smallest head across any wet face) goes to SLEEP: it stops stepping
 #   but keeps every cell's water and is still drawn (guide 26.2: never discard a sleeping region's inventory). A dig that reaches a
 #   sleeping region wakes it: it joins the new grid like a running one, its water copied exactly. At most MAX_SLEEPING sleep; past that
@@ -142,7 +144,7 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 		rect = rect.merge(win["tiles"])
 
 	if rect.get_area() > MAX_TILES:
-		print("water live: joining %d regions into %s would pass %d tiles; the new tiles open on their own (closed edge between)" % [joining.size(), str(rect), MAX_TILES])
+		print("water live: joining %d regions into %s would pass %d tiles; the new tiles open on their own (an open edge between: water crossing it leaves)" % [joining.size(), str(rect), MAX_TILES])
 		rect = wanted
 		joining = []
 
@@ -251,6 +253,25 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 			if i == 0 or j == 0 or i == w - 1 or j == h - 1:
 				grid.fixed[k] = float(candidate[k])
 
+	# Every other open-ground border cell is an open edge (Dave 4 Dec 2026: the closed edge stood the water up as a wall). Water may stand
+	# there up to the highest 8 m water level within one sample of it, or not at all where there is none.
+	for j in range(h):
+		for i in range(w):
+			var k: int = grid.index(i, j)
+
+			if (i == 0 or j == 0 or i == w - 1 or j == h - 1) and not grid.fixed.has(k) and adapter.classification[k] == Adapter.OPEN_SURFACE:
+				var c: Vector2 = adapter.cell_centre(i, j)
+				var ceiling: float = grid.bed[k]
+
+				for dz in [-8.0, 0.0, 8.0]:
+					for dx in [-8.0, 0.0, 8.0]:
+						var near: float = float(level_at.call(c.x + dx, c.y + dz))
+
+						if not is_nan(near):
+							ceiling = maxf(ceiling, near)
+
+				grid.drains[k] = ceiling
+
 	grid.start_m3 = grid.total_volume()
 	last_copied_m3 = copied
 
@@ -279,7 +300,7 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 
 	windows.append({"grid": grid, "adapter": adapter, "coordinator": coordinator, "origin": origin, "tiles": rect})
 	built += 1
-	print("water live: window %d x %d at %s (tiles %s, %d joined), %.0f m3 of water (%.0f copied, %.0f from the 8 m levels), %d border cells held, built in %d ms (%d ground blocks loaded)" % [w, h, str(origin), str(rect), joining.size(), grid.total_volume(), copied, seeded, grid.fixed.size(), Time.get_ticks_msec() - t0, (int(source.blocks_loaded) if "blocks_loaded" in source else 0) - blocks0])
+	print("water live: window %d x %d at %s (tiles %s, %d joined), %.0f m3 of water (%.0f copied, %.0f from the 8 m levels), %d border cells held, %d open, built in %d ms (%d ground blocks loaded)" % [w, h, str(origin), str(rect), joining.size(), grid.total_volume(), copied, seeded, grid.fixed.size(), grid.drains.size(), Time.get_ticks_msec() - t0, (int(source.blocks_loaded) if "blocks_loaded" in source else 0) - blocks0])
 
 
 # Two tile rectangles overlap or share an edge (not just a corner).
