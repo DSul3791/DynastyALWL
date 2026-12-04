@@ -269,8 +269,9 @@ func set_down(number: int, count: int, at: Vector3) -> bool:
 	var left: int = count
 	var best: int = 0
 	var best_d: float = float(cfg.get("keep_m", 10.0))
+	var hen: bool = number == host.table.number_of(str(cfg.get("hen_item", "live_chicken")))   # only hens go into a coop; any other live animal is let go
 
-	for id in coops:
+	for id in (coops if hen else {}):
 		var it: Dictionary = host._items.get(id, {})
 
 		if _box(it) == null or it["struct"].has("site"):
@@ -293,7 +294,9 @@ func set_down(number: int, count: int, at: Vector3) -> bool:
 		host._dirty = true
 
 	if animals != null:
+		var sp: String = str(cfg.get("species", "chicken")) if hen else str(host.table.entry(host.table.id_of(number)).get("live_of", ""))
+
 		for n in left:
-			animals.spawn(str(cfg.get("species", "chicken")), at.x + 0.3 * float(n), at.z, true)   # let go: it runs off like any chicken
+			animals.spawn(sp, at.x + 0.3 * float(n), at.z, true)   # let go: it runs off like any of its kind (a Live rabbit a rabbit, R-HUNT-STICK-LIVE)
 
 	return true
