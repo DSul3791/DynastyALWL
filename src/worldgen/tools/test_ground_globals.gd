@@ -42,7 +42,7 @@ func _init() -> void:
 	mat.shader = shader
 	GroundMaterial.start_live(mat)   # as make does, before any chunk copies it
 	check(GroundMaterial.value_of(mat, "canopy") is ImageTexture and GroundMaterial.value_of(mat, "run_map") is ImageTexture, "the maps start black, not unset (a global sampler with nothing reads white)")
-	check(FileAccess.get_file_as_string("res://src/client/ground_material.gd").contains("\tstart_live(material)\n"), "make starts the live looks")
+	check(FileAccess.get_file_as_string("res://src/client/ground_material.gd").contains("\tstart_live(material)"), "make starts the live looks")
 	GroundMaterial.put(mat, "wet", 0.7)
 	check(is_equal_approx(float(GroundMaterial.value_of(mat, "wet")), 0.7), "put keeps the value it sent")
 	GroundMaterial.put(mat, "triplanar", false)
@@ -75,7 +75,9 @@ func _init() -> void:
 
 		for key in GroundMaterial.GLOBALS:
 			for target in ["material", "_ground_material", "ground"]:
-				check(not src.contains('%s.set_shader_parameter("%s",' % [target, str(key)]) or (path.ends_with("weather_look.gd") and str(key) == "canopy" and target == "material" and src.count('%s.set_shader_parameter("%s",' % [target, str(key)]) == 1), "%s sets %s through GroundMaterial.put, not on one material" % [path.get_file(), str(key)])
+				# the whole name only: weather_look's _rain_material is the rain's own shader, and its one plain "material" with canopy is the rain mesh's
+				var hits: int = RegEx.create_from_string('(?<![\\w.])%s\\.set_shader_parameter\\("%s",' % [target, str(key)]).search_all(src).size()
+				check(hits == 0 or (path.ends_with("weather_look.gd") and str(key) == "canopy" and target == "material" and hits == 1), "%s sets %s through GroundMaterial.put, not on one material (%d)" % [path.get_file(), str(key), hits])
 
 	print("test_ground_globals: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

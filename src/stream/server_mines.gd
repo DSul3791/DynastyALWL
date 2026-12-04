@@ -90,8 +90,8 @@ func _share_left(st: Dictionary) -> float:
 
 
 # Placing one with the hammer (server_items._place hands it over once the blueprint is known and allowed). at: the ghost's spot, yaw_deg its
-# turn (section yaw), code: pitch + PITCH_OFFSET. Snapped again here from the sections standing, so the client's ghost only proposes. Returns the refusal said to the player, "" when placed.
-func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary) -> String:
+# turn (section yaw), code: pitch + PITCH_OFFSET. Snapped again here from the sections standing, so the client's ghost only proposes. Returns the refusal said to the player, "" when placed. any_reach: the look rig's (admin_lay), no reach limit.
+func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary, any_reach: bool = false) -> String:
 	var c: Dictionary = cfg()
 
 	if not host._peer_pos.has(peer) or not at.is_finite():
@@ -99,7 +99,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
-	if (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
+	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
 		var refused: String = "Too far to place that."
 		host._say(peer, refused)
 		return refused
@@ -166,7 +166,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 func admin_lay(peer: int, at: Vector3, yaw_deg: int, dug: bool) -> void:
 	var was: bool = bool(host.free_build)
 	host.free_build = true
-	var refused: String = place(peer, at, yaw_deg, 0, {})
+	var refused: String = place(peer, at, yaw_deg, 0, {}, true)   # the rig lays it where the vein is, not within arm's reach (Lane A 191910cb: "Too far to place that")
 	host.free_build = was
 
 	if refused != "":

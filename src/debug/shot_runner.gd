@@ -119,7 +119,7 @@ var skill_set: String = ""      # --shot-skill=SKILL:VALUE: an admin skill set 6
 var _skill_sent: bool = false
 var mine_shot: String = ""      # --shot-mine=open|done[-vein]: a Mine shaft section laid into the ground 1 m ahead once the body has landed, its roof under the ground at its far end (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers; -vein lays it along the nearest mine vein the client holds, beside it, its middle height on the line (the ore colour on its side wall)
 var _mine_sent: bool = false
-const FX_ONLY_ON := {"worn_earth": "bare ground, not meadow turf", "grass_reach": "meadow turf", "side_projections": "slopes and rock faces"}   # looks the ground check can only judge where they show
+const FX_ONLY_ON := {"splashes": "hard open ground (rock, gravel, sand; turf a tenth as much)", "worn_earth": "bare ground, not meadow turf", "grass_reach": "meadow turf", "side_projections": "slopes and rock faces"}   # looks the ground check can only judge where they show
 var ground_check: bool = false  # --shot-ground-check: each live ground look (wet, snow, cloud shadows, puddles, splashes, caustics, worn earth, the grass's reach, side projections, summit snow, bog rust, waterfall damp) set off and on in turn on the ground already drawn, the changed pixels counted: PASS proves it reaches every chunk (ground_material.gd GLOBALS)
 var _ground_check_set: bool = false
 var _fx_a: Image = null         # the ground check's "off" picture of the pair being taken
@@ -726,11 +726,6 @@ func _process(delta: float) -> void:
 			var gb: float = _ground(back.x, back.z)
 			var top: float = mouth.y - BODY_HALF_HEIGHT if is_nan(gy) else gy
 			mouth.y = minf(top - 1.0, (top if is_nan(gb) else gb) - MINE_H_M - 0.3)
-
-		var reach: float = (client.body.global_position - Vector3(0.0, BODY_HALF_HEIGHT, 0.0)).distance_to(mouth)
-
-		if reach > 5.8:
-			print("shot runner: FAIL mine shaft %s: its spot is %.1f m from the feet, past the 6 m placing reach: stand nearer (over the vein for -vein)" % [mine_shot, reach])
 
 		if vein_hit.is_empty() and absf(_ground(mouth.x, mouth.z) - _ground(mouth.x + flat.x * MINE_LEN_M, mouth.z + flat.z * MINE_LEN_M)) < 0.5:
 			print("shot runner: WARN mine shaft on flat ground: laid with its roof under the ground, so the pictures show no cut (stand at a slope's foot: tools/mine_slope_spot.gd)")
@@ -2794,7 +2789,7 @@ func _fx_judge(view: Dictionary, image: Image) -> void:
 			_fx_noise = share
 			print("shot runner: ground check nothing: %.2f %% of pixels change with nothing changed" % (share * 100.0))
 		else:
-			var pass_at: float = maxf(_fx_noise * 3.0, 0.002)
+			var pass_at: float = maxf(_fx_noise * 3.0, 0.0003)   # 0.03 %: splash flecks are sparse (Lane A 191910cb: 0.05 % on turf, nothing changed 0.00 %)
 			var ok: bool = share >= pass_at
 			var only: String = str(FX_ONLY_ON.get(str(view["fx_look"]), ""))
 
