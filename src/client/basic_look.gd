@@ -274,7 +274,7 @@ const ART_OVERRIDES := {
 	"potato_seeds": {"shape": "seedpile", "color": "#c9a878", "size": 1.1},
 	"turnip_seeds": {"shape": "seedpile", "color": "#3a2a22", "size": 0.9},
 	"flax_seeds": {"shape": "seedpile", "color": "#7a5230", "size": 0.9, "bits": ["long"]},
-	"stone_pickaxe": {"shape": "pick", "color": "#7d7a74", "size": 1.0, "bits": ["stone"], "model": "res://assets/tools/starter/stone_pickaxe.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.8, "grip_from_end_m": 0.06},   # Meshy model approved by Dave 4 Dec 2026; length and grip PROVISIONAL
+	"stone_pickaxe": {"shape": "pick", "color": "#7d7a74", "size": 1.0, "bits": ["stone"], "model": "res://assets/tools/starter/stone_pickaxe.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.6, "grip_from_end_m": 0.06},   # Meshy model approved by Dave 4 Dec 2026; length and grip PROVISIONAL
 	"hide_scraper": {"shape": "scraper", "color": "#4a4238", "size": 1.0},
 	"sickle": {"shape": "sickle", "color": "#8a8d92", "size": 1.0},
 	"scythe": {"shape": "scythe", "color": "#8a8d92", "size": 1.0, "bits": ["metal", "iron"]},   # Iron - Scythe
