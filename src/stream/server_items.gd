@@ -7242,6 +7242,9 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 	_take_in(peer, inv, table.number_of("stone"), stones)
 	practice(peer, "mine_rock")
 
+	if stones > 0:
+		_goal_event(peer, "tool_work", str(entry.get("tool_class", "")) + "_rock", true)   # the first-hour tool goals (R-GOALS-ORDER): an axe, hammer or pick on rock
+
 	_send_changes(peer, inv, before)
 	_dirty = true
 
@@ -12589,6 +12592,10 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 		taken += out
 
 	practice(peer, "mine_rock")   # breaking a boulder is Mining too
+
+	if taken > 0:
+		_goal_event(peer, "tool_work", held_class + "_rock", true)   # the first-hour tool goals (R-GOALS-ORDER): an axe, hammer or pick on a rock
+
 	it["count"] = maxi(int(it["count"]) - taken, 0)
 	_boulder_left[it["scatter"]] = int(it["count"])
 	_dirty = true
@@ -12896,6 +12903,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 	_chops.erase(key)
 	_fell_record(chunk, info, Vector2(spot.x - _peer_pos[peer].x, spot.z - _peer_pos[peer].z), str(_peer_key.get(peer, "")))
 	_goal_event(peer, "tree_felled")
+	_goal_event(peer, "tool_work", str(tool[1]) + "_tree", true)   # the axe goal: a tree or a rock (R-GOALS-ORDER); a pick that fells one is pick_tree
 	practice(peer, "fell_tree", clampf(float(info["trunk"]) * 3.0, 0.4, 2.0))   # a thick trunk teaches more than a sapling
 
 
