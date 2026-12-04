@@ -3319,6 +3319,7 @@ void fragment() {
 
 static var _coat_shader: Shader
 const SHADOW_MIN_M := 0.09      # a piece this big (its radius times its largest scale) casts a shadow
+var _fine_balls: bool = false    # the next balls get smooth facets: set while the small code-built bodies build (_ball)
 var _coat: String = "fur"        # the coat the next pieces take: _make_frog, _make_fish and _make_seal switch it to "wet", the birds (FEATHERED) to "feather", while they build
 
 
@@ -3363,6 +3364,10 @@ func _ball(parent: Node3D, radius: float, scale_v: Vector3, at: Vector3, color: 
 	mesh.height = radius * 2.0
 	mesh.radial_segments = 8 if radius >= 0.05 else 5      # tiny balls (eyes, nostrils, tail tips) need few facets
 	mesh.rings = 4 if radius >= 0.05 else 2
+
+	if _fine_balls:   # a small code-built animal (songbird, frog, grouse) or the seal: every piece is "small" by the rule above, so they were drawn as faceted lumps
+		mesh.radial_segments = 10 if radius >= 0.008 else 6   # (Lane A live sheet 3 Dec 2026: the four code-built animals read as stacked blocks; Dave: "no more blocks")
+		mesh.rings = 5 if radius >= 0.008 else 3
 	mesh.material = _material(color)
 	var inst: MeshInstance3D = MeshInstance3D.new()
 	inst.mesh = mesh
@@ -3433,6 +3438,13 @@ func _make_boar() -> Node3D:
 # A songbird (refs: European robin and blackbird photographs): a plump round body tipped forward, a round head, a short pointed beak, a tail slanting down behind, folded wings along the sides, two thin legs;
 # the robin's colours: brown back, orange-red breast and face, pale belly. About 0.15 m long. Facing -Z.
 func _make_songbird() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _songbird_body()
+	_fine_balls = false
+	return node
+
+
+func _songbird_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3459,7 +3471,9 @@ func _make_songbird() -> Node3D:
 # About 0.08 m long, sitting. Facing -Z.
 func _make_frog() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
+	_fine_balls = true
 	var node: Node3D = _frog_body()
+	_fine_balls = false
 	_coat = "fur"
 	return node
 
@@ -3540,6 +3554,13 @@ func _fish_body() -> Node3D:
 # A red grouse (refs: red and black grouse photographs): a plump ground bird, round chunky body held horizontally, a short thick neck and small head with a short curved beak and a red comb over the eye, a short
 # rounded tail, feathered legs; rich reddish-brown barred plumage, darker on the back. About 0.38 m long. Facing -Z.
 func _make_grouse() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _grouse_body()
+	_fine_balls = false
+	return node
+
+
+func _grouse_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
@@ -3571,7 +3592,9 @@ func _make_grouse() -> Node3D:
 # set low, the hind flippers joined behind; silver-grey coat with dark blotches. About 1.8 m long, lying on the shore. Facing -Z.
 func _make_seal() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
+	_fine_balls = true
 	var node: Node3D = _seal_body()
+	_fine_balls = false
 	_coat = "fur"
 	return node
 
@@ -3607,6 +3630,13 @@ func _seal_body() -> Node3D:
 # A gull (refs: herring gull photographs): a sturdy white body with a grey back and wings folded to black-tipped points, a white head, a heavy yellow bill with a red spot, pale eyes, pink legs and webbed feet; standing.
 # About 0.6 m long. Facing -Z.
 func _make_seabird() -> Node3D:
+	_fine_balls = true
+	var node: Node3D = _seabird_body()
+	_fine_balls = false
+	return node
+
+
+func _seabird_body() -> Node3D:
 	var root: Node3D = Node3D.new()
 	var rig: Node3D = Node3D.new()
 	rig.name = "Rig"
