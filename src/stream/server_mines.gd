@@ -230,10 +230,10 @@ func recount_near(peer: int, centre: Vector3, r: float) -> void:
 # A vein is one straight dipping line (resource_context._metal_veins), so one row draws all of it. Not sent until its start is known
 # (_vein_start: never a tile read on the main thread).
 func vein_rows_near(here: Vector3) -> Array:
-	var rows: Array = []
+	var out: Array = []
 
 	if host == null or host.resource_context == null:
-		return rows
+		return out
 
 	var seen: float = float((host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {}).get("seen_m", 60.0))
 
@@ -250,9 +250,9 @@ func vein_rows_near(here: Vector3) -> Array:
 		if not _vein_ids.has(int(v["id"])):
 			_vein_ids[int(v["id"])] = VEIN_ID_BASE - _vein_ids.size()
 
-		rows.append([int(_vein_ids[int(v["id"])]), 0, 0, from, VEIN_STATE, {"to": to, "r": float(v["r"]), "metal": str(v["metal"])}])
+		out.append([int(_vein_ids[int(v["id"])]), 0, 0, from, VEIN_STATE, {"to": to, "r": float(v["r"]), "metal": str(v["metal"])}])
 
-	return rows
+	return out
 
 
 # The guides not yet done, listed once after a load (place adds each new one).
