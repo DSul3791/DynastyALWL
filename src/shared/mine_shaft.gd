@@ -56,12 +56,24 @@ static func inside(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: 
 # Whether a player standing with their feet at `feet` is inside the box (Dave 4 Dec 2026: "When inside the guide box the box translucent walls act
 # like a ruler to stop you excavating material outside the box. But if you are outside the box you can still manipulate the terrain"). The
 # server's dig rule and the status strip's number both ask this, so the number shows exactly where the walls hold a dig.
-const STAND_LIFT_M := 0.5    # a point this far above the feet, so a body on a rough or tilted floor is still in
-const STAND_PAD_M := 0.3
+const STAND_HEAD_M := 0.5    # the feet at least this far under the roof: someone on the ground over a shallow guide stands outside it
+const STAND_PAD_M := 0.3     # past the ends, the walls and under the floor (a rough or tilted floor, the step between two sections)
 
 
-static func standing_in(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: float, feet: Vector3) -> bool:
-	return inside(cfg, origin, yaw_deg, pitch_deg, feet + Vector3(0.0, STAND_LIFT_M, 0.0), STAND_PAD_M)
+static func standing_in(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: float, feet: Vector3, pad: float = STAND_PAD_M) -> bool:
+	var l: Vector3 = to_local(origin, yaw_deg, pitch_deg, feet)
+	return l.x >= -pad and l.x <= len_m(cfg) + pad and absf(l.z) <= w_m(cfg) * 0.5 + pad and l.y >= -pad and l.y <= h_m(cfg) - STAND_HEAD_M
+
+
+# Which of `rows` ({"pos", "yaw", "pitch"}) a player with their feet at `feet` stands in: one they are squarely in first, else one within the
+# pad (on a rough floor, or at the step between two sections), or -1. The server's dig rule and the status strip's number both pick by this.
+static func stand_pick(cfg: Dictionary, rows: Array, feet: Vector3) -> int:
+	for pad in [0.0, STAND_PAD_M]:
+		for i in rows.size():
+			if standing_in(cfg, rows[i]["pos"], float(rows[i]["yaw"]), float(rows[i].get("pitch", 0.0)), feet, pad):
+				return i
+
+	return -1
 
 
 # The middle of the box in the world.

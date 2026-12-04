@@ -163,6 +163,9 @@ func _server() -> void:
 	check(int(extra.get("left", -1)) == 100 and not bool(extra.get("done", true)) and is_equal_approx(float(extra.get("pitch", 1.0)), 0.0), "its row says 100%% left, not done, level (%s)" % str(extra))
 	check(items.support_strength_at(Vector3(3.0, 9.0, 0.0)) > 0.9, "its timbers hold the ground from the moment it is placed")
 	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == id, "standing in it, its walls hold a dig")
+	check(mines.guide_at(Vector3(3.0, 10.0, 0.0)) == -1, "standing on the ground over its roof is outside it: the surface digs as normal")
+	var pair: Array = [{"pos": Vector3(2.0, 8.0, 0.0), "yaw": 0.0, "pitch": 0.0}, {"pos": Vector3(4.0, 8.0, 0.0), "yaw": 0.0, "pitch": 0.0}]
+	check(MineShaft.stand_pick(c_real(), pair, Vector3(4.1, 8.0, 0.0)) == 1, "at the step between two sections, the one you are squarely in is picked (server and strip alike)")
 	check(mines.guide_at(Vector3(1.0, 8.0, 0.0)) == -1 and mines.guide_at(Vector3(9.0, 9.0, 0.0)) == -1, "standing outside it, a dig is ordinary digging, even into its ground (Dave 4 Dec 2026)")
 	var outside_n: int = ops.size()
 	ops.append([0, Vector3(2.6, 8.8, 0.0), 0.9])   # an ordinary dig from outside reaches into its back end
@@ -248,6 +251,10 @@ func _server() -> void:
 	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), {"tool_class": "pick", "material": "bronze"}, 1)
 	check(inv.count_of(iron) > had, "a bronze pick does")
 	items.resource_context = null
+
+
+func c_real() -> Dictionary:
+	return (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]["mine_shaft"]["mine"] as Dictionary)
 
 
 func _shaft(items) -> int:

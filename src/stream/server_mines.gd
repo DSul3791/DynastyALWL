@@ -159,9 +159,9 @@ func guide_at(feet: Vector3) -> int:
 
 	_build_open()
 	var c: Dictionary = cfg()
-	var at: Vector3 = feet + Vector3(0.0, MineShaft.STAND_LIFT_M, 0.0)
-	var near: float = MineShaft.len_m(c) + MineShaft.half_diagonal(c) + MineShaft.STAND_PAD_M   # the origin is at the back end: no guide farther off can hold `at`
-	var padded: int = -1
+	var near: float = MineShaft.len_m(c) + MineShaft.half_diagonal(c) + MineShaft.STAND_PAD_M   # the origin is at the back end: no guide farther off holds the feet
+	var ids: Array = []
+	var rows_in: Array = []
 
 	for id in _open.keys():
 		var it: Dictionary = host._items.get(id, {})
@@ -170,19 +170,14 @@ func guide_at(feet: Vector3) -> int:
 			_open.erase(id)
 			continue
 
-		if (it["pos"] as Vector3).distance_to(at) > near:
-			continue
+		if (it["pos"] as Vector3).distance_to(feet) <= near:
+			ids.append(int(id))
+			rows_in.append({"pos": it["pos"], "yaw": float(it["struct"]["yaw"]), "pitch": float(it["struct"].get("pitch", 0.0))})
 
-		var st: Dictionary = it["struct"]
+	var k: int = MineShaft.stand_pick(c, rows_in, feet)
 
-		if MineShaft.inside(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), at, 0.0):
-			return int(id)   # truly inside one: that one, even where a neighbour's pad reaches too
-
-		if padded < 0 and MineShaft.standing_in(c, it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), feet):
-			padded = int(id)
-
-	if padded >= 0:
-		return padded
+	if k >= 0:
+		return int(ids[k])
 
 	return -1
 
