@@ -181,7 +181,8 @@ static func solid_count(points: PackedVector3Array, ground_height: Callable, ops
 
 
 # The spheres that cut the whole box to its shape when it is finished: [centre, radius] rows of big spheres whose edges reach a little past the
-# walls, the roof and the ends and sit on the floor, so the walls are rough and the floor nearly flat: 8 spheres of 1 m a 2 x 2.4 x 2 m
+# walls, the roof and the ends and a little under the floor's middle, so the walls are rough and the floor flat to the walls (Lane A 55d3479a: with
+# the floor row on the floor, the 1 m voxel cut rose half a metre by the walls and the posts stood on its slope as points): 8 spheres of 1 m a 2 x 2.4 x 2 m
 # section, every sample point cut. Big, because the ground is a 1 m voxel grid: 64 spheres of 0.5 m left the grid points by the walls barely
 # cut and the drawn ground a rounded bowl with ridges (Lane A inside views, 4 Dec 2026); a 1 m sphere cuts them deep enough that the
 # mesh's walls stand near the box's.
@@ -190,14 +191,15 @@ static func finish_spheres(cfg: Dictionary, origin: Vector3, yaw_deg: float, pit
 	var a: float = 0.6 * r   # the walls, ends and roof: centres this far in, so the corners are cut too, reaching 0.4 r past them (rough)
 	var out: Array = []
 	var nx: int = maxi(2, ceili((len_m(cfg) - 2.0 * a) / r - 0.001) + 1)
-	var ny: int = maxi(2, ceili((h_m(cfg) - r - a) / (1.3 * r) - 0.001) + 1)
+	var low: float = 0.7 * r   # the floor row's centres: they cut 0.3 r under the floor at the middle, so the floor is flat out to the walls and the ends
+	var ny: int = maxi(2, ceili((h_m(cfg) - low - a) / (1.3 * r) - 0.001) + 1)
 	var nz: int = maxi(2, ceili((w_m(cfg) - 2.0 * a) / r - 0.001) + 1)
 
 	for i in nx:
 		for j in ny:
 			for k in nz:
 				var l: Vector3 = Vector3(a + (len_m(cfg) - 2.0 * a) * float(i) / float(nx - 1),
-					r + (h_m(cfg) - r - a) * float(j) / float(ny - 1),   # the floor row sits on the floor: never cut under it
+					low + (h_m(cfg) - low - a) * float(j) / float(ny - 1),
 					-w_m(cfg) * 0.5 + a + (w_m(cfg) - 2.0 * a) * float(k) / float(nz - 1))
 				out.append([to_world(origin, yaw_deg, pitch_deg, l), r])
 

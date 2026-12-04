@@ -116,7 +116,7 @@ var _fell_extra: Dictionary = {}   # the fallen tree's stump extra (yaw, length,
 var _fell_up: Vector2 = Vector2.ZERO
 var skill_set: String = ""      # --shot-skill=SKILL:VALUE: an admin skill set 6 s after connecting (e.g. tracking:5 for the trail signs)
 var _skill_sent: bool = false
-var mine_shot: String = ""      # --shot-mine=open|done[-vein]: a Mine shaft section laid into the ground 1 m ahead once the body has landed, its roof under the ground at its far end (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers; -vein lays it square across the nearest mine vein the client holds, floor 0.3 m under the line (the ore colour on its cut walls)
+var mine_shot: String = ""      # --shot-mine=open|done[-vein]: a Mine shaft section laid into the ground 1 m ahead once the body has landed, its roof under the ground at its far end (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers; -vein lays it along the nearest mine vein the client holds, beside it, its middle height on the line (the ore colour on its side wall)
 var _mine_sent: bool = false
 var give_item: String = ""      # --shot-give=ITEM[:N]: an admin give 8 s after connecting (a large log goes onto the shoulder)
 var give_count: int = 1
@@ -689,13 +689,17 @@ func _process(delta: float) -> void:
 			print("shot runner: FAIL mine shaft on a vein: no vein row reached the client within 25 s (%d held, vein_count %s); laid as a plain --mine" % [client.items.veins.size(), str(_vein_count())])
 
 		if not vein_hit.is_empty():
-			# Across the vein (coordinator, 4 Dec 2026: prove the ore colour on cut walls): the section runs square to the vein, its floor 0.3 m
-			# under the vein's line, so its walls and floor are cut through the ore band and its roof is near the ground where the vein is shallow.
+			# Along the vein, beside it (coordinator, 4 Dec 2026: what a player sees): the finish cut keeps off the ore (no ore without a pick), so a
+			# section laid across the vein stayed solid and the camera stood in the ground (Lane A 55d3479a: sky through the frame). Here the section
+			# runs with the vein, its middle r + 1.5 m to one side and its middle height on the line: the rock is cut out in full and the side wall
+			# toward the vein (the one the side views face) stands just off the ore, in the ore colour's band.
 			var vp: Vector3 = vein_hit[0]
 			var along: Vector3 = vein_hit[1]
-			flat = Vector3(-along.z, 0.0, along.x).normalized()
-			mouth = vp - flat * MINE_LEN_M * 0.5 + Vector3(0.0, -0.3, 0.0)
-			print("shot runner: mine shaft across the vein at %s (%s, %.1f m from the body, the line %.1f m under the ground)" % [str(vp), str(vein_hit[2]), Vector2(vp.x - client.body.global_position.x, vp.z - client.body.global_position.z).length(), _ground(vp.x, vp.z) - vp.y])
+			flat = Vector3(along.x, 0.0, along.z).normalized()
+			var toward: Vector3 = Vector3(-flat.z, 0.0, flat.x)   # the side views face this way (side below)
+			var mid: Vector3 = vp - toward * (float(vein_hit[3]) + 1.5)
+			mouth = mid - flat * MINE_LEN_M * 0.5 + Vector3(0.0, -MINE_H_M * 0.5, 0.0)
+			print("shot runner: mine shaft along the vein beside %s (%s, r %.1f, %.1f m from the body, the line %.1f m under the ground)" % [str(vp), str(vein_hit[2]), float(vein_hit[3]), Vector2(vp.x - client.body.global_position.x, vp.z - client.body.global_position.z).length(), _ground(vp.x, vp.z) - vp.y])
 		else:
 			# The section's back floor 1 m ahead, running the way the camera looks; laid deep enough that its roof is under the ground at its
 			# far end too (coordinator, 4 Dec 2026: on a 16 degree slope a section 1 m in stood 1.5 m out like a hut).
@@ -730,6 +734,7 @@ func _process(delta: float) -> void:
 			var along_at: Vector3 = mouth + flat * 0.5   # behind the first cap beam (0.2 m in, 0.32 wide)
 			var wall_at: Vector3 = mouth + flat * MINE_LEN_M * 0.5 - side * 0.5
 			views.append({"name": "inside_along", "dist": 0.0, "pitch": -12.0, "above": 1.6, "cam_x": along_at.x, "cam_z": along_at.z, "cam": Vector3(along_at.x, eye_y, along_at.z), "yaw": rad_to_deg(atan2(-flat.x, -flat.z)), "first": true})
+			views.append({"name": "inside_roof", "dist": 0.0, "pitch": 45.0, "above": 1.6, "cam_x": along_at.x, "cam_z": along_at.z, "cam": Vector3(along_at.x, eye_y, along_at.z), "yaw": rad_to_deg(atan2(-flat.x, -flat.z)), "first": true})   # up at the roof boards and cap beams (the eye-height views look down past them)
 			views.append({"name": "inside_wall", "dist": 0.0, "pitch": -20.0, "above": 1.6, "cam_x": wall_at.x, "cam_z": wall_at.z, "cam": Vector3(wall_at.x, eye_y, wall_at.z), "yaw": rad_to_deg(atan2(-side.x, -side.z)), "first": true})
 
 			if not vein_hit.is_empty():   # the same wall again with the ore painted magenta: a count of its pixels proves the colour reaches the ground
@@ -2651,7 +2656,7 @@ func _in_frame(model: Node3D) -> String:
 	return "in frame at (%.0f, %.0f) px, %.2f m ahead" % [px.x, px.y, -local.z]
 
 
-# [the point on the mine vein line nearest `at` that the client holds (inventory_view.veins), the line's direction, its metal], or [].
+# [the point on the mine vein line nearest `at` that the client holds (inventory_view.veins), the line's direction, its metal, its radius], or [].
 func _nearest_vein_point(at: Vector3) -> Array:
 	var best: Array = []
 	var best_d: float = INF
@@ -2666,7 +2671,7 @@ func _nearest_vein_point(at: Vector3) -> Array:
 
 		if d < best_d:
 			best_d = d
-			best = [p, ab.normalized(), str(v.get("metal", ""))]
+			best = [p, ab.normalized(), str(v.get("metal", "")), float(v.get("r", 1.5))]
 
 	return best
 

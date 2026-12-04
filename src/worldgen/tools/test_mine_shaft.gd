@@ -193,8 +193,13 @@ func _server() -> void:
 		if bool(items._items[id]["struct"].get("done", false)):
 			break
 
+		var op_at: int = ops.size()
 		mines.dig(1, inv, id, aim + Vector3(0.0, items.DIG_DEPTH_M, 0.0), slot, 0.9)
-		var last: Array = ops[ops.size() - 1]
+
+		if ops.size() == op_at:
+			continue
+
+		var last: Array = ops[op_at]   # the stroke itself: the finish cut that may follow it reaches past the walls by design (finish_spheres)
 		var l: Vector3 = MineShaft.to_local(items._items[id]["pos"], 0.0, 0.0, last[1])
 		outside = outside or l.y - float(last[2]) < -0.001 or absf(l.z) + float(last[2]) > 1.21
 
