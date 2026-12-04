@@ -25,8 +25,15 @@
 #   --summer  draw the --flora row in the species' own green instead of the game's autumn tint
 #   --give ID:N --drop  give N of an item, then drop all N 2.2 m ahead (a real drop: stone:20 makes a pile)
 #   --skill SKILL:N    set a skill to N 6 s after connecting (admin), e.g. --skill tracking:5 to see the trail signs
-#   --mine open|done  lay a Mine shaft section into the ground 1 m ahead once the body has landed (admin): open = its green guide, done = dug out with
-#            rough walls, floor and timbers. Stand at a slope's foot facing up it (--at, --yaw) for an adit into the hill; --admin is needed.
+#   --mine open|done|open-vein|done-vein  lay a Mine shaft section into the ground 1 m ahead once the body has landed, its roof under the ground at its far
+#            end: open = its green guide, done = dug out with rough walls, floor and timbers; -vein = along the nearest mine vein, beside it (stand over
+#            it, within 3 m: the section lies 2 m or more down, and placing reaches 6 m; a FAIL line says when it is too far). On flat ground the
+#            plain shot lies wholly under the ground (a WARN line): use a slope; -vein lays it along the vein beside it (the cut keeps off ore), its side wall just off the ore, to see the ore colour on the cut. Grass and plants hidden, the views on the section; one
+#            "shot runner: veins at mine" line says the vein rows held and fed to the ground. A done section adds three views from inside at eye
+#            height (files <shot>_inside_along.png: from the mouth down the tunnel; <shot>_inside_roof.png: up at the roof boards; <shot>_inside_wall.png: across at the side wall toward the vein), lit by a lamp; -vein adds _vein_check.png, the wall with the ore painted magenta, and one "shot runner: vein check PASS|FAIL" line
+#            (FAIL: fewer than 50 magenta pixels: the ore colour does not reach the drawn ground). --admin is NOT needed (it only adds the F3 text).
+#            --dig N with --item copper_pickaxe (bronze for iron) makes pick strokes: a pick digs a vein's ore out (server_mines.pick_vein).
+#            For an adit into a hill: tools/mine_slope_spot.gd prints hillside spots as --at X,Z --yaw Y (stand at a slope's foot facing up it).
 #   --dig N   Dave's dirt test: use with --item wooden_shovel --pitch -60: N digs (add --heavy for 400 stones in the pack first, so the yield spills onto the ground) at one spot (use 20), then DROPS the soil it got 1.2 m ahead, steps back 1 m, looks down (-60) and spins a full turn with a picture every quarter (_spin0..3), then the final picture at -50
 #   --look-down DEG (default -50)  --back M (default 1)  --drop-dist M (default 1.0; also where --ground lays its pile)  --expect "text"
 #     Ground tests (--drop, --ground, --dig) step back M and look down DEG before the picture (tech/TEST_RECIPE.md), and the log gets a

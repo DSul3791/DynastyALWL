@@ -14,12 +14,15 @@ const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const KIND := "mine_shaft"
 const PITCH_OFFSET := 0           # the placing action's b carries the pitch in whole signed degrees (+ PITCH_OFFSET); 0, as a saved plan or a test sends, is level
 const WORD_GAP_MS := 8000         # a "needs a pick" word is said at most this often to one player
+const VEIN_STATE := 900           # world-row state of a mine vein's look row (no structure may take it; BOG_STATE 229 is the bog iron's)
+const VEIN_ID_BASE := 1900000000  # mine vein look rows count down from here (int32, below the bog ids, far above _next_id)
 const MIN_DIG_R_M := 0.25         # a dig kept off the ore smaller than this is not dug at all
 
 var host = null                   # the items module (server_items.gd)
 var _open: Dictionary = {}        # id -> true: the guides not yet done (stale ids dropped when read)
 var _open_built: bool = false
 var _vein_y: Dictionary = {}      # mine vein id -> where its line starts (y), from the generated ground at its source, once a run
+var _vein_ids: Dictionary = {}    # mine vein id -> its look row id, one per vein per run
 var _told_ms: Dictionary = {}     # peer -> when they were last told their tool breaks ore to stone
 
 
@@ -221,6 +224,37 @@ func recount_near(peer: int, centre: Vector3, r: float) -> void:
 			try_finish(peer, id)
 
 
+# The mine veins a player near `here` can see, as world rows for the client's look (inventory_view _note_vein, ground_material.gd set_veins:
+# the ore's own colour in cut ground, so ore left standing is seen to be ore; Dave 4 Dec 2026):
+#   [id, 0, 0, its line's start, VEIN_STATE, {"to": its line's end, "r": its radius, "metal": "iron" | "copper" | "tin"}]
+# A vein is one straight dipping line (resource_context._metal_veins), so one row draws all of it. Not sent until its start is known
+# (_vein_start: never a tile read on the main thread).
+func vein_rows_near(here: Vector3) -> Array:
+	var out: Array = []
+
+	if host == null or host.resource_context == null:
+		return out
+
+	var seen: float = float((host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {}).get("seen_m", 60.0))
+
+	for v in host.resource_context.call("metal_veins_near", here.x, here.z, seen):
+		var y0: float = _vein_start(v)
+
+		if is_nan(y0):
+			continue
+
+		var dir: Vector2 = v["dir"]
+		var length: float = float(v["length"])
+		var from: Vector3 = Vector3(float(v["x"]), y0, float(v["z"]))
+		var to: Vector3 = Vector3(from.x + dir.x * length, y0 - length * float(v["dip"]), from.z + dir.y * length)
+		if not _vein_ids.has(int(v["id"])):
+			_vein_ids[int(v["id"])] = VEIN_ID_BASE - _vein_ids.size()
+
+		out.append([int(_vein_ids[int(v["id"])]), 0, 0, from, VEIN_STATE, {"to": to, "r": float(v["r"]), "metal": str(v["metal"])}])
+
+	return out
+
+
 # The guides not yet done, listed once after a load (place adds each new one).
 func _build_open() -> void:
 	if _open_built:
@@ -279,6 +313,50 @@ func dig(peer: int, inv, id: int, at: Vector3, slot: int, radius: float) -> void
 	host._dirty = true
 
 
+# A pick outside every guide, struck at a mine vein's ore (Dave 4 Dec 2026: a shovel leaves "an ore structure that needs a pickaxe"): a pick that
+# takes the ore digs it out as a shovel digs dirt, ore up; false (nothing done) when the stroke is not at ore this pick takes, so the swing goes on
+# as an ordinary pick swing (a stone off bare rock).
+func pick_vein(peer: int, inv, at: Vector3, slot: int, radius: float) -> bool:
+	var centre: Vector3 = at - Vector3(0.0, host.DIG_DEPTH_M, 0.0)
+	var near: Array = _vein_near(centre)
+	var held: Dictionary = host.table.entry(host.table.id_of(inv.numbers[slot]))
+
+	if float(near[0]) >= 0.5 * radius or not _takes(str((near[1] as Dictionary).get("metal", "")), held):
+		return false   # only a stroke that cuts well into the ore (give_yield's own test: ore comes up): its hole is in the ore, so it shows the ore's colour (Lane A 4 Dec 2026: a stroke 0.4 m off the vein dug plain rock)
+
+	var standing: String = host._edit_blocker(centre, radius, false)
+
+	if standing != "":
+		host._say(peer, "%s stands there: digging here would undermine it." % standing)
+		return true
+
+	var dug: Variant = host.dig_ground.call(centre, radius)
+
+	if typeof(dug) == TYPE_BOOL and not bool(dug):
+		if host.dig_refusal.is_valid():
+			host._say(peer, str(host.dig_refusal.call()))
+
+		return true
+
+	host._wear_slot(peer, inv, slot, "dig")
+	give_yield(peer, centre, radius, held, int(held.get("tier", 1)))
+	_slow_for_ore(peer, centre, radius, held)
+	host._fell_undermined(peer, at)
+	host._break_undermined_stumps(at)
+	if host.dug_at.is_valid():
+		host.dug_at.call(peer, at)   # a ruin's buried thing, as a shovel finds it (server_items._dig)
+
+	host._open_pockets(peer, at, radius)
+
+	if host.ground_height.is_valid() and float(host.ground_height.call(at.x, at.z)) - at.y > 2.5:
+		host._goal_event(peer, "dug_under")   # only a dig under a ceiling warns about roof supports, as server_items._dig
+
+	host.settle_loose_near(centre, radius + host.DIG_DEPTH_M)
+	recount_near(peer, centre, radius)   # a guide this cut reaches into keeps its number
+	host._dirty = true
+	return true
+
+
 # What one dig at `centre` (radius r) gives (boulders.json distribution mine_veins): ore when the dig cuts well into a mine vein with a tool that
 # takes it (boulders.json ore tool_classes, pick_only and needs_material: copper and tin a pick, iron a bronze or better pick), stone in rock
 # deeper than soil_m, else the ground's own shovel yield. A tool that cannot take the ore never reaches it (spare_ore).
@@ -327,7 +405,7 @@ func _vein_near(centre: Vector3) -> Array:
 # The radius a dig at `centre` may take (Dave 4 Dec 2026: "Dirt and normal rock should break and excavate faster than metals and ores. By a
 # small margin say 20% so it's possible to break dirt without breaking the ore leaving an ore structure that needs a pickaxe"): a tool that
 # cannot take a vein's ore digs only up to its surface, so the ore is left standing; too close to dig at all, 0 with a word. The server's
-# ground holds no ore material, so the vein's shape is this rule (its look in the ground is a later picture pass).
+# ground holds no ore material, so the vein's shape is this rule; its look is the ground shader's ore colour (vein_rows_near).
 func spare_ore(peer: int, centre: Vector3, r: float, held: Dictionary) -> float:
 	var near: Array = _vein_near(centre)
 	var metal: String = str((near[1] as Dictionary).get("metal", ""))
@@ -421,17 +499,28 @@ func try_finish(peer: int, id: int) -> void:
 	var spheres: Array = MineShaft.finish_spheres(c, it["pos"], yaw, pitch)
 	var left: int = int((st["mine"] as Dictionary).get("left", 0))
 
-	for s in spheres:
-		host.dig_ground.call(s[0], float(s[1]))
+	var unsure: bool = false   # a vein near whose source ground is not in memory yet (cold after a restart) is not known: no finish cut then, the
+	# section is done as dug (90% or more), so no ore is cut unseen and no section waits for a fetch nobody retries
+	var mid: Vector3 = MineShaft.middle(c, it["pos"], yaw, pitch)
+
+	if host.resource_context != null:
+		for v in host.resource_context.call("metal_veins_near", mid.x, mid.z, MineShaft.half_diagonal(c) + 2.0):
+			unsure = unsure or is_nan(_vein_start(v))
+
+	for s in ([] if unsure else spheres):   # never into a vein's ore: no pick took it, so it is left standing for one (Dave 4 Dec 2026; coordinator: no ore lost without a yield)
+		var r: float = minf(float(s[1]), float(_vein_near(s[0])[0]))
+
+		if r >= MIN_DIG_R_M:
+			host.dig_ground.call(s[0], r)
 
 	if left > 0 and host._peer_pos.has(peer):
-		give_yield(peer, MineShaft.middle(c, it["pos"], yaw, pitch), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore
+		give_yield(peer, mid, 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore
 
 	st["done"] = true
 	st.erase("told_dug")
 	(st["mine"] as Dictionary)["left"] = 0
 	_open.erase(id)
-	host.settle_loose_near(MineShaft.middle(c, it["pos"], yaw, pitch), MineShaft.half_diagonal(c))
+	host.settle_loose_near(mid, MineShaft.half_diagonal(c))
 	host._say(peer, "The mine shaft is done.")
 	if not bool((st["mine"] as Dictionary).get("site", false)):
 		host._goal_event(peer, "placed", KIND)   # a hammered site raised it already when its timbers went in (_after_built)

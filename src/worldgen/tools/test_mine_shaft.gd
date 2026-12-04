@@ -11,6 +11,7 @@ extends SceneTree
 const MineShaft := preload("res://src/shared/mine_shaft.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const GroundMaterial := preload("res://src/client/ground_material.gd")
 const DIR := "user://test_mine_shaft"
 
 var passes: int = 0
@@ -192,8 +193,13 @@ func _server() -> void:
 		if bool(items._items[id]["struct"].get("done", false)):
 			break
 
+		var op_at: int = ops.size()
 		mines.dig(1, inv, id, aim + Vector3(0.0, items.DIG_DEPTH_M, 0.0), slot, 0.9)
-		var last: Array = ops[ops.size() - 1]
+
+		if ops.size() == op_at:
+			continue
+
+		var last: Array = ops[op_at]   # the stroke itself: the finish cut that may follow it reaches past the walls by design (finish_spheres)
 		var l: Vector3 = MineShaft.to_local(items._items[id]["pos"], 0.0, 0.0, last[1])
 		outside = outside or l.y - float(last[2]) < -0.001 or absf(l.z) + float(last[2]) > 1.21
 
@@ -226,6 +232,31 @@ func _server() -> void:
 		items._items[second]["struct"].erase("site")
 		mines.try_finish(1, second)
 		check(bool(items._items[second]["struct"].get("done", false)), "its timbers in, it is done")
+
+		# Its finish cut, with a copper vein running 0.2 m outside its wall, keeps off the ore: no ore goes without a pick and a yield.
+		items.resource_context = FakeVeins.new([{"id": 8, "metal": "copper", "x": -10.0, "z": 1.7, "dir": Vector2(1.0, 0.0), "length": 30.0, "dip": 0.0, "r": 0.5, "top": 0.8}])
+		var bite_before: bool = false
+
+		for sp in MineShaft.finish_spheres(mines.cfg(), items._items[second]["pos"], 2.0, -3.0):
+			bite_before = bite_before or float(mines._vein_near(sp[0])[0]) < float(sp[1])
+
+		items._items[second]["struct"]["done"] = false
+		var finish_from: int = ops.size()
+		mines.try_finish(1, second)
+		var bite: bool = false
+
+		for k in range(finish_from, ops.size()):
+			bite = bite or float(mines._vein_near(ops[k][1])[0]) < float(ops[k][2]) - 0.001
+
+		check(bite_before and ops.size() > finish_from and not bite, "a finish cut beside a vein stops at its ore, the rest still cut (%d digs)" % (ops.size() - finish_from))
+		items._items[second]["struct"]["done"] = false
+		mines._vein_y.clear()
+		items.ground_ready = func(_x, _z): return false   # its source's ground not in memory (cold after a restart)
+		finish_from = ops.size()
+		mines.try_finish(1, second)
+		check(ops.size() == finish_from and bool(items._items[second]["struct"].get("done", false)), "with a vein near not known yet, it is done with no finish cut: no ore cut unseen")
+		items.ground_ready = Callable()
+		items.resource_context = null
 
 		# A restart keeps its tilt, share left and done (row 24).
 		var kept: Dictionary = {"kind": "mine_shaft", "yaw": 2.0}
@@ -268,6 +299,86 @@ func _server() -> void:
 	check(inv.count_of(iron) == had, "a copper pick does not take iron ore")
 	mines.give_yield(1, Vector3(10.0, 5.0, 50.0), 1.0, {"tool_class": "pick", "material": "bronze"}, 1)
 	check(inv.count_of(iron) > had, "a bronze pick does")
+
+	# Outside every guide, a pick that takes the ore digs the ore a shovel left standing; at rock or ore it cannot take it is an ordinary swing.
+	var bronze_pick: int = items.table.number_of("bronze_pickaxe")
+	var copper_pick: int = items.table.number_of("copper_pickaxe")
+	inv.add(bronze_pick, 1)
+	inv.add(copper_pick, 1)
+	var dug_n: int = ops.size()
+	had = inv.count_of(iron)
+	check(not mines.pick_vein(1, inv, Vector3(12.0, 6.7, 50.0), inv.numbers.find(copper_pick), 0.9) and ops.size() == dug_n, "a copper pick at iron ore digs nothing")
+	check(mines.pick_vein(1, inv, Vector3(12.0, 6.7, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1 and inv.count_of(iron) > had, "a bronze pick at the iron ore digs it out, iron ore up")
+	check(not mines.pick_vein(1, inv, Vector3(12.0, 9.0, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1, "a pick swing well above the ore is an ordinary swing")
+	check(not mines.pick_vein(1, inv, Vector3(12.0, 7.3, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1, "a stroke 0.55 m off the ore digs nothing (only a cut into the ore digs, so the hole shows the ore)")
+	# The vein's look: one row a vein near the player, its line from the source down the dip, for the ground's ore colour (no structure has its state).
+	items.report_position(1, Vector3(30.0, 10.0, 50.0))
+	var vrows: Array = mines.vein_rows_near(Vector3(30.0, 10.0, 50.0))
+	check(vrows.size() == 1 and int(vrows[0][4]) == mines.VEIN_STATE and (vrows[0][3] as Vector3).is_equal_approx(Vector3(0.0, 5.0, 50.0)) and (vrows[0][5]["to"] as Vector3).is_equal_approx(Vector3(100.0, 5.0, 50.0)) and str(vrows[0][5]["metal"]) == "iron", "a vein near the player is sent as one row, its line and metal (%s)" % str(vrows))
+	check(mines.vein_rows_near(Vector3(30.0, 10.0, 400.0)).is_empty(), "a vein far off is not sent")
+	var taken: bool = false
+
+	for k in items._structures:
+		taken = taken or (typeof(items._structures[k]) == TYPE_DICTIONARY and int(items._structures[k].get("state", -1)) == mines.VEIN_STATE)
+
+	check(not taken, "no structure takes the vein look's row state")
+
+	# Through the real sync: sent once near it, taken off when the player walks away; the client keeps it for the shader and forgets it.
+	var sends: Array = []
+	items.send_world_items = func(p, a, r) -> void:
+		if p == 1:
+			sends.append([a, r])
+	items._sync_world_items()
+	var vein_row: Array = []
+
+	for send in sends:
+		for row in send[0]:
+			if int(row[4]) == mines.VEIN_STATE:
+				vein_row = row
+
+	check(not vein_row.is_empty(), "the sync sends the vein's row to a player near it")
+	var vid: int = int(vein_row[0]) if not vein_row.is_empty() else -1
+	sends.clear()
+	items._sync_world_items()
+	var again: bool = false
+
+	for send in sends:
+		for row in send[0]:
+			again = again or int(row[0]) == vid
+
+	check(not again, "an unchanged vein is not sent again")
+	sends.clear()
+	items.report_position(1, Vector3(30.0, 10.0, 400.0))
+	items._sync_world_items()
+	var gone: bool = false
+
+	for send in sends:
+		gone = gone or Array(send[1]).has(vid)
+
+	check(gone, "walking away takes the vein's row off")
+	items.send_world_items = func(_p, _a, _r): pass
+	var view = load("res://src/client/inventory_view.gd").new()
+	var vrev: int = view.veins_rev
+
+	if not vein_row.is_empty():
+		view._note_vein(vid, vein_row)
+
+	check(view.veins.has(vid) and str(view.veins[vid]["metal"]) == "iron" and view.veins_rev > vrev and not view._world.has(vid), "the client keeps the vein for the ground shader, and no world piece for it")
+	vrev = view.veins_rev
+	view._forget(vid)
+	check(not view.veins.has(vid) and view.veins_rev > vrev, "taken off: the client forgets it and the shader is told")
+	check(FileAccess.get_file_as_string("res://src/client/inventory_view.gd").contains("_note_vein(id, row)"), "the world rows hand a vein row to _note_vein before any piece is made")
+	view.free()
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	GroundMaterial.set_veins(mat, {1: {"from": Vector3(0.0, 5.0, 50.0), "to": Vector3(100.0, 5.0, 50.0), "r": 1.5, "metal": "copper"}}, Vector3(30.0, 10.0, 50.0))
+	var tex: Variant = mat.get_shader_parameter("vein_tex")
+	var sent: Image = mat.get_meta("vein_image", null)
+	check(tex is ImageTexture and sent != null and is_equal_approx(GroundMaterial.vein_head(mat).x, 1.0) and is_equal_approx(sent.get_pixel(0, 0).a, 1.5) and is_equal_approx(sent.get_pixel(0, 1).a, 1.0) and is_equal_approx(sent.get_pixel(0, 0).g, 5.0), "the ground shader gets the vein's line, radius and metal (copper 1) in its vein texture")
+	GroundMaterial.set_veins(mat, {}, Vector3(30.0, 10.0, 50.0), true)
+	check(mat.get_shader_parameter("vein_tex") == tex and is_equal_approx(GroundMaterial.vein_head(mat).x, 0.0) and is_equal_approx(GroundMaterial.vein_head(mat).y, 1.0), "a change updates the SAME texture in place (every ground chunk draws with its own copy of the material, sharing it), and the rig's check flag rides in it")
+	var shader: Shader = Shader.new()
+	shader.code = GroundMaterial.SHADER
+	check(not shader.code.contains("uniform vec4 vein_from") and shader.code.contains("uniform sampler2D vein_tex"), "no vein uniform the chunk copies would miss: the veins come in the shared texture")
 	items.resource_context = null
 
 
@@ -285,9 +396,22 @@ func _shaft(items) -> int:
 
 class FakeVeins extends RefCounted:
 	var rows: Array = []
+	var pockets: Array = []   # no gold, silver or gem pockets (server_items._open_pockets reads it on every dig)
 
 	func _init(r: Array) -> void:
 		rows = r
 
-	func metal_veins_near(_x: float, _z: float, _reach: float) -> Array:
-		return rows
+	func pockets_near(_x: float, _z: float, _reach: float) -> Array:
+		return []
+
+	func metal_veins_near(x: float, z: float, reach: float) -> Array:   # as resource_context.metal_veins_near
+		var out: Array = []
+
+		for v in rows:
+			var from: Vector2 = Vector2(float(v["x"]), float(v["z"]))
+			var along: float = clampf((Vector2(x, z) - from).dot(v["dir"]), 0.0, float(v["length"]))
+
+			if (from + (v["dir"] as Vector2) * along).distance_to(Vector2(x, z)) <= reach + float(v["r"]):
+				out.append(v)
+
+		return out

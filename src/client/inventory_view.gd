@@ -138,6 +138,9 @@ const BOULDER_STATE := 10                 # the world-item row state of a boulde
 const BOG_STATE := 229                    # the world-item row state of a bog iron deposit (server_items._bog_rows_near)
 var bogs: Dictionary = {}                 # bog patch world id -> {"pos", "left", "total", "r", "key", "lumps", "node"}: kept apart from _world; _show_bog draws the lumps
 var bogs_rev: int = 0                     # moves on when a patch comes, goes or changes (terrain_client then hands them to the ground shader)
+const VEIN_STATE := 900                   # the world-row state of a mine vein's look (server_mines.VEIN_STATE)
+var veins: Dictionary = {}                # vein world id -> {"from", "to", "r", "metal"}: the ore's colour in cut ground (ground_material.gd set_veins)
+var veins_rev: int = 0                    # moves on when a vein comes or goes
 const BOG_LUMPS := 4                      # ore lumps on a full patch
 var _boulders: Dictionary = {}            # boulder world id -> {node, shape, lump, pos, left, total, radius, now, shrink (the running ease, if any)}
 var crown_landed: Callable = Callable()   # (centre Vector3, radius m): a felled crown hit the ground there; the client flattens the grass (Dave 10 Nov 2026)
@@ -3296,6 +3299,13 @@ func _drain_world_backlog() -> void:
 	_world_backlog = _world_backlog.slice(done)
 
 
+# A mine vein's row (server_mines.vein_rows_near): kept for the ground shader's ore colour (terrain_client hands veins on when veins_rev moves).
+func _note_vein(id: int, row: Array) -> void:
+	var vx: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
+	veins[id] = {"from": row[3], "to": vx.get("to", row[3]), "r": float(vx.get("r", 1.5)), "metal": str(vx.get("metal", ""))}
+	veins_rev += 1
+
+
 func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	var prof: Dictionary = {}   # section -> microseconds (bug 6, 2 Nov 2026: _on_world_items took 939 ms on a log cut; the breakdown line below says where)
 	var t_all: int = Time.get_ticks_usec()
@@ -3331,6 +3341,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if state == BOG_STATE:
 			_note_bog(id, row)
+			continue
+
+		if state == VEIN_STATE:
+			_note_vein(id, row)
 			continue
 
 		if _world.has(id):
@@ -4799,6 +4813,11 @@ func _forget(id: int) -> void:
 		_rock_cell_dirty(id)   # its cell draws again without it
 		_rock_unbody(id)
 		_boulders.erase(id)
+		return
+
+	if veins.has(id):
+		veins.erase(id)
+		veins_rev += 1
 		return
 
 	if bogs.has(id):

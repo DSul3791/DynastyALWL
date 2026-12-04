@@ -59,6 +59,11 @@ uniform vec3 caustics = vec3(0.0);      // under water (underwater_look.gd): sur
 uniform vec4 bog_spot[16];               // bog iron patches near the camera (set_bogs): centre x, z, radius, strength 0..1 (the share of its ore left)
 uniform float bog_floor[16];            // the height each patch's ground was generated at: ground dug below it shows no rust
 uniform int bog_count = 0;              // how many of them are set; 0 skips the rust
+// Mine veins near the camera (set_veins), in one small float texture shared by every ground chunk: VoxelLodTerrain draws each chunk with its
+// own copy of this material, so a uniform set on it later never reaches the chunks already drawn (Lane A 4 Dec 2026: no ore ever showed, even
+// forced magenta), but a texture is shared and updated in place. Column v (0..7): row 0 its line's start x, y, z and radius, row 1 its end
+// x, y, z and metal (0 iron, 1 copper, 2 tin); row 2 column 0: r how many are set (0 skips the ore), g 1 = the rig's check (solid magenta).
+uniform sampler2D vein_tex : hint_default_black, filter_nearest, repeat_disable;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 material_indices;
@@ -464,6 +469,49 @@ void fragment() {
 		}
 	}
 
+	// Mine veins (Dave 4 Dec 2026: ore left standing "needs a pickaxe", so it must be seen to be ore): ground cut within a vein's radius of its
+	// line takes the ore's own colour with bright flecks, iron rust red, copper green with orange, tin dark brown with pale grains. The ore
+	// line lies 2 m under the ground at its source (boulders.json mine_veins top_m): dug ground shows it, and where the vein's top comes within
+	// half a metre of the surface by its source it shows faintly through as an outcrop to find it by.
+	vec4 vein_head = texelFetch(vein_tex, ivec2(0, 2), 0);
+	int vein_count = int(vein_head.r + 0.5);
+	if (vein_count > 0) {
+		for (int v = 0; v < 8; v++) {
+			if (v >= vein_count) {
+				break;
+			}
+			vec4 from_r = texelFetch(vein_tex, ivec2(v, 0), 0);
+			vec4 to_m = texelFetch(vein_tex, ivec2(v, 1), 0);
+			vec3 a = from_r.xyz;
+			vec3 ab = to_m.xyz - a;
+			float t = clamp(dot(world_pos - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+			float d = distance(world_pos, a + ab * t);
+			float r = from_r.w;
+			if (d > r + 1.1) {
+				continue;   // far from this vein: no noise or colour work
+			}
+			// Full colour out to 0.6 m past the vein's surface, fading by 1 m: the ground is 1 m voxels, so the drawn face of a cut lies up
+			// to about half a metre off the cut itself; near its source the vein's top is half a metre down, so the ground there shows its
+			// metal plainly, the outcrop that finds the vein (coordinator, 4 Dec 2026).
+			float edge = 0.15 * (vnoise(world_pos * 3.1 + vec3(float(v) * 5.3)) - 0.5);
+			float ore = 1.0 - smoothstep(r + 0.6, r + 1.0, d + edge);
+			if (vein_head.g > 0.5 && ore > 0.5) {
+				color = vec3(1.0, 0.0, 1.0);   // the rig's check: solid magenta wherever the ore colour reaches,
+				EMISSION = vec3(1.0, 0.0, 1.0);   // glowing too, so a dark view cannot hide it
+				continue;
+			}
+			if (ore > 0.001) {
+				int metal = int(to_m.w + 0.5);
+				float grain = vnoise(world_pos * 7.0 + vec3(19.0));
+				float fleck = smoothstep(0.7, 0.78, vnoise(world_pos * 16.0 + vec3(float(v))));
+				vec3 base = metal == 0 ? mix(vec3(0.32, 0.08, 0.03), vec3(0.52, 0.17, 0.06), grain)
+					: (metal == 1 ? mix(vec3(0.06, 0.30, 0.18), vec3(0.14, 0.46, 0.28), grain) : mix(vec3(0.09, 0.075, 0.065), vec3(0.22, 0.18, 0.15), grain));
+				vec3 spark = metal == 0 ? vec3(0.66, 0.30, 0.10) : (metal == 1 ? vec3(0.85, 0.45, 0.12) : vec3(0.80, 0.78, 0.72));
+				color = mix(color, mix(base, spark, fleck), clamp(ore, 0.0, 0.97));
+			}
+		}
+	}
+
 	// Cloud shadows (Tyler, 2026-10-21): the cloud layer's own noise shape, projected along the sun ray from the
 	// cloud layer 2 km up, drifting with the wind. A 15 to 30 percent light drop in patches, Medium and up.
 	if (cloud_shade.x > 0.001 && sun_toward.y > 0.05) {
@@ -819,6 +867,7 @@ static func make(tables, quality: int = 2) -> ShaderMaterial:
 	shader.code = SHADER
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
+	set_veins(material, {}, Vector3.ZERO)   # the shared vein texture, before any chunk copies the material
 	material.set_shader_parameter("palette", palette(tables))
 	material.set_shader_parameter("layer_of", layers())
 	material.set_shader_parameter("pool_level", POOL_LEVEL)
@@ -916,6 +965,53 @@ static func set_bogs(material: ShaderMaterial, bogs: Dictionary, at: Vector3) ->
 	material.set_shader_parameter("bog_spot", spots)
 	material.set_shader_parameter("bog_floor", floors)
 	material.set_shader_parameter("bog_count", mini(near.size(), 16))
+
+
+# Feeds the mine veins nearest `at` (inventory_view.veins: "from", "to", "r", "metal") to the ground shader's ore colour, at most 8.
+const VEIN_METALS := ["iron", "copper", "tin"]
+
+
+static func set_veins(material: ShaderMaterial, veins: Dictionary, at: Vector3, check: bool = false) -> void:
+	if material == null:
+		return
+
+	var near: Array = []
+
+	for id in veins:
+		var v: Dictionary = veins[id]
+		var a: Vector3 = v["from"]
+		var ab: Vector3 = (v["to"] as Vector3) - a
+		var t: float = clampf((at - a).dot(ab) / maxf(ab.dot(ab), 0.0001), 0.0, 1.0)
+		near.append([at.distance_to(a + ab * t), v])
+
+	near.sort_custom(func(x, y): return x[0] < y[0])
+	var image: Image = Image.create(8, 3, false, Image.FORMAT_RGBAF)
+	image.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	for n in range(mini(near.size(), 8)):
+		var v: Dictionary = near[n][1]
+		var a: Vector3 = v["from"]
+		var b: Vector3 = v["to"]
+		image.set_pixel(n, 0, Color(a.x, a.y, a.z, float(v.get("r", 1.5))))
+		image.set_pixel(n, 1, Color(b.x, b.y, b.z, float(maxi(VEIN_METALS.find(str(v.get("metal", ""))), 0))))
+
+	image.set_pixel(0, 2, Color(float(mini(near.size(), 8)), 1.0 if check else 0.0, 0.0, 0.0))
+	material.set_meta("vein_image", image)   # what was sent, readable without the GPU (vein_head)
+	var tex: ImageTexture = material.get_shader_parameter("vein_tex") as ImageTexture
+
+	if tex == null or tex.get_width() != 8 or tex.get_height() != 3:   # made once, with the material (make): every chunk's copy holds this same texture
+		material.set_shader_parameter("vein_tex", ImageTexture.create_from_image(image))
+	else:
+		tex.update(image)
+
+
+# The vein texture's numbers as set_veins wrote them: [count, check]; tests and the rig's self-check.
+static func vein_head(material: ShaderMaterial) -> Vector2:
+	if material == null or not material.has_meta("vein_image"):
+		return Vector2(-1.0, 0.0)
+
+	var c: Color = (material.get_meta("vein_image") as Image).get_pixel(0, 2)
+	return Vector2(c.r, c.g)
 
 
 # Tells the ground shader where the grass cards end (the far field of the meadow starts to show there).
