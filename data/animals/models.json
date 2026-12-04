@@ -1442,7 +1442,9 @@
 				"3": "Look",
 				"12": "Look",
 				"walk": "Walk",
-				"run": "WalkSpeed"
+				"run": "WalkSpeed",
+				"15": "Fly",
+				"17": "Float"
 			},
 			"note": "Lane A 3 Dec 2026 (tools/dead_sheet.gd --clips, every clip with and without the bone offsets, at 63f92a67): the bone_offsets were the fault. With them the bird tipped forward and its wings twisted unevenly in flight; without them every ground clip stands level with folded wings, Look best (feet under the body), Walk next. So no bone_offsets: idle, alert and recover play Look, the flight clips play as made. flat_share 0.3: a folded crow is lower than its import pose with the wings spread, and must not be refused as flat. Left for a new model (Dave): the tail is a wide fan and the legs short. WildMesh Crow (Realistic Animals/Crow/SK_Crow.fbx). Its imported pose has the wings spread: sized by its bones in the Walk clip (size_clip). Checked 7 Nov 2026. Its feathers reach about twice past its bones, so length_m 0.25 (bone length) draws a crow about 0.45 m long. (8 Nov 2026 to 3 Dec 2026 it had bone_offsets tipping the body up and turning the wings down; removed, see above.)",
 			"length_m": 0.25,
@@ -1503,7 +1505,9 @@
 				"3": "Idle_Breathing",
 				"12": "Idle",
 				"walk": "WalkMedium_NoRootMotion",
-				"run": "RunFast_NoRootMotion"
+				"run": "RunFast_NoRootMotion",
+				"15": "FlyFlapping_NoRootMotion",
+				"17": "FlyGliding_NoRootMotion"
 			},
 			"note": "WildMesh Pheasant (Realistic Animals/Pheasant/SK_Pheasant.fbx).",
 			"length_m": 0.8,
@@ -2383,6 +2387,8 @@
 				"12": "Idle",
 				"walk": "WalkMedium",
 				"run": "RunFast",
+				"15": "FlyFlapping",
+				"17": "FlyGliding",
 				"21": "StandGrazingA_1"
 			},
 			"note": "WildMesh Guineafowl (Realistic Animals/Guineafowl/SK_Guineafowl.fbx). Imported with its wings spread: sized by its Idle (size_clip). Checked 7 Nov 2026.",
