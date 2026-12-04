@@ -13,7 +13,7 @@ patterns = (
     '.claude/agents/*.md', '.claude/skills/*/SKILL.md',
     'docs/ai-team/package/cowork/PROJECT_INSTRUCTIONS.txt',
     'docs/ai-team/package/cowork/COORDINATOR_BOOTSTRAP.md',
-    'docs/ai-team/package/cowork/skill_uploads/*.zip', 'tools/check_ai_team_package.py', 'tools/hooks/*.py', 'tools/hooks/*.sh',
+    'docs/ai-team/package/cowork/skill_uploads/*.zip', 'tools/check_ai_team_package.py', 'docs/assets/MESHY_INSTALL.md', 'tools/hooks/*.py', 'tools/hooks/*.sh',
 )
 
 with tempfile.TemporaryDirectory(prefix='ai-package-test-') as folder:
