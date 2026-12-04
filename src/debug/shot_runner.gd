@@ -720,6 +720,24 @@ func _process(delta: float) -> void:
 		_subject_set = true
 		_vein_report("mine")
 
+		if done:
+			# Two views from INSIDE the finished section at eye height (coordinator, 4 Dec 2026: the views from above showed only the roof): one
+			# from the mouth along the tunnel (posts, cap beams, the floor and far wall), one at the middle facing a side wall (on a vein, the wall
+			# the vein crosses: its ore band). A lamp at the middle stands in for a torch under the roof boards.
+			var side: Vector3 = Vector3(-flat.z, 0.0, flat.x)
+			var eye_y: float = mouth.y + 1.6   # the eye 1.6 m over the floor
+			var along_at: Vector3 = mouth + flat * 0.3
+			var wall_at: Vector3 = mouth + flat * MINE_LEN_M * 0.5 - side * 0.5
+			views.append({"name": "inside_along", "dist": 0.0, "pitch": -12.0, "above": 1.6, "cam_x": along_at.x, "cam_z": along_at.z, "cam": Vector3(along_at.x, eye_y, along_at.z), "yaw": rad_to_deg(atan2(-flat.x, -flat.z)), "first": true})
+			views.append({"name": "inside_wall", "dist": 0.0, "pitch": -20.0, "above": 1.6, "cam_x": wall_at.x, "cam_z": wall_at.z, "cam": Vector3(wall_at.x, eye_y, wall_at.z), "yaw": rad_to_deg(atan2(-side.x, -side.z)), "first": true})
+			var lamp: OmniLight3D = OmniLight3D.new()
+			lamp.omni_range = 6.0
+			lamp.light_energy = 1.6
+			lamp.light_color = Color(1.0, 0.86, 0.66)
+			add_child(lamp)
+			lamp.global_position = mouth + flat * MINE_LEN_M * 0.5 + Vector3(0.0, 1.9, 0.0)
+			print("shot runner: mine shaft inside views at %s (along) and %s (side wall), a lamp at the middle" % [str(along_at), str(wall_at)])
+
 	if dig_steps > 0 and now - client.connected_msec > 12000:
 		if _dig_i < dig_steps:
 			if now >= _dig_next_msec:
@@ -2027,6 +2045,10 @@ func _run_view(now: int) -> void:
 			body_y = (view["cam"] as Vector3).y - client.camera.position.y      # an item view has an exact camera: the ground under the camera (a slope, a bank) must not move it (hoes: pose off by 1.00 m)
 
 		client.body.global_position = Vector3(cam_x, body_y, cam_z)
+
+		if bool(view.get("first", false)):
+			_hold_first_person()   # a view from inside a mine section: the eye itself, no body or camera behind it in the rock
+
 		client.pitch = deg_to_rad(float(view["pitch"]))
 		client.camera.rotation.x = client.pitch
 		_view_msec = now

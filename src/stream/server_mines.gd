@@ -321,8 +321,8 @@ func pick_vein(peer: int, inv, at: Vector3, slot: int, radius: float) -> bool:
 	var near: Array = _vein_near(centre)
 	var held: Dictionary = host.table.entry(host.table.id_of(inv.numbers[slot]))
 
-	if float(near[0]) >= radius or not _takes(str((near[1] as Dictionary).get("metal", "")), held):
-		return false
+	if float(near[0]) >= 0.5 * radius or not _takes(str((near[1] as Dictionary).get("metal", "")), held):
+		return false   # only a stroke that cuts well into the ore (give_yield's own test: ore comes up): its hole is in the ore, so it shows the ore's colour (Lane A 4 Dec 2026: a stroke 0.4 m off the vein dug plain rock)
 
 	var standing: String = host._edit_blocker(centre, radius, false)
 
