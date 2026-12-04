@@ -1668,7 +1668,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 	FrameProbe.stop("animal body: materials", t_part)
 	t_part = FrameProbe.start()
 
-	# Bone corrections laid over every clip (bone_offsets.gd: the crow stands up and folds its wings).
+	# Bone corrections laid over every clip (bone_offsets.gd; no row uses them since the crow's were removed, 3 Dec 2026: they tipped it forward).
 	if row.has("bone_offsets"):
 		var sks: Array = inst.find_children("*", "Skeleton3D", true, false)
 

@@ -143,6 +143,22 @@ func _init() -> void:
 	check(absf(goose["pos"].y - (GROUND - 0.1)) < 0.02, "it comes down on the water, riding the surface (%.2f m from it)" % (goose["pos"].y - GROUND))
 	var clips: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]["goose"]["clips"]
 	check(str(clips.get("15", "")) == "FlyFlapping" and str(clips.get("17", "")) == "FlyGliding", "it flies and glides with its own model's clips (%s)" % str(clips))
+	var crow_row: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]["crow"]
+	check(not crow_row.has("bone_offsets") and str((crow_row["clips"] as Dictionary).get("0", "")) == "Look", "a crow stands in its own Look clip with no bone offsets (Lane A 3 Dec 2026: the offsets tipped it forward and twisted its wings)")
+	# Every bird that flies (animals.json "flight") and is drawn from a model flies and glides with that model's own clips, never its walk or run
+	# in the air (Lane A 3 Dec 2026: the crow, pheasant and guineafowl rows had no 15 or 17 and walked through the air).
+	var model_rows: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
+	var flyers: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json")) as Dictionary)["species"]
+	var walk_in_air: PackedStringArray = PackedStringArray()
+
+	for sp in flyers:
+		if flyers[sp] is Dictionary and (flyers[sp] as Dictionary).has("flight") and model_rows.has(sp):
+			var sp_clips: Dictionary = (model_rows[sp] as Dictionary).get("clips", {})
+
+			if str(sp_clips.get("15", "")) == "" or str(sp_clips.get("17", "")) == "":
+				walk_in_air.append(str(sp))
+
+	check(walk_in_air.is_empty(), "every flying bird drawn from a model has its own fly (15) and glide (17) clips (lacking: %s)" % ", ".join(walk_in_air))
 	lake = false
 
 	# 6. A crow flies to the trees and sits 8 m up.
