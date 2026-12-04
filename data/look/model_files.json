@@ -25,6 +25,7 @@
   "chopping_block": {"file": "stations_first/chopping_block.glb"},
   "drying_rack": {"file": "stations_first/drying_rack.glb"},
   "lean_to": {"file": "stations_first/lean_to.glb", "scale": 1.6},
+  "tent": {"file": "camp_items/tent.glb", "scale": 1.5},
   "rough_bed": {"file": "stations_first/rough_bed.glb"},
   "sawbuck": {"file": "stations_first/sawbuck.glb"},
   "tanning_rack": {"file": "stations_first/tanning_rack.glb"},
@@ -284,7 +285,7 @@
   "campfire": {"file": "stations_first/campfire.glb"}
  },
  "held": {
-  "bone_club": {"file": "weapons/bone_club.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.55, "grip_from_end_m": 0.06, "shape": "club"},
+  "bone_club": {"file": "weapons/bone_club.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.55, "grip_from_end_m": 0.06},
   "bronze_axe": {"file": "metal_tools/bronze_axe.glb", "model_turn": [[0, 0, -1], [1, 0, 0], [0, -1, 0]], "model_length_m": 0.7, "grip_from_end_m": 0.06, "shape": "axe"},
   "bronze_chisel": {"file": "metal_tools/bronze_chisel.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.3, "grip_from_end_m": 0.03},
   "bronze_hammer": {"file": "metal_tools/bronze_hammer.glb", "model_turn": [[0, 0, 1], [1, 0, 0], [0, 1, 0]], "model_length_m": 0.4, "grip_from_end_m": 0.05, "shape": "hammer"},

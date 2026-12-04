@@ -104,3 +104,6 @@ Items 1584 `live_rabbit`, 1585 `live_pheasant`, 1586 `live_grouse` (items.json a
 
 ## Cages (Dave 4 Dec 2026, R-ANIMAL-CAGES)
 Items 1590 `rabbit_cage`, 1591 `wicker_bird_cage`, 1592 `wooden_bird_cage`, 1593 `iron_bird_cage` (coordinator gave 1590-1593; items.json and gathered.json next_number 1594). Blueprints 375 to 378, the same keys (next_number 379). Structure states 480 to 483, the same keys. No recipes.
+
+## Tent (Dave 4 Dec 2026, R-BUILD-TENT)
+Item 1595 `tent` (items.json and gathered.json next_number 1596). Blueprint 380 `tent` (next_number 381). Structure state 485 `tent`. No recipes, actions or protocol. Next free: item 1596, blueprint 381, structure state 486.

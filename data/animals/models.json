@@ -2374,6 +2374,124 @@
 			"size_clip": "Idle",
 			"ground_m": -0.138
 		},
+		"grouse": {
+			"scene": "res://assets/animals/guineafowl/SK_Guineafowl.fbx",
+			"pack": "WildMesh3D/Realistic Animals/Guineafowl",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.0,
+			"run_mps": 6.0,
+			"stride_m": 0.6,
+			"clips": {
+				"0": "StandGrazingA_1",
+				"3": "Idle_Breathing",
+				"12": "Idle",
+				"walk": "WalkMedium",
+				"run": "RunFast",
+				"15": "FlyFlapping",
+				"17": "FlyGliding",
+				"21": "StandGrazingA_1"
+			},
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The grouse is the WildMesh Guineafowl (its rig, clips and texture) at red grouse size (0.40 m, the guineafowl 0.5 m) with its grey speckled feathers tinted red-brown. It walks, pecks, bursts up on its flush (15 flapping, 17 gliding) as the guineafowl does. ground_m is the guineafowl's scaled to this size; Lane A pictures and tools/ground_check.gd confirm it once seen.",
+			"length_m": 0.4,
+			"materials": [
+				{
+					"match": "",
+					"albedo": "res://assets/animals/guineafowl/Textures/T_Guineafowl.png",
+					"tint": [
+						0.85,
+						0.55,
+						0.38
+					]
+				}
+			],
+			"size_clip": "Idle",
+			"idle_variants": {
+				"0": [
+					"StandGrazingB_1",
+					"Idle_Breathing"
+				]
+			},
+			"ground_m": -0.076
+		},
+		"seabird": {
+			"scene": "res://assets/animals/goose/SK_Goose.fbx",
+			"pack": "WildMesh3D/Realistic Animals/Goose",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.6,
+			"run_mps": 4.0,
+			"stride_m": 0.2,
+			"clips": {
+				"0": "StandGrazingA",
+				"3": "Idle_Breathing",
+				"12": "Idle",
+				"walk": "WalkMedium",
+				"run": "RunFast",
+				"15": "FlyFlapping",
+				"17": "FlyGliding"
+			},
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The seabird is the WildMesh Goose (its rig, clips and texture) at herring gull size (0.6 m, the goose 0.9 m), its white belly kept and its brown-grey back cooled to gull grey by the tint. One wire record is the standing flock (server flock birds 5 to 12): flock_of draws that many on the beach, spread_m apart, standing (sink_m 0); they peck, stand and fly together on their own flight clips (15, 17). The code-built gulls stay for clones without the model files. ground_m is the goose's scaled to this size.",
+			"length_m": 0.6,
+			"materials": [
+				{
+					"match": "",
+					"albedo": "res://assets/animals/goose/Textures/T_Goose.png",
+					"tint": [
+						0.86,
+						0.92,
+						1.0
+					]
+				}
+			],
+			"idle_variants": {
+				"0": [
+					"StandGrazingB",
+					"Idle_Breathing"
+				]
+			},
+			"ground_m": -0.021,
+			"flock_of": [
+				5,
+				12
+			],
+			"spread_m": 2.5,
+			"sink_m": 0.0
+		},
+		"songbird": {
+			"scene": "res://assets/animals/crow/SK_Crow.fbx",
+			"pack": "WildMesh3D/Realistic Animals/Crow",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.6,
+			"run_mps": 4.0,
+			"stride_m": 0.2,
+			"clips": {
+				"0": "Look",
+				"3": "Look",
+				"12": "Look",
+				"walk": "Walk",
+				"run": "WalkSpeed",
+				"15": "Fly",
+				"17": "Float"
+			},
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The songbird is the WildMesh Crow (its rig, clips and texture; Look for idle, as the crow row) at songbird size: length_m 0.09 by its bones draws a bird about 0.16 m long (the crow's feathers reach about 1.8 times past its bones), its dark grey feathers warmed to a blackbird or thrush brown by the tint. ground_m is the crow's scaled to this size.",
+			"length_m": 0.09,
+			"materials": [
+				{
+					"match": "",
+					"albedo": "res://assets/animals/crow/Textures/T_Crow.png",
+					"tint": [
+						1.0,
+						0.8,
+						0.62
+					]
+				}
+			],
+			"size_clip": "Walk",
+			"flat_share": 0.3,
+			"ground_m": 0.002
+		},
 		"guineafowl": {
 			"scene": "res://assets/animals/guineafowl/SK_Guineafowl.fbx",
 			"pack": "WildMesh3D/Realistic Animals/Guineafowl",

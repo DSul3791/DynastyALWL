@@ -62,6 +62,15 @@ func _init() -> void:
 		check(ModelFiles.dress(state, built) == built and _count(built, "MeshInstance3D") == before and built.get_node_or_null(ModelFiles.MODEL_NODE) == null, "%s: no model file, the code-built look is drawn unchanged" % kind)
 		built.free()
 
+	# The Tent (Dave 4 Dec 2026, R-BUILD-TENT): its built look stands where its model will (the file's 1.56 m body drawn 1.5 times), solid at the
+	# sides and back and open at the front; the server's roof box is the drawn tent.
+	var tent: Node3D = LookTable.build("tent")
+	var tent_def: Dictionary = structures["tent"]
+	check(tent.find_children("*", "StaticBody3D", true, false).size() == 3, "tent: its two sides and back are solid")
+	check(is_equal_approx(float(tent_def["half_x"]), PieceLook.TENT_HALF_X) and is_equal_approx(float(tent_def["half_z"]), PieceLook.TENT_HALF_Z) and is_equal_approx(float(tent_def["height"]), PieceLook.TENT_RIDGE_Y), "tent: structures.json's roof box is the drawn tent")
+	check(absf(0.78 * float(placed["tent"].get("scale", 1.0)) - PieceLook.TENT_HALF_X) < 0.05, "tent: the model (0.78 m half wide) is drawn at the built look's size")
+	tent.free()
+
 	check(ModelFiles.fixture_shift(int(structures["wall_torch"]["state"]), PieceLook.wall_torch(false)) == Vector3.ZERO, "a code-built wall torch's flames do not move")
 	var cold: Node3D = PieceLook.wall()
 	cold.name = "FireBase"
