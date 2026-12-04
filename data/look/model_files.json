@@ -25,6 +25,7 @@
   "chopping_block": {"file": "stations_first/chopping_block.glb"},
   "drying_rack": {"file": "stations_first/drying_rack.glb"},
   "lean_to": {"file": "stations_first/lean_to.glb", "scale": 1.6},
+  "tent": {"file": "camp_items/tent.glb", "scale": 1.5},
   "rough_bed": {"file": "stations_first/rough_bed.glb"},
   "sawbuck": {"file": "stations_first/sawbuck.glb"},
   "tanning_rack": {"file": "stations_first/tanning_rack.glb"},

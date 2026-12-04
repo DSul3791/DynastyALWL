@@ -4209,6 +4209,92 @@ static func bird_cage(tier: String = "wooden") -> Node3D:
 	return root
 
 
+# The Tent (Dave 4 Dec 2026, R-BUILD-TENT: "Do you want a tent added to the game?" "yes"): a hide ridge tent, a camp shelter like the lean-to.
+# A ridge pole on two upright poles, TENT_RIDGE_Y up, along z; two panels of sewn hides from the ridge to the ground TENT_HALF_X out each side, a
+# closed back (-z) and the open front (+z, the lean-to's open side) with its two door flaps tied back; guy lines to stakes before and behind.
+# Solid: the back, and the two sides up to TENT_SIDE_SOLID_M, so it is walked into from the front standing and nobody walks out through a side. Footprint 2.4 x 3.9 m with the stakes
+# (structures.json). Sized as the approved tent model (camp_items/tent.glb, 1.56 x 1.55 m, ridge 1.5 m) drawn 1.5 times (model_files.json), so a
+# bed fits and a player stands up under the ridge.
+const TENT_RIDGE_Y := 2.25
+const TENT_HALF_X := 1.17
+const TENT_HALF_Z := 1.17
+const TENT_SIDE_SOLID_M := 1.0   # the sides are solid this high: above it the capsule of a player standing in the middle would touch the slope (0.35 m round, review)
+
+
+static func tent() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var hide_mat: StandardMaterial3D = _tone_mat(Color(0.58, 0.45, 0.31))
+	var seam: StandardMaterial3D = _tone_mat(Color(0.36, 0.26, 0.17))
+	var cord: StandardMaterial3D = _tone_mat(Color(0.62, 0.55, 0.4))
+	var h: float = TENT_RIDGE_Y
+	var w: float = TENT_HALF_X
+	var d: float = TENT_HALF_Z
+	var top_f: Vector3 = Vector3(0.0, h, d)
+	var top_b: Vector3 = Vector3(0.0, h, -d)
+	var panels: Array = [
+		[Vector3(-w, 0.0, -d), Vector3(-w, 0.0, d), top_f, top_b],      # the left side
+		[Vector3(w, 0.0, -d), Vector3(w, 0.0, d), top_f, top_b],        # the right side
+		[Vector3(-w, 0.0, -d), Vector3(w, 0.0, -d), top_b],             # the closed back
+		[top_f, Vector3(-w, 0.0, d), Vector3(-w - 0.15, 0.0, d + 0.5)], # the door flaps, tied back to each side
+		[top_f, Vector3(w, 0.0, d), Vector3(w + 0.15, 0.0, d + 0.5)],
+	]
+	var sheet: SurfaceTool = SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sheet.set_smooth_group(-1)      # flat faces: each panel is drawn twice back to back, and shared smooth normals would cancel to nothing
+	var middle: Vector3 = Vector3(0.0, h * 0.35, 0.0)
+
+	for i in panels.size():
+		var p: Array = panels[i]
+		var a: Vector3 = p[0]
+		var b: Vector3 = p[1]
+		var c: Vector3 = p[2]
+		var out: Vector3 = ((a + b + c) / 3.0 - middle).normalized()
+		_tri_out(sheet, a, b, c, out)
+		_tri_out(sheet, a, c, b, -out)      # the inside face: hide seen from within
+
+		var e: Vector3 = p[3] if p.size() == 4 else c
+
+		if p.size() == 4:
+			_tri_out(sheet, a, c, e, out)
+			_tri_out(sheet, a, e, c, -out)
+
+		if i < 3:   # the sides (up to SIDE_SOLID_M, so a standing player walks in under the ridge) and the back are solid, a slab 4 cm thick round the face
+			var points: PackedVector3Array = PackedVector3Array()
+			var corners: Array = p if i == 2 else [a, b, b.lerp(c, TENT_SIDE_SOLID_M / h), a.lerp(e, TENT_SIDE_SOLID_M / h)]
+
+			for q in corners:
+				points.append((q as Vector3) + out * 0.02)
+				points.append((q as Vector3) - out * 0.02)
+
+			var body: StaticBody3D = StaticBody3D.new()
+			body.set_meta("placed_structure", true)
+			var shape: CollisionShape3D = CollisionShape3D.new()
+			var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+			hull.points = points
+			shape.shape = hull
+			body.add_child(shape)
+			root.add_child(body)
+
+	_mesh_of(root, sheet, hide_mat)
+
+	for k in [-1, 1]:   # the seams where the hides are sewn, two down each side
+		for side in [-1.0, 1.0]:
+			var z: float = float(k) * d / 3.0
+			_rod(root, Vector3(0.0, h + 0.01, z), Vector3(side * (w + 0.01), 0.0, z), 0.025, seam)
+
+	_pole(root, Vector3(0.0, 0.0, d + 0.02), Vector3(0.0, h + 0.12, d + 0.02), 0.04, _frame, 5)     # the front upright
+	_pole(root, Vector3(0.0, 0.0, -d - 0.02), Vector3(0.0, h + 0.12, -d - 0.02), 0.04, _frame, 5)   # the back upright
+	_pole(root, Vector3(0.0, h + 0.03, -d - 0.12), Vector3(0.0, h + 0.03, d + 0.12), 0.035, _frame, 5)   # the ridge pole
+
+	for end in [-1.0, 1.0]:   # a guy line from each upright to its stake
+		var stake: Vector3 = Vector3(0.0, 0.0, end * (d + 0.73))
+		_rod(root, Vector3(0.0, h + 0.08, end * (d + 0.02)), stake + Vector3(0.0, 0.12, 0.0), 0.015, cord)
+		_box(root, Vector3(0.04, 0.2, 0.04), stake + Vector3(0.0, 0.08, 0.0), _frame)
+
+	return root
+
+
 # The Weapon rack, 1.2 x 0.3, its back at -Z: two plank uprights on feet, a notched top rail and a footboard, holding two spears, a bow and a sword.
 static func weapon_rack() -> Node3D:
 	_tier_materials()

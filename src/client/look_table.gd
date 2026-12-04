@@ -287,6 +287,7 @@ const LOOKS := {
 	"wicker_bird_cage": {"builder": "bird_cage", "args": ["wicker"]},
 	"wooden_bird_cage": {"builder": "bird_cage", "args": ["wooden"]},
 	"iron_bird_cage": {"builder": "bird_cage", "args": ["iron"]},
+	"tent": {"builder": "tent", "args": []},
 	"tub": {"builder": "tub", "args": []},
 	"sap_tap": {"builder": "sap_tap", "args": []},
 	"cheese_press": {"builder": "cheese_press", "args": []},

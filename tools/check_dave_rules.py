@@ -592,6 +592,23 @@ def cages():
     check("R-ANIMAL-CAGES", "live_chicken" in coops["live"]["birds"] and len(coops["live"]["birds"]) > 1, "live birds also go in chicken coops (\"they can also go in chicken coops\")")
 
 
+def bird_reuse():
+    """R-ANIMAL-BIRD-REUSE: grouse, seabirds and songbirds are drawn from bird models we already have, on those models' own clips."""
+    rows = data("data/animals/models.json")["species"]
+    for kind, base in (("grouse", "guineafowl"), ("seabird", "goose"), ("songbird", "crow")):
+        row, src = rows.get(kind, {}), rows.get(base, {})
+        check("R-ANIMAL-BIRD-REUSE", row.get("scene") == src.get("scene") and set(row.get("clips", {}).values()) <= set(src.get("clips", {}).values()), f"the {kind} is the {base} model on its own clips")
+    check("R-ANIMAL-BIRD-REUSE", rows.get("seabird", {}).get("flock_of"), "one seabird record is a standing flock drawn from the model")
+
+
+def tent():
+    """R-BUILD-TENT: a Tent, a camp shelter like the Lean-to, built with the hammer from materials (no kit)."""
+    row = data("data/items/structures.json")["structures"].get("tent", {})
+    bp = [b for b in data("data/items/blueprints.json")["blueprints"].values() if b.get("structure") == "tent"]
+    check("R-BUILD-TENT", row.get("shelter") and all(float(row.get(k, 0)) > 0 for k in ("half_x", "half_z", "height")), "the Tent is a shelter with a roof box (rain cover, bed spot)")
+    check("R-BUILD-TENT", len(bp) == 1 and bp[0].get("known") and not bp[0].get("retired") and any(c[0] == "hide" for c in bp[0]["cost"]), "a known hammer blueprint builds it from hides")
+
+
 def tame_feeding():
     """R-ANIMAL-TAME-FEEDING: every animal kind can be tamed by feeding (a row in taming.json, people excepted), and the kind sets how hard:
     a bear or moose takes at least 10 times the chicken's fed days; no row tames by force."""
@@ -794,7 +811,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts}
