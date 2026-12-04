@@ -361,9 +361,13 @@ func _shaft(items) -> int:
 
 class FakeVeins extends RefCounted:
 	var rows: Array = []
+	var pockets: Array = []   # no gold, silver or gem pockets (server_items._open_pockets reads it on every dig)
 
 	func _init(r: Array) -> void:
 		rows = r
+
+	func pockets_near(_x: float, _z: float, _reach: float) -> Array:
+		return []
 
 	func metal_veins_near(x: float, z: float, reach: float) -> Array:   # as resource_context.metal_veins_near
 		var out: Array = []

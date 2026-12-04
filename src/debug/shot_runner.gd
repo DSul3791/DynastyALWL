@@ -690,11 +690,11 @@ func _process(delta: float) -> void:
 		if not vein_hit.is_empty():
 			# Across the vein (coordinator, 4 Dec 2026: prove the ore colour on cut walls): the section runs square to the vein, its floor 0.3 m
 			# under the vein's line, so its walls and floor are cut through the ore band and its roof is near the ground where the vein is shallow.
-			var p: Vector3 = vein_hit[0]
+			var vp: Vector3 = vein_hit[0]
 			var along: Vector3 = vein_hit[1]
 			flat = Vector3(-along.z, 0.0, along.x).normalized()
-			mouth = p - flat * MINE_LEN_M * 0.5 + Vector3(0.0, -0.3, 0.0)
-			print("shot runner: mine shaft across the vein at %s (%s, %.1f m from the body, the line %.1f m under the ground)" % [str(p), str(vein_hit[2]), Vector2(p.x - client.body.global_position.x, p.z - client.body.global_position.z).length(), _ground(p.x, p.z) - p.y])
+			mouth = vp - flat * MINE_LEN_M * 0.5 + Vector3(0.0, -0.3, 0.0)
+			print("shot runner: mine shaft across the vein at %s (%s, %.1f m from the body, the line %.1f m under the ground)" % [str(vp), str(vein_hit[2]), Vector2(vp.x - client.body.global_position.x, vp.z - client.body.global_position.z).length(), _ground(vp.x, vp.z) - vp.y])
 		else:
 			# The section's back floor 1 m ahead, running the way the camera looks; laid deep enough that its roof is under the ground at its
 			# far end too (coordinator, 4 Dec 2026: on a 16 degree slope a section 1 m in stood 1.5 m out like a hut).
