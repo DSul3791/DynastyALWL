@@ -13,6 +13,7 @@ const NpcCampRules := preload("res://src/shared/npc_camp.gd")
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
 const FeelKicks := preload("res://src/client/feel_kicks.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
 # The held-item label sits 8 px over the hotbar tray (redesign section 9: the tray top is at y 948 of the 1080 canvas).
 const LABEL_ABOVE := 1080.0 - ArtKit.HOTBAR_TRAY.position.y + 8.0
@@ -4101,6 +4102,13 @@ func _mount_off_model() -> void:
 
 # A plain round shield (placeholder until art supplies one): a wooden disc with an iron boss, face along -Z of the hand.
 func _make_shield_model() -> Node3D:
+	var drawn: Node3D = ModelFiles.held_node(_left_id())   # the shield's approved model when its file is here (data/look/model_files.json)
+
+	if drawn != null:
+		var held: Node3D = Node3D.new()
+		held.add_child(drawn)
+		return held
+
 	var node: Node3D = Node3D.new()
 	var disc: MeshInstance3D = MeshInstance3D.new()
 	var plate: CylinderMesh = CylinderMesh.new()

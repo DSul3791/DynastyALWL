@@ -907,6 +907,7 @@ static func fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var ring: float = float(FIRE_RING_SCALE[tier])
 	var base: MeshInstance3D = _instance(_fire_base(loaded and not lit, tier))
+	base.name = "FireBase"   # the stone ring: the campfire's model takes its place when its file is here (inventory_view._make_fire)
 	base.scale = Vector3(ring, 1.0, ring)
 	root.add_child(base)
 
