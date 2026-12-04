@@ -22,3 +22,8 @@ assets/props/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/tools/starter/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/tools/starter/*.png filter=lfs diff=lfs merge=lfs -text
 assets/tools/starter/*.jpg filter=lfs diff=lfs merge=lfs -text
+# The approved Meshy models for placed pieces, held tools and weapons (data/look/model_files.json; R-REPO-PUBLIC: models through Git LFS); textures Godot
+# extracts beside them go through LFS too, their .import notes stay plain text. Clones that do not need them skip them: tools/skip_models.sh.
+assets/models/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/models/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/models/**/*.jpg filter=lfs diff=lfs merge=lfs -text

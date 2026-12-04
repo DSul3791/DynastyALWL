@@ -1,0 +1,181 @@
+extends RefCounted
+# The approved Meshy models (hand-off MODELS_READY_FOR_GAME.md, 4 Dec 2026: stations, building sets, doors, storage, furniture, coops and cages, metal
+# tools, weapons, camp items), drawn in place of the code-built looks wherever the model file is in the project. data/look/model_files.json maps a
+# placed piece (structures.json kind) or a held item (looks.json id) to its .glb under assets/models; importing a group later is only the files.
+# A missing file changes nothing: the code-built look is drawn exactly as before (Lane B and cloud clones have no models).
+#
+# Placed pieces keep everything the code-built look gives the game (its solids, fire and light hooks, the metas set on it): only its drawn meshes go,
+# and the model is added in their place. Doors and gates swing the way the code-built ones do; lids and cage doors turn by set_open.
+
+const PATH := "res://data/look/model_files.json"
+const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface"]   # drawn hook nodes the game finds by name: kept with all under them
+const MODEL_NODE := "GlbModel"
+const LID_OPEN_DEG := -75.0     # a hinged chest lid: the hinge on the back top edge, the lid turned back about x (hand-off)
+const LIFT_M := 0.3             # a crate, barrel, jar or basket lid lifted off
+const GATE_OPEN_DEG := -90.0    # a gate leaf about its hinge, as PieceLook.gate swings it
+const CAGE_OPEN_DEG := -100.0   # a cage door outward about its hinge (hand-off)
+const MOVING := {"lid": "lid", "lift_lid": "lid", "gate": "leaf", "cage": "door"}   # kind -> the file's moving node (its name starts so: "leaf.001" imports as "leaf_001")
+
+static var _data: Dictionary = {}
+static var _kind_by_state: Dictionary = {}
+static var _scenes: Dictionary = {}   # file -> its PackedScene, or null when it is not in the project (looked up once a run)
+static var _held: Dictionary = {}     # item id -> the looks fields its model adds, {} when it has none here (looked up once a run)
+
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		_data = parsed if parsed is Dictionary else {"placed": {}, "held": {}}
+
+	return _data
+
+
+static func path_of(file: String) -> String:
+	return str(data().get("root", "res://assets/models/")) + file
+
+
+# The model file's scene, or null while it is not in the project. Held so the resource cache keeps it.
+static func scene(file: String) -> PackedScene:
+	if not _scenes.has(file):
+		var path: String = path_of(file)
+		_scenes[file] = load(path) as PackedScene if ResourceLoader.exists(path) else null
+
+	return _scenes[file]
+
+
+# The looks.json fields a held item's model adds (basic_look.gd entry merges them): the model path, its turn, length and grip, and the shape it is
+# held as where its looks row is a placeholder. Empty while its file is not in the project.
+static func held_look(item_id: String) -> Dictionary:
+	if _held.has(item_id):
+		return _held[item_id]
+
+	var row: Dictionary = (data().get("held", {}) as Dictionary).get(item_id, {})
+	var look: Dictionary = {}
+
+	if not row.is_empty() and ResourceLoader.exists(path_of(str(row["file"]))):
+		look = row.duplicate(true)
+		look.erase("file")
+		look["model"] = path_of(str(row["file"]))
+
+	_held[item_id] = look
+	return look
+
+
+static func placed_row(state: int) -> Dictionary:
+	if _kind_by_state.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))
+		var defs: Dictionary = parsed.get("structures", {}) if parsed is Dictionary else {}
+
+		for kind in defs:
+			var at: int = int(defs[kind].get("state", -1))
+
+			if not _kind_by_state.has(at):   # the first kind with a state wins, as inventory_view._structure_by_state
+				_kind_by_state[at] = str(kind)
+
+	return (data().get("placed", {}) as Dictionary).get(_kind_by_state.get(state, ""), {})
+
+
+# The piece's model drawn in place of its code-built meshes when the file is in the project; the node as it was otherwise.
+static func dress(state: int, node: Node3D) -> Node3D:
+	var row: Dictionary = placed_row(state)
+
+	if row.is_empty():
+		return node
+
+	var packed: PackedScene = scene(str(row["file"]))
+	return dress_as(node, row, packed) if packed != null else node
+
+
+static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node3D:
+	_strip(node)
+	var kind: String = str(row.get("kind", "whole"))
+
+	if kind == "door":
+		# The code-built door's leaves (PieceLook.door_look: the root's plain Node3D children, origin on the hinge, already swung for the open look),
+		# one copy on each; a double's second leaf is the first mirrored (hand-off: "the right leaf is the same file mirrored in X").
+		var leaves: Array = node.get_children().filter(func(child: Node) -> bool: return child is Node3D and not (child is CollisionObject3D or child is MeshInstance3D))
+
+		for i in leaves.size():
+			var leaf: Node3D = _instance(packed, row)
+			leaf.scale.x *= -1.0 if i == 1 else 1.0
+			(leaves[i] as Node3D).add_child(leaf)
+
+		return node
+
+	node.add_child(_instance(packed, row))
+
+	if bool(row.get("open", false)):
+		set_open(node, true)
+
+	return node
+
+
+# Opens or shuts the moving part of a dressed piece (a chest lid, a crate lid lifted off, a gate leaf, a cage door). False when it has none
+# (no model file, a door, a whole piece).
+static func set_open(node: Node3D, open: bool) -> bool:
+	var model: Node3D = node.get_node_or_null(MODEL_NODE) as Node3D
+
+	if model == null:
+		return false
+
+	var kind: String = str(model.get_meta("kind", "whole"))
+	var part: Node3D = _part(model, str(MOVING.get(kind, "")))
+
+	if part == null:
+		return false
+
+	if not part.has_meta("rest"):
+		part.set_meta("rest", part.transform)
+
+	var rest: Transform3D = part.get_meta("rest")
+	part.transform = rest
+
+	if open:
+		match kind:
+			"lid":
+				part.rotate_object_local(Vector3.RIGHT, deg_to_rad(LID_OPEN_DEG))
+			"lift_lid":
+				part.position.y += LIFT_M
+			"gate":
+				part.rotate_object_local(Vector3.UP, deg_to_rad(GATE_OPEN_DEG))
+			"cage":
+				part.rotate_object_local(Vector3.UP, deg_to_rad(CAGE_OPEN_DEG))
+
+	return true
+
+
+static func _instance(packed: PackedScene, row: Dictionary) -> Node3D:
+	var model: Node3D = packed.instantiate() as Node3D
+	model.name = MODEL_NODE
+	model.set_meta("kind", str(row.get("kind", "whole")))
+	model.scale = Vector3.ONE * float(row.get("scale", 1.0))
+	var at: Array = row.get("at", [0.0, 0.0, 0.0])
+	model.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+	return model
+
+
+static func _part(model: Node, prefix: String) -> Node3D:
+	if prefix == "":
+		return null
+
+	for child in model.find_children("*", "Node3D", true, false):
+		if str(child.name).begins_with(prefix):
+			return child as Node3D
+
+	return null
+
+
+# Takes out the code-built look's drawn meshes, keeping its solids, lights, particles and named hook nodes.
+static func _strip(node: Node) -> void:
+	for child in node.get_children():
+		if str(child.name) in KEEP:
+			continue
+
+		_strip(child)
+
+		if child is MeshInstance3D:
+			if child.get_child_count() == 0:
+				node.remove_child(child)
+				child.free()
+			else:
+				(child as MeshInstance3D).mesh = null
