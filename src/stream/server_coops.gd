@@ -128,6 +128,8 @@ func is_feed(key: String) -> bool:
 	return is_food("seed", key) or (cfg.get("feed", []) as Array).has(key)
 
 
+# shortcut: an animal put in through the store window is seen at the next catch_up (the next second while a player is near); if nobody is near
+# by then, the hours between are credited to it too.
 # How many of each kind are tame, and the fed hours the untamed ones have: kept on the struct (pen_tame, pen_trust {key: hours}, pen_seen
 # {key: count last seen}). A new one of a kind restarts that kind's steps; ones taken out leave the untamed first.
 func _sync(st: Dictionary, h: Dictionary) -> void:
@@ -466,7 +468,7 @@ func _let_go(id: int, wild: bool) -> void:
 			animals.animals.erase(a)
 			continue
 
-		for key in ["coop", "penned", "pen_item", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away"]:
+		for key in ["coop", "penned", "pen_item", "tamed_by", "hand_tamed", "temper", "protective", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away"]:
 			animals.animals[a].erase(key)
 
 		animals.animals[a]["tame"] = 0.0
