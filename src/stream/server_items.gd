@@ -2540,7 +2540,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen"]:   # a coop's or cage's hours with no food, the food owed, and its animals' taming
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -10223,7 +10223,7 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
-				for k in ["pen_tame", "pen_trust", "pen_seen"]:   # a cage's or coop's taming (server_coops.gd)
+				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours (server_coops.gd)
 					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
 						entry["struct"][k] = trap_state[k]
 

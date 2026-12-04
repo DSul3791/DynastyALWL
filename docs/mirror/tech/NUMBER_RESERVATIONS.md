@@ -110,3 +110,6 @@ Item 1595 `tent` (items.json and gathered.json next_number 1596). Blueprint 380 
 
 ## Coop tiers (Dave 4 Dec 2026, R-ANIMAL-COOP-TIERS)
 Items 1596 `pheasant_egg`, 1597 `grouse_egg`, 1598 `whole_chicken` (coordinator gave 1596-1598; items.json and gathered.json next_number 1599). Recipes 769 `boil_pheasant_eggs`, 770 `boil_grouse_eggs` (next_number 771). No blueprints, states or actions. Items 1599 to 1610 are held for the breeding PR (males, young birds, chicks).
+
+## Coop breeding (Dave 4 Dec 2026, R-ANIMAL-COOP-BREEDING)
+Items 1599 `live_rooster`, 1600 `live_pheasant_cock`, 1601 `live_grouse_cock`, 1602 `young_hen`, 1603 `young_rooster`, 1604 `young_pheasant_hen`, 1605 `young_pheasant_cock`, 1606 `young_grouse_hen`, 1607 `young_grouse_cock`, 1608 `chick`, 1609 `pheasant_chick`, 1610 `grouse_chick` (coordinator gave 1599-1610; items.json and gathered.json next_number 1611). No recipes, blueprints, states or actions.
