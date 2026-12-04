@@ -16064,6 +16064,57 @@ func piece_condition(id: int) -> float:
 	return BuildingWear.condition(rule, float(it["struct"]["born"]), _now_game_s())
 
 
+# Spends building materials `needs` ([[key, n], ...]) for work on piece `id` with the hammer in pack slot `hammer`: from loose items near the
+# piece, then containers within reach (never the piece's own store), then the pack, all or nothing (repairs, a coop's upgrade). Returns what
+# is short ("4 log", ...), empty when it was all spent.
+func _spend_near(peer: int, inv, it: Dictionary, id: int, needs: Array, hammer: int) -> PackedStringArray:
+	var log_need: int = 0
+
+	for need in needs:
+		if str(need[0]) == "log":
+			log_need = int(need[1])
+
+	if log_need > 0:
+		_pull_nearby_logs(peer, inv, maxi(0, log_need - inv.count_fill(table.number_of("log"))))   # shoulder and ground logs count, as for building
+
+	var ground_m: float = float(_wear_cfg.get("ground_m", 6.0)) * _hammer_x(peer, hammer)
+	var boxes: Array = _boxes_near(peer, _hammer_x(peer, hammer)).filter(func(box): return int(box[0]) != id)   # never the piece's own store: a repair keeps what it holds (a worn-out smithy's is shut anyway)
+	var short: PackedStringArray = []
+
+	for need in needs:
+		var number: int = table.number_of(str(need[0]))
+		var have: int = inv.count_fill(number, true) + _ground_count(number, it["pos"], ground_m)   # building takes plain units only
+
+		for box in boxes:
+			have += box[1].count_fill(number, true)
+
+		if have < int(need[1]):
+			short.append("%d %s" % [int(need[1]), _item_name_lower(str(need[0]))])
+
+	if not short.is_empty():
+		return short
+
+	for need in needs:
+		var number: int = table.number_of(str(need[0]))
+		var left: int = int(need[1])
+		left -= _ground_take(number, left, it["pos"], ground_m)
+
+		for box in boxes:
+			if left <= 0:
+				break
+
+			var from_box: int = mini(left, box[1].count_fill(number, true))
+
+			if from_box > 0 and box[1].remove_fill(number, from_box, [], true):
+				left -= from_box
+				_push_box(int(box[0]), box[1])
+
+		if left > 0:
+			inv.remove_fill(number, left, [], true)
+
+	return PackedStringArray()
+
+
 # Hammer, Repair mode, left click on a worn piece: spends repair_share of the piece's blueprint materials times what it lost, from loose items near the
 # piece, then containers within reach, then the pack (all or nothing), and sets the piece back to full condition.
 func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_slot: the pack slot in hand, the hammer that does it
@@ -16100,6 +16151,10 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if smithy:
 		piece_name = table.in_sentence(str(table.entry(str(def.get("item", kind))).get("name", piece_name)))   # "improved smithy", not its old kind
 
+	if coops != null and coops.next_tier(kind) != "" and (BuildingWear.rule_for(_wear_cfg, kind).is_empty() or piece_condition(id) >= float(_wear_cfg.get("good_condition", 0.98))):
+		_upgrade_coop(peer, inv, id, hammer)   # a coop in good repair: the hammer builds it up to the next tier in place (R-ANIMAL-COOP-TIERS)
+		return
+
 	if (BuildingWear.rule_for(_wear_cfg, kind).is_empty() and not smithy) or blueprint.is_empty():
 		_say(peer, "The %s does not wear, so it needs no repair." % piece_name)
 		return
@@ -16111,50 +16166,11 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		return
 
 	var needs: Array = BuildingWear.repair_needs(_smithies.repair_cost(blueprint["cost"]) if smithy else blueprint["cost"], cond, float(_wear_cfg.get("repair_share", 0.5)))
-	var log_need: int = 0
-
-	for need in needs:
-		if str(need[0]) == "log":
-			log_need = int(need[1])
-
-	if log_need > 0:
-		_pull_nearby_logs(peer, inv, maxi(0, log_need - inv.count_fill(table.number_of("log"))))   # shoulder and ground logs count, as for building
-
-	var ground_m: float = float(_wear_cfg.get("ground_m", 6.0)) * _hammer_x(peer, hammer)
-	var boxes: Array = _boxes_near(peer, _hammer_x(peer, hammer)).filter(func(box): return int(box[0]) != id)   # never the piece's own store: a repair keeps what it holds (a worn-out smithy's is shut anyway)
-	var short: PackedStringArray = []
-
-	for need in needs:
-		var number: int = table.number_of(str(need[0]))
-		var have: int = inv.count_fill(number, true) + _ground_count(number, it["pos"], ground_m)   # building takes plain units only
-
-		for box in boxes:
-			have += box[1].count_fill(number, true)
-
-		if have < int(need[1]):
-			short.append("%d %s" % [int(need[1]), _item_name_lower(str(need[0]))])
+	var short: PackedStringArray = _spend_near(peer, inv, it, id, needs, hammer)
 
 	if not short.is_empty():
 		_say(peer, "Repairing the %s (%d percent) needs %s." % [piece_name, int(round(cond * 100.0)), ", ".join(short)])
 		return
-
-	for need in needs:
-		var number: int = table.number_of(str(need[0]))
-		var left: int = int(need[1])
-		left -= _ground_take(number, left, it["pos"], ground_m)
-
-		for box in boxes:
-			if left <= 0:
-				break
-
-			var from_box: int = mini(left, box[1].count_fill(number, true))
-
-			if from_box > 0 and box[1].remove_fill(number, from_box, [], true):
-				left -= from_box
-				_push_box(int(box[0]), box[1])
-
-		if left > 0:
-			inv.remove_fill(number, left, [], true)
 
 	it["struct"]["born"] = _now_game_s()
 
@@ -16166,6 +16182,49 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	_say(peer, "Repaired the %s (was %d percent)." % [piece_name, int(round(cond * 100.0))])
 
 	_goal_event(peer, "station_repaired" if smithy else "building_repaired")   # ADD-11: a hammer mended a worn building piece; the R5 smithy is the goal activity:repair_station
+
+
+# Hammer, Repair mode, on a chicken coop in good repair (coordinator 4 Dec 2026, under Dave's coop tiers, R-ANIMAL-COOP-TIERS): the next tier's
+# blueprint materials, gathered as for a repair, turn it into the next tier where it stands, bigger by its bird count; its birds, eggs, food,
+# taming and hours stay (the same store). Needs that tier's hammer and room around it for its bigger footprint.
+func _upgrade_coop(peer: int, inv, id: int, hammer: int) -> void:
+	var it: Dictionary = _items[id]
+	var kind: String = str(it["struct"]["kind"])
+	var next: String = coops.next_tier(kind)
+	var ndef: Dictionary = _structures.get(next, {})
+	var bp: Dictionary = _blueprints.get(int(_blueprint_of_kit.get(str(ndef.get("kit", "")), 0)), {})
+	var next_name: String = table.name_of(table.number_of(str(ndef.get("item", next))))
+
+	if bp.is_empty():
+		return
+
+	if int(table.entry(table.id_of(inv.numbers[hammer])).get("tier", 1)) < int(bp.get("hammer", 1)):
+		_say(peer, "This hammer is too light to build the %s. You need %s." % [next_name, _hammers_for(int(bp.get("hammer", 1)))])
+		return
+
+	var reach: float = maxf(float(ndef.get("footprint_x", 1.0)), float(ndef.get("footprint_z", 1.0))) * 0.5
+
+	for other in _ids_near(it["pos"], reach + 1.0):
+		var o: Dictionary = _items.get(other, {})
+
+		if int(other) != id and o.has("struct") and bool(_structures.get(str(o["struct"].get("kind", "")), {}).get("blocks_walk", false)) and Vector2(o["pos"].x - it["pos"].x, o["pos"].z - it["pos"].z).length() < reach:
+			_say(peer, "No room to build the %s here: clear %.1f m around the coop." % [next_name, reach])
+			return
+
+	var short: PackedStringArray = _spend_near(peer, inv, it, id, bp.get("cost", []), hammer)
+
+	if not short.is_empty():
+		_say(peer, "Building this coop up to the %s needs %s." % [next_name, ", ".join(short)])
+		return
+
+	coops._let_go(id, false)   # its birds are made again about the bigger coop next second
+	it["struct"]["kind"] = next
+	it["number"] = table.number_of(str(ndef.get("item", next)))
+	it["struct"]["born"] = _now_game_s()
+	_grid_add(id, it)
+	_dirty = true
+	_say(peer, "Your coop is now the %s. It holds %d birds." % [next_name, int(coops.pen(next)["room"])])
+	_goal_event(peer, "placed", next)   # counts as building that tier
 
 
 # Loose items (not structures, fires or trees) of one kind, or of any member of its group, within `radius` of a spot.

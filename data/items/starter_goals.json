@@ -778,7 +778,7 @@
 		{
 			"id": "coop_egg",
 			"title": "Keep hens for eggs",
-			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with wild grain, grain or any seeds in the coop. While it has seed the hen stays within 10 m and lays about an egg a game day into the coop. With no seed for a game day the hens go wild.",
+			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with food in it: any seeds, grain, fruit, vegetables, greens or worms. While it has food the hen stays within 10 m and lays about an egg a game day into the coop. With no food they stop laying, and after 3 game days one dies each day.",
 			"after": [
 				"chicken_coop"
 			],

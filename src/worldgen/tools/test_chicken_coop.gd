@@ -5,7 +5,10 @@ extends SceneTree
 # stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier".
 # On the real items module and data: a coop for each tier; a chicken in a stick trap is kept alive and taken out as a Live chicken; a Live
 # chicken set down by a coop goes into it, far from one it runs off; a fed coop's hens eat seed by weight and lay eggs into it, hour by hour
-# after time away; a game day with no seed and they go wild; the coop's hours survive a restart; the hens are tied within 10 m.
+# after time away; the coop's hours survive a restart; the hens are tied within 10 m.
+# Coop tiers (Dave 4 Dec 2026, R-ANIMAL-COOP-TIERS): 5 birds in the first tier and 5 more each tier up, a 30-slot store, each tier bigger by its
+# bird count; any seed, fruit, vegetable, plant material or worm feeds them; pheasants and grouse lay their own eggs; with no food they stop
+# laying and after 3 game days one dies each game day, left in the coop as its carcass, the owner told; a hammer builds a coop up a tier.
 #   godot --headless --path . --script res://src/worldgen/tools/test_chicken_coop.gd      Prints "Test done: N pass, N fail".
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -73,17 +76,21 @@ func _init() -> void:
 	var egg: int = items.table.number_of("egg")
 	var wheat: int = items.table.number_of("wheat")
 
-	# The data: a coop for each of the seven building tiers, each holding more hens than the one below; hens kept within 10 m.
+	# The data: a coop for each of the seven building tiers, 5 birds more each tier up, 30 slots, its floor growing with its birds.
 	var tiers: Array = ["crude_chicken_coop", "rustic_chicken_coop", "chicken_coop", "sturdy_chicken_coop", "superior_chicken_coop", "engineered_chicken_coop", "fortified_chicken_coop"]
-	var last: int = 0
 
-	for kind in tiers:
-		var row: Dictionary = items._structures.get(kind, {})
-		check(coops.is_coop(kind) and int(row["coop"]["hens"]) > last and int(row.get("slots", 0)) % 6 == 0, "%s is a coop, holds more hens than the tier below (%d), slots in rows of 6" % [kind, int(row.get("coop", {}).get("hens", 0))])
-		last = int(row.get("coop", {}).get("hens", 0))
+	for i in tiers.size():
+		var row: Dictionary = items._structures.get(tiers[i], {})
+		var birds: int = int(row.get("coop", {}).get("hens", 0))
+		var area: float = float(row.get("footprint_x", 0.0)) * float(row.get("footprint_z", 0.0))
+		check(coops.is_coop(tiers[i]) and birds == 5 * (i + 1) and int(row.get("slots", 0)) == 30, "%s holds %d birds (5 more each tier), 30 slots" % [tiers[i], birds])
+		check(absf(area / (1.6 * 1.2) - float(i + 1)) < 0.05 and absf(float(row["coop"].get("scale", 0.0)) - sqrt(float(i + 1))) < 0.001, "%s is %.2f times the first tier's floor (%d)" % [tiers[i], area / 1.92, i + 1])
+		check(coops.next_tier(tiers[i]) == (str(tiers[i + 1]) if i + 1 < tiers.size() else ""), "%s builds up to the next tier" % tiers[i])
 
 	check(float(coops.cfg["keep_m"]) == 10.0, "hens are kept within 10 m (Dave)")
-	check(hen > 0 and egg > 0 and coops.is_feed("wheat") and coops.is_feed("seed_bundle") and coops.is_feed("oak_seed") and not coops.is_feed("berries"), "seeds of any type feed them; berries do not")
+	check(hen > 0 and egg > 0 and coops.is_feed("wheat") and coops.is_feed("seed_bundle") and coops.is_feed("oak_seed"), "seeds of any type feed them")
+	check(coops.is_feed("berries") and coops.is_feed("carrot") and coops.is_feed("apple_early") and coops.is_feed("worm") and coops.is_feed("plant_fibre") and coops.is_feed("leaves") and coops.is_feed("acorns"), "worms, fruit, vegetables and plant materials feed them (Dave)")
+	check(not coops.is_feed("stone") and not coops.is_feed("log") and not coops.is_feed("birch_bark") and not coops.is_feed("raw_meat"), "stone, wood, bark and meat do not")
 
 	# A chicken in the stick trap stays alive in it; E takes it out as a Live chicken.
 	var traps = items._traps
@@ -107,12 +114,12 @@ func _init() -> void:
 	var ground_before: int = items._items.size()
 	check(items.drop_in_world(hen, 1, Vector3(4.0, 10.0, 24.0)) and box.count_of(hen) == 1 and coops.hens(coop) == 1, "a Live chicken set down 6 m from the coop goes into it")
 	check(items.drop_in_world(hen, 1, Vector3(200.0, 10.0, 200.0)) and items._items.size() == ground_before and box.count_of(hen) == 1, "set down far from any coop it runs off: nothing lies there")
-	box.add(hen, 4)
-	check(coops.hens(coop) == 3, "a Crude coop keeps 3 hens; the rest wait in it")
-	box.remove(hen, 3)
+	box.add(hen, 6)
+	check(coops.hens(coop) == 5, "a Crude coop keeps 5 hens; the rest wait in it")
+	box.remove(hen, 5)
 
 	# Fed: one wheat (0.2 kg) feeds two hens (0.12 kg a day each) about 20 game hours; they lay into the coop (a sure egg each hour here).
-	coops.cfg["eggs_per_day"] = 24.0
+	coops.cfg["lay"]["live_chicken"] = ["egg", 24.0]
 	box.add(wheat, 1)
 	coops.catch_up(coop)   # its hours start now
 	clock[0] += 24.0 * 3600.0
@@ -120,6 +127,7 @@ func _init() -> void:
 	var eggs: int = box.count_of(egg)
 	check(box.count_of(wheat) == 0 and eggs >= 38 and eggs <= 42, "the wheat is eaten, about 20 fed hours of 2 hens laid (%d eggs)" % eggs)
 	check(int(items._items[coop]["struct"].get("hungry_h", 0)) >= 2 and coops.hens(coop) == 2, "the hours after it ran out they went hungry, still home (%d h)" % int(items._items[coop]["struct"].get("hungry_h", 0)))
+	check(said.any(func(t): return "has no food left" in str(t)), "the owner is told the coop has no food left")
 	var goals: Dictionary = items._goal_state_of(1)
 	check(not goals.is_empty() and int(goals["goal_counts"].get(items._goal_count_key("coop_egg", ""), 0)) >= 1, "the first egg counts for the goal \"Keep hens for eggs\"")
 
@@ -140,15 +148,55 @@ func _init() -> void:
 	check(found != 0 and absf(float(again._items[found]["struct"].get("rolled_s", 0.0)) - rolled) < 1.0 and int(again._items[found]["struct"].get("hungry_h", 0)) == hungry, "its hours and hunger survive the restart")
 	check(found != 0 and again.coops.hens(found) == 2 and box_of(again, found).count_of(egg) == eggs, "its hens and eggs survive the restart")
 
-	# A game day with no seed: the hens go wild, their Live chickens leave the coop; the eggs stay.
+	# No food: no eggs; after 3 game days without food one hen dies each game day, left in the coop as a Whole chicken; the eggs stay.
+	var whole: int = again.table.number_of("whole_chicken")
 	clock[0] += 24.0 * 3600.0
-	check(found != 0 and again.coops.catch_up(found) and again.coops.hens(found) == 0 and box_of(again, found).count_of(hen) == 0, "a day with no seed and the hens go wild")
+	again.coops.catch_up(found)
+	check(found != 0 and again.coops.hens(found) == 2 and box_of(again, found).count_of(egg) == eggs, "a day more without food: both hens alive, no eggs laid")
+	clock[0] += 48.0 * 3600.0
+	check(found != 0 and again.coops.catch_up(found) and again.coops.hens(found) == 1 and box_of(again, found).count_of(whole) == 1, "past 3 game days without food one hen has died, its carcass in the coop")
+	clock[0] += 24.0 * 3600.0
+	check(found != 0 and again.coops.catch_up(found) and again.coops.hens(found) == 0 and box_of(again, found).count_of(whole) == 2, "a game day later the next one")
 	check(found != 0 and box_of(again, found).count_of(egg) == eggs, "the eggs stay in the coop")
+
+	# Pheasants and grouse lay their own eggs (Dave 4 Dec 2026: "pheasant and grouse lay egss too").
+	var second: int = lay_coop(items, Vector3(40.0, 10.0, 0.0), "rustic_chicken_coop")
+	var nest = box_of(items, second)
+	nest.add(items.table.number_of("live_pheasant"), 2)
+	nest.add(items.table.number_of("live_grouse"), 2)
+	nest.add(items.table.number_of("carrot"), 20)
+	coops.cfg["lay"]["live_pheasant"] = ["pheasant_egg", 24.0]
+	coops.cfg["lay"]["live_grouse"] = ["grouse_egg", 24.0]
+	coops.catch_up(second)
+	clock[0] += 3.0 * 3600.0
+	coops.catch_up(second)
+	check(nest.count_of(items.table.number_of("pheasant_egg")) >= 4 and nest.count_of(items.table.number_of("grouse_egg")) >= 4 and nest.count_of(items.table.number_of("carrot")) < 20, "pheasants and grouse fed on carrots lay their own eggs")
+
+	# The hammer builds a coop up a tier where it stands: the Rustic coop's materials make it a Refined coop, its birds and eggs kept.
+	var inv = items.inventory_of(1)
+	inv.add(items.table.number_of("wooden_hammer"), 1)
+	var hammer: int = -1
+
+	for slot in inv.slot_count:
+		if hammer < 0 and int(inv.numbers[slot]) == items.table.number_of("wooden_hammer"):
+			hammer = slot
+
+	items._upgrade_coop(1, inv, second, hammer)
+	check(str(items._items[second]["struct"]["kind"]) == "rustic_chicken_coop" and said.any(func(t): return "needs" in str(t)), "without the materials it says what the next tier needs")
+	inv.add(items.table.number_of("lumber"), 12)
+	inv.add(items.table.number_of("thatch"), 6)
+	inv.add(items.table.number_of("twine"), 2)
+	items._upgrade_coop(1, inv, second, hammer)
+	check(str(items._items[second]["struct"]["kind"]) == "chicken_coop" and coops.pen("chicken_coop")["room"] == 15 and box_of(items, second) == nest and nest.count_of(items.table.number_of("live_pheasant")) == 2, "with them it is a Refined coop for 15 birds, its store and birds kept")
+	check(inv.count_of(items.table.number_of("lumber")) == 0 and items._items[second]["number"] == items.table.number_of("chicken_coop"), "the materials are spent; it is a Refined coop item now")
 
 	# A hen walking about its coop is tied within 10 m, tame, off the coop itself.
 	var bird: Dictionary = {}
 	coops.tether(bird, coop, Vector3(0.0, 10.0, 20.0))
 	check(float(bird["hob_m"]) == 10.0 and int(bird["coop"]) == coop and float(bird["tame"]) == 1.0 and (bird["hob_avoid"] as Array).size() == 1, "a hen is tied within 10 m of its coop, tame")
+	var big: Dictionary = {}
+	coops.tether(big, second, Vector3(40.0, 10.0, 0.0))
+	check(float(big["hob_avoid"][0][1]) > float(bird["hob_avoid"][0][1]) * 1.6, "a bigger coop keeps its birds off a bigger house")
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
