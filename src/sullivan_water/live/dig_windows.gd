@@ -13,8 +13,9 @@ extends RefCounted
 #   face has one owner, so a ditch crossing a tile edge flows across it like any other face; there is no seam). The joined grid reads its
 #   ground once and copies each old cell's water exactly; only the new tiles take water from the hub's 8 m levels (`level_at`).
 # - A region's border cells that are wet in the 8 m levels are held at that level (fixed-stage boundaries, booked in the ledger), so a
-#   river flows in and out. Its other open-ground border cells drain: water that reaches them flows on out of the region (booked in the
-#   ledger as water leaving). Dave 4 Dec 2026, build 11689: a closed dry border (guide 26.2 FROZEN_CLOSED) held the river's water up a
+#   river flows in and out. Its other open-ground border cells are open edges: water standing there above the 8 m water level near it
+#   (or above its own ground where there is none: the ground goes on outside) flows on out of the region (booked in the ledger as water
+#   leaving). A river cell the 8 m samples just miss keeps the river's level, so the river and the ditches it feeds are not drained. Dave 4 Dec 2026, build 11689: a closed dry border (guide 26.2 FROZEN_CLOSED) held the river's water up a
 #   metre inside a region near spawn, ending at the region's edge in a flat wall over the grass.
 # - When the tiles would pass MAX_TILES, the region nearest rest (smallest head across any wet face) goes to SLEEP: it stops stepping
 #   but keeps every cell's water and is still drawn (guide 26.2: never discard a sleeping region's inventory). A dig that reaches a
@@ -252,13 +253,24 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 			if i == 0 or j == 0 or i == w - 1 or j == h - 1:
 				grid.fixed[k] = float(candidate[k])
 
-	# Every other open-ground border cell is an open edge (Dave 4 Dec 2026: the closed edge stood the water up as a wall).
+	# Every other open-ground border cell is an open edge (Dave 4 Dec 2026: the closed edge stood the water up as a wall). Water may stand
+	# there up to the highest 8 m water level within one sample of it, or not at all where there is none.
 	for j in range(h):
 		for i in range(w):
 			var k: int = grid.index(i, j)
 
 			if (i == 0 or j == 0 or i == w - 1 or j == h - 1) and not grid.fixed.has(k) and adapter.classification[k] == Adapter.OPEN_SURFACE:
-				grid.drains[k] = true
+				var c: Vector2 = adapter.cell_centre(i, j)
+				var ceiling: float = grid.bed[k]
+
+				for dz in [-8.0, 0.0, 8.0]:
+					for dx in [-8.0, 0.0, 8.0]:
+						var near: float = float(level_at.call(c.x + dx, c.y + dz))
+
+						if not is_nan(near):
+							ceiling = maxf(ceiling, near)
+
+				grid.drains[k] = ceiling
 
 	grid.start_m3 = grid.total_volume()
 	last_copied_m3 = copied

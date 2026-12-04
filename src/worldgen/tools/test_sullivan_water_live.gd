@@ -208,7 +208,8 @@ func _init() -> void:
 	_check(g2.depth(hollow.x, hollow.y) == 0.0 and live2.dry_pieces >= 1, "a bank hollow under the 8 m level but cut off from the river stays dry (%.2f m, %d dry pieces)" % [g2.depth(hollow.x, hollow.y), live2.dry_pieces])
 
 	# Dave 4 Dec 2026 (build 11689): water inside a region stood a metre over the bank and ended at the region's edge in a flat wall. Its dry
-	# border is open now: a metre of water put on the bank against the south edge runs out there instead of standing.
+	# border is open now: a metre of water put on the bank against the south edge runs out there instead of standing. (The river's cells on
+	# the border that the 8 m samples just miss keep the river's level: the ditch checks above pass as before.)
 	_check(g2.drains.size() > 0 and not g2.drains.has(g2.fixed.keys()[0]), "the region's dry border cells are open edges (%d), the river's held cells are not" % g2.drains.size())
 	var bank_i: int = int((200.0 - live2.windows[0]["origin"].x) / 2.0)
 	var flood_m3: float = 0.0
