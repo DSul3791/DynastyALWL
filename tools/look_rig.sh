@@ -26,7 +26,8 @@
 #   --give ID:N --drop  give N of an item, then drop all N 2.2 m ahead (a real drop: stone:20 makes a pile)
 #   --skill SKILL:N    set a skill to N 6 s after connecting (admin), e.g. --skill tracking:5 to see the trail signs
 #   --mine open|done  lay a Mine shaft section into the ground 1 m ahead once the body has landed (admin): open = its green guide, done = dug out with
-#            rough walls, floor and timbers. Stand at a slope's foot facing up it (--at, --yaw) for an adit into the hill; --admin is needed.
+#            rough walls, floor and timbers; grass and plants hidden, the views on the section. --admin is NOT needed (it only adds the F3 text).
+#            For an adit into a hill: tools/mine_slope_spot.gd prints hillside spots as --at X,Z --yaw Y (stand at a slope's foot facing up it).
 #   --dig N   Dave's dirt test: use with --item wooden_shovel --pitch -60: N digs (add --heavy for 400 stones in the pack first, so the yield spills onto the ground) at one spot (use 20), then DROPS the soil it got 1.2 m ahead, steps back 1 m, looks down (-60) and spins a full turn with a picture every quarter (_spin0..3), then the final picture at -50
 #   --look-down DEG (default -50)  --back M (default 1)  --drop-dist M (default 1.0; also where --ground lays its pile)  --expect "text"
 #     Ground tests (--drop, --ground, --dig) step back M and look down DEG before the picture (tech/TEST_RECIPE.md), and the log gets a
