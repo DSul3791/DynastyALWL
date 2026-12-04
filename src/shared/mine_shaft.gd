@@ -180,12 +180,14 @@ static func solid_count(points: PackedVector3Array, ground_height: Callable, ops
 	return n
 
 
-# The spheres that cut the whole box to its shape when it is finished: [centre, radius] rows, rows of spheres whose edges sit on the walls, the
-# floor and the roof (as a pit trap's square hole is cut, server_items._dig_pit), so the walls are rough and the floor nearly flat: 64 spheres a
-# 2 x 2.4 x 2 m section, every sample point cut.
+# The spheres that cut the whole box to its shape when it is finished: [centre, radius] rows of big spheres whose edges reach a little past the
+# walls, the roof and the ends and sit on the floor, so the walls are rough and the floor nearly flat: 8 spheres of 1 m a 2 x 2.4 x 2 m
+# section, every sample point cut. Big, because the ground is a 1 m voxel grid: 64 spheres of 0.5 m left the grid points by the walls barely
+# cut and the drawn ground a rounded bowl with ridges (Lane A inside views, 4 Dec 2026); a 1 m sphere cuts them deep enough that the
+# mesh's walls stand near the box's.
 static func finish_spheres(cfg: Dictionary, origin: Vector3, yaw_deg: float, pitch_deg: float) -> Array:
-	var r: float = clampf(minf(w_m(cfg), h_m(cfg)) / 4.0, 0.4, 1.0)
-	var a: float = 0.7 * r   # the walls, ends and roof: centres this far in, so the corners are cut too, reaching 0.3 r past them (rough)
+	var r: float = clampf(minf(w_m(cfg), h_m(cfg)) / 2.0, 0.6, 1.2)
+	var a: float = 0.6 * r   # the walls, ends and roof: centres this far in, so the corners are cut too, reaching 0.4 r past them (rough)
 	var out: Array = []
 	var nx: int = maxi(2, ceili((len_m(cfg) - 2.0 * a) / r - 0.001) + 1)
 	var ny: int = maxi(2, ceili((h_m(cfg) - r - a) / (1.3 * r) - 0.001) + 1)
