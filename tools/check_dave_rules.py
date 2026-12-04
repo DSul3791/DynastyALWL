@@ -21,6 +21,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-ANIMAL-CAGES": ["test_cages"],
+    "R-BUILD-TENT": ["test_model_files"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
@@ -602,10 +603,11 @@ def bird_reuse():
 
 
 def tent():
-    """R-BUILD-TENT: a Tent, a camp shelter like the Lean-to, built with the hammer from materials (no kit)."""
+    """R-BUILD-TENT: a Tent, a camp shelter like the Lean-to, built with the hammer from materials (no kit), tall enough to stand on a bed inside."""
     row = data("data/items/structures.json")["structures"].get("tent", {})
     bp = [b for b in data("data/items/blueprints.json")["blueprints"].values() if b.get("structure") == "tent"]
     check("R-BUILD-TENT", row.get("shelter") and all(float(row.get(k, 0)) > 0 for k in ("half_x", "half_z", "height")), "the Tent is a shelter with a roof box (rain cover, bed spot)")
+    check("R-BUILD-TENT", float(row.get("eave_m", 0)) >= 0.45 + 1.8 + 0.1 and float(row.get("height", 0)) >= float(row.get("eave_m", 0)), "a 1.8 m player standing on a bed (top 0.45 m) inside clears the eaves, the lowest of the roof (\"stand on top of the bed without hitting the your head on the roof\")")
     check("R-BUILD-TENT", len(bp) == 1 and bp[0].get("known") and not bp[0].get("retired") and any(c[0] == "hide" for c in bp[0]["cost"]), "a known hammer blueprint builds it from hides")
 
 
