@@ -3,7 +3,7 @@ extends SceneTree
 # Sullivan water live: the dig windows the server hub runs (src/sullivan_water/live/dig_windows.gd), on made-up ground. A river runs along
 # z 40 to 48 m (bed -1 m, water at 0.5 m in the hub's 8 m levels). A ditch is dug from the river northward: the window opens there, the
 # river cells on its border are held at the hub's level, water runs into the ditch, and publish() draws it into the 8 m levels. The river
-# bed dug deeper inside the region keeps the river's surface (R-WATER-DIG-LEVEL).
+# bed dug deeper inside the region keeps the river's surface (R-WATER-DIG-LEVEL). Water reaching the region's dry border runs out (Dave 4 Dec 2026).
 #   godot --headless --path . --script res://src/worldgen/tools/test_sullivan_water_live.gd
 
 const DigWindows := preload("res://src/sullivan_water/live/dig_windows.gd")
@@ -206,6 +206,32 @@ func _init() -> void:
 	var g2 = live2.windows[0]["grid"]
 	var hollow: Vector2i = Vector2i(int((160.0 - live2.windows[0]["origin"].x) / 2.0), int((37.0 - live2.windows[0]["origin"].y) / 2.0))
 	_check(g2.depth(hollow.x, hollow.y) == 0.0 and live2.dry_pieces >= 1, "a bank hollow under the 8 m level but cut off from the river stays dry (%.2f m, %d dry pieces)" % [g2.depth(hollow.x, hollow.y), live2.dry_pieces])
+
+	# Dave 4 Dec 2026 (build 11689): water inside a region stood a metre over the bank and ended at the region's edge in a flat wall. Its dry
+	# border is open now: a metre of water put on the bank against the south edge runs out there instead of standing.
+	_check(g2.drains.size() > 0 and not g2.drains.has(g2.fixed.keys()[0]), "the region's dry border cells are open edges (%d), the river's held cells are not" % g2.drains.size())
+	var bank_i: int = int((200.0 - live2.windows[0]["origin"].x) / 2.0)
+	var flood_m3: float = 0.0
+
+	for j in range(g2.h - 3, g2.h):
+		for i in range(bank_i - 2, bank_i + 3):
+			g2.add_water(i, j, 1.0 * g2.area_m2, "flood test")
+			flood_m3 += 1.0 * g2.area_m2
+
+	var out_before: float = g2.boundary_out_m3
+
+	for _s in range(60):
+		live2.update(1.0, level_at)
+
+	var left: float = 0.0
+
+	for j in range(g2.h - 3, g2.h):
+		for i in range(bank_i - 2, bank_i + 3):
+			left += g2.depth(i, j) * g2.area_m2
+
+	_check(g2.depth(bank_i, g2.h - 1) < 0.01, "no water stands on the open edge (%.3f m)" % g2.depth(bank_i, g2.h - 1))
+	_check(left < flood_m3 * 0.75 and g2.boundary_out_m3 > out_before, "the flood ran out of the region (%.0f of %.0f m3 left there, %.0f m3 out)" % [left, flood_m3, g2.boundary_out_m3 - out_before])
+	_check(absf(g2.ledger_residual()) < 1.0e-6 * maxf(g2.total_volume(), 1.0), "the ledger balances with the water out at the open edge (%s)" % String.num_scientific(g2.ledger_residual()))
 
 	# Dave 7 Nov 2026 (footsteps splashed on a dry hillside): 2 m films draining off a slope give no 8 m level; real water still does.
 	var live3 = DigWindows.new()

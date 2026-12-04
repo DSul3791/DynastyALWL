@@ -73,6 +73,8 @@ var springs: Dictionary = {}       # cell index -> {"id": String, "m3_per_s": fl
 var sinks: Dictionary = {}         # cell index -> {"id": String, "m3_per_s": float} (the most it asks for)
 var fixed: Dictionary = {}         # cell index -> surface level held there: a fixed-stage reservoir boundary (guide 3.5), e.g. the river
                                    # where it enters and leaves a window. What it adds or takes each tick is booked as boundary_in/out.
+var drains: Dictionary = {}        # cell index -> true: an open edge, whatever water reaches it flows on out of the region (booked as
+                                   # boundary_out). Dave 4 Dec 2026: a closed edge held water up as a flat wall over the grass.
 
 # Ledger (guide 26.3): expected = start + added + springs - removed - sinks - rounding. Interior faces cancel and never appear here.
 var start_m3: float = 0.0
@@ -247,6 +249,12 @@ func step() -> void:
 			boundary_out_m3 -= delta
 
 		volume[k] = want_m3
+
+	# 0c. Open edges: what reached them leaves the region.
+	for k in drains:
+		if volume[k] > 0.0:
+			boundary_out_m3 += volume[k]
+			volume[k] = 0.0
 
 	# 1. Snapshot.
 	for k in range(n):
