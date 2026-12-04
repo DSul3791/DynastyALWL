@@ -9,7 +9,7 @@ extends Node
 #   - a short red pulse on each blow, stronger on the side it came from: pulse(strength, side); side is the blow's direction on the screen
 #     (x right, y down, both -1..1; zero for no side: all round).
 # The middle of the screen always stays clear. Hidden (nothing drawn) when there is neither. Cost when shown: one rectangle with a few
-# arithmetic operations per pixel and no screen read, fine on the Low tier.
+# arithmetic operations per pixel (a few sines, no texture, no screen read), fine on the Low tier.
 
 const PULSE_S := 0.45              # how long a pulse takes to fade
 const EASE_K := 3.0                # how fast the lasting haze follows the health (1 / time constant, per second)
@@ -21,28 +21,16 @@ render_mode unshaded;
 uniform float haze = 0.0;      // 0 none, 1 near death: the lasting blood at the edges
 uniform float pulse = 0.0;     // 0 none, 1 a fresh blow
 uniform vec2 side = vec2(0.0); // the blow's side on the screen (x right, y down), zero for all round
-uniform float aspect = 1.78;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);   // quintic: no creases at the cell edges
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 
 void fragment() {
 	vec2 c = (UV - 0.5) * 2.0;                       // -1..1 across the screen
-	float edge = max(abs(c.x), abs(c.y));            // 0 at the middle, 1 at the border
-	float round_edge = length(c * vec2(1.0, 0.85)) * 0.72;
-	edge = max(edge, round_edge);
-	// Three octaves, each turned against the last, so no square cell grid shows through (Lane A, 7a1af501: blocks at h40 and h10).
-	vec2 q = UV * vec2(aspect, 1.0) * 6.0;
-	float ragged = noise(q) * 0.5;
-	q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * q * 2.1 + vec2(3.7, 1.3);
-	ragged += noise(q) * 0.3;
-	q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * q * 2.3 + vec2(-5.1, 2.9);
-	ragged += noise(q) * 0.2;
+	// 0 at the middle, 1 at the border: a rounded square (a 6-norm), smooth everywhere, so no straight crease runs in from a corner.
+	vec2 e = abs(c);
+	float edge = pow(pow(e.x, 6.0) + pow(e.y, 6.0), 1.0 / 6.0);
+	// The ragged tear along the border: waves round the screen by angle (whole numbers of waves, so it joins up where the angle wraps)
+	// and a little by distance. No hashed noise cells (Lane A, 16d4acdb: hard rectangles where the hash jumped at its cell edges).
+	float ang = atan(c.y, c.x);
+	float ragged = 0.5 + 0.2 * sin(ang * 7.0 + 1.3) + 0.14 * sin(ang * 13.0 + 4.1) + 0.09 * sin(ang * 23.0 + 0.7) + 0.07 * sin(length(c) * 17.0 + ang * 5.0);
 	// The haze creeps in from the border as health falls: a ragged edge, darker towards the outside.
 	float reach = mix(0.97, 0.55, haze);
 	float h = smoothstep(reach, reach + 0.3, edge + (ragged - 0.5) * 0.22) * haze;
@@ -109,7 +97,5 @@ func _process(delta: float) -> void:
 	_rect.visible = on
 
 	if on:
-		var size: Vector2 = _rect.get_viewport_rect().size
 		_material.set_shader_parameter("haze", haze)
 		_material.set_shader_parameter("pulse", p)
-		_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
