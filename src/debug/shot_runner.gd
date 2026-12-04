@@ -2092,7 +2092,7 @@ func _run_view(now: int) -> void:
 	if bool(view.get("vein_check", false)):
 		var magenta: int = _magenta_pixels(image)
 		_vein_check(false)
-		print("shot runner: vein check %s: %d magenta pixels of %d sampled (the ore colour %s the drawn ground)" % ["PASS" if magenta >= 50 else "FAIL", magenta, (image.get_width() / 4) * (image.get_height() / 4), "reaches" if magenta >= 50 else "does NOT reach"])
+		print("shot runner: vein check %s: %d magenta pixels of %d sampled (the ore colour %s the drawn ground)" % ["PASS" if magenta >= 50 else "FAIL", magenta, ((image.get_width() + 3) >> 2) * ((image.get_height() + 3) >> 2), "reaches" if magenta >= 50 else "does NOT reach"])
 
 	if not flora_names.is_empty():
 		_print_flora_row()   # the drawn pieces and vertex counts at this distance (near, mid, far models)
@@ -2677,15 +2677,17 @@ func _nearest_vein_point(at: Vector3) -> Array:
 
 
 func _vein_count() -> Variant:
-	var mat: ShaderMaterial = client.terrain.material as ShaderMaterial if client.terrain != null else null
-	return int(GroundMaterial.vein_head(mat).x) if mat != null else null
+	if client.terrain == null or not (client.terrain.material is ShaderMaterial):
+		return null
+
+	return int(GroundMaterial.vein_head(client.terrain.material as ShaderMaterial).x)
 
 
 # The rig's ore self-check (coordinator, 4 Dec 2026: prove the ore colour without eyes): the shared vein texture's check flag makes the ground
 # shader paint solid magenta wherever the ore colour reaches; on/off.
 func _vein_check(on: bool) -> void:
-	var mat: ShaderMaterial = client.terrain.material as ShaderMaterial if client.terrain != null else null
-	GroundMaterial.set_veins(mat, client.items.veins, client.body.global_position, on)
+	if client.terrain != null and client.terrain.material is ShaderMaterial:
+		GroundMaterial.set_veins(client.terrain.material as ShaderMaterial, client.items.veins, client.body.global_position, on)
 
 
 # Pixels of the check's magenta in a picture, every 4th pixel each way.
