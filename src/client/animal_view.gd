@@ -3694,7 +3694,7 @@ func _seabird_body() -> Node3D:
 	for side in [-1.0, 1.0]:
 		_ball(folded, 0.045, Vector3(0.3, 0.8, 2.3), Vector3(side * 0.06, 0.215, 0.06), grey, Vector3(0.0, 0.0, side * -0.12))   # a folded grey wing
 		_box(folded, Vector3(0.025, 0.01, 0.05), Vector3(side * 0.06, 0.22, 0.17), Color(0.08, 0.08, 0.1))                    # the black wing tip
-		_box(legs, Vector3(0.008, 0.11, 0.008), Vector3(side * 0.025, 0.055, 0.0), Color(0.9, 0.55, 0.55))                  # a pink leg
+		_box(legs, Vector3(0.008, 0.16, 0.008), Vector3(side * 0.025, 0.08, 0.0), Color(0.9, 0.55, 0.55))                   # a pink leg, up into the belly (the body's underside is 0.137 m up: a 0.11 m leg stood apart from it, and the dead gull's legs lay 10 cm off its body, Lane A at 24817376)
 		_box(legs, Vector3(0.03, 0.004, 0.04), Vector3(side * 0.025, 0.003, -0.015), Color(0.9, 0.55, 0.55))                # a webbed foot
 		# The open wing for flight, hidden on the ground: a long grey arm wing hinged at the shoulder, a narrower hand wing with a black tip, about 0.9 m across both.
 		var wing: Node3D = Node3D.new()
