@@ -1,0 +1,229 @@
+{
+  "build": 12155,
+  "date": "2026-12-04",
+  "note": "Also has everything from build 12104, which never went out.",
+  "fixes": [
+    {
+      "by": "slayervegeta",
+      "what": "With a goal card up you could walk but not look around.",
+      "how": "The card leaves the mouse alone; Enter closes it."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Players could push Hob's horses around the camp.",
+      "how": "The horses stand their ground."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The loading screen was full of technical text.",
+      "how": "Plain steps and a bar that fills as the land loads."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Wild cabbage could not be eaten.",
+      "how": "Raw cabbage, carrot, turnip, peas and beet are food."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Many items, such as seeds, had no picture.",
+      "how": "Every item without its own picture borrows a fitting one, and 241 items got their own."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The character ran along the pond bottom instead of swimming.",
+      "how": "Water 1 m deep floats you, and wading slows with depth."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Walking off while drinking glided the body across the ground.",
+      "how": "Moving ends the drink and the legs walk."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The axe goal said to put the axe on the hotbar, but it goes there by itself.",
+      "how": "The hint says where it goes and which key holds it."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The character screen spun too fast and the hips turned apart from the chest.",
+      "how": "It turns slowly, without the leg motion."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The stick trap would not take raspberries as bait.",
+      "how": "Every edible wild berry is bait."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Roast fiddleheads and roast chestnuts became the same food.",
+      "how": "Each roast gives its own food."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "No sound when hovering a title page button.",
+      "how": "A quiet click on hover."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Water stood like a wall near the spawn.",
+      "how": "Water at a river's edge now runs off instead of standing as a wall."
+    },
+    {
+      "by": "*Dev",
+      "what": "A chained craft worked for one player and not another at the same spot.",
+      "how": "The crafting window sees what lies nearby and picks fibre twine first."
+    },
+    {
+      "by": "*Dev",
+      "what": "A dead grouse looked like a deer, and a dead gull held its wings up.",
+      "how": "Each dead animal looks like what it is and lies flat."
+    },
+    {
+      "by": "*Dev",
+      "what": "Some birds stood in the air.",
+      "how": "Flying birds fly and glide; no bird stands in the air."
+    },
+    {
+      "by": "*Dev",
+      "what": "Animals popped in and out where you could see them.",
+      "how": "They come and go out of sight."
+    },
+    {
+      "by": "*Dev",
+      "what": "Digging under a river left a hole in the water.",
+      "how": "The water stays level over the dug bed."
+    },
+    {
+      "by": "*Dev",
+      "what": "A friend saw different ground after digs and gardens.",
+      "how": "Everyone sees the same ground, even if they join later."
+    },
+    {
+      "by": "*Dev",
+      "what": "Things the world lays down could sit under the ground.",
+      "how": "Nothing sits under the ground, and nests sit on dry ground."
+    },
+    {
+      "by": "*Dev",
+      "what": "A hitch on the first axe or pick blow.",
+      "how": "Gone."
+    },
+    {
+      "by": "*Dev",
+      "what": "Torches made a haze in fog.",
+      "how": "No haze."
+    },
+    {
+      "by": "*Dev",
+      "what": "Changing ground looks (bog rust, falls, light under water) showed only on the newest ground.",
+      "how": "They show on all ground."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "slayervegeta",
+      "what": "Chat with other players.",
+      "how": "T opens chat with Public, Clan and nearby (50 m) channels."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Groups or parties.",
+      "how": "Clans with members and elders, and a Clan page in the Journal."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Tame animals; keep chickens for eggs.",
+      "how": "Tame any animal by feeding it; catch live chickens in a stick trap and keep them in a coop for eggs."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "A health bar.",
+      "how": "A thin red health line under the heartbeat line."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "The goal-done box stays up too long.",
+      "how": "It now goes after 2.5 seconds."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Make stones easier to find.",
+      "how": "Many more loose stones, small stone heaps you can spot, and digging gravel turns up stones."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Let the goals box follow the goal I pick.",
+      "how": "Track a goal on the Goals page and it shows on the second line."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "A warning before passing out.",
+      "how": "A message when you are gasping for breath or worn out."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The rain cloud icon: is it rain or wet?",
+      "how": "The wet icon is now a dripping shirt."
+    },
+    {
+      "by": "*Dev",
+      "what": "Plants should not always give seeds.",
+      "how": "Wild plants give seed 30% of the time, wild carrots grow in mixed patches, and carrot and turnip seed come from seed plants."
+    },
+    {
+      "by": "*Dev",
+      "what": "Mines.",
+      "how": "Place a Mine shaft with the hammer and dig it out; copper, tin and iron run in veins with their colour in the walls."
+    },
+    {
+      "by": "*Dev",
+      "what": "Pit traps.",
+      "how": "Dig Small, Large or Huge pits, spiked if you like; animals fall into a covered pit."
+    },
+    {
+      "by": "*Dev",
+      "what": "Live catches and cages.",
+      "how": "The stick trap catches animals alive; rabbit cage and wicker, wooden and iron bird cages."
+    },
+    {
+      "by": "*Dev",
+      "what": "Sneaking.",
+      "how": "A Stealth skill: animals must face you and see you clearly to notice you."
+    },
+    {
+      "by": "*Dev",
+      "what": "Fights that feel real.",
+      "how": "Hits push back and knock down, with sounds and a red haze; dodge with Ctrl and a direction."
+    },
+    {
+      "by": "*Dev",
+      "what": "Trade anything.",
+      "how": "Hob makes a deal for anything in your pack."
+    },
+    {
+      "by": "*Dev",
+      "what": "Bandits that rob.",
+      "how": "Bandits can ask a toll or rob you, and say what they took."
+    },
+    {
+      "by": "*Dev",
+      "what": "Simple cooking on the fire.",
+      "how": "Meat, fish, roots and nuts cook straight on a fire; apples and pears roast in a pan."
+    },
+    {
+      "by": "*Dev",
+      "what": "Goals that teach the basics first.",
+      "how": "Tools, food, shelter, the kiln, then copper and tin; the Goals box shows your next goal first."
+    },
+    {
+      "by": "*Dev",
+      "what": "Skills explained.",
+      "how": "The Skills page says how to raise each skill; trainers teach at 24, 49 and 74."
+    },
+    {
+      "by": "*Dev",
+      "what": "Make every trap at one place.",
+      "how": "All traps are made at the workbench."
+    }
+  ]
+}
