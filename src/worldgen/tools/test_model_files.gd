@@ -62,14 +62,27 @@ func _init() -> void:
 		check(ModelFiles.dress(state, built) == built and _count(built, "MeshInstance3D") == before and built.get_node_or_null(ModelFiles.MODEL_NODE) == null, "%s: no model file, the code-built look is drawn unchanged" % kind)
 		built.free()
 
-	# The Tent (Dave 4 Dec 2026, R-BUILD-TENT): its built look stands where its model will (the file's 1.56 m body drawn 1.5 times), solid at the
-	# sides and back and open at the front; the server's roof box is the drawn tent.
+	# The Tent (Dave 4 Dec 2026, R-BUILD-TENT): a wall tent, solid at its walls, back and roof and open at the front; the server's roof box is the
+	# drawn tent. Dave: "Make sure the tent is tall enough that if you have a bed inside, you can stand on top of the bed without hitting the your head
+	# on the roof": a 1.8 m player (the standing capsule) on the top of every bed has 0.1 m or more under the eaves, the lowest of the roof.
 	var tent: Node3D = LookTable.build("tent")
 	var tent_def: Dictionary = structures["tent"]
-	check(tent.find_children("*", "StaticBody3D", true, false).size() == 3, "tent: its two sides and back are solid")
-	check(is_equal_approx(float(tent_def["half_x"]), PieceLook.TENT_HALF_X) and is_equal_approx(float(tent_def["half_z"]), PieceLook.TENT_HALF_Z) and is_equal_approx(float(tent_def["height"]), PieceLook.TENT_RIDGE_Y), "tent: structures.json's roof box is the drawn tent")
-	check(absf(0.78 * float(placed["tent"].get("scale", 1.0)) - PieceLook.TENT_HALF_X) < 0.05, "tent: the model (0.78 m half wide) is drawn at the built look's size")
+	check(tent.find_children("*", "StaticBody3D", true, false).size() == 7, "tent: its walls, back, gables and roof are solid")
+	check(is_equal_approx(float(tent_def["half_x"]), PieceLook.TENT_HALF_X) and is_equal_approx(float(tent_def["half_z"]), PieceLook.TENT_HALF_Z) and is_equal_approx(float(tent_def["height"]), PieceLook.TENT_RIDGE_Y) and is_equal_approx(float(tent_def["eave_m"]), PieceLook.TENT_EAVE_Y), "tent: structures.json's roof box and eaves are the drawn tent")
 	tent.free()
+
+	for bed in ["rough_bed", "straw_bed", "feather_bed", "canopy_bed"]:
+		var built_bed: Node3D = LookTable.build(str(structures[bed]["look"]))
+		var bed_top: float = 0.0
+
+		for body in built_bed.find_children("*", "CollisionShape3D", true, false):
+			var box_shape: BoxShape3D = (body as CollisionShape3D).shape as BoxShape3D
+
+			if box_shape != null:
+				bed_top = maxf(bed_top, (body as CollisionShape3D).position.y + box_shape.size.y * 0.5)
+
+		check(bed_top > 0.2 and bed_top + 1.8 + 0.1 <= PieceLook.TENT_EAVE_Y, "tent: standing on a %s (its top %.2f m) a 1.8 m player clears the eaves at %.2f m" % [bed, bed_top, PieceLook.TENT_EAVE_Y])
+		built_bed.free()
 
 	check(ModelFiles.fixture_shift(int(structures["wall_torch"]["state"]), PieceLook.wall_torch(false)) == Vector3.ZERO, "a code-built wall torch's flames do not move")
 	var cold: Node3D = PieceLook.wall()
