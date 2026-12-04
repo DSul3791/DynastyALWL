@@ -294,8 +294,9 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 				"ring_scale": float(patch.get("ring_scale", 0.7)),
 				# count_sizes: [[min, max, share], ...] patch sizes by share (wild carrot, Dave 3 Dec 2026: small 2-5, typical 5-15, colony 20-50); in place of count.
 				"count_sizes": patch.get("count_sizes", []),
-				# radius_per_root_m: the patch radius grows with the square root of its plant count, so a big colony keeps the same spacing as a small patch.
-				"radius_per_root": float(patch.get("radius_per_root_m", 0.0)),
+				# spiral_m: plants laid on a jittered sunflower spiral (plant n at spiral_m x sqrt(n)), so no two stand closer than about spiral_m and a big
+				# colony keeps the same spacing as a small patch (wild carrot, Dave 3 Dec 2026: 15 to 60 cm apart; plants are never spaced apart afterwards).
+				"spiral": float(patch.get("spiral_m", 0.0)),
 				# mix: [species name, share]: that share of the patch's plants are the other species (Dave 3 Dec 2026: first- and second-year wild carrots in one patch).
 				"mix_name": str((patch.get("mix", ["", 0.0]) as Array)[0]),
 				"mix_share": float((patch.get("mix", ["", 0.0]) as Array)[1]),
@@ -1312,7 +1313,7 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 	var patch: Dictionary = item["patch"]
 	var every: float = patch["every_m"]
 	# radius_m and spacing_m are given for scale 1 and grow with the patch scale (a 3x bush would overlap its neighbours).
-	var reach: float = (float(patch["radius_max"]) + float(patch["radius_per_root"]) * sqrt(float(patch["count_max"]))) * float(patch["scale_max"])
+	var reach: float = (float(patch["radius_max"]) + float(patch["spiral"]) * 1.05 * sqrt(float(patch["count_max"]) + 0.5)) * float(patch["scale_max"])
 	var per_biome: PackedFloat32Array = item["per_biome"]
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	var gi0: int = int(floor((origin.x - reach) / every))
@@ -1344,7 +1345,10 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 
 			if not (patch["count_sizes"] as Array).is_empty():
 				main_plants = _patch_size(patch["count_sizes"], fn)
-			var radius: float = lerpf(patch["radius_min"], patch["radius_max"], fr) * scale + float(patch["radius_per_root"]) * sqrt(float(main_plants)) * scale
+			var radius: float = lerpf(patch["radius_min"], patch["radius_max"], fr) * scale
+
+			if float(patch["spiral"]) > 0.0:
+				radius = float(patch["spiral"]) * 1.05 * sqrt(float(main_plants) + 0.5) * scale
 			var margin: float = minf(radius / every, 0.45)
 			var center: Vector2 = Vector2((float(gi) + lerpf(margin, 1.0 - margin, fx)) * every, (float(gj) + lerpf(margin, 1.0 - margin, fz)) * every)
 
@@ -1365,6 +1369,11 @@ func _place_patches(item: Dictionary, data, _chunk: Vector2i, origin: Vector2, s
 				var angle: float = rng.randf() * TAU
 				var ring: bool = n >= main_plants
 				var distance: float = sqrt(rng.randf()) * radius if not ring else radius * (1.25 + 0.6 * rng.randf())
+
+				if float(patch["spiral"]) > 0.0 and not ring:   # same draws as above, so the other patch species place as before
+					var turn: float = fr * TAU   # each patch's spiral turned its own way
+					angle = turn + float(n) * 2.39996 + (angle / TAU - 0.5) * 0.1
+					distance = float(patch["spiral"]) * scale * sqrt(float(n) + 0.5) * lerpf(0.96, 1.04, distance / maxf(radius, 0.001))
 				var size: float = rng.randf()
 				var yaw: float = rng.randf() * TAU
 				var keep: float = rng.randf()
