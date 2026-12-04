@@ -11,6 +11,8 @@ const LookTable := preload("res://src/client/look_table.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const PieceLook := preload("res://src/client/piece_look.gd")
 
+const RAISED := ["wall_torch", "chandelier"]   # the wall torch's backplate at 1.5 m on the wall, the chandelier from its hook at 2.3 m
+
 var failures: int = 0
 
 
@@ -33,6 +35,9 @@ func _init() -> void:
 		check(structures.has(kind), "placed %s is a structures.json kind" % kind)
 		check((groups.has(str(row["file"]).get_slice("/", 0)) or str(row["file"]).begins_with("res://")) and str(row["file"]).ends_with(".glb"), "placed %s: %s is a .glb in an import group or already in the game" % [kind, row["file"]])
 		check(row.get("fixture_shift", [0, 0, 0]).size() == 3, "placed %s: a fixture shift is x, y, z" % kind)
+		# Nothing standing on the ground is lifted off it (Lane A 4 Dec 2026: the standing torch drawn from the hand torch floated 0.28 m up); only a
+		# piece on a wall or hanging from its hook is raised, and the files stand with their foot at y = 0.
+		check(float(row.get("at", [0, 0, 0])[1]) <= 0.0 or kind in RAISED, "placed %s: its model is not lifted off the ground" % kind)
 		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage"], "placed %s: a known kind of moving part" % kind)
 		check(bool(row.get("open", false)) == str(kind).ends_with("_open"), "placed %s: open only for an open look" % kind)
 
