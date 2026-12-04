@@ -443,6 +443,10 @@ def goals_order():
     at = [order.index(i) if i in order else -1 for i in path]
     ok = -1 not in at and at[:9] == sorted(at[:9]) and max(at[:9]) < at[9] < at[10] and at[10:] == sorted(at[10:])
     check("R-GOALS-ORDER", ok, f"the goal list follows the tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+    tools = data("data/items/boulders.json")["tools"]
+    tiers = ["stone", "copper", "bronze", "iron", "steel"]
+    check("R-GOALS-ORDER", all(tools["pick"][t] > tools["hammer"][t] > tools["axe"][t] > 0 for t in tiers),
+          f"on a boulder the pick breaks more a blow than the hammer, and the hammer more than the axe, at every tier ({tools})")
 
 
 def campfire_charcoal():

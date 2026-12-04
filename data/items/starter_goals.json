@@ -136,7 +136,7 @@
 		{
 			"id": "rock_hammer",
 			"title": "Break a rock with the hammer",
-			"hint": "Hold your Stone - Hammer and strike a boulder or bare rock. It breaks off a whole stone a blow, twice what the axe does, wears far less, and also takes copper, tin and coal from a rock that holds them. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
+			"hint": "Hold your Stone - Hammer and strike a boulder. It breaks off a whole stone a blow, twice what the stone axe does, wears far less, and also takes copper, tin and coal from a rock that holds them. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
 			"after": [
 				"fell"
 			],
@@ -150,7 +150,7 @@
 		{
 			"id": "rock_pick",
 			"title": "Break a rock with the pickaxe",
-			"hint": "Hold your Stone - Pickaxe and strike a boulder or bare rock. A stone pick breaks a stone a blow like the stone hammer; from copper on, a pick breaks more each blow than a hammer of the same metal, and only a pick of bronze or better takes iron ore. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
+			"hint": "Hold your Stone - Pickaxe and strike a boulder. It breaks off a stone and a half a blow, more than the hammer and three times the axe, and it is the tool for ore: only a pick of bronze or better takes iron. At every metal the pick beats the hammer and the hammer beats the axe. Any of these tools gets the stone out of a rock, and a rock holds the same stone whatever breaks it; the better tool for the job breaks more off each blow, so you get it faster and the tool wears less.",
 			"after": [
 				"rock_hammer"
 			],
