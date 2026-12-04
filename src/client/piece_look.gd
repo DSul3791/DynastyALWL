@@ -4183,6 +4183,13 @@ static func bird_cage(tier: String = "wooden") -> Node3D:
 		for z in [-0.5, 0.5]:
 			_box(root, Vector3(0.04, size.y, 0.04), Vector3(x * (size.x - 0.04), size.y * 0.5, z * (size.z - 0.04)), frame)   # the corner posts
 
+	if tier != "wicker":   # the bigger cages: a bottom rail all round that every bar stands on (the bars read as reaching the floor; 24 boxes in all)
+		for z in [-0.5, 0.5]:
+			_box(root, Vector3(size.x - 0.04, 0.06, thick + 0.02), Vector3(0.0, 0.07, z * (size.z - 0.02)), frame)
+
+		for x in [-0.5, 0.5]:
+			_box(root, Vector3(thick + 0.02, 0.06, size.z - 0.04), Vector3(x * (size.x - 0.02), 0.07, 0.0), frame)
+
 	var across: int = int(size.x / gap)
 	var deep: int = int(size.z / gap)
 
@@ -4190,13 +4197,13 @@ static func bird_cage(tier: String = "wooden") -> Node3D:
 		var x: float = -size.x * 0.5 + size.x * float(i) / float(across)
 
 		for z in [-0.5, 0.5]:
-			_box(root, Vector3(thick, size.y - 0.08, thick), Vector3(x, size.y * 0.5, z * (size.z - 0.02)), bars)   # the front and back bars
+			_box(root, Vector3(thick, size.y - 0.06, thick), Vector3(x, size.y * 0.5, z * (size.z - 0.02)), bars)   # the front and back bars
 
 	for i in range(1, deep):
 		var z: float = -size.z * 0.5 + size.z * float(i) / float(deep)
 
 		for x in [-0.5, 0.5]:
-			_box(root, Vector3(thick, size.y - 0.08, thick), Vector3(x * (size.x - 0.02), size.y * 0.5, z), bars)   # the side bars
+			_box(root, Vector3(thick, size.y - 0.06, thick), Vector3(x * (size.x - 0.02), size.y * 0.5, z), bars)   # the side bars
 
 	_solid(root, size, Vector3(0.0, size.y * 0.5, 0.0))
 	return root
