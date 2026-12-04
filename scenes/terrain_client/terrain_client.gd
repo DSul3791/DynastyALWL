@@ -1253,7 +1253,11 @@ func _on_connection_failed() -> void:
 		_cannot_reach("No server answered at %s:%d. Check the address on the server pick page, that the server is running, and this computer's internet connection." % [_host, _port])   # a full server says so (terrain_server.gd SERVER_FULL), so this is a server that is down or unreachable
 		return
 
-	_finish(1)
+	if Engine.has_meta("creator_done"):   # a local Play the player came into through the character pages: say why, never close with no word (4 Dec 2026)
+		_cannot_reach("Your own server did not answer within 2 minutes. It may not have started, or port %d is held by another program. Quit and press Play again." % _port)
+		return
+
+	_finish(1)   # a rig, test or --test run skips the character pages: it quits with code 1 as before (tools read it)
 
 
 # The window's title for a refusal the server explains (terrain_server.gd: _drop_replaced, SERVER_FULL, BuildStamp.refusal).
