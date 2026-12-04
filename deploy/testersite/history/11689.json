@@ -1,0 +1,163 @@
+{
+  "build": 11689,
+  "date": "2026-12-01",
+  "fixes": [
+    {
+      "by": "DungeonMaster",
+      "what": "No animals or fish to be found.",
+      "how": "Deer, bears, boar and other big game are now sent to your game out to 200 m instead of 120 m."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Inventory and gear empty after the update.",
+      "how": "Each new build is a new world; the site and the game now say so, and a returning character is told once."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "No title music and no sound settings on the title page.",
+      "how": "Title music added, with a Music slider on the title page."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The game asked for the password a second time while loading.",
+      "how": "It asks once."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The character looked around too much, and odd jumps and chop.",
+      "how": "Calmer idle, better jumps and a fixed chop."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "No clue where to find stones; the bed goal named the wrong bed.",
+      "how": "The stone axe goal says stones lie loose on the ground (press E); the bed goal names the right bed."
+    },
+    {
+      "by": "*Dev",
+      "what": "Killing a bear said you hunted a rabbit.",
+      "how": "The hunt message names the animal you killed."
+    },
+    {
+      "by": "*Dev",
+      "what": "Lying down always looked like sleeping; no crawl.",
+      "how": "Z drops you flat to crawl; crouching and crawling make you much harder for animals to see and hear."
+    },
+    {
+      "by": "*Dev",
+      "what": "When passing out you kept running and working, and woke to loud footsteps.",
+      "how": "You drop at once and lose control until you come round, and wake calm and quiet."
+    },
+    {
+      "by": "*Dev",
+      "what": "The animal sign sound was loud and always played.",
+      "how": "Much quieter, and only with a hunting weapon, snare or trap in hand."
+    },
+    {
+      "by": "*Dev",
+      "what": "A bear could be outrun on foot and roared all the time.",
+      "how": "Bears outrun you, fight back when chased down or cornered, and stay quiet."
+    },
+    {
+      "by": "*Dev",
+      "what": "A snared animal did not lie in the snare.",
+      "how": "It lies in the snare; E takes it and resets the snare."
+    },
+    {
+      "by": "*Dev",
+      "what": "The witness tree's whole canopy glowed violet at night.",
+      "how": "Only the violet veins in the leaves glow, as designed."
+    },
+    {
+      "by": "*Dev",
+      "what": "A running animal's call stayed where it started.",
+      "how": "The sound follows the animal."
+    },
+    {
+      "by": "*Dev",
+      "what": "Every killed animal was just called \"Carcass\".",
+      "how": "It says Dead and the animal's name."
+    },
+    {
+      "by": "*Dev",
+      "what": "Geese waddled around and never flew away.",
+      "how": "A startled goose honks, takes off and flies away."
+    },
+    {
+      "by": "*Dev",
+      "what": "A far player's spear stuck out of their body.",
+      "how": "Other players' spears are held in the hand at any distance."
+    },
+    {
+      "by": "*Dev",
+      "what": "The bow sat between the eye and the crosshair when aiming.",
+      "how": "The bow is held to the side so you can see the target."
+    },
+    {
+      "by": "*Dev",
+      "what": "Killed animals turned into a crude home-made body.",
+      "how": "The animal's own model falls over and lies dead."
+    },
+    {
+      "by": "*Dev",
+      "what": "Slow rivers sounded like a windstorm or roaring rapids.",
+      "how": "Water sound follows how fast it really flows; slow water is quiet."
+    },
+    {
+      "by": "*Dev",
+      "what": "Backpacks had big blocks instead of straps.",
+      "how": "Real straps over the shoulders."
+    },
+    {
+      "by": "*Dev",
+      "what": "Baby deer had antlers.",
+      "how": "Fawns are drawn as hinds, and calves have no antlers."
+    },
+    {
+      "by": "*Dev",
+      "what": "The stone spear failed to craft when it had to make the wooden spear first.",
+      "how": "Chained crafts make each part in turn."
+    },
+    {
+      "by": "*Dev",
+      "what": "Fish jumped where the river was too deep to fish, with no fish by the banks.",
+      "how": "Some schools keep to the shallows, and fish shadows show at any depth."
+    },
+    {
+      "by": "*Dev",
+      "what": "Roast fish said 6 days but went off the same day.",
+      "how": "Cooked food now keeps as long as it says."
+    },
+    {
+      "by": "*Dev",
+      "what": "Fighting skills showed as locked.",
+      "how": "Every skill except magic is open from 1."
+    },
+    {
+      "by": "*Dev",
+      "what": "Traps caught nothing over a night you slept through; bird traps took no bait.",
+      "how": "Traps check every hour you slept, and bird traps are baited with seeds or berries."
+    },
+    {
+      "by": "*Dev",
+      "what": "The fibre backpack gave more slots instead of more carry weight.",
+      "how": "Backpacks raise how much you can carry, as designed."
+    },
+    {
+      "by": "*Dev",
+      "what": "Your wet number sat still while drying, then vanished.",
+      "how": "It counts down a percent at a time; by a fire under cover you dry within 2 minutes."
+    },
+    {
+      "by": "*Dev",
+      "what": "A falling tree played an old fake sound as well as the real one.",
+      "how": "Only the real recording plays."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "DungeonMaster",
+      "what": "An aiming mark to see what you point at.",
+      "how": "Inspect mode (/) shows a + in the middle of the screen."
+    }
+  ]
+}

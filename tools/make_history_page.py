@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+# Writes the tester site's update history page (Dave 4 Dec 2026): one section per build, newest first, with a table of bug fixes
+# ("- Fix:") and a table of ideas put in ("- How:"), each row credited to the site login that reported it first ("*Dev" for our own).
+# Data: deploy/testersite/history/<build>.json, one file per build: {"build", "date", "note"?, "fixes": [{by, what, how}], "ideas": [...]}.
+# Run after adding or editing a build's file:  python tools/make_history_page.py   (--check: exit 1 if history.html is out of date)
+import html
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "deploy" / "testersite" / "history"
+PAGE = ROOT / "deploy" / "testersite" / "site" / "history.html"
+
+HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's new</title>
+<!-- Made by tools/make_history_page.py from deploy/testersite/history/*.json; edit those, not this page. -->
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
+<style>
+.hist { width: 100%; border-collapse: collapse; margin: 0 0 18px; }
+.hist th { text-align: left; font: 700 0.8rem/1.2 "Cinzel", Georgia, serif; letter-spacing: 0.08em; color: var(--muted); padding: 6px 10px; }
+.hist td { vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 1.02rem; }
+.hist td.by { width: 1%; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.hist b { color: var(--red); }
+.build-date { font-weight: 400; color: var(--muted); }
+@media (max-width: 560px) { .hist td.by { font-size: 0.85rem; } .hist td { padding: 7px 5px; font-size: 0.98rem; } }
+</style>
+</head>
+<body>
+  <div class="who"></div>
+  <div class="hero short"><img src="/art/main.jpg" alt="" width="1672" height="941"></div>
+  <main class="form-page">
+    <section class="panel">
+      <a class="back" href="/">&larr; Front page</a>
+      <h1>What's new</h1>
+      <p class="note">Every build's bug fixes and the ideas we put in, newest first. The name is whoever reported it first; *Dev is the team.</p>
+    </section>
+"""
+
+FOOT = """    <footer><span class="mark">Dynasty &middot; A Life Well Lived</span>Thank you for testing.</footer>
+  </main>
+</body>
+</html>
+"""
+
+
+def load():
+	builds = []
+	for f in sorted(DATA.glob("*.json")):
+		d = json.loads(f.read_text(encoding="utf-8"))
+		if f.stem != str(d.get("build")):
+			raise SystemExit(f"{f.name}: file name must be the build number ({d.get('build')})")
+		for kind in ("fixes", "ideas"):
+			for row in d.get(kind, []):
+				for key in ("by", "what", "how"):
+					if not str(row.get(key, "")).strip():
+						raise SystemExit(f"{f.name}: a {kind} row has no '{key}'")
+		builds.append(d)
+	return sorted(builds, key=lambda d: d["build"], reverse=True)
+
+
+def table(rows, label, head, word):
+	if not rows:
+		return ""
+	e = html.escape
+	out = [f'      <table class="hist">\n        <caption class="sr">{label}</caption>\n'
+		f'        <thead><tr><th scope="col">Name</th><th scope="col">{head}</th></tr></thead>\n        <tbody>\n']
+	for r in rows:
+		out.append(f'          <tr><td class="by">{e(r["by"])}</td><td>{e(r["what"])} <b>- {word}:</b> {e(r["how"])}</td></tr>\n')
+	out.append("        </tbody>\n      </table>\n")
+	return "".join(out)
+
+
+def render():
+	parts = [HEAD]
+	for d in load():
+		e = html.escape
+		parts.append(f'    <section class="panel" id="build-{d["build"]}">\n'
+			f'      <h1>Build {d["build"]} <small class="build-date">{e(d.get("date", ""))}</small></h1>\n')
+		if d.get("note"):
+			parts.append(f'      <p class="note">{e(d["note"])}</p>\n')
+		parts.append('      <h2>Updates and bug fixes</h2>\n')
+		parts.append(table(d.get("fixes", []), "Updates and bug fixes", "Bug - Fix", "Fix") or '      <p class="note">None in this build.</p>\n')
+		parts.append('      <h2>Wishes and ideas put in</h2>\n')
+		parts.append(table(d.get("ideas", []), "Wishes and ideas put in", "Idea - How", "How") or '      <p class="note">None in this build.</p>\n')
+		parts.append("    </section>\n")
+	parts.append(FOOT)
+	return "".join(parts)
+
+
+def main():
+	page = render()
+	if "--check" in sys.argv[1:]:
+		if not PAGE.exists() or PAGE.read_text(encoding="utf-8") != page:
+			print("history.html is out of date: run python tools/make_history_page.py")
+			return 1
+		print("history.html is up to date")
+		return 0
+	PAGE.write_text(page, encoding="utf-8", newline="\n")
+	print(f"wrote {PAGE.relative_to(ROOT)}")
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())
