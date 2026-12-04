@@ -491,6 +491,7 @@ var _knock_left: float = 0.0
 var _dodge_vel: Vector3 = Vector3.ZERO  # a dodge's step (flat, m/s), the walk's own velocity while _dodge_left lasts (R-COMBAT-DODGE)
 var _dodge_left: float = 0.0
 var _dodge_ready_ms: int = 0           # no new dodge before this (exertion.json dodge cooldown_s)
+var _dodge_end_report: bool = false   # a dodge just ended: report the position after this frame's move
 var _dodge_key_was: bool = false       # the dodge key was down last frame: a dodge starts on the press only
 const KNOCK_SPEED := 5.0               # m/s: a push of 1.6 m takes about a third of a second, a 0.7 m stagger about a seventh
 var robot: Node = null                 # --robot=NAME: a robot play-tester drives this client by key presses (src/client/robot_play.gd, tools/robots.sh)
@@ -6668,6 +6669,9 @@ func _move_player(delta: float) -> void:
 		if _dodge_left > 0.0:
 			_dodge_left -= delta
 
+			if _dodge_left <= 0.0:
+				_dodge_end_report = true   # the step is over: the server hears where we stand now (send_position_now, after the move), so a blow is judged there
+
 			if not swimming and not waiting_for_ground:
 				velocity.x = _dodge_vel.x   # the dodge's quick step (_dodge_check) takes the walk's place
 				velocity.z = _dodge_vel.z
@@ -6734,6 +6738,10 @@ func _move_player(delta: float) -> void:
 
 		var before_rescue: Vector3 = body.global_position
 		rescue.step()
+
+		if _dodge_end_report:
+			_dodge_end_report = false
+			send_position_now()
 
 		if motion_audit != null:
 			var gait: String = "swim" if swimming else ("crouch" if stance.stance == StanceScript.CROUCH else ("prone" if stance.stance != StanceScript.STAND else ("run" if running else "walk")))
