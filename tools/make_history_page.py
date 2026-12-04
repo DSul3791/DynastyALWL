@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Writes the tester site's update history page (Dave 4 Dec 2026): one section per build, newest first, with a table of bug fixes
+# Writes the tester site's Version History page (Dave 4 Dec 2026): one section per build, newest first, with a table of bug fixes
 # ("- Fix:") and a table of ideas put in ("- How:"), each row credited to the site login that reported it first ("*Dev" for our own).
 # Data: deploy/testersite/history/<build>.json, one file per build: {"build", "date", "note"?, "fixes": [{by, what, how}], "ideas": [...]}.
 # Run after adding or editing a build's file:  python tools/make_history_page.py   (--check: exit 1 if history.html is out of date)
@@ -17,7 +17,7 @@ HEAD = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What's new</title>
+<title>Version History</title>
 <!-- Made by tools/make_history_page.py from deploy/testersite/history/*.json; edit those, not this page. -->
 <link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
 <style>
@@ -36,7 +36,7 @@ HEAD = """<!doctype html>
   <main class="form-page">
     <section class="panel">
       <a class="back" href="/">&larr; Front page</a>
-      <h1>What's new</h1>
+      <h1>Version History</h1>
       <p class="note">Every build's bug fixes and the ideas we put in, newest first. The name is whoever reported it first; *Dev is the team.</p>
     </section>
 """
