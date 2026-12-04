@@ -726,7 +726,7 @@ func _process(delta: float) -> void:
 			# the vein crosses: its ore band). A lamp at the middle stands in for a torch under the roof boards.
 			var side: Vector3 = Vector3(-flat.z, 0.0, flat.x)
 			var eye_y: float = mouth.y + 1.6   # the eye 1.6 m over the floor
-			var along_at: Vector3 = mouth + flat * 0.3
+			var along_at: Vector3 = mouth + flat * 0.5   # behind the first cap beam (0.2 m in, 0.32 wide)
 			var wall_at: Vector3 = mouth + flat * MINE_LEN_M * 0.5 - side * 0.5
 			views.append({"name": "inside_along", "dist": 0.0, "pitch": -12.0, "above": 1.6, "cam_x": along_at.x, "cam_z": along_at.z, "cam": Vector3(along_at.x, eye_y, along_at.z), "yaw": rad_to_deg(atan2(-flat.x, -flat.z)), "first": true})
 			views.append({"name": "inside_wall", "dist": 0.0, "pitch": -20.0, "above": 1.6, "cam_x": wall_at.x, "cam_z": wall_at.z, "cam": Vector3(wall_at.x, eye_y, wall_at.z), "yaw": rad_to_deg(atan2(-side.x, -side.z)), "first": true})

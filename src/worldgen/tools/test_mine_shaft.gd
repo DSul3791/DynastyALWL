@@ -280,6 +280,7 @@ func _server() -> void:
 	check(not mines.pick_vein(1, inv, Vector3(12.0, 6.7, 50.0), inv.numbers.find(copper_pick), 0.9) and ops.size() == dug_n, "a copper pick at iron ore digs nothing")
 	check(mines.pick_vein(1, inv, Vector3(12.0, 6.7, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1 and inv.count_of(iron) > had, "a bronze pick at the iron ore digs it out, iron ore up")
 	check(not mines.pick_vein(1, inv, Vector3(12.0, 9.0, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1, "a pick swing well above the ore is an ordinary swing")
+	check(not mines.pick_vein(1, inv, Vector3(12.0, 7.3, 50.0), inv.numbers.find(bronze_pick), 0.9) and ops.size() == dug_n + 1, "a stroke 0.55 m off the ore digs nothing (only a cut into the ore digs, so the hole shows the ore)")
 	# The vein's look: one row a vein near the player, its line from the source down the dip, for the ground's ore colour (no structure has its state).
 	items.report_position(1, Vector3(30.0, 10.0, 50.0))
 	var vrows: Array = mines.vein_rows_near(Vector3(30.0, 10.0, 50.0))

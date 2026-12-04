@@ -30,7 +30,7 @@
 #            it, within 3 m: the section lies 2 m or more down, and placing reaches 6 m; a FAIL line says when it is too far). On flat ground the
 #            plain shot lies wholly under the ground (a WARN line): use a slope, floor 0.3 m under its line, to see the ore colour on the cut. Grass and plants hidden, the views on the section; one
 #            "shot runner: veins at mine" line says the vein rows held and fed to the ground. A done section adds two views from inside at eye
-#            height (_inside_along: from the mouth down the tunnel; _inside_wall: a side wall, the one a vein crosses), lit by a lamp. --admin is NOT needed (it only adds the F3 text).
+#            height (files <shot>_inside_along.png: from the mouth down the tunnel; <shot>_inside_wall.png: across at a side wall, the one a vein crosses), lit by a lamp. --admin is NOT needed (it only adds the F3 text).
 #            --dig N with --item copper_pickaxe (bronze for iron) makes pick strokes: a pick digs a vein's ore out (server_mines.pick_vein).
 #            For an adit into a hill: tools/mine_slope_spot.gd prints hillside spots as --at X,Z --yaw Y (stand at a slope's foot facing up it).
 #   --dig N   Dave's dirt test: use with --item wooden_shovel --pitch -60: N digs (add --heavy for 400 stones in the pack first, so the yield spills onto the ground) at one spot (use 20), then DROPS the soil it got 1.2 m ahead, steps back 1 m, looks down (-60) and spins a full turn with a picture every quarter (_spin0..3), then the final picture at -50
