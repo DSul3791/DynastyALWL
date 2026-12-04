@@ -5645,7 +5645,7 @@ func _update_view(delta: float) -> void:
 	if held != null:
 		held.set_avatar(_avatar)
 		held.set_first_person(_view_now <= 0.5)
-		held.carrying_log = items != null and items.shoulder_id != ""
+		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0)   # logs on the shoulder, or a live animal in hand: tools put away
 		held.set_shoulder(items != null and items.shoulder_id != "" and _view_now <= 0.5, CARRY_LOG_LENGTH_M, CARRY_LOG_RADIUS_M, LogLookScript.color_of(items.shoulder_id if items != null else ""), _second_log_color())
 	if _avatar.animation_player != null:
 		_avatar.animation_player.active = _avatar.visible      # no animation cost in first person

@@ -18,6 +18,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
+    "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
@@ -614,6 +615,27 @@ def pit_fall():
     check("R-HUNT-PIT-FALL", "elif big:" in src, "only big game breaks the cover")
 
 
+def rabbit_size():
+    """R-ANIMAL-RABBIT-SIZE: an adult rabbit is wild hare sized (50 to 70 cm long, a whole one 3 to 5 kg)."""
+    models = data("data/animals/models.json")["species"]["rabbit"]
+    check("R-ANIMAL-RABBIT-SIZE", 0.5 <= float(models["length_m"]) <= 0.7, "an adult rabbit is drawn 0.5 to 0.7 m long (%s)" % models["length_m"])
+    check("R-ANIMAL-RABBIT-SIZE", 0.5 <= float(data("data/animals/carcass.json")["species"]["rabbit"]["len"]) <= 0.7, "the code-built rabbit body matches")
+    check("R-ANIMAL-RABBIT-SIZE", 3.0 <= float(data("data/items/weights.json")["by_id"]["whole_rabbit"]) <= 5.0, "a whole rabbit weighs 3 to 5 kg")
+
+
+def stick_live():
+    """R-HUNT-STICK-LIVE: the stick trap gives live animals, two at most in hand, no tool while holding one, Use kills it."""
+    live = data("data/animals/traps.json")["kinds"]["bird_trap_set"].get("live_items", {})
+    items = data("data/items/items.json")["items"]
+    check("R-HUNT-STICK-LIVE", all(sp in live for sp in ("rabbit", "pheasant", "grouse", "chicken")), "the stick trap keeps rabbits, pheasants, grouse and chickens alive")
+    check("R-HUNT-STICK-LIVE", all(items.get(i, {}).get("live_of") == sp for sp, i in live.items()), "each live item names its animal (live_of)")
+    check("R-HUNT-STICK-LIVE", all(items.get(items.get(i, {}).get("kill_to", ""), None) for sp, i in live.items() if sp != "chicken"), "each live catch is killed into a whole item (kill_to)")
+    carry = (ROOT / "src/shared/carry_rules.gd").read_text(encoding="utf-8")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUNT-STICK-LIVE", "const LIVE_MAX := 2" in carry, "two live animals at most, one in each hand")
+    check("R-HUNT-STICK-LIVE", "CarryRules.live_count(inv, table) > 0" in src, "no tool or weapon works while a live animal is held")
+
+
 def garden_level():
     """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -689,7 +711,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ITEM-SAW-METAL": saw_metal,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt}
     for key, step in steps.items():
         try:

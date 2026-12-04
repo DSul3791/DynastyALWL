@@ -1665,6 +1665,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 			return
 
 		_use_struct(peer, inv, a, b, count - 1)   # count: the held pack slot + 1, for the chopping block's axe (protocol 117)
+	elif kind == Net.ACT_EAT and _kill_live(peer, inv, a):
+		pass   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
 	elif kind == Net.ACT_EAT:
 		var fed_before: float = float(vitals_of(peer).get("fed", 0.0))
 		var eaten: String = table.id_of(int(inv.numbers[a])) if a >= 0 and a < inv.slot_count else ""   # before it is eaten: the goal counter names the food
@@ -4319,6 +4321,10 @@ func can_take_whole(peer: int, number: int, age: int) -> bool:
 	var inv = inventory_of(peer)
 
 	if inv == null:
+		return false
+
+	if table.entry(table.id_of(number)).has("live_of") and CarryRules.live_count(inv, table) >= CarryRules.LIVE_MAX:
+		_say(peer, CarryRules.LIVE_FULL_SAY)   # one in each hand (R-HUNT-STICK-LIVE)
 		return false
 
 	if _fit(peer, inv, number, 1) < 1:
@@ -13169,6 +13175,32 @@ func _crushed(peer: int, amount: float) -> void:
 	_sync_vitals(peer, true)
 
 
+# Use (E) on a live animal in the pack (items.json kill_to; Dave 4 Dec 2026, R-HUNT-STICK-LIVE): it is killed and becomes the whole catch in the
+# same place (a Live rabbit the Whole rabbit), to lay down and cut with the knife as any trap's catch. True when the slot held one.
+func _kill_live(peer: int, inv, slot: int) -> bool:
+	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0:
+		return false
+
+	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
+	var whole: int = table.number_of(str(entry.get("kill_to", "")))
+
+	if whole <= 0:
+		return false
+
+	var live_name: String = table.in_sentence(table.name_of(inv.numbers[slot]))
+	var before: Array = _snapshot(inv)
+	inv.take_from_slot(slot, 1)
+	var left: int = inv.add(whole, 1)
+	_send_changes(peer, inv, before)
+	_dirty = true
+
+	if left > 0:
+		drop_in_world(whole, left, _peer_pos.get(peer, Vector3.ZERO))   # no slot for it: it lies at the feet as the carcass
+
+	_say(peer, "You kill the %s." % live_name)
+	return true
+
+
 # THE place a swing resolves its tool: the held pack slot when it is a usable tool of this class on the hotbar, else -1. Every hit, strike or
 # stroke goes through here (or _swing_tool, which also says why), never through "the first tool of the class on the hotbar" (Dave 13 Nov
 # 2026: "if you do an attack on anything at anytime it needs to know what weapon is in hand"; "swinging any tool or weapon needs to always
@@ -13183,7 +13215,7 @@ func _held_tool(inv, slot: int, tool_class: String) -> int:
 # Logs on the shoulder keep both hands busy: the tool in hand is stowed and no swing uses it (TREE_WOOD_TOOLS_DESIGN.md s1.2; the client puts it away, held_item.gd
 # carrying_log). Eating and drinking are not tool work and still go through.
 func _hands_full(inv) -> bool:
-	return not CarryRules.shoulder_logs(inv, table).is_empty()
+	return not CarryRules.shoulder_logs(inv, table).is_empty() or CarryRules.live_count(inv, table) > 0   # or a live animal in hand (R-HUNT-STICK-LIVE)
 
 
 const HANDS_FULL_SAY_GAP_MS := 3000
@@ -13194,7 +13226,7 @@ func _say_hands_full(peer: int, inv) -> bool:
 	if not _hands_full(inv):
 		return false
 
-	_say(peer, "Your hands are full of logs. Put them down first (Q).")
+	_say(peer, "Your hands are full of logs. Put them down first (Q)." if not CarryRules.shoulder_logs(inv, table).is_empty() else CarryRules.LIVE_HELD_SAY)
 	return true
 
 
@@ -18132,6 +18164,17 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 			return 1
 
 		return 0
+
+	if table.entry(table.id_of(number)).has("live_of"):   # a live animal out of a store (a hen from a coop): one in each hand at most (R-HUNT-STICK-LIVE)
+		var room: int = CarryRules.LIVE_MAX - CarryRules.live_count(inv, table)
+
+		if room < amount:
+			_say(peer, CarryRules.LIVE_FULL_SAY)
+
+		amount = maxi(mini(amount, room), 0)
+
+		if amount == 0:
+			return 0
 
 	var asked: int = amount
 	amount = amount if weighed else _fit(peer, inv, number, amount, held_inst)   # a full bag weighs with its contents

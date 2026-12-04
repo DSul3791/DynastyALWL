@@ -1004,6 +1004,11 @@ const PUSH_MIN_MPS := 0.3   # slower than this the walker leans on the log witho
 
 
 # The item ids of the large logs in the pack, slot order: what is on the shoulders (up to weights.json shoulder_logs_max, as the server keeps it; protocol 64 names the first).
+# How many live animals the pack holds (R-HUNT-STICK-LIVE): while any, the hands hold them and tools and weapons are put away.
+func live_held() -> int:
+	return CarryRules.live_count(inventory, table) if inventory != null else 0
+
+
 func shoulder_logs() -> Array:
 	return CarryRules.shoulder_logs(inventory, table) if inventory != null else []
 
@@ -1253,8 +1258,8 @@ func _probe_structure_for(id: int) -> Dictionary:
 		var trap_name: String = "snare" if item == "snare_trap" else "stick trap"
 		var held: int = catch_in(id)
 
-		if _world[id].has("live"):   # a live chicken in the stick trap (Dave 2 Dec 2026): E takes it out alive
-			return {"prompt": "Press E to take the live %s (hold E to take the %s down)" % [str(_world[id]["live"]).replace("_", " "), trap_name], "tap": func():
+		if _world[id].has("live"):   # a live catch in the stick trap (Dave 2 and 4 Dec 2026): E takes it out alive (the trap cannot be taken down with it in)
+			return {"prompt": "Press E to take the live %s out of the %s" % [str(_world[id]["live"]).replace("_", " "), trap_name], "tap": func():
 				clear_prompt()
 				net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
@@ -2976,6 +2981,10 @@ func eat_slot(slot: int) -> bool:
 		_drink_msec = Time.get_ticks_msec()
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
 		return true
+
+	if inventory.numbers[slot] != 0 and table.entry(table.id_of(inventory.numbers[slot])).has("kill_to"):
+		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
+		return false
 
 	if not edible_slot(slot):
 		if equippable_slot(slot) and equip_requested.is_valid():
