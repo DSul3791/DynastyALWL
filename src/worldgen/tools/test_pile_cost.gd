@@ -1,6 +1,6 @@
 extends SceneTree
 
-# What a growing cone pile costs per blow (boulders stage 1, PR #1322; coordinator 19 Nov 2026 on Dave's oversized-reactions rule: a small
+# What a growing rock pile costs per blow (boulders stage 1, PR #1322; coordinator 19 Nov 2026 on Dave's oversized-reactions rule: a small
 # action must not have a huge cost). A full pack sends each stone a blow breaks to drop_in_world, which walks the world's records to find
 # the pile and then _pile_blocked to see whether it may grow; the client then rebuilds the pile's mesh for the new count.
 # Prints pile_cost: lines with both times; fails only past generous budgets (a measurement first, a ceiling second).
@@ -73,11 +73,11 @@ func _init() -> void:
 		check(mesh != null, "a cone mesh is built for %d stones" % (20000 + k))
 
 	var client_ms: float = float(Time.get_ticks_usec() - start) / 1000.0 / 20.0
-	print("pile_cost: client %.2f ms a mesh rebuild of a 20,000-stone cone" % client_ms)
+	print("pile_cost: client %.2f ms a mesh rebuild of a 20,000-stone pile" % client_ms)
 	check(client_ms < CLIENT_BUDGET_MS, "a cone mesh rebuild costs the client under %.0f ms (%.2f)" % [CLIENT_BUDGET_MS, client_ms])
 
 	# Ore piles (Dave 21 Nov 2026: "ore piles should stackup like stone piles do just with different colors and lumps"): every ore item is a
-	# cone pile, its drops join one pile, and its mesh has as many points as the stone cone and costs about the same to rebuild (lumpy pieces are
+	# rock pile, its drops join one pile, and its mesh has as many points as the stone pile and costs about the same to rebuild (lumpy pieces are
 	# built once, not per pile).
 	var stone_verts: int = PileLookScript.mesh_for("stone", entry, 20000, 5, unit_kg).surface_get_array_len(0)
 	var ores: PackedStringArray = PackedStringArray()
@@ -93,7 +93,7 @@ func _init() -> void:
 	for id in ores:
 		var ore_entry: Dictionary = items.table.entry(id)
 		var ore: int = items.table.number_of(id)
-		check(PileRules.is_cone(ore_entry.get("pile", {})), "%s has a cone pile row like stone" % id)
+		check(PileRules.is_cone(ore_entry.get("pile", {})), "%s has a rock pile row like stone" % id)
 		var ore_base: Vector3 = BASE + Vector3(0.0, 0.0, 60.0 + 20.0 * float(ores.find(id)))
 		items.drop_in_world(ore, 2000, ore_base)
 		var ore_foot: Vector3 = ore_base + Vector3(items._cone_radius_of(ore, 2000) + 0.4, 0.0, 0.0)
@@ -114,28 +114,74 @@ func _init() -> void:
 		print("pile_cost: client %.2f ms a mesh rebuild of a 20,000-piece %s cone" % [ore_ms, id])
 		check(ore_ms < CLIENT_BUDGET_MS, "a %s cone mesh rebuild costs the client under %.0f ms (%.2f)" % [id, CLIENT_BUDGET_MS, ore_ms])
 
-	# Entry 208 (2 Dec 2026): an 8-stone heap draws as a cairn to its numbers (items.json stone pile cairn r_m and h_m), within 5 to 6 cm.
-	var cairn: Dictionary = entry["pile"]["cairn"]
-	var cairn_verts: PackedVector3Array = PileLookScript.mesh_for("stone", entry, 8, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var reach: float = 0.0   # the furthest stone from the cairn's axis (a few stones on a golden-angle spiral make a lopsided box, so not the AABB)
-	var top: float = 0.0
+	# Rock piles look natural (Dave 4 Dec 2026, R-RES-ROCK-PILES): rig self-checks, since a picture round is slow. Ten stones lie as one loose
+	# layer with ground between them (no core); no pile is a perfect cone (its outline is lopsided, its top rounded); a pile's base is wider
+	# than the old 35 degree cone of the same stones; nothing is drawn under the ground; and the small piles keep the walker-noticeable grey.
+	var spill: Dictionary = entry["pile"]["spill"]
+	var piece_m: float = float(spill["rock_m"])
 
-	for v in cairn_verts:
-		reach = maxf(reach, Vector2(v.x, v.z).length())
-		top = maxf(top, v.y)
+	for n in [6, 8, 10, 12]:
+		var flat: PackedVector3Array = PileLookScript.mesh_for("stone", entry, n, 7 + n, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var flat_top: float = 0.0
+		var flat_reach: float = 0.0
 
-	check(absf(reach - float(cairn["r_m"])) < 0.05 and absf(top - float(cairn["h_m"])) < 0.06, "an 8-stone heap draws %.2f m out from its middle and %.2f m tall for %.2f and %.2f" % [reach, top, float(cairn["r_m"]), float(cairn["h_m"])])
+		for v in flat:
+			flat_top = maxf(flat_top, v.y)
+			flat_reach = maxf(flat_reach, Vector2(v.x, v.z).length())
 
-	# Entry 208 colour (Lane A on e82afc86: the pile grey drew near white, "a pile of eggs"): the cairn's stones are its own darker grey (linear vertex colour), and not one grey.
-	var cairn_colors: PackedColorArray = PileLookScript.mesh_for("stone", entry, 8, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		check(flat_top < piece_m * 1.4, "%d stones lie as one layer: the highest point is %.2f m, under %.2f" % [n, flat_top, piece_m * 1.4])
+		check(flat_reach > 0.25, "%d stones are spread out, %.2f m from the middle" % [n, flat_reach])
+		check(flat.size() == n * (PileLookScript._lump_shapes(float(entry["pile"]["lumps"]))[0][0] as PackedVector3Array).size(), "%d stones are only stones, no filling between them (%d points)" % [n, flat.size()])
+
+	var stone_colors: PackedColorArray = PileLookScript.mesh_for("stone", entry, 10, 7, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var lightest: float = 0.0
 	var darkest: float = 1.0
 
-	for c in cairn_colors:
+	for c in stone_colors:
 		lightest = maxf(lightest, c.g)
 		darkest = minf(darkest, c.g)
 
-	check(lightest < 0.25 and lightest - darkest > 0.05, "a cairn's stones are a mid to dark grey with some spread (%.2f to %.2f)" % [darkest, lightest])
+	check(lightest < 0.25 and lightest - darkest > 0.05, "a spill's stones are a mid to dark grey with some spread (%.2f to %.2f)" % [darkest, lightest])
+
+	for n in [13, 30, 100, 400, 2000, 20000]:
+		for pile_seed in [3, 11, 29]:
+			var pile_verts: PackedVector3Array = PileLookScript.mesh_for("stone", entry, n, pile_seed, unit_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var sectors: PackedFloat32Array = PackedFloat32Array()
+			sectors.resize(16)
+			var lowest: float = 0.0
+			var tallest: float = 0.0
+
+			for v in pile_verts:
+				var sector: int = int(floor((atan2(v.z, v.x) + PI) / TAU * 16.0)) % 16
+				sectors[sector] = maxf(sectors[sector], Vector2(v.x, v.z).length())
+				lowest = minf(lowest, v.y)
+				tallest = maxf(tallest, v.y)
+
+			var widest: float = 0.0
+			var narrowest: float = 1.0e9
+			var ordered: Array = []
+
+			for r in sectors:
+				widest = maxf(widest, r)
+				narrowest = minf(narrowest, r)
+				ordered.append(r)
+
+			ordered.sort()
+			var middle_reach: float = (float(ordered[7]) + float(ordered[8])) * 0.5
+			check(widest / narrowest > 1.08, "%d stones (seed %d): the outline is lopsided, not round (%.2f to %.2f m)" % [n, pile_seed, narrowest, widest])
+			check(lowest > -0.05, "%d stones (seed %d): nothing drawn under the ground (lowest %.3f m)" % [n, pile_seed, lowest])
+			var old_cone: float = pow(3.0 * float(n) * unit_kg / 2600.0 / (PI * tan(deg_to_rad(35.0))), 1.0 / 3.0)
+			check(middle_reach > old_cone * 1.15, "%d stones (seed %d): the base (%.2f m out) is wider than the old cone's %.2f m" % [n, pile_seed, middle_reach, old_cone])
+			check(tallest < middle_reach * 0.6, "%d stones (seed %d): a low rounded heap, %.2f m tall on a %.2f m reach (a 35 degree cone stands 0.7 of it)" % [n, pile_seed, tallest, middle_reach])
+
+	# The mound's own shape (PileRules): flat on top and a toe at the foot, never the straight sides of a cone or pyramid.
+	check(PileRules.profile(0.25) > 0.83 and PileRules.profile(0.75) < 0.17 and is_equal_approx(PileRules.profile(0.0), 1.0) and is_zero_approx(PileRules.profile(1.0)), "the pile's side is rounded on top and eases out at the foot (%.2f at a quarter out, %.2f at three quarters; a cone is 0.75 and 0.25)" % [PileRules.profile(0.25), PileRules.profile(0.75)])
+	var steepest: float = 0.0
+
+	for k in range(1, 100):
+		steepest = maxf(steepest, (PileRules.profile(float(k - 1) / 100.0) - PileRules.profile(float(k) / 100.0)) * 100.0 * PileRules.height_share())
+
+	check(absf(rad_to_deg(atan(steepest)) - PileRules.REPOSE_DEG) < 0.5, "the steepest part of a pile is loose rock's resting angle (%.1f degrees)" % rad_to_deg(atan(steepest)))
 
 	print("pile cost tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
