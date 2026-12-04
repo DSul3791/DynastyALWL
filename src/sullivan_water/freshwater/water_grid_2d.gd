@@ -76,14 +76,14 @@ var fixed: Dictionary = {}         # cell index -> surface level held there: a f
 var drains: Dictionary = {}        # cell index -> true: an open edge, whatever water reaches it flows on out of the region (booked as
                                    # boundary_out). Dave 4 Dec 2026: a closed edge held water up as a flat wall over the grass.
 
-# Ledger (guide 26.3): expected = start + added + springs - removed - sinks - rounding. Interior faces cancel and never appear here.
+# Ledger (guide 26.3): expected = start + added + springs + boundary in - removed - sinks - boundary out - rounding. Interior faces cancel and never appear here.
 var start_m3: float = 0.0
 var added_m3: float = 0.0          # add_water calls
 var removed_m3: float = 0.0        # remove_water calls (what was actually granted)
 var spring_m3: float = 0.0
 var sink_m3: float = 0.0           # what sinks were actually granted
 var boundary_in_m3: float = 0.0   # fixed-level cells topped up (water coming in from outside the region)
-var boundary_out_m3: float = 0.0  # fixed-level cells drained (water leaving the region)
+var boundary_out_m3: float = 0.0  # fixed-level cells drained and open edges emptied (water leaving the region)
 var rounding_m3: float = 0.0       # float traces under zero set back to zero (step 6); reported, so a real leak cannot hide here
 var by_id: Dictionary = {}         # source or sink id -> signed m^3 (positive = into the water)
 

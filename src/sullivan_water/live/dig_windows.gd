@@ -143,7 +143,7 @@ func _open(wanted: Rect2i, level_at: Callable) -> void:
 		rect = rect.merge(win["tiles"])
 
 	if rect.get_area() > MAX_TILES:
-		print("water live: joining %d regions into %s would pass %d tiles; the new tiles open on their own (closed edge between)" % [joining.size(), str(rect), MAX_TILES])
+		print("water live: joining %d regions into %s would pass %d tiles; the new tiles open on their own (an open edge between: water crossing it leaves)" % [joining.size(), str(rect), MAX_TILES])
 		rect = wanted
 		joining = []
 
