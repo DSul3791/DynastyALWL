@@ -7,9 +7,13 @@ extends Node
 # Hold right click to aim a throw; then left click throws. Letting go of right click returns to
 # the normal stance. The weapon is drawn as a simple first-person model until real art exists.
 
+const MineShaft := preload("res://src/shared/mine_shaft.gd")   # mine shaft ghosts snap by the shared rule
+const MINE_PITCH_OFFSET := 0    # server_mines.PITCH_OFFSET
+const NpcCampRules := preload("res://src/shared/npc_camp.gd")
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
 const FeelKicks := preload("res://src/client/feel_kicks.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
 # The held-item label sits 8 px over the hotbar tray (redesign section 9: the tray top is at y 948 of the 1080 canvas).
 const LABEL_ABOVE := 1080.0 - ArtKit.HOTBAR_TRAY.position.y + 8.0
@@ -201,6 +205,8 @@ var _blueprint_kit: String = ""
 var _ghost_state: int = -1   # the structure state the ghost model shows (a roof corner swaps between its 45 and 65 shapes, A-37)
 var _ghost_material: StandardMaterial3D
 var _blueprint_at: Vector3 = Vector3.ZERO
+var _mine_ghost_on: bool = false   # the ghost is a mine shaft section: placed with its tilt (_mine_code) in the action's b
+var _mine_code: int = 0            # its tilt in whole signed degrees (+ server_mines.PITCH_OFFSET)
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
@@ -1354,7 +1360,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			if blueprints.plan_picked >= 0:
 				_start_plan_place()
 			else:
-				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, lift_steps, _blueprint_yaw, _blueprint_at)
+				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, _mine_code if _mine_ghost_on else lift_steps, _blueprint_yaw, _blueprint_at)
 		elif button == MOUSE_BUTTON_LEFT and pressed:
 			_say_why_not()
 
@@ -2277,6 +2283,14 @@ func _update_blueprint() -> void:
 	if hit.is_empty():
 		return
 
+	var mine_cfg: Dictionary = PlacementRules.structure_of_kit(_placement, kit).get("mine", {})
+	_mine_ghost_on = not mine_cfg.is_empty()
+
+	if _mine_ghost_on:
+		_mine_ghost(mine_cfg, hit["position"])
+		return
+
+	_blueprint.rotation.z = 0.0   # only a mine shaft's ghost tilts
 	var attach: String = str(PlacementRules.structure_of_kit(_placement, kit).get("attach_to", ""))
 	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360), _inv.placement_rows() if attach == "fire" else (_inv.surface_rows(PlacementRules.attach_states(_placement, kit)) if attach == "table" else _inv.foundation_rows()), clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
@@ -2366,6 +2380,33 @@ func _update_blueprint() -> void:
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
 	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blocked else Color(0.3, 0.9, 0.3, 0.5)
+
+
+# A mine shaft's ghost (Dave 4 Dec 2026: "placed based on where you are facing and elevation counts so you can set the angle"; the next snaps to
+# the last one's open end, turned and tilted from it by up to 5 degrees as you look round): the shared rule (MineShaft.snap) the server places
+# by. It goes wherever there is ground to dig, so only the reach and the camp keep turn it red (the server also refuses open water and a piece in
+# the way, which the ghost does not check yet: those are said in a line).
+func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
+	var look: Vector3 = -_camera.global_transform.basis.z
+	var yaw: float = MineShaft.yaw_of_camera(rad_to_deg(atan2(-look.x, -look.z)))
+	var pitch: float = rad_to_deg(asin(clampf(look.y, -1.0, 1.0)))
+	var spot: Array = MineShaft.snap(cfg, _inv.mine_rows(), aim, yaw, pitch)
+	_blueprint_at = spot[0]
+	_blueprint_yaw = int(round(float(spot[1])))
+	_mine_code = int(round(float(spot[2]))) + MINE_PITCH_OFFSET
+	_blueprint.global_position = _blueprint_at
+	_blueprint.rotation = Vector3(0.0, deg_to_rad(float(_blueprint_yaw)), deg_to_rad(float(_mine_code - MINE_PITCH_OFFSET)))
+	_ghost_on_base = false
+	_door_shape = ""
+	blueprint_state = "open"
+
+	if _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PLACE_REACH_M:
+		blueprint_state = "far"
+	elif NpcCampRules.within_keep(_blueprint_at) or NpcCampRules.within_keep(MineShaft.middle(cfg, _blueprint_at, float(_blueprint_yaw), float(_mine_code - MINE_PITCH_OFFSET))):
+		blueprint_state = "camp"   # the server refuses the camp keep too (server_mines.place)
+
+	_blueprint_ok = _blueprint_ok and blueprint_state == "open"
+	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blueprint_state != "open" else Color(0.3, 0.9, 0.3, 0.35)
 
 
 # The terrain height under (x, z) as the placement rules read it: the first ground below `near_y` + 3 m and no deeper than `depth` m under `near_y`,
@@ -3927,7 +3968,7 @@ func _show_off_model(delta: float) -> void:
 			_off_model = null
 
 		if number != 0:
-			_off_model = _make_shield_model() if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else _make_torch_model(_left_id(), _slot_out(_left_slot())))
+			_off_model = _make_shield_model(_left_id()) if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else _make_torch_model(_left_id(), _slot_out(_left_slot())))
 			_mount_off_model()
 
 	if _off_model == null:
@@ -4060,7 +4101,14 @@ func _mount_off_model() -> void:
 
 
 # A plain round shield (placeholder until art supplies one): a wooden disc with an iron boss, face along -Z of the hand.
-func _make_shield_model() -> Node3D:
+func _make_shield_model(id: String = "") -> Node3D:
+	var drawn: Node3D = ModelFiles.held_node(id if id != "" else _left_id())   # id given: another player's shield (player_view.left_in)   # the shield's approved model when its file is here (data/look/model_files.json)
+
+	if drawn != null:
+		var held: Node3D = Node3D.new()
+		held.add_child(drawn)
+		return held
+
 	var node: Node3D = Node3D.new()
 	var disc: MeshInstance3D = MeshInstance3D.new()
 	var plate: CylinderMesh = CylinderMesh.new()

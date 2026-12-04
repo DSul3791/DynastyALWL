@@ -254,15 +254,15 @@ func update(delta: float, rain: float, wind: float, wind_dir: Vector2, cave_open
 
 	if changed:
 		_sent = Array(drawn)
-		material.set_shader_parameter("puddle_level", drawn)
-		material.set_shader_parameter("puddle_any", most)
-		material.set_shader_parameter("puddle_ice", ice)
+		GroundMaterial.set_list(material, GroundMaterial.LIST_PUDDLE, Array(drawn))
+		GroundMaterial.put(material, "puddle_any", most)
+		GroundMaterial.put(material, "puddle_ice", ice)
 
 	var air: Vector4 = Vector4(rain, wind, wind_dir.x, wind_dir.y)
 
 	if absf(air.x - _sent_air.x) > 0.01 or absf(air.y - _sent_air.y) > 0.01 or absf(air.z - _sent_air.z) + absf(air.w - _sent_air.w) > 0.02:
 		_sent_air = air
-		material.set_shader_parameter("puddle_air", air)
+		GroundMaterial.put(material, "puddle_air", air)
 
 	if _client != null and _client.camera != null:
 		var eye: Vector3 = _client.camera.global_position
@@ -270,12 +270,12 @@ func update(delta: float, rain: float, wind: float, wind_dir: Vector2, cave_open
 
 		if origin != _sent_origin:
 			_sent_origin = origin
-			material.set_shader_parameter("puddle_origin", origin)
+			GroundMaterial.put(material, "puddle_origin", origin)
 
 	if not _trail_bound and _client != null and _client.grass != null and _client.grass.get("_trail_texture") != null:
 		_trail_bound = true
-		material.set_shader_parameter("trail_map", _client.grass._trail_texture)
-		material.set_shader_parameter("trail_draw", float(_client.grass._trail_draw))
+		GroundMaterial.put(material, "trail_map", _client.grass._trail_texture)
+		GroundMaterial.put(material, "trail_draw", float(_client.grass._trail_draw))
 
 	if not _runs_bound and _client != null and _client.grass != null and _client.grass.has_method("has_runs") and _client.grass.has_runs():
 		_runs_bound = true   # after the first routes were laid round the player: worn earth on bare ground (grass_view.set_ground_material)
@@ -336,10 +336,10 @@ func update_wet(delta: float, rain: float, wind: float, sun: float, wind_dir: Ve
 
 	if Array(drawn) != _wet_sent:
 		_wet_sent = Array(drawn)
-		material.set_shader_parameter("wet_look", true)
-		material.set_shader_parameter("wet_layer", drawn.slice(0, 6))
-		material.set_shader_parameter("wet_streak", drawn[6])
-		material.set_shader_parameter("wet_wind", Vector2(drawn[7], drawn[8]))
+		GroundMaterial.put(material, "wet_look", true)
+		GroundMaterial.set_list(material, GroundMaterial.LIST_WET, Array(drawn.slice(0, 6)))
+		GroundMaterial.put(material, "wet_streak", drawn[6])
+		GroundMaterial.put(material, "wet_wind", Vector2(drawn[7], drawn[8]))
 
 
 func set_ice_from(game_s: float, zone_group: String, altitude_m: float, row: int = Ice.Weather.STARTER_ROW, equator_row: int = 0) -> void:

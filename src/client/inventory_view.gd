@@ -15,6 +15,7 @@ const CharacterKeys := preload("res://src/client/character/character_keys.gd")
 const CharacterStore := preload("res://src/client/character/character_store.gd")
 const LogLookScript := preload("res://src/client/log_look.gd")
 const LookTable := preload("res://src/client/look_table.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const PileLookScript := preload("res://src/client/pile_look.gd")
 const CarcassLook := preload("res://src/client/carcass_look.gd")
 const RockLook := preload("res://src/client/rock_look.gd")
@@ -22,7 +23,9 @@ const BuildingLook := preload("res://src/client/building_look.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const NpcCamp := preload("res://src/shared/npc_camp.gd")   # whose camp fire it is (owner_near)
 const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_TAKEN_M: a doorway frame and its door share one spot
-const PipeRules := preload("res://src/shared/pipe_rules.gd")   # a laid pipe run is reached and aimed at along its whole length
+const PipeRules := preload("res://src/shared/pipe_rules.gd")
+const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
+const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
 # the nearest within reach) and the player key. The server owns all of it; this only shows
@@ -135,6 +138,9 @@ const BOULDER_STATE := 10                 # the world-item row state of a boulde
 const BOG_STATE := 229                    # the world-item row state of a bog iron deposit (server_items._bog_rows_near)
 var bogs: Dictionary = {}                 # bog patch world id -> {"pos", "left", "total", "r", "key", "lumps", "node"}: kept apart from _world; _show_bog draws the lumps
 var bogs_rev: int = 0                     # moves on when a patch comes, goes or changes (terrain_client then hands them to the ground shader)
+const VEIN_STATE := 900                   # the world-row state of a mine vein's look (server_mines.VEIN_STATE)
+var veins: Dictionary = {}                # vein world id -> {"from", "to", "r", "metal"}: the ore's colour in cut ground (ground_material.gd set_veins)
+var veins_rev: int = 0                    # moves on when a vein comes or goes
 const BOG_LUMPS := 4                      # ore lumps on a full patch
 var _boulders: Dictionary = {}            # boulder world id -> {node, shape, lump, pos, left, total, radius, now, shrink (the running ease, if any)}
 var crown_landed: Callable = Callable()   # (centre Vector3, radius m): a felled crown hit the ground there; the client flattens the grass (Dave 10 Nov 2026)
@@ -3293,6 +3299,13 @@ func _drain_world_backlog() -> void:
 	_world_backlog = _world_backlog.slice(done)
 
 
+# A mine vein's row (server_mines.vein_rows_near): kept for the ground shader's ore colour (terrain_client hands veins on when veins_rev moves).
+func _note_vein(id: int, row: Array) -> void:
+	var vx: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
+	veins[id] = {"from": row[3], "to": vx.get("to", row[3]), "r": float(vx.get("r", 1.5)), "metal": str(vx.get("metal", ""))}
+	veins_rev += 1
+
+
 func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	var prof: Dictionary = {}   # section -> microseconds (bug 6, 2 Nov 2026: _on_world_items took 939 ms on a log cut; the breakdown line below says where)
 	var t_all: int = Time.get_ticks_usec()
@@ -3330,6 +3343,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_bog(id, row)
 			continue
 
+		if state == VEIN_STATE:
+			_note_vein(id, row)
+			continue
+
 		if _world.has(id):
 			_world[id]["count"] = row[2]
 			var t_a: int = Time.get_ticks_usec()
@@ -3356,6 +3373,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])
 
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("left"):
+				_world[id]["mine_left"] = int(row[5]["left"])   # a mine shaft: the share of its guide still to dig, for the status strip
+
 			if _world[id]["state"] == state and state >= 5 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("yaw"):
 				_note_catch(id, row[5], state)   # a trap that caught or was emptied, a catch cut with the knife: re-sent with the same state
 
@@ -3373,6 +3393,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				var smelter_lit_changed: bool = str(_structure_by_state(state).get("use", "")) in ["smelt", "kiln"] and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool(row[5].get("lit", false)) != bool(_world[id].get("lit", false))
 				# A smithy that takes fuel, runs out, starts or stops working is drawn again too (its coals, flare and light are set as its model is built).
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and int(row[5].get("forge", -1)) != int(_world[id].get("forge", -1)))
+				# A mine shaft finished (its guide becomes timbers) is drawn again.
+				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
 				_note_platter(id, row, state)
 				_note_store(id, row)
 				_note_crop(id, row)
@@ -3406,7 +3428,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			var roof_key: int = -1
 			var site_extra: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 
-			if site_extra != null:
+			if site_extra != null and not _structure_by_state(state).has("mine"):   # a mine shaft's guide stays green while its timbers are owed
 				_make_site_look(node)
 			elif cover_index != null:
 				# Any structure with a roof in structures.json (the lean-to, every tier's roof piece): the same box the server rules on (Cover.structure_roof).
@@ -3425,6 +3447,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				fixture_light = node.get_node_or_null("Light")   # a smithy with fuel: its coals' glow or its flare (BuildingLook.forge_state)
 			elif row.size() > 5 and bool((row[5] as Dictionary).get("lit", false)):
 				var fixture: Node3D = BuildingLook.lit_fixture(StructureLook.look_of(state))
+				fixture.position += ModelFiles.fixture_shift(state, node)   # flames and light on the model's own wick or torch head
 				node.add_child(fixture)
 				fixture_light = fixture.get_node_or_null("Light")
 				var light_m: float = float(_structure_by_state(state).get("light_m", 0.0))   # structures.json light_m: the reach of its light (buildables plan, batch B4)
@@ -3440,6 +3463,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
 				_world[id]["len"] = float(row[5]["len"])   # a pipe run (PLUMBING_DESIGN s9): its ends are PipeRules.ends(pos, yaw, pitch, len)
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))
+
+			if row.size() > 5 and (row[5] as Dictionary).has("left"):
+				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))   # a mine shaft (server_mines.extra_of): its tilt, share left to dig, done
+				_world[id]["mine_left"] = int(row[5]["left"])
+				_world[id]["mine_done"] = bool(row[5].get("done", false))
 
 			if row.size() > 5:
 				_note_catch(id, row[5], state)
@@ -3813,6 +3841,36 @@ func surface_rows(states: Dictionary) -> Array:
 
 # Every fire and every structure standing as {"pos", "state", "yaw" (degrees)}: the placement ghost checks a new piece against all of them, as the server does
 # (PlacementRules.blocked, keeps_off), so a green ghost always places. Was a short list of states, so stations, walls and foundations never turned it red.
+# Every mine shaft section drawn, as MineShaft.snap reads them (the hammer's ghost snaps to their open ends).
+func mine_rows() -> Array:
+	var rows: Array = []
+
+	for id in _world:
+		if _world[id].has("mine_left"):
+			rows.append({"pos": _world[id]["pos"], "yaw": float(_world[id].get("yaw", 0.0)), "pitch": float(_world[id].get("pitch", 0.0))})
+
+	return rows
+
+
+# The share left to dig, in percent, of the open mine shaft guide `at` stands in, or -1 (the status strip's shovel, Dave 4 Dec 2026: "It should
+# show a percentage number over a shovel in the lower left icon section while you are within the green mining guide").
+func mine_left_at(feet: Vector3) -> int:
+	var cfg: Dictionary = {}
+	var rows: Array = []
+	var left: Array = []
+
+	for id in _world:
+		var w: Dictionary = _world[id]
+
+		if w.has("mine_left") and not bool(w.get("mine_done", false)) and (w["pos"] as Vector3).distance_to(feet) < 8.0:
+			cfg = _structure_by_state(int(w["state"])).get("mine", {})
+			rows.append({"pos": w["pos"], "yaw": float(w.get("yaw", 0.0)), "pitch": float(w.get("pitch", 0.0))})
+			left.append(int(w["mine_left"]))
+
+	var k: int = MineShaft.stand_pick(cfg, rows, feet)   # the server's own pick (server_mines.guide_at)
+	return int(left[k]) if k >= 0 else -1
+
+
 func placement_rows() -> Array:
 	var rows: Array = []
 
@@ -4755,6 +4813,11 @@ func _forget(id: int) -> void:
 		_rock_cell_dirty(id)   # its cell draws again without it
 		_rock_unbody(id)
 		_boulders.erase(id)
+		return
+
+	if veins.has(id):
+		veins.erase(id)
+		veins_rev += 1
 		return
 
 	if bogs.has(id):
@@ -5872,6 +5935,8 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 	if model == null:
 		return null
 
+	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
+
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
 
@@ -5952,6 +6017,8 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"mine_shaft":
+			return MineShaftLook.build(_structure_by_state(state).get("mine", {}), bool(extra.get("done", false)) and not extra.has("ghost"))
 		"campfire":
 			return _make_fire(false, state == 9)
 		"lean_to":
@@ -6038,8 +6105,11 @@ func ghost_model(state: int) -> Node3D:
 	return _model_for_state(state, {"ghost": true})
 
 
+# A burning or laid fire takes the campfire's model for its stone ring when the file is here (its log teepee is the laid and burning wood); a
+# burnt-out fire keeps the code-built ring of ash.
 func _make_fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
-	return BuildingLook.fire(lit, loaded, tier)
+	var fire: Node3D = BuildingLook.fire(lit, loaded, tier)
+	return ModelFiles.dress_part(fire, "campfire", "FireBase", float(BuildingLook.FIRE_RING_SCALE[clampi(tier, 1, 3)])) if lit or loaded else fire
 
 
 # Lit fire states (cooking.json fire_tiers): 1 campfire, 40 survival fire, 41 bonfire.

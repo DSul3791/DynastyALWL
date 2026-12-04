@@ -80,15 +80,15 @@ func _init() -> void:
 		bogs[k] = {"pos": Vector3(100.0 + 10.0 * float(k), 3.0, 0.0), "left": 4, "total": 8, "r": 3.0}
 
 	GroundMaterial.set_bogs(mat, bogs, Vector3(100.0, 0.0, 0.0))
-	var spots: Variant = mat.get_shader_parameter("bog_spot")
-	var floors: Variant = mat.get_shader_parameter("bog_floor")
-	check(int(mat.get_shader_parameter("bog_count")) == 16, "at most 16 patches go to the shader")
-	check(spots is PackedVector4Array and (spots as PackedVector4Array).size() == 16 and (spots as PackedVector4Array)[0] == Vector4(100.0, 0.0, 3.0, 0.5), "nearest first: centre x, z, radius, half its ore left (%s)" % str(spots[0] if spots is PackedVector4Array and not (spots as PackedVector4Array).is_empty() else "-"))
-	check(floors is PackedFloat32Array and is_equal_approx((floors as PackedFloat32Array)[0], 3.0), "with its generated level")
+	var nearest: Color = GroundMaterial.list_at(mat, 0, GroundMaterial.LIST_BOG_SPOT)
+	check(int(GroundMaterial.list_at(mat, 0, GroundMaterial.LIST_HEAD).r) == 16, "at most 16 patches go to the shader")
+	check(nearest == Color(100.0, 0.0, 3.0, 0.5), "nearest first: centre x, z, radius, half its ore left (%s)" % str(nearest))
+	check(is_equal_approx(GroundMaterial.list_at(mat, 0, GroundMaterial.LIST_BOG_FLOOR).r, 3.0), "with its generated level")
+	check(mat.get_shader_parameter("ground_lists") is ImageTexture, "in the lists texture every ground chunk shares (a uniform set later never reached the chunks already drawn)")
 	GroundMaterial.set_bogs(mat, {}, Vector3.ZERO)
-	check(int(mat.get_shader_parameter("bog_count")) == 0, "no patches: the rust is off")
+	check(int(GroundMaterial.list_at(mat, 0, GroundMaterial.LIST_HEAD).r) == 0, "no patches: the rust is off")
 	var code: String = GroundMaterial.SHADER
-	check(code.find("uniform vec4 bog_spot[16]") >= 0 and code.find("bog_floor[b] - 0.45") >= 0, "the ground shader draws the rust and skips dug ground")
+	check(code.find("vec4 spot = ground_list(b, 0)") >= 0 and code.find("ground_list(b, 1).r - 0.45") >= 0, "the ground shader draws the rust and skips dug ground")
 
 	var client_src: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
 	check(client_src.find("for bog_id in items.bogs:") >= 0, "terrain_client clears the grass off every bog patch")

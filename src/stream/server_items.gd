@@ -483,6 +483,7 @@ const FishSchoolsScript := preload("res://src/server/server_fish.gd")
 const BowScript := preload("res://src/stream/server_bow.gd")
 const BowAim := preload("res://src/shared/bow_aim.gd")
 const TrapsScript := preload("res://src/stream/server_traps.gd")
+const MinesScript := preload("res://src/stream/server_mines.gd")   # mine shafts (Dave 4 Dec 2026, docs/design/MINE_SHAFTS.md)
 const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
@@ -511,6 +512,7 @@ var swath_mult: float = 0.0           # set round gather() by a sickle or scythe
 var _swath_ms: Dictionary = {}        # peer -> msec of the last sickle or scythe swing
 var _arrows: Array = []             # arrows in the air: {peer, number, tip, damage, pos, vel, age, flown}
 var _traps = null                   # server_traps.gd (snares), made in setup
+var _mines = MinesScript.new()      # server_mines.gd (mine shafts); host set in setup
 const KnockScript := preload("res://src/stream/server_knock.gd")
 var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
@@ -594,6 +596,7 @@ func setup(item_table, store_dir: String) -> void:
 	table = item_table
 	_traps = TrapsScript.new()
 	_traps.host = self
+	_mines.host = self
 	coops = CoopsScript.new()
 	coops.host = self
 	taming = TamingScript.new()
@@ -1875,6 +1878,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			admin_set_skill(peer, a, count)
 
+	elif kind == Net.ACT_ADMIN_MINE:
+		if admin_ok.is_valid() and admin_ok.call(peer):
+			_mines.admin_lay(peer, at, count, b == 1)
+
 	elif kind == Net.ACT_NEW_PLAYER:
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			_become_new_player(peer)
@@ -2528,6 +2535,8 @@ func _save_copy(id: int) -> Dictionary:
 
 	if out.has("struct") and _traps != null and _traps.is_kind(str(out["struct"].get("kind", ""))):
 		out["struct"]["state_json"] = _traps.saved_state(_items[id])
+	elif out.has("struct") and _mines.is_mine(str(out["struct"].get("kind", ""))):
+		out["struct"]["state_json"] = _mines.saved_state(out["struct"])   # a mine shaft: its tilt, share left to dig and done (server_mines.gd)
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
@@ -4016,8 +4025,8 @@ func _edit_blocker(centre: Vector3, radius: float, fill: bool, buildings: bool =
 			var kind: String = str(it["struct"].get("kind", ""))
 			def = _structures.get(kind, {})
 
-			if def.is_empty() or _follows_ground(kind) or def.has("attach_to") or it["struct"].has("site"):
-				continue   # a blueprint site holds nothing up and is not buried (as everywhere else)
+			if def.is_empty() or _follows_ground(kind) or def.has("attach_to") or it["struct"].has("site") or def.has("mine"):
+				continue   # a blueprint site holds nothing up and is not buried (as everywhere else); a mine shaft is the hole itself
 
 			if not buildings and bool(def.get("foundation", false)):
 				continue   # the hoe levels round foundations on purpose (LEVEL_BELOW_PIECE_M)
@@ -4338,6 +4347,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _traps != null and _traps.is_snare(it) and it["struct"].has("live"):
 		extra["live"] = str(it["struct"]["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026): E takes it out
+
+	if _mines.is_mine(str(it["struct"].get("kind", ""))):
+		_mines.extra_of(it, extra)   # a mine shaft: its tilt, the share left to dig, done
 
 	return extra
 
@@ -5418,16 +5430,27 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		return
 
 	_last_dig[peer] = now   # a refused dig waits out the stroke too (no notice and look-up per packet)
+	var guide: int = _mines.guide_at(_peer_pos.get(peer, Vector3(INF, INF, INF)))
+
+	if guide >= 0:
+		_mines.dig(peer, inv, guide, at, shovel, DIG_RADIUS_M * reach)   # standing in a mine shaft's guide: only the ground inside it (Dave 4 Dec 2026)
+		return
+
 	var standing: String = _edit_blocker(at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach, false)
 
 	if standing != "":
 		_say(peer, "%s stands on that ground: take it up before you dig under it." % standing)
 		return
 
+	var dig_r: float = _mines.spare_ore(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach, table.entry(table.id_of(inv.numbers[shovel])))   # a shovel clears round a mine vein's ore and leaves it standing (Dave 4 Dec 2026)
+
+	if dig_r <= 0.0:
+		return
+
 	for n in maxi(1, int(round(reach))):
 		_wear_slot(peer, inv, shovel, "dig")
 
-	var dug: Variant = dig_ground.call(at - Vector3(0.0, DIG_DEPTH_M, 0.0), DIG_RADIUS_M * reach)
+	var dug: Variant = dig_ground.call(at - Vector3(0.0, DIG_DEPTH_M, 0.0), dig_r)
 
 	# The ground answers false when the dig changed nothing (a block is full, or the hole was already there): no yield, no fall.
 	if typeof(dug) == TYPE_BOOL and not bool(dug):
@@ -5451,6 +5474,7 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_fell_undermined(peer, at)
 	_break_undermined_stumps(at)
 	settle_loose_near(at, DIG_RADIUS_M * reach + DIG_DEPTH_M)
+	_mines.recount_near(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), dig_r)   # dug from outside into a guide's ground: its number follows
 	_dirty = true
 
 
@@ -7259,6 +7283,16 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 
 	_last_mine[peer] = now
 
+	if not struck_nothing and str(table.entry(table.id_of(inv.numbers[tool])).get("tool_class", "")) == "pick" and dig_ground.is_valid() and _peer_pos[peer].distance_to(at) <= DIG_REACH_M:
+		var guide: int = _mines.guide_at(_peer_pos[peer])
+
+		if guide >= 0:
+			_mines.dig(peer, inv, guide, at, tool, DIG_RADIUS_M)   # standing in a mine shaft's guide, a pick digs it out (Dave 4 Dec 2026), rock too
+			return
+
+		if _mines.pick_vein(peer, inv, at, tool, DIG_RADIUS_M):
+			return   # struck at a mine vein's ore it takes: it digs the ore out (the ore a shovel leaves standing needs a pick, Dave 4 Dec 2026)
+
 	if struck_nothing or not rock_at.is_valid() or not bool(rock_at.call(at.x, at.z)):
 		_note_work(peer, str(table.entry(table.id_of(inv.numbers[tool])).get("tool_class", "")))   # a swing at soil or into empty air (b = 1, a point 2.5 m ahead: rock_at is x/z only, so over bare rock a claimed miss still gives nothing): it tires, it breaks no stone, wears nothing, trains nothing
 		return
@@ -7497,6 +7531,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		if not inv.inst_of(slot).is_empty():
 			_say(peer, "That cannot be set down: a placed piece would lose what makes it special.")   # a structure row keeps no instance data
 			return
+
+	if _mines.is_mine(str(_structure_of_kit(kit_id).get("kind", ""))):
+		_mines.place(peer, at, yaw_deg, lift_steps, blueprint)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
+		return
 
 	if kit_id != "campfire_kit" and (_structure_of_kit(kit_id).is_empty() or bool(_structure_of_kit(kit_id).get("hand_placed", false))):
 		if _structure_of_kit(kit_id).is_empty():
@@ -9322,10 +9360,12 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 		var bog_rows: Array = _bog_rows_near(peer, here)
 		bog_usec += Time.get_ticks_usec() - bog_started
 
+		bog_rows.append_array(_mines.vein_rows_near(here))   # mine veins: the ore's colour in cut ground, sent and dropped like a bog patch
+
 		for bog in bog_rows:
 			var bid: int = int(bog[0])
 			near[bid] = true
-			var bog_signature: int = int(bog[2]) + 1000 * BOG_STATE
+			var bog_signature: int = int(bog[2]) + 1000 * int(bog[4])
 
 			if not known.has(bid) or known[bid] != bog_signature:
 				added.append(bog)
@@ -9701,6 +9741,9 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 		signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if it["struct"].has("on") else 0)   # a cart or crate that moved, or a crate lifted or set down, is sent again
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
 		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind), is sent again
+
+	if it.has("struct") and _mines.is_mine(str(it["struct"]["kind"])):
+		signature += _mines.sync_part(it)   # a mine shaft's share left by a percent, or done, is sent again (the strip's number, the timbers)
 
 	var bin_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {}) if it.has("struct") else {}
 	var bin_box = _chests.get(int(it["struct"].get("uid", -1))) if BinRules.is_bin(bin_def) and it["struct"].has("uid") else null
@@ -10162,6 +10205,9 @@ func _load_world_items() -> void:
 
 				if row.size() > 24 and typeof(row[24]) == TYPE_STRING and str(row[24]) != "":
 					_traps.restore_state(entry, str(row[24]))   # its run note, away clock and held catch (laid again by _traps.after_load)
+
+			if _mines.is_mine(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+				_mines.restore_state(entry["struct"], str(row[24]))   # a mine shaft's tilt, share left and done (server_mines.saved_state)
 
 			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
 
@@ -16482,6 +16528,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 	if missing.is_empty():
 		_finish_site(peer, id)
 		_say(peer, "Pulled %s. Built." % ", ".join(pulled))
+		_mines.try_finish(peer, id)   # a mine shaft dug out already is finished now its timbers are in
 	else:
 		_say(peer, "Pulled %s. Still needed: %s." % [", ".join(pulled), ", ".join(missing)])
 

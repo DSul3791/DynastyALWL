@@ -22,6 +22,7 @@ void fragment() {
 }
 """
 
+const GroundMaterial := preload("res://src/client/ground_material.gd")
 const CAUSTIC_DEPTH_M := 9.0     # caustics fade out over this much water above the bed
 
 static var _overlay_shader: Shader = null
@@ -54,4 +55,4 @@ static func set_caustics(ground: ShaderMaterial, on: bool, surface: float, dayli
 		return
 
 	_last = want
-	ground.set_shader_parameter("caustics", Vector3(want.y, want.x, CAUSTIC_DEPTH_M))
+	GroundMaterial.put(ground, "caustics", Vector3(want.y, want.x, CAUSTIC_DEPTH_M))

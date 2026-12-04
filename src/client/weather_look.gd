@@ -31,6 +31,7 @@ extends Node
 const LookSettings := preload("res://src/client/look_settings.gd")
 const SkyClouds := preload("res://src/client/sky_clouds.gd")
 const CanopyMapScript := preload("res://src/client/canopy_map.gd")
+const GroundMaterial := preload("res://src/client/ground_material.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")   # its printer: lines printed on a worker (D-LAG-1)
 const DayCycleScript := preload("res://src/client/day_cycle.gd")
 const StarReadingScript := preload("res://src/client/star_reading.gd")   # finding south by the Southern Cross (docs/design/STARS.md)
@@ -564,7 +565,7 @@ func _update_splash(rain: float, open_sky: float) -> void:
 
 	if material != null and on_ground != _splash_sent:
 		_splash_sent = on_ground
-		material.set_shader_parameter("splash_rain", on_ground)
+		GroundMaterial.put(material, "splash_rain", on_ground)
 
 	if _splash != null:
 		_splash.visible = _quality >= SPLASH_FROM_QUALITY and on_ground >= SPLASH_FROM and _rain.visible
@@ -1220,16 +1221,16 @@ func _update_ground(rain: float, snow: float) -> void:
 	var material: ShaderMaterial = _client.terrain.material as ShaderMaterial
 
 	if material != null:
-		material.set_shader_parameter("wet", wet)
-		material.set_shader_parameter("snow", lying)
-		material.set_shader_parameter("canopy", canopy.texture)
+		GroundMaterial.put(material, "wet", wet)
+		GroundMaterial.put(material, "snow", lying)
+		GroundMaterial.put(material, "canopy", canopy.texture)
 		# Moving cloud shadows on the ground: off at Low, weaker the more overcast (the sun is already dimmed then).
 		var drift: float = float(Time.get_ticks_msec()) / 1000.0
-		material.set_shader_parameter("cloud_shade", Vector4((1.0 - 0.8 * cloud_cover) if _quality >= 1 else 0.0, drift * 9.0, drift * 4.0, lerpf(0.62, 0.30, cloud_cover)))
+		GroundMaterial.put(material, "cloud_shade", Vector4((1.0 - 0.8 * cloud_cover) if _quality >= 1 else 0.0, drift * 9.0, drift * 4.0, lerpf(0.62, 0.30, cloud_cover)))
 
 		if _client._sun != null:
-			material.set_shader_parameter("sun_toward", _client._sun.global_transform.basis.z.normalized())
-		material.set_shader_parameter("canopy_box", Vector3(canopy.origin.x, canopy.origin.y, canopy.METRES))
+			GroundMaterial.put(material, "sun_toward", _client._sun.global_transform.basis.z.normalized())
+		GroundMaterial.put(material, "canopy_box", Vector3(canopy.origin.x, canopy.origin.y, canopy.METRES))
 
 	if _client.grass != null:
 		_client.grass.visible = lying < 0.5      # snow buries the grass
@@ -1361,7 +1362,7 @@ func _update_summits(delta: float, heading: float) -> void:
 
 	if material != null and (absf(want.x - summit_snow.x) > 1.0 or absf(want.y - summit_snow.y) > 0.002):
 		summit_snow = want
-		material.set_shader_parameter("summit_snow", want)
+		GroundMaterial.put(material, "summit_snow", want)
 
 
 func _update_particles(rain: float, snow: float, wind: float) -> void:

@@ -267,6 +267,8 @@ func build_one(number: int, bp: Dictionary) -> void:
 
 	if kind == "campfire_pot":   # it hangs over a small fire
 		lay_fire(at)
+	elif kind == "mine_shaft":   # a mine shaft goes into the ground (server_mines.place refuses one wholly in the air over this flat yard)
+		at.y -= 1.0
 	items.action(peer, Net.ACT_PLACE_BLUEPRINT, number, 0, 0, at)
 	var site: int = HeldTool.site_of(items, kind)
 
