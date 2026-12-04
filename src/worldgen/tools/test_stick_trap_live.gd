@@ -93,6 +93,10 @@ func _init() -> void:
 		if inv.numbers[slot] == axe:
 			axe_slot = slot
 
+	if axe_slot > 0:   # into the hand: hotbar slot 0 (a gain goes to the backpack slots first); move swaps
+		inv.move(axe_slot, 0)
+		axe_slot = 0
+
 	check(axe_slot >= 0 and inv.on_hotbar(axe_slot) and items._held_tool(inv, axe_slot, "axe") == -1, "with a live animal in hand the axe does not swing")
 
 	# Use kills it: the whole catch in its place.

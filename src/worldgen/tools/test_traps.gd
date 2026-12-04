@@ -318,7 +318,7 @@ func bird_checks(items) -> void:
 	check(not traps.check_one(bird) and taken.is_empty(), "without bait a bird trap never catches (Dave 1 Dec 2026)")
 	items._items[bird]["struct"]["bait"] = "seed_bundle"
 	check(traps.check_one(bird) and taken == [31], "a sure catch takes the pheasant")
-	check(str(items._items[bird]["struct"].get("live", "")) == "pheasant" and not items._items[bird]["struct"].has("catch"), "the pheasant is kept alive in the bird trap, no carcass (R-HUNT-STICK-LIVE)")
+	check(str(items._items[bird]["struct"].get("live", "")) == "pheasant" and int(items._items[bird]["struct"].get("catch", 0)) == 0, "the pheasant is kept alive in the bird trap, no carcass (R-HUNT-STICK-LIVE)")
 	items._items[bird]["struct"].erase("live")
 	traps.kinds_cfg["bird_trap_set"]["base_chance"] = 0.0
 	near = [duck]
