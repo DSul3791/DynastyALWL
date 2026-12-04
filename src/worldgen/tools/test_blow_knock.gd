@@ -7,7 +7,8 @@ extends SceneTree
 #   3. no stun-lock: no new push or knockdown while down or for safe_s after; one comes again once that has passed;
 #   4. the push stops short of a wall or structure (the real log wall, structure_blocks_step), deep water, a bank and a drop;
 #   5. through server_items.hurt_player as the server scene wires it: a moose blow lies the player down (stance 3, the strain stance's body
-#      bit 16, drawn lying to the others), the stance cannot be changed while down, and a strain look after down_s stands them up; no knock
+#      bit 16, drawn lying to the others) over the stance they chose, which is kept: animals see it unchanged (wolf_info), it cannot be
+#      changed while down, and after down_s the strain stance is the chosen one again with no one standing them up; no knock
 #      while swimming.
 #   godot --headless --path . --script res://src/worldgen/tools/test_blow_knock.gd
 
@@ -90,9 +91,9 @@ func _no_lock() -> void:
 	clock += 500
 	var r: Dictionary = k.blow(1, "moose", from, at)
 	check((r["push"] as Vector3) == Vector3.ZERO and float(r["down_s"]) == 0.0, "a second blow while down: no new push or knockdown")
-	check(not k.ended(1), "still down at 0.5 s")
+	check(k.down(1), "still down at 0.5 s")
 	clock += down_ms
-	check(not k.down(1) and k.ended(1) and not k.ended(1), "up after down_s, told once")
+	check(not k.down(1), "up after down_s, by the clock alone")
 	clock += safe_ms - 600
 	r = k.blow(1, "moose", from, at)
 	check((r["push"] as Vector3) == Vector3.ZERO and not k.down(1), "inside the safe time after getting up: no knockdown")
@@ -157,18 +158,20 @@ func _server() -> void:
 	items.send_strain = func(_p, _s, _st, _f, stance): strain.append(stance)
 	var r: String = items.hurt_player(1, 10.0, false, "moose", 10.0, "", 0.0, Vector3(-2.0, 10.9, 0.0))
 	check(r == "hurt" and told.size() == 1 and (told[0][2] as Vector3).length() > 1.5 and int(told[0][3]) > 0, "a moose blow through hurt_player is told to the victim with its push and knockdown")
-	check(items.stance_of(1) == 3 and items.knocked_down(1), "the player lies down, knocked down (the others draw them lying)")
+	items._stance[1] = 1   # crouched when struck
+	check(items.knocked_down(1) and items.stance_of(1) == 1 and int(items.wolf_info()[0]["stance"]) == 1, "knocked down (the others draw them lying); the chosen stance underneath is kept, as the animals see it")
 	items._strain_tick(1, 0.25)
 	check(not strain.is_empty() and (int(strain.back()) & 16) != 0 and (int(strain.back()) & 3) == 3, "the strain stance says lying with the body out of the player's hands")
 	items._set_stance(1, 0)
-	check(items.stance_of(1) == 3, "no standing up by choice while down")
+	check(items.stance_of(1) == 1, "no stance change by choice while down")
 	items.report_position(1, Vector3(0.5, 10.9, 0.0), Vector3(5.0, 0.0, 0.0))   # the push, reported at its 5 m/s
 	OS.delay_msec(60)
 	items.report_position(1, Vector3(0.8, 10.9, 0.0), Vector3(5.0, 0.0, 0.0))
-	check(items.stance_of(1) == 3 and not items.crawling_of(1), "the push's speed neither stands them up nor counts as crawling")
+	check(items.knocked_down(1) and items.stance_of(1) == 1 and not items.crawling_of(1), "the push's speed changes no stance and is no crawl")
 	clock += 1300
 	items._strain_tick(1, 0.25)
-	check(items.stance_of(1) == 0 and not items.knocked_down(1) and (int(strain.back()) & 16) == 0, "after down_s a strain look stands them up")
+	check(not items.knocked_down(1) and (int(strain.back()) & 16) == 0 and (int(strain.back()) & 3) == 1, "after down_s the strain stance is the chosen one again (crouched), the body back in their hands")
+	items._stance[1] = 0
 	check(items.vitals_of(1)["health"] < 100.0, "the damage itself still lands")
 
 	clock += 100000

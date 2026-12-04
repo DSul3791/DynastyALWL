@@ -116,15 +116,6 @@ func _clear(at: Vector3, to: Vector3) -> bool:
 	return true
 
 
-# Each strain look: true once when `peer`'s knockdown is over (the caller stands them up).
-func ended(peer: int) -> bool:
-	if not _down.has(peer) or down(peer):
-		return false
-
-	_down.erase(peer)
-	return true
-
-
 func forget(peer: int) -> void:
 	_down.erase(peer)
 	_safe.erase(peer)

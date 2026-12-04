@@ -19419,7 +19419,8 @@ const HAND_LADDER := 8          # held_item.gd HAND_LADDER: the client says it i
 
 
 # A landed blow is felt (server_knock.gd, R-COMBAT-HIT-FELT): pushed back by the attacker's size, a big one knocks the player down (lying,
-# out of their hands, the strain stance bit 16) until server_knock ends it at a strain look. Not while swimming or on a ladder; never on a
+# out of their hands, the strain stance bit 16) for down_s by the clock: an overlay on the stance the player chose, which is never changed,
+# so nothing has to stand them up again (animals, which read the chosen stance, see them as before). Not while swimming or on a ladder; never on a
 # player already down (fainted, passed out, asleep by force).
 func _knock_blow(peer: int, cause: String, from: Vector3) -> void:
 	var at: Variant = _peer_pos.get(peer, null)
@@ -19432,8 +19433,7 @@ func _knock_blow(peer: int, cause: String, from: Vector3) -> void:
 	var free: bool = not is_swimming(peer) and (hand_flags(peer) & HAND_LADDER) == 0 and not fainted_of(peer) and not strain_going(peer) and not _forced_sleep(peer)
 
 	if float(knock.blow(peer, cause, from, at as Vector3, free).get("down_s", 0.0)) > 0.0:
-		_stance[peer] = 3
-		_strain_sent.erase(peer)
+		_strain_sent.erase(peer)   # the strain message says lying at once; the chosen stance underneath is kept and comes back when it ends
 
 
 # Knocked down by a blow and not up yet (server_knock.gd): drawn lying to the others (server_players.gd), no stance choice.
@@ -30927,9 +30927,6 @@ func _strain_tick(peer: int, spent: float) -> void:
 	var strain: float = float(st["s"])
 	st["t"] = float(st["t"]) + spent
 
-	if knock.ended(peer) and state < 2 and not bool(st.get("going", false)) and not _asleep.has(peer) and int(_stance.get(peer, 0)) == 3:
-		_stance[peer] = 0   # up again after a knockdown (server_knock.gd): standing, the safe time running
-
 	if state >= 2:
 		st.erase("going")   # out (a strain faint, the cold or water): passing out is over, so waking hands the body back
 
@@ -31068,7 +31065,7 @@ func _strain_tick(peer: int, spent: float) -> void:
 			_waking.erase(peer)
 
 	_sync_body(peer, state, st)
-	var points: Array = [int(strain * 50.0) * 20, state, int(fade * 200.0) * 5, int(_stance.get(peer, 0)) | (4 if _asleep.has(peer) else 0) | (8 if _forced_sleep(peer) else 0) | (16 if strain_going(peer) or knock.down(peer) else 0)]
+	var points: Array = [int(strain * 50.0) * 20, state, int(fade * 200.0) * 5, (3 if knock.down(peer) else int(_stance.get(peer, 0))) | (4 if _asleep.has(peer) else 0) | (8 if _forced_sleep(peer) else 0) | (16 if strain_going(peer) or knock.down(peer) else 0)]   # knocked down: lying, out of their hands
 
 	if send_strain.is_valid() and _strain_sent.get(peer, []) != points:
 		_strain_sent[peer] = points
