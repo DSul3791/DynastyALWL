@@ -55,6 +55,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-TRAP-CATCH-UP": ["test_trap_catch_up", "test_fishing_loop"],
     "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
     "R-HUNT-PIT-KITS": ["test_pit_trap"],
+    "R-RES-MINE-SHAFTS": ["test_mine_shaft"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
@@ -647,6 +648,25 @@ def pit_kits():
     check("R-HUNT-PIT-KITS", "func _dig_pit(" in src and "_traps.needs_dig(spot" in src and "func _pit_piles(" in src, "placing a pit trap digs its pit and lays the spoil in piles behind the player")
 
 
+def mine_shafts():
+    """R-RES-MINE-SHAFTS: a Mine shaft is a hammer piece (no kit shown), a guide you dig out by hand; the next snaps on turned and tilted up to 5
+    degrees; side tunnels; finished at 10% or less left; its timbers hold the ground from placing (the Beam's support)."""
+    bp = [r for r in data("data/items/blueprints.json")["blueprints"].values() if isinstance(r, dict) and r.get("structure") == "mine_shaft"]
+    row = data("data/items/structures.json")["structures"]["mine_shaft"]
+    mine = row["mine"]
+    beam = data("data/items/structures.json")["structures"]["timber_set"]["support"]
+    check("R-RES-MINE-SHAFTS", len(bp) == 1 and int(bp[0].get("hammer", 0)) >= 1 and "kit" not in bp[0]["name"].lower(), "placed with the hammer, named Mine shaft (no kit)")
+    check("R-RES-MINE-SHAFTS", float(mine["turn_max_deg"]) == 5.0 and bool(mine["sides"]) and float(mine["done_left"]) == 0.1, "up to 5 degrees a section, side tunnels, done at 10% left")
+    check("R-RES-MINE-SHAFTS", 0.0 < float(mine["pitch_max_deg"]) <= 35.0, "every tunnel is walkable: tilt capped well under the 45 degree slide slope")
+    check("R-RES-MINE-SHAFTS", row.get("support") == beam, "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2)")
+    src = (ROOT / "src/stream/server_mines.gd").read_text(encoding="utf-8")
+    check("R-RES-MINE-SHAFTS", "MineShaft.clamp_dig(" in src and "_rebuild_supports()" in src, "a dig in the guide is kept to the box; supports are filed at placing")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-RES-MINE-SHAFTS", items.count("_mines.guide_at(_peer_pos") == 2 and "_mines.recount_near(" in items, "the walls hold a dig only while the player stands in the guide; from outside it is ordinary digging")
+    mv = data("data/items/boulders.json")["distribution"]["mine_veins"]
+    check("R-RES-MINE-SHAFTS", abs(float(mv.get("ore_slower", 0)) - 0.2) < 1e-6 and "_mines.spare_ore(" in items and "func _slow_for_ore(" in src, "dirt and rock dig about 20% faster than ore; a shovel leaves the ore standing for a pick")
+
+
 def pit_fall():
     """R-HUNT-PIT-FALL: any animal that steps on a pit trap's cover falls in (no roll); big game breaks the cover, a small one falls through
     and the cover stays; a pit trap set down near an open pit goes over it and digs nothing."""
@@ -777,7 +797,7 @@ def main():
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
-             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order}
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts}
     for key, step in steps.items():
         try:
             step()

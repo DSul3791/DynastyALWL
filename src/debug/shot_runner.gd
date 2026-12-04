@@ -113,6 +113,8 @@ var _fell_extra: Dictionary = {}   # the fallen tree's stump extra (yaw, length,
 var _fell_up: Vector2 = Vector2.ZERO
 var skill_set: String = ""      # --shot-skill=SKILL:VALUE: an admin skill set 6 s after connecting (e.g. tracking:5 for the trail signs)
 var _skill_sent: bool = false
+var mine_shot: String = ""      # --shot-mine=open|done: a Mine shaft section laid into the ground 1 m ahead once the body has landed (admin), open (its green guide) or dug out with its timbers
+var _mine_sent: bool = false
 var give_item: String = ""      # --shot-give=ITEM[:N]: an admin give 8 s after connecting (a large log goes onto the shoulder)
 var give_count: int = 1
 var _stance_msec: int = 0
@@ -330,6 +332,8 @@ func setup(owner_client, args: Array) -> void:
 				give_item = give_item.get_slice(":", 0)
 		elif argument.begins_with("--shot-skill="):
 			skill_set = argument.trim_prefix("--shot-skill=")
+		elif argument.begins_with("--shot-mine="):
+			mine_shot = argument.trim_prefix("--shot-mine=")
 		elif argument == "--shot-piece-views":
 			piece_views = true
 		elif argument.begins_with("--shot-shadow-bias="):
@@ -662,6 +666,17 @@ func _process(delta: float) -> void:
 			return
 
 		_ground_steady = true
+
+	if mine_shot != "" and not _mine_sent and _ground_steady and now - client.connected_msec > 10000:
+		_mine_sent = true   # the section's back floor at the feet 1 m ahead, running the way the camera looks: stand at a slope's foot facing up it for an adit
+		var look: Vector3 = -client.camera.global_transform.basis.z
+		var flat: Vector3 = Vector3(look.x, 0.0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.01 else Vector3(0.0, 0.0, -1.0)
+		var yaw: int = int(round(fposmod(rad_to_deg(atan2(-flat.x, -flat.z)) + 90.0, 360.0)))
+		var mouth: Vector3 = client.body.global_position + flat * 1.0
+		var gy: float = _ground(mouth.x, mouth.z)
+		mouth.y = (mouth.y - BODY_HALF_HEIGHT if is_nan(gy) else gy) - 1.0   # the floor a metre into the ground (the body origin is the waist): flat ground still has ground to dig
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_MINE, 0, 1 if mine_shot == "done" else 0, yaw, mouth)
+		print("shot runner: mine shaft %s laid at %s, yaw %d" % [mine_shot, str(mouth), yaw])
 
 	if dig_steps > 0 and now - client.connected_msec > 12000:
 		if _dig_i < dig_steps:

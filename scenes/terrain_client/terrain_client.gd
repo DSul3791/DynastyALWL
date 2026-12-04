@@ -4830,6 +4830,9 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 			return {"value": "%dm" % int(rows[slot][3]), "vars": {"text": items._food_ui.lines()[slot]}})
 
 	status_icons.add("cart", func() -> Dictionary: return {} if items.pulling_id == 0 else {"vars": {"n": snappedf(items.pull_pace_mps, 0.1)}})
+	status_icons.add("mine", func() -> Dictionary:   # standing in a mine shaft's green guide: the share still to dig (Dave 4 Dec 2026)
+		var left: int = items.mine_left_at(items._player_position.call()) if items._player_position.is_valid() else -1
+		return {} if left < 0 else {"value": "%d%%" % left, "vars": {"n": left}})
 	status_icons.add("snow", func() -> Dictionary: return {} if _snow_pace_now >= 0.999 or flying else {"vars": {"n": int(round(_snow_pace_now * 100.0))}})
 	status_icons.add("cover", func() -> Dictionary: return {"tone": 0} if under_cover > 0.0 else {})
 	status_icons.add("soaked", func() -> Dictionary: return {} if items.soak_percent <= 0 else {"value": "%d%%" % items.soak_percent, "tone": 1 if items.soak_wind else 0})
