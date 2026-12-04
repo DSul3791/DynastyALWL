@@ -26,8 +26,9 @@
 #   --give ID:N --drop  give N of an item, then drop all N 2.2 m ahead (a real drop: stone:20 makes a pile)
 #   --skill SKILL:N    set a skill to N 6 s after connecting (admin), e.g. --skill tracking:5 to see the trail signs
 #   --mine open|done|open-vein|done-vein  lay a Mine shaft section into the ground 1 m ahead once the body has landed, its roof under the ground at its far
-#            end: open = its green guide, done = dug out with rough walls, floor and timbers; -vein = square across the nearest mine vein (stand within
-#            5 m of one), floor 0.3 m under its line, to see the ore colour on the cut. Grass and plants hidden, the views on the section; one
+#            end: open = its green guide, done = dug out with rough walls, floor and timbers; -vein = square across the nearest mine vein (stand over
+#            it, within 3 m: the section lies 2 m or more down, and placing reaches 6 m; a FAIL line says when it is too far). On flat ground the
+#            plain shot lies wholly under the ground (a WARN line): use a slope, floor 0.3 m under its line, to see the ore colour on the cut. Grass and plants hidden, the views on the section; one
 #            "shot runner: veins at mine" line says the vein rows held and fed to the ground. --admin is NOT needed (it only adds the F3 text).
 #            --dig N with --item copper_pickaxe (bronze for iron) makes pick strokes: a pick digs a vein's ore out (server_mines.pick_vein).
 #            For an adit into a hill: tools/mine_slope_spot.gd prints hillside spots as --at X,Z --yaw Y (stand at a slope's foot facing up it).

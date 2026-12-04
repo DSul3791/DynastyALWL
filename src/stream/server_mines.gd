@@ -343,8 +343,14 @@ func pick_vein(peer: int, inv, at: Vector3, slot: int, radius: float) -> bool:
 	_slow_for_ore(peer, centre, radius, held)
 	host._fell_undermined(peer, at)
 	host._break_undermined_stumps(at)
+	if host.dug_at.is_valid():
+		host.dug_at.call(peer, at)   # a ruin's buried thing, as a shovel finds it (server_items._dig)
+
 	host._open_pockets(peer, at, radius)
-	host._goal_event(peer, "dug_under")
+
+	if host.ground_height.is_valid() and float(host.ground_height.call(at.x, at.z)) - at.y > 2.5:
+		host._goal_event(peer, "dug_under")   # only a dig under a ceiling warns about roof supports, as server_items._dig
+
 	host.settle_loose_near(centre, radius + host.DIG_DEPTH_M)
 	recount_near(peer, centre, radius)   # a guide this cut reaches into keeps its number
 	host._dirty = true

@@ -705,6 +705,14 @@ func _process(delta: float) -> void:
 			var top: float = mouth.y - BODY_HALF_HEIGHT if is_nan(gy) else gy
 			mouth.y = minf(top - 1.0, (top if is_nan(gb) else gb) - MINE_H_M - 0.3)
 
+		var reach: float = (client.body.global_position - Vector3(0.0, BODY_HALF_HEIGHT, 0.0)).distance_to(mouth)
+
+		if reach > 5.8:
+			print("shot runner: FAIL mine shaft %s: its spot is %.1f m from the feet, past the 6 m placing reach: stand nearer (over the vein for -vein)" % [mine_shot, reach])
+
+		if vein_hit.is_empty() and absf(_ground(mouth.x, mouth.z) - _ground(mouth.x + flat.x * MINE_LEN_M, mouth.z + flat.z * MINE_LEN_M)) < 0.5:
+			print("shot runner: WARN mine shaft on flat ground: laid with its roof under the ground, so the pictures show no cut (stand at a slope's foot: tools/mine_slope_spot.gd)")
+
 		var yaw: int = int(round(fposmod(rad_to_deg(atan2(-flat.x, -flat.z)) + 90.0, 360.0)))
 		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_MINE, 0, 1 if done else 0, yaw, mouth)
 		print("shot runner: mine shaft %s laid at %s, yaw %d" % [mine_shot, str(mouth), yaw])
