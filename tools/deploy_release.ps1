@@ -56,7 +56,7 @@ Write-Host "server file hash ok"
 if ($withGround -and $Ground -eq "Prebuild") {
 	$clone = "C:\DynastyBuild\release_$Build"
 	if (-not (Test-Path -LiteralPath (Join-Path $clone "project.godot"))) { Stop-Here "no release clone $clone (the pack must come from the same commit as the server)" }
-	$busy = @(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue | Where-Object { $p = $null; try { $p = $_.Path } catch {}; $p -and ($p -like "C:\DynastyLane\*" -or $p -like "$clone\*") })
+	$busy = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $null; try { $p = $_.Path } catch {}; $p -and ($p -like "C:\DynastyLane\*" -or $p -like "$clone\*") })
 	if ($busy.Count -gt 0) { Stop-Here "a test-lane Godot is running ($($busy[0].Path)); wait until the lane is idle, or use -Ground Use" }
 	if (-not $Godot) { $Godot = (Get-ChildItem -LiteralPath "C:\DynastyLane\godot" -Recurse -Filter "Godot*console*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
 	if (-not $Godot -or -not (Test-Path -LiteralPath $Godot)) { Stop-Here "no Godot console exe found; pass -Godot <path>" }
@@ -91,11 +91,12 @@ if ($DryRun) {
 	Write-Host "  on the server: check every file and the server file's hash; check disk space"
 	Write-Host "  load the new image dynasty-server:build-$Build and check it (the running server is not touched yet)"
 	Write-Host "  copy the web page into /data/game-web/site; update the tester site (sudo)"
-	Write-Host "  stop the game server; back up admin.json and server.json (stops if the backup fails)"
-	if ($World -eq "Fresh") { Write-Host "  DELETE the world: docker volume dynasty_dynasty-data (after a 15 s warning)" -ForegroundColor Yellow } else { Write-Host "  keep the world" }
+	Write-Host "  back up admin.json and server.json from the running server (stops, server untouched, if that fails)"
+	if ($World -eq "Fresh") { Write-Host "  15 s warning (Ctrl+C is safe here), then stop the server and DELETE the world: docker volume dynasty_dynasty-data" -ForegroundColor Yellow } else { Write-Host "  stop the server; keep the world" }
 	if ($withGround) { Write-Host "  install the ground pack $packName into the new world" }
 	Write-Host "  put the new compose.yaml in place, start the server, put the settings back, wait until healthy on build $Build"
-	Write-Host "  remove older dynasty-server images (only after the new one is running)"
+	Write-Host "  remove older dynasty-server images (only after the new one is healthy); the old build stays as dynasty-server:previous until then"
+	Write-Host "  (the steps from the stop on run on the server by themselves: a dropped window does not leave them half done)"
 	Write-Host ""
 	Write-Host "DRY RUN OK. Run the same command without -DryRun to do it." -ForegroundColor Green
 	exit 0
@@ -104,15 +105,65 @@ if ($DryRun) {
 # The server side, run there by bash (written with Unix line ends). Arguments: build, world, ground yes/no, pack folder name, tar hash.
 $remote = @'
 #!/usr/bin/env bash
+# Part 1 (checks, new image, web pages, settings backup) runs in the ssh window; part 2 (stop, world, start) runs detached from it
+# (setsid nohup), so Ctrl+C or a dropped connection during part 2 cannot leave the server half done; the window follows its log.
 set -u
-BUILD="$1"; WORLD="$2"; GROUND="$3"; PACK="$4"; TARSUM="$5"
+SELF="$(readlink -f "$0")"
+BUILD="$1"; WORLD="$2"; GROUND="$3"; PACK="$4"; TARSUM="$5"; PART="${6:-one}"
 HOME_DIR=/home/dave/dynasty
 IN="$HOME_DIR/dynasty_incoming_$BUILD"
 TAR="$IN/dynasty-server-build-$BUILD.tar"
 cd "$HOME_DIR" || { echo "STOPPED: no $HOME_DIR"; exit 1; }
-fail() { echo; echo "STOPPED: $*"; echo "Nothing after this step was done."; exit 1; }
-down_fail() { echo; echo "STOPPED: $*"; echo "The game server is stopped. Fix the cause and run the script again, or start it as it is with:"; echo "  cd $HOME_DIR && docker compose -f compose.yaml up -d"; exit 1; }
+fail() { echo; echo "STOPPED: $*"; echo "Nothing after this step was done. The game server was not stopped."; exit 1; }
+down_fail() {
+  echo; echo "STOPPED: $*"
+  echo "The game server is stopped. To start the build that ran before (on whatever world the volume now holds):"
+  echo "  cd $HOME_DIR && DYNASTY_TAG=previous docker compose -f compose.yaml up -d"
+  echo "Or fix the cause and run the script again (a pack problem: run it with -Ground Skip)."
+  echo fail > "$IN/part2.result"; exit 1
+}
 step() { echo; echo "== $*"; }
+
+if [ "$PART" = "two" ]; then
+  step "8. Stopping the game server"
+  docker compose -f compose.yaml down || down_fail "could not stop the server"
+  if [ "$WORLD" = "Fresh" ]; then
+    step "9. FRESH WORLD: deleting the world (docker volume dynasty_dynasty-data)"
+    if docker volume inspect dynasty_dynasty-data >/dev/null 2>&1; then
+      docker volume rm dynasty_dynasty-data || down_fail "could not remove the old world"
+    fi
+  else
+    step "9. KEEP WORLD: the world stays"
+  fi
+  cp "$IN/stage/compose.yaml" compose.yaml || down_fail "could not put the new compose.yaml in place"
+  if [ "$GROUND" = "yes" ]; then
+    step "10. Installing the prebuilt ground into the new world"
+    docker compose -f compose.yaml run --rm --no-deps -v "$IN/$PACK":/pack:ro --entrypoint godot dynasty-server \
+      --headless --path /game --script res://src/worldgen/tools/install_ground.gd -- --pack=/pack --store=/data/store > "$IN/install_ground.log" 2>&1
+    tail -n 20 "$IN/install_ground.log"
+    grep -q "install_ground: DONE" "$IN/install_ground.log" || down_fail "install_ground did not end with DONE"
+  fi
+  step "11. Starting the server and putting your settings back"
+  docker compose -f compose.yaml up -d || down_fail "server start"
+  for i in $(seq 1 24); do docker exec dynasty-server test -d /data/store 2>/dev/null && break; sleep 5; done
+  for f in admin.json server.json; do
+    if [ -s "$IN/keep/$f" ]; then docker exec -i -u dynasty dynasty-server sh -c "cat > /data/store/$f" < "$IN/keep/$f" || { echo "could not put $f back"; echo fail > "$IN/part2.result"; exit 1; }; fi
+  done
+  docker restart dynasty-server >/dev/null || down_fail "server restart"
+  step "12. Waiting for the server to be healthy (up to 12 minutes; a fresh world makes its first ground)"
+  s=none
+  for i in $(seq 1 144); do
+    s=$(docker inspect -f '{{.State.Health.Status}}' dynasty-server 2>/dev/null || echo none)
+    [ "$s" = "healthy" ] && break
+    sleep 5
+  done
+  docker ps --filter name=dynasty-server --format '{{.Names}}: {{.Image}} {{.Status}}'
+  if [ "$s" != "healthy" ]; then echo "The server did not report healthy in 12 minutes (it is running; check again with: docker ps)"; echo fail > "$IN/part2.result"; exit 1; fi
+  step "13. Tidying up: older server images"
+  docker images dynasty-server --format '{{.Repository}}:{{.Tag}}' | grep -v -e ":build-$BUILD\$" -e ':latest$' | xargs -r docker image rm || true
+  echo ok > "$IN/part2.result"
+  exit 0
+fi
 
 step "3. Checking that every file arrived (nothing is changed before this passes)"
 [ -f "$TAR" ] || fail "the server file did not arrive"
@@ -126,11 +177,13 @@ FREE=$(df --output=avail -BG "$HOME_DIR" | tail -1 | tr -dc 0-9)
 echo "all files here, server file hash ok"
 
 step "4. Loading the new server build $BUILD (the running server is not touched)"
+OLDID=$(docker inspect -f '{{.Image}}' dynasty-server 2>/dev/null || true)
+if [ -n "$OLDID" ]; then docker tag "$OLDID" dynasty-server:previous || fail "could not keep the running build as dynasty-server:previous"; fi
 docker load -i "$TAR" || fail "docker load"
 docker image inspect "dynasty-server:build-$BUILD" >/dev/null 2>&1 || fail "image dynasty-server:build-$BUILD is not there after loading"
 [ "$(docker image inspect -f '{{.Id}}' dynasty-server:latest)" = "$(docker image inspect -f '{{.Id}}' dynasty-server:build-$BUILD)" ] || fail "dynasty-server:latest is not build $BUILD after loading"
 rm -f "$TAR"
-echo "image ok"
+echo "image ok (the running build is kept as dynasty-server:previous until the end)"
 
 step "5. Web page (installer download)"
 cp -r "$IN/site/." /data/game-web/site/ || fail "could not copy the site into /data/game-web/site"
@@ -141,52 +194,40 @@ step "6. Tester site (forms and contest; keeps your token and reports). sudo may
   && sudo curl -fsSLO https://raw.githubusercontent.com/DSul3791/DynastyALWL/main/deploy/testersite/service/install.sh \
   && sudo BRANCH=main bash install.sh ) || fail "tester site update"
 
-step "7. Stopping the game server and backing up your admin and server settings"
-docker compose -f compose.yaml down || fail "could not stop the server"
-docker run --rm -v dynasty_dynasty-data:/data -v "$HOME_DIR":/keep ubuntu sh -c 'cp /data/store/admin.json /data/store/server.json /keep/ 2>/dev/null; chmod a+r /keep/admin.json /keep/server.json 2>/dev/null; true' || down_fail "could not back up your admin and server settings"
-ls -l admin.json server.json 2>/dev/null
+step "7. Backing up your admin and server settings (the server is still running)"
+rm -rf "$IN/keep" && mkdir -p "$IN/keep" || fail "could not make the backup folder"
+if docker ps --format '{{.Names}}' | grep -qx dynasty-server; then
+  for f in admin.json server.json; do
+    if docker exec dynasty-server test -f "/data/store/$f"; then
+      docker exec dynasty-server cat "/data/store/$f" > "$IN/keep/$f" && [ -s "$IN/keep/$f" ] || fail "could not back up $f"
+    else
+      echo "no $f in the live world (nothing to keep)"
+    fi
+  done
+elif docker volume inspect dynasty_dynasty-data >/dev/null 2>&1; then
+  docker run --rm -v dynasty_dynasty-data:/data -v "$IN/keep":/keep ubuntu sh -c 'set -e; for f in admin.json server.json; do if [ -f /data/store/$f ]; then cp /data/store/$f /keep/; chmod a+r /keep/$f; fi; done' || fail "could not back up the settings from the stopped world"
+fi
+ls -l "$IN/keep"
+cp "$IN"/keep/*.json "$HOME_DIR"/ 2>/dev/null || true   # a second copy beside compose.yaml, as the manual steps keep it
 
 if [ "$WORLD" = "Fresh" ]; then
-  step "8. FRESH WORLD: about to DELETE the world (docker volume dynasty_dynasty-data). Ctrl+C in the next 15 s to stop."
+  step "FRESH WORLD: the next part STOPS the server and DELETES the world (docker volume dynasty_dynasty-data). Ctrl+C in the next 15 s to stop; nothing has been stopped yet."
   sleep 15
-  if docker volume inspect dynasty_dynasty-data >/dev/null 2>&1; then
-    docker volume rm dynasty_dynasty-data || down_fail "could not remove the old world"
-  fi
-else
-  step "8. KEEP WORLD: the world stays"
 fi
 
-cp "$IN/stage/compose.yaml" compose.yaml || down_fail "could not put the new compose.yaml in place"
-
-if [ "$GROUND" = "yes" ]; then
-  step "9. Installing the prebuilt ground into the new world"
-  docker compose -f compose.yaml run --rm --no-deps -v "$IN/$PACK":/pack:ro --entrypoint godot dynasty-server \
-    --headless --path /game --script res://src/worldgen/tools/install_ground.gd -- --pack=/pack --store=/data/store | tee "$IN/install_ground.log"
-  grep -q "install_ground: DONE" "$IN/install_ground.log" || down_fail "install_ground did not end with DONE"
+step "From here the server steps run on their own; closing this window does not stop them (log: $IN/part2.log)"
+rm -f "$IN/part2.result"
+setsid nohup bash "$SELF" "$BUILD" "$WORLD" "$GROUND" "$PACK" "$TARSUM" two > "$IN/part2.log" 2>&1 < /dev/null &
+PID=$!
+tail --pid="$PID" -n +1 -f "$IN/part2.log"
+wait "$PID" 2>/dev/null
+if [ "$(cat "$IN/part2.result" 2>/dev/null)" = "ok" ]; then
+  rm -rf "$IN"
+  echo; echo "DONE: build $BUILD is live ($WORLD world)."
+  exit 0
 fi
-
-step "10. Starting the server and putting your settings back"
-docker compose -f compose.yaml up -d || down_fail "server start"
-for i in $(seq 1 24); do docker exec dynasty-server test -d /data/store 2>/dev/null && break; sleep 5; done
-if [ -f admin.json ]; then docker exec -i -u dynasty dynasty-server sh -c 'cat > /data/store/admin.json' < admin.json || fail "could not put admin.json back (the server is running)"; fi
-if [ -f server.json ]; then docker exec -i -u dynasty dynasty-server sh -c 'cat > /data/store/server.json' < server.json || fail "could not put server.json back (the server is running)"; fi
-docker restart dynasty-server >/dev/null || down_fail "server restart"
-
-step "11. Waiting for the server to be healthy (up to 12 minutes; a fresh world makes its first ground)"
-s=none
-for i in $(seq 1 144); do
-  s=$(docker inspect -f '{{.State.Health.Status}}' dynasty-server 2>/dev/null || echo none)
-  [ "$s" = "healthy" ] && break
-  sleep 5
-done
-docker ps --filter name=dynasty-server --format '{{.Names}}: {{.Image}} {{.Status}}'
-[ "$(docker inspect -f '{{.Image}}' dynasty-server)" = "$(docker image inspect -f '{{.Id}}' dynasty-server:build-$BUILD)" ] || fail "the running server is not build $BUILD"
-[ "$s" = "healthy" ] || fail "the server did not report healthy in 12 minutes (check again with: docker ps)"
-
-step "12. Tidying up: older server images and the copied files"
-docker images dynasty-server --format '{{.Repository}}:{{.Tag}}' | grep -v -e ":build-$BUILD\$" -e ':latest$' | xargs -r docker image rm || true
-rm -rf "$IN"
-echo; echo "DONE: build $BUILD is live ($WORLD world)."
+echo; echo "STOPPED: see the lines above. The log stays in $IN/part2.log."
+exit 1
 '@
 $stage = Join-Path $env:TEMP "dynasty_stage_$Build"
 if (Test-Path -LiteralPath $stage) { Remove-Item -Recurse -Force -LiteralPath $stage }
