@@ -191,6 +191,20 @@ func _sync(st: Dictionary, h: Dictionary) -> void:
 	st["pen_seen"] = seen
 
 
+# After a coop is built up a tier (ServerItems._upgrade_coop): birds that waited in its store and now have room are noted as seen, so the
+# untamed ones' taming hours do not start again (R-ANIMAL-COOP-FORGIVING).
+func settle(id: int) -> void:
+	var st: Dictionary = host._items[id]["struct"]
+	var h: Dictionary = held(id)
+	var seen: Dictionary = st.get("pen_seen", {})
+
+	for k in h:
+		seen[k] = int(h[k])
+
+	st["pen_seen"] = seen
+	_sync(st, h)
+
+
 # A goal event for the pen's owner, its done line naming the animal.
 func _goal(st: Dictionary, event: String, sp: String) -> void:
 	var peer: int = host._traps._owner_peer(st) if host._traps != null else -1
@@ -362,8 +376,8 @@ func _starve_one(id: int, box) -> void:
 	box.remove(number, 1)
 	var carcass: int = host.table.number_of(str(host.table.entry(key).get("kill_to", "")))
 
-	if carcass > 0:
-		box.add(carcass, 1)   # a full store has room: the live one's slot is free now, or its stack shrank
+	if carcass > 0 and box.add(carcass, 1) > 0:
+		host.drop_in_world(carcass, 1, host._items[id]["pos"])   # a full store: the carcass lies by the pen
 
 	_sync(st, held(id))
 	_tell(st, "A %s in your %s died of hunger. Put food in it." % [_species_of(key).replace("_", " "), _pen_name(st)])

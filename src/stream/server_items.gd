@@ -16202,13 +16202,15 @@ func _upgrade_coop(peer: int, inv, id: int, hammer: int) -> void:
 		_say(peer, "This hammer is too light to build the %s. You need %s." % [next_name, _hammers_for(int(bp.get("hammer", 1)))])
 		return
 
+	var room: Array = PlacementRules._box(ndef, it["pos"], float(it["struct"].get("yaw", 0.0)))   # the bigger tier's footprint where the coop stands
 	var reach: float = maxf(float(ndef.get("footprint_x", 1.0)), float(ndef.get("footprint_z", 1.0))) * 0.5
 
-	for other in _ids_near(it["pos"], reach + 1.0):
+	for other in _ids_near(it["pos"], reach + 6.0):
 		var o: Dictionary = _items.get(other, {})
+		var odef: Dictionary = _structures.get(str(o.get("struct", {}).get("kind", "")), {}) if o.has("struct") else {}
 
-		if int(other) != id and o.has("struct") and bool(_structures.get(str(o["struct"].get("kind", "")), {}).get("blocks_walk", false)) and Vector2(o["pos"].x - it["pos"].x, o["pos"].z - it["pos"].z).length() < reach:
-			_say(peer, "No room to build the %s here: clear %.1f m around the coop." % [next_name, reach])
+		if int(other) != id and bool(odef.get("blocks_walk", false)) and PlacementRules._boxes_meet(room, PlacementRules._box(odef, o["pos"], float(o["struct"].get("yaw", 0.0)))):
+			_say(peer, "No room to build the %s here: clear the ground about the coop first." % next_name)
 			return
 
 	var short: PackedStringArray = _spend_near(peer, inv, it, id, bp.get("cost", []), hammer)
@@ -16222,6 +16224,8 @@ func _upgrade_coop(peer: int, inv, id: int, hammer: int) -> void:
 	it["number"] = table.number_of(str(ndef.get("item", next)))
 	it["struct"]["born"] = _now_game_s()
 	_grid_add(id, it)
+	_free_trapped(it["pos"])   # anyone now inside the bigger coop steps out (the doors' rule)
+	coops.settle(id)   # birds that waited in the store and now have room count as already there: no one's taming starts again
 	_dirty = true
 	_say(peer, "Your coop is now the %s. It holds %d birds." % [next_name, int(coops.pen(next)["room"])])
 	_goal_event(peer, "placed", next)   # counts as building that tier

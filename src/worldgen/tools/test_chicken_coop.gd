@@ -175,20 +175,23 @@ func _init() -> void:
 
 	# The hammer builds a coop up a tier where it stands: the Rustic coop's materials make it a Refined coop, its birds and eggs kept.
 	var inv = items.inventory_of(1)
-	inv.add(items.table.number_of("wooden_hammer"), 1)
+	inv.add(items.table.number_of("stone_hammer"), 1)
 	var hammer: int = -1
 
 	for slot in inv.slot_count:
-		if hammer < 0 and int(inv.numbers[slot]) == items.table.number_of("wooden_hammer"):
+		if hammer < 0 and int(inv.numbers[slot]) == items.table.number_of("stone_hammer"):
 			hammer = slot
 
 	items._upgrade_coop(1, inv, second, hammer)
 	check(str(items._items[second]["struct"]["kind"]) == "rustic_chicken_coop" and said.any(func(t): return "needs" in str(t)), "without the materials it says what the next tier needs")
+	items._items[second]["struct"]["pen_tame"] = {}
+	items._items[second]["struct"]["pen_trust"] = {"live_pheasant": 5}   # untamed pheasants on their way to tame
 	inv.add(items.table.number_of("lumber"), 12)
 	inv.add(items.table.number_of("thatch"), 6)
 	inv.add(items.table.number_of("twine"), 2)
 	items._upgrade_coop(1, inv, second, hammer)
 	check(str(items._items[second]["struct"]["kind"]) == "chicken_coop" and coops.pen("chicken_coop")["room"] == 15 and box_of(items, second) == nest and nest.count_of(items.table.number_of("live_pheasant")) == 2, "with them it is a Refined coop for 15 birds, its store and birds kept")
+	check(int(items._items[second]["struct"]["pen_trust"].get("live_pheasant", 0)) == 5, "building it up does not start the taming again")
 	check(inv.count_of(items.table.number_of("lumber")) == 0 and items._items[second]["number"] == items.table.number_of("chicken_coop"), "the materials are spent; it is a Refined coop item now")
 
 	# A hen walking about its coop is tied within 10 m, tame, off the coop itself.
