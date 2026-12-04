@@ -47,3 +47,110 @@ window/stretch/mode="viewport"
 
 rendering_device/driver.windows="vulkan"
 rendering_device/fallback_to_d3d12=true
+
+[shader_globals]
+
+ground_canopy={
+"type": "sampler2D",
+"value": ""
+}
+ground_canopy_box={
+"type": "vec3",
+"value": Vector3(0, 0, 128)
+}
+ground_caustics={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ground_cloud_shade={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0.5)
+}
+ground_detail={
+"type": "sampler2DArray",
+"value": ""
+}
+ground_grass_far={
+"type": "float",
+"value": 40.0
+}
+ground_puddle_air={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+ground_puddle_any={
+"type": "float",
+"value": 0.0
+}
+ground_puddle_ice={
+"type": "float",
+"value": 0.0
+}
+ground_puddle_origin={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+ground_run_map={
+"type": "sampler2D",
+"value": ""
+}
+ground_run_origin={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+ground_run_size={
+"type": "float",
+"value": 128.0
+}
+ground_snow={
+"type": "float",
+"value": 0.0
+}
+ground_splash_rain={
+"type": "float",
+"value": 0.0
+}
+ground_summit_snow={
+"type": "vec2",
+"value": Vector2(0, 0.82)
+}
+ground_sun_toward={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+ground_trail_draw={
+"type": "float",
+"value": 0.25
+}
+ground_trail_map={
+"type": "sampler2D",
+"value": ""
+}
+ground_triplanar={
+"type": "bool",
+"value": true
+}
+ground_wet={
+"type": "float",
+"value": 0.0
+}
+ground_wet_look={
+"type": "bool",
+"value": false
+}
+ground_wet_streak={
+"type": "float",
+"value": 0.0
+}
+ground_wet_wind={
+"type": "vec2",
+"value": Vector2(1, 0)
+}
+ground_worn_earth={
+"type": "vec4",
+"value": Vector4(0, 30, 0.85, 0.7)
+}
+ground_worn_soil={
+"type": "vec4",
+"value": Vector4(0.16, 0.12, 0.085, 0.1)
+}

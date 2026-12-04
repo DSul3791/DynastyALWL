@@ -13,7 +13,8 @@ const POST_M := 0.26     # stout squared posts (Lane A sheet, 4 Dec 2026: 0.2 re
 const CAP_M := 0.28
 const SILL_M := 0.14
 const ROOF_BOARDS := 7
-const SET_IN_M := 0.2    # each timber set this far in from its end of the section: the cap at the mouth frames it
+const SET_IN_M := 0.45   # each timber set this far in from its end of the section, where the cut's floor is flat (Lane A 50d3776b: at 0.2 m the
+                         # posts stood on the rounded end of the cut and looked short and slanted)
 
 
 static func build(cfg: Dictionary, done: bool) -> Node3D:
@@ -48,7 +49,7 @@ static func build(cfg: Dictionary, done: bool) -> Node3D:
 	PieceLook._materials()
 	var frame: StandardMaterial3D = PieceLook._frame
 	var boards: StandardMaterial3D = PieceLook._planks
-	var side_z: float = w * 0.5 - POST_M * 0.5 - 0.04
+	var side_z: float = w * 0.5 - POST_M * 0.5 - 0.1   # a hand in from the wall: the cut's wall bulges in a little at the floor
 	var post_h: float = h - CAP_M
 
 	var fit: Fit = Fit.new()
@@ -67,6 +68,9 @@ static func build(cfg: Dictionary, done: bool) -> Node3D:
 	for k in ROOF_BOARDS:
 		var across: float = (w + 0.6) / float(ROOF_BOARDS)
 		PieceLook._box(root, Vector3(l, 0.05, across - 0.01), Vector3(l * 0.5, h + 0.025, -(w + 0.6) * 0.5 + across * (float(k) + 0.5)), boards)
+
+	for x in [-0.2, l + 0.2]:   # a board across each end over the cut's 0.4 m past it (Lane A 50d3776b: sky at the roof's ends); the next section's lies beside it
+		PieceLook._box(root, Vector3(0.4, 0.05, w + 0.6), Vector3(x, h + 0.075, 0.0), boards)
 
 	for side in [-1.0, 1.0]:
 		var sill: MeshInstance3D = _piece(root, Vector3(l - 2.0 * SET_IN_M - POST_M, SILL_M, 0.18), Vector3(l * 0.5, SILL_M * 0.5, side * side_z), frame)   # a sill between the posts

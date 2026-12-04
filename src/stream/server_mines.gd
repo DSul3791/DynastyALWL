@@ -90,17 +90,19 @@ func _share_left(st: Dictionary) -> float:
 
 
 # Placing one with the hammer (server_items._place hands it over once the blueprint is known and allowed). at: the ghost's spot, yaw_deg its
-# turn (section yaw), code: pitch + PITCH_OFFSET. Snapped again here from the sections standing, so the client's ghost only proposes.
-func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary) -> void:
+# turn (section yaw), code: pitch + PITCH_OFFSET. Snapped again here from the sections standing, so the client's ghost only proposes. Returns the refusal said to the player, "" when placed. any_reach: the look rig's (admin_lay), no reach limit.
+func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary, any_reach: bool = false) -> String:
 	var c: Dictionary = cfg()
 
 	if not host._peer_pos.has(peer) or not at.is_finite():
-		host._say(peer, "The game does not know where you are yet. Try again in a moment.")
-		return
+		var refused: String = "The game does not know where you are yet. Try again in a moment."
+		host._say(peer, refused)
+		return refused
 
-	if (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
-		host._say(peer, "Too far to place that.")
-		return
+	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
+		var refused: String = "Too far to place that."
+		host._say(peer, refused)
+		return refused
 
 	var spot: Array = MineShaft.snap(c, rows(), at, float(yaw_deg), pitch_of_code(code))
 	var origin: Vector3 = spot[0]
@@ -109,25 +111,29 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 	var middle: Vector3 = MineShaft.middle(c, origin, yaw, pitch)
 
 	if host.water_depth_at.is_valid() and float(host.water_depth_at.call(origin + Vector3(0.0, 0.1, 0.0))) > 0.05:
-		host._say(peer, "You cannot dig a mine shaft under water.")
-		return
+		var refused: String = "You cannot dig a mine shaft under water."
+		host._say(peer, refused)
+		return refused
 
 	var standing: String = host._edit_blocker(middle, MineShaft.half_diagonal(c), false)
 
 	if standing != "":
-		host._say(peer, "%s stands there: a mine shaft needs open ground." % standing)
-		return
+		var refused: String = "%s stands there: a mine shaft needs open ground." % standing
+		host._say(peer, refused)
+		return refused
 
 	if NpcCamp.within_keep(origin) or NpcCamp.within_keep(middle):
 		var why: String = PlacementRules.reason_text(NpcCamp.keep_reason(middle if NpcCamp.within_keep(middle) else origin))
-		host._say(peer, why.left(1).to_upper() + why.substr(1) + ".")   # the camp keep, as every other piece (server_items._place)
-		return
+		var refused: String = why.left(1).to_upper() + why.substr(1) + "."   # the camp keep, as every other piece (server_items._place)
+		host._say(peer, refused)
+		return refused
 
 	var full: int = _solid_now(c, origin, yaw, pitch)
 
 	if full <= 0 and host.ground_height.is_valid():
-		host._say(peer, "There is no ground to dig there: a mine shaft goes into the ground.")
-		return
+		var refused: String = "There is no ground to dig there: a mine shaft goes into the ground."
+		host._say(peer, refused)
+		return refused
 
 	var def: Dictionary = host._structures.get(KIND, {})
 	var entry: Dictionary = {"number": host.table.number_of(str(def.get("item", KIND))), "count": 1, "pos": origin, "left": 1.0e9,
@@ -152,6 +158,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 	host._dirty = true
 	host.save_soon([id])
 	try_finish(peer, id)   # placed in the open air: nothing to dig
+	return ""
 
 
 # The look rig's section (ACT_ADMIN_MINE, admin only): one level section at `at` turned `yaw_deg`, with its timbers (free build); `dug`
@@ -159,8 +166,12 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 func admin_lay(peer: int, at: Vector3, yaw_deg: int, dug: bool) -> void:
 	var was: bool = bool(host.free_build)
 	host.free_build = true
-	place(peer, at, yaw_deg, 0, {})
+	var refused: String = place(peer, at, yaw_deg, 0, {}, true)   # the rig lays it where the vein is, not within arm's reach (Lane A 191910cb: "Too far to place that")
 	host.free_build = was
+
+	if refused != "":
+		print("server mines: the look rig's section at %s was refused: %s" % [str(at), refused])   # in the rig's log (Lane A 50d3776b: an iron spot showed no section and nothing said why)
+		return
 
 	if not dug:
 		return

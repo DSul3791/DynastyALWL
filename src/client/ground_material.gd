@@ -19,55 +19,58 @@ uniform vec3 palette[64];
 // detail the soil colour is multiplied by, G and B a bump, A the height (the photo sets of
 // assets/pbr/ground, packed by tools/pack_ground_pbr.py: R brightness, G and B the normal, A roughness). Each palette
 // entry names the layer it uses; a mix of materials mixes the layers.
-uniform sampler2DArray ground_detail : filter_linear_mipmap, repeat_enable;
+global uniform sampler2DArray ground_detail : filter_linear_mipmap, repeat_enable;
 uniform float layer_of[64];
 uniform float layer_mean[6];
 uniform float layer_strength[6];
 uniform float layer_bump[6];            // how hard each layer's normal map tilts the surface
 uniform bool has_pbr = false;           // the photo sets are loaded (A is roughness); false keeps the old tiles and the flat 0.92
 uniform float tile_m = 3.0;             // metres one texture tile covers
-uniform bool triplanar = true;          // Low skips the side projections
-uniform float wet = 0.0;                // 0 dry, 1 soaked by rain: darker and glossier (weather_look.gd)
-uniform vec4 cloud_shade = vec4(0.0, 0.0, 0.0, 0.5);   // moving cloud shadows (weather_look.gd): strength 0..1 (0 = off at Low), drift x, z, coverage
-uniform vec3 sun_toward = vec3(0.0, 1.0, 0.0);          // unit vector from the ground toward the sun
-uniform float snow = 0.0;               // 0 bare, 1 snow lies on level ground (weather_look.gd)
-uniform float grass_far = 40.0;         // where the drawn grass cards end (grass_view.gd radius); the ground carries the meadow beyond it
-uniform vec4 fall_zone[3];              // nearest waterfalls: base x, z, spray radius, strength 0..1 (set_falls)
-uniform vec2 fall_height[3];            // their base and top height; the walls are damp up to the top
-uniform sampler2D canopy : filter_linear, hint_default_black;   // where trees shelter the ground (canopy_map.gd)
-uniform vec3 canopy_box = vec3(0.0, 0.0, 128.0);                // its corner x, z and width in metres
-uniform float puddle_level[8];         // puddles (puddles.gd, art_weather_light.md 8.1.1): 0 dry .. 1 full, per ground layer, then worn tracks and peat
-uniform float puddle_any = 0.0;         // the highest of them, already faded in caves; 0 skips the puddle work
-uniform float puddle_ice = 0.0;         // 0 open .. 1 frozen (ice.gd at 0.1 m)
-uniform vec4 puddle_air = vec4(0.0, 0.0, 1.0, 0.0);    // rain 0..1, wind 0..1, wind heading x, z (where it blows toward)
-uniform vec2 puddle_origin = vec2(0.0); // a corner near the camera, in 60 m steps: the ripples are drawn from it, so they keep their precision far from 0
-uniform sampler2D trail_map : filter_linear, repeat_enable, hint_default_black;   // worn game trails (grass_view.gd), 4 m texels over 1024 m
-uniform float trail_draw = 0.25;
-uniform sampler2D run_map : filter_linear, repeat_disable, hint_default_black;   // rabbit runs and deer trails round the player (grass_view.gd, the grass's own run map)
-uniform vec2 run_origin = vec2(0.0);    // its south-west corner, world x, z
-uniform float run_size = 128.0;         // metres it covers
-uniform vec4 worn_earth = vec4(0.0, 30.0, 0.85, 0.7);   // worn earth on bare ground (data/look/worn_earth.json): on 0/1, draw_m, dark, litter_cut
-uniform vec4 worn_soil = vec4(0.16, 0.12, 0.085, 0.1);  // the packed soil's colour (linear) and how much smoother it is
-uniform vec2 summit_snow = vec2(0.0, 0.82); // summit snow (weather_look.gd, art_weather_light.md 8.2.1): the island's summit height (0 none known), lowest patches as a share of it
-uniform bool wet_look = false;          // set on by puddles.gd for the terrain (rain_look_design.md 3.4): wetness per layer (puddles.gd) instead of the one wet value
-uniform float wet_layer[6];             // turf, litter, gravel, mud, sand, rock: 0 dry .. 1 soaked
-uniform float wet_streak = 0.0;         // run-off streaks on steep rock, kept an hour longer than the face
-uniform vec2 wet_wind = vec2(1.0, 0.0); // where the wind blows toward (x, z): faces looking into it wet first
-uniform float splash_rain = 0.0;        // (rain_look_design.md 3.2): how hard it rains on open ground now; 0 skips the splash flecks
+global uniform bool ground_triplanar;          // Low skips the side projections
+global uniform float ground_wet;                // 0 dry, 1 soaked by rain: darker and glossier (weather_look.gd)
+global uniform vec4 ground_cloud_shade;   // moving cloud shadows (weather_look.gd): strength 0..1 (0 = off at Low), drift x, z, coverage
+global uniform vec3 ground_sun_toward;          // unit vector from the ground toward the sun
+global uniform float ground_snow;               // 0 bare, 1 snow lies on level ground (weather_look.gd)
+global uniform float ground_grass_far;         // where the drawn grass cards end (grass_view.gd radius); the ground carries the meadow beyond it
+global uniform sampler2D ground_canopy : filter_linear, hint_default_black;   // where trees shelter the ground (canopy_map.gd)
+global uniform vec3 ground_canopy_box;                // its corner x, z and width in metres
+global uniform float ground_puddle_any;         // the highest of them, already faded in caves; 0 skips the puddle work
+global uniform float ground_puddle_ice;         // 0 open .. 1 frozen (ice.gd at 0.1 m)
+global uniform vec4 ground_puddle_air;    // rain 0..1, wind 0..1, wind heading x, z (where it blows toward)
+global uniform vec2 ground_puddle_origin; // a corner near the camera, in 60 m steps: the ripples are drawn from it, so they keep their precision far from 0
+global uniform sampler2D ground_trail_map : filter_linear, repeat_enable, hint_default_black;   // worn game trails (grass_view.gd), 4 m texels over 1024 m
+global uniform float ground_trail_draw;
+global uniform sampler2D ground_run_map : filter_linear, repeat_disable, hint_default_black;   // rabbit runs and deer trails round the player (grass_view.gd, the grass's own run map)
+global uniform vec2 ground_run_origin;    // its south-west corner, world x, z
+global uniform float ground_run_size;         // metres it covers
+global uniform vec4 ground_worn_earth;   // worn earth on bare ground (data/look/worn_earth.json): on 0/1, draw_m, dark, litter_cut
+global uniform vec4 ground_worn_soil;  // the packed soil's colour (linear) and how much smoother it is
+global uniform vec2 ground_summit_snow; // summit snow (weather_look.gd, art_weather_light.md 8.2.1): the island's summit height (0 none known), lowest patches as a share of it
+global uniform bool ground_wet_look;          // set on by puddles.gd for the terrain (rain_look_design.md 3.4): wetness per layer (puddles.gd) instead of the one wet value
+global uniform float ground_wet_streak;         // run-off streaks on steep rock, kept an hour longer than the face
+global uniform vec2 ground_wet_wind; // where the wind blows toward (x, z): faces looking into it wet first
+global uniform float ground_splash_rain;        // (rain_look_design.md 3.2): how hard it rains on open ground now; 0 skips the splash flecks
 uniform vec3 pool_level = vec3(0.63, 0.68, 0.56);   // fen, bog, swamp: the hollow depth (puddle_hollow) from which still water stands (POOL_LEVEL)
-uniform vec3 caustics = vec3(0.0);      // under water (underwater_look.gd): surface height, strength 0..1 (0 off), how deep the lines reach
-uniform vec4 bog_spot[16];               // bog iron patches near the camera (set_bogs): centre x, z, radius, strength 0..1 (the share of its ore left)
-uniform float bog_floor[16];            // the height each patch's ground was generated at: ground dug below it shows no rust
-uniform int bog_count = 0;              // how many of them are set; 0 skips the rust
+global uniform vec3 ground_caustics;      // under water (underwater_look.gd): surface height, strength 0..1 (0 off), how deep the lines reach
 // Mine veins near the camera (set_veins), in one small float texture shared by every ground chunk: VoxelLodTerrain draws each chunk with its
 // own copy of this material, so a uniform set on it later never reaches the chunks already drawn (Lane A 4 Dec 2026: no ore ever showed, even
 // forced magenta), but a texture is shared and updated in place. Column v (0..7): row 0 its line's start x, y, z and radius, row 1 its end
 // x, y, z and metal (0 iron, 1 copper, 2 tin); row 2 column 0: r how many are set (0 skips the ore), g 1 = the rig's check (solid magenta).
 uniform sampler2D vein_tex : hint_default_black, filter_nearest, repeat_disable;
+// The lists the ground reads near the camera, in one small float texture shared by every chunk (as vein_tex; set_bogs, set_falls, set_list):
+// row 0 bog iron patches (centre x, z, radius, strength 0..1, the share of its ore left), row 1 r each patch's generated ground height (ground
+// dug below it shows no rust), row 2 the nearest waterfalls (base x, z, spray radius, strength 0..1), row 3 rg their base and top height (the
+// walls are damp up to the top), row 4 r puddles per ground layer then worn tracks and peat (0 dry .. 1 full), row 5 r wetness per layer (turf,
+// litter, gravel, mud, sand, rock), row 6 column 0 r how many bog patches are set (0 skips the rust), column 1 r how many falls.
+uniform sampler2D ground_lists : hint_default_black, filter_nearest, repeat_disable;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 material_indices;
 varying vec4 material_weights;
+
+vec4 ground_list(int col, int row) {
+	return texelFetch(ground_lists, ivec2(col, row), 0);
+}
 
 vec4 decode_8bit_vec4(float v) {
 	uint i = floatBitsToUint(v);
@@ -140,7 +143,7 @@ float puddle_hollow(vec2 xz) {
 	return 0.65 * puddle_noise(xz * 0.28) + 0.35 * puddle_noise(xz * 0.9 + vec2(4.0));
 }
 
-// One layer of rain rings on a jittered 0.3 m grid: the slope of the water surface (x, z) at `q` (metres from puddle_origin).
+// One layer of rain rings on a jittered 0.3 m grid: the slope of the water surface (x, z) at `q` (metres from ground_puddle_origin).
 vec2 rain_rings(vec2 q, float rain, float t, int salt) {
 	vec2 cell = floor(q / 0.3);
 	ivec2 c = ivec2(cell) + ivec2(salt * 7, salt * 13);
@@ -260,7 +263,7 @@ void fragment() {
 	float sliver = smoothstep(0.25, 0.5, abs(world_normal.y) - abs(face_normal.y));
 	vec3 tri_normal = normalize(mix(abs(world_normal), abs(face_normal), sliver));
 	vec3 tw = vec3(0.0, 1.0, 0.0);
-	if (triplanar && tri_normal.y < 0.93) {
+	if (ground_triplanar && tri_normal.y < 0.93) {
 		tw = pow(tri_normal, vec3(4.0));
 		tw /= tw.x + tw.y + tw.z;
 	}
@@ -295,7 +298,7 @@ void fragment() {
 	// Far field of the meadow (step 2): past the drawn grass the grassy ground carries grass-like streaks
 	// and clump mottling, so the meadow fades into grass-coloured ground instead of stopping. Only where
 	// it shows (grass soil, beyond 60 percent of the card radius), about 40 ALU there.
-	float field = smoothstep(grass_far * 0.6, grass_far, dist) * (1.0 - smoothstep(grass_far * 5.0, grass_far * 9.0, dist)) * lw[0] * cover;
+	float field = smoothstep(ground_grass_far * 0.6, ground_grass_far, dist) * (1.0 - smoothstep(ground_grass_far * 5.0, ground_grass_far * 9.0, dist)) * lw[0] * cover;
 	if (field > 0.01) {
 		float streak = vnoise(vec3(world_pos.x * 5.0, 0.0, world_pos.z * 1.4));
 		float clump = vnoise(vec3(world_pos.x * 0.9, 0.0, world_pos.z * 0.9));
@@ -339,7 +342,7 @@ void fragment() {
 	// there). Laid in the slope's own plane (along the contour and down the fall line), so neither a face nor a gentle slope stretches them.
 	// The joints fade past 250 m (they would shimmer), the block shades carry on so a far mountainside still reads as broken rock.
 	// Low (no triplanar) draws the blocks to 120 m only, fading from 80 m (rocks10/11: +1.5 then +1.15 ms at Low).
-	float block_reach = triplanar ? 100000.0 : 120.0;
+	float block_reach = ground_triplanar ? 100000.0 : 120.0;
 	float rocky = rock_mask * smoothstep(0.1, 0.2, slope) * (1.0 - smoothstep(block_reach * 0.67, block_reach, dist));
 	if (rocky > 0.01) {
 		float tilt_len = max(length(world_normal.xz), 0.0001);
@@ -348,7 +351,7 @@ void fragment() {
 		vec2 big = rock_blocks(slope_uv * vec2(0.24, 0.36));
 		float joints = big.y * (1.0 - smoothstep(150.0, 250.0, dist));
 		float cracks = 0.0;
-		if (triplanar && dist < 60.0) {   // Low (no triplanar) keeps the blocks and joints only
+		if (ground_triplanar && dist < 60.0) {   // Low (no triplanar) keeps the blocks and joints only
 			cracks = rock_blocks(slope_uv * vec2(0.9, 1.3) + 5.0).y * (1.0 - smoothstep(30.0, 60.0, dist));
 		}
 		float block_shade = 0.66 + 0.6 * big.x;
@@ -380,13 +383,17 @@ void fragment() {
 	// Waterfall base (owner, 2026-10-20): the spray keeps the rock and ground around a fall wet:
 	// darker, glossy, with moss and ferny green on the walls and down the banks.
 	float damp = 0.0;
+	int fall_count = int(ground_list(1, 6).r + 0.5);   // 0: no fall near, no more reads
 	for (int f = 0; f < 3; f++) {
-		float zone_r = fall_zone[f].z;
+		if (f >= fall_count) {
+			break;
+		}
+		float zone_r = ground_list(f, 2).z;
 		if (zone_r > 0.0) {
-			float spray = 1.0 - smoothstep(0.3 * zone_r, zone_r, distance(world_pos.xz, fall_zone[f].xy));
-			float up = 1.0 - smoothstep(fall_height[f].y, fall_height[f].y + 5.0, world_pos.y);
-			float down = smoothstep(fall_height[f].x - 4.0, fall_height[f].x, world_pos.y);
-			damp = max(damp, spray * up * down * fall_zone[f].w);
+			float spray = 1.0 - smoothstep(0.3 * zone_r, zone_r, distance(world_pos.xz, ground_list(f, 2).xy));
+			float up = 1.0 - smoothstep(ground_list(f, 3).y, ground_list(f, 3).y + 5.0, world_pos.y);
+			float down = smoothstep(ground_list(f, 3).x - 4.0, ground_list(f, 3).x, world_pos.y);
+			damp = max(damp, spray * up * down * ground_list(f, 2).w);
 		}
 	}
 	if (damp > 0.0) {
@@ -445,20 +452,21 @@ void fragment() {
 	// as I get the ore"): the ground of a patch is rust, an uneven soft-edged blotch strongest at its heart, with a faint rusty tinge out to five
 	// radii so the patches of a field show between them. All of it scales with the ore left, so no colour means no ore; ground dug more than
 	// a quarter metre below the patch's generated level (more away from its centre, where a gentle slope may fall below it) shows its own plain peat (a silted hole comes back up and the rust with it).
+	int bog_count = int(ground_list(0, 6).r + 0.5);
 	if (bog_count > 0) {
 		float rust = 0.0;
 		for (int b = 0; b < 16; b++) {
 			if (b >= bog_count) {
 				break;
 			}
-			vec4 spot = bog_spot[b];
+			vec4 spot = ground_list(b, 0);
 			float r = max(spot.z, 0.5);
 			float d = distance(world_pos.xz, spot.xy);
 			if (spot.w > 0.0 && d < r * 5.0) {
 				float wobble = vnoise(vec3(world_pos.x * 0.6, float(b) * 3.7, world_pos.z * 0.6));
 				float core = 1.0 - smoothstep(0.25 * r, r * (0.7 + 0.55 * wobble), d);
 				float halo = 0.22 * (1.0 - smoothstep(r, r * 5.0, d + 2.0 * (wobble - 0.5)));
-				float kept = d < r * 1.3 ? smoothstep(bog_floor[b] - 0.45 - 0.15 * d, bog_floor[b] - 0.25 - 0.15 * d, world_pos.y) : 1.0;
+				float kept = d < r * 1.3 ? smoothstep(ground_list(b, 1).r - 0.45 - 0.15 * d, ground_list(b, 1).r - 0.25 - 0.15 * d, world_pos.y) : 1.0;
 				rust = max(rust, max(core, halo) * spot.w * kept);
 			}
 		}
@@ -514,74 +522,74 @@ void fragment() {
 
 	// Cloud shadows (Tyler, 2026-10-21): the cloud layer's own noise shape, projected along the sun ray from the
 	// cloud layer 2 km up, drifting with the wind. A 15 to 30 percent light drop in patches, Medium and up.
-	if (cloud_shade.x > 0.001 && sun_toward.y > 0.05) {
-		vec2 on_layer = world_pos.xz + sun_toward.xz * (max(2000.0 - world_pos.y, 0.0) / sun_toward.y) + cloud_shade.yz;
+	if (ground_cloud_shade.x > 0.001 && ground_sun_toward.y > 0.05) {
+		vec2 on_layer = world_pos.xz + ground_sun_toward.xz * (max(2000.0 - world_pos.y, 0.0) / ground_sun_toward.y) + ground_cloud_shade.yz;
 		float cn = vnoise(vec3(on_layer / 1800.0, 3.0)) * 0.6 + vnoise(vec3(on_layer / 700.0, 7.0)) * 0.3 + vnoise(vec3(on_layer / 260.0, 11.0)) * 0.1;
-		float patch = smoothstep(cloud_shade.w - 0.08, cloud_shade.w + 0.1, cn);
-		color *= 1.0 - 0.28 * patch * cloud_shade.x;
+		float patch = smoothstep(ground_cloud_shade.w - 0.08, ground_cloud_shade.w + 0.1, cn);
+		color *= 1.0 - 0.28 * patch * ground_cloud_shade.x;
 	}
 
 	// Weather: rain darkens the ground and gives it a sheen, snow whitens level ground above the sea.
 	float shelter = 0.0;
-	if (wet + snow + puddle_any > 0.01 || wet_look) {
-		vec2 cuv = (world_pos.xz - canopy_box.xy) / canopy_box.z;
+	if (ground_wet + ground_snow + ground_puddle_any > 0.01 || ground_wet_look) {
+		vec2 cuv = (world_pos.xz - ground_canopy_box.xy) / ground_canopy_box.z;
 		if (cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0) {
-			shelter = texture(canopy, cuv).r;      // under a crown the rain and the snow do not reach the ground
+			shelter = texture(ground_canopy, cuv).r;      // under a crown the rain and the snow do not reach the ground
 		}
 	}
-	float soak = wet * (1.0 - shelter);
+	float soak = ground_wet * (1.0 - shelter);
 	float wet_rough = 0.38;
-	if (!wet_look) {
-		color *= 1.0 - 0.35 * soak * (1.0 - snow);
+	if (!ground_wet_look) {
+		color *= 1.0 - 0.35 * soak * (1.0 - ground_snow);
 	} else {
 		// Lekner and Dorf: light, porous ground darkens most (sand), dense rock least but turns glossy, mud hardly changes. Faces that look up or
 		// into the wind wet first and the underside of an overhang stays dry. Under a crown the ground stays dry, but its edge (the drip line)
 		// takes the drips and is wet. Steep rock carries run-off streaks.
 		float drip_line = smoothstep(0.12, 0.3, shelter) * (1.0 - smoothstep(0.8, 0.95, shelter));
 		float open_sky = max(1.0 - shelter, drip_line);
-		float facing = clamp(0.6 * world_normal.y + 0.4 * dot(world_normal.xz, -wet_wind) + 0.4, 0.0, 1.0) * smoothstep(-0.15, 0.0, world_normal.y);
+		float facing = clamp(0.6 * world_normal.y + 0.4 * dot(world_normal.xz, -ground_wet_wind) + 0.4, 0.0, 1.0) * smoothstep(-0.15, 0.0, world_normal.y);
 		float dark[6] = float[6](0.72, 0.65, 0.70, 0.92, 0.55, 0.78);
 		float rough_to[6] = float[6](0.45, 0.45, 0.30, 0.18, 0.30, 0.22);
 		float keep = 0.0;
 		float rough_sum = 0.0;
 		soak = 0.0;
 		for (int k = 0; k < 6; k++) {
-			float s = clamp(wet_layer[k] * facing * open_sky, 0.0, 1.0);
+			float s = clamp(ground_list(k, 5).r * facing * open_sky, 0.0, 1.0);
 			keep += lw[k] * mix(1.0, dark[k], s);
 			soak += lw[k] * s;
 			rough_sum += lw[k] * s * rough_to[k];
 		}
 		wet_rough = soak > 0.001 ? rough_sum / soak : 0.38;
-		if (wet_streak > 0.01 && world_normal.y < 0.64) {
+		if (ground_wet_streak > 0.01 && world_normal.y < 0.64) {
 			float run = smoothstep(0.55, 0.75, vnoise(vec3(world_pos.x * 0.6, world_pos.y * 0.075, world_pos.z * 0.6)));
-			float streaked = run * 0.6 * wet_streak * smoothstep(0.64, 0.5, world_normal.y) * open_sky;
+			float streaked = run * 0.6 * ground_wet_streak * smoothstep(0.64, 0.5, world_normal.y) * open_sky;
 			keep *= 1.0 - 0.25 * streaked * rock_mask;
 			soak = max(soak, streaked * rock_mask);
 		}
-		color *= mix(keep, 1.0, snow);
+		color *= mix(keep, 1.0, ground_snow);
 		soak = clamp(soak / 0.7, 0.0, 1.0);    // the roughness mix below scales it by 0.7
 	}
-	float lying = snow * (1.0 - 0.75 * shelter) * smoothstep(0.62, 0.9, world_normal.y) * smoothstep(0.0, 1.0, world_pos.y) * (1.0 - 0.6 * rock_mask);
+	float lying = ground_snow * (1.0 - 0.75 * shelter) * smoothstep(0.62, 0.9, world_normal.y) * smoothstep(0.0, 1.0, world_pos.y) * (1.0 - 0.6 * rock_mask);
 	// Summit snow (art_weather_light.md 8.2.1), the look of Sonny's A4 snow window until the baked window exists: patches above a
 	// share of the island's summit that falls with the season, lower on faces that look north (-Z) and on lee faces (a west wind
 	// for now), broad on gentle ground and only in creases and streaks on faces steeper than about 45 degrees. No distance fade:
 	// it is meant to be read from the town.
-	if (summit_snow.x > 1.0 && world_pos.y > summit_snow.x * 0.4) {
+	if (ground_summit_snow.x > 1.0 && world_pos.y > ground_summit_snow.x * 0.4) {
 		// Jamie's snow-on-slopes page (#632): under a south-west prevailing wind the deepest old snow lies on north to east aspects, lee slopes
 		// fill (2 to 5 times the mean) and windward ones are scoured nearly bare; the last summer patches lie only where lee and shade meet.
 		// -Z is north: north-east is (+x, -z). The island's climate record will give the wind; south-west stands in for now.
-		float rel = world_pos.y / summit_snow.x;
+		float rel = world_pos.y / ground_summit_snow.x;
 		vec2 flat_n = world_normal.xz / max(length(world_normal.xz), 0.001) * min(length(world_normal.xz) * 3.0, 1.0);
 		float north = clamp(-flat_n.y, 0.0, 1.0);
 		float lee = dot(flat_n, vec2(0.7071, -0.7071));          // +1 facing north-east (downwind), -1 facing south-west (into the wind)
-		float line = summit_snow.y - 0.07 * north - 0.06 * max(lee, 0.0) + 0.07 * max(-lee, 0.0);
+		float line = ground_summit_snow.y - 0.07 * north - 0.06 * max(lee, 0.0) + 0.07 * max(-lee, 0.0);
 		float patches = 0.6 * vnoise(world_pos * 0.017 + 31.0) + 0.4 * vnoise(world_pos * 0.07 + 7.0);
 		float above = smoothstep(0.0, 0.035, rel - line + (patches - 0.5) * 0.12);
 		float gentle = smoothstep(0.66, 0.78, world_normal.y);
 		float streak = smoothstep(0.6, 0.74, vnoise(vec3(world_pos.x * 0.09, world_pos.y * 0.012, world_pos.z * 0.09)));
 		float hold = max(gentle, (1.0 - gentle) * max(streak * 0.8, crease * 0.6));
 		// In summer (a high line) only the lee and shaded spots keep their patches; open and windward ground is bare.
-		float summer = smoothstep(0.72, 0.8, summit_snow.y);
+		float summer = smoothstep(0.72, 0.8, ground_summit_snow.y);
 		hold *= mix(1.0, smoothstep(0.25, 0.65, 0.5 * north + 0.5 * max(lee, 0.0) + 0.3 * crease), summer);
 		// Windward faces stay scoured nearly bare even in winter (0 to 0.3 of the mean).
 		hold *= 1.0 - 0.7 * smoothstep(0.3, 0.8, -lee);
@@ -597,15 +605,15 @@ void fragment() {
 	float puddle_rim = 0.0;
 	float pool = 0.0;
 	vec2 ripple = vec2(0.0);
-	if (puddle_any > 0.001 && dist < 220.0 && world_normal.y > 0.951) {
-		float trail = smoothstep(trail_draw, trail_draw + 0.35, texture(trail_map, world_pos.xz / 1024.0).r);
+	if (ground_puddle_any > 0.001 && dist < 220.0 && world_normal.y > 0.951) {
+		float trail = smoothstep(ground_trail_draw, ground_trail_draw + 0.35, texture(ground_trail_map, world_pos.xz / 1024.0).r);
 		float prone[6] = float[6](0.35, 0.25, 0.7, 1.0, 0.0, 0.6);
 		// Peat (soil 6) is drawn as litter but keeps its own level (its pools never dry); worn trails add their own level on any ground
 		// but sand (tracks dry in days). puddles.gd water_at matches this on unblended ground.
 		float peat_w = min(peat * (1.0 - rock_mask), lw[1]);
-		float amount = peat_w * puddle_level[7] * 0.6 + (1.0 - lw[4]) * puddle_level[6] * 0.5 * trail;
+		float amount = peat_w * ground_list(7, 4).r * 0.6 + (1.0 - lw[4]) * ground_list(6, 4).r * 0.5 * trail;
 		for (int k = 0; k < 6; k++) {
-			amount += (k == 1 ? lw[1] - peat_w : lw[k]) * puddle_level[k] * prone[k];
+			amount += (k == 1 ? lw[1] - peat_w : lw[k]) * ground_list(k, 4).r * prone[k];
 		}
 		amount = min(amount, 1.2);
 		amount *= smoothstep(0.951, 0.985, world_normal.y) * (1.0 - shelter) * (1.0 - lying) * (1.0 - mud) * smoothstep(1.0, 1.5, world_pos.y);
@@ -615,23 +623,23 @@ void fragment() {
 			float fade = 1.0 - smoothstep(120.0, 220.0, dist);
 			puddle = smoothstep(level_at, level_at + 0.035, hollow) * fade;
 			puddle_rim = smoothstep(level_at - 0.05, level_at, hollow) * (1.0 - puddle) * fade;
-			if (puddle > 0.01 && puddle_ice < 0.99 && dist < 40.0) {
-				vec2 q = world_pos.xz - puddle_origin;
+			if (puddle > 0.01 && ground_puddle_ice < 0.99 && dist < 40.0) {
+				vec2 q = world_pos.xz - ground_puddle_origin;
 				float near = 1.0 - smoothstep(25.0, 40.0, dist);
-				float rain_now = puddle_air.x;
+				float rain_now = ground_puddle_air.x;
 				if (rain_now > 0.05) {
 					ripple += rain_rings(q, rain_now, TIME, 0) + rain_rings(q + vec2(0.15), rain_now * 0.8, TIME + 0.3, 1);
 				}
-				float wind = smoothstep(0.2, 0.8, puddle_air.y);
+				float wind = smoothstep(0.2, 0.8, ground_puddle_air.y);
 				if (wind > 0.01) {
-					vec2 drift = q * 5.0 - puddle_air.zw * TIME * 0.9;
+					vec2 drift = q * 5.0 - ground_puddle_air.zw * TIME * 0.9;
 					float e = 0.05;
 					float w0 = puddle_noise(drift) + 0.5 * puddle_noise(drift * 2.3 + vec2(9.0));
 					float wx = puddle_noise(drift + vec2(e, 0.0)) + 0.5 * puddle_noise((drift + vec2(e, 0.0)) * 2.3 + vec2(9.0));
 					float wz = puddle_noise(drift + vec2(0.0, e)) + 0.5 * puddle_noise((drift + vec2(0.0, e)) * 2.3 + vec2(9.0));
 					ripple += vec2(wx - w0, wz - w0) / e * 0.05 * wind;
 				}
-				ripple *= near * (1.0 - puddle_ice);
+				ripple *= near * (1.0 - ground_puddle_ice);
 			}
 		}
 	}
@@ -650,22 +658,22 @@ void fragment() {
 		vec3 water = color * 0.3 + vec3(0.012, 0.010, 0.007);                    // clear water over mud: dark, the sky does the rest
 		water = mix(water, vec3(0.022, 0.014, 0.006), pool);                    // wetland water is peat-stained brown
 		vec3 ice_look = mix(color * 0.5, vec3(0.6, 0.64, 0.68), 0.55);
-		float crack = 1.0 - smoothstep(0.0, 0.025, abs(puddle_noise((world_pos.xz - puddle_origin) * 3.0) - 0.5));
-		float bubble = smoothstep(0.82, 0.86, puddle_noise((world_pos.xz - puddle_origin) * 9.0 + vec2(3.0)));
+		float crack = 1.0 - smoothstep(0.0, 0.025, abs(puddle_noise((world_pos.xz - ground_puddle_origin) * 3.0) - 0.5));
+		float bubble = smoothstep(0.82, 0.86, puddle_noise((world_pos.xz - ground_puddle_origin) * 9.0 + vec2(3.0)));
 		ice_look = mix(ice_look, vec3(0.82, 0.85, 0.88), max(crack * 0.5, bubble * 0.35));
-		color = mix(color, mix(water, ice_look, puddle_ice), puddle);
+		color = mix(color, mix(water, ice_look, ground_puddle_ice), puddle);
 		vec3 surface = normalize(vec3(-ripple.x, 1.0, -ripple.y));
 		vec3 puddle_n = mix(NORMAL, (VIEW_MATRIX * vec4(surface, 0.0)).xyz, puddle);
 		NORMAL = dot(puddle_n, puddle_n) > 1e-8 ? normalize(puddle_n) : NORMAL;
 	}
 	// Splash crowns on hard open ground in rain (rain_look_design.md 3.2): strong on rock, less on gravel, sand and mud (a dull dark plop on
 	// mud), almost none in turf and litter, none in puddles (they have rings), under crowns or on lying snow; drawn within 20 m.
-	if (splash_rain > 0.3 && dist < 20.0 && puddle < 0.5) {
+	if (ground_splash_rain > 0.3 && dist < 20.0 && puddle < 0.5) {
 		float hard_ground = lw[5] * 1.0 + lw[2] * 0.7 + lw[4] * 0.35 + lw[3] * 0.3 + lw[0] * 0.1 + lw[1] * 0.05;
 		float where = hard_ground * (1.0 - shelter) * (1.0 - lying) * (1.0 - smoothstep(12.0, 20.0, dist)) * smoothstep(-0.2, 0.3, world_normal.y);
 		if (where > 0.01) {
-			vec2 q = world_pos.xz - puddle_origin;
-			float amount = smoothstep(0.3, 1.0, splash_rain);
+			vec2 q = world_pos.xz - ground_puddle_origin;
+			float amount = smoothstep(0.3, 1.0, ground_splash_rain);
 			float crown = max(rain_crowns(q, amount, TIME, 0), rain_crowns(q + vec2(0.11, 0.07), amount * 0.8, TIME + 0.21, 1)) * where;
 			color = mix(color, mix(vec3(0.80, 0.83, 0.86), color * 0.6, lw[3]), crown * 0.8);
 		}
@@ -673,11 +681,11 @@ void fragment() {
 	// Worn earth (TR-14): a run or trail across ground with no meadow turf is a line of bared, packed soil, the litter pushed aside; it fades
 	// out toward draw_m. One run map read, only near the eye and only while the trails are on (grass_view.gd binds it after the routes come).
 	float worn = 0.0;
-	if (worn_earth.x > 0.5 && dist < worn_earth.y) {
-		vec2 run_uv = (world_pos.xz - run_origin) / run_size;
+	if (ground_worn_earth.x > 0.5 && dist < ground_worn_earth.y) {
+		vec2 run_uv = (world_pos.xz - ground_run_origin) / ground_run_size;
 		if (run_uv.x > 0.0 && run_uv.y > 0.0 && run_uv.x < 1.0 && run_uv.y < 1.0) {
-			worn = textureLod(run_map, run_uv, 0.0).r * (1.0 - lw[0] * cover) * (1.0 - lw[5]) * (1.0 - lying) * (1.0 - puddle) * (1.0 - smoothstep(worn_earth.y * 0.7, worn_earth.y, dist));
-			color = mix(color, mix(color, worn_soil.rgb, worn_earth.w * lw[1]) * worn_earth.z, worn);
+			worn = textureLod(ground_run_map, run_uv, 0.0).r * (1.0 - lw[0] * cover) * (1.0 - lw[5]) * (1.0 - lying) * (1.0 - puddle) * (1.0 - smoothstep(ground_worn_earth.y * 0.7, ground_worn_earth.y, dist));
+			color = mix(color, mix(color, ground_worn_soil.rgb, ground_worn_earth.w * lw[1]) * ground_worn_earth.z, worn);
 		}
 	}
 	// Never a NaN or an over-bright albedo (fen pools drawn flat white under Vulkan, gate Z4 A4 22 Nov 2026): a bad value is dark ground.
@@ -688,11 +696,11 @@ void fragment() {
 	// Mud is wet: a little sheen.
 	// Photo roughness near the eye, fading to the flat value with distance (it shimmers when far).
 	float base_rough = has_pbr && rough_w > 0.01 ? mix(0.92, clamp(tex_rough / rough_w, 0.35, 1.0), closeness) : 0.92;
-	ROUGHNESS = mix(mix(base_rough - worn_soil.a * worn, 0.55, mud), wet_rough, max(soak * 0.7 * (1.0 - lying), damp * 0.8));
+	ROUGHNESS = mix(mix(base_rough - ground_worn_soil.a * worn, 0.55, mud), wet_rough, max(soak * 0.7 * (1.0 - lying), damp * 0.8));
 	ROUGHNESS = mix(ROUGHNESS, 0.36, min(wetland, 1.0) * (1.0 - rock_mask) * (1.0 - lying));      // wet peat and mud have a sheen
 	ROUGHNESS = mix(ROUGHNESS, 0.18, wet_sand);      // wet sand shines and mirrors the sky
 	ROUGHNESS = mix(ROUGHNESS, 0.3, puddle_rim);
-	ROUGHNESS = mix(ROUGHNESS, mix(0.12, 0.2, puddle_ice), puddle);      // a puddle shines with the sky; ice a little less (not a 0.03 mirror: white under Vulkan, gate Z4 A4)
+	ROUGHNESS = mix(ROUGHNESS, mix(0.12, 0.2, ground_puddle_ice), puddle);      // a puddle shines with the sky; ice a little less (not a 0.03 mirror: white under Vulkan, gate Z4 A4)
 	ROUGHNESS = isnan(ROUGHNESS) ? 0.9 : clamp(ROUGHNESS, 0.05, 1.0);
 	if (any(isnan(NORMAL))) {
 		NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
@@ -700,10 +708,10 @@ void fragment() {
 
 	// Caustics while the player is under water: the ripples overhead focus the sun into a moving net of bright lines on the bed,
 	// strongest in shallow water facing up, gone with depth, with distance and at night (the sun's own light carries them).
-	if (caustics.y > 0.01) {
-		float under_m = caustics.x - world_pos.y;
-		float sun_up = clamp(sun_toward.y * 2.5, 0.0, 1.0);
-		float reach = smoothstep(0.05, 0.4, under_m) * (1.0 - smoothstep(caustics.z * 0.3, caustics.z, under_m))
+	if (ground_caustics.y > 0.01) {
+		float under_m = ground_caustics.x - world_pos.y;
+		float sun_up = clamp(ground_sun_toward.y * 2.5, 0.0, 1.0);
+		float reach = smoothstep(0.05, 0.4, under_m) * (1.0 - smoothstep(ground_caustics.z * 0.3, ground_caustics.z, under_m))
 			* smoothstep(0.2, 0.8, world_normal.y) * (1.0 - smoothstep(12.0, 35.0, length(VERTEX))) * sun_up;
 		if (reach > 0.01) {
 			float t = TIME * 0.35;
@@ -711,7 +719,7 @@ void fragment() {
 			float c1 = 1.0 - abs(vnoise(q) * 2.0 - 1.0);
 			float c2 = 1.0 - abs(vnoise(q * vec3(1.7, 1.7, 1.3) + vec3(3.1, 7.7, 0.0)) * 2.0 - 1.0);
 			float net = pow(c1 * c2, 6.0) + 0.35 * pow(c1, 10.0);
-			EMISSION = vec3(0.75, 0.95, 0.9) * net * reach * 0.9 * caustics.y;
+			EMISSION = vec3(0.75, 0.95, 0.9) * net * reach * 0.9 * ground_caustics.y;
 		}
 	}
 }
@@ -867,13 +875,12 @@ static func make(tables, quality: int = 2) -> ShaderMaterial:
 	shader.code = SHADER
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
-	set_veins(material, {}, Vector3.ZERO)   # the shared vein texture, before any chunk copies the material
+	start_live(material)
 	material.set_shader_parameter("palette", palette(tables))
 	material.set_shader_parameter("layer_of", layers())
 	material.set_shader_parameter("pool_level", POOL_LEVEL)
 	set_layer_params(material)
-	material.set_shader_parameter("ground_detail", detail_array(quality))
-	material.set_shader_parameter("triplanar", quality >= 1)
+	apply_quality(material, quality)
 	return material
 
 
@@ -887,8 +894,192 @@ static func set_layer_params(material: ShaderMaterial) -> void:
 
 # Quality change: new texture size, side projections on or off.
 static func apply_quality(material: ShaderMaterial, quality: int) -> void:
-	material.set_shader_parameter("ground_detail", detail_array(quality))
-	material.set_shader_parameter("triplanar", quality >= 1)
+	put(material, "detail", detail_array(quality))
+	put(material, "triplanar", quality >= 1)
+
+
+# The ground's looks that change while playing (weather, puddles, worn earth, caustics, the grass's reach, quality) are Godot global shader
+# uniforms, ground_<key> (project.godot [shader_globals]): VoxelLodTerrain draws each ground chunk with its own copy of this material, made when
+# the chunk is, so a uniform set on the material later reached only chunks made after it (Lane A 4 Dec 2026: the ore never showed; the same held
+# for wet, snow, the cloud shadows and the sun's direction, frozen per chunk at the value it was made with). A global is one value every chunk
+# reads. Lists (bogs, falls, puddles and wetness per layer) go in the shared ground_lists texture (set_list). A value is sent only when it
+# changes: a texture sent again re-queues every chunk's material.
+const GLOBALS := ["detail", "triplanar", "wet", "cloud_shade", "sun_toward", "snow", "grass_far", "canopy", "canopy_box", "puddle_any", "puddle_ice",
+	"puddle_air", "puddle_origin", "trail_map", "trail_draw", "run_map", "run_origin", "run_size", "worn_earth", "worn_soil", "summit_snow", "wet_look",
+	"wet_streak", "wet_wind", "splash_rain", "caustics"]
+const BLACK_TEXTURES := ["canopy", "trail_map", "run_map"]
+const DEFAULTS := {"wet": 0.0, "cloud_shade": Vector4(0.0, 0.0, 0.0, 0.5), "sun_toward": Vector3(0.0, 1.0, 0.0), "snow": 0.0, "grass_far": 40.0,
+	"canopy_box": Vector3(0.0, 0.0, 128.0), "puddle_any": 0.0, "puddle_ice": 0.0, "puddle_air": Vector4(0.0, 0.0, 1.0, 0.0), "puddle_origin": Vector2.ZERO,
+	"trail_draw": 0.25, "run_origin": Vector2.ZERO, "run_size": 128.0, "worn_earth": Vector4(0.0, 30.0, 0.85, 0.7), "worn_soil": Vector4(0.16, 0.12, 0.085, 0.1),
+	"summit_snow": Vector2(0.0, 0.82), "wet_look": false, "wet_streak": 0.0, "wet_wind": Vector2(1.0, 0.0), "splash_rain": 0.0, "caustics": Vector3.ZERO}   # as project.godot [shader_globals]
+const LIST_W := 16
+const LIST_ROWS := 7
+enum { LIST_BOG_SPOT, LIST_BOG_FLOOR, LIST_FALL_ZONE, LIST_FALL_HEIGHT, LIST_PUDDLE, LIST_WET, LIST_HEAD }
+static var held: bool = false   # the rig's ground check holds the game's own values back while it sets its own (release sends them again)
+static var _black_tex: ImageTexture = null
+
+
+# Before any chunk copies the material: the shared vein and lists textures, and the maps black until they come (a global sampler with nothing
+# set may read white: all sheltered, all trail).
+static func start_live(material: ShaderMaterial) -> void:
+	set_veins(material, {}, Vector3.ZERO)
+	_flush_lists(material)
+
+	for key in BLACK_TEXTURES:
+		put(material, key, _black())
+
+	for key in DEFAULTS:   # the globals live as long as the game: a new world starts from the project's values, not the last one's
+		put(material, key, DEFAULTS[key])
+
+
+# Sets one of the ground's live looks (GLOBALS) for every chunk; the value is kept on the material (value_of) for tests and the rig.
+static func put(material: ShaderMaterial, key: String, value: Variant) -> void:
+	if material == null:
+		return
+
+	var values: Dictionary = material.get_meta("ground_values", {})
+
+	if values.has(key) and typeof(values[key]) == typeof(value) and values[key] == value:
+		return
+
+	values[key] = value
+	material.set_meta("ground_values", values)
+
+	if not held:
+		_send(key, value)
+
+
+# What put last set for `key` on this material (null: never set).
+static func value_of(material: ShaderMaterial, key: String) -> Variant:
+	if material == null or not material.has_meta("ground_values"):
+		return null
+
+	return (material.get_meta("ground_values") as Dictionary).get(key)
+
+
+# The rig's ground check: hold() keeps the game's own values back (put and set_list still record them), send_now and send_list_now draw the
+# check's values, release() sends the game's again.
+static func hold(material: ShaderMaterial) -> void:
+	if held or material == null:
+		return
+
+	held = true
+	material.set_meta("lists_game", _lists_image(material).duplicate())
+
+
+static func send_now(key: String, value: Variant) -> void:
+	_send(key, value)
+
+
+static func send_list_now(material: ShaderMaterial, row: int, values: Array) -> void:
+	if material != null:
+		_write_row(_lists_image(material), row, values)
+		_flush_lists(material)
+
+
+static func release(material: ShaderMaterial) -> void:
+	held = false
+
+	if material == null:
+		return
+
+	if material.has_meta("ground_values"):
+		var values: Dictionary = material.get_meta("ground_values")
+
+		for key in values:
+			_send(key, values[key])
+
+	if material.has_meta("lists_game"):
+		material.set_meta("lists_image", material.get_meta("lists_game"))
+		material.remove_meta("lists_game")
+
+	_flush_lists(material)
+
+
+static func _send(key: String, value: Variant) -> void:
+	RenderingServer.global_shader_parameter_set(StringName("ground_" + key), value)
+
+
+static func _black() -> ImageTexture:
+	if _black_tex == null:
+		var image: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0.0, 0.0, 0.0, 1.0))
+		_black_tex = ImageTexture.create_from_image(image)
+
+	return _black_tex
+
+
+# One row of the shared lists texture (LIST_*): up to LIST_W colours, the rest zero. A float list goes in r.
+static func set_list(material: ShaderMaterial, row: int, values: Array) -> void:
+	if material == null:
+		return
+
+	if held and material.has_meta("lists_game"):
+		_write_row(material.get_meta("lists_game"), row, values)   # the rig's check is drawing: kept for release
+		return
+
+	_write_row(_lists_image(material), row, values)
+	_flush_lists(material)
+
+
+# One cell of the lists (a count in LIST_HEAD), the rest of its row kept.
+static func set_cell(material: ShaderMaterial, col: int, row: int, value: float) -> void:
+	if material == null:
+		return
+
+	if held and material.has_meta("lists_game"):
+		(material.get_meta("lists_game") as Image).set_pixel(col, row, Color(value, 0.0, 0.0, 0.0))
+		return
+
+	_lists_image(material).set_pixel(col, row, Color(value, 0.0, 0.0, 0.0))
+	_flush_lists(material)
+
+
+static func _write_row(image: Image, row: int, values: Array) -> void:
+	for col in LIST_W:
+		var v: Variant = 0.0
+
+		if col < values.size():
+			v = values[col]
+
+		var c: Color = Color(0.0, 0.0, 0.0, 0.0)
+
+		if v is Vector4:
+			var q: Vector4 = v
+			c = Color(q.x, q.y, q.z, q.w)
+		elif v is Vector2:
+			var h: Vector2 = v
+			c = Color(h.x, h.y, 0.0, 0.0)
+		elif v is Color:
+			c = v
+		else:
+			c = Color(float(v), 0.0, 0.0, 0.0)
+
+		image.set_pixel(col, row, c)
+
+
+# A cell of the lists as set_list wrote it, readable without the GPU (tests, the rig).
+static func list_at(material: ShaderMaterial, col: int, row: int) -> Color:
+	return _lists_image(material).get_pixel(col, row) if material != null else Color(0.0, 0.0, 0.0, 0.0)
+
+
+static func _lists_image(material: ShaderMaterial) -> Image:
+	if not material.has_meta("lists_image"):
+		var image: Image = Image.create(LIST_W, LIST_ROWS, false, Image.FORMAT_RGBAF)
+		image.fill(Color(0.0, 0.0, 0.0, 0.0))
+		material.set_meta("lists_image", image)
+
+	return material.get_meta("lists_image")
+
+
+static func _flush_lists(material: ShaderMaterial) -> void:
+	var image: Image = _lists_image(material)
+	var tex: ImageTexture = material.get_shader_parameter("ground_lists") as ImageTexture
+
+	if tex == null or tex.get_width() != LIST_W or tex.get_height() != LIST_ROWS:   # made once, with the material (make): every chunk's copy holds it
+		material.set_shader_parameter("ground_lists", ImageTexture.create_from_image(image))
+	else:
+		tex.update(image)
 
 
 static func _put(colors: PackedVector3Array, index: int, entry: Dictionary) -> void:
@@ -916,8 +1107,8 @@ static func set_falls(material: ShaderMaterial, falls: Array, at: Vector3) -> vo
 			near.append([d, fall])
 
 	near.sort_custom(func(a, b): return a[0] < b[0])
-	var zones: PackedVector4Array = PackedVector4Array()
-	var heights: PackedVector2Array = PackedVector2Array()
+	var zones: Array = []
+	var heights: Array = []
 
 	for n in range(3):
 		if n < near.size():
@@ -932,8 +1123,9 @@ static func set_falls(material: ShaderMaterial, falls: Array, at: Vector3) -> vo
 			zones.append(Vector4(0.0, 0.0, 0.0, 0.0))
 			heights.append(Vector2(0.0, 0.0))
 
-	material.set_shader_parameter("fall_zone", zones)
-	material.set_shader_parameter("fall_height", heights)
+	set_list(material, LIST_FALL_ZONE, zones)
+	set_list(material, LIST_FALL_HEIGHT, heights)
+	set_cell(material, 1, LIST_HEAD, mini(near.size(), 3))
 
 
 # Feeds the bog iron patches nearest `at` (inventory_view.bogs: "pos", "left", "total", "r") to the ground shader's rust, at most 16.
@@ -949,8 +1141,8 @@ static func set_bogs(material: ShaderMaterial, bogs: Dictionary, at: Vector3) ->
 		near.append([Vector2(pos.x - at.x, pos.z - at.z).length(), bog])
 
 	near.sort_custom(func(a, b): return a[0] < b[0])
-	var spots: PackedVector4Array = PackedVector4Array()
-	var floors: PackedFloat32Array = PackedFloat32Array()
+	var spots: Array = []
+	var floors: Array = []
 
 	for n in range(16):
 		if n < near.size():
@@ -962,9 +1154,9 @@ static func set_bogs(material: ShaderMaterial, bogs: Dictionary, at: Vector3) ->
 			spots.append(Vector4(0.0, 0.0, 0.0, 0.0))
 			floors.append(0.0)
 
-	material.set_shader_parameter("bog_spot", spots)
-	material.set_shader_parameter("bog_floor", floors)
-	material.set_shader_parameter("bog_count", mini(near.size(), 16))
+	set_list(material, LIST_BOG_SPOT, spots)
+	set_list(material, LIST_BOG_FLOOR, floors)
+	set_cell(material, 0, LIST_HEAD, mini(near.size(), 16))
 
 
 # Feeds the mine veins nearest `at` (inventory_view.veins: "from", "to", "r", "metal") to the ground shader's ore colour, at most 8.
@@ -1016,5 +1208,4 @@ static func vein_head(material: ShaderMaterial) -> Vector2:
 
 # Tells the ground shader where the grass cards end (the far field of the meadow starts to show there).
 static func set_grass_far(material: ShaderMaterial, meters: float) -> void:
-	if material != null:
-		material.set_shader_parameter("grass_far", maxf(meters, 4.0))
+	put(material, "grass_far", maxf(meters, 4.0))

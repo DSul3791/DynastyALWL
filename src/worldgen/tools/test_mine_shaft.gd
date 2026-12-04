@@ -211,6 +211,7 @@ func _server() -> void:
 	said.clear()
 	items.place_piece(1, "mine_shaft", Vector3(-3.0, 12.0, 0.0), 0, mines.PITCH_OFFSET)
 	check(said.has("There is no ground to dig there: a mine shaft goes into the ground."), "a mine shaft in the open air is refused (%s)" % str(said))
+	check(mines.place(1, Vector3(40.0, 8.0, 0.0), 0, mines.PITCH_OFFSET, {}) == "Too far to place that.", "out of reach: refused, and the refusal returned (the rig prints it)")
 	check(inv.count_of(items.table.number_of("stone")) > 0, "digging in rock brought up stone")
 	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == -1, "a done shaft is no guide: digging past it is ordinary digging")
 
