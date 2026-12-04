@@ -217,10 +217,14 @@ fi
 
 step "From here the server steps run on their own; closing this window does not stop them (log: $IN/part2.log)"
 rm -f "$IN/part2.result"
-setsid nohup bash "$SELF" "$BUILD" "$WORLD" "$GROUND" "$PACK" "$TARSUM" two > "$IN/part2.log" 2>&1 < /dev/null &
-PID=$!
-tail --pid="$PID" -n +1 -f "$IN/part2.log"
-for i in $(seq 1 720); do [ -f "$IN/part2.result" ] && break; sleep 5; done   # if setsid forked, part two may still be running
+: > "$IN/part2.log" || fail "could not make $IN/part2.log"   # made here, before the launch: the background child opens it a moment later, and a
+# tail started first found no file and quit (4 Dec 2026, build 12155: the window showed nothing of part two while it ran)
+setsid nohup bash "$SELF" "$BUILD" "$WORLD" "$GROUND" "$PACK" "$TARSUM" two >> "$IN/part2.log" 2>&1 < /dev/null &
+tail -n +1 -F "$IN/part2.log" 2>/dev/null &   # follows until part two's result appears (setsid may fork, so its pid is not waited on)
+TAILPID=$!
+for i in $(seq 1 720); do [ -f "$IN/part2.result" ] && break; sleep 5; done
+sleep 1; kill "$TAILPID" 2>/dev/null
+[ -f "$IN/part2.result" ] || { echo; echo "Part two is still running after 60 minutes; closing this window does not stop it. Check it with:"; echo "  tail -n 30 $IN/part2.log; cat $IN/part2.result"; exit 1; }
 if [ "$(cat "$IN/part2.result" 2>/dev/null)" = "ok" ]; then
   rm -rf "$IN"
   echo; echo "DONE: build $BUILD is live ($WORLD world)."
