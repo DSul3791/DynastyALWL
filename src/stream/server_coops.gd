@@ -464,8 +464,12 @@ func catch_up(id: int) -> bool:
 		for e in groups_now:
 			var rec: Dictionary = _rec(st, p, str(e[0]))
 
-			if not rec.has("hungry_h"):
-				_low_food_check(rec, box, _kg_hour(box, p if bool(p["coop"]) else {"coop": false, "takes": p["takes"], "brood": e[2]}, e[1]), str(e[0]), st, "" if groups_now.size() == 1 and str(e[0]) == str(p["feed"]) else _kinds_said((e[1] as Dictionary).keys() + (e[2] as Array)))
+			if rec.has("hungry_h"):
+				continue
+
+			var gp: Dictionary = p if bool(p["coop"]) else {"coop": false, "takes": p["takes"], "brood": e[2]}
+			var kinds: String = "" if groups_now.size() == 1 and str(e[0]) == str(p["feed"]) else _kinds_said((e[1] as Dictionary).keys() + (e[2] as Array))
+			_low_food_check(rec, box, _kg_hour(box, gp, e[1]), str(e[0]), st, kinds)
 
 	if laid > 0 and host._traps != null and host._traps._owner_peer(st) >= 0:
 		host._goal_event(host._traps._owner_peer(st), "coop_egg")   # the goal "Keep hens for eggs" (Dave: every new thing gets a goal)

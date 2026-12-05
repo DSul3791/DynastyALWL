@@ -176,18 +176,31 @@ func _init() -> void:
 	wanted = coops._wanted(items._items[mixed], mh)
 	check(wanted.size() == 2 and wanted.any(func(w): return str(w[0]) == "live_chicken" and bool(w[1])) and wanted.any(func(w): return str(w[0]) == "live_rabbit" and bool(w[1])), "the hen and the rabbit are both shown sitting in the cage")
 	check(items.drop_in_world(items.table.number_of("live_pheasant"), 3, Vector3(59.0, 10.0, -1.0)) and _all_in(coops, mixed) == 4, "pheasants set down by it fill it to 4; the third runs off")
-	mbox.remove(items.table.number_of("live_pheasant"), 2)
+	mbox.remove(items.table.number_of("live_pheasant"), 1)   # one hen and one pheasant, both birds
 	coops.catch_up(mixed)
 	mbox.add(carrot, 50)
 	pass_hours(coops, mixed, 24.0)
 	check(int(mst["pen_trust"].get("live_rabbit", 0)) == 24 and int(mst["pen_trust"].get("live_chicken", 0)) == 0, "with only carrots the rabbit is fed and tames; the hen does not")
 	check(not mst.has("hungry_h") and int(mst.get("feed_by", {}).get("seed", {}).get("hungry_h", 0)) == 24, "the birds' food is what is missing, not the rabbit's (%s)" % str(mst.get("feed_by", {})))
+	var copy: Dictionary = items._save_copy(mixed)
+	var back: Variant = JSON.parse_string(str(copy["struct"].get("state_json", "")))
+	check(typeof(back) == TYPE_DICTIONARY and int(back.get("feed_by", {}).get("seed", {}).get("hungry_h", 0)) == 24, "a restart keeps the birds' hungry hours")
 	pass_hours(coops, mixed, 50.0)
 	check(mbox.count_of(hen) == 0 and mbox.count_of(items.table.number_of("whole_chicken")) == 1 and mbox.count_of(rabbit) == 1, "past 3 game days with no seed the hen has died, its carcass in the cage; the fed rabbit lives")
 	check(mbox.count_of(items.table.number_of("live_pheasant")) == 1, "one bird died, not both: the pheasant is still there")
 	mbox.add(wheat, 5)
 	pass_hours(coops, mixed, 24.0)
 	check(int(mst["pen_tame"].get("live_rabbit", 0)) == 1 and not mst.get("feed_by", {}).get("seed", {}).has("hungry_h") and mbox.count_of(wheat) < 5, "four fed days and the rabbit is tame; with wheat in it the pheasant eats again")
+
+	# A chick put in the Animal cage is shown in it, drawn smaller, and grows on the birds' seed.
+	var chick: int = items.table.number_of("chick")
+	mbox.add(chick, 1)
+	mbox.add(wheat, 20)
+	pass_hours(coops, mixed, 1.0)
+	check(coops._wanted(items._items[mixed], coops.held(mixed)).has(["chick", true]) and (mst.get("brood", {}).get("chick", []) as Array).size() == 1, "a chick in the Animal cage is kept growing and shown in it")
+	var grown0: int = int(mst["brood"]["chick"][0][0]) if mst.has("brood") else -1
+	pass_hours(coops, mixed, 24.0)
+	check(grown0 >= 0 and int(mst["brood"]["chick"][0][0]) == grown0 + 24, "fed on seed the chick grows a game day")
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
