@@ -5,7 +5,9 @@ extends SceneTree
 #      structures with a vehicle row on the Handcart's controller and hammer blueprints with the design's costs (the sled from logs, sticks and twine only, so it
 #      comes before any saw); the Medium and Large sleds and wagons stay future-gated;
 #   2. a player builds both from their blueprints with a Stone hammer;
-#   3. cargo: the Handcart takes shoulder logs and plain Logs and stops at 120 kg; the sled takes logs, blocks and firewood only, up to its payload; the wagon takes anything;
+#   3. cargo: the Handcart takes shoulder logs and plain Logs and stops at 120 kg; the Small sleigh (the Small log sled until Dave 4 Dec 2026, R-HAUL-SLEIGHS)
+#      takes anything small enough for its box (each_max_kg) and no logs, up to its payload; the Log sleigh takes 4 logs and nothing else, and its fill
+#      counts them for the client's look; the wagon takes anything;
 #   4. crates: a sled has no bed for one, the wagon carries two, and each says its own name;
 #   5. surface (W-16): the sled works on any ground, slower on bare rock, gravel and a laid path, faster on snow, ice and (in rain) wet grass; it keeps pace on snow where the
 #      Handcart cannot, and loses the handle on rock when walked at a pace it holds on snow;
@@ -171,10 +173,10 @@ func data_checks() -> void:
 	var bps: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))
 	check(int(item_file["next_number"]) == int(gathered["next_number"]) and int(item_file["next_number"]) > 1482 and int(bps["next_number"]) > 357, "items.json and gathered.json next_number are in step and above the new rows, blueprints.json too")
 
-	for id in ["small_log_sled", "small_wagon"]:
+	for id in ["small_log_sled", "small_wagon", "log_sleigh"]:
 		var row: Dictionary = item_file["items"][id]
 		var text: String = str(row["description"])
-		check(int(row["number"]) in [1481, 1482] and str(row["kind"]) == "structure" and not bool(items.table.entry(id).get("future", false)), "%s is a live structure item (%d)" % [id, int(row["number"])])
+		check(int(row["number"]) in [1481, 1482, 1611] and str(row["kind"]) == "structure" and not bool(items.table.entry(id).get("future", false)), "%s is a live structure item (%d)" % [id, int(row["number"])])
 		check(text.length() <= 110 and text.ends_with(".") and str(row["name"]).split(" ").size() <= 4, "%s: a name of at most four words and a description of at most 110 characters ending in a full stop" % id)
 		check(weights["by_id"].has(id) and float(weights["by_id"][id]) > 0.0, "%s has a weight (%.1f kg)" % [id, float(weights["by_id"].get(id, 0.0))])
 
@@ -185,7 +187,10 @@ func data_checks() -> void:
 	# W-14: blueprints, structures, one controller.
 	var sled_bp: Dictionary = items._blueprints.get(356, {})
 	var wagon_bp: Dictionary = items._blueprints.get(357, {})
-	check(str(sled_bp.get("structure", "")) == "small_log_sled" and int(sled_bp.get("hammer", 0)) == 1 and str(sled_bp.get("tool", "hammer")) == "hammer" and str(sled_bp.get("station", "")) == "" and bool(sled_bp.get("known", false)), "blueprint 356 builds the Small log sled with a plain hammer, at no station")
+	check(str(sled_bp.get("structure", "")) == "small_log_sled" and int(sled_bp.get("hammer", 0)) == 1 and str(sled_bp.get("tool", "hammer")) == "hammer" and str(sled_bp.get("station", "")) == "" and bool(sled_bp.get("known", false)), "blueprint 356 builds the Small sleigh with a plain hammer, at no station")
+	check(str(items.table.name_of(n("small_log_sled"))) == "Small sleigh" and str(items.table.name_of(n("log_sleigh"))) == "Log sleigh", "the small sled is now the Small sleigh, beside the new Log sleigh (R-HAUL-SLEIGHS)")
+	var log_bp: Dictionary = items._blueprints.get(381, {})
+	check(str(log_bp.get("structure", "")) == "log_sleigh" and int(log_bp.get("hammer", 0)) == 1 and bool(log_bp.get("known", false)) and cost_of(log_bp) == {"log": 4, "stick": 12, "twine": 8}, "blueprint 381 builds the Log sleigh for 4 Logs, 12 Sticks and 8 Twine with a plain hammer, nothing sawn (%s)" % str(cost_of(log_bp)))
 	check(cost_of(sled_bp) == {"log": 2, "stick": 6, "twine": 4}, "the sled costs 2 Logs, 6 Sticks and 4 Twine: nothing sawn, so it comes before any saw (%s)" % str(cost_of(sled_bp)))
 	check(str(wagon_bp.get("structure", "")) == "small_wagon" and int(wagon_bp.get("hammer", 0)) == 1 and bool(wagon_bp.get("known", false)) and cost_of(wagon_bp) == {"lumber": 8, "wooden_cart_wheel": 4, "axle": 2, "wooden_pin": 16}, "blueprint 357 builds the Small wagon for 8 Planks, 4 Wooden cart wheels, 2 Axles and 16 Wooden pins (%s)" % str(cost_of(wagon_bp)))
 	check(cost_of(items._blueprints.get(250, {})) == {"lumber": 6, "wooden_cart_wheel": 2, "axle": 1, "wooden_pin": 12}, "the Handcart's own blueprint is unchanged")
@@ -194,8 +199,11 @@ func data_checks() -> void:
 	var wagon: Dictionary = items._structures["small_wagon"]
 	var states: Array = items._structures.values().map(func(d): return int(d.get("state", -1)))
 	check(sled.has("vehicle") and wagon.has("vehicle") and states.count(446) == 1 and states.count(447) == 1 and int(sled["state"]) == 446 and int(wagon["state"]) == 447, "both are vehicle rows with their own new state (446, 447)")
-	check((sled["takes"] as Array) == ["log", "wooden_block", "firewood"] and (sled["vehicle"]["crate_spots"] as Array).is_empty() and (wagon["vehicle"]["crate_spots"] as Array).size() == 2 and float(wagon["max_kg"]) > float(sled["max_kg"]) and float(sled["max_kg"]) > float(cart["max_kg"]), "the sled takes logs, blocks and firewood and has no bed for crates; the wagon has two crate spots and the largest payload")
-	check(items._blueprint_of_kit.has("small_log_sled") and items._blueprint_of_kit.has("small_wagon"), "each comes apart into its blueprint's materials (kit to blueprint)")
+	var logs: Dictionary = items._structures["log_sleigh"]
+	check(not sled.has("takes") and float(sled["each_max_kg"]) == 10.0 and float(sled["max_kg"]) == 120.0 and (sled["vehicle"]["crate_spots"] as Array).is_empty() and (wagon["vehicle"]["crate_spots"] as Array).size() == 2 and float(wagon["max_kg"]) > float(sled["max_kg"]), "the Small sleigh's box takes anything up to 10 kg a piece, 120 kg in all, with no bed for crates; the wagon has two crate spots and the largest payload")
+	check(logs.has("vehicle") and states.count(486) == 1 and (logs["takes"] as Array) == ["log"] and int(logs["max_units"]) == 4 and int(logs["slots"]) == 4 and float(logs["max_kg"]) >= 4.0 * 22.0 and (logs["vehicle"]["crate_spots"] as Array).is_empty(), "the Log sleigh is a vehicle row (state 486) that takes 4 logs and nothing else, and four of the heaviest logs fit its payload")
+	check(float(logs["footprint_z"]) > float(sled["footprint_z"]) and float(logs["footprint_x"]) > float(sled["footprint_x"]), "the Log sleigh is much bigger than the Small sleigh")
+	check(items._blueprint_of_kit.has("small_log_sled") and items._blueprint_of_kit.has("small_wagon") and items._blueprint_of_kit.has("log_sleigh"), "each comes apart into its blueprint's materials (kit to blueprint)")
 
 	for id in ["cargo_sled", "light_cargo_cart", "farm_wagon", "timber_wagon", "passenger_sleigh"]:   # Medium and Large wait for animal keeping (W-14)
 		check(bool(items.table.entry(id).get("future", false)) and not items._structures.has(id), "%s stays future-gated" % id)
@@ -288,36 +296,55 @@ func cargo_checks() -> void:
 
 	var sled: int = place("small_log_sled", 40.0, 30.0)
 	items.report_position(1, Vector3(38.5, 10.0, 30.0))
+
+	for item in ["stone", "stick", "crab_apples", "berries", "copper_ore", "tin_ore", "wooden_block", "firewood"]:   # Dave: "rocks, sticks, apples berries, copper, tin"
+		put(sled, item, 2)
+
+	check(in_box(sled, "stone") == 2 and in_box(sled, "stick") == 2 and in_box(sled, "crab_apples") == 2 and in_box(sled, "berries") == 2 and in_box(sled, "copper_ore") == 2 and in_box(sled, "tin_ore") == 2 and in_box(sled, "wooden_block") == 2 and in_box(sled, "firewood") == 2, "the Small sleigh takes rocks, sticks, apples, berries, copper, tin, blocks and firewood")
 	put(sled, "log_oak", 1)
+	check(in_box(sled, "log_oak") == 0 and items.shoulder_of(1) == "log_oak" and str(said.get(1, "")) == "That is too big for the small sleigh.", "a log is too big for its box: it stays on the shoulder (%s)" % str(said.get(1, "")))
+	items.lay_down_shoulder(1)
 	put(sled, "log", 1)
-	put(sled, "wooden_block", 2)
-	put(sled, "firewood", 8)
-	check(in_box(sled, "log_oak") == 1 and in_box(sled, "log") == 1 and in_box(sled, "wooden_block") == 2 and in_box(sled, "firewood") == 8, "the sled takes a shoulder log, a plain Log, Wooden blocks and Firewood")
-	var refused: bool = true
-
-	for item in ["stone", "lumber", "raw_meat"]:
-		put(sled, item, 1)
-		refused = refused and in_box(sled, item) == 0 and items.inventory_of(1).count_of(n(item)) == 1
-
-		if items.inventory_of(1).count_of(n(item)) == 1:
-			items.inventory_of(1).remove(n(item), 1)
-
-	check(refused and str(said.get(1, "")) != "", "and nothing else: a stone, a Plank and meat stay in the pack")
+	check(in_box(sled, "log") == 0 and items.inventory_of(1).count_of(n("log")) + items.shoulder_count(1) >= 1, "so is a plain Log")
+	clear_pack()
 	var every_log: bool = true
 
 	for id in items.table.ids():
 		if str(items.table.entry(id).get("carry", "")) == "shoulder" and not bool(items.table.entry(id).get("retired", false)):   # a retired species log never drops (a felled tree gives the plain Log) and is in no group
-			every_log = every_log and items._box_takes("small_log_sled", n(id)) and items._box_takes("handcart", n(id))
+			every_log = every_log and not items._box_takes("small_log_sled", n(id)) and items._box_takes("log_sleigh", n(id)) and items._box_takes("handcart", n(id))
 
-	check(every_log and not items._box_takes("small_log_sled", n("stone")), "every live species log is a log for both (the plain Log group)")
+	check(every_log and items._box_takes("small_log_sled", n("stone")) and not items._box_takes("log_sleigh", n("stone")), "every live species log goes on the Log sleigh and the Handcart, none in the Small sleigh; a stone the other way round")
 	empty(sled)
+	box(sled).add(n("stone"), 240)   # 120 kg of 0.5 kg stones
+	put(sled, "stone", 1)
+	check(in_box(sled, "stone") == 240 and items._carts.payload_kg(items._items[sled]) == 120.0 and str(said.get(1, "")) == "The sleigh cannot carry more.", "120 kg of stone fill the Small sleigh, which says so (%s)" % str(said.get(1, "")))
+	clear_pack()
 
-	for i in 9:
-		put(sled, "log_oak", 1)
+	# The Log sleigh: 4 logs, each shown (Dave: "It should only hold 4 logs and it needs to have a part of the model that showes 1,2,3,4 logs").
+	var logs: int = place("log_sleigh", 44.0, 34.0)
+	items.report_position(1, Vector3(42.5, 10.0, 34.0))
+	check(items._store_fill(items._items[logs]) == 0 and int(items._sync_record(logs, items._items[logs])[4]) == 0, "an empty Log sleigh sends fill 0 (no logs drawn)")
 
-	put(sled, "log_oak", 1)
-	check(in_box(sled, "log_oak") == 9 and items.shoulder_of(1) == "log_oak" and items._carts.payload_kg(items._items[sled]) == 200.0, "nine hardwood logs (198 kg) load on the sled, a tenth passes its 200 kg and stays on the shoulder")
-	check(str(said.get(1, "")) == "The sled cannot carry more.", "a full sled says 'The sled cannot carry more.' (%s)" % str(said.get(1, "")))
+	for i in 4:
+		put(logs, "log_oak" if i % 2 == 0 else "log_birch", 1)
+		check(items._store_fill(items._items[logs]) == i + 1, "with %d logs on it the Log sleigh's fill is %d" % [i + 1, items._store_fill(items._items[logs])])
+
+	put(logs, "log_oak", 1)
+	check(in_box(logs, "log_oak") + in_box(logs, "log_birch") == 4 and items.shoulder_of(1) == "log_oak" and str(said.get(1, "")) == "The log sleigh is full: it holds 4.", "a fifth log stays on the shoulder and the Log sleigh says it is full (%s)" % str(said.get(1, "")))
+	items.lay_down_shoulder(1)
+	clear_pack()
+	put(logs, "stone", 1)
+	check(in_box(logs, "stone") == 0 and str(said.get(1, "")) == "The log sleigh does not take that.", "it takes nothing but logs (%s)" % str(said.get(1, "")))
+	clear_pack()
+	box(logs).remove(n("log_birch"), 1)
+	check(items._store_fill(items._items[logs]) == 3, "one taken off: fill 3")
+	empty(logs)
+
+	for k in 6:
+		items.drop_in_world(n("log_oak"), 1, Vector3(45.0 + 0.5 * float(k), 10.0, 36.0))
+
+	items._autoload_into(logs, box(logs), n("log_oak"))
+	check(in_box(logs, "log_oak") == 4 and of_kind_loose("log_oak") >= 2, "Autoload stops at 4 logs and leaves the rest on the ground (%d on, %d left)" % [in_box(logs, "log_oak"), of_kind_loose("log_oak")])
 	clear_pack()
 
 	var wagon: int = place("small_wagon", 50.0, 30.0)
@@ -422,7 +449,7 @@ func surface_checks() -> void:
 	here = items._items[sled]["pos"]
 	pace_on(sled, "bare_rock")
 	walk(here + Vector3(0.0, 0.0, -16.7), 0.6)
-	check(int(items._carts.puller_of.get(1, 0)) == 0 and str(said.get(1, "")) == "You lose hold of the sled.", "but at 3 m/s on bare rock the handle slips (%s)" % str(said.get(1, "")))
+	check(int(items._carts.puller_of.get(1, 0)) == 0 and str(said.get(1, "")) == "You lose hold of the sleigh.", "but at 3 m/s on bare rock the handle slips (%s)" % str(said.get(1, "")))
 
 	# A laid path (a path_patch within path_speed.json range_m of the sled) slows the sled, not the Handcart.
 	var sled2: int = place("small_log_sled", 300.0, 30.0)

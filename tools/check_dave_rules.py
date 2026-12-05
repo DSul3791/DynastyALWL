@@ -23,7 +23,10 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-CAGES": ["test_cages"],
     "R-ANIMAL-COOP-TIERS": ["test_chicken_coop", "test_cages"],
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
+    "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
+    "R-BUILD-WALL-COSTS": ["test_blueprints"],
+    "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
@@ -38,6 +41,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-HEALTH-BAR": ["test_heartbeat"],
     "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
     "R-HUD-SKILL-UP": ["test_skill_notice"],
+    "R-HUD-INNER-VOICE-GUIDE": ["test_inner_voice_guide", "test_welcome_card"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -52,6 +56,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
     "R-RES-LEAF-LITTER": ["test_server_items"],
+    "R-RES-ROCK-PILES": ["test_pile_cost"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
@@ -73,7 +78,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-FARM-SEED-CHANCE": ["test_garden_loop"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
-    "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
+    "R-MOVE-RUN-STRIDE": ["test_run_speed"],
     "R-RES-BOULDER-PHYSICS": ["test_boulder_fall", "test_rock_fields"],
     "R-RES-BOULDER-HARM": ["test_boulder_fall"],
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
@@ -86,6 +91,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
+    "R-BUILD-HAMMER-MENU": ["test_key_bindings", "test_roof_panels"],
 }
 
 results = []   # (key, ok, what)
@@ -357,13 +363,14 @@ def seen_far():
 
 
 def run_feet():
-    """R-MOVE-RUN-STRIDE: past its 6 m/s the run's stride widens (1.2 at the 9 m/s run), the clip plays pace / (6 x stride), and the footsteps take its lengthened step."""
+    """R-MOVE-RUN-STRIDE: the run clip plays at pace / its toes' own 8.6 m/s (about 3.7 steps a second at 9 m/s), and the footsteps take its 2.45 m step."""
     drv = (ROOT / "src/client/character/avatar_driver.gd").read_text(encoding="utf-8")
-    m = re.search(r"^const RUN_STRIDE_MOST := ([0-9.]+)", drv, re.M)
-    check("R-MOVE-RUN-STRIDE", m is not None and float(m.group(1)) > 1.1, f"the run's stride is wider at 9 m/s ({m.group(1) if m else 'missing'}), so fewer steps")
-    check("R-MOVE-RUN-STRIDE", "return clampf(pace / (RUN_CLIP_PACE * run_stride(pace)), 0.8, 1.6)" in drv, "the run clip plays slower by the stride, so the feet keep up")
+    m = re.search(r"^const RUN_CLIP_PACE := ([0-9.]+)", drv, re.M)
+    check("R-MOVE-RUN-STRIDE", m is not None and float(m.group(1)) > 8.0, f"the run clip's own pace is its toes' speed ({m.group(1) if m else 'missing'} m/s), so long slow strides")
+    check("R-MOVE-RUN-STRIDE", "return clampf(pace / RUN_CLIP_PACE, 0.55, 1.6)" in drv, "the run clip plays at pace / its own pace")
     for rel in ("scenes/terrain_client/terrain_client.gd", "src/client/player_view.gd"):
-        check("R-MOVE-RUN-STRIDE", "AvatarDriver.run_step_m(pace)" in (ROOT / rel).read_text(encoding="utf-8"), f"{rel} running footsteps take the lengthened step")
+        m = re.search(r"^const STEP_M := \[([0-9.]+), ([0-9.]+)\]", (ROOT / rel).read_text(encoding="utf-8"), re.M)
+        check("R-MOVE-RUN-STRIDE", m is not None and abs(float(m.group(2)) - 2.45) < 0.05, f"{rel} run footstep is the clip's 2.45 m step ({m.group(2) if m else 'missing'})")
 
 
 def campfire_both():
@@ -513,6 +520,17 @@ def leaf_litter():
     check("R-RES-LEAF-LITTER", {8, 9, 12} <= {int(b) for b in leaves["forest_biomes"]} and int(leaves["forest_per_cell"][0]) >= 2, f"every temperate, mixed and boreal forest cell has leaf piles on its floor ({leaves['forest_biomes']}, {leaves['forest_per_cell']})")
 
 
+def rock_piles():
+    """R-RES-ROCK-PILES: rock piles look spilled and rounded: a small pile is one loose layer, a big one a mound wider than the old cone, never a perfect cone."""
+    look = (ROOT / "src/client/pile_look.gd").read_text(encoding="utf-8")
+    rules = (ROOT / "src/shared/pile_rules.gd").read_text(encoding="utf-8")
+    flat = re.search(r"^const FLAT_MAX := (\d+)", look, re.M)
+    check("R-RES-ROCK-PILES", flat is not None and 10 <= int(flat.group(1)) <= 15, f"10 stones lie as one layer (FLAT_MAX {flat.group(1) if flat else 'missing'})")
+    check("R-RES-ROCK-PILES", "cos(PI * clampf(t, 0.0, 1.0))" in rules and "func _wobble(" in look, "a pile is a rounded mound with a lopsided outline, not a cone")
+    stone = data("data/items/items.json")["items"]["stone"]["pile"]
+    check("R-RES-ROCK-PILES", "cairn" not in stone and float(stone["spill"]["rock_m"]) > 0.0, "the stone pile row draws a spill, not a cairn")
+
+
 def cooked_fresh():
     """R-FOOD-COOKED-FRESH: a roast starts 100 % fresh, whatever the raw item's freshness."""
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -552,6 +570,26 @@ def skill_notice():
     check("R-HUD-SKILL-UP", '"%s +%d"' in src, "it reads like \"Stealth +1\"")
     tc = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
     check("R-HUD-SKILL-UP", "items.skill_gain_event = " in tc and "skill_notice.update(" in tc, "the game shows and fades it (terrain_client.gd)")
+
+
+def inner_voice_guide():
+    """R-HUD-INNER-VOICE-GUIDE: the inner voice says the next goal from the start of play, in every voice, and the welcome card explains it."""
+    import hashlib
+    voice = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8"))
+    guide = voice.get("guide", {})
+    ids = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in json.loads((ROOT / "data/items" / f).read_text(encoding="utf-8"))["goals"]]
+    missing = [i for i in ids if not guide.get(i)]
+    check("R-HUD-INNER-VOICE-GUIDE", not missing, f"every goal has a guide line in inner_voice.json (missing {missing[:5]})")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    set_ids = [f"{fam}_{temp}_{n}" for fam, temps in sets.items() for temp, voices in temps.items() for n in range(len(voices))]
+    unheard = [f"{s}/{i}" for i in ids if guide.get(i) for s in set_ids
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(guide[i].encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-GUIDE", not unheard, f"every guide line is voiced in all {len(set_ids)} voice sets (missing {len(unheard)}, first {unheard[:3]})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    first = re.search(r"^const GUIDE_FIRST_S := ([0-9.]+)$", src, re.M)
+    check("R-HUD-INNER-VOICE-GUIDE", first and float(first.group(1)) <= 60.0 and "_guide_check(peer)" in src, "it speaks from the beginning of play (GUIDE_FIRST_S, called each second)")
+    card = (ROOT / "src/client/welcome_card.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-GUIDE", "inner voice" in card and "what to do next" in card, "the welcome card explains the inner voice")
 
 
 def ruling_lines():
@@ -617,6 +655,19 @@ def bird_reuse():
     check("R-ANIMAL-BIRD-REUSE", rows.get("seabird", {}).get("flock_of"), "one seabird record is a standing flock drawn from the model")
 
 
+def wall_costs():
+    """R-BUILD-WALL-COSTS: Refined wall 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; Rustic wall 48 Copper nails or better, 12 Planks; each tier's empty doorway frames cost one wall (double two)."""
+    bps = data("data/items/blueprints.json")["blueprints"]
+    want = {"bronze_nails": 48, "lumber": 2, "hardwood_board": 10}
+    for kind, mult in (("wall_section", 1), ("doorway_section", 1), ("wood_arched_doorway", 1), ("double_doorway", 2), ("wood_double_arched_doorway", 2)):
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in want.items()}, f"{kind} costs {mult}x the Refined wall (48 Bronze nails or better, 2 Planks, 10 Hardwood boards): {got}")
+    rustic = {"copper_nails": 48, "lumber": 12}
+    for kind, mult in (("log_wall", 1), ("log_doorway", 1), ("log_arched_doorway", 1), ("log_double_doorway", 2), ("log_double_arched_doorway", 2)):
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (48 Copper nails or better, 12 Planks): {got}")
+
+
 def tent():
     """R-BUILD-TENT: a Tent, a camp shelter like the Lean-to, built with the hammer from materials (no kit), tall enough to stand on a bed inside."""
     row = data("data/items/structures.json")["structures"].get("tent", {})
@@ -646,7 +697,7 @@ def coop_tiers():
 
 def coop_breeding():
     """R-ANIMAL-COOP-BREEDING: every bird has a sex (a hen and a male item of each kind), chicks and young birds never count against a coop's room,
-    a game week (168 game hours) for each stage, every bird eats, grown birds over the room die one or two a game day; no rabbit breeding."""
+    a game week (168 game hours) for each stage, every bird eats, grown birds over the room die one or two a game day."""
     coops = data("data/animals/coops.json")
     items = data("data/items/items.json")["items"]
     broods = coops["broods"]
@@ -657,7 +708,18 @@ def coop_breeding():
     check("R-ANIMAL-COOP-BREEDING", int(coops["grow_h"]) == 168, "a chick is a young bird after one game week and grown after another (\"one week in game time\")")
     check("R-ANIMAL-COOP-BREEDING", 0 < float(coops["eat_share"]["chick"]) <= 1 and 0 < float(coops["eat_share"]["young"]) <= 1, "chicks and young birds eat too (\"they all also consume food\")")
     check("R-ANIMAL-COOP-BREEDING", int(coops["crowd_die_every_h"]) == 24 and 0 < float(coops["crowd_two_chance"]) <= 1, "over the room one or two die each game day (\"one or two dying each day\")")
-    check("R-ANIMAL-COOP-BREEDING", "rabbit" not in broods, "no rabbit breeding yet (coordinator: left out)")
+    check("R-ANIMAL-COOP-BREEDING", "rabbit" not in broods, "rabbits have no sex: they breed by R-ANIMAL-RABBIT-BREEDING, not as birds")
+
+
+def rabbit_breeding():
+    """R-ANIMAL-RABBIT-BREEDING: rabbits breed in a cage with no sex, any two enough; the young eat and grow up; a full cage simply stops breeding."""
+    coops = data("data/animals/coops.json")
+    items = data("data/items/items.json")["items"]
+    row = coops["litters"]["live_rabbit"]
+    check("R-ANIMAL-RABBIT-BREEDING", row["young"] in items and items[row["young"]].get("live_of") == "rabbit" and "live_rabbit" in coops["live"]["rabbits"], "a rabbit cage's rabbits have young (Young rabbit)")
+    check("R-ANIMAL-RABBIT-BREEDING", "live_rabbit_buck" not in items and not any(k.startswith("live_rabbit_") for k in items), "no sex for rabbits (\"we can leave sex out of the rabbits. you just need two of them\")")
+    check("R-ANIMAL-RABBIT-BREEDING", int(row["every_h"]) > 0 and int(row["size"][0]) >= 1 and int(row["grow_h"]) > 0 and 0 < float(coops["eat_share"]["young"]) <= 1, "the young are born while fed, eat and grow up")
+    check("R-ANIMAL-RABBIT-BREEDING", "crowd" not in json.dumps(row), "a full cage simply stops breeding: no deaths from crowding (coordinator's pick)")
 
 
 def tame_feeding():
@@ -790,6 +852,20 @@ def stick_live():
     check("R-HUNT-STICK-LIVE", "CarryRules.live_count(inv, table) > 0" in src, "no tool or weapon works while a live animal is held")
 
 
+def haul_sleighs():
+    """R-HAUL-SLEIGHS: the Small sleigh hauls small goods and no logs; the Log sleigh holds 4 logs only and shows each one."""
+    st = data("data/items/structures.json")["structures"]
+    small, logs = st["small_log_sled"], st["log_sleigh"]
+    log_kg = float(data("data/items/weights.json")["by_id"]["log"])
+    check("R-HAUL-SLEIGHS", data("data/items/items.json")["items"]["small_log_sled"]["name"] == "Small sleigh", "the small sled is called the Small sleigh")
+    check("R-HAUL-SLEIGHS", "takes" not in small and 0 < float(small.get("each_max_kg", 0)) < log_kg, "the Small sleigh takes anything small (each_max_kg below a log's weight), so no logs")
+    check("R-HAUL-SLEIGHS", logs.get("takes") == ["log"] and int(logs.get("max_units", 0)) == 4, "the Log sleigh holds only logs, 4 of them")
+    check("R-HAUL-SLEIGHS", float(logs["footprint_z"]) > float(small["footprint_z"]) and float(logs["footprint_x"]) > float(small["footprint_x"]), "the Log sleigh is much bigger")
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
+    check("R-HAUL-SLEIGHS", 'or int(bin_def.get("max_units", 0)) > 0' in items and "static func show_load(" in look, "the Log sleigh sends its fill and draws one log for each it holds")
+
+
 def garden_level():
     """R-FARM-GARDEN-LEVEL: a garden is tilled only once its beds are level; one that cannot be levelled is not tilled."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -851,6 +927,14 @@ def fish_trap_water():
     check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
 
 
+def hammer_menu():
+    """R-BUILD-HAMMER-MENU: the build screen opens on right click only; R turns the piece being placed."""
+    keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
+    check("R-BUILD-HAMMER-MENU", '["blueprints",' not in keys and 'matches(event, "blueprints")' not in client, "no key opens or shuts the build screen (\"the hammer menu should only be right click. not R\")")
+    check("R-BUILD-HAMMER-MENU", '["turn_piece",' in keys and "KEY_R" in keys.split('["turn_piece",')[1].split("\n")[0] and "held.turn_piece()" in client, "R turns the piece being placed")
+
+
 def saw_metal():
     """R-ITEM-SAW-METAL: no stone saw; every live saw, and every member of the "Any saw" group, is metal (copper first)."""
     items = data("data/items/items.json")["items"]
@@ -883,12 +967,13 @@ def main():
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
-             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer}
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs,
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide}
     for key, step in steps.items():
         try:
             step()

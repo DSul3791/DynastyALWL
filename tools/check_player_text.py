@@ -219,7 +219,7 @@ SELF_TEST = [
     (lambda: amount_problems("A Wooden - Workbench: hold your hammer. 17 sticks, 6 twine, 8 stones.", None), "a wrong amount in the next sentence"),
     (lambda: name_problems("Make a Stone - Spoon."), "a made-up name"),
     (lambda: name_problems("Build a Wooden - Chest."), "a retired name"),
-    (lambda: name_problems("Hold your hammer, press R and pick Lean-too: 20 sticks."), "a wrong pick name"),
+    (lambda: name_problems("Hold your hammer, right click and pick Lean-too: 20 sticks."), "a wrong pick name"),
     (lambda: keep_problems("apple_early", "It keeps 3 game days."), "a wrong keeping time"),
     (lambda: keep_problems("apple_early", "It keeps a couple of days."), "a keeping time in words"),
 ]

@@ -102,7 +102,7 @@ const GatherRules := preload("res://src/shared/gather_rules.gd")
 const SkillRules := preload("res://src/shared/skill_rules.gd")
 const SkillWeb := preload("res://src/shared/skill_web.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
-const PileRules := preload("res://src/shared/pile_rules.gd")   # cone piles: size from the count (boulders PLAN.md 5b)
+const PileRules := preload("res://src/shared/pile_rules.gd")   # rock piles: size from the count (boulders PLAN.md 5b, R-RES-ROCK-PILES)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")   # Edda and Hob's camp: its fire, its tree and the ground kept clear round it (data/npcs/camp.json)
 const CraftPlanner := preload("res://src/shared/craft_planner.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")
@@ -266,9 +266,9 @@ var _still_queue: Array = []        # the still ids left to check this round
 var _still_moved: int = 0           # still records found in the wrong cell by the check (none expected: _refile moves them)
 const STILL_CHECK := 1024           # still records checked each full sync: every one about every 15 s at 15,000
 var _far_fire_spots: Array = []     # [pos Vector3, fire tier 1..3] of every lit campfire at the last world sync (far_fires_near)
-var _wide_piles: Dictionary = {}    # id -> true: cone piles wider than WIDE_PILE_M, which a drop can join from beyond the sync grid's near cells (PR #1322)
+var _wide_piles: Dictionary = {}    # id -> true: rock piles wider than WIDE_PILE_M, which a drop can join from beyond the sync grid's near cells (PR #1322)
 var _wide_piles_built: bool = false # false until the first drop files the piles a load or reset brought in
-const WIDE_PILE_M := 0.5            # a cone pile wider than this (about 480 stones) is kept in _wide_piles; a smaller one is found by its grid cell
+const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 stones) is kept in _wide_piles; a smaller one is found by its grid cell
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
@@ -1046,6 +1046,8 @@ func peer_left(peer: int) -> void:
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
+	_guide.erase(peer)      # a rejoin hears the next goal again
+	_voice_at.erase(peer)
 	knock.forget(peer)
 	_dodge_ms.erase(peer)
 	_energy_sent.erase(peer)
@@ -1437,20 +1439,20 @@ func take(peer: int, number: int, count: int) -> bool:
 	return true
 
 
-# The base radius of a cone pile of `count` of item `number` (items.json pile "shape": "cone", PileRules), 0 for every other item.
+# The base radius of a rock pile (a rounded mound, PileRules) of `count` of item `number` (items.json pile "shape": "cone", PileRules), 0 for every other item.
 func _cone_radius_of(number: int, count: int) -> float:
 	var pile: Dictionary = table.entry(table.id_of(number)).get("pile", {})
 
 	if not PileRules.is_cone(pile) or _carry_cfg.is_empty():
 		return 0.0
 
-	return PileRules.cone_radius(count, CarryRules.weight_of(table.id_of(number), _carry_cfg), float(pile["density_kg_m3"]))
+	return PileRules.pile_radius(count, CarryRules.weight_of(table.id_of(number), _carry_cfg), float(pile["density_kg_m3"]))
 
 
 const PILE_BLOCK_REACH_M := 30.0   # the widest thing that can stop a pile reaches this far past its own centre (a big building's half or a 5 m boulder)
 
 
-# True when a cone pile of `radius` round `centre` would reach into a building or solid object (Dave 19 Nov 2026, PLAN.md 5b: "if it hits a
+# True when a rock pile of `radius` round `centre` would reach into a building or solid object (Dave 19 Nov 2026, PLAN.md 5b: "if it hits a
 # building or solid object it has to stop ... it cant go into a building through the wall"): a placed structure's footprint, a boulder or a
 # fire. Trees and bushes are not checked (the pile is shaped round them), nor road and path patches or garden plots ("roads shouldnt effect
 # them at all"). `self_id` is the pile itself.
@@ -1486,7 +1488,7 @@ func _pile_blocked(centre: Vector3, radius: float, self_id: int) -> bool:
 			# upper floor over it, does not, so a pile in a house or on a stone yard's floor stays one pile.
 			var room: Array = PlacementRules._box(def, it["pos"], float(it["struct"].get("yaw", 0.0)))
 
-			if float(room[4]) <= centre.y + 0.1 or float(room[3]) >= centre.y + PileRules.cone_height(radius):
+			if float(room[4]) <= centre.y + 0.1 or float(room[3]) >= centre.y + PileRules.pile_height(radius):
 				continue
 
 			var half: Vector2 = room[1]
@@ -1538,7 +1540,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	while tries > 0:
 		tries -= 1
 		var stopped: Dictionary = {}
-		# Only the records near the drop and the few wide cone piles can take it (gate review PR #1322: not a walk of every record per stone).
+		# Only the records near the drop and the few wide rock piles can take it (gate review PR #1322: not a walk of every record per stone).
 		# shortcut: the sync grid is up to SYNC_EVERY_S old; ids laid since are added whole, but a record moved since is looked for where it was.
 		var nearby: Array = _ids_near(position, MERGE_M + WIDE_PILE_M)
 
@@ -1563,9 +1565,9 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 			if near.has("world") != _laying_world:
 				continue   # a server pile and a player's pile never merge: the world reset keeps the one and takes the other
 
-			var reach: float = MERGE_M + _cone_radius_of(number, int(near["count"]))   # a cone pile takes in what lands on or beside it, however big it grew
+			var reach: float = MERGE_M + _cone_radius_of(number, int(near["count"]))   # a rock pile takes in what lands on or beside it, however big it grew
 
-			if Vector2(near["pos"].x - position.x, near["pos"].z - position.z).length() <= reach and absf(near["pos"].y - position.y) <= 2.0 + PileRules.cone_height(reach - MERGE_M):
+			if Vector2(near["pos"].x - position.x, near["pos"].z - position.z).length() <= reach and absf(near["pos"].y - position.y) <= 2.0 + PileRules.pile_height(reach - MERGE_M):
 				var room: int = PILE_CAP - int(near["count"])
 				var added: int = mini(count, room)
 
@@ -2559,7 +2561,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -9917,7 +9919,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 
 	var bin_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {}) if it.has("struct") else {}
 	var bin_box = _chests.get(int(it["struct"].get("uid", -1))) if BinRules.is_bin(bin_def) and it["struct"].has("uid") else null
-	var fill: int = _store_fill(it) if it.has("struct") and (_keeps_products(str(it["struct"]["kind"])) or _smelters.is_smelter(bin_def) or BinRules.is_bin(bin_def)) else -1
+	var fill: int = _store_fill(it) if it.has("struct") and (_keeps_products(str(it["struct"]["kind"])) or _smelters.is_smelter(bin_def) or BinRules.is_bin(bin_def) or int(bin_def.get("max_units", 0)) > 0) else -1
 
 	if bin_box != null:
 		signature += 29 * int(round(BinRules.fill_share(bin_def, bin_box) * 50.0)) + 31 * BinRules.assigned(bin_box)   # a bin's surface moves by a fiftieth, or it holds another kind: sent again
@@ -10181,7 +10183,7 @@ func _lift_out_of_slabs() -> void:
 
 func _load_world_items() -> void:
 	_wide_piles.clear()
-	_wide_piles_built = false   # the first drop after the load files the loaded cone piles
+	_wide_piles_built = false   # the first drop after the load files the loaded rock piles
 	var parsed: Variant = _read_json_version("world_items.json", VERSION, 1)
 	var ground_spill: Array = []   # [where, rows]: what a lying bag that lost its slots held (bag_spill_of)
 
@@ -10393,7 +10395,7 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
-				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours (server_coops.gd)
+				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours (server_coops.gd)
 					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
 						entry["struct"][k] = trap_state[k]
 
@@ -11239,7 +11241,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 			stick_spots[n] = Vector3(x, y, z)
 
 	# Small heaps of stones (QA #28, 2 Dec 2026: single fist-sized stones were too few to come across): each is one row of heap_count stones,
-	# drawn as a little cairn (PileLook, 6 or more) and picked up whole. Their own random stream (_layout_rng), so the stones and sticks above
+	# drawn as a loose spill of stones on the ground (PileLook, 6 or more; R-RES-ROCK-PILES) and picked up whole. Their own random stream (_layout_rng), so the stones and sticks above
 	# lie where they did and a heap does not move with the flora cover; their key numbers follow the stones and sticks (at most 3 heaps: with
 	# 5 stones, 2 sticks and the bank stones, which stop at 15, every key number stays under 16).
 	var heap_cfg: Dictionary = cfg.get("heaps", {})
@@ -17644,6 +17646,11 @@ func _store_fill(it: Dictionary) -> int:
 	if BinRules.is_bin(_structures.get(kind, {})):
 		return BinRules.fill_quarters(_structures[kind], box)   # a resource bin fills by units, not slots
 
+	var units: int = int(_structures.get(kind, {}).get("max_units", 0))
+
+	if units > 0:   # the Log sleigh: by items held, so its 4 logs are 1 to 4 and the client shows each one (R-HAUL-SLEIGHS)
+		return clampi(ceili(4.0 * float(units - StoreRules.units_room(_structures[kind], box, units)) / float(units)), 0, 4)
+
 	var total: int = box.slot_count if _one_store(kind) else mini(int(_structures.get(kind, {}).get("slots", 0)) + _out_slots(kind), box.slot_count)
 	var used: int = 0
 
@@ -18411,7 +18418,7 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	var number: int = inv.numbers[a]
 
 	if not _box_takes(kind, number):
-		_say(peer, "The %s does not take that." % table.in_sentence(table.name_of(int(_items[id]["number"]))))
+		_say(peer, ("That is too big for the %s." if not StoreRules.fits(_structures.get(kind, {}), number, table) else "The %s does not take that.") % table.in_sentence(table.name_of(int(_items[id]["number"]))))   # the Small sleigh's box (each_max_kg)
 		_reject(peer, 3)
 		return 0
 
@@ -18461,6 +18468,14 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 		if amount == 0:
 			_say(peer, "The kiln is full: it holds %d logs' worth of wood." % int(_structures[kind]["batch_logs"]))
 			_reject(peer, 3)
+			return 0
+
+	if id >= 0 and int(_structures.get(kind, {}).get("max_units", 0)) > 0:   # the Log sleigh holds 4 logs (R-HAUL-SLEIGHS)
+		amount = StoreRules.units_room(_structures[kind], chest, amount)
+
+		if amount == 0:
+			_say(peer, "The %s is full: it holds %d." % [table.in_sentence(table.name_of(int(_items[id]["number"]))), int(_structures[kind]["max_units"])])
+			_reject(peer, 2)
 			return 0
 
 	if id < 0:
@@ -21107,15 +21122,18 @@ var _voice_cfg: Dictionary = {}
 var _voice_last: Dictionary = {}    # peer -> the last inner-voice line, so it does not repeat
 
 
-# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, sparing and
-# never twice in a row). Returns the text.
+# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, fitting and
+# never twice in a row; the goal guide is _guide_check). Returns the text.
 func think(peer: int, kind: String) -> String:
 	var text: String = inner_voice(peer, kind)
+	_send_thought(peer, text, kind)
+	return text
 
+
+func _send_thought(peer: int, text: String, kind: String) -> void:
 	if text != "" and send_thought.is_valid():
 		send_thought.call(peer, voice_line_id(text), text, kind)
-
-	return text
+		_voice_at[peer] = _guide_now()
 
 
 # A stable id for a line, so adding or reordering lines in inner_voice.json never moves a recording to the wrong text.
@@ -21125,11 +21143,8 @@ func voice_line_id(text: String) -> String:
 
 # One inner-voice joke for a symptom kind (data/items/inner_voice.json), never the one just shown.
 func inner_voice(peer: int, kind: String) -> String:
-	if _voice_cfg.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
-		_voice_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
-
-	var lines: Array = _voice_cfg.get(kind, [])
+	var group: Variant = _voice_lines().get(kind, [])
+	var lines: Array = group if typeof(group) == TYPE_ARRAY else []
 
 	if lines.is_empty():
 		return ""
@@ -21143,6 +21158,72 @@ func inner_voice(peer: int, kind: String) -> String:
 
 	_voice_last[peer] = pick
 	return pick
+
+
+func _voice_lines() -> Dictionary:
+	if _voice_cfg.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
+		_voice_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
+
+	return _voice_cfg
+
+
+# The inner voice guides (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE: "it should be the voice telling me what I should do"; "it should have
+# started from the beginning"): the character says the next goal, the Goals box's first line (_goal_next), in their own words
+# (inner_voice.json "guide", goal id -> line), GUIDE_FIRST_S after they are first placed in the world, again as soon as that goal changes, and
+# once more every GUIDE_AGAIN_S while it stays the same, at most GUIDE_AGAIN_MAX times, so it guides without nagging. Never within GUIDE_GAP_S
+# of another thought (a sickness joke, a warning), so it never talks over itself. Kind hint_guide: Esc > Settings > Inner voice > Hints
+# silences it (inner_voice_classes.json). Not saved: a rejoin hears the next goal again. The timings are the thread's picks, open to Dave's change.
+const GUIDE_FIRST_S := 15.0
+const GUIDE_AGAIN_S := 600.0
+const GUIDE_AGAIN_MAX := 2
+const GUIDE_GAP_S := 30.0
+const GUIDE_KIND := "hint_guide"
+var guide_clock: Callable = Callable()   # seconds now (the tests); else the monotonic clock
+var _guide: Dictionary = {}              # peer -> {first: s the peer was first placed, goal: the goal id last said, at: s, again: repeats said}
+var _voice_at: Dictionary = {}           # peer -> s the last thought went out
+
+
+func _guide_now() -> float:
+	return float(guide_clock.call()) if guide_clock.is_valid() else float(Time.get_ticks_msec()) / 1000.0
+
+
+# Once a second per player, beside the hints (_slow_tick). True when it spoke.
+func _guide_check(peer: int) -> bool:
+	if not _peer_pos.has(peer) or _asleep.has(peer):
+		return false   # not in the world yet, or asleep: no thoughts in their sleep
+
+	var now_s: float = _guide_now()
+
+	if not _guide.has(peer):
+		_guide[peer] = {"first": now_s, "goal": "", "at": 0.0, "again": 0}
+
+	var g: Dictionary = _guide[peer]
+	var st: Dictionary = _goal_state_of(peer)
+
+	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S or now_s - float(_voice_at.get(peer, -1.0e9)) < GUIDE_GAP_S:
+		return false
+
+	var next: Dictionary = _goal_next(st)
+	var id: String = str(next.get("id", ""))
+	var guide: Variant = _voice_lines().get("guide", {})
+	var line: String = str(guide.get(id, "")) if typeof(guide) == TYPE_DICTIONARY else ""
+
+	if line == "":
+		return false   # every goal done, or a goal with no line yet
+
+	if id == str(g["goal"]):
+		if int(g["again"]) >= GUIDE_AGAIN_MAX or now_s - float(g["at"]) < GUIDE_AGAIN_S:
+			return false
+
+		g["again"] = int(g["again"]) + 1
+	else:
+		g["goal"] = id
+		g["again"] = 0
+
+	g["at"] = now_s
+	_send_thought(peer, line, GUIDE_KIND)
+	return true
 
 
 func _symptom_count(peer: int) -> int:
@@ -28890,6 +28971,7 @@ func _goals_tick(with_goals: bool = true) -> void:
 	for peer in _peer_key.keys():
 		if nth % maxi(1, hint_every) == phase:
 			_hints_check(peer)
+			_guide_check(peer)
 
 		nth += 1
 
@@ -30144,6 +30226,7 @@ func _box_room(sid: int, number: int, amount: int) -> int:
 	if BinRules.is_bin(sdef) and box != null:
 		amount = BinRules.room(sdef, box, number, amount)
 
+	amount = StoreRules.units_room(sdef, box, amount)   # the Log sleigh's 4 logs
 	var cart_room: float = _carts.room_kg(sid)
 
 	if cart_room == INF or _carry_cfg.is_empty() or box == null:
@@ -30257,7 +30340,7 @@ func _autoload_into(id: int, box, number: int) -> Array:
 		var want: int = 0
 
 		if not full:   # a vehicle's store or a crate riding on one stops at the payload (a bag weighs with what it holds); a bin at its room
-			want = _box_room(id, number, int(g["count"])) if cart_kg == INF else clampi(int(floor(cart_kg / each + 0.0001)), 0, int(g["count"]))
+			want = _box_room(id, number, int(g["count"])) if cart_kg == INF else clampi(int(floor(cart_kg / each + 0.0001)), 0, StoreRules.units_room(_structures.get(str(it["struct"]["kind"]), {}), box, int(g["count"])))   # a vehicle: its payload and the Log sleigh's 4 logs
 
 		var put: int = want - box.add(number, want, int(g.get("wear", 0)), g.get("inst", {})) if want > 0 else 0
 		cart_kg = maxf(cart_kg - float(put) * each, 0.0) if cart_kg < INF else INF

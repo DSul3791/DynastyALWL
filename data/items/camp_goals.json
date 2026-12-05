@@ -4,7 +4,7 @@
 		{
 			"id": "campfire_pot",
 			"title": "Hang a campfire pot",
-			"hint": "Fire 6 clay into a Clay - Pot at a lit campfire, then hold your hammer, press R, pick Campfire pot and click on the fire once its logs have burned down (3 sticks, 3 twine, the pot). Tallow and salt are made at it.",
+			"hint": "Fire 6 clay into a Clay - Pot at a lit campfire, then hold your hammer, right click, pick Campfire pot and click on the fire once its logs have burned down (3 sticks, 3 twine, the pot). Tallow and salt are made at it.",
 			"after": [
 				"fire",
 				"hammer",
@@ -37,7 +37,7 @@
 		{
 			"id": "smoker",
 			"title": "Build a smoker",
-			"hint": "Hold your hammer, press R and pick Smoker: 32 stones and 6 clay. Fish are smoked in it.",
+			"hint": "Hold your hammer, right click and pick Smoker: 32 stones and 6 clay. Fish are smoked in it.",
 			"after": [
 				"hammer",
 				"dig_clay"
@@ -98,7 +98,7 @@
 		{
 			"id": "food_basket",
 			"title": "Make a food store",
-			"hint": "Hold your knife, press R and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (hammer, with a Bronze - Chisel or better on the hand bar, R: 4 hardwood boards, 2 twine, 8 bronze nails).",
+			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (hammer, with a Bronze - Chisel or better on the hand bar, R: 4 hardwood boards, 2 twine, 8 bronze nails).",
 			"after": [
 				"hammer",
 				"knife"
@@ -298,7 +298,7 @@
 		{
 			"id": "improved_smelter",
 			"title": "Build an Improved smelter",
-			"hint": "At the Primitive smithy make Bronze nails and Bronze hinges, then hold your hammer, press R and pick Improved smelter: 24 clay, 32 stones, 2 logs, 3 hides, 2 bronze hinges and 20 bronze nails. Its bellows let it smelt iron.",
+			"hint": "At the Primitive smithy make Bronze nails and Bronze hinges, then hold your hammer, right click and pick Improved smelter: 24 clay, 32 stones, 2 logs, 3 hides, 2 bronze hinges and 20 bronze nails. Its bellows let it smelt iron.",
 			"after": [
 				"bronze_ingot",
 				"smithy"
@@ -343,7 +343,7 @@
 		{
 			"id": "improved_smithy",
 			"title": "Build an Improved smithy",
-			"hint": "Hold your hammer, press R and pick Improved smithy: 32 stones, 10 clay, 4 logs, 6 bronze ingots, 20 bronze nails and 2 bronze hinges. Iron tools are made at it.",
+			"hint": "Hold your hammer, right click and pick Improved smithy: 32 stones, 10 clay, 4 logs, 6 bronze ingots, 20 bronze nails and 2 bronze hinges. Iron tools are made at it.",
 			"after": [
 				"bronze_ingot",
 				"improved_smelter"
@@ -408,7 +408,7 @@
 		{
 			"id": "advanced_smelter",
 			"title": "Build an Advanced smelter",
-			"hint": "Hold your hammer, press R and pick Advanced smelter: 40 bricks, 40 stones, 8 clay mortar and 6 iron ingots. Its windmill drives its bellows, and it makes steel.",
+			"hint": "Hold your hammer, right click and pick Advanced smelter: 40 bricks, 40 stones, 8 clay mortar and 6 iron ingots. Its windmill drives its bellows, and it makes steel.",
 			"after": [
 				"iron_ingot"
 			],
@@ -435,7 +435,7 @@
 		{
 			"id": "advanced_smithy",
 			"title": "Build an Advanced smithy",
-			"hint": "Make an Iron anvil at the Improved smithy (5 iron ingots, 1 log), and Iron nails and Iron hinges there (1 iron ingot each), then hold your hammer, press R and pick Advanced smithy: 48 stones, 12 clay, 6 logs, the Iron anvil, 30 iron nails and 4 iron hinges. Steel tools are made at it.",
+			"hint": "Make an Iron anvil at the Improved smithy (5 iron ingots, 1 log), and Iron nails and Iron hinges there (1 iron ingot each), then hold your hammer, right click and pick Advanced smithy: 48 stones, 12 clay, 6 logs, the Iron anvil, 30 iron nails and 4 iron hinges. Steel tools are made at it.",
 			"after": [
 				"iron_tool"
 			],

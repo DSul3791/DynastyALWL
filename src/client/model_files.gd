@@ -8,7 +8,7 @@ extends RefCounted
 # and the model is added in their place. Doors and gates swing the way the code-built ones do; lids and cage doors turn by set_open.
 
 const PATH := "res://data/look/model_files.json"
-const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface"]   # drawn hook nodes the game finds by name: kept with all under them
+const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface", "Load"]   # drawn hook nodes the game finds by name: kept with all under them (Load: the Log sleigh's logs, PieceLook.show_load)
 const MODEL_NODE := "GlbModel"
 const LID_OPEN_DEG := -75.0     # a hinged chest lid: the hinge on the back top edge, the lid turned back about x (hand-off)
 const LIFT_M := 0.3             # a crate, barrel, jar or basket lid lifted off
@@ -103,11 +103,28 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 		return node
 
 	node.add_child(_instance(packed, row))
+	_dress_load(node, row)
 
 	if bool(row.get("open", false)):
 		set_open(node, true)
 
 	return node
+
+
+# A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load4) drawn from the row's "load_file" when that file is here too.
+static func _dress_load(node: Node3D, row: Dictionary) -> void:
+	var logs: Node = node.get_node_or_null("Load")
+	var piece: PackedScene = scene(str(row["load_file"])) if row.has("load_file") else null
+
+	if logs == null or piece == null:
+		return
+
+	for spot in logs.get_children():
+		for child in spot.get_children():
+			spot.remove_child(child)
+			child.free()
+
+		spot.add_child(piece.instantiate())
 
 
 # One named part of a code-built look swapped for the piece's model (the campfire: its stone ring "FireBase" goes, the flames, coals, smoke and

@@ -13,6 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Rules := preload("res://src/shared/placement_rules.gd")
 const Cover := preload("res://src/shared/cover.gd")
 const LookTable := preload("res://src/client/look_table.gd")
+const HeldItem := preload("res://src/client/held_item.gd")
 
 const KITS := {45: "thatch_roof_kit", 65: "thatch_roof_65"}
 # The tier roofs: id -> [tier, item number, blueprint number, state] of the 45 (kept from the old gable on posts; Fortified's new, Dave 14 Nov 2026: every
@@ -552,6 +553,58 @@ func _look_checks(cfg: Dictionary) -> void:
 		node.queue_free()
 
 
+# R turns the piece being placed (R-BUILD-HAMMER-MENU, Dave 5 Dec 2026: "the hammer menu should only be right click. not R"), and a roof panel aimed at
+# a wall top from inside a room is first offered leaning in over the room. The client adds R's turn (HeldItem.turn_step) to the way the player faces
+# and snaps; the server snaps the answer again, so each answer must snap to itself.
+func _turn_checks(cfg: Dictionary) -> void:
+	var held = HeldItem.new()
+	held._placement = cfg
+	check(held.turn_step("thatch_roof_kit") == 180 and held.turn_step("thatch_roof_65") == 180, "R turns a roof panel half round")
+	check(held.turn_step("thatch_fence_kit") == Rules.FENCE_TURN_DEG, "R turns a fence an eighth")
+	check(held.turn_step("foundation_section_kit") == 90 and held.turn_step("wall_section_kit") == 90 and held.turn_step("chest_kit") == 90, "R turns a foundation, a wall or a chest a quarter")
+
+	# Each kind with nothing to snap to: facing 10 degrees, then R once.
+	var spot: Vector3 = Vector3(500.3, 10.0, 500.2)
+
+	for kit in ["foundation_section_kit", "wall_section_kit", "thatch_fence_kit", "chest_kit"]:
+		var plain: Array = Rules.snap(cfg, kit, spot, 10, [], 0)
+		var turned: Array = Rules.snap(cfg, kit, spot, 10 + held.turn_step(kit), [], 0)
+		check(posmod(int(turned[1]) - int(plain[1]), 360) == held.turn_step(kit), "%s: R turns it by its step (%s to %s)" % [kit, str(plain[1]), str(turned[1])])
+		check(int(Rules.snap(cfg, kit, turned[0], int(turned[1]), [], 0)[1]) == int(turned[1]), "%s: the server snaps the turned answer to itself" % kit)
+
+	# A foundation with a wall on its north edge (local z -2), the wall top 2.4 m over the foundation's top.
+	var found_def: Dictionary = cfg["structures"]["foundation_section"]
+	var foot: float = 10.0 + Rules.anchor_top(found_def)
+	var rows: Array = [{"pos": Vector3(400.0, 10.0, 400.0), "state": int(found_def["state"]), "yaw": 0.0}, {"pos": Vector3(399.0, foot, 398.0), "state": int(cfg["structures"]["wall_section"]["state"]), "yaw": 0.0}]
+	var anchored: Array = Rules.snap(cfg, "wall_section_kit", Vector3(399.1, foot, 398.1), 0, rows, 0)
+	check(bool(anchored[2]) and int(Rules.snap(cfg, "wall_section_kit", Vector3(399.1, foot, 398.1), 90, rows, 0)[1]) == int(anchored[1]), "a wall on a foundation anchor keeps the anchor's turn (R does not turn it there)")
+	var top: Vector3 = Vector3(399.0, foot + Rules.WALL_HEIGHT_M, 398.0)
+	var cursor: Vector3 = Vector3(399.1, top.y - 0.4, 398.1)
+	var def: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_kit")
+
+	# Inside, facing the wall (north, yaw 0): the first offer turns half round and rises from the wall top in over the room.
+	var turn_in: int = Rules.roof_panel_room_turn(cfg, def, cursor, 0, 0, rows)
+	check(turn_in == 180, "from inside facing the wall top, the panel is first offered turned to the room (%d)" % turn_in)
+	var inside: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, posmod(turn_in, 360), rows, 0)
+	check(bool(inside[2]) and _near(_anchored_end(def, inside, 0), top) and (inside[0] as Vector3).z > 398.0 and (inside[0] as Vector3).y > top.y, "it rests on the wall top and rises in over the room (%s)" % str(inside))
+	check(Rules.snap(cfg, "thatch_roof_kit", inside[0], int(inside[1]), rows, 0)[0] == inside[0], "the server snaps the inward panel to the same spot")
+	var out: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, posmod(turn_in + 180, 360), rows, 0)
+	check(bool(out[2]) and _near(_anchored_end(def, out, 0), top) and (out[0] as Vector3).z < 398.0, "R turns it to rise outward from the same wall top (%s)" % str(out))
+	var eave: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, posmod(turn_in + 180 + Rules.roof_panel_room_turn(cfg, def, cursor, 0, 1, rows), 360), rows, 1)
+	check(bool(eave[2]) and _near(_anchored_end(def, eave, 1), top), "with the wheel and R it also rests by its high end on the same edge (%s)" % str(eave))
+	check(Rules.roof_panel_room_turn(cfg, def, cursor, 0, 1, rows) == 0, "falling from the wall top from inside already lies over the room: no turn")
+
+	# Outside, facing the wall (south, yaw 180): as before, it rises in over the room with no turn.
+	var outside_cursor: Vector3 = Vector3(399.1, top.y - 0.4, 397.9)
+	check(Rules.roof_panel_room_turn(cfg, def, outside_cursor, 180, 0, rows) == 0, "from outside the first offer is unchanged")
+	var from_out: Array = Rules.snap(cfg, "thatch_roof_kit", outside_cursor, 180, rows, 0)
+	check(bool(from_out[2]) and (from_out[0] as Vector3).z > 398.0, "and it rises in over the room (%s)" % str(from_out))
+
+	# With nothing under either way (a wall on its own) the panel follows the facing.
+	check(Rules.roof_panel_room_turn(cfg, def, cursor, 0, 0, rows.slice(1)) == 0, "a wall with no foundation under it: no turn")
+	held.free()
+
+
 func _run() -> void:
 	await process_frame
 	var cfg: Dictionary = Rules.load_config()
@@ -561,5 +614,6 @@ func _run() -> void:
 	_tier_checks(cfg)
 	_hip_checks(cfg)
 	_look_checks(cfg)
+	_turn_checks(cfg)
 	print("test_roof_panels: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
