@@ -19585,6 +19585,17 @@ func peer_stealth_levels() -> Array:
 	return out
 
 
+# Whether each player carries a burning torch or lantern, in the same order as peer_positions (server_animals eyes_in_light: a torch bearer is
+# easy to see at night).
+func peer_lit() -> Array:
+	var out: Array = []
+
+	for peer in _peer_pos:
+		out.append(torch_burning(peer))
+
+	return out
+
+
 # Stealth practice for the player at `index` in peer_positions order (server_animals._sneak_check: something near would have noticed
 # them but for their crouch or crawl).
 func practice_sneak(index: int) -> void:

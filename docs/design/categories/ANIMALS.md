@@ -5,7 +5,8 @@ Wild and tame animals, how they behave, cages, coops and breeding.
 Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
 ## Dave's thoughts
-None recorded here yet.
+- 5 Dec 2026: "animals are all different some see better in the day and some better at night. that is a fact. We need some starting numbers that you can make up using reasonable numbers from the community on the internet. we can adjust them over time as needed." (R-ANIMAL-EYES-LIGHT; [Animal eyesight](../ANIMAL_EYESIGHT.md).)
+- 5 Dec 2026, asked whether night and torches should change what animals and bandits see: "Yes. using a torch makes you very visible." (R-ANIMAL-EYES-LIGHT.)
 
 ## Decisions
 None recorded here yet; the standing rulings are listed below.
@@ -15,6 +16,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-ANIMAL-REAL
 - R-ANIMAL-FIRE
 - R-ANIMAL-QUIET-WALK
+- R-ANIMAL-EYES-LIGHT
 - R-ANIMAL-TAME-FEEDING
 - R-ANIMAL-CAGES
 - R-ANIMAL-CHICKEN-COOP
