@@ -534,6 +534,8 @@ func _ready() -> void:
 	clans.goal_event = func(peer, event): items._goal_event(peer, event)
 	clans.setup(store_dir)
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
+	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
+	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
@@ -858,6 +860,8 @@ func _ready() -> void:
 	animals.canopy_ready = func(x, z): return _cover_ready(Vector3(x, 0.0, z))
 	animals.undergrowth = func(point): return flora.in_undergrowth(point)
 	animals.player_stalk = func(): return items.peer_stalk_factors()
+	animals.player_gear = func(): return items.peer_gear()   # worn clothes: noise and look (R-CLOTH-STEALTH-GEAR)
+	animals.player_lit = func(): return items.peer_lit()   # a torch bearer is easy to see at night (docs/design/ANIMAL_EYESIGHT.md)
 	animals.player_stealth = func(): return items.peer_stealth_levels()   # Stealth (docs/design/STEALTH.md)
 	animals.sneak_xp = func(index): items.practice_sneak(index)
 	animals.player_cover = func(at):   # trunks and boulders near a player that can hide them from eyes (senses.hide_reach_m, trunk_m)
@@ -1244,6 +1248,10 @@ func _ready() -> void:
 	_auth.protocol = NetScript.PROTOCOL_VERSION   # a client of another protocol is told why at the first word (161), before any call it would misread
 	_auth.password_hash = _server_settings.password_hash
 	_auth.salt = _server_settings.salt
+
+	if not _server_settings.players.is_empty():   # each player their own name and password (174, R-JOIN-PLAYER-PASSWORDS): the players salt
+		_auth.salt = _server_settings.players_salt
+		_auth.player_hash = Callable(_server_settings, "player_hash")
 	_auth.address_of = func(peer: int) -> String: return server_peer.get_peer(peer).get_remote_address() if server_peer.get_peer(peer) != null else "?"
 	_auth.log_event = func(text: String) -> void: _events.event(text)
 	_auth.attach_server(multiplayer as SceneMultiplayer)
@@ -1321,6 +1329,12 @@ func _ready() -> void:
 		var account: String = identity.authenticate(peer, key)
 
 		if account == "":
+			return
+
+		var player: String = _auth.name_of(peer)
+
+		if player != "" and not _server_settings.link_key(player, key):
+			_refuse_join(peer, build, "This character belongs to another player on this server. Make a new character to play here.")
 			return
 
 		if _full_for(peer, identity.store_key(account)):

@@ -92,9 +92,21 @@ func _initialize() -> void:
 	items.report_position(1, Vector3(10.0, 0.0, 10.0))
 	check(not _said_at(items, 1.0) and not _said_at(items, 15.0), "quiet for the first seconds in the world (the welcome card)")
 	var first: String = str(items._goal_next(items._goal_state_of(1)).get("id", ""))
-	check(_said_at(items, 16.5) and thoughts.size() == 1, "then it speaks, from the beginning")
+	# The first hello (R-HUD-INNER-VOICE-HELLO): its parts in order, HELLO_GAP_S apart, before the first goal.
+	var hello: Array = voice.get("hello", [])
+	check(hello.size() >= 3, "the hello has its parts (%d)" % hello.size())
+	var at: float = 16.5
+
+	for n in hello.size():
+		check(_said_at(items, at) and thoughts.back()[1] == hello[n] and thoughts.back()[2] == ItemsScript.HELLO_KIND, "hello part %d at %.1f s" % [n + 1, at])
+		check(not _said_at(items, at + ItemsScript.HELLO_GAP_S - 1.0), "never over the part before it (%d)" % (n + 1))
+		at += ItemsScript.HELLO_GAP_S
+
+	check(items._goal_state_of(1)["hints_seen"].has(ItemsScript.HELLO_KEY), "the hello is kept with the character: once ever")
+	thoughts.clear()
+	check(_said_at(items, at) and thoughts.size() == 1, "then the first goal, %d s after the hello" % int(ItemsScript.HELLO_GAP_S))
 	check(thoughts.back()[1] == guide[first] and thoughts.back()[2] == ItemsScript.GUIDE_KIND and thoughts.back()[0] == items.voice_line_id(guide[first]), "the first goal, in the character's words, with its audio id (%s)" % str(thoughts.back()))
-	check(not _said_at(items, 30.0) and not _said_at(items, 500.0), "the same goal is not said again soon")
+	check(not _said_at(items, at + 30.0) and not _said_at(items, 500.0), "the same goal is not said again soon")
 
 	items._goal_state_of(1)["goals_done"][first] = true
 	var second: String = str(items._goal_next(items._goal_state_of(1)).get("id", ""))
@@ -119,6 +131,17 @@ func _initialize() -> void:
 
 	items.peer_left(1)
 	check(not items._guide.has(1) and not items._voice_at.has(1), "forgotten when the player leaves")
+
+	# The same character back: no hello again.
+	items.peer_connected_hello(2, "guide-key-00001")
+	items.report_position(2, Vector3(10.0, 0.0, 10.0))
+	thoughts.clear()
+	now_s = 200000.0
+	items._guide_check(2)
+	now_s = 200000.0 + ItemsScript.GUIDE_FIRST_S + 60.0
+	items._guide_check(2)
+	var kinds: Array = thoughts.map(func(t: Array) -> String: return str(t[2]))
+	check(not kinds.has(ItemsScript.HELLO_KIND), "a returning character hears no hello (%s)" % str(kinds))
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

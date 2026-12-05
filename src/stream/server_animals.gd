@@ -8,6 +8,7 @@ extends RefCounted
 const Steering := preload("res://src/shared/steering.gd")
 const RobotRules := preload("res://src/shared/robot_rules.gd")
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # how near an animal comes to a player (keep_off_players)
+const GearStealth := preload("res://src/shared/gear_stealth.gd")   # clothing noise and stealth (R-CLOTH-STEALTH-GEAR)
 const WolvesScript := preload("res://src/stream/server_wolves.gd")
 const BigGameScript := preload("res://src/stream/server_big_game.gd")
 const ThievesScript := preload("res://src/stream/server_thieves.gd")
@@ -68,6 +69,8 @@ var canopy_ready: Callable         # (x, z) -> bool, whether the tree crowns rou
 var undergrowth: Callable          # (Vector3) -> bool, the spot is in bushes, ferns or tall grass (server_flora.in_undergrowth): moving through it rustles
 var player_loud: Callable          # () -> Array of the loud thing each player did lately (server_action_cues.loud_kinds: "blow", "craft", "hurt", "dig" or ""), player_positions order
 var player_stalk: Callable         # () -> Array of hunting skill factors (skills.json actions.stalk, 1.0 for a beginner) in player_positions order
+var player_gear: Callable          # () -> Array of worn-gear stealth rows in player_positions order (server_items.peer_gear; GearStealth, clothing.json stealth)
+var player_lit: Callable           # () -> Array of bools in player_positions order: carrying a burning torch or lantern (server_items.peer_lit; eyes_in_light)
 var player_stealth: Callable       # () -> Array of Stealth levels 1..100 in player_positions order (server_items.peer_stealth_levels; docs/design/STEALTH.md)
 var player_cover: Callable         # (Vector3) -> Array of [x, z, radius, top_y]: tree trunks and boulders near a player that can hide them from eyes
 var sneak_xp: Callable             # (player index) -> void: Stealth practice, something near would have noticed that player but for the crouch or crawl
@@ -161,6 +164,10 @@ var _noisy: Array = []            # per player (player_positions order): how muc
 var _heard: Array = []            # per player (player_positions order): how far a loud action carries (senses.action_heard_x; 0.0 none), past stance and cover
 var _stealth: Array = []          # per player (player_positions order): Stealth 0..1 ((level - 1) / 99), from the last noise sample
 var _hides: Array = []            # per player: [x, z, radius, top_y] rows of what near them can hide them (player_cover), from the last noise sample
+var _gear: Array = []             # per player: their worn gear's stealth row (player_gear), from the last noise sample
+var _moving: Array = []           # per player: whether they moved at walking pace or more over the last noise sample (clothes are heard only then)
+var _gear_cfg: Dictionary = {}    # clothing.json stealth, read once
+var _lit: Array = []              # per player: whether they carry a burning torch or lantern (player_lit), from the last noise sample
 var _in_brush: Array = []         # per player: whether they are in undergrowth (bushes, ferns, tall grass), from the last noise sample
 var _sneak_paid_ms: Dictionary = {}   # player index -> when their last Stealth practice was (senses.sneak_xp_s apart)
 
@@ -3899,6 +3906,8 @@ func _sample_noise(players: Array, delta: float) -> void:
 	var stalk: Array = player_stalk.call() if player_stalk.is_valid() else []
 	var loud: Array = player_loud.call() if player_loud.is_valid() else []
 	var levels: Array = player_stealth.call() if player_stealth.is_valid() else []
+	var moving: Array = []
+	_lit = player_lit.call() if player_lit.is_valid() else []
 	var stealth_now: Array = []
 	var hides: Array = []
 	var brush: Array = []
@@ -3920,6 +3929,7 @@ func _sample_noise(players: Array, delta: float) -> void:
 			moved = Vector2(players[pi].x - was0.x, players[pi].z - was0.z) / _noise_acc
 
 		vel.append(moved)
+		moving.append(moved.length() >= float(sen.get("brush_moving_ms", 0.5)))
 
 		# A running player is seen and heard from farther off (run_ms, run_x; Dave 19 Nov 2026: animals did not react to him running past); walking is 3.2 m/s.
 		# Two samples running, so two position updates landing in one sample never make a walk count as a run.
@@ -3948,6 +3958,8 @@ func _sample_noise(players: Array, delta: float) -> void:
 	_noisy = fresh
 	_heard = heard
 	_stealth = stealth_now
+	_gear = player_gear.call() if player_gear.is_valid() else []
+	_moving = moving
 	_hides = hides
 	_in_brush = brush
 	_player_vel = vel
@@ -4025,18 +4037,36 @@ func _sense_factor(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance:
 		f *= float(sen.get("sit_factor", 0.8))
 
 	var close_m: float = float(sen.get("always_notice_m", 8.0))
+	var sight: float = 1.0   # close by it has the player whole
 
 	if stance == 1 or stance == 3:
 		close_m *= lerpf(1.0, float(sen.get("stealth_close_share", 1.0)), sneak)
 
 	if d > close_m:
 		var eye_m: float = float(sen.get("lie_eye_m", 0.6)) if stance == 3 else (float(sen.get("low_eye_m", 1.0)) if stance == 1 else STAND_EYE_M)
-		var sight: float = _seen_share(a, def, p, d, stance, eye_m, pi) if pi >= 0 else _sight(a, def, p, d, eye_m)   # a dog is barked, smelt and seen as before
+		sight = _seen_share(a, def, p, d, stance, eye_m, pi) if pi >= 0 else _sight(a, def, p, d, eye_m)   # a dog is barked, smelt and seen as before
 
-		if sight < 1.0:
+		if sight != 1.0:   # over 1: a torch bearer at night is seen from farther than by day (eyes_in_light)
 			f *= lerpf(float(sen.get("blind_factor", 0.35)) * lerpf(1.0, float(sen.get("stealth_quiet", 1.0)), sneak), 1.0, sight)
 
-	return maxf(f * noise, heard)
+	return maxf(f * noise * _gear_factor(a, stance, sight, pi), heard)
+
+
+# What the player's worn clothes do to how far off they are sensed (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR; GearStealth.factor): hidden, the
+# loudest piece's noise for their stance; seen, its look or its noise, whichever carries farther; people (stealth.people_kinds) read the look
+# by day or night. 1.0 for a dog, an unknown player or no gear rows.
+func _gear_factor(a: Dictionary, stance: int, sight: float, pi: int) -> float:
+	if pi < 0 or pi >= _gear.size():
+		return 1.0
+
+	if _gear_cfg.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))
+		_gear_cfg = (parsed as Dictionary).get("stealth", {"cap": [1.0, 1.0]}) if typeof(parsed) == TYPE_DICTIONARY else {"cap": [1.0, 1.0]}
+
+	var people: bool = str(a.get("sp", "")) in _gear_cfg.get("people_kinds", [])
+	var period: String = period_of(float(hour_now.call())) if people and hour_now.is_valid() else "day"
+	var moving: bool = pi < _moving.size() and bool(_moving[pi])
+	return GearStealth.factor(_gear[pi], stance, moving, people, period, sight, _gear_cfg)
 
 
 # How much of the player an animal's eyes have, 0 to 1 (Dave 3 Dec 2026: "they have to look toward you and you need to be visible ...
@@ -4092,7 +4122,28 @@ func _seen_share(a: Dictionary, def: Dictionary, p: Vector3, d: float, stance: i
 		elif stance == 3:
 			sight *= float(sen.get("brush_hide_lie", 1.0))
 
-	return sight
+	return sight * eyes_in_light(str(a.get("sp", "")), pi)
+
+
+# How well this kind of animal's eyes see the player at index pi in the light now, 0 and up (Dave 5 Dec 2026, R-ANIMAL-EYES-LIGHT: "animals
+# are all different some see better in the day and some better at night"; "using a torch makes you very visible"):
+# senses.eyes.kinds[the species' kind][day, dusk or night] on the sun of the animal's row (period_now; dusk covers dawn too), 1 without a
+# clock or a table. A player carrying a burning torch or lantern (player_lit) is seen at least senses.eyes.carried_light[period] out of the
+# day: over 1 at night, seen from farther than by day. Starting numbers, docs/design/ANIMAL_EYESIGHT.md.
+func eyes_in_light(sp: String, pi: int = -1) -> float:
+	var eyes: Dictionary = cfg.get("senses", {}).get("eyes", {})
+
+	if eyes.is_empty() or not hour_now.is_valid():
+		return 1.0
+
+	var row: Dictionary = eyes.get("kinds", {}).get(str(eyes.get("species", {}).get(sp, eyes.get("default_kind", ""))), {})
+	var period: String = period_now(float(hour_now.call()))
+	var value: float = maxf(float(row.get(period, 1.0)), 0.0)
+
+	if pi >= 0 and pi < _lit.size() and bool(_lit[pi]):
+		value = maxf(value, float(eyes.get("carried_light", {}).get(period, 0.0)))
+
+	return value
 
 
 # Stealth practice (Dave 3 Dec 2026: "it gets xp anytime you are crawling or crouching in a range where something would normally notice

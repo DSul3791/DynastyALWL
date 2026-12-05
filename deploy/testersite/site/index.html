@@ -8,12 +8,12 @@
      the build number, Submit a bug, Suggest an idea) and the high-score table under them. The build number comes from /latest.json
      (tools/make_testplayers_site.ps1); the login name and the scores from the report service at /api/. -->
 <!-- ?v= makes browsers fetch the new file after an update: change it whenever css/ or js/ change. -->
-<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
-<script src="/js/tester.js?v=2026-12-01b" defer></script>
-<script src="/js/contest.js?v=2026-12-01b" defer></script>
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-05a">
+<script src="/js/tester.js?v=2026-12-05a" defer></script>
+<script src="/js/contest.js?v=2026-12-05a" defer></script>
 </head>
 <body>
-  <div class="who">{{placeholder "http.auth.user.id"}}</div>
+  <div class="who">{{.Req.Header.Get "X-Dynasty-User"}}</div>
   <!-- The landing picture (Dave 1 Dec 2026): his castle, dragon and wheat art fills the first screen, the game's logo is in the art,
        top left. The contest banner lies on the wheat; a click opens the rules. Scroll down for the boxes, the forms and the high scores.
        Contest wording lives in js/contest.js only. -->

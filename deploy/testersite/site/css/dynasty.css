@@ -94,10 +94,10 @@ label { display: block; font-weight: 600; color: var(--ink); margin-bottom: 4px;
 label .req { color: var(--gold); font-weight: 400; }
 .hint { display: block; color: var(--muted); font-size: 0.95rem; margin: -2px 0 6px; }
 .hint code, .path { font: 0.85rem/1.35 ui-monospace, Consolas, monospace; color: var(--text); word-break: break-all; }
-input[type=text], textarea { width: 100%; font: 1.05rem/1.5 "EB Garamond", Georgia, serif; color: var(--text); background: #fff;
+input[type=text], input[type=password], textarea { width: 100%; font: 1.05rem/1.5 "EB Garamond", Georgia, serif; color: var(--text); background: #fff;
        border: 1px solid var(--line); border-radius: 4px; padding: 9px 11px; }
 textarea { min-height: 110px; resize: vertical; }
-input[type=text]:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(44, 104, 173, 0.2); }
+input[type=text]:focus, input[type=password]:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(44, 104, 173, 0.2); }
 input[type=file] { color: var(--muted); font: 0.95rem "EB Garamond", Georgia, serif; max-width: 100%; }
 input[type=file]::file-selector-button { font: 600 0.95rem "EB Garamond", Georgia, serif; color: var(--text); background: var(--panel-hi);
        border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; margin-right: 10px; cursor: pointer; }
@@ -169,13 +169,13 @@ footer .mark { font: 700 0.8rem/1 "Cinzel", Georgia, serif; letter-spacing: 0.2e
         color: #fff8ea; text-decoration: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
 .scroll-hint:hover { color: #fff; }
 .landing + dialog + main { margin-top: 36px; }
-dialog.contest { max-width: 620px; width: calc(100% - 32px); max-height: calc(100vh - 48px); overflow: auto; color: var(--text);
+dialog.contest, dialog.mine { max-width: 620px; width: calc(100% - 32px); max-height: calc(100vh - 48px); overflow: auto; color: var(--text);
                  background: var(--panel); border: 2px solid var(--red); border-radius: 6px; padding: 22px 24px; }
-dialog.contest::backdrop { background: rgba(20, 30, 45, 0.6); }
+dialog.contest::backdrop, dialog.mine::backdrop { background: rgba(20, 30, 45, 0.6); }
 dialog.contest h3 { font: 700 1rem/1.3 "Cinzel", Georgia, serif; letter-spacing: 0.06em; color: var(--red); margin: 16px 0 4px; }
 dialog.contest ul { margin: 0; padding-left: 1.2em; }
 dialog.contest li { margin: 4px 0; }
-dialog.contest form { text-align: right; margin-top: 18px; }
+dialog.contest form, dialog.mine form { text-align: right; margin-top: 18px; }
 .scores.alltime td.total { color: var(--sky-deep); }
 @media (max-width: 760px) {
   .landing .art { object-position: 0% 0%; }
@@ -186,3 +186,14 @@ dialog.contest form { text-align: right; margin-top: 18px; }
 .hero.short img { aspect-ratio: 1672 / 420; object-position: 30% 8%; }
 .scores.alltime th { padding: 8px 10px; }
 .who .bal { display: block; font-size: 0.85rem; color: var(--red); text-align: right; }
+
+/* Sign-in and account pages (Dave 5 Dec 2026, R-SITE-OWN-PASSWORD) */
+.who a.me { color: inherit; text-decoration: underline dotted; }
+.account dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 18px; font-size: 1.1rem; }
+.account dt { color: var(--muted); }
+.account dd { margin: 0; font-weight: 600; }
+.account .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.error { color: var(--red); min-height: 1.4em; margin: 8px 0 0; }
+dialog.mine ul { margin: 0; padding-left: 0; list-style: none; }
+dialog.mine li { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
+dialog.mine li small { display: block; color: var(--muted); }

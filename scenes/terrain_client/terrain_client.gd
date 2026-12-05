@@ -607,6 +607,7 @@ var _port: int = 24600
 var _wait_until_msec: int = 0
 var _auth = null                          # the join handshake (server_auth.gd): an open server passes at once, one with a password asks
 var _password_arg: String = ""            # --password= (tests, bots): typed for the player once
+var _name_arg: String = ""                # --player= (tests, bots): the player name for a server where each player has their own password (174)
 var _password_box = null                  # the password popup (password_box.gd), made when a server first asks
 var _remember_password: bool = false      # the player ticked "Remember on this computer" for the password now being tried
 var _avatar_glb: String = ""              # the player's own body model file (my_character.gd body_model), warmed in _ready
@@ -1298,6 +1299,7 @@ func _attach_auth() -> void:
 		return
 
 	_password_arg = AppConfig.get_command_line_value("password", "")
+	_name_arg = AppConfig.get_command_line_value("player", "")
 	_auth = ServerAuthScript.new()
 	_auth.protocol = NetScript.PROTOCOL_VERSION   # said first in the handshake (161): a server of another protocol answers with why
 	_auth.session_address = "%s:%d" % [_host, _port]
@@ -1310,20 +1312,25 @@ func _attach_auth() -> void:
 		var rows: Array = ServerListScript.load_rows()
 		var index: int = ServerListScript.find(rows, "%s:%d" % [_host, _port])
 		var saved: Dictionary = rows[index].get("password", {}) if index >= 0 and rows[index].get("password") is Dictionary else {}
-		return str(saved.get("hash", "")) if str(saved.get("salt", "")) == salt_hex else ""
+
+		if str(saved.get("salt", "")) != salt_hex:
+			return ""
+
+		_auth.player_name = str(saved.get("name", ""))   # a server where each player has their own password: the remembered name goes with it
+		return str(saved.get("hash", ""))
 	_auth.password_needed.connect(_on_password_needed)
 	_auth.accepted.connect(func(salt_hex: String, hash_hex: String) -> void:
 		var rows: Array = ServerListScript.load_rows()
 		var index: int = ServerListScript.find(rows, "%s:%d" % [_host, _port])
 
 		if index >= 0 and (_remember_password or ServerAuthScript.session_keeps("%s:%d" % [_host, _port])):   # Remember ticked before a Retry
-			rows[index]["password"] = {"salt": salt_hex, "hash": hash_hex}
+			rows[index]["password"] = {"salt": salt_hex, "hash": hash_hex, "name": _auth.player_name if _auth.named else ""}
 			ServerListScript.save_rows(rows))
 	_auth.refused.connect(func(reason: String) -> void:
 		if _auth.remembered_was_wrong:
 			_forget_password()   # a remembered password the guard refused (busy) would be tried, and refused, again
 
-		var words: String = "You got it wrong 3 times. Check your Caps Lock, and take a minute to recompose."
+		var words: String = "You got it wrong 3 times. Check your %sCaps Lock, and take a minute to recompose." % ("name, your " if _auth.named else "")
 
 		if reason == "busy":
 			words = "Too many wrong passwords from this computer. Wait a minute and try again."
@@ -1342,24 +1349,24 @@ func _on_password_needed(tries_left: int, wrong: bool) -> void:
 	if _auth.remembered_was_wrong:
 		_forget_password()
 
-	if _password_arg != "" and not wrong:
-		_auth.submit(_password_arg)
+	if _password_arg != "" and not wrong and (_name_arg != "" or not _auth.named):
+		_auth.submit(_password_arg, false, _name_arg)
 		return
 
 	if _connect_window == null or not _remote:
-		_on_join_refused("The password was wrong." if wrong else "The server at %s:%d has a password: start the game with --password=." % [_host, _port], "Wrong password" if wrong else "Password needed")
+		_on_join_refused("The password was wrong." if wrong else "The server at %s:%d has a password: start the game with --password=%s." % [_host, _port, " and --player=" if _auth.named else ""], "Wrong password" if wrong else "Password needed")
 		return
 
 	if _password_box == null:
 		_password_box = PasswordBoxScript.new()
-		_password_box.on_ok = func(typed: String, keep: bool) -> void:
+		_password_box.on_ok = func(typed: String, keep: bool, player: String) -> void:
 			_remember_password = keep
-			_auth.submit(typed, keep)
+			_auth.submit(typed, keep, player)
 		_password_box.on_cancel = _back_to_servers
 		_password_box.setup(self)
 
 	var saved_failed: bool = _auth.remembered_was_wrong or _auth.kept_was_wrong   # sent by itself, not typed now: "the saved password no longer works"
-	_password_box.ask(_server_label(), tries_left, wrong and not saved_failed, saved_failed)
+	_password_box.ask(_server_label(), tries_left, wrong and not saved_failed, saved_failed, _auth.named, _auth.player_name)
 
 
 func _forget_password() -> void:
