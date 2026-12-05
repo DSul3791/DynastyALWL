@@ -26,6 +26,7 @@ def main():
     sets = json.load(open(os.path.join(ROOT, "data/items/inner_voice_sets.json")))
     lines = json.load(open(os.path.join(ROOT, "data/items/inner_voice.json")))
     texts = [t for kind, group in lines.items() if isinstance(group, list) for t in group]
+    texts += [t for kind, group in lines.items() if isinstance(group, dict) for t in group.values()]   # "guide": goal id -> line
     kokoro = Kokoro(os.path.join(args.model, "kokoro-v1.0.onnx"), os.path.join(args.model, "voices-v1.0.bin"))
     made = 0
 

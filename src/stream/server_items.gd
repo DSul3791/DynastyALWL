@@ -1046,6 +1046,8 @@ func peer_left(peer: int) -> void:
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
+	_guide.erase(peer)      # a rejoin hears the next goal again
+	_voice_at.erase(peer)
 	knock.forget(peer)
 	_dodge_ms.erase(peer)
 	_energy_sent.erase(peer)
@@ -1517,10 +1519,16 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 
 	position = _settled_loose(position)
 
+	if is_nan(rot_y) and item_inst.is_empty() and item_wear == 0 and _rolls_item(number):
+		count -= _join_log_pile(number, count, position, by)   # set down by a log of its kind lying still: it joins it as a pile (R-RES-LOG-PILES)
+
+		if count <= 0:
+			return true
+
 	# Same kind within MERGE_M joins the item already lying there (stackables without wear or instance data only), so a heap grows as one ground item.
 	# A pile stopped by a building or solid object moves the rest beside it, on the side away from the pile's centre where it fell, and looks
 	# again there (PLAN.md 5b PL-1, gate review PR #1322), so the next drop joins that pile instead of stacking a second cone on the first.
-	var tries: int = 4 if item_wear == 0 and item_inst.is_empty() and table.stack_of(number) > 1 else 0
+	var tries: int = 4 if item_wear == 0 and item_inst.is_empty() and table.stack_of(number) > 1 and not _rolls_item(number) else 0   # logs join only as log piles (_join_log_pile)
 
 	if tries > 0 and not _wide_piles_built:
 		_wide_piles_built = true
@@ -1598,6 +1606,12 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 		position = _settled_loose(Vector3(stopped["pos"].x + away.x, position.y, stopped["pos"].z + away.y))
 
 	var first: int = mini(count, PILE_CAP)
+
+	if _rolls_item(number) and count > 1:   # several logs at once (a plain Log stack, a give): one pile of at most LogPile.CAP on level ground, else one loose log at a time
+		var r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
+		var level: bool = item_wear == 0 and item_inst.is_empty() and _pile_ground_level(position, rot_y if not is_nan(rot_y) else fposmod(float(_next_id) * GOLDEN_ANGLE, TAU), r)
+		first = mini(count, LogPileScript.CAP) if level else 1
+
 	_items[_next_id] = {"number": number, "count": first, "pos": position, "left": maxf(PILE_LIFETIME_S if first >= PILE_MIN else WORLD_ITEM_LIFETIME_S, lifetime_s), "wear": item_wear}
 
 	if _wide_piles_built and _cone_radius_of(number, first) > WIDE_PILE_M:
@@ -1618,6 +1632,13 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	_wake_log(_next_id)   # a log dropped comes to rest the way physics says (_roll_tick)
 	_next_id += 1
 	_dirty = true
+
+	if count > first and _rolls_item(number) and first > 1:   # a full log pile: the rest starts the next one beside it, lined up with it
+		var pile_turn: float = rot_y if not is_nan(rot_y) else fposmod(float(_next_id - 1) * GOLDEN_ANGLE, TAU)
+		var pile_r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
+		var wide: Vector2 = LogPileScript.span(LogPileScript.CAP, pile_r)
+		var beside: Vector3 = position + Basis(Vector3.UP, pile_turn) * Vector3(0.0, 0.0, wide.y - wide.x + 0.3)
+		return drop_in_world(number, count - first, _settled_loose(beside), item_wear, lifetime_s, pile_turn, girth, by, item_inst)
 
 	if count > first:
 		return drop_in_world(number, count - first, position, item_wear, lifetime_s, rot_y, girth, by, item_inst)   # over the cap: the rest starts a second pile beside it
@@ -2380,7 +2401,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true,
 			"digs": _digs_now()}}
 
 
@@ -4866,9 +4887,125 @@ func _rolls_item(number: int) -> bool:
 	return is_shoulder_item(number) or (_drops.get("rolling", {}) as Dictionary).get("also", []).has(table.id_of(number))
 
 
-# A loose log lying free: not a tree, building, fire, boulder, showroom piece or a piece still coming down.
+# A loose log lying free: not a tree, building, fire, boulder, showroom piece or a piece still coming down, and not a log pile.
 func _free_log(it: Dictionary) -> bool:
+	return _loose_log(it) and int(it["count"]) < 2
+
+
+func _loose_log(it: Dictionary) -> bool:
 	return not it.is_empty() and not it.has("tree") and not it.has("struct") and not it.has("fire") and not it.has("boulder") and not it.has("showroom") and not it.has("scatter") and not it.has("fall") and _rolls_item(int(it["number"]))
+
+
+# --- Log piles (Dave 4 Dec 2026, R-RES-LOG-PILES: "the same way when we drop stones they join in a pile it would be nice if logs did the same
+# thing"; "they should line up with wherever the first log is") ---
+# A log record holding two or more is a pile (LogPile): it lies still, out of the log physics, its logs side by side along the first log's turn,
+# the first where it lay. A log set down (dropped, laid from the shoulder, overflow at the feet; not a felled tree's) within log_pile.join_m of a
+# log of the same kind joins it, when that log lies still on the ground (not on another log or a floor) and the ground under a full pile is
+# level within log_pile.level_m; else it is a loose log and rolls as before. A pile takes LogPile.CAP; more starts the next. Taking gives one
+# log at a time (_pickup, _chop_loose_log, _pull_nearby_logs take one off the count); the last one left is a loose log again, where it lay.
+# Rolling logs meet a pile as a box (_log_surround); walkers stop at its bottom row (inventory_view walker_logs). PROVISIONAL (LP-1).
+# shortcut: only the same kind joins (a record has one item number); a mixed woodpile would need a list of kinds saved with it, if Dave asks.
+const LogPileScript := preload("res://src/shared/log_pile.gd")
+
+
+func _is_log_pile(it: Dictionary) -> bool:
+	return _loose_log(it) and int(it["count"]) >= 2
+
+
+# How many of `count` logs of `number` set down at `at` joined a log or pile of their kind (0: none; the rest lies loose).
+func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
+	var cfg: Dictionary = _drops.get("log_pile", {})
+	var reach: float = float(cfg.get("join_m", 3.0))
+	var best: int = -1
+	var best_d: float = reach
+
+	for id in _ids_near(at, reach):
+		var it: Dictionary = _items.get(id, {})
+
+		if not _loose_log(it) or int(it["number"]) != number or int(it.get("wear", 0)) != 0 or it.has("inst") or int(it["count"]) >= LogPileScript.CAP:
+			continue
+
+		if it.has("world") != _laying_world:
+			continue   # as drop_in_world: a server pile and a player's pile never merge
+
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if d <= best_d and absf(it["pos"].y - at.y) <= 1.5 and (int(it["count"]) >= 2 or _log_can_start_pile(int(id), it)):
+			best = int(id)
+			best_d = d
+
+	if best < 0:
+		return 0
+
+	var pile: Dictionary = _items[best]
+	var added: int = mini(count, LogPileScript.CAP - int(pile["count"]))
+
+	if int(pile["count"]) == 1:   # the first log stops being a body: it lies level along its turn on its ground point, slot 0 of the pile
+		if _logs.has(best):
+			_logs.remove(best)
+
+		_log_quiet.erase(best)
+		_roll_moved.erase(best)   # its last pose is not sent: the pile is drawn from its record
+
+		if not pile.has("rot_y"):
+			pile["rot_y"] = fposmod(float(best) * GOLDEN_ANGLE, TAU)
+
+		pile.erase("pitch")
+		pile.erase("spin")
+		var ground: float = _ground_top(pile["pos"].x, pile["pos"].z)   # as dug and filled
+
+		if not is_nan(ground):
+			pile["pos"] = Vector3(pile["pos"].x, ground, pile["pos"].z)
+
+	pile["count"] = int(pile["count"]) + added
+	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
+
+	if by != "":
+		pile["by"] = by
+
+	_dirty = true
+	return added
+
+
+# A single log that can be the first of a pile: lying still on the ground (not rolling, not on another log or a floor) where the ground
+# under a full pile is level within log_pile.level_m.
+func _log_can_start_pile(id: int, it: Dictionary) -> bool:
+	if _logs.has(id) and not _logs.asleep(id):
+		return false
+
+	var cfg: Dictionary = _drops.get("log_pile", {})
+	var at: Vector3 = it["pos"]
+	var ground: float = _ground_top(at.x, at.z)
+
+	if is_nan(ground) or absf(at.y - ground) > float(cfg.get("on_ground_m", 0.3)):
+		return false
+
+	return _pile_ground_level(at, float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))), _log_r(it))
+
+
+# The ground under a full log pile at `at`, its logs along `rot_y`, rises no more than log_pile.level_m.
+func _pile_ground_level(at: Vector3, rot_y: float, r: float) -> bool:
+	var ground: float = _ground_top(at.x, at.z)   # as dug and filled
+
+	if is_nan(ground):
+		return false
+
+	var edges: Vector2 = LogPileScript.span(LogPileScript.CAP, r)
+	var turn: Basis = Basis(Vector3.UP, rot_y)
+	var low: float = ground
+	var high: float = ground
+
+	for corner in [Vector3(-1.0, 0.0, edges.x), Vector3(1.0, 0.0, edges.x), Vector3(-1.0, 0.0, edges.y), Vector3(1.0, 0.0, edges.y)]:
+		var spot: Vector3 = at + turn * Vector3(corner.x * LyingLogsScript.LOG_HALF_M, 0.0, corner.z)
+		var h: float = _ground_top(spot.x, spot.z)
+
+		if is_nan(h):
+			return false
+
+		low = minf(low, h)
+		high = maxf(high, h)
+
+	return high - low <= float((_drops.get("log_pile", {}) as Dictionary).get("level_m", 0.5))
 
 
 func _log_half() -> float:
@@ -5029,7 +5166,20 @@ func _log_surround() -> void:
 			if other.is_empty() or Vector2(other["pos"].x - at.x, other["pos"].z - at.z).length() > reach:
 				continue
 
-			if _free_log(other):
+			if _is_log_pile(other):
+				# A log pile (R-RES-LOG-PILES): a box round its logs; its key carries the count, so a pile that grew or shrank gets a new box.
+				var pile_key: String = "p%d:%d" % [sid, int(other["count"])]
+				keep[pile_key] = true
+
+				if not _logs.has_static(pile_key):
+					var pile_r: float = _log_r(other)
+					var edges: Vector2 = LogPileScript.span(int(other["count"]), pile_r)
+					var tall: float = LogPileScript.height(int(other["count"]), pile_r)
+					var stack: BoxShape3D = BoxShape3D.new()
+					stack.size = Vector3(LyingLogsScript.LOG_HALF_M * 2.0, tall, edges.y - edges.x)
+					var turn: Basis = Basis(Vector3.UP, float(other.get("rot_y", fposmod(float(sid) * GOLDEN_ANGLE, TAU))))
+					_log_static(pile_key, stack, Transform3D(turn, other["pos"] + turn * Vector3(0.0, tall * 0.5, (edges.x + edges.y) * 0.5)))
+			elif _free_log(other):
 				if not _logs.has(sid) and _log_supported(other):
 					_log_body(sid, true)   # asleep until something strikes it
 				elif not _logs.has(sid):
@@ -10041,6 +10191,7 @@ func _load_world_items() -> void:
 		return
 
 	_old_seed_files["ground"] = not bool(parsed.get("seed_pinch", false))   # the header and the area files it names are read as one save (_read_area)
+	var old_roofs: bool = not bool(parsed.get("roof_65_low", false))   # saved before Roof 65 became the lower slope (R-BUILD-ROOF-65): reshaped once below
 
 	if parsed.has("areas"):   # version 4: the rows are in the area files the header names (an older file holds them itself)
 		_save_gen = int(parsed.get("gen", 0))
@@ -10391,7 +10542,46 @@ func _load_world_items() -> void:
 		_dirty = true
 
 	_clear_retired_pieces()
+
+	if old_roofs:
+		_reshape_old_roofs()
+
 	_refresh_pots()   # a pot hangs over whatever fire shares its spot: nothing about it is saved
+
+
+# Dave 5 Dec 2026 (R-BUILD-ROOF-65): Roof 65 is now the lower slope. A world saved before keeps its Roof 65 panels and corners, each moved up or down in
+# place so it keeps the end it rests on, and the pieces resting on them move with them (PlacementRules.reshaped_roof_shifts): nothing is taken away.
+func _reshape_old_roofs() -> void:
+	var ids: Array = []
+	var rows: Array = []
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and _structures.has(str(it["struct"]["kind"])) and _structures[str(it["struct"]["kind"])].has("state"):
+			ids.append(id)
+			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"].get("yaw", 0.0))})
+
+	var shifts: Array = PlacementRules.reshaped_roof_shifts(_structures_cfg, rows)
+	var moved: int = 0
+
+	for i in ids.size():
+		if absf(float(shifts[i])) < 0.001:
+			continue
+
+		var id: int = int(ids[i])
+		var at: Vector3 = _items[id]["pos"]
+		_items[id]["pos"] = Vector3(at.x, at.y + float(shifts[i]), at.z)
+		_area_recovered[area_key_of(at.x, at.z)] = true   # its area file is written again at the first save, as _clear_retired_pieces does
+
+		if _load_row_of.has(id) and int(_load_row_of[id]) < _load_row_area.size():
+			_area_recovered[str(_load_row_area[int(_load_row_of[id])])] = true
+
+		moved += 1
+
+	if moved > 0:
+		_dirty = true
+		print("server items: %d roof pieces reshaped to the lower Roof 65 (R-BUILD-ROOF-65)" % moved)
 
 
 const CLEARED_LIFETIME_S := 1.0e9   # over _expire_items' never-expires mark: what a cleared piece leaves never despawns (PROVISIONAL, PLUMBING_DESIGN s10 PV-11)
@@ -16166,7 +16356,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if it.is_empty() or not it.has("struct") or not _peer_pos.has(peer):
 		return
 
-	if _peer_pos[peer].distance_to(_reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():
+	if Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes: a roof overhead is in reach
 		_say(peer, "Too far to build that. Walk up to the blueprint." if it["struct"].has("site") else "Too far to repair that.")   # a blue blueprint is filled by this same hit (lane A robot run 25 Nov 2026: "repair" read wrong)
 		return
 
@@ -17031,7 +17221,7 @@ func _frame_owner_at(at: Vector3) -> String:
 func _take_down(peer: int, inv, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(_reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():
+	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes
 		return
 
 	if str(it["struct"].get("kind", "")) == "carcass":
@@ -17172,7 +17362,7 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
-	if _peer_pos[peer].distance_to(it["pos"]) > float(def.get("use_reach_m", 3.0)):
+	if Interact.body_distance(_peer_pos[peer], it["pos"]) > float(def.get("use_reach_m", 3.0)):   # from the feet up to the eyes, as the client offers it
 		return
 
 	if _traps != null and _traps.collect(peer, id):   # a snare or bird trap holding its catch: E takes the catch whole and sets the trap again (Dave 25 Nov 2026)
@@ -20972,15 +21162,18 @@ var _voice_cfg: Dictionary = {}
 var _voice_last: Dictionary = {}    # peer -> the last inner-voice line, so it does not repeat
 
 
-# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, sparing and
-# never twice in a row). Returns the text.
+# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, fitting and
+# never twice in a row; the goal guide is _guide_check). Returns the text.
 func think(peer: int, kind: String) -> String:
 	var text: String = inner_voice(peer, kind)
+	_send_thought(peer, text, kind)
+	return text
 
+
+func _send_thought(peer: int, text: String, kind: String) -> void:
 	if text != "" and send_thought.is_valid():
 		send_thought.call(peer, voice_line_id(text), text, kind)
-
-	return text
+		_voice_at[peer] = _guide_now()
 
 
 # A stable id for a line, so adding or reordering lines in inner_voice.json never moves a recording to the wrong text.
@@ -20990,11 +21183,8 @@ func voice_line_id(text: String) -> String:
 
 # One inner-voice joke for a symptom kind (data/items/inner_voice.json), never the one just shown.
 func inner_voice(peer: int, kind: String) -> String:
-	if _voice_cfg.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
-		_voice_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
-
-	var lines: Array = _voice_cfg.get(kind, [])
+	var group: Variant = _voice_lines().get(kind, [])
+	var lines: Array = group if typeof(group) == TYPE_ARRAY else []
 
 	if lines.is_empty():
 		return ""
@@ -21008,6 +21198,72 @@ func inner_voice(peer: int, kind: String) -> String:
 
 	_voice_last[peer] = pick
 	return pick
+
+
+func _voice_lines() -> Dictionary:
+	if _voice_cfg.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
+		_voice_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
+
+	return _voice_cfg
+
+
+# The inner voice guides (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE: "it should be the voice telling me what I should do"; "it should have
+# started from the beginning"): the character says the next goal, the Goals box's first line (_goal_next), in their own words
+# (inner_voice.json "guide", goal id -> line), GUIDE_FIRST_S after they are first placed in the world, again as soon as that goal changes, and
+# once more every GUIDE_AGAIN_S while it stays the same, at most GUIDE_AGAIN_MAX times, so it guides without nagging. Never within GUIDE_GAP_S
+# of another thought (a sickness joke, a warning), so it never talks over itself. Kind hint_guide: Esc > Settings > Inner voice > Hints
+# silences it (inner_voice_classes.json). Not saved: a rejoin hears the next goal again. The timings are the thread's picks, open to Dave's change.
+const GUIDE_FIRST_S := 15.0
+const GUIDE_AGAIN_S := 600.0
+const GUIDE_AGAIN_MAX := 2
+const GUIDE_GAP_S := 30.0
+const GUIDE_KIND := "hint_guide"
+var guide_clock: Callable = Callable()   # seconds now (the tests); else the monotonic clock
+var _guide: Dictionary = {}              # peer -> {first: s the peer was first placed, goal: the goal id last said, at: s, again: repeats said}
+var _voice_at: Dictionary = {}           # peer -> s the last thought went out
+
+
+func _guide_now() -> float:
+	return float(guide_clock.call()) if guide_clock.is_valid() else float(Time.get_ticks_msec()) / 1000.0
+
+
+# Once a second per player, beside the hints (_slow_tick). True when it spoke.
+func _guide_check(peer: int) -> bool:
+	if not _peer_pos.has(peer) or _asleep.has(peer):
+		return false   # not in the world yet, or asleep: no thoughts in their sleep
+
+	var now_s: float = _guide_now()
+
+	if not _guide.has(peer):
+		_guide[peer] = {"first": now_s, "goal": "", "at": 0.0, "again": 0}
+
+	var g: Dictionary = _guide[peer]
+	var st: Dictionary = _goal_state_of(peer)
+
+	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S or now_s - float(_voice_at.get(peer, -1.0e9)) < GUIDE_GAP_S:
+		return false
+
+	var next: Dictionary = _goal_next(st)
+	var id: String = str(next.get("id", ""))
+	var guide: Variant = _voice_lines().get("guide", {})
+	var line: String = str(guide.get(id, "")) if typeof(guide) == TYPE_DICTIONARY else ""
+
+	if line == "":
+		return false   # every goal done, or a goal with no line yet
+
+	if id == str(g["goal"]):
+		if int(g["again"]) >= GUIDE_AGAIN_MAX or now_s - float(g["at"]) < GUIDE_AGAIN_S:
+			return false
+
+		g["again"] = int(g["again"]) + 1
+	else:
+		g["goal"] = id
+		g["again"] = 0
+
+	g["at"] = now_s
+	_send_thought(peer, line, GUIDE_KIND)
+	return true
 
 
 func _symptom_count(peer: int) -> int:
@@ -28755,6 +29011,7 @@ func _goals_tick(with_goals: bool = true) -> void:
 	for peer in _peer_key.keys():
 		if nth % maxi(1, hint_every) == phase:
 			_hints_check(peer)
+			_guide_check(peer)
 
 		nth += 1
 
