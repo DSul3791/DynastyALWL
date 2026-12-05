@@ -170,7 +170,7 @@ func _init() -> void:
 
 	# A shovel model is held by its handle, the blade at +x and its face across z (QA #41, 5 Dec 2026: the wooden shovel's file stands blade down and was
 	# held by the spade). The blade end carries more of the surface than the handle end, and at the blade's middle it is wide across z and thin across y.
-	for id in ["wooden_shovel", "stone_shovel", "copper_shovel", "bronze_shovel", "iron_shovel", "steel_shovel"]:
+	for id in ["wooden_shovel", "wooden_shovel_medium", "wooden_shovel_large", "stone_shovel", "stone_shovel_medium", "stone_shovel_large", "copper_shovel", "bronze_shovel", "iron_shovel", "iron_shovel_medium", "iron_shovel_large", "steel_shovel", "steel_shovel_medium", "steel_shovel_large"]:
 		if id != "wooden_shovel" and ModelFiles.held_look(id).is_empty():   # the metal and stone shovels' files, where imported (the built shape is checked above)
 			continue
 
@@ -664,7 +664,6 @@ func _tris(mesh: Mesh) -> int:
 	return count
 
 
-# The z extent of the vertices whose x is within `within` of `at`.
 # The surface area of the triangles whose middles lie beyond `at` along x (toward +x when `up`, else toward -x).
 func _area_beyond(mesh: Mesh, at: float, up: bool) -> float:
 	var faces: PackedVector3Array = mesh.get_faces()
@@ -679,6 +678,7 @@ func _area_beyond(mesh: Mesh, at: float, up: bool) -> float:
 	return total
 
 
+# The z extent of the vertices whose x is within `within` of `at`.
 func _width_near(mesh: Mesh, at: float, within: float = 0.02) -> float:
 	var low: float = 1e9
 	var high: float = -1e9
