@@ -28,6 +28,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
+    "R-PLAYER-UNSTUCK": ["test_unstuck"],
+    "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],

@@ -534,6 +534,8 @@ func _ready() -> void:
 	clans.goal_event = func(peer, event): items._goal_event(peer, event)
 	clans.setup(store_dir)
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
+	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
+	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
