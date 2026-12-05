@@ -3039,9 +3039,17 @@ func move_slot(from_slot: int, to_slot: int) -> void:
 	_selected = -1
 
 
-# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot.
+# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot; food there is eaten instead (quick_key).
 var hotbar_hover: int = -1
 var held_key_now: Callable = Callable()      # () -> the hotbar key the right hand holds (0 to 9), -1 for empty hands; set by the client
+
+
+# True when E on this pack slot eats or drinks it (food, medicine, a water container holding water): eating wins over E's other meanings.
+func e_eats(slot: int) -> bool:
+	if slot < 0 or slot >= inventory.slot_count or inventory.numbers[slot] == 0:
+		return false
+
+	return edible_slot(slot) or (container_cap(slot) > 0 and inventory.wear[slot] > 0)
 
 
 func hotbar_to_pack(key: int) -> void:
@@ -3077,7 +3085,7 @@ func hotbar_tip(key: int) -> String:
 	var key_name: String = "0" if key == 9 else str(key + 1)
 
 	if slot >= 0:
-		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) moves it to the inventory" % KeyBindings.label("use_item") if open else "") + ("\nKeys: Transfer (%s) moves it into the open container or station" % KeyBindings.label("transfer_item") if open and chest_mode else "")
+		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) %s" % [KeyBindings.label("use_item"), ("drinks from it" if container_cap(slot) > 0 else "eats it") if e_eats(slot) else "moves it to the inventory"] if open else "") + ("\nKeys: Transfer (%s) moves it into the open container or station" % KeyBindings.label("transfer_item") if open and chest_mode else "")
 
 	return "Drag an item here from the inventory. Key %s holds it." % key_name
 
@@ -3213,7 +3221,7 @@ func _eat_sign(slot: int) -> Array:
 
 
 # Each frame while E is held on a slot: the next bite once the last one landed and the pace allows; stop on release, an empty or changed slot,
-# the pointer leaving it, the screen closing or a container opening, or a bite the server refused.
+# the pointer leaving it (or its hotbar box), the screen closing, or a bite the server refused.
 func _eat_hold_tick(now: int) -> void:
 	if _eat_hold_slot < 0:
 		return
@@ -7972,15 +7980,19 @@ func quick_key(event: InputEventKey) -> bool:
 
 	var slot: int = _hover if _hover >= 0 else (key_slot(hotbar_hover) if hotbar_hover >= 0 else _selected)   # a hotbar box is a pack slot too (TEST-008)
 
+	# E eats food anywhere: the pack alone, with a chest or station open, on a pack slot or a hotbar box, hovered or selected (Dave 5 Dec 2026,
+	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
+	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
-		if hotbar_hover >= 0 and _hover < 0:
+		if hotbar_hover >= 0 and _hover < 0 and not e_eats(key_slot(hotbar_hover)):
 			hotbar_to_pack(hotbar_hover)
 			return true
 
-		if slot >= 0 and not chest_mode and eat_slot(slot):
+		if slot >= 0 and (not chest_mode or e_eats(slot)) and eat_slot(slot):
 			var hover: int = _hover   # the pointer moving to another slot (or off) stops it
+			var box: int = hotbar_hover
 			var e_key: Key = int(KeyBindings.binding("use_item")["key"]) as Key
-			_start_eat_hold(slot, func() -> bool: return Input.is_key_pressed(e_key) and open and not chest_mode and _hover == hover)
+			_start_eat_hold(slot, func() -> bool: return Input.is_key_pressed(e_key) and open and _hover == hover and hotbar_hover == box)
 
 		return true
 
