@@ -194,11 +194,11 @@ func _build_cell(key: Vector2i) -> bool:
 	return true
 
 
-# The ground changed in a circle (a dig or fill reaching `radius` round `at`): every cell up that it touches is built again from ground_height
+# The ground changed in a circle (a dig or fill reaching `reach` round `at`): every cell up that it touches is built again from ground_height
 # now, at once, so a body over it never has a frame without ground. Returns how many cells were built again.
-func refresh_ground(at: Vector3, radius: float) -> int:
-	var lo: Vector2i = _cell(at.x - radius, at.z - radius)
-	var hi: Vector2i = _cell(at.x + radius, at.z + radius)
+func refresh_ground(at: Vector3, reach: float) -> int:
+	var lo: Vector2i = _cell(at.x - reach, at.z - reach)
+	var hi: Vector2i = _cell(at.x + reach, at.z + reach)
 	var stale: Array = []
 
 	for cx in range(lo.x, hi.x + 1):
