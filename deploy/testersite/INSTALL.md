@@ -70,6 +70,8 @@ The HTTPS certificate and Caddy's `compose.yaml` are not touched; `reports.db` k
 
 ### 3. Check (in a browser)
 
+After the sign-in change (5 Dec 2026), check this first: open https://hannibalshouse.duckdns.org/ in a private window. It must show the **Sign in** page, not the front page. If it shows the front page or an error, put Caddy's login back (Later, "Back to Caddy's own login") and send the message to Claude.
+
 1. Open https://hannibalshouse.duckdns.org/ and log in. The three boxes show the build number, and the high-score table shows all four testers at 0.
 2. Press **Submit a bug**, fill in a test bug and send it. It should answer "Thank you, it is in!" with your score, and three
    buttons: Submit Bug, Suggest Idea, Home. (Dave 23 Nov: no link to GitHub anywhere on the tester pages.)
