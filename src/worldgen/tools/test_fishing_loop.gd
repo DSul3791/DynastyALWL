@@ -187,6 +187,7 @@ func _init() -> void:
 	items._fishing[1]["at"] = Time.get_ticks_msec() - 1
 	items._fish_tick()
 	check(str(items._fishing[1]["phase"]) == "bite", "2. something bites")
+	items._fishing[1]["species"] = "trout"   # a small fish: a Primitive rod may lose a big one (R-FISH-GEAR-TIERS)
 	var before_fish: int = fish_count(items)
 	items.action(1, Net.ACT_FISH, rod_slot, 0, 0, Vector3.ZERO)
 	check(fish_count(items) == before_fish + 1, "2. the second click lands it")
@@ -238,6 +239,7 @@ func _init() -> void:
 	var trap_cell: Vector2i = items._fish_cell(items._items[trap_id]["pos"])
 	items._fish_stock["%d,%d" % [trap_cell.x, trap_cell.y]] = [12, clock[0]]
 	fishing["trap"]["hour_chance"] = 1.0
+	fishing["gear"]["traps"]["fish_trap_set"]["big"] = 1.0   # every hour a catch: a Primitive trap lets some big fish out (R-FISH-GEAR-TIERS, test_fishing.gd)
 	var box = items._chests[int(items._items[trap_id]["struct"]["uid"])]
 	game[0] += 3600.0
 
@@ -281,6 +283,7 @@ func _init() -> void:
 
 		check(kept == [held], "3. with its fish still in it (%s, was %s)" % [str(kept), held])
 		fishing["trap"]["hour_chance"] = 1.0
+		fishing["gear"]["traps"]["fish_trap_set"]["big"] = 1.0
 		items._fish_stock["%d,%d" % [trap_cell.x, trap_cell.y]] = [12, clock[0]]
 		game[0] += 3600.0
 		items._chest_of(1, again)   # the hour since it was last looked at, kept over the restart (row 24 rolled_s)

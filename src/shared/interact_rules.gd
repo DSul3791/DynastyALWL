@@ -29,6 +29,14 @@ static func reach_m() -> float:
 	return float(_cfg.get("reach_m", 2.5))
 
 
+# How far the hammer reaches a blueprint it is aimed at, from the eyes along the crosshair to the blueprint's drawn face (R-BUILD-BLUEPRINT-AIM,
+# Dave 5 Dec 2026: "we can adjust the hammer to blueprint range over time"). The server allows a metre more for lag, plus half the piece's footprint
+# (it measures to the piece's middle).
+static func site_hit_m() -> float:
+	_load()
+	return float(_cfg.get("site_hit_m", 4.0))
+
+
 # How far inspection mode names things, flat from the player (R-HUD-INSPECT-PLUS: Dave 2 Dec 2026, "within 2m maybe as a starting point").
 static func inspect_reach_m() -> float:
 	_load()

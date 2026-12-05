@@ -9,6 +9,21 @@
 		"portion_g": 400.0,
 		"most": 8
 	},
+	"gear": {
+		"note": "Dave 5 Dec 2026 (R-FISH-GEAR-TIERS): \"a better fishing rod. yes we can have one for each tier like a primative fishing rod, a good fishing rod, a quality fishing rod, the same for fishing traps, better traps catch bigger and more fish. a primative trap might be ok for catching a couple of fish in the river but would suck for catching bigger fish or lobsters at sea.\" Each rod (by item id) and fish trap (by structure kind) has a tier row; gear not listed counts 1.0 everywhere. chance: times the bite chance (rod, after the usual cap is worked out, capped again at max_chance) or the trap's hourly chance (capped at 1). sea: times that chance again when the water there is sea. size: times the caught fish's weight (R-FISH-WEIGHT). big: the share of big fish (big_species) the gear holds; a rod that cannot hold one loses it off the line (say_big_lost, the fish stays in the water), a trap that cannot hold one lets it break out (that hour catches nothing, the bait stays). Primitive, Good and Quality and all the numbers are Claude's picks open to Dave's change (FISH-GEAR-1). There is no lobster in the game; sea fish are herring, mackerel, smelt and cod.",
+		"big_species": ["salmon", "pike", "carp", "cod"],
+		"say_big_lost": "A big %s bends your rod and snaps the line. A better rod would hold it.",
+		"rods": {
+			"fishing_rod": {"tier": "primitive", "chance": 1.0, "sea": 0.5, "size": 1.0, "big": 0.35},
+			"good_fishing_rod": {"tier": "good", "chance": 1.15, "sea": 0.85, "size": 1.15, "big": 0.75},
+			"quality_fishing_rod": {"tier": "quality", "chance": 1.3, "sea": 1.0, "size": 1.3, "big": 1.0}
+		},
+		"traps": {
+			"fish_trap_set": {"tier": "primitive", "chance": 1.0, "sea": 0.3, "size": 1.0, "big": 0.25},
+			"good_fish_trap_set": {"tier": "good", "chance": 1.5, "sea": 0.75, "size": 1.15, "big": 0.7},
+			"quality_fish_trap_set": {"tier": "quality", "chance": 2.0, "sea": 1.0, "size": 1.3, "big": 1.0}
+		}
+	},
 	"throw": {
 		"note": "Dave 1 Dec 2026: \"let me throw my spear into the deep for a chance to hit one\". A thrown spear or fishing spear that lands in water within reach_m of a school (factor at least school_factor_min) has the rod's chance there times chance_mult to take one fish of it, any depth. The spear lies where it fell.",
 		"reach_m": 1.5,

@@ -325,8 +325,8 @@
 		},
 		{
 			"id": "fish_trap",
-			"title": "Make a Fish trap",
-			"hint": "At your Workbench, make a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
+			"title": "Make a Primitive fish trap",
+			"hint": "At your Workbench, make a Primitive fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
 			"after": [
 				"workbench"
 			],
@@ -354,8 +354,8 @@
 		},
 		{
 			"id": "fishing_rod",
-			"title": "Make a Fishing rod",
-			"hint": "Carve a Hook from 1 bone in the inventory (I) (bone comes from working an animal's body with your knife), then craft a Fishing rod from 2 sticks, 2 twine and the Hook. Cast it at water, at any depth, and click again when something bites.",
+			"title": "Make a Primitive fishing rod",
+			"hint": "Carve a Hook from 1 bone in the inventory (I) (bone comes from working an animal's body with your knife), then craft a Primitive fishing rod from 2 sticks, 2 twine and the Hook. Cast it at water, at any depth, and click again when something bites.",
 			"after": [
 				"fishing_spear",
 				"hunt"
@@ -959,6 +959,40 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "good_fishing",
+			"title": "Make a Good fishing rod or fish trap",
+			"hint": "Better fishing gear catches more fish and bigger ones. A big salmon, pike, carp or cod snaps a Primitive rod's line and breaks out of a Primitive fish trap, and primitive gear does poorly at sea. At the Primitive smithy make Copper nails from a copper ingot, then craft a Good fishing rod by hand from 3 sticks, 4 thread and 2 copper nails, or make a Good fish trap at your Workbench from 8 planks, 2 rope, 4 stones and 20 copper nails.",
+			"after": [
+				"fish",
+				"copper_tool"
+			],
+			"check": {
+				"made_item_any": [
+					"good_fishing_rod",
+					"good_fish_trap"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "quality_fishing",
+			"title": "Make a Quality fishing rod or fish trap",
+			"hint": "Quality gear catches the most fish and the biggest, holds every big one and does as well at sea as in a river. At the Primitive smithy make Bronze nails from a bronze ingot. With a knife in your pack, craft a Quality fishing rod by hand from 1 hardwood board, 6 thread and 2 bronze nails, or make a Quality fish trap at your Workbench from 6 hardwood boards, 4 rope, 6 stones and 30 bronze nails. A fish trap can go in the sea at any depth from 30 cm.",
+			"after": [
+				"good_fishing",
+				"bronze_tool"
+			],
+			"check": {
+				"made_item_any": [
+					"quality_fishing_rod",
+					"quality_fish_trap"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
 		},
 		{
 			"id": "sell",

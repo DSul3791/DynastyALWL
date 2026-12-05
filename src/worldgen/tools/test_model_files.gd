@@ -225,6 +225,12 @@ func _init() -> void:
 		again.free()
 
 	ceiling.free()
+	# The Rustic log wall's plate down its middle (its notched log ends leave gaps where two walls meet in a line).
+	var log_wall: Node3D = Node3D.new()
+	ModelFiles.dress_as(log_wall, ModelFiles.data()["placed"]["log_wall"], fake)
+	var plate: MeshInstance3D = log_wall.get_node_or_null(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D
+	check(plate != null and plate.mesh != null and absf(plate.mesh.get_aabb().size.x - 2.0) < 0.001 and absf(plate.mesh.get_aabb().size.y - 2.4) < 0.001 and plate.mesh.get_aabb().size.z < 0.05, "the log wall has its 2 m by 2.4 m plate down its middle")
+	log_wall.free()
 
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
 	var fire: Node3D = Node3D.new()

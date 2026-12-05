@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1641,
+	"next_number": 1647,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -822,8 +822,8 @@
 		},
 		"fishing_rod": {
 			"number": 75,
-			"name": "Fishing rod",
-			"description": "A stick, line and hook. Cast at water, then click again when something bites.",
+			"name": "Primitive fishing rod",
+			"description": "A stick, twine and a bone hook. Cast at water, then click again when something bites. Big fish snap its line.",
 			"kind": "tool",
 			"tool_class": "rod",
 			"durability": 360,
@@ -837,6 +837,46 @@
 			"unstackable": true,
 			"value": 10,
 			"look_alikes": []
+		},
+		"good_fishing_rod": {
+			"number": 1641,
+			"name": "Good fishing rod",
+			"description": "A long springy rod with a thread line and copper hooks. More bites, bigger fish, and it holds most big ones.",
+			"kind": "tool",
+			"tool_class": "rod",
+			"durability": 600,
+			"repair": [
+				[
+					"thread",
+					1
+				]
+			],
+			"stack": 1,
+			"unstackable": true,
+			"value": 30,
+			"look_alikes": [
+				"Primitive fishing rod"
+			]
+		},
+		"quality_fishing_rod": {
+			"number": 1642,
+			"name": "Quality fishing rod",
+			"description": "A hardwood rod with a fine thread line and bronze hooks. The most bites and the biggest fish, at sea too.",
+			"kind": "tool",
+			"tool_class": "rod",
+			"durability": 1000,
+			"repair": [
+				[
+					"thread",
+					1
+				]
+			],
+			"stack": 1,
+			"unstackable": true,
+			"value": 60,
+			"look_alikes": [
+				"Good fishing rod"
+			]
 		},
 		"shore_net": {
 			"number": 260,
@@ -8833,8 +8873,8 @@
 			},
 			"fish_trap": {
 				"number": 822,
-				"name": "Fish trap",
-				"description": "A cone of woven sticks set in the water. Fish swim in and cannot find the way out.",
+				"name": "Primitive fish trap",
+				"description": "Woven sticks set in water. Fine for a few river fish; big fish break out and it does poorly at sea.",
 				"kind": "placeable",
 				"stack": 5,
 				"unstackable": true,
@@ -8852,13 +8892,71 @@
 			},
 			"fish_trap_set": {
 				"number": 823,
-				"name": "Fish trap",
-				"description": "A fish trap set in the water.",
+				"name": "Primitive fish trap",
+				"description": "A primitive fish trap set in the water.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 202."
+			},
+			"good_fish_trap": {
+				"number": 1643,
+				"name": "Good fish trap",
+				"description": "A slatted plank trap weighted with stones. More and bigger fish than a primitive one; holds most big ones.",
+				"kind": "placeable",
+				"stack": 2,
+				"unstackable": true,
+				"durability": 80,
+				"repair": [
+					[
+						"rope",
+						1
+					]
+				],
+				"value": 60,
+				"look_alikes": [
+					"Primitive fish trap"
+				]
+			},
+			"good_fish_trap_set": {
+				"number": 1644,
+				"name": "Good fish trap",
+				"description": "A good fish trap set in the water.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 530."
+			},
+			"quality_fish_trap": {
+				"number": 1645,
+				"name": "Quality fish trap",
+				"description": "A hardwood pot with rope mesh and stone ballast. The most and biggest fish, at sea as well as in rivers.",
+				"kind": "placeable",
+				"stack": 1,
+				"unstackable": true,
+				"durability": 160,
+				"repair": [
+					[
+						"rope",
+						1
+					]
+				],
+				"value": 120,
+				"look_alikes": [
+					"Good fish trap"
+				]
+			},
+			"quality_fish_trap_set": {
+				"number": 1646,
+				"name": "Quality fish trap",
+				"description": "A quality fish trap set in the water.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 531."
 			},
 			"bird_trap": {
 				"number": 824,
