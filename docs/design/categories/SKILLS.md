@@ -8,11 +8,13 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026, 2:08 PM Halifax: "trainers all skills will fall under certain trainer types like a weapons trainer or weapons master etc. all weapons could fall under that . Hunting training might be a thing from a Hunter Trainer or Master Hunter. a Chef Trainer, Master chef, fishing Trainer, Master Fisherman and every level in between also."
 - 5 Dec 2026, 2:12 PM: "wouldnt digger fall under mining"
 - 5 Dec 2026, 2:12 PM: "Yes we need cooking skills and Archery skills will fall under weapons"
+- 5 Dec 2026, 2:17 PM Halifax, answering four questions: "1 yes" (the trainer plan)
 
 ## Decisions
 - 5 Dec 2026 (Dave): every skill falls under a trainer type (weapons, hunting, chef, fishing and so on), with ranks from trainer to master and every level between. Proposal below; new NPC roles wait on his yes.
 - 5 Dec 2026 (Dave, R-SKILLS): a Cooking skill and an Archery skill are added; Archery falls under weapons (Fighting family, weapons trainers). Not built yet.
 - 5 Dec 2026 (Dave): digging falls under mining: one Mining trainer covers digging and mining.
+- 5 Dec 2026 (Dave): yes to the trainer plan above (types, ranks, first step). Being built by the thread "Build skill trainers".
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -23,13 +25,11 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-HUD-SKILL-UP
 
 ## Open questions
-1. Say yes or change the trainer types and which skills each covers (table below), and their names.
-2. Ranks: three teaching ranks matching the classes (Trainer opens Advanced, Expert opens Expert, Master opens Master)?
-3. Where trainers live: the town proposal (`data/npcs/town_proposal.json`) already has a hunter (Tam) and a fisher (Bran); make them the first Hunter and Fishing trainers when the town is built?
-4. Who trains Stealth and Mapping (proposed: the Hunter Trainer)?
-5. The general skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) rise by use only and no trainer teaches them, because training a skill lifts its whole family: one Gathering lesson would otherwise put Fishing, Hunting and Tracking at 25 and skip their trainers (thread's pick).
+1. Where trainers live: the town proposal (`data/npcs/town_proposal.json`) already has a hunter (Tam) and a fisher (Bran); make them the first Hunter and Fishing trainers when the town is built?
+2. Who trains Stealth and Mapping (proposed: the Hunter Trainer)?
+3. The general skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) rise by use only and no trainer teaches them, because training a skill lifts its whole family: one Gathering lesson would otherwise put Fishing, Hunting and Tracking at 25 and skip their trainers (thread's pick).
 
-## Trainer types (proposal, 5 Dec 2026, nothing built)
+## Trainer types (Dave yes 5 Dec 2026, being built)
 How it fits the standing rules (R-SKILLS, [Skill training](../SKILL_TRAINING.md)): skills run 1 to 100 in four classes, Basic 1-24, Advanced 25-49, Expert 50-74, Master 75-100. Use alone reaches 24; you must reach 24, 49 or 74 before a trainer will train you, and a training sets you at 25, 50 or 75. A teacher must be at least 10 over the level they teach (`teacher_margin`), a skill trains at most every 3 game days, and training a skill lifts its family. No skill is locked except magic (R-SKILLS-OPEN). Today only Hob (Trades, first class) and Edda (Swordplay, first class) train.
 
 **Ranks** (one NPC per rank per type): a **Trainer** opens Advanced (at 24, to 25), an **Expert** opens Expert (at 49, to 50), a **Master** opens Master (at 74, to 75). Each teaches every skill of its type. Names: "Weapons Trainer", "Expert at Arms", "Weapons Master"; "Hunter Trainer", "Expert Hunter", "Master Hunter"; and so on.
