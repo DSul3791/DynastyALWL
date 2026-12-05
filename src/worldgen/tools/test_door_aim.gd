@@ -224,6 +224,23 @@ func _special_cases(view, net, table, structures: Dictionary, feet: Array, facin
 	check(str(view.current_interaction().get("prompt", "")).begins_with("Press E to open (hold E"), "a chest in front of the door, aimed at: the chest (%s)" % str(view.current_interaction().get("prompt", "")))
 	view._world.erase(5)
 
+	# A loose item lying on a table in front of the shut door, aimed at: the item, not the door behind it.
+	var stick: int = table.number_of("stick")
+	view._world[6] = {"node": null, "number": stick, "count": 1, "pos": _world_at(Vector3(0.0, 0.8, -0.6), 0.0), "state": 0, "light": null}
+	feet[0] = _world_at(Vector3(0.0, 0.0, -2.4), 0.0)
+	eye = feet[0] + Vector3(0.0, 1.6, 0.0)
+	facing[0] = (view._world[6]["pos"] - eye).normalized()
+	check(not view.door_on_ray(eye, facing[0], ViewScript.DOOR_AIM_REACH_M).is_empty(), "the aim at the item goes on to the door behind it")
+	check(str(view.current_interaction().get("kind", "")) == "pickup", "an item in front of the door, aimed at: the item (%s)" % str(view.current_interaction().get("prompt", "")))
+	view._world.erase(6)
+
+	# A wall between the player and the door: no door through the wall.
+	view._world[7] = _row(table, structures["wall_section"], _world_at(Vector3(0.0, 0.0, -1.2), 0.0), 0.0)
+	facing[0] = (_world_at(Vector3(0.0, 1.0, 0.0), 0.0) - eye).normalized()
+	check(view.door_on_ray(eye, facing[0], ViewScript.DOOR_AIM_REACH_M).is_empty(), "a wall in front of the door hides it")
+	view._world.erase(7)
+	check(not view.door_on_ray(eye, facing[0], ViewScript.DOOR_AIM_REACH_M).is_empty(), "with the wall gone, the door is aimed at again")
+
 	# An empty doorway (no door in it): still taken down, nothing to open.
 	view._world.erase(DOOR_ID)
 	feet[0] = _world_at(Vector3(0.0, 0.0, -1.5), 0.0)

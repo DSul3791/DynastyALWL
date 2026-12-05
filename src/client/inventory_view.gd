@@ -671,6 +671,7 @@ func current_interaction() -> Dictionary:
 	var first: Dictionary = {}
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
+	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
 
 	for entry in _interactables:
 		var found: Dictionary = entry["probe"].call()
@@ -684,11 +685,21 @@ func current_interaction() -> Dictionary:
 		if not found.has("point") or not view_direction.is_valid() or not in_aim(found["point"]):
 			continue
 
+		in_cone.append(found)
 		var aim_cos: float = aim_cos_of(found["point"])
 
 		if aim_cos > best_cos + 0.0001:
 			best_cos = aim_cos
 			best = found
+
+	if best.has("door_m"):   # a door's point is on the aim ray itself, so it always looks best centred: a fire, item or plant aimed at in front of it wins
+		var eye: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
+		var front_cos: float = -2.0
+
+		for found in in_cone:
+			if not found.has("door_m") and eye.distance_to(found["point"]) < float(best["door_m"]) - DOOR_FRONT_M and aim_cos_of(found["point"]) > front_cos:
+				front_cos = aim_cos_of(found["point"])
+				best = found
 
 	if not best.is_empty():
 		best["aimed"] = true
@@ -1117,13 +1128,15 @@ func _probe_structure() -> Dictionary:
 	var near: int = _nearest_struct(true)
 
 	if not door_hit.is_empty():
+		var near_at: Vector3 = aim_point(near, here) if near != 0 else Vector3.ZERO
 		var in_front: bool = near != 0 and near != int(door_hit[0]) and not bool(_structure_by_state(int(_world[near]["state"])).get("piece", false)) \
-				and in_aim(aim_point(near, here)) and eye.distance_to(aim_point(near, here)) < eye.distance_to(door_hit[1]) - DOOR_FRONT_M
+				and in_aim(near_at) and eye.distance_to(near_at) < eye.distance_to(door_hit[1]) - DOOR_FRONT_M
 
 		if not in_front:
 			var door: Dictionary = _probe_structure_for(int(door_hit[0]))
 			door["kind"] = "structure"
 			door["point"] = door_hit[1]
+			door["door_m"] = eye.distance_to(door_hit[1])   # current_interaction: something aimed at nearer than this stands in front of it
 			return door
 
 	# A fire has its own probe (_probe_fire), so it is left out here. Before, this probe found it too, aimed a little higher, and its "Hold E to take down"
@@ -3804,7 +3817,7 @@ static func pick_site_on_ray(boxes: Array, from: Vector3, dir: Vector3, reach: f
 # A door was chosen like any piece, by one aim point 40 cm above its foot; looking at the middle of it that point lay outside the aim cone, so the
 # nearest piece won (the floor, a wall) and offered only "take down". Now the aim ray is tested against the door's own solid boxes (its look's
 # colliders: the shut leaves across the opening, or the swung leaves), and a doorway frame that holds a door counts as that door (its jambs and
-# lintel), from either side and at any angle, shut or open. Fence gates the same. [door id, the point the ray meets it] of the nearest such hit
+# lintel), from either side and at any angle, shut or open. Fence gates the same. A wall or empty doorway the ray meets first hides the door. [door id, the point the ray meets it] of the nearest such hit
 # within `reach` of `from`, or [] for none.
 const DOOR_AIM_REACH_M := 3.5   # along the ray from the eyes: a door whose foot is within PIECE_REACH_M of the player, aimed at its top or far edge
 const DOOR_AIM_GROW_M := 0.08   # each solid box a little larger, so the edge of a thin leaf is not missed
@@ -3820,6 +3833,7 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 	var here: Vector3 = _player_position.call()
 	var doors: Array = []
 	var frames: Array = []
+	var walls: Array = []   # a plain wall (or an empty doorway's frame) between the eyes and a door hides it: no door through a wall
 
 	for id in _world:
 		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null or here.distance_to(_world[id]["pos"]) > PIECE_REACH_M + 2.0:
@@ -3831,14 +3845,18 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 			doors.append(id)
 		elif str(def.get("opening", "")) != "":
 			frames.append(id)
+		elif str(def.get("piece_kind", "")) == "wall":
+			walls.append(id)
 
 	var best: Array = []
 	var best_m: float = reach
 
-	for id in doors + frames:
+	for id in doors + frames + walls:
 		var door: int = id
 
-		if not doors.has(id):   # a frame: aimed at only on behalf of the door hanging in it
+		if walls.has(id):
+			door = -1   # a wall: a hit on it stops the ray
+		elif not doors.has(id):   # a frame: aimed at only on behalf of the door hanging in it
 			door = 0
 
 			for d in doors:
@@ -3846,9 +3864,9 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 					door = d
 
 			if door == 0:
-				continue
+				door = -1   # an empty doorway frame stops the ray like a wall
 
-		if here.distance_to(_world[door]["pos"]) > PIECE_REACH_M:
+		if door > 0 and here.distance_to(_world[door]["pos"]) > PIECE_REACH_M:
 			continue
 
 		var piece: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"]))), _world[id]["pos"])
@@ -3872,7 +3890,7 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 				best_m = enter_m
 				best = [door, from + dir * enter_m]
 
-	return best
+	return best if not best.is_empty() and int(best[0]) > 0 else []
 
 
 # The solid boxes of a door, gate or doorway frame's look, in the piece's own space and grown by DOOR_AIM_GROW_M (cached per state). A look with no
