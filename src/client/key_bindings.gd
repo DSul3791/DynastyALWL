@@ -33,7 +33,7 @@ const ACTIONS := [
 	["interact", "Interact: gather, drink, talk, open (hold for the long action)", "Actions", CONTEXT_WORLD, KEY_E, false, false, true],
 	["open", "Open a chest, fire store or station", "Actions", CONTEXT_WORLD, KEY_F, false, false, false],
 	["put_down_log", "Put down a log from your shoulder", "Actions", CONTEXT_WORLD, KEY_Q, false, false, false],
-	["blueprints", "Hammer or knife in hand: build screen", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
+	["turn_piece", "Building: turn the piece you are placing (the build screen is right click only, Dave 5 Dec 2026)", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
 	["delete_plan", "Hammer build screen: remove the saved plan under the mouse", "Actions", CONTEXT_WORLD, KEY_DELETE, false, false, false],
 	["auto_pickup", "Auto pickup on / off", "Actions", CONTEXT_WORLD, KEY_P, false, false, false],
 	["inspect", "Inspection mode on / off", "Actions", CONTEXT_WORLD, KEY_SLASH, false, false, false],
@@ -282,7 +282,7 @@ static func _garden_alt(id: String) -> bool:
 
 
 # True when this key-down event is the action's key (with the same Ctrl and Shift held). Extra Ctrl or Shift never match
-# a plain binding, so Ctrl+R (rabbit) does not also fire R (blueprints).
+# a plain binding, so Ctrl+R (rabbit) does not also fire R (turn piece).
 static func matches(event: InputEventKey, id: String) -> bool:
 	var bind: Dictionary = binding(id)
 
@@ -518,11 +518,11 @@ static func shared_note() -> String:
 
 # Which action each key letter in the game's built-in prompt texts stands for ("Press E to gather", "hold E", "F for wood"). The server's
 # notices and hints (hints.json: "press E on nettles", "Press F at the fire") come through localize on the client too.
-# I and R for the goal hints ("Open the inventory (I)", "press R and pick Lean-to"; first-hour fixes 22 Nov 2026).
+# I for the goal hints ("Open the inventory (I)"; first-hour fixes 22 Nov 2026); R for the building lines ("R turns it"; the build screen is right click only, Dave 5 Dec 2026).
 # Tab and Shift for the first hints ("Press Tab to see Health ...", "Hold Shift to run"; client bug hunt 23 Nov 2026). A Shift that is part of
 # a fixed mouse combination ("Shift + right click") has no "Hold"/"Press" before it and is left alone.
 # Q and Space for the log and sleep lines ("Put them down first (Q).", "hold Space to wake early"; screens and keys check 23 Nov 2026).
-const PROMPT_LETTERS := {"E": "interact", "F": "open", "Z": "lie", "H": "ruler", "I": "inventory", "R": "blueprints", "Tab": "character", "Shift": "run", "M": "map", "Q": "put_down_log", "Space": "jump"}
+const PROMPT_LETTERS := {"E": "interact", "F": "open", "Z": "lie", "H": "ruler", "I": "inventory", "R": "turn_piece", "Tab": "character", "Shift": "run", "M": "map", "Q": "put_down_log", "Space": "jump"}
 const MOVE_KEYS_TEXT := "W A S D"   # the first hint's movement keys, rewritten whole to the four bound keys
 static var _prompt_regex: RegEx = null
 
