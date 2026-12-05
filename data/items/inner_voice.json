@@ -1,5 +1,12 @@
 {
-	"note": "The inner voice (Dave 2026-10-21): while you are sick from rotten food, every vomit or bout of diarrhoea your inner voice makes a bad dad joke, shown with the symptom message. Add lines freely: one string per line, under 'vomit' or 'diarrhea'. Keep them rude but silly, no slurs. The same line never comes twice in a row. Lines can use plain quotes; keep them short enough for one line of the notice. 'guide' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE): one line per goal id in starter_goals.json and camp_goals.json, the character telling themselves what to do next; spoken as kind hint_guide (the Hints switch). No key letters in a guide line: the audio cannot follow a rebound key.",
+	"note": "The inner voice (Dave 2026-10-21): while you are sick from rotten food, every vomit or bout of diarrhoea your inner voice makes a bad dad joke, shown with the symptom message. Add lines freely: one string per line, under 'vomit' or 'diarrhea'. Keep them rude but silly, no slurs. The same line never comes twice in a row. Lines can use plain quotes; keep them short enough for one line of the notice. 'guide' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE): one line per goal id in starter_goals.json and camp_goals.json, the character telling themselves what to do next; spoken as kind hint_guide (the Hints switch). No key letters in a guide line: the audio cannot follow a rebound key. 'hello' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-HELLO): a new character's first thoughts, said once in this order before the first goal (kind hint_hello); keep each part short enough to finish in under 10 s.",
+	"hello": [
+		"Hello, and welcome to Dynasty. I'm your inner voice.",
+		"Now and then I'll speak up with hints, ideas and feelings.",
+		"I belong to your character, not to you. As their skills grow, so will my knowledge and my instincts.",
+		"Dynasty is a very ambitious game. Until you know how things work, pay close attention to the text on screen.",
+		"And please report bugs and ideas often. That's how the game gets better."
+	],
 	"vomit": [
 		"Oh, that's going to itch when it dries.",
 		"Well, that's one way to lose a few kilos. Ask me how I know.",
@@ -40,6 +47,7 @@
 	"guide": {
 		"drink": "My mouth is dry. I should find fresh water, a river or a lake, and drink.",
 		"fibre": "I need plant fibre. Nettles and tall grass will give me some.",
+		"clothing": "Clothes first, before the cold sets in. Eight fibre makes a skirt, and with twine I can make sandals and a cloak.",
 		"twine": "Now I can twist that fibre into twine. Three fibre to a twine.",
 		"torch_night": "Nights here are long and dark. I should make a torch before this one comes.",
 		"hoe": "A wooden hoe and a wooden shovel next. A few sticks and some twine.",

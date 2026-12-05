@@ -10,6 +10,7 @@ extends SceneTree
 
 const BasicLook := preload("res://src/client/basic_look.gd")
 const HeldItem := preload("res://src/client/held_item.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 
 var failures: int = 0
 
@@ -24,15 +25,27 @@ func _check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	for id in ["iron_pickaxe", "steel_pickaxe"]:
-		var mesh: Mesh = BasicLook.mesh_for(id)
+		# The built pick shape (base_entry), not mesh_for: both picks have approved Meshy models (data/look/model_files.json "held", one surface), and where
+		# the model is imported (Lane A since 4 Dec 2026) mesh_for gives the model; test_model_files checks that. The built shape still stands in wherever
+		# the file is missing, so it is checked here on every machine.
+		var mesh: Mesh = _built(id)
 		var vertices: PackedVector3Array = PackedVector3Array()
+
+		if not ModelFiles.held_look(id).is_empty():
+			print("note ", id, ": its model is imported here; checking the built stand-in shape")
 
 		for surface in mesh.get_surface_count():                                # the head is on its own metal surface, so read them all
 			vertices.append_array(mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX])
 
 		_check(mesh.get_surface_count() == 2, id + ": two surfaces, wood and leather plus the metal head (%d)" % mesh.get_surface_count())
-		_check((mesh.surface_get_material(1) as StandardMaterial3D).metallic > 0.5 and (mesh.surface_get_material(0) as StandardMaterial3D).metallic < 0.1, id + ": the head surface is metallic, the haft's is not")
-		_check(mesh.surface_get_material(1) == BasicLook.mesh_for(id).surface_get_material(1), id + ": the metal material is shared, not made per mesh")
+
+		if mesh.get_surface_count() < 2 or vertices.is_empty():   # the material and frame checks need the head surface: a fail, never a script error
+			continue
+
+		var head: StandardMaterial3D = mesh.surface_get_material(1) as StandardMaterial3D
+		var haft_mat: StandardMaterial3D = mesh.surface_get_material(0) as StandardMaterial3D
+		_check(head != null and haft_mat != null and head.metallic > 0.5 and haft_mat.metallic < 0.1, id + ": the head surface is metallic, the haft's is not")
+		_check(mesh.surface_get_material(1) == _built(id).surface_get_material(1), id + ": the metal material is shared, not made per mesh")
 		var turn: Basis = HeldItem.HELD_LOOK_TURN["pick"]
 		_check_frame(id + " held", vertices, turn)
 		_check_frame(id + " third person", vertices, HeldItem.third_hang_turn(0.4) * turn)   # a carried pick hangs head-down (BugsList 181)
@@ -41,6 +54,12 @@ func _init() -> void:
 
 	print("pick axes: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The item's built shape from its own look row, as drawn where no model file is imported (test_tool_looks._look does the same).
+func _built(id: String) -> Mesh:
+	var def: Dictionary = BasicLook.base_entry(id)
+	return BasicLook.mesh(str(def.get("shape", "")), Color.html(str(def.get("color", "#808080"))), float(def.get("size", 1.0)), def.get("bits", []))
 
 
 # `basis` takes mesh space to the frame under test; the identity basis is the ground model itself (haft along x, head along z, bend toward -x).

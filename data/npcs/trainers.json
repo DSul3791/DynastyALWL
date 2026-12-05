@@ -1,0 +1,24 @@
+{
+	"note": "Skill trainers by type (Dave 5 Dec 2026, R-SKILLS-TRAINERS; docs/design/SKILL_TRAINING.md). ranks: a trainer of rank N teaches every skill of its type through the Nth training (level 1 opens Advanced at 24 to 25, 2 Expert at 49 to 50, 3 Master at 74 to 75). types: name per rank, the skills it teaches (skills.json ids; general skills are not taught, they rise by use), the lesson line. npcs: which NPC is which trainer; cost [item, n] per lesson (optional), back = the node the lesson was asked from. The NPC's dialogue asks with a choice if {\"trainer\": \"ready\"} goto lessons and one if {\"trainer\": \"not_ready\"} goto not_ready; the lessons and teach_<skill> nodes are made from this file (static_provider.gd). Cooking (Chef) and Archery (Weapons) joined their rows on 5 Dec 2026 (#2286); Fighting, the weapons' general skill, left the weapons list then (it rises by use, like the other general skills, and keeps the lesson list within 9 answers).",
+	"ranks": [
+		{"id": "trainer", "level": 1},
+		{"id": "expert", "level": 2},
+		{"id": "master", "level": 3}
+	],
+	"ask_line": "What shall I teach you?",
+	"types": {
+		"weapons": {"names": ["Weapons Trainer", "Expert at Arms", "Weapons Master"], "skills": ["hand_to_hand", "spear", "swordplay", "knives", "daggers", "rapier", "broadswords", "archery"], "teach_line": "Feet apart. Again, and again. There."},
+		"hunter": {"names": ["Hunter Trainer", "Expert Hunter", "Master Hunter"], "skills": ["hunting", "tracking", "stealth", "mapping"], "teach_line": "Slow now. Read the ground before you move."},
+		"fishing": {"names": ["Fishing Trainer", "Expert Fisherman", "Master Fisherman"], "skills": ["fishing"], "teach_line": "Feel the line. Wait for the second tug."},
+		"chef": {"names": ["Chef Trainer", "Expert Chef", "Master Chef"], "skills": ["cooking"], "teach_line": "Low heat, and patience. Taste as you go."},
+		"miner": {"names": ["Miner", "Expert Miner", "Master Miner"], "skills": ["mining", "digging"], "teach_line": "Let the pick fall. Follow the grain of the rock."},
+		"forager": {"names": ["Forager", "Expert Forager", "Master Forager"], "skills": ["foraging"], "teach_line": "Look under the leaves. Leave some for the next."},
+		"woodsman": {"names": ["Woodsman", "Expert Woodsman", "Master Woodsman"], "skills": ["woodcutting"], "teach_line": "Cut the notch first. Then stand clear."},
+		"athletics": {"names": ["Athletics Trainer", "Expert Athlete", "Master Athlete"], "skills": ["jumping"], "teach_line": "Bend the knees. Land soft. Again."},
+		"craftsman": {"names": ["Craftsman", "Expert Craftsman", "Master Craftsman"], "skills": ["crafting"], "teach_line": "A few stones for the lesson. Now count with me."}
+	},
+	"npcs": {
+		"edda": {"type": "weapons", "rank": "trainer", "back": "post"},
+		"hob": {"type": "craftsman", "rank": "trainer", "cost": ["stone", 3], "back": "again"}
+	}
+}

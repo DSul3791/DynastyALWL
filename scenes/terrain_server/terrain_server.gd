@@ -534,6 +534,8 @@ func _ready() -> void:
 	clans.goal_event = func(peer, event): items._goal_event(peer, event)
 	clans.setup(store_dir)
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
+	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
+	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
@@ -858,6 +860,8 @@ func _ready() -> void:
 	animals.canopy_ready = func(x, z): return _cover_ready(Vector3(x, 0.0, z))
 	animals.undergrowth = func(point): return flora.in_undergrowth(point)
 	animals.player_stalk = func(): return items.peer_stalk_factors()
+	animals.player_gear = func(): return items.peer_gear()   # worn clothes: noise and look (R-CLOTH-STEALTH-GEAR)
+	animals.player_lit = func(): return items.peer_lit()   # a torch bearer is easy to see at night (docs/design/ANIMAL_EYESIGHT.md)
 	animals.player_stealth = func(): return items.peer_stealth_levels()   # Stealth (docs/design/STEALTH.md)
 	animals.sneak_xp = func(index): items.practice_sneak(index)
 	animals.player_cover = func(at):   # trunks and boulders near a player that can hide them from eyes (senses.hide_reach_m, trunk_m)

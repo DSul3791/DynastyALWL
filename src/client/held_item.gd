@@ -863,7 +863,7 @@ func bow_wobble() -> Vector2:
 
 	var cfg: Dictionary = _bow_config()
 	var drawn_s: float = _draw_t - float(cfg.get("draw_max_ms", 1200)) / 1000.0
-	return BowAim.wobble_offset(BowAim.wobble_deg(cfg, _inv.skill_level_of("hunting"), drawn_s), _draw_t, float(cfg.get("aim", {}).get("wobble_hz", 0.6)))
+	return BowAim.wobble_offset(BowAim.wobble_deg(cfg, _inv.skill_level_of("archery"), drawn_s), _draw_t, float(cfg.get("aim", {}).get("wobble_hz", 0.6)))
 
 
 # Where the sway and the pull would take the aim from the unturned view: the view turned by the sway, then drawn toward a vital zone of an
@@ -877,7 +877,7 @@ func aim_direction() -> Vector3:
 		for row in animal_aim_rows.call():
 			points.append_array(BowAim.zone_points(_bow_config(), row[0], float(row[1])))
 
-	return BowAim.assist(_bow_config(), _inv.skill_level_of("hunting"), _camera.global_position, aim, points)
+	return BowAim.assist(_bow_config(), _inv.skill_level_of("archery"), _camera.global_position, aim, points)
 
 
 # How far the drawn bow turns the whole view (degrees: x to the right, y up), the sway and the pull together (Dave 10 Nov 2026: "the

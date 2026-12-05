@@ -46,6 +46,7 @@ const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")   # sharpness, Tempered and craftsmanship (catalog Phase 2c)
 const CharacterScreenScript := preload("res://src/client/character_screen.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const GearStealth := preload("res://src/shared/gear_stealth.gd")   # quiet, noisy or easy-to-see clothes (clothing.json stealth)
 const FlameRules := preload("res://src/shared/flame_rules.gd")   # a torch that went out (is_out)
 const BagRules := preload("res://src/shared/bag_rules.gd")
 const CoverScript := preload("res://src/shared/cover.gd")
@@ -232,6 +233,7 @@ var breath_ds: int = -1                 # air left under water in tenths of a se
 var weight_kg: float = 75.0
 var _vitals_cfg: Dictionary = {}
 var _carry_cfg: Dictionary = {}
+var _stealth_cfg: Dictionary = {}   # clothing.json stealth, for the tooltip
 var _exertion_cfg: Dictionary = {}
 var _path_cfg: Dictionary = {}          # data/path_speed.json: pace factors on a trodden path
 var _path_cells: Dictionary = {}        # Vector2i (1 m ground cell) -> how many path patches have their centre in it
@@ -6665,7 +6667,7 @@ func _start_loose_prewarm() -> void:
 	_warm_queue = _loose_prewarm_numbers()
 	FrameProbe.stop("loose prewarm start: item list", tq_nums)
 	var tq_models: int = FrameProbe.start()
-	BasicLook.warm_models()   # the handsaw models' files, on a loader thread
+	BasicLook.warm_models(_warm_queue.map(func(n: int) -> String: return table.id_of(n)))   # the handsaw models' files and these loose things' models, on a loader thread
 	FrameProbe.stop("loose prewarm start: model loads asked", tq_models)
 	_warm_usec = Time.get_ticks_usec() - t0
 	_warm_frames = 0
@@ -6683,8 +6685,16 @@ func _start_loose_prewarm() -> void:
 func _warm_step() -> void:
 	var t0: int = Time.get_ticks_usec()
 
-	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC:
+	var waiting: int = 0   # models still on the loader thread this frame: put back, built a later frame (never read again on the main thread)
+
+	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC and waiting < _warm_queue.size():
 		var number: int = int(_warm_queue.pop_front())
+
+		if BasicLook.model_waiting(table.id_of(number)):
+			_warm_queue.append(number)
+			waiting += 1
+			continue
+
 		var t_one: int = Time.get_ticks_usec()
 		_mesh_for(number)
 		var one_ms: float = float(Time.get_ticks_usec() - t_one) / 1000.0
@@ -6706,7 +6716,7 @@ func _prewarm_loose_meshes() -> void:
 	for group in PICKUP_FILES:
 		_pickup_group(group)
 
-	BasicLook.warm_models()   # the handsaw models' files, read before anyone takes one in hand
+	BasicLook.warm_models(_loose_prewarm_numbers().map(func(n: int) -> String: return table.id_of(n)))   # the handsaw models' files and the loose things' models, read before anyone sees one
 	var t_pick: int = Time.get_ticks_usec()
 
 	for id in table.ids():
@@ -7914,6 +7924,15 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 
 		if float(entry.get("warmth", 0.0)) > 0.0:
 			text += " Keeps %d%% of your body heat in." % int(round(float(entry["warmth"]) * 100.0))
+
+		if _stealth_cfg.is_empty():
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))
+			_stealth_cfg = (parsed as Dictionary).get("stealth", {"none": true}) if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
+
+		var quiet: String = GearStealth.hint(table.id_of(number), entry, _stealth_cfg)
+
+		if quiet != "":
+			text += " " + quiet
 
 		if float(entry.get("carry_bonus_kg", 0.0)) > 0.0:
 			text += " Spreads the weight: you can carry %.0f kg more." % float(entry["carry_bonus_kg"])
