@@ -8,6 +8,7 @@ const RockLook := preload("res://src/client/rock_look.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const WOOD := Color(0.5, 0.36, 0.21)
 const WOOD_DARK := Color(0.3, 0.2, 0.11)
+const CEDAR := Color(0.64, 0.39, 0.21)     # the Rustic tier (Dave 5 Dec 2026: "look up what cedar log homes look like"): milled cedar, warm honey to red-brown, no bark
 const TEX := 128                 # texture side in pixels: small and cheap at every quality setting
 
 static var _planks: StandardMaterial3D
@@ -18,6 +19,9 @@ static var _stone: StandardMaterial3D
 static var _tar: StandardMaterial3D
 static var _steel: StandardMaterial3D
 static var _log: StandardMaterial3D
+static var _cedar: StandardMaterial3D        # milled cedar logs and boards: the Rustic tier
+static var _cedar_dark: StandardMaterial3D   # the tight shadow line between coped cedar logs, and their notches
+static var _fine: StandardMaterial3D         # smooth, tight-fitted hardwood boards, no knots: the Refined wall
 static var _thatch: StandardMaterial3D
 static var _clay: StandardMaterial3D
 static var _pot: StandardMaterial3D
@@ -334,6 +338,9 @@ static func _materials() -> void:
 	_steel.metallic = 0.7
 	_steel.roughness = 0.45
 	_log = _textured(Color(0.42, 0.29, 0.17), 1, 71, false)              # bark-brown round logs
+	_cedar = _textured(CEDAR, 1, 72, false)
+	_cedar_dark = _textured(CEDAR.darkened(0.55), 1, 74, false)
+	_fine = _textured(Color(0.55, 0.39, 0.23), 14, 19, false)          # 14 boards a tile, no knots
 	_thatch = _straw(Color(0.74, 0.6, 0.3), 83)                           # straw: many fine strands, uneven, with dark gaps between bundles
 	_clay = _blocks_material(Color(0.58, 0.36, 0.24), 1, 91, 0.3)        # fired clay: warm, mottled, no seams
 	_pot = _blocks_material(Color(0.1, 0.09, 0.085), 1, 97, 0.2)         # blackened clay or iron pot
@@ -365,7 +372,7 @@ static func skin(part: String, material: String) -> StandardMaterial3D:
 
 	match [part, material]:
 		["wall", "log"]:
-			return _logs
+			return _cedar
 		["wall", "daub"], ["wall", "thatch"]:
 			return _daub
 		["wall", "stone"]:
@@ -381,7 +388,7 @@ static func skin(part: String, material: String) -> StandardMaterial3D:
 		["frame", "stone"], ["frame", "brick"]:
 			return _blocks
 		["frame", "log"]:
-			return _logs
+			return _cedar
 
 	return {"wall": _planks, "floor": _planks, "roof": _roof, "frame": _frame}.get(part, _planks)
 
@@ -409,16 +416,20 @@ static func _solid(parent: Node3D, size: Vector3, at: Vector3, rotation: Vector3
 	parent.add_child(body)
 
 
-# 2 m wide along X, 0.2 m thick, 2.4 m high, with a frame post at each end and a rail across the top.
+# 2 m wide along X, 0.2 m thick, 2.4 m high, with a frame post at each end and a rail across the top. Wood (the Refined wall): smooth knot-free boards and a skirting board.
 static func wall(mat: String = "wood") -> Node3D:
 	_materials()
 	var root: Node3D = Node3D.new()
-	_box(root, Vector3(2.0, 2.4, 0.14), Vector3(0.0, 1.2, 0.0), skin("wall", mat))
+	_box(root, Vector3(2.0, 2.4, 0.14), Vector3(0.0, 1.2, 0.0), _fine if mat == "wood" else skin("wall", mat))
 
 	for x in [-0.95, 0.95]:
 		_box(root, Vector3(0.1, 2.4, 0.2), Vector3(x, 1.2, 0.0), skin("frame", mat))
 
 	_box(root, Vector3(2.0, 0.1, 0.2), Vector3(0.0, 2.35, 0.0), skin("frame", mat))
+
+	if mat == "wood":   # the Refined wall (Dave 5 Dec 2026: "the refined looks more refined"): a skirting board along the foot as neat trim
+		_box(root, Vector3(1.8, 0.16, 0.18), Vector3(0.0, 0.08, 0.0), _frame)
+
 	_solid(root, Vector3(2.0, 2.4, 0.2), Vector3(0.0, 1.2, 0.0))
 	return root
 
@@ -456,15 +467,15 @@ static func _wall_with_gap(low: float, high: float, jamb: float, mat: String = "
 	var side_x: float = half - jamb * 0.5
 
 	for x in [-side_x, side_x]:
-		_box(root, Vector3(jamb, 2.4, 0.14), Vector3(x, 1.2, 0.0), skin("wall", mat))
+		_box(root, Vector3(jamb, 2.4, 0.14), Vector3(x, 1.2, 0.0), _fine if mat == "wood" else skin("wall", mat))
 		_solid(root, Vector3(jamb, 2.4, 0.2), Vector3(x, 1.2, 0.0))
 
 	var gap_w: float = 2.0 * (half - jamb)
-	_box(root, Vector3(gap_w, 2.4 - high, 0.14), Vector3(0.0, (high + 2.4) * 0.5, 0.0), skin("wall", mat))
+	_box(root, Vector3(gap_w, 2.4 - high, 0.14), Vector3(0.0, (high + 2.4) * 0.5, 0.0), _fine if mat == "wood" else skin("wall", mat))
 	_solid(root, Vector3(gap_w, 2.4 - high, 0.2), Vector3(0.0, (high + 2.4) * 0.5, 0.0))
 
 	if low > 0.0:
-		_box(root, Vector3(gap_w, low, 0.14), Vector3(0.0, low * 0.5, 0.0), skin("wall", mat))
+		_box(root, Vector3(gap_w, low, 0.14), Vector3(0.0, low * 0.5, 0.0), _fine if mat == "wood" else skin("wall", mat))
 		_solid(root, Vector3(gap_w, low, 0.2), Vector3(0.0, low * 0.5, 0.0))
 		_box(root, Vector3(gap_w + 0.1, 0.06, 0.24), Vector3(0.0, low + 0.03, 0.0), skin("frame", mat))   # the sill
 
@@ -784,16 +795,16 @@ static func _log_mesh(length: float, thick: float, far: bool) -> CylinderMesh:
 	return _meshes[key]
 
 
-static func _log_at(parent: Node3D, length: float, thick: float, at: Vector3, far: bool) -> void:
+static func _log_at(parent: Node3D, length: float, thick: float, at: Vector3, far: bool, mat: StandardMaterial3D = null) -> void:
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	mesh.mesh = _log_mesh(length, thick, far)
-	mesh.material_override = _log
+	mesh.material_override = mat if mat != null else _log
 	mesh.rotation = Vector3(0.0, 0.0, PI * 0.5)
 	mesh.position = at
 	parent.add_child(mesh)
 
 
-# A log wall 2 m wide, 8 courses of 0.3 m logs (2.4 m): every log stays inside the piece, no ends poke out. Odd courses are 0.3 m shorter so a saddle-notch gap is left
+# A cedar log wall 2 m wide, 8 courses of 0.3 m milled logs (2.4 m): every log stays inside the piece, no ends poke out. Odd courses are 0.3 m shorter so a saddle-notch gap is left
 # at each end where a connecting wall's logs pass; a dark notch block marks it. Length and tone vary a little per course from a fixed seed (never changes between frames).
 # About 290 triangles near (6-sided logs and notch blocks), 160 far (5-sided logs, no notch blocks).
 static func log_wall(far: bool = false) -> Node3D:
@@ -806,15 +817,15 @@ static func log_wall(far: bool = false) -> Node3D:
 		var y: float = 0.15 + 0.3 * float(course)
 		var odd: bool = course % 2 == 1
 		var length: float = (1.7 if odd else 2.0) - rng.randf_range(0.0, 0.04)
-		_log_at(root, length, 0.3, Vector3(0.0, y, 0.0), far)
+		_log_at(root, length, 0.3, Vector3(0.0, y, 0.0), far, _cedar)
 
 		if odd and not far:
 			for x in [-0.93, 0.93]:
-				_box(root, Vector3(0.14, 0.12, 0.3), Vector3(x, y, 0.0), _frame)
+				_box(root, Vector3(0.14, 0.12, 0.3), Vector3(x, y, 0.0), _cedar_dark)
 
-	# Clay chinking packed between the logs, the wall's full 2 x 2.4 m inside them (physical world audit round 5, 23 Nov 2026: round logs touch only
-	# along a line and the short courses stop 15 cm from each end, so daylight showed through every join between two walls and at the foot and top).
-	_box(root, Vector3(2.0, 2.4, 0.12), Vector3(0.0, 1.2, 0.0), _daub)
+	# A cedar log home wall (Dave 5 Dec 2026): milled logs coped tight on each other, no clay chinking. The core behind them, the wall's full 2 x 2.4 m, is the dark
+	# shadow line where two logs meet (round logs touch only along a line; physical world audit round 5, 23 Nov 2026: daylight showed through every join without it).
+	_box(root, Vector3(2.0, 2.4, 0.12), Vector3(0.0, 1.2, 0.0), _cedar_dark)
 	_solid(root, Vector3(2.0, 2.4, 0.3), Vector3(0.0, 1.2, 0.0))
 	return root
 
@@ -1523,7 +1534,7 @@ static func tier_floor(kind: String = "stone") -> Node3D:
 	match kind:
 		"log":
 			for k in 7:   # seven split logs across the full 2 m (they spanned 1.96 m: a 4 cm gap of sky at every join of two log ceilings, round 5)
-				_box(root, Vector3(2.0 / 7.0, 0.11, 2.0), Vector3(-1.0 + 2.0 / 7.0 * (float(k) + 0.5), 0.055, 0.0), _log)   # down to its spot: on a wall top no slit under it
+				_box(root, Vector3(2.0 / 7.0, 0.11, 2.0), Vector3(-1.0 + 2.0 / 7.0 * (float(k) + 0.5), 0.055, 0.0), _cedar)   # down to its spot: on a wall top no slit under it
 				_box(root, Vector3(0.24, 0.01, 1.96), Vector3(-1.0 + 2.0 / 7.0 * (float(k) + 0.5), 0.115, 0.0), _planks)
 		"stone":
 			_box(root, Vector3(2.0, 0.02, 2.0), Vector3(0.0, 0.07, 0.0), _planks)
@@ -1588,7 +1599,7 @@ static func tier_panel(kind: String = "stone", slope_deg: float = 45.0) -> Node3
 # sloped panel (tier_panel, GOALS-REPAIR A-35/A-36) and every corner a hip over a corner square (roof_hip, A-37), in the tier's own cover from this table.
 #   kind: [cover, courses, course thickness, boards under the cover, ridge style ("round": a rib of tile down the slope every 0.24 m), rafters, fascia]
 const ROOF_SPEC := {
-	"log": [Color(0.29, 0.26, 0.23), 6, 0.04, "_log", "log", "_log", "_log"],               # Rustic: bark shingles on split-log boards
+	"log": [Color(0.29, 0.26, 0.23), 6, 0.04, "_cedar", "log", "_cedar", "_cedar"],               # Rustic: bark shingles on split-log boards
 	"wood": [Color(0.58, 0.43, 0.26), 9, 0.03, "_planks", "boards", "_frame", "_frame"],      # Refined: split wooden shakes on sawn boards
 	"stone": [Color(0.3, 0.32, 0.35), 7, 0.03, "_planks", "slab", "_frame", "_flag"],         # Sturdy: slates on boards, a stone ridge
 	"brick": [Color(0.7, 0.36, 0.2), 5, 0.04, "_planks", "round", "_frame", "_tile"],         # Superior: fired clay tiles, round ridge tiles
@@ -1598,7 +1609,7 @@ const ROOF_SPEC := {
 
 
 static func _roof_mat(name: String) -> StandardMaterial3D:
-	return {"_log": _log, "_planks": _planks, "_frame": _frame, "_flag": _flag, "_tile": _tile}.get(name, _frame)
+	return {"_log": _log, "_cedar": _cedar, "_planks": _planks, "_frame": _frame, "_flag": _flag, "_tile": _tile}.get(name, _frame)
 
 
 # One triangle facing `out` (Godot's front face is clockwise seen from the front).
@@ -2230,7 +2241,7 @@ static func antler_mount() -> Node3D:
 static func _log_along(parent: Node3D, length: float, thick: float, at: Vector3, along_z: bool) -> void:
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	mesh.mesh = _log_mesh(length, thick, false)
-	mesh.material_override = _log
+	mesh.material_override = _cedar
 	mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0) if along_z else Vector3(0.0, 0.0, PI * 0.5)
 	mesh.position = at
 	parent.add_child(mesh)
@@ -2245,13 +2256,13 @@ static func log_foundation() -> Node3D:
 
 	for x in [-1.75, 1.75]:
 		for z in [-1.75, 1.75]:
-			_cyl(root, 0.17, 2.0, Vector3(x, -0.7, z), _log, 6)                      # the four log legs, from 1.7 m down to the deck
+			_cyl(root, 0.17, 2.0, Vector3(x, -0.7, z), _cedar, 6)                      # the four log legs, from 1.7 m down to the deck
 
 	for side in [-1.0, 1.0]:                                                    # criss-cross log bracing on all four sides
-		_rod(root, Vector3(-1.7, -1.55, side * 1.78), Vector3(1.7, 0.0, side * 1.78), 0.14, _log)
-		_rod(root, Vector3(-1.7, 0.0, side * 1.78), Vector3(1.7, -1.55, side * 1.78), 0.14, _log)
-		_rod(root, Vector3(side * 1.78, -1.55, -1.7), Vector3(side * 1.78, 0.0, 1.7), 0.14, _log)
-		_rod(root, Vector3(side * 1.78, 0.0, -1.7), Vector3(side * 1.78, -1.55, 1.7), 0.14, _log)
+		_rod(root, Vector3(-1.7, -1.55, side * 1.78), Vector3(1.7, 0.0, side * 1.78), 0.14, _cedar)
+		_rod(root, Vector3(-1.7, 0.0, side * 1.78), Vector3(1.7, -1.55, side * 1.78), 0.14, _cedar)
+		_rod(root, Vector3(side * 1.78, -1.55, -1.7), Vector3(side * 1.78, 0.0, 1.7), 0.14, _cedar)
+		_rod(root, Vector3(side * 1.78, 0.0, -1.7), Vector3(side * 1.78, -1.55, 1.7), 0.14, _cedar)
 
 	for z in [-1.85, 1.85]:
 		_log_along(root, 4.0, 0.3, Vector3(0.0, 0.15, z), false)                 # sills along X
@@ -2260,7 +2271,7 @@ static func log_foundation() -> Node3D:
 		_log_along(root, 3.4, 0.28, Vector3(x, 0.14, 0.0), true)                 # and along Z, between them (the corner joint)
 
 	for z in [-1.85, 1.85]:   # the sills hewn flat on top, where the walls stand (round 5: the round sill tops left a slit of daylight under every wall's foot)
-		_box(root, Vector3(4.0, 0.05, 0.3), Vector3(0.0, 0.275, z), _log)
+		_box(root, Vector3(4.0, 0.05, 0.3), Vector3(0.0, 0.275, z), _cedar)
 
 	for x in [-1.85, 1.85]:
 		_box(root, Vector3(0.3, 0.05, 4.0), Vector3(x, 0.275, 0.0), _log)
@@ -2323,7 +2334,7 @@ static func _log_gap(low: float, high: float, opening: String = "single") -> Nod
 
 		if odd:
 			for x in [-(gap - 0.07), gap - 0.07]:
-				_box(root, Vector3(0.14, 0.12, 0.3), Vector3(x, y, 0.0), _frame)
+				_box(root, Vector3(0.14, 0.12, 0.3), Vector3(x, y, 0.0), _cedar_dark)
 
 	var jamb: float = ARCH_SPRING if arched else high - low
 
@@ -2331,14 +2342,14 @@ static func _log_gap(low: float, high: float, opening: String = "single") -> Nod
 		_box(root, Vector3(0.08, jamb, 0.32), Vector3(x, low + jamb * 0.5, 0.0), _frame)    # the jambs
 
 	if low > 0.0:
-		_box(root, Vector3(gap + 0.12, 0.06, 0.36), Vector3(0.0, low + 0.03, 0.0), _log)                 # the sill
+		_box(root, Vector3(gap + 0.12, 0.06, 0.36), Vector3(0.0, low + 0.03, 0.0), _cedar)                 # the sill
 		_gap_solids(root, low, high, 0.3)
 	else:
 		_box(root, Vector3(gap, 0.1, 0.3), Vector3(0.0, 2.05, 0.0), _frame)     # a header board over the gap, up to the course line
 
 		if arched:
-			_arch_steps(root, gap, ARCH_FILL, 0.28, _logs)
-			_arch_ring(root, gap, 10 if gap < 1.5 else 8, 0.12, 0.045, 0.34, _frame, _log)
+			_arch_steps(root, gap, ARCH_FILL, 0.28, _cedar)
+			_arch_ring(root, gap, 10 if gap < 1.5 else 8, 0.12, 0.045, 0.34, _frame, _cedar)
 
 		_frame_solids(root, opening, 0.3)
 
@@ -2498,7 +2509,7 @@ static func tier_stairs(kind: String = "stone") -> Node3D:
 		var z: float = 1.2 - 0.24 * float(i) - 0.12
 
 		if kind == "log":
-			_box(root, Vector3(0.94, 0.12, 0.26), Vector3(0.0, top - 0.06, z), _log)
+			_box(root, Vector3(0.94, 0.12, 0.26), Vector3(0.0, top - 0.06, z), _cedar)
 			_box(root, Vector3(0.9, 0.02, 0.22), Vector3(0.0, top - 0.005, z), _planks)                 # the split face
 			_solid(root, Vector3(0.9, 0.24, 0.24), Vector3(0.0, top - 0.12, z))
 		else:
@@ -2561,9 +2572,9 @@ static func plank_frame(opening: String = "single") -> Node3D:
 	var jamb: float = ARCH_SPRING if arched else 2.4
 
 	for s in [-1.0, 1.0]:
-		_box(root, Vector3(half, 2.4, 0.14), Vector3(s * gap * 0.75, 1.2, 0.0), _planks)
+		_box(root, Vector3(half, 2.4, 0.14), Vector3(s * gap * 0.75, 1.2, 0.0), _fine)
 
-	_box(root, Vector3(gap, 0.4, 0.14), Vector3(0.0, 2.2, 0.0), _planks)
+	_box(root, Vector3(gap, 0.4, 0.14), Vector3(0.0, 2.2, 0.0), _fine)
 
 	for s in [-1.0, 1.0]:
 		_box(root, Vector3(0.1, 2.4, 0.2), Vector3(s * (gap - 0.05), 1.2, 0.0), _frame)
@@ -2572,7 +2583,7 @@ static func plank_frame(opening: String = "single") -> Node3D:
 	_box(root, Vector3(gap * 2.0, 0.1, 0.2), Vector3(0.0, 2.35, 0.0), _frame)
 
 	if arched:
-		_arch_steps(root, gap, ARCH_FILL, 0.13, _planks)
+		_arch_steps(root, gap, ARCH_FILL, 0.13, _fine)
 		_arch_ring(root, gap, 8 if gap < 1.5 else 10, 0.1, 0.045, 0.22, _frame, _frame)
 	else:
 		_box(root, Vector3(gap + 0.3, 0.14, 0.22), Vector3(0.0, 2.07, 0.0), _frame)       # the lintel
@@ -2601,7 +2612,7 @@ static func pillar(kind: String = "wood") -> Node3D:
 			_box(root, Vector3(0.2, 2.3, 0.2), Vector3(0.0, 1.35, 0.0), _frame)
 			_box(root, Vector3(0.4, 0.1, 0.4), Vector3(0.0, 2.55, 0.0), _planks)
 		"log":
-			_cyl(root, 0.15, 2.5, Vector3(0.0, 1.25, 0.0), _log, 8)
+			_cyl(root, 0.15, 2.5, Vector3(0.0, 1.25, 0.0), _cedar, 8)
 			_cyl(root, 0.13, 0.02, Vector3(0.0, 2.51, 0.0), _planks, 8)            # the sawn end grain
 			_box(root, Vector3(0.4, 0.08, 0.4), Vector3(0.0, 2.56, 0.0), _frame)
 		"stone":
@@ -2719,7 +2730,7 @@ static func _fence_posts(root: Node3D, kind: String, height: float, radius: floa
 			"wood":
 				_post(root, x, radius, height, _frame)
 			"log":
-				_post(root, x, radius, height, _log)
+				_post(root, x, radius, height, _cedar)
 				_cyl(root, radius - 0.02, 0.01, Vector3(x, height + 0.005, 0.0), _planks, 8)
 			"palisade":
 				_post(root, x, radius, height - 0.3, _log)
@@ -2762,12 +2773,12 @@ static func _fence_fill(root: Node3D, kind: String, w: float, height: float, lea
 		"log":
 			var rails: Array = [0.45, 0.9] if not leaf else [0.2, 0.55, 0.9]
 			for y in rails:
-				_box(root, Vector3(w + (0.0 if leaf else 0.12), 0.14, 0.1), Vector3(0.0, y, 0.0), _log)                       # split rails, into the posts
+				_box(root, Vector3(w + (0.0 if leaf else 0.12), 0.14, 0.1), Vector3(0.0, y, 0.0), _cedar)                       # split rails, into the posts
 				_box(root, Vector3(w, 0.02, 0.08), Vector3(0.0, y + 0.07, 0.0), _planks)
 			if leaf:
 				for x in [-w * 0.5 + 0.06, w * 0.5 - 0.06]:
-					_box(root, Vector3(0.1, 0.95, 0.1), Vector3(x, 0.55, 0.0), _log)
-				_box_rot(root, Vector3(sqrt(pow(w - 0.12, 2.0) + 0.49), 0.1, 0.08), Vector3(0.0, 0.55, 0.06), Vector3(0.0, 0.0, atan2(0.7, w - 0.12)), _log)
+					_box(root, Vector3(0.1, 0.95, 0.1), Vector3(x, 0.55, 0.0), _cedar)
+				_box_rot(root, Vector3(sqrt(pow(w - 0.12, 2.0) + 0.49), 0.1, 0.08), Vector3(0.0, 0.55, 0.06), Vector3(0.0, 0.0, atan2(0.7, w - 0.12)), _cedar)
 			else:
 				for x in [-0.94, 0.94]:
 					for y in rails:
