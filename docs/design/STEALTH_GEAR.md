@@ -53,7 +53,7 @@ A validator check (`tools/validate_items.gd`) would refuse any item with "stealt
 Kept in [Armor](categories/ARMOR.md) ("Worked example").
 
 ## How clothing noise and stealth work (for Dave's yes, 5 Dec 2026)
-Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; nothing is built until he says yes.
+Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; Dave said yes ("2 yes", 2:17 PM) and the thread "Build clothing noise and stealth" is building it.
 
 **1. What makes noise.** Every worn piece makes its own sound as you move: plant fibre rustles, hide and leather creak, mail jingles, plate clanks, studs click, wool and fur are nearly silent. Standing still, clothes make no noise at all. The **loudest piece you wear decides** how loud you are: one clanking plate gives you away however quiet the rest is.
 

@@ -17,7 +17,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave): anything labelled stealth is plain and quiet.
 - Standing: the category and roles in s3.7 below (approved category, not approval to implement).
 - 5 Dec 2026 (Dave): Stealthy leather is dyed black and uses bronze buckles instead of shiny steel. Black dye and bronze buckles do not exist yet; recipes proposed in [Stealth gear](../STEALTH_GEAR.md).
-- 5 Dec 2026 (Dave): a torch makes you very visible (built with day and night eyesight); crouching or crawling hides your name tag (R-PLAYER-NAME-HIDE, PR #2280).
+- 5 Dec 2026 (Dave): a torch makes you very visible (being built by the thread "Give animals day and night eyesight"); crouching or crawling hides your name tag (R-PLAYER-NAME-HIDE, PR #2280, not merged yet).
 - 5 Dec 2026 (Dave, "2 yes"): yes to how clothing noise and stealth work; being built by the thread "Build clothing noise and stealth".
 
 ## Standing rulings

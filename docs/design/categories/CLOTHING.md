@@ -22,6 +22,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-HUD-INVENTORY-WORN
+- R-GOALS-CLOTHING-FIRST
 - R-SURV-DRYING
 - R-SLEEP-WET
 - R-COMFORT
