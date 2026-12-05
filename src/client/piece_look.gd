@@ -3572,7 +3572,7 @@ static func log_sleigh() -> Node3D:
 		_box_rot(root, Vector3(0.07, 0.95, 0.07), Vector3(x, 0.55, 1.2), Vector3(0.25, 0.0, 0.0), _frame)   # the front bow's upright, leaning out
 
 	for z in [-1.3, -0.25, 0.8]:
-		_box(root, Vector3(1.26, 0.08, 0.1), Vector3(0.0, 0.4, z), _frame)                  # a bunk the logs lie on
+		_box(root, Vector3(1.26, 0.08, 0.1), Vector3(0.0, 0.23, z), _frame)                 # a bunk the logs lie on, its top at 0.27 m as on the model
 
 	_box(root, Vector3(1.3, 0.07, 0.07), Vector3(0.0, 1.0, 1.32), _frame)                   # the bow's bar across the top
 	var logs: Node3D = Node3D.new()
@@ -3584,7 +3584,7 @@ static func log_sleigh() -> Node3D:
 		i += 1
 		var spot: Node3D = Node3D.new()
 		spot.name = "Load%d" % i
-		spot.position = Vector3(x, 0.58, -0.25)
+		spot.position = Vector3(x, 0.41, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
 		spot.visible = false
 		logs.add_child(spot)
 		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 6)
