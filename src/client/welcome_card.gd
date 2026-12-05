@@ -2,7 +2,8 @@ extends CanvasLayer
 
 # The welcome card (Dave 25 Nov 2026: "a pop up for first time players or new characters that says the basics like welcome to Dynasty. Press ? to
 # enter inspect mode. if you like a cleaner hud you can keep it off. Pressing E to interact or F to open items. other keys can be found in the
-# Settings"). Shown once per character on this computer, when that character first lands in the world (terrain_client _arrive_on_ground), and
+# Settings"). Dave 5 Dec 2026 (R-HUD-INNER-VOICE-GUIDE): "It should also be on the introduction board when you start a new character explaining
+# what it is": one line names the inner voice. Shown once per character on this computer, when that character first lands in the world (terrain_client _arrive_on_ground), and
 # closed with Enter or Esc. It takes no clicks, so the mouse stays on the camera, and the game goes on under it. The keys it names are the
 # player's own bindings (KeyBindings), never fixed letters. Which characters have seen it: user://welcome_seen.cfg.
 #
@@ -32,6 +33,7 @@ static func lines() -> Array:
 		"Welcome to Dynasty.",
 		"Press %s to use what you look at: gather, pick, drink, open a door, talk. Press %s to open a chest, a fire's store or a station." % [key_text("interact"), key_text("open")],
 		"Press %s to turn inspection mode on or off. It names what you look at and shows what %s and %s will do there. Leave it off for a cleaner screen." % [key_text("inspect"), key_text("interact"), key_text("open")],
+		"The voice you hear is your inner voice, your own thoughts. It tells you what to do next. Its volume and switches are in Esc > Settings.",
 		"Every other key is in Esc > Settings > Controls.",
 		"Press Enter to close.",
 	]

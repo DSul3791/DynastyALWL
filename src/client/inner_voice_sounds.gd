@@ -8,7 +8,8 @@ extends Node
 # the subtitle is all there is). The files are text to voice (tools/gen_inner_voice.py, Kokoro). Line ids and voice direction:
 # /mnt/project-files/sound/INNER_VOICE_LINES.md. Dry and close: 2D, no room reverb, on its own
 # "Inner" bus that sends to Master, with a light headset whisper on it (high-pass 150 Hz, low-pass 6.5 kHz, soft compressor, small
-# room, 14 ms stereo widening). A new thought cuts off the one still speaking (interruptible).
+# room, 14 ms stereo widening); the bus plays at half loudness times Esc > Settings > Sound > Inner voice volume (sound_stage.gd INNER_SHARE,
+# Dave 5 Dec 2026: at 0 dB it came in loud). A new thought cuts off the one still speaking (interruptible).
 # Cost: nothing until a thought arrives; one AudioStreamPlayer.
 
 const FOLDER := "res://assets/audio/inner_voice/"

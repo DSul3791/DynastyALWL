@@ -38,6 +38,7 @@ func _initialize() -> void:
 	check(text.contains("Press E to use what you look at") and text.contains("Press F to open a chest"), "E and F by their default keys")
 	check(text.contains("Press / (the key with ? on it) to turn inspection mode on or off"), "inspection mode by its key, the plain / (Dave's ? key): %s" % text)
 	check(text.contains("Leave it off for a cleaner screen") and text.contains("Esc > Settings > Controls"), "a cleaner screen with it off, and where the other keys are")
+	check(text.contains("your inner voice") and text.contains("what to do next") and text.contains("volume and switches are in Esc > Settings"), "it explains the inner voice (R-HUD-INNER-VOICE-GUIDE)")
 
 	check(Bindings.set_binding("interact", KEY_Y, false, false) == "", "Y is free for E")
 	check(Bindings.set_binding("inspect", KEY_PERIOD, false, false) == "", ". is free for inspection")
