@@ -351,6 +351,10 @@ func _init() -> void:
 		if String(item.get("kind", "")) == "tool" and ["copper", "bronze", "iron", "steel"].has(String(item.get("material", ""))) and item.has("durability") and not bool(item.get("retired", false)) and (item.get("repair", []).is_empty() or String(item.get("repair_station", "")) == ""):
 			fail("items.json: metal tool '%s' needs repair materials and a repair_station" % id)
 
+		# Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): "stone tools should not be fixable they just need to break and you make new tools".
+		if String(item.get("material", "")) == "stone" and (not item.get("repair", []).is_empty() or String(item.get("repair_station", "")) != ""):
+			fail("items.json: stone tool '%s' must not be mendable (no repair, no repair_station)" % id)
+
 		# Catalog Phase 2c code (src/shared/smithing_rules.gd): a row with durability and no repair is disposable, gone when it breaks; any
 		# other is mended at its repair_station; an edge dulls against the row's durability and is sharpened, so it needs a repairable row (s2.2 rule 8).
 		if String(item.get("repair_station", "")) != "" and not served.has(String(item["repair_station"])):

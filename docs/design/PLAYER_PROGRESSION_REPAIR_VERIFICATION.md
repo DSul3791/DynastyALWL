@@ -173,7 +173,7 @@ Everything in the table below is **PROVISIONAL**: assumed on Dave's behalf under
 | A-11 | How long ingots on the ground last | 7200 s |
 | A-12 | Goal completions for old characters before protocol 119 | none |
 | A-13 | Which Copper tools exist | Pickaxe and Axe only (no Knife or Hammer) |
-| A-14 | Copper tool performance | between Stone and Bronze; no iron mining |
+| A-14 | Copper tool performance | hits like stone, lasts twice as long, mended at the smithy (Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS)); no iron mining |
 | A-15 | Improved smithy cost without iron | stone 16, clay 10, log 4, bronze ingot 6, bronze nails 20, bronze hinges 2 |
 | A-16 | Iron anvil cost | iron ingot 5 + log 1 (from the obsolete bp 164) |
 | A-17 | How much faster iron wears a bronze-anvil smithy | ×3 per craft |

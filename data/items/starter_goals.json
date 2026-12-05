@@ -515,7 +515,7 @@
 		{
 			"id": "copper_tool",
 			"title": "Make a copper tool",
-			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper tools work faster and last longer than stone.",
+			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper tools work like stone but last twice as long, and the smithy mends them; stone tools are never mended.",
 			"after": [
 				"smithy",
 				"copper_ingot"
