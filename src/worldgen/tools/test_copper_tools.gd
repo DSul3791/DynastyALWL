@@ -1,18 +1,23 @@
 extends SceneTree
 
 # The Copper tools (GOALS-REPAIR R2b; CATALOG_IMPLEMENTATION_PLAN R2 "meaningful Copper tools"; master s2: a Copper pick only with a verified
-# mining role, Bronze mines Iron). Roster and stats PROVISIONAL (GOALS-REPAIR A-13, A-14): a Copper - Pickaxe and a Copper - Axe, between
-# Stone and Bronze. Every amount is read from the live data, so tuning keeps the test valid:
-#   1. the rows: copper material, durability between the Stone and Bronze tools of the same class, repaired with copper at the forge; made at
+# mining role, Bronze mines Iron). Roster PROVISIONAL (GOALS-REPAIR A-13): the Copper - Pickaxe, Axe, Hammer and Knife against
+# Stone and Bronze. Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): "copper tools hit the same as stone tools but they have much better durability and
+# are fixable ... copper can be fixed in the smithy". Every amount is read from the live data, so tuning keeps the test valid:
+#   1. the rows: copper material, at least twice the durability of the Stone tool of the same class and less than the Bronze one, repaired with copper at the forge; made at
 #      the Primitive smithy from Copper ingots (the making itself: test_tool_ladder section 3);
-#   2. the Copper pick breaks more stone a blow than the Stone pick and less than the Bronze one, and at every tier a pick beats the hammer and the hammer the axe (boulders.json tools);
+#   2. the Copper pick breaks as much stone a blow as the Stone pick and less than the Bronze one, and at every tier a pick beats the hammer and the hammer the axe (boulders.json tools);
 #   3. no cycle: a Stone hammer (and a saved Stone pick) takes copper and tin ore but never iron; a Copper pick takes copper, tin and coal but no iron; a Bronze pick takes iron;
-#   4. the Copper axe fells a tree in fewer blows than the Stone axe and more than the Bronze one (drops.json wood_tools).
+#   4. the Copper axe fells a tree in as many blows as the Stone axe and more than the Bronze one (drops.json wood_tools);
+#   5. at an animal a sharp Copper axe strikes like the Stone axe and a fully dull one like a hammer, in step between (melee.json dull_as);
+#      the Stone axe has no edge, so it never dulls; every live stone tool is gone when it breaks, every copper one is mended at the smithy.
 #   godot --headless --path . --script res://src/worldgen/tools/test_copper_tools.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const MeleeRules := preload("res://src/shared/melee_rules.gd")
+const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 
 var failures: int = 0
 
@@ -87,11 +92,12 @@ func _init() -> void:
 	var table = ItemTableScript.load_default()
 
 	# --- 1. The rows ---
-	for pair in [["copper_pickaxe", "stone_pickaxe", "bronze_pickaxe", "pick"], ["copper_axe", "stone_axe", "bronze_axe", "axe"]]:
+	for pair in [["copper_pickaxe", "stone_pickaxe", "bronze_pickaxe", "pick"], ["copper_axe", "stone_axe", "bronze_axe", "axe"],
+			["copper_hammer", "stone_hammer", "bronze_hammer", "hammer"], ["copper_knife", "stone_knife", "bronze_knife", "knife"]]:
 		var r: Dictionary = row(table, str(pair[0]))
 		var d: int = int(r.get("durability", 0))
 		check(not r.is_empty() and str(r.get("material", "")) == "copper" and str(r.get("tool_class", "")) == str(pair[3]) and not bool(r.get("retired", false)), "%s is a live copper %s" % [pair[0], pair[3]])
-		check(d > int(row(table, str(pair[1])).get("durability", 0)) and d < int(row(table, str(pair[2])).get("durability", 0)), "%s lasts longer than %s and less than %s (%d)" % [pair[0], pair[1], pair[2], d])
+		check(d >= 2 * int(row(table, str(pair[1])).get("durability", 0)) and d < int(row(table, str(pair[2])).get("durability", 0)), "%s lasts at least twice %s and less than %s (%d)" % [pair[0], pair[1], pair[2], d])
 		check(r.get("repair", []).any(func(c): return str(c[0]) == "copper_ingot") and str(r.get("repair_station", "")) == "forge", "%s is repaired with copper at the forge" % pair[0])
 
 	var probe = make("test_copper_tools_rows", [])
@@ -117,7 +123,7 @@ func _init() -> void:
 		got[id] = blows(w, slot_of(w, id), 20)
 		w._finish_writer()
 
-	check(got["stone_pickaxe"] > 0 and got["copper_pickaxe"] > got["stone_pickaxe"] and got["bronze_pickaxe"] > got["copper_pickaxe"], "20 blows: a Stone pick breaks %d stones, a Copper pick %d, a Bronze pick %d" % [got["stone_pickaxe"], got["copper_pickaxe"], got["bronze_pickaxe"]])
+	check(got["stone_pickaxe"] > 0 and got["copper_pickaxe"] == got["stone_pickaxe"] and got["bronze_pickaxe"] > got["copper_pickaxe"], "20 blows: a Stone pick breaks %d stones, a Copper pick %d, a Bronze pick %d" % [got["stone_pickaxe"], got["copper_pickaxe"], got["bronze_pickaxe"]])
 
 	# The right tool for rock (Dave 4 Dec 2026, R-GOALS-ORDER: "using the better tool will give you more of it faster", taught axe, hammer,
 	# pickaxe): at every tier a pick breaks more off a boulder in 20 blows than a hammer of its metal, and the hammer more than the axe.
@@ -157,7 +163,29 @@ func _init() -> void:
 		took[id] = fell(w, standing, 11, slot_of(w, id))
 		w._finish_writer()
 
-	check(took["stone_axe"] > 0 and took["copper_axe"] > 0 and took["bronze_axe"] > 0 and took["copper_axe"] < took["stone_axe"] and took["bronze_axe"] < took["copper_axe"], "an oak falls in %d blows of a Stone axe, %d of a Copper axe, %d of a Bronze axe" % [took["stone_axe"], took["copper_axe"], took["bronze_axe"]])
+	check(took["stone_axe"] > 0 and took["copper_axe"] > 0 and took["bronze_axe"] > 0 and took["copper_axe"] == took["stone_axe"] and took["bronze_axe"] < took["copper_axe"], "an oak falls in %d blows of a Stone axe, %d of a Copper axe, %d of a Bronze axe" % [took["stone_axe"], took["copper_axe"], took["bronze_axe"]])
+
+	# --- 5. Sharpness and the blow (Dave 5 Dec 2026: "a dull axe acts does the same damage as a hammer") ---
+	var melee: Dictionary = MeleeRules.load_config()
+	var copper_axe: Dictionary = row(table, "copper_axe")
+	var stone_axe: Dictionary = row(table, "stone_axe")
+	var hammer: float = float(MeleeRules.blow(row(table, "copper_hammer"), melee)["damage"])
+	var sharp: float = float(MeleeRules.blow(copper_axe, melee, 1.0)["damage"])
+	var dull: float = float(MeleeRules.blow(copper_axe, melee, 0.0)["damage"])
+	var half: float = float(MeleeRules.blow(copper_axe, melee, 0.5)["damage"])
+	check(is_equal_approx(sharp, float(MeleeRules.blow(stone_axe, melee)["damage"])), "a sharp Copper axe strikes like the Stone axe (%.1f)" % sharp)
+	check(is_equal_approx(dull, hammer) and dull < sharp and half > dull and half < sharp, "a fully dull Copper axe strikes like a hammer (%.1f, hammer %.1f; half sharp %.1f)" % [dull, hammer, half])
+	check(not bool(stone_axe.get("edge", false)) and is_equal_approx(SmithingRules.sharpness(stone_axe, {"sharp": 100000}), 1.0), "the Stone axe has no edge to dull")
+	var dull_inst: Dictionary = {"sharp": SmithingRules.dull_at(copper_axe, {})}
+	check(SmithingRules.is_dull(copper_axe, dull_inst) and is_equal_approx(float(MeleeRules.blow(copper_axe, melee, SmithingRules.sharpness(copper_axe, dull_inst))["damage"]), hammer), "worked fully dull, the Copper axe's sharpness gives the hammer's blow")
+
+	for id in table.ids():
+		var e: Dictionary = table.entry(id)
+
+		if int(e.get("durability", 0)) > 0 and not bool(e.get("retired", false)) and str(e.get("material", "")) == "stone":
+			check(SmithingRules.disposable(e), "%s is gone when it breaks: no mending" % id)
+		elif int(e.get("durability", 0)) > 0 and not bool(e.get("retired", false)) and str(e.get("material", "")) == "copper" and str(e.get("kind", "")) == "tool":
+			check(not SmithingRules.disposable(e) and str(e.get("repair_station", "")) == "forge", "%s is mended at the Primitive smithy" % id)
 
 	print("copper tools: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

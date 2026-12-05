@@ -4229,7 +4229,7 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 		_dirty = true
 		return
 
-	var melee: Dictionary = MeleeRules.blow(entry, _melee_cfg)
+	var melee: Dictionary = MeleeRules.blow(entry, _melee_cfg, SmithingRules.sharpness(entry, inv.inst[slot]))   # a dull axe hits like a hammer
 	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) if float(entry.get("damage", 0.0)) > 0.0 else float(melee["damage"])   # a +2 weapon strikes two harder (master s2.9 item 4)
 	var skill_action: String = _blow_action(table.id_of(inv.numbers[slot]), entry)
 	damage *= blow_skill_mult(peer, skill_action)   # exactly 1.0 at skill 1, so a new player's blows are as before
@@ -7494,8 +7494,8 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 	# patch's "part". A patch still takes MINE_STONES_PER_CELL blows before it rests, so a better pick takes more from it, not less.
 	var entry: Dictionary = table.entry(table.id_of(inv.numbers[tool]))
 	var rates: Dictionary = (_boulder_cfg.get("tools", {}) as Dictionary).get(str(entry.get("tool_class", "")), {})
-	# The class's ladder lifted so its stone tool gives one a blow (an axe's 0.5 to 2 becomes 1 to 2.5): every tier still breaks more than the one
-	# below (tier consistency, coordinator 23 Nov 2026: stone, copper and bronze axes all gave one), never under one.
+	# The class's ladder lifted so its stone tool gives one a blow (an axe's 0.5 to 2 becomes 1 to 2.5): every tier from bronze up breaks more than
+	# the one below (tier consistency, coordinator 23 Nov 2026), copper the same as stone (R-ITEM-COPPER-TOOLS), never under one.
 	var rate: float = maxf(float(rates.get(str(entry.get("material", "")), rates.get("stone", 1.0))) + maxf(1.0 - float(rates.get("stone", 1.0)), 0.0), 1.0)
 	_wear_slot(peer, inv, tool, "rock")   # after reading the tool: one that breaks on this blow leaves its slot empty
 	var part: float = float(state.get("part", 0.0)) + rate
