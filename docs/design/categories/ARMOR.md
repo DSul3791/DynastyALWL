@@ -16,21 +16,23 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave): Stealthy leather, Leather and Studded leather are all options. Stealthy is muted and quieter and trades a little protection for it. Thread's reading of "all options": all three are sets a player can make and choose between; Studded the most protective and the noisiest.
 - 5 Dec 2026 (Dave): anything labelled stealth is plain and quiet.
 - Standing: the category and roles in s3.7 below (approved category, not approval to implement).
-- 5 Dec 2026 (Dave): Stealthy leather is dyed black and uses bronze buckles instead of shiny steel. Black dye and bronze buckles do not exist yet; recipes proposed in [Stealth gear](../STEALTH_GEAR.md).
+- 5 Dec 2026 (Dave): Stealthy leather is dyed black and uses bronze buckles instead of shiny steel. Black dye and bronze buckles are built from the recipes in [Stealth gear](../STEALTH_GEAR.md).
+- 5 Dec 2026 (Dave, "2 yes make clothing"): the clothing noise and stealth write-up is approved (R-CLOTH-STEALTH-GEAR). Built: noise and look by material for every worn piece; Stealthy leather and Studded leather sets (Jerkin, Cap, Trousers, Boots, Gloves) as in the worked example below, with Black dye and Bronze buckles. Studded leather is back (thread's reading of "all options" over s3.7 rule 7). Recipes as he approved them at 2:17 PM; the stealth numbers are the thread's picks, open to his change.
 - 5 Dec 2026 (Dave): a torch makes you very visible (being built by the thread "Give animals day and night eyesight"); crouching or crawling hides your name tag (R-PLAYER-NAME-HIDE, PR #2280, not merged yet).
-- 5 Dec 2026 (Dave, "2 yes"): yes to how clothing noise and stealth work; being built by the thread "Build clothing noise and stealth".
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-PLAYER-CRAWL
 - R-SKILL-STEALTH
+- R-CLOTH-STEALTH-GEAR
 - R-HUD-INVENTORY-WORN
 
 ## Open questions
-None open. Answered 5 Dec 2026, 2:17 PM Halifax: Dave said yes to the proposed Black dye, Bronze buckles, Stealthy leather and Studded leather recipes and names (so Studded leather is back, despite rule 7 below). They are being built by the thread "Build clothing noise and stealth" (not merged yet).
+Answered 5 Dec 2026, 2:17 PM Halifax: Dave said yes to the proposed Black dye, Bronze buckles, Stealthy leather and Studded leather recipes and names (so Studded leather is back, despite rule 7 below). Built (see Decisions).
+1. Models for the Stealthy and Studded leather sets (now recoloured leather looks and icons).
 
-## Worked example: Stealthy leather vs Leather vs Studded leather (proposal, thread's picks)
-Leather armour exists today (Leather - Jerkin, Cap, Trousers, Boots, Gloves; 4.1 kg for the set). Stealthy and Studded leather do not exist yet; Dave named them. Studs would use the Rivets (made at the iron-tier brick forge) or Copper nails already in the game. Noise and look: 1.0 = plain clothes today; lower is heard or seen closer.
+## Worked example: Stealthy leather vs Leather vs Studded leather (built 5 Dec 2026, thread's picks)
+Leather armour exists today (Leather - Jerkin, Cap, Trousers, Boots, Gloves; 4.1 kg for the set). Stealthy and Studded leather (Dave named them) are built from it: Stealthy adds Black dye 1 and Bronze buckles 2, Studded adds Rivets (made at the iron-tier brick forge). Noise and look: 1.0 = plain clothes today; lower is heard or seen closer.
 
 | | Stealthy leather | Leather (today) | Studded leather |
 |---|---|---|---|

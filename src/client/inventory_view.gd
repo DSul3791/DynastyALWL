@@ -3075,7 +3075,7 @@ func hotbar_tip(key: int) -> String:
 	var key_name: String = "0" if key == 9 else str(key + 1)
 
 	if slot >= 0:
-		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) moves it to the inventory" % KeyBindings.label("use_item") if open else "")
+		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) moves it to the inventory" % KeyBindings.label("use_item") if open else "") + ("\nKeys: Transfer (%s) moves it into the open container or station" % KeyBindings.label("transfer_item") if open and chest_mode else "")
 
 	return "Drag an item here from the inventory. Key %s holds it." % key_name
 
@@ -7889,6 +7889,8 @@ func quick_key(event: InputEventKey) -> bool:
 	if KeyBindings.matches(event, "transfer_item"):
 		if chest_mode and _chest_hover.size() == 2:
 			_container_part.on_slot(bool(_chest_hover[0]), int(_chest_hover[1]))
+		elif chest_mode and hotbar_hover >= 0:
+			_container_part.put_from_pack(key_slot(hotbar_hover))   # a hotbar box is a pack slot too (Dave's play test 5 Dec 2026)
 
 		return true
 
@@ -8078,7 +8080,7 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	if int(entry.get("value", 0)) > 0 and str(entry.get("kind", "")) != "coin":
 		text += "\nWorth about %s" % coin_text(int(entry["value"]) * count) + (" (%s each)" % coin_text(int(entry["value"])) if count > 1 else "")
 
-	text += "\nKeys: Split (%s), Drop (%s), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]
+	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 
 	if int(entry.get("durability", 0)) > 0:
 		text += "\nlasts %d uses; " % SmithingRules.max_of(entry, item_inst)
@@ -9192,6 +9194,31 @@ func run_chest_test(client) -> void:
 	quick_key(press)
 	await get_tree().create_timer(1.0).timeout
 	FreezeWatchScript.printer.line("Chest test: quick key T, stones in chest %d, in pack %d" % [chest_inv.count_of(stone) if chest_inv != null else -1, inventory.count_of(stone)])
+
+	# T on a hotbar box moves its stack in too (Dave's play test 5 Dec 2026): take the stones back, put them on a hotbar key, hover that box.
+	if chest_inv == null or chest_inv.numbers.find(stone) < 0:
+		_finish_early(client)
+		return
+
+	net.inventory_action.rpc_id(1, Net.ACT_CHEST_TAKE, chest_inv.numbers.find(stone), id, chest_inv.count_of(stone), Vector3.ZERO)
+	await get_tree().create_timer(1.0).timeout
+	stone_slot = inventory.numbers.find(stone)
+
+	if stone_slot >= inventory.hotbar_slots:
+		var free_key: int = inventory.numbers.slice(0, inventory.hotbar_slots).find(0)
+
+		if free_key >= 0:
+			net.inventory_action.rpc_id(1, Net.ACT_MOVE, stone_slot, free_key, 0, Vector3.ZERO)
+			await get_tree().create_timer(1.0).timeout
+			stone_slot = inventory.numbers.find(stone)
+
+	var on_key: int = stone_slot if stone_slot >= 0 and stone_slot < inventory.hotbar_slots else -1
+	_chest_hover = []
+	hotbar_hover = on_key
+	quick_key(press)
+	hotbar_hover = -1
+	await get_tree().create_timer(1.0).timeout
+	FreezeWatchScript.printer.line("Chest test: hotbar key %d T, stones in chest %d, in pack %d" % [on_key, chest_inv.count_of(stone) if chest_inv != null else -1, inventory.count_of(stone)])
 	_finish_early(client)
 
 

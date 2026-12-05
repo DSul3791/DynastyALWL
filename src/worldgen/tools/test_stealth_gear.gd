@@ -47,6 +47,11 @@ func _init() -> void:
 	var dress: Array = GearStealth.of(pieces.call(["linen_dress"]), cfg, layers)
 	check(near(float(dress[GearStealth.LOOK_NIGHT]), (body * 1.3 + legs * 1.3 + head) / (body + legs + head)), "a linen dress shows on body and legs at night: %s" % str(dress))
 
+	# The ghillie suit covers the legs too (stealth.covers): over wool trousers its look is the whole outfit's.
+	var ghillie: Array = GearStealth.of(pieces.call(["ghillie_suit", "wool_trousers"]), cfg, layers)
+	check(near(float(ghillie[GearStealth.LOOK_ANIMALS]), (body * 0.4 + legs * 0.4 + head) / (body + legs + head)), "a ghillie suit hides body and legs from animals: %s" % str(ghillie))
+	check(near(float(GearStealth.of(pieces.call(["stealthy_leather_jerkin", "soft_boots"]), cfg, layers)[0]), 0.8), "stealthy leather with soft boots: the jerkin is the loudest at 0.8")
+
 	# Noise by stance; still is silent but a quiet outfit stays quiet.
 	var grass: Array = GearStealth.of(pieces.call(["grass_cloak"]), cfg, layers)
 	check(near(GearStealth.noise(grass, 0, true), 1.3) and near(GearStealth.noise(grass, 3, true), 0.7), "a fibre cloak: loud walking, quiet crawling")

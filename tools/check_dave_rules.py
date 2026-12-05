@@ -495,6 +495,18 @@ def name_hide():
     check("R-PLAYER-NAME-HIDE", ok, "the name over a crouching or crawling player is hidden every frame, an asleep one's shown")
 
 
+def hotbar_transfer():
+    """R-CTRL-TRANSFER-HOTBAR: the Transfer key on a hotbar box moves its stack into the open container or station, by the player's binding."""
+    code = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    start = code.index('KeyBindings.matches(event, "transfer_item")')
+    branch = code[start:code.index("return true", start)]
+    check("R-CTRL-TRANSFER-HOTBAR", "hotbar_hover" in branch and "put_from_pack(key_slot(hotbar_hover))" in branch,
+          "the Transfer key acts on the hovered hotbar box while a container is open")
+    tip = code[code.index("func hotbar_tip("):code.index("\nfunc ", code.index("func hotbar_tip(") + 1)]
+    check("R-CTRL-TRANSFER-HOTBAR", 'KeyBindings.label("transfer_item")' in tip,
+          "a hotbar box's tip names the Transfer key from the player's bindings")
+
+
 def inventory_worn():
     """R-HUD-INVENTORY-WORN: the inventory's You column has no character picture and a well for every worn position."""
     code = (ROOT / "src/client/ui/inventory/you_column.gd").read_text(encoding="utf-8")
@@ -1018,6 +1030,26 @@ def pit_fall():
     check("R-HUNT-PIT-FALL", "elif big:" in src, "only big game breaks the cover")
 
 
+def stealth_gear():
+    """R-CLOTH-STEALTH-GEAR: every fabric has a noise and look row; metal is loud, fibre quiet crawling, anything named stealth plain and
+    quiet; the ghillie suit, soft boots, Stealthy (x0.8 protection) and Studded (x1.3) leather sets exist with their rows."""
+    st = data("data/items/clothing.json")["stealth"]
+    items = data("data/items/items.json")["items"]
+    fabrics = {row.get("fabric") for row in items.values() if row.get("fabric")}
+    check("R-CLOTH-STEALTH-GEAR", all(f in st["fabrics"] for f in fabrics), "every worn fabric has a stealth row")
+    check("R-CLOTH-STEALTH-GEAR", st["fabrics"]["metal"][0] > 1.0 and st["fabrics"]["plant"][2] < 1.0 < st["fabrics"]["plant"][0], "metal is loud; fibre is loud walking and quiet crawling")
+    check("R-CLOTH-STEALTH-GEAR", st["items"]["ghillie_suit"][2] < 1.0 < st["items"]["ghillie_suit"][0] and st["items"]["ghillie_suit"][3] < 1.0, "the ghillie suit: loud walking, quiet crawling, hard to see")
+    check("R-CLOTH-STEALTH-GEAR", max(st["items"]["soft_boots"][:3]) < 1.0, "soft boots are quiet")
+    for piece in ("jerkin", "cap", "trousers", "boots", "gloves"):
+        base = items["leather_" + piece]["protect"]
+        quiet, studs = items["stealthy_leather_" + piece], items["studded_leather_" + piece]
+        check("R-CLOTH-STEALTH-GEAR", all(abs(quiet["protect"][m] - base[m] * 0.8) < 0.002 and abs(studs["protect"][m] - base[m] * 1.3) < 0.002 for m in base), "%s: stealthy x0.8, studded x1.3 of leather" % piece)
+    for id_, row in items.items():
+        if row.get("slot") and "stealth" in row.get("name", "").lower():
+            values = st["items"].get(id_, [])
+            check("R-CLOTH-STEALTH-GEAR", row.get("fabric") != "metal" and len(values) == 6 and max(values[:4]) <= 1.0 and values[5] <= 1.0, "%s is labelled stealth: plain and quiet" % id_)
+
+
 def rabbit_size():
     """R-ANIMAL-RABBIT-SIZE: an adult rabbit is wild hare sized (50 to 70 cm long, a whole one 3 to 5 kg)."""
     models = data("data/animals/models.json")["species"]["rabbit"]
@@ -1245,7 +1277,7 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear}
     for key, step in steps.items():
         try:
             step()
