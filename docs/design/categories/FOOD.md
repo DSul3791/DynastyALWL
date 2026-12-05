@@ -198,6 +198,8 @@ Dave directed that meals have meaningful, temporary effects related to their ing
 
 **Status:** design and initial values decided [D16, D17]; not implemented. No new food IDs represent buff levels; each food gets a `food_group` and effect tier as data (s7 item 20).
 
+Preserved foods keep today's rows; [D17] adds Smoked Meat and Dried Mushrooms (s3.14). Food recipes change under [D12], [D15] and [D16] (s7 items 18 and 20); medicine and coins are untouched (Appendix A).
+
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
 - Master items Appendix A.food (generated row list): [DYNASTY_MASTER_ITEMS.md](../DYNASTY_MASTER_ITEMS.md)

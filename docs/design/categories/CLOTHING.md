@@ -33,6 +33,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 
 ## Material values (proposal summary)
 Every fabric gets a noise value per way of moving and a look value for animals and for people by day and night; the loudest piece is what is heard, the outer layer is what is seen; capped so stance, cover and the Stealth skill still matter most. Full table and steps: [Stealth gear proposal](../STEALTH_GEAR.md). In short: grass and fibre are loud walking, quiet crawling and hard for animals to see; fur and wool are quiet; linen and undyed wool are plain but pale at night; oilcloth rustles; metal jingles and shines by day.
+
 ## Detail (moved from the master items catalog, 5 Dec 2026)
 The sections below were moved here word for word from `DYNASTY_MASTER_ITEMS.md`, keeping their numbers so older references still find them; the newer lines in Decisions above win where they differ.
 

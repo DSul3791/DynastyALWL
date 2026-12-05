@@ -1,6 +1,6 @@
 # Dynasty master items catalog
 
-**Current progression authority:** Sections **2.1–2.7** and **3.3** contain the consolidated 13 Nov design; newer source reconciliation is detailed in [goal decision recovery](PLAYER_GOALS_DECISION_RECOVERY_2026-11-13.md). Historical 12 Nov catalog counts and the generated Appendix A describe **existing data**, not unimplemented target items. No older metalworking or station rule should be treated as a live alternative.
+**Current progression authority:** Sections **2.1–2.7** and **3.3** contain the consolidated 13 Nov design (2.1 and 2.2 now in [Tools](categories/TOOLS.md)); newer source reconciliation is detailed in [goal decision recovery](PLAYER_GOALS_DECISION_RECOVERY_2026-11-13.md). Historical 12 Nov catalog counts and the generated Appendix A describe **existing data**, not unimplemented target items. No older metalworking or station rule should be treated as a live alternative.
 
 **Current door authority:** Section 3.0 contains the complete approved separate-door design and exact recipes. Doorways are empty frames; doors are independent items. The historical Draft 18 totals and generated Appendix A below are an unreconciled older inventory snapshot, **not current door design instructions**. Existing IDs are preserved until catalog implementation reconciles them.
 

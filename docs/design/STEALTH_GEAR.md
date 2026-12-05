@@ -47,7 +47,7 @@ Notes:
 - Example, a deer that notices a crouched beginner at 24 m: in fur and hide about 21 m; crawling in a grass cloak in tall grass much closer than today; walking upright in mail it hears you at about 34 m.
 
 ## Rule: anything labelled "stealth"
-A validator check (`tools/validate_items.gd`) refuses any item with "stealth" in its name that has a noise or look value above 1.0, shine, metal fabric, or a bright colour. That keeps "plain and quiet" true for every future stealth item.
+A validator check (`tools/validate_items.gd`) would refuse any item with "stealth" in its name that has a noise or look value above 1.0, shine, metal fabric, or a bright colour. That keeps "plain and quiet" true for every future stealth item.
 
 ## Worked example: Stealthy vs Leather vs Studded leather
 Kept in [Armor](categories/ARMOR.md) ("Worked example").
@@ -96,7 +96,7 @@ Playable test: walk at deer in mail, then crawl at them in the grass cloak.
 
 ## Later steps
 - Step 2, light (Dave yes, 5 Dec 2026: "using a torch makes you very visible"): day animals and bandits see less at dusk and night, night hunters keep their eyes, a lit torch or lantern shows you far off. Being built by the thread "Give animals day and night eyesight".
-- Step 3, players (Dave yes, 5 Dec 2026): another player's name tag is hidden while they crouch or crawl (R-PLAYER-NAME-HIDE, PR #2280).
+- Step 3, players (Dave yes, 5 Dec 2026): another player's name tag is hidden while they crouch or crawl (R-PLAYER-NAME-HIDE, PR #2280, waiting on its test run).
 - Step 4, goblins read Stealth and gear like bandits.
 - Step 5, the new items in the table above after his yes to their recipes. Each needs a model (Meshy) or a recoloured leather look.
 - Crowd stealth needs crowds (towns with many people). There are none yet, so it is parked; wool and linen plain clothes are ready for it.

@@ -44,3 +44,4 @@ One model (a small rowing boat or log raft); it floats on the water surface with
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
 - Sea fog: [fog_pools_and_sea_fog.md](../fog_pools_and_sea_fog.md)
 - Fishing pages: [Fishing](FISHING.md)
+- Master items s3.11 lists "Boats/Ships" as deliberately excluded (12 Nov 2026), and s3.13 keeps the ship Captain's Table as future: Dave's 5 Dec ideas reopen this; nothing is approved yet. [DYNASTY_MASTER_ITEMS.md](../DYNASTY_MASTER_ITEMS.md)
