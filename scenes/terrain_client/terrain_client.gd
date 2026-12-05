@@ -1359,9 +1359,9 @@ func _on_password_needed(tries_left: int, wrong: bool) -> void:
 
 	if _password_box == null:
 		_password_box = PasswordBoxScript.new()
-		_password_box.on_ok = func(typed: String, keep: bool, name: String) -> void:
+		_password_box.on_ok = func(typed: String, keep: bool, player: String) -> void:
 			_remember_password = keep
-			_auth.submit(typed, keep, name)
+			_auth.submit(typed, keep, player)
 		_password_box.on_cancel = _back_to_servers
 		_password_box.setup(self)
 

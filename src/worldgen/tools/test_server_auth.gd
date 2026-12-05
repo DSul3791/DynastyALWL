@@ -139,7 +139,7 @@ func _initialize() -> void:
 	ServerAuth.session_forget(address)
 	ServerAuth.session_forget("127.0.0.1:1")
 	var client_code: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
-	check(client_code.contains("_auth.session_address = ") and client_code.contains("_auth.submit(typed, keep, name)"), "the game gives its server address to the handshake")
+	check(client_code.contains("_auth.session_address = ") and client_code.contains("_auth.submit(typed, keep, player)"), "the game gives its server address to the handshake")
 
 	# Protocol 161: a game and a server of different versions say so at the first word, before any call either would misread (a build 9257
 	# client on a newer server, 23 Nov 2026: every call landed on the wrong method and the player was never told).
