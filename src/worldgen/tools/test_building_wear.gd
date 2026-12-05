@@ -94,12 +94,12 @@ func _init() -> void:
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
 	check(items.piece_condition(wall) < 0.9, "no materials: nothing is repaired")
 
-	var needs: Array = Wear.repair_needs(bp["cost"], worn, 0.5)   # the first in the pack, the rest on the ground beside the wall
-	for k in range(1, needs.size()):
-		items.drop_in_world(items.table.number_of(str(needs[k][0])), int(needs[k][1]), Vector3(200.0, 10.0, 203.0))
-	_give(str(needs[0][0]), int(needs[0][1]))
+	var mend: Array = Wear.repair_needs(bp["cost"], worn, 0.5)   # the first in the pack, the rest on the ground beside the wall
+	for k in range(1, mend.size()):
+		items.drop_in_world(items.table.number_of(str(mend[k][0])), int(mend[k][1]), Vector3(200.0, 10.0, 203.0))
+	_give(str(mend[0][0]), int(mend[0][1]))
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
-	check(is_equal_approx(items.piece_condition(wall), 1.0), "with the %s in the pack and the rest on the ground the wall is mended" % str(needs[0][0]))
-	check(_have(str(needs[0][0])) == 0 and _have("stone_hammer") == 1, "exactly the %s were taken and the hammer kept" % str(needs[0][0]))
+	check(is_equal_approx(items.piece_condition(wall), 1.0), "with the %s in the pack and the rest on the ground the wall is mended" % str(mend[0][0]))
+	check(_have(str(mend[0][0])) == 0 and _have("stone_hammer") == 1, "exactly the %s were taken and the hammer kept" % str(mend[0][0]))
 	print("test_building_wear: %d fail" % failures)
 	quit(1 if failures > 0 else 0)
