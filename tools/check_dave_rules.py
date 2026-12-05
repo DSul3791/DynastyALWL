@@ -151,6 +151,9 @@ def wet_rules():
     check("R-CLOTH-WET-WARMTH", all("rain_shed" not in v for v in fabrics.values()), "rain shedding is on the outerwear, not every piece of a fabric")
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-CLOTH-WET-WARMTH", re.search(r"_swimming\.get\(peer, false\)\):\n\t+soak = 1\.0", src) is not None, "swimming soaks you through whatever you wear")
+    wade = warm.get("wade", {})
+    check("R-CLOTH-WET-WARMTH", 0.0 < float(wade.get("dry_m", 0)) < float(wade.get("full_m", 0)) <= 1.0 and float(wade.get("soak_per_h", 0)) > 0, f"wading wets you: none to {wade.get('dry_m')} m over the feet, soaked through at {wade.get('full_m')} m")
+    check("R-CLOTH-WET-WARMTH", "elif wade_to > soak:" in src and "set_wade(peer_id" in (ROOT / "scenes/terrain_server/terrain_server.gd").read_text(encoding="utf-8"), "the server reads the water over each player's feet and wets them by it, before any cloak's rain shed")
 
 
 def tracking():

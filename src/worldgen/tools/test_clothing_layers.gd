@@ -234,6 +234,24 @@ func _init() -> void:
 	items._update_soak(1, 60.0)
 	check(float(items._soak[1]) == 1.0, "in the water the cloak keeps nothing off: soaked through")
 	items._swimming.erase(1)
+	# Wading wets you by depth, cloak or not (Dave 5 Dec 2026: "walking in the water is still going to soak you"); a puddle does not.
+	weather = {"temp_c": 12.0, "wind": 0.0, "rain": 0.0}
+	var wade: Dictionary = items._warmth_cfg["wade"]
+	items._soak[1] = 0.0
+	items.set_wade(1, float(wade["dry_m"]) * 0.5)
+	items._update_soak(1, 600.0)
+	var puddle: float = float(items._soak[1])
+	var knee_m: float = lerpf(float(wade["dry_m"]), float(wade["full_m"]), 0.5)
+	items.set_wade(1, knee_m)
+	items._update_soak(1, 600.0)
+	var knee: float = float(items._soak[1])
+	items.set_wade(1, float(wade["full_m"]) + 0.05)
+	items._update_soak(1, 600.0)
+	var thigh: float = float(items._soak[1])
+	items.set_wade(1, 0.0)
+	items._update_soak(1, 60.0)
+	check(puddle == 0.0 and absf(knee - 0.5) < 0.01 and thigh == 1.0 and float(items._soak[1]) == 1.0, "wading in a hide cloak: a puddle %.2f, knee-deep %.2f, thigh-deep %.2f, and out of the water still wet" % [puddle, knee, thigh])
+	items._soak[1] = 0.0
 	# Soaked in a gale (body_703): wool keeps over half its warmth, hide under a fifth (Dave 5 Dec 2026: "wool is better at retaining heat when wet").
 	weather = {"temp_c": 5.0, "wind": 0.6, "rain": 0.0}
 	items._soak[1] = 1.0

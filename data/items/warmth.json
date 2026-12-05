@@ -10,6 +10,7 @@
 	"dry_cover_per_h": 2.0,
 	"dry_fire_per_h": 12.0,
 	"dry_heat_cover_per_h": 3.0,
+	"wade": {"note": "Wading wets you (Dave 5 Dec 2026, R-CLOTH-WET-WARMTH: \"walking in the water is still going to soak you\"): the soak rises at soak_per_h toward how deep the water stands over the feet, none up to dry_m (a puddle, ankle-deep at a stream's edge), soaked through at full_m (thigh to waist; deeper is swimming, soaked at once). No cloak keeps it off; standing in water never dries you. Thread's picks, open to Dave.", "dry_m": 0.2, "full_m": 0.9, "soak_per_h": 30.0},
 	"dry_heat_stations": ["forge", "brick_forge", "master_smithy", "clay_bloomery"],
 	"dry_heat_cover_note": "R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof and within fire_radius_m of any heat source (a fire, a Fireplace or brazier at its heat reach, a lit kiln, smelter or large forge, or any smithy forge station in dry_heat_stations, which have no lit state and always count, at fire_radius_m), soak falls this much a game hour, whether body_703 is on or not (the faster of this and dry_fire_per_h). 3.0 = soaked to dry in 20 game minutes, 50 real seconds, the shown percent falling 2 at a time (Dave 2 Dec 2026: \"drop wetness by 2% each time instead of 1\"; every drying rate here was doubled with it); the ruling is 2 real minutes at most (1.25).",
 	"gain": 3.0,

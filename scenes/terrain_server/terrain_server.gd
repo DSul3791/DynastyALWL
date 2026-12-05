@@ -1858,6 +1858,7 @@ func _on_position_reported(peer_id: int, position: Vector3, velocity: Vector3) -
 	if generator.tile_cached(position.x, position.z):
 		var water: Array = _player_water_at(position)
 		items.set_swimming(peer_id, SwimScript.swimming(position.y, water[0], water[1]))
+		items.set_wade(peer_id, SwimScript.wade_m(position.y, water[0]))
 		items.set_head_under(peer_id, SwimScript.head_under(position.y, water[0], water[1]))
 		items.set_cave_pool(peer_id, SwimScript.swimming(position.y, water[0], water[1]) and _in_cave_pool(position))
 	else:

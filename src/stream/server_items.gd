@@ -244,6 +244,7 @@ var _breath_sent: Dictionary = {}   # peer -> tenths of a second last sent (-1 =
 var _speed3: Dictionary = {}        # peer -> smoothed speed in m/s, vertical included (the breath drain)
 var _cave_pool: Dictionary = {}     # peer -> true while swimming in a spring cave pool (icy; BUG-008)
 var _swimming: Dictionary = {}      # peer -> true while the server reads them as swimming
+var _wade: Dictionary = {}          # peer -> metres of water over their feet, wading or swimming (terrain_server, swim.gd wade_m): wading wets you
 var _soak: Dictionary = {}          # peer -> 0..1, how rain-soaked they are (warmth.json soak_*: rain wets, only shelter dries; Dave 5 Nov on the rain card)
 var _overheat: Dictionary = {}      # peer -> 0..1, the worn heat load times how hot it feels, at the last warmth reading (warmth.json layers; adds to exertion)
 var _peer_pos: Dictionary = {}      # peer -> Vector3 last reported
@@ -990,6 +991,7 @@ func peer_left(peer: int) -> void:
 	_last_fish.erase(peer)
 	_wear_carry.erase(peer)
 	_swimming.erase(peer)
+	_wade.erase(peer)
 	_torch_seen.erase(peer)
 	_cave_pool.erase(peer)
 	_soak.erase(peer)
@@ -20619,6 +20621,14 @@ func set_swimming(peer: int, swimming: bool) -> void:
 	_swimming[peer] = swimming
 
 
+# How deep the water stands over this player's feet, from the same server read (0 on land): wading wets the clothes (_update_soak).
+func set_wade(peer: int, metres: float) -> void:
+	if metres > 0.0:
+		_wade[peer] = metres
+	else:
+		_wade.erase(peer)
+
+
 # Protocol 151 (server_players.gd): what the other players see of this one.
 func is_swimming(peer: int) -> bool:
 	return bool(_swimming.get(peer, false))
@@ -22308,8 +22318,15 @@ func _update_soak(peer: int, game_s: float) -> void:
 				by_heat = true
 				break
 
+	# Wading (Dave 5 Dec 2026: "walking in the water is still going to soak you"): as wet as the water is deep over the feet, from
+	# warmth.json wade dry_m (a puddle or a stream's edge, none) to full_m (soaked through); no cloak keeps it off, and it never dries you.
+	var wade_cfg: Dictionary = cfg.get("wade", {})
+	var wade_to: float = clampf(inverse_lerp(float(wade_cfg.get("dry_m", 0.2)), maxf(float(wade_cfg.get("full_m", 0.9)), float(wade_cfg.get("dry_m", 0.2)) + 0.01), float(_wade.get(peer, 0.0))), 0.0, 1.0) if not wade_cfg.is_empty() else 0.0
+
 	if bool(_swimming.get(peer, false)):
 		soak = 1.0   # in the water: soaked through
+	elif wade_to > soak:
+		soak = minf(soak + float(wade_cfg.get("soak_per_h", 30.0)) * hours, wade_to)
 	elif precip > 0.05 and not covered:
 		var reaches: float = 1.0 - rain_shed(peer)   # an oilcloth cloak keeps most of the rain off: slower to soak, and less wet in the end
 		soak = minf(soak + float(cfg.get("soak_per_h", 4.0)) * reaches * hours, maxf(soak, minf(precip * 2.0, 1.0) * reaches))
