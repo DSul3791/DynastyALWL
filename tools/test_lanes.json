@@ -46,6 +46,11 @@
 			"checks": ["check_look_names.py", "warnings"]
 		},
 		{
+			"why": "model files (assets/models: a swap or import changes what mesh_for and the placed pieces draw where the file is present; #2228 turned dev red on test_pick_axes, 5 Dec 2026)",
+			"paths": ["assets/models/**"],
+			"tests": ["test_model_files", "test_tool_looks", "test_pick_axes", "test_look_build_cost", "test_loose_prewarm", "test_item_looks", "test_buildable_looks", "test_net_look", "test_pile_logs", "test_structure_look"]
+		},
+		{
 			"why": "server solid footprints (walls and stations stop animals)",
 			"paths": ["src/stream/structure_grid.gd", "data/items/structures.json"],
 			"tests": ["test_structure_grid", "test_doors"]
