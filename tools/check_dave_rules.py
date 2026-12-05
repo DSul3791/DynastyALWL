@@ -53,6 +53,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
     "R-RES-LEAF-LITTER": ["test_server_items"],
+    "R-RES-ROCK-PILES": ["test_pile_cost"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
@@ -514,6 +515,17 @@ def leaf_litter():
     check("R-RES-LEAF-LITTER", {8, 9, 12} <= {int(b) for b in leaves["forest_biomes"]} and int(leaves["forest_per_cell"][0]) >= 2, f"every temperate, mixed and boreal forest cell has leaf piles on its floor ({leaves['forest_biomes']}, {leaves['forest_per_cell']})")
 
 
+def rock_piles():
+    """R-RES-ROCK-PILES: rock piles look spilled and rounded: a small pile is one loose layer, a big one a mound wider than the old cone, never a perfect cone."""
+    look = (ROOT / "src/client/pile_look.gd").read_text(encoding="utf-8")
+    rules = (ROOT / "src/shared/pile_rules.gd").read_text(encoding="utf-8")
+    flat = re.search(r"^const FLAT_MAX := (\d+)", look, re.M)
+    check("R-RES-ROCK-PILES", flat is not None and 10 <= int(flat.group(1)) <= 15, f"10 stones lie as one layer (FLAT_MAX {flat.group(1) if flat else 'missing'})")
+    check("R-RES-ROCK-PILES", "cos(PI * clampf(t, 0.0, 1.0))" in rules and "func _wobble(" in look, "a pile is a rounded mound with a lopsided outline, not a cone")
+    stone = data("data/items/items.json")["items"]["stone"]["pile"]
+    check("R-RES-ROCK-PILES", "cairn" not in stone and float(stone["spill"]["rock_m"]) > 0.0, "the stone pile row draws a spill, not a cairn")
+
+
 def cooked_fresh():
     """R-FOOD-COOKED-FRESH: a roast starts 100 % fresh, whatever the raw item's freshness."""
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -885,7 +897,7 @@ def main():
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,

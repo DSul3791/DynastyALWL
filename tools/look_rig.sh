@@ -14,7 +14,7 @@
 #   --pieces-yaw N  turn the whole --pieces row N degrees (see the back of a wall)
 #   --piece-extra K:V[,K:V]  draw the --pieces / --piece-views pieces as placed with those row extras, light on, instead of the cold ghost:
 #            forge:1 a smithy's red coals (fuel in, idle), forge:2 its flare (working), site:1 a blueprint site in the game's see-through blue (e.g. --pieces campfire --piece-extra site:1), lit:1 a lit kiln or smelter, or any lit light (torches, torch posts, lanterns, lamp posts, braziers, fireplace: its flame and light as in the game). Best at night (--hour 22)
-#   --ground ID:N  drop N of an item on the ground 2.2 m ahead of --at (stone:20 = a pile); --gy ground height of the pile (default 31.25 = 0.08 m over the visible spawn ground 31.17, so flat things (saw blade, kindling) are not buried; set it if you use --at elsewhere)
+#   --ground ID:N  drop N of an item on the ground 2.2 m ahead of --at (stone:20 = a pile); --gy ground height of the pile (default: the baked ground at the pile spot + 0.08 m, so flat things (saw blade, kindling) are not buried; tools/ground_height_probe.gd)
 #   --ground-close ID[:N]  the same pile (default 1) seen close: camera 0.35 m above the ground 0.9 m from it, looking 45 degrees down, ground in view (held shots at 1.5 m hide the item behind the body). Numbers are flags: --close-height M --close-dist M --close-pitch DEG; --agl/--drop-dist/--look-down after it override. Example: tools/look_rig.sh --ground-close rose_petals:3 --name petals_ground
 #   --flora-gap M  metres between the --flora plants (default 1.5; use 15 for trees, whose crowns otherwise stack); a --flora row hides the NPCs
 #   --flora-scale N  draw the --flora row N times its size (diagnosis: is a small plant only hard to see?)
@@ -72,7 +72,7 @@ if [ -n "$WIN" ]; then
 else
   GODOT="${GODOT_EXE:-/opt/godot/godot}"; GFX="${GODOT_GFX_EXE:-/opt/godot/godot-gfx}"; PY=python3; DEFOUT=/out/shots
 fi
-AT_GIVEN=""; HELD=""; SCENE=""; NOREADY=""; ANGLES=""; CAM_GIVEN=""; CLOSE=""; CH=0.35; CD=0.9; CP=-45; PIECES=""; LOOKS=""; ITEM=""; GROUND=""; GY=31.25; COUNT=1; CAM=first; AT="53301,68427"; AGL=1.7; YAW=0; PITCH=0; HOUR=12; WEATHER=clear; ADMIN=""; NAME=""; OUT="$DEFOUT"; WAIT=""; SETTLE=""; DDIST=1.0
+AT_GIVEN=""; HELD=""; SCENE=""; NOREADY=""; ANGLES=""; CAM_GIVEN=""; CLOSE=""; CH=0.35; CD=0.9; CP=-45; PIECES=""; LOOKS=""; ITEM=""; GROUND=""; GY=""; COUNT=1; CAM=first; AT="53301,68427"; AGL=1.7; YAW=0; PITCH=0; HOUR=12; WEATHER=clear; ADMIN=""; NAME=""; OUT="$DEFOUT"; WAIT=""; SETTLE=""; DDIST=1.0
 while [ $# -gt 0 ]; do
   case "$1" in
     --item) ITEM="$2"; HELD=1; shift 2;; --count) COUNT="$2"; shift 2;; --cam) CAM="$2"; CAM_GIVEN=1; shift 2;; --at) AT="$2"; AT_GIVEN=1; shift 2;;
@@ -95,7 +95,7 @@ if [ -n "$CLOSE" ]; then
   echo "rig: ground close-up camera: height $CH m, distance $CD m, pitch $CP deg (flags --close-height --close-dist --close-pitch)"
 fi
 # Defaults changed on 24 Oct 2026: printed on every run so a before/after picture is not mistaken for a game change.
-echo "rig defaults: --gy $GY (was 28.0 until 24 Oct; the spawn ground is 31.17 in the current world, 31.25 clears flat items, pass --gy 28 to repeat an old picture)"
+echo "rig defaults: --gy ${GY:-the ground at the pile spot + 0.08 (tools/ground_height_probe.gd)}"
 # --piece-views NAME: one piece, four close views (front, side, top, diag) at 3 to 6 m, judged like the item views (one name per run).
 #   --look NAME  one look straight from look_table.gd (plank_wall, crude_door_open, ...), four views like --piece-views; --looks a,b,c  a row of looks. Both need no structure.
 # --pieces: refuse a name that is not a structures.json key before the scene starts (a typo costs seconds, not a launch).
@@ -132,6 +132,12 @@ PYEOF
 fi
 if [ -n "$GROUND" ]; then
   GID="${GROUND%%:*}"; GCOUNT="${GROUND#*:}"; [ "$GCOUNT" = "$GROUND" ] && GCOUNT=1
+  if [ -z "$GY" ]; then   # no --gy: the pile lies on the real ground at its spot (a fixed default put piles 41 m under the ground once the world moved, PR #2237)
+    GH=$("$GODOT" --headless --path . --script res://tools/ground_height_probe.gd -- --x="$X" --z="$(awk -v z="$Z" -v d="$DDIST" 'BEGIN{print z-d}')" 2>/dev/null | grep -m1 '^ground_height ' | cut -d' ' -f2)
+    case "$GH" in ''|nan|NAN|-nan|inf|-inf) echo "FAIL: no ground height at the pile spot $X,$Z (tools/ground_height_probe.gd); pass --gy"; exit 2;; esac
+    GY=$(awk -v h="$GH" 'BEGIN{printf "%.2f", h + 0.08}')
+    echo "rig: pile ground $GH at $X,$Z (dist $DDIST), --gy $GY"
+  fi
   $PY tools/look_rig_seed.py "$STORE/world_items.json" "$GID" "$GCOUNT" "$X" "$GY" "$Z" "$DDIST"
 fi
 PORT=$((7800 + RANDOM % 150))
