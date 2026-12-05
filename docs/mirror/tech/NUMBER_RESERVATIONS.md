@@ -116,3 +116,8 @@ Items 1599 `live_rooster`, 1600 `live_pheasant_cock`, 1601 `live_grouse_cock`, 1
 
 ## Roof inside corners (Dave 5 Dec 2026, R-BUILD-ROOF-INSIDE-CORNER)
 Items 1613 to 1626, blueprints 383 to 396 and structure states 488 to 501, in this order: `thatch_roof_valley`, `thatch_roof_valley_65`, `log_roof_valley`, `log_roof_valley_65`, `wooden_roof_valley`, `wooden_roof_valley_65`, `stone_roof_valley`, `stone_roof_valley_65`, `brick_roof_valley`, `brick_roof_valley_65`, `engineered_roof_valley`, `engineered_roof_valley_65`, `fortified_roof_valley`, `fortified_roof_valley_65` (items.json and gathered.json next_number 1627, blueprints next_number 397). Items 1611 and 1612, blueprints 381 and 382 and states 486 and 487 were taken by other threads the same night. No recipes, actions or protocol. Next free: item 1627, blueprint 397, structure state 502.
+## Sleighs (Dave 4 Dec 2026, R-HAUL-SLEIGHS)
+Item 1611 `log_sleigh` (items.json and gathered.json next_number 1612), blueprint 381 (next_number 382), structure state 486. The Small log sled keeps its id `small_log_sled`, item 1481, blueprint 356 and state 446, renamed Small sleigh. No recipes or actions.
+
+## Rabbit breeding (Dave 5 Dec 2026, R-ANIMAL-RABBIT-BREEDING)
+Item 1612 `young_rabbit` (coordinator gave 1612; 1611 is the sleighs thread's log_sleigh; items.json and gathered.json next_number 1613). No recipes, blueprints, states or actions.

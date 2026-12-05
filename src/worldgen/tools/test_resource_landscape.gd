@@ -117,7 +117,7 @@ func _init() -> void:
 	var shares: Array = [float(cover[0]) / float(land), float(cover[1]) / float(land), float(cover[2]) / float(land)]
 	print("land %d cells; iron %.2f, copper %.2f, tin %.2f of it; tin with iron %d, with copper %d of %d" % [land, shares[0], shares[1], shares[2], tin_with_iron, tin_with_copper, cover[2]])
 	check(float(shares[0]) > float(shares[1]) and float(shares[1]) > float(shares[2]) and float(shares[2]) > 0.25, "iron covers the most, then copper, then tin (a substantial interior area)")
-	check(float(tin_with_iron) > 0.9 * float(cover[2]) and float(tin_with_copper) > 0.6 * float(cover[2]), "inside the tin area, iron is nearly everywhere and copper mostly too")
+	check(float(tin_with_iron) > 0.9 * float(cover[2]) and tin_with_copper == cover[2], "inside the tin area, iron is nearly everywhere and copper everywhere (Dave 4 Dec 2026: the tin layer sits on the copper layer)")
 	var lo_j: float = 1.0
 	var hi_j: float = 0.0
 
@@ -326,6 +326,39 @@ func _init() -> void:
 		shore_tin += 1 if (number_tin or str((it.get("boulder", {}) as Dictionary).get("ore", "")) == "tin") and spot_area < 0.05 else 0
 
 	check(shore_tin == 0, "no tin rocks on the dry shore outside the tin area (%d)" % shore_tin)
+
+	# 7b. The tin layer (Dave 4 Dec 2026, R-RES-COPPER-TIN: "once I get to the area where I can find tin there should be lots of bigger copper
+	# boulders"): inside the tin area copper lies everywhere, about twice as many copper rocks as tin on dry land, and the biggest past the old 1 m.
+	items._items.clear()
+	var layer_cells: int = 0
+
+	for row in range(-30, 30):
+		for col in range(-30, 30):
+			var layer_cell: Vector2i = Vector2i(floori(CENTRE.x / 32.0) + col * 3, floori(CENTRE.y / 32.0) + row * 3)
+
+			if float(context.call("field_at", 2, (float(layer_cell.x) + 0.5) * 32.0, (float(layer_cell.y) + 0.5) * 32.0)) < 0.9:
+				continue
+
+			layer_cells += 1
+			items._lay_out_ore_rocks(layer_cell, 32.0, "copper")
+			items._lay_out_ore_rocks(layer_cell, 32.0, "tin")
+
+	var layer_count: Dictionary = {"copper": 0, "tin": 0}
+	var copper_big: float = 0.0
+
+	for id in items._items:
+		var it: Dictionary = items._items[id]
+
+		for ore in ["copper", "tin"]:
+			if int(it["number"]) == items.table.number_of(ore + "_ore") or str((it.get("boulder", {}) as Dictionary).get("ore", "")) == ore:
+				layer_count[ore] = int(layer_count[ore]) + 1
+
+		if str((it.get("boulder", {}) as Dictionary).get("ore", "")) == "copper":
+			copper_big = maxf(copper_big, float(it["boulder"]["radius"]))
+
+	var layer_cfg: Dictionary = (all_cfg.get("copper_rocks", {}) as Dictionary).get("tin_layer", {})
+	check(layer_cells > 100 and int(layer_count["tin"]) > 20 and float(layer_count["copper"]) >= 1.5 * float(layer_count["tin"]), "in the tin area, about twice as many copper rocks as tin (%s over %d cells)" % [str(layer_count), layer_cells])
+	check(copper_big > 1.0 and copper_big <= float(layer_cfg.get("radius_max", 0.0)) + 0.001, "and the biggest copper rocks there are past the old 1 m radius (%.2f m)" % copper_big)
 
 	# 8. Rock shapes: round, broken, jagged; a row without a shape keeps the photos' shape exactly.
 	check(OreRockLook.shape_of(-1.0) == 1 and OreRockLook.shape_of(0.1) == 0 and OreRockLook.shape_of(0.5) == 1 and OreRockLook.shape_of(0.9) == 2, "shapes by how worn a rock is")

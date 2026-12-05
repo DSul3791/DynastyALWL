@@ -1,5 +1,5 @@
 {
- "note": "The approved Meshy models (hand-off MODELS_READY_FOR_GAME.md, 4 Dec 2026) and what each one draws. src/client/model_files.gd reads this. A row whose file is not in the project changes nothing: the code-built look is drawn as before. placed: structures.json kind -> file under root, kind of moving part (whole when absent; door: one copy on each code-built leaf, the second leaf of a double mirrored; gate: the file's leaf node turns open; lid: hinged lid; lift_lid; cage: cage door), open true for the open look, scale and at (offset m) where the file's anchor differs from the code-built look. fixture_shift (m): how far a lit fixture's flames and light move onto the model's own torch head or wick. A file starting res:// is a model already in the game. The standing torches keep their staked code-built look: the hand torch alone would float (Lane A 4 Dec 2026). held: looks.json item id -> file plus the looks fields the held model needs (model_turn, model_length_m, grip_from_end_m, shape where the looks row is a placeholder; hold_turn_deg and hold_at place a shield on the hand). import: where Lane A copies each group from (/mnt/project-files/assets/<import> -> assets/models/<group>/). Turns, lengths and grips are PROVISIONAL until Lane A sees them in game.",
+ "note": "The approved Meshy models (hand-off MODELS_READY_FOR_GAME.md, 4 Dec 2026) and what each one draws. src/client/model_files.gd reads this. A row whose file is not in the project changes nothing: the code-built look is drawn as before. placed: structures.json kind -> file under root, kind of moving part (whole when absent; door: one copy on each code-built leaf, the second leaf of a double mirrored; gate: the file's leaf node turns open; lid: hinged lid; lift_lid; cage: cage door), open true for the open look, scale and at (offset m) where the file's anchor differs from the code-built look. fixture_shift (m): how far a lit fixture's flames and light move onto the model's own torch head or wick. A file starting res:// is a model already in the game. load_file: one loose piece of a loaded look (the Log sleigh's log, 3 m along z, centred) drawn in each of the code-built Load1 to Load4 spots, which PieceLook.show_load shows one by one (R-HAUL-SLEIGHS). The standing torches keep their staked code-built look: the hand torch alone would float (Lane A 4 Dec 2026). held: looks.json item id -> file plus the looks fields the held model needs (model_turn, model_length_m, grip_from_end_m, shape where the looks row is a placeholder; hold_turn_deg and hold_at place a shield on the hand). import: where Lane A copies each group from (/mnt/project-files/assets/<import> -> assets/models/<group>/). Turns, lengths and grips are PROVISIONAL until Lane A sees them in game.",
  "root": "res://assets/models/",
  "import": {
   "stations_first": "stations_first/final_clean",
@@ -18,7 +18,8 @@
   "weapons": "weapons/final_clean",
   "weapons2": "weapons2/final_clean",
   "camp_items": "camp_items/final_clean",
-  "lights": "lights/final_clean"
+  "lights": "lights/final_clean",
+  "sleighs": "sleighs/final_clean"
  },
  "placed": {
   "carving_station": {"file": "stations_first/carving_station.glb"},
@@ -249,6 +250,8 @@
   "wooden_trough": {"file": "farm_cages/wooden_trough.glb"},
   "handcart": {"file": "farm_cages/handcart.glb"},
   "small_wagon": {"file": "farm_cages/small_wagon.glb"},
+  "small_log_sled": {"file": "sleighs/small_sleigh.glb"},
+  "log_sleigh": {"file": "sleighs/log_sleigh.glb", "load_file": "sleighs/sleigh_log.glb"},
   "rabbit_cage": {"file": "farm_cages/rabbit_cage.glb", "kind": "cage"},
   "wicker_bird_cage": {"file": "farm_cages/wicker_bird_cage.glb", "kind": "cage"},
   "wooden_bird_cage": {"file": "farm_cages/wooden_bird_cage.glb", "kind": "cage"},

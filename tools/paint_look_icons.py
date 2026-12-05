@@ -244,6 +244,7 @@ for _item, _view in (
         ("rustic_double_door", WALL_VIEW),
         ("sawbuck", STATION_VIEW),
         ("small_log_sled", FURNITURE_VIEW),
+        ("log_sleigh", FURNITURE_VIEW),
         ("small_wagon", FURNITURE_VIEW),
         ("stone_arched_doorway", WALL_VIEW),
         ("stone_double_arched_doorway", WALL_VIEW),
