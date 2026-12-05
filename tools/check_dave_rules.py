@@ -63,6 +63,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
     "R-RES-LEAF-LITTER": ["test_server_items"],
     "R-RES-ROCK-PILES": ["test_pile_cost"],
+    "R-RES-ALL-ROCKS-BREAK": ["test_rock_chunks"],
+    "R-RES-BOULDER-ORE": ["test_rock_chunks"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
@@ -101,6 +103,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
+    "R-BUILD-FURNITURE-FLUSH": ["test_placement_rules"],
     "R-BUILD-HAMMER-MENU": ["test_key_bindings", "test_roof_panels"],
     "R-BUILD-BLUEPRINT-AIM": ["test_hammer_aim_site", "test_e_priority", "test_build_stock"],
     "R-INV-E-EATS-ANYWHERE": ["test_pack_click_eat"],
@@ -446,6 +449,32 @@ def rocks_at_rest():
     rests on (about 35 degrees, rise 0.7 a metre); steeper ground takes only crags (bedrock)."""
     fields = data("data/items/boulders.json")["rock_fields"]
     check("R-RES-BOULDER-PHYSICS", float(fields["steepest"]) <= 0.71 and float(fields["scree_flat_max"]) <= 0.71, f"loose rock only on ground of rise 0.7 or less (steepest {fields['steepest']}, scree_flat_max {fields['scree_flat_max']})")
+
+
+def all_rocks_break():
+    """R-RES-ALL-ROCKS-BREAK: every rock a player can strike breaks: a blow on a chunk of a mountain rock's broken rock names its rock and
+    chunk (held_item -> rock_struck), the server breaks that chunk like a boulder and keeps what is left of it in the save, and a worked-out
+    bare rock patch says why it gave nothing."""
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    srv = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    skirt = (ROOT / "src/shared/rock_skirt.gd").read_text(encoding="utf-8")
+    check("R-RES-ALL-ROCKS-BREAK", "_inv.rock_struck(hit)" in held and "Vector3(float(int(rock[1]) + 1), 0.0, 0.0)" in held, "a blow on a rock sends the chunk it struck (held_item._strike)")
+    check("R-RES-ALL-ROCKS-BREAK", 'chunk.set_meta("chunk", n)' in view and 'body.set_meta("rock_id", id)' in view and "RockSkirt.layout(" in view, "every chunk of a skirt is solid and names its rock and chunk, laid out by the shared RockSkirt")
+    check("R-RES-ALL-ROCKS-BREAK", "func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1)" in srv and "_chunk_worked(it, chunk" in srv, "the server breaks a struck chunk (server_items._hit_boulder)")
+    check("R-RES-ALL-ROCKS-BREAK", '"skirts": _skirt_left.duplicate(true)' in srv and 'parsed.get("skirts", {})' in srv, "what is left of worked chunks is saved and loaded")
+    check("R-RES-ALL-ROCKS-BREAK", "func layout(variant: int)" in skirt and 'row["sv"] = RockSkirt.variant_for_key(key)' in srv, "a skirt's layout comes from its rock's key, the same after a restart")
+    check("R-RES-ALL-ROCKS-BREAK", "worked out for now" in srv, "a worked-out bare rock patch says why it gave nothing (server_items._mine)")
+
+
+def boulder_ore():
+    """R-RES-BOULDER-ORE: plain rocks hold iron, copper and some tin (boulders.json trace_ore), tin least; copper and tin rocks richer than before."""
+    cfg = data("data/items/boulders.json")
+    share = cfg["trace_ore"]["share"]
+    check("R-RES-BOULDER-ORE", float(share["iron"]) > 0.0 and float(share["copper"]) > 0.0 and 0.0 < float(share["tin"]) < min(float(share["iron"]), float(share["copper"])), f"plain rocks give iron, copper and some tin, tin least ({share})")
+    check("R-RES-BOULDER-ORE", float(cfg["trace_ore"].get("field_x", 1.0)) >= 1.0, "the boulder fields are at least as rich as other rocks")
+    check("R-RES-BOULDER-ORE", float(cfg["copper_rocks"]["grade_min"]) >= 0.35 and float(cfg["tin_rocks"]["grade_min"]) >= 0.2, "copper and tin rocks hold more ore than before 5 Dec 2026 (grade_min 0.2 and 0.15)")
+    check("R-RES-BOULDER-ORE", "func _trace_ore(" in (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8"), "the server reads trace_ore (server_items._trace_ore)")
 
 
 def lane_on_c():
@@ -1168,6 +1197,15 @@ def fish_trap_water():
     check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
 
 
+def furniture_flush():
+    """R-BUILD-FURNITURE-FLUSH: a chest (and every other storage piece) goes right up to a wall: only boxes that meet keep it off, not the gap."""
+    rows = data("data/items/structures.json")["structures"]
+    stores = [k for k, v in rows.items() if "chest" in k and int(v.get("slots", 0)) > 0 and k != "remains"]
+    check("R-BUILD-FURNITURE-FLUSH", stores and all(rows[k].get("snug") for k in stores), f"every chest is snug: {[k for k in stores if not rows[k].get('snug')]}")
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FURNITURE-FLUSH", 'bool(def.get("snug", false)) or bool(other.get("snug", false))' in src, "a snug piece is kept off only by boxes that meet (keeps_off)")
+
+
 def hammer_menu():
     """R-BUILD-HAMMER-MENU: the build screen opens on right click only; R turns the piece being placed."""
     keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
@@ -1281,11 +1319,12 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore}
     for key, step in steps.items():
         try:
             step()
