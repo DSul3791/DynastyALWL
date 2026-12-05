@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ds2hj7nkowp3y"
-path="res://.godot/imported/stone_hammer_Image_1.png-9bb42d666bacdb54e46f81663a54a2ab.ctex"
+uid="uid://dxg8yg8ci41ya"
+path="res://.godot/imported/stone_axe_Image_2.jpg-d1917f465944ee8b598fbc542f825d6b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "16c1495b4d39e6765da02aaec7eb1818"
+"md5": "a4ee6ead53e28fe5b5cbd40b29af6659"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/stone_hammer_Image_1.png"
-dest_files=["res://.godot/imported/stone_hammer_Image_1.png-9bb42d666bacdb54e46f81663a54a2ab.ctex"]
+source_file="res://assets/tools/starter/stone_axe_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_axe_Image_2.jpg-d1917f465944ee8b598fbc542f825d6b.ctex"]
 
 [params]
 

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c87ipul477je5"
-path="res://.godot/imported/stone_pickaxe_Image_2.png-17b743a0764028c7eb781be57b99a7b5.ctex"
+uid="uid://1eom626apyfj"
+path="res://.godot/imported/stone_axe_Image_1.jpg-e9cb3705a367b28c59c5390b42cb8200.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "bb226f45e10cc2f326e92eb81826f5c6"
+"md5": "c503351c630858e3ee4efd46556f7448"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/stone_pickaxe_Image_2.png"
-dest_files=["res://.godot/imported/stone_pickaxe_Image_2.png-17b743a0764028c7eb781be57b99a7b5.ctex"]
+source_file="res://assets/tools/starter/stone_axe_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_axe_Image_1.jpg-e9cb3705a367b28c59c5390b42cb8200.ctex"]
 
 [params]
 
