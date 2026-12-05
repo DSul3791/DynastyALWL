@@ -2,7 +2,7 @@ extends SceneTree
 
 # Take-down and repair reach a placed piece from the eyes as well as the feet (IDEAS 5 Dec 2026 line 7: a roof panel overhead was out of reach from the
 # floor under it, measured from the feet). Interact.body_distance measures from the nearest point between the feet and the eyes; the server's take-down
-# and repair and the client's E offer all use it.
+# and repair, E's use of a piece (a door, a chest) and the client's E offer all use it.
 #   godot --headless --path . --script res://src/worldgen/tools/test_reach_from_eye.gd
 
 const Interact := preload("res://src/shared/interact_rules.gd")
@@ -48,7 +48,7 @@ func _init() -> void:
 	# The server's take-down and repair measure the same way.
 	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
 
-	for fn in ["func _take_down(", "func _repair_struct("]:
+	for fn in ["func _take_down(", "func _repair_struct(", "func _use_struct("]:
 		var at: int = src.find(fn)
 		var body: String = src.substr(at, src.find("\nfunc ", at + 10) - at)
 		check(at > 0 and body.find("Interact.body_distance(_peer_pos[peer]") > 0, "%s measures reach with Interact.body_distance" % fn)
