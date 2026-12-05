@@ -18,18 +18,12 @@ Open, after the bugs now in work (Dave, 3 Dec 2026):
 - Entry 225: item looks found by the look audit (owner: item looks thread).
 
 Ideas waiting on Dave:
-- Entry 223 (2 Dec, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36)): mark the map by hand, with a pointer.
+- None open in this list (entry 223, map marks, built 5 Dec 2026 under Dave's night order "implement any of the wishes that make sense").
 
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
-
-## 227. Comfort does not come back after drying
-
-**Found by:** Dave, 5 Dec 2026: "when you get wet your comfort goes down two but when you become dry it doesnt go back up. it should". **Status: fix in a PR to dev, not yet played.**
-
-Getting wet took 2 points off the comfort meter at once; drying only raised the meter's target, so a meter standing above its target kept falling and never got the 2 back. Fix: the points wet took are kept on the character (`comfort_wet`, saved) and given back when the clothes dry. Test: `test_comfort.gd` goes wet then dry and checks the meter returns.
 
 ## 225. Item looks: the look audit's findings
 
@@ -47,10 +41,6 @@ Getting wet took 2 points off the comfort meter at once; drying only raised the 
 10. About 20 building pieces have no icon.
 11. 7 cookware and food items have no icon.
 12. 5 bags and odds have no icon.
-
-## 223. Mark the map by hand (wish, later)
-
-**Found by:** tester, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), 2 Dec 2026. **Status: open, for later** (coordinator, 2 Dec 2026). Marks the player sets on the map, shown by a pointer on the HUD.
 
 ## Intended experience
 
