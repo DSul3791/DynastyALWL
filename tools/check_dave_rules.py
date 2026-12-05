@@ -1149,6 +1149,22 @@ def saw_metal():
     check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
 
 
+def item_purpose():
+    """R-ITEM-PURPOSE: the materials retired 5 Dec 2026 for having no purpose (no plant: Dave "keep all the plants") stay retired and are no longer gathered, dropped or made."""
+    gone = ["fine_leather", "charcoal_wood", "cherry_wood", "everember_needles", "everember_sap", "everember_wood", "gum", "hearthwood_logs",
+            "mirrorbark_bark", "mirrorbark_wood", "palm_fronds", "palm_wood", "walnut_husks", "wardpine_resin", "wardpine_wood", "witness_bark", "witness_leaves"]
+    rows = dict(data("data/items/gathered.json")["items"], **data("data/items/items.json")["items"])
+    live = [k for k in gone if not rows.get(k, {}).get("retired")]
+    check("R-ITEM-PURPOSE", not live, f"the 17 purposeless materials are retired ({live})")
+    yields = {y for e in data("data/tables/flora.json")["entries"] for y in e.get("yields", [])}
+    trunk = json.dumps(data("data/items/drops.json")["trunk"])
+    given = [k for k in gone if k in yields or f'"{k}"' in trunk]
+    check("R-ITEM-PURPOSE", not given, f"no plant or felled tree gives one ({given})")
+    check("R-ITEM-PURPOSE", data("data/items/recipes.json")["recipes"]["fine_leather"].get("retired") is True, "the Fine leather recipe is retired")
+    models = [k for k in gone if k in data("data/look/model_files.json")["items"]]
+    check("R-ITEM-PURPOSE", not models, f"no model row for a retired material ({models})")
+
+
 def copper_tools():
     """R-ITEM-COPPER-TOOLS: copper tools work like stone a blow and last longer; stone tools are never mended; copper is mended at the smithy."""
     items = data("data/items/items.json")["items"]
@@ -1206,7 +1222,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs}
     for key, step in steps.items():

@@ -378,6 +378,10 @@ func _init() -> void:
 	# The showroom (data/items/showroom.json) fills the world with REAL items: every row entry must be an existing item with a description to inspect.
 	for row in _read("showroom.json").get("rows", []):
 		for entry in row.get("items", []):
+			if typeof(entry) != TYPE_ARRAY or (entry as Array).is_empty() or typeof(entry[0]) != TYPE_STRING:
+				fail("showroom.json row %s: an entry is not [item id, count] (%s)" % [String(row.get("label", "")), str(entry)])
+				continue
+
 			var show_id: String = String(entry[0])
 			var show_item: Dictionary = items_file.get("items", {}).get(show_id, gathered_file.get("items", {}).get(show_id, {}))
 
@@ -597,7 +601,8 @@ func _init() -> void:
 
 	for id in gathered_file.get("items", {}):
 		if not yields.has(id):
-			warn("gathered.json: '%s' is no longer a flora yield" % id)
+			if not bool(gathered_file["items"][id].get("retired", false)):   # a retired material is no flora yield on purpose (R-ITEM-PURPOSE)
+				warn("gathered.json: '%s' is no longer a flora yield" % id)
 		else:
 			gatherable[id] = true
 			obtainable[id] = true
