@@ -25,11 +25,11 @@ func _init() -> void:
 	var state: int = -1
 
 	for s in range(5, 400):
-		if not view._structure_by_state(s).is_empty() and view._structure_by_state(s).has("footprint_x"):
+		if not view._structure_by_state(s).is_empty() and view._structure_by_state(s).has("footprint_x") and float(view._structure_by_state(s)["footprint_x"]) <= 2.0:
 			state = s
 			break
 
-	check(state >= 5, "a structure state with a footprint to build (%d)" % state)
+	check(state >= 5, "a small structure state to build, footprint 2 m or less (%d)" % state)
 	var foot: float = float(view._structure_by_state(state).get("footprint_x", 1.0))
 
 	# The player at the origin, eyes 1.6 m up, facing +x. A blueprint site 3 m ahead (no node: drawn later, its footprint 2 m tall), a finished
