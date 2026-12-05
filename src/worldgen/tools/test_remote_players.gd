@@ -573,6 +573,10 @@ func _client() -> void:
 			view._bodies[7]["rig"].set_meta("hook_t", 0.0)   # a drink still held from the checks above is not this check's business
 
 			for i in range(100):   # a one-shot still playing plays out first, at its own time (slow on a loaded computer)
+				# The drink from the checks above is cleared on every wait, not once: under a frame hitch the drink was noticed (its stamp seen
+				# in a row drawn late) after the single clear, held the body in "drink" for its whole length and failed "bow flags 2" (Lane B,
+				# 5 Dec 2026: 1 run in 5, a 144 ms hitch, 52 s instead of 43 s). The drink clip has its own check above.
+				view._bodies[7]["rig"].set_meta("hook_t", 0.0)
 				await create_timer(0.05).timeout
 				var posed: Node3D = view._bodies[7].get("held_node", null)
 
