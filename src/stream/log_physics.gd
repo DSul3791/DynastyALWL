@@ -9,8 +9,8 @@ extends RefCounted
 # This file knows only bodies and shapes; server_items.gd decides which logs are in it, reads their poses back and tells the players.
 # The pose of a log is its centre and basis, the long axis along the basis x (the drawn log mesh lies along x; src/shared/lying_logs.gd basis_of).
 #
-# shortcut: the ground copy is ground_height, which does not know saved digs and fills (as the rolling it replaces); cells are built once and dropped
-# when no body is near, so ground dug while a cell is up is not seen until it is built again.
+# The ground copy is ground_height, the ground as dug and filled (server_items._ground_top); a dig or fill builds the cells it touches again
+# (refresh_ground), so a cell up while the ground changes under it never keeps the old ground (Dave 4 Dec 2026: logs rested in the air over a dug bank).
 
 const CELL_M := 15                    # a ground cell's side in metres; its height field has a sample every metre (no scaled shapes), 16 a side (a power of two, as Jolt's height fields want)
 
@@ -194,6 +194,47 @@ func _build_cell(key: Vector2i) -> bool:
 	return true
 
 
+# The ground changed in a circle (a dig or fill reaching `radius` round `at`): every cell up that it touches is built again from ground_height
+# now, at once, so a body over it never has a frame without ground. Returns how many cells were built again.
+func refresh_ground(at: Vector3, radius: float) -> int:
+	var lo: Vector2i = _cell(at.x - radius, at.z - radius)
+	var hi: Vector2i = _cell(at.x + radius, at.z + radius)
+	var stale: Array = []
+
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			if _cells.has(Vector2i(cx, cz)):
+				stale.append(Vector2i(cx, cz))
+
+	if stale.is_empty():
+		return 0
+
+	var gone: Array = []   # held until the ground body has let go of them
+
+	for key in stale:
+		gone.append(_cells[key])
+		_cells.erase(key)
+
+	_put_back_cells()
+	var built: int = 0
+
+	for key in stale:
+		built += 1 if _build_cell(key) else 0
+
+	return built
+
+
+# Shapes go by index: the kept cells are put back on the cleared ground body.
+func _put_back_cells() -> void:
+	if not _ground.is_valid():
+		return
+
+	PhysicsServer3D.body_clear_shapes(_ground)
+
+	for key in _cells:
+		PhysicsServer3D.body_add_shape(_ground, (_cells[key]["shape"] as Shape3D).get_rid(), _cells[key]["xf"])
+
+
 func _ground_body() -> RID:
 	if not _ground.is_valid():
 		_ground = PhysicsServer3D.body_create()
@@ -232,10 +273,7 @@ func trim_ground(keep: Array) -> void:
 	if gone.is_empty() or not _ground.is_valid():
 		return
 
-	PhysicsServer3D.body_clear_shapes(_ground)   # shapes go by index: put the kept ones back (cells are dropped rarely, a few at a time)
-
-	for key in _cells:
-		PhysicsServer3D.body_add_shape(_ground, (_cells[key]["shape"] as Shape3D).get_rid(), _cells[key]["xf"])
+	_put_back_cells()   # cells are dropped rarely, a few at a time
 
 
 func cell_count() -> int:

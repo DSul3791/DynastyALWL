@@ -3797,6 +3797,7 @@ func _drop_height(spot: Vector3, feet: Vector3) -> float:
 # After a dig or fill: loose items near it come down (or stay) onto what the ground is now (boulders first, so a stack on one follows it down).
 func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> void:
 	var loose: Array = []
+	var logs_over: Array = []
 
 	for id in _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M):   # the records round the edit (a boulder's own radius is at most 3 m), never a walk of every record
 		if not _items.has(id):
@@ -3843,8 +3844,14 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 
 		if it["pos"].distance_to(centre) <= radius + 1.5:
 			loose.append(id)
+		elif _free_log(it) and Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() <= radius + 1.5 + _log_half():
+			logs_over.append(id)   # its middle off the edit, an end over it: it may tip in or roll
 
 	_settle_saplings(centre, radius, fill)
+	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
+
+	for id in logs_over:
+		_wake_log(id, true)
 
 	if loose.is_empty():
 		return
@@ -3854,7 +3861,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	for id in loose:
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
 		_refile(id)
-		_wake_log(id)   # a log on ground that was dug or filled under it may roll
+		_wake_log(id, true)   # a log on ground that was dug or filled under it may roll, or fall
 		_dirty = true
 
 
@@ -4843,7 +4850,10 @@ const GOLDEN_ANGLE := 2.399963   # radians: successive ids spread their turns ev
 # told every rolling.send_s (logs_moved, protocol 125: their client glides it).
 # A log more than rolling.rest_m above or below the server ground (on a floor, a deck, a cart, in a tunnel) is not simulated, unless it lies on
 # another loose log: it stays where it is and only stands in the way of the others.
-# shortcut: the ground copy is ground_height (no saved digs and fills, as before); walkers are not bodies in the space (a client stops its own
+# The ground copy is the ground as dug and filled (_ground_top; Dave 4 Dec 2026: logs rested on the generated ground where a bank was dug away,
+# "I expect it to roll down the terrain as it exists currently"): after every dig or fill (settle_loose_near) the cells it touches are built again
+# and the logs over it are woken, so a log left in the air falls and one on a new slope rolls.
+# shortcut: walkers are not bodies in the space (a client stops its own
 # walker at a log and sends the push, lying_logs.walker_touch), so a rolling log does not strike a player; water stops a log at the shore.
 const LogPhysicsScript := preload("res://src/stream/log_physics.gd")
 const LyingLogsScript := preload("res://src/shared/lying_logs.gd")
@@ -4861,6 +4871,10 @@ func _free_log(it: Dictionary) -> bool:
 	return not it.is_empty() and not it.has("tree") and not it.has("struct") and not it.has("fire") and not it.has("boulder") and not it.has("showroom") and not it.has("scatter") and not it.has("fall") and _rolls_item(int(it["number"]))
 
 
+func _log_half() -> float:
+	return float(_drops.get("rolling", {}).get("half_len_m", LyingLogsScript.LOG_HALF_M))
+
+
 func _log_r(it: Dictionary) -> float:
 	return float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * float(it.get("girth", 1.0))
 
@@ -4872,10 +4886,10 @@ func _log_xf(it: Dictionary) -> Transform3D:
 
 # Puts a log in motion: into the space (with the ground and what is near it) when it is not there yet, else awake again. False when it is not
 # a free log, not lying on the ground or on another log, or off the world.
-func _wake_log(id: int) -> bool:
+func _wake_log(id: int, undermined: bool = false) -> bool:
 	var it: Dictionary = _items.get(id, {})
 
-	if not _free_log(it) or not ground_height.is_valid():
+	if not _free_log(it) or not (ground_height.is_valid() or ground_now.is_valid()):
 		return false
 
 	if not it.has("rot_y"):
@@ -4883,7 +4897,7 @@ func _wake_log(id: int) -> bool:
 
 	if _logs.has(id):
 		_logs.wake(id)
-	elif not _log_supported(it) or not _log_body(id, false):
+	elif not _log_supported(it, undermined) or not _log_body(id, false):
 		return false
 
 	_log_quiet.erase(id)
@@ -4895,14 +4909,14 @@ func _log_body(id: int, asleep: bool) -> bool:
 	var cfg: Dictionary = _drops.get("rolling", {})
 	var it: Dictionary = _items[id]
 	var xf: Transform3D = _log_xf(it)
-	_logs.ground_height = ground_height
+	_logs.ground_height = _ground_top   # the ground as dug and filled (Dave 4 Dec 2026: logs roll down the terrain as it is now)
 
 	if not _logs.ensure_ground(xf.origin, float(cfg.get("half_len_m", LyingLogsScript.LOG_HALF_M)) + 1.0):
 		return false
 
 	var r: float = _log_r(it)
 
-	if not asleep and absf(it["pos"].y - float(ground_height.call(it["pos"].x, it["pos"].z))) <= float(cfg.get("rest_m", 0.6)):   # a neighbour put back asleep keeps the pose physics left it
+	if not asleep and absf(it["pos"].y - float(_ground_top(it["pos"].x, it["pos"].z))) <= float(cfg.get("rest_m", 0.6)):   # a neighbour put back asleep keeps the pose physics left it
 		var laid: Transform3D = _log_on_ground(xf, r)   # laid level on a slope, one end would be in the ground: it lies along the ground instead
 
 		if laid != xf:
@@ -4926,9 +4940,9 @@ func _log_on_ground(xf: Transform3D, r: float) -> Transform3D:
 	var core: Vector3 = xf.basis.x.normalized() * (float(_drops.get("rolling", {}).get("half_len_m", LyingLogsScript.LOG_HALF_M)) - r)
 	var a: Vector3 = xf.origin + core
 	var b: Vector3 = xf.origin - core
-	var ga: float = float(ground_height.call(a.x, a.z))
-	var gb: float = float(ground_height.call(b.x, b.z))
-	var gm: float = float(ground_height.call(xf.origin.x, xf.origin.z))
+	var ga: float = float(_ground_top(a.x, a.z))
+	var gb: float = float(_ground_top(b.x, b.z))
+	var gm: float = float(_ground_top(xf.origin.x, xf.origin.z))
 
 	if is_nan(ga) or is_nan(gb) or is_nan(gm) or (a.y - r >= ga - 0.02 and b.y - r >= gb - 0.02 and xf.origin.y - r >= gm - 0.02):
 		return xf
@@ -4939,10 +4953,11 @@ func _log_on_ground(xf: Transform3D, r: float) -> Transform3D:
 	return Transform3D(LyingLogsScript.basis_of(angles.x, pitch, angles.z), Vector3(xf.origin.x, mid, xf.origin.z))
 
 
-# On the ground (within rolling.rest_m of it) or on another loose log.
-func _log_supported(it: Dictionary) -> bool:
+# On the ground (within rolling.rest_m of it) or on another loose log. `undermined`: woken by a dig or fill near it, so a log higher over the ground
+# than that (the ground dug away under it) with no floor under it falls; any other log that high is on something the rolling world does not hold.
+func _log_supported(it: Dictionary, undermined: bool = false) -> bool:
 	var at: Vector3 = it["pos"]
-	var ground: float = float(ground_height.call(at.x, at.z))
+	var ground: float = float(_ground_top(at.x, at.z))
 
 	if is_nan(ground):
 		return false
@@ -4956,7 +4971,13 @@ func _log_supported(it: Dictionary) -> bool:
 	if absf(at.y - ground) <= rest:
 		return true
 
-	if at.y < ground or at.y - ground > 3.0:
+	if at.y < ground:
+		return false
+
+	if undermined:
+		return true   # in the air over a dig (a floor under it returned above): it comes down
+
+	if at.y - ground > 3.0:
 		return false
 
 	for sid in _log_near_ids(at, 1.5):
@@ -5139,7 +5160,7 @@ func _roll_tick(delta: float) -> void:
 
 		var xf: Transform3D = _logs.pose(id)
 		var r: float = _logs.radius(id)
-		var ground: float = float(ground_height.call(xf.origin.x, xf.origin.z)) if ground_height.is_valid() else NAN
+		var ground: float = _ground_top(xf.origin.x, xf.origin.z)
 
 		if is_nan(ground):
 			_logs.sleep(id)   # the edge of the world: it stops there
@@ -5203,15 +5224,15 @@ func _roll_tick(delta: float) -> void:
 # from rolling at all; one on ae19daa6: slowing its spin alone, a third as hard, let a walker push an oak up a 0.27 hill.
 func _log_resist(id: int, xf: Transform3D, r: float, cfg: Dictionary, delta: float) -> void:
 	var at: Vector3 = xf.origin
-	var ground: float = float(ground_height.call(at.x, at.z))
+	var ground: float = float(_ground_top(at.x, at.z))
 
 	if is_nan(ground) or at.y - r - ground > LOG_RESIST_OFF_M:
 		return   # in the air (falling, or lying on other logs): the ground holds nothing back
 
 	var axis: Vector3 = xf.basis.x.normalized()
 	var flat: Vector3 = Vector3(axis.x, 0.0, axis.z).normalized() if Vector2(axis.x, axis.z).length() > 0.01 else Vector3.RIGHT
-	var east: float = float(ground_height.call(at.x + 0.5, at.z)) - float(ground_height.call(at.x - 0.5, at.z))
-	var south: float = float(ground_height.call(at.x, at.z + 0.5)) - float(ground_height.call(at.x, at.z - 0.5))
+	var east: float = float(_ground_top(at.x + 0.5, at.z)) - float(_ground_top(at.x - 0.5, at.z))
+	var south: float = float(_ground_top(at.x, at.z + 0.5)) - float(_ground_top(at.x, at.z - 0.5))
 	var downhill: Vector3 = Vector3(-east, 0.0, -south) if not is_nan(east) and not is_nan(south) else Vector3.ZERO
 	downhill -= flat * downhill.dot(flat)   # the fall of the ground across the log: what rolls it
 	var slope: float = downhill.length()
@@ -5247,8 +5268,8 @@ func _log_hold(at: Vector3, cfg: Dictionary) -> float:
 func _log_must_roll(xf: Transform3D, cfg: Dictionary) -> bool:
 	var axis: Vector3 = xf.basis.x
 	var across: Vector2 = Vector2(-axis.z, axis.x).normalized() * 0.5
-	var up: float = float(ground_height.call(xf.origin.x + across.x, xf.origin.z + across.y))
-	var down: float = float(ground_height.call(xf.origin.x - across.x, xf.origin.z - across.y))
+	var up: float = float(_ground_top(xf.origin.x + across.x, xf.origin.z + across.y))
+	var down: float = float(_ground_top(xf.origin.x - across.x, xf.origin.z - across.y))
 	return not is_nan(up) and not is_nan(down) and absf(up - down) / (2.0 * across.length()) > _log_hold(xf.origin, cfg) + 0.02
 
 
@@ -13218,9 +13239,9 @@ func _land_fall(stump_id: int, fall: Dictionary) -> void:
 			if _rolls_item(int(_items[id]["number"])):
 				logs.append(id)
 
-				if ground_height.is_valid():   # down: on the ground point (the loose-log convention, lying_logs.gd), the log space settles it from there
+				if ground_height.is_valid() or ground_now.is_valid():   # down: on the ground point as dug and filled (the loose-log convention, lying_logs.gd), the log space settles it from there
 					var at: Vector3 = _items[id]["pos"]
-					var ground: float = float(ground_height.call(at.x, at.z))
+					var ground: float = _ground_top(at.x, at.z)
 
 					if not is_nan(ground):
 						_items[id]["pos"] = Vector3(at.x, ground, at.z)
