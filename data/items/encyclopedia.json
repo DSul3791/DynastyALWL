@@ -1595,6 +1595,8 @@
 				"Used in Crude - Roof 45 inside-corner",
 				"Used in Crude - Roof 65 inside-corner",
 				"Used in Crude - Wall",
+				"Used in Crude - Gable 45",
+				"Used in Crude - Gable 65",
 				"Used in Crude - Window",
 				"Used in Crude - Double doorway",
 				"Used in Crude - Arched doorway",
@@ -2007,6 +2009,8 @@
 				"Used in Crude - Roof 45 inside-corner",
 				"Used in Crude - Roof 65 inside-corner",
 				"Used in Crude - Wall",
+				"Used in Crude - Gable 45",
+				"Used in Crude - Gable 65",
 				"Used in Crude - Window",
 				"Used in Trellis",
 				"Used in Crude - Double doorway",
@@ -2148,6 +2152,8 @@
 				"Used in Crude - Roof 45 inside-corner",
 				"Used in Crude - Roof 65 inside-corner",
 				"Used in Crude - Wall",
+				"Used in Crude - Gable 45",
+				"Used in Crude - Gable 65",
 				"Used in Crude - Window",
 				"Used in Palisade",
 				"Used in Palisade gate",
@@ -2588,7 +2594,11 @@
 				"Used in Rustic - Doorway",
 				"Used in Rustic - Double doorway",
 				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Rustic - Double arched doorway",
+				"Used in Rustic - Gable 45",
+				"Used in Rustic - Gable 65",
+				"Used in Refined - Gable 45",
+				"Used in Refined - Gable 65"
 			],
 			"obtainable_now": true
 		},
@@ -4193,6 +4203,8 @@
 				"Used in Root cellar",
 				"Used in Sturdy - Doorway",
 				"Used in Sturdy - Wall",
+				"Used in Sturdy - Gable 45",
+				"Used in Sturdy - Gable 65",
 				"Used in Sturdy - Window",
 				"Used in Sturdy - Double doorway",
 				"Used in Sturdy - Arched doorway",
@@ -4220,6 +4232,8 @@
 				"Used in Superior - Pillar",
 				"Used in Superior - Stairs",
 				"Used in Superior - Wall",
+				"Used in Superior - Gable 45",
+				"Used in Superior - Gable 65",
 				"Used in Superior - Window",
 				"Used in Superior - Double doorway",
 				"Used in Superior - Arched doorway",
@@ -4255,6 +4269,8 @@
 				"Used in Sturdy - Pillar",
 				"Used in Sturdy - Stairs",
 				"Used in Sturdy - Wall",
+				"Used in Sturdy - Gable 45",
+				"Used in Sturdy - Gable 65",
 				"Used in Sturdy - Window",
 				"Used in Superior - Ceiling",
 				"Used in Superior - Doorway",
@@ -4264,6 +4280,8 @@
 				"Used in Superior - Pillar",
 				"Used in Superior - Stairs",
 				"Used in Superior - Wall",
+				"Used in Superior - Gable 45",
+				"Used in Superior - Gable 65",
 				"Used in Superior - Window",
 				"Used in Torch pillar",
 				"Used in Improved - Well",
@@ -13080,6 +13098,118 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"thatch_gable": {
+			"name": "Crude - Gable 45",
+			"kind": "structure",
+			"description": "The wattle and daub end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_gable_65": {
+			"name": "Crude - Gable 65",
+			"kind": "structure",
+			"description": "The wattle and daub end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_gable": {
+			"name": "Rustic - Gable 45",
+			"kind": "structure",
+			"description": "The log end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_gable_65": {
+			"name": "Rustic - Gable 65",
+			"kind": "structure",
+			"description": "The log end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_gable": {
+			"name": "Refined - Gable 45",
+			"kind": "structure",
+			"description": "The plank end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_gable_65": {
+			"name": "Refined - Gable 65",
+			"kind": "structure",
+			"description": "The plank end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_gable": {
+			"name": "Sturdy - Gable 45",
+			"kind": "structure",
+			"description": "The cut stone end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_gable_65": {
+			"name": "Sturdy - Gable 65",
+			"kind": "structure",
+			"description": "The cut stone end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_gable": {
+			"name": "Superior - Gable 45",
+			"kind": "structure",
+			"description": "The brick end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_gable_65": {
+			"name": "Superior - Gable 65",
+			"kind": "structure",
+			"description": "The brick end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_gable": {
+			"name": "Engineered - Gable 45",
+			"kind": "structure",
+			"description": "The concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_gable_65": {
+			"name": "Engineered - Gable 65",
+			"kind": "structure",
+			"description": "The concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_gable": {
+			"name": "Fortified - Gable 45",
+			"kind": "structure",
+			"description": "The iron-banded concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_gable_65": {
+			"name": "Fortified - Gable 65",
+			"kind": "structure",
+			"description": "The iron-banded concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"engineered_fence": {
 			"name": "Engineered - Fence",
 			"kind": "structure",
@@ -13350,12 +13480,16 @@
 				"Used in Engineered - Pillar",
 				"Used in Engineered - Stairs",
 				"Used in Engineered - Wall",
+				"Used in Engineered - Gable 45",
+				"Used in Engineered - Gable 65",
 				"Used in Engineered - Window",
 				"Used in Fortified - Doorway",
 				"Used in Fortified - Foundation",
 				"Used in Fortified - Gate",
 				"Used in Fortified - Pillar",
 				"Used in Fortified - Wall",
+				"Used in Fortified - Gable 45",
+				"Used in Fortified - Gable 65",
 				"Used in Fortified - Wall top",
 				"Used in Engineered - Double doorway",
 				"Used in Engineered - Arched doorway",
@@ -13385,6 +13519,8 @@
 				"Used in Fortified - Gate",
 				"Used in Fortified - Pillar",
 				"Used in Fortified - Wall",
+				"Used in Fortified - Gable 45",
+				"Used in Fortified - Gable 65",
 				"Used in Fortified - Wall top",
 				"Used in Fortified - Double doorway",
 				"Used in Fortified - Arched doorway",
@@ -13427,7 +13563,9 @@
 				"Used in Refined - Doorway",
 				"Used in Refined - Double doorway",
 				"Used in Refined - Arched doorway",
-				"Used in Refined - Double arched doorway"
+				"Used in Refined - Double arched doorway",
+				"Used in Refined - Gable 45",
+				"Used in Refined - Gable 65"
 			],
 			"obtainable_now": true
 		},
@@ -13984,7 +14122,9 @@
 				"Used in Rustic - Doorway",
 				"Used in Rustic - Double doorway",
 				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Rustic - Double arched doorway",
+				"Used in Rustic - Gable 45",
+				"Used in Rustic - Gable 65"
 			],
 			"obtainable_now": true
 		}

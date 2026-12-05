@@ -7747,8 +7747,12 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 	var hip_kind: String = ""   # a roof corner's shape (its 45 row or its 65 twin, A-37): the panel beside it decides, else the wheel
 
-	if str(_structure_of_kit(kit_id).get("piece_kind", "")) == PlacementRules.ROOF_HIP_KIND:
-		var hip: Array = PlacementRules.roof_hip_pick(_structures_cfg, _structure_of_kit(kit_id), at, clampi(lift_steps, 0, 1), _foundation_rows()) if on_base else []
+	if str(_structure_of_kit(kit_id).get("piece_kind", "")) in [PlacementRules.ROOF_HIP_KIND, PlacementRules.ROOF_GABLE_KIND]:
+		var hip: Array = PlacementRules.roof_hip_pick(_structures_cfg, _structure_of_kit(kit_id), at, clampi(lift_steps, 0, 1), _foundation_rows(), yaw_deg) if on_base else []
+
+		if hip.is_empty() and str(_structure_of_kit(kit_id).get("piece_kind", "")) == PlacementRules.ROOF_GABLE_KIND:
+			_say(peer, "A gable end stands on a wall top.")
+			return
 
 		if hip.is_empty():
 			_say(peer, "A roof corner goes where two wall tops, ceiling edges or panel ends meet at a corner.")

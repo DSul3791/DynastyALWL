@@ -2685,6 +2685,54 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0, valley: boo
 	return root
 
 
+# A gable end (the gable ends, 5 Dec 2026; placement_rules.gd roof_gable_pick): upright on a wall top, in the wall's plane, 2 m wide (x -1 to +1) and as thick
+# as a wall (z -0.125 to +0.125), its spot the wall cell's top middle. It rises toward -X under the roof row `row` at `slope_deg`: its top runs from
+# (row - 1) rises at x = +1 to `row` rises at x = -1 (a triangle under the first row). `kind` is the tier: "thatch" (daub), "log", "wood", "stone",
+# "brick", "engineered" or "fortified" (concrete, an iron band along the top). One convex collider, the slab itself.
+static func gable(kind: String = "wood", slope_deg: float = 45.0, row: int = 1) -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var r: float = 2.0 * tan(deg_to_rad(slope_deg))
+	var low: float = r * float(row - 1)
+	var high: float = r * float(row)
+	var face: Array = [Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(-1.0, high, 0.0)]
+	if low > 0.001:
+		face.append(Vector3(1.0, low, 0.0))
+	var mats: Dictionary = {"thatch": _daub, "log": _logs, "wood": _planks, "stone": _blocks, "brick": _bricks, "engineered": _concrete, "fortified": _concrete}
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var front: Array = face.map(func(p): return (p as Vector3) + Vector3(0.0, 0.0, 0.125))
+	var back: Array = face.map(func(p): return (p as Vector3) - Vector3(0.0, 0.0, 0.125))
+
+	for k in range(1, face.size() - 1):
+		_tri_out(st, front[0], front[k], front[k + 1], Vector3.BACK)
+		_tri_out(st, back[0], back[k], back[k + 1], Vector3.FORWARD)
+
+	var middle: Vector3 = Vector3(0.0, high * 0.4, 0.0)
+
+	for k in face.size():   # the edges round it
+		var a: int = k
+		var b: int = (k + 1) % face.size()
+		var out: Vector3 = (((face[a] as Vector3) + (face[b] as Vector3)) * 0.5 - middle)
+		_tri_out(st, front[a], front[b], back[b], out)
+		_tri_out(st, front[a], back[b], back[a], out)
+
+	_mesh_of(root, st, mats.get(kind, _planks))
+	var body: StaticBody3D = StaticBody3D.new()
+	body.set_meta("placed_structure", true)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array(front + back)
+	shape.shape = hull
+	body.add_child(shape)
+	root.add_child(body)
+
+	if kind == "fortified":
+		_rod(root, Vector3(1.0, low + 0.03, 0.0), Vector3(-1.0, high + 0.03, 0.0), 0.04, _iron_mat())   # an iron band along the top
+
+	return root
+
+
 # --- Buildables B2 (buildables_plan.md, 10 Nov 2026): fences and gates. A section is 2 m long along X with a post at each end (x = -1 and +1) that the next
 # section shares (placement_rules.gd fence_ends; sections turn in 45 degree steps). Every post and pier is eight-sided, so two sections meeting at 0, 45 or
 # 90 degrees draw the same post in the same place. A gate is the fence's two posts with a leaf between them on a hinge at the -X post; open, the leaf

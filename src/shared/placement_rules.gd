@@ -36,6 +36,7 @@ const WALL_TOP_KIND := "wall_top"    # structures.json piece_kind of a wall top 
 const WALL_HEIGHT_M := 2.4           # a wall's top above its spot unless its row has height_m (piece_look walls are 2.4 m)
 const ROOF_PANEL_KIND := "roof_panel"   # structures.json piece_kind of a sloped roof panel (Crude - Roof 45 and 65, BUG-011): it rests by either end on a wall top, a ceiling edge or another panel's end
 const ROOF_HIP_KIND := "roof_hip"     # structures.json piece_kind of a roof corner (GOALS-REPAIR A-37): a hip over a building's corner, two sloped faces meeting the panels on both sides
+const ROOF_GABLE_KIND := "roof_gable"  # structures.json piece_kind of a gable end (5 Dec 2026): the upright fill on a wall top under a roof's open end (roof_gable_pick)
 # A roof_hip row with "valley": true is an inside corner (Dave 5 Dec 2026): the same square and faces as a hip, meeting in a valley instead (roof_hip_pick).
 const ROOF_PANEL_WIDTH_M := 2.0      # a panel is as wide as a wall (and a ceiling cell), so a row of them roofs a wall's length
 const ROOF_ROW_REACH_M := 6.0        # roof edges are looked for only on pieces this near the cursor (an edge within ANCHOR_REACH_M, or a panel middle with its run and a wall cell)
@@ -120,8 +121,8 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 		if not rested.is_empty():
 			return rested
 
-	if piece_kind == ROOF_HIP_KIND:
-		var hip: Array = roof_hip_pick(cfg, def, spot, mode, rows)
+	if piece_kind == ROOF_HIP_KIND or piece_kind == ROOF_GABLE_KIND:
+		var hip: Array = roof_hip_pick(cfg, def, spot, mode, rows, yaw_deg)
 
 		if not hip.is_empty():
 			return [hip[0], hip[1], true]
@@ -372,7 +373,7 @@ static func point_of(def: Dictionary, pos: Vector3) -> Vector3:
 
 # Pieces that take a point to themselves: a second one on the same point is refused ("close"), by the ghost and the server alike.
 static func one_to_a_point(piece_kind: String) -> bool:
-	return piece_kind == PILLAR_KIND or piece_kind == WALL_TOP_KIND or piece_kind == ROOF_PANEL_KIND or piece_kind == ROOF_HIP_KIND
+	return piece_kind == PILLAR_KIND or piece_kind == WALL_TOP_KIND or piece_kind == ROOF_PANEL_KIND or piece_kind == ROOF_HIP_KIND or piece_kind == ROOF_GABLE_KIND
 
 
 # A wall top (Dave 10 Nov 2026: the battlement sits on top of a wall) goes on the top of the nearest wall (piece_kind "wall", any tier) whose middle is
@@ -420,11 +421,7 @@ static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Arr
 		var across: Vector2 = Vector2(sin(turn), cos(turn))
 
 		if kind == "wall":
-			var cells: int = maxi(int(round(float(base.get("footprint_x", WALL_CELL_M)) / WALL_CELL_M)), 1)
-
-			for k in cells:
-				var shift: Vector2 = along * ((float(k) - float(cells - 1) * 0.5) * WALL_CELL_M)
-				out.append({"p": Vector3(pos.x + shift.x, pos.y + float(base.get("height_m", WALL_HEIGHT_M)), pos.z + shift.y), "n": across})
+			out.append_array(_wall_cells(base, pos, along, across))
 		elif kind == "floor":
 			for edge in edge_anchors(base):
 				var flat: Vector2 = world_of(row, Vector2(float(edge[0]), float(edge[1])))
@@ -444,6 +441,83 @@ static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Arr
 				out.append({"p": Vector3(pos.x + (up as Vector2).x * v_half, pos.y + v_rise, pos.z + (up as Vector2).y * v_half), "n": up})
 
 	return out
+
+
+# The top of each 2 m cell of a wall `base` standing at `pos` along `along`: {"p": the cell's top middle, "n": `across`, "along": `along`}.
+static func _wall_cells(base: Dictionary, pos: Vector3, along: Vector2, across: Vector2) -> Array:
+	var out: Array = []
+	var cells: int = maxi(int(round(float(base.get("footprint_x", WALL_CELL_M)) / WALL_CELL_M)), 1)
+
+	for k in cells:
+		var shift: Vector2 = along * ((float(k) - float(cells - 1) * 0.5) * WALL_CELL_M)
+		out.append({"p": Vector3(pos.x + shift.x, pos.y + float(base.get("height_m", WALL_HEIGHT_M)), pos.z + shift.y), "n": across, "along": along})
+
+	return out
+
+
+# A gable end (the gable ends, 5 Dec 2026) stands upright on one 2 m cell of a wall top, in the wall's own plane, and fills up to the side of the roof
+# panel over that cell: in its own space it is the wall's width (x -1 to +1) and its spot the cell's top middle; it rises toward -X, its top running from
+# (k - 1) rises at x = +1 to k rises at x = -1, where k is the roof row over it (1: the row leaving the wall top, a triangle; 2: the next row up, the
+# "slope_twin" shape). The panel over it (its own slope, its run along the wall, its side over the wall's line, either side) sets the row and the way it
+# rises; with none there it is the first row rising toward the player's left (-X of `yaw_deg`), so a re-pick at its own turn gives the same answer.
+# Returns [spot, yaw in degrees, the structure kind] or [] with no wall cell within ANCHOR_REACH_M of `spot` across the ground.
+static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array, yaw_deg: int) -> Array:
+	var best: Dictionary = {}
+	var best_d: float = ANCHOR_REACH_M
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(base.get("piece_kind", "")) != "wall" or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > ROOF_ROW_REACH_M:
+			continue
+
+		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+
+		for cell in _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn))):
+			var at: Vector3 = cell["p"]
+			var d: float = Vector2(at.x - spot.x, at.z - spot.z).length()
+
+			if d < best_d - ANCHOR_TIE_M or (not best.is_empty() and d <= best_d + ANCHOR_TIE_M and absf(at.y - spot.y) < absf((best["p"] as Vector3).y - spot.y)):
+				best = cell
+				best_d = d
+
+	if best.is_empty():
+		return []
+
+	var top: Vector3 = best["p"]
+	var along: Vector2 = best["along"]
+	var t: float = deg_to_rad(float(yaw_deg))
+	var rising: Vector2 = Vector2(-cos(t), sin(t))   # the given turn's -X
+	rising = along * (1.0 if rising.dot(along) >= 0.0 else -1.0)
+	var row_k: int = 1
+	var rise: float = roof_panel_rise(def)
+
+	for row in rows:
+		var panel: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(panel.get("piece_kind", "")) != ROOF_PANEL_KIND or absf(float(panel.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) > 0.5:
+			continue
+
+		var pt: float = deg_to_rad(float(row.get("yaw", 0.0)))
+		var up: Vector2 = Vector2(-sin(pt), -cos(pt))
+		var mid: Vector2 = Vector2(row["pos"].x, row["pos"].z)
+		var n: Vector2 = best["n"]
+
+		if absf(up.dot(along)) < 0.99 or minf(mid.distance_to(Vector2(top.x, top.z) + n * ROOF_PANEL_WIDTH_M * 0.5), mid.distance_to(Vector2(top.x, top.z) - n * ROOF_PANEL_WIDTH_M * 0.5)) > 0.05:
+			continue
+
+		var k: int = int(round((row["pos"].y - rise * 0.5 - top.y) / rise)) + 1
+
+		if k < 1 or k > 2:
+			continue
+
+		rising = up
+		row_k = k
+		break
+
+	var kind: String = str(def.get("kind", ""))
+	var shape: String = str(def.get("slope_twin", kind)) if row_k == 2 else kind
+	return [top, posmod(int(round(rad_to_deg(atan2(rising.y, -rising.x)))), 360), shape]
 
 
 # A roof panel rests by one end on a horizontal edge (roof_connections) and runs across it, so either end can be the anchored one. Its spot is its middle and
@@ -530,7 +604,10 @@ static func over_building(cfg: Dictionary, spot: Vector3, rows: Array) -> bool:
 # An inside corner (row "valley": true, Dave 5 Dec 2026) covers the square inside an L where two runs meet: its faces rise the same ways and its low corner
 # (+1, -rise / 2, +1) is where the two wall tops meet, but the faces meet in a valley up to (-1, +rise / 2, -1) and its other two corners are high. Its
 # square is one run on from each edge's panel, along the other edge's rising way: the panels beside it rise from those edges. It has no twin.
-static func roof_hip_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, mode: int, rows: Array) -> Array:
+static func roof_hip_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, mode: int, rows: Array, yaw_deg: int = 0) -> Array:
+	if str(def.get("piece_kind", "")) == ROOF_GABLE_KIND:
+		return roof_gable_pick(cfg, def, spot, rows, yaw_deg)   # a gable end is shaped the same way: the roof over it picks its row
+
 	var half_run: float = float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
 	var valley: bool = bool(def.get("valley", false))
 	var edges: Array = roof_connections(cfg, rows, spot)
@@ -1413,8 +1490,8 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 	if camp_why != "":
 		return camp_why   # "camp" or "tribe_camp": the server says the same (server_items._place)
 
-	if str(def.get("piece_kind", "")) == ROOF_HIP_KIND:   # a roof corner's point is the shape at `spot` (the ghost's own, by the exact-middle rule)
-		var hip: Array = roof_hip_pick(cfg, def, spot, 0, rows)
+	if str(def.get("piece_kind", "")) in [ROOF_HIP_KIND, ROOF_GABLE_KIND]:   # a roof corner's point is the shape at `spot` (the ghost's own, by the exact-middle rule)
+		var hip: Array = roof_hip_pick(cfg, def, spot, 0, rows, int(yaw_deg))
 
 		if not hip.is_empty():
 			def = cfg["structures"].get(str(hip[2]), def)

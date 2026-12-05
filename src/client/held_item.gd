@@ -1255,8 +1255,9 @@ func _is_roof_panel(kit: String) -> bool:
 
 
 # Whether `kit` places a roof corner (piece_kind "roof_hip", A-37): it rests where two edges meet and the wheel picks its 45 or 65 shape when no panel is beside it.
+# A gable end (piece_kind "roof_gable") is shaped the same way: the roof row over its wall cell picks its shape (PlacementRules.roof_gable_pick).
 func _is_roof_hip(kit: String) -> bool:
-	return str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.ROOF_HIP_KIND
+	return str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) in [PlacementRules.ROOF_HIP_KIND, PlacementRules.ROOF_GABLE_KIND]
 
 
 # The mouse wheel while a foundation is held raises or lowers where it will stand, in 0.1 m steps. Returns true when it was used here.
@@ -2366,7 +2367,7 @@ func _update_blueprint() -> void:
 		blueprint_state = "notable"   # a Serving Platter only goes on a table top (catalog phase 8)
 
 	if _is_roof_hip(kit):
-		var hip: Array = PlacementRules.roof_hip_pick(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, clampi(lift_steps, 0, 1), _inv.foundation_rows()) if on_base else []
+		var hip: Array = PlacementRules.roof_hip_pick(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, clampi(lift_steps, 0, 1), _inv.foundation_rows(), _blueprint_yaw) if on_base else []
 
 		if hip.is_empty():
 			blueprint_state = "nocorner"   # a roof corner only goes where two edges meet at a corner

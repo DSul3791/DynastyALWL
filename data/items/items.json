@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1627,
+	"next_number": 1641,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -11358,6 +11358,146 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"thatch_gable": {
+				"number": 1627,
+				"name": "Crude - Gable 45",
+				"description": "The wattle and daub end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 502 (under the first roof row) and 503 (under the second, thatch_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 397); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"thatch_gable_65": {
+				"number": 1628,
+				"name": "Crude - Gable 65",
+				"description": "The wattle and daub end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 504 (under the first roof row) and 505 (under the second, thatch_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 398); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"log_gable": {
+				"number": 1629,
+				"name": "Rustic - Gable 45",
+				"description": "The log end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 506 (under the first roof row) and 507 (under the second, log_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 399); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"log_gable_65": {
+				"number": 1630,
+				"name": "Rustic - Gable 65",
+				"description": "The log end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 508 (under the first roof row) and 509 (under the second, log_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 400); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"wooden_gable": {
+				"number": 1631,
+				"name": "Refined - Gable 45",
+				"description": "The plank end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 510 (under the first roof row) and 511 (under the second, wooden_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 401); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"wooden_gable_65": {
+				"number": 1632,
+				"name": "Refined - Gable 65",
+				"description": "The plank end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 512 (under the first roof row) and 513 (under the second, wooden_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 402); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"stone_gable": {
+				"number": 1633,
+				"name": "Sturdy - Gable 45",
+				"description": "The cut stone end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 514 (under the first roof row) and 515 (under the second, stone_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 403); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"stone_gable_65": {
+				"number": 1634,
+				"name": "Sturdy - Gable 65",
+				"description": "The cut stone end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 516 (under the first roof row) and 517 (under the second, stone_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 404); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"brick_gable": {
+				"number": 1635,
+				"name": "Superior - Gable 45",
+				"description": "The brick end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 518 (under the first roof row) and 519 (under the second, brick_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 405); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"brick_gable_65": {
+				"number": 1636,
+				"name": "Superior - Gable 65",
+				"description": "The brick end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 520 (under the first roof row) and 521 (under the second, brick_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 406); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"engineered_gable": {
+				"number": 1637,
+				"name": "Engineered - Gable 45",
+				"description": "The concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 522 (under the first roof row) and 523 (under the second, engineered_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 407); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"engineered_gable_65": {
+				"number": 1638,
+				"name": "Engineered - Gable 65",
+				"description": "The concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 524 (under the first roof row) and 525 (under the second, engineered_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 408); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"fortified_gable": {
+				"number": 1639,
+				"name": "Fortified - Gable 45",
+				"description": "The iron-banded concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 526 (under the first roof row) and 527 (under the second, fortified_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 409); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"fortified_gable_65": {
+				"number": 1640,
+				"name": "Fortified - Gable 65",
+				"description": "The iron-banded concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 528 (under the first roof row) and 529 (under the second, fortified_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 410); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
 			},
 		"birch_seeds": {
 			"number": 1360,
