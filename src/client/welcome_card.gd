@@ -18,10 +18,16 @@ const SettingsRead := preload("res://src/client/settings_read.gd")
 const SEEN_PATH := "user://welcome_seen.cfg"
 const WIDTH_PX := 620.0      # on the 1920 x 1080 canvas
 const PAD_PX := 20.0         # the text's margin inside the border
-const BOTTOM_GAP_PX := 210.0 # above the hotbar: the HUD stays low, the crosshair stays clear (about 290 px tall at 18 px with the inner voice line: its top near y 580, clear of the crosshair at 540)
+const BOTTOM_GAP_PX := 210.0 # above the hotbar: the HUD stays low, the crosshair stays clear (about 290 px tall at the medium text size: its top near y 590, clear of the crosshair at 540; bigger sizes widen it, _size_to_text)
 
 var showing: bool = false
 var seen_path: String = SEEN_PATH
+# Esc > Settings text size (Lane A 5 Dec 2026: the card stayed the same at small and extra large while the Goals box grew): size -> px, the
+# inventory's text_px (terrain_client sets it). Unset (tests): the medium size, 18 px. The card widens a little faster than its text grows, so
+# a bigger size wraps to fewer lines and the card does not climb far up the screen.
+const TEXT_PX := 21           # 18 px at the default medium step (text_px scales by 0.85 there)
+const BASE_PX := 18.0
+var text_px: Callable = Callable()
 
 var _panel: PanelContainer
 var _text: Label
@@ -117,8 +123,20 @@ func show_card(words: Array = []) -> void:
 		_build()
 
 	_text.text = "\n".join(words if not words.is_empty() else lines())
+	_size_to_text()
 	visible = true
 	showing = true
+
+
+# The font from the text size, and the card's width with it; its height then follows the text (it grows up from the bottom gap).
+func _size_to_text() -> void:
+	var px: int = int(text_px.call(TEXT_PX)) if text_px.is_valid() else int(BASE_PX)
+	var width: float = minf(WIDTH_PX * pow(float(px) / BASE_PX, 1.5), 1600.0)
+	_text.add_theme_font_size_override("font_size", px)
+	_panel.custom_minimum_size = Vector2(width, 0.0)
+	_panel.offset_left = -width * 0.5
+	_panel.offset_right = width * 0.5
+	_panel.offset_top = _panel.offset_bottom   # height from the text again, also when the text got smaller
 
 
 func close() -> void:

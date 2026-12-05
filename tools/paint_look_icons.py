@@ -33,6 +33,8 @@ CORNER_VIEW = rot_y(math.radians(-45.0))
 # item: (look, view). Doorways are empty frames since BUGLIST-002 (the gap reads at slot size), gates show their shut look.
 ITEMS = {
     # B1a: foundations, doorways, windows
+    # the Rustic and Refined walls drawn from their looks: cedar logs, smooth boards with skirting (R-BUILD-TIER-LOOKS, 5 Dec 2026)
+    "log_wall": ("log_wall", WALL_VIEW), "wall_section": ("wall", WALL_VIEW), "doorway_section": ("doorway_section", WALL_VIEW),
     "log_foundation": ("log_foundation", SLAB_VIEW), "brick_foundation": ("brick_foundation", SLAB_VIEW),
     "log_doorway": ("log_doorway", WALL_VIEW), "stone_doorway": ("stone_doorway", WALL_VIEW), "brick_doorway": ("brick_doorway", WALL_VIEW),
     "thatch_window": ("thatch_window", WALL_VIEW), "log_window": ("log_window", WALL_VIEW), "stone_window": ("stone_window", WALL_VIEW),

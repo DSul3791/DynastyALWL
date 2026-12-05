@@ -23,7 +23,7 @@ Ideas waiting on Dave:
 Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
-- QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
+- QA #21: review how plants give seeds (carrots seed in year 2); the document on how plants reproduce is in dev (entry 237, PR #2263) for Dave to judge.
 
 ## 225. Item looks: the look audit's findings
 

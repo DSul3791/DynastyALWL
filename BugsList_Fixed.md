@@ -2,6 +2,18 @@
 
 All Fixed Bugs Go here.
 
+## 237. How plants give seeds: a document (QA #21)
+
+**Found by:** HannibalSpecter, [QA #21](https://github.com/DSul3791/DynastyALWL-QA/issues/21): "build a document about how other plants accomplish this"; built 5 Dec 2026 under Dave's night order. **Status: done in dev by PR #2263 (docs only).** docs/design/SEEDS_HOW_PLANTS_REPRODUCE.md: the game's seed rules and how each real plant reproduces; nothing in the game changed.
+
+## 236. The server watches running speed
+
+**Found by:** ideas triage line 11, 5 Dec 2026, built under Dave's night order. **Status: in dev by PR #2261, not yet played.** The server writes one log line when a player moves faster than 1.5 times running speed; nothing is pulled back or refused.
+
+## 235. Gable ends for every roof tier
+
+**Found by:** roof work after Dave's Roof 65 report, 5 Dec 2026 (entry 233). **Status: in dev by PR #2260, not yet played.** A Gable 45 and a Gable 65 for every tier fill the wall top under a roof's open end.
+
 ## 234. Take-down and repair reach measured from the feet: a Roof 65 panel could not be reached from the floor
 
 **Found by:** shelter walk, 23 Nov 2026 (docs/TODO.md); built under Dave's night order, 5 Dec 2026. **Status: fixed in dev by PR #2258, not yet played.** Reach for take-down, repair and use is measured from the eyes.

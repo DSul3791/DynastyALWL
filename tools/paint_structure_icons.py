@@ -1195,10 +1195,7 @@ STATION_VIEW = rot_y(math.radians(-25.0))
 # ---------------------------------------------------------------- the table: item id -> (faces, model turn)
 def _pieces():
     return {
-        "wall_section": (plank_wall, WALL_VIEW),
-        "doorway_section": (lambda: plank_wall(DOOR), WALL_VIEW),
         "window_section": (lambda: plank_wall(WINDOW), WALL_VIEW),
-        "log_wall": (log_wall, WALL_VIEW),
         "stone_wall": (stone_wall, WALL_VIEW),
         "brick_wall": (brick_wall, WALL_VIEW),
         "thatch_wall": (thatch_wall, WALL_VIEW),

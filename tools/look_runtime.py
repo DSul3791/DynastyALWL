@@ -529,20 +529,20 @@ def _log_mesh(length, thick, far):
     return m
 
 
-def _log_at(parent, length, thick, at, far):
-    node = _add_mesh(parent, _log_mesh(length, thick, far), at, _log)
+def _log_at(parent, length, thick, at, far, mat=None):
+    node = _add_mesh(parent, _log_mesh(length, thick, far), at, mat if mat is not None else _log)
     node.rotation = Vector3(0.0, 0.0, math.pi * 0.5)
 
 
 def _log_along(parent, length, thick, at, along_z):
-    node = _add_mesh(parent, _log_mesh(length, thick, False), at, _log)
+    node = _add_mesh(parent, _log_mesh(length, thick, False), at, _cedar)
     node.rotation = Vector3(math.pi * 0.5, 0.0, 0.0) if along_z else Vector3(0.0, 0.0, math.pi * 0.5)
 
 
 def skin(part, material):
-    match = {("wall", "log"): _logs, ("wall", "daub"): _daub, ("wall", "thatch"): _daub, ("wall", "stone"): _blocks, ("wall", "brick"): _bricks,
+    match = {("wall", "log"): _cedar, ("wall", "wood"): _fine, ("wall", "daub"): _daub, ("wall", "thatch"): _daub, ("wall", "stone"): _blocks, ("wall", "brick"): _bricks,
              ("floor", "stone"): _blocks, ("floor", "brick"): _bricks, ("roof", "thatch"): _thatch, ("frame", "stone"): _blocks, ("frame", "brick"): _blocks,
-             ("frame", "log"): _logs}
+             ("frame", "log"): _cedar}
     return match.get((part, material), {"wall": _planks, "floor": _planks, "roof": _roof, "frame": _frame}.get(part, _planks))
 
 

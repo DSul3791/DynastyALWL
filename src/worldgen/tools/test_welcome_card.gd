@@ -88,6 +88,19 @@ func _initialize() -> void:
 	card.close()
 	check(not card.offer("character_old") and not card.offer("character_a"), "only once, and never for a character whose card already said it")
 
+	# The text size (Esc > Settings): the card's text and width follow it; unset, the medium size.
+	card.show_card()
+	var medium_w: float = card._panel.custom_minimum_size.x
+	check(card._text.get_theme_font_size("font_size") == 18, "no text size given: 18 px, as before")
+	card.close()
+	card.text_px = func(want: int) -> int: return int(round(float(want) * 1.2))   # extra large at the 1080 canvas
+	card.show_card()
+	check(card._text.get_theme_font_size("font_size") == 25 and card._panel.custom_minimum_size.x > medium_w * 1.5, "extra large: bigger text and a wider card (%d px, %d wide)" % [card._text.get_theme_font_size("font_size"), int(card._panel.custom_minimum_size.x)])
+	card.text_px = func(want: int) -> int: return maxi(int(round(float(want) * 0.7)), 16)   # small, at the 16 px floor
+	card.show_card()
+	check(card._text.get_theme_font_size("font_size") == 16 and card._panel.custom_minimum_size.x < medium_w, "small: smaller text, a narrower card")
+	card.close()
+
 	card.free()
 	DirAccess.remove_absolute(KEYS)
 	DirAccess.remove_absolute(SEEN)
