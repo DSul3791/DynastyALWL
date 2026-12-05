@@ -454,8 +454,7 @@ func _on_pins_changed() -> void:
 # Open the box of mark `id` (-1 closes it); `typing` puts the cursor in its name (a mark just placed).
 func _select(id: int, typing: bool = false) -> void:
 	if _box_name != null and _box_name.has_focus():
-		_rename()   # a name being typed belongs to the mark that was open
-		_box_name.release_focus()
+		_box_name.release_focus()   # its focus_exited sends the name typed for the mark that was open
 
 	_selected = id
 
@@ -497,9 +496,7 @@ func _make_box() -> void:
 	_box_name = LineEdit.new()
 	_box_name.custom_minimum_size = Vector2(260, 0)
 	_box_name.placeholder_text = "Name this mark"
-	_box_name.text_submitted.connect(func(_typed: String) -> void:
-		_rename()
-		_box_name.release_focus())
+	_box_name.text_submitted.connect(func(_typed: String) -> void: _box_name.release_focus())   # focus_exited sends it
 	_box_name.focus_exited.connect(_rename)
 	rows.add_child(_box_name)
 	var buttons: HBoxContainer = HBoxContainer.new()

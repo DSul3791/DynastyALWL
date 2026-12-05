@@ -692,9 +692,10 @@ static func _pin_index(pins: Array, id: int) -> int:
 # A mark's name as typed: one line, no control characters, at most `most` letters, spaces trimmed.
 static func clean_pin_name(text: String, most: int) -> String:
 	var out: String = ""
+	var head: String = text.left(most * 4)   # a client sending a huge string costs no more than a long name
 
-	for i in range(text.length()):
-		var c: int = text.unicode_at(i)
+	for i in range(head.length()):
+		var c: int = head.unicode_at(i)
 
 		if c >= 32 and c != 127:
 			out += String.chr(c)
