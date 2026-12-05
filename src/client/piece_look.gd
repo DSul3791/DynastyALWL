@@ -3526,29 +3526,84 @@ static func handcart() -> Node3D:
 	return root
 
 
-# The Small log sled (TREE_WOOD_TOOLS_DESIGN.md W-14, W-24), 0.8 x 2.0, pulled from +Z: two pole runners turned up at the front and joined there by
-# a bar, four short posts holding a flat plank bed, and three cross bars on the bed for the logs to lie across. No crate bed (crate_spots empty).
-# 13 boxes, 156 triangles.
+# The Small sleigh (look id small_log_sled; Dave 4 Dec 2026, R-HAUL-SLEIGHS: "a Toboggan with a wooden box on top"), 0.8 x 2.0, pulled from +Z:
+# a flat toboggan board curled up at the front, two rails along its sides, and an open plank box on it for small goods. 11 boxes, 132 triangles.
+# PLACEHOLDER until the Meshy model (data/look/model_files.json small_log_sled) is in the project.
 static func small_log_sled() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
-	var tip: float = 0.6                                                                    # how steeply the runners turn up at the front
+	_box(root, Vector3(0.66, 0.04, 1.6), Vector3(0.0, 0.02, -0.15), _planks)                 # the toboggan board
+	_box_rot(root, Vector3(0.66, 0.04, 0.3), Vector3(0.0, 0.095, 0.76), Vector3(-0.5, 0.0, 0.0), _planks)    # its curl, rising at the front
+	_box_rot(root, Vector3(0.66, 0.04, 0.2), Vector3(0.0, 0.27, 0.9), Vector3(-1.3, 0.0, 0.0), _planks)     # the curl's top, turned back over
+	_box(root, Vector3(0.7, 0.05, 0.05), Vector3(0.0, 0.34, 0.93), _frame)                    # the bar across the curl, where the rope ties
 
-	for x in [-0.3, 0.3]:
-		_box(root, Vector3(0.08, 0.1, 1.7), Vector3(x, 0.05, -0.1), _frame)                # a runner
-		_box_rot(root, Vector3(0.08, 0.1, 0.25), Vector3(x, 0.05 + 0.125 * sin(tip), 0.75 + 0.125 * cos(tip)), Vector3(-tip, 0.0, 0.0), _frame)   # its turned-up tip
+	for x in [-0.34, 0.34]:
+		_box(root, Vector3(0.04, 0.05, 1.6), Vector3(x, 0.05, -0.15), _frame)               # a rail along the board's side
 
-		for z in [-0.75, 0.45]:
-			_box(root, Vector3(0.06, 0.15, 0.06), Vector3(x, 0.175, z), _frame)           # a post from the runner up to the bed
+	_box(root, Vector3(0.6, 0.03, 1.3), Vector3(0.0, 0.065, -0.2), _planks)                  # the box's floor
 
-	_box(root, Vector3(0.68, 0.05, 0.05), Vector3(0.0, 0.05 + 0.25 * sin(tip), 0.75 + 0.25 * cos(tip)), _frame)   # the bar across the tips
-	_box(root, Vector3(0.72, 0.04, 1.4), Vector3(0.0, 0.27, -0.15), _planks)               # the flat bed
+	for x in [-0.29, 0.29]:
+		_box(root, Vector3(0.03, 0.4, 1.3), Vector3(x, 0.28, -0.2), _planks)                # a side board of the box
 
-	for z in [-0.7, -0.15, 0.4]:
-		_box(root, Vector3(0.78, 0.06, 0.07), Vector3(0.0, 0.32, z), _frame)                # a cross bar the logs lie on
+	for z in [-0.84, 0.44]:
+		_box(root, Vector3(0.61, 0.4, 0.03), Vector3(0.0, 0.28, z), _planks)                # an end board of the box
 
-	_solid(root, Vector3(0.76, 0.35, 1.9), Vector3(0.0, 0.175, -0.05))
+	_solid(root, Vector3(0.76, 0.48, 1.9), Vector3(0.0, 0.24, -0.05))
 	return root
+
+
+# The Log sleigh (Dave 4 Dec 2026, R-HAUL-SLEIGHS: "much bigger with larger runners/metal skies underneath and with wooden framing around it like a
+# backwards dogsled. It should only hold 4 logs"), 1.4 x 3.6, pulled from +Z: two long iron-shod runners turned up at the front, three bunks across
+# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load4, a 3 m
+# log each, shown one by one as it is loaded (show_load). 16 boxes and 4 six-sided logs, 288 triangles. PLACEHOLDER until its Meshy model is here.
+static func log_sleigh() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var tip: float = 0.6
+
+	for x in [-0.6, 0.6]:
+		_box(root, Vector3(0.12, 0.08, 3.1), Vector3(x, 0.04, -0.2), _steel)                # an iron-shod runner, a metal ski
+		_box_rot(root, Vector3(0.12, 0.08, 0.4), Vector3(x, 0.04 + 0.2 * sin(tip), 1.35 + 0.2 * cos(tip)), Vector3(-tip, 0.0, 0.0), _steel)   # its turned-up tip
+
+		for z in [-1.3, 0.8]:
+			_box(root, Vector3(0.07, 0.52, 0.07), Vector3(x, 0.34, z), _frame)            # a post from the runner up to the rail
+
+		_box(root, Vector3(0.06, 0.06, 2.4), Vector3(x, 0.63, -0.25), _frame)               # the side rail
+		_box_rot(root, Vector3(0.07, 0.95, 0.07), Vector3(x, 0.55, 1.2), Vector3(0.25, 0.0, 0.0), _frame)   # the front bow's upright, leaning out
+
+	for z in [-1.3, -0.25, 0.8]:
+		_box(root, Vector3(1.26, 0.08, 0.1), Vector3(0.0, 0.4, z), _frame)                  # a bunk the logs lie on
+
+	_box(root, Vector3(1.3, 0.07, 0.07), Vector3(0.0, 1.0, 1.32), _frame)                   # the bow's bar across the top
+	var logs: Node3D = Node3D.new()
+	logs.name = "Load"
+	root.add_child(logs)
+	var i: int = 0
+
+	for x in [-0.15, 0.15, -0.45, 0.45]:   # the middle two first
+		i += 1
+		var spot: Node3D = Node3D.new()
+		spot.name = "Load%d" % i
+		spot.position = Vector3(x, 0.58, -0.25)
+		spot.visible = false
+		logs.add_child(spot)
+		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 6)
+		(mesh.mesh as CylinderMesh).rings = 0
+		mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+
+	_solid(root, Vector3(1.36, 0.7, 3.4), Vector3(0.0, 0.35, -0.1))
+	return root
+
+
+# Shows the first `count` of a loaded look's Load1 to Load4 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
+static func show_load(node: Node3D, count: int) -> void:
+	var logs: Node = node.get_node_or_null("Load")
+
+	if logs == null:
+		return
+
+	for i in logs.get_child_count():
+		(logs.get_child(i) as Node3D).visible = i < count
 
 
 # The Small wagon (TREE_WOOD_TOOLS_DESIGN.md W-14, W-24), 1.4 x 2.6, pulled from +Z: a boarded plank bed long enough for its two crates (crate_spots

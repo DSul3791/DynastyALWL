@@ -25,13 +25,46 @@ static func fire_takes(item_id: String, cooking: Dictionary) -> bool:
 	return item_id != "" and (cooking.get("fuel", {}).has(item_id) or cookable(item_id, cooking))
 
 
-# Whether the structure kind's def names what it takes. A def with neither "takes" nor "takes_kinds" takes anything.
+const CarryRules := preload("res://src/shared/carry_rules.gd")
+
+static var _weights: Dictionary = {}   # weights.json, read once for each_max_kg
+
+
+# Whether the structure kind's def names what it takes. A def with neither "takes" nor "takes_kinds" takes anything (each_max_kg still applies).
 static func limited(def: Dictionary) -> bool:
 	return not (def.get("takes", []) as Array).is_empty() or not (def.get("takes_kinds", []) as Array).is_empty()
 
 
+# Whether one of the item is small enough for the def's "each_max_kg" (the Small sleigh's box: Dave 4 Dec 2026, R-HAUL-SLEIGHS). True when it has none.
+static func fits(def: Dictionary, number: int, table) -> bool:
+	if not def.has("each_max_kg"):
+		return true
+
+	if _weights.is_empty():
+		_weights = CarryRules.load_config()
+
+	return CarryRules.weight_of(table.id_of(number), _weights) <= float(def["each_max_kg"])
+
+
+# How many of `amount` a container with "max_units" (the Log sleigh's 4 logs) still takes, counting every item in `box`; `amount` when it has none.
+static func units_room(def: Dictionary, box, amount: int) -> int:
+	if int(def.get("max_units", 0)) <= 0 or box == null:
+		return amount
+
+	var held: int = 0
+
+	for i in box.slot_count:
+		if box.numbers[i] != 0:
+			held += box.counts[i]
+
+	return clampi(int(def["max_units"]) - held, 0, amount)
+
+
 # Whether a container (its structures.json def) takes an item number: "takes_kinds" items.json kinds, "takes" item ids or ingredient groups (any member).
 static func takes(def: Dictionary, number: int, table) -> bool:
+	if not fits(def, number, table):
+		return false
+
 	if not limited(def):
 		return true
 

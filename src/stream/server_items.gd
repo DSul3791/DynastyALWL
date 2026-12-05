@@ -9747,7 +9747,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 
 	var bin_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {}) if it.has("struct") else {}
 	var bin_box = _chests.get(int(it["struct"].get("uid", -1))) if BinRules.is_bin(bin_def) and it["struct"].has("uid") else null
-	var fill: int = _store_fill(it) if it.has("struct") and (_keeps_products(str(it["struct"]["kind"])) or _smelters.is_smelter(bin_def) or BinRules.is_bin(bin_def)) else -1
+	var fill: int = _store_fill(it) if it.has("struct") and (_keeps_products(str(it["struct"]["kind"])) or _smelters.is_smelter(bin_def) or BinRules.is_bin(bin_def) or int(bin_def.get("max_units", 0)) > 0) else -1
 
 	if bin_box != null:
 		signature += 29 * int(round(BinRules.fill_share(bin_def, bin_box) * 50.0)) + 31 * BinRules.assigned(bin_box)   # a bin's surface moves by a fiftieth, or it holds another kind: sent again
@@ -17453,6 +17453,11 @@ func _store_fill(it: Dictionary) -> int:
 	if BinRules.is_bin(_structures.get(kind, {})):
 		return BinRules.fill_quarters(_structures[kind], box)   # a resource bin fills by units, not slots
 
+	var units: int = int(_structures.get(kind, {}).get("max_units", 0))
+
+	if units > 0:   # the Log sleigh: by items held, so its 4 logs are 1 to 4 and the client shows each one (R-HAUL-SLEIGHS)
+		return clampi(ceili(4.0 * float(units - StoreRules.units_room(_structures[kind], box, units)) / float(units)), 0, 4)
+
 	var total: int = box.slot_count if _one_store(kind) else mini(int(_structures.get(kind, {}).get("slots", 0)) + _out_slots(kind), box.slot_count)
 	var used: int = 0
 
@@ -18220,7 +18225,7 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	var number: int = inv.numbers[a]
 
 	if not _box_takes(kind, number):
-		_say(peer, "The %s does not take that." % table.in_sentence(table.name_of(int(_items[id]["number"]))))
+		_say(peer, ("That is too big for the %s." if not StoreRules.fits(_structures.get(kind, {}), number, table) else "The %s does not take that.") % table.in_sentence(table.name_of(int(_items[id]["number"]))))   # the Small sleigh's box (each_max_kg)
 		_reject(peer, 3)
 		return 0
 
@@ -18270,6 +18275,14 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 		if amount == 0:
 			_say(peer, "The kiln is full: it holds %d logs' worth of wood." % int(_structures[kind]["batch_logs"]))
 			_reject(peer, 3)
+			return 0
+
+	if id >= 0 and int(_structures.get(kind, {}).get("max_units", 0)) > 0:   # the Log sleigh holds 4 logs (R-HAUL-SLEIGHS)
+		amount = StoreRules.units_room(_structures[kind], chest, amount)
+
+		if amount == 0:
+			_say(peer, "The %s is full: it holds %d." % [table.in_sentence(table.name_of(int(_items[id]["number"]))), int(_structures[kind]["max_units"])])
+			_reject(peer, 2)
 			return 0
 
 	if id < 0:
@@ -29944,6 +29957,7 @@ func _box_room(sid: int, number: int, amount: int) -> int:
 	if BinRules.is_bin(sdef) and box != null:
 		amount = BinRules.room(sdef, box, number, amount)
 
+	amount = StoreRules.units_room(sdef, box, amount)   # the Log sleigh's 4 logs
 	var cart_room: float = _carts.room_kg(sid)
 
 	if cart_room == INF or _carry_cfg.is_empty() or box == null:
@@ -30057,7 +30071,7 @@ func _autoload_into(id: int, box, number: int) -> Array:
 		var want: int = 0
 
 		if not full:   # a vehicle's store or a crate riding on one stops at the payload (a bag weighs with what it holds); a bin at its room
-			want = _box_room(id, number, int(g["count"])) if cart_kg == INF else clampi(int(floor(cart_kg / each + 0.0001)), 0, int(g["count"]))
+			want = _box_room(id, number, int(g["count"])) if cart_kg == INF else clampi(int(floor(cart_kg / each + 0.0001)), 0, StoreRules.units_room(_structures.get(str(it["struct"]["kind"]), {}), box, int(g["count"])))   # a vehicle: its payload and the Log sleigh's 4 logs
 
 		var put: int = want - box.add(number, want, int(g.get("wear", 0)), g.get("inst", {})) if want > 0 else 0
 		cart_kg = maxf(cart_kg - float(put) * each, 0.0) if cart_kg < INF else INF
