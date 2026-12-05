@@ -12,6 +12,7 @@ const RecipeTableScript := preload("res://src/shared/recipe_table.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const Bindings := preload("res://src/client/key_bindings.gd")
 
 var failures: int = 0
 
@@ -49,6 +50,8 @@ func check(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_pack_click_eat_keys.json"))
+	Bindings.use_path("user://test_pack_click_eat_keys.json")   # no saved file here: the default keys (E is Use), whatever this PC rebound
 	var layer: CanvasLayer = CanvasLayer.new()
 	root.add_child(layer)
 	var world_root: Node3D = Node3D.new()
@@ -82,6 +85,10 @@ func _initialize() -> void:
 	check(view.open and slot < view._buttons.size(), "the window is open with the food's slot (%d of %d)" % [slot, view._buttons.size()])
 	var box: Control = view._buttons[slot]
 	var at: Vector2 = box.get_global_transform_with_canvas() * (box.size * 0.5)
+	if failures > 0:
+		quit(1)   # no window or no slot: nothing below can run
+		return
+
 	print("food slot %d at %s, size %s, visible %s, viewport %s" % [slot, str(at), str(box.size), str(box.is_visible_in_tree()), str(root.get_visible_rect())])
 
 	# 1. Hover and E: one bite (this always worked).
@@ -96,7 +103,7 @@ func _initialize() -> void:
 	# 2. Left click on it (selects it), the pointer stays: E eats it.
 	await _click(at)
 	_say(view, "after the click")
-	check(view._selected == slot, "a left click selects the food (selected %d)" % view._selected)
+	check(view._selected == slot and view._hover == slot, "a left click selects the food and the pointer still hovers it (selected %d, hover %d)" % [view._selected, view._hover])
 	await _key(KEY_E)
 	check(_ate(net, slot), "click + E eats it (%s; keys seen %s)" % [str(net.inventory_action.calls), str(router.seen)])
 	_reset(view, net, router)
@@ -105,6 +112,7 @@ func _initialize() -> void:
 	view._selected = slot
 	await _move(Vector2(2.0, 2.0))
 	_say(view, "pointer away")
+	check(view._hover == -1 and view.hotbar_hover == -1, "the pointer is off every slot, so E has only the selection to go on")
 	await _key(KEY_E)
 	check(_ate(net, slot), "selected + E with the pointer away eats it (%s; keys seen %s)" % [str(net.inventory_action.calls), str(router.seen)])
 
