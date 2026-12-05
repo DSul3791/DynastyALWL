@@ -10,45 +10,44 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026, 2:12 PM: "Yes we need cooking skills and Archery skills will fall under weapons"
 
 ## Decisions
-- 5 Dec 2026 (Dave): every skill falls under a trainer type (weapons, hunting, chef, fishing and so on), with ranks from trainer to master and every level between. Proposal below; new NPC roles wait on his yes.
+- 5 Dec 2026 (Dave): every skill falls under a trainer type (weapons, hunting, chef, fishing and so on), with ranks from trainer to master and every level between.
 - 5 Dec 2026 (Dave, R-SKILLS): a Cooking skill and an Archery skill are added; Archery falls under weapons (Fighting family, weapons trainers). Not built yet.
 - 5 Dec 2026 (Dave): digging falls under mining: one Mining trainer covers digging and mining.
+- 5 Dec 2026 (Dave, R-SKILLS-TRAINERS): the types and ranks below; Edda is the first Weapons Trainer and Hob the first Craftsman. Built: [Skill training](../SKILL_TRAINING.md), "Trainer types".
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-SKILLS
 - R-SKILLS-OPEN
 - R-SKILL-STEALTH
+- R-SKILLS-TRAINERS
 - R-FITNESS
 - R-HUD-SKILL-UP
 
 ## Open questions
-1. Say yes or change the trainer types and which skills each covers (table below), and their names.
-2. Ranks: three teaching ranks matching the classes (Trainer opens Advanced, Expert opens Expert, Master opens Master)?
-3. Where trainers live: the town proposal (`data/npcs/town_proposal.json`) already has a hunter (Tam) and a fisher (Bran); make them the first Hunter and Fishing trainers when the town is built?
-4. Who trains Stealth and Mapping (proposed: the Hunter Trainer)?
-5. The general skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) rise by use only and no trainer teaches them, because training a skill lifts its whole family: one Gathering lesson would otherwise put Fishing, Hunting and Tracking at 25 and skip their trainers (thread's pick).
+1. General skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) have no trainer and rise by use, opening as the skills under them are trained (thread's pick, 5 Dec 2026): training a skill lifts its whole family, so one Gathering lesson would otherwise skip the Fishing and Hunter trainers.
+2. Who the Expert and Master trainers and the other types' trainers are, and where they live: the town proposal (`data/npcs/town_proposal.json`) already has a hunter (Tam) and a fisher (Bran); make them the first Hunter and Fishing trainers when the town is built?
 
-## Trainer types (proposal, 5 Dec 2026, nothing built)
-How it fits the standing rules (R-SKILLS, [Skill training](../SKILL_TRAINING.md)): skills run 1 to 100 in four classes, Basic 1-24, Advanced 25-49, Expert 50-74, Master 75-100. Use alone reaches 24; you must reach 24, 49 or 74 before a trainer will train you, and a training sets you at 25, 50 or 75. A teacher must be at least 10 over the level they teach (`teacher_margin`), a skill trains at most every 3 game days, and training a skill lifts its family. No skill is locked except magic (R-SKILLS-OPEN). Today only Hob (Trades, first class) and Edda (Swordplay, first class) train.
+## Trainer types (Dave yes 5 Dec 2026; first step built)
+How it fits the standing rules (R-SKILLS, [Skill training](../SKILL_TRAINING.md)): skills run 1 to 100 in four classes, Basic 1-24, Advanced 25-49, Expert 50-74, Master 75-100. Use alone reaches 24; you must reach 24, 49 or 74 before a trainer will train you, and a training sets you at 25, 50 or 75. A teacher must be at least 10 over the level they teach (`teacher_margin`), a skill trains at most every 3 game days, and training a skill lifts its family. No skill is locked except magic (R-SKILLS-OPEN). Built so far: Edda the Weapons Trainer and Hob the Craftsman, both Trainer rank (`data/npcs/trainers.json`).
 
 **Ranks** (one NPC per rank per type): a **Trainer** opens Advanced (at 24, to 25), an **Expert** opens Expert (at 49, to 50), a **Master** opens Master (at 74, to 75). Each teaches every skill of its type. Names: "Weapons Trainer", "Expert at Arms", "Weapons Master"; "Hunter Trainer", "Expert Hunter", "Master Hunter"; and so on.
 
 | Trainer type (proposed name) | Skills it teaches |
 |---|---|
-| Weapons Trainer to Weapons Master (Dave) | Fighting, Hand to hand, Spear, Swordplay, Knives, Daggers, Rapier, Broadswords, Archery (new, Dave 5 Dec) |
+| Weapons Trainer to Weapons Master (Dave) | Fighting, Hand to hand, Spear, Swordplay, Knives, Daggers, Rapier, Broadswords, Archery (joins when the skill is built) |
 | Hunter Trainer to Master Hunter (Dave) | Hunting, Tracking, Stealth, Mapping |
 | Fishing Trainer to Master Fisherman (Dave) | Fishing |
-| Chef Trainer to Master Chef (Dave) | Cooking (new, Dave 5 Dec) |
+| Chef Trainer to Master Chef (Dave) | Cooking (joins when the skill is built) |
 | Miner to Master Miner (Dave: "wouldnt digger fall under mining") | Mining, Digging |
 | Forager to Master Forager | Foraging |
 | Woodsman to Master Woodsman | Woodcutting |
 | Athletics Trainer to Master Athlete | Jumping |
 | Craftsman to Master Craftsman | Crafting |
 
-No Mason: Stonework is only the general rock skill that Mining raises, with no stone-building skill of its own, so the Miner covers rock work. The general skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) rise by use (question 5).
+No Mason: Stonework is only the general rock skill that Mining raises, with no stone-building skill of its own, so the Miner covers rock work. The general skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) rise by use (question 1).
 
-**Smallest playable first step:** Edda becomes the first **Weapons Trainer**, teaching every weapon skill above (not only Swordplay) at the Trainer rank, and Hob becomes the first **Craftsman** (Crafting). Both are data changes in their dialogue files, no new NPC, model or code, provided each NPC's own skill is at least 10 over what it teaches (`teacher_margin`); check that when built. Expert and Master ranks come with the town's NPCs.
+**First step (built):** Edda is the first **Weapons Trainer**, teaching every weapon skill above at the Trainer rank, and Hob the first **Craftsman** (Crafting, 3 stones). Expert and Master ranks come with the town's NPCs.
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
