@@ -18558,6 +18558,7 @@ func _become_new_player(peer: int) -> void:
 	_characters[key]["worn"] = _clean_worn([])
 	_characters[key]["new_player"] = true
 	_characters[key]["comfort"] = 0.0   # a fresh start empties the comfort meter
+	_characters[key].erase("comfort_wet")
 	_characters[key]["tried"] = {}
 	_characters[key]["grace_s"] = _eat_cfg_value("first_hour_s", 3600.0)
 	_vitals[key] = _new_vitals()
@@ -22303,6 +22304,7 @@ func kill(peer: int, cause: String) -> bool:
 
 	_characters[key].erase("rested")   # an old save's Rested buff (retired)
 	_characters[key]["comfort"] = 0.0  # death empties the comfort meter
+	_characters[key].erase("comfort_wet")
 	_characters[key].erase("food")     # and every food effect (s3.16)
 	_sync_food(peer, true)
 	_carts.release(peer, "")   # a cart in hand stays where they fell
@@ -27525,9 +27527,16 @@ func _comfort_meter_tick(peer: int, v: Dictionary, spent: float) -> void:
 	var wet: bool = _is_wet(peer)
 
 	# Getting wet takes the 2 points off at once, not by the slow fall (Dave 30 Nov 2026: "your comfort level should be reduced by 2 points until
-	# you get dry again"); once dry the target has them back and the meter climbs back at rise_per_min. A rejoin while wet takes nothing more.
+	# you get dry again"), and drying gives back what it took at once (Dave 5 Dec 2026: "when you become dry it doesnt go back up. it should").
+	# Before, only the target had the 2 back: a meter still above its target (walked away from camp, a fire or a bed) kept falling, so the 2
+	# never came back. What was taken is kept on the character (comfort_wet), so a rejoin or a restart while wet still gives it back.
 	if wet and _comfort_wet.has(peer) and not bool(_comfort_wet[peer]):
+		var was: float = m
 		m = maxf(m + float(cfg.get("points", {}).get("wet", -2)), 0.0)
+		row["comfort_wet"] = was - m
+	elif not wet and float(row.get("comfort_wet", 0.0)) > 0.0:
+		m = minf(m + float(row["comfort_wet"]), float(cfg.get("max", 10)))
+		row.erase("comfort_wet")
 
 	_comfort_wet[peer] = wet
 	var target: float = comfort_target(peer)
@@ -31999,6 +32008,7 @@ func _load_characters() -> void:
 			"tried": parsed["players"][key].get("tried", {}) if typeof(parsed["players"][key].get("tried", {})) == TYPE_DICTIONARY else {},
 			"learned": parsed["players"][key].get("learned", {}) if typeof(parsed["players"][key].get("learned", {})) == TYPE_DICTIONARY else {},   # recipe numbers learned (F-01)
 			"comfort": clampf(float(parsed["players"][key].get("comfort", 0.0)) if typeof(parsed["players"][key].get("comfort", 0.0)) in [TYPE_FLOAT, TYPE_INT] else 0.0, 0.0, 10.0),   # the comfort meter (23 Nov 2026); a 9257 save has none and starts at 0
+			"comfort_wet": clampf(float(parsed["players"][key].get("comfort_wet", 0.0)) if typeof(parsed["players"][key].get("comfort_wet", 0.0)) in [TYPE_FLOAT, TYPE_INT] else 0.0, 0.0, 10.0),   # points wet took, given back on drying (5 Dec 2026)
 			"food": parsed["players"][key].get("food", {}) if typeof(parsed["players"][key].get("food", {})) == TYPE_DICTIONARY else {},   # food effects {group: {id, t, until game s}}
 			"last": _clean_last(parsed["players"][key].get("last", {})),   # where the character resumes (start_position_for)
 			"rests": _clean_rests(parsed["players"][key].get("rests", [])),

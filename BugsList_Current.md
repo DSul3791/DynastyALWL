@@ -25,6 +25,12 @@ Needs Dave (big, or his design or art):
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2) and a document on how plants reproduce.
 
+## 227. Comfort does not come back after drying
+
+**Found by:** Dave, 5 Dec 2026: "when you get wet your comfort goes down two but when you become dry it doesnt go back up. it should". **Status: fix in a PR to dev, not yet played.**
+
+Getting wet took 2 points off the comfort meter at once; drying only raised the meter's target, so a meter standing above its target kept falling and never got the 2 back. Fix: the points wet took are kept on the character (`comfort_wet`, saved) and given back when the clothes dry. Test: `test_comfort.gd` goes wet then dry and checks the meter returns.
+
 ## 225. Item looks: the look audit's findings
 
 **Found by:** look audit, 3 Dec 2026 (/mnt/project-files/fibre-icons/LOOK_AUDIT_3DEC.md); Dave asked for them on the bug list, to be fixed after the bugs now in work. **Status: open. Owner: item looks thread.**
