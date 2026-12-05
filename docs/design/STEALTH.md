@@ -21,3 +21,6 @@ Day, dusk and night change how well each kind's eyes see a player, and a carried
 
 ## Not done
 Goblins use their own senses (`server_goblins.gd`) and do not read Stealth yet. Wolves read Stealth and cover through the pack brain but give no practice. Head-down grazing and look-up scans are not modelled: a calm animal's view is the way it faces.
+
+## Clothes
+What a player wears changes how far off they are sensed (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR; [Stealth gear](STEALTH_GEAR.md)): `_gear_factor` multiplies the factor above by the loudest worn piece's noise for the stance (nothing standing still, unless the outfit is quiet), or, while the watcher sees the player, by the outer layer's look when that carries farther; bandits read the look by day or night. Capped at `data/items/clothing.json` stealth.cap (0.6 to 1.6). Rows and values: clothing.json `stealth`; sums: `src/shared/gear_stealth.gd`.
