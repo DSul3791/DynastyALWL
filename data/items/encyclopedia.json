@@ -7309,7 +7309,7 @@
 		"copper_axe": {
 			"name": "Copper - Axe",
 			"kind": "tool",
-			"description": "A copper blade on a hardwood handle. Fells trees faster than stone; bronze is faster still.",
+			"description": "A copper blade on a hardwood handle. Fells trees as fast as stone, lasts far longer, and a smithy mends it.",
 			"how_to_get": [
 				"Craft at a forge: 2 Copper ingot, 1 Stick, 1 Leather strap"
 			],
