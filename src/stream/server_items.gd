@@ -16910,11 +16910,6 @@ func _site_view(peer: int, it: Dictionary) -> Array:
 	return out
 
 
-# The hammer in Repair mode on a blueprint site (Dave 10 Nov 2026: "search the area around me for 12 meters. on the ground, in my inventory, in any containers
-# near me ... anything for materials that this blue print needs and pull those items and put them in the blueprint"; craft from containers, built in and
-# always on). Takes only what the site still needs: the pack first (any member of a group, a `log` need takes any log), then loose items on the ground and
-# the builder's own containers (CraftStock.owner_ok, not keep out) within building_wear.json site_gather_m of the builder, nearest first. One line says
-# what came and what is still missing; with nothing missing the piece is built.
 # How far from a player's body the hammer may build a blueprint (R-BUILD-BLUEPRINT-AIM): the client aims at its drawn face out to
 # Interact.site_hit_m() from the eyes; this side measures to its middle, so half its footprint's diagonal and a metre for lag are added.
 func _site_reach_m(it: Dictionary) -> float:
@@ -16923,6 +16918,11 @@ func _site_reach_m(it: Dictionary) -> float:
 	return maxf(Interact.site_hit_m() + 1.0 + half, Interact.server_reach_m())
 
 
+# The hammer in Repair mode on a blueprint site (Dave 10 Nov 2026: "search the area around me for 12 meters. on the ground, in my inventory, in any containers
+# near me ... anything for materials that this blue print needs and pull those items and put them in the blueprint"; craft from containers, built in and
+# always on). Takes only what the site still needs: the pack first (any member of a group, a `log` need takes any log), then loose items on the ground and
+# the builder's own containers (CraftStock.owner_ok, not keep out) within building_wear.json site_gather_m of the builder, nearest first. One line says
+# what came (what is still missing shows on the blueprint's list); with nothing missing the piece is built.
 func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the one in hand (its tier sets the reach)
 	var it: Dictionary = _items[id]
 	var site: Dictionary = _site_of(it)
