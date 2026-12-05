@@ -37,6 +37,36 @@
 			"stage": "start"
 		},
 		{
+			"id": "torch_night",
+			"title": "Make a torch",
+			"hint": "Before your first night, craft a Simple - Torch in the inventory (I) from a stick, a twine and a plant fibre. Nights are long and dark: carry it after dark to see your way.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item": "torch",
+				"count": 1
+			},
+			"stage": "start",
+			"needs_code": false
+		},
+		{
+			"id": "hoe",
+			"title": "Make the wooden tools",
+			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item_all": [
+					"wooden_hoe",
+					"wooden_shovel"
+				],
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
 			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it.",
@@ -95,22 +125,6 @@
 					"stone_hammer",
 					"stone_knife",
 					"stone_pickaxe"
-				],
-				"or_have": true
-			},
-			"stage": "start"
-		},
-		{
-			"id": "hoe",
-			"title": "Make the wooden tools",
-			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
-			"after": [
-				"stone_tools"
-			],
-			"check": {
-				"made_item_all": [
-					"wooden_hoe",
-					"wooden_shovel"
 				],
 				"or_have": true
 			},
