@@ -68,12 +68,12 @@ func _init() -> void:
 			continue
 
 		# The file is here: drawn at its real length along x, centred, and a long thing (a shovel, an arrow, a rod) lies along x, never metres long.
-		var drawn: Mesh = BasicLook.mesh_for(str(id))
-		var box: AABB = drawn.get_aabb() if drawn != null else AABB()
-		check(drawn != null and absf(box.size.x - float(row["model_length_m"])) < 0.01 and box.get_center().length() < 0.01, "%s: drawn from its model, %.3f m along x (row %.3f), centred" % [id, box.size.x, float(row["model_length_m"])])
+		var item_mesh: Mesh = BasicLook.mesh_for(str(id))
+		var item_box: AABB = item_mesh.get_aabb() if item_mesh != null else AABB()
+		check(item_mesh != null and absf(item_box.size.x - float(row["model_length_m"])) < 0.01 and item_box.get_center().length() < 0.01, "%s: drawn from its model, %.3f m along x (row %.3f), centred" % [id, item_box.size.x, float(row["model_length_m"])])
 
 		if str(BasicLook.base_entry(str(id)).get("shape", "")) in ["shovel", "hoe", "hammer", "torch", "rod", "arrow"]:
-			check(box.size.x >= maxf(box.size.y, box.size.z), "%s: a long thing lies along x (%.2f x %.2f x %.2f m)" % [id, box.size.x, box.size.y, box.size.z])
+			check(item_box.size.x >= maxf(item_box.size.y, item_box.size.z), "%s: a long thing lies along x (%.2f x %.2f x %.2f m)" % [id, item_box.size.x, item_box.size.y, item_box.size.z])
 
 	check(not ModelFiles.is_item_model("bronze_axe"), "a held tool's model is still read ahead at the join")
 
