@@ -3099,6 +3099,7 @@ func _audit_hint_line() -> String:
 func _welcome():
 	if welcome_card == null:
 		welcome_card = WelcomeCardScript.new()
+		welcome_card.text_px = func(want: int) -> int: return items.text_px(want) if items != null else want   # Esc > Settings text size
 		add_child(welcome_card)
 
 	return welcome_card
