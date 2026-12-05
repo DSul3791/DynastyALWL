@@ -94,6 +94,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
     "R-BUILD-HAMMER-MENU": ["test_key_bindings", "test_roof_panels"],
+    "R-ITEM-COPPER-TOOLS": ["test_copper_tools", "test_tier_better", "test_tool_ladder"],
 }
 
 results = []   # (key, ok, what)
@@ -990,6 +991,29 @@ def saw_metal():
     check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
 
 
+def copper_tools():
+    """R-ITEM-COPPER-TOOLS: copper tools work like stone a blow and last longer; stone tools are never mended; copper is mended at the smithy."""
+    items = data("data/items/items.json")["items"]
+    rock = data("data/items/boulders.json")["tools"]
+    wood = data("data/items/drops.json")["wood_tools"]["speed"]
+    knife = data("data/items/carcass.json")["knife_speed"]
+    for cls, rates in list(rock.items()) + list(wood.items()) + [("knife", knife)]:
+        check("R-ITEM-COPPER-TOOLS", rates.get("copper") == rates.get("stone"), f"a copper {cls} works like a stone one ({rates.get('copper')} against {rates.get('stone')})")
+    melee = data("data/items/melee.json")["tool"]
+    check("R-ITEM-COPPER-TOOLS", melee["tool_axe"].get("dull_as") == "tool_hammer", "a fully dull axe strikes like a hammer of its tier (melee.json tool_axe dull_as)")
+    check("R-ITEM-COPPER-TOOLS", not items["stone_axe"].get("edge") and not items["stone_knife"].get("edge") and items["copper_axe"].get("edge") is True, "stone tools cannot be sharpened (no edge); the copper axe has an edge")
+    for kind in ("axe", "pickaxe", "hammer", "knife"):
+        stone, copper = items[f"stone_{kind}"], items[f"copper_{kind}"]
+        check("R-ITEM-COPPER-TOOLS", int(copper.get("durability", 0)) > int(stone.get("durability", 0)), f"the Copper - {kind} lasts longer than the stone one ({copper.get('durability')} against {stone.get('durability')})")
+    stones = [k for k, v in items.items() if isinstance(v, dict) and v.get("material") == "stone" and v.get("durability")]
+    mended = [k for k in stones if items[k].get("repair") or items[k].get("repair_station")]
+    check("R-ITEM-COPPER-TOOLS", stones and not mended, f"no stone tool can be mended ({mended})")
+    coppers = [k for k, v in items.items() if isinstance(v, dict) and v.get("material") == "copper" and v.get("kind") == "tool" and v.get("durability") and not v.get("retired")]
+    smithy = [str(s.get("station", "")) for s in data("data/items/structures.json")["structures"].values() if isinstance(s, dict) and s.get("anvil")]   # a smithy has an anvil (server_smithy.gd)
+    bad = [k for k in coppers if not items[k].get("repair") or items[k].get("repair_station") not in smithy]
+    check("R-ITEM-COPPER-TOOLS", coppers and not bad, f"every copper tool is mended at a smithy ({bad})")
+
+
 def no_remake():
     """R-ASSET-NO-REMAKE: the asset agent and its process forbid remaking any existing model; new ones only after approval."""
     for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md", ".claude/skills/meshy-3d-generation/SKILL.md"):
@@ -1010,7 +1034,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide}
     for key, step in steps.items():

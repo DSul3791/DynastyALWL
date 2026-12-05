@@ -341,7 +341,7 @@
 			"tier": 4,
 			"stack": 1,
 			"unstackable": true,
-			"durability": 9000,
+			"durability": 14000,
 			"look_alikes": [],
 			"repair": [
 				[
@@ -501,16 +501,6 @@
 			"stack": 1,
 			"unstackable": true,
 			"durability": 4050,
-			"repair": [
-				[
-					"stone",
-					1
-				],
-				[
-					"twine",
-					1
-				]
-			],
 			"value": 30,
 			"look_alikes": [],
 			"retired": true
@@ -2445,16 +2435,6 @@
 			"stack": 1,
 			"unstackable": true,
 			"durability": 6075,
-			"repair": [
-				[
-					"stone",
-					1
-				],
-				[
-					"twine",
-					1
-				]
-			],
 			"value": 75,
 			"look_alikes": [],
 			"shovel_size": "medium",
@@ -2472,16 +2452,6 @@
 			"stack": 1,
 			"unstackable": true,
 			"durability": 8100,
-			"repair": [
-				[
-					"stone",
-					1
-				],
-				[
-					"twine",
-					1
-				]
-			],
 			"value": 135,
 			"look_alikes": [],
 			"shovel_size": "large",
@@ -2950,16 +2920,6 @@
 			"stack": 1,
 			"unstackable": true,
 			"durability": 3400,
-			"repair": [
-				[
-					"stone",
-					1
-				],
-				[
-					"twine",
-					1
-				]
-			],
 			"value": 30,
 			"look_alikes": [],
 			"retired": true
@@ -3410,18 +3370,7 @@
 			"unstackable": true,
 			"durability": 600,
 			"look_alikes": [],
-			"repair": [
-				[
-					"flint",
-					1
-				],
-				[
-					"twine",
-					1
-				]
-			],
 			"value": 18,
-			"edge": true,
 			"retired": true
 		},
 		"scythe": {
@@ -3869,7 +3818,7 @@
 			"value": 6
 		},
 		"bone_arrow": {"number": 352, "name": "Bone - Arrow", "description": "An arrow with a sharpened bone point.", "kind": "material", "ammo_class": "arrow", "damage": 8.5, "tip": "bone", "stack": 20, "look_alikes": [], "value": 4, "damage_mode": "projectile"},
-		"stone_wedge": {"number": 353, "name": "Stone - Wedge", "description": "A flaked stone wedge. Driven into a log at a workbench, it splits two planks.", "kind": "tool", "tool_class": "wedge", "stack": 1, "unstackable": true, "durability": 600, "repair": [["stone", 1]], "look_alikes": [], "value": 6, "retired": true},
+		"stone_wedge": {"number": 353, "name": "Stone - Wedge", "description": "A flaked stone wedge. Driven into a log at a workbench, it splits two planks.", "kind": "tool", "tool_class": "wedge", "stack": 1, "unstackable": true, "durability": 600, "look_alikes": [], "value": 6, "retired": true},
 		"fibre_arrow": {
 			"number": 354,
 			"name": "Fibre - Arrow",
@@ -4908,7 +4857,7 @@
 			"material": "bronze",
 			"tool_class": "pick",
 			"tier": 3,
-			"durability": 7000,
+			"durability": 11000,
 			"repair": [
 				[
 					"bronze_ingot",
@@ -4960,7 +4909,7 @@
 			"material": "bronze",
 			"tool_class": "hammer",
 			"tier": 3,
-			"durability": 6000,
+			"durability": 10500,
 			"repair": [
 				[
 					"bronze_ingot",
@@ -5007,7 +4956,7 @@
 			"material": "copper",
 			"tool_class": "pick",
 			"tier": 2,
-			"durability": 5750,
+			"durability": 9000,
 			"repair": [
 				[
 					"copper_ingot",
@@ -5022,19 +4971,19 @@
 			"look_alikes": [],
 			"value": 55,
 			"edge": true,
-			"note_provisional": "PROVISIONAL (GOALS-REPAIR A-13): Copper pickaxe and axe only (master s2: no Copper variant without a verified role); knife and hammer are a question for Dave. PROVISIONAL (GOALS-REPAIR A-14): stats midway between Stone and Bronze (durability, value; per-material rates in boulders.json and drops.json)."
+			"note_provisional": "Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): copper hits like stone, lasts twice as long (thread's pick) and is mended at the Primitive smithy; stone is never mended."
 		},
 		"copper_axe": {
 			"number": 1306,
 			"name": "Copper - Axe",
-			"description": "A copper blade on a hardwood handle. Fells trees faster than stone; bronze is faster still.",
+			"description": "A copper blade on a hardwood handle. Fells trees as fast as stone, lasts far longer, and a smithy mends it.",
 			"kind": "tool",
 			"stack": 1,
 			"unstackable": true,
 			"material": "copper",
 			"tool_class": "axe",
 			"tier": 2,
-			"durability": 1700,
+			"durability": 1800,
 			"repair": [
 				[
 					"copper_ingot",
@@ -5049,7 +4998,7 @@
 			"look_alikes": [],
 			"value": 40,
 			"edge": true,
-			"note_provisional": "PROVISIONAL (GOALS-REPAIR A-13): Copper pickaxe and axe only (master s2: no Copper variant without a verified role); knife and hammer are a question for Dave. PROVISIONAL (GOALS-REPAIR A-14): stats midway between Stone and Bronze (durability, value; per-material rates in boulders.json and drops.json)."
+			"note_provisional": "Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): copper hits like stone, lasts twice as long (thread's pick) and is mended at the Primitive smithy; stone is never mended."
 		},
 		"iron_anvil_part": {
 			"number": 1307,
@@ -6225,7 +6174,7 @@
 				"material": "iron",
 				"tool_class": "hammer",
 				"tier": 4,
-				"durability": 9000,
+				"durability": 13500,
 				"repair": [
 					[
 						"iron_ingot",
@@ -13158,8 +13107,8 @@
 			"sell_lot": 15,
 			"note_provisional": "Dave 15 Nov 2026: \"add copper nails to our items list\". The recipe (1 Copper ingot to 100 at the Primitive smithy) mirrors Bronze nails and is assumed for his review. The Quality - Backpack asks for them and takes any nails instead (wood_species.json group copper_nails)."
 		},
-		"copper_hammer": {"number": 1497, "name": "Copper - Hammer", "description": "A cast copper head on a short haft. Builds from blueprints, repairs, and breaks stone from boulders.", "kind": "tool", "tool_class": "hammer", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 5000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
-		"copper_knife": {"number": 1498, "name": "Copper - Knife", "description": "A copper blade on a wooden handle. Dresses a kill and cuts bark.", "kind": "tool", "tool_class": "knife", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 1000, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 20, "look_alikes": [], "edge": true, "cut": 1.1, "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
+		"copper_hammer": {"number": 1497, "name": "Copper - Hammer", "description": "A cast copper head on a short haft. Builds from blueprints, repairs, and breaks stone from boulders.", "kind": "tool", "tool_class": "hammer", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8700, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): copper hits like stone, lasts twice as long (thread's pick) and is mended at the Primitive smithy; stone is never mended."},
+		"copper_knife": {"number": 1498, "name": "Copper - Knife", "description": "A copper blade on a wooden handle. Dresses a kill and cuts bark.", "kind": "tool", "tool_class": "knife", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 1080, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 20, "look_alikes": [], "edge": true, "cut": 1.0, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): copper hits like stone, lasts twice as long (thread's pick) and is mended at the Primitive smithy; stone is never mended."},
 		"stone_saw": { "retired": true, "number": 1499, "name": "Stone - Saw", "description": "A notched stone blade on a stick. Retired: there is no stone saw.", "kind": "tool", "material": "stone", "tier": 2, "stack": 1, "unstackable": true, "durability": 600, "value": 15, "look_alikes": [], "saw_speed": 0.3, "note": "Retired 3 Dec 2026 (Dave: \"I don't think there is such a thing as a stone saw saw should only be available once we have metal\", R-ITEM-SAW-METAL): the row stays for its number so old saves holding one still load, with no tool_class so it never serves or wears as a saw; the Copper - Saw is the first saw."},
 		"copper_hoe": {"number": 1500, "name": "Copper - Hoe", "description": "A hoe with a copper blade.", "kind": "tool", "tool_class": "hoe", "till_speed": 1.25, "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"bronze_hoe": {"number": 1501, "name": "Bronze - Hoe", "description": "A hoe with a bronze blade.", "kind": "tool", "tool_class": "hoe", "till_speed": 1.5, "material": "bronze", "tier": 3, "stack": 1, "unstackable": true, "durability": 12000, "repair": [["bronze_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 60, "look_alikes": [], "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},

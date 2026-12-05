@@ -18,7 +18,7 @@ const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the han
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 
 const HERE := Vector3(0.0, 10.0, 0.0)
-const RANK := {"wood": 1, "stone": 2, "copper": 2, "bronze": 3, "iron": 4, "steel": 5}   # Copper shares Stone's tier: between Stone and Bronze in its rates (GOALS-REPAIR R2b)
+const RANK := {"wood": 1, "stone": 2, "copper": 2, "bronze": 3, "iron": 4, "steel": 5}   # Copper shares Stone's tier and its rates, lasting longer (R-ITEM-COPPER-TOOLS)
 const FAMILIES := ["axe", "pick", "shovel", "hammer", "hoe", "knife", "saw", "sickle", "scythe", "chisel"]
 const EDGED := ["axe", "pick", "knife", "saw", "sickle", "scythe", "chisel"]
 const NEW_TOOLS := ["iron_axe", "steel_axe", "iron_knife", "steel_knife", "steel_saw", "bronze_sickle", "iron_sickle", "steel_sickle",
