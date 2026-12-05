@@ -452,13 +452,13 @@ const C34_SIZES := {
 	"chicken_coop": Vector3(2.78, 1.75, 3.47), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
 	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 1.6 x 2.0 floor times 1.732 and 1.5 tall times 1.167, its Refined tier's size for 15 birds (R-ANIMAL-COOP-TIERS); 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
-	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.45, 2.0), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough
+	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.6, 2.0), "log_sleigh": Vector3(1.4, 1.2, 3.6), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough; the two sleighs (R-HAUL-SLEIGHS)
 	"bellows": Vector3(0.8, 0.5, 0.5), "grindstone": Vector3(0.9, 0.9, 0.6), "cooking_crane": Vector3(0.6, 1.25, 0.4),   # stations with their own looks (3 Dec 2026)
 	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
 	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
 }
 const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
-const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3, "small_log_sled": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
+const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
 
 
 func _c34_mesh_box(node: Node3D) -> AABB:

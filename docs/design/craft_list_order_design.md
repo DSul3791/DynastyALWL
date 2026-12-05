@@ -111,7 +111,7 @@ Dave: "when I open stations or containers or fires its suppose to highlight the 
 Cause: the line at a fire lit every ingredient of a recipe made at a campfire (herbs, eggs, clay, nettles ...) as well as what the fire's store takes, so it marked things the fire refuses (`station_use.gd`). Smelters, kilns, racks and bins named what they take but lit nothing. The fix: one rule, `src/shared/store_rules.gd`, decides what a store takes; the server's put (`server_items._fire_takes`, `_box_takes`) and the pack's line (`station_use.gd`) both ask it.
 
 - A fire lights exactly its store's rule: wood it burns and food it cooks (`cooking.json`).
-- A container that names what it takes (`structures.json` `takes` / `takes_kinds`: kilns, smelters, racks, bins, the chopping block, the saw mill, the log sled) lights exactly those.
+- A container that names what it takes (`structures.json` `takes` / `takes_kinds`: kilns, smelters, racks, bins, the chopping block, the saw mill, the Log sleigh) lights exactly those.
 - A crafting station whose store takes anything lights the ingredients of its recipes, as before; its own fuel is lit too.
 - A plain chest lights nothing, as before.
 

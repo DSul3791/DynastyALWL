@@ -3,6 +3,8 @@
 	"retired": [
 		{"phrase": "press r and pick", "replaced_by": "R-BUILD-HAMMER-MENU", "since": "2026-12-05"},
 		{"phrase": "with a hammer or a knife (or r)", "replaced_by": "R-BUILD-HAMMER-MENU", "since": "2026-12-05"},
+		{"phrase": "small log sled 200 kg", "replaced_by": "R-HAUL-SLEIGHS", "since": "2026-12-05"},
+		{"phrase": "no rabbit breeding", "replaced_by": "R-ANIMAL-RABBIT-BREEDING", "since": "2026-12-05"},
 		{"phrase": "thighs swing wider", "replaced_by": "R-MOVE-RUN-STRIDE", "since": "2026-12-05"},
 		{"phrase": "with no seed for a game day the hens go wild", "replaced_by": "R-ANIMAL-COOP-TIERS", "since": "2026-12-04"},
 		{"phrase": "a game day with no food and they escape", "replaced_by": "R-ANIMAL-COOP-TIERS", "since": "2026-12-04"},

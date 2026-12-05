@@ -846,6 +846,20 @@
 			"done": "You tamed {what} in its cage"
 		},
 		{
+			"id": "cage_litter",
+			"title": "Breed rabbits",
+			"hint": "Keep two rabbits in a Rabbit cage with berries, carrots or leaves in it. Each game week they are fed they have one or two young, while the cage has room (it holds 4 in all). A young rabbit eats half as much and is grown and tame after two game weeks.",
+			"after": [
+				"cage_animal"
+			],
+			"check": {
+				"event": "cage_litter",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your {what}s had young"
+		},
+		{
 			"id": "tame_by_feeding",
 			"title": "Tame an animal by feeding it",
 			"hint": "Build a Food bowl with your hammer (one log) away from fires and leave food in it: seeds or a Suet cake (wild grain and animal fat) for birds, meat for a dog, fox or cat, grain, carrots or apples for deer and horses, berries or fish for a bear. Walk at least 15 m off: an animal comes to eat. Each game day one eats counts once. Chickens trust you after a day; a deer takes 6, a moose 20, a bear 30. Then it stays near the bowl and never runs from you. Keep its food in the bowl: a day with none sets it back. Strike that kind near the bowl and its trust is gone.",
