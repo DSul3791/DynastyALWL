@@ -24,6 +24,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-COOP-TIERS": ["test_chicken_coop", "test_cages"],
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
+    "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
