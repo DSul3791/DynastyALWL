@@ -94,6 +94,7 @@ Dave: "servers need the ability to also have a password. so once you pick your s
 - The server keeps only a salted hash of the password, never the password itself. The password never crosses the network: at join the server sends its salt and a fresh one-time number; the client sends back a proof made from the password and that number. The server checks the proof. A copied proof is useless for the next join.
 - The check is on the server, before the player gets anything of the world. The client's three tries are the page's rule; the server has its own guard against a script guessing: after 5 wrong proofs from one address in a minute it refuses that address for a minute.
 - The admin key check is separate and unchanged: the password lets a player in, it never makes anyone an admin.
+- Each player their own password (Dave 5 Dec 2026, `RULINGS.md` R-JOIN-PLAYER-PASSWORDS; protocol 174): a server with players in `server.json` asks for a player name and that player's own password in the same popup (a name box above the password box), with the same 3 tries, guard and Remember (the name is remembered with it). The server keeps only salted hashes; a character key belongs to the first player name it joins under. Set up: `deploy/server/SERVER.md` step 5.
 - Protocol bump (with the status request).
 
 ## Joining and the failures after Join
