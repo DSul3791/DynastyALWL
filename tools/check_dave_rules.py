@@ -447,6 +447,32 @@ def rocks_at_rest():
     check("R-RES-BOULDER-PHYSICS", float(fields["steepest"]) <= 0.71 and float(fields["scree_flat_max"]) <= 0.71, f"loose rock only on ground of rise 0.7 or less (steepest {fields['steepest']}, scree_flat_max {fields['scree_flat_max']})")
 
 
+def all_rocks_break():
+    """R-RES-ALL-ROCKS-BREAK: every rock a player can strike breaks: a blow on a chunk of a mountain rock's broken rock names its rock and
+    chunk (held_item -> rock_struck), the server breaks that chunk like a boulder and keeps what is left of it in the save, and a worked-out
+    bare rock patch says why it gave nothing."""
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    srv = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    skirt = (ROOT / "src/shared/rock_skirt.gd").read_text(encoding="utf-8")
+    check("R-RES-ALL-ROCKS-BREAK", "_inv.rock_struck(hit)" in held and "Vector3(float(int(rock[1]) + 1), 0.0, 0.0)" in held, "a blow on a rock sends the chunk it struck (held_item._strike)")
+    check("R-RES-ALL-ROCKS-BREAK", 'chunk.set_meta("chunk", n)' in view and 'body.set_meta("rock_id", id)' in view and "RockSkirt.layout(" in view, "every chunk of a skirt is solid and names its rock and chunk, laid out by the shared RockSkirt")
+    check("R-RES-ALL-ROCKS-BREAK", "func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1)" in srv and "_chunk_worked(it, chunk" in srv, "the server breaks a struck chunk (server_items._hit_boulder)")
+    check("R-RES-ALL-ROCKS-BREAK", '"skirts": _skirt_left.duplicate(true)' in srv and 'parsed.get("skirts", {})' in srv, "what is left of worked chunks is saved and loaded")
+    check("R-RES-ALL-ROCKS-BREAK", "func layout(variant: int)" in skirt and 'row["sv"] = RockSkirt.variant_for_key(key)' in srv, "a skirt's layout comes from its rock's key, the same after a restart")
+    check("R-RES-ALL-ROCKS-BREAK", "worked out for now" in srv, "a worked-out bare rock patch says why it gave nothing (server_items._mine)")
+
+
+def boulder_ore():
+    """R-RES-BOULDER-ORE: plain rocks hold iron, copper and some tin (boulders.json trace_ore), tin least; copper and tin rocks richer than before."""
+    cfg = data("data/items/boulders.json")
+    share = cfg["trace_ore"]["share"]
+    check("R-RES-BOULDER-ORE", float(share["iron"]) > 0.0 and float(share["copper"]) > 0.0 and 0.0 < float(share["tin"]) < min(float(share["iron"]), float(share["copper"])), f"plain rocks give iron, copper and some tin, tin least ({share})")
+    check("R-RES-BOULDER-ORE", float(cfg["trace_ore"].get("field_x", 1.0)) >= 1.0, "the boulder fields are at least as rich as other rocks")
+    check("R-RES-BOULDER-ORE", float(cfg["copper_rocks"]["grade_min"]) >= 0.35 and float(cfg["tin_rocks"]["grade_min"]) >= 0.2, "copper and tin rocks hold more ore than before 5 Dec 2026 (grade_min 0.2 and 0.15)")
+    check("R-RES-BOULDER-ORE", "func _trace_ore(" in (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8"), "the server reads trace_ore (server_items._trace_ore)")
+
+
 def lane_on_c():
     """R-TEAM-LANE-C-DRIVE: test tools default to C:\\DynastyLane and its own Godot, never to E: or the shared editor in GodotInstaller
     (Dave 26 Nov 2026: "only test from there"). Scans tools/ (top level) and art/playthrough/ (.sh .ps1 .py .gd .cmd, no extension).
@@ -1245,7 +1271,8 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs,
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore}
     for key, step in steps.items():
         try:
             step()

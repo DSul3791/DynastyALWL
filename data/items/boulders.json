@@ -45,7 +45,8 @@
 		"reach_m": 40.0,
 		"layer_depth_m": 10.0,
 		"boulder_share": 0.4,
-		"piece_share": 0.3,
+		"piece_share_note": "Dave 5 Dec 2026 (R-RES-BOULDER-ORE): the geology's outcrop boulders (iron, coal, salt and the rest without a grade) 0.3 raised to 0.45. PROVISIONAL BO-4.",
+		"piece_share": 0.45,
 		"tool_class": "pick",
 		"tool_classes": ["pick", "hammer"],
 		"pick_only": ["iron"],
@@ -141,18 +142,18 @@
 		}
 	},
 	"copper_rocks": {
-		"note": "Copper rocks (Dave 16 Nov 2026, his photo of real copper ore: rough rocks wholly coated in green to blue-green malachite, fist size to boulders). Laid out by the shared ore_rocks rule (Dave 21 Nov 2026). Server rows like boulders with ore copper, mined the same way (a pick or the Stone Hammer, any material); a loose piece picked up by hand is Copper ore. grade_min..grade_max (from the rock's key): the share of its pieces that are copper ore, so the copper in a rock is its size times its grade; every copper outcrop boulder of the geology gets a grade too, in place of ore piece_share. slot: the cell's slots from 8 (15 the mountain-foot boulder). PROVISIONAL, docs/design/COPPER_ROCKS.md CR-6.",
+		"note": "Copper rocks (Dave 16 Nov 2026, his photo of real copper ore: rough rocks wholly coated in green to blue-green malachite, fist size to boulders). Laid out by the shared ore_rocks rule (Dave 21 Nov 2026). Server rows like boulders with ore copper, mined the same way (a pick or the Stone Hammer, any material); a loose piece picked up by hand is Copper ore. grade_min..grade_max (from the rock's key): the share of its pieces that are copper ore, so the copper in a rock is its size times its grade; every copper outcrop boulder of the geology gets a grade too, in place of ore piece_share. slot: the cell's slots from 8 (15 the mountain-foot boulder). PROVISIONAL, docs/design/COPPER_ROCKS.md CR-6. Dave 5 Dec 2026 (R-RES-BOULDER-ORE): \"the boulders should have alot more Iron and copper content and some tin\": grade 0.2..0.6 raised to 0.35..0.75. Only the share of a rock's pieces that are ore changes, not its size or stones, so a saved world keeps its rocks as they are. PROVISIONAL BO-2, open to his change.",
 		"slot": 8,
-		"grade_min": 0.2,
-		"grade_max": 0.6,
+		"grade_min": 0.35,
+		"grade_max": 0.75,
 		"tin_layer_note": "Dave 4 Dec 2026, playing 12155 (R-RES-COPPER-TIN): \"I expect once I get to the area where I can find tin there should be lots of bigger copper boulders and even bigger stone boulders. but I can find tin and rock and limestone but very little copper up here\". Where the tin area lies (its field at the spot, 0..1) copper rocks are chance_x times as likely (dry land and by water), their size share is raised by size_up, the biggest grows from radius_max 1.0 to this radius_max (2.4 m across; plain stone boulders there grow bigger still, distribution boulder_journey_size), and the mountain-foot copper boulder comes with chance foot_chance (shared foot 0.25) and up to this radius_max too. Distribution copper_under_tin puts copper's area under all of tin's, and copper_tin_layer_sources makes copper sources that many times as likely there. Numbers are the thread's picks (CR-12), PROVISIONAL.",
 		"tin_layer": {"chance_x": 2.0, "size_up": 0.3, "radius_max": 1.2, "foot_chance": 0.5}
 	},
 	"tin_rocks": {
-		"note": "Tin rocks (Dave 17 Nov 2026, his photo of cassiterite: pale speckled granite with white quartz veins carrying dark brown-black crystals; river pebbles glassy, plum size). Laid out by the shared ore_rocks rule (Dave 21 Nov 2026), exactly like copper; before that only by water within 80 m of a tin body, so a river away from tin geology had none. grade_min..grade_max: share of a boulder's pieces that are Tin ore. Slots 16..23 of the cell (23 the mountain-foot boulder). PROVISIONAL, docs/design/COPPER_ROCKS.md TN-5.",
+		"note": "Tin rocks (Dave 17 Nov 2026, his photo of cassiterite: pale speckled granite with white quartz veins carrying dark brown-black crystals; river pebbles glassy, plum size). Laid out by the shared ore_rocks rule (Dave 21 Nov 2026), exactly like copper; before that only by water within 80 m of a tin body, so a river away from tin geology had none. grade_min..grade_max: share of a boulder's pieces that are Tin ore. Slots 16..23 of the cell (23 the mountain-foot boulder). PROVISIONAL, docs/design/COPPER_ROCKS.md TN-5. Dave 5 Dec 2026 (R-RES-BOULDER-ORE, \"some tin\"): 0.15..0.45 raised to 0.2..0.5. PROVISIONAL BO-3.",
 		"slot": 16,
-		"grade_min": 0.15,
-		"grade_max": 0.45
+		"grade_min": 0.2,
+		"grade_max": 0.5
 	},
 	"iron_rocks": {
 		"note": "River iron stones (Dave 21 Nov 2026: \"there are reddish brown rocks everywhere normally so iron should be a common thing to find a long river bed as well\"; \"river iron rocks should be the same size as a rounded iron ingot and they are pickable so you gather them by hand\"; \"if there are any larger than that they need to be broken down like anormal rock with a pick bronze or better. 1 ingot sized iron rocks will be 50% of the stones out there, 30% of them should be double that size and 20% can be triple sized\"). Laid out by the shared ore_rocks rule like copper and tin, but commoner (chance on dry land, water_chance_coast and water_chance_mountain set here over the shared values), over an iron body too. sizes [[share, ores], ...] by the size draw (server_items._lay_out_ore_rocks): one ore is a loose Iron ore stone picked up by hand; two or three is a small rock of that volume (ingot_radius_m for one ore), all Iron ore (ore_only: that many Iron ore and no stone, and a tool that cannot take iron is refused, so it is not ground to stone), broken with a bronze or better pick (ore pick_only, needs_material). No mountain-foot boulder. outcrops_unchanged: the geology's iron outcrop boulders keep ore piece_share and their own size. Slots 24..30 of the cell. PROVISIONAL, docs/design/COPPER_ROCKS.md IR-1.",
@@ -367,6 +368,11 @@
 			"gem_below_m": 0.8,
 			"gems": [["agate", 0.0], ["amethyst", 0.0], ["quartz", 0.0], ["garnet", 0.75]]
 		}
+	},
+	"trace_ore": {
+		"note": "Ore in plain stone rocks (Dave 5 Dec 2026, R-RES-BOULDER-ORE: \"the boulders should have alot more Iron and copper content and some tin. the boulder fields should be a rich resource until they are gone\"). A rock with no ore of its own (every plain boulder, the rocky ground's rocks and their broken rock, cave boulders) gives up iron, copper and tin ore now and then: each ore's share of the rock's weight is share x that metal's area at the spot (ResourceContext field_at, 0..1, so tin only in tin country and copper most where it lies, R-RES-COPPER-TIN), x field_x for the rocky ground's rocks (the boulder fields). A piece is that ore with the chance that takes its share by weight (an ore piece of 1.5 kg costs 3 stones of the rock), only with a tool that may take it (ore tool_classes, pick_only, needs_material: iron wants a bronze or better pick; another tool gets stone). A 2 m plain rock (about 870 stones) in full iron and copper country gives about 58 iron ore and 43 copper ore; on the rocky ground half again. Mined rocks never come back (_boulder_left and _skirt_left are kept for good). server_items._trace_ore. PROVISIONAL BO-1, open to Dave's change.",
+		"share": {"iron": 0.2, "copper": 0.15, "tin": 0.05},
+		"field_x": 1.5
 	},
 	"flint": {
 		"note": "Flint (guide finding F-02, FLINT_ORE_SPEC.md): each stone that comes off a boulder is a flint nodule instead with this chance, more near water. Bank stones (drops.json ground_scatter.bank.flint) are flint with their own chance. Flint makes the hide scraper, javelin and sickle.",
