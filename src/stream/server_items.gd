@@ -1519,10 +1519,16 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 
 	position = _settled_loose(position)
 
+	if is_nan(rot_y) and item_inst.is_empty() and item_wear == 0 and _rolls_item(number):
+		count -= _join_log_pile(number, count, position, by)   # set down by a log of its kind lying still: it joins it as a pile (R-RES-LOG-PILES)
+
+		if count <= 0:
+			return true
+
 	# Same kind within MERGE_M joins the item already lying there (stackables without wear or instance data only), so a heap grows as one ground item.
 	# A pile stopped by a building or solid object moves the rest beside it, on the side away from the pile's centre where it fell, and looks
 	# again there (PLAN.md 5b PL-1, gate review PR #1322), so the next drop joins that pile instead of stacking a second cone on the first.
-	var tries: int = 4 if item_wear == 0 and item_inst.is_empty() and table.stack_of(number) > 1 else 0
+	var tries: int = 4 if item_wear == 0 and item_inst.is_empty() and table.stack_of(number) > 1 and not _rolls_item(number) else 0   # logs join only as log piles (_join_log_pile)
 
 	if tries > 0 and not _wide_piles_built:
 		_wide_piles_built = true
@@ -1600,6 +1606,12 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 		position = _settled_loose(Vector3(stopped["pos"].x + away.x, position.y, stopped["pos"].z + away.y))
 
 	var first: int = mini(count, PILE_CAP)
+
+	if _rolls_item(number) and count > 1:   # several logs at once (a plain Log stack, a give): one pile of at most LogPile.CAP on level ground, else one loose log at a time
+		var r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
+		var level: bool = item_wear == 0 and item_inst.is_empty() and _pile_ground_level(position, rot_y if not is_nan(rot_y) else fposmod(float(_next_id) * GOLDEN_ANGLE, TAU), r)
+		first = mini(count, LogPileScript.CAP) if level else 1
+
 	_items[_next_id] = {"number": number, "count": first, "pos": position, "left": maxf(PILE_LIFETIME_S if first >= PILE_MIN else WORLD_ITEM_LIFETIME_S, lifetime_s), "wear": item_wear}
 
 	if _wide_piles_built and _cone_radius_of(number, first) > WIDE_PILE_M:
@@ -1620,6 +1632,13 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	_wake_log(_next_id)   # a log dropped comes to rest the way physics says (_roll_tick)
 	_next_id += 1
 	_dirty = true
+
+	if count > first and _rolls_item(number) and first > 1:   # a full log pile: the rest starts the next one beside it, lined up with it
+		var pile_turn: float = rot_y if not is_nan(rot_y) else fposmod(float(_next_id - 1) * GOLDEN_ANGLE, TAU)
+		var pile_r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
+		var wide: Vector2 = LogPileScript.span(LogPileScript.CAP, pile_r)
+		var beside: Vector3 = position + Basis(Vector3.UP, pile_turn) * Vector3(0.0, 0.0, wide.y - wide.x + 0.3)
+		return drop_in_world(number, count - first, _settled_loose(beside), item_wear, lifetime_s, pile_turn, girth, by, item_inst)
 
 	if count > first:
 		return drop_in_world(number, count - first, position, item_wear, lifetime_s, rot_y, girth, by, item_inst)   # over the cap: the rest starts a second pile beside it
@@ -4868,9 +4887,125 @@ func _rolls_item(number: int) -> bool:
 	return is_shoulder_item(number) or (_drops.get("rolling", {}) as Dictionary).get("also", []).has(table.id_of(number))
 
 
-# A loose log lying free: not a tree, building, fire, boulder, showroom piece or a piece still coming down.
+# A loose log lying free: not a tree, building, fire, boulder, showroom piece or a piece still coming down, and not a log pile.
 func _free_log(it: Dictionary) -> bool:
+	return _loose_log(it) and int(it["count"]) < 2
+
+
+func _loose_log(it: Dictionary) -> bool:
 	return not it.is_empty() and not it.has("tree") and not it.has("struct") and not it.has("fire") and not it.has("boulder") and not it.has("showroom") and not it.has("scatter") and not it.has("fall") and _rolls_item(int(it["number"]))
+
+
+# --- Log piles (Dave 4 Dec 2026, R-RES-LOG-PILES: "the same way when we drop stones they join in a pile it would be nice if logs did the same
+# thing"; "they should line up with wherever the first log is") ---
+# A log record holding two or more is a pile (LogPile): it lies still, out of the log physics, its logs side by side along the first log's turn,
+# the first where it lay. A log set down (dropped, laid from the shoulder, overflow at the feet; not a felled tree's) within log_pile.join_m of a
+# log of the same kind joins it, when that log lies still on the ground (not on another log or a floor) and the ground under a full pile is
+# level within log_pile.level_m; else it is a loose log and rolls as before. A pile takes LogPile.CAP; more starts the next. Taking gives one
+# log at a time (_pickup, _chop_loose_log, _pull_nearby_logs take one off the count); the last one left is a loose log again, where it lay.
+# Rolling logs meet a pile as a box (_log_surround); walkers stop at its bottom row (inventory_view walker_logs). PROVISIONAL (LP-1).
+# shortcut: only the same kind joins (a record has one item number); a mixed woodpile would need a list of kinds saved with it, if Dave asks.
+const LogPileScript := preload("res://src/shared/log_pile.gd")
+
+
+func _is_log_pile(it: Dictionary) -> bool:
+	return _loose_log(it) and int(it["count"]) >= 2
+
+
+# How many of `count` logs of `number` set down at `at` joined a log or pile of their kind (0: none; the rest lies loose).
+func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
+	var cfg: Dictionary = _drops.get("log_pile", {})
+	var reach: float = float(cfg.get("join_m", 3.0))
+	var best: int = -1
+	var best_d: float = reach
+
+	for id in _ids_near(at, reach):
+		var it: Dictionary = _items.get(id, {})
+
+		if not _loose_log(it) or int(it["number"]) != number or int(it.get("wear", 0)) != 0 or it.has("inst") or int(it["count"]) >= LogPileScript.CAP:
+			continue
+
+		if it.has("world") != _laying_world:
+			continue   # as drop_in_world: a server pile and a player's pile never merge
+
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if d <= best_d and absf(it["pos"].y - at.y) <= 1.5 and (int(it["count"]) >= 2 or _log_can_start_pile(int(id), it)):
+			best = int(id)
+			best_d = d
+
+	if best < 0:
+		return 0
+
+	var pile: Dictionary = _items[best]
+	var added: int = mini(count, LogPileScript.CAP - int(pile["count"]))
+
+	if int(pile["count"]) == 1:   # the first log stops being a body: it lies level along its turn on its ground point, slot 0 of the pile
+		if _logs.has(best):
+			_logs.remove(best)
+
+		_log_quiet.erase(best)
+		_roll_moved.erase(best)   # its last pose is not sent: the pile is drawn from its record
+
+		if not pile.has("rot_y"):
+			pile["rot_y"] = fposmod(float(best) * GOLDEN_ANGLE, TAU)
+
+		pile.erase("pitch")
+		pile.erase("spin")
+		var ground: float = _ground_top(pile["pos"].x, pile["pos"].z)   # as dug and filled
+
+		if not is_nan(ground):
+			pile["pos"] = Vector3(pile["pos"].x, ground, pile["pos"].z)
+
+	pile["count"] = int(pile["count"]) + added
+	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
+
+	if by != "":
+		pile["by"] = by
+
+	_dirty = true
+	return added
+
+
+# A single log that can be the first of a pile: lying still on the ground (not rolling, not on another log or a floor) where the ground
+# under a full pile is level within log_pile.level_m.
+func _log_can_start_pile(id: int, it: Dictionary) -> bool:
+	if _logs.has(id) and not _logs.asleep(id):
+		return false
+
+	var cfg: Dictionary = _drops.get("log_pile", {})
+	var at: Vector3 = it["pos"]
+	var ground: float = _ground_top(at.x, at.z)
+
+	if is_nan(ground) or absf(at.y - ground) > float(cfg.get("on_ground_m", 0.3)):
+		return false
+
+	return _pile_ground_level(at, float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))), _log_r(it))
+
+
+# The ground under a full log pile at `at`, its logs along `rot_y`, rises no more than log_pile.level_m.
+func _pile_ground_level(at: Vector3, rot_y: float, r: float) -> bool:
+	var ground: float = _ground_top(at.x, at.z)   # as dug and filled
+
+	if is_nan(ground):
+		return false
+
+	var edges: Vector2 = LogPileScript.span(LogPileScript.CAP, r)
+	var turn: Basis = Basis(Vector3.UP, rot_y)
+	var low: float = ground
+	var high: float = ground
+
+	for corner in [Vector3(-1.0, 0.0, edges.x), Vector3(1.0, 0.0, edges.x), Vector3(-1.0, 0.0, edges.y), Vector3(1.0, 0.0, edges.y)]:
+		var spot: Vector3 = at + turn * Vector3(corner.x * LyingLogsScript.LOG_HALF_M, 0.0, corner.z)
+		var h: float = _ground_top(spot.x, spot.z)
+
+		if is_nan(h):
+			return false
+
+		low = minf(low, h)
+		high = maxf(high, h)
+
+	return high - low <= float((_drops.get("log_pile", {}) as Dictionary).get("level_m", 0.5))
 
 
 func _log_half() -> float:
@@ -5031,7 +5166,20 @@ func _log_surround() -> void:
 			if other.is_empty() or Vector2(other["pos"].x - at.x, other["pos"].z - at.z).length() > reach:
 				continue
 
-			if _free_log(other):
+			if _is_log_pile(other):
+				# A log pile (R-RES-LOG-PILES): a box round its logs; its key carries the count, so a pile that grew or shrank gets a new box.
+				var pile_key: String = "p%d:%d" % [sid, int(other["count"])]
+				keep[pile_key] = true
+
+				if not _logs.has_static(pile_key):
+					var pile_r: float = _log_r(other)
+					var edges: Vector2 = LogPileScript.span(int(other["count"]), pile_r)
+					var tall: float = LogPileScript.height(int(other["count"]), pile_r)
+					var stack: BoxShape3D = BoxShape3D.new()
+					stack.size = Vector3(LyingLogsScript.LOG_HALF_M * 2.0, tall, edges.y - edges.x)
+					var turn: Basis = Basis(Vector3.UP, float(other.get("rot_y", fposmod(float(sid) * GOLDEN_ANGLE, TAU))))
+					_log_static(pile_key, stack, Transform3D(turn, other["pos"] + turn * Vector3(0.0, tall * 0.5, (edges.x + edges.y) * 0.5)))
+			elif _free_log(other):
 				if not _logs.has(sid) and _log_supported(other):
 					_log_body(sid, true)   # asleep until something strikes it
 				elif not _logs.has(sid):
