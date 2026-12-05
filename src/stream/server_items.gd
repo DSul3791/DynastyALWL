@@ -442,11 +442,11 @@ const BOG_FIELDS_MAX := 1024
 # a given period of time"): [x, surface y, z, dug radius, game seconds due, soil it silts in with, deepest dig y], saved in world_items.json "bog_holes". PROVISIONAL BI-4: one game day.
 var _bog_holes: Array = []
 # Shovel fills (QA #45, tester TINY, 5 Dec 2026: Raise, then digging the raised ground, gave back stone, clay and soil the fill never took, so a
-# few shovelfuls of soil made many): [x, y, z, radius, item id, shovelfuls left] of every Raise, saved in world_items.json "fills". A dig that
+# few shovelfuls of soil made many): [x, y, z, radius, item name, shovelfuls left] of every Raise, saved in world_items.json "fills". A dig that
 # strikes a fill gives back what went into it, up to the shovel's shovelfuls a stroke, and nothing else; once it is all back the ground digs
 # as before. Past FILLS_MAX the oldest is forgotten (its ground then digs like the ground round it).
-var _fills: Array = []
-const FILLS_MAX := 4096
+var _shovel_fills: Array = []
+const FILLS_MAX := 32768
 const BOG_HOLES_MAX := 256        # past this the oldest hole silts in at once
 const BOG_HOLE_JOIN_M := 1.5      # a dig this close to a waiting hole joins it (one fill for the spot, the later due time)
 const BOG_HOLE_DEEP_M := 1.0      # a new hole is noted only when struck within this of the generated surface (not a tunnel under the bog); deeper digs join one
@@ -2419,7 +2419,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -3672,7 +3672,7 @@ func reset_world() -> int:
 	_boulder_pending.clear()
 	_bog_left.clear()
 	_bog_holes.clear()
-	_fills.clear()
+	_shovel_fills.clear()
 	_pockets_open.clear()
 	_seam_left.clear()
 	_seam_y.clear()
@@ -5872,10 +5872,10 @@ func _fill(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		_gain_source = was_src
 	else:
 		var heap_at: Vector3 = at + Vector3(0.0, FILL_UP_M, 0.0)
-		_fills.append([heap_at.x, heap_at.y, heap_at.z, FILL_RADIUS_M * pow(float(pieces), 1.0 / 3.0), material_item, pieces])   # what a dig here gives back (QA #45)
+		_shovel_fills.append([heap_at.x, heap_at.y, heap_at.z, FILL_RADIUS_M * pow(float(pieces), 1.0 / 3.0), material_item, pieces])   # what a dig here gives back (QA #45)
 
-		if _fills.size() > FILLS_MAX:
-			_fills.pop_front()
+		if _shovel_fills.size() > FILLS_MAX:
+			_shovel_fills.pop_front()
 
 		settle_loose_near(heap_at, FILL_RADIUS_M * pow(float(pieces), 1.0 / 3.0), true)   # stacks, remains and young plants under the heap come up onto it
 
@@ -7030,7 +7030,7 @@ func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> 
 			give(peer, found, 1)
 
 
-# A dig struck within a shovel fill (_fills, QA #45) takes its shovelfuls back out of it, nearest fill first, up to `pieces`; returns how many.
+# A dig struck within a shovel fill (_shovel_fills, QA #45) takes its shovelfuls back out of it, nearest fill first, up to `pieces`; returns how many.
 func _dig_back_fill(peer: int, at: Vector3, pieces: int) -> int:
 	var back: int = 0
 	var reach: float = DIG_RADIUS_M * 0.5
@@ -7039,8 +7039,8 @@ func _dig_back_fill(peer: int, at: Vector3, pieces: int) -> int:
 		var best: int = -1
 		var best_d: float = INF
 
-		for i in _fills.size():
-			var row: Array = _fills[i]
+		for i in _shovel_fills.size():
+			var row: Array = _shovel_fills[i]
 			var d: float = at.distance_to(Vector3(float(row[0]), float(row[1]), float(row[2])))
 
 			if d <= float(row[3]) + reach and d < best_d:
@@ -7050,18 +7050,18 @@ func _dig_back_fill(peer: int, at: Vector3, pieces: int) -> int:
 		if best < 0:
 			break
 
-		var fill: Array = _fills[best]
-		var take: int = mini(int(fill[5]), pieces - back)
+		var fill: Array = _shovel_fills[best]
+		var got: int = mini(int(fill[5]), pieces - back)
 		var number: int = table.number_of(str(fill[4]))
 
-		if number > 0 and take > 0:
-			_dig_out(peer, number, take)
+		if number > 0 and got > 0:
+			_dig_out(peer, number, got)
 
-		back += take
-		fill[5] = int(fill[5]) - take
+		back += got
+		fill[5] = int(fill[5]) - got
 
 		if int(fill[5]) <= 0:
-			_fills.remove_at(best)
+			_shovel_fills.remove_at(best)
 
 	return back
 
@@ -10354,7 +10354,7 @@ func _load_world_items() -> void:
 
 	for fill_row in parsed.get("fills", []):   # added 5 Dec 2026 (QA #45): an older file has none
 		if typeof(fill_row) == TYPE_ARRAY and (fill_row as Array).size() >= 6 and int(fill_row[5]) > 0:
-			_fills.append([float(fill_row[0]), float(fill_row[1]), float(fill_row[2]), float(fill_row[3]), str(fill_row[4]), int(fill_row[5])])
+			_shovel_fills.append([float(fill_row[0]), float(fill_row[1]), float(fill_row[2]), float(fill_row[3]), str(fill_row[4]), int(fill_row[5])])
 
 	var had_kits: bool = not bool(parsed.get("no_kits", false))   # a world saved before kits were dropped (Dave 4 Nov 2026) loses its kit items and every placed building once
 
