@@ -484,6 +484,32 @@ static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 	return [] if is_nan(best.x) else [best, best_yaw, true]
 
 
+# Which way a roof panel should first be offered from where the player faces (Dave 5 Dec 2026: inside a building, aiming at a wall top, it "only wants
+# to clip on facing outside not leaning over the inside"): 180 when the panel rested at `yaw_deg` would hang outside the building while the one
+# turned half round, on the same edge and with the same `mode`, lies over a foundation or a ceiling (rows: {"pos", "state", "yaw"}); else 0. So from
+# inside a room the first offer covers the room, as it does from outside. A choice of the ghost only: the client sends the turn it shows and the
+# server's snap (roof_panel_spot, the same rule on both sides) takes any turn that rests on an edge; R turns it half round again.
+static func roof_panel_room_turn(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, mode: int, rows: Array) -> int:
+	var ahead: Array = roof_panel_spot(cfg, def, spot, yaw_deg, mode, rows)
+	var behind: Array = roof_panel_spot(cfg, def, spot, posmod(yaw_deg + 180, 360), mode, rows)
+
+	if ahead.is_empty() or behind.is_empty():
+		return 0
+
+	return 180 if not over_building(cfg, ahead[0], rows) and over_building(cfg, behind[0], rows) else 0
+
+
+# Whether `spot` lies over a foundation or a ceiling (piece_kind "floor") of rows ({"pos", "state", "yaw"}), across the ground: under a roof's cover.
+static func over_building(cfg: Dictionary, spot: Vector3, rows: Array) -> bool:
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if (bool(base.get("foundation", false)) or str(base.get("piece_kind", "")) == "floor") and holds(base, row, spot):
+			return true
+
+	return false
+
+
 # A roof corner (GOALS-REPAIR A-37, piece_kind ROOF_HIP_KIND) covers the 2 m square at a building's corner where two roof runs meet: two sloped faces, each
 # the continuation of the panels rising from one of the two edges, meeting along a hip from the low outer corner up to the high inner one. In its own space
 # its spot is the square's middle, its faces rise toward -Z and toward -X: the outer corner is (+1, -rise / 2, +1), the inner (-1, +rise / 2, -1).

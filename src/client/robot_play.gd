@@ -2007,7 +2007,7 @@ func _screens() -> void:
 	if admin:
 		await _container_round(view)
 
-	# The hammer's build screen: opens on R with a hammer in hand, and every row it shows as covered is placed or refused with words.
+	# The hammer's build screen: opens on right click with a hammer in hand, and every row it shows as covered is placed or refused with words.
 	if admin:
 		await _build_round()
 
@@ -2048,19 +2048,19 @@ func _build_round() -> void:
 
 	client.held.press_slot(hammer)
 	await _wait(0.8)
-	await _tap("blueprints")
+	client.held.mouse_button(MOUSE_BUTTON_RIGHT, true)   # right click opens it (the only way since Dave 5 Dec 2026)
 	await _wait(1.0)
 
 	if not client.held.blueprints.is_open:
-		_fail("build", "open", "R with a hammer in hand opened no build screen")
+		_fail("build", "open", "right click with a hammer in hand opened no build screen")
 		return
 
 	var rows: Array = client.held.blueprints.rows(1).filter(func(r): return bool(r["can"]) and str(r["station"]) == "")
-	await _tap("blueprints")   # R shuts it again
+	client.held.toggle_blueprints()   # right click shuts it again (the open screen takes the click itself)
 	await _wait(0.5)
 
 	if client.held.blueprints.is_open:
-		_fail("build", "close", "R did not shut the build screen")
+		_fail("build", "close", "right click did not shut the build screen")
 
 	# Away from Edda and Hob's camp (no building there) onto open ground, then one piece at a time 3 m ahead, stepping aside between them.
 	_step = "build walk"

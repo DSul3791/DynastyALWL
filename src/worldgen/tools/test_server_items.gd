@@ -235,10 +235,10 @@ func _init() -> void:
 	check(items.world_item_count() == 1, "a pile outlives the loose 20 minutes")
 	items.tick(ItemsScript.PILE_LIFETIME_S + 1.0)
 	check(items.world_item_count() == 0, "and goes after its 2 hours")
-	# Cone piles (Dave 19 Nov 2026, boulders PLAN.md 5b): a big pile takes in what lands beside it, however wide it grew, but stops at a building.
+	# Rock piles (Dave 19 Nov 2026, boulders PLAN.md 5b; rounded mounds since 4 Dec 2026, R-RES-ROCK-PILES): a big pile takes in what lands beside it, however wide it grew, but stops at a building.
 	items.drop_in_world(stone, 20000, pile_at)
 	var cone_r: float = items._cone_radius_of(stone, 20000)
-	check(cone_r > 1.5 and cone_r < 2.0, "20,000 stones of 0.5 kg make a solid cone about 1.75 m in radius (%f)" % cone_r)
+	check(cone_r > 1.9 and cone_r < 2.4, "20,000 stones of 0.5 kg make a rounded mound about 2.1 m in radius (%f)" % cone_r)
 	items._sync_world_items()   # the grid files the pile in its 100 m cell (x 2000 up); its foot at x 1998 lies in the next cell down
 	items.drop_in_world(stone, 10, pile_at - Vector3(cone_r + 0.5, 0.0, 0.0))
 	check(items.world_item_count() == 1 and int(items._items[items._items.keys()[0]]["count"]) == 20010, "a drop at the foot of a big pile joins it, across a grid cell's edge (the wide-pile list)")
@@ -250,7 +250,7 @@ func _init() -> void:
 		var beside: Array = items._items.keys().filter(func(k): return int(items._items[k]["count"]) == 200000)
 		check(items.world_item_count() == 3 and int(items._items[items._items.keys()[0]]["count"]) == 20010 and beside.size() == 1 and items._items[beside[0]]["pos"].x > pile_at.x + cone_r, "a pile that would grow into a building stops; the rest starts a new pile beside it, away from the building")
 		items.drop_in_world(stone, 10, pile_at + Vector3(0.5, 0.0, 0.0))
-		check(items.world_item_count() == 3 and int(items._items[beside[0]]["count"]) == 200010, "and the next drop there joins the pile beside, not a third cone on the first")
+		check(items.world_item_count() == 3 and int(items._items[beside[0]]["count"]) == 200010, "and the next drop there joins the pile beside, not a third pile on the first")
 	items._items.erase(pile_stop_id)
 	items.clear_dropped(Vector3.ZERO, 1.0e7)
 	# A floor under a pile or a roof over it does not stop it (gate review, PR #1322): only what stands in the pile's own height range does.

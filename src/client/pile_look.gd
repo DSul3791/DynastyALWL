@@ -1,8 +1,9 @@
 class_name PileLook
 extends RefCounted
 # The look of a pile of loose bulk items on the ground (Dave 2026-10-23, tech/items/ROCK_PILE_DESIGN.md). The client builds it from the item count
-# alone: nothing is sent. 1 to 5 stay single items; 6 or more become a pyramid of rocks, row k from the top holding 2k-1 rocks (1, 3, 5, ...), the
-# last row holding what is left. Past MAX_DRAWN rocks the same footprint is drawn with MAX_DRAWN bigger rocks.
+# alone: nothing is sent. 1 to 5 stay single items; 6 or more become a pile. Stone and ore are rock piles (_cone_mesh: a loose spill, then a
+# rounded mound; R-RES-ROCK-PILES). Soil, clay, sand and the like ("pyramid" and "mound" rows) are a heap of lumps, row k from the top holding
+# 2k-1 (1, 3, 5, ...), the last row holding what is left. Past MAX_DRAWN pieces the same footprint is drawn with MAX_DRAWN bigger pieces.
 
 const MIN_PILE := 6
 const MAX_DRAWN := 400
@@ -10,14 +11,14 @@ const ROW_RISE_M := 0.22            # height of one row
 const ROW_SPREAD_M := 0.17          # footprint radius per row
 const ROCK_R_M := 0.27
 
-# What each kind looks like comes from its items.json "pile" row ("logs": _logs_mesh, "boards": _boards_mesh; the others below): {"shape": "pyramid" | "mound" | "cone" (with "density_kg_m3": a solid cone, _cone_mesh), "handful", "color", "rock" (rock size scale), "squash",
+# What each kind looks like comes from its items.json "pile" row ("logs": _logs_mesh, "boards": _boards_mesh; the others below): {"shape": "pyramid" | "mound" | "cone" (with "density_kg_m3": a rock pile, rounded and spilled, _cone_mesh), "handful", "color", "rock" (rock size scale), "squash",
 # optional "tight" (scales footprint and row rise with the lump size, default 1.0) and "jitter" (lump size spread, default 0.2)}.
-# A cone row may also set "color2" with "mix" (that share of its pieces take the second colour: ore over its host rock, rust on iron),
+# A cone (rock pile) row may also set "spill" {"rock_m": drawn piece size of a small pile, "color": its pieces' grey}, "color2" with "mix" (that share of its pieces take the second colour: ore over its host rock, rust on iron),
 # "lumps" (0 smooth stones to about 0.4: each piece is one of LUMP_SHAPES knobbly shapes, built once) and "rough" (material roughness, default 1.0).
 # Soil and clay (Dave 2026-10-24): lumps half the size of one dirt clump, packed tight so neighbours overlap.
 
 const PileRules := preload("res://src/shared/pile_rules.gd")
-const CONE_SEGMENTS := 18        # the solid core of a cone pile
+const CONE_SEGMENTS := 18        # round the dark core inside a rock pile
 const LUMP_SHAPES := 4           # knobbly piece shapes per "lumps" amount; each piece of a lumpy cone is one of them, turned and scaled as stones are
 static var _cache: Dictionary = {}
 static var _material: StandardMaterial3D
@@ -144,88 +145,137 @@ static func mesh_for(item_id: String, entry: Dictionary, count: int, seed_id: in
 	return mesh
 
 
-# --- Cone piles (Dave 19 Nov 2026, boulders PLAN.md 5b: a solid cone with no air, more stones add layers on the outside) ---
-# One mesh whatever the count: a solid core cone sized by the stones' own volume (PileRules) with up to MAX_DRAWN rocks laid over its skin,
-# each big enough that together they cover it. Nothing new is sent: the client sizes it from the count, as before. Ores use it too, with their own
-# colours and lumpy pieces (Dave 21 Nov 2026: "ore piles should stackup like stone piles do just with different colors and lumps").
+# --- Rock piles: stone and every ore (Dave 4 Dec 2026, R-RES-ROCK-PILES) ---
+# "the rock piles don't look natural ... a pile can look like you just spilled them on the ground. just make the base of a normal rock pile a
+# little larger. maybe 10 in a pile are a single layer with not mud like filling between them ... they should never be a perfect pyramid they
+# would be more rounded". Up to FLAT_MAX pieces lie as one loose layer on the ground, lying flat, with ground between them and no core. More
+# make a rounded mound (PileRules: flat top, toe at the foot) whose outline is lopsided (a few low waves round it, from the pile's id) with a few
+# strays rolled out past the foot; its pieces sit on it at even but jittered spots (no spiral rows) and overlap, so the dark core inside only
+# shows as shadow. Nothing new is sent: the client sizes it from the count, as before. Ores use it too, with their own colours and lumps
+# (Dave 21 Nov 2026: "ore piles should stackup like stone piles do just with different colors and lumps").
+# Look only: a small pile is drawn wider than its true size (the drawn pieces are bigger than real ones so a walker
+# notices them, QA #28); the extra width fades as the true size grows. The server keeps the true size.
+const FLAT_MAX := 12             # this many pieces or fewer lie as one layer
+const SPILL_COVER := 0.45        # share of a one-layer spill's ground the pieces cover
+const SPILL_ROCK_M := 0.12       # drawn piece size of a small pile when its row sets no spill rock_m
+const SKIN_COVER := 1.8          # mound pieces' summed footprint over the mound's skin: they overlap so the core does not show
+const CORE_RINGS := 4
+
+
 static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: float) -> Mesh:
 	var tint: Array = kind["color"]
-	var base_color: Color = Color(float(tint[0]), float(tint[1]), float(tint[2]))
+	var spill: Dictionary = kind.get("spill", {})
+	var grey: Array = spill.get("color", tint)   # stone's own darker grey (vertex colours are linear: 0.47 drew near white in the sun, Lane A 2 Dec)
+	var base_color: Color = Color(float(grey[0]), float(grey[1]), float(grey[2]))
 	var tint2: Array = kind.get("color2", tint)
 	var second_color: Color = Color(float(tint2[0]), float(tint2[1]), float(tint2[2]))
 	var mix: float = float(kind.get("mix", 0.0))
 	var jitter: float = float(kind.get("jitter", 0.2))
+	var piece_m: float = float(spill.get("rock_m", SPILL_ROCK_M))
+	var max_piece: float = maxf(ROCK_R_M * float(kind.get("rock", 1.0)), piece_m)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_id * 2654435761 + 91
-	var radius: float = maxf(PileRules.cone_radius(count, unit_kg, float(kind["density_kg_m3"])), PileRules.MIN_DRAWN_R_M)
-	var height: float = PileRules.cone_height(radius)
-	var cairn: Dictionary = kind.get("cairn", {})   # items.json: a small heap drawn as a cairn a walker notices (QA #28, look only; the server keeps the true size)
-	var cairn_rock: float = 0.0
-
-	if not cairn.is_empty() and radius < float(cairn.get("r_m", 0.0)):
-		radius = float(cairn["r_m"])
-		height = maxf(PileRules.cone_height(radius), float(cairn.get("h_m", 0.0)))
-		cairn_rock = float(cairn.get("rock_m", 0.11))
-		var grey: Array = cairn.get("color", tint)   # the cairn's own stone grey (vertex colours are linear: the pile grey drew near white in the sun, Lane A 2 Dec)
-		base_color = Color(float(grey[0]), float(grey[1]), float(grey[2]))
-
+	var wobble: PackedFloat32Array = PackedFloat32Array([rng.randf_range(0.06, 0.1), rng.randf() * TAU, rng.randf_range(0.03, 0.05), rng.randf() * TAU, rng.randf_range(0.02, 0.03), rng.randf() * TAU])   # the edge stays within 18% of the radius
+	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
+	var flat_r: float = _spill_radius(mini(count, FLAT_MAX), piece_m)
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
 	var indices: PackedInt32Array = PackedInt32Array()
-	var slope_n: Vector2 = Vector2(height, radius).normalized()   # (outward, up) of the cone's side
+	var pieces: Array = []   # [at Vector3, size float, up Vector3 (the ground or skin under it)]
 
-	# The core: a cone a little inside the rocks, its apex and one ring per segment, darker so gaps between the rocks read as shadow.
-	var core_r: float = radius * (0.85 if cairn_rock > 0.0 else 0.9)   # a cairn's stones sit on its numbers, so its core stays inside them
-	var core_h: float = height * 0.9
-	var core_color: Color = base_color * 0.7
-	core_color.a = 1.0
+	if count <= FLAT_MAX:
+		var strays: int = 1 if count >= 6 else 0
+		var placed: Array = []
 
-	for i in range(CONE_SEGMENTS):
-		var a0: float = TAU * float(i) / float(CONE_SEGMENTS)
-		var a1: float = TAU * float(i + 1) / float(CONE_SEGMENTS)
-		var first: int = verts.size()
-		var mid: float = (a0 + a1) * 0.5
-		verts.append(Vector3(0.0, core_h, 0.0))   # clockwise seen from outside (Godot's front face)
-		verts.append(Vector3(cos(a0) * core_r, 0.0, sin(a0) * core_r))
-		verts.append(Vector3(cos(a1) * core_r, 0.0, sin(a1) * core_r))
-		normals.append(Vector3(cos(mid) * slope_n.x, slope_n.y, sin(mid) * slope_n.x))
-		normals.append(Vector3(cos(a0) * slope_n.x, slope_n.y, sin(a0) * slope_n.x))
-		normals.append(Vector3(cos(a1) * slope_n.x, slope_n.y, sin(a1) * slope_n.x))
-		colors.append_array(PackedColorArray([core_color, core_color, core_color]))
+		for i in range(count):
+			var size: float = piece_m * rng.randf_range(1.0 - jitter, 1.0 + jitter)
+			var spot: Vector2 = Vector2.ZERO
 
-		indices.append_array(PackedInt32Array([first, first + 1, first + 2]))
+			for _attempt in range(24):   # loose, not touching much: a piece lands where none lies yet
+				var angle: float = rng.randf() * TAU
+				var reach: float = flat_r * _wobble(wobble, angle) * (rng.randf_range(1.15, 1.5) if i >= count - strays else sqrt(rng.randf()))
+				spot = Vector2(cos(angle) * reach, sin(angle) * reach)
+				var clear: bool = true
 
-	# The skin: rocks spread evenly over the side (golden angle round, area-even down the slant), sized to cover it.
-	var shown: int = mini(count, MAX_DRAWN)
-	var side_area: float = PI * radius * sqrt(radius * radius + height * height)
+				for other in placed:
+					if spot.distance_to(other) < piece_m * 0.85:
+						clear = false
+						break
 
-	if cairn_rock > 0.0:
-		shown = maxi(shown, ceili(side_area / pow(cairn_rock / 0.6, 2.0)))   # enough stones to cover the cairn's side
+				if clear:
+					break
 
-	var size_base: float = clampf(sqrt(side_area / float(maxi(shown, 1))) * 0.6, 0.02, cairn_rock if cairn_rock > 0.0 else ROCK_R_M * float(kind.get("rock", 1.0)))
-	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
+			placed.append(spot)
+			pieces.append([Vector3(spot.x, size * 0.5, spot.y), size, Vector3.UP])
+	else:
+		var radius: float = sqrt(pow(PileRules.pile_radius(count, unit_kg, float(kind["density_kg_m3"])), 2.0) + flat_r * flat_r)
+		var height: float = minf(PileRules.pile_height(radius), float(count) * pow(piece_m, 3.0) * 0.5 / (PileRules.BELL_VOLUME * radius * radius))   # a small heap holds only its drawn pieces: low and flat at 13, rounded by about 30
+		var shown: int = mini(count, MAX_DRAWN)
+		var strays: int = clampi(int(shown / 12.0), 1, 24)
+		var body: int = shown - strays
+		var skin: float = PI * radius * sqrt(radius * radius + 1.44 * height * height)
+		var grown: float = maxf(piece_m, minf(max_piece, piece_m * pow(float(count) / float(FLAT_MAX), 1.0 / 3.0)))   # pieces grow from the spill's size, so the 13th stone does not swap them all for bigger ones (gate review #2237)
+		var size_base: float = clampf(sqrt(skin * SKIN_COVER / float(body)), minf(piece_m * 0.7, max_piece), grown)
+		var spacing: float = sqrt(PI / float(body))   # between neighbours on the unit disc
 
-	for i in range(shown):
-		var angle: float = float(i) * 2.39996 + rng.randf() * 0.4
-		var t: float = sqrt((float(i) + 0.5) / float(shown))   # 0 at the apex, 1 at the foot
-		var size: float = size_base * rng.randf_range(1.0 - jitter, 1.0 + jitter)
-		var out: Vector3 = Vector3(cos(angle) * slope_n.x, slope_n.y, sin(angle) * slope_n.x)
-		var at: Vector3
+		for i in range(body):
+			var t: float = sqrt((float(i) + rng.randf()) / float(body))
+			var angle: float = float(i) * 2.39996 + (rng.randf() - 0.5) * spacing / maxf(t, spacing) * 2.0
+			var size: float = size_base * rng.randf_range(1.0 - jitter, 1.0 + jitter)
+			var out_r: float = radius * _wobble(wobble, angle)
+			var slope: float = height * PI / (2.0 * out_r) * sin(PI * t)
+			var up: Vector3 = Vector3(cos(angle) * slope, 1.0, sin(angle) * slope).normalized()
+			var at: Vector3 = Vector3(cos(angle) * out_r * t, height * PileRules.profile(t), sin(angle) * out_r * t) - up * size * 0.3
+			at.y = maxf(at.y, size * 0.5)
+			pieces.append([at, size, up])
 
-		if cairn_rock > 0.0:   # entry 208: a cairn drawn to its numbers, the outer stones reach about r_m from the middle and the top stone's top about h_m (items.json cairn: about 1 m across and 55 cm tall)
-			t = sqrt(float(i) / float(maxi(shown - 1, 1)))
-			var r_c: float = maxf(radius - size_base * 0.6, 0.0) * t
-			at = Vector3(cos(angle) * r_c, (height - size_base * 0.4) * (1.0 - t), sin(angle) * r_c)
-		else:
-			var r: float = radius * t
-			at = Vector3(cos(angle) * r, height * (1.0 - t), sin(angle) * r) - out * size * 0.3
+		for i in range(strays):   # rolled out past the foot
+			var angle: float = rng.randf() * TAU
+			var size: float = size_base * rng.randf_range(0.6, 1.0)
+			var reach: float = radius * minf(_wobble(wobble, angle) * rng.randf_range(1.0, 1.15), 1.18) + size * 0.3   # the drawn edge stays near the server's (a building stops a pile there)
+			pieces.append([Vector3(cos(angle) * reach, size * 0.5, sin(angle) * reach), size, Vector3.UP])
 
-		at.y = maxf(at.y, size * 0.4)
-		var tilt: Basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
-		var squash: Basis = tilt * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))
-		var shade: float = rng.randf_range(0.7, 1.25) if cairn_rock > 0.0 else rng.randf_range(0.85, 1.12)   # a cairn's stones differ more, so it reads as stones
-		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color   # no extra draws for stone, so its piles look as before
+		# The core: the same lopsided mound a little inside the pieces, dark so a gap reads as shadow. A heap under one and a half pieces high has none.
+		if height > size_base * 1.5:
+			var core_color: Color = base_color * 0.45
+			core_color.a = 1.0
+			var rings: Array = []
+
+			for ring in range(CORE_RINGS + 1):
+				var t: float = float(ring) / float(CORE_RINGS)
+				var row: Array = []
+
+				for s in range(CONE_SEGMENTS):
+					var angle: float = TAU * float(s) / float(CONE_SEGMENTS)
+					var out_r: float = radius * 0.85 * _wobble(wobble, angle)
+					var slope: float = height * 0.8 * PI / (2.0 * out_r) * sin(PI * t)
+					row.append([Vector3(cos(angle) * out_r * t, height * 0.8 * PileRules.profile(t), sin(angle) * out_r * t), Vector3(cos(angle) * slope, 1.0, sin(angle) * slope).normalized()])
+
+				rings.append(row)
+
+			for ring in range(CORE_RINGS):
+				for s in range(CONE_SEGMENTS):
+					var u0: Array = rings[ring][s]
+					var u1: Array = rings[ring][(s + 1) % CONE_SEGMENTS]
+					var l0: Array = rings[ring + 1][s]
+					var l1: Array = rings[ring + 1][(s + 1) % CONE_SEGMENTS]
+
+					for corner in [u0, l0, l1, u0, l1, u1]:   # clockwise seen from outside (Godot's front face), as the cone core was
+						indices.append(verts.size())
+						verts.append(corner[0])
+						normals.append(corner[1])
+						colors.append(core_color)
+
+	for piece in pieces:
+		var at: Vector3 = piece[0]
+		var size: float = piece[1]
+		var up: Vector3 = piece[2]
+		# Lying on what is under it: turned about the up, tipped a little, never stood on edge.
+		var lie: Basis = Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), 0.0, rng.randf_range(-0.25, 0.25)))
+		var squash: Basis = lie * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))
+		var shade: float = rng.randf_range(0.75, 1.2)
+		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color
 		var color: Color = Color(minf(piece_color.r * shade, 1.0), minf(piece_color.g * shade, 1.0), minf(piece_color.b * shade, 1.0))
 		var shape: Array = shapes[rng.randi() % shapes.size()] if shapes.size() > 1 else shapes[0]
 		var source: PackedVector3Array = shape[0]
@@ -234,7 +284,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 
 		for v in range(source.size()):
 			verts.append(at + squash * source[v])
-			normals.append((tilt * source_n[v]).normalized())
+			normals.append((lie * source_n[v]).normalized())
 			colors.append(color)
 
 		for index in shape[2]:
@@ -250,6 +300,16 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
 	mesh.surface_set_material(0, _cone_material(float(kind.get("rough", 1.0))))
 	return mesh
+
+
+# The radius of a one-layer spill of `count` pieces `piece_m` across covering SPILL_COVER of its ground (10 fist stones: about 33 cm).
+static func _spill_radius(count: int, piece_m: float) -> float:
+	return sqrt(float(count) * 0.785 * piece_m * piece_m / (SPILL_COVER * PI))
+
+
+# How far out the pile's edge lies at `angle`, as a share of its radius: three low waves from the pile's id, so no pile is round.
+static func _wobble(w: PackedFloat32Array, angle: float) -> float:
+	return 1.0 + w[0] * cos(angle - w[1]) + w[2] * cos(2.0 * angle - w[3]) + w[4] * cos(3.0 * angle - w[5])
 
 
 static func _cone_material(rough: float) -> StandardMaterial3D:
@@ -270,7 +330,7 @@ static func _cone_material(rough: float) -> StandardMaterial3D:
 	return _rough_materials[rough]
 
 
-# The piece shapes of a cone pile: the 7 x 4 sphere stones have always used (lumps 0, one shape), or LUMP_SHAPES knobbly ones with each point
+# The piece shapes of a rock pile: the 7 x 4 sphere stones have always used (lumps 0, one shape), or LUMP_SHAPES knobbly ones with each point
 # pushed in or out by a few low waves over the sphere. The push depends only on the point, so the sphere's seam points stay joined; normals
 # are rebuilt from the faces and shared across the seam. Built once per amount, so a lumpy pile costs the same per piece as a stone one.
 static func _lump_shapes(lumps: float) -> Array:
