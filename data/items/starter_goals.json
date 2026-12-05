@@ -69,7 +69,7 @@
 		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
-			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it. A stone tool is a stone bound to a stick with twine: it is not durable and it cannot be sharpened or mended. Every blow wears it down, and when it is worn out it breaks and you make another. Copper tools, later, last much longer and keep a sharp edge: a sharp copper axe hits harder than a dull one, and you sharpen it with a whetstone and water.",
+			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it. A stone tool is a stone bound to a stick with twine: it is not durable and it cannot be sharpened or mended. Every blow wears it down, and when it is worn out it breaks and is gone, so you make another. Copper tools, later, do the same work a blow but last twice as long, keep a sharp edge you can sharpen, and are mended at the smithy.",
 			"after": [
 				"twine"
 			],
@@ -515,7 +515,7 @@
 		{
 			"id": "copper_tool",
 			"title": "Make a copper tool",
-			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper is better than stone: it lasts far longer and has a sharp edge. A copper axe's edge goes dull with use, and the duller it is the less it does a blow; fully dull it hits no harder than a hammer. Sharpen it and it cuts like new, though each sharpening costs it a little of its life.",
+			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper does the same work a blow as stone but is better made: it lasts twice as long, and the axe, pickaxe, knife, saw, sickle, scythe and chisel have an edge. An edge goes dull with use: a dull edge wears twice as fast, and a dull axe strikes an animal no harder than a hammer. A worn copper tool is mended, not lost: beside the lit Primitive smithy press R on it in the inventory, for 1 copper ingot (and 1 stick for a long-handled tool).",
 			"after": [
 				"smithy",
 				"copper_ingot"
@@ -669,7 +669,7 @@
 		{
 			"id": "copper_tools",
 			"title": "Make every copper tool",
-			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each tool works faster and lasts longer than its stone one.",
+			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each lasts twice as long as its stone one and is mended at the smithy.",
 			"after": [
 				"copper_tool",
 				"leather_strap"
