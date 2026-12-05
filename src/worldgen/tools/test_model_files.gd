@@ -41,6 +41,12 @@ func _init() -> void:
 		check(float(row.get("at", [0, 0, 0])[1]) <= 0.0 or kind in RAISED, "placed %s: its model is not lifted off the ground" % kind)
 		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage"], "placed %s: a known kind of moving part" % kind)
 		check(bool(row.get("open", false)) == str(kind).ends_with("_open"), "placed %s: open only for an open look" % kind)
+		var backing_ok: bool = true
+
+		for box in row.get("backing", []):   # plain boxes under a model with slits: size and centre, all within the 4 m piece
+			backing_ok = backing_ok and box.size() == 6 and float(box[0]) > 0.0 and float(box[1]) > 0.0 and float(box[2]) > 0.0 and absf(float(box[3])) <= 2.0 and absf(float(box[5])) <= 2.0
+
+		check(backing_ok, "placed %s: each backing box is size x, y, z and centre x, y, z inside the piece" % kind)
 
 	for id in held:
 		check(groups.has(str(held[id]["file"]).get_slice("/", 0)), "held %s: %s is in an import group" % [id, held[id]["file"]])
@@ -203,6 +209,20 @@ func _init() -> void:
 	var coop_model: Node3D = coop.get_node(ModelFiles.MODEL_NODE)
 	check(coop_model.scale.is_equal_approx(Vector3(2.0, 1.25, 2.0)), "a coop's model is scaled by its row's scale_xyz (%s)" % coop_model.scale)
 	coop.free()
+
+	# The wooden ceiling's backing (data/look/model_files.json floor_section): its boxes under the model, one shared material, no light through.
+	var ceiling: Node3D = Node3D.new()
+	ModelFiles.dress_as(ceiling, ModelFiles.data()["placed"]["floor_section"], fake)
+	var boxes: Array = ModelFiles.data()["placed"]["floor_section"]["backing"]
+	var backs: Array = ceiling.get_node(ModelFiles.MODEL_NODE).get_children().filter(func(child: Node) -> bool: return str(child.name).begins_with("Backing"))
+	check(boxes.size() == 5 and backs.size() == boxes.size(), "the wooden ceiling's model has its %d backing boxes (%d)" % [boxes.size(), backs.size()])
+
+	if backs.size() == boxes.size() and backs.size() > 1:
+		var plate: MeshInstance3D = backs[0] as MeshInstance3D
+		check((plate.mesh as BoxMesh).size.is_equal_approx(Vector3(2.0, 0.01, 2.0)) and plate.position.is_equal_approx(Vector3(0.0, 0.09, 0.0)), "the backing plate fills the 2 m piece inside its boards")
+		check((plate.mesh as BoxMesh).material == ((backs[1] as MeshInstance3D).mesh as BoxMesh).material, "the backing boxes share one material")
+
+	ceiling.free()
 
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
 	var fire: Node3D = Node3D.new()
