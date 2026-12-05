@@ -69,7 +69,7 @@
 		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
-			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it.",
+			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it. A stone tool is a stone bound to a stick with twine: it is not durable and it cannot be sharpened or mended. Every blow wears it down, and when it is worn out it breaks and you make another. Copper tools, later, last much longer and keep a sharp edge: a sharp copper axe hits harder than a dull one, and you sharpen it with a whetstone and water.",
 			"after": [
 				"twine"
 			],
@@ -515,7 +515,7 @@
 		{
 			"id": "copper_tool",
 			"title": "Make a copper tool",
-			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper tools work faster and last longer than stone.",
+			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper is better than stone: it lasts far longer and has a sharp edge. A copper axe's edge goes dull with use, and the duller it is the less it does a blow; fully dull it hits no harder than a hammer. Sharpen it and it cuts like new, though each sharpening costs it a little of its life.",
 			"after": [
 				"smithy",
 				"copper_ingot"
@@ -533,6 +533,19 @@
 					"copper_scythe",
 					"copper_chisel"
 				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "sharpen",
+			"title": "Sharpen a dull copper tool",
+			"hint": "Craft a Whetstone in the inventory (I) from 1 stone. With the whetstone in your pack and water at hand (a filled water container, or stand by fresh water), open the inventory and press R on the dull tool: it comes back to a full edge. Each sharpening costs the tool a little durability. A Grindstone (hammer, R: 24 stones and 2 logs) sharpens faster and needs no water.",
+			"after": [
+				"copper_tool"
+			],
+			"check": {
+				"event": "tool_sharpened",
 				"count": 1
 			},
 			"stage": "copper_bronze"
