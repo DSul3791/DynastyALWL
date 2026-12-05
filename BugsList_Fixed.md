@@ -2,6 +2,10 @@
 
 All Fixed Bugs Go here.
 
+## 226. It is not clear how to found a clan or join one
+
+**Found by:** Dave, play test of build 12155, 4 Dec 2026: "its not clear how to found a clan or to join one." Then: "On the clan page it should tell us." **Status: fixed in dev, not yet played.** Out of a clan, the Clan page (L) now explains both ways in: Found a clan (type a name of 3 to 24 letters, press Found the clan or Enter, and you become its first elder) and Join a clan (an elder invites you while you are both playing, and you press Join). The right side lists your invites ("No invites yet." when there are none), and a plain Found the clan button replaces the small link. The server's latest clan message (a refused name, an invite) now shows on the page itself, because the chat lines are hidden while the Journal is open. The invite message names the Clan page (L) and Join. How clans work is unchanged. Test: test_goal_ui.
+
 ## 219. The paper doll moved off the inventory screen
 
 **Found by:** tester, [QA #30](https://github.com/DSul3791/DynastyALWL-QA/issues/30), 2 Dec 2026: "paper doll moved from inventory screen, on purpose?" **Status: Answered, not a bug.** The paper doll left the inventory screen on purpose (R-HUD-INVENTORY-WORN, 27 Nov 2026); the issue is labelled "addressed".

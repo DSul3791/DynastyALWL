@@ -84,7 +84,7 @@ func say(peer: int, channel: int, raw: String) -> void:
 			var id: String = str(_member_of.get(key, ""))
 
 			if id == "":
-				send_chat.call(peer, CLAN, "", "You are not in a clan. Open the Clan page in your Journal to found one.")
+				send_chat.call(peer, CLAN, "", "You are not in a clan. Open your Journal's Clan page (L): it says how to found a clan or join one.")
 				return
 
 			_tell_clan(id, CLAN, who, text)
@@ -157,7 +157,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 
 			mine["invited"][target] = _name(peer)
 			_dirty = true
-			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [_name(peer), mine["name"]])
+			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [_name(peer), mine["name"]])
 			_tell_clan(id, CLAN, "", "%s invited %s." % [_name(peer), _display(target)])
 		ACCEPT:
 			var asked: Dictionary = clans.get(who, {})
@@ -337,7 +337,7 @@ func joined(peer: int) -> void:
 
 	for other in clans:
 		if (clans[other]["invited"] as Dictionary).has(key) and id == "":
-			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [clans[other]["invited"][key], clans[other]["name"]])
+			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [clans[other]["invited"][key], clans[other]["name"]])
 
 
 # The Clan page as this player sees it (protocol 172): no character keys, only tags.
