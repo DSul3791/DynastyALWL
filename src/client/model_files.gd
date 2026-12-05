@@ -20,6 +20,7 @@ static var _data: Dictionary = {}
 static var _kind_by_state: Dictionary = {}
 static var _scenes: Dictionary = {}   # file -> its PackedScene, or null when it is not in the project (looked up once a run)
 static var _held: Dictionary = {}     # item id -> the looks fields its model adds, {} when it has none here (looked up once a run)
+static var _backing_meshes: Dictionary = {}   # a row's backing boxes and colour -> their one shared mesh
 
 
 static func data() -> Dictionary:
@@ -224,7 +225,39 @@ static func _instance(packed: PackedScene, row: Dictionary) -> Node3D:
 		model.scale = Vector3(float(row["scale_xyz"][0]), float(row["scale_xyz"][1]), float(row["scale_xyz"][2]))
 	var at: Array = row.get("at", [0.0, 0.0, 0.0])
 	model.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+
+	if not (row.get("backing", []) as Array).is_empty():
+		var backing: MeshInstance3D = MeshInstance3D.new()
+		backing.name = "Backing"
+		backing.mesh = _backing_mesh(row["backing"], str(row.get("backing_color", "#3b2a1c")))
+		model.add_child(backing)
+
 	return model
+
+
+# Plain boxes under a model with slits in it (the wooden ceiling: thin gaps between its boards and an open space under them over a wall top let
+# daylight into a closed room, test_build_holds 5 Dec 2026), each [size x, y, z, centre x, y, z] in the file's own metres. Hidden inside the boards or
+# along the piece's edges like a rim joist, so the approved look stays as it is. One mesh for all the boxes, built once and shared by every piece
+# (one node and one draw per piece).
+static func _backing_mesh(boxes: Array, color: String) -> ArrayMesh:
+	var key: String = color + str(boxes)
+
+	if not _backing_meshes.has(key):
+		var material: StandardMaterial3D = StandardMaterial3D.new()
+		material.albedo_color = Color.html(color)
+		material.roughness = 1.0
+		var maker: SurfaceTool = SurfaceTool.new()
+		maker.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+		for box in boxes:
+			var shape: BoxMesh = BoxMesh.new()
+			shape.size = Vector3(float(box[0]), float(box[1]), float(box[2]))
+			maker.append_from(shape, 0, Transform3D(Basis.IDENTITY, Vector3(float(box[3]), float(box[4]), float(box[5]))))
+
+		maker.set_material(material)
+		_backing_meshes[key] = maker.commit()
+
+	return _backing_meshes[key]
 
 
 static func _part(model: Node, prefix: String) -> Node3D:
