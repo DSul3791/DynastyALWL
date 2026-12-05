@@ -46,6 +46,7 @@ func make(wipe: bool):
 	items.game_seconds = func(): return clock[0]
 	items.rain_now = func(): return 0.0
 	items.setup(ItemTableScript.load_default(), DIR)
+	items.coops.cfg["litters"] = {}   # no young here: rabbit breeding is test_rabbit_breeding's
 	items._fate_rng.seed = 33
 	items.peer_connected_hello(1, KEY)
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))

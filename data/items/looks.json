@@ -5601,6 +5601,11 @@
    "shape": "chunk",
    "color": "#a88a5a",
    "size": 0.38
+  },
+  "young_rabbit": {
+   "shape": "hide",
+   "color": "#9a8060",
+   "size": 0.7
   }
  }
 }
