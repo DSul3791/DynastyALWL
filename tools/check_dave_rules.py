@@ -510,6 +510,17 @@ def goals_order():
           f"on a boulder the pick breaks more a blow than the hammer, and the hammer more than the axe, at every tier ({tools})")
 
 
+def tool_care():
+    """R-GOALS-TOOL-CARE: the stone axe goal says stone cannot be sharpened; a sharpen goal follows the first copper tool."""
+    goals = [g for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
+    ids = [g["id"] for g in goals]
+    by = {g["id"]: g for g in goals}
+    axe = by.get("axe", {}).get("hint", "").lower()
+    ok = "cannot be sharpened" in axe and "sharpen" in ids and ids.index("copper_tool") < ids.index("sharpen") and by["sharpen"]["check"].get("event") == "tool_sharpened" \
+        and "durability" in by["sharpen"]["hint"].lower()
+    check("R-GOALS-TOOL-CARE", ok, "the stone axe goal teaches that stone cannot be sharpened, and a sharpen goal (tool_sharpened) follows the first copper tool")
+
+
 def campfire_charcoal():
     """R-CRAFT-CAMPFIRE-CHARCOAL: a campfire gives half a kiln's charcoal from firewood and logs, none from sticks or kindling, twice as fast."""
     left = data("data/items/cooking.json")["charcoal_left"]
@@ -1024,7 +1035,7 @@ def main():
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
-             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide}
     for key, step in steps.items():
         try:
