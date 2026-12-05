@@ -89,23 +89,17 @@
 					"goto": "ruins"
 				},
 				{
-					"text": "Teach me the sword.",
-					"goto": "teach",
+					"text": "Teach me to fight.",
+					"goto": "lessons",
 					"if": {
-						"can_train": [
-							"swordplay",
-							1
-						]
+						"trainer": "ready"
 					}
 				},
 				{
-					"text": "Teach me the sword.",
+					"text": "Teach me to fight.",
 					"goto": "not_ready",
 					"if": {
-						"not_ready": [
-							"swordplay",
-							1
-						]
+						"trainer": "not_ready"
 					}
 				},
 				{
@@ -262,23 +256,6 @@
 			"choices": [
 				{
 					"text": "I will.",
-					"goto": "bye"
-				}
-			]
-		},
-		"teach": {
-			"text": "Hold the blade loose. Again, and again. There.",
-			"effects": [
-				{
-					"train_skill": [
-						"swordplay",
-						1
-					]
-				}
-			],
-			"choices": [
-				{
-					"text": "Thank you.",
 					"goto": "bye"
 				}
 			]

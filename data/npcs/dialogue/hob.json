@@ -1,6 +1,6 @@
 {
 	"npc": "hob",
-	"note": "At most 9 answers show at once (the talk panel, coordinator 30 Nov 2026): a quest's hand-over sits under its reminder. Hob the shopkeeper. Trees are data: nodes {text, choices[{text, goto, if}], effects, end}. text may be a string, an array (one is picked, none repeated within the last five) or a bark token $greeting / $farewell / $idle. A choice with goto 'end' or no goto ends the talk. Conditions: min_rep [points], rank [Stranger, Known, Friend, Trusted: this rank or better] (data/npcs/reputation.json), flag, flag_not, hour_between [from, to], has_item [id, n], can_train [skill, max_level, item, n] (item and n optional). Effects: open_shop (opens the NPC's shop from data/npcs/shops.json), add_rep [points], set_flag, clear_flag, give_item [id, n], take_item [id, n], train_skill [skill, max_level, item, n]. roots: the first whose condition holds starts the talk. Lines keep to short sentences (12 words) for the voice.",
+	"note": "At most 9 answers show at once (the talk panel, coordinator 30 Nov 2026): a quest's hand-over sits under its reminder. Hob the shopkeeper. Trees are data: nodes {text, choices[{text, goto, if}], effects, end}. text may be a string, an array (one is picked, none repeated within the last five) or a bark token $greeting / $farewell / $idle. A choice with goto 'end' or no goto ends the talk. Conditions: min_rep [points], rank [Stranger, Known, Friend, Trusted: this rank or better] (data/npcs/reputation.json), flag, flag_not, hour_between [from, to], has_item [id, n], can_train [skill, max_level, item, n] (item and n optional), not_ready [skill, max_level], trainer \"ready\" / \"not_ready\" (this NPC's lessons from data/npcs/trainers.json, which also makes its lessons and teach_<skill> nodes). Effects: open_shop (opens the NPC's shop from data/npcs/shops.json), add_rep [points], set_flag, clear_flag, give_item [id, n], take_item [id, n], train_skill [skill, max_level, item, n]. roots: the first whose condition holds starts the talk. Lines keep to short sentences (12 words) for the voice.",
 	"barks": {
 		"greeting": [
 			"Good day to you.",
@@ -156,25 +156,17 @@
 					}
 				},
 				{
-					"text": "Teach me the trade.",
-					"goto": "teach",
+					"text": "Teach me a craft.",
+					"goto": "lessons",
 					"if": {
-						"can_train": [
-							"trades",
-							1,
-							"stone",
-							3
-						]
+						"trainer": "ready"
 					}
 				},
 				{
-					"text": "Teach me the trade.",
+					"text": "Teach me a craft.",
 					"goto": "not_ready",
 					"if": {
-						"not_ready": [
-							"trades",
-							1
-						]
+						"trainer": "not_ready"
 					}
 				},
 				{
@@ -360,25 +352,6 @@
 			"choices": [
 				{
 					"text": "I will.",
-					"goto": "bye"
-				}
-			]
-		},
-		"teach": {
-			"text": "A few stones for the lesson. Now count with me.",
-			"effects": [
-				{
-					"train_skill": [
-						"trades",
-						1,
-						"stone",
-						3
-					]
-				}
-			],
-			"choices": [
-				{
-					"text": "Thank you.",
 					"goto": "bye"
 				}
 			]

@@ -391,6 +391,19 @@ func _client() -> void:
 
 	var node: Node3D = body["node"]
 	check((node.get_node("Name") as Label3D).text == "Dana", "the name is over the head")
+	# R-PLAYER-NAME-HIDE: crouching or crawling hides the name; standing or asleep shows it.
+	for row in [[1, false, "crouching"], [3, false, "crawling"], [3 | PlayerViewScript.ASLEEP, true, "asleep"], [1 | PlayerViewScript.SWIM, true, "swimming"], [0, true, "standing"]]:
+		body["state"] = int(row[0])
+		view._show_name(body)
+		check((node.get_node("Name") as Label3D).visible == bool(row[1]), "the name is %s while %s" % ["shown" if row[1] else "hidden", row[2]])
+
+	view.on_rows(PackedInt32Array([7]), PackedVector3Array([at]), PackedFloat32Array([0.0]), PackedByteArray([1]), PackedInt32Array([axe]), PackedInt32Array([t0]))   # a crouching row: the frame loop keeps it hidden
+	await process_frame
+	await process_frame
+	check(not (node.get_node("Name") as Label3D).visible, "a crouching player's row hides the name through the frame loop")
+	view.on_rows(PackedInt32Array([7]), PackedVector3Array([at]), PackedFloat32Array([0.0]), PackedByteArray([0]), PackedInt32Array([axe]), PackedInt32Array([t0]))
+	await process_frame
+	check((node.get_node("Name") as Label3D).visible, "standing again shows the name")
 
 	for i in range(5):
 		await process_frame
