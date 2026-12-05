@@ -18,7 +18,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-RES-LOG-PILES
 
 ## Open questions
-None open.
+1. Boats are on the [Seafaring](SEAFARING.md) page.
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
