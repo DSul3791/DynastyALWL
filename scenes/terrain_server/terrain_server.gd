@@ -3724,8 +3724,7 @@ func _send_npcs(delta: float) -> void:
 
 		if pins_sig >= 0 and int(_pins_sent.get(peer, -1)) != pins_sig:
 			_pins_sent[peer] = pins_sig
-			var pins: Array = map_knowledge.pins_of(peer)
-			net.map_pins.rpc_id(peer, pins[0], pins[1])
+			net.map_pins.rpc_id(peer, map_knowledge.pins_of(peer))
 
 		var trail: PackedVector3Array = animals.blood_near(at)
 		var trail_sig: int = hash(trail)

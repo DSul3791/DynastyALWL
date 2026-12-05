@@ -447,6 +447,13 @@ def rocks_at_rest():
     check("R-RES-BOULDER-PHYSICS", float(fields["steepest"]) <= 0.71 and float(fields["scree_flat_max"]) <= 0.71, f"loose rock only on ground of rise 0.7 or less (steepest {fields['steepest']}, scree_flat_max {fields['scree_flat_max']})")
 
 
+def no_gps():
+    net = (ROOT / "src/stream/terrain_net.gd").read_text(encoding="utf-8")
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
+    check("R-MAP-NO-GPS", not (ROOT / "src/client/map_pointer.gd").exists() and "map_pointer" not in client, "no HUD pointer to a map mark")
+    check("R-MAP-NO-GPS", "PIN_POINT" not in net and "pointed" not in net[net.find("func map_pins"):net.find("func map_pins") + 200], "the server sends no pick to point to")
+
+
 def lane_on_c():
     """R-TEAM-LANE-C-DRIVE: test tools default to C:\\DynastyLane and its own Godot, never to E: or the shared editor in GodotInstaller
     (Dave 26 Nov 2026: "only test from there"). Scans tools/ (top level) and art/playthrough/ (.sh .ps1 .py .gd .cmd, no extension).
@@ -1265,7 +1272,7 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear, "R-MAP-NO-GPS": no_gps}
     for key, step in steps.items():
         try:
             step()

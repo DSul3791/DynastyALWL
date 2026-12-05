@@ -22,8 +22,7 @@ var trails: Dictionary = {}   # Vector2i trail block -> [[kind, PackedVector2Arr
 var trails_tracking: int = 10 # the Tracking level from which the Map draws them (data/map.json trails_tracking)
 var marks: Dictionary = {}    # Vector2i block -> [[kind, Vector2 world x/z, label], ...]: landmarks this character has seen there (protocol 166)
 var paths: Dictionary = {}    # Vector2i block -> {cell index: 1 path, 2 road}
-var pins: Array = []          # [[id, Vector2 world x/z, name], ...]: the marks this character placed by hand (protocol 173, tester idea QA #36)
-var pointed: int = -1         # the id of the mark the HUD pointer shows (map_pointer.gd), -1 none
+var pins: Array = []          # [[id, Vector2 world x/z, name], ...]: the marks this character placed by hand (protocol 173, tester idea QA #36), on the map only
 var pins_max: int = 50        # data/map.json pins_max (the server holds the real limit)
 var pin_name_max: int = 24
 var _steps: Dictionary = {}   # Vector2i trail block -> its surveyed steps (surveyed_trail_steps), dropped when its routes or a map block over it change
@@ -85,7 +84,7 @@ func set_block(block: Vector2i, cells: Dictionary, block_marks: Array = [], bloc
 
 
 # net.map_pins_received: the whole set of this character's own marks replaces the last one (protocol 173). A bad row is dropped.
-func set_pins(rows: Array, pointed_id: int) -> void:
+func set_pins(rows: Array) -> void:
 	var kept: Array = []
 
 	for row in rows:
@@ -93,7 +92,6 @@ func set_pins(rows: Array, pointed_id: int) -> void:
 			kept.append([int(row[0]), Vector2(float(row[1]), float(row[2])), str(row[3]).left(pin_name_max)])
 
 	pins = kept
-	pointed = pointed_id if pin_by_id(pointed_id).size() > 0 else -1
 	pins_changed.emit()
 
 

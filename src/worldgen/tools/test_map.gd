@@ -14,7 +14,6 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
-const PointerScript := preload("res://src/client/map_pointer.gd")
 
 var failures: int = 0
 var observed: Array = []      # every (x, z) the server looked at
@@ -840,36 +839,35 @@ func pin_checks() -> void:
 	check(most > 0 and int(m.cfg.get("pin_name_max", 0)) > 0, "data/map.json has the mark limits")
 	check(m.pins_sig(83) == -1 and not m.pin_act(83, Net.PIN_ADD, -1, 1.0, 2.0, "x"), "nobody in the game gets no marks and can place none")
 	var sig0: int = m.pins_sig(81)
-	check(m.pins_of(81)[0].is_empty() and int(m.pins_of(81)[1]) == -1, "a new character has no marks and points nowhere")
+	check(m.pins_of(81).is_empty(), "a new character has no marks")
 	check(m.pin_act(81, Net.PIN_ADD, -1, 120.5, -40.0, "  Home\ncamp  "), "a mark is placed")
-	var rows: Array = m.pins_of(81)[0]
+	var rows: Array = m.pins_of(81)
 	check(rows.size() == 1 and str(rows[0][3]) == "Homecamp" and is_equal_approx(float(rows[0][1]), 120.5) and m.pins_sig(81) != sig0, "its name is one clean line and the change shows in the signature (%s)" % str(rows))
 	var id: int = int(rows[0][0])
-	check(m.pin_act(81, Net.PIN_ADD, -1, 0.0, 0.0, "") and str(m.pins_of(81)[0][1][3]) == "Mark", "an empty name becomes Mark")
+	check(m.pin_act(81, Net.PIN_ADD, -1, 0.0, 0.0, "") and str(m.pins_of(81)[1][3]) == "Mark", "an empty name becomes Mark")
 	check(not m.pin_act(81, Net.PIN_ADD, -1, NAN, 0.0, "x") and not m.pin_act(81, Net.PIN_ADD, -1, 0.0, INF, "x") and not m.pin_act(81, Net.PIN_ADD, -1, 2.0e7, 0.0, "x"), "a spot no world has is refused")
-	check(m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "x".repeat(200)) and str(m.pins_of(81)[0][0][3]).length() == int(m.cfg["pin_name_max"]), "a long name is cut to the limit")
+	check(m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "x".repeat(200)) and str(m.pins_of(81)[0][3]).length() == int(m.cfg["pin_name_max"]), "a long name is cut to the limit")
 	check(not m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "   ") and not m.pin_act(81, Net.PIN_RENAME, 999, 0.0, 0.0, "a"), "a blank name or an unknown mark is refused")
-	check(not m.pin_act(82, Net.PIN_RENAME, id, 0.0, 0.0, "theirs") and not m.pin_act(82, Net.PIN_REMOVE, id, 0.0, 0.0, "") and m.pins_of(82)[0].is_empty(), "another character can neither see nor change them")
-	check(m.pin_act(81, Net.PIN_POINT, id, 0.0, 0.0, "") and int(m.pins_of(81)[1]) == id, "a mark is picked to point to")
-	check(not m.pin_act(81, Net.PIN_POINT, 999, 0.0, 0.0, "") and int(m.pins_of(81)[1]) == id and not m.pin_act(81, 99, id, 0.0, 0.0, ""), "an unknown mark or kind is refused")
+	check(not m.pin_act(82, Net.PIN_RENAME, id, 0.0, 0.0, "theirs") and not m.pin_act(82, Net.PIN_REMOVE, id, 0.0, 0.0, "") and m.pins_of(82).is_empty(), "another character can neither see nor change them")
+	check(not m.pin_act(81, 3, id, 0.0, 0.0, "") and not m.pin_act(81, 99, id, 0.0, 0.0, ""), "an unknown kind is refused: no picking a mark to point to (R-MAP-NO-GPS)")
 	m.save()
 	m.forget_peer(81)
 	var again = make(dir)
 	var back: Array = again.pins_of(81)
-	check(back[0].size() == 2 and int(back[1]) == id and int(back[0][0][0]) == id, "the marks and the pick survive a restart (%s)" % str(back))
-	check(again.pin_act(81, Net.PIN_REMOVE, id, 0.0, 0.0, "") and int(again.pins_of(81)[1]) == -1 and again.pins_of(81)[0].size() == 1, "removing the pointed mark stops the pointer")
-	check(again.pin_act(81, Net.PIN_ADD, -1, 5.0, 5.0, "new") and int(again.pins_of(81)[0][1][0]) > id, "a new mark never takes an old mark's id")
+	check(back.size() == 2 and int(back[0][0]) == id, "the marks survive a restart (%s)" % str(back))
+	check(again.pin_act(81, Net.PIN_REMOVE, id, 0.0, 0.0, "") and again.pins_of(81).size() == 1, "a mark is removed")
+	check(again.pin_act(81, Net.PIN_ADD, -1, 5.0, 5.0, "new") and int(again.pins_of(81)[1][0]) > id, "a new mark never takes an old mark's id")
 
 	for i in most + 5:
 		again.pin_act(81, Net.PIN_ADD, -1, float(i), 0.0, "m")
 
-	check(again.pins_of(81)[0].size() == most, "no more than pins_max marks (%d)" % again.pins_of(81)[0].size())
+	check(again.pins_of(81).size() == most, "no more than pins_max marks (%d)" % again.pins_of(81).size())
 	again.now_msec = func(): return 5000   # the clock stands still: only pin_acts_per_s changes in one second
 	again._pin_acts.clear()
 	var taken: int = 0
 
 	for i in 30:
-		if again.pin_act(81, Net.PIN_POINT, -1, 0.0, 0.0, ""):
+		if again.pin_act(81, Net.PIN_RENAME, int(again.pins_of(81)[0][0]), 0.0, 0.0, "r%d" % i):
 			taken += 1
 
 	check(taken == int(again.cfg.get("pin_acts_per_s", 8)), "a flood of changes is paced (%d taken)" % taken)
@@ -881,18 +879,21 @@ func pin_checks() -> void:
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"version": 1, "tally": 0, "blocks": {}}))
 	f.close()
-	check(old.pins_of(84)[0].is_empty() and int(old.pins_of(84)[1]) == -1 and old.pin_act(84, Net.PIN_ADD, -1, 1.0, 1.0, "a"), "a map saved before marks loads with none and takes new ones")
+	check(old.pins_of(84).is_empty() and old.pin_act(84, Net.PIN_ADD, -1, 1.0, 1.0, "a"), "a map saved before marks loads with none and takes new ones")
+	keys[85] = "pin-key-85"   # a dev build's save with a pick ("pin_on") and bad rows loads its good marks only
+	f = FileAccess.open(old._path_of("pin-key-85"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "blocks": {}, "pins": [[4, 1.0, 2.0, "Ford"], ["x", 1, 2, "bad"], "junk"], "pin_next": "q", "pin_on": 4}))
+	f.close()
+	var mixed: Array = old.pins_of(85)
+	check(mixed.size() == 1 and int(mixed[0][0]) == 4 and old.pin_act(85, Net.PIN_ADD, -1, 1.0, 1.0, "b") and int(old.pins_of(85)[1][0]) == 5, "an older dev save loads its good marks and new ids follow them (%s)" % str(old.pins_of(85)))
 
 	var k = KnowledgeScript.new()
 	var told: Array = [0]
 	k.pins_changed.connect(func() -> void: told[0] += 1)
-	k.set_pins([[3, 10.0, -5.0, "Ford"], [4, 1, 2, "Den"], "junk", [5, "x", 1.0, "bad"]], 4)
-	check(k.pins.size() == 2 and k.pins[0][1] == Vector2(10.0, -5.0) and k.pointed == 4 and told[0] == 1 and str(k.pin_by_id(4)[2]) == "Den", "the client keeps good rows and the pick (%s)" % str(k.pins))
-	k.set_pins([[3, 10.0, -5.0, "Ford"]], 4)
-	check(k.pointed == -1 and k.pin_by_id(4).is_empty(), "a pick of a mark that is gone points nowhere")
+	k.set_pins([[3, 10.0, -5.0, "Ford"], [4, 1, 2, "Den"], "junk", [5, "x", 1.0, "bad"]])
+	check(k.pins.size() == 2 and k.pins[0][1] == Vector2(10.0, -5.0) and told[0] == 1 and str(k.pin_by_id(4)[2]) == "Den", "the client keeps good rows (%s)" % str(k.pins))
+	k.set_pins([[3, 10.0, -5.0, "Ford"]])
+	check(k.pin_by_id(4).is_empty() and told[0] == 2, "a mark that is gone goes from the client")
 
-	var ahead: Array = PointerScript.bearing(Vector3.ZERO, Vector2(0.0, -100.0), Vector3(0, 0, -1), Vector3(1, 0, 0))
-	var right: Array = PointerScript.bearing(Vector3.ZERO, Vector2(50.0, 0.0), Vector3(0, 0, -1), Vector3(1, 0, 0))
-	var behind: Array = PointerScript.bearing(Vector3(0, 9, 0), Vector2(0.0, 30.0), Vector3(0, -0.5, -1), Vector3(1, 0, 0))
-	check(absf(float(ahead[0])) < 0.001 and is_equal_approx(float(ahead[1]), 100.0), "a mark straight ahead: the arrow points up")
-	check(is_equal_approx(float(right[0]), PI * 0.5) and absf(absf(float(behind[0])) - PI) < 0.001 and is_equal_approx(float(behind[1]), 30.0), "to the right it turns right, behind it points down, height and a tilted view do not count")
+	# No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): nothing outside the Map page draws the marks.
+	check(not FileAccess.file_exists("res://src/client/map_pointer.gd") and not FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd").contains("map_pointer"), "no HUD pointer to a mark")

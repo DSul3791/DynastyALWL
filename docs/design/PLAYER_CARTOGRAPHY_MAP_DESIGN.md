@@ -29,8 +29,8 @@
 - Existing independently proposed **Field Journal animal knowledge** in `docs/design/field_journal_design.md` is a separate not-yet-approved wildlife feature; reuse one Journal window but do not conflate creature journal rungs with cartography skill or silently inherit the latter.
 
 ## 2a. Hand-placed marks (built 5 Dec 2026, tester idea QA #36; thread picks, open to Dave's change)
-- A double-click on the Map page places a mark; a click opens its box (name, point to it, remove); a right click removes it. Marks are the character's own, saved with its map on the server (`server_map.gd` pin_act, protocol 173), at most `pins_max` (50) a character, names up to `pin_name_max` (24) letters (`data/map.json`).
-- One mark may be pointed to: a small arrow and its distance just right of the hotbar (`src/client/map_pointer.gd`), nothing while none is picked (R-HUD-LOW).
+- A double-click on the Map page places a mark; a click opens its box (name, remove); a right click removes it. Marks are the character's own, saved with its map on the server (`server_map.gd` pin_act, protocol 173), at most `pins_max` (50) a character, names up to `pin_name_max` (24) letters (`data/map.json`).
+- No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): marks are on the map only; nothing on the HUD or in the world points to them or tells their distance.
 - Not built: sharing marks with other players or a clan, mark symbols or colours. Possible follow-ups, each needing Dave's yes.
 
 ## 3. Practical Godot architecture (recommendation, not preauthorization)

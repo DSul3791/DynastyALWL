@@ -660,7 +660,7 @@ func _show_map() -> void:
 
 	_map_page.follow = true   # each opening starts on where you stand
 	_whole.add_child(_map_page)
-	_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, point, remove      Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+	_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, remove      Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
 
 
 # The key line at a page's foot, with the player's own keys: "J  Index      G  Goals      Esc  Close".
