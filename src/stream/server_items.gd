@@ -1517,7 +1517,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 
 	position = _settled_loose(position)
 
-	if is_nan(rot_y) and item_inst.is_empty() and _rolls_item(number):
+	if is_nan(rot_y) and item_inst.is_empty() and item_wear == 0 and _rolls_item(number):
 		count -= _join_log_pile(number, count, position, by)   # set down by a log of its kind lying still: it joins it as a pile (R-RES-LOG-PILES)
 
 		if count <= 0:
@@ -1604,6 +1604,12 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 		position = _settled_loose(Vector3(stopped["pos"].x + away.x, position.y, stopped["pos"].z + away.y))
 
 	var first: int = mini(count, PILE_CAP)
+
+	if _rolls_item(number) and count > 1:   # several logs at once (a plain Log stack, a give): one pile of at most LogPile.CAP on level ground, else one loose log at a time
+		var r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
+		var level: bool = item_wear == 0 and item_inst.is_empty() and _pile_ground_level(position, rot_y if not is_nan(rot_y) else fposmod(float(_next_id) * GOLDEN_ANGLE, TAU), r)
+		first = mini(count, LogPileScript.CAP) if level else 1
+
 	_items[_next_id] = {"number": number, "count": first, "pos": position, "left": maxf(PILE_LIFETIME_S if first >= PILE_MIN else WORLD_ITEM_LIFETIME_S, lifetime_s), "wear": item_wear}
 
 	if _wide_piles_built and _cone_radius_of(number, first) > WIDE_PILE_M:
@@ -1624,6 +1630,13 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	_wake_log(_next_id)   # a log dropped comes to rest the way physics says (_roll_tick)
 	_next_id += 1
 	_dirty = true
+
+	if count > first and _rolls_item(number) and first > 1:   # a full log pile: the rest starts the next one beside it, lined up with it
+		var pile_turn: float = rot_y if not is_nan(rot_y) else fposmod(float(_next_id - 1) * GOLDEN_ANGLE, TAU)
+		var pile_r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
+		var wide: Vector2 = LogPileScript.span(LogPileScript.CAP, pile_r)
+		var beside: Vector3 = position + Basis(Vector3.UP, pile_turn) * Vector3(0.0, 0.0, wide.y - wide.x + 0.3)
+		return drop_in_world(number, count - first, _settled_loose(beside), item_wear, lifetime_s, pile_turn, girth, by, item_inst)
 
 	if count > first:
 		return drop_in_world(number, count - first, position, item_wear, lifetime_s, rot_y, girth, by, item_inst)   # over the cap: the rest starts a second pile beside it
@@ -4955,9 +4968,21 @@ func _log_can_start_pile(id: int, it: Dictionary) -> bool:
 	if is_nan(ground) or absf(at.y - ground) > float(cfg.get("on_ground_m", 0.3)):
 		return false
 
-	var r: float = _log_r(it)
+	return _pile_ground_level(at, float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))), _log_r(it))
+
+
+# The ground under a full log pile at `at`, its logs along `rot_y`, rises no more than log_pile.level_m.
+func _pile_ground_level(at: Vector3, rot_y: float, r: float) -> bool:
+	if not ground_height.is_valid():
+		return false
+
+	var ground: float = float(ground_height.call(at.x, at.z))
+
+	if is_nan(ground):
+		return false
+
 	var edges: Vector2 = LogPileScript.span(LogPileScript.CAP, r)
-	var turn: Basis = Basis(Vector3.UP, float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))))
+	var turn: Basis = Basis(Vector3.UP, rot_y)
 	var low: float = ground
 	var high: float = ground
 
@@ -4971,7 +4996,7 @@ func _log_can_start_pile(id: int, it: Dictionary) -> bool:
 		low = minf(low, h)
 		high = maxf(high, h)
 
-	return high - low <= float(cfg.get("level_m", 0.5))
+	return high - low <= float((_drops.get("log_pile", {}) as Dictionary).get("level_m", 0.5))
 
 
 func _log_r(it: Dictionary) -> float:

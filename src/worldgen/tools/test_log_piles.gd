@@ -125,6 +125,13 @@ func _initialize() -> void:
 	flat.drop_in_world(flat.table.number_of("log"), 5, Vector3(30.0, 10.0, 0.0))
 	check(flat._items.has(plain) and int(flat._items[plain]["count"]) == 5 and flat._is_log_pile(flat._items[plain]) and not flat._logs.has(plain), "five plain Logs dropped at once lie as one pile")
 
+	var many: int = flat._next_id
+	flat.drop_in_world(flat.table.number_of("log"), 20, Vector3(60.0, 10.0, 0.0))
+	check(flat._items.has(many) and int(flat._items[many]["count"]) == LogPile.CAP and int(flat._items[many + 1]["count"]) == 5 and (flat._items[many + 1]["pos"] as Vector3).distance_to(flat._items[many]["pos"]) > 2.0, "twenty plain Logs at once: a full pile of %d, the other five a pile beside it" % LogPile.CAP)
+	var worn: int = flat._next_id
+	flat.drop_in_world(flat.table.number_of("log_oak"), 1, Vector3(0.0, 10.0, 0.4), 40)
+	check(flat._items.has(worn) and int(flat._items[worn]["wear"]) == 40, "a worn log keeps its wear: it does not join a pile")
+
 	# --- 3. Taking: one log at a time, the last a loose log again ---
 	flat.report_position(1, Vector3(0.0, 10.0, 1.0))
 	flat.action(1, Net.ACT_PICKUP, first, 0, 0, Vector3.ZERO)
@@ -140,6 +147,9 @@ func _initialize() -> void:
 	var low: int = first_log(hill, "log_oak", Vector3(0.0, 10.0, 0.0), 0.0)
 	var other: int = set_down(hill, "log_oak", Vector3(0.0, 10.0, 1.0))
 	check(other != low and int(hill._items[low]["count"]) == 1, "on a slope the ground under a pile is not level: the log lies loose and rolls")
+	var slope_stack: int = hill._next_id
+	hill.drop_in_world(hill.table.number_of("log"), 3, Vector3(10.0, 14.0, 0.0))
+	check(hill._items.has(slope_stack) and int(hill._items[slope_stack]["count"]) == 1, "three plain Logs dropped on a slope lie loose, one by one")
 
 	var moving = make("user://test_log_piles_moving", func(_x, _z): return 10.0)
 	var rolling: int = moving._next_id
