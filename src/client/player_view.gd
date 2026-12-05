@@ -88,7 +88,7 @@ func on_look(peer: int, char_name: String, body: String, code: String, worn: Pac
 	var before: Dictionary = _looks.get(peer, {})
 	_looks[peer] = {"name": char_name, "body": body, "code": code, "worn": worn}
 	var genome: Dictionary = BodyGenerator.decode(code) if code != "" else {}
-	DynastyBodyScript.warm([body if BodyModels.has(body) else BodyModels.DEFAULT], [str(genome.get("hair_model", HairModels.NONE))])   # on loader threads, before the body is made
+	DynastyBodyScript.warm([body if BodyModels.pickable(body) else BodyModels.DEFAULT], [str(genome.get("hair_model", HairModels.NONE))])   # on loader threads, before the body is made
 
 	if not _bodies.has(peer):
 		return
@@ -1081,7 +1081,7 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 # The body a look wears: Dave's Dynasty body of that model shaped by the creator's code, or the generated body when the glb is not imported.
 static func make_rig(body: String, genome: Dictionary) -> Node3D:
 	if DynastyBodyScript.available():
-		var rig: Node3D = DynastyBodyScript.new(body if BodyModels.has(body) else BodyModels.DEFAULT)
+		var rig: Node3D = DynastyBodyScript.new(body if BodyModels.pickable(body) else BodyModels.DEFAULT)
 
 		if not genome.is_empty():
 			rig.set_proportions(genome)

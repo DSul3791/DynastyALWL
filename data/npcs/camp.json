@@ -10,10 +10,26 @@
 	"keep_m": 8.0,
 	"trodden": {"radius_m": 12.0, "soft_m": 2.0, "max_height_m": 0.5, "note": "Trodden camp ground (coordinator 22 Nov 2026, Lane A spawn pictures: a new player stood inside tall grass and reeds by the camp): no plant or shrub taller than max_height_m (knee height) within radius_m of the fire, thinning back over soft_m more; trees stay. Keyed on the camp, not the spawn (Dave 9 Nov 2026). The spawn is 8 m from the fire, so its ring is about 4 m. src/worldgen/runtime/flora_placer.gd _trodden_camp. PROVISIONAL."},
 	"caravan": {
-		"note": "The trainers' caravan (Dave 5 Dec 2026: \"lets pretend they are all in the same Caravan with Hobb and Edda. So you need to Make a wagon of some sort for each one. some of them have horses for their wagons and some use oxen\"). One wagon per household, parked in a loose ring round the camp tree, its long side to the tree (yaw turns its own +x, the length, along the ring). Drawn by the client (src/client/caravan_wagons.gd) as a stand-in until the Meshy model for it is wired (model, empty until then): size [length, width, height] m, body and roof colours, roof_kind. keep_m: nothing is put down this near one (npc_camp.gd); clear_m: no grass or small plants (client) and no tree or shrub (flora_placer.gd) this near. draft: what pulls it (horse, ox, pony), from the cast sheet; the animals are not drawn yet. The owners' posts and bedrolls are markers.json rows post_<id> and bed_<id>; Edda keeps her own spots. PROVISIONAL spots (a Lane check that no tree or steep ground is under them).",
+		"note": "The trainers' caravan (Dave 5 Dec 2026: \"lets pretend they are all in the same Caravan with Hobb and Edda. So you need to Make a wagon of some sort for each one. some of them have horses for their wagons and some use oxen\"). One wagon per household, parked in a loose ring round the camp tree, its long side to the tree (yaw turns its own +x, the length, along the ring). Drawn by the client (src/client/caravan_wagons.gd) as a stand-in until the Meshy model for it is wired (model, empty until then): size [length, width, height] m, body and roof colours, roof_kind. keep_m: nothing is put down this near one (npc_camp.gd); clear_m: no grass or small plants (client) and no tree or shrub (flora_placer.gd) this near. draft: what pulls it (horse, ox, pony), from the cast sheet; draft_n of them stand unhitched by the tongue, drawn from the game's own animal models (draught: horse = Hob's horse, pony = the horse at 1.9 m, ox = the cow; draft_tint darkens Durgrim's pair), their idle playing within animate_m. model: the Meshy wagon (front at -x, tongue on the ground), turned model_turn_deg to the stand-in's front (+x); the stand-in is drawn while the file is not there. The owners' posts and bedrolls are markers.json rows post_<id> and bed_<id>; Edda keeps her own spots. PROVISIONAL spots (a Lane check that no tree or steep ground is under them).",
 		"keep_m": 4.5,
-		"clear_m": 5.0,
+		"clear_m": 6.0,
 		"draw_m": 200.0,
+		"model_turn_deg": 180.0,
+		"draught": {
+			"horse": {
+				"kind": "horse",
+				"length_m": 2.4
+			},
+			"pony": {
+				"kind": "horse",
+				"length_m": 1.9
+			},
+			"ox": {
+				"kind": "cow",
+				"length_m": 2.6
+			}
+		},
+		"animate_m": 60.0,
 		"wagons": [
 			{
 				"id": "hunter_wagon",
@@ -26,9 +42,9 @@
 				"z": 71342.0,
 				"yaw": 12.7,
 				"size": [
-					4.2,
-					1.8,
-					2.6
+					5.6,
+					2.38,
+					3.21
 				],
 				"body": [
 					0.36,
@@ -44,7 +60,7 @@
 				"chimney": false,
 				"draft": "horse",
 				"draft_n": 2,
-				"model": ""
+				"model": "res://assets/props/caravan/hunter_wagon.glb"
 			},
 			{
 				"id": "kitchen_wagon",
@@ -57,9 +73,9 @@
 				"z": 71344.0,
 				"yaw": -28.1,
 				"size": [
-					3.8,
-					2.2,
-					2.7
+					5.6,
+					2.44,
+					3.18
 				],
 				"body": [
 					0.45,
@@ -75,7 +91,7 @@
 				"chimney": true,
 				"draft": "ox",
 				"draft_n": 2,
-				"model": ""
+				"model": "res://assets/props/caravan/kitchen_wagon.glb"
 			},
 			{
 				"id": "ore_wagon",
@@ -88,9 +104,9 @@
 				"z": 71356.0,
 				"yaw": -69.8,
 				"size": [
-					3.6,
-					2.0,
-					1.6
+					4.8,
+					2.63,
+					2.72
 				],
 				"body": [
 					0.3,
@@ -106,7 +122,12 @@
 				"chimney": false,
 				"draft": "ox",
 				"draft_n": 2,
-				"model": ""
+				"draft_tint": [
+					0.13,
+					0.11,
+					0.1
+				],
+				"model": "res://assets/props/caravan/ore_wagon.glb"
 			},
 			{
 				"id": "timber_wagon",
@@ -118,9 +139,9 @@
 				"z": 71385.0,
 				"yaw": 156.2,
 				"size": [
-					5.0,
-					1.9,
-					1.9
+					6.0,
+					2.73,
+					2.87
 				],
 				"body": [
 					0.5,
@@ -136,7 +157,7 @@
 				"chimney": false,
 				"draft": "horse",
 				"draft_n": 2,
-				"model": ""
+				"model": "res://assets/props/caravan/timber_wagon.glb"
 			},
 			{
 				"id": "pony_cart",
@@ -148,9 +169,9 @@
 				"z": 71384.0,
 				"yaw": -150.8,
 				"size": [
-					2.6,
-					1.5,
-					1.9
+					3.2,
+					1.95,
+					2.42
 				],
 				"body": [
 					0.7,
@@ -166,7 +187,7 @@
 				"chimney": false,
 				"draft": "pony",
 				"draft_n": 1,
-				"model": ""
+				"model": "res://assets/props/caravan/pony_cart.glb"
 			}
 		]
 	}

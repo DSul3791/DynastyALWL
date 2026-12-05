@@ -741,6 +741,31 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 	return root
 
 
+# A standing animal that is scenery, not a server animal (the caravan's draught horses and oxen, caravan_wagons.gd): the species' model, its
+# idle playing, or null while its files load on a worker (ask again later) or when it has no model file. `id` picks its look and size.
+func standing_model(kind: String, id: int) -> Node3D:
+	var number: int = -1
+
+	for n in KIND_OF_SPECIES:
+		if str(KIND_OF_SPECIES[n]) == kind:
+			number = int(n)
+
+	if number < 0 or not _scenes_ready(number):
+		return null
+
+	var model: Node3D = _make_model(number, id)
+
+	if model != null and model.has_meta("player"):
+		var player: AnimationPlayer = model.get_meta("player")
+		var idle: String = str((player.get_meta("roles", {}) as Dictionary).get("0", ""))
+
+		if idle != "" and player.has_animation(idle):
+			player.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
+			player.play(idle)
+
+	return model
+
+
 # A fresh model put under its dead body's root, out of the tree: one with no death clip is tipped now (Lane A at 840c6068: tipping it in its
 # ready failed, "Parent node is busy adding/removing children", and it stood grazing); its pose is set once it is in the tree (_lie_dead).
 func _lay_dead(root: Node3D, model: Node3D) -> void:

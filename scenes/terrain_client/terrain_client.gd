@@ -1847,6 +1847,7 @@ func _welcome_body(info: Dictionary) -> void:
 	caravan_wagons = CaravanWagonsScript.new()   # the trainers' caravan round the camp (Dave 5 Dec 2026, data/npcs/camp.json "caravan")
 	caravan_wagons.name = "CaravanWagons"
 	caravan_wagons.ground_below = func(p: Vector3) -> float: return _ground_below(Vector3(p.x, body.global_position.y + 60.0, p.z)) if body != null else NAN
+	caravan_wagons.animal_maker = animal_view.standing_model   # its draught horses and oxen are the game's own animal models
 	add_child(caravan_wagons)
 	animal_view.water_level = func(x: float, z: float) -> float: return flora.water_level_at(x, z) if flora != null else NAN      # swimmers play their swim clip in water
 	animal_view.player_at = func() -> Vector3: return body.global_position if body != null and body.is_inside_tree() else Vector3.INF   # the capsule's middle, about 1 m above the feet the server uses: only its xz matters (stop_toward's 2 m height gate is that much looser): a charge is never drawn inside the player

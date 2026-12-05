@@ -24,6 +24,8 @@ const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
 const TableSetScript := preload("res://src/worldgen/tables/table_set.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const SpawnPoint := preload("res://src/shared/spawn_point.gd")
+const BodyModels := preload("res://src/client/character/body_models.gd")
+const NpcViewScript := preload("res://src/client/npc_view.gd")
 
 var failures: int = 0
 
@@ -220,6 +222,13 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 					post = Vector2(float(m["x"]), float(m["z"]))
 
 			check(npcs.npcs.has(id) and Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z).distance_to(post) < 0.01, "%s stands at their post by %s" % [id, w["id"]])
+			var body: String = str(NpcViewScript.look_of(str(id)).get("body", ""))
+			check(BodyModels.has(body) and not BodyModels.pickable(body) and not BodyModels.ids().has(body) and BodyModels.has(BodyModels.stand_in(body)) and BodyModels.own_clothes(body), "%s wears their own body (%s), kept out of the creator, with a stand-in until it is imported" % [id, body])
+
+		# Its model and its draught animals: the game's own animal models.
+		var draught: Dictionary = NpcCamp.cfg()["caravan"].get("draught", {}).get(str(w.get("draft", "")), {})
+		var species: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
+		check(str(w.get("model", "")).begins_with("res://assets/props/caravan/") and species.has(str(draught.get("kind", ""))) and int(w.get("draft_n", 0)) >= 1, "%s has its model and %d %s of the game's own animals" % [w["id"], int(w.get("draft_n", 0)), str(draught.get("kind", "?"))])
 
 	# Another NPC never takes a camp spot.
 	npcs._add_npc({"id": "stranger", "name": "S", "schedule": []}, Vector3(fire.x, 0.0, fire.y))

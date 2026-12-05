@@ -2,19 +2,25 @@ extends Node3D
 
 # The trainers' caravan wagons round Edda and Hob's camp (Dave 5 Dec 2026: "lets pretend they are all in the same Caravan with Hobb and Edda. So
 # you need to Make a wagon of some sort for each one"). data/npcs/camp.json "caravan". Scenery drawn by the client only, like Hob's wagon
-# (hob_wagon.gd): within draw_m each is built, set on its wheels' ground and given one solid box; past it, freed. Until its Meshy model is wired
-# (the row's "model") each is a stand-in of plain shapes: a plank box on four wheels with its roof (canvas hoops, plank roof, tarp, a small cabin
-# or an awning), its colours and size from the row. The grass within clear_m is left out (clear_spots, terrain_client _sync_cleared); trees and
+# (hob_wagon.gd): within draw_m each is built, set on its wheels' ground and given one solid box; past it, freed. Its Meshy model (the row's "model",
+# loaded on a worker, turned model_turn_deg) is drawn when the file is there; without it (a clone without the model files) a stand-in of plain shapes:
+# a plank box on four wheels with its roof (canvas hoops, plank roof, tarp, a small cabin or an awning), its colours and size from the row.
+# Its draught animals (draft, draft_n) stand unhitched past the tongue, the game's own horse and cow models (animal_maker, animal_view.gd
+# standing_model), their idle playing only within animate_m. The grass within clear_m is left out (clear_spots, terrain_client _sync_cleared); trees and
 # shrubs by flora_placer.gd; nothing is put down within keep_m (npc_camp.gd).
-# shortcut: stand-in shapes and no draught animals until the wagon models arrive (thread "Use the new models in game" wires "model").
+# shortcut: the draught animals are scenery standing in place (no walking, no server animal); no Low copy of the wagon models yet.
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const WHEEL_R := 0.5
 
 var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
+var animal_maker: Callable   # (kind: String, id: int) -> Node3D or null while its files load (animal_view.gd standing_model)
 
 var _built: Dictionary = {}   # wagon id -> its Node3D
 var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
+var _animals: Dictionary = {}   # wagon id -> its draught animals still to stand (count), or the AnimationPlayers of those standing
+var _asked: Dictionary = {}   # model path -> true once its worker load was asked
+var _scenes: Dictionary = {}   # model path -> its PackedScene, or false when it failed, once its load is done
 static var _spots: Array = []
 
 
@@ -40,9 +46,11 @@ static func clear_spots() -> Array:
 	return _spots
 
 
-# Ten times a second: each wagon built within draw_m of the player, freed past it (with slack so the edge does not flicker).
+# Ten times a second: each wagon built within draw_m of the player, freed past it (with slack so the edge does not flicker); its animals
+# stood once their models are loaded, and their idle played only near.
 func update(player: Vector3) -> void:
 	var draw_m: float = float(cfg().get("draw_m", 200.0))
+	var animate_m: float = float(cfg().get("animate_m", 60.0))
 
 	for w in NpcCamp.caravan_wagons():
 		var id: String = str(w["id"])
@@ -52,16 +60,119 @@ func update(player: Vector3) -> void:
 			if d > draw_m + 30.0:
 				(_built[id] as Node3D).queue_free()
 				_built.erase(id)
+				_animals.erase(id)
+			else:
+				_stand_animals(w, _built[id], d <= animate_m)
 		elif d <= draw_m:
-			var node: Node3D = _place(w)
+			var scene: Variant = _model_scene(str(w.get("model", "")))
+
+			if scene == null:
+				continue   # its model is still loading
+
+			var node: Node3D = _place(w, scene if scene is PackedScene else null)
 
 			if node != null:
 				add_child(node)
 				_built[id] = node
+				_animals[id] = int(w.get("draft_n", 0))
+
+
+# The wagon's model once its worker load is done: the PackedScene, false with no file (the stand-in is drawn), null while it loads.
+func _model_scene(path: String) -> Variant:
+	if path == "" or not ResourceLoader.exists(path):
+		return false
+
+	if _scenes.has(path):
+		return _scenes[path]
+
+	if not _asked.has(path):
+		_asked[path] = true
+
+		if ResourceLoader.load_threaded_request(path) != OK:
+			return false
+
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return null
+
+	var got: Resource = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	_scenes[path] = got if got is PackedScene else false
+	return _scenes[path]
+
+
+# The draught animals stand past the tongue, facing on (+x), side by side; one at a time as its model is ready. `near`: their idle plays, else holds.
+func _stand_animals(w: Dictionary, root: Node3D, near: bool) -> void:
+	var id: String = str(w["id"])
+	var state: Variant = _animals.get(id, 0)
+
+	if state is Array:
+		for player in state:
+			if is_instance_valid(player) and (player as AnimationPlayer).is_playing() != near:
+				if near:
+					(player as AnimationPlayer).play()
+				else:
+					(player as AnimationPlayer).pause()
+
+		return
+
+	if not animal_maker.is_valid() or int(state) <= 0:
+		_animals[id] = []
+		return
+
+	var row: Dictionary = cfg().get("draught", {}).get(str(w.get("draft", "")), {})
+	var n: int = int(w.get("draft_n", 0))
+	var k: int = n - int(state)
+	var animal: Node3D = animal_maker.call(str(row.get("kind", "")), id.hash() % 997 + k) if not row.is_empty() else null
+
+	if animal == null:
+		if row.is_empty():
+			_animals[id] = []
+
+		return   # its files still load: the next update asks again
+
+	var length: float = float(w.get("size", [4.0])[0])
+	var want_m: float = float(row.get("length_m", 2.4))
+	var holder: Node3D = Node3D.new()   # the animal's own spot: the model keeps the scale and turn the animal view gave it
+	holder.name = "Draught%d" % k
+	holder.position = Vector3(length * 0.5 + want_m * 0.5 + 0.3, 0.0, 0.0 if n == 1 else (float(k) - 0.5 * float(n - 1)) * 1.5)
+	holder.rotation.y = -PI * 0.5   # its front (-z) turned to the wagon's front (+x)
+	holder.scale = Vector3.ONE * (want_m / _species_length(str(row.get("kind", ""))))
+	holder.add_child(animal)
+	root.add_child(holder)
+
+	if w.has("draft_tint"):
+		_tint(animal, _colour(w["draft_tint"]))
+
+	_animals[id] = int(state) - 1
+
+	if int(_animals[id]) <= 0:
+		_animals[id] = root.find_children("*", "AnimationPlayer", true, false).filter(func(p: Node) -> bool: return p is AnimationPlayer)
+
+
+# The length the animal view draws a species at (data/animals/models.json length_m), so a pony is the horse made smaller.
+static func _species_length(kind: String) -> float:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json"))
+	var row: Dictionary = (parsed as Dictionary).get("species", {}).get(kind, {}) if parsed is Dictionary else {}
+	return maxf(float(row.get("length_m", 2.4)), 0.1)
+
+
+# Every surface of the model painted over with `tint` (Durgrim's black oxen): its own colour texture kept, multiplied by the tint.
+static func _tint(model: Node3D, tint: Color) -> void:
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var inst: MeshInstance3D = mesh as MeshInstance3D
+
+		for k in inst.get_surface_override_material_count():
+			var was: Material = inst.get_active_material(k)
+
+			if was is BaseMaterial3D:
+				var dark: BaseMaterial3D = (was as BaseMaterial3D).duplicate() as BaseMaterial3D
+				dark.albedo_color = dark.albedo_color * tint
+				inst.set_surface_override_material(k, dark)
 
 
 # The wagon set down once the ground under its four wheels is there (null while it waits): level on their mean height, tilted to their slope.
-func _place(w: Dictionary) -> Node3D:
+func _place(w: Dictionary, scene: PackedScene) -> Node3D:
 	if not ground_below.is_valid():
 		return null
 
@@ -89,6 +200,13 @@ func _place(w: Dictionary) -> Node3D:
 	root.name = "Caravan_" + str(w["id"])
 	root.position = Vector3(at.x, (heights[0] + heights[1] + heights[2] + heights[3]) * 0.25, at.z)
 	root.basis = turn * Basis(Vector3.FORWARD, -pitch) * Basis(Vector3.RIGHT, -roll)
+	if scene != null:
+		var model: Node3D = scene.instantiate() as Node3D
+		model.rotation.y = deg_to_rad(float(cfg().get("model_turn_deg", 180.0)))   # the model's front (-x) to the stand-in's (+x)
+		root.add_child(model)
+		_solid(root, length, width, height)
+		return root
+
 	var wood: Color = _colour(w.get("body", [0.4, 0.28, 0.16]))
 	var cover: Color = _colour(w.get("roof", [0.8, 0.76, 0.6]))
 	var bed_y: float = WHEEL_R * 1.5
@@ -146,6 +264,12 @@ func _place(w: Dictionary) -> Node3D:
 		wheel.radial_segments = 14
 		_mesh(root, wheel, Vector3(corner.x * length * 0.35, WHEEL_R, corner.y * (width * 0.5 + 0.08)), Vector3(PI * 0.5, 0.0, 0.0), wood.darkened(0.35), Vector3.ONE)
 
+	_solid(root, length, width, height)
+	return root
+
+
+# One solid box over the wagon, its length along x.
+static func _solid(root: Node3D, length: float, width: float, height: float) -> void:
 	var solid: StaticBody3D = StaticBody3D.new()
 	solid.set_meta("placed_structure", true)   # not rock: the cave module's enclosure rays skip it (BUG-027)
 	var shape: CollisionShape3D = CollisionShape3D.new()
@@ -155,7 +279,6 @@ func _place(w: Dictionary) -> Node3D:
 	shape.position = Vector3(0.0, height * 0.5, 0.0)
 	solid.add_child(shape)
 	root.add_child(solid)
-	return root
 
 
 static func _colour(rgb: Array) -> Color:
