@@ -177,6 +177,7 @@ const HealthBarScript := preload("res://src/client/health_bar.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
 const SkillNoticeScript := preload("res://src/client/skill_notice.gd")
+const MapPointerScript := preload("res://src/client/map_pointer.gd")
 const NetSettings := preload("res://src/shared/net_settings.gd")
 const StepUpScript := preload("res://src/client/step_up.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
@@ -538,6 +539,7 @@ var items                             # InventoryView: inventory panel (I), pick
 var harvest                           # Harvest: E prompt, tap to pick, hold to sweep
 var pickup_feed                       # PickupFeed: "+3 Firewood" notices on the left of the screen
 var skill_notice                      # SkillNotice: "Stealth +1" when a skill rises, just above the middle left (R-HUD-SKILL-UP)
+var map_pointer                       # MapPointer: the small arrow right of the hotbar to the map mark the player picked (protocol 173)
 var hotbar_strip                      # HotbarStrip: keys 1 to 0 on screen, drag items onto a key (the keys are pack slots 0 to 9)
 var heart_pulse                       # HeartPulse: the line of light over the hotbar that pulses with the heartbeat (heartbeat_design.md)
 var health_bar                        # HealthBar: the red health line just under the pulse line, the hotbar's width (R-HUD-HEALTH-BAR)
@@ -1902,6 +1904,7 @@ func _welcome_body(info: Dictionary) -> void:
 	net.map_block_received.connect(map_knowledge.receive)
 	net.map_trails_received.connect(map_knowledge.set_trails)   # the game trails this character was near, drawn on the Map from a Tracking level (protocol 152)
 	net.trap_marks_received.connect(map_knowledge.set_traps)   # the snares this character has set, marked on the Map (protocol 150)
+	net.map_pins_received.connect(map_knowledge.set_pins)   # this character's own map marks (protocol 173, tester idea QA #36)
 	net.blood_received.connect(animal_view.on_blood)
 	var burrow_view: Node3D = BurrowViewScript.new()      # rabbit burrow mounds (MikeW #236 sends the spots, Kathleen draws them)
 	burrow_view.name = "Burrows"
@@ -2163,6 +2166,8 @@ func _welcome_body(info: Dictionary) -> void:
 	pickup_feed.setup(items, layer)
 	skill_notice = SkillNoticeScript.new()
 	skill_notice.setup(items, layer)
+	map_pointer = MapPointerScript.new()
+	map_pointer.setup(map_knowledge, items._player_position, layer)
 	items.skill_gain_event = func(skill_name: String, gain: int) -> void: skill_notice.push(skill_name, gain)
 
 	# The server's one "received" event for every gain (pickup, quest reward, craft, harvest); Items adds the RPC.
@@ -3024,6 +3029,7 @@ func _setup_chat() -> void:
 			if channel == 1 and from_name == "":   # the Clan channel with no speaker: the clan's own notices (server_clans.gd CLAN)
 				items.journal.on_clan_note(text))
 		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+		items.journal.map_pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void: net.map_pin_act.rpc_id(1, kind, id, x, z, text)
 
 	if robot != null or DisplayServer.get_name() == "headless":
 		return

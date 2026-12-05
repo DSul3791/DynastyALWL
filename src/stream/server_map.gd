@@ -12,6 +12,7 @@ extends RefCounted
 const Codec := preload("res://src/shared/map_codec.gd")
 const TrailCodecScript := preload("res://src/shared/trail_codec.gd")
 const CONFIG_PATH := "res://data/map.json"
+const Net := preload("res://src/stream/terrain_net.gd")   # the map_pin_act kinds (protocol 173)
 
 var cfg: Dictionary = {}
 var key_of: Callable          # (peer) -> the character key ("" when not in the game)
@@ -35,6 +36,7 @@ var _last_ms: Dictionary = {}    # peer -> msec when _last_at was set
 var _sent: Dictionary = {}       # peer -> {Vector2i: [version sent, msec sent]}
 var _trail_ver: int = 0             # counts every change to any record's trails (a block's version, for what each peer was sent)
 var _trails_sent: Dictionary = {}  # peer -> {Vector2i trail block: the version of its routes sent}
+var _pin_acts: Dictionary = {}     # peer -> [msec the current second began, mark changes in it] (data/map.json pin_acts_per_s)
 var _dir: String = ""
 var _save_acc: float = 0.0
 var surveys: int = 0             # surveys run (the benchmark and the tests read it)
@@ -598,6 +600,108 @@ func blocks_of(key: String) -> Dictionary:
 	return out
 
 
+# A change to this character's own map marks from the Map page (tester idea QA #36, protocol 173; Net.PIN_* kinds): add one at x, z
+# named `text`, rename `id`, remove `id`, or point to `id` (-1: point to none). Everything is checked here; false when refused.
+func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) -> bool:
+	var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
+
+	if key == "":
+		return false
+
+	var now: int = int(now_msec.call()) if now_msec.is_valid() else Time.get_ticks_msec()
+	var pace: Array = _pin_acts.get(peer, [now, 0])
+
+	if now - int(pace[0]) >= 1000:
+		pace = [now, 0]
+
+	if int(pace[1]) >= int(cfg.get("pin_acts_per_s", 8)):
+		return false   # a client sending more than a hand can click
+
+	pace[1] = int(pace[1]) + 1
+	_pin_acts[peer] = pace
+	_peer_key[peer] = key
+	var rec: Dictionary = _record(key)
+
+	if not rec.has("pins"):
+		rec["pins"] = []
+		rec["pin_next"] = 1
+		rec["pin_on"] = -1
+
+	var pins: Array = rec["pins"]
+	var at: int = _pin_index(pins, id)
+	var name: String = clean_pin_name(text, int(cfg.get("pin_name_max", 24)))
+
+	match kind:
+		Net.PIN_ADD:
+			if pins.size() >= int(cfg.get("pins_max", 50)) or not is_finite(x) or not is_finite(z) or absf(x) > 1.0e7 or absf(z) > 1.0e7:
+				return false
+
+			pins.append([int(rec["pin_next"]), x, z, name if name != "" else "Mark"])
+			rec["pin_next"] = int(rec["pin_next"]) + 1
+		Net.PIN_RENAME:
+			if at < 0 or name == "":
+				return false
+
+			pins[at][3] = name
+		Net.PIN_REMOVE:
+			if at < 0:
+				return false
+
+			pins.remove_at(at)
+
+			if int(rec["pin_on"]) == id:
+				rec["pin_on"] = -1
+		Net.PIN_POINT:
+			if id != -1 and at < 0:
+				return false
+
+			rec["pin_on"] = id
+		_:
+			return false
+
+	rec["pins_ver"] = int(rec.get("pins_ver", 0)) + 1
+	rec["dirty"] = true
+	return true
+
+
+# This peer's character's marks for its Map page: [[[id, x, z, name], ...], the id pointed to or -1].
+func pins_of(peer: int) -> Array:
+	var rec: Dictionary = _record(str(key_of.call(peer)) if key_of.is_valid() else "")
+	return [rec.get("pins", []), int(rec.get("pin_on", -1))]
+
+
+# A number that changes when this peer's marks do (the send loop compares it): -1 while not in the game.
+func pins_sig(peer: int) -> int:
+	var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
+
+	if key == "":
+		return -1
+
+	_peer_key[peer] = key   # so forget_peer saves and unloads the record this loads
+	return int(_record(key).get("pins_ver", 0))
+
+
+static func _pin_index(pins: Array, id: int) -> int:
+	for i in range(pins.size()):
+		if int(pins[i][0]) == id:
+			return i
+
+	return -1
+
+
+# A mark's name as typed: one line, no control characters, at most `most` letters, spaces trimmed.
+static func clean_pin_name(text: String, most: int) -> String:
+	var out: String = ""
+
+	for i in range(text.length()):
+		var c: int = text.unicode_at(i)
+
+		if c >= 32 and c != 127:
+			out += String.chr(c)
+
+	return out.strip_edges().left(most).strip_edges()
+
+
 func tick(delta: float) -> void:
 	_save_acc += delta
 
@@ -614,6 +718,7 @@ func forget_peer(peer: int) -> void:
 	_last_ms.erase(peer)
 	_sent.erase(peer)
 	_trails_sent.erase(peer)
+	_pin_acts.erase(peer)
 
 	if key == "" or not _records.has(key):
 		return
@@ -689,7 +794,8 @@ func _save_one(key: String) -> void:
 			path_rows["%d,%d" % [block.x, block.y]] = flat
 
 	file.store_string(JSON.stringify({"version": int(cfg.get("version", 1)), "tally": int(rec.get("tally", 0)), "blocks": rows, "trails": trail_rows,
-		"marks": mark_rows, "paths": path_rows, "fish": rec.get("fish", {}), "water_ok": water_ok, "water_seen": water_seen}))
+		"marks": mark_rows, "paths": path_rows, "fish": rec.get("fish", {}), "water_ok": water_ok, "water_seen": water_seen,
+		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1)), "pin_on": int(rec.get("pin_on", -1))}))
 	file.close()
 
 	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
@@ -778,6 +884,19 @@ func _load(key: String) -> Dictionary:
 	if typeof(parsed.get("fish", {})) == TYPE_DICTIONARY and not parsed.get("fish", {}).is_empty():
 		rec["fish"] = parsed["fish"]
 
+	# The player's own marks (protocol 173); a map saved before them loads with none.
+	var pins: Array = []
+	var next_id: int = maxi(int(parsed.get("pin_next", 1)), 1)
+
+	if typeof(parsed.get("pins", [])) == TYPE_ARRAY:
+		for row in parsed["pins"]:
+			if typeof(row) == TYPE_ARRAY and row.size() >= 4 and pins.size() < int(cfg.get("pins_max", 50)):
+				pins.append([int(row[0]), float(row[1]), float(row[2]), str(row[3])])
+				next_id = maxi(next_id, int(row[0]) + 1)
+
+	rec["pins"] = pins
+	rec["pin_next"] = next_id
+	rec["pin_on"] = int(parsed.get("pin_on", -1)) if _pin_index(pins, int(parsed.get("pin_on", -1))) >= 0 else -1
 	return rec
 
 

@@ -4,7 +4,8 @@ extends Control
 # charcoal sketch of what THIS character has surveyed, nothing else. A fresh character sees a blank page. The Journal (journal_view.gd)
 # puts this control in its Map panel and sets `knowledge` (map_knowledge.gd) and `where` (the body's position, for the small cross).
 # The snares and Bird traps this character has set are marked on it (protocol 150, map_knowledge.traps). Mouse wheel zooms, dragging
-# pans; nothing else on the page. Block sketches are cached and only changed blocks (and their neighbours,
+# pans. The player's own marks (tester idea QA #36, protocol 173, map_knowledge.pins): a double-click on the paper places one, a click
+# on one opens its box (name, point to it, remove), a right click on one removes it; the pointed one also shows on the HUD (map_pointer.gd). Block sketches are cached and only changed blocks (and their neighbours,
 # whose edges read them) are drawn again, one at a time on a worker thread (a block is about 55 ms of work, David4 14 Nov 2026: on the
 # main thread every opening of a big map would stutter); the main thread only copies a block's cells out and makes the texture.
 
@@ -12,7 +13,9 @@ const Sketch := preload("res://src/client/map_sketch.gd")
 const MapMarks := preload("res://src/client/map_marks.gd")
 const LABELS_FROM_ZOOM := 1.0   # names are written from this zoom in; further out only the pictures
 
+const Net := preload("res://src/stream/terrain_net.gd")   # the map_pin_act kinds (protocol 173)
 const PAPER := Color(0.86, 0.81, 0.69)
+const PIN_HIT_PX := 14.0   # a click this close to a mark's foot picks it
 const LABEL_FONT := "res://assets/ui/fonts/EBGaramond-Regular.ttf"
 const LABEL_PX := 17   # Lane A pictures 23 Nov 2026: 14 px read tiny at the default zoom
 const LABEL_HALO_PX := 5   # paper round each letter, so a name over the woods' tree marks still reads (as a printed map clears ground for its names)
@@ -24,6 +27,7 @@ const ZOOM_EASE := 14.0  # how fast the page glides to the zoom asked for (per s
 var knowledge = null: set = set_knowledge
 var where: Callable                 # () -> Vector3, the body's position
 var tracking: Callable              # () -> the character's Tracking level: at knowledge.trails_tracking and up the game trails are drawn
+var pin_act: Callable               # (kind, id, x, z, text) -> net.map_pin_act (Net.PIN_*): the server changes the marks and sends them back
 var _trails_on: bool = false
 var player_at: Vector3 = Vector3.ZERO
 var zoom: float = 1.5               # screen pixels per sketch pixel
@@ -36,6 +40,15 @@ var _textures: Dictionary = {}      # Vector2i block -> {"wash": ImageTexture (o
 var _label_font: Font = null        # the labels' hand: EB Garamond (assets/ui/fonts), else the theme's font
 var _dirty: Dictionary = {}         # Vector2i block -> true
 var _dragging: bool = false
+var _press_at: Vector2 = Vector2.ZERO   # where the left button went down: a release near it is a click, not a drag
+var _dragged: bool = false
+var _selected: int = -1             # the mark whose box is open, -1 none
+var _want_new: bool = false         # a mark was asked for: the next new id the server sends is opened
+var _known_ids: Array = []          # the mark ids held before the last change (to tell which one is new)
+var _box: PanelContainer = null     # the open mark's box, top right of the page
+var _box_name: LineEdit = null
+var _box_point: Button = null
+var _box_title: Label = null
 var _job: int = -1                  # the WorkerThreadPool task drawing _job_block, -1 none
 var _job_block: Vector2i = Vector2i.ZERO
 var _job_out: Array = [null]        # the task's Image
@@ -65,15 +78,21 @@ func set_knowledge(store) -> void:
 	if knowledge != null and knowledge.trails_changed.is_connected(queue_redraw):
 		knowledge.trails_changed.disconnect(queue_redraw)
 
+	if knowledge != null and knowledge.pins_changed.is_connected(_on_pins_changed):
+		knowledge.pins_changed.disconnect(_on_pins_changed)
+
 	knowledge = store
 	_textures.clear()
 	_dirty.clear()
 	_job_out = [null]   # a block still being drawn from the old store is dropped when it finishes
+	_select(-1)
 
 	if knowledge != null:
 		knowledge.block_changed.connect(_on_block_changed)
 		knowledge.traps_changed.connect(queue_redraw)
 		knowledge.trails_changed.connect(queue_redraw)
+		knowledge.pins_changed.connect(_on_pins_changed)
+		_known_ids = _pin_ids()
 
 		for block in knowledge.blocks:
 			_dirty[block] = true
@@ -229,6 +248,14 @@ func _draw() -> void:
 	# Landmarks this character has seen: a small inked picture each, with its name written under it once the page is close enough to read.
 	var taken: Array = []   # label rects already written: a label that would sit on another is left off
 
+	# The player's own marks first, so their names win a crowded spot: an inked flag, the pointed one ringed, the open one bold.
+	for pin in knowledge.pins:
+		var foot: Vector2 = _pin_spot(pin)
+
+		if Rect2(Vector2.ZERO, size).grow(30.0).has_point(foot):
+			_draw_pin(foot, int(pin[0]) == knowledge.pointed, int(pin[0]) == _selected)
+			_write_label(str(pin[2]), foot + Vector2(0.0, 17.0), taken)
+
 	for block in knowledge.marks:
 		var rect: Rect2 = Rect2(middle + (Vector2(block) * size_px - centre) * zoom, Vector2(size_px, size_px) * zoom).grow(40.0)
 
@@ -288,7 +315,7 @@ const LEGEND_ROW := 20.0
 
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
-	var rows: Array = [["you", "You"], ["snare_trap", "Snare"], ["bird_trap_set", "Stick trap"], ["pit_trap_set", "Pit trap"], ["net_trap_set", "Net trap"]]
+	var rows: Array = [["you", "You"], ["pin", "Your mark"], ["snare_trap", "Snare"], ["bird_trap_set", "Stick trap"], ["pit_trap_set", "Pit trap"], ["net_trap_set", "Net trap"]]
 
 	if _trails_on:
 		rows.append(["trail", "Game trail"])
@@ -310,6 +337,8 @@ func _draw_legend() -> void:
 		match str(rows[i][0]):
 			"you":
 				_draw_person(mark + Vector2(0, 1), 0.75)
+			"pin":
+				_draw_pin(mark + Vector2(-2, 6), false, false)
 			"trail":
 				draw_dashed_line(mark + Vector2(-8, 0), mark + Vector2(8, 0), Color(Sketch.INK, 0.55), 1.2, 4.0)
 			_:
@@ -352,6 +381,187 @@ func _draw_trap(spot: Vector2, kind: String) -> void:
 		draw_line(spot + Vector2(0, 2), spot + Vector2(0, 8), ink, 2.0)
 
 
+# A mark's foot on the page.
+func _pin_spot(pin: Array) -> Vector2:
+	var at: Vector2 = pin[1]
+	return size * 0.5 + (_world_to_sketch(Vector3(at.x, 0.0, at.y)) - centre) * zoom
+
+
+# The flag of a hand-placed mark, its foot at `foot`: a pole and a filled pennant, with a ring round the foot when the HUD points to it.
+func _draw_pin(foot: Vector2, pointed: bool, open: bool) -> void:
+	var ink: Color = Color(Sketch.INK, 0.95)
+	var wide: float = 2.4 if open else 1.6
+	var flag: PackedVector2Array = PackedVector2Array([foot + Vector2(0, -14), foot + Vector2(9, -10.5), foot + Vector2(0, -7)])
+	draw_line(foot + Vector2(0, -2), foot + Vector2(0, -14), Color(PAPER, 0.9), wide + 3.0)
+	draw_colored_polygon(flag, ink)
+	draw_polyline(PackedVector2Array([flag[0], flag[1], flag[2]]), Color(PAPER, 0.9), 1.0, true)
+	draw_line(foot, foot + Vector2(0, -14), ink, wide)
+
+	if pointed:
+		draw_arc(foot, 5.0, 0.0, TAU, 16, ink, 1.4)
+
+
+# The id of the mark under a page point, or -1.
+func _pin_at(point: Vector2) -> int:
+	var best: int = -1
+	var best_d: float = PIN_HIT_PX
+
+	for pin in knowledge.pins:
+		var d: float = minf(point.distance_to(_pin_spot(pin)), point.distance_to(_pin_spot(pin) + Vector2(3, -10)))   # the foot or the flag
+
+		if d < best_d:
+			best_d = d
+			best = int(pin[0])
+
+	return best
+
+
+# The world x/z under a page point.
+func _page_to_world(point: Vector2) -> Vector2:
+	var per_m: float = float(Sketch.PX) / knowledge.cell_m
+	return (centre + (point - size * 0.5) / zoom) / per_m
+
+
+func _pin_ids() -> Array:
+	return knowledge.pins.map(func(pin: Array) -> int: return int(pin[0])) if knowledge != null else []
+
+
+func _act(kind: int, id: int, at: Vector2 = Vector2.ZERO, text: String = "") -> void:
+	if pin_act.is_valid():
+		pin_act.call(kind, id, at.x, at.y, text)
+
+
+func _on_pins_changed() -> void:
+	var ids: Array = _pin_ids()
+
+	if _want_new:
+		for id in ids:
+			if not _known_ids.has(id):
+				_want_new = false
+				_select(int(id), true)   # the mark just placed opens, ready to be named
+				break
+
+	_known_ids = ids
+
+	if _selected >= 0 and not ids.has(_selected):
+		_select(-1)
+	else:
+		_fill_box()
+
+	queue_redraw()
+
+
+# Open the box of mark `id` (-1 closes it); `typing` puts the cursor in its name (a mark just placed).
+func _select(id: int, typing: bool = false) -> void:
+	if _box_name != null and _box_name.has_focus():
+		_rename()   # a name being typed belongs to the mark that was open
+		_box_name.release_focus()
+
+	_selected = id
+
+	if id < 0:
+		if _box != null:
+			_box.visible = false
+
+		queue_redraw()
+		return
+
+	if _box == null:
+		_make_box()
+
+	_box.visible = true
+	_fill_box()
+
+	if typing:
+		_box_name.grab_focus()
+		_box_name.select_all()
+
+	queue_redraw()
+
+
+func _make_box() -> void:
+	_box = PanelContainer.new()
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(PAPER.lightened(0.08), 0.96)
+	style.border_color = Color(Sketch.INK, 0.4)
+	style.set_border_width_all(1)
+	style.set_content_margin_all(10)
+	_box.add_theme_stylebox_override("panel", style)
+	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
+	_box.add_child(rows)
+	_box_title = Label.new()
+	_box_title.add_theme_color_override("font_color", Color(Sketch.INK, 0.8))
+	rows.add_child(_box_title)
+	_box_name = LineEdit.new()
+	_box_name.custom_minimum_size = Vector2(260, 0)
+	_box_name.placeholder_text = "Name this mark"
+	_box_name.text_submitted.connect(func(_typed: String) -> void:
+		_rename()
+		_box_name.release_focus())
+	_box_name.focus_exited.connect(_rename)
+	rows.add_child(_box_name)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	rows.add_child(buttons)
+	_box_point = Button.new()
+	_box_point.focus_mode = Control.FOCUS_NONE
+	_box_point.pressed.connect(func() -> void:
+		if _selected >= 0:
+			_act(Net.PIN_POINT, -1 if knowledge.pointed == _selected else _selected))
+	buttons.add_child(_box_point)
+	var remove: Button = Button.new()
+	remove.text = "Remove"
+	remove.focus_mode = Control.FOCUS_NONE
+	remove.pressed.connect(func() -> void:
+		if _selected >= 0:
+			_act(Net.PIN_REMOVE, _selected))
+	buttons.add_child(remove)
+	var shut: Button = Button.new()
+	shut.text = "Close"
+	shut.focus_mode = Control.FOCUS_NONE
+	shut.pressed.connect(func() -> void: _select(-1))
+	buttons.add_child(shut)
+	add_child(_box)
+	_box.anchor_left = 1.0   # top right of the page, growing left
+	_box.anchor_right = 1.0
+	_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_box.offset_left = -12.0
+	_box.offset_right = -12.0
+	_box.offset_top = 12.0
+
+
+func _fill_box() -> void:
+	if _box == null or not _box.visible or knowledge == null:
+		return
+
+	var pin: Array = knowledge.pin_by_id(_selected)
+
+	if pin.is_empty():
+		return
+
+	_box_title.text = "Your mark (%d of %d)" % [knowledge.pins.size(), knowledge.pins_max]
+
+	if not _box_name.has_focus():
+		_box_name.text = str(pin[2])
+
+	_box_name.max_length = knowledge.pin_name_max
+	_box_point.text = "Stop pointing" if knowledge.pointed == _selected else "Point to it"
+
+
+# The name typed in the open box, sent when it changed.
+func _rename() -> void:
+	if _selected < 0 or knowledge == null:
+		return
+
+	var pin: Array = knowledge.pin_by_id(_selected)
+	var typed: String = _box_name.text.strip_edges()
+
+	if not pin.is_empty() and typed != "" and typed != str(pin[2]):
+		_act(Net.PIN_RENAME, _selected, Vector2.ZERO, typed)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
@@ -363,9 +573,35 @@ func _gui_input(event: InputEvent) -> void:
 			_zoom_about = button.position
 			accept_event()
 		elif button.button_index == MOUSE_BUTTON_LEFT:
-			_dragging = button.pressed
+			if button.pressed and button.double_click and knowledge != null:
+				_dragging = false
+
+				if _pin_at(button.position) < 0 and knowledge.pins.size() < knowledge.pins_max:
+					_want_new = true   # placed with a plain name; its box opens to name it once the server has it
+					_act(Net.PIN_ADD, -1, _page_to_world(button.position), "Mark %d" % (knowledge.pins.size() + 1))
+			elif button.pressed:
+				_dragging = true
+				_dragged = false
+				_press_at = button.position
+			elif _dragging:
+				_dragging = false
+
+				if not _dragged and knowledge != null:
+					_select(_pin_at(button.position))   # a click on a mark opens it; on bare paper closes the open one
+
+			accept_event()
+		elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed and knowledge != null:
+			var id: int = _pin_at(button.position)
+
+			if id >= 0:
+				_act(Net.PIN_REMOVE, id)
+
 			accept_event()
 	elif event is InputEventMouseMotion and _dragging:
+		if not _dragged and (event as InputEventMouseMotion).position.distance_to(_press_at) < 4.0:
+			return   # a hand's wobble on a click is not a drag
+
+		_dragged = true
 		follow = false
 		centre -= (event as InputEventMouseMotion).relative / zoom
 		queue_redraw()
