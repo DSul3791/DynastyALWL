@@ -37,6 +37,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-STATUS": ["test_status_strip"],
     "R-HUD-HEALTH-BAR": ["test_heartbeat"],
     "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
+    "R-HUD-SKILL-UP": ["test_skill_notice"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -541,6 +542,16 @@ def skills_train_at_top():
               f"{npc} says 'not ready yet' for every lesson asked too early ({sorted(taught - early) or 'all'})")
 
 
+def skill_notice():
+    """R-HUD-SKILL-UP: a skill rising shows "<Skill> +N" on the middle left and fades out over 3 seconds; it takes no input."""
+    src = (ROOT / "src/client/skill_notice.gd").read_text(encoding="utf-8")
+    check("R-HUD-SKILL-UP", re.search(r"^const FADE_SECONDS := 3(\.0)?$", src, re.M), "the notice fades over 3 seconds (skill_notice.gd FADE_SECONDS)")
+    check("R-HUD-SKILL-UP", "PRESET_CENTER_LEFT" in src and src.count("MOUSE_FILTER_IGNORE") >= 2, "it sits on the middle left and takes no mouse input")
+    check("R-HUD-SKILL-UP", '"%s +%d"' in src, "it reads like \"Stealth +1\"")
+    tc = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
+    check("R-HUD-SKILL-UP", "items.skill_gain_event = " in tc and "skill_notice.update(" in tc, "the game shows and fades it (terrain_client.gd)")
+
+
 def ruling_lines():
     out = {}
     for line in (ROOT / "docs/RULINGS.md").read_text(encoding="utf-8").splitlines():
@@ -853,7 +864,7 @@ def main():
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
-             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts}
+             "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts, "R-HUD-SKILL-UP": skill_notice}
     for key, step in steps.items():
         try:
             step()
