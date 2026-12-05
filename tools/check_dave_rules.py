@@ -24,6 +24,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-COOP-TIERS": ["test_chicken_coop", "test_cages"],
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
+    "R-BUILD-WALL-COSTS": ["test_blueprints"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
@@ -615,6 +616,15 @@ def bird_reuse():
     check("R-ANIMAL-BIRD-REUSE", rows.get("seabird", {}).get("flock_of"), "one seabird record is a standing flock drawn from the model")
 
 
+def wall_costs():
+    """R-BUILD-WALL-COSTS: the Refined wall costs exactly 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; its empty doorway frames cost one wall (double two)."""
+    bps = data("data/items/blueprints.json")["blueprints"]
+    want = {"bronze_nails": 48, "lumber": 2, "hardwood_board": 10}
+    for kind, mult in (("wall_section", 1), ("doorway_section", 1), ("wood_arched_doorway", 1), ("double_doorway", 2), ("wood_double_arched_doorway", 2)):
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in want.items()}, f"{kind} costs {mult}x the Refined wall (48 Bronze nails or better, 2 Planks, 10 Hardwood boards): {got}")
+
+
 def tent():
     """R-BUILD-TENT: a Tent, a camp shelter like the Lean-to, built with the hammer from materials (no kit), tall enough to stand on a bed inside."""
     row = data("data/items/structures.json")["structures"].get("tent", {})
@@ -861,7 +871,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts, "R-HUD-SKILL-UP": skill_notice}

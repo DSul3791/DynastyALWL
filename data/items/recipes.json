@@ -2671,16 +2671,7 @@
 			"number": 119,
 			"name": "Wall section",
 			"category": "Shelter and building",
-			"needs": [
-				[
-					"lumber",
-					4
-				],
-				[
-					"twine",
-					1
-				]
-			],
+			"needs": [["bronze_nails", 48], ["lumber", 2], ["hardwood_board", 10]],
 			"gives": [
 				"wall_section_kit",
 				1
@@ -2763,16 +2754,7 @@
 			"number": 123,
 			"name": "Doorway",
 			"category": "Shelter and building",
-			"needs": [
-				[
-					"lumber",
-					4
-				],
-				[
-					"twine",
-					1
-				]
-			],
+			"needs": [["bronze_nails", 48], ["lumber", 2], ["hardwood_board", 10]],
 			"gives": [
 				"doorway_section_kit",
 				1

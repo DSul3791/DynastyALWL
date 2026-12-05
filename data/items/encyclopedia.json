@@ -4041,7 +4041,7 @@
 			"kind": "placeable",
 			"description": "A plank wall, two metres wide. Set pieces edge to edge to build a house.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (press R): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4121,7 +4121,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (press R): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13390,7 +13390,7 @@
 			"kind": "structure",
 			"description": "A plank wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (press R): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13400,7 +13400,7 @@
 			"kind": "structure",
 			"description": "A plank wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (press R): 96 Bronze nails or better, 4 Plank, 20 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
