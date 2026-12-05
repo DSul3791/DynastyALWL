@@ -2676,6 +2676,23 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0, valley: boo
 	_mesh_of(root, under, under_mat)
 	_rod(root, outer + off * (0.6 if valley else 1.4), inner + off * (0.6 if valley else 1.4), 0.07, _thatch if kind == "thatch" else cover_mat)   # the hip cap, or the valley board
 
+	if kind != "thatch":   # the tier panel's pattern on both faces (Lane A 5 Dec 2026): course edges across the slope, and tile ribs down it on the clay tiers
+		var spec: Array = ROOF_SPEC.get(kind, ROOF_SPEC["wood"])
+		var rises: Array = [Vector3(0.0, 0.0, -1.0), Vector3(-1.0, 0.0, 0.0)]   # face 0 rises toward -Z, face 1 toward -X, hip and inside corner alike
+
+		for f in 2:
+			var rise: Vector3 = rises[f]
+			var across: Vector3 = Vector3(-rise.z, 0.0, -rise.x)
+			var lift: Vector3 = off + Vector3(0.0, 0.02, 0.0)
+
+			for k in range(1, int(spec[1])):   # a course edge every run / courses, from the low eave
+				var at: Vector3 = rise * (-1.0 + 2.0 * float(k) / float(spec[1]))
+				_face_line(root, faces[f], at, across, lift, 0.03, cover_mat)
+
+			if spec[4] == "round":
+				for i in 8:
+					_face_line(root, faces[f], across * (-0.84 + 0.24 * float(i)), rise, lift + Vector3(0.0, 0.01, 0.0), 0.06, cover_mat)
+
 	if kind == "thatch" and not valley:
 		for k in 6:   # the shaggy low eave along both outer edges
 			var t: float = -0.85 + 0.34 * float(k)
@@ -2683,6 +2700,44 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0, valley: boo
 			_box_rot(root, Vector3(0.14, 0.18, 0.16), Vector3(1.0, -r * 0.5, t), Vector3(0.0, 0.0, -tilt), _thatch)
 
 	return root
+
+
+# A thin strip on the sloped triangle `tri` (three Vector3 corners): the part of the level line through `at` along `dir` that lies over the triangle,
+# lifted onto the face by its plane and then by `lift`. Nothing when the line misses the triangle. Used for the courses and tile ribs of roof_hip.
+static func _face_line(root: Node3D, tri: Array, at: Vector3, dir: Vector3, lift: Vector3, thick: float, material: StandardMaterial3D) -> void:
+	var lo: float = INF
+	var hi: float = -INF
+
+	for e in 3:
+		var a: Vector3 = tri[e]
+		var b: Vector3 = tri[(e + 1) % 3]
+		var ex: float = b.x - a.x
+		var ez: float = b.z - a.z
+		var den: float = dir.x * ez - dir.z * ex
+
+		if absf(den) < 0.000001:
+			continue
+
+		var t: float = ((a.x - at.x) * ez - (a.z - at.z) * ex) / den
+		var u: float = ((a.x - at.x) * dir.z - (a.z - at.z) * dir.x) / den
+
+		if u >= -0.0001 and u <= 1.0001:
+			lo = minf(lo, t)
+			hi = maxf(hi, t)
+
+	if hi - lo < 0.05:
+		return
+
+	var p0: Vector3 = tri[0]
+	var n: Vector3 = ((tri[1] as Vector3) - p0).cross((tri[2] as Vector3) - p0)
+	var ends: Array = []
+
+	for t in [lo + 0.02, hi - 0.02]:
+		var q: Vector3 = at + dir * float(t)
+		q.y = p0.y - (n.x * (q.x - p0.x) + n.z * (q.z - p0.z)) / n.y
+		ends.append(q + lift)
+
+	_rod(root, ends[0], ends[1], thick, material)
 
 
 # A gable end (the gable ends, 5 Dec 2026; placement_rules.gd roof_gable_pick): upright on a wall top, in the wall's plane, 2 m wide (x -1 to +1) and as thick
@@ -2701,8 +2756,11 @@ static func gable(kind: String = "wood", slope_deg: float = 45.0, row: int = 1) 
 	var mats: Dictionary = {"thatch": _daub, "log": _logs, "wood": _planks, "stone": _blocks, "brick": _bricks, "engineered": _concrete, "fortified": _concrete}
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var front: Array = face.map(func(p): return (p as Vector3) + Vector3(0.0, 0.0, 0.125))
-	var back: Array = face.map(func(p): return (p as Vector3) - Vector3(0.0, 0.0, 0.125))
+	var front: Array = []
+	var back: Array = []
+	for p in face:
+		front.append((p as Vector3) + Vector3(0.0, 0.0, 0.125))
+		back.append((p as Vector3) - Vector3(0.0, 0.0, 0.125))
 
 	for k in range(1, face.size() - 1):
 		_tri_out(st, front[0], front[k], front[k + 1], Vector3.BACK)
