@@ -10,11 +10,14 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026, 1:27 PM: "a leather armor would be robust and flexible with good protection but a stealth armor is probably the same but with muted tones, colours and quieter. as a trade of for all the benefits it might not have quite as good a protection base."
 - 5 Dec 2026, 1:28 PM: "Stealthy Leather Armor vs Leather Armor vs Studded Leather Armor", then "all options".
 - 5 Dec 2026, 1:29 PM: "Start a document on just Armor Designs and track our thoughts and decisions there."
+- 5 Dec 2026, 2:04 PM Halifax, answering five questions: "1 lets figure out how clothing noise and stealth works first." "2. i would assume we use black die and use bronze buckles instead of shiny steel." "3. Yes" (a ghillie suit and soft quiet boots) "4. Yes. using a torch makes you very visible." "5. yes crouching or crawling makes your name tag invisible"
 
 ## Decisions
 - 5 Dec 2026 (Dave): Stealthy leather, Leather and Studded leather are all options. Stealthy is muted and quieter and trades a little protection for it. Thread's reading of "all options": all three are sets a player can make and choose between; Studded the most protective and the noisiest.
 - 5 Dec 2026 (Dave): anything labelled stealth is plain and quiet.
 - Standing: the category and roles in s3.7 below (approved category, not approval to implement).
+- 5 Dec 2026 (Dave): Stealthy leather is dyed black and uses bronze buckles instead of shiny steel. Black dye and bronze buckles do not exist yet; recipes proposed in [Stealth gear](../STEALTH_GEAR.md).
+- 5 Dec 2026 (Dave): a torch makes you very visible (built with day and night eyesight); crouching or crawling hides your name tag (R-PLAYER-NAME-HIDE).
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -23,8 +26,8 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-HUD-INVENTORY-WORN
 
 ## Open questions
-1. Approve the stealth gear approach and its step 1 ([Stealth gear proposal](../STEALTH_GEAR.md)).
-2. How Stealthy leather is darkened: charcoal and fat at the workbench (charcoal exists), or a dye (no dyes yet).
+1. Say yes or change: how clothing noise and stealth work ([Stealth gear](../STEALTH_GEAR.md), "How clothing noise and stealth work"). Nothing is built before.
+2. The proposed recipes for Black dye (tannin bark, bog iron ore, water at the tanning rack) and Bronze buckles (bronze ingot at the forge), and the Stealthy and Studded leather recipes.
 3. Names: "Stealthy leather - Jerkin", "Studded leather - Jerkin" and so on, following the game's "Material - Piece" names.
 
 ## Worked example: Stealthy leather vs Leather vs Studded leather (proposal, thread's picks)
@@ -32,7 +35,7 @@ Leather armour exists today (Leather - Jerkin, Cap, Trousers, Boots, Gloves; 4.1
 
 | | Stealthy leather | Leather (today) | Studded leather |
 |---|---|---|---|
-| Look | dark flat grey or black, no shiny buckles | brown, plain | brown with metal studs |
+| Look | dyed black, bronze buckles (Dave 5 Dec) | brown, plain | brown with metal studs |
 | Protection (jerkin vs a slash) | 80% of leather: 20% | 25% | 130% of leather: about 33% |
 | Weight of the set (weight is what tires you, protection.json effort) | 4.1 kg | 4.1 kg | about 5.5 kg, a little stiffer |
 | Noise upright / crouched / crawling | 0.8 / 0.8 / 0.8 | 1.1 / 1.05 / 1.0 | 1.25 / 1.2 / 1.15 (studs click) |

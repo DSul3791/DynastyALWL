@@ -52,11 +52,39 @@ A validator check (`tools/validate_items.gd`) refuses any item with "stealth" in
 ## Worked example: Stealthy vs Leather vs Studded leather
 Kept in [Armor](categories/ARMOR.md) ("Worked example").
 
-## New items (none assumed: each is a question for Dave)
-1. **Ghillie suit or cloak** (fibre/grass over netting; body outer). Values as the grass cloak but stronger: noise upright 1.4, crawl 0.5, look to animals 0.4.
-2. **How stealthy leather is darkened**: blacken a leather piece with charcoal and fat at the workbench (charcoal already exists), or a dye (no dyes exist yet).
-3. **Soft-soled boots** for quiet steps ("special boots ... designed for silence", QA #11): leather or fur, noise 0.7.
-4. Names: "Stealthy leather - Jerkin" and "Studded leather - Jerkin" (and so on), following the game's "Material - Piece" names, unless he wants others.
+## How clothing noise and stealth work (for Dave's yes, 5 Dec 2026)
+Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; nothing is built until he says yes.
+
+**1. What makes noise.** Every worn piece makes its own sound as you move: plant fibre rustles, hide and leather creak, mail jingles, plate clanks, studs click, wool and fur are nearly silent. Standing still, clothes make no noise at all. The **loudest piece you wear decides** how loud you are: one clanking plate gives you away however quiet the rest is.
+
+**2. How you move changes it.** Walking is the base; running is louder (as today, run_x 1.5); crouching is quieter; crawling is quietest, except that loose vegetation (grass cloak, ghillie) is loud upright and very quiet crawling, Dave's ghillie example. The Stealth skill makes everything quieter, as it already does.
+
+**3. Who hears it.** Animals and bandits (later goblins) hear you from farther or nearer by the noise value: 1.0 is plain clothes today, 1.3 is heard 30% farther, 0.8 at 80% of the distance. Other players already hear gear sounds on your footsteps (`gear_sounds.gd`); step 1 changes nothing for them.
+
+**4. Who sees it.** What is seen is your **outer layer** (cloak over armour hides the armour's shine). Each material has a look value for animals (outline and movement: vegetation breaks the outline, bright white shows) and for people (colour against the light, and the shine of metal). By day dark clothes stand out and metal shines; at night dark clothes nearly vanish and light clothes show a little. A **torch or lantern in hand makes you very visible** (Dave: "using a torch makes you very visible"): built with day and night eyesight by the thread "Give animals day and night eyesight".
+
+**5. Eyes or ears, whichever reaches farther.** While a watcher can see you, the look value counts; when you are hidden or behind it (trees, rocks, walls, facing away, as today), only the noise value counts. Gear never moves a distance below 0.6x or above 1.6x of today's, so stance, cover and the Stealth skill stay the main thing.
+
+**Worked examples (rough, today's numbers for a deer: a standing player noticed at 60 m; a bandit on watch: 25 m):**
+| Who, doing what | Plain clothes today | With gear |
+|---|---|---|
+| Beginner crouching toward a deer that faces them | noticed at 24 m | stealthy leather and fur boots: about 19 m; mail shirt: about 31 m |
+| Beginner crawling in tall grass toward a deer | about 15 m seen | ghillie suit: about 6 m (eyes) and quiet; grass cloak: about 9 m |
+| Walking upright past a deer | 60 m | ghillie: heard at about 84 m (rustle), so walk only when far |
+| Rogue sneaking to a bandit at night | as by day today | stealthy leather: about 15 m; mail with shine covered by a cloak: about 25 m; holding a torch: seen far off |
+| Same rogue at noon | 25 m | stealthy leather: about 33 m (dark shows), plain wool: about 25 m |
+
+## New items (Dave 5 Dec 2026 said yes to a ghillie suit and quiet boots; recipes proposed from existing materials)
+| Item (name proposed) | Worn | Proposed recipe (existing materials) | Values |
+|---|---|---|---|
+| Ghillie suit | body outer, covers legs too | Fibre - Cloak 1, Plant fibre 20, Leaves 10, Twine 4; by hand, like the Fibre - Cloak | noise upright 1.4, crouched 0.9, crawling 0.5; look to animals 0.4, to people 0.7 |
+| Leather - Soft boots | feet | Leather 1, Wool cloth 1, Thread 1, keeps the Sewing needle; leatherworking table | noise 0.7 at every gait; look as leather; protection as Leather - Shoes |
+| Stealthy leather set (Jerkin, Cap, Trousers, Boots, Gloves) | as leather | the leather piece's recipe plus Black dye 1 and Bronze buckles 2 | see the Armor page |
+| Studded leather set | as leather | the leather piece's recipe plus Rivets 30 (body; 10 for small pieces) | see the Armor page |
+
+**Black dye and bronze buckles (Dave: "black die and use bronze buckles instead of shiny steel"):** neither exists in the game today (no dye at all; belts use a Toggle). Proposed, for his yes:
+- **Black dye**: Tannin bark 2, Bog iron ore 1, Water 1 at the tanning rack, gives 2. (Iron and tannin is the real old way to dye leather black; both inputs exist.)
+- **Bronze buckles**: Bronze ingot 1 at the forge, gives 20, like Bronze hinges.
 
 ## Smallest playable first step (step 1)
 Data plus a small server change, existing items only:
@@ -67,10 +95,10 @@ Data plus a small server change, existing items only:
 Playable test: walk at deer in mail, then crawl at them in the grass cloak.
 
 ## Later steps
-- Step 2, light: day animals and bandits see less at dusk and night (night hunters such as owls, wolves, lynx keep their eyes); a lit torch or lantern in hand, or standing by a fire, shows you far off. This makes the "night" column work and fits "night is meant to be interesting". It needs Dave's yes because it changes all night hunting.
-- Step 3, players: name tags of other players hidden while that player crouches or crawls, or beyond a short distance at night. Players already see dark clothes and hear clank; the tag is the only giveaway left.
+- Step 2, light (Dave yes, 5 Dec 2026: "using a torch makes you very visible"): day animals and bandits see less at dusk and night, night hunters keep their eyes, a lit torch or lantern shows you far off. Being built by the thread "Give animals day and night eyesight".
+- Step 3, players (Dave yes, 5 Dec 2026): another player's name tag is hidden while they crouch or crawl (R-PLAYER-NAME-HIDE, PR #2280).
 - Step 4, goblins read Stealth and gear like bandits.
-- Step 5, the Stealthy and Studded leather sets (named by Dave), then any other new item after his yes. Each needs a model (Meshy) or a recoloured leather look.
+- Step 5, the new items in the table above after his yes to their recipes. Each needs a model (Meshy) or a recoloured leather look.
 - Crowd stealth needs crowds (towns with many people). There are none yet, so it is parked; wool and linen plain clothes are ready for it.
 
 ## Left out (QA #11, he did not speak about these 5 Dec)

@@ -7,12 +7,15 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 ## Dave's thoughts
 - 25 Nov 2026 (QA #11): "characters need to be able to craft or buy clothing geared towards stealth ... they should be able to crouch quietly wearing special boots and other clothing designed for silence."
 - 5 Dec 2026, 1:25 PM Halifax: "different material is noisier or quieter than others. like a ghillie Suit probably makes a lot of noise moving normally but its really quiet when crawling and its really hard to see so it reduces your chances of being seen." "for crowd stealth you want an outfit that is nodescript, doesn't stand out and is very quiet as to not draw attention. so anything labeled as stealth should be plain and quiet. so we can see there are different types of stealth like stealth from animals while hunting or stealth from people when doing roguish stuff."
+- 5 Dec 2026, 2:04 PM Halifax, answering five questions: "1 lets figure out how clothing noise and stealth works first." "2. i would assume we use black die and use bronze buckles instead of shiny steel." "3. Yes" (a ghillie suit and soft quiet boots) "4. Yes. using a torch makes you very visible." "5. yes crouching or crawling makes your name tag invisible"
 
 ## Decisions
 - 5 Dec 2026 (Dave): each material has its own noise and visibility, and these can change with how you move and with the light.
 - 5 Dec 2026 (Dave): kinds of stealth: from animals while hunting, from people when doing roguish things, and blending into a crowd.
 - 5 Dec 2026 (Dave): anything labelled stealth is plain and quiet.
 - Standing: worn pieces stay on through death; layers and slots as s3.8 below; drying near heat is locked (R-SURV-DRYING).
+- 5 Dec 2026 (Dave): yes to a ghillie suit and soft quiet boots; recipes proposed from existing materials in [Stealth gear](../STEALTH_GEAR.md).
+- 5 Dec 2026 (Dave): work out how clothing noise and stealth work before anything is built.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -24,8 +27,8 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-SKILL-STEALTH
 
 ## Open questions
-1. Approve the stealth gear approach and its step 1 ([Stealth gear proposal](../STEALTH_GEAR.md)).
-2. New items not yet named by Dave: a ghillie suit or cloak; soft-soled quiet boots.
+1. Say yes or change: how clothing noise and stealth work ([Stealth gear](../STEALTH_GEAR.md), "How clothing noise and stealth work").
+2. The ghillie suit and Leather - Soft boots recipes and names.
 3. Crowd stealth waits for towns with crowds; plain undyed wool and linen are ready for it.
 
 ## Material values (proposal summary)
