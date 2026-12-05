@@ -21238,6 +21238,12 @@ const GUIDE_AGAIN_S := 600.0
 const GUIDE_AGAIN_MAX := 2
 const GUIDE_GAP_S := 30.0
 const GUIDE_KIND := "hint_guide"
+# The first hello (Dave 5 Dec 2026, R-HUD-INNER-VOICE-HELLO): a new character's very first thoughts are the inner voice introducing itself
+# (inner_voice.json "hello", said in order, one part each HELLO_GAP_S so a part never cuts off the one before), then the first goal
+# HELLO_GAP_S after the last part. Once per character: hints_seen HELLO_KEY, saved with the character.
+const HELLO_GAP_S := 10.0
+const HELLO_KIND := "hint_hello"
+const HELLO_KEY := "inner_voice_hello"
 var guide_clock: Callable = Callable()   # seconds now (the tests); else the monotonic clock
 var _guide: Dictionary = {}              # peer -> {first: s the peer was first placed, goal: the goal id last said, at: s, again: repeats said}
 var _voice_at: Dictionary = {}           # peer -> s the last thought went out
@@ -21260,7 +21266,33 @@ func _guide_check(peer: int) -> bool:
 	var g: Dictionary = _guide[peer]
 	var st: Dictionary = _goal_state_of(peer)
 
-	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S or now_s - float(_voice_at.get(peer, -1.0e9)) < GUIDE_GAP_S:
+	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S:
+		return false
+
+	var since: float = now_s - float(_voice_at.get(peer, -1.0e9))
+
+	if typeof(st.get("hints_seen", null)) != TYPE_DICTIONARY:
+		st["hints_seen"] = {}
+
+	var hello: Variant = _voice_lines().get("hello", [])
+
+	if not st["hints_seen"].has(HELLO_KEY) and typeof(hello) == TYPE_ARRAY and not (hello as Array).is_empty():
+		var part: int = int(g.get("hello", 0))
+
+		if since < (HELLO_GAP_S if part > 0 else GUIDE_GAP_S):
+			return false
+
+		g["hello"] = part + 1
+
+		if part + 1 >= (hello as Array).size():
+			st["hints_seen"][HELLO_KEY] = Time.get_unix_time_from_system()   # saved with the character: once ever
+			_dirty = true
+			g["hello_done"] = true
+
+		_send_thought(peer, str(hello[part]), HELLO_KIND)
+		return true
+
+	if since < (HELLO_GAP_S if bool(g.get("hello_done", false)) and str(g["goal"]) == "" else GUIDE_GAP_S):
 		return false
 
 	var next: Dictionary = _goal_next(st)

@@ -1,6 +1,6 @@
 # Dynasty master items catalog
 
-**Current progression authority:** Sections **2.1–2.7** and **3.3** contain the consolidated 13 Nov design; newer source reconciliation is detailed in [goal decision recovery](PLAYER_GOALS_DECISION_RECOVERY_2026-11-13.md). Historical 12 Nov catalog counts and the generated Appendix A describe **existing data**, not unimplemented target items. No older metalworking or station rule should be treated as a live alternative.
+**Current progression authority:** Sections **2.1–2.7** and **3.3** contain the consolidated 13 Nov design (2.1 and 2.2 now in [Tools](categories/TOOLS.md)); newer source reconciliation is detailed in [goal decision recovery](PLAYER_GOALS_DECISION_RECOVERY_2026-11-13.md). Historical 12 Nov catalog counts and the generated Appendix A describe **existing data**, not unimplemented target items. No older metalworking or station rule should be treated as a live alternative.
 
 **Current door authority:** Section 3.0 contains the complete approved separate-door design and exact recipes. Doorways are empty frames; doors are independent items. The historical Draft 18 totals and generated Appendix A below are an unreconciled older inventory snapshot, **not current door design instructions**. Existing IDs are preserved until catalog implementation reconciles them.
 
@@ -52,32 +52,10 @@ Labels in sections 3 and 7 and Appendix A: **APPROVED** (Dave), **DECIDED** (Cha
 ## 2. Design decisions
 
 ### 2.1 Tool ladders and roles [R][B][D1]
-
-| Family | Ladder | Role |
-|---|---|---|
-| Axe | Stone, Copper, Bronze, Iron, Steel | **First tool.** Fells trees (a large tree breaks into logs by itself, a small one into Firewood) and splits Wooden Blocks into Firewood anywhere. It never cuts a log into blocks (saws do). [WOOD] |
-| Pickaxe | Copper, Bronze, Iron, Steel (the Stone Pickaxe is no longer a step; its disposition is [WOOD] W-12) | Metal mining: faster than a hammer on rock; a Bronze or better pick mines Iron. Early stone, Copper, Tin and Coal come from the Stone Hammer. [WOOD] |
-| Shovel | Wooden, Iron, Steel (Stone retired [B]; no Bronze) | Digs, including bog iron. Renamed from "Spade" (Dave, 16 Nov 2026), ids and the tool class included. |
-| Hammer | Stone (**second tool**), Wooden, Bronze, Iron, Steel | **"Hammer/Repair Tool" (top of the hammer menu): repair structures, place blueprints, or harvest stone and ore.** Hitting a structure repairs it (a failed or unneeded repair never damages it); hitting a rock or ore outcrop harvests it within the tool's capability (Copper, Tin, Coal, stone; not Iron ore) [WOOD]. Repair with any ordinary hammer, NOT War Hammers. Appropriate materials may come from carried items, nearby storage or nearby ground. Any metal hammer builds any tier. Smithy crafting uses built-in tools. |
-| Hoe | Wooden, Stone, Iron, Steel (no Bronze) | Six modes: Flatten, Smooth (slope-preserving averaging), Pathen, Survey a Road (two stakes, pathfinding), Create Garden Plot, Plant. **14 Nov 2026 (Dave: "There doesn't actually need to be garden plots. It should just till the soil"): the hoe tills; gardening plots are built with the hammer.** |
-| Knife | Stone, Bronze, Iron, Steel | **Completes the starter toolkit.** A weapon too; harvests carcasses progressively by repeated attacks. **Right click opens the knife blueprint menu** (simple wood or wood-and-twine furnishings and stations, incl. the Wood Carving Station); carving recipes keep a knife from the pack [WOOD]. Sharpened (metal). |
-| Hand saw | **Copper (first, Primitive Smithy)**, Bronze, Iron, Steel | Cuts logs on the ground into Wooden Blocks, Planks or Hardwood Boards; same yields as the sawmill, slower; better saws are faster, never higher-yield [D1][WOOD]. |
-| Sickle | Bronze, Iron, Steel (Stone retired) | Portable, precise harvesting. |
-| Scythe | Bronze, Iron, Steel | Large-area harvesting. |
-| Chisel | Bronze, Iron, Steel | Break, repair and sharpening follow the metal-tool rules. |
-| Sewing needle | One reusable needle, no tiers | Sewing with consumed Thread; portable simple repairs. |
+Moved on 5 Dec 2026 to [Tools](categories/TOOLS.md) (R-TEAM-CATEGORY-DOCS), heading "2.1".
 
 ### 2.2 Durability, repair and sharpening [D1][R][C]
-
-1. Stone tools are disposable and disappear at zero durability; no repair [D1].
-2. **Primitive gear is disposable too [C]:** wooden tools (shovel, hoe, hammer), stone and flint weapons (Stone - Spear, Stone - Mace, Javelin) and the flint Scraper disappear on breakage. A thrown Javelin that survives the impact can be picked up again; a broken one is gone. Bows, shields and other wooden weapons keep their own durability values.
-3. **The Bone - Needle [C]** is reusable across many sewing jobs (the Thread is consumed, not the needle). When it finally breaks it is replaced by crafting a new one by hand from bone, not repaired.
-4. Metal tools break at zero durability and stay in the inventory, unusable [D1].
-5. A broken metal tool is repaired at the same type of workstation where it was crafted, with appropriate materials, and only up to its remaining maximum durability [D1].
-6. Sharpening restores sharpness to 100 % and permanently lowers maximum durability, in proportion to the sharpening [D1].
-7. Portable whetstone sharpening and the stationary grindstone are separate mechanics. Whetstone: with accessible water, the player's eligible tools are sharpened automatically one after another, up to five real minutes for a fully dull tool, using nearby seating where there is some. Grindstone: faster, and an NPC can operate it [D1].
-8. Sharpening applies to metal axes, pickaxes and knives, and to other metal edged tools where it fits (saws, sickles, scythes, chisels). It is not applied to hammers, hoes and shovels; those follow rules 4 and 5.
-9. **Smithy workstation breakage:** each placed smithy has persistent durability, increased wear when higher-tier metal is forged on a lower-tier anvil, remains in place when it reaches zero and becomes unusable for normal crafting. Attempting normal access shows **"Needs repair"**. Equipped ordinary tool hammer **right-click → Repair** restores the smithy only if the required materials are carried, nearby in eligible storage, or lying on nearby ground per existing sourcing. War Hammers cannot repair. No material consumption on failed repair. Exact restoration and materials remain for balancing.
+Moved on 5 Dec 2026 to [Tools](categories/TOOLS.md) (R-TEAM-CATEGORY-DOCS), heading "2.2".
 
 ### 2.3 Wood and graded furniture [D1][R][B][C][D4]
 
@@ -200,31 +178,7 @@ These seven rows define **four distinct door configurations per tier = 28 door v
 **Catalog and implementation guardrail:** This is a design specification for **seven tiers × four configurations = 28 logical door/doorway pairings**, not authorization to allocate 56 new items. Audit/reuse stable doorway IDs and existing materials, calculate distinct missing door/frame records and assign numbers through the live catalog ledger; do not guess counts. Apply the separate-door change to all existing doorway variants and preserve saved placements under the project's current save policy. Update real recipes, artwork, blueprints, structures and ledger only through the approved BUGLIST-002 implementation/review process, and implement the director-approved door ingredient counts in the table above without adding separate hardware ingredient costs. Doorway-frame recipes and any unspecified crafting-station requirements are distinct decisions; reconcile them against existing approvals before changing data. For implementation/acceptance requirements see [BUGLIST-002](../buglists/BUGLIST-002.md).
 
 ### 3.1 Tools
-
-| # | id | Name | Status | Change |
-|---|---|---|---|---|
-| 6, 11, 222, 244, 297 | stone_axe, stone_knife, stone_hoe, stone_hammer, stone_pickaxe | Stone tools | UPDATE (APPROVED) | Disposable: remove `repair` and `edge`; disappear at zero. |
-| 19, 221, 247 | wooden_shovel, wooden_hoe, wooden_hammer | Wooden tools | UPDATE (DECIDED) | Disposable: remove `repair`. |
-| 293, 7, 313, 295 | hide_scraper, spear, stone_mace, javelin | Scraper, Stone - Spear, Stone - Mace, Javelin | UPDATE (DECIDED) | Disposable: remove `repair`; an unbroken thrown Javelin is picked up again. |
-| 49 | sewing_needle | Bone - Needle | UPDATE (DECIDED) | The one reusable needle (27 live recipes keep it). Remove `repair` (1 Bone); a broken needle is replaced by recipe 29. |
-| 45 | stone_shovel | Stone - Shovel | RETIRE (APPROVED) | Recipe 26 retires. |
-| 298 | sickle | Stone - Sickle | RETIRE (APPROVED) | Recipe 187 retires; new sickles take new ids. |
-| 459, 461 | bronze_axe, bronze_knife | Bronze - Axe, Knife | UPDATE (APPROVED) | Break, repair at a bronze-working station, sharpening. |
-| 458, 33 / 34 | bronze_pickaxe, iron_pickaxe / steel_pickaxe | Pickaxes | UPDATE / FUTURE | As above; pickaxes gain sharpening. |
-| 46 / 47 | iron_shovel / steel_shovel | Shovels | UPDATE / FUTURE | Break and repair; no sharpening. |
-| 460, 560 / 561 | bronze_hammer, iron_hammer / steel_hammer | Hammers | UPDATE / FUTURE | Break and repair; role per 2.1. |
-| 223 / 224 | iron_hoe / steel_hoe | Hoes | UPDATE / FUTURE | Break and repair; six modes (code). |
-| 245 | hand_saw | Iron - Saw | UPDATE (APPROVED) | Crafted at the Improved Smithy from iron and wood (recipe 157); sawmill yields, slower; sharpening. Not the first saw [WOOD]. |
-| new | | Copper - Saw, Bronze - Saw | ADD [WOOD] | Copper saw: the first saw, Primitive Smithy, smelted copper and a wooden handle, no sawn input. Rows and recipes: TREE_WOOD_TOOLS_DESIGN s6 W-1, W-2 (adopted, provisional; Dave adjusts after play). |
-| 297 | stone_pickaxe | Stone - Pickaxe | UPDATE [WOOD] | No longer a required step: the Stone Hammer harvests stone and ore. Disposition W-12 (adopted, provisional; Dave adjusts after play). |
-| 299 | scythe | Iron - Scythe | UPDATE (APPROVED) | Break, repair, sharpening. |
-| 798, 799 / 800 | bronze/iron_chisel / steel_chisel | Chisels | UPDATE / FUTURE | Break, repair, sharpening. |
-| 815 | whetstone | Whetstone | UPDATE (APPROVED) | Portable sharpening (2.2). |
-| new | | Iron/Steel Axe and Knife, Steel Saw, Bronze/Iron/Steel Sickle and Scythe, and approved purposeful Copper tools | ADD / REVIEW | Keep useful original tool families; Copper items require tested ore/tool relevance and recipes. Bronze work at Primitive/Improved Smithy, Iron work at Improved/Advanced, Steel at Advanced/Master. No separate Stone Forge. |
-| new | | **Copper tool item(s)** | ADD — CREATOR-APPROVED CAPABILITY | Primitive Smithy shapes functional Copper tools before Bronze and Iron. Decide exact useful roster, properties, input counts and stable numbers in the new catalog ledger; do not revive the old 'Copper tools are only future' instruction. |
-| new | | Grindstone | ADD (APPROVED) | Stationary sharpening; NPC-operable. |
-| 296 | obsidian_knife | Obsidian - Knife | FUTURE | Not in the ladder; stays parked (its material Obsidian 281 is future too). |
-| 807, 344, 75, 260, 557, 12/542, 311, 668/669/892/893, 294 | | Mortar and pestle, Hand mill, Fishing rod, Fishing net, Wooden - Spyglass, Torch, Candle, lanterns, Steel - Striker (future) | KEEP | Unaffected. |
+Moved on 5 Dec 2026 to [Tools](categories/TOOLS.md) (R-TEAM-CATEGORY-DOCS), heading "3.1".
 
 ### 3.2 Wood
 
@@ -336,224 +290,13 @@ Existing rows are reused for grades wherever one fits, so only 6 rows are new.
 - Every material named exists and is sourced today: Hardwood Board (ADD), Wooden pin 233 (recipe 150), Twine 5, `nails` 228/894, `hinges` 232/895, Leather 283 (Tanning rack), Wool cloth 548 (Loom), Iron band 859 (Smithy), Feathers, Fibre cloth 517.
 
 ### 3.6 Weapons and ammunition [D6] (category approved by Dave, 12 Nov 2026)
-
-Dave approved ChatGPT's Weapons Proposal 2 in full, plus his own Poison Arrow request (PR #1035 comment of 12 Nov 01:49Z). This is approval of the category only, not of the whole catalog. All metal weapon rows stay FUTURE until their metal is live in game. Balance numbers (damage, reach, speed, stamina, armour penetration, reload) are not set here (s5).
-
-**Roles every weapon row carries:** one or two hands, and whether a torch or shield can be held with it; reach; recovery and stamina; armour penetration; for ranged weapons, reload time and the space they need. Durability, repair, sharpening, Tempered, craftsmanship and enchantments follow s2.2, 2.7 and 2.9 unchanged. Bronze weapons are made at Primitive/Improved Smithy, Iron weapons at Improved/Advanced Smithy, and Steel weapons at Advanced/Master Smithy; wooden weapons at hand or at the workbench like today's bows.
-
-**Existing weapon rows (21 KEEP or UPDATE; ids unchanged):**
-
-| # | id | Name | Status | Change |
-|---|---|---|---|---|
-| 10, 7 | wooden_spear, spear | Wooden - Spear, Stone - Spear | KEEP / UPDATE | Stone - Spear: disposable (s2.2); recipe 3 should **consume** its Stone head, not keep it (defect). |
-| 300, 761, 313 | wooden_club, bone_club, stone_mace | Wooden - Club, Bone - Club, Stone - Mace | KEEP / KEEP / UPDATE | Stone - Mace disposable (s2.2). |
-| 295 | javelin | Javelin | UPDATE | Disposable, recoverable when unbroken (s2.2). Fix the defect of `stack: 5` alongside `unstackable: true`; one javelin per slot. |
-| 816 | fishing_spear | Fishing spear | KEEP | |
-| 813 | sling | Sling | KEEP | Throws ordinary Stones; no sling ammunition item. |
-| 269 | wooden_bow | Wooden - Bow → **Shortbow** | UPDATE | Rename only. |
-| 763 | wooden_longbow | Wooden - Longbow → **Longbow** | UPDATE | Rename only. |
-| 315, 318, 321 | bronze/iron/steel_sword | Swords | FUTURE | The versatile one-handed sword. Steel - Sword's description ("A tempered steel blade") is a defect: Tempered is optional (2.7 item 5). |
-| 316, 319, 322 | bronze/iron/steel_mace | Maces | FUTURE | |
-| 312, 314 | wicker_shield, plank_shield | Wicker - Shield, Wooden - Shield | KEEP | |
-| 317, 320, 323 | bronze/iron/steel_shield | Metal shields | FUTURE | Bronze - Shield (recipe 206) needs Planks, which do not exist before the first saw (the Copper saw): defect. Rework it as a bronze-reinforced shield on a pre-saw base (Wicker or hide). |
-
-**Dual-use tools (cross-listed, not duplicated):** Stone, Bronze, Iron and Steel Axes and Knives are also the hand-axe and dagger weapons. Iron and Steel Axe and Knife are already among the 18 tool and station ADD rows (s3.1 to s3.4), so they are not counted again. No separate Handaxe or Dagger rows.
-
-**New weapon rows (24 ADD):**
-
-| Group | New rows |
-|---|---|
-| Swords | Iron - Shortsword, Steel - Shortsword, Iron - Greatsword, Steel - Greatsword, Steel - Rapier, Steel - Scimitar |
-| Axes and heavy | Iron - Battleaxe, Steel - Battleaxe, Iron - Greataxe, Steel - Greataxe, Iron - Warhammer, Steel - Warhammer, Steel - Maul |
-| Spears, staves and polearms | Quarterstaff, Bronze - Spear, Iron - Spear, Steel - Spear, Iron - Pike, Iron - Halberd, Steel - Halberd, Iron - Trident |
-| Ranged and defence | Light crossbow, Heavy crossbow, Iron - Buckler |
-
-**Ammunition:**
-
-| Rows | Status | Note |
-|---|---|---|
-| Wooden - Arrow 270, Stone - Arrow 271, Bone - Arrow 352, Fire arrow 817 | KEEP | |
-| Bronze - Arrow, Iron - Arrow, Steel - Arrow | ADD ×3 | Arrowheads at the bronze or iron smithies. |
-| Wooden bolt, Iron bolt | ADD ×2 | For the crossbows. |
-| Steel bolt | FUTURE (new row) | |
-
-**Other future rows:** Iron - Lance, with horses and mounted combat (FUTURE, new row).
-
-**Poison arrows [D6].** A poison preparation is applied to an existing Wooden, Bone, Bronze, Iron or Steel Arrow. The arrow keeps its physical properties and adds poison over time, set by the poison's strength and the target's resistance. The coating is used up on impact; a recovered arrow comes back unpoisoned. **No poisoned-arrow item rows.** The coating is not an enchantment. It is a stack-level state: poisoned arrows of one base and one poison stack only with each other. The poison itself is designed in the later medicine and alchemy review.
-
-**Left out on purpose:** Greatclub, Light hammer, Sickle as a weapon, Flail, Morningstar, Glaive, War pick, Dart, Hand crossbow, Blowgun, Whip, Net as a weapon, firearms, Recurve bow, Iron-shod staff, material-tiered Javelins, Throwing knives. Sickles stay harvesting tools and nets fishing gear.
-
-**Counts for this category:** 21 existing weapons (2 renamed); 4 existing arrows kept; 29 ADD rows (24 weapons, 3 arrows, 2 bolts); 2 new FUTURE rows (Steel bolt, Iron - Lance); 0 retired. With the 8 cross-listed tools and the poison-arrow rule, this is the 65-entry roster Dave approved.
-
-**3.7 armour data evidence:** the following table records source-data observations and pending gameplay work, updated for the 13 Nov station tiers. A row reporting that an item exists is **static evidence only**, not a pass of the new full production route or real in-game equipment testing.
-
-| Check | Finding | Result / resolution |
-|---|---|---|
-| Ids and names | The 12 Nov data contained 8 core armour rows and 8 cross-listed clothing rows; the 6 metal core rows (326, 328, 329, 330, 331, 838) were FUTURE in that snapshot. | **STATIC SNAPSHOT**, not proof they are craftable today or that the newest station requirements are implemented. |
-| Recipes and stations | Primitive hide pieces by hand with Bone Needle and Thread; leather gear at Leatherworking Table, cloth at Tailor's Table. Bronze Helm/Scale at **Primitive Smithy**, Iron armour at **Improved/Advanced Smithy**, Steel armour at **Advanced/Master Smithy**. No standalone Stone Forge, Bronze Smithy detour or steel smelting at a forge. | Use actual item recipe tiers and test each crafted armour family. |
-| Materials for the 14 new rows | Everything they plausibly need already exists: Iron and Steel ingots, Rivets 184 (Smithy), Leather, Heavy leather 235 (Tanning rack), Fibre and Wool cloth (Loom). | PASS. Exact costs in s5. |
-| Locked recipes | The six metal armour recipes (215, 217–220, 397) carry `locked`, like the metal weapons. | NOTE. Unlocking follows the same rule as metal weapons; no armour-only rule. |
-| Iron and steel path | Bronze gear is shaped at Primitive/Improved Smithy. Iron requires manually staffed Improved Smelter and can be worked at Improved Smithy (bronze anvil suffers faster wear). Steel is produced at Advanced Smelter and shaped at Advanced/Master Smithy. Master-integrated quencher is required only for eligible Tempered master outputs, not ordinary steel armour. | INTEGRATED TARGET; F6 tests required. |
-| Equipment slots | `clothing.json` has 8 slots (head, body, legs, feet, hands, back, outer, waist) and **one item per slot**. Rule 1 needs layering (coif under helm, gambeson or shirt under mail or plate, sabatons over boots, gauntlets over gloves). | **NEEDS CODE.** Recommended model below. |
-| Protection | No item has a protection value, and weapons carry one `damage` number with no damage mode. Rule 2 (slashing, piercing, blunt, projectile; coverage; penetration) is a new combat system. | **NEEDS CODE**, and later balancing. |
-| Tempered scope | s4 item 15 listed only the Steel - Helm and Cuirass among armour. | FIXED in s4 item 15: all steel armour rows in 3.7 are eligible, with durability only, never sharpness. |
-| Steel - Cuirass 331 description | "The best body armour" is wrong once Half plate and Plate harness exist. | Defect recorded for the data change (rule 6). |
-| Hide - Trousers 306 | It is protective hide clothing like the cross-listed Hide - Tunic 305, but it is not in the cross-list. | CLOSED by [D8]: ordinary clothing (s3.8). |
-
-**Recommended layering model (engineering; superseded by the merged model in s3.8).** Each of head, body, hands, legs and feet takes up to three layers:
-- **Clothing:** today's warmth pieces.
-- **Padding or mail:** Gambeson, Leather - Jerkin, Bronze - Scale shirt, Iron - Mail shirt, Mail hauberk, Mail coif, Mail chausses.
-- **Rigid:** helms, Brigandine, Breastplate, Cuirass, Half plate, Plate harness, Gauntlets, Greaves, Sabatons.
-
-`outer`, `back` and `waist` stay single. An item names its layer with a new `layer` field beside its existing `slot`, so the current slot data stays valid. Protection combines across layers per damage mode with diminishing returns (the layers never simply add), and weight and fatigue add up. Old saves load with every worn item on its own slot's clothing layer.
-
-Preserved foods keep today's rows; [D17] adds Smoked Meat and Dried Mushrooms (s3.14). Food recipes change under [D12], [D15] and [D16] (s7 items 18 and 20); medicine and coins are untouched (Appendix A).
+Moved on 5 Dec 2026 to [Weapons](categories/WEAPONS.md) (R-TEAM-CATEGORY-DOCS), heading "3.6".
 
 ### 3.7 Armour [D7] — APPROVED CATEGORY (NOT APPROVAL TO IMPLEMENT)
-
-**Authority:** Dave explicitly accepted ChatGPT's complete Armour Proposal 1 immediately after approving the Weapons Proposal 2. This is CATEGORY design approval; the full Master Items Catalog and game implementation remain unapproved. Armour draws on the recognizable D&D 5e light/medium/heavy archetypes but uses Dynasty's own damage, coverage, fatigue, weather and crafting systems. Preserve all existing numeric item IDs. The armour category is not the clothing category: the shared clothing rows listed below are cross-references, not duplicated.
-
-**Existing dedicated armour — 8 KEEP/UPDATE rows with stable IDs:**
-
-| # | ID | Item | Gameplay role / catalog direction |
-|---|---|---|---|
-| 325 | `leather_jerkin` | Leather - Jerkin | Light flexible torso defence, separate from temperature clothing |
-| 327 | `gambeson` | Fibre - Gambeson | Padded impact-reducing armour, allows under-armour layering |
-| 838 | `bronze_scale_shirt` | Bronze - Scale shirt | Early flexible metal torso armour |
-| 329 | `mail_shirt` | Iron - Mail shirt | Cut-resistant, flexible, heavy torso armour |
-| 331 | `plate_cuirass` | Steel - Cuirass | Rigid advanced chest/back protection; still useful alongside full plate |
-| 326 | `bronze_helm` | Bronze - Helm | First metal helmet, Primitive Smithy |
-| 328 | `iron_helm` | Iron - Helm | Riveted general-purpose helmet, Smithy |
-| 330 | `steel_helm` | Steel - Helm | Advanced steel helmet with fitting/possible visor, Smithy |
-
-**NEW armour — 14 ADD concepts (all distinct master item rows, IDs/numbers assigned only when approved implementation occurs):**
-
-| Group | Proposed item | Craft station | Distinct purpose |
-|---|---|---|---|
-| Torso | Iron - Brigandine | Smithy plus leather/cloth components | Concealed small plates fastened to a protective flexible shell |
-| Torso | Iron - Breastplate | Smithy | Focused rigid front torso protection, lighter than full plate |
-| Torso | Iron - Mail hauberk | Smithy | Longer mail with sleeves and thigh coverage; heavier than shirt |
-| Torso | Steel - Half plate | Smithy | Substantial torso/shoulder protection with mobility trade-offs |
-| Torso | Steel - Plate harness | Smithy | Articulated premium upper-body protection; not a one-item full-body magical suit |
-| Head | Iron - Mail coif | Smithy | Flexible head/neck mail, different blunt defence from rigid helms |
-| Hands | Iron - Gauntlets | Smithy | Metal hand/finger armour with dexterity trade-offs |
-| Hands | Steel - Gauntlets | Smithy | Advanced articulated gauntlets |
-| Legs | Bronze - Greaves | Primitive Smithy | Early metal lower-leg defence |
-| Legs | Iron - Mail chausses | Smithy | Flexible extended chainmail leg coverage |
-| Legs | Iron - Greaves | Smithy | Rigid lower-leg protection |
-| Legs | Steel - Greaves | Smithy | Advanced articulated lower-leg protection |
-| Feet | Iron - Sabatons | Smithy | Armour worn over suitable boots; protection/weight trade-off |
-| Feet | Steel - Sabatons | Smithy | Advanced articulated foot plates |
-
-**Existing protective clothing — 8 cross-listed KEEP rows (not eight additional armour items):** Hide - Tunic #305; Hide - Hood #65; Hide - Boots #64; Hide - Gloves #307; Leather - Cap #324; Leather - Trousers #764; Leather - Boots #765; Leather - Gloves #766. Ordinary clothing and survival utility remain their primary role, with modest realistic protection.
-
-**Shield cross-list — 6, already in approved Weapons [D6]:** Wicker #312; Wooden #314; Bronze #317; Iron #320; Steel #323; proposed ADD Iron Buckler. DO NOT add or count a second shield catalogue definition.
-
-**Protection & equipment rules:**
-1. Armor is modular by body region: head, torso, hands, legs and feet. Ordinary shirts may go under mail and cloaks over armour. Padded liners may be part of metal armour. Head mail coif beneath helm, sabatons over boots, gambeson beneath other armour require explicit compatible layering rules in the equipment system; do not allow unlimited stacking of protection or duplicated full bonuses. Preserve existing `slot` metadata and plan a compatible sublayer schema, not a destructive replacement.
-2. Protection depends on material, coverage, damage mode and penetration. Distinguish slashing, piercing, blunt force, and projectile impact. Fatigue, weight, temperature, wetness, noise, dexterity and movement are trade-offs; avoid fantasy blanket immunity.
-3. Leather is lighter/quiet; padded gambeson helps impacts; bronze scales flexible; mail strong against cuts but less resistant to concentrated blunt force; breastplate/cuirass protect vitals; half plate/full harness increase covered area and require maintenance. Distinct armour types must have different useful roles, not mere progressively bigger defence scores.
-4. Crafting: Primitive hide pieces by hand with Bone Needle + Thread; Leather at Leatherworking Table and Gambeson at Tailor's Table. Bronze at Primitive/Improved Smithy; Iron at Improved/Advanced; Steel at Advanced/Master. Portable sewing and workstation repairs remain. Ordinary steel armour never requires the Master quencher.
-5. Optional `Tempered` property for eligible individual steel items produced at the **Master Smithy with its integrated Quenching Trough**. Increase appropriate maximum durability and slow sharpening loss only on actual edged items; never on armour without an edge. No duplicate Tempered row or magical slot. Enhancement permanence remains.
-6. Armour model visuals should show plate/rivet/strap construction, worn condition and actual equipped components. Description for Steel - Cuirass #331 must not say it is universally the best armour after adding Half plate and Plate harness.
-7. Exclude stand-alone Studded Leather, Ring Mail and Splint Armour as redundant/confusing. Brigandine supplies the realistic plated-fabric archetype.
-8. Keep **horse barding** for saddles/animal equipment review; **monster-hide armour** for creature material design; **magical robes** for magic/clothing design; **legendary/ceremonial armour** for future quest or prestige design. Do not silently add them now.
-
-**Counts:** 8 existing dedicated armour entries; 14 ADD; 8 existing protective clothing cross-listed; 6 shields cross-listed with approved Weapons = **36 armour-related entries, but only 14 new item rows**. No item IDs reused; deduplicate all cross-listed items when combining catalog totals.
-
-**Cross-document reconciliation required before final catalog approval:** Inspect equipment slots `head/body/hands/legs/feet/outer`, durability, recipe/blueprint materials, smelting gates and skill stations, armour/body coverage, damage resistance and UI. Repair and layering tests are not established by this desk-approved design. (Historical: full-catalog readiness is now in s8.)
+Moved on 5 Dec 2026 to [Armor](categories/ARMOR.md) (R-TEAM-CATEGORY-DOCS), heading "3.7".
 
 ### 3.8 Clothing [D8] — OWNER APPROVED (NOT APPROVAL TO IMPLEMENT)
-
-**Authority:** Dave explicitly approved ChatGPT's complete Clothing Proposal 1 together with prior category decisions. This is clothing-category approval only, not approval of the full Master Items Catalog or gameplay implementation. Separate from Armour [D7], with eight dedicated armour items cross-listed but not duplicated.
-
-**Keep existing 24 non-armour clothing items with stable IDs:**
-
-| Purpose | Existing item # and name |
-|---|---|
-| Primitive fibre | #60 Fibre - Skirt; #61 Fibre - Cloak; #62 Fibre - Sandals |
-| Primitive hide | #63 Hide - Cloak; #64 Hide - Boots; #65 Hide - Hood; #66 Hide - Mittens; #305 Hide - Tunic; #306 Hide - Trousers; #307 Hide - Gloves |
-| Everyday leather | #324 Leather - Cap; #764 Leather - Trousers; #765 Leather - Boots; #766 Leather - Gloves |
-| Wool | #366 Wool - Tunic; #367 Wool - Trousers; #368 Wool - Cap; #369 Wool - Mittens |
-| Linen | #370 Linen - Shirt |
-| Fur | #371 Fur - Cloak; #372 Fur - Hat; #373 Fur - Boots |
-| Climate/terrain | #768 Straw - Hat; #820 Snowshoes |
-
-Retired Hide - Leggings #67 remains retired, redundant with Hide - Trousers. **Armour** #325 Leather - Jerkin; #327 Fibre - Gambeson; #326 Bronze - Helm; #328 Iron - Helm; #329 Iron - Mail shirt; #330 Steel - Helm; #331 Steel - Cuirass; #838 Bronze - Scale shirt are covered by [D7], not part of the 24 ordinary-clothing rows.
-
-**Add these 17 ordinary clothing items (new distinct item definitions, numbers assigned at authorized implementation only):**
-
-| Group | ADD item | Material and distinct use |
-|---|---|---|
-| Everyday | Linen - Trousers | Linen; breathable warm-weather legs |
-| Everyday | Linen - Skirt | Linen; lightweight warm-weather garment |
-| Everyday | Linen - Dress | Linen; one-piece body/leg coverage |
-| Everyday | Wool - Dress | Wool cloth; warm one-piece body/leg coverage |
-| Outer | Wool - Cloak | Wool cloth; everyday outer warmth |
-| Outer | Wool - Coat | Wool cloth and Thread; fitted heavy cold-weather outerwear |
-| Outer | Wool - Robe | Wool cloth; ordinary robe for civilians, scholars, clergy and mages (NOT automatically magic) |
-| Outer/work | Oilcloth - Cloak | Linen plus suitable drying oil and finishing; rain-repellent, maintainable, not magic waterproof |
-| Work | Linen - Apron | Linen; cooking, tailoring and household work |
-| Work | Leather - Apron | Leather; sparks/abrasion protection for smithing/woodworking, not fireproof |
-| Social | Tabard | Linen or Wool; faction heraldry and uniform colours as customizable appearance, no duplicate item row per emblem |
-| Head | Linen - Headwrap | Linen; sun/dust/heat protection |
-| Head | Leather - Broad-brim hat | Leather; more durable sun/rain protection |
-| Hands | Fur - Mittens | Fur and Thread; extreme warmth with dexterity cost |
-| Feet | Leather - Shoes | Leather; light/quiet everyday footwear |
-| Inner feet | Wool - Socks | Wool; insulation under footwear, requires compatible liner slot |
-| Neck | Wool - Scarf | Wool; small warmth layer at neck/face, compatible with reasonable equipment |
-
-**Future, not in 17 immediate ADD:** Riding - Boots (FUTURE) belong with mounted gear and saddles; don't duplicate them in both category totals.
-
-**Design, stations and mechanics [D8]:**
-1. Clothing is mainly for temperature, wind, rain, wetness, mobility, comfort, appearance and social identity. Plant fibre cheap/fragile; hide warm but wet-stiff; leather abrasion-resistant but warm; linen cool; wool warm when somewhat damp but weighty soaked; fur extremely warm but hot; oilcloth rain-resistant but poorly breathable and needing maintenance.
-2. Preserve existing `slot` fields and add targeted **compatible layers**: base torso; armour torso; overgarment; headwear/helm; hands/gloves/gauntlets; leg base/greaves; footwear/sabatons; inner socks; neck scarf. Dresses provide one-piece body and leg coverage without forcing two independent garment slots. Do not permit unlimited clothing to stack full thermal/armour bonuses. A cloak over armour and clothing under mail are intended.
-3. Clothing is wearable by any player character independent of character creator's Male/Female/Other selection. Optional colours, patterns, faction heraldry, dirt, wear, tears, repairs, fit and shape are appearance/per-instance variables rather than hundreds of master item definitions.
-4. Primitive Fibre/Hide by hand (Bone Needle reusable, Thread consumed where sewing needed). Linen/Wool/Fur tailoring at Tailor's Table; woven textiles from Loom. Leather pieces and work apron at Leatherworking Table. Oilcloth finishing at the Tailor's Table using a suitable existing oil/material route: verify appropriate hardening/curing material before adding another resource. No Iron Saw or smithy gate for sewn basics.
-5. Fabric repairs portable needle+Thread where appropriate, or Tailor's Table; leather repairs at Leatherworking Table. Appropriate physical craftsmanship and two **permanent** magical enchantment slots apply when eligible. Never classify a mundane coloured robe as magically enchanted.
-6. **Deliberately excluded:** Cotton and Silk materials until those ecosystems exist; hooded/unhooded duplicates for each cloak; identical garment colour variants as IDs; separate generic magical robe in ordinary clothing; dedicated Leather Vest (overlaps Leather Jerkin [D7]); duplicates of Leather Trousers.
-
-**Counts for [D8]:** 24 existing ordinary clothing (keep or update as required by layering), **17 ADD ordinary clothing**, 1 FUTURE Riding - Boots to be owned by mounted equipment category, 8 armour pieces cross-listed (NO duplicate IDs). 50 clothing-related concepts by the proposal's counting method; only 17 immediate new item rows added to prior categories. Proposed numbers and stations should be audited for material accessibility and implementation consistency.
-
-**3.8 reconciliation against the data (Claude, 12 Nov; desk review of `items.json`, `recipes.json`, `clothing.json`, `warmth.json` on dev `7f8aabf4`):**
-
-| Check | Finding | Result / resolution |
-|---|---|---|
-| Ids and names | All 24 kept rows exist with the names and numbers above. With the 8 armour rows of [D7] and retired #67, they are every `clothing` row in `items.json` (33). Backpacks, quivers and the belt are `gear` and belong to the carrying category. None of the 17 ADD names clashes with a live or retired row. | PASS. All 24 stay KEEP in Appendix A. |
-| Recipes and stations | Fibre and hide pieces are made by hand (Hide pieces keep the Bone - Needle). Leather pieces move from workbench L2 to the Leatherworking Table, and wool, linen and fur pieces from workbench L3 to the Tailor's Table. Both moves are already in s3.4. Straw - Hat is made by hand. Snowshoes are made at the workbench. | PASS. Matches rule 4. The station moves change recipes, not the item rows. |
-| Materials for the 17 new rows | Linen 365, Wool cloth 548, Wool 364, Leather, Fur 549 and Thread (s3.4 [C]) all exist or are approved. Cloth comes from the Loom (s3.4). | PASS. |
-| Oilcloth oil | No separate drying oil exists. Lamp oil 667 comes from linseed or walnuts at the Oil press (recipes 365, 366), and also from herring at the campfire pot (349). | **RECOMMEND:** Oilcloth - Cloak takes Lamp oil, with no new resource. Real oilcloth needs linseed oil and fish oil would not cure, but one oil item keeps the game simple. Splitting the oils is ChatGPT's call. |
-| Tabard material | "Linen or Wool" for one row. | **RECOMMEND:** one Tabard row taking either cloth through an ingredient group (`item_table.gd load_groups`), keyed by Linen. The cheapest member is spent first. No second row. |
-| Thread vs today's sewing | Today's recipes sew with Twine, Sinew or Leather strap. | NOTE. Moving existing sewing recipes to Thread is part of s3.4 [C], not a new clothing change. |
-| Weather and wetness | `warmth.json` already has soak, wind chill and the body-in-weather wet strip, with one insulation value per worn item (`warmth`). It has no per-material wet behaviour, no breathability and no heat penalty. | **NEEDS CODE.** Rule 1 needs per-item fields such as wet insulation, rain shedding, breathability and overheating. Values are set in s5. |
-| Slots | `clothing.json` has no neck slot and no sock liner, and it puts one item on each of its 8 slots. A Dress needs body and legs at once. | **NEEDS CODE.** Covered by the merged layer model below. |
-| Hide - Trousers 306 | My [D7] question is resolved by [D8]. It is ordinary clothing in the 24 kept rows, not armour. | CLOSED. |
-| Riding - Boots | Owned by the mounted-gear category. | Not counted here. |
-
-**Merged layer model ([D7] + [D8]; engineering recommendation for the implementation PR).** This replaces the [D7] sketch in s3.7. Each item gets a `wear_layer` field beside its existing `slot` (`layer` is taken by the visual layer in `worn.json`), and each slot-and-layer pair holds one item:
-
-| Slot | Layers, inside to outside | Examples |
-|---|---|---|
-| head | base · mail · rigid | Hood, caps, Headwrap · Mail coif · helms. Hats (Straw, Fur, Broad-brim) use the rigid layer, so no hat goes over a helm. |
-| neck (new) | single | Wool - Scarf |
-| body | base · padding · mail · rigid · over · outer (see the Mission 001 decision below) | tunics, shirts, Dress · Gambeson, Jerkin, mail, scale · Brigandine, Breastplate, Cuirass, plate · Tabard, aprons · cloaks, Coat, Robe, Oilcloth - Cloak |
-| legs | base · mail · rigid | trousers, skirts · Mail chausses · greaves |
-| hands | base · rigid | gloves, mittens · gauntlets |
-| feet | socks · footwear · over | Wool - Socks · boots, shoes, sandals · sabatons or Snowshoes |
-| back, waist | single (unchanged) | carrying gear |
-
-Rules of the model:
-- A Dress fills body base and legs base together.
-- `outer` becomes the body's outer layer, so a coat and a cloak are not worn at once.
-- Warmth and protection combine with diminishing returns, never full stacking.
-- Old saves map each worn item to its slot's base layer, and `outer` to body outer.
-- Per-instance looks (colour, pattern, heraldry, dirt, wear) need the per-instance data in s8. They are not new rows.
-
-**Mission 001 coordinator decisions (12 Nov 2026, implemented in M001-T11, protocol 107; Dave may overrule):**
-- **Padding and mail are separate body layers, padding inside mail.** Rule 1 of s3.7 puts a gambeson beneath other armour, so the table's "padding or mail" names what the layer holds, not a ban on wearing both. Body padding: Gambeson, Leather - Jerkin. Body mail: Mail shirt, Bronze - Scale shirt, Iron - Mail hauberk.
-- **A misplaced piece in an old save goes to its own layer.** The old eight worn columns load into the first eight worn positions (each slot's base layer, the old outer column into body outer), as above. A piece whose own layer is another (a helm saved in the head column) moves to its own layer when that is free, instead of sitting in the base layer where a hood belongs. A piece that fits nowhere is left off with a warning (new game: no old-save migration).
-
-*(Historical; these categories were since decided in [D9]–[D16].)* **Next category awaiting Dave's review:** Backpacks, pouches and carrying gear. Do NOT append new gear items as owner-approved until ChatGPT presents the entire category and Dave approves it. After that: saddles/saddlebags, carts/wagons/carriages, cooking, food preservation, other categories, and final whole-system re-audit.
+Moved on 5 Dec 2026 to [Clothing](categories/CLOTHING.md) (R-TEAM-CATEGORY-DOCS), heading "3.8".
 
 ### 3.9 Backpacks, pouches and carrying equipment [D9] — OWNER APPROVED CATEGORY
 
@@ -759,75 +502,7 @@ The existing `water_wheel` item is a different mechanical system and MUST NOT be
 **Counts and dependencies:** 1 hand-powered + 3 single-animal + 6 paired-animal vehicles + 3 parts = **13 ADD**; 0 existing vehicle items. Cumulative new ADD total increases by 13 from the last audited baseline after reconciliation; no extra horse-tack, plated animal armour, animal food or duplicated individual wheel subparts. *(Historical: cooking [D12] and the preservation workflow [D14] have since been decided.)* Re-audit every completed category before calling the master catalog final.
 
 ### 3.12 Cooking and food preparation [D12] — OWNER APPROVED CATEGORY
-
-> **SUPERSEDED IN PART, 17 Nov 2026 (Dave, Game Director):** "We dont use things like pots pans and griddles we use cooking stations", and "if you have documents that suggest or say cookware thay were mistakes made by the ai." Everything below that calls for hand cookware (Clay Griddle, Campfire Roasting Spit, Iron Grill Grate, Iron Frying Pan, Iron Cauldron, the Copper Pot as a cooking vessel, "attachable cookware", kept equipment) was an AI drafting mistake and is void. Dave named the stations instead: a brick **Grill**, a **Cooking pot** (a cauldron hanging on a chain from an iron frame), the **Food preparation table** (already built) and a **Griddle** station (a flat iron griddle on iron legs over an open fire). The six cookware items are retired and their cooking moved to those stations; the Hand mill became a placed station the same day. The live design is docs/design/COOKING_STATIONS.md. The Food Preparation Table, the prepare-then-cook rule, the Fireplace Cooking Crane and the 16 prepared foods below still stand.
-
-**Owner authority:** Dave accepted ChatGPT's complete Cooking & Food Preparation Proposal 2 (“sounds good”), after directing the Food Preparation Table and a two-stage cooking workflow. This is **category design approval ONLY**. The full Master Items Catalog is not approved, and no recipes, gameplay files, merge or Godot implementation is authorized. New item IDs and structure states are assigned only at later authorized implementation. Keep existing finished-food item IDs stable.
-
-**Existing cook stations retained (NOT ADD):** Campfire (existing placeable kit #8); Campfire Pot (existing structure #255); Clay Hearth (existing structure #257, already has roasting spit); Oven (existing structure #267). Existing Fireplace #514 stays primarily light/warmth, becomes cook-capable only with the approved Cooking Crane. Existing utensil items retained: Clay Pot #40, Copper Pot #835 (future), Wooden Bowl #39, Hand Mill #344, Mortar & Pestle #807, and existing knives as cross-listed **non-kitchen** tools. Exact cross-category totals must not count these twice.
-
-**Seven new cooking equipment definitions (ADD):**
-
-| Approved new item | Design role and station relationships |
-|---|---|
-| **Food Preparation Table** | **Required station** to assemble/mix/knead/shape food into actual uncooked/prepared item outputs; visually wooden table with built-in cutting board, kitchen knives and rolling pin; recipe UI and station-local sourcing; these kitchen implements are NOT individual tool or ingredient items |
-| Clay Griddle | Suitable cooking surface for hearth/fire flatbreads, cakes and light frying |
-| Campfire Roasting Spit | Basic Campfire attachment for larger meat roasting; distinct from the existing built-in Clay Hearth spit |
-| Iron Grill Grate | Campfire/hearth grill attachment for multiple fish/meat/vegetables |
-| Iron Frying Pan | Reusable cooking vessel for eggs, fritters, fish and similar fried meals |
-| Iron Cauldron | Reusable large-batch vessel for stews and communal meals |
-| Fireplace Cooking Crane | Smithy-made **add-on** to existing Fireplace #514, enabling suitable hanging-pot cooking, not a new standalone fireplace or station |
-
-The griddle, spit, grate, pan and cauldron should be **equipment or compatible attachments**, not five gratuitous standalone cooking stations; only the Food Preparation Table is a new independently placeable food-preparation station. Attachment/vessel compatibility with Campfire, Campfire Pot, Clay Hearth and Oven must be explicitly modeled. Preserve original structure IDs/states and workstation-level inheritance. The Cooking Crane attaches to Fireplace #514.
-
-**Sixteen new tangible prepared/uncooked food items (ADD):**
-
-| New item | Final cooking destination; existing cooked output ID stays unchanged |
-|---|---|
-| Unbaked Flatbread | Clay Hearth or Clay Griddle → Flatbread #273 |
-| Unbaked Rye Flatbread | Clay Hearth or Clay Griddle → Rye Flatbread #388 |
-| Unbaked Garlic Flatbread | Clay Hearth or Clay Griddle → Garlic Bread #404 |
-| Unbaked Honey Loaf | Oven → Honey Loaf #274 |
-| Unbaked Trail Bread | Clay Hearth or Oven → Trail Bread #189 |
-| Unbaked Oatcakes | Clay Griddle or Clay Hearth → Oat Cakes #405 |
-| Unbaked Chestnut Cakes | Clay Griddle or Clay Hearth → Chestnut Cakes #183 |
-| Unbaked Apple Pie | Oven → Apple Pie #452 |
-| Unbaked Fish Pie | Oven → Fish Pie #402 |
-| Unbaked Venison Pie | Oven → Venison Pie #401 |
-| Uncooked Meatballs | Campfire Pot or Iron Frying Pan → Meatballs #837 (future) |
-| Uncooked Sausages | Campfire Pot or Iron Grill Grate → Sausage #804 |
-| Uncooked Meat Skewers | Campfire or Iron Grill Grate → Meat Skewer #803 |
-| Uncooked Mushroom Skewers | Campfire or Iron Grill Grate → Mushroom Skewer #180 |
-| Uncooked Crab Cakes | Clay Griddle or Iron Frying Pan → Crab Cakes #397 |
-| Banana Fritter Batter | Clay Griddle or Iron Frying Pan → Banana Fritter #411 |
-
-**MANDATORY owner rule (overrides previous recipes):**
-1. **Prepare → Cook** only when food needs assembly, dough forming/kneading, shaping, stuffing or comparable processing. Food Preparation Table outputs inventory items, with identity/condition/spoilage, that can be stored/transported; proper cooking station consumes the **prepared output**, not all original ingredients a second time. Existing finished recipe IDs and final food IDs are preserved, recipes revised only at implementation.
-2. **NO personal carried knives or separate chopping board/rolling-pin items for cooking**, and **NO inventory-only hand food preparation**. The Table visibly incorporates knives, cutting board and rolling pin and supplies their functionality. User explicitly says knives are used to skin animals, not to prepare food; keep existing tools' other approved non-cooking roles.
-3. Simple food that needs no advance assembly can be cooked **directly at an appropriate food station**, such as fish over a campfire, water boiling in a pot, or simple soups in a pot. Avoid forced prep for each basic food and avoid meaningless duplicate intermediate items. Existing cook recipes are audited to route assembled foods via the Table and to correct unsuitable cooking destinations, e.g. Omelette currently at Campfire Pot → proper pan when supported.
-4. Station prerequisites: real heat/fuel, attachable cookware, appropriate batch volumes, safe input sourcing from approved station storage. Prepared food may spoil, burn, undercook or overcook as applicable to the approved future systems. Include realistic cooking safety without simulating knife cuts or detailed food-chopping animations.
-5. Cooking progression: basic Campfire + Campfire Pot, Clay Hearth, Oven; upgraded Fireplace + Cooking Crane; equipment allows grilling/frying/communal batches. No arbitrary mandatory iron gate for basic cooked survival meals. Table recipe UI, ingredient groups and local storage obey general workstation rules in s2.5.
-
-**Exclusions:** No duplicate Cooking Kettle (pots suffice), Cooking Tripod (Campfire Pot built-in), Bread Oven (existing Oven), separate Baking Table/Kitchen Workbench (Food Preparation Table covers), dozens of per-metal pan tiers, separate ladle/spoon kitchen-tool requirements, or Cast-Iron Stove (already covered by existing cooking stations). Griddle/spit/grate/pan and Cauldron must offer **distinct methods**, not cosmetic duplicates.
-
-**Approved counts:** **7 new equipment/add-on item definitions + 16 prepared-food item definitions = 23 ADD**. Existing cooking stations and vessels are cross-listed, **not** new ADD. Food items database currently includes 116 total items (not 116 prepared dishes); do not conflate ingredient and cooked meal counts. Audit recipes and station compatibility but DO NOT implement them until full catalog approval and a separate explicit implementation authorization.
-
-**3.12 reconciliation against the data (Claude, 12 Nov; desk review of `items.json`, `recipes.json`, `blueprints.json` and `structures.json` on dev `7f8aabf4`):**
-
-| Check | Finding | Result / resolution |
-|---|---|---|
-| Ids and names | Every retained station and utensil and all 16 target foods exist under the numbers given: 8, 255, 257, 267, 514, 40, 835 (FUTURE), 39, 344, 807, and foods 273 to 411 (Meatballs 837 is FUTURE). `items.json` has 116 `food` rows: 108 live, 7 FUTURE and 1 retired (56). None of the 23 ADD names clashes with an existing row. | PASS. The item rows stay KEEP. Only their recipes change (s7 item 18). |
-| Recipe routes | The live recipes for the 16 targets make each food in one step at `clay_hearth`, `oven`, `campfire` or `campfire_pot` (Meatballs at `campfire_pot` is FUTURE). Some destinations change, all as approved: Crab cakes (now `campfire`) and Banana fritter (now `clay_hearth`) move to the Griddle or Pan; Mushroom skewer (now `clay_hearth`) moves to the Campfire or Grill. Herb omelette and Egg-nettle fry move from `campfire_pot` to the Clay Griddle or the Iron Frying Pan (rule 3 "proper pan"; the Griddle keeps them pre-iron under rule 5). | PASS. Recorded for the recipe rewrite. |
-| **Hand-made foods** | Three live or FUTURE recipes make food by hand from the pack: Nut cake (`energy_bar` 51; nuts and nectar), Fruit juice (fruit and water) and Butter (milk; FUTURE). Rule 2 forbids food preparation from the pack alone. | **CONFLICT.** RECOMMEND: Nut cake and Fruit juice move to the Food Preparation Table, with no intermediate because neither is cooked. Butter stays FUTURE with dairy. DELEGATED default. |
-| **Pre-iron progression** | Today Flatbread, skewers, oat cakes and the other breads need only a clay hearth or campfire, and no metal. If the Food Preparation Table were a board table like the Fine furniture (Hardwood Boards need a saw, s3.5), every prepared food would move behind the first saw. That breaks rule 5. | **RECOMMEND:** the Table is a Hammer blueprint of logs and twine, like the Log - Table 631 (3 logs, 2 twine), with no Planks or boards. Its knives and board are visual only. Basic bread then stays pre-metal. |
-| Pre-iron destinations | Each of the 16 prepared foods has at least one non-iron finish: Clay hearth, Clay griddle, Oven, Campfire or Campfire pot. The Oven costs brick, clay and stone. | PASS. The iron Pan, Grate, Cauldron and Crane only add methods. |
-| **Uncooked Meatballs** | Counted ADD, but its only finish, Meatballs #837, is FUTURE (recipe 396 is locked, and the #837 tooltip still names the FUTURE Copper pot). Ploughman's Board is held FUTURE for the same kind of reason. | RECOMMEND: Uncooked Meatballs and Meatballs #837 go live together, with #837 finished at the Campfire Pot or Iron Frying Pan as [D12] routes it, so the count is unchanged. DELEGATED default. |
-| Where food data lives | `tools/gen_dishes.py` rewrites the 57 dish rows in `items.json` (and their recipes, vitals and spoilage) from `dishes.json` on every run. | Recipe rewrites for generated dishes, and any new per-food field, go through `dishes.json` and the generator, or a separate data file keyed by item id, never hand edits to generated rows. |
-| Attachments | Ordinary workstation add-ons such as Workbench Vice/Tool Rack remain separate where approved. **Smithy bellows/quencher are integrated tier features** (Master's quencher, Improved's forge/bellows) rather than standalone crafting-level add-ons. Existing code's `addon_of` support does not authorize reintroducing retired smithy add-on pieces. | Cooking attachments keep their own separately approved workflows. |
-| Preservation recipes | The live smoker, drying rack, preserving jar, salted fish, sauerkraut and jam recipes. | Changed under [D14, D17] (s3.14, s7 item 21). |
-| Name style | The names use title case ("Unbaked Flatbread", "Iron Frying Pan"). | Implementation applies sentence case and the material prefix: "Unbaked flatbread", "Iron - Frying pan", "Clay - Griddle", "Food preparation table". Nothing is renamed here. |
-
-**Food preservation:** workflow [D14] and roster [D17] approved (s3.14).
+Moved on 5 Dec 2026 to [Food](categories/FOOD.md) (R-TEAM-CATEGORY-DOCS), heading "3.12".
 
 ### 3.13 Storage, warehouse crates and consolidated inventory [D13] — OWNER APPROVED (DESIGN ONLY)
 
@@ -928,106 +603,13 @@ The griddle, spit, grate, pan and cauldron should be **equipment or compatible a
 **Related categories:** preservation is decided by [D14] and [D17] (s3.14, 2 ADD); the nine boards and the Serving Platter by [D15] (s3.15). **No code/gameplay JSON, no merge or authorization to implement any category, and the complete master catalog remains unapproved.**
 
 ### 3.14 Simplified food preservation [D14 workflow; D17 roster] — OWNER APPROVED (DESIGN ONLY)
-
-**Owner process decision, binding [D14]:** Dave approved a simplified, single Food Preparation Table → finish workflow, with **two** possible finishes and no busywork. For cooked, smoked and dried foods, prepare only when needed and then finish at an appropriate existing Campfire/Oven/Smoker #777/Drying Rack #775/Cooking Pot. For sealed pickled and fermented foods, players can prepare **large batches** and **they passively mature into Ready after enough in-game time**, without re-opening, shuffling between stations or clicking each one. Owner's example expressly permits **hundreds of jars** when materials and storage actually exist.
-
-**Owner roster decision, binding [D17]:** keep the existing placed **Preserving Jar #830**; do **not** add a Sealable Preserve Jar. **ADD Smoked Meat and Dried Mushrooms.** Do not add Dried Herbs or Cured Olives. Bulk preservation and passive maturation use existing item definitions, with no duplicate jar or food rows.
-
-**Minimal rules [D14]:** Maturing → Ready → Spoiled, real ingredient consumption, per-batch ready time and shelf life, save/replication/warehouse-mobility persistence; no per-frame fermentation simulation; no resetting age on stacking, moving or splitting. Real prep happens at the Food Preparation Table [D12], not with carried knives. Direct Drying Rack use for plain fruit stays. Jam and other heat-processed preserves still require cooking; sealed raw sugared fruit is never treated as stable.
-
-**Existing equipment and foods, KEEP:** Drying Rack #775; Smoker #777; Preserving Jar #830; Root Cellar #832; Storage Jar #781; Barrel #649; Cheese Press #844 (FUTURE). Jerky #406, Salted Fish #407, Smoked Fish #185, Dried Berries #408, Dried Apples #450, Dried Figs #456, Fruit Leather #184, Sauerkraut #409, Pickled Vegetables #834 (FUTURE), Plum Jam #453, Preserved Damsons #455, Berry compote, Apple sauce; dairy rows stay FUTURE.
-
-| Status | New row [D17] | Process and role |
-|---|---|---|
-| ADD | **Smoked Meat** | Raw meat and salt at Smoker #777, one step. A heavier Main Meal joint (more kcal and weight per item) that keeps well and feeds the Roast, Mixed Grill and Charcuterie boards. Jerky #406 stays the light travel snack from the Drying Rack, with less kcal per item; the data records the difference. |
-| ADD | **Dried Mushrooms** | One drying recipe per fresh mushroom (Mushrooms 551, porcini, chanterelles, morels, puffball) at Drying Rack #775. A light, long-keeping Fruit & Vegetables food and ingredient. It stays **out** of the `mushrooms` group (the group key 551 is itself a mushroom, so joining it would let it dry itself). Its uses are named directly: an extra Uncooked Mushroom Skewers recipe and the Harvest Platter. Mushrooms 551 and Puffball gain a shelf life so drying has a purpose. |
-
-**Count: 2 ADD, 0 new stations.** Omitted by decision: Sealable Preserve Jar, Dried Herbs, Cured Olives; earlier omissions stay (Curing Tub, Butter Churn, Granary as an item, Prepared Meat Strips, Salted Meat, Smoked Sausage, Dried Fish, Salted Butter, Hard Cheese). The Granary is a storage layout [D13].
-
-**Representation (delegated technical detail, Claude's design; no new IDs):**
-- **Where sealing happens.** [D14] puts preparation at the Food Preparation Table; where a food needs cutting or mixing first, that is done there. Sealing is the one finishing step at #830. Sauerkraut and pickles need no prep (whole cabbage or vegetables, salt, water), so they go straight to #830 under [D14]'s own rule that direct station use is fine where no prep is needed.
-- **The Preserving Jar #830 stays the sealing station.** It is a placed station with no inventory. Its passive recipes (Sauerkraut, recipe 271; Pickled Vegetables, recipe 393, FUTURE) take the real ingredients and give the finished food's own stack (Sauerkraut #409). The jar vessel is part of the food, as today: "a jar of sauerkraut" is one Sauerkraut. No vessel item is made, consumed or returned, so nothing can be duplicated.
-- **Maturing.** Each passive recipe has a `ready_age`, read against the stack's existing spoilage age (`wear`). Below it the stack shows *Maturing* and cannot be eaten; at it the stack shows *Ready*; it spoils later at its normal shelf life, which must exceed `ready_age`. The age is never reset. The live clock is scaled by place and season, so a root cellar or winter slows ripening as well as spoiling; this is the simplest sound reading of Dave's "enough in-game time" and needs no new field.
-- **Merging.** Stacks never merge across `ready_age`, so a Maturing stack cannot join a Ready one (today's rule merges within 10% of shelf life).
-- **No shortcuts.** A passive recipe's output always starts at age 0, and sealing refuses inputs below half freshness, so old produce is not turned into instant Ready food. A Maturing stack cannot be eaten, used as an ingredient, drawn by stations or sold.
-- **Long shelf lives.** Shelf life × `gentle_mult` must stay under the `wear` cap (6553.5 game hours); validation checks it (Pickled vegetables and Keeping apple exceed it today).
-- **Bulk.** One craft at #830 makes a batch: a batch-size choice (for example ×1, ×10, ×50) multiplies the real inputs and outputs. #830 has no inventory, so output goes to the pack and then nearby containers, and the batch is capped by the free space there. 200 portions of Sauerkraut is 20 stacks of 10, with one timer per stack, not per portion. Any station inventory built later (s2.5) is a container kind with its own `place_mult` row, so food ages there too. Batch size limits are tuning (s5).
-- **Heat rule.** Berry compote (102), Apple sauce (283), Plum jam (285) and Preserved damsons (287) are cooked preserves: their recipes move from the unheated #830 to the Campfire Pot or a cooking pot, and they are Ready when cooked. Only fermented and brined foods mature at #830.
-- **Where stacks age:** wherever they are stored. New containers and vehicle or ship cargo need `place_mult` rows and must join the ageing loop (s3.13).
-
-**Detailed process and test plan:** [FOOD_PREPARATION_PRESERVATION_SERVING.md](FOOD_PREPARATION_PRESERVATION_SERVING.md) §§2,4–5. Workflow [D14] and roster [D17] are decided; batch limits, `ready_age` values and capacities are tuning (s5).
+Moved on 5 Dec 2026 to [Food](categories/FOOD.md) (R-TEAM-CATEGORY-DOCS), heading "3.14".
 
 ### 3.15 Functional Serving Platters and prepared food boards [D15] — NINE OWNER-APPROVED RECIPES
-
-**Owner decisions, now final for this category:** Dave wanted **one reusable Serving Platter** that can display a named, actual prepared food platter from inventory on a dining table, where servings can be eaten and visible contents diminish. He specifically told ChatGPT to merge repetitive boards; the final 9-item list was shown and he said "**sounds good**." The earlier proposed 20 and 15 names are SUPERSEDED by exactly **nine** named food-board recipes below. No separate platter object per food variant.
-
-| Status | Owner-approved final prepared food item | Role / ingredient compatibility |
-|---|---|---|
-| ADD | **Seafood Platter** | Cooked fish, shellfish and crab; includes former Fisherman's Board / Smoked Fish Board / Coastal Feast concepts |
-| ADD | **Roast Platter** | Distinct roast meat with roots and vegetables; absorbs Roast Dinner, Hunter's Feast, Grand Banquet and former separate Roast Beef Platter. Use existing generic Roast Meat #69 / Rosemary Joint #275 / Roast Beast #191; a *beef variant* is possible only when a real beef source is approved |
-| ADD | **Mixed Grill Platter** | Cooked sausage, meat skewers, mixed grilled meats; absorbs Sausage Supper |
-| ADD | **Charcuterie Board** | Cured meats, jerky, sausage and appropriate preserved sides; absorbs Traveller's Board |
-| FUTURE (new) | **Ploughman's Board** | Bread, cheese and pickles; existing Cheese #418 and Pickled Vegetables #834 are FUTURE and must be genuinely available before recipe use; absorbs Bread & Cheese Board |
-| ADD | **Harvest Platter** | Roasted vegetables, roots and mushrooms (seasonal vegetable display) |
-| ADD | **Tavern Supper Board** | Prepared savoury pies, bread and vegetable sides |
-| ADD | **Breakfast Platter** | Eggs, oatcakes and sausage |
-| ADD | **Dessert Platter** | Apple pie, sweet breads/cakes and fruit; absorbs Orchard Fruit Platter, Sweet Treats Board |
-
-**One additional ADD: Serving Platter** (generic reusable physical carrier to place and remove a prepared board on any compatible existing dining table). The prepared food board is crafted at the **Food Preparation Table [D12]** from real prepared ingredients and becomes a tangible inventory item. Placing consumes no extra food; eating removes real portions, visual mesh/fullness changes, leftovers and carrier can be recovered, and spoilage/ownership/save/network continuity persist. Food cannot be duplicated by moving, loading, consuming or picking up. Actual ingredient availability and nutrition effects are checked by later implementation; do not invent missing livestock or skip future flags.
-
-**Final [D15] roster count:** **8 ADD food board rows + 1 FUTURE food board row + 1 ADD reusable Serving Platter = 9 new ADD and 1 new FUTURE.** Nine distinct edible boards, not 9 carrier objects. Earlier 20/15 recipe rosters were drafts and MUST NOT be counted in totals or carried into recipe generation. These rows are owner-approved **design**, not permission to edit JSON, code, recipes or merge.
-
-**Board representation (DELEGATED default):** a board stack's count is its remaining portions. Placing moves the stack into the placed platter's inventory, and picking up returns it. A board's shelf life is set at assembly from its shortest-lived ingredient. Each portion eaten counts as one food of the board's group (s3.16), so it refreshes that group's effect but never stacks it. Boards can be eaten from the pack; the Serving Platter only displays them. Display on a table needs a table-surface attach point and a placed-platter structure with its own inventory (new code). NPC diners need an NPC hunger system, which does not exist, so NPC eating is FUTURE. The Serving Platter still needs a material and station; RECOMMEND a wooden recipe like Wooden bowl #39. Before the first saw no dining table can be built, so the Food Preparation Table also serves as a display surface.
-
-**Reference:** [FOOD_PREPARATION_PRESERVATION_SERVING.md](FOOD_PREPARATION_PRESERVATION_SERVING.md) §3. The future systemic effects are in §3.16 [D16].
+Moved on 5 Dec 2026 to [Food](categories/FOOD.md) (R-TEAM-CATEGORY-DOCS), heading "3.15".
 
 ### 3.16 Temporary food effects and training XP [D16, D17] — OWNER APPROVED; INITIAL PLAYTEST VALUES SET
-
-Dave directed that meals have meaningful, temporary effects related to their ingredients and tier, and *specifically* that food can improve XP earned during training and skill use, while ordinary grains/bread provide energy but no XP boost; sweets grant fast energy and may carry an XP-gain penalty. This is game design, not a medical or real-life nutrition claim.
-
-**Keep a small number of effects, reuse existing character systems, no new permanent skill/attribute bars:**
-
-| Food profile | Owner-directed temporary effect (initial values in the [D17] table below) | XP treatment |
-|---|---|---|
-| **Protein-rich** (meat, fish, eggs) | Physical work/endurance and reduced strain/exertion as appropriate | **More FITNESS XP from actual physical activity**; Dave's **+20% Fitness XP** example is the tier 3 initial value [D17] |
-| **Red-meat / hearty roast** | Temporary health regeneration / recovery where appropriate, along with protein benefit | Fitness-training XP may apply as the meal's chosen XP profile; avoid automatically stacking separate XP bonuses |
-| **Bread / grain / potatoes** | Useful short-term energy and stamina; baked meals may support movement or exertion recovery | **No training XP bonus simply for carbohydrates** |
-| **Fruit / vegetables** | Sustained recovery, hydration/comfort or mild endurance consistent with existing vitals | No automatic XP multiplier unless part of a genuinely higher-tier balanced meal |
-| **Sweets / desserts** | **Fast, short-lived energy boost** and/or rest comfort | **Possible temporary XP-gain reduction**, a deliberately game-like tradeoff; value/duration to tune |
-| **Balanced higher-tier prepared meal / banquet** | Better, longer-lasting combined usefulness grounded in ingredients | **Optional bonus to ALL actively earned skill XP**, including Fitness only once (no double multiplication); this is owner-suggested and requires balancing |
-
-**Progression:** simple low-tier foods grant small or short effects; quality/complex recipes offer larger or longer effects within caps. Recipe tier, not arbitrary mystical labels, decides the strength/duration. Do **not** permanently increase Fitness stat, skill ranks or XP when food is consumed. Existing Fitness + training XP is a separate established system. For Fitness's delayed daily XP payout, multiply **at each qualifying effort XP earning tick**, not at the midnight payout: eating immediately before midnight must not multiply an entire day's XP. Likewise, skill XP boosts apply only at the moment an actual skill earns XP.
-
-**Three simultaneous food effects, DIFFERENT food groups, per Dave's follow-up:** allow **up to three active benefits from three different groups**, not three roasts/dinners or three desserts. Proposed practical grouping: **Main Meal** (roasts/stews/fish), **Bread & Grains** (bread/potatoes/porridge), **Fruit & Vegetables**, **Dessert**, **Beverage** (initially the existing teas and Fruit juice [D17]; coffee and other drinks may be added later). Any combination of up to 3 different groups is valid; Dave's examples include **Roast + Coffee + Dessert** and mixed meal/snack/drink configurations. An item has ONE primary group for slot compatibility (DELEGATED default: a board's group follows its main content, so the Dessert Platter is Dessert, the Harvest Platter is Fruit & Vegetables and the other seven are Main Meals). A new item in an already active group **replaces that group's prior effect**; a food from a fourth group while three are active prompts a simple replace-one choice. Each active food has its own timer. Normal hunger/calories still work independently from effect slots; eating does not arbitrarily stop hunger relief.
-
-**Decided [D17]:**
-- **Every food effect, benefit or penalty, is temporary** and lasts only its stated duration. The permanent Fitness training cost of the energy aids (`vitals.json energy_aids` and `_fitness_cost`, Dave's 21 Oct rule) is removed. DELEGATED defaults derived from [D17]: Nut cake (`energy_bar`) becomes a Dessert, with quick energy and the temporary dessert XP penalty; Herbal tea, Nettle tea and Magic tonic (FUTURE) become Beverages that keep their energy lift. Instant energy (energy aids and Desserts) is given only when that group's slot is newly filled or its timer has run out, so it cannot replace sleep; the amount comes from the Dessert table below for every dessert, so Nut cake (3 ingredient kinds, tier 2) gives +12 and its `energy_aids` energy changes from 25 to 12 to match Dave's accepted values.
-- **Beverages are the existing teas and Fruit juice 806.** No coffee exists yet. DELEGATED defaults: Stomach, Chamomile and Willow bark teas keep their cure when the player is sick and give the Beverage effect at any time, so they are no longer refused when healthy. Energy-aid teas are no longer refused when the player is rested; they then give only the Beverage effect.
-- **Initial playtest values** are the table below (accepted by Dave as starting values, not permanent balance).
-
-**Delegated technical facts:** Rested's `skill_gain_mult` (1.00 to 1.10 by tier) applies only to skill practice, never to Fitness XP. Three slots, their timers and the HUD are new character, save and protocol state; the Rested record holds only one level and one end time. A food multiplier in the Fitness tick and instant energy from ordinary food are new code.
-
-**Initial playtest values [D17]** (game hours; 1 game hour = 2.5 real minutes). Tier counts ingredient kinds over the whole chain (preparation plus finish, so a pie keeps its tier after [D12]) and is stored as a data field: T1 1–2 kinds, T2 3 kinds, T3 4+ kinds and boards. Foods outside `dishes.json` (jerky, teas, juice, Smoked Meat) get their tier in the same field. Board tier 3 is an initial value to retune in playtest.
-
-| Group | T1 | T2 | T3 | Hook |
-|---|---|---|---|---|
-| Main Meal | Fitness XP +10 %, 2 h | +15 %, 6 h | +20 %, 12 h; a balanced T3 board may give all-skill XP +10 % instead | Fitness tick and skill `practice`. Red-meat and hearty mains also get `regen_mult` ×1.05 / ×1.10 / ×1.10. |
-| Bread & Grains | energy drain −10 %, 4 h | −15 %, 8 h | −20 %, 12 h | `exhaustion_mult`. No XP. |
-| Fruit & Vegetables | health regen ×1.05, 4 h | ×1.10, 8 h | ×1.15, 12 h | `regen_mult`. No XP. |
-| Dessert | +8 energy at once | +12 | +15 | XP −5 % for 1 h, on its own timer. |
-| Beverage | hunger and thirst drain −5 %, 2 h | −10 %, 4 h | — | `hunger_thirst_mult`. No XP. Medicinal teas also cure. |
-
-**Combination rules (DELEGATED defaults with the [D17] values):**
-- XP: the single best food XP bonus, minus any dessert penalty. Skill XP adds Rested (`skill_gain_mult − 1`), capped at +25 %. Fitness XP is food only, capped at +20 %. Both stay under the existing caps (Fitness `max_gain`, skill `day_cap_units`).
-- Other multipliers: the larger of the food effect and the Rested or bed effect, never multiplied.
-- The player is asked before a weaker food replaces a stronger effect in the same group. A declined fourth-group prompt gives calories only. Food with no effect profile (raw ingredients, salt) never touches a slot. Eating can still be refused at the stomach cap.
-- Timers are saved with the character, kept through logout, and cleared on death.
-
-**Anti-exploit minimal rules:** benefits from three different groups coexist; overlapping XP boosts do not multiply together. Use the **single strongest applicable XP-gain bonus** across active foods (and resolve any dessert penalty with one transparent rule at balancing time), without double applying “all skills” + “Fitness XP”. Don't permit eating 200 sweets to refresh stacked XP benefits. Durations, tiers and percentages start at the initial playtest values above and are retuned in playtest. Skill-specific XP schemas are not all present yet; apply the same shared earned-XP hook when they exist rather than hand-coding a rule per food or skill.
-
-**In-world nutritional guides [D17: approved; NPC dialogue and readable books; implemented when the supporting systems exist]:** NPCs (innkeepers, cooks, hunters, trainers, healers, sages, merchants) and readable books can **teach suitable THREE-GROUP meal combinations** for different professions/playstyles. E.g. fighter/warrior: roast + bread + tea for Fitness training and energy; scholar/wizard: fish + fruit + tea for long study or future caster-focused skills; builder/miner: stew + grains + beverage for work/recovery. These examples are illustrative: final guide text must describe only effects in the approved tuning at that time, and no study, magic or caster skill exists in `skills.json` today. **Do not invent mana, magic XP or coffee availability** if those systems/items are not defined. Guides explain *existing actual effects* and suggested combinations, not hard class restrictions or secret new buffs; any player can experiment and receive the same results whether or not they read a guide. Learned tips may be remembered in the character's personal recipe/knowledge journal (future capability; `field_journal_design.md` currently concerns animals and is not permission to add another journal implementation). Readable guide books are a future content set: their item rows, recipes and where they are found are added in that later phase, held by the Bookcase [D13]; no book is mandatory, and there is no perk, hidden combo-bonus table or extra crafting step. Books/NPC dialogue are discovery and immersion, **not gameplay access gates**.
-
-**Status:** design and initial values decided [D16, D17]; not implemented. No new food IDs represent buff levels; each food gets a `food_group` and effect tier as data (s7 item 20).
+Moved on 5 Dec 2026 to [Food](categories/FOOD.md) (R-TEAM-CATEGORY-DOCS), heading "3.16".
 
 ## 4. Implementation details (follow from the decisions; no new design)
 

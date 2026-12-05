@@ -19,7 +19,7 @@ HEAD = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Version History</title>
 <!-- Made by tools/make_history_page.py from deploy/testersite/history/*.json; edit those, not this page. -->
-<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-05a">
 <style>
 .hist { width: 100%; border-collapse: collapse; margin: 0 0 18px; }
 .hist th { text-align: left; font: 700 0.8rem/1.2 "Cinzel", Georgia, serif; letter-spacing: 0.08em; color: var(--muted); padding: 6px 10px; }
