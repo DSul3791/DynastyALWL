@@ -2,20 +2,6 @@
 	"_about": "Sal, 2026-10-31; read by the server (server_items.gd _goals_data) and shown in the Journal. Camp-life and winter quests, same shape as data/items/starter_goals.json (see its _about for check kinds) with two additions: `needs_code` (true when a check kind or item chain does not exist yet: sea salt, new events worn_warmth, talked, moved_lit_night) and `after` may name goals from starter_goals.json. They teach the winter chain: render fat, smoke fish, dry berries, salt meat, keep a store, dress for the cold. The campfire pot, smoker and drying rack each have a build goal ahead of their first use (tools/goal_station_audit.py checks it); jerky and salted fish need sea salt (WATER_GATHER_SPEC.md). The metal path (charcoal through steel_tool, 21 Nov 2026, coordinator decision D-GOAL-1 under Dave's rule of 21 Nov) follows the camp and winter goals in the authored order, so the HUD still shows the winter chain first; it leads from the stone camp to copper, tin and bronze, iron, then steel, and its ore hints follow the ore layout and are reworded when that layout changes.",
 	"goals": [
 		{
-			"id": "torch_night",
-			"title": "Make a torch",
-			"hint": "Craft a Simple - Torch from a stick, a twine and a plant fibre, and carry it after dark.",
-			"after": [
-				"fire"
-			],
-			"check": {
-				"made_item": "torch",
-				"count": 1
-			},
-			"stage": "start",
-			"needs_code": false
-		},
-		{
 			"id": "campfire_pot",
 			"title": "Hang a campfire pot",
 			"hint": "Fire 6 clay into a Clay - Pot at a lit campfire, then hold your hammer, press R, pick Campfire pot and click on the fire once its logs have burned down (3 sticks, 3 twine, the pot). Tallow and salt are made at it.",
