@@ -20,7 +20,7 @@ Dave's playtest note: the bow "doesn't work at all but it makes funny sounds". H
 
 ## Bow skill
 
-The bow skill is the hunting skill's working level, from 0 to 100. Every curve is a list of [level, value] points with straight lines between them.
+The bow skill is the Archery skill's working level, from 0 to 100 (Hunting's before 5 Dec 2026; R-SKILLS). Every curve is a list of [level, value] points with straight lines between them.
 
 - **Steady time and wobble:** as in the table above.
 - **Aim assist (client):** each animal in view has two vital zones, the head (0.45 m forward, 0.8 m up) and the heart (0.15 m forward, 0.5 m up). The zone nearest the middle of the view, within `pull_cone_deg` 4°, draws the view toward it by the `pull` share. The share is 0 with no skill (no snap at all), 0.05 at 10, and 0.6 at 100. Like the sway, the pull turns the whole view, so the cross in the middle shows where the arrow goes.

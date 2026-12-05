@@ -46,6 +46,7 @@ const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")   # sharpness, Tempered and craftsmanship (catalog Phase 2c)
 const CharacterScreenScript := preload("res://src/client/character_screen.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const GearStealth := preload("res://src/shared/gear_stealth.gd")   # quiet, noisy or easy-to-see clothes (clothing.json stealth)
 const FlameRules := preload("res://src/shared/flame_rules.gd")   # a torch that went out (is_out)
 const BagRules := preload("res://src/shared/bag_rules.gd")
 const CoverScript := preload("res://src/shared/cover.gd")
@@ -232,6 +233,7 @@ var breath_ds: int = -1                 # air left under water in tenths of a se
 var weight_kg: float = 75.0
 var _vitals_cfg: Dictionary = {}
 var _carry_cfg: Dictionary = {}
+var _stealth_cfg: Dictionary = {}   # clothing.json stealth, for the tooltip
 var _exertion_cfg: Dictionary = {}
 var _path_cfg: Dictionary = {}          # data/path_speed.json: pace factors on a trodden path
 var _path_cells: Dictionary = {}        # Vector2i (1 m ground cell) -> how many path patches have their centre in it
@@ -7922,6 +7924,15 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 
 		if float(entry.get("warmth", 0.0)) > 0.0:
 			text += " Keeps %d%% of your body heat in." % int(round(float(entry["warmth"]) * 100.0))
+
+		if _stealth_cfg.is_empty():
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))
+			_stealth_cfg = (parsed as Dictionary).get("stealth", {"none": true}) if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
+
+		var quiet: String = GearStealth.hint(table.id_of(number), entry, _stealth_cfg)
+
+		if quiet != "":
+			text += " " + quiet
 
 		if float(entry.get("carry_bonus_kg", 0.0)) > 0.0:
 			text += " Spreads the weight: you can carry %.0f kg more." % float(entry["carry_bonus_kg"])

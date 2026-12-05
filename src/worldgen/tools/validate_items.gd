@@ -3,6 +3,7 @@ extends SceneTree
 const SkillWebCheck := preload("res://src/shared/skill_web.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const InventoryCheck := preload("res://src/shared/inventory.gd")
+const GearStealthRules := preload("res://src/shared/gear_stealth.gd")   # which stealth row an item has (clothing.json stealth)
 
 # Item data validator: items.json, gathered.json, recipes.json, drops.json, cooking.json.
 # Checks numbers, unknown ids, orphan core items and recipes that can never be made.
@@ -1451,6 +1452,31 @@ func _init() -> void:
 		for hung in clothing_cfg.get("belt_hangs", []):
 			if not places.has(hung):
 				fail("clothing.json: belt_hangs %s is not a worn position" % hung)
+
+		# Clothing noise and stealth (R-CLOTH-STEALTH-GEAR, src/shared/gear_stealth.gd): every row is six numbers inside the cap; anything
+		# named stealth is plain and quiet (Dave 5 Dec 2026: "anything labeled as stealth should be plain and quiet"): no metal, no noise or look
+		# to animals or at night above 1.0 (by day dark gear shows, as he said, so that one may be higher).
+		var stealth: Dictionary = clothing_cfg.get("stealth", {})
+		var stealth_rows: Array = Dictionary(stealth.get("fabrics", {})).values() + Dictionary(stealth.get("items", {})).values()
+
+		for row in stealth_rows:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 6 or (row as Array).any(func(v): return typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) < 0.3 or float(v) > 2.0):
+				fail("clothing.json: stealth row %s must be six numbers from 0.3 to 2.0" % str(row))
+
+		for id in stealth.get("items", {}):
+			if not items_file.get("items", {}).has(id):
+				fail("clothing.json: stealth item '%s' is not in items.json" % id)
+
+		for id in items_file.get("items", {}):
+			var row: Dictionary = items_file["items"][id]
+
+			if String(row.get("slot", "")) == "" or String(row.get("name", "")).to_lower().find("stealth") < 0:
+				continue
+
+			var values: Array = GearStealthRules.row_of(id, row, stealth)
+
+			if String(row.get("fabric", "")) == "metal" or values.size() != 6 or float(values.slice(0, 4).max()) > 1.0 or float(values[5]) > 1.0:
+				fail("items.json: '%s' is labelled stealth, so it must be plain and quiet (no metal; noise, look to animals and at night 1.0 or less)" % id)
 	# Armour and damage modes (catalog Phase 4b, data/items/protection.json): every protect names known modes with shares 0..1 and a cover 0..1 on
 	# a worn slot; every live row that does damage (a weapon or its ammunition) names its damage mode; the attack modes and slot shares are sane.
 	var protection: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/protection.json"))

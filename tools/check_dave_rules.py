@@ -28,6 +28,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
+    "R-BUILD-TIER-WEAR": ["test_building_wear"],
     "R-PLAYER-UNSTUCK": ["test_unstuck"],
     "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
@@ -73,6 +74,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
+    "R-CLOTH-STEALTH-GEAR": ["test_stealth_gear"],
+    "R-PLAYER-NAME-HIDE": ["test_remote_players"],
     "R-HUNT-DEAD-NAME": ["test_carcass_look", "test_trap_collect_prompt"],
     "R-ANIMAL-SEEN-FAR": ["test_animals"],
     "R-SLEEP-NIGHT-SKIP": ["test_night_skip"],
@@ -348,6 +351,22 @@ def stealth_skill():
     check("R-SKILL-STEALTH", "_sneak_check(a, def_s" in src and "sneak_xp.call(pi)" in src, "sneaking near something that would have noticed you is practice")
 
 
+def eyes_light():
+    """R-ANIMAL-EYES-LIGHT: every animal kind has day, dusk and night eyes (senses.eyes), some better by day and some by night; a carried torch
+    makes a player very visible at night (server_animals.eyes_in_light)."""
+    a = data("data/animals/animals.json")
+    eyes = a["senses"]["eyes"]
+    kinds = eyes["kinds"]
+    missing = [sp for sp in a["species"] if sp != "goblin" and eyes["species"].get(sp) not in kinds]
+    check("R-ANIMAL-EYES-LIGHT", not missing, f"every animal kind has its day and night eyes (missing: {missing})")
+    check("R-ANIMAL-EYES-LIGHT", all(0.0 < float(k[p]) <= 1.0 for k in kinds.values() for p in ("day", "dusk", "night")), "each kind's eyes are 0 to 1 by day, dusk and night")
+    check("R-ANIMAL-EYES-LIGHT", any(float(k["night"]) > float(k["day"]) for k in kinds.values()) and any(float(k["night"]) < float(k["day"]) for k in kinds.values()),
+          "some kinds see better by night and some better by day")
+    check("R-ANIMAL-EYES-LIGHT", float(eyes["carried_light"]["night"]) > 1.0, "at night a torch bearer is seen from farther than by day")
+    src = (ROOT / "src/stream/server_animals.gd").read_text(encoding="utf-8")
+    check("R-ANIMAL-EYES-LIGHT", "return sight * eyes_in_light(" in src and "_lit = player_lit.call()" in src, "the eyes and the torch are read where an animal looks")
+
+
 def dead_names():
     """R-HUNT-DEAD-NAME: every animal kind has a name for its body ("Dead " + name, carcass_look.gd dead_name), so none falls back to "Dead animal"
     or a bare "Carcass"; the duck's flock name ("Ducks") has its one-animal name."""
@@ -453,6 +472,14 @@ def quiet_walk():
     check("R-ANIMAL-QUIET-WALK", "AnimalViewScript.step_heard(kind, animal_view.last_step_mps)" in client, "the animal step sound asks step_heard before it plays")
 
 
+def name_hide():
+    """R-PLAYER-NAME-HIDE: another player's name tag is hidden while they crouch or crawl (not when asleep)."""
+    code = (ROOT / "src/client/player_view.gd").read_text(encoding="utf-8")
+    body = code[code.index("func _show_name("):code.index("\nfunc ", code.index("func _show_name(") + 1)]
+    ok = "_show_name(b)" in code and all(t in body for t in ("StanceScript.CROUCH", "StanceScript.LIE", "ASLEEP", "label.visible"))
+    check("R-PLAYER-NAME-HIDE", ok, "the name over a crouching or crawling player is hidden every frame, an asleep one's shown")
+
+
 def inventory_worn():
     """R-HUD-INVENTORY-WORN: the inventory's You column has no character picture and a well for every worn position."""
     code = (ROOT / "src/client/ui/inventory/you_column.gd").read_text(encoding="utf-8")
@@ -500,14 +527,14 @@ def drink_fresh():
 
 
 def goals_order():
-    """R-GOALS-ORDER: the goals teach Dave's path in order: a torch very early, the wooden tools before the stone ones, tools and their use on rock, food and traps, the lean-to, the camp's kiln,
+    """R-GOALS-ORDER: the goals teach Dave's path in order: fibre clothes first (R-GOALS-CLOTHING-FIRST), a torch very early, the wooden tools before the stone ones, tools and their use on rock, food and traps, the lean-to, the camp's kiln,
     smelter, smithy and kiln charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
     order = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
-    path = ["torch_night", "hoe", "stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
+    path = ["clothing", "torch_night", "hoe", "stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
             "smithy", "kiln_charcoal", "copper_ore", "copper_tool", "hardwood_boards", "small_chest", "copper_tools", "tin_ore", "bronze_ingot", "bronze_tools"]
     at = [order.index(i) if i in order else -1 for i in path]
-    ok = -1 not in at and at[:11] == sorted(at[:11]) and max(at[:11]) < at[11] < at[12] and at[12:] == sorted(at[12:]) and at[0] < 5
-    check("R-GOALS-ORDER", ok, f"the goal list follows the tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+    ok = -1 not in at and at[:12] == sorted(at[:12]) and max(at[:12]) < at[12] < at[13] and at[13:] == sorted(at[13:]) and at[1] < 5
+    check("R-GOALS-ORDER", ok, f"the goal list follows the clothes, tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
     tools = data("data/items/boulders.json")["tools"]
     tiers = ["stone", "copper", "bronze", "iron", "steel"]
     check("R-GOALS-ORDER", all(tools["pick"][t] > tools["hammer"][t] > tools["axe"][t] > 0 for t in tiers),
@@ -619,6 +646,25 @@ def skills_train_at_top():
         asks = {(c["if"]["trainer"], c.get("goto")) for n in nodes.values() for c in n.get("choices", []) if "trainer" in c.get("if", {})}
         check("R-SKILLS", {("ready", "lessons"), ("not_ready", "not_ready")} <= asks and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
               f"{npc} says 'not ready yet' when its lessons are asked too early ({sorted(asks)})")
+    cooking_and_archery()
+
+
+def cooking_and_archery():
+    """R-SKILLS (5 Dec 2026): "Yes we need cooking skills and Archery skills will fall under weapons": an open Cooking skill under Trades and an
+    open Archery skill under Fighting (the weapon skills), each practised by its own action; Archery is the bow skill."""
+    sk = data("data/items/skills.json")
+    rows, acts = sk["skills"], sk["actions"]
+    check("R-SKILLS", "fighting" in rows["archery"]["parents"] and not rows["archery"].get("needs") and acts["shoot"]["skill"] == "archery",
+          "Archery is a weapon skill under Fighting, open at 1, practised by a hit with an arrow, bolt or sling stone")
+    check("R-SKILLS", "trades" in rows["cooking"]["parents"] and not rows["cooking"].get("needs") and acts["cook"]["skill"] == "cooking",
+          "Cooking is a Trades skill, open at 1, practised by cooking")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-SKILLS", 'practice(int(ar["peer"]), "shoot")' in src and 'working_level(peer, "archery")' in src and 'skill_level_of("hunting")' not in held,
+          "an arrow's hit practises Archery and the bow's aim reads Archery")
+    check("R-SKILLS", src.count('practice(peer, "cook"') >= 2, "a roast on a fire and a dish at a heat station both practise Cooking")
+    types = data("data/npcs/trainers.json")["types"]
+    check("R-SKILLS", "archery" in types["weapons"]["skills"] and "cooking" in types["chef"]["skills"], "Archery is taught by the weapons trainers, Cooking by the chefs")
 
 
 def skill_trainers():
@@ -632,7 +678,8 @@ def skill_trainers():
     check("R-SKILLS-TRAINERS", want <= set(types) and {"mining", "digging"} <= set(types["miner"]["skills"]), f"the trainer types, digging under the Miner ({sorted(want - set(types)) or 'all'})")
     taught = [s for v in types.values() for s in v["skills"]]
     general = {k for k, v in skills.items() if not v.get("parents") and any(k in (o.get("parents") or {}) for o in skills.values())}
-    loose = [k for k, v in skills.items() if k not in taught and k not in general and not any(p in taught for p in ancestors(skills, k))]
+    groups = {k for k, v in skills.items() if v.get("general")}   # Fighting: the weapons' general skill, rises by use (skill_web.cap_of)
+    loose = [k for k, v in skills.items() if k not in taught and k not in general and k not in groups and not any(p in taught for p in ancestors(skills, k))]
     check("R-SKILLS-TRAINERS", len(taught) == len(set(taught)) and not (general & set(taught)) and not loose,
           f"every skill has one trainer type or is under one; general skills rise by use (untaught: {loose or 'none'})")
     npcs = t["npcs"]
@@ -1115,6 +1162,20 @@ def copper_tools():
     check("R-ITEM-COPPER-TOOLS", coppers and not bad, f"every copper tool is mended at a smithy ({bad})")
 
 
+def tier_wear():
+    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; a game week to show wear at the bottom; rubble of half the materials."""
+    tiers = data("data/items/building_wear.json")["tiers"]
+    ladder = list(tiers["ladder"].values())
+    check("R-BUILD-TIER-WEAR", list(tiers["ladder"]) == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder is the seven building tiers in order")
+    check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] > a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier up lasts longer and has more HP")
+    check("R-BUILD-TIER-WEAR", tiers["week_game_days"] == 7 and ladder[0]["upkeep_weeks"] == 1, "the bottom tier shows wear after one game week (7 game days)")
+    check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.85, f"after that week it is at about 75 percent ({tiers['shows_wear_at']})")
+    check("R-BUILD-TIER-WEAR", tiers["rubble_share"] == 0.5, "a collapsed piece leaves half its materials as rubble")
+    check("R-BUILD-TIER-WEAR", tiers["shelter_x"] > 1, "under a roof things wear slower")
+    life_days = ladder[-1]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])
+    check("R-BUILD-TIER-WEAR", life_days >= 2 * 365, f"the top tier takes game years to fall apart out in the weather ({life_days:.0f} game days)")
+
+
 def no_remake():
     """R-ASSET-NO-REMAKE: the asset agent and its process forbid remaking any existing model; new ones only after approval."""
     for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md", ".claude/skills/meshy-3d-generation/SKILL.md"):
@@ -1133,11 +1194,11 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-TEAM-CATEGORY-DOCS": category_docs}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs}
     for key, step in steps.items():
         try:
             step()

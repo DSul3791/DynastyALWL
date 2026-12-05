@@ -41,11 +41,38 @@ func _clear() -> void:
 
 func _init() -> void:
 	var cfg: Dictionary = Wear.load_config()
-	var log_rule: Dictionary = Wear.rule_for(cfg, "log_wall")
-	check(not log_rule.is_empty() and Wear.rule_for(cfg, "stone_wall").is_empty() and Wear.rule_for(cfg, "chest").is_empty(), "log walls wear; stone walls and chests do not")
-	check(is_equal_approx(Wear.condition(log_rule, 0.0, 0.0), 1.0), "new is full condition")
-	check(is_equal_approx(Wear.condition(log_rule, 0.0, float(log_rule["T_s"]) * 0.5), 1.0 - 0.5 * 0.25), "half the time to failure has lost a quarter of the way to the floor (squared)")
-	check(is_equal_approx(Wear.condition(log_rule, 0.0, float(log_rule["T_s"]) * 10.0), 0.5), "it never goes below the floor")
+	var tiers: Dictionary = Wear.tier_kinds(cfg, JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["blueprints"].values(),
+			JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"])
+	check(tiers.get("thatch_wall", "") == "crude" and tiers.get("log_wall", "") == "rustic" and tiers.get("brick_wall", "") == "superior" and tiers.get("fortified_wall", "") == "fortified", "walls take the tier of their blueprint name (%s)" % str([tiers.get("thatch_wall"), tiers.get("log_wall"), tiers.get("brick_wall")]))
+	check(tiers.get("thatch_gate_open", "") == "crude", "an open gate wears as its shut twin")
+	check(tiers.get("stone_forge", "") == "crude" and tiers.has("chest") and not tiers.has("tilled_bed") and not tiers.has("handcart"), "stations and furniture wear too (a Primitive smithy as crude); plots and carts keep their own rules")
+	check(not Wear.rule_for(cfg, "wooden_pipe", tiers).has("tier"), "a wooden pipe wears by its material, off the ladder")
+
+	# R-BUILD-TIER-WEAR: every tier up lasts longer and is stronger; the bottom shows wear after a game week, the top lasts game years.
+	var tier_names: Array = (cfg["tiers"]["ladder"] as Dictionary).keys()
+	check(tier_names == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder holds the seven tiers in order")
+	var last_t: float = 0.0
+	var last_hp: int = 0
+
+	for tier in tier_names:
+		var kind: String = tiers.find_key(tier)
+		var step: Dictionary = Wear.rule_for(cfg, kind, tiers)
+		check(float(step["T_s"]) > last_t and int(step["hp"]) > last_hp, "%s (%s) outlasts and outstrengths the tier below" % [tier, kind])
+		last_t = float(step["T_s"])
+		last_hp = int(step["hp"])
+
+	var crude: Dictionary = Wear.rule_for(cfg, "thatch_wall", tiers)
+	var week_s: float = float(cfg["tiers"]["week_game_days"]) * Wear.GAME_DAY_S
+	check(int(cfg["tiers"]["week_game_days"]) == 7, "the time base is a game week (Dave 5 Dec 2026)")
+	check(is_equal_approx(Wear.condition(crude, 0.0, week_s), float(cfg["tiers"]["shows_wear_at"])) and Wear.stage(crude, Wear.condition(crude, 0.0, week_s)) == 1, "a crude piece shows wear (75 percent) after one game week")
+	check(Wear.stage(crude, Wear.condition(crude, 0.0, week_s * 0.5)) == 0, "half a game week: sound")
+	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]) * 0.8)) == 2, "near its end: failing")
+	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]))) == 3, "at the end of its life: collapsed")
+	check(float(Wear.rule_for(cfg, "fortified_wall", tiers)["T_s"]) >= 2.0 * 365.0 * Wear.GAME_DAY_S, "a fortified piece takes game years to collapse even out in the weather")
+
+	var pipe: Dictionary = Wear.rule_for(cfg, "wooden_pipe", tiers)
+	check(is_equal_approx(Wear.condition(pipe, 0.0, float(pipe["T_s"]) * 0.5), 1.0 - (1.0 - float(pipe["floor"])) * 0.25), "a material wears by the square of the time")
+	check(is_equal_approx(Wear.condition(pipe, 0.0, float(pipe["T_s"]) * 10.0), float(pipe["floor"])) and Wear.stage(pipe, 0.0) == 0, "a material never goes below its floor and never collapses")
 	var needs: Array = Wear.repair_needs([["log", 6], ["twine", 2]], 0.5, 0.5)
 	check(needs == [["log", 2], ["twine", 1]], "half worn, half share: 2 of 6 logs, at least 1 twine (%s)" % str(needs))
 
@@ -60,6 +87,8 @@ func _init() -> void:
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, _a, _r): pass
 	items.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
+	var notices: Array = []
+	items.send_notice = func(_p, text): notices.append(text)
 	items.ground_height = func(_x, _z): return 10.0
 	items.game_seconds = func(): return clock
 	items.setup(ItemTableScript.load_default(), dir)
@@ -84,10 +113,28 @@ func _init() -> void:
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
 	check(_have("lumber") == before_repair, "a wall in good repair is not repaired and costs nothing")
 
-	var rule: Dictionary = Wear.rule_for(items._wear_cfg, "log_wall")
-	clock += float(rule["T_s"]) * 0.8
+	var rule: Dictionary = items._wear_rule("log_wall")
+	var upkeep_s: float = float(rule["T_s"]) * (1.0 - float(rule["shows_wear_at"]))
+	items._wear_sweep(1.0e9)   # the first sweep: its clock
+	clock += upkeep_s * 1.5
+	items._wear_sweep(1.0e9)
 	var worn: float = items.piece_condition(wall)
-	check(worn < 0.9 and worn >= 0.5, "after most of T the wall has worn (%f)" % worn)
+	check(worn < 0.75 and worn > 0.5, "half again past its upkeep time out in the weather the wall has worn (%f)" % worn)
+	check(notices.any(func(n): return str(n).contains("show wear")), "its owner is told it shows wear (%s)" % str(notices))
+
+	# Under a built roof it wears shelter_x times slower; with its owner off the server it does not wear at all.
+	items.cover_at = func(_p): return 2.0
+	clock += upkeep_s
+	items._wear_sweep(1.0e9)
+	var sheltered: float = items.piece_condition(wall)
+	check(is_equal_approx(worn - sheltered, 0.25 / float(items._wear_cfg["tiers"]["shelter_x"])), "under a roof an upkeep time takes a quarter of the wear (%f -> %f)" % [worn, sheltered])
+	items.cover_at = Callable()
+	items._peer_key.erase(1)
+	clock += upkeep_s
+	items._wear_sweep(1.0e9)
+	check(is_equal_approx(items.piece_condition(wall), sheltered), "its owner away, it does not wear (%f)" % items.piece_condition(wall))
+	items._peer_key[1] = "wearkey1"
+	worn = items.piece_condition(wall)
 
 	_clear()
 	_give("stone_hammer", 1)
@@ -101,5 +148,22 @@ func _init() -> void:
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
 	check(is_equal_approx(items.piece_condition(wall), 1.0), "with the %s in the pack and the rest on the ground the wall is mended" % str(mend[0][0]))
 	check(_have(str(mend[0][0])) == 0 and _have("stone_hammer") == 1, "exactly the %s were taken and the hammer kept" % str(mend[0][0]))
+
+	# A world kept from before the ladder: an old wall's clock starts at the update, so nothing falls the day it ships.
+	items._items[wall]["struct"]["born"] = clock - float(rule["T_s"]) * 2.0
+	items._wear_from_s = -1.0
+	check(is_equal_approx(items.piece_condition(wall), 1.0), "a kept world's old wall reads as new before the first sweep")
+	items._wear_sweep(1.0e9)
+	check(is_equal_approx(items._wear_from_s, clock) and items._items.has(wall) and is_equal_approx(items.piece_condition(wall), 1.0), "the first sweep starts the ladder now: the old wall stands at full condition")
+
+	# Left with no care it collapses at the end of its life into rubble of half its materials, and its owner is told.
+	var at: Vector3 = items._items[wall]["pos"]
+	clock += float(rule["T_s"]) + 1.0
+	notices.clear()
+	items._wear_sweep(1.0e9)
+	check(not items._items.has(wall), "a wall worn to nothing collapses")
+	check(notices.any(func(n): return str(n).contains("collapsed")), "its owner is told it collapsed (%s)" % str(notices))
+	var half: int = int(floor(float(bp["cost"][1][1]) * 0.5))
+	check(items._ground_count(items.table.number_of(str(bp["cost"][1][0])), at, 3.0) == half, "half its %s lie where it stood (%d)" % [str(bp["cost"][1][0]), half])
 	print("test_building_wear: %d fail" % failures)
 	quit(1 if failures > 0 else 0)

@@ -5,10 +5,10 @@ Raw and processed materials: wood, stone, ore, metal, leather, fibre, cloth, cla
 Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
 ## Dave's thoughts
-None recorded here yet.
+- 5 Dec 2026, 2:17 PM Halifax: "3. keep all the plants. they are not unused if they are being used like fibers. anything we are not using we need to review and see if it can fit a purpose. there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible."
 
 ## Decisions
-None recorded here yet; the standing rulings are listed below.
+- 5 Dec 2026 (Dave): keep every plant; review any unused plant for a purpose. Plant fibre comes several ways; some plants are medicinal, some herbs, some edible.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.

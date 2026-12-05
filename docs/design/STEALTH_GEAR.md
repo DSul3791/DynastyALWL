@@ -1,6 +1,6 @@
 # Stealth gear (proposal)
 
-Status: PROPOSAL, nothing built (5 Dec 2026). Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
+Status: approved by Dave 5 Dec 2026 ("yes make clothing", R-CLOTH-STEALTH-GEAR); he said yes to the new items' recipes at 2:17 PM Halifax the same day. Step 1 built (existing clothes: `data/items/clothing.json` stealth, `src/shared/gear_stealth.gd`, `server_animals._gear_factor`, a tooltip line, the stealth-label check in `validate_items.gd`); the new items come in a second change. Numbers are the thread's picks, tuned in play. Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
 
 ## What the game does today (checked in code)
 - **Animals and bandits** sense a player through `server_animals.gd` `_sense_factor` (Stealth skill, #2150, `docs/design/STEALTH.md`, numbers in `animals.json` `senses`): wind and scent; stance (crouch, crawl); the Stealth skill; eyes that need facing (view_deg) and a clear line (trunks, boulders, walls, ground, tree crowns, fog, crouched in undergrowth); ears (running, rustling undergrowth, loud work). Bandits use the same senses with a 180 degree view. Goblins do not read Stealth yet.
@@ -53,7 +53,7 @@ A validator check (`tools/validate_items.gd`) would refuse any item with "stealt
 Kept in [Armor](categories/ARMOR.md) ("Worked example").
 
 ## How clothing noise and stealth work (for Dave's yes, 5 Dec 2026)
-Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; nothing is built until he says yes.
+Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; Dave said yes ("2 yes", 2:17 PM) and the thread "Build clothing noise and stealth" is building it.
 
 **1. What makes noise.** Every worn piece makes its own sound as you move: plant fibre rustles, hide and leather creak, mail jingles, plate clanks, studs click, wool and fur are nearly silent. Standing still, clothes make no noise at all. The **loudest piece you wear decides** how loud you are: one clanking plate gives you away however quiet the rest is.
 
@@ -82,7 +82,7 @@ Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and steal
 | Stealthy leather set (Jerkin, Cap, Trousers, Boots, Gloves) | as leather | the leather piece's recipe plus Black dye 1 and Bronze buckles 2 | see the Armor page |
 | Studded leather set | as leather | the leather piece's recipe plus Rivets 30 (body; 10 for small pieces) | see the Armor page |
 
-**Black dye and bronze buckles (Dave: "black die and use bronze buckles instead of shiny steel"):** neither exists in the game today (no dye at all; belts use a Toggle). Proposed, for his yes:
+**Black dye and bronze buckles (Dave: "black die and use bronze buckles instead of shiny steel"):** neither exists in the game today (no dye at all; belts use a Toggle). Dave said yes to these on 5 Dec 2026, 2:17 PM Halifax:
 - **Black dye**: Tannin bark 2, Bog iron ore 1, Water 1 at the tanning rack, gives 2. (Iron and tannin is the real old way to dye leather black; both inputs exist.)
 - **Bronze buckles**: Bronze ingot 1 at the forge, gives 20, like Bronze hinges.
 
@@ -96,9 +96,9 @@ Playable test: walk at deer in mail, then crawl at them in the grass cloak.
 
 ## Later steps
 - Step 2, light (Dave yes, 5 Dec 2026: "using a torch makes you very visible"): day animals and bandits see less at dusk and night, night hunters keep their eyes, a lit torch or lantern shows you far off. Being built by the thread "Give animals day and night eyesight".
-- Step 3, players (Dave yes, 5 Dec 2026): another player's name tag is hidden while they crouch or crawl (R-PLAYER-NAME-HIDE, PR #2280, waiting on its test run).
+- Step 3, players (Dave yes, 5 Dec 2026): another player's name tag is hidden while they crouch or crawl (R-PLAYER-NAME-HIDE, merged to dev in PR #2280, 18606fc2).
 - Step 4, goblins read Stealth and gear like bandits.
-- Step 5, the new items in the table above after his yes to their recipes. Each needs a model (Meshy) or a recoloured leather look.
+- Step 5, the new items in the table above (Dave said yes to their recipes, 5 Dec 2:17 PM); being built by the thread "Build clothing noise and stealth". Each needs a model (Meshy) or a recoloured leather look.
 - Crowd stealth needs crowds (towns with many people). There are none yet, so it is parked; wool and linen plain clothes are ready for it.
 
 ## Left out (QA #11, he did not speak about these 5 Dec)
