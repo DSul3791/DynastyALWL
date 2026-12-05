@@ -78,13 +78,16 @@ func _initialize() -> void:
 	view.toggle()
 	view._recipe_part.finish_now()
 	await _frames(3)
+	root.notification(Viewport.NOTIFICATION_VP_MOUSE_ENTER)   # headless has no real pointer: without this the viewport never tracks what is under it
 	check(view.open and slot < view._buttons.size(), "the window is open with the food's slot (%d of %d)" % [slot, view._buttons.size()])
 	var box: Control = view._buttons[slot]
 	var at: Vector2 = box.get_global_transform_with_canvas() * (box.size * 0.5)
-	print("food slot %d at %s, size %s, visible %s" % [slot, str(at), str(box.size), str(box.is_visible_in_tree())])
+	print("food slot %d at %s, size %s, visible %s, viewport %s" % [slot, str(at), str(box.size), str(box.is_visible_in_tree()), str(root.get_visible_rect())])
 
 	# 1. Hover and E: one bite (this always worked).
 	await _move(at)
+	var over: Control = root.gui_get_hovered_control()
+	print("under the pointer: %s" % (over.get_class() + " " + str(over.get_path()) if over != null else "nothing"))
 	check(view._hover == slot, "the pointer on the food hovers its slot (hover %d)" % view._hover)
 	await _key(KEY_E)
 	check(_ate(net, slot), "hover + E eats it (%s; keys seen %s)" % [str(net.inventory_action.calls), str(router.seen)])
@@ -113,7 +116,8 @@ func _initialize() -> void:
 
 func _say(view, when: String) -> void:
 	var focus: Control = root.gui_get_focus_owner()
-	print("%s: hover %d, selected %d, hotbar hover %d, focus %s" % [when, view._hover, view._selected, view.hotbar_hover, focus.get_class() + " " + str(focus.name) if focus != null else "none"])
+	var over: Control = root.gui_get_hovered_control()
+	print("%s: hover %d, selected %d, hotbar hover %d, focus %s, under the pointer %s" % [when, view._hover, view._selected, view.hotbar_hover, focus.get_class() + " " + str(focus.name) if focus != null else "none", over.get_class() + " " + str(over.get_path()) if over != null else "nothing"])
 
 
 func _ate(net, slot: int) -> bool:
@@ -135,7 +139,7 @@ func _move(at: Vector2) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
 	motion.position = at
 	motion.global_position = at
-	root.push_input(motion)
+	root.push_input(motion, true)
 	await _frames(2)
 
 
@@ -147,7 +151,7 @@ func _click(at: Vector2) -> void:
 		press.global_position = at
 		press.pressed = down
 		press.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-		root.push_input(press)
+		root.push_input(press, true)
 		await _frames(2)
 
 
