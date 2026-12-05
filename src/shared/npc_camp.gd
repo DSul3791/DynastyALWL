@@ -70,8 +70,10 @@ static func keep_reason(spot: Vector3) -> String:
 	if Vector2(spot.x, spot.z).distance_to(tree_spot()) <= float(cfg().get("keep_m", 0.0)):
 		return "camp"
 
+	var wagon_keep: float = float(cfg().get("caravan", {}).get("keep_m", 0.0))
+
 	for w in caravan_wagons():   # the trainers' caravan wagons round the camp keep their ground too
-		if Vector2(spot.x, spot.z).distance_to(Vector2(float(w["x"]), float(w["z"]))) <= float(cfg().get("caravan", {}).get("keep_m", 0.0)):
+		if Vector2(spot.x, spot.z).distance_to(Vector2(float(w["x"]), float(w["z"]))) <= wagon_keep:
 			return "camp"
 
 	for camp in tribe_camps():

@@ -38,15 +38,17 @@ func _init() -> void:
 	var tree: Vector2 = NpcCamp.tree_spot()
 	var fire: Vector2 = NpcCamp.fire_spot()
 	var markers: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/markers.json")) as Dictionary)["markers"]
-	var own: Dictionary = {}   # npc id -> marker row
+	var own: Dictionary = {}   # npc id -> marker row (the last one; Hob and Edda have one each)
+	var owned: Array = []   # every row with an owner (a trainer has a post and a bed)
 
 	for m in markers:
 		if m.has("npc"):
 			own[str(m["npc"])] = m
+			owned.append(m)
 
 	check(tree.x != INF and fire.x != INF, "camp.json gives the tree and the fire")
 	check(own.has("hob") and own.has("edda"), "Hob and Edda each have their own camp marker")
-	_flora(tree, fire, own)
+	_flora(tree, fire, owned)
 	_npcs(fire, own)
 	_server(tree, fire)
 	_old_world(fire, own)
@@ -55,7 +57,7 @@ func _init() -> void:
 
 
 # The real placer: the camp tree stands where camp.json says, shelters the fire, and the camp spots stand clear.
-func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
+func _flora(tree: Vector2, fire: Vector2, owned: Array) -> void:
 	var world: String = "res://worlds/base_world"
 	var errors: Array = []
 	var settings = WorldSettingsScript.load_from_file(world + "/world.json", errors)
@@ -102,11 +104,11 @@ func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
 	var shelter_m: float = float(NpcCamp.cfg()["tree"].get("shelter_m", 0.0))
 	check(absf(fire.distance_to(tree) - (shelter_m - inside)) < 0.1, "the fire is %.1f m inside the shelter line (%.2f m from the trunk)" % [inside, fire.distance_to(tree)])
 
-	for id in own:
-		var at: Vector2 = Vector2(float(own[id]["x"]), float(own[id]["z"]))
+	for m in owned:
+		var at: Vector2 = Vector2(float(m["x"]), float(m["z"]))
 
 		for b in blockers:
-			check((b[0] as Vector2).distance_to(at) >= 1.5, "%s's spot is 1.5 m clear of the %s at %s" % [id, b[1], str(b[0])])
+			check((b[0] as Vector2).distance_to(at) >= 1.5, "%s's %s is 1.5 m clear of the %s at %s" % [m["npc"], m.get("id", "spot"), b[1], str(b[0])])
 
 	# The trainers' caravan (Dave 5 Dec 2026, camp.json caravan): no tree or shrub stands under a wagon, and each is clear of the camp tree and the others.
 	var wagons: Array = NpcCamp.caravan_wagons()
@@ -306,6 +308,12 @@ func _server(tree: Vector2, fire: Vector2) -> void:
 	check(PlacementRules.blocked(cfg, "campfire_kit", Vector3(fire.x + 1.0, 10.0, fire.y + 1.0), []) == "camp", "the ghost is red by the camp")
 	check(PlacementRules.blocked(cfg, "campfire_kit", Vector3(tree.x + 20.0, 10.0, tree.y), []) == "", "and free 20 m off")
 	check(NpcCamp.within_keep(Vector3(tree.x, 0.0, tree.y + float(NpcCamp.cfg()["keep_m"]) - 0.1)) and not NpcCamp.within_keep(Vector3(tree.x, 0.0, tree.y + float(NpcCamp.cfg()["keep_m"]) + 0.1)), "keep_m is the edge")
+	var keep_w: float = float(NpcCamp.cfg()["caravan"].get("keep_m", 0.0))
+
+	for w in NpcCamp.caravan_wagons():
+		var at: Vector2 = Vector2(float(w["x"]), float(w["z"]))
+		var out: Vector2 = at + (at - tree).normalized() * (keep_w + 0.1)   # just past the edge, on the side away from the tree
+		check(NpcCamp.within_keep(Vector3(at.x, 0.0, at.y)) and not NpcCamp.within_keep(Vector3(out.x, 0.0, out.y)), "nothing is put down on the %s; its keep ends %.1f m out" % [w["id"], keep_w])
 	inv.add(items.table.number_of("campfire_kit"), 1)
 	var fires_before: int = items._items.size()
 	said.clear()

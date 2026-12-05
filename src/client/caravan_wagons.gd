@@ -14,6 +14,7 @@ const WHEEL_R := 0.5
 var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
 
 var _built: Dictionary = {}   # wagon id -> its Node3D
+var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
 static var _spots: Array = []
 
 
@@ -168,9 +169,14 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, colour: Color) -> void:
 
 
 func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, turn: Vector3, colour: Color, stretch: Vector3) -> void:
-	var paint: StandardMaterial3D = StandardMaterial3D.new()
-	paint.albedo_color = colour
-	paint.roughness = 0.9
+	var paint: StandardMaterial3D = _paints.get(colour)
+
+	if paint == null:   # one material per colour for all the wagons, so a camp of stand-ins costs few materials
+		paint = StandardMaterial3D.new()
+		paint.albedo_color = colour
+		paint.roughness = 0.9
+		_paints[colour] = paint
+
 	mesh.material = paint
 	var piece: MeshInstance3D = MeshInstance3D.new()
 	piece.mesh = mesh
