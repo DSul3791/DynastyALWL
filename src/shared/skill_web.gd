@@ -119,6 +119,12 @@ static func cap_of(cfg: Dictionary, skill: String, records: Dictionary) -> int:
 	for a in ancestors(cfg, skill):
 		level = maxi(level, int(records.get(a, {}).get("t", 0)))
 
+	# A general skill (no parents) has no trainer (data/npcs/trainers.json): its cap opens with the furthest trained skill under it.
+	if (cfg.get("skills", {}).get(skill, {}).get("parents", {}) as Dictionary).is_empty():
+		for other in records:
+			if typeof(records[other]) == TYPE_DICTIONARY and int(records[other].get("t", 0)) > level and ancestors(cfg, str(other)).has(skill):
+				level = int(records[other]["t"])
+
 	return mini(int(system.get("step", 25)) * (1 + level), int(system.get("max_value", 100)))
 
 

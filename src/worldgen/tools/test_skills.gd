@@ -128,6 +128,8 @@ func _init() -> void:
 	check(Web.train_problem(cfg, "jumping", fresh, day0) == Web.NOT_READY, "nor at 23")
 	fresh["jumping"] = {"p": Web.units_for(cfg, "jumping", 24.0)}
 	check(Web.train(cfg, "jumping", fresh, day0) == "" and absf(Web.raw_value(cfg, "jumping", fresh["jumping"]) - 25.0) < 0.01 and Web.cap_of(cfg, "jumping", fresh) == 50, "at 24 the training jumps to 25, cap 50")
+	# Dave 5 Dec 2026 trainer types: no trainer teaches a general skill, so it opens with the furthest trained skill under it (skill_web cap_of).
+	check(Web.cap_of(cfg, "athletics", fresh) == 50 and Web.cap_of(cfg, "fighting", fresh) == 25 and Web.cap_of(cfg, "gathering", fresh) == 25, "training Jumping opens Athleticism to 49, not Fighting or Gathering")
 	var now: float = day0 + 500.0 * 86400.0
 	check(Web.train_problem(cfg, "jumping", records, now, 20.0, 1) != "", "a teacher at 20 is not skilled enough (needs 35)")
 	check(Web.train_problem(cfg, "jumping", records, now, 45.0, 0) == "the teacher is not trained that far", "and must be trained to the level taught")
