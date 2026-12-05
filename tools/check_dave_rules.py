@@ -500,9 +500,10 @@ def hotbar_transfer():
     code = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
     start = code.index('KeyBindings.matches(event, "transfer_item")')
     branch = code[start:code.index("return true", start)]
-    check("R-CTRL-TRANSFER-HOTBAR", "hotbar_hover" in branch and "put_slot(key_slot(hotbar_hover))" in branch,
+    check("R-CTRL-TRANSFER-HOTBAR", "hotbar_hover" in branch and "put_from_pack(key_slot(hotbar_hover))" in branch,
           "the Transfer key acts on the hovered hotbar box while a container is open")
-    check("R-CTRL-TRANSFER-HOTBAR", 'KeyBindings.label("transfer_item")' in code[code.index("func hotbar_tip("):],
+    tip = code[code.index("func hotbar_tip("):code.index("\nfunc ", code.index("func hotbar_tip(") + 1)]
+    check("R-CTRL-TRANSFER-HOTBAR", 'KeyBindings.label("transfer_item")' in tip,
           "a hotbar box's tip names the Transfer key from the player's bindings")
 
 

@@ -7890,7 +7890,7 @@ func quick_key(event: InputEventKey) -> bool:
 		if chest_mode and _chest_hover.size() == 2:
 			_container_part.on_slot(bool(_chest_hover[0]), int(_chest_hover[1]))
 		elif chest_mode and hotbar_hover >= 0:
-			_container_part.put_slot(key_slot(hotbar_hover))   # a hotbar box is a pack slot too (Dave's play test 5 Dec 2026)
+			_container_part.put_from_pack(key_slot(hotbar_hover))   # a hotbar box is a pack slot too (Dave's play test 5 Dec 2026)
 
 		return true
 
