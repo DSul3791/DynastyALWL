@@ -11389,6 +11389,9 @@ func _set_boulder_ore_only(row: Dictionary, ore_name: String, key: int) -> void:
 	var r_min: Variant = own.get("radius_min", shared.get("radius_min"))
 	var r_max: Variant = own.get("radius_max", shared.get("radius_max"))
 
+	if r_max != null and own.has("tin_layer"):
+		r_max = maxf(float(r_max), float((own["tin_layer"] as Dictionary).get("radius_max", r_max)))   # copper in the tin layer is bigger (Dave 4 Dec 2026)
+
 	if r_min != null and r_max != null:
 		var radius: float = clampf(float(row["radius"]), float(r_min), float(r_max))
 
@@ -11462,7 +11465,12 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 		_ore_usec[1] += Time.get_ticks_usec() - look_usec
 		_ore_usec[5] += 1
 
-	var top_p: float = maxf(maxf(land_p, maxf(coast_p, mountain_p)), body_p)
+	# The tin layer (Dave 4 Dec 2026, R-RES-COPPER-TIN: "once I get to the area where I can find tin there should be lots of bigger copper
+	# boulders"): copper_rocks tin_layer raises copper's chances (chance_x), sizes (size_up on the upland share, radius_max) and its mountain-foot
+	# boulder's chance where the tin area lies, by the tin field at the spot. top_p takes the most it can reach, so a try is never refused early.
+	var layer_cfg: Dictionary = cfg.get("tin_layer", {})
+	var layer_x: float = maxf(float(layer_cfg.get("chance_x", 1.0)), 1.0)
+	var top_p: float = minf(maxf(maxf(land_p, maxf(coast_p, mountain_p)) * layer_x, body_p), 1.0)
 
 	for attempt in range(ORE_ROCK_TRIES):
 		var x: float = (float(cell.x) + rng.randf()) * cell_m   # luck-exempt: seeded world layout
@@ -11473,7 +11481,7 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 		var is_foot: bool = not foot.is_empty() and attempt == ORE_ROCK_TRIES - 1   # the last try is the mountain-foot boulder's
 
 		if is_foot:
-			if draw > float(foot.get("chance", 0.0)):
+			if draw > maxf(float(foot.get("chance", 0.0)), float(layer_cfg.get("foot_chance", 0.0))):
 				continue
 		elif attempt >= mini(int(cfg.get("tries", 4)), ORE_ROCK_TRIES - 1) or draw > top_p:
 			continue   # cheap refusals first: most tries end here without reading the ground or the water
@@ -11502,16 +11510,26 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 		if is_foot and area < 0.5:
 			continue   # no mountain-foot boulder of an ore outside its area
 
+		var layer: float = 0.0   # 0..1: how far into the tin layer the spot lies (copper only)
+
+		if not layer_cfg.is_empty() and resource_context != null:
+			layer = float(resource_context.call("field_at", int(ORE_METALS["tin"]), x, z))
+
+		if is_foot and draw > lerpf(float(foot.get("chance", 0.0)), float(layer_cfg.get("foot_chance", 0.0)), layer):
+			continue
+
+		var more: float = lerpf(1.0, layer_x, layer)
+
 		if not is_foot and body_p > 0.0 and draw <= body_p * area:
 			var body_usec: int = Time.get_ticks_usec()
 			over_body = str(body_at.call(spot, body_m, names, layer_m)) == ore   # the spot itself over its own ore
 			_ore_usec[1] += Time.get_ticks_usec() - body_usec
 			_ore_usec[5] += 1
 
-		if not is_foot and not over_body and draw > maxf(land_p * area, lerpf(coast_p, mountain_p, upland) * maxf(area, river_clue)):
+		if not is_foot and not over_body and draw > maxf(land_p * area * more, lerpf(coast_p, mountain_p, upland) * maxf(area, river_clue) * more):
 			continue   # past every chance this far in: no ground water read
 
-		var by_water_only: bool = not is_foot and not over_body and draw > land_p * area
+		var by_water_only: bool = not is_foot and not over_body and draw > land_p * area * more
 		var water_usec: int = Time.get_ticks_usec()
 
 		if by_water_only and wet.is_valid() and not bool(wet.call(spot, reach)):
@@ -11545,6 +11563,8 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 		if over_body:
 			upland = minf(upland + float(cfg.get("body_upland", 0.0)), 1.0)
 
+		upland = minf(upland + float(layer_cfg.get("size_up", 0.0)) * layer, 1.0)
+
 		var s: float = size_draw * lerpf(size_coast, 1.0, upland)
 
 		if by_water_only and river_clue > area:
@@ -11553,9 +11573,10 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 		var radius: float
 
 		if is_foot:
-			radius = lerpf(float(foot.get("radius_min", 0.6)), float(foot.get("radius_max", 1.0)), pow(size_draw, float(foot.get("radius_power", 1.0))))
+			radius = lerpf(float(foot.get("radius_min", 0.6)), lerpf(float(foot.get("radius_max", 1.0)), float(layer_cfg.get("radius_max", foot.get("radius_max", 1.0))), layer), pow(size_draw, float(foot.get("radius_power", 1.0))))
 		else:
-			radius = lerpf(float(cfg.get("radius_min", 0.25)), float(cfg.get("radius_max", 1.0)), pow(clampf((s - hand_share) / maxf(1.0 - hand_share, 0.01), 0.0, 1.0), float(cfg.get("radius_power", 1.0))))
+			var r_top: float = lerpf(float(cfg.get("radius_max", 1.0)), float(layer_cfg.get("radius_max", cfg.get("radius_max", 1.0))), layer)
+			radius = lerpf(float(cfg.get("radius_min", 0.25)), r_top, pow(clampf((s - hand_share) / maxf(1.0 - hand_share, 0.01), 0.0, 1.0), float(cfg.get("radius_power", 1.0))))
 
 		# Sizes in whole ores (iron_rocks sizes, Dave 21 Nov 2026: "1 ingot sized iron rocks will be 50% of the stones out there, 30% of them should be
 		# double that size and 20% can be triple sized"): [[share, ores], ...] by the size draw; one ore is a loose stone picked up by hand, more is a
