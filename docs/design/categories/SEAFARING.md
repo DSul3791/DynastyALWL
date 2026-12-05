@@ -1,0 +1,46 @@
+# Seafaring designs
+
+Boats and ships, fishing at sea, pirates, sea battles, diving and the sea itself.
+
+Category design document (Dave, 5 Dec 2026: "start a document for Seafaring"; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
+
+## Dave's thoughts
+- 24 Nov 2026 (R-WORLD-SEA-FLOOR): "I do plan on them diving on shipwrecks and exploring under sea caves and such."
+- 5 Dec 2026, 2:08 PM Halifax: a primitive fish trap "might be ok for catching a couple of fish in the river but would suck for catching bigger fish or lobsters at sea."
+- 5 Dec 2026, 2:09 PM: "this just opened up the idea of having fishing boats to go check fishing traps etc."
+- 5 Dec 2026, 2:09 PM: "also fishing pirates that might steal your catches and or your traps."
+- 5 Dec 2026, 2:10 PM: "sea battles between fishing boats or ships built for battle"
+- 5 Dec 2026, 2:10 PM: "start a document for Seafaring"
+
+## Decisions
+None yet. Boats, pirates and sea battles are ideas he is tracking, not go-aheads to build.
+
+## Standing rulings
+Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
+- R-WATER-SEA
+- R-WORLD-SEA-FLOOR
+- R-FISH-SHALLOWS
+- R-BUILD-FISH-TRAP-WATER
+- R-ANIMAL-ALLIGATOR
+- R-CORE-NO-DEATH
+
+## Open questions
+1. Boats: which first, a small rowing boat, a raft, or a fishing boat with a crew?
+2. Pirates: NPCs, other players, or both? (He has not said.)
+3. Sea battles: between player boats only, or against NPC pirate ships too? Built-for-battle ships as their own tier?
+4. Can a boat or its traps be stolen or sunk, and what is lost when it is (the game does not want you dead, R-CORE-NO-DEATH)?
+
+## What the game has today
+- **No boats, rafts, canoes or oars** (no such item in `data/items/items.json`). Players swim; Ctrl dives in water (R-COMBAT-DODGE line). Sea water is salty and not drinkable (R-WATER-SEA). The sea floor is real terrain, ready for diving and wrecks later (R-WORLD-SEA-FLOOR).
+- **Fishing**: rods, spears and fish traps in the shallows (R-FISH-SHALLOWS, R-BUILD-FISH-TRAP-WATER); tiered rods and traps are being built by the thread "Add tiered fishing rods and fish traps".
+- **At sea**: alligators fish out into the sea from river mouths (R-ANIMAL-ALLIGATOR); sea fog ([fog_pools_and_sea_fog.md](../fog_pools_and_sea_fog.md)).
+- **Thieves on land**: bandits take tolls and rob ([Bandit camps](../BANDIT_CAMPS.md), R-BANDIT-TOLL-ON); goblins steal ([goblin_stealing_design.md](../goblin_stealing_design.md)). Pirates could follow these patterns.
+- **Vehicles**: the sleighs are the only pulled vehicle (R-HAUL-SLEIGHS), the nearest pattern for a boat that carries a load.
+
+## Smallest boat (for when he wants it)
+One model (a small rowing boat or log raft); it floats on the water surface with the waves; one player boards and rows (seated pose, slow), synced by the server like the sleighs; a small hold; a fish trap can be checked from the boat; launched from the shore and pulled up on land.
+
+## To pull in
+Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
+- Sea fog: [fog_pools_and_sea_fog.md](../fog_pools_and_sea_fog.md)
+- Fishing pages: [Fishing](FISHING.md)

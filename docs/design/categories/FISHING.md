@@ -19,10 +19,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-BUILD-FISH-TRAP-WATER
 
 ## Open questions
-1. Boats to check fish traps: an idea to explore when he wants it (see Boats below).
-
-## Boats (open idea, 5 Dec 2026, not a go-ahead)
-No boat, raft, canoe or oar exists in the game today (items.json); players swim. The nearest thing is the sleighs (R-HAUL-SLEIGHS), a pulled vehicle that carries a load. A smallest boat would need: one model (a small rowing boat or log raft); floating on the water surface with the waves; one player boards and rows (sitting pose, slow), synced by the server like the sleighs; a small hold; reaching a fish trap from the boat to check it; placed on water from the shore, and pulled up on land. Bigger fishing boats and sea traps would follow the tiered traps (thread "Add tiered fishing rods and fish traps").
+1. Boats to check fish traps: an idea he is tracking on the [Seafaring](SEAFARING.md) page.
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
