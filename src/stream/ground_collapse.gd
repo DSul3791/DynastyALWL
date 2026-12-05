@@ -18,7 +18,7 @@ const NEAR_M := 1.5            # a piece the dig cut free touches the dig: its c
 const MIN_SPAN_M := 0.1        # a sliver thinner than this is not drawn as ground: neither holds up nor falls
 const MIN_JOIN_M := 0.05       # two neighbouring spans overlapping this much in height are joined
 const DIG_R := 0.9             # the falling piece is dug away as spheres this wide, one per metre square and metre of height
-const MAX_SPHERES := 200       # a piece needing more digs than this is left (the ground log would fill)
+const MAX_SPHERES := 120       # a piece needing more digs than this is left (one frame's edits; the ground log would fill)
 const BUCKET_M := 2.0          # the operations are sorted into squares this wide, so a column reads only the few that reach it
 const SPOIL_M3 := 1.5          # what falls comes out as one shovel stroke a this many cubic metres (as the pit trap's spoil_m3)
 

@@ -95,7 +95,7 @@ func _init() -> void:
 
 	check(GroundCollapse.floating(Vector3(0, 7, 0), 0.9, flat, tunnel).is_empty(), "a tunnel's roof stays up")
 	check(GroundCollapse.floating(Vector3(0, 7, 0), 0.9, flat, room).is_empty(), "a wide dug room's roof stays up (no cave-ins)")
-	var unloaded: Callable = func(x: float, _z: float) -> float: return NAN if x > 2.6 else SURFACE
+	var unloaded: Callable = func(x: float, _z: float) -> float: return NAN if x > 2.1 else SURFACE
 	check(GroundCollapse.floating(Vector3(2.5, 9.3, 2.8), 0.9, unloaded, four).is_empty(), "ground not loaded beside it holds it up")
 
 	# The server: the dig that frees the patch takes it away and lays its dirt on the ground under it.

@@ -5711,8 +5711,17 @@ func _collapse_floating(peer: int, centre: Vector3, radius: float) -> void:
 
 		for i in kinds.size():
 			var at: Vector3 = Vector3(mid.x + (float(i) - float(kinds.size() - 1) * 0.5), mid.y, mid.z)   # side by side, a metre apart
-			var y: float = EditedGroundScript.column_top(float(ground_height.call(at.x, at.z)), ops, at.x, at.z)
-			at.y = at.y if is_nan(y) else y
+			var base: float = float(ground_height.call(at.x, at.z))
+
+			if not is_nan(base):
+				var y: float = -INF
+
+				for span: Vector2 in EditedGroundScript.column_spans(base, ops, at.x, at.z):
+					if span.y <= mid.y and span.y > y:
+						y = span.y   # the ground under where it hung, not a roof over it
+
+				at.y = at.y if is_inf(y) else y
+
 			drop_in_world(int(kinds[i]), int(_dig_spoil[kinds[i]]), at)
 
 		_dig_spoil = {}
