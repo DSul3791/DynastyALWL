@@ -165,6 +165,8 @@ var water_depth_at: Callable = Callable()   # (x, z) -> metres of standing water
 var variant_slot: int = -1               # the pack slot of the wall variant the wheel chose (doorway, window), -1 for the held one
 var lift_steps: int = 0                  # a held foundation stands this many 0.1 m steps above the ground (mouse wheel, Dave 2026-10-22)
 var _blueprint_yaw: int = 0               # the turn (degrees) the ghost will be placed at
+var build_turn: int = 0                   # R's turn (degrees) on top of the way the player faces, for the piece picked or held (Dave 5 Dec 2026); back to 0 for another piece
+var _turn_asked_yaw: int = -1             # the ghost's turn when R was last pressed: the next ghost says when R could not turn it (-1: nothing asked)
 var _first_person: bool = true
 var _avatar_rig                          # the full body (ragdoll_body.gd) drawn in third person, or null
 var carrying_log: bool = false             # a large log on the shoulder (terrain_client sets it every frame): the right hand steadies it, so its tool is put away and comes back when the log is laid down (TEST-010)
@@ -214,7 +216,7 @@ var blueprint_state: String = ""            # what the ghost shows now: "open", 
 var _door_shape: String = ""                # the opening of the doorway a door's ghost is aimed at ("" for any other piece or no doorway): the words of "mismatch" and "taken"
 var _blueprint_shape: Vector2 = Vector2(-1.0, -1.0)
 var _blueprint_next_msec: int = 0
-var blueprints = HammerBlueprints.new()      # the hammer's blueprint list (R with a hammer in hand); the picked one is placed from the pack's materials, no kit item
+var blueprints = HammerBlueprints.new()      # the hammer's blueprint list (right click with a hammer in hand); the picked one is placed from the pack's materials, no kit item
 
 const MotionExtra := preload("res://src/client/character/motion_extra.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
@@ -643,7 +645,8 @@ func _plan_step() -> void:
 	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)), int(piece["yaw"]), piece["pos"])
 
 
-# Right click (or R) with a hammer or a knife in hand opens or shuts its blueprint list.
+# Right click with a hammer or a knife in hand opens or shuts its blueprint list (only right click: Dave 5 Dec 2026, "the hammer menu should only be
+# right click. not R").
 func toggle_blueprints() -> bool:
 	if _build_tier() <= 0:
 		return false
@@ -651,6 +654,38 @@ func toggle_blueprints() -> bool:
 	_sync_build_tool()
 	blueprints.toggle(_build_tier())
 	return true
+
+
+# R with a piece picked on the hammer or knife, or a placeable kit in hand, turns it (Dave 5 Dec 2026; CONTROLS.md GA-18): a roof panel half round
+# (it rises across the edge it rests on, one way or the other), a fence an eighth, anything else a quarter. The turn is added to the way the player
+# faces, so the ghost and the click (the server snaps the same turn again, PlacementRules.snap) agree. A piece that takes its turn from what it fits
+# (a wall or a floor on a foundation's anchor, a door in its doorway, a roof corner, a mine shaft) does not turn, and the ghost says so. Returns true
+# when it was used here.
+func turn_piece() -> bool:
+	if not _blueprinting() and not (holding and _is_placeable()):
+		return false
+
+	var mine: Dictionary = PlacementRules.structure_of_kit(_placement, _placing_id()).get("mine", {})
+
+	if not mine.is_empty():
+		_inv._on_notice("A mine shaft goes down the way you face: turn yourself to turn it")
+		return true
+
+	build_turn = posmod(build_turn + turn_step(_placing_id()), 360)
+	_turn_asked_yaw = _blueprint_yaw
+	_blueprint_next_msec = 0   # the ghost turns now, not at its next tenth of a second
+	return true
+
+
+# The degrees one press of R turns the piece `kit` places.
+func turn_step(kit: String) -> int:
+	var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
+	var kind: String = str(def.get("piece_kind", ""))
+
+	if kind == PlacementRules.ROOF_PANEL_KIND:
+		return 180
+
+	return PlacementRules.FENCE_TURN_DEG if kind == PlacementRules.FENCE_KIND else 90
 
 
 func is_offhand(number: int) -> bool:
@@ -1255,7 +1290,7 @@ func wheel(down: bool) -> bool:
 
 		if str(picked_def.get("piece_kind", "")) == PlacementRules.ROOF_HIP_KIND:
 			lift_steps = 1 - clampi(lift_steps, 0, 1)   # the corner's shape where no panel stands beside it yet (a panel beside it decides)
-			_inv._on_notice("Roof corner at %d degrees where no roof panel is beside it (a panel beside it sets the slope)" % (65 if lift_steps == 1 else 45))
+			_inv._on_notice("Roof corner shaped as a Roof %d where no roof panel is beside it (a panel beside it sets the slope)" % (65 if lift_steps == 1 else 45))
 			return true
 
 		return false
@@ -2267,6 +2302,12 @@ func _update_blueprint() -> void:
 		if _is_roof_panel(_blueprint_kit) or _is_roof_panel(kit) or _is_roof_hip(_blueprint_kit) or _is_roof_hip(kit):
 			lift_steps = 0   # a roof panel's mode (rise or fall) and a foundation's lift share the number: neither carries over to the other piece
 
+		var group: String = str(PlacementRules.structure_of_kit(_placement, kit).get("variant_group", ""))
+
+		if _blueprint_kit != "" and (group == "" or group != str(PlacementRules.structure_of_kit(_placement, _blueprint_kit).get("variant_group", ""))):
+			build_turn = 0   # R's turn belongs to the piece it was pressed for (the wheel's wall, doorway and window of one group keep it)
+			_turn_asked_yaw = -1
+
 		_blueprint_kit = kit
 
 		for child in _blueprint.get_children():
@@ -2297,14 +2338,25 @@ func _update_blueprint() -> void:
 
 	_blueprint.rotation.z = 0.0   # only a mine shaft's ghost tilts
 	var attach: String = str(PlacementRules.structure_of_kit(_placement, kit).get("attach_to", ""))
-	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360), _inv.placement_rows() if attach == "fire" else (_inv.surface_rows(PlacementRules.attach_states(_placement, kit)) if attach == "table" else _inv.foundation_rows()), clampi(lift_steps, 0, 1))
+	var snap_rows: Array = _inv.placement_rows() if attach == "fire" else (_inv.surface_rows(PlacementRules.attach_states(_placement, kit)) if attach == "table" else _inv.foundation_rows())
+	var facing: int = posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360)
+
+	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
+		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
+
+	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
+
+	if _turn_asked_yaw >= 0:
+		if _turn_asked_yaw == _blueprint_yaw and build_turn != 0:
+			_inv._on_notice("This piece lines up with what it fits on, so it does not turn here")
+		_turn_asked_yaw = -1
 
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) else _camera.global_rotation.y
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them

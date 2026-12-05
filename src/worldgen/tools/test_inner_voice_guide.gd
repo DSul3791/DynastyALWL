@@ -1,0 +1,124 @@
+extends SceneTree
+
+# The inner voice guides (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE: "it should be the voice telling me what I should do"; "it should have
+# started from the beginning"): server_items.gd _guide_check says the next goal in the character's words (inner_voice.json "guide") from the
+# start, again when the goal changes, a reminder at most twice, never over another thought; every goal has a line and every line its audio.
+#   godot --headless --path . --script res://src/worldgen/tools/test_inner_voice_guide.gd      Prints "Test done: N pass, N fail".
+
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const SettingsScript := preload("res://src/client/inner_voice_settings.gd")
+
+var passes: int = 0
+var failures: int = 0
+var thoughts: Array = []
+var now_s: float = 0.0
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+	else:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _said_at(items, at: float) -> bool:
+	now_s = at
+	return items._guide_check(1)
+
+
+func _initialize() -> void:
+	var dir: String = "user://test_inner_voice_guide"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var voice: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
+	var guide: Dictionary = voice.get("guide", {})
+
+	# Every goal has a line, every line its audio in every voice set, and no line names a key (the audio cannot follow a rebound key).
+	var ids: Array = []
+
+	for path in ["res://data/items/starter_goals.json", "res://data/items/camp_goals.json"]:
+		for goal in (JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary).get("goals", []):
+			ids.append(str(goal["id"]))
+
+	var missing: Array = []
+	var keyed: Array = []
+	var unheard: Array = []
+	var sets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice_sets.json"))
+	var set_ids: Array = []
+
+	for family in sets["families"]:
+		for temperament in sets["families"][family]:
+			for n in (sets["families"][family][temperament] as Array).size():
+				set_ids.append("%s_%s_%d" % [family, temperament, n])
+
+	for id in ids:
+		var line: String = str(guide.get(id, ""))
+
+		if line == "":
+			missing.append(id)
+			continue
+
+		if line.to_lower().contains("press ") or RegEx.create_from_string("\\(([A-Z])\\)").search(line) != null:
+			keyed.append(id)
+
+		var line_id: String = line.md5_text().substr(0, 8)
+
+		for set_id in set_ids:
+			if not FileAccess.file_exists("res://assets/audio/inner_voice/%s/%s.ogg" % [set_id, line_id]):
+				unheard.append("%s/%s" % [set_id, id])
+
+	check(missing.is_empty(), "every goal has a guide line (missing %s)" % str(missing))
+	check(guide.size() == ids.size(), "no guide line for a goal that does not exist (%d lines, %d goals)" % [guide.size(), ids.size()])
+	check(keyed.is_empty(), "no guide line names a key (%s)" % str(keyed))
+	check(set_ids.size() == 8 and unheard.is_empty(), "every guide line is voiced in all %d voice sets (missing %d, first %s)" % [set_ids.size(), unheard.size(), str(unheard.slice(0, 3))])
+	check(SettingsScript.new("user://test_inner_voice_guide/iv.cfg").class_of(ItemsScript.GUIDE_KIND) == "hint", "the guide is a hint: the Hints switch silences it")
+
+	# The timing, on a test clock.
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, _text): pass
+	items.send_thought = func(_p, id, text, kind): thoughts.append([id, text, kind])
+	items.guide_clock = func(): return now_s
+	items.setup(ItemTableScript.load_default(), dir)
+	items.peer_connected_hello(1, "guide-key-00001")
+	check(not _said_at(items, 0.0), "not placed in the world yet: quiet")
+	items.report_position(1, Vector3(10.0, 0.0, 10.0))
+	check(not _said_at(items, 1.0) and not _said_at(items, 15.0), "quiet for the first seconds in the world (the welcome card)")
+	var first: String = str(items._goal_next(items._goal_state_of(1)).get("id", ""))
+	check(_said_at(items, 16.5) and thoughts.size() == 1, "then it speaks, from the beginning")
+	check(thoughts.back()[1] == guide[first] and thoughts.back()[2] == ItemsScript.GUIDE_KIND and thoughts.back()[0] == items.voice_line_id(guide[first]), "the first goal, in the character's words, with its audio id (%s)" % str(thoughts.back()))
+	check(not _said_at(items, 30.0) and not _said_at(items, 500.0), "the same goal is not said again soon")
+
+	items._goal_state_of(1)["goals_done"][first] = true
+	var second: String = str(items._goal_next(items._goal_state_of(1)).get("id", ""))
+	check(second != first and _said_at(items, 501.0) and thoughts.back()[1] == guide[second], "a goal done: the next one is said at once (%s)" % second)
+
+	items.think(1, "vomit")
+	items._goal_state_of(1)["goals_done"][second] = true
+	check(not _said_at(items, 520.0), "never within %d s of another thought" % int(ItemsScript.GUIDE_GAP_S))
+	check(_said_at(items, 532.0) and thoughts.back()[2] == ItemsScript.GUIDE_KIND, "then the new goal is said")
+
+	var count: int = thoughts.size()
+	check(not _said_at(items, 532.0 + ItemsScript.GUIDE_AGAIN_S - 1.0), "no reminder before %d s" % int(ItemsScript.GUIDE_AGAIN_S))
+	check(_said_at(items, 532.0 + ItemsScript.GUIDE_AGAIN_S), "a reminder while the goal stays open")
+	check(_said_at(items, 532.0 + ItemsScript.GUIDE_AGAIN_S * 2.0), "a second reminder")
+	check(not _said_at(items, 532.0 + ItemsScript.GUIDE_AGAIN_S * 3.0) and not _said_at(items, 532.0 + ItemsScript.GUIDE_AGAIN_S * 9.0), "then it lets the player be")
+	check(thoughts.size() == count + 2, "two reminders in all (%d)" % (thoughts.size() - count))
+
+	for id in ids:
+		items._goal_state_of(1)["goals_done"][id] = true
+
+	check(not _said_at(items, 99999.0), "every goal done: nothing to say")
+
+	items.peer_left(1)
+	check(not items._guide.has(1) and not items._voice_at.has(1), "forgotten when the player leaves")
+
+	print("Test done: %d pass, %d fail" % [passes, failures])
+	quit(1 if failures > 0 else 0)

@@ -170,6 +170,7 @@ var _rain_hours_hour: int = -1
 var _blood_sent: Dictionary = {}       # peer -> hash of the blood trail last sent
 var _burrows_sent: Dictionary = {}     # peer -> hash of the burrow spots last sent
 var _trap_marks_sent: Dictionary = {}  # peer -> hash of the trap marks last sent for its Map
+var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map marks last sent (protocol 173)
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
 var _far_fires_sent: Dictionary = {}   # peer -> hash of the far lit campfires last sent (protocol 114)
@@ -933,6 +934,7 @@ func _ready() -> void:
 	map_knowledge.in_cave = _in_cave
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
+	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
 	items.forgot_key = func(key): map_knowledge.forget_key(key)
@@ -1932,6 +1934,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_blood_sent.erase(peer_id)
 	_burrows_sent.erase(peer_id)
 	_trap_marks_sent.erase(peer_id)
+	_pins_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
 	clans.forget_peer(peer_id)
@@ -3701,6 +3704,13 @@ func _send_npcs(delta: float) -> void:
 		if not _trap_marks_sent.has(peer) or int(_trap_marks_sent[peer]) != marks_sig:
 			_trap_marks_sent[peer] = marks_sig
 			net.trap_marks.rpc_id(peer, items.trap_marks(peer))
+
+		var pins_sig: int = map_knowledge.pins_sig(peer)   # the player's own map marks (protocol 173): sent on joining and when they change
+
+		if pins_sig >= 0 and int(_pins_sent.get(peer, -1)) != pins_sig:
+			_pins_sent[peer] = pins_sig
+			var pins: Array = map_knowledge.pins_of(peer)
+			net.map_pins.rpc_id(peer, pins[0], pins[1])
 
 		var trail: PackedVector3Array = animals.blood_near(at)
 		var trail_sig: int = hash(trail)
