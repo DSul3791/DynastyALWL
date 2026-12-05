@@ -213,14 +213,16 @@ func _init() -> void:
 	# The wooden ceiling's backing (data/look/model_files.json floor_section): its boxes under the model, one shared material, no light through.
 	var ceiling: Node3D = Node3D.new()
 	ModelFiles.dress_as(ceiling, ModelFiles.data()["placed"]["floor_section"], fake)
-	var boxes: Array = ModelFiles.data()["placed"]["floor_section"]["backing"]
-	var backs: Array = ceiling.get_node(ModelFiles.MODEL_NODE).get_children().filter(func(child: Node) -> bool: return str(child.name).begins_with("Backing"))
-	check(boxes.size() == 5 and backs.size() == boxes.size(), "the wooden ceiling's model has its %d backing boxes (%d)" % [boxes.size(), backs.size()])
+	var backing: MeshInstance3D = ceiling.get_node_or_null(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D
+	check(backing != null and backing.mesh != null and backing.mesh.get_surface_count() == 1 and backing.mesh.surface_get_material(0) != null, "the wooden ceiling's model has its backing, one mesh with one material")
 
-	if backs.size() == boxes.size() and backs.size() > 1:
-		var plate: MeshInstance3D = backs[0] as MeshInstance3D
-		check((plate.mesh as BoxMesh).size.is_equal_approx(Vector3(2.0, 0.01, 2.0)) and plate.position.is_equal_approx(Vector3(0.0, 0.09, 0.0)), "the backing plate fills the 2 m piece inside its boards")
-		check((plate.mesh as BoxMesh).material == ((backs[1] as MeshInstance3D).mesh as BoxMesh).material, "the backing boxes share one material")
+	if backing != null and backing.mesh != null:
+		var span: AABB = backing.mesh.get_aabb()
+		check(absf(span.size.x - 2.0) < 0.001 and absf(span.size.z - 2.0) < 0.001 and absf(span.end.y - 0.095) < 0.001 and absf(span.position.y) < 0.001, "the backing fills the 2 m piece from the joists' foot to inside its boards (%s)" % span)
+		var again: Node3D = Node3D.new()
+		ModelFiles.dress_as(again, ModelFiles.data()["placed"]["floor_section"], fake)
+		check((again.get_node(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D).mesh == backing.mesh, "every wooden ceiling shares the one backing mesh")
+		again.free()
 
 	ceiling.free()
 

@@ -60,7 +60,7 @@
   "wall_section": {"file": "building_wood/wall_section.glb"},
   "doorway_section": {"file": "building_wood/doorway_section.glb"},
   "double_doorway": {"file": "building_wood/double_doorway.glb"},
-  "floor_section": {"file": "building_wood/floor_section.glb", "backing": [[2.0, 0.01, 2.0, 0.0, 0.09, 0.0], [0.01, 0.09, 2.0, 0.995, 0.045, 0.0], [0.01, 0.09, 2.0, -0.995, 0.045, 0.0], [2.0, 0.09, 0.01, 0.0, 0.045, 0.995], [2.0, 0.09, 0.01, 0.0, 0.045, -0.995]], "backing_color": "#4a4038"},
+  "floor_section": {"file": "building_wood/floor_section.glb", "backing": [[2.0, 0.01, 2.0, 0.0, 0.09, 0.0], [0.01, 0.0895, 1.999, 0.9945, 0.04525, 0.0], [0.01, 0.0895, 1.999, -0.9945, 0.04525, 0.0], [1.999, 0.0895, 0.01, 0.0, 0.04525, 0.9945], [1.999, 0.0895, 0.01, 0.0, 0.04525, -0.9945]], "backing_color": "#4a4038"},
   "window_section": {"file": "building_wood/window_section.glb"},
   "wood_fence": {"file": "building_wood/wood_fence.glb"},
   "wooden_pillar": {"file": "building_wood/wooden_pillar.glb"},
