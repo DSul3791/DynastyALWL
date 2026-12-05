@@ -4,6 +4,7 @@ const BuildStamp := preload("res://src/shared/build_stamp.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const CraftStock := preload("res://src/shared/craft_stock.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # how long a dug-under rock takes to drop (boulders step 2)
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
@@ -978,7 +979,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if entry.get("log", false) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M:
+			if (entry.get("log", false) or entry.get("log_pile", false)) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
 
 	var out: Vector3 = Vector3.ZERO
@@ -992,6 +993,18 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 		var node: Node3D = entry["node"]
 		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+
+		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
+			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
+
+			for i in range(mini(int(entry["count"]), LogPile.ROW)):
+				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
+
+				if not pile_touch.is_empty():
+					out += pile_touch["out"]
+
+			continue
+
 		var touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position, (node.quaternion * Vector3.RIGHT).normalized(), LyingLogs.LOG_HALF_M, r)
 
 		if touch.is_empty():
@@ -3350,6 +3363,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_vein(id, row)
 			continue
 
+		if _world.has(id) and state == 0 and _is_log(int(row[1])) and (int(row[2]) >= 2) != bool(_world[id].get("log_pile", false)):
+			_gliding.erase(id)
+			_forget(id)   # a log became a pile, or a pile is down to its last log (R-RES-LOG-PILES): drawn again as that
+
 		if _world.has(id):
 			_world[id]["count"] = row[2]
 			var t_a: int = Time.get_ticks_usec()
@@ -3537,7 +3554,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				node.rotation = Vector3(0.0, float(row[5].get("rot_y", 0.0)), float(row[5]["tilt"]))
 				node.position = row[3] - Basis.from_euler(node.rotation).x * STUCK_ARROW_BACK_M * node.scale.x   # the model lies along x, its point at +x
 
-			if _is_log(int(row[1])):   # a loose log lies as the server's physics left it (lying_logs.gd): its centre a radius over its point, its whole turn
+			if _is_log(int(row[1])) and int(row[2]) < 2:   # a loose log lies as the server's physics left it (lying_logs.gd): its centre a radius over its point, its whole turn
 				var log_entry: Dictionary = {"pos": row[3], "pose": _row_pose(row), "girth": float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0}
 				var aim: Transform3D = _log_target(log_entry)
 				node.position = aim.origin
@@ -3566,7 +3583,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
-		if state == 0 and _is_log(int(row[1])):
+		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
+			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
+			_world[id]["pile_yaw"] = _row_pose(row).x
+			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
+		elif state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
 			_world[id]["pose"] = _row_pose(row)
 			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
@@ -3710,6 +3731,10 @@ func _refresh_pile(id: int) -> void:
 	if box == null or int(entry.get("state", 0)) != 0:
 		return
 
+	if entry.get("log_pile", false):
+		_dress_log_pile(entry)
+		return
+
 	var unit_kg: float = CarryRules.weight_of(item_id, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
 
 	if PileLookScript.is_pile(table.entry(item_id), int(entry["count"])):
@@ -3723,6 +3748,40 @@ func _refresh_pile(id: int) -> void:
 		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
 		entry.erase("snap_dy")
 		_snap_loose(id)
+
+
+# A log pile (R-RES-LOG-PILES): the loose log's own mesh once per log, each in its LogPile slot, the pile turned as its first log lies.
+# Drawn again only when its count changes. The node itself draws nothing; it stands on the pile's ground point (_snap_loose, snap_dy 0).
+func _dress_log_pile(entry: Dictionary) -> void:
+	var box: MeshInstance3D = entry["node"] as MeshInstance3D
+	var count: int = mini(int(entry["count"]), LogPile.CAP)
+	entry["pile"] = true
+	entry["snap_dy"] = 0.0
+
+	if int(entry.get("pile_drawn", 0)) == count:
+		return
+
+	entry["pile_drawn"] = count
+	var girth: float = float(entry.get("girth", 1.0))
+	var r: float = LyingLogs.LOG_R * girth
+	var mesh: Mesh = _mesh_for(int(entry["number"]))
+	box.mesh = null
+	box.scale = Vector3.ONE
+	box.rotation = Vector3(0.0, float(entry.get("pile_yaw", 0.0)), 0.0)
+
+	for child in box.get_children():
+		if str(child.name).begins_with("PileLog"):
+			box.remove_child(child)
+			child.queue_free()
+
+	for i in range(count):
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "PileLog%d" % i
+		piece.mesh = mesh
+		piece.position = LogPile.slot(i, r) + Vector3(float((i * 7) % 5 - 2) * 0.04, 0.0, 0.0)   # the ends a little uneven, as a hand-laid pile
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
+		piece.scale = Vector3(1.0, girth, girth)
+		box.add_child(piece)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
