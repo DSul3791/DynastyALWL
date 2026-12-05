@@ -26,7 +26,6 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
-    "R-BUILD-TIER-LOOKS": ["test_buildable_looks"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],
@@ -639,10 +638,10 @@ def tier_looks():
     src = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf8")
     at = src.find("static func log_wall(")
     body = src[at:src.find("\nstatic func ", at + 10)]
-    check("R-BUILD-TIER-LOOKS", "CEDAR" in src and "_cedar" in body and "_daub" not in body, "the Rustic log wall is drawn in cedar with no clay chinking")
+    check("R-BUILD-TIER-LOOKS", "far, _cedar)" in body and "_cedar_dark)" in body and "_daub" not in body, "the Rustic log wall is drawn in cedar with no clay chinking")
     at = src.find("static func wall(")
     body = src[at:src.find("\nstatic func ", at + 10)]
-    check("R-BUILD-TIER-LOOKS", "_fine" in body and "skirting" in body, "the Refined wall is smooth boards with a skirting board")
+    check("R-BUILD-TIER-LOOKS", 'skin("wall", mat)' in body and "_box(root, Vector3(1.8, 0.16, 0.18), Vector3(0.0, 0.08, 0.0), _frame)" in body and '["wall", "wood"]:\n\t\t\treturn _fine' in src, "the Refined wall is smooth boards with a skirting board")
 
 
 def wall_costs():

@@ -9,6 +9,8 @@ const BasicLook := preload("res://src/client/basic_look.gd")
 const WOOD := Color(0.5, 0.36, 0.21)
 const WOOD_DARK := Color(0.3, 0.2, 0.11)
 const CEDAR := Color(0.64, 0.39, 0.21)     # the Rustic tier (Dave 5 Dec 2026: "look up what cedar log homes look like"): milled cedar, warm honey to red-brown, no bark
+const CEDAR_DARK := Color(0.29, 0.18, 0.09)   # the shadow line between coped cedar logs
+const FINE := Color(0.55, 0.39, 0.23)        # smooth Refined boards
 const TEX := 128                 # texture side in pixels: small and cheap at every quality setting
 
 static var _planks: StandardMaterial3D
@@ -46,6 +48,7 @@ const PREWARM := [
 	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]],
 	["board", [Color(0.54, 0.35, 0.2), 1, 151, false]], ["board", [Color(0.34, 0.19, 0.1), 1, 157, false]], ["board", [Color(0.5, 0.36, 0.21), 1, 161, true]],     # the doors' boards (BUGLIST-002)
 	["board", [Color(0.4, 0.29, 0.17), 1, 163, true]], ["board", [Color(0.3, 0.22, 0.14), 1, 167, true]],
+	["board", [CEDAR, 1, 72, false]], ["board", [CEDAR_DARK, 1, 74, false]], ["board", [FINE, 14, 19, false]],     # the Rustic cedar and the Refined boards (5 Dec 2026)
 ]
 static var _drawn: Dictionary = {}       # var_to_str([kind, args]) -> Image, from the worker
 static var _draw_task: int = -1
@@ -339,8 +342,8 @@ static func _materials() -> void:
 	_steel.roughness = 0.45
 	_log = _textured(Color(0.42, 0.29, 0.17), 1, 71, false)              # bark-brown round logs
 	_cedar = _textured(CEDAR, 1, 72, false)
-	_cedar_dark = _textured(CEDAR.darkened(0.55), 1, 74, false)
-	_fine = _textured(Color(0.55, 0.39, 0.23), 14, 19, false)          # 14 boards a tile, no knots
+	_cedar_dark = _textured(CEDAR_DARK, 1, 74, false)
+	_fine = _textured(FINE, 14, 19, false)          # 14 boards a tile, no knots
 	_thatch = _straw(Color(0.74, 0.6, 0.3), 83)                           # straw: many fine strands, uneven, with dark gaps between bundles
 	_clay = _blocks_material(Color(0.58, 0.36, 0.24), 1, 91, 0.3)        # fired clay: warm, mottled, no seams
 	_pot = _blocks_material(Color(0.1, 0.09, 0.085), 1, 97, 0.2)         # blackened clay or iron pot
@@ -373,6 +376,8 @@ static func skin(part: String, material: String) -> StandardMaterial3D:
 	match [part, material]:
 		["wall", "log"]:
 			return _cedar
+		["wall", "wood"]:
+			return _fine     # the Refined wall: smooth, knot-free boards (R-BUILD-TIER-LOOKS)
 		["wall", "daub"], ["wall", "thatch"]:
 			return _daub
 		["wall", "stone"]:
@@ -420,7 +425,7 @@ static func _solid(parent: Node3D, size: Vector3, at: Vector3, rotation: Vector3
 static func wall(mat: String = "wood") -> Node3D:
 	_materials()
 	var root: Node3D = Node3D.new()
-	_box(root, Vector3(2.0, 2.4, 0.14), Vector3(0.0, 1.2, 0.0), _fine if mat == "wood" else skin("wall", mat))
+	_box(root, Vector3(2.0, 2.4, 0.14), Vector3(0.0, 1.2, 0.0), skin("wall", mat))
 
 	for x in [-0.95, 0.95]:
 		_box(root, Vector3(0.1, 2.4, 0.2), Vector3(x, 1.2, 0.0), skin("frame", mat))
@@ -467,15 +472,15 @@ static func _wall_with_gap(low: float, high: float, jamb: float, mat: String = "
 	var side_x: float = half - jamb * 0.5
 
 	for x in [-side_x, side_x]:
-		_box(root, Vector3(jamb, 2.4, 0.14), Vector3(x, 1.2, 0.0), _fine if mat == "wood" else skin("wall", mat))
+		_box(root, Vector3(jamb, 2.4, 0.14), Vector3(x, 1.2, 0.0), skin("wall", mat))
 		_solid(root, Vector3(jamb, 2.4, 0.2), Vector3(x, 1.2, 0.0))
 
 	var gap_w: float = 2.0 * (half - jamb)
-	_box(root, Vector3(gap_w, 2.4 - high, 0.14), Vector3(0.0, (high + 2.4) * 0.5, 0.0), _fine if mat == "wood" else skin("wall", mat))
+	_box(root, Vector3(gap_w, 2.4 - high, 0.14), Vector3(0.0, (high + 2.4) * 0.5, 0.0), skin("wall", mat))
 	_solid(root, Vector3(gap_w, 2.4 - high, 0.2), Vector3(0.0, (high + 2.4) * 0.5, 0.0))
 
 	if low > 0.0:
-		_box(root, Vector3(gap_w, low, 0.14), Vector3(0.0, low * 0.5, 0.0), _fine if mat == "wood" else skin("wall", mat))
+		_box(root, Vector3(gap_w, low, 0.14), Vector3(0.0, low * 0.5, 0.0), skin("wall", mat))
 		_solid(root, Vector3(gap_w, low, 0.2), Vector3(0.0, low * 0.5, 0.0))
 		_box(root, Vector3(gap_w + 0.1, 0.06, 0.24), Vector3(0.0, low + 0.03, 0.0), skin("frame", mat))   # the sill
 
@@ -1609,7 +1614,7 @@ const ROOF_SPEC := {
 
 
 static func _roof_mat(name: String) -> StandardMaterial3D:
-	return {"_log": _log, "_cedar": _cedar, "_planks": _planks, "_frame": _frame, "_flag": _flag, "_tile": _tile}.get(name, _frame)
+	return {"_cedar": _cedar, "_planks": _planks, "_frame": _frame, "_flag": _flag, "_tile": _tile}.get(name, _frame)
 
 
 # One triangle facing `out` (Godot's front face is clockwise seen from the front).
@@ -2274,10 +2279,10 @@ static func log_foundation() -> Node3D:
 		_box(root, Vector3(4.0, 0.05, 0.3), Vector3(0.0, 0.275, z), _cedar)
 
 	for x in [-1.85, 1.85]:
-		_box(root, Vector3(0.3, 0.05, 4.0), Vector3(x, 0.275, 0.0), _log)
+		_box(root, Vector3(0.3, 0.05, 4.0), Vector3(x, 0.275, 0.0), _cedar)
 
 	for k in 12:   # the deck: logs laid across the top, hewn flat on top, their heights a little uneven; side by side out to the sills (round 5: 2 cm slits showed the ground)
-		_box(root, Vector3(0.3, 0.24, 3.4), Vector3(-1.65 + 0.3 * float(k), 0.16 + 0.008 * float(k % 3), 0.0), _log)
+		_box(root, Vector3(0.3, 0.24, 3.4), Vector3(-1.65 + 0.3 * float(k), 0.16 + 0.008 * float(k % 3), 0.0), _cedar)
 
 	_solid(root, Vector3(4.0, 2.0, 4.0), Vector3(0.0, -0.7, 0.0))
 	return root
