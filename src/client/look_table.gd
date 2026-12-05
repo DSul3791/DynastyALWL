@@ -211,6 +211,8 @@ const LOOKS := {
 	"clay_bloomery": {"builder": "clay_bloomery", "args": []},
 	"stonecutters_bench": {"builder": "stonecutters_bench", "args": []},
 	"fish_trap_set": {"builder": "fish_trap", "args": []},
+	"good_fish_trap_set": {"builder": "fish_trap", "args": [1.25, 1]},
+	"quality_fish_trap_set": {"builder": "fish_trap", "args": [1.5, 2]},
 	"bird_trap_set": {"builder": "bird_trap", "args": []},
 	"pit_trap_set": {"builder": "pit_trap", "args": []},
 	"pit_large_set": {"builder": "pit_trap", "args": [3.0]},

@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 771,
+	"next_number": 775,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -1209,7 +1209,7 @@
 		},
 		"fishing_rod": {
 			"number": 46,
-			"name": "Fishing rod",
+			"name": "Primitive fishing rod",
 			"category": "Tools",
 			"needs": [
 				[
@@ -1231,6 +1231,64 @@
 			],
 			"craft_s": 8.0,
 			"known": true
+		},
+		"good_fishing_rod": {
+			"number": 771,
+			"name": "Good fishing rod",
+			"category": "Tools",
+			"needs": [
+				[
+					"stick",
+					3
+				],
+				[
+					"thread",
+					4
+				],
+				[
+					"copper_nails",
+					2
+				]
+			],
+			"gives": [
+				"good_fishing_rod",
+				1
+			],
+			"craft_s": 10.0,
+			"known": true,
+			"note": "R-FISH-GEAR-TIERS (Dave 5 Dec 2026): one rod and one fish trap for each tier, Primitive, Good and Quality; materials are Claude's picks open to Dave's change (FISH-GEAR-1). Copper nails bent into hooks."
+		},
+		"quality_fishing_rod": {
+			"number": 772,
+			"name": "Quality fishing rod",
+			"category": "Tools",
+			"needs": [
+				[
+					"hardwood_board",
+					1
+				],
+				[
+					"thread",
+					6
+				],
+				[
+					"bronze_nails",
+					2
+				]
+			],
+			"keeps": [
+				[
+					"knife",
+					1
+				]
+			],
+			"gives": [
+				"quality_fishing_rod",
+				1
+			],
+			"craft_s": 14.0,
+			"known": true,
+			"note": "R-FISH-GEAR-TIERS (Dave 5 Dec 2026): one rod and one fish trap for each tier, Primitive, Good and Quality; materials are Claude's picks open to Dave's change (FISH-GEAR-1). A hardwood board shaved into a rod with the knife (kept); bronze nails bent into hooks."
 		},
 		"tool_rack_kit": {
 			"number": 47,
@@ -7403,7 +7461,7 @@
 		"fish_trap": {
 			"station": "workbench",
 			"number": 390,
-			"name": "Fish trap",
+			"name": "Primitive fish trap",
 			"category": "Tools",
 			"needs": [
 				[
@@ -7422,6 +7480,68 @@
 			"craft_s": 10.0,
 			"known": true,
 			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
+		},
+		"good_fish_trap": {
+			"station": "workbench",
+			"number": 773,
+			"name": "Good fish trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"lumber",
+					8
+				],
+				[
+					"rope",
+					2
+				],
+				[
+					"stone",
+					4
+				],
+				[
+					"copper_nails",
+					20
+				]
+			],
+			"gives": [
+				"good_fish_trap",
+				1
+			],
+			"craft_s": 16.0,
+			"known": true,
+			"note": "R-FISH-GEAR-TIERS (Dave 5 Dec 2026): one rod and one fish trap for each tier, Primitive, Good and Quality; materials are Claude's picks open to Dave's change (FISH-GEAR-1). A slatted plank box with a funnel mouth, stones for weight (R-CRAFT-TRAPS-WORKBENCH)."
+		},
+		"quality_fish_trap": {
+			"station": "workbench",
+			"number": 774,
+			"name": "Quality fish trap",
+			"category": "Tools",
+			"needs": [
+				[
+					"hardwood_board",
+					6
+				],
+				[
+					"rope",
+					4
+				],
+				[
+					"stone",
+					6
+				],
+				[
+					"bronze_nails",
+					30
+				]
+			],
+			"gives": [
+				"quality_fish_trap",
+				1
+			],
+			"craft_s": 24.0,
+			"known": true,
+			"note": "R-FISH-GEAR-TIERS (Dave 5 Dec 2026): one rod and one fish trap for each tier, Primitive, Good and Quality; materials are Claude's picks open to Dave's change (FISH-GEAR-1). A hardwood pot with a rope mesh and stone ballast, like a lobster pot (R-CRAFT-TRAPS-WORKBENCH)."
 		},
 		"bird_trap": {
 			"station": "workbench",

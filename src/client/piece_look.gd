@@ -4623,12 +4623,13 @@ static func stonecutters_bench() -> Node3D:
 
 # The Fish trap, 0.8 x 0.5 and 0.4 high, set on the bed in 0.3 m of water or more: a cone of woven sticks lying along X with its wide mouth at +X
 # (the funnel inside it dark) and its narrow tail at -X tied off, two hoops round it, and two stakes either side holding it against the current
-# with a cord from one of them.
-static func fish_trap() -> Node3D:
+# with a cord from one of them. The Good and Quality fish traps (Dave 5 Dec 2026, R-FISH-GEAR-TIERS) are the same trap drawn `grow` times as big in
+# darker wood (`tone` 1 and 2); the Quality one has a ballast stone under its tail. The look's size lives one level down, like the Stick trap's.
+static func fish_trap(grow: float = 1.0, tone: int = 0) -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
-	var wicker: StandardMaterial3D = _tone_mat(Color(0.56, 0.43, 0.25))
-	var band: StandardMaterial3D = _tone_mat(Color(0.4, 0.29, 0.16))
+	var wicker: StandardMaterial3D = _tone_mat([Color(0.56, 0.43, 0.25), Color(0.44, 0.32, 0.18), Color(0.3, 0.2, 0.12)][tone])
+	var band: StandardMaterial3D = _tone_mat([Color(0.4, 0.29, 0.16), Color(0.32, 0.22, 0.12), Color(0.22, 0.15, 0.09)][tone])
 	var cone: Node3D = Node3D.new()
 	cone.position = Vector3(0.0, 0.13, 0.0)
 	cone.rotation = Vector3(0.0, 0.0, 0.22)                                                         # tipped so the cone's underside lies on the bed
@@ -4643,7 +4644,17 @@ static func fish_trap() -> Node3D:
 	for x in [-0.2, 0.2]:
 		_cyl(root, 0.022, 0.42, Vector3(x, 0.21, 0.21), _log, 4)                                    # the stakes
 	_rod(root, Vector3(-0.2, 0.38, 0.21), Vector3(-0.08, 0.2, 0.1), 0.012, _frame)                   # the cord
-	return root
+
+	if tone >= 2:
+		_box(root, Vector3(0.12, 0.05, 0.2), Vector3(-0.3, 0.025, 0.0), _tone_mat(Color(0.46, 0.45, 0.42)))   # the ballast stone under its tail (one box: the 300 triangle cap)
+
+	if grow == 1.0:
+		return root
+
+	root.scale = Vector3.ONE * grow   # about y = 0, so it still stands on the bed
+	var holder: Node3D = Node3D.new()
+	holder.add_child(root)
+	return holder
 
 
 # The Bird trap, 0.6 x 0.6 and 0.35 high: a square cage of sticks laid log-cabin fashion and lashed, two sticks across its top, its back edge on the
