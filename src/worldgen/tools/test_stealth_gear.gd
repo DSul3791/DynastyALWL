@@ -56,6 +56,7 @@ func _init() -> void:
 	# Eyes or ears: hidden only the noise counts; seen, whichever reaches farther; capped.
 	check(near(GearStealth.factor(grass, 3, true, false, "day", 0.0, cfg), 0.7), "crawling hidden in a fibre cloak: only its noise")
 	check(near(GearStealth.factor(grass, 0, true, false, "day", 1.0, cfg), 1.3), "walking seen in a fibre cloak: the rustle carries farther than the look")
+	check(near(GearStealth.factor(grass, 3, false, false, "day", 1.0, cfg), float(grass[GearStealth.LOOK_ANIMALS])), "lying still, seen in a fibre cloak: only its look counts")
 	check(near(GearStealth.factor([2.0, 2.0, 2.0, 2.0, 2.0, 2.0], 0, true, false, "day", 1.0, cfg), float(cfg["cap"][1])), "capped above")
 	check(near(GearStealth.factor([0.3, 0.3, 0.3, 0.3, 0.3, 0.3], 0, true, false, "day", 1.0, cfg), float(cfg["cap"][0])), "capped below")
 	var dark: Array = [0.8, 0.8, 0.8, 0.9, 1.3, 0.6]

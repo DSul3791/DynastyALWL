@@ -76,13 +76,13 @@ static func of(pieces: Array, cfg: Dictionary, layers: Dictionary) -> Array:
 		total += float(weights[part])
 
 	if total > 0.0:
-		for look in [LOOK_ANIMALS, LOOK_DAY, LOOK_NIGHT]:
+		for which in [LOOK_ANIMALS, LOOK_DAY, LOOK_NIGHT]:
 			var sum: float = 0.0
 
 			for part in weights:
-				sum += float(weights[part]) * (float(outer[part][1][look]) if outer.has(part) else 1.0)
+				sum += float(weights[part]) * (float(outer[part][1][which]) if outer.has(part) else 1.0)
 
-			out[look] = sum / total
+			out[which] = sum / total
 
 	return out
 
@@ -112,10 +112,12 @@ static func look(gear: Array, people: bool, period: String) -> float:
 
 
 # The gear's share of how far off a watcher senses the player: hidden (sight 0) only the noise counts; seen (sight 1) eyes or ears,
-# whichever reaches farther; capped to cfg.cap so stance, cover and the Stealth skill stay the main thing.
+# whichever reaches farther, and standing still only the look (still clothes are silent); capped to cfg.cap so stance, cover and the
+# Stealth skill stay the main thing.
 static func factor(gear: Array, stance: int, moving: bool, people: bool, period: String, sight: float, cfg: Dictionary) -> float:
 	var n: float = noise(gear, stance, moving)
-	var g: float = lerpf(n, maxf(look(gear, people, period), n), clampf(sight, 0.0, 1.0))
+	var seen: float = look(gear, people, period)
+	var g: float = lerpf(n, maxf(seen, n) if moving else seen, clampf(sight, 0.0, 1.0))
 	var cap: Array = cfg.get("cap", [0.6, 1.6])
 	return clampf(g, float(cap[0]), float(cap[1]))
 
