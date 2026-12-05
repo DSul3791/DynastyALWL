@@ -2408,7 +2408,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -3645,6 +3645,7 @@ func reset_world() -> int:
 		gone += 1
 
 	_grid = StructureGridScript.new()
+	_wear_ids.clear()
 	_spawn_zones.clear()
 
 	for id in _items:
@@ -10202,6 +10203,7 @@ func _load_world_items() -> void:
 		return
 
 	_old_seed_files["ground"] = not bool(parsed.get("seed_pinch", false))   # the header and the area files it names are read as one save (_read_area)
+	_wear_from_s = float(parsed.get("wear_from_s", -1.0))   # saved before the tier ladder (R-BUILD-TIER-WEAR): its clock starts at the first sweep
 	var old_roofs: bool = not bool(parsed.get("roof_65_low", false))   # saved before Roof 65 became the lower slope (R-BUILD-ROOF-65): reshaped once below
 
 	if parsed.has("areas"):   # version 4: the rows are in the area files the header names (an older file holds them itself)
@@ -10322,7 +10324,7 @@ func _load_world_items() -> void:
 				if not _chests.has(int(row[10])):
 					_chests[int(row[10])] = InventoryScript.new(table)
 
-			if row.size() > 12 and (_structures.get(str(row[9]), {}).has("support") or (not BuildingWear.rule_for(_wear_cfg, str(entry["struct"]["kind"])).is_empty() and float(row[12]) > 0.0)):
+			if row.size() > 12 and (_structures.get(str(row[9]), {}).has("support") or (not _wear_rule(str(entry["struct"]["kind"])).is_empty() and float(row[12]) > 0.0)):
 				entry["struct"]["born"] = float(row[12])
 
 			if row.size() > 12 and str(row[9]) == "remains":
@@ -16214,7 +16216,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if attaching:
 		_refresh_pots()   # the fire under it takes the firewood cap now
 
-	if not BuildingWear.rule_for(_wear_cfg, str(def["kind"])).is_empty():
+	if not _wear_rule(str(def["kind"])).is_empty():
 		entry["struct"]["born"] = _now_game_s()   # last cared for: placed now
 
 	if not site_row.is_empty():
@@ -16288,16 +16290,31 @@ func _snap_to_fire(peer: int, spot: Vector3) -> Vector3:
 # --- Building wear and repair (DESIGN_IDEAS.md Section 8.13; Dave 4 Nov 2026) ---
 const BuildingWear := preload("res://src/shared/building_wear.gd")
 var _wear_cfg: Dictionary = BuildingWear.load_config()
+var _wear_tier_of: Dictionary = {}   # structure kind -> ladder tier (BuildingWear.tier_kinds), filled once the blueprints are read
+var _wear_from_s: float = 0.0        # game time the tier ladder took effect in this world; < 0: a world kept from before it, set at the first sweep
+var _wear_ids: Dictionary = {}       # id -> true for every built ladder piece (_grid_add), walked by _wear_sweep
+var _wear_sweep_in: float = 0.0
+var _wear_last_s: float = -1.0       # game time of the last sweep; -1 until the first after a start
+var _wear_told: Dictionary = {}      # id -> the wear stage its owner was last told of (not saved: told again once after a restart)
 
 
-# The condition (0 to 1) of a placed piece now; 1.0 for a kind that does not wear. A piece placed before wear existed starts its clock now.
+# The wear rule of a structure kind (BuildingWear.rule_for with this world's tier map), {} when it does not wear.
+func _wear_rule(kind: String) -> Dictionary:
+	if _wear_tier_of.is_empty() and not _blueprints.is_empty():
+		_wear_tier_of = BuildingWear.tier_kinds(_wear_cfg, _blueprints.values(), _structures)
+
+	return BuildingWear.rule_for(_wear_cfg, kind, _wear_tier_of)
+
+
+# The condition (0 to 1) of a placed piece now; 1.0 for a kind that does not wear. A piece placed before wear existed starts its clock now,
+# and a ladder piece's clock starts no earlier than the ladder itself in this world (R-BUILD-TIER-WEAR: a kept world's buildings do not fall at the update).
 func piece_condition(id: int) -> float:
 	var it: Dictionary = _items.get(id, {})
 
 	if it.is_empty() or not it.has("struct"):
 		return 1.0
 
-	var rule: Dictionary = BuildingWear.rule_for(_wear_cfg, str(it["struct"]["kind"]))
+	var rule: Dictionary = _wear_rule(str(it["struct"]["kind"]))
 
 	if rule.is_empty():
 		return 1.0
@@ -16305,7 +16322,132 @@ func piece_condition(id: int) -> float:
 	if not it["struct"].has("born"):
 		it["struct"]["born"] = _now_game_s()
 
-	return BuildingWear.condition(rule, float(it["struct"]["born"]), _now_game_s())
+	var cared: float = float(it["struct"]["born"])
+
+	if rule.has("tier"):
+		cared = maxf(cared, _now_game_s() if _wear_from_s < 0.0 else _wear_from_s)
+
+	return BuildingWear.condition(rule, cared, _now_game_s())
+
+
+# Every sweep_s real seconds (R-BUILD-TIER-WEAR): the game time since the last sweep is given back to each ladder piece that did not wear in it,
+# all of it while its owner was off the server (pause_offline), all but 1 / shelter_x of it under a built roof (never for a roof itself); then
+# each owner on the server is told, in one line a stage, of their pieces that came to show wear or to fail, and a piece worn to 0 collapses.
+func _wear_sweep(spent: float) -> void:
+	_wear_sweep_in -= spent
+
+	if _wear_sweep_in > 0.0:
+		return
+
+	var cfg: Dictionary = _wear_cfg.get("tiers", {})
+	_wear_sweep_in = float(cfg.get("sweep_s", 300.0))
+	var now: float = _now_game_s()
+
+	if now <= 0.0:
+		return   # the world clock is not running yet: a kept world's clock must start at the update, not at 0
+
+	if _wear_from_s < 0.0:
+		_wear_from_s = now   # a kept world: every piece's clock starts at the update
+		_dirty = true
+
+	var dt: float = maxf(now - _wear_last_s, 0.0) if _wear_last_s >= 0.0 else 0.0   # 0 at the first sweep after a start: the server was down, the clock did not run
+	_wear_last_s = now
+	var peer_of: Dictionary = {}
+
+	for peer in _peer_key:
+		peer_of[str(_peer_key[peer])] = int(peer)
+
+	var shelter_keep: float = 1.0 - 1.0 / maxf(float(cfg.get("shelter_x", 1.0)), 1.0)
+	var counts: Dictionary = {}   # peer -> [show wear, failing]
+
+	for id in _wear_ids.keys():
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or not it.has("struct") or it["struct"].has("site"):
+			_wear_ids.erase(id)
+			_wear_told.erase(id)
+			continue
+
+		var kind: String = str(it["struct"]["kind"])
+		var rule: Dictionary = _wear_rule(kind)
+
+		if not rule.has("tier"):
+			_wear_ids.erase(id)   # a kind that left the ladder
+			continue
+
+		var key: String = str(it["struct"].get("owner", ""))
+		var owner: int = int(peer_of.get(key, 0))
+		var back: float = 0.0
+
+		if bool(cfg.get("pause_offline", true)) and key != "" and owner == 0:
+			back = dt   # its owner is away: it does not wear
+		elif not str(_structures.get(kind, {}).get("piece_kind", "")).begins_with("roof") and cover_at.is_valid() and float(cover_at.call(it["pos"] + Vector3(0.0, 0.5, 0.0))) >= 1.5:
+			back = dt * shelter_keep   # under a built roof (2.0; a tree's crown is 1.0 and does not count)
+
+		if back > 0.0:
+			it["struct"]["born"] = maxf(float(it["struct"].get("born", now)), _wear_from_s) + back
+			_dirty = true
+
+		var stage: int = BuildingWear.stage(rule, piece_condition(id))
+
+		if stage == 3:
+			_wear_fall(id, it, owner)
+			continue
+
+		if stage == 0:
+			_wear_told.erase(id)
+		elif owner != 0 and int(_wear_told.get(id, 0)) < stage:
+			_wear_told[id] = stage
+
+			if not counts.has(owner):
+				counts[owner] = [0, 0]
+
+			counts[owner][stage - 1] += 1
+
+	for peer in counts:
+		if int(counts[peer][0]) > 0:
+			_say(peer, "%d of your buildings show wear: mend them with a hammer in Repair mode." % int(counts[peer][0]))
+
+		if int(counts[peer][1]) > 0:
+			_say(peer, "%d of your buildings are falling apart. Mend them with a hammer soon or they will collapse." % int(counts[peer][1]))
+
+
+# A ladder piece worn to nothing collapses into rubble: rubble_share of its blueprint materials left lying where it stood. One that holds things
+# or birds, stands under another piece or holds one up, frames a door, carries a load or burns fuel stays standing at 0 until that is cleared:
+# wear never drops what a player keeps.
+func _wear_fall(id: int, it: Dictionary, owner: int) -> void:
+	var cfg: Dictionary = _wear_cfg.get("tiers", {})
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if (cfg.get("fuel_keys", []) as Array).any(func(k): return def.has(k)) or (coops != null and coops.is_coop(str(it["struct"]["kind"]))):
+		return
+
+	if not _struct_empty(id) or it["struct"].has("on") or not _carts.vehicle_of(it).is_empty() or _platter_on(it) or _smithies.broken(id):
+		return
+
+	if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH and PlacementRules.door_at(_structures_cfg, it["pos"], _foundation_rows()):
+		return
+
+	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
+		return
+
+	var piece_name: String = table.in_sentence(table.name_of(int(it["number"])))
+	var blueprint: Dictionary = _blueprints.get(int(_blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
+	var at: Vector3 = _floor_under(it["pos"])
+	_wear_ids.erase(id)
+	_wear_told.erase(id)
+	_remove_struct(id, it, def)
+
+	for need in blueprint.get("cost", []):
+		var left: int = int(floor(float(need[1]) * float(cfg.get("rubble_share", 0.5))))
+
+		for pair in _kinds_back(str(need[0]), left, it["struct"].get("kinds", {})):
+			drop_in_world(int(pair[0]), int(pair[1]), at, 0, CLEARED_LIFETIME_S)
+
+	if owner != 0:
+		_say(owner, "Your %s collapsed from wear. Half its materials lie where it stood." % piece_name)
+
+	save_soon([id])
 
 
 # Spends building materials `needs` ([[key, n], ...]) for work on piece `id` with the hammer in pack slot `hammer`: from loose items near the
@@ -16395,18 +16537,21 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if smithy:
 		piece_name = table.in_sentence(str(table.entry(str(def.get("item", kind))).get("name", piece_name)))   # "improved smithy", not its old kind
 
-	if coops != null and coops.next_tier(kind) != "" and (BuildingWear.rule_for(_wear_cfg, kind).is_empty() or piece_condition(id) >= float(_wear_cfg.get("good_condition", 0.98))):
+	if coops != null and coops.next_tier(kind) != "" and (_wear_rule(kind).is_empty() or piece_condition(id) >= float(_wear_cfg.get("good_condition", 0.98))):
 		_upgrade_coop(peer, inv, id, hammer)   # a coop in good repair: the hammer builds it up to the next tier in place (R-ANIMAL-COOP-TIERS)
 		return
 
-	if (BuildingWear.rule_for(_wear_cfg, kind).is_empty() and not smithy) or blueprint.is_empty():
+	if (_wear_rule(kind).is_empty() and not smithy) or blueprint.is_empty():
 		_say(peer, "The %s does not wear, so it needs no repair." % piece_name)
 		return
 
 	var cond: float = minf(piece_condition(id), _smithies.condition(id))
 
+	var rule: Dictionary = _wear_rule(kind)
+	var strength: String = (", strength %d" % int(rule["hp"])) if rule.has("hp") else ""   # its HP against attacks (R-BUILD-TIER-WEAR), apart from wear
+
 	if cond >= float(_wear_cfg.get("good_condition", 0.98)):
-		_say(peer, "The %s is in good repair (%d percent)." % [piece_name, int(round(cond * 100.0))])
+		_say(peer, "The %s is in good repair (%d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
 		return
 
 	var needs: Array = BuildingWear.repair_needs(_smithies.repair_cost(blueprint["cost"]) if smithy else blueprint["cost"], cond, float(_wear_cfg.get("repair_share", 0.5)))
@@ -16868,6 +17013,10 @@ func _finish_site(peer: int, id: int) -> void:
 
 	it["struct"].erase("site")
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if _wear_rule(str(it["struct"]["kind"])).has("tier"):
+		it["struct"]["born"] = _now_game_s()   # a ladder piece's wear starts when it stands, not when its blueprint was laid
+
 	_grid_add(id, it)
 	_add_roof(it)
 	_after_built(peer, it, def)
@@ -16923,6 +17072,9 @@ func _grid_add(id: int, entry: Dictionary) -> void:
 
 	if entry["struct"].has("site"):
 		return   # a blueprint site is walked through and blocks nothing until it is finished (_finish_site)
+
+	if not bool(entry["struct"].get("transient", false)) and _wear_rule(str(entry["struct"]["kind"])).has("tier"):
+		_wear_ids[id] = true   # a built ladder piece: _wear_sweep warns its owner and lets it fall when worn out (a camp's or ruin's pieces never wear)
 
 	var kind: String = str(entry["struct"]["kind"])
 
@@ -17326,6 +17478,14 @@ func _take_down(peer: int, inv, id: int) -> void:
 				drop_in_world(into.numbers[s], into.counts[s], _floor_under(it["pos"]), into.wear[s], CLEARED_LIFETIME_S, NAN, NAN, "", into.inst_of(s))
 
 		_say(peer, "Taken down. It was another player's: what it was built from lies here for them.")
+
+	_remove_struct(id, it, def)
+
+
+# A built piece taken out of the world (taken down, or fallen apart from wear): its roof, store, viewers, what lay on it, its plot's crops, the
+# pots on its fire and the supports it gave.
+func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
+	_kiln_lit_by.erase(id)
 
 	if it["struct"].has("roof") and roof_remove.is_valid():
 		roof_remove.call(int(it["struct"]["roof"]))
@@ -27582,6 +27742,7 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_slow_mark("learn-fish-remains-spoil-traps", t0)
 
 	_expire_items(spent)
+	_wear_sweep(spent)
 	_tick_ids = {}
 
 
