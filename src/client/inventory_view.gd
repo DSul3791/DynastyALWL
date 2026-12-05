@@ -671,6 +671,7 @@ func current_interaction() -> Dictionary:
 	var first: Dictionary = {}
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
+	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
 
 	for entry in _interactables:
 		var found: Dictionary = entry["probe"].call()
@@ -684,11 +685,22 @@ func current_interaction() -> Dictionary:
 		if not found.has("point") or not view_direction.is_valid() or not in_aim(found["point"]):
 			continue
 
+		in_cone.append(found)
 		var aim_cos: float = aim_cos_of(found["point"])
 
 		if aim_cos > best_cos + 0.0001:
 			best_cos = aim_cos
 			best = found
+
+	if best.has("door_m"):   # a door's point is on the aim ray itself, so it always looks best centred: a fire, item or plant aimed at in front of it wins
+		var eye: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
+		var front_cos: float = -2.0
+		var door_m: float = float(best["door_m"])
+
+		for found in in_cone:
+			if not found.has("door_m") and eye.distance_to(found["point"]) < door_m - DOOR_FRONT_M and aim_cos_of(found["point"]) > front_cos:
+				front_cos = aim_cos_of(found["point"])
+				best = found
 
 	if not best.is_empty():
 		best["aimed"] = true
@@ -1108,9 +1120,28 @@ func wheel_note(id: int) -> String:
 
 
 func _probe_structure() -> Dictionary:
+	# A door or gate the aim ray passes through comes first, anywhere on it (Dave 5 Dec 2026, see door_on_ray): its point is where the ray meets
+	# it, so it wins the reticle contest the way the thing under the cursor should.
+	# A chest, bench or station the reticle is on that stands in front of the door still comes first; a building piece (floor, wall) never does.
+	var here: Vector3 = _player_position.call()
+	var eye: Vector3 = here + Vector3(0.0, 1.6, 0.0)
+	var door_hit: Array = door_on_ray(eye, view_direction.call() if view_direction.is_valid() else Vector3.ZERO, DOOR_AIM_REACH_M)
+	var near: int = _nearest_struct(true)
+
+	if not door_hit.is_empty():
+		var near_at: Vector3 = aim_point(near, here) if near != 0 else Vector3.ZERO
+		var in_front: bool = near != 0 and near != int(door_hit[0]) and not bool(_structure_by_state(int(_world[near]["state"])).get("piece", false)) \
+				and in_aim(near_at) and eye.distance_to(near_at) < eye.distance_to(door_hit[1]) - DOOR_FRONT_M
+
+		if not in_front:
+			var door: Dictionary = _probe_structure_for(int(door_hit[0]))
+			door["kind"] = "structure"
+			door["point"] = door_hit[1]
+			door["door_m"] = eye.distance_to(door_hit[1])   # current_interaction: something aimed at nearer than this stands in front of it
+			return door
+
 	# A fire has its own probe (_probe_fire), so it is left out here. Before, this probe found it too, aimed a little higher, and its "Hold E to take down"
 	# line hid "Press E to light" and "Press F to add wood" (Dave 5 Nov, a campfire with no fuel).
-	var near: int = _nearest_struct(true)
 	var found: Dictionary = _probe_structure_for(near)
 
 	if not found.is_empty():
@@ -1196,8 +1227,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if state == 33:
 		return {"prompt": "Press E to take the stones back (hold E to pick up the pile)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
-	if str(_structure_by_state(state).get("piece_kind", "")) == "door":   # a door in a doorway (BUGLIST-002): a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
-		return {"prompt": "Press E to close the door" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the door", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
+		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
+		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	var station_def: Dictionary = _structure_by_state(state)
 
@@ -3781,6 +3813,122 @@ static func pick_site_on_ray(boxes: Array, from: Vector3, dir: Vector3, reach: f
 			best = int(row[0])
 
 	return best
+
+
+# Dave 5 Dec 2026: "when looking at a door it only wants to give me the hold E to take it down and rarely it will say press E to open or close. it
+# should be the opposite and it should work anytime I am looking at it anywhere from any angle. it should be super easy to open and close a door".
+# A door was chosen like any piece, by one aim point 40 cm above its foot; looking at the middle of it that point lay outside the aim cone, so the
+# nearest piece won (the floor, a wall) and offered only "take down". Now the aim ray is tested against the door's own solid boxes (its look's
+# colliders: the shut leaves across the opening, or the swung leaves), and a doorway frame that holds a door counts as that door (its jambs and
+# lintel), from either side and at any angle, shut or open. Fence gates the same. A wall or empty doorway the ray meets first hides the door. [door id, the point the ray meets it] of the nearest such hit
+# within `reach` of `from`, or [] for none.
+const DOOR_AIM_REACH_M := 3.5   # along the ray from the eyes: a door whose foot is within PIECE_REACH_M of the player, aimed at its top or far edge
+const DOOR_AIM_GROW_M := 0.08   # each solid box a little larger, so the edge of a thin leaf is not missed
+const DOOR_FRONT_M := 0.25      # a chest or station aimed at this much nearer than the door stands in front of it
+var _door_shapes: Dictionary = {}   # state -> Array of [Transform3D in the piece's own space, half size]: built once from its look
+
+
+func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
+	if dir.length() < 0.01:
+		return []
+
+	dir = dir.normalized()
+	var here: Vector3 = _player_position.call()
+	var doors: Array = []
+	var frames: Array = []
+	var walls: Array = []   # a plain wall (or an empty doorway's frame) between the eyes and a door hides it: no door through a wall
+
+	for id in _world:
+		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null or here.distance_to(_world[id]["pos"]) > PIECE_REACH_M + 2.0:
+			continue
+
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+
+		if str(def.get("use", "")) == "door":
+			doors.append(id)
+		elif str(def.get("opening", "")) != "":
+			frames.append(id)
+		elif str(def.get("piece_kind", "")) == "wall":
+			walls.append(id)
+
+	var best: Array = []
+	var best_m: float = reach
+
+	for id in doors + frames + walls:
+		var door: int = id
+
+		if walls.has(id):
+			door = -1   # a wall: a hit on it stops the ray
+		elif not doors.has(id):   # a frame: aimed at only on behalf of the door hanging in it
+			door = 0
+
+			for d in doors:
+				if (_world[d]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M:
+					door = d
+
+			if door == 0:
+				door = -1   # an empty doorway frame stops the ray like a wall
+
+		if door > 0 and here.distance_to(_world[door]["pos"]) > PIECE_REACH_M:
+			continue
+
+		var piece: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"]))), _world[id]["pos"])
+
+		for shape in _door_shapes_of(int(_world[id]["state"])):
+			var to_local: Transform3D = (piece * (shape[0] as Transform3D)).affine_inverse()
+			var half: Vector3 = shape[1]
+			var box: AABB = AABB(-half, half * 2.0)
+			var local_from: Vector3 = to_local * from
+			var enter_m: float = 0.0
+
+			if not box.has_point(local_from):
+				var hit: Variant = box.intersects_ray(local_from, to_local.basis * dir)
+
+				if hit == null:
+					continue
+
+				enter_m = from.distance_to(to_local.affine_inverse() * (hit as Vector3))
+
+			if enter_m < best_m - (0.001 if door < 0 else 0.0):   # a door's own frame beats a wall it touches at the same spot
+				best_m = enter_m
+				best = [door, from + dir * enter_m]
+
+	return best if not best.is_empty() and int(best[0]) > 0 else []
+
+
+# The solid boxes of a door, gate or doorway frame's look, in the piece's own space and grown by DOOR_AIM_GROW_M (cached per state). A look with no
+# solids gets its footprint, 2 m tall.
+func _door_shapes_of(state: int) -> Array:
+	if _door_shapes.has(state):
+		return _door_shapes[state]
+
+	var def: Dictionary = _structure_by_state(state)
+	var look: String = str(def.get("look", ""))
+	var out: Array = []
+
+	if LookTable.has_look(look):
+		var root: Node3D = LookTable.build(look)
+
+		for node in root.find_children("*", "CollisionShape3D", true, false):
+			if not ((node as CollisionShape3D).shape is BoxShape3D):
+				continue
+
+			var xf: Transform3D = Transform3D.IDENTITY
+			var walk: Node = node
+
+			while walk != null and walk != root:
+				xf = (walk as Node3D).transform * xf
+				walk = walk.get_parent()
+
+			out.append([xf, ((node as CollisionShape3D).shape as BoxShape3D).size * 0.5 + Vector3.ONE * DOOR_AIM_GROW_M])
+
+		root.free()
+
+	if out.is_empty():
+		out.append([Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 0.0)), Vector3(float(def.get("footprint_x", 1.0)) * 0.5, 1.0, maxf(float(def.get("footprint_z", 0.1)) * 0.5, 0.1))])
+
+	_door_shapes[state] = out
+	return out
 
 
 # The world box a blueprint site is drawn in: its look's meshes, or for one not drawn yet its footprint 2 m tall.
