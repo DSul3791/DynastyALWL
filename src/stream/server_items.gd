@@ -22848,8 +22848,8 @@ const UNSTUCK_ASK_S := 5.0          # a refused ask: again after this
 const UNSTUCK_SEARCH_M := 24.0      # open ground is looked for this far; none: the nearest town or camp (rescue_spots)
 const WALK_OUT_HIGH_M := 2.5        # pieces this far over or under the feet count (one storey), as _free_trapped
 const TRAIL_EVERY_MS := 2000        # where each player was, kept a minute: the side they came from
-var _unstuck_s: Dictionary = {}     # peer -> unix s of the last move
-var _unstuck_ask_s: Dictionary = {} # peer -> unix s of the last ask
+var _unstuck_s: Dictionary = {}     # character key -> unix s of the last move (kept over a rejoin)
+var _unstuck_ask_s: Dictionary = {} # character key -> unix s of the last ask
 var _trail: Dictionary = {}         # peer -> Array of [msec, Vector3], oldest first
 
 
@@ -22882,15 +22882,19 @@ func _came_from(peer: int, here: Vector3) -> Vector2:
 
 
 # The walk-out search round a body at `at` (its middle, as _peer_pos): the solid pieces of its storey (shut doors marked), trunks and rocks
-# out to `reach`, and the ground as dug and filled.
-func _walk_out_at(at: Vector3, reach: float):
+# out to `reach`, and the ground as dug and filled. on_ground: also every piece standing on the ground where it is (where a stuck player is
+# set down: a house on the rim of a deep pit counts though it is far over the feet).
+func _walk_out_at(at: Vector3, reach: float, on_ground: bool = false):
 	var feet: float = at.y - SwimRules.BODY_HEIGHT_M * 0.5
 	var rects: Array = []
+	var height: Callable = ground_now if ground_now.is_valid() else ground_height
 
 	for rect in _grid.rects_near(at.x, at.z, reach, _items):
 		var it: Dictionary = _items[int(rect["id"])]
+		var base: float = float(it["pos"].y)
+		var ground_there: float = float(height.call(float(rect["x"]), float(rect["z"]))) if on_ground and height.is_valid() else NAN
 
-		if absf(float(it["pos"].y) - feet) <= WALK_OUT_HIGH_M:
+		if absf(base - feet) <= WALK_OUT_HIGH_M or (not is_nan(ground_there) and absf(base - ground_there) <= WALK_OUT_HIGH_M):
 			var row: Dictionary = (rect as Dictionary).duplicate()
 			row["door"] = str(_structures.get(str(rect["kind"]), {}).get("use", "")) == "door"
 			rects.append(row)
@@ -22904,7 +22908,6 @@ func _walk_out_at(at: Vector3, reach: float):
 	for b in boulders_near(at, reach):
 		solids.append([float(b[0]), float(b[1]), float(b[2])])
 
-	var height: Callable = ground_now if ground_now.is_valid() else ground_height
 	return WalkOutScript.new(rects, solids, height)
 
 
@@ -22917,12 +22920,13 @@ func unstuck(peer: int) -> void:
 		return
 
 	var now: float = _unix()
+	var who: String = str(_peer_key.get(peer, ""))
 
-	if now - float(_unstuck_ask_s.get(peer, -1.0e9)) < UNSTUCK_ASK_S:
+	if who == "" or now - float(_unstuck_ask_s.get(who, -1.0e9)) < UNSTUCK_ASK_S:
 		return
 
-	_unstuck_ask_s[peer] = now
-	var wait: float = UNSTUCK_COOLDOWN_S - (now - float(_unstuck_s.get(peer, -1.0e9)))
+	_unstuck_ask_s[who] = now
+	var wait: float = UNSTUCK_COOLDOWN_S - (now - float(_unstuck_s.get(who, -1.0e9)))
 
 	if wait > 0.0:
 		_say(peer, "You used unstuck a short while ago. Try again in %d seconds." % int(ceil(wait)))
@@ -22948,7 +22952,7 @@ func unstuck(peer: int) -> void:
 		print("Unstuck: peer %d at %s refused, not stuck" % [peer, str(at.round())])
 		return
 
-	var far = _walk_out_at(at, UNSTUCK_SEARCH_M + WalkOutScript.OUT_M + 2.0)
+	var far = _walk_out_at(at, UNSTUCK_SEARCH_M + WalkOutScript.OUT_M + 2.0, true)
 	var good: Callable = func(p: Vector2) -> bool: return _open_ground_at(p)
 	var spot: Vector2 = far.way_out(Vector2(at.x, at.z), _came_from(peer, at), good, UNSTUCK_SEARCH_M)
 
@@ -22989,7 +22993,7 @@ func _open_ground_at(p: Vector2) -> bool:
 
 func _unstuck_move(peer: int, to: Vector3, line: String) -> void:
 	var from: Vector3 = _peer_pos[peer]
-	_unstuck_s[peer] = _unix()
+	_unstuck_s[str(_peer_key.get(peer, ""))] = _unix()
 	_peer_pos[peer] = to
 	_resume_to.erase(peer)
 	_motion.erase(peer)
