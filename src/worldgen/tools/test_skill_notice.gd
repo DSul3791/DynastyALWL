@@ -2,12 +2,16 @@ extends SceneTree
 
 # Skill notices (R-HUD-SKILL-UP, Dave 4 Dec 2026): a skill's whole level rising shows "Stealth +1" just above the middle left of the screen and fades
 # out over 3 seconds; several at once stack; the same skill again adds to its line; rust, new rows, progress inside a level and the first
-# list after joining show nothing; the lines take no input and sit above the pickup lines, not over them.
+# list after joining show nothing; a skill first seen above level 1 counts from 1; the lines take no input and sit above the pickup lines.
+# The rows come from the real game server (server_items _sync_skills) for a brand-new character, not made up here.
 #   godot --headless --path . --script res://src/worldgen/tools/test_skill_notice.gd
 
 const ViewScript := preload("res://src/client/inventory_view.gd")
 const NoticeScript := preload("res://src/client/skill_notice.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
+const ServerItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const Web := preload("res://src/shared/skill_web.gd")
 
 var failures: int = 0
 
@@ -28,18 +32,54 @@ func _initialize() -> void:
 	check(ViewScript.skill_rises([[stealth, 10, 0, 24, 0, 0, 10, 80]], [[stealth, 11, 0, 24, 0, 0, 11, 5]]) == [[stealth, 1]], "a whole level up is a rise of 1")
 	check(ViewScript.skill_rises([[stealth, 10, 0, 24, 0, 0, 10, 10]], [[stealth, 10, 0, 24, 0, 0, 10, 90]]).is_empty(), "progress inside a level is not a rise")
 	check(ViewScript.skill_rises([[stealth, 10, 0]], [[stealth, 9, 1]]).is_empty(), "rust (a drop) is not a rise")
-	check(ViewScript.skill_rises([[stealth, 10, 0]], [[stealth, 10, 0], [woodwork, 3, 0]]).is_empty(), "a skill's first row is not a rise")
+	check(ViewScript.skill_rises([[stealth, 10, 0]], [[stealth, 10, 0], [woodwork, 3, 0]]).is_empty(), "by default a skill's first row is not a rise (the tock's rule)")
+	check(ViewScript.skill_rises([], [[woodwork, 3, 0]], 1) == [[woodwork, 2]] and ViewScript.skill_rises([], [[woodwork, 1, 0]], 1).is_empty(), "counted from level 1, a first row at 3 is +2 and a first row at 1 is nothing")
 	check(ViewScript.skill_rises([[stealth, 10, 0], [woodwork, 24, 0]], [[stealth, 11, 0], [woodwork, 25, 0]]) == [[stealth, 1], [woodwork, 1]], "two skills rising together are both listed")
 	check(ViewScript.skill_rose([[3, 10, 0]], [[3, 11, 0]]) and not ViewScript.skill_rose([[3, 10, 0]], [[3, 9, 1]]), "the tock's test still holds")
 
-	# The view tells the notice: the skill's shown name and the levels gained; nothing on the first list after joining.
+	# The real path: the game server's skills messages (server_items _sync_skills, the protocol 37 rows terrain_net hands to _on_skills) for a
+	# brand-new character, from hello (no rows at all) through a first practice, a whole level reached, and an admin set of a skill never used.
+	var dir: String = "user://test_skill_notice"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var sent: Array = []
+	var server = ServerItemsScript.new()
+	server.send_full = func(_p, _b): pass
+	server.send_slots = func(_p, _b): pass
+	server.send_world_items = func(_p, _a, _r): pass
+	server.send_skills = func(_p, attrs, rows): sent.append([attrs, rows])
+	server.game_seconds = func(): return 86400.0 * 10.0
+	server.setup(ItemTableScript.load_default(), dir)
 	var view = ViewScript.new()
 	var heard: Array = []
 	view.skill_gain_event = func(skill_name: String, gain: int) -> void: heard.append([skill_name, gain])
-	view._on_skills(PackedInt32Array([50, 50]), [[stealth, 10, 0, 24, 0, 0, 10, 0]])
+	var deliver: Callable = func() -> void:   # every message the server sent since the last call, in order, as the client gets them
+		while not sent.is_empty():
+			var msg: Array = sent.pop_front()
+			view._on_skills(msg[0], msg[1])
+	server.peer_connected_hello(1, "skill-notice-key-0001")
+	check(not sent.is_empty() and (sent[0][1] as Array).is_empty(), "a new character's hello list has no skill rows")
+	deliver.call()
 	check(heard.is_empty(), "the first skills list after joining shows no notice")
-	view._on_skills(PackedInt32Array([50, 50]), [[stealth, 11, 0, 24, 0, 0, 11, 0]])
-	check(heard == [["Stealth", 1]], "Stealth rising one level tells the notice \"Stealth\", 1 (%s)" % [heard])
+	check(server.practice(1, "fell_tree", 1.0) > 0.0, "felling a tree practises Woodcutting")
+	server._sync_skills(1, true)
+	deliver.call()
+	check(heard.is_empty(), "a first practice (Woodcutting and Woodwork rows at level 1) shows nothing: every skill starts at 1 (%s)" % [heard])
+	var records: Dictionary = server._characters["skill-notice-key-0001"]["skills"]
+	records["woodcutting"]["p"] = Web.units_for(Web.config(), "woodcutting", 2.0)
+	server._sync_skills(1, true)
+	deliver.call()
+	check(heard == [["Woodcutting", 1]], "Woodcutting reaching level 2 shows \"Woodcutting +1\" (%s)" % [heard])
+	heard.clear()
+	server._sync_skills(1, true)
+	deliver.call()
+	check(heard.is_empty(), "the same levels sent again show nothing")
+	server.admin_set_skill(1, stealth, 5)
+	deliver.call()
+	check(heard == [["Stealth", 4]], "a skill never used set to 5 (the look rig's --shot-skill) shows \"Stealth +4\" (%s)" % [heard])
 	check(view.skill_name_at(-1) == "Skill" and view.skill_name_at(order.size()) == "Skill", "a row number outside the file gives a plain name")
 	view.free()
 

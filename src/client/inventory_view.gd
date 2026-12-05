@@ -259,6 +259,7 @@ var memory: int = 50
 var bow_arrow: int = 0                     # the arrow item the bow is loaded with (dragged onto the bow on the hotbar, Dave 10 Nov 2026); 0 = the first one in the pack
 var _skill_order: Array = []                # data/items/skills.json "skills" names, in the order the skill rows number them
 var _skill_defs: Dictionary = {}            # data/items/skills.json "skills", read with _skill_order
+var _skills_seen: bool = false               # the first skills list after joining has come (it sets the levels; no notice for it)
 var skill_rows: Array = []                  # [[skill index, working level, rusty], ...] in skills.json order
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
@@ -6853,7 +6854,11 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 	strength = attributes[0] if attributes.size() > 0 else 50
 	memory = attributes[1] if attributes.size() > 1 else 50
-	var rises: Array = [] if skill_rows.is_empty() else skill_rises(skill_rows, rows)
+	# The first list after joining sets the levels; after it, a skill with no row yet stands at 1 (R-SKILLS-OPEN), so one that first shows
+	# above 1 (an admin set, a training, a parent fed past 1) is a rise too. Hello sends no rows for a new character, so an empty
+	# skill_rows cannot mean "not joined yet".
+	var rises: Array = skill_rises(skill_rows, rows, 1) if _skills_seen else []
+	_skills_seen = true
 	skill_rows = rows
 	_update_trail_mult()
 
@@ -6877,8 +6882,9 @@ static func skill_rose(old_rows: Array, new_rows: Array) -> bool:
 
 
 # Each skill whose whole working level (row[1]) is higher in `new_rows` than in `old_rows`: [skill index, whole levels gained], in row order.
-# Rust (a drop) and new rows do not count; progress inside a level is not a rise.
-static func skill_rises(old_rows: Array, new_rows: Array) -> Array:
+# Rust (a drop) does not count; progress inside a level is not a rise. A skill with no old row counts from `new_from` (the level every skill
+# starts at), or not at all when `new_from` is negative.
+static func skill_rises(old_rows: Array, new_rows: Array, new_from: int = -1) -> Array:
 	var before: Dictionary = {}
 	var out: Array = []
 
@@ -6886,8 +6892,10 @@ static func skill_rises(old_rows: Array, new_rows: Array) -> Array:
 		before[int(row[0])] = int(row[1])
 
 	for row in new_rows:
-		if before.has(int(row[0])) and int(row[1]) > int(before[int(row[0])]):
-			out.append([int(row[0]), int(row[1]) - int(before[int(row[0])])])
+		var was: int = int(before.get(int(row[0]), new_from))
+
+		if (before.has(int(row[0])) or new_from >= 0) and int(row[1]) > was:
+			out.append([int(row[0]), int(row[1]) - was])
 
 	return out
 
