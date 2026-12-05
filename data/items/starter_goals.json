@@ -24,6 +24,24 @@
 			"stage": "start"
 		},
 		{
+			"id": "clothing",
+			"title": "Make fibre clothes",
+			"hint": "Clothes come first: every piece you wear keeps you warmer, and cold wears you down until you pass out. You can make them by hand from the fibre you gather, in the inventory (I): a Fibre - Skirt takes 8 plant fibre and nothing else. Once you have twine, Fibre - Sandals take 6 plant fibre and 1 twine, and a Fibre - Cloak, the warmest of the three, 16 plant fibre and 1 twine. Double-click a piece in the inventory to put it on.",
+			"after": [
+				"fibre"
+			],
+			"check": {
+				"made_item_any": [
+					"grass_skirt",
+					"fibre_sandals",
+					"grass_cloak"
+				],
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "twine",
 			"title": "Twist twine",
 			"hint": "Open the inventory (I), pick Twine and craft it: 3 plant fibre make 1 twine.",

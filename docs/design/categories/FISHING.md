@@ -5,10 +5,11 @@ Fishing spots, rods, spears and fish traps.
 Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
 ## Dave's thoughts
-- 5 Dec 2026 (on the tester idea "a better rod"): "a better fishing rod. yes we can have one for each tier like a primative fishing rod, a good fishing rod, a quality fishing rod, the same for fishing traps, better traps catch bigger and more fish. a primative trap might be ok for catching a couple of fish in the river but would suck for catching bigger fish or lobsters at sea."
-- 5 Dec 2026: "this just opened up the idea of having fishing boats to go check fishing traps etc." An idea, not built: no boats exist yet.
+- 5 Dec 2026, 2:08 PM Halifax: "a better fishing rod. yes we can have one for each tier like a primative fishing rod, a good fishing rod, a quality fishing rod, the same for fishing traps, better traps catch bigger and more fish. a primative trap might be ok for catching a couple of fish in the river but would suck for catching bigger fish or lobsters at sea."
+- 5 Dec 2026, 2:09 PM Halifax, after asking for tiered fish traps: "this just opened up the idea of having fishing boats to go check fishing traps etc."
 
 ## Decisions
+- 5 Dec 2026 (Dave): fishing rods and fish traps in tiers; better traps catch bigger and more fish (built by the thread "Add tiered fishing rods and fish traps", PR #2285).
 - 5 Dec 2026, R-FISH-GEAR-TIERS (thread's picks open to Dave's change, FISH-GEAR-1). Numbers in `data/items/fishing.json` gear.
 
 | Gear | Made | Bites or hourly catch | At sea | Fish weight | Big fish held | Trap slots |
@@ -31,8 +32,8 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-FISH-GEAR-TIERS
 
 ## Open questions
-- Lobster (or crab pots) at sea: no such catch exists; would need new items, so it waits on Dave.
-- Fishing boats to tend traps at sea (Dave's idea, 5 Dec 2026): not built.
+1. Boats to check fish traps: an idea he is tracking on the [Seafaring](SEAFARING.md) page. Not built; traps already go in any water 0.3 m deep or more.
+2. Lobster (or crab pots) at sea: no such catch exists; it would need new items, so it waits on Dave.
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.

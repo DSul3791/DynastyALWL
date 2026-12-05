@@ -1,5 +1,9 @@
 # Category design documents
 
+**The game's goal** (Dave, 5 Dec 2026, R-CORE-GOAL): "the goal is to create a working fantasy society simulator that allows people to explore and interact in a fantasy world. then to fill that fantasy world with fantasy like adventures."
+
+**Order** (Dave, 5 Dec 2026, R-CORE-ROADMAP): "right now we are working on building a world to play in and characters to play in it. characters need clothing, food, tools, weapons, and jobs to do. once we establish all these things we can start adding game fun logic."
+
 Dave, 5 Dec 2026: "anything that is its own category should have its own design documents like Food" and "good anything spread out in other documents should eventually be pulled into the proper documents." (R-TEAM-CATEGORY-DOCS.) One document per category; each holds Dave's thoughts in his words with dates, the decisions, the standing rulings, open questions, and a "To pull in" list of material still in other documents.
 
 Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`, `docs/ai-team/`, `docs/PONYTAIL_RULES.md`) stay where they are, and `docs/RULINGS.md` stays the one-line-per-ruling list.
@@ -26,6 +30,7 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Animals](ANIMALS.md) | Wild and tame animals, how they behave, cages, coops and breeding. |
 | [Hunting and trapping](HUNTING_AND_TRAPPING.md) | Tracking signs, trails, snares, pit traps, stick traps, stealth while hunting. |
 | [Fishing](FISHING.md) | Fishing spots, rods, spears and fish traps. |
+| [Seafaring](SEAFARING.md) | Boats and ships, fishing at sea, pirates, sea battles, diving and the sea itself. |
 | [Farming](FARMING.md) | Gardens, hoe work, seeds, crops, irrigation. |
 | [Resources and mining](RESOURCES_AND_MINING.md) | Rocks, boulders, ore, copper and tin, digging, piles, mine shafts. |
 | [Skills](SKILLS.md) | Skills, training, attributes and fitness. |

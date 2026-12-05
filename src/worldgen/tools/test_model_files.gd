@@ -10,6 +10,7 @@ const ModelFiles := preload("res://src/client/model_files.gd")
 const LookTable := preload("res://src/client/look_table.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const PieceLook := preload("res://src/client/piece_look.gd")
+const ItemTable := preload("res://src/shared/item_table.gd")
 
 const RAISED := ["wall_torch", "chandelier"]   # the wall torch's backplate at 1.5 m on the wall, the chandelier from its hook at 2.3 m
 
@@ -40,10 +41,47 @@ func _init() -> void:
 		check(float(row.get("at", [0, 0, 0])[1]) <= 0.0 or kind in RAISED, "placed %s: its model is not lifted off the ground" % kind)
 		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage"], "placed %s: a known kind of moving part" % kind)
 		check(bool(row.get("open", false)) == str(kind).ends_with("_open"), "placed %s: open only for an open look" % kind)
+		var backing_ok: bool = true
+
+		for box in row.get("backing", []):   # plain boxes under a model with slits: size and centre, all within the 4 m piece
+			backing_ok = backing_ok and box.size() == 6 and float(box[0]) > 0.0 and float(box[1]) > 0.0 and float(box[2]) > 0.0 and absf(float(box[3])) <= 2.0 and absf(float(box[5])) <= 2.0
+
+		check(backing_ok, "placed %s: each backing box is size x, y, z and centre x, y, z inside the piece" % kind)
 
 	for id in held:
 		check(groups.has(str(held[id]["file"]).get_slice("/", 0)), "held %s: %s is in an import group" % [id, held[id]["file"]])
 		check(float(held[id].get("model_length_m", 0.0)) > 0.0, "held %s: a real length" % id)
+
+	# The dropped and carried things (Dave 5 Dec 2026 "ok push all models"): each a real item, in an import group, a real length, a plain turn,
+	# never also a held row, and read when first drawn, not at the join (a GTX 1050 must not load 700 files at once).
+	var items: Dictionary = data.get("items", {})
+	var table = ItemTable.load_default()
+	check(items.size() > 700, "the manifest lists the dropped and carried things (%d)" % items.size())
+
+	for id in items:
+		var row: Dictionary = items[id]
+		check(table.has_id(str(id)), "items %s is an item" % id)
+		check(not held.has(id), "items %s is not also a held row" % id)
+		check(groups.has(str(row["file"]).get_slice("/", 0)) and str(row["file"]).ends_with(".glb"), "items %s: %s is a .glb in an import group" % [id, row["file"]])
+		check(float(row.get("model_length_m", 0.0)) > 0.0 and float(row.get("model_length_m", 0.0)) < 4.0, "items %s: a real length" % id)
+		var axes: Array = row.get("model_turn", [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+		var turn: Basis = Basis(Vector3(axes[0][0], axes[0][1], axes[0][2]), Vector3(axes[1][0], axes[1][1], axes[1][2]), Vector3(axes[2][0], axes[2][1], axes[2][2]))
+		check(turn.is_conformal() and absf(turn.determinant() - 1.0) < 0.001, "items %s: model_turn is a plain turn" % id)
+		check(ModelFiles.is_item_model(str(id)), "items %s: read when first drawn, not at the join" % id)
+
+		if ModelFiles.scene(str(row["file"])) == null:   # with the models imported (Lane A) this reads every file once: a PC test
+			check(ModelFiles.held_look(str(id)).is_empty() and BasicLook.entry(str(id)) == BasicLook.base_entry(str(id)), "%s: no model file, its look is unchanged" % id)
+			continue
+
+		# The file is here: drawn at its real length along x, centred, and a long thing (a shovel, an arrow, a rod) lies along x, never metres long.
+		var item_mesh: Mesh = BasicLook.mesh_for(str(id))
+		var item_box: AABB = item_mesh.get_aabb() if item_mesh != null else AABB()
+		check(item_mesh != null and absf(item_box.size.x - float(row["model_length_m"])) < 0.01 and item_box.get_center().length() < 0.01, "%s: drawn from its model, %.3f m along x (row %.3f), centred" % [id, item_box.size.x, float(row["model_length_m"])])
+
+		if str(BasicLook.base_entry(str(id)).get("shape", "")) in ["shovel", "hoe", "hammer", "torch", "rod", "arrow"]:
+			check(item_box.size.x >= maxf(item_box.size.y, item_box.size.z), "%s: a long thing lies along x (%.2f x %.2f x %.2f m)" % [id, item_box.size.x, item_box.size.y, item_box.size.z])
+
+	check(not ModelFiles.is_item_model("bronze_axe"), "a held tool's model is still read ahead at the join")
 
 	# No model files in this clone: nothing changes. (On a machine with the models imported, only the rows whose file is here are skipped.)
 	for kind in placed:
@@ -171,6 +209,22 @@ func _init() -> void:
 	var coop_model: Node3D = coop.get_node(ModelFiles.MODEL_NODE)
 	check(coop_model.scale.is_equal_approx(Vector3(2.0, 1.25, 2.0)), "a coop's model is scaled by its row's scale_xyz (%s)" % coop_model.scale)
 	coop.free()
+
+	# The wooden ceiling's backing (data/look/model_files.json floor_section): its boxes under the model, one shared material, no light through.
+	var ceiling: Node3D = Node3D.new()
+	ModelFiles.dress_as(ceiling, ModelFiles.data()["placed"]["floor_section"], fake)
+	var backing: MeshInstance3D = ceiling.get_node_or_null(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D
+	check(backing != null and backing.mesh != null and backing.mesh.get_surface_count() == 1 and backing.mesh.surface_get_material(0) != null, "the wooden ceiling's model has its backing, one mesh with one material")
+
+	if backing != null and backing.mesh != null:
+		var span: AABB = backing.mesh.get_aabb()
+		check(absf(span.size.x - 2.0) < 0.001 and absf(span.size.z - 2.0) < 0.001 and absf(span.end.y - 0.095) < 0.001 and absf(span.position.y) < 0.001, "the backing fills the 2 m piece from the joists' foot to inside its boards (%s)" % span)
+		var again: Node3D = Node3D.new()
+		ModelFiles.dress_as(again, ModelFiles.data()["placed"]["floor_section"], fake)
+		check((again.get_node(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D).mesh == backing.mesh, "every wooden ceiling shares the one backing mesh")
+		again.free()
+
+	ceiling.free()
 
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
 	var fire: Node3D = Node3D.new()

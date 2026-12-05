@@ -616,19 +616,34 @@ static func mesh_for(item_id: String) -> Mesh:
 static var _models_here: Dictionary = {}   # model path -> its PackedScene, read here headless and held so the cache keeps it (empty in a window: the loader holds it)
 
 
-static func warm_models() -> void:
+# The dropped and carried things' models (model_files.json "items", 700-odd) are not all read here: only those in `also`, the loose things every join
+# sees (inventory_view: stone, flint, firewood, a felled trunk's and a broken rock's drops). The rest load when first drawn (one tester has a GTX 1050).
+static func warm_models(also: Array = []) -> void:
 	entry("")   # loads looks.json
 
 	for id in _table.keys() + ART_OVERRIDES.keys():
-		var path: String = str(entry(str(id)).get("model", ""))
+		if not ModelFiles.is_item_model(str(id)):
+			_warm_file(str(entry(str(id)).get("model", "")))
 
-		if path == "" or _models_here.has(path) or not ResourceLoader.exists(path):
-			continue
+	for id in also:
+		if ModelFiles.is_item_model(str(id)):
+			_warm_file(str(entry(str(id)).get("model", "")))
 
-		if DisplayServer.get_name() == "headless":
-			_models_here[path] = load(path)
-		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+
+static func _warm_file(path: String) -> void:
+	if path == "" or _models_here.has(path) or not ResourceLoader.exists(path):
+		return
+
+	if DisplayServer.get_name() == "headless":
+		_models_here[path] = load(path)
+	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(path, "", true)
+
+
+# Whether an item's model is still being read on the loader thread (the loose warm-up waits for it rather than read it again on the main thread).
+static func model_waiting(item_id: String) -> bool:
+	var path: String = str(entry(item_id).get("model", ""))
+	return path != "" and DisplayServer.get_name() != "headless" and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 
 # A look from one of Dave's own meshes (looks.json "model": a .glb holding one mesh, used as it is): turned by "model_turn" (where the file's x, y and z axes

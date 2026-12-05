@@ -8,7 +8,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 None recorded here yet.
 
 ## Decisions
-None recorded here yet; the standing rulings are listed below.
+- 5 Dec 2026 (Dave): keep every plant; review any unused plant for a purpose. Plant fibre comes several ways; some plants are medicinal, some herbs, some edible. (See [Materials](MATERIALS.md).)
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.

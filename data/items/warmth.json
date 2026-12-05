@@ -10,6 +10,7 @@
 	"dry_cover_per_h": 2.0,
 	"dry_fire_per_h": 12.0,
 	"dry_heat_cover_per_h": 3.0,
+	"wade": {"note": "Wading wets you (Dave 5 Dec 2026, R-CLOTH-WET-WARMTH: \"walking in the water is still going to soak you\"): the soak rises at soak_per_h toward how deep the water stands over the feet, none up to dry_m (a puddle, ankle-deep at a stream's edge), soaked through at full_m (thigh to waist; deeper is swimming, soaked at once). No cloak keeps it off; standing in water never dries you. Thread's picks, open to Dave.", "dry_m": 0.2, "full_m": 0.9, "soak_per_h": 30.0},
 	"dry_heat_stations": ["forge", "brick_forge", "master_smithy", "clay_bloomery"],
 	"dry_heat_cover_note": "R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof and within fire_radius_m of any heat source (a fire, a Fireplace or brazier at its heat reach, a lit kiln, smelter or large forge, or any smithy forge station in dry_heat_stations, which have no lit state and always count, at fire_radius_m), soak falls this much a game hour, whether body_703 is on or not (the faster of this and dry_fire_per_h). 3.0 = soaked to dry in 20 game minutes, 50 real seconds, the shown percent falling 2 at a time (Dave 2 Dec 2026: \"drop wetness by 2% each time instead of 1\"; every drying rate here was doubled with it); the ruling is 2 real minutes at most (1.25).",
 	"gain": 3.0,
@@ -17,20 +18,20 @@
 	"fire_radius_m": 4.0,
 	"max_insulation": 0.85,
 	"layers": {
-		"note": "Clothing layers (M001-T11, master s3.7 rule 1, s3.8 design 1-2; the numbers are s5 tuning). Per body slot the worn pieces' warmth is sorted warmest first and summed with diminishing returns: slot = w1 + layer_keep x w2 + layer_keep^2 x w3 ..., so a second layer adds less than its own warmth and stacking never adds in full. The slots then add up, capped by max_insulation. Each piece's fabric (items.json `fabric`) changes it: wet_keep is the share of its warmth kept when soaked through (linear in soak, before the body_703 wind strip); breath is how freely it lets heat out, so in air that feels warmer than comfort_c (air less wind chill; a fire's heat never counts) the worn pieces' warmth x (1 - breath), layered the same way and capped the same, is a heat load that adds heat_effort x load x min((feels - comfort_c) / heat_span_c, 1) to exertion (fur too hot, linen cool); rain_shed is the share of rain the best shedding body piece keeps off, slowing the soak and lowering how wet it gets. A piece with no fabric keeps all its warmth wet, breathes freely and sheds nothing. Protection (Phase 4b) is meant to combine per slot through the same layered sum (server_items.gd _layered). A Dress counts its warmth once, in the body slot, though it also covers the legs: Phase 4b sets its warmth with that in mind.",
+		"note": "Clothing layers (M001-T11, master s3.7 rule 1, s3.8 design 1-2; the numbers are s5 tuning). Per body slot the worn pieces' warmth is sorted warmest first and summed with diminishing returns: slot = w1 + layer_keep x w2 + layer_keep^2 x w3 ..., so a second layer adds less than its own warmth and stacking never adds in full. The slots then add up, capped by max_insulation. Each piece's fabric (items.json `fabric`) changes it: wet_keep is the share of its warmth kept when soaked through (linear in soak, before the body_703 wind strip); breath is how freely it lets heat out, so in air that feels warmer than comfort_c (air less wind chill; a fire's heat never counts) the worn pieces' warmth x (1 - breath), layered the same way and capped the same, is a heat load that adds heat_effort x load x min((feels - comfort_c) / heat_span_c, 1) to exertion (fur too hot, linen cool); warmth_cap is the most that fabric can keep however many layers are worn: the worn pieces' caps weighted by their warmth make the outfit's ceiling (none = max_insulation), so a full hide set tops out near 0.6, leather 0.7, wool 0.78 and fur at max_insulation (Dave 5 Dec 2026, \"clothes yes aggreed\", R-CLOTH-WET-WARMTH; numbers open to his change). Rain shedding is not a fabric: it is items.json rain_shed on outerwear (the cloaks and the coat), the share of rain the best shedding body piece keeps off, slowing the soak and lowering how wet it gets (Oilcloth 0.8, Hide 0.6, Fur 0.5, Fibre 0.3, Wool 0.2); swimming soaks you whatever you wear. A piece with no fabric keeps all its warmth wet and breathes freely. Protection (Phase 4b) is meant to combine per slot through the same layered sum (server_items.gd _layered). A Dress counts its warmth once, in the body slot, though it also covers the legs: Phase 4b sets its warmth with that in mind.",
 		"layer_keep": 0.6,
 		"heat_effort": 0.5,
 		"heat_span_c": 10.0,
 		"fabrics": {
-			"plant": {"wet_keep": 0.3, "breath": 0.9, "rain_shed": 0.2},
-			"hide": {"wet_keep": 0.4, "breath": 0.3, "rain_shed": 0.2},
-			"leather": {"wet_keep": 0.6, "breath": 0.3, "rain_shed": 0.3},
-			"wool": {"wet_keep": 0.75, "breath": 0.5, "rain_shed": 0.1},
-			"linen": {"wet_keep": 0.4, "breath": 1.0, "rain_shed": 0.0},
-			"fur": {"wet_keep": 0.5, "breath": 0.1, "rain_shed": 0.3},
-			"oilcloth": {"wet_keep": 0.9, "breath": 0.1, "rain_shed": 0.7},
-			"padded": {"wet_keep": 0.4, "breath": 0.2, "rain_shed": 0.0},
-			"metal": {"wet_keep": 1.0, "breath": 0.6, "rain_shed": 0.0}
+			"plant": {"wet_keep": 0.3, "breath": 0.9, "warmth_cap": 0.35},
+			"hide": {"wet_keep": 0.4, "breath": 0.3, "warmth_cap": 0.6},
+			"leather": {"wet_keep": 0.6, "breath": 0.3, "warmth_cap": 0.7},
+			"wool": {"wet_keep": 0.75, "breath": 0.5, "warmth_cap": 0.78},
+			"linen": {"wet_keep": 0.4, "breath": 1.0, "warmth_cap": 0.35},
+			"fur": {"wet_keep": 0.5, "breath": 0.1},
+			"oilcloth": {"wet_keep": 0.9, "breath": 0.1},
+			"padded": {"wet_keep": 0.4, "breath": 0.2},
+			"metal": {"wet_keep": 1.0, "breath": 0.6}
 		}
 	},
 	"tau_cool_h": 3.0,
@@ -77,7 +78,7 @@
 	"cave_pool_c": 2.0,
 	"body_703": {
 		"enabled": true,
-		"note": "The body in weather (docs/design/body_in_weather_design.md; Jamie #703 body-in-weather.md, coordinator 8 Nov 2026, Dave may revert; on since Dave's 8 Nov ruling, OVERNIGHT_DECISIONS row 26). Off: with enabled false every number above stands. On: wool dries 0.8 soak an hour by a fire and 0.2 under cover (doubled with R-SURV-DRYING, Dave 2 Dec 2026); wet plus wind multiplies the cold stress by 1 + (rain_mult - 1) x soak + wet_wind_gain x soak x wind and strips insulation by wet_strip x soak x min(wind / wet_strip_wind, 1); cold stages on the warmth bar: mild under cold_at, moderate under hurt_at (actions moderate_pace times as long), severe under severe_at (severe_pace, the health drain x severe_hurt_mult, still never below 1); shivering stops under shiver_stop_at.",
+		"note": "The body in weather (docs/design/body_in_weather_design.md; Jamie #703 body-in-weather.md, coordinator 8 Nov 2026, Dave may revert; on since Dave's 8 Nov ruling, OVERNIGHT_DECISIONS row 26). Off: with enabled false every number above stands. On: wool dries 0.8 soak an hour by a fire and 0.2 under cover (doubled with R-SURV-DRYING, Dave 2 Dec 2026); wet plus wind multiplies the cold stress by 1 + (rain_mult - 1) x soak + wet_wind_gain x soak x wind and strips each worn piece's warmth by wet_strip x soak x min(wind / wet_strip_wind, 1) x (1 - its fabric wet_keep), so soaked wool in a gale keeps over half its warmth and soaked hide under a fifth (Dave 5 Dec 2026: \"wool is better at retaining heat when wet\"; an insulation_of hook value of no fabric is stripped in full); cold stages on the warmth bar: mild under cold_at, moderate under hurt_at (actions moderate_pace times as long), severe under severe_at (severe_pace, the health drain x severe_hurt_mult, still never below 1); shivering stops under shiver_stop_at.",
 		"dry_fire_per_h": 0.8,
 		"dry_cover_per_h": 0.2,
 		"wet_wind_gain": 1.5,
