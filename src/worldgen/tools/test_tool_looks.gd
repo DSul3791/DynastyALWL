@@ -168,6 +168,25 @@ func _init() -> void:
 		var hand_x: float = -HeldItem.look_grip_y(drawn, def, 1.0)
 		_check(hand_x < box.position.x + 0.3 * box.size.x, id + ": the hand at x %.3f is in the handle's third (from %.3f)" % [hand_x, box.position.x])
 
+	# A shovel model is held by its handle, the blade at +x and its face across z (QA #41, 5 Dec 2026: the wooden shovel's file stands blade down and was
+	# held by the spade). The blade end carries more of the surface than the handle end, and at the blade's middle it is wide across z and thin across y.
+	for id in ["wooden_shovel", "stone_shovel", "copper_shovel", "bronze_shovel", "iron_shovel", "steel_shovel"]:
+		if id != "wooden_shovel" and ModelFiles.held_look(id).is_empty():   # the metal and stone shovels' files, where imported (the built shape is checked above)
+			continue
+
+		var spade: Mesh = BasicLook.mesh_for(id)
+		var skin: StandardMaterial3D = spade.surface_get_material(0) as StandardMaterial3D
+
+		if skin == null or skin.albedo_texture == null:   # the built stand-in where the file is not imported (an LFS stub): checked above
+			continue
+
+		var span: AABB = spade.get_aabb()
+		var blade_area: float = _area_beyond(spade, span.end.x - 0.3 * span.size.x, true)
+		var handle_area: float = _area_beyond(spade, span.position.x + 0.3 * span.size.x, false)
+		_check(blade_area > 1.3 * handle_area, id + ": the blade is at +x, away from the hand (surface %.3f at the +x end, %.3f at the grip end)" % [blade_area, handle_area])
+		var blade_mid: float = span.end.x - 0.15 * span.size.x
+		_check(_width_near(spade, blade_mid, 0.03) > 2.0 * _y_extent(spade, blade_mid, 0.03, 1.0), id + ": the blade's face is across z, thin across y (%.3f by %.3f)" % [_width_near(spade, blade_mid, 0.03), _y_extent(spade, blade_mid, 0.03, 1.0)])
+
 	# Stone knife: about 23 cm overall at size 1, blade about as long as the handle, a leaf blade (widest in the middle, narrow at the tip), matt stone (not bright steel).
 	var knife: Mesh = _look("stone_knife")
 	var knife_scale: float = float(BasicLook.entry("stone_knife").get("size", 1.0))
@@ -646,6 +665,20 @@ func _tris(mesh: Mesh) -> int:
 
 
 # The z extent of the vertices whose x is within `within` of `at`.
+# The surface area of the triangles whose middles lie beyond `at` along x (toward +x when `up`, else toward -x).
+func _area_beyond(mesh: Mesh, at: float, up: bool) -> float:
+	var faces: PackedVector3Array = mesh.get_faces()
+	var total: float = 0.0
+
+	for i in range(0, faces.size(), 3):
+		var middle: float = (faces[i].x + faces[i + 1].x + faces[i + 2].x) / 3.0
+
+		if (middle > at) if up else (middle < at):
+			total += 0.5 * (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length()
+
+	return total
+
+
 func _width_near(mesh: Mesh, at: float, within: float = 0.02) -> float:
 	var low: float = 1e9
 	var high: float = -1e9
