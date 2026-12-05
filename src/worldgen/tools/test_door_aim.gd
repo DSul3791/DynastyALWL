@@ -147,14 +147,15 @@ func _targets(def: Dictionary, is_door: bool) -> Array:
 
 
 func _spots(def: Dictionary, is_door: bool) -> Array:
-	var half: float = float(def.get("footprint_x", 1.0)) * 0.5 if is_door else 1.0
+	# Shallow spots stand before the doorway frame (twice the door's width), not before the walls beside it, which rightly hide the door.
+	var half: float = float(def.get("footprint_x", 1.0)) - 1.0 if is_door else 1.0
 	var out: Array = []
 
 	for side in [1.0, -1.0]:
 		out.append(Vector3(0.0, 0.0, 1.3 * side))           # straight on, close
 		out.append(Vector3(0.3, 0.0, 2.2 * side))           # a step back
 		out.append(Vector3(-0.5, 0.0, 1.2 * side))          # off to one side
-		out.append(Vector3(half + 0.9, 0.0, 0.5 * side))    # at a shallow angle, beside the wall
+		out.append(Vector3(half + 0.9, 0.0, 0.5 * side))    # at a shallow angle, before the frame's edge
 		out.append(Vector3(-half - 0.9, 0.0, 0.6 * side))   # and the other way
 
 	return out

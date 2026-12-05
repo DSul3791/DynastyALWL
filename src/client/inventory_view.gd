@@ -695,9 +695,10 @@ func current_interaction() -> Dictionary:
 	if best.has("door_m"):   # a door's point is on the aim ray itself, so it always looks best centred: a fire, item or plant aimed at in front of it wins
 		var eye: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
 		var front_cos: float = -2.0
+		var door_m: float = float(best["door_m"])
 
 		for found in in_cone:
-			if not found.has("door_m") and eye.distance_to(found["point"]) < float(best["door_m"]) - DOOR_FRONT_M and aim_cos_of(found["point"]) > front_cos:
+			if not found.has("door_m") and eye.distance_to(found["point"]) < door_m - DOOR_FRONT_M and aim_cos_of(found["point"]) > front_cos:
 				front_cos = aim_cos_of(found["point"])
 				best = found
 
@@ -3886,7 +3887,7 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 
 				enter_m = from.distance_to(to_local.affine_inverse() * (hit as Vector3))
 
-			if enter_m < best_m:
+			if enter_m < best_m - (0.001 if door < 0 else 0.0):   # a door's own frame beats a wall it touches at the same spot
 				best_m = enter_m
 				best = [door, from + dir * enter_m]
 
