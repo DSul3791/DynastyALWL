@@ -5109,7 +5109,7 @@ K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise an
 Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
-J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
+J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints, R turns the piece   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
 /: inspection mode
 Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
 Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
@@ -5992,11 +5992,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if menu_open:
 		return
 
-	# The hammer or knife build screen takes the keys and clicks while it is open (its search box, rows and tabs; right click and Esc shut it).
+	# The hammer or knife build screen takes the keys and clicks while it is open (its search box, rows and tabs; right click and Esc shut it; no key
+	# opens or shuts it: Dave 5 Dec 2026, "the hammer menu should only be right click. not R").
 	if held != null and held.blueprints.is_open:
-		if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "blueprints"):
-			held.toggle_blueprints()   # R shuts it too while the search box does not have the key
-
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "inventory") and items != null:
@@ -6155,9 +6153,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			pass
 		elif KeyBindings.matches(event, "garden_shorter") and held != null and held.garden_resize(0, -1):
 			pass
-		elif KeyBindings.matches(event, "blueprints") and items != null and not items.open:
+		elif KeyBindings.matches(event, "turn_piece") and items != null and not items.open:
 			if held != null:
-				held.toggle_blueprints()   # a hammer in hand: its blueprint list
+				held.turn_piece()   # a piece picked or held: R turns it (the build screen is right click only, Dave 5 Dec 2026)
 		elif KeyBindings.matches(event, "ruler") and _horizon != null:
 			_horizon.toggle()   # the inclination ruler underground (Dave 4 Nov 2026); off until asked for
 		elif KeyBindings.matches(event, "open"):
