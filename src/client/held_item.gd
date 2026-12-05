@@ -10,6 +10,7 @@ extends Node
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # mine shaft ghosts snap by the shared rule
 const MINE_PITCH_OFFSET := 0    # server_mines.PITCH_OFFSET
 const NpcCampRules := preload("res://src/shared/npc_camp.gd")
+const Interact := preload("res://src/shared/interact_rules.gd")   # the hammer's reach to a blueprint (site_hit_m)
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
 const FeelKicks := preload("res://src/client/feel_kicks.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
@@ -564,10 +565,12 @@ func _repair_here() -> void:
 	# A blue blueprint site has no collider (it is walked through), so the ray is tested against the sites' drawn boxes first: a hit anywhere on
 	# the ghost builds it (Dave 5 Dec 2026: only its legs or side worked; the middle hit the ground behind, and the finished piece there "needs no
 	# repair"). With no site on the aim, the piece the ray hit, or with nothing hit the point 4 m ahead.
-	var id: int = _inv.site_on_ray(from, -_camera.global_transform.basis.z, 8.0, from.distance_to(hit["position"]) if not hit.is_empty() else INF)
+	# Only the blueprint under the crosshair is built (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "I would click on this blueprint and the one next to it
+	# would complete"): the nearest-piece fallback below is for finished pieces only, never a blueprint.
+	var id: int = _inv.site_on_ray(from, -_camera.global_transform.basis.z, Interact.site_hit_m(), from.distance_to(hit["position"]) if not hit.is_empty() else INF)
 
 	if id == 0:
-		id = _inv.structure_id_near(hit["position"] if not hit.is_empty() else from - _camera.global_transform.basis.z * 4.0)
+		id = _inv.structure_id_near(hit["position"] if not hit.is_empty() else from - _camera.global_transform.basis.z * 4.0, 3.5, true)
 
 	if id == 0:
 		_inv._on_notice("Aim at the wall, floor, roof or station you want to repair, or a blueprint to fill")

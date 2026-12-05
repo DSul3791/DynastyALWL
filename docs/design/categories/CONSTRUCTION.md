@@ -5,7 +5,7 @@ Building pieces, walls, roofs, doors, foundations, tents and mine shafts.
 Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
 ## Dave's thoughts
-None recorded here yet.
+- 5 Dec 2026 (playing 12155): "if your crosshairs are on a blueprint it should be the only thing targetable. you should not be able to target through the blueprint." "I expect the reticle to be looking at my exact target." "you should always be able to hammer on blueprint that are close and we can adjust the hammer to blueprint range over time." "when targeting a blue print it should show its name and what materials it still needs in a list format. I like the current green and red list. style. I don't like the sentence style when it needs one item." "anytime you press and hold E to tear something down. before tearing it down it should ask for confirmation. Press Enter to tear this down" (R-BUILD-BLUEPRINT-AIM).
 
 ## Decisions
 None recorded here yet; the standing rulings are listed below.
@@ -18,6 +18,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-BUILD-WALL-COSTS
 - R-BUILD-TIER-LOOKS
 - R-BUILD-HAMMER-MENU
+- R-BUILD-BLUEPRINT-AIM
 - R-BUILD-FISH-TRAP-WATER
 - R-CTRL-DOOR-EASY
 - R-CRAFT-NAILS

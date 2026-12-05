@@ -100,7 +100,22 @@ func _init() -> void:
 	view._hold_next_msec = 0
 	check(view.hold_e_step() and calls.is_empty(), "case 2 hold: aimed at the block, so no sweep, and the split does not repeat (%s)" % str(calls))
 	view.current_interaction()["hold"].call()
-	check(calls == [[Net.ACT_PICKUP, 1]], "case 2 hold: hold E picks up the block itself, like every structure (Dave 2 Nov 2026) (%s)" % str(calls))
+	check(calls.is_empty() and view._prompt.text.begins_with("Press Enter to tear down"), "case 2 hold: hold E asks first, nothing taken yet (R-BUILD-BLUEPRINT-AIM: \"Press Enter to tear this down\") (%s, %s)" % [str(calls), view._prompt.text])
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	check(view.take_tear_key(esc) and calls.is_empty(), "Esc keeps it")
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	check(not view.take_tear_key(enter) and calls.is_empty(), "after Esc, Enter does nothing")
+	view.current_interaction()["hold"].call()
+	check(view.take_tear_key(enter), "asked again, Enter is the answer")
+	check(calls == [[Net.ACT_PICKUP, 1]], "case 2 hold then Enter: the block itself is picked up, like every structure (Dave 2 Nov 2026) (%s)" % str(calls))
+	view.current_interaction()["hold"].call()
+	view._tear_until_msec = Time.get_ticks_msec() - 1
+	calls.clear()
+	check(not view.take_tear_key(enter) and calls.is_empty(), "an Enter after the question has timed out tears nothing down")
 	calls.clear()
 	view._auto_pickup_tick(Time.get_ticks_msec() + 2000)
 	check(calls.is_empty(), "case 2 auto pickup: nothing is picked up beside the block (%s)" % str(calls))

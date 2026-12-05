@@ -205,7 +205,7 @@ func _check_site_gather(blocks: int, mortar: int, site3: Vector3) -> void:
 	check(_have("cut_stone_block") == 0 and _on_ground("cut_stone_block") == blocks, "the pack first, then the near stack; the 20 m stack untouched")
 	check(int(have.get("mortar", 0)) == mortar and own_box.count_of(items.table.number_of("mortar")) == 3, "only the mortar it needs, from the builder's own chest")
 	check(stranger_box.count_of(items.table.number_of("mortar")) == mortar, "a stranger's chest is never used")
-	check(said.size() == 1 and str(said[0]).begins_with("Pulled ") and str(said[0]).contains("Still needed: %d " % (blocks - 2 - half)), "one line: what came and what is still missing (%s)" % str(said))
+	check(said.size() == 1 and str(said[0]).begins_with("Pulled ") and not str(said[0]).contains("Still needed"), "one line: what came; what is still missing shows on the blueprint's list, not in a sentence (R-BUILD-BLUEPRINT-AIM) (%s)" % str(said))
 	# The rest carried to within reach: the next hit finishes it.
 	items.drop_in_world(block_n, blocks, site3 + Vector3(-3.0, 0.0, 2.0))
 	said.clear()

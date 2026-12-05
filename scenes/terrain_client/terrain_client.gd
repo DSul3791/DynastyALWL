@@ -5979,6 +5979,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if welcome_card != null and event is InputEventKey and welcome_card.take_key(event):
 		return   # Enter or Esc closes the welcome card first (Esc does not open the menu under it)
 
+	if items != null and event is InputEventKey and items.take_tear_key(event):
+		return   # Enter tears down what hold E asked about, Esc keeps it (R-BUILD-BLUEPRINT-AIM)
+
 	if hint_card != null and event is InputEventKey and hint_card.take_key(event):
 		return   # Enter is the hint card's OK
 
