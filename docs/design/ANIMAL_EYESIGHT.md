@@ -55,6 +55,8 @@ Dave, 5 Dec 2026, answering "Should night and torches change what animals and ba
 - A player carrying a burning torch or lantern (the same report that makes wolves keep off, `server_items.torch_burning`) is seen by every kind at least `senses.eyes.carried_light` for the light now: dusk 1.2, night 1.5. By day it changes nothing.
 - Over 1 means seen from farther than by day. At night a torch bearer in plain view is noticed at about 1.3 times the day range (0.35 + 0.65 x 1.5), up to the `far_factor` cap. A deer that notices a standing player at 60 m by day and about 50 m in the dark notices a torch bearer at about 80 m. A bandit watchman notices one at about 33 m against about 14 m for a player in the dark.
 - Lanterns count too (thread's pick: a carried flame is a carried flame). Standing by a campfire without a torch is not counted (thread's pick: Dave named the torch).
+- A torch does not undo cover or facing: an animal looking away, or a trunk, rock or wall between, still hides the bearer from its eyes.
+- Bandits' eyes go by the real sun of their row like the animals' (their sleep and watch routine keeps its fixed hours).
 - The game still does not want you dead: the torch also keeps animals out of its 9 m keep-off (R-ANIMAL-FIRE), so being seen does not mean being attacked.
 
 ## Not modelled
