@@ -62,7 +62,7 @@ func set_character(body: String, traits: Dictionary, character_id: String) -> vo
 var enabled: bool = true               # Esc > Advanced experiment switch
 
 
-func speak(line_id: String, _kind: String = "") -> void:
+func speak(line_id: String, kind: String = "") -> void:
 	if _player == null or not enabled:
 		return
 
@@ -75,4 +75,6 @@ func speak(line_id: String, _kind: String = "") -> void:
 				_player.play()
 				played += 1
 				last = line_id
+				var bus: int = AudioServer.get_bus_index("Inner")
+				print("inner voice: %s %s (%s), Inner bus %.1f dB, %.1f s after start" % [voice_set, line_id, kind, AudioServer.get_bus_volume_db(bus) if bus >= 0 else 0.0, float(Time.get_ticks_msec()) / 1000.0])   # one line a thought (rare): the lanes cannot hear it
 				return

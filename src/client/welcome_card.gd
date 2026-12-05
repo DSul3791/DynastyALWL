@@ -27,13 +27,18 @@ var _panel: PanelContainer
 var _text: Label
 
 
+# The inner voice line (R-HUD-INNER-VOICE-GUIDE). Every card carries it; a character that saw the welcome card before it existed gets it
+# once on its own (voice_lines), so the testers who began before 5 Dec 2026 are told too. Told characters: [voice] in SEEN_PATH.
+const VOICE_LINE := "The voice you hear is your inner voice, your own thoughts. It tells you what to do next. Its volume and switches are in Esc > Settings."
+
+
 # The card's words with the player's keys in them.
 static func lines() -> Array:
 	return [
 		"Welcome to Dynasty.",
 		"Press %s to use what you look at: gather, pick, drink, open a door, talk. Press %s to open a chest, a fire's store or a station." % [key_text("interact"), key_text("open")],
 		"Press %s to turn inspection mode on or off. It names what you look at and shows what %s and %s will do there. Leave it off for a cleaner screen." % [key_text("inspect"), key_text("interact"), key_text("open")],
-		"The voice you hear is your inner voice, your own thoughts. It tells you what to do next. Its volume and switches are in Esc > Settings.",
+		VOICE_LINE,
 		"Every other key is in Esc > Settings > Controls.",
 		"Press Enter to close.",
 	]
@@ -44,8 +49,14 @@ static func new_world_lines(build: int) -> Array:
 	return [
 		"Build %d is a new world." % build,
 		"Each new play-test build starts the world fresh: what you carried, built and stored before is gone, so everyone begins again.",
+		VOICE_LINE,
 		"Press Enter to close.",
 	]
+
+
+# The card for a character that saw the welcome card before it named the inner voice.
+static func voice_lines() -> Array:
+	return ["New: your inner voice.", VOICE_LINE, "Press Enter to close."]
 
 
 # A key as the player sees it on the keyboard: "/" rather than Slash for a printable key, the binding's label (E, Ctrl+Shift+G) otherwise.
@@ -77,7 +88,9 @@ func offer(character_id: String, server: String = "", build: int = 0) -> bool:
 	var first: bool = not SettingsRead.flag(file, "seen", character_id, false)
 	var where: String = "%s_%s" % [character_id, server.md5_text().substr(0, 12)]   # a server name may hold spaces and quotes: never a raw config key
 	var last: int = SettingsRead.whole(file, "build", where, 0)
+	var told: bool = SettingsRead.flag(file, "voice", character_id, false)
 	file.set_value("seen", character_id, true)   # once: a quit with the card up does not bring it back
+	file.set_value("voice", character_id, true)  # every card below carries the inner voice line
 
 	if build > 0:
 		file.set_value("build", where, build)
@@ -90,6 +103,10 @@ func offer(character_id: String, server: String = "", build: int = 0) -> bool:
 
 	if build > 0 and build != last:
 		show_card(new_world_lines(build))
+		return true
+
+	if not told:
+		show_card(voice_lines())
 		return true
 
 	return false

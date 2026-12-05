@@ -78,6 +78,16 @@ func _initialize() -> void:
 	check(not again.offer("character_c", world, 10700), "the record lives in the file: a new game start does not show it again")
 	again.free()
 
+	# R-HUD-INNER-VOICE-GUIDE: every card names the inner voice; a character that saw the welcome card before that line existed is told once.
+	check(Card.new_world_lines(10800).has(Card.VOICE_LINE), "the new-world card names the inner voice")
+	var old: ConfigFile = ConfigFile.new()
+	old.load(SEEN)
+	old.set_value("seen", "character_old", true)   # a record from before the line: seen, never told
+	old.save(SEEN)
+	check(card.offer("character_old") and card._text.text.contains(Card.VOICE_LINE) and card._text.text.begins_with("New: your inner voice."), "a character that saw the old card is told about the inner voice once")
+	card.close()
+	check(not card.offer("character_old") and not card.offer("character_a"), "only once, and never for a character whose card already said it")
+
 	card.free()
 	DirAccess.remove_absolute(KEYS)
 	DirAccess.remove_absolute(SEEN)
