@@ -108,6 +108,7 @@ var max_players: int = MAX_PLAYERS       # --max-players=N (tests: a full server
 const MAX_QUEUE_PER_PEER := 20000
 const KEY_BURST := 8000                # block keys one peer may ask for at once; it refills KEY_REFILL_PER_S a second (one peer flooding must not fill the queue)
 const KEY_REFILL_PER_S := 4000.0
+const URGENT_PER_ASK := 1024            # urgent keys (a loader waiting on the block) taken from one ask whatever the budget; more are prefetch
 const WeatherScript := preload("res://src/shared/weather.gd")
 const ClimateScript := preload("res://src/shared/climate.gd")
 const DrinkRulesScript := preload("res://src/shared/drink_rules.gd")
@@ -1979,6 +1980,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 # Urgent keys go before every prefetch key; a prefetch key asked for again
 # as urgent moves up.
+# QA #47 (TINY, build 12155): an urgent key is a client loader waiting for that block. Over the key budget or with a full queue it was dropped
+# with the prefetch and never answered, so the loader gave up after 30 s ("Error loading voxel block") and the engine kept the block empty: a
+# hole in the ground until it went out of view. Now the budget and the queue cap hold back only prefetch; urgent keys (at most URGENT_PER_ASK
+# an ask, the client has a few loaders) are queued and run the budget into debt, so prefetch waits until it refills; a debt of KEY_BURST stops all.
 func _on_blocks_requested(peer_id: int, keys: PackedInt32Array, urgent: int) -> void:
 	var added: int = 0
 	var now: int = Time.get_ticks_msec()
@@ -1987,19 +1992,22 @@ func _on_blocks_requested(peer_id: int, keys: PackedInt32Array, urgent: int) -> 
 	budget[0] = minf(float(KEY_BURST), float(budget[0]) + float(now - int(budget[1])) * 0.001 * KEY_REFILL_PER_S)
 	budget[1] = now
 	@warning_ignore("integer_division")
-	var wanted: int = mini(keys.size() / 4, int(budget[0]))
-	budget[0] = float(budget[0]) - float(wanted)
-	_key_budget[peer_id] = budget
+	var count: int = keys.size() / 4
+	var urgent_n: int = clampi(urgent, 0, mini(count, URGENT_PER_ASK))
 
-	for n in range(wanted):
-		if _queue.size() + _prefetch.size() >= MAX_QUEUE_PER_PEER:
-			break
+	for n in range(count):
+		if float(budget[0]) <= -float(KEY_BURST):
+			break   # a peer KEY_BURST in debt is flooding (a game has a few loaders waiting): nothing more until the budget refills
 
+		if n >= urgent_n and (float(budget[0]) < 1.0 or _queue.size() + _prefetch.size() >= MAX_QUEUE_PER_PEER):
+			break   # urgent keys come first in an ask: the rest is prefetch
+
+		budget[0] = maxf(float(budget[0]) - 1.0, -float(KEY_BURST))
 		var key: Vector4i = Vector4i(keys[4 * n], keys[4 * n + 1], keys[4 * n + 2], clampi(keys[4 * n + 3], 0, 15))
 		var id: Array = [peer_id, key]
 		var state: String = _queued.get(id, "")
 
-		if n < urgent:
+		if n < urgent_n:
 			if key.w == 0:
 				_idle_anchor[peer_id] = Vector3i(key.x, key.y, key.z)
 

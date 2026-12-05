@@ -112,6 +112,7 @@ const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const ICE_POND_DEPTH_M := 3.0           # a typical pond's depth for its freezing speed
 const CoverScript := preload("res://src/shared/cover.gd")
 const StanceScript := preload("res://src/client/stance.gd")
+const ArrivalScript := preload("res://src/client/arrival.gd")   # where the body is set down on the ground (QA #44)
 const StatusIconsScript := preload("res://src/client/status_icons.gd")
 const CarryRulesScript := preload("res://src/shared/carry_rules.gd")   # the status strip's heavy-load symbol
 const DebugHudScript := preload("res://src/client/debug_hud.gd")
@@ -299,8 +300,9 @@ var _ground_log_msec: int = 0
 var _ground_logged: bool = false
 var _was_waiting: bool = false
 var arrival_protect_until_msec: int = 0   # no fall damage report until then (Dave 2026-10-21: arriving must not hurt)
-const ARRIVAL_HEIGHT_M := 0.5             # the body is set this far above the ground when the ground first appears
 const ARRIVAL_PROTECT_MS := 6000
+var _respawn_spot_y: float = NAN         # after a respawn or rescue: the server's spot, until the body is set down (a floor far under it is not the ground yet)
+var _respawn_msec: int = 0
 const WAGON_WAIT_S := 30          # the connect window waits at most this long (from the welcome) for Hob's wagon to stand (hob_wagon.gd settled)
 const LOAD_QUIET_MS := 3000      # placed-thing sounds stay quiet this long after landing and after the join window closes (_world_loading)
 var _load_quiet_until_msec: int = 0
@@ -3122,15 +3124,17 @@ func _arrive_on_ground() -> void:
 		if _connect_window == null:
 			_offer_welcome()   # no join window up (it offers the card when it closes, so the card is never under it)
 
-	var ground: float = _ground_below(body.global_position)
+	# The feet just over the floor, never in it (QA #44: the old 0.5 m was the capsule's middle, so the feet were 0.4 m in the ground and a
+	# rescued player, lying, sank through it). Over water: at its surface, swimming, never on the bed (water has no collider).
+	var ground: float = ArrivalScript.floor_below(body)
 	var water: Dictionary = _water_here()
+	var to_y: float = ArrivalScript.set_down_y(body.global_position.y, ground, float(water["surface"]) if not water.is_empty() else NAN)
 
-	if not is_nan(ground) and not water.is_empty():
-		ground = maxf(ground, float(water["surface"]) - ARRIVAL_HEIGHT_M)   # water has no collider: arriving over it is at its surface, swimming, never on the bed
-
-	if not is_nan(ground) and body.global_position.y - ground > ARRIVAL_HEIGHT_M + 0.2:
-		body.global_position.y = ground + ARRIVAL_HEIGHT_M
+	if not is_nan(to_y):
+		body.global_position.y = to_y
 		body.velocity = Vector3.ZERO
+
+	_respawn_spot_y = NAN
 
 	arrival_protect_until_msec = Time.get_ticks_msec() + ARRIVAL_PROTECT_MS
 	_load_quiet_until_msec = Time.get_ticks_msec() + LOAD_QUIET_MS
@@ -3206,7 +3210,7 @@ func go_to_spawn() -> void:
 	body.global_position = Vector3(world["spawn"]) + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0)
 	body.velocity = Vector3.ZERO
 	_face_from_spawn(Vector3(world["spawn"]))
-	_was_waiting = true
+	_await_respawn_ground(Vector3(world["spawn"]).y)
 	arrival_protect_until_msec = Time.get_ticks_msec() + 10000
 
 
@@ -3254,7 +3258,7 @@ func _on_died(cause: String, spawn_point: Vector3) -> void:
 	body.global_position = spawn_point + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0)
 	body.velocity = Vector3.ZERO
 	_face_if_starter_spawn(spawn_point)
-	_was_waiting = true
+	_await_respawn_ground(spawn_point.y)
 	arrival_protect_until_msec = Time.get_ticks_msec() + 10000
 	_respawn_gasp()
 
@@ -3264,6 +3268,15 @@ func _on_died(cause: String, spawn_point: Vector3) -> void:
 func _respawn_gasp() -> void:
 	if sound != null:
 		sound.slots.play("respawn_gasp", body.global_position + Vector3(0.0, 1.5, 0.0))
+
+
+# Moved by the server (a death, a rescue, Go to spawn): the body waits in the air at the spot until the ground there has collision and is set
+# down on it like a first arrival (_arrive_on_ground). A floor found far under the spot (a block still loading, a cave under the camp) is not
+# taken for the ground for up to ArrivalScript.RESPAWN_WAIT_MS (QA #44: wake on the ground, never under it).
+func _await_respawn_ground(spot_y: float) -> void:
+	_was_waiting = true
+	_respawn_spot_y = spot_y
+	_respawn_msec = Time.get_ticks_msec()
 
 
 func _on_nests_sound(points: PackedVector3Array, kinds: PackedByteArray) -> void:
@@ -3302,7 +3315,7 @@ func finish_cavein_death(spawn_point: Vector3) -> void:
 	body.global_position = spawn_point + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0)
 	body.velocity = Vector3.ZERO
 	_face_if_starter_spawn(spawn_point)
-	_was_waiting = true
+	_await_respawn_ground(spawn_point.y)
 	arrival_protect_until_msec = Time.get_ticks_msec() + 10000
 	_respawn_gasp()
 
@@ -6181,6 +6194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "fly") and is_admin_here:
 			flying = not flying
 			body.velocity = Vector3.ZERO
+			_respawn_spot_y = NAN   # a spot waited on before the flight no longer judges where it lands
 
 			if not flying:
 				arrival_protect_until_msec = Time.get_ticks_msec() + FLY_LAND_PROTECT_MS
@@ -8748,7 +8762,14 @@ func _ground_ready() -> bool:
 	var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(here + Vector3(0.0, 1.0, 0.0), here + Vector3(0.0, -3000.0, 0.0))   # 3000 m: a start high in the air finds the collider once the column below is built
 	down.exclude = [body.get_rid()]
 
-	if not space.intersect_ray(down).is_empty():
+	var below: Dictionary = space.intersect_ray(down)
+
+	if not below.is_empty():
+		# Just moved to a respawn or rescue spot: a floor far under the spot is a hole still loading or a cave under the camp, not the ground
+		# there; the body waits at the spot for the ground (QA #44), for at most ArrivalScript.RESPAWN_WAIT_MS.
+		if not is_nan(_respawn_spot_y) and Time.get_ticks_msec() - _respawn_msec < ArrivalScript.RESPAWN_WAIT_MS and not ArrivalScript.respawn_floor_ok(float(below["position"].y), _respawn_spot_y):
+			return false
+
 		return true
 
 	var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(here + Vector3(0.0, 800.0, 0.0), here + Vector3(0.0, -1.0, 0.0))
