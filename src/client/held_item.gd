@@ -2348,7 +2348,15 @@ func _update_blueprint() -> void:
 	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
 		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
+	var aim_at: Vector3 = hit["position"]
+	var flush: Vector3 = PlacementRules.off_wall(_placement, kit, aim_at, hit.get("normal", Vector3.UP))
+
+	if flush != aim_at:   # a chest aimed at a wall: set down flush against it, on the floor under that spot
+		var drop: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(flush + Vector3(0.0, 0.05, 0.0), flush - Vector3(0.0, 3.0, 0.0))
+		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
+		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
+
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
