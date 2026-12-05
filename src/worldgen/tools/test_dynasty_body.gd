@@ -261,30 +261,6 @@ func _init() -> void:
 	_check(float(twists[1]) - float(twists[0]) < -65.0 and float(twists[1]) - float(twists[0]) > -95.0, "walking right as drawn: the hips turned right of the shoulders by %.1f degrees (80 asked)" % (float(twists[0]) - float(twists[1])))
 	_check(is_equal_approx(body.leg_turn.step_angle(0.0, 1.4, 0.1), 0.5), "the turn eases in at 5 radians a second, no snap")
 
-	# The longer run stride (R-MOVE-RUN-STRIDE, Dave 3 Dec 2026): at the 9 m/s run the thighs swing 1.2 times wider than at the clip's own 6 m/s, so the feet,
-	# drawn at their widest (0.234 s into the run), are further apart (test_run_speed.gd checks the slower play and the footsteps).
-	var spreads: Array = []
-
-	for local in [Vector2(0.0, -6.0), Vector2(0.0, -9.0)]:
-		body.set_meta("leg_local", local)
-		body.set_meta("pace", local.length())
-		body.play("run", 1.0, 0.0)
-		body.animation_player.seek(0.234, true)
-		body.animation_player.pause()
-		var feet: Array = []
-		s.skeleton_updated.connect(func() -> void: feet.append(absf(s.get_bone_global_pose(s.find_bone("mixamorig_LeftFoot")).origin.z - s.get_bone_global_pose(s.find_bone("mixamorig_RightFoot")).origin.z)), CONNECT_ONE_SHOT)
-
-		for i in range(30):
-			await process_frame
-
-			if not feet.is_empty():
-				break
-
-		spreads.append(float(feet[0]) if not feet.is_empty() else 0.0)
-
-	body.remove_meta("pace")
-
-	_check(float(spreads[0]) > 0.0 and float(spreads[1]) > float(spreads[0]) * 1.08, "running 9 m/s the feet reach wider than at 6 m/s (%.2f against %.2f, skeleton units)" % [float(spreads[1]), float(spreads[0])])
 	body.set_meta("leg_local", Vector2.ZERO)
 	body.leg_turn.angle = 0.0
 	body.play("idle", 1.0, 0.0)

@@ -26,7 +26,7 @@ The existing geology (tile ore bodies, coal layers, gem lenses) stays as it is: 
 5. **River clues** (RD-5): from each source down its own drainage; strength 1 at the source, falling by `exp(-step / transport)` along a channel (iron 3 km, copper 1.8 km, tin 1.2 km) and `exp(-step / 300 m)` down a hillside; a lake ends it; nothing runs up another tributary. Copper and tin rocks by water count the clue like their area; their size shrinks with the clue (down to 0.4) so finds get smaller downstream.
 6. **Copper, tin and iron rocks** (RD-6): the shared `ore_rocks` rule stays (Dave 21 Nov: rivers, more and bigger toward the mountains, a little on land, very many over their own ore body), with three changes: `upland` is the journey, not height; every chance is scaled by the metal's area (by water: by area or river clue, whichever is higher); a mountain-foot boulder needs the area. Outside its area and away from its clues an ore does not appear. **This supersedes the 21 Nov "both should be there [near the ocean] ... small chance almost anywhere" for copper and tin where they conflict**: the handoff is Dave's later direction ("copper and tin should retain their inland identity"; tin by the sea only as a source-linked river find). Iron stays almost everywhere. Meteorites unchanged.
 7. **Sources on the ground** (RD-7): at a source, 2 to 8 angular outcrop boulders inside its radius (0.5 to 1.4 m radius by size), grade 0.4 to 0.8 by size; below it 4 to 14 broken fragments strewn down the slope up to 40 to 120 m, smaller the farther, the smaller ones loose ore to pick up by hand. Same rules for iron (its outcrops still need a bronze or better pick). Keys: cell slots 64 and up.
-8. **Rock form** (RD-8): every boulder row gets `ang` 0..1 (journey plus a little jitter, water-worn rocks x 0.45). The client draws ore rocks rounded under 0.35, broken (the photos' shape, unchanged) up to 0.7, jagged above; plain boulders keep their rounded mesh unless jagged. Plain boulders: chance x 0.6 at the shore to x 1.5 at the headwaters, radius x 0.55 to x 1.25 (so the biggest common boulder is about 3 m across at the headwaters, provisional against Dave's open choice "3 m common, 5 m landmarks").
+8. **Rock form** (RD-8): every boulder row gets `ang` 0..1 (journey plus a little jitter, water-worn rocks x 0.45). The client draws ore rocks rounded under 0.35, broken (the photos' shape, unchanged) up to 0.7, jagged above; plain boulders keep their rounded mesh unless jagged. Plain boulders: chance x 0.6 at the shore to x 1.5 at the headwaters, radius x 0.55 to x 1.6 (so the biggest common boulder is about 3.8 m across at the headwaters, bigger than the biggest copper rock; was x 1.25 until Dave 4 Dec 2026 asked for "even bigger stone boulders" where tin is; provisional against his open choice "3 m common, 5 m landmarks").
 
 ## The layered cake (Dave 27 Nov 2026, R-RES-LAYERS, BugsList 186)
 
@@ -36,6 +36,25 @@ Dave restated the paint as a tiered cake seen from above: iron as small rocks ev
 - **Iron**: area 100% of the island (was 90%), so small iron lies by the shore too; iron stones are one-ore by the shore and come in two- and three-ore sizes going up (50/30/20 at full rich).
 - **Danger inland** (his words): bears, wolves and foxes may den in caves (`animals.json` cave_den_claim) and goblins live in river-side caves; nothing scales danger with distance inland yet (goblins are the NPC stage).
 - **Gold, silver, gems** (R-RES-PRECIOUS; Dave's go 28 Nov 2026): the dig pockets below (item 10) and, since RD-17, gold and silver veins with gems deeper down ("Gold and silver veins" below).
+
+## Copper in the tin layer (Dave 4 Dec 2026, R-RES-COPPER-TIN, CR-12)
+
+Playing 12155: "I expect once I get to the area where I can find tin there should be lots of bigger copper boulders and even bigger stone boulders. but I can find tin and rock and limestone but very little copper up here". Measured offline (a Python mirror of the landscape on the nine shipped tiles, seed 574716103; no Godot): the copper and tin areas came from their own noises, so 7% of the tin area had no copper; copper and tin rocks had the same chances and sizes there, so up in tin country copper was no commoner than tin; and copper sources, drawn on their own, came out 3 against tin's 11 on the 200 to 300 m ground. What changed (provisional, the thread's numbers):
+- **Copper under tin** (`distribution.copper_under_tin`): copper's area is at least tin's everywhere, so the tin layer sits on the copper layer.
+- **More copper sources there** (`copper_tin_layer_sources` 2): a copper source is up to twice as likely where tin's area lies. The same draws, so every older source stays where it was and keeps its size.
+- **Copper rocks** (`copper_rocks.tin_layer`): by the tin field at the spot, copper rocks twice as likely (dry land and by water), their size share lifted by 0.3, the biggest up to 1.2 m radius (was 1.0), the mountain-foot copper boulder at chance 0.5 (was 0.25) and up to 1.2 m too. Tin is unchanged.
+- **Stone**: plain boulders x 0.55 to x 1.6 by the journey (item 8).
+
+Expected on the starting island (the same mirror):
+
+| Ground | Copper rocks a km², before to after | Tin | Copper rock radius, mean (95th), before to after | Biggest common stone radius, before to after |
+|---|---|---|---|---|
+| 0 to 50 m | 42 to 61 | 18 | 0.49 (0.70) to 0.60 (0.86) | 0.78 to 0.84 |
+| 100 to 200 m | 158 to 277 | 112 | 0.53 (0.84) to 0.66 (1.10) | 0.95 to 1.09 |
+| 200 to 300 m | 171 to 308 | 138 | 0.58 (0.91) to 0.70 (1.14) | 1.05 to 1.25 |
+| 300 to 500 m | 171 to 337 | 166 | 0.59 (0.89) to 0.72 (1.15) | 1.21 to 1.49 |
+
+Copper sources on the island's 200 to 300 m ground: 3 to 14 (tin 11). Old worlds: nothing baked changes and no prebuild is needed; the scatter is laid out again from the same seeds at the server's next start, so new copper rocks appear and unworked copper and stone boulders take their new sizes, while worked rocks keep what is left of them. A geology copper outcrop boulder anywhere may now be up to 1.2 m (the clamp does not know where it lies); there are few.
 
 ## Stage 2: coal seams and finds revealed by digging
 

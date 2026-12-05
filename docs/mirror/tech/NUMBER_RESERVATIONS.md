@@ -116,3 +116,6 @@ Items 1599 `live_rooster`, 1600 `live_pheasant_cock`, 1601 `live_grouse_cock`, 1
 
 ## Sleighs (Dave 4 Dec 2026, R-HAUL-SLEIGHS)
 Item 1611 `log_sleigh` (items.json and gathered.json next_number 1612), blueprint 381 (next_number 382), structure state 486. The Small log sled keeps its id `small_log_sled`, item 1481, blueprint 356 and state 446, renamed Small sleigh. No recipes or actions.
+
+## Rabbit breeding (Dave 5 Dec 2026, R-ANIMAL-RABBIT-BREEDING)
+Item 1612 `young_rabbit` (coordinator gave 1612; 1611 is the sleighs thread's log_sleigh; items.json and gathered.json next_number 1613). No recipes, blueprints, states or actions.
