@@ -887,19 +887,22 @@ func _load(key: String) -> Dictionary:
 
 	# The player's own marks (protocol 173); a map saved before them loads with none.
 	var pins: Array = []
-	var next_id: int = maxi(int(parsed.get("pin_next", 1)), 1)
+	var numbers: Array = [TYPE_INT, TYPE_FLOAT]
+	var next_id: int = maxi(int(parsed["pin_next"]), 1) if typeof(parsed.get("pin_next")) in numbers else 1
 
 	var saved_pins: Variant = parsed.get("pins", [])   # absent in a map saved before 173: never index parsed["pins"] directly
 
 	if typeof(saved_pins) == TYPE_ARRAY:
 		for row in saved_pins:
-			if typeof(row) == TYPE_ARRAY and row.size() >= 4 and pins.size() < int(cfg.get("pins_max", 50)):
+			if typeof(row) == TYPE_ARRAY and row.size() >= 4 and typeof(row[0]) in numbers and typeof(row[1]) in numbers and typeof(row[2]) in numbers \
+					and pins.size() < int(cfg.get("pins_max", 50)):
 				pins.append([int(row[0]), float(row[1]), float(row[2]), str(row[3])])
 				next_id = maxi(next_id, int(row[0]) + 1)
 
 	rec["pins"] = pins
 	rec["pin_next"] = next_id
-	rec["pin_on"] = int(parsed.get("pin_on", -1)) if _pin_index(pins, int(parsed.get("pin_on", -1))) >= 0 else -1
+	var on: int = int(parsed["pin_on"]) if typeof(parsed.get("pin_on")) in numbers else -1
+	rec["pin_on"] = on if _pin_index(pins, on) >= 0 else -1
 	return rec
 
 
