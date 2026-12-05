@@ -28,6 +28,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
+    "R-PLAYER-UNSTUCK": ["test_unstuck"],
+    "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],
@@ -44,6 +46,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
     "R-HUD-SKILL-UP": ["test_skill_notice"],
     "R-HUD-INNER-VOICE-GUIDE": ["test_inner_voice_guide", "test_welcome_card"],
+    "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -664,6 +667,32 @@ def inner_voice_guide():
     check("R-HUD-INNER-VOICE-GUIDE", "inner voice" in card and "what to do next" in card, "the welcome card explains the inner voice")
 
 
+def inner_voice_hello():
+    """R-HUD-INNER-VOICE-HELLO: a new character's first thoughts are the inner voice's hello, voiced in every set; no inner voice sounds like an NPC."""
+    import hashlib
+    voice = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8"))
+    hello = voice.get("hello", [])
+    text = " ".join(hello).lower()
+    check("R-HUD-INNER-VOICE-HELLO", len(hello) >= 3 and all(w in text for w in ("welcome to dynasty", "inner voice", "hints", "ideas", "feelings", "not to you", "skills", "instincts", "ambitious", "report bugs")),
+          "the hello says every point of Dave's (welcome, inner voice, hints ideas feelings, the character's not yours, grows with skills, ambitious, read the text, report bugs and ideas)")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    inner = {}
+    for fam, temps in sets.items():
+        for temp, voices in temps.items():
+            for n, v in enumerate(voices):
+                set_id = f"{fam}_{temp}_{n}"
+                inner[set_id] = {b[0] for b in v.get("blend", [])} or {v["voice"]}
+    unheard = [f"{s}/{i}" for i, line in enumerate(hello) for s in inner
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(line.encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-HELLO", not unheard, f"every hello part is voiced in all {len(inner)} sets (missing {unheard[:3]})")
+    npcs = json.loads((ROOT / "data/npcs/voices.json").read_text(encoding="utf-8"))["voices"]
+    npc_used = {v["voice"] for v in npcs.values()} | {b[0] for v in npcs.values() for b in v.get("blend", [])}
+    shared = sorted(f"{s}: {sorted(ids & npc_used)}" for s, ids in inner.items() if ids & npc_used)
+    check("R-HUD-INNER-VOICE-HELLO", not shared, f"no inner voice uses a voice an NPC speaks with or blends in ({shared})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-HELLO", "HELLO_KEY" in src and '_voice_lines().get("hello"' in src, "the server says the hello before the first goal (_guide_check)")
+
+
 def ruling_lines():
     out = {}
     for line in (ROOT / "docs/RULINGS.md").read_text(encoding="utf-8").splitlines():
@@ -1079,7 +1108,7 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-TEAM-CATEGORY-DOCS": category_docs}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-TEAM-CATEGORY-DOCS": category_docs}
     for key, step in steps.items():
         try:
             step()

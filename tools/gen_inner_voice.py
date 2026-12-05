@@ -48,7 +48,12 @@ def main():
                     if os.path.exists(path) and not args.force:
                         continue
 
-                    samples, rate = kokoro.create(text, voice=voice["voice"], speed=voice["speed"], lang=voice["lang"])
+                    style = voice["voice"]
+
+                    if voice.get("blend"):   # a mix of Kokoro voices, [[voice id, weight], ...]: a voice of the inner voice's own
+                        style = sum(float(w) * kokoro.get_voice_style(v) for v, w in voice["blend"])
+
+                    samples, rate = kokoro.create(text, voice=style, speed=voice["speed"], lang=voice["lang"])
                     samples = np.asarray(samples, dtype=np.float32)
                     peak = float(np.max(np.abs(samples))) or 1.0
                     sf.write(path, samples / peak * 0.8, rate, format="OGG", subtype="VORBIS")
