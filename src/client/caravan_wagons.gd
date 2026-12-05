@@ -21,6 +21,8 @@ var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
 var _animals: Dictionary = {}   # wagon id -> its draught animals still to stand (count), or the AnimationPlayers of those standing
 var _asked: Dictionary = {}   # model path -> true once its worker load was asked
 var _scenes: Dictionary = {}   # model path -> its PackedScene, or false when it failed, once its load is done
+var _players: Dictionary = {}   # wagon id -> the idle players of the animals stood so far
+static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
 static var _spots: Array = []
 
 
@@ -61,6 +63,7 @@ func update(player: Vector3) -> void:
 				(_built[id] as Node3D).queue_free()
 				_built.erase(id)
 				_animals.erase(id)
+				_players.erase(id)
 			else:
 				_stand_animals(w, _built[id], d <= animate_m)
 		elif d <= draw_m:
@@ -79,8 +82,8 @@ func update(player: Vector3) -> void:
 
 # The wagon's model once its worker load is done: the PackedScene, false with no file (the stand-in is drawn), null while it loads.
 func _model_scene(path: String) -> Variant:
-	if path == "" or not ResourceLoader.exists(path):
-		return false
+	if path == "" or DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
+		return false   # headless runs draw the stand-in: the dummy renderer's stores are not thread safe (hob_wagon.gd)
 
 	if _scenes.has(path):
 		return _scenes[path]
@@ -116,9 +119,12 @@ func _stand_animals(w: Dictionary, root: Node3D, near: bool) -> void:
 
 		return
 
-	if not animal_maker.is_valid() or int(state) <= 0:
+	if int(state) <= 0:
 		_animals[id] = []
 		return
+
+	if not animal_maker.is_valid():
+		return   # not wired yet: the next update asks again
 
 	var row: Dictionary = cfg().get("draught", {}).get(str(w.get("draft", "")), {})
 	var n: int = int(w.get("draft_n", 0))
@@ -144,17 +150,27 @@ func _stand_animals(w: Dictionary, root: Node3D, near: bool) -> void:
 	if w.has("draft_tint"):
 		_tint(animal, _colour(w["draft_tint"]))
 
+	var players: Array = _players.get(id, [])
+
+	if animal.has_meta("player") and (animal.get_meta("player") as AnimationPlayer).is_playing():
+		players.append(animal.get_meta("player"))   # only a player with its idle started: play() resumes it
+
+	_players[id] = players
 	_animals[id] = int(state) - 1
 
 	if int(_animals[id]) <= 0:
-		_animals[id] = root.find_children("*", "AnimationPlayer", true, false).filter(func(p: Node) -> bool: return p is AnimationPlayer)
+		_animals[id] = _players[id]
+		_players.erase(id)
 
 
 # The length the animal view draws a species at (data/animals/models.json length_m), so a pony is the horse made smaller.
 static func _species_length(kind: String) -> float:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json"))
-	var row: Dictionary = (parsed as Dictionary).get("species", {}).get(kind, {}) if parsed is Dictionary else {}
-	return maxf(float(row.get("length_m", 2.4)), 0.1)
+	if not _lengths.has(kind):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json"))
+		var row: Dictionary = (parsed as Dictionary).get("species", {}).get(kind, {}) if parsed is Dictionary else {}
+		_lengths[kind] = maxf(float(row.get("length_m", 2.4)), 0.1)
+
+	return float(_lengths[kind])
 
 
 # Every surface of the model painted over with `tint` (Durgrim's black oxen): its own colour texture kept, multiplied by the tint.

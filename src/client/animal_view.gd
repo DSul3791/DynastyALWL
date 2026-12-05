@@ -760,8 +760,7 @@ func standing_model(kind: String, id: int) -> Node3D:
 		var idle: String = str((player.get_meta("roles", {}) as Dictionary).get("0", ""))
 
 		if idle != "" and player.has_animation(idle):
-			player.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
-			player.play(idle)
+			player.play(idle)   # looping, as _make_model set it
 
 	return model
 

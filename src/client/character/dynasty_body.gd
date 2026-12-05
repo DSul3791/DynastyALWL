@@ -208,7 +208,8 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 			if packed != null:
 				var probe: Node = packed.instantiate()
 				var clips_in: bool = not probe.find_children("*", "AnimationPlayer", true, false).is_empty() or BodyModels.borrow(model_id) != ""   # a body with no clips of its own plays its donor's (the trainers' bodies)
-				var ok: bool = not probe.find_children("*", "Skeleton3D", true, false).is_empty() and not probe.find_children("*", "MeshInstance3D", true, false).is_empty() and clips_in
+				var skeletons: Array = probe.find_children("*", "Skeleton3D", true, false)
+				var ok: bool = not skeletons.is_empty() and (skeletons[0] as Skeleton3D).find_bone(P + "Hips") >= 0 and not probe.find_children("*", "MeshInstance3D", true, false).is_empty() and clips_in   # the game's bone names, or the mounts and clips find nothing
 				probe.free()
 
 				if ok:
@@ -216,7 +217,7 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 					_checked[model_id] = true
 
 		if not _checked[model_id]:
-			FreezeWatchScript.printer.line("dynasty body: %s is not imported or has no skeleton, mesh or animations: %s this run (run godot --import once)" % [path, "using the previous body" if model_id == BodyModels.DEFAULT else "wearing the default body instead"])
+			FreezeWatchScript.printer.line("dynasty body: %s is not imported or has no skeleton, mesh or animations: %s this run (run godot --import once)" % [path, "using the previous body" if model_id == BodyModels.DEFAULT else "wearing %s instead" % (BodyModels.stand_in(model_id) if BodyModels.stand_in(model_id) != "" else "the default body")])
 
 	return bool(_checked[model_id])
 
