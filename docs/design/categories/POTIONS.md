@@ -15,7 +15,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - None yet.
 
 ## Open questions
-None open.
+- Fantasy flowers with no use yet (from the plant purpose review (R-ITEM-PURPOSE)): echo moss, frostglass petals, gloaming star, mournbloom petals, nightcrown blooms, sevenyear blossoms, stillwater petals, tidecrown pearls, whisperfern fronds, and lantern dew. Each is a potion ingredient by its flora.json uses. Proposal: keep them for potions when magic comes (later, after the basics).
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.

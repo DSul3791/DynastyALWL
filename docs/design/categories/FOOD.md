@@ -12,6 +12,7 @@ None recorded here yet; his words so far are in the rulings below.
 - 3 Dec 2026 (R-FOOD-FIRE-OR-POT): few things cook straight on a fire (meat, fish, roots, nuts); most go in a pot or pan.
 - Standing: cooking stations, preservation, serving platters and food effects as s3.12 and s3.14 to s3.16 below; stations as [COOKING_STATIONS.md](../COOKING_STATIONS.md), which replaces s3.12's cookware part.
 - 5 Dec 2026 (Dave): keep every plant; review any unused plant for a purpose. Plant fibre comes several ways; some plants are medicinal, some herbs, some edible. (See [Materials](MATERIALS.md).)
+- 5 Dec 2026 (R-ITEM-PURPOSE, PROVISIONAL PURPOSE-1): more wild plants are food, eaten raw like dandelion leaves (vitals.json food): lettuce 15 kcal (the garden crop could not be eaten), dandelion flowers 40, hawthorn blossom 20, rose petals 10, brinebells 20, tideglass fronds 30. Quenchbell heads (50 mL) and pilgrim's cup water (250 mL) are drinks. Elderflowers, mugwort and truthsage brew into Herbal tea. Roots, caps, bulbs and berries were already eaten by their name.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -21,7 +22,8 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-FARM-WILD-CARROT
 
 ## Open questions
-None open.
+- Cactus pads (prickly pear, proposal from the plant purpose review (R-ITEM-PURPOSE)): real nopales are a good food once the spines are scraped off and they are cooked. Needs a prepared or roasted pad item: Dave's call.
+- Honey flowers (heather): bees and honey need a hive, which the game does not have yet. Proposal: keep for a future beehive.
 
 ## Detail (moved from the master items catalog, 5 Dec 2026)
 The sections below were moved here word for word from `DYNASTY_MASTER_ITEMS.md`, keeping their numbers so older references still find them; the newer lines in Decisions above win where they differ.

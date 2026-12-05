@@ -1182,6 +1182,9 @@ def item_purpose():
     given = [k for k in gone if k in yields or f'"{k}"' in trunk]
     check("R-ITEM-PURPOSE", not given, f"no plant or felled tree gives one ({given})")
     check("R-ITEM-PURPOSE", data("data/items/recipes.json")["recipes"]["fine_leather"].get("retired") is True, "the Fine leather recipe is retired")
+    live_recipes = [v for v in data("data/items/recipes.json")["recipes"].values() if isinstance(v, dict) and not v.get("retired")]
+    fibre = sorted({n[0] for v in live_recipes if v.get("gives", [""])[0] == "plant_fibre" for n in v["needs"]})
+    check("R-ITEM-PURPOSE", len(fibre) >= 8, f"plant fibre comes from many plants, not flax alone ({fibre})")
     models = [k for k in gone if k in data("data/look/model_files.json")["items"]]
     check("R-ITEM-PURPOSE", not models, f"no model row for a retired material ({models})")
 

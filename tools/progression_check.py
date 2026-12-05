@@ -281,8 +281,20 @@ CODE_USES = {
 }
 
 
+def eaten(r):
+    """Items a player can eat or drink (vitals.json food and drink: by_id, or an id ending in a by_suffix word; vitals_rules.gd), less the
+    yields of poison plants, which give nothing (server_items.gd _unfit)."""
+    v = er.read("vitals.json")
+    unfit = {y for e in r.flora if "poison" in (e.get("uses") or []) for y in e.get("yields", [])}
+    out = set()
+    for table in (v.get("food", {}), v.get("drink", {})):
+        out.update(table.get("by_id", {}))
+        out.update(i for i in r.all for s in table.get("by_suffix", {}) if i.endswith(s))
+    return out - unfit
+
+
 def unused(r):
-    used = consumers(r) | set(CODE_USES)
+    used = consumers(r) | set(CODE_USES) | eaten(r)
     notes = er.read("item_uses.json").get("uses", {})
     out = []
     for iid, it in sorted(r.all.items()):

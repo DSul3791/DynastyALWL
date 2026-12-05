@@ -9,6 +9,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 
 ## Decisions
 - 5 Dec 2026 (Dave): keep every plant; review any unused plant for a purpose. Plant fibre comes several ways; some plants are medicinal, some herbs, some edible.
+- 5 Dec 2026 (R-ITEM-PURPOSE, PROVISIONAL PURPOSE-1): plant fibre has many sources, not flax alone. Made by hand: 1 banana leaf, riverbraid stem or tanglewort vine gives 2 plant fibre; 2 reed stems, stormreed stalks, bramble canes, withies or hag willow withies give 2. Thorny wood (blackthorn) trims into a stick.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -18,7 +19,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-CRAFT-CLAY-DIG
 
 ## Open questions
-None open.
+- From the plant purpose review (R-ITEM-PURPOSE), no use found yet (proposals): Fodder (gorse, saltbush) as feed for horses and penned animals; Stuffing (cotton grass) and Gloomthistle down as bed and pillow filling, another way to make a bed; Gloomthistle heads (incense only); Cactus spines (one needle only by ruling); Pilgrim's cup pitchers (a natural cup?); Lavender flowers (soap and scent, needs new items); Wispbloom heads (lamp oil, or a potion).
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.

@@ -4598,7 +4598,7 @@
 		"lettuce": {
 			"number": 427,
 			"name": "Lettuce",
-			"description": "Soft green leaves that grow fast and spoil fast. Nothing uses it yet.",
+			"description": "Soft green leaves that grow fast and spoil fast.",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [],
