@@ -306,11 +306,20 @@ func on_slot(chest_side: bool, slot: int) -> void:
 
 			if view.chest_event.is_valid() and view._world.has(view.chest_id):
 				view.chest_event.call("take", view._world[view.chest_id]["pos"])
-	elif view.inventory.numbers[slot] != 0:
-		view.net.inventory_action.rpc_id(1, Net.ACT_CHEST_PUT, slot, view.chest_id, view.inventory.counts[slot], Vector3.ZERO)
+	else:
+		put_slot(slot)
 
-		if view.chest_event.is_valid() and view._world.has(view.chest_id):
-			view.chest_event.call("put", view._world[view.chest_id]["pos"])
+
+# Put a whole pack stack (a real pack slot, hotbar slots 0 to 9 included) into the open container or station; the server checks
+# what it takes. Also the Transfer key on a hotbar box (Dave's play test 5 Dec 2026).
+func put_slot(slot: int) -> void:
+	if slot < 0 or slot >= view.inventory.numbers.size() or view.inventory.numbers[slot] == 0:
+		return
+
+	view.net.inventory_action.rpc_id(1, Net.ACT_CHEST_PUT, slot, view.chest_id, view.inventory.counts[slot], Vector3.ZERO)
+
+	if view.chest_event.is_valid() and view._world.has(view.chest_id):
+		view.chest_event.call("put", view._world[view.chest_id]["pos"])
 
 
 # One well per slot of the open container: wells are added or taken away when it has a different number of slots.
