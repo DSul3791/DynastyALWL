@@ -41,7 +41,21 @@
 		60.0
 	],
 	"cage_note": "Cages (Dave 4 Dec 2026: \"there should be some sort of a cage to put them in until they are tamed. we should probably make a large rabbit cage you can put a few rabbits in. you need to keep berries and or vegetables or leaves in the cages/pens inventory to feed them. the bird cage will be similar. you can put the bird in the inventory and it will show up as a bird in the cage. there can be different sizes and qulities of bird cages. they can also go in chicken coops.\"). A cage is a structures.json row with \"cage\" {room, takes, feed}: takes names a list in live below (the live items it holds), feed a group in feeds. Its animals eat by weight from its store (eat_kg_day by species, Claude's picks from real animals, PROVISIONAL CAGE-1); each game hour they ate is one trust hour (taming.json days x 24 fed hours) for each kind that has untamed ones in it, and at the kind's taming.json days those are tame (a new wild one added restarts the count for the untamed ones only). Untamed ones are shown in the cage, held in place (penned); tame ones walk within keep_m of it. A coop takes the live birds too (only hens lay). With no food no taming; after 3 game days without food one dies each game day, left as its carcass, as in a coop (R-ANIMAL-COOP-TIERS).",
-	"live": {"birds": ["live_chicken", "live_pheasant", "live_grouse"], "rabbits": ["live_rabbit"]},
+	"live": {"birds": ["live_chicken", "live_pheasant", "live_grouse", "live_rooster", "live_pheasant_cock", "live_grouse_cock"], "rabbits": ["live_rabbit"]},
+	"broods": {
+		"chicken": {"hen": "live_chicken", "male": "live_rooster", "egg": "egg", "chick": "chick", "young_hen": "young_hen", "young_male": "young_rooster"},
+		"pheasant": {"hen": "live_pheasant", "male": "live_pheasant_cock", "egg": "pheasant_egg", "chick": "pheasant_chick", "young_hen": "young_pheasant_hen", "young_male": "young_pheasant_cock"},
+		"grouse": {"hen": "live_grouse", "male": "live_grouse_cock", "egg": "grouse_egg", "chick": "grouse_chick", "young_hen": "young_grouse_hen", "young_male": "young_grouse_cock"}
+	},
+	"male_share": 0.25,
+	"fertile_share": 0.5,
+	"hatch_h": 72,
+	"grow_h": 168,
+	"moved_grow_share": 0.5,
+	"eat_share": {"chick": 0.25, "young": 0.5},
+	"crowd_die_every_h": 24,
+	"crowd_two_chance": 0.5,
+	"breeding_note": "Breeding (Dave 4 Dec 2026, R-ANIMAL-COOP-BREEDING): \"I think chicks are unlimited in coops. but they start to grow up so once they are adolescent they can be removed and moved to their own coop. they must have a sex like all birds. if adolescents are left in the coop when they age up all the adults in that coop stop laying eggs and start to suffer with one or two dying each day until they are back down to the correct number. they all also consume food\" and \"should take one week in game time for a chick to become an adolescent. then another week to adult.\" grow_h is his week (168 game hours) for each stage. Sex is the item (broods: hen and male, young_hen and young_male); a chick's sex is kept on the coop's list (struct brood) and rolled half and half when it hatches. Chicks and young birds never count against the coop's room; adults over it stop all laying and one dies every crowd_die_every_h, a second that day at crowd_two_chance, until the coop is back at its room (the owner told at once). Claude's picks, PROVISIONAL (BREED-1), for the forgiving system Dave asked for: male_share of wild birds from a trap are males; with a male and a hen of a kind among the coop's birds, fertile_share of that kind's eggs are fertile and one hatches after hatch_h if an egg of the kind is still in the store (take the eggs out to stop it); a chick eats eat_share.chick of an adult, a young bird eat_share.young; a young bird or chick put into a coop from outside counts moved_grow_share of its stage as already grown (it keeps about half its growing).",
 	"feeds": {
 		"seed": {
 			"ids": [

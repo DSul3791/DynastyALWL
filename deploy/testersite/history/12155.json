@@ -26,7 +26,7 @@
     {
       "by": "DungeonMaster",
       "what": "Many items, such as seeds, had no picture.",
-      "how": "Every item without its own picture borrows a fitting one, and 241 items got their own."
+      "how": "Seeds and most other items without a picture now borrow a fitting one, and 241 items got their own. Some armour, weapons, clothing and furniture still show only a name."
     },
     {
       "by": "DungeonMaster",
@@ -157,8 +157,8 @@
     },
     {
       "by": "DungeonMaster",
-      "what": "A warning before passing out.",
-      "how": "A message when you are gasping for breath or worn out."
+      "what": "A sign before passing out.",
+      "how": "No pop-up notice, by design: the heart line turns from green to yellow, orange and red as your heart beats faster, and the heartbeat pounds louder. At red you are about to pass out."
     },
     {
       "by": "DungeonMaster",

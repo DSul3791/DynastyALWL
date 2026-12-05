@@ -57,6 +57,7 @@ func make(dir: String, wipe: bool):
 	items._fate_rng.seed = 4242
 	items.peer_connected_hello(1, "trap-key-00000001")
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	items.coops.cfg["male_share"] = 0.0   # every wild bird a hen (males: test_coop_breeding)
 	return items
 
 

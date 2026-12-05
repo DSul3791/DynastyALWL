@@ -72,6 +72,7 @@ func box_of(items, id: int):
 func _init() -> void:
 	var items = make(true)
 	var coops = items.coops
+	coops.cfg["male_share"] = 0.0   # every wild bird a hen here; males are test_coop_breeding's
 	var hen: int = items.table.number_of("live_chicken")
 	var egg: int = items.table.number_of("egg")
 	var wheat: int = items.table.number_of("wheat")

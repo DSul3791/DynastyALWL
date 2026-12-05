@@ -22,6 +22,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-ANIMAL-CAGES": ["test_cages"],
     "R-ANIMAL-COOP-TIERS": ["test_chicken_coop", "test_cages"],
+    "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring"],
@@ -630,6 +631,22 @@ def coop_tiers():
     check("R-ANIMAL-COOP-FORGIVING", 0 < int(coops["low_food_h"]) <= int(coops["starve_h"]), "the owner is warned when a pen is low on food")
 
 
+def coop_breeding():
+    """R-ANIMAL-COOP-BREEDING: every bird has a sex (a hen and a male item of each kind), chicks and young birds never count against a coop's room,
+    a game week (168 game hours) for each stage, every bird eats, grown birds over the room die one or two a game day; no rabbit breeding."""
+    coops = data("data/animals/coops.json")
+    items = data("data/items/items.json")["items"]
+    broods = coops["broods"]
+    roles = ("hen", "male", "chick", "young_hen", "young_male")
+    check("R-ANIMAL-COOP-BREEDING", all(broods[sp][r] in items and items[broods[sp][r]].get("live_of") == sp for sp in broods for r in roles), "each bird kind has a hen, a male, a chick and a young bird of each sex (\"they must have a sex like all birds\")")
+    young = {broods[sp][r] for sp in broods for r in ("chick", "young_hen", "young_male")}
+    check("R-ANIMAL-COOP-BREEDING", all(broods[sp]["male"] in coops["live"]["birds"] for sp in broods) and not young & set(coops["live"]["birds"]), "chicks and young birds never count against the coop's room (\"chicks are unlimited in coops\")")
+    check("R-ANIMAL-COOP-BREEDING", int(coops["grow_h"]) == 168, "a chick is a young bird after one game week and grown after another (\"one week in game time\")")
+    check("R-ANIMAL-COOP-BREEDING", 0 < float(coops["eat_share"]["chick"]) <= 1 and 0 < float(coops["eat_share"]["young"]) <= 1, "chicks and young birds eat too (\"they all also consume food\")")
+    check("R-ANIMAL-COOP-BREEDING", int(coops["crowd_die_every_h"]) == 24 and 0 < float(coops["crowd_two_chance"]) <= 1, "over the room one or two die each game day (\"one or two dying each day\")")
+    check("R-ANIMAL-COOP-BREEDING", "rabbit" not in broods, "no rabbit breeding yet (coordinator: left out)")
+
+
 def tame_feeding():
     """R-ANIMAL-TAME-FEEDING: every animal kind can be tamed by feeding (a row in taming.json, people excepted), and the kind sets how hard:
     a bear or moose takes at least 10 times the chicken's fed days; no row tames by force."""
@@ -833,7 +850,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts}
