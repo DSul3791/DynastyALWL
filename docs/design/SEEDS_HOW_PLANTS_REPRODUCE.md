@@ -10,21 +10,21 @@ Written for Dave's idea QA #21 (HannibalSpecter, 25 Nov 2026): "review how long 
 - **Wild plants:** a picked wild plant gives its seed 30 percent of the time, decided when it is picked and kept for the game year; near plants of the same kind mostly agree (`drops.json` seed_chance: chance 0.3, follow 0.85, a 16 m square).
 - **Always seed** (no 30 percent roll): blackthorn, blueberry, bramble, cloudberry, cranberry, crowberry, drakethorn, elder, flax, hawthorn, juniper, lingonberry, prickly_pear, raspberry, sea_buckthorn, sleetberry, sunberry, tall_grass, wild_banana, wild_carrot, wild_rose, wild_strawberry, wild_turnip. Grains (the grain is the seed), fruit and berries (the fruit holds its seed), and wild carrot and turnip (seed plants by their year).
 - **Wild carrot and turnip:** 30 percent of them grow as seed plants (drawn 20 percent bigger): 200 seed each and a woody root, not food. The rest are young roots to eat and give no seed.
-- **Garden crops:** each harvest gives seed back (the "seed back" numbers below, `server_items.gd` crop harvest). A garden carrot or turnip left in the bed through a winter day and grown on becomes a seed crop: 200 seed a plant, no food (the two-year life of the real plants).
+- **Garden crops:** each harvest gives seed back (the "seed back" numbers below, `server_items.gd` crop harvest). A ripe garden carrot or turnip left in the bed through a winter day and grown on becomes a seed crop: 200 seed a plant, no food (the two-year life of the real plants).
 - A game day is one real hour, so a real season is scaled down; the grow days below are game days.
 
 ## Real plants
 | Plant | Life in reality | How it makes more of itself in reality | In the game |
 |---|---|---|---|
-| Wheat | annual grass | seed (the grain) the same summer | wild source: wild tall grass in grassland, late summer (plenty of seeds); a garden harvest gives 150 to 300 seed back; overwinters |
+| Wheat | annual grass | seed (the grain) the same summer | wild source: wild tall grass in grassland, late summer (plenty of seeds); a garden harvest gives 150 to 300 seed back; overwinters (its crop lives through winter in the bed) |
 | Barley | annual grass | seed (the grain) the same summer | wild source: wild tall grass, late summer; a garden harvest gives 150 to 300 seed back |
 | Oats | annual grass | seed (the grain) the same summer | wild source: wild grass on heath and boreal edges; a garden harvest gives 150 to 300 seed back |
-| Rye | annual grass, sown in autumn | seed (the grain) the next summer | wild source: wild grass in dry grassland, autumn; a garden harvest gives 150 to 300 seed back; overwinters |
+| Rye | annual grass, sown in autumn | seed (the grain) the next summer | wild source: wild grass in dry grassland, autumn; a garden harvest gives 150 to 300 seed back; overwinters (its crop lives through winter in the bed) |
 | Carrot | biennial | seed from a flower stalk in its second year; the root goes woody | wild source: wild carrot (seed heads, summer); a garden harvest gives 90 to 180 seed back; left a second year: 200 seed a plant, no food |
 | Potato | perennial grown as an annual | tubers (seed potatoes); its berries hold true seed but are rarely used | wild source: dig a wild tuber with a shovel; a garden harvest gives 30 to 60 seed back |
 | Turnip | biennial | seed in its second year | wild source: wild turnip or radish, spring; a garden harvest gives 90 to 180 seed back; left a second year: 200 seed a plant, no food |
 | Cabbage | biennial | seed in its second year | wild source: wild sea cabbage on beaches, summer; a garden harvest gives 90 to 180 seed back |
-| Onion | biennial | seed in its second year; also sets and offsets | wild source: wild garlic and wild leek bulbs, spring (nearest wild source); a garden harvest gives 90 to 180 seed back; overwinters |
+| Onion | biennial | seed in its second year; also sets and offsets | wild source: wild garlic and wild leek bulbs, spring (nearest wild source); a garden harvest gives 90 to 180 seed back; overwinters (its crop lives through winter in the bed) |
 | Peas | annual | seed in the pod the same summer (dried peas are the seed) | wild source: wild vetch pods, summer (stand-in); a garden harvest gives 60 to 120 seed back |
 | Beet | biennial | seed in its second year | wild source: wild beet on coasts, summer; a garden harvest gives 60 to 120 seed back |
 | Flax | annual | seed (linseed) the same summer | wild source: wild flax, summer (already a plant here); a garden harvest gives 300 to 600 seed back |
@@ -48,7 +48,7 @@ Written for Dave's idea QA #21 (HannibalSpecter, 25 Nov 2026): "review how long 
 | Hawthorn | shrub or small tree | seed in the haws, slow to sprout | wild source: a wild hawthorn picked late in its season (plenty of seeds); a garden harvest gives 6 to 12 seed back |
 | Sea buckthorn | shrub | seed in the berries and suckers | wild source: a wild sea buckthorn picked late in its season (plenty of seeds); a garden harvest gives 6 to 12 seed back |
 | Rosemary | evergreen shrub | seed, more often cuttings | wild source: a wild rosemary picked late in its season (plenty of seeds); a garden harvest gives 15 to 30 seed back |
-| Wild banana | giant perennial herb | seed in wild fruit and side shoots | wild source: a wild wild banana picked late in its season (plenty of seeds); a garden harvest gives 6 to 12 seed back |
+| Wild banana | giant perennial herb | seed in wild fruit and side shoots | wild source: a wild banana picked late in its season (plenty of seeds); a garden harvest gives 6 to 12 seed back |
 | Prickly pear | perennial | seed in the fruit and pads that root | wild source: a wild prickly pear picked late in its season (plenty of seeds); a garden harvest gives 6 to 12 seed back |
 | Cotton grass | perennial sedge | seed on the cotton tufts | wild source: a wild cotton grass picked late in its season (plenty of seeds); a garden harvest gives 15 to 30 seed back |
 | Mountain avens | evergreen dwarf shrub | feathery seed heads | wild source: a wild mountain avens picked late in its season (plenty of seeds); a garden harvest gives 15 to 30 seed back |
@@ -136,5 +136,5 @@ These have no real life to copy; their seed is a game rule only.
 - **Seed back in the first year:** every garden crop gives seed back from its first harvest, biennials too (carrot, turnip, cabbage, onion, beet, parsnip, burdock, foxglove, angelica); in life a biennial makes seed only in its second year. Carrot and turnip also have the second-year seed crop; the others do not.
 - **Plants that spread without seed in life** (potato tubers, mint and nettle roots, strawberry runners, comfrey root pieces, reeds, dune grass, aloe offsets) are sown from "seed" in the game. Potato seed stands for seed potatoes.
 - **Bracken and moss** make spores, not seed; the game calls them seed.
-- Grow days and seed counts are game numbers chosen for play (R-CORE-NO-GATEKEEPING, "you should get plenty of seeds"), not real ones: one real carrot plant gives 1,000 to 10,000 seed; the game gives 200.
+- Grow days and seed counts are game numbers chosen for play (R-ITEM-SEEDS: "you should get plenty of seeds"; R-CORE-NO-GATEKEEPING), not real ones: one real carrot plant gives 1,000 to 10,000 seed; the game gives 200.
 
