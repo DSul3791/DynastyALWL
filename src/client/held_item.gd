@@ -2302,8 +2302,10 @@ func _update_blueprint() -> void:
 		if _is_roof_panel(_blueprint_kit) or _is_roof_panel(kit) or _is_roof_hip(_blueprint_kit) or _is_roof_hip(kit):
 			lift_steps = 0   # a roof panel's mode (rise or fall) and a foundation's lift share the number: neither carries over to the other piece
 
-		if _blueprint_kit != "":
-			build_turn = 0   # R's turn belongs to the piece it was pressed for
+		var group: String = str(PlacementRules.structure_of_kit(_placement, kit).get("variant_group", ""))
+
+		if _blueprint_kit != "" and (group == "" or group != str(PlacementRules.structure_of_kit(_placement, _blueprint_kit).get("variant_group", ""))):
+			build_turn = 0   # R's turn belongs to the piece it was pressed for (the wheel's wall, doorway and window of one group keep it)
 			_turn_asked_yaw = -1
 
 		_blueprint_kit = kit
@@ -2348,7 +2350,7 @@ func _update_blueprint() -> void:
 
 	if _turn_asked_yaw >= 0:
 		if _turn_asked_yaw == _blueprint_yaw and build_turn != 0:
-			_inv._on_notice("This piece lines up with what it fits on: R does not turn it here")
+			_inv._on_notice("This piece lines up with what it fits on, so it does not turn here")
 		_turn_asked_yaw = -1
 
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):

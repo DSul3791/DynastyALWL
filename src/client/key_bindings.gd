@@ -33,7 +33,7 @@ const ACTIONS := [
 	["interact", "Interact: gather, drink, talk, open (hold for the long action)", "Actions", CONTEXT_WORLD, KEY_E, false, false, true],
 	["open", "Open a chest, fire store or station", "Actions", CONTEXT_WORLD, KEY_F, false, false, false],
 	["put_down_log", "Put down a log from your shoulder", "Actions", CONTEXT_WORLD, KEY_Q, false, false, false],
-	["turn_piece", "Building: turn the piece you are placing (the build screen is right click only, Dave 5 Dec 2026)", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
+	["turn_piece", "Building: turn the piece you are placing", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
 	["delete_plan", "Hammer build screen: remove the saved plan under the mouse", "Actions", CONTEXT_WORLD, KEY_DELETE, false, false, false],
 	["auto_pickup", "Auto pickup on / off", "Actions", CONTEXT_WORLD, KEY_P, false, false, false],
 	["inspect", "Inspection mode on / off", "Actions", CONTEXT_WORLD, KEY_SLASH, false, false, false],
