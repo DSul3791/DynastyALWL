@@ -20119,8 +20119,9 @@ func _armour_kg_of(worn: Array) -> float:
 
 # What follows from the worn pieces alone, worked out again only when what is worn changes (vitals cut 2, 26 Nov 2026: insulation, heat
 # load, rain shed, armour, the carry bonus and the comfort meter's dressed points were each walked over every worn piece several times a
-# look, about 7 ms a pass at 64 players). The insulation keeps each slot's [warmth, wet_keep] in worn order, since the soak changes it.
-var _dress: Dictionary = {}          # peer -> {"worn", "armour", "heat" (slot -> values), "shed", "bonus", "dressed", "fine", "slots"}
+# look, about 7 ms a pass at 64 players). The insulation keeps each slot's [warmth, wet_keep] in worn order, since the soak changes it,
+# and "ceiling", the most the worn fabrics can keep together (_ceiling_of).
+var _dress: Dictionary = {}          # peer -> {"worn", "armour", "heat" (slot -> values), "shed", "bonus", "dressed", "fine", "slots", "ceiling"}
 var _dress_from: Array = []          # [_warmth_cfg, _carry_cfg, table] the kept rows were worked out with (a test may swap one)
 
 
@@ -20140,6 +20141,7 @@ func _dress_of(peer: int) -> Dictionary:
 	var covered: Dictionary = {}
 	var fine: bool = true
 	var shed: float = 0.0
+	var ceiling: Array = [0.0, 0.0]   # sum of warmth x the fabric's warmth_cap, sum of warmth
 
 	for number in worn:
 		if number <= 0:
@@ -20155,16 +20157,18 @@ func _dress_of(peer: int) -> Dictionary:
 
 		slots[slot].append([float(entry.get("warmth", 0.0)), float(fabric.get("wet_keep", 1.0))])
 		heat_by_slot[slot].append(float(entry.get("warmth", 0.0)) * (1.0 - float(fabric.get("breath", 1.0))))
+		_ceiling_add(ceiling, entry)
 
 		if slot == "body":
-			shed = maxf(shed, float(fabric.get("rain_shed", 0.0)))
+			shed = maxf(shed, float(entry.get("rain_shed", 0.0)))
 
 		if slot in ["body", "legs", "feet"]:
 			covered[slot] = true
 			fine = fine and str(entry.get("fabric", "")) != "plant"
 
 	kept = {"worn": worn, "armour": _armour_kg_of(worn) if not _carry_cfg.is_empty() else 0.0, "heat": heat_by_slot,
-			"shed": clampf(shed, 0.0, 1.0), "bonus": CarryRules.carry_bonus_kg(worn, table), "dressed": covered.size() == 3, "fine": fine, "slots": slots}
+			"shed": clampf(shed, 0.0, 1.0), "bonus": CarryRules.carry_bonus_kg(worn, table), "dressed": covered.size() == 3, "fine": fine, "slots": slots,
+			"ceiling": _ceiling_of(ceiling)}
 	_dress[peer] = kept
 	return kept
 
@@ -21462,26 +21466,55 @@ func _layered_worn(peer: int, value_of: Callable) -> float:
 
 
 # Share of body heat the worn pieces keep, 0..max_insulation (warmth.json): layered per slot, each piece's warmth cut toward its fabric's
-# wet_keep as the body is soaked. The `insulation_of` hook, when set, takes over.
-func insulation_worn(peer: int) -> float:
-	var soak: float = clampf(float(_soak.get(peer, 0.0)), 0.0, 1.0)
+# wet_keep as the body is soaked, and (body_703) cut again by the wind through wet cloth, by the share it loses wet (1 - wet_keep): soaked
+# wool still keeps you warm in a wind, soaked hide does not (Dave 5 Dec 2026, R-CLOTH-WET-WARMTH). Capped by the worn fabrics' own ceiling
+# (_ceiling_of). `wind` 0..1 is the wind on the body; `soak` < 0 reads the peer's own. The `insulation_of` hook, when set, takes over in warmth_target.
+func insulation_worn(peer: int, wind: float = 0.0, soak: float = -1.0) -> float:
+	soak = clampf(float(_soak.get(peer, 0.0)) if soak < 0.0 else soak, 0.0, 1.0)
+	var body: Dictionary = _body_cfg()
+	var strip: float = float(body.get("wet_strip", 0.9)) * soak * minf(wind / maxf(float(body.get("wet_strip_wind", 0.6)), 0.01), 1.0) if not body.is_empty() else 0.0
 
 	if vitals_memo:
-		var slots: Dictionary = _dress_of(peer)["slots"]
+		var dress: Dictionary = _dress_of(peer)
+		var slots: Dictionary = dress["slots"]
 		var total: float = 0.0
 
 		for slot in slots:
 			var values: Array = []
 
 			for piece in slots[slot]:
-				values.append(float(piece[0]) * lerpf(1.0, float(piece[1]), soak))
+				values.append(_wet_kept(float(piece[0]), float(piece[1]), soak, strip))
 
 			total += _layered(values)
 
-		return minf(total, float(_warmth_cfg.get("max_insulation", 0.85)))
+		return minf(total, float(dress["ceiling"]))
 
-	var kept: Callable = func(entry: Dictionary) -> float: return float(entry.get("warmth", 0.0)) * lerpf(1.0, float(_fabric(entry).get("wet_keep", 1.0)), soak)
-	return minf(_layered_worn(peer, kept), float(_warmth_cfg.get("max_insulation", 0.85)))
+	var kept: Callable = func(entry: Dictionary) -> float: return _wet_kept(float(entry.get("warmth", 0.0)), float(_fabric(entry).get("wet_keep", 1.0)), soak, strip)
+	var ceiling: Array = [0.0, 0.0]
+
+	for number in worn_of(peer):
+		if number > 0:
+			_ceiling_add(ceiling, table.entry(table.id_of(number)))
+
+	return minf(_layered_worn(peer, kept), _ceiling_of(ceiling))
+
+
+# One piece's warmth kept at this soak (toward wet_keep) and wind strip (its wet loss, 1 - wet_keep, scales the strip).
+func _wet_kept(warmth: float, wet_keep: float, soak: float, strip: float) -> float:
+	return warmth * lerpf(1.0, wet_keep, soak) * (1.0 - strip * (1.0 - wet_keep))
+
+
+# The warmth the worn fabrics can keep together (Dave 5 Dec 2026, "clothes yes agreed": a hide set no longer reaches the same cap as wool and
+# fur): each piece's fabric warmth_cap (warmth.json layers fabrics; none = max_insulation), weighted by the piece's warmth, never over max_insulation.
+func _ceiling_add(acc: Array, entry: Dictionary) -> void:
+	var warmth: float = float(entry.get("warmth", 0.0))
+	acc[0] = float(acc[0]) + warmth * float(_fabric(entry).get("warmth_cap", _warmth_cfg.get("max_insulation", 0.85)))
+	acc[1] = float(acc[1]) + warmth
+
+
+func _ceiling_of(acc: Array) -> float:
+	var top: float = float(_warmth_cfg.get("max_insulation", 0.85))
+	return minf(float(acc[0]) / float(acc[1]), top) if float(acc[1]) > 0.0 else top
 
 
 # How much heat the worn pieces trap in warm air, 0..max_insulation: their warmth times (1 - breath), layered the same way (fur hot, linen cool).
@@ -21499,7 +21532,8 @@ func heat_load(peer: int) -> float:
 	return minf(_layered_worn(peer, trapped), float(_warmth_cfg.get("max_insulation", 0.85)))
 
 
-# The share of falling rain the worn body pieces keep off: the best shedder's rain_shed (an Oilcloth - Cloak), 0 with none.
+# The share of falling rain the worn body pieces keep off: the best shedder's items.json rain_shed (outerwear only: an Oilcloth - Cloak, a Hide -
+# Cloak; Dave 5 Dec 2026, R-CLOTH-WET-WARMTH), 0 with none. Rain only: in the water you are soaked whatever you wear (_update_soak).
 func rain_shed(peer: int) -> float:
 	if vitals_memo:
 		return float(_dress_of(peer)["shed"])
@@ -21511,7 +21545,7 @@ func rain_shed(peer: int) -> float:
 			var entry: Dictionary = table.entry(table.id_of(number))
 
 			if str(entry.get("slot", "")) == "body":
-				best = maxf(best, float(_fabric(entry).get("rain_shed", 0.0)))
+				best = maxf(best, float(entry.get("rain_shed", 0.0)))
 
 	return clampf(best, 0.0, 1.0)
 
@@ -21950,10 +21984,11 @@ func warmth_target(peer: int) -> float:
 
 	_wet_wind[peer] = not body.is_empty() and soak >= float(body.get("wet_wind_say_soak", 0.5)) and wind >= float(body.get("wet_wind_say_wind", 0.3)) and not roofed and not bool(_swimming.get(peer, false))   # under a roof the line would send them where they are
 
-	var insulation: float = clampf(float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer), 0.0, float(cfg.get("max_insulation", 0.85)))
+	var insulation: float = clampf(float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer, wind, soak), 0.0, float(cfg.get("max_insulation", 0.85)))
 
-	if not body.is_empty():
-		# Soaked in a gale, clothes keep a tenth of their insulation (Pugh, Four Inns 1964: "nearly nothing").
+	if not body.is_empty() and insulation_of.is_valid():
+		# Soaked in a gale, clothes of no known fabric keep a tenth of their insulation (Pugh, Four Inns 1964: "nearly nothing"); worn pieces
+		# lose it by their fabric in insulation_worn (soaked wool keeps most).
 		insulation *= 1.0 - float(body.get("wet_strip", 0.9)) * soak * minf(wind / maxf(float(body.get("wet_strip_wind", 0.6)), 0.01), 1.0)
 
 	if bool(_swimming.get(peer, false)):

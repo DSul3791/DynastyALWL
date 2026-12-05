@@ -91,6 +91,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CHAR-UPGRADE-OLD": ["check_character_store"],
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
     "R-SLEEP-WET": ["test_survival_loop"],
+    "R-CLOTH-WET-WARMTH": ["test_clothes_warmth_loop", "test_clothing_layers"],
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
@@ -140,6 +141,16 @@ def wet_rules():
     check("R-SURV-DRYING", rate == 3.0, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes, 2% a step (Dave 2 Dec 2026: 2% each time instead of 1, his own change to the locked speed; still locked; dry_heat_cover_per_h {rate} == 3.0)")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
+    fabrics = warm["layers"]["fabrics"]
+    cloth = {k: v for k, v in fabrics.items() if k in ("plant", "hide", "leather", "wool", "linen", "fur")}
+    check("R-CLOTH-WET-WARMTH", max(cloth, key=lambda k: cloth[k]["wet_keep"]) == "wool", "wool keeps the most warmth wet of the cloths (wet_keep %s)" % {k: v["wet_keep"] for k, v in cloth.items()})
+    caps = [float(fabrics[k].get("warmth_cap", warm["max_insulation"])) for k in ("hide", "leather", "wool", "fur")]
+    check("R-CLOTH-WET-WARMTH", caps == sorted(caps) and len(set(caps)) == 4, f"the fabric warmth ceilings rise hide < leather < wool < fur ({caps}), so a hide set never reaches wool or fur")
+    items = data("data/items/items.json")["items"]
+    check("R-CLOTH-WET-WARMTH", float(items["oilcloth_cloak"].get("rain_shed", 0)) > 0.5 and float(items["hide_cloak"].get("rain_shed", 0)) > 0.5, "the oiled cloak and the hide cloak shed most rain")
+    check("R-CLOTH-WET-WARMTH", all("rain_shed" not in v for v in fabrics.values()), "rain shedding is on the outerwear, not every piece of a fabric")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-CLOTH-WET-WARMTH", re.search(r"_swimming\.get\(peer, false\)\):\n\t+soak = 1\.0", src) is not None, "swimming soaks you through whatever you wear")
 
 
 def tracking():
