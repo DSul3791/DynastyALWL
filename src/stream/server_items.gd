@@ -20917,8 +20917,8 @@ var _voice_cfg: Dictionary = {}
 var _voice_last: Dictionary = {}    # peer -> the last inner-voice line, so it does not repeat
 
 
-# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, sparing and
-# never twice in a row). Returns the text.
+# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, fitting and
+# never twice in a row; the goal guide is _guide_check). Returns the text.
 func think(peer: int, kind: String) -> String:
 	var text: String = inner_voice(peer, kind)
 	_send_thought(peer, text, kind)
@@ -20985,8 +20985,8 @@ func _guide_now() -> float:
 
 # Once a second per player, beside the hints (_slow_tick). True when it spoke.
 func _guide_check(peer: int) -> bool:
-	if not _peer_pos.has(peer):
-		return false
+	if not _peer_pos.has(peer) or _asleep.has(peer):
+		return false   # not in the world yet, or asleep: no thoughts in their sleep
 
 	var now_s: float = _guide_now()
 

@@ -427,7 +427,7 @@ func _build_inner_voice() -> void:
 		if _c.items != null:
 			_c.items.inner_settings.set_dialogue(on))
 	var hint: Label = Label.new()
-	hint.text = "Hints: a gentle nudge when you are stuck.\nInner dialogue: your own remarks, warnings and jokes."
+	hint.text = "Hints: your next goal, said in your own words, and a gentle nudge when you are stuck.\nInner dialogue: your own remarks, warnings and jokes."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 18)
 	page.add_child(hint)

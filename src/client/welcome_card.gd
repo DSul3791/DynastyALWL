@@ -18,7 +18,7 @@ const SettingsRead := preload("res://src/client/settings_read.gd")
 const SEEN_PATH := "user://welcome_seen.cfg"
 const WIDTH_PX := 620.0      # on the 1920 x 1080 canvas
 const PAD_PX := 20.0         # the text's margin inside the border
-const BOTTOM_GAP_PX := 210.0 # above the hotbar: the HUD stays low, the crosshair stays clear (about 230 px tall at 18 px: its top near y 640)
+const BOTTOM_GAP_PX := 210.0 # above the hotbar: the HUD stays low, the crosshair stays clear (about 290 px tall at 18 px with the inner voice line: its top near y 580, clear of the crosshair at 540)
 
 var showing: bool = false
 var seen_path: String = SEEN_PATH
