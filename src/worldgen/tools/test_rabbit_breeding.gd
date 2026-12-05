@@ -137,6 +137,7 @@ func _init() -> void:
 	hours(coops, cage, float(week) + 5.0)
 	check(box.count_of(rabbit) + box.count_of(young) == 4 and box.count_of(items.table.number_of("whole_rabbit")) == 0 and int(st["litter_h"]["live_rabbit"]) == before, "a full cage has no more young and nobody dies")
 	check(items.drop_in_world(young, 1, Vector3(1.0, 10.0, 21.0)) and box.count_of(young) == 2, "a young rabbit set down by a full cage does not go in")
+	check(items.drop_in_world(rabbit, 1, Vector3(1.0, 10.0, 21.0)) and box.count_of(rabbit) == 2, "nor does a grown one")
 
 	# Grown after two game weeks of feeding: an adult rabbit, tame (born in the cage).
 	st["brood"]["young_rabbit"][0][0] = int(row["grow_h"]) - 1

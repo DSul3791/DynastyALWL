@@ -912,7 +912,7 @@ func set_down(number: int, count: int, at: Vector3) -> bool:
 		var p: Dictionary = pen(str(it["struct"]["kind"]))
 		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
 
-		if d <= best_d and (((p["takes"] as Array).has(key) and _all(held(id)) < int(p["room"])) or ((p["brood"] as Array).has(key) and (bool(p["coop"]) or _all(held(id)) + _young_in(id, p) < int(p["room"])))):   # chicks and young birds never count against a coop's room; a cage's young do
+		if d <= best_d and (((p["takes"] as Array).has(key) and _all(held(id)) + (0 if bool(p["coop"]) else _young_in(id, p)) < int(p["room"])) or ((p["brood"] as Array).has(key) and (bool(p["coop"]) or _all(held(id)) + _young_in(id, p) < int(p["room"])))):   # chicks and young birds never count against a coop's room; a cage's young do
 			best_d = d
 			best = id
 
