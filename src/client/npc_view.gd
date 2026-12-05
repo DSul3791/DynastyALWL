@@ -252,7 +252,7 @@ func _process_body(delta: float) -> void:
 		var lift: float = 0.25 if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0)   # lying on the bed, sitting on the chair
 		ragdoll.position.y = lerpf(ragdoll.position.y, lift, clampf(delta * 4.0, 0.0, 1.0))
 		var player: AnimationPlayer = ragdoll.animation_player
-		player.speed_scale = clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 6.0, 0.8, 2.0) if clip == "run" else 1.0))
+		player.speed_scale = clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 2.0) if clip == "run" else 1.0))   # run: the clip at its toes' own 8.6 m/s, as the player (avatar_driver RUN_CLIP_PACE, R-MOVE-RUN-STRIDE)
 		var distance: float = eye.distance_to(node.global_position)
 		body["far_t"] = float(body.get("far_t", randf())) - delta
 

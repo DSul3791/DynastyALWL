@@ -3434,6 +3434,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_store(id, row)
 				_note_crop(id, row)
 				_note_bin(id, row, state)
+				_note_load(id, state)
 				var site_now: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 				var site_was: Variant = _world[id].get("site")
 
@@ -3521,6 +3522,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_platter(id, row, state)
 			_note_crop(id, row)
 			_note_bin(id, row, state)
+			_note_load(id, state)
 
 			if site_extra != null:
 				pass   # a site is walked through and climbed by nobody until it is finished
@@ -3989,6 +3991,14 @@ func _note_platter(id: int, row: Array, state: int) -> void:
 	var extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 	_world[id]["board"] = int(extra.get("board", 0))
 	_world[id]["portions"] = int(extra.get("portions", 0))
+
+
+# The Log sleigh's load (structures.json max_units, Dave 4 Dec 2026, R-HAUL-SLEIGHS): as many of its logs shown as the server's fill says it holds.
+func _note_load(id: int, state: int) -> void:
+	var node: Variant = _world.get(id, {}).get("node")
+
+	if node is Node3D and int(_structure_by_state(state).get("max_units", 0)) > 0:
+		PieceLook.show_load(node, int(_world[id].get("fill", 0)))
 
 
 # A resource bin's row (GOALS-REPAIR R6; row extras "res": the item it holds, -1 mixed from before R6, and "fill_pm": its fill in per mille):

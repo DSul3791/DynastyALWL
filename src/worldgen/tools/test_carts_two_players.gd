@@ -134,7 +134,7 @@ func _one_vehicle(kind: String, x: float) -> void:
 	var at_0: Vector3 = pos(cart)
 	check(at_0.z > 1.0, "%s: it follows (z %.1f)" % [kind, at_0.z])
 
-	# Player 2 loads the store while it moves (stones; the sled takes only wood, so firewood).
+	# Player 2 loads the store while it moves (stones; a store that names what it takes gets firewood).
 	var takes: Array = items._structures[kind].get("takes", [])
 	var load_id: String = "stone" if takes.is_empty() else "firewood"
 	var cargo: int = items.table.number_of(load_id)
