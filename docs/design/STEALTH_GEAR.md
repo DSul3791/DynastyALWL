@@ -1,6 +1,6 @@
-# Stealth gear (proposal)
+# Stealth gear
 
-Status: approved by Dave 5 Dec 2026 ("yes make clothing", R-CLOTH-STEALTH-GEAR); he said yes to the new items' recipes at 2:17 PM Halifax the same day. Step 1 built (existing clothes: `data/items/clothing.json` stealth, `src/shared/gear_stealth.gd`, `server_animals._gear_factor`, a tooltip line, the stealth-label check in `validate_items.gd`); the new items come in a second change. Numbers are the thread's picks, tuned in play. Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
+Status: approved by Dave 5 Dec 2026 ("yes make clothing", R-CLOTH-STEALTH-GEAR); he said yes to the new items' recipes at 2:17 PM Halifax the same day. Step 1 built (existing clothes: `data/items/clothing.json` stealth, `src/shared/gear_stealth.gd`, `server_animals._gear_factor`, a tooltip line, the stealth-label check in `validate_items.gd`); step 5, the new items in the table below, built in the second change (items 1647-1660, recipes 775-788; looks are recoloured placeholders until models are made). Numbers are the thread's picks, tuned in play. Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
 
 ## What the game does today (checked in code)
 - **Animals and bandits** sense a player through `server_animals.gd` `_sense_factor` (Stealth skill, #2150, `docs/design/STEALTH.md`, numbers in `animals.json` `senses`): wind and scent; stance (crouch, crawl); the Stealth skill; eyes that need facing (view_deg) and a clear line (trunks, boulders, walls, ground, tree crowns, fog, crouched in undergrowth); ears (running, rustling undergrowth, loud work). Bandits use the same senses with a 180 degree view. Goblins do not read Stealth yet.
@@ -74,16 +74,16 @@ Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and steal
 | Rogue sneaking to a bandit at night | as by day today | stealthy leather: about 15 m; mail with shine covered by a cloak: about 25 m; holding a torch: seen far off |
 | Same rogue at noon | 25 m | stealthy leather: about 33 m (dark shows), plain wool: about 25 m |
 
-## New items (Dave 5 Dec 2026 said yes to a ghillie suit and quiet boots; recipes proposed from existing materials)
+## New items (Dave 5 Dec 2026: yes to a ghillie suit and quiet boots, and "yes make clothing" to this write-up; built as below)
 | Item (name proposed) | Worn | Proposed recipe (existing materials) | Values |
 |---|---|---|---|
 | Ghillie suit | body outer, covers legs too | Fibre - Cloak 1, Plant fibre 20, Leaves 10, Twine 4; by hand, like the Fibre - Cloak | noise upright 1.4, crouched 0.9, crawling 0.5; look to animals 0.4, to people 0.7 |
 | Leather - Soft boots | feet | Leather 1, Wool cloth 1, Thread 1, keeps the Sewing needle; leatherworking table | noise 0.7 at every gait; look as leather; protection as Leather - Shoes |
 | Stealthy leather set (Jerkin, Cap, Trousers, Boots, Gloves) | as leather | the leather piece's recipe plus Black dye 1 and Bronze buckles 2 | see the Armor page |
-| Studded leather set | as leather | the leather piece's recipe plus Rivets 30 (body; 10 for small pieces) | see the Armor page |
+| Studded leather set | as leather | the leather piece's recipe plus Rivets (Jerkin 30, Trousers 20, Cap, Boots and Gloves 10) | see the Armor page |
 
-**Black dye and bronze buckles (Dave: "black die and use bronze buckles instead of shiny steel"):** neither exists in the game today (no dye at all; belts use a Toggle). Dave said yes to these on 5 Dec 2026, 2:17 PM Halifax:
-- **Black dye**: Tannin bark 2, Bog iron ore 1, Water 1 at the tanning rack, gives 2. (Iron and tannin is the real old way to dye leather black; both inputs exist.)
+**Black dye and bronze buckles (Dave: "black die and use bronze buckles instead of shiny steel"):** Dave said yes to these on 5 Dec 2026, 2:17 PM Halifax; built as:
+- **Black dye**: Tannin bark 4, Bog iron ore 2, Water 2 at the tanning rack, gives 4 (the proposal doubled, so the goal hint's "2 bog iron ore" stays true). Iron and tannin is the real old way to dye leather black.
 - **Bronze buckles**: Bronze ingot 1 at the forge, gives 20, like Bronze hinges.
 
 ## Smallest playable first step (step 1)
@@ -98,7 +98,7 @@ Playable test: walk at deer in mail, then crawl at them in the grass cloak.
 - Step 2, light (Dave yes, 5 Dec 2026: "using a torch makes you very visible"): day animals and bandits see less at dusk and night, night hunters keep their eyes, a lit torch or lantern shows you far off. Being built by the thread "Give animals day and night eyesight".
 - Step 3, players (Dave yes, 5 Dec 2026): another player's name tag is hidden while they crouch or crawl (R-PLAYER-NAME-HIDE, merged to dev in PR #2280, 18606fc2).
 - Step 4, goblins read Stealth and gear like bandits.
-- Step 5, the new items in the table above (Dave said yes to their recipes, 5 Dec 2:17 PM); being built by the thread "Build clothing noise and stealth". Each needs a model (Meshy) or a recoloured leather look.
+- Step 5, the new items in the table above (Dave said yes to their recipes, 5 Dec 2:17 PM); built with recoloured looks and icons until models are made.
 - Crowd stealth needs crowds (towns with many people). There are none yet, so it is parked; wool and linen plain clothes are ready for it.
 
 ## Left out (QA #11, he did not speak about these 5 Dec)

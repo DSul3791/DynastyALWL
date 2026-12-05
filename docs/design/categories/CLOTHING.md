@@ -15,9 +15,9 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave): kinds of stealth: from animals while hunting, from people when doing roguish things, and blending into a crowd.
 - 5 Dec 2026 (Dave): anything labelled stealth is plain and quiet.
 - Standing: worn pieces stay on through death; layers and slots as s3.8 below; drying near heat is locked (R-SURV-DRYING).
-- 5 Dec 2026 (Dave): yes to a ghillie suit and soft quiet boots; at 2:17 PM Halifax yes to their recipes and names in [Stealth gear](../STEALTH_GEAR.md). Being built by the thread "Build clothing noise and stealth" (not merged yet).
+- 5 Dec 2026 (Dave): yes to a ghillie suit and soft quiet boots; at 2:17 PM Halifax yes to their recipes and names in [Stealth gear](../STEALTH_GEAR.md). Built (see below).
 - 5 Dec 2026 (Dave): work out how clothing noise and stealth work before anything is built.
-- 5 Dec 2026 (Dave): yes to how clothing noise and stealth work ([Stealth gear](../STEALTH_GEAR.md)); being built by the thread "Build clothing noise and stealth". Clothing is the first thing a player makes in the goals.
+- 5 Dec 2026 (Dave, "2 yes make clothing"): the clothing noise and stealth write-up is approved (R-CLOTH-STEALTH-GEAR). Built: noise and look by material for every worn piece (`data/items/clothing.json` stealth), the Ghillie suit (covers the legs too) and Leather - Soft boots. Recipes as he approved them at 2:17 PM; the stealth numbers are the thread's picks, open to his change. Clothing is the first thing a player makes in the goals.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -28,11 +28,13 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-COMFORT
 - R-PLAYER-CRAWL
 - R-SKILL-STEALTH
+- R-CLOTH-STEALTH-GEAR
 
 ## Open questions
-1. Crowd stealth waits for towns with crowds; plain undyed wool and linen are ready for it.
+1. Models for the Ghillie suit and Leather - Soft boots (now recoloured looks and icons).
+2. Crowd stealth waits for towns with crowds; plain undyed wool and linen are ready for it.
 
-## Material values (proposal summary)
+## Material values (built 5 Dec 2026)
 Every fabric gets a noise value per way of moving and a look value for animals and for people by day and night; the loudest piece is what is heard, the outer layer is what is seen; capped so stance, cover and the Stealth skill still matter most. Full table and steps: [Stealth gear proposal](../STEALTH_GEAR.md). In short: grass and fibre are loud walking, quiet crawling and hard for animals to see; fur and wool are quiet; linen and undyed wool are plain but pale at night; oilcloth rustles; metal jingles and shines by day.
 
 ## Detail (moved from the master items catalog, 5 Dec 2026)
