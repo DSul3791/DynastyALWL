@@ -65,7 +65,7 @@ func _check_clips() -> void:
 
 
 func _old_scale(clip: String, pace: float) -> float:
-	return clampf(pace / 1.1, 0.6, 1.5) if clip == "carry_walk" else clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / (6.0 * (1.0 + 0.2 * clampf((pace - 6.0) / 3.0, 0.0, 1.0))), 0.8, 1.6) if clip == "run" else 1.0))   # run: faster than 6 m/s the stride widens (up to 1.2 at 9 m/s) and the clip plays pace / (6 x stride) (R-MOVE-RUN-STRIDE)
+	return clampf(pace / 1.1, 0.6, 1.5) if clip == "carry_walk" else clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 1.6) if clip == "run" else 1.0))   # run: the clip at pace / its toes' own 8.6 m/s (R-MOVE-RUN-STRIDE)
 
 
 func _check_speed_scale() -> void:
