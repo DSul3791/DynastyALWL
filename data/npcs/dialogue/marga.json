@@ -1,0 +1,159 @@
+{
+	"npc": "marga",
+	"note": "Marga of the trainers' caravan (Dave 5 Dec 2026; /mnt/project-files/trainers/CAST.md). See hob.json for the format.",
+	"barks": {
+		"greeting": [
+			"You look hungry. Sit down.",
+			"Ha! Another skinny one. We will fix that.",
+			"Welcome, welcome. Mind the pot."
+		],
+		"farewell": [
+			"Eat something before you go.",
+			"Come back for supper.",
+			"Off with you. Bring an appetite next time."
+		],
+		"idle": [
+			"Who touched my spoon?",
+			"Needs more salt.",
+			"Never trust a skinny cook."
+		],
+		"complaint": [
+			"Forgive me, I feel poorly today.",
+			"My head aches. Speak quickly.",
+			"Pardon me, I did not sleep.",
+			"I am not myself today.",
+			"A fever has me. Be brief.",
+			"My back is sore from the road.",
+			"Forgive my temper, I am unwell.",
+			"I need a rest. Come back soon."
+		],
+		"cooldown": [
+			"Later, friend.",
+			"Give me a moment."
+		],
+		"info": [
+			"Low heat and patience.",
+			"Salt the meat before it dries.",
+			"A full belly walks further."
+		]
+	},
+	"roots": [
+		{
+			"node": "post"
+		}
+	],
+	"nodes": {
+		"post": {
+			"text": "$greeting",
+			"choices": [
+				{
+					"text": "What do you sell?",
+					"goto": "wares"
+				},
+				{
+					"text": "Teach me to cook.",
+					"goto": "lessons",
+					"if": {
+						"trainer": "ready"
+					}
+				},
+				{
+					"text": "Teach me to cook.",
+					"goto": "not_ready",
+					"if": {
+						"trainer": "not_ready"
+					}
+				},
+				{
+					"text": "Tell me about yourself.",
+					"goto": "about"
+				},
+				{
+					"text": "Any advice?",
+					"goto": "advice"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"wares": {
+			"text": [
+				"Bread, stew, cheese and pie. All fresh.",
+				"Eat well, live long. Pick something."
+			],
+			"effects": [
+				{
+					"open_shop": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"about": {
+			"text": "I cooked for an ogre war band when I was young. Whatever could not be eaten went in the stew anyway.",
+			"choices": [
+				{
+					"text": "And then?",
+					"goto": "about2"
+				},
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				}
+			]
+		},
+		"about2": {
+			"text": "Now I cook for people who say thank you. You do say thank you, yes?",
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"advice": {
+			"text": [
+				"Low heat and patience.",
+				"Salt the meat before it dries.",
+				"A full belly walks further."
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"not_ready": {
+			"text": "You are not ready yet. Come back when you have some experience.",
+			"choices": [
+				{
+					"text": "I will.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bye": {
+			"text": "$farewell",
+			"end": true
+		}
+	}
+}

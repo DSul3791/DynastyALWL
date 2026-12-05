@@ -45,6 +45,11 @@ static func face_fire_yaw(at: Vector2) -> float:
 	return atan2(-to_fire.x, -to_fire.y)
 
 
+# The trainers' caravan wagons parked round the camp (camp.json caravan, Dave 5 Dec 2026): [{id, name, owners, x, z, yaw, size, ...}].
+static func caravan_wagons() -> Array:
+	return cfg().get("caravan", {}).get("wagons", [])
+
+
 # The wood class the camp fire burns as (cooking.json fire_tiers: "log" is the large fire).
 static func fire_wood() -> String:
 	return str(cfg().get("fire", {}).get("wood", "log"))
@@ -64,6 +69,12 @@ static func within_keep(spot: Vector3) -> bool:
 static func keep_reason(spot: Vector3) -> String:
 	if Vector2(spot.x, spot.z).distance_to(tree_spot()) <= float(cfg().get("keep_m", 0.0)):
 		return "camp"
+
+	var wagon_keep: float = float(cfg().get("caravan", {}).get("keep_m", 0.0))
+
+	for w in caravan_wagons():   # the trainers' caravan wagons round the camp keep their ground too
+		if Vector2(spot.x, spot.z).distance_to(Vector2(float(w["x"]), float(w["z"]))) <= wagon_keep:
+			return "camp"
 
 	for camp in tribe_camps():
 		var fire: Dictionary = camp["fire"]
