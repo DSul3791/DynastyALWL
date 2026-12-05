@@ -33,9 +33,11 @@ static func swimming(centre_y: float, surface: float, ground: float) -> bool:
 	return WaterVolume.depth(surface, ground) >= swim_depth() and feet < surface - FEET_UNDER_M
 
 
-# How deep the water stands over the feet of a body centred at centre_y (0 on land or on ice at the surface): wading wets the clothes.
-static func wade_m(centre_y: float, surface: float) -> float:
-	return 0.0 if is_nan(surface) else maxf(surface - (centre_y - BODY_HEIGHT_M * 0.5), 0.0)
+# How deep the water stands over the feet of a body centred at centre_y (0 on land, on ice at the surface, or in a tunnel under the bed):
+# wading wets the clothes.
+static func wade_m(centre_y: float, surface: float, ground: float) -> float:
+	var feet: float = centre_y - BODY_HEIGHT_M * 0.5
+	return 0.0 if is_nan(surface) or feet < ground - 0.5 else maxf(surface - feet, 0.0)
 
 
 # data/movement.json, read once.

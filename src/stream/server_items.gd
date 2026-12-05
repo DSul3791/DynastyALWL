@@ -22319,7 +22319,7 @@ func _update_soak(peer: int, game_s: float) -> void:
 				break
 
 	# Wading (Dave 5 Dec 2026: "walking in the water is still going to soak you"): as wet as the water is deep over the feet, from
-	# warmth.json wade dry_m (a puddle or a stream's edge, none) to full_m (soaked through); no cloak keeps it off, and it never dries you.
+	# warmth.json wade dry_m (a puddle or a stream's edge, none) to full_m (soaked through); no cloak keeps it off, and nothing dries you below that wetness while you stand in it.
 	var wade_cfg: Dictionary = cfg.get("wade", {})
 	var wade_to: float = clampf(inverse_lerp(float(wade_cfg.get("dry_m", 0.2)), maxf(float(wade_cfg.get("full_m", 0.9)), float(wade_cfg.get("dry_m", 0.2)) + 0.01), float(_wade.get(peer, 0.0))), 0.0, 1.0) if not wade_cfg.is_empty() else 0.0
 
