@@ -17,6 +17,11 @@ extends RefCounted
 # sends one, hears nothing, and its own 15 s wait (FIRST_WORD_S) says the server runs another build. A client from 161 on that hears an ok
 # or challenge with no protocol is on an older server, and says so.
 #
+# Each player their own name and password (protocol 174, Dave 5 Dec 2026, R-JOIN-PLAYER-PASSWORDS; server_settings.gd "players"): a server
+# with players sends "named": true in its challenge, with the players salt, and the proof carries the name:
+#   client -> server  {"t": "proof", "name", "proof"}             HMAC-SHA256(key = SHA256(salt + name + "\n" + password), nonce)
+# An unknown name is answered exactly as a wrong password. name_of(peer) is the player a connection signed in as, for the hello.
+#
 # The password never crosses the network and the server keeps only SHA256(salt + password) (server_settings.gd). A fresh one-time number every
 # try means a copied proof is useless. Every client (game, bot) must attach: a server with this handshake waits for it.
 
@@ -31,6 +36,8 @@ signal outdated(text: String)       # client: this game and the server speak dif
 
 # Server side
 var password_hash: PackedByteArray = PackedByteArray()    # empty: an open server
+var player_hash: Callable           # (name) -> that player's key, empty for no such player; set: each player their own password (174)
+var _names: Dictionary = {}         # peer id -> the player name it signed in as
 var salt: PackedByteArray = PackedByteArray()
 var address_of: Callable            # (peer id) -> its IP, for the guard
 var log_event: Callable             # (text) -> void, optional
@@ -52,6 +59,8 @@ var heard: bool = false             # the server has said anything in the handsh
 var remembered_was_wrong: bool = false   # the last wrong try was the remembered password (the server's password changed since): forget it
 var kept_was_wrong: bool = false    # the last wrong try was the password typed earlier this run, sent by itself (the box says so)
 var _tried_kept: bool = false
+var named: bool = false             # the open challenge asks for a player name too (174)
+var player_name: String = ""        # the name sent with the proof (typed, remembered or --name=)
 var session_address: String = ""    # "host:port" of the server being joined: a password typed for it is reused on every new connection (below)
 
 # Dave 25 Nov 2026 (R-JOIN-PASSWORD-ONCE): "it should save the password temporarily until it makes the connection. even if it has to try
@@ -65,7 +74,12 @@ var _mp: SceneMultiplayer
 
 
 func locked() -> bool:
-	return not password_hash.is_empty()
+	return not password_hash.is_empty() or player_hash.is_valid()
+
+
+# The player a connection signed in as on a server with players ("" on any other server).
+func name_of(peer: int) -> String:
+	return str(_names.get(peer, ""))
 
 
 static func hash_password(salt_bytes: PackedByteArray, password: String) -> PackedByteArray:
@@ -74,6 +88,11 @@ static func hash_password(salt_bytes: PackedByteArray, password: String) -> Pack
 	context.update(salt_bytes)
 	context.update(password.to_utf8_buffer())
 	return context.finish()
+
+
+# A player's key: their name (as the server keys it, lower case) is part of it, so two players with one password still differ.
+static func player_hash_of(salt_bytes: PackedByteArray, name: String, password: String) -> PackedByteArray:
+	return hash_password(salt_bytes, name.strip_edges().to_lower() + "\n" + password)
 
 
 static func proof_of(key: PackedByteArray, nonce: PackedByteArray) -> PackedByteArray:
@@ -89,6 +108,7 @@ func attach_server(mp: SceneMultiplayer) -> void:
 	mp.peer_authenticating.connect(_server_start)
 	mp.peer_authentication_failed.connect(func(peer: int): _forget(peer))
 	mp.peer_connected.connect(func(peer: int): _forget(peer))
+	mp.peer_disconnected.connect(func(peer: int): _names.erase(peer))
 
 
 func _server_start(peer: int) -> void:
@@ -117,7 +137,12 @@ func _begin(peer: int) -> void:
 
 	_nonces[peer] = Crypto.new().generate_random_bytes(16)
 	_wrong[peer] = 0
-	_send(peer, _stamped({"t": "challenge", "salt": salt.hex_encode(), "nonce": (_nonces[peer] as PackedByteArray).hex_encode()}))
+	var challenge: Dictionary = {"t": "challenge", "salt": salt.hex_encode(), "nonce": (_nonces[peer] as PackedByteArray).hex_encode()}
+
+	if player_hash.is_valid():
+		challenge["named"] = true
+
+	_send(peer, _stamped(challenge))
 
 
 func _server_got(peer: int, data: PackedByteArray) -> void:
@@ -143,10 +168,22 @@ func _server_got(peer: int, data: PackedByteArray) -> void:
 	if not locked() or not _nonces.has(peer) or not message is Dictionary or str(message.get("t", "")) != "proof":
 		return
 
-	var expected: PackedByteArray = proof_of(password_hash, _nonces[peer])
+	var name: String = str(message.get("name", "")).strip_edges().to_lower().left(64) if player_hash.is_valid() else ""
+	var key: PackedByteArray = password_hash
 
-	if str(message.get("proof", "")).to_lower() == expected.hex_encode():
+	if player_hash.is_valid():
+		key = PackedByteArray()   # no name, or an unknown one: no key, answered as a wrong password
+
+		if name != "":
+			key = player_hash.call(name)
+	var expected: PackedByteArray = proof_of(key, _nonces[peer]) if not key.is_empty() else PackedByteArray()
+
+	if not expected.is_empty() and str(message.get("proof", "")).to_lower() == expected.hex_encode():
 		_nonces.erase(peer)
+
+		if name != "":
+			_names[peer] = name
+
 		_send(peer, _stamped({"t": "ok"}))
 		_mp.complete_auth(peer)
 		return
@@ -273,8 +310,15 @@ func _client_got(_peer: int, data: PackedByteArray) -> void:
 		"challenge":
 			_client_salt = str(message.get("salt", "")).hex_decode()
 			_client_nonce = str(message.get("nonce", "")).hex_decode()
-			var saved: String = str(remembered.call(_client_salt.hex_encode())) if remembered.is_valid() else ""
+			named = bool(message.get("named", false))
+			var saved: String = str(remembered.call(_client_salt.hex_encode())) if remembered.is_valid() else ""   # sets player_name with a remembered name
 			var typed_before: String = session_key(session_address, _client_salt.hex_encode())
+
+			if named and saved != "" and player_name == "":
+				saved = ""   # a remembered key without its name cannot answer a named challenge
+
+			if typed_before != "" and named:
+				player_name = session_name(session_address)
 
 			if saved != "":
 				_tried_remembered = true
@@ -308,25 +352,34 @@ func _client_got(_peer: int, data: PackedByteArray) -> void:
 
 
 # The player's typed password for the challenge now open. `keep`: the player ticked Remember (carried to the next connection with the key).
-func submit(password: String, keep: bool = false) -> void:
-	var key: PackedByteArray = hash_password(_client_salt, password)
-	session_remember(session_address, _client_salt.hex_encode(), key.hex_encode(), keep)
+# On a named challenge `name` is the player name typed with it.
+func submit(password: String, keep: bool = false, name: String = "") -> void:
+	if name != "":
+		player_name = name.strip_edges()
+
+	var key: PackedByteArray = player_hash_of(_client_salt, player_name, password) if named else hash_password(_client_salt, password)
+	session_remember(session_address, _client_salt.hex_encode(), key.hex_encode(), keep, player_name if named else "")
 	_send_proof(key)
 
 
 # The keys typed this run, "host:port" -> {"salt", "hash", "keep"} (R-JOIN-PASSWORD-ONCE above). An empty address keeps nothing (tests, bots).
-static func session_remember(address: String, salt_hex: String, hash_hex: String, keep: bool) -> void:
+static func session_remember(address: String, salt_hex: String, hash_hex: String, keep: bool, name: String = "") -> void:
 	if address == "":
 		return
 
 	var keys: Dictionary = Engine.get_meta(SESSION_META, {})
-	keys[address] = {"salt": salt_hex, "hash": hash_hex, "keep": keep}
+	keys[address] = {"salt": salt_hex, "hash": hash_hex, "keep": keep, "name": name}
 	Engine.set_meta(SESSION_META, keys)
 
 
 static func session_key(address: String, salt_hex: String) -> String:
 	var row: Variant = (Engine.get_meta(SESSION_META, {}) as Dictionary).get(address)
 	return str((row as Dictionary).get("hash", "")) if address != "" and row is Dictionary and str((row as Dictionary).get("salt", "")) == salt_hex else ""
+
+
+static func session_name(address: String) -> String:
+	var row: Variant = (Engine.get_meta(SESSION_META, {}) as Dictionary).get(address)
+	return str((row as Dictionary).get("name", "")) if row is Dictionary else ""
 
 
 static func session_keeps(address: String) -> bool:
@@ -343,7 +396,12 @@ static func session_forget(address: String) -> void:
 
 func _send_proof(key: PackedByteArray) -> void:
 	_trying_hash = key
-	_send(1, {"t": "proof", "proof": proof_of(key, _client_nonce).hex_encode()})
+	var proof: Dictionary = {"t": "proof", "proof": proof_of(key, _client_nonce).hex_encode()}
+
+	if named:
+		proof["name"] = player_name
+
+	_send(1, proof)
 
 
 func _send(peer: int, message: Dictionary) -> void:

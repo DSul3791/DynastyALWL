@@ -26,6 +26,7 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Animals](ANIMALS.md) | Wild and tame animals, how they behave, cages, coops and breeding. |
 | [Hunting and trapping](HUNTING_AND_TRAPPING.md) | Tracking signs, trails, snares, pit traps, stick traps, stealth while hunting. |
 | [Fishing](FISHING.md) | Fishing spots, rods, spears and fish traps. |
+| [Seafaring](SEAFARING.md) | Boats and ships, fishing at sea, pirates, sea battles, diving and the sea itself. |
 | [Farming](FARMING.md) | Gardens, hoe work, seeds, crops, irrigation. |
 | [Resources and mining](RESOURCES_AND_MINING.md) | Rocks, boulders, ore, copper and tin, digging, piles, mine shafts. |
 | [Skills](SKILLS.md) | Skills, training, attributes and fitness. |
