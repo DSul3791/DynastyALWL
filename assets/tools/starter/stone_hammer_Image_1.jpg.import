@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpgbo3ddm3rcx"
-path="res://.godot/imported/wooden_shovel_Image_2.png-db0a0c337ad190a9585d2bbd824442a3.ctex"
+uid="uid://d3qg1bjg3rmdg"
+path="res://.godot/imported/stone_hammer_Image_1.jpg-e6ef22c0e63031f4e715e5765dcb8fe5.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "bf1ede586e91f4623170978f80a3656d"
+"md5": "fad9ffbcd44a4cdba64bd7772f4bb6a9"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/wooden_shovel_Image_2.png"
-dest_files=["res://.godot/imported/wooden_shovel_Image_2.png-db0a0c337ad190a9585d2bbd824442a3.ctex"]
+source_file="res://assets/tools/starter/stone_hammer_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_hammer_Image_1.jpg-e6ef22c0e63031f4e715e5765dcb8fe5.ctex"]
 
 [params]
 

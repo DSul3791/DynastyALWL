@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq4j5tp743khb"
-path="res://.godot/imported/stone_knife_Image_1.png-e8e36885c7ecf3d572527c240a523b7a.ctex"
+uid="uid://daceb7egps6ge"
+path="res://.godot/imported/wooden_shovel_Image_1.jpg-1abc97c7b526bf3d5ccb06aac1355448.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d70cec19b17fff479fa4476cbb62a257"
+"md5": "3e35274f2c2508e3dc839460a1f9a891"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/stone_knife_Image_1.png"
-dest_files=["res://.godot/imported/stone_knife_Image_1.png-e8e36885c7ecf3d572527c240a523b7a.ctex"]
+source_file="res://assets/tools/starter/wooden_shovel_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_shovel_Image_1.jpg-1abc97c7b526bf3d5ccb06aac1355448.ctex"]
 
 [params]
 
