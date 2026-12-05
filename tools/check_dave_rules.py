@@ -578,7 +578,11 @@ def category_docs():
     pages = re.findall(r"^\| \[[^\]]+\]\(([A-Z_]+\.md)\) \|", (folder / "INDEX.md").read_text(encoding="utf-8"), re.M)
     heads = ("## Dave's thoughts", "## Decisions", "## Standing rulings", "## Open questions", "## To pull in")
     bad = [p for p in pages if not (folder / p).is_file() or not all(h in (folder / p).read_text(encoding="utf-8") for h in heads)]
-    check("R-TEAM-CATEGORY-DOCS", len(pages) >= 9 and not bad, f"{len(pages)} category documents, each with its sections ({bad or 'all'})")
+    files = sorted(f.name for f in folder.glob("*.md") if f.name not in ("INDEX.md", "TEMPLATE.md"))
+    keys = ruling_lines()
+    gone = sorted({k for p in pages if (folder / p).is_file() for k in re.findall(r"^- (R-[A-Z0-9-]+)$", (folder / p).read_text(encoding="utf-8"), re.M)} - set(keys))
+    check("R-TEAM-CATEGORY-DOCS", len(pages) >= 9 and not bad and sorted(pages) == files and not gone,
+          f"{len(pages)} category documents, each in INDEX.md with its sections and live ruling keys ({bad or [f for f in files if f not in pages] or gone or 'all'})")
 
 
 def skills_open():

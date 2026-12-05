@@ -2,8 +2,6 @@
 
 Status: PROPOSAL, nothing built (5 Dec 2026). Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
 
-Read on `origin/dev` dea23865. Builds on the Stealth skill ([Stealth](STEALTH.md)).
-
 ## What the game does today (checked in code)
 - **Animals and bandits** sense a player through `server_animals.gd` `_sense_factor` (Stealth skill, #2150, `docs/design/STEALTH.md`, numbers in `animals.json` `senses`): wind and scent; stance (crouch, crawl); the Stealth skill; eyes that need facing (view_deg) and a clear line (trunks, boulders, walls, ground, tree crowns, fog, crouched in undergrowth); ears (running, rustling undergrowth, loud work). Bandits use the same senses with a 180 degree view. Goblins do not read Stealth yet.
 - **What you wear changes nothing for animals or bandits.** No noise, colour or shine from clothing reaches the senses.
@@ -49,7 +47,7 @@ Notes:
 - Example, a deer that notices a crouched beginner at 24 m: in fur and hide about 21 m; crawling in a grass cloak in tall grass much closer than today; walking upright in mail it hears you at about 34 m.
 
 ## Rule: anything labelled "stealth"
-A validator check (`tools/validate_items`) refuses any item with "stealth" in its name that has a noise or look value above 1.0, shine, metal fabric, or a bright colour. That keeps "plain and quiet" true for every future stealth item.
+A validator check (`tools/validate_items.gd`) refuses any item with "stealth" in its name that has a noise or look value above 1.0, shine, metal fabric, or a bright colour. That keeps "plain and quiet" true for every future stealth item.
 
 ## Worked example: Stealthy vs Leather vs Studded leather
 Kept in [Armor](categories/ARMOR.md) ("Worked example").

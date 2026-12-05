@@ -42,6 +42,7 @@ Leather armour exists today (Leather - Jerkin, Cap, Trousers, Boots, Gloves; 4.1
 | Warmth | as leather | as now | as leather |
 
 Every piece of a set follows the same rule: Stealthy = leather x0.8 protection, Studded = leather x1.3 plus the studs' weight.
+
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.
 - Master items s3.7 Armour, Appendix A.clothing (armour rows): [DYNASTY_MASTER_ITEMS.md](../DYNASTY_MASTER_ITEMS.md)
