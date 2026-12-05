@@ -1018,6 +1018,8 @@ def item_purpose():
     given = [k for k in gone if k in yields or f'"{k}"' in trunk]
     check("R-ITEM-PURPOSE", not given, f"no plant or felled tree gives one ({given})")
     check("R-ITEM-PURPOSE", data("data/items/recipes.json")["recipes"]["fine_leather"].get("retired") is True, "the Fine leather recipe is retired")
+    models = [k for k in gone if k in data("data/look/model_files.json")["items"]]
+    check("R-ITEM-PURPOSE", not models, f"no model row for a retired material ({models})")
 
 
 def copper_tools():
