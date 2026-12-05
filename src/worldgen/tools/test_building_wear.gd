@@ -56,10 +56,10 @@ func _init() -> void:
 
 	for tier in tier_names:
 		var kind: String = tiers.find_key(tier)
-		var rule: Dictionary = Wear.rule_for(cfg, kind, tiers)
-		check(float(rule["T_s"]) > last_t and int(rule["hp"]) > last_hp, "%s (%s) outlasts and outstrengths the tier below" % [tier, kind])
-		last_t = float(rule["T_s"])
-		last_hp = int(rule["hp"])
+		var step: Dictionary = Wear.rule_for(cfg, kind, tiers)
+		check(float(step["T_s"]) > last_t and int(step["hp"]) > last_hp, "%s (%s) outlasts and outstrengths the tier below" % [tier, kind])
+		last_t = float(step["T_s"])
+		last_hp = int(step["hp"])
 
 	var crude: Dictionary = Wear.rule_for(cfg, "thatch_wall", tiers)
 	var week_s: float = float(cfg["tiers"]["week_game_days"]) * Wear.GAME_DAY_S
