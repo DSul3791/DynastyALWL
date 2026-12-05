@@ -960,6 +960,8 @@ func peer_left(peer: int) -> void:
 		if int(key[0]) == peer:
 			_boulder_drops.erase(key)   # a miner who leaves: the next one starts their own pile
 
+	_rest_said.erase(peer)
+
 	_stock_sig.erase(peer)
 	_stock_poll_ms.erase(peer)
 	_zone_sent.erase(peer)
@@ -5998,6 +6000,9 @@ func _trample_saplings(spot: Vector3) -> void:
 func _path_blocked_by_boulder(other: Dictionary, spot: Vector3) -> bool:
 	if not other.has("boulder"):
 		return false
+
+	if int(other["count"]) <= 0:
+		return false   # broken up: only its broken rock is left, round it
 
 	return Vector2(other["pos"].x - spot.x, other["pos"].z - spot.z).length() < float((other["boulder"] as Dictionary).get("radius", 0.5)) + PATH_BOULDER_MARGIN_M
 
@@ -13094,7 +13099,6 @@ func _chunk_worked(it: Dictionary, n: int, left: int, total: int) -> void:
 	var info: Dictionary = it["boulder"]
 	var chunks: Dictionary = info.get("chunks", {})
 	var before: Array = RockSkirt.worked(info, n)
-	chunks.erase(str(n))
 	chunks[n] = [left, total]
 	info["chunks"] = chunks
 	info["ctaken"] = int(info.get("ctaken", 0)) + ((int(before[0]) if not before.is_empty() else total) - left)

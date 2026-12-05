@@ -63,6 +63,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
     "R-RES-LEAF-LITTER": ["test_server_items"],
     "R-RES-ROCK-PILES": ["test_pile_cost"],
+    "R-RES-ALL-ROCKS-BREAK": ["test_rock_chunks"],
+    "R-RES-BOULDER-ORE": ["test_rock_chunks"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],

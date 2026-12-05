@@ -4426,7 +4426,7 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 
 	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
 	# scene) every rock gets its body at once, as before.
-	if not _player_position.is_valid() or left < int(entry["total"]) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
+	if not _player_position.is_valid() or (left > 0 and left < int(entry["total"])) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
 		_rock_body(id)
 
 
@@ -4733,7 +4733,7 @@ func _rock_tick() -> void:
 
 		if entry.is_empty():
 			_rock_near.erase(id)
-		elif int(entry["left"]) >= int(entry["total"]) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:
+		elif (int(entry["left"]) >= int(entry["total"]) or int(entry["left"]) <= 0) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:   # a rock broken up is only its broken rock: a body near only
 			_rock_unbody(id)
 		elif entry.has("open"):
 			var still: Array = []
@@ -5306,7 +5306,7 @@ func _forget(id: int) -> void:
 	if _boulders.has(id):
 		var gone: Dictionary = _boulders[id]
 
-		if int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
+		if int(gone["left"]) > 0 and int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
 			_crumble_boulder(gone)   # mined out, not just out of range
 
 		_rock_cell_dirty(id)   # its cell draws again without it

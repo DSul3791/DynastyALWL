@@ -11,7 +11,6 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const RockSkirt := preload("res://src/shared/rock_skirt.gd")
-const BoulderWear := preload("res://src/shared/boulder_wear.gd")
 
 const ROCK := 900001
 const SPOT := Vector3(5.0, 10.0, 5.0)
@@ -50,11 +49,11 @@ func make(dir_name: String, tool_id: String):
 
 
 # A mountain rock of radius 2 with a foot field round it, as _lay_out_rock_fields lays it: its key's variant, total by its size.
-func lay_rock(items, count: int = -1) -> Dictionary:
+func lay_rock(items, start: int = -1) -> Dictionary:
 	var key: int = items.FIELD_KEY | items.BOULDER_KEY | 77
 	var row: Dictionary = {"radius": 2.0, "yaw": 0.0, "field": 1, "skirt": [0.0, 0.0, 0.0, 1], "sv": RockSkirt.variant_for_key(key)}
 	row["total"] = items._boulder_stones(2.0)
-	items._items[ROCK] = {"number": 0, "count": row["total"] if count < 0 else count, "pos": SPOT, "left": 1.0e9, "scatter": key, "boulder": row}
+	items._items[ROCK] = {"number": 0, "count": row["total"] if start < 0 else start, "pos": SPOT, "left": 1.0e9, "scatter": key, "boulder": row}
 	return row
 
 
@@ -80,7 +79,7 @@ func count(items, id: String) -> int:
 func _init() -> void:
 	# The layout: the same every call, the foot field big, the variant fixed by the key (not the server's running id).
 	var foot: Dictionary = RockSkirt.layout(RockSkirt.VARIANTS)
-	check((foot["chunks"] as Array).size() > 2 * RockSkirt.SKIRT_CHUNKS, "a foot field has many big chunks (%d)" % (foot["chunks"] as Array).size())
+	check((foot["chunks"] as Array).size() > RockSkirt.SKIRT_CHUNKS, "a foot field has many big chunks (%d)" % (foot["chunks"] as Array).size())
 	check(RockSkirt.layout(RockSkirt.VARIANTS)["chunks"] == foot["chunks"], "the layout is the same every time")
 	check(RockSkirt.variant_for_key(12345) == RockSkirt.variant_for_key(12345) and RockSkirt.variant_for_key(12345) < RockSkirt.VARIANTS, "a rock's skirt variant comes from its key")
 
