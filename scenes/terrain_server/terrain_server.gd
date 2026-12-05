@@ -860,6 +860,7 @@ func _ready() -> void:
 	animals.canopy_ready = func(x, z): return _cover_ready(Vector3(x, 0.0, z))
 	animals.undergrowth = func(point): return flora.in_undergrowth(point)
 	animals.player_stalk = func(): return items.peer_stalk_factors()
+	animals.player_lit = func(): return items.peer_lit()   # a torch bearer is easy to see at night (docs/design/ANIMAL_EYESIGHT.md)
 	animals.player_stealth = func(): return items.peer_stealth_levels()   # Stealth (docs/design/STEALTH.md)
 	animals.sneak_xp = func(index): items.practice_sneak(index)
 	animals.player_cover = func(at):   # trunks and boulders near a player that can hide them from eyes (senses.hide_reach_m, trunk_m)
