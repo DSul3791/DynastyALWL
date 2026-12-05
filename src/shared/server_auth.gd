@@ -172,7 +172,10 @@ func _server_got(peer: int, data: PackedByteArray) -> void:
 	var key: PackedByteArray = password_hash
 
 	if player_hash.is_valid():
-		key = player_hash.call(name) if name != "" else PackedByteArray()   # an unknown name has no key: answered as a wrong password
+		key = PackedByteArray()   # no name, or an unknown one: no key, answered as a wrong password
+
+		if name != "":
+			key = player_hash.call(name)
 	var expected: PackedByteArray = proof_of(key, _nonces[peer]) if not key.is_empty() else PackedByteArray()
 
 	if not expected.is_empty() and str(message.get("proof", "")).to_lower() == expected.hex_encode():

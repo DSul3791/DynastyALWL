@@ -18,8 +18,16 @@ The rest of the site (the game zip, `/download/`, `images/hero.jpg`, `fonts/`, `
 | `service/reports.py` | `/data/game-web/reports/`, container `dynasty-reports` | Takes a form, saves it, files the GitHub issue, keeps the counts. Python's standard library only, in the stock `python:3.12-alpine` image. |
 | one `reverse_proxy` block | `/data/game-web/config/Caddyfile` | Sends `/api/...` to the service with the tester's login name. |
 
-- **Who sent it:** Caddy checks the login first, then sends the login name to the service in its own header, replacing any header of
-  that name the browser sent. The service has no port on the server; only Caddy can reach it. So nobody can post as somebody else.
+- **Sign-in (Dave 5 Dec 2026, `docs/RULINGS.md` R-SITE-OWN-PASSWORD):** each tester has their own password, kept by the service
+  as a salted hash in `reports.db` (table `accounts`; never the password itself). Anyone not signed in is sent to `/login.html`.
+  At the first sign-in with the starting password Dave set, every page sends the tester to `/password.html` to choose their own
+  (the same one is allowed). A click on your name, top right, opens `/account.html`: username, credit balance (the contest balance
+  the service already keeps: `tally` and `payout` below), Change password (asks the current one), My bugs and My ideas (popups of
+  your own reports, no links off the site) and Sign out. Five wrong passwords for one name: it waits ten minutes. Sessions last 30
+  days in a cookie only the site can read.
+- **Who sent it:** Caddy asks the service about every page and call (`forward_auth` to `/api/auth`), then sends the login name in
+  its own header, after removing any header of that name the browser sent. The service has no port on the server; only Caddy can
+  reach it. So nobody can post as somebody else.
 - **Never lost:** every report is saved on the server before it goes to GitHub. If GitHub cannot be reached (or the token is wrong),
   the report waits and is sent every two minutes until it gets through. It counts on the high-score table straight away.
 - **The forms** are as short as possible (Dave: "ridiculously simple"): bug = Build (filled in), Short title, What happened, Attach files; idea = Build, Short title, Your idea. **The issue** uses the GitHub forms' headings for those boxes, "Sent from the tester site by **name**", and the
@@ -49,12 +57,16 @@ Log in to the server (`ssh dave@dell-gameserver-01` from PowerShell) and paste:
 sudo mkdir -p /data/game-web/reports && cd /data/game-web/reports && sudo curl -fsSLO https://raw.githubusercontent.com/DSul3791/DynastyALWL/dev/deploy/testersite/service/install.sh && sudo bash install.sh
 ```
 
-When it asks, paste the token and press Enter (nothing shows while you paste). It prints seven steps and ends with **DONE**.
+When it asks, paste the token and press Enter (nothing shows while you paste). Then it asks for a **starting password for each
+tester** (their current one is fine; nothing shows while you type; Enter alone skips one): they choose their own at their first
+sign-in. It prints its steps and ends with **DONE**.
 If it says **STOPPED**, it tells you why, and anything it changed in Caddy is put back as it was. Send the message to Claude.
 
 What it changes: it adds `/data/game-web/reports/` (the service, the token readable only by root, the reports), copies the pages
-into the site folder (the old `index.html` is kept as `index.before-reports.html`), and adds one block to the Caddyfile (the old one is
-kept as `Caddyfile.before-reports`). The login, the HTTPS certificate and `compose.yaml` are not touched.
+into the site folder (the old `index.html` is kept as `index.before-reports.html`), and changes the Caddyfile (the old one is
+kept as `Caddyfile.before-reports`): the /api/ block, and the sign-in, which takes Caddy's own `basic_auth` login out and puts the
+service's check in its place. If no tester has a starting password yet it stops before that, and Caddy's login stays as it was.
+The HTTPS certificate and Caddy's `compose.yaml` are not touched; `reports.db` keeps every report and balance.
 
 ### 3. Check (in a browser)
 
@@ -78,7 +90,11 @@ kept as `Caddyfile.before-reports`). The login, the HTTPS certificate and `compo
 - **A new build:** nothing to do here. The packaging script's `latest.json` gives the new number.
 - **New token** (when the old one runs out; GitHub emails you first): `sudo rm /data/game-web/reports/github_token`, then the same paste.
   Reports sent meanwhile wait and go through once the new token is in.
-- **A new tester login:** add it to the Caddyfile as usual, then run the same paste so the table lists them at zero.
+- **A new tester, or a tester who forgot their password:** `sudo docker exec -it dynasty-reports python /app/reports.py setpass <login>`
+  and type a starting password; they choose their own at the next sign-in. `... reports.py users` lists the logins, `... reports.py
+  deluser <login>` removes one (their reports and balance stay).
+- **Back to Caddy's own login** (if the sign-in ever misbehaves): `sudo cp /data/game-web/config/Caddyfile.before-reports
+  /data/game-web/config/Caddyfile` and `sudo docker exec game-web caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`.
 - **See what happened:** `sudo docker logs --tail 50 dynasty-reports` and `sudo docker exec dynasty-reports python /app/reports.py list`.
 - **Stop it:** `cd /data/game-web/reports && sudo docker compose down`. The pages then say the scores are resting; reports cannot be sent.
 - **Back-up:** the reports are in `/data/game-web/reports/data/reports.db`; every one is also on GitHub.
@@ -88,11 +104,20 @@ kept as `Caddyfile.before-reports`). The login, the HTTPS certificate and `compo
 Inside the `hannibalshouse.duckdns.org { ... }` block of `/data/game-web/config/Caddyfile`, just above `file_server browse`:
 
 ```
+	@signin_locked not path /login.html /api/login /api/health /css/* /js/* /fonts/* /art/*
+	route {
+		request_header -X-Dynasty-User
+		forward_auth @signin_locked dynasty-reports:8080 {
+			uri /api/auth
+			copy_headers X-Dynasty-User
+		}
+	}
 	reverse_proxy /api/* dynasty-reports:8080 {
-		header_up X-Dynasty-User {http.auth.user.id}
 		header_up -Authorization
 	}
 ```
+
+and take out the `basic_auth { ... }` block (only after `reports.py users` shows the testers with starting passwords).
 
 Then `sudo docker exec game-web caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` and the same with `reload`.
 
