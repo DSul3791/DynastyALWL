@@ -45,11 +45,13 @@ static func scene(file: String) -> PackedScene:
 
 # The looks.json fields a held item's model adds (basic_look.gd entry merges them): the model path, its turn, length and grip, and the shape it is
 # held as where its looks row is a placeholder. Empty while its file is not in the project.
+# A "held" row (tools, weapons) wins; else an "items" row: the dropped and carried things (food, materials, plants, seeds, hand gear: Dave 5 Dec 2026
+# "ok push all models"), drawn from their model wherever the item's look is drawn (lying loose, in the hand) and the built look otherwise.
 static func held_look(item_id: String) -> Dictionary:
 	if _held.has(item_id):
 		return _held[item_id]
 
-	var row: Dictionary = (data().get("held", {}) as Dictionary).get(item_id, {})
+	var row: Dictionary = (data().get("held", {}) as Dictionary).get(item_id, (data().get("items", {}) as Dictionary).get(item_id, {}))
 	var look: Dictionary = {}
 
 	if not row.is_empty() and ResourceLoader.exists(path_of(str(row["file"]))):
@@ -59,6 +61,12 @@ static func held_look(item_id: String) -> Dictionary:
 
 	_held[item_id] = look
 	return look
+
+
+# An item drawn from an "items" row: its model is read when first drawn, not ahead at the join (BasicLook.warm_models), so 700-odd files do not all
+# load at once on a small graphics card (one tester has a GTX 1050).
+static func is_item_model(item_id: String) -> bool:
+	return not (data().get("held", {}) as Dictionary).has(item_id) and (data().get("items", {}) as Dictionary).has(item_id)
 
 
 static func placed_row(state: int) -> Dictionary:

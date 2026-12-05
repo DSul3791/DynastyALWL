@@ -620,7 +620,7 @@ static func warm_models() -> void:
 	for id in _table.keys() + ART_OVERRIDES.keys():
 		var path: String = str(entry(str(id)).get("model", ""))
 
-		if path == "" or _models_here.has(path) or not ResourceLoader.exists(path):
+		if path == "" or _models_here.has(path) or not ResourceLoader.exists(path) or ModelFiles.is_item_model(str(id)):   # dropped and carried things load when first drawn
 			continue
 
 		if DisplayServer.get_name() == "headless":
