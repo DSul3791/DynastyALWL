@@ -5549,7 +5549,7 @@ func _thrown_spear_fish(peer: int, at: Vector3) -> void:
 
 # A caught fish's weight (Dave 1 Dec 2026, R-FISH-WEIGHT: "deeper water should have slightly bigger fish ... its weight determines how many
 # fish steaks you get"): its kind's usual weight (weights.json) times a size roll, up to weight.deep_mult more in water weight.deep_m deep.
-func _fish_inst(species: String, at: Vector3) -> Dictionary:
+func _fish_inst(species: String, at: Vector3, gear_size: float = 1.0) -> Dictionary:
 	var cfg: Dictionary = _fishing_data().get("weight", {})
 	var base: float = CarryRules.weight_of(species, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
 
@@ -5563,7 +5563,7 @@ func _fish_inst(species: String, at: Vector3) -> Dictionary:
 
 	var size: Array = cfg.get("size", [0.6, 1.4])
 	var deep: float = clampf((depth - float(cfg.get("shallow_m", 2.0))) / maxf(float(cfg.get("deep_m", 10.0)) - float(cfg.get("shallow_m", 2.0)), 0.1), 0.0, 1.0)
-	var kg: float = base * lerpf(float(size[0]), float(size[1]), _fate_rng.randf()) * (1.0 + deep * (float(cfg.get("deep_mult", 1.5)) - 1.0))   # luck-exempt: the size of the fish
+	var kg: float = base * lerpf(float(size[0]), float(size[1]), _fate_rng.randf()) * (1.0 + deep * (float(cfg.get("deep_mult", 1.5)) - 1.0)) * gear_size   # luck-exempt: the size of the fish; gear_size: a better rod or trap (fishing.json gear)
 	return {"g": maxi(int(round(kg * 1000.0)), 1)}
 
 
@@ -23616,6 +23616,34 @@ func school_hit(pos: Vector3, reach: float) -> Dictionary:
 	return best
 
 
+# The tier row of a rod (group "rods", by item id) or a fish trap (group "traps", by structure kind) (Dave 5 Dec 2026, R-FISH-GEAR-TIERS;
+# fishing.json gear): {} for gear not listed, which counts 1.0 everywhere.
+func _fish_gear(group: String, id: String) -> Dictionary:
+	return _fishing_data().get("gear", {}).get(group, {}).get(id, {})
+
+
+# The gear's chance multiplier at `pos`: its chance, times its sea share when the water there (within `reach`) is sea.
+func _gear_mult(gear: Dictionary, pos: Vector3, reach: float) -> float:
+	if gear.is_empty():
+		return 1.0
+
+	var sea: bool = water_kind_at.is_valid() and _water_kind_near(pos, reach).begins_with("sea")
+	return float(gear.get("chance", 1.0)) * (float(gear.get("sea", 1.0)) if sea else 1.0)
+
+
+# True when a big fish (gear.big_species) is too much for the gear: it holds one only gear.big of the time. `peer` >= 0: a player's rod, luck applies.
+func _gear_loses(gear: Dictionary, species: String, peer: int = -1) -> bool:
+	if gear.is_empty() or not _fishing_data().get("gear", {}).get("big_species", []).has(species):
+		return false
+
+	var hold: float = float(gear.get("big", 1.0))
+
+	if hold >= 1.0:
+		return false
+
+	return not fate(peer, "fish", hold) if peer >= 0 else _fate_rng.randf() >= hold   # luck-exempt for a trap: nobody stands at it
+
+
 func _fish_chance(peer: int, _cell: Vector2i, bait: bool, hit: Dictionary = {}) -> float:
 	var cfg: Dictionary = _fishing_data()
 	var chance: float = float(cfg.get("base_chance", 0.55)) * skill_factor(peer, "fish")
@@ -23734,7 +23762,9 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 	var cell: Vector2i = _fish_cell(_peer_pos[peer])
 	var bait_slot: int = _fish_bait_slot(inv, cfg)
 	var hit: Dictionary = school_hit(_peer_pos[peer], float(cfg.get("reach_m", 8.0)))
-	var chance: float = _fish_chance(peer, cell, bait_slot >= 0, hit) * (float(cfg.get("ice", {}).get("ice_mult", 0.8)) if icy else 1.0)
+	var rod_id: String = table.id_of(inv.numbers[slot])
+	var gear_mult: float = _gear_mult(_fish_gear("rods", rod_id), _peer_pos[peer], float(cfg.get("reach_m", 8.0)))   # a better rod gets more bites, a weak one few at sea (R-FISH-GEAR-TIERS)
+	var chance: float = minf(_fish_chance(peer, cell, bait_slot >= 0, hit) * gear_mult, float(cfg.get("max_chance", 0.93))) * (float(cfg.get("ice", {}).get("ice_mult", 0.8)) if icy else 1.0)
 
 	if bait_slot >= 0:
 		inv.take_from_slot(bait_slot, 1)
@@ -23743,7 +23773,7 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 	var bites: bool = fish_stock(cell) > 0 and fate(peer, "fish", chance)
 	var wait_s: Array = cfg.get("wait_s", [6.0, 22.0])
 	var wait_ms: int = int(lerpf(float(wait_s[0]), float(wait_s[1]), _fate_rng.randf()) * 1000.0)   # luck-exempt: the length of a wait
-	_fishing[peer] = {"phase": "wait", "at": now + wait_ms, "spot": _peer_pos[peer], "cell": cell, "bites": bites, "species": str(hit.get("species", "")), "float": _float_spot(_peer_pos[peer], at, float(cfg.get("reach_m", 8.0)))}
+	_fishing[peer] = {"phase": "wait", "at": now + wait_ms, "spot": _peer_pos[peer], "cell": cell, "bites": bites, "species": str(hit.get("species", "")), "rod": rod_id, "float": _float_spot(_peer_pos[peer], at, float(cfg.get("reach_m", 8.0)))}
 	_say(peer, str(cfg.get("say_cast", "")))
 
 
@@ -24071,36 +24101,39 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 		return
 
 	var caught: int = 0
+	var gear: Dictionary = _fish_gear("traps", str(st.get("kind", "")))   # Primitive, Good or Quality (R-FISH-GEAR-TIERS)
+	var mult: float = _gear_mult(gear, it["pos"], 0.0)
 
 	for h in mini(whole_h, int(cfg.get("catch_up_h", 24))):
-		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0):   # the hour it rolls for: eels go in only at night
+		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0, gear, mult):   # the hour it rolls for: eels go in only at night
 			caught += 1
 
 	if caught > 0:
 		_push_box(id, box)
 
 
-# One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it.
-func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN) -> bool:
+# One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it. gear, mult: the trap's tier row and its
+# chance multiplier there (_fish_gear, _gear_mult).
+func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear: Dictionary = {}, mult: float = 1.0) -> bool:
 	var cell: Vector2i = _fish_cell(pos)
 
 	if fish_stock(cell) <= 0:
 		return false
 
 	var bait_slot: int = _fish_bait_slot(box, cfg)
-	var chance: float = float(cfg.get("bait_chance", 0.2)) if bait_slot >= 0 else float(cfg.get("hour_chance", 0.12))
+	var chance: float = minf((float(cfg.get("bait_chance", 0.2)) if bait_slot >= 0 else float(cfg.get("hour_chance", 0.12))) * mult, 1.0)
 
 	if _fate_rng.randf() >= chance:   # luck-exempt: nobody stands at a trap while it fishes
 		return false
 
 	var number: int = table.number_of(_fish_species(cell, {}, pos, 0.0, at_s))
 
-	if number == 0:
-		return false
+	if number == 0 or _gear_loses(gear, table.id_of(number)):
+		return false   # a big fish breaks out of a trap too weak for it: no catch this hour, the bait stays
 
 	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
 
-	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos)) > 0:
+	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos, float(gear.get("size", 1.0)))) > 0:
 		if int(eaten.get("number", 0)) != 0:
 			box.add(int(eaten["number"]), 1, int(eaten.get("wear", 0)))   # full: nothing caught, the bait stays
 
@@ -24120,9 +24153,15 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 		_say(peer, str(_fishing_data().get("say_empty", "")))
 		return
 
-	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	var species: String = _fish_species(cell, {"species": str(state.get("species", ""))}, state.get("spot", Vector3.INF), float(_fishing_data().get("reach_m", 8.0)))
-	var fish_inst: Dictionary = _fish_inst(species, state.get("spot", Vector3.INF))
+	var gear: Dictionary = _fish_gear("rods", str(state.get("rod", "")))
+
+	if _gear_loses(gear, species, peer):
+		_say(peer, str(_fishing_data().get("gear", {}).get("say_big_lost", "It got away.")).replace("%s", table.sentence_name(table.number_of(species))))
+		return   # the big fish snaps the line and stays in the water: the stock keeps it
+
+	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
+	var fish_inst: Dictionary = _fish_inst(species, state.get("spot", Vector3.INF), float(gear.get("size", 1.0)))
 	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 	practice(peer, "fish")
 	_goal_event(peer, "fish_caught")   # the fish goal counts a catch even after the fish is eaten

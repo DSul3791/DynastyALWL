@@ -393,6 +393,8 @@ const ART_OVERRIDES := {
 	"iron_anvil_part": {"shape": "anvil_stump", "color": "#4a4c50", "size": 1.0},
 	"steel_anvil_part": {"shape": "anvil_stump", "color": "#8f989f", "size": 1.0},
 	"fish_trap": {"shape": "creel", "color": "#9a7a44", "size": 0.8},     # a wicker fish trap, not the kit box
+	"good_fish_trap": {"shape": "creel", "color": "#7a5a34", "size": 1.0},     # the Good and Quality fish traps (R-FISH-GEAR-TIERS): bigger, darker wood
+	"quality_fish_trap": {"shape": "creel", "color": "#4e3420", "size": 1.2},
 	"bird_trap": {"shape": "parcel", "color": "#8a6a3a", "size": 0.8, "bits": ["snare"]},
 	"rope_net": {"shape": "net", "color": "#b8a46a", "size": 0.9},
 	"copper_tap": {"shape": "tap", "color": "#b87333", "size": 0.8},
@@ -3504,7 +3506,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 		"rod":
 			# A fishing rod (item 75) or a wooden pin (bits "pin", item 233). The rod: a tapering ash cane 1.6 m, a leather-wrapped handle at the butt (-x), a small reel on a seat below it,
 			# three guide rings and a pale line running to the tip. The pin: a short tapered peg with a rounded head.
-			var cane: Color = Color(0.46, 0.3, 0.14)                                                                 # the warm brown of the ground rod
+			var cane: Color = color if bits.has("own_cane") else Color(0.46, 0.3, 0.14)                              # the warm brown of the ground rod; the Good and Quality rods (R-FISH-GEAR-TIERS) their own wood
 			if bits.has("pin"):
 				_cyl_taper(parts, 0.011, 0.016, 0.1, Vector3(0.1, 0.0, 0.0), _tone(color, 1, 0.05), 14)
 				_cyl_taper(parts, 0.004, 0.011, 0.18, Vector3(-0.04, 0.0, 0.0), _tone(color, 2, 0.05), 14)

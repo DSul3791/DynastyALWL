@@ -445,6 +445,7 @@ const C34_SIZES := {
 	"weapon_rack": Vector3(1.2, 1.6, 0.3), "armour_stand": Vector3(0.6, 1.8, 0.6), "sign": Vector3(0.6, 1.35, 0.1),
 	"tusk_mount": Vector3(0.44, 2.15, 0.3), "clay_bloomery": Vector3(1.2, 1.45, 1.2), "stonecutters_bench": Vector3(2.0, 1.15, 1.0),
 	"fish_trap_set": Vector3(0.8, 0.45, 0.5), "bird_trap_set": Vector3(1.2, 0.8, 1.2),   # drawn at twice its 0.6 m footprint (Dave 1 Dec 2026, looks only)
+	"good_fish_trap_set": Vector3(1.0, 0.6, 0.65), "quality_fish_trap_set": Vector3(1.2, 0.7, 0.8),   # the fish trap drawn 1.25 and 1.5 times as big (R-FISH-GEAR-TIERS)
 	"iron_anvil": Vector3(0.6, 0.85, 0.4), "preserving_jar": Vector3(0.5, 0.6, 0.5), "root_cellar": Vector3(2.0, 0.7, 2.0),
 	"log_shelf": Vector3(1.2, 1.25, 0.3), "iron_chest": Vector3(1.0, 0.65, 0.6), "wooden_crate": Vector3(0.8, 0.85, 0.8),
 	"engineered_pillar": Vector3(0.5, 2.6, 0.5), "fortified_pillar": Vector3(0.6, 2.6, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),
@@ -457,8 +458,8 @@ const C34_SIZES := {
 	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
 	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
 }
-const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
-const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
+const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "good_fish_trap_set", "quality_fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
+const C34_LOW := {"fish_trap_set": 0.3, "good_fish_trap_set": 0.3, "quality_fish_trap_set": 0.3, "bird_trap_set": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
 
 
 func _c34_mesh_box(node: Node3D) -> AABB:

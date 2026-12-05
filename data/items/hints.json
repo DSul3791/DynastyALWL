@@ -138,7 +138,7 @@
 		{
 			"id": "fish",
 			"trigger": "workbench_placed",
-			"text": "Catch a fish: jab a Fishing spear into shallow water, or make a Fishing rod (its Hook is carved from a bone).",
+			"text": "Catch a fish: jab a Fishing spear into shallow water, or make a Primitive fishing rod (its Hook is carved from a bone).",
 			"goal": "fish"
 		},
 		{

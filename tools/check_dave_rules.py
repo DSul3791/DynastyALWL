@@ -386,7 +386,7 @@ def campfire_both():
     hammer = [b for b in bps.values() if not b.get("retired") and b.get("known", True) and b.get("lays") == "campfire_kit"]
     check("R-CRAFT-MAKING", len(hammer) == 1 and int(hammer[0].get("hammer", 1)) == 1, "the Campfire is also a known hammer blueprint any hammer builds")
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
-    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
+    traps = ["snare", "bird_trap", "fish_trap", "good_fish_trap", "quality_fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
     check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, the pit traps, rope net) is made at the workbench, none by hand")
     twine_ways = sorted((int(r["number"]), r["needs"][0][0]) for r in recipes.values() if not r.get("retired") and r.get("gives", [None])[0] == "twine")
     check("R-CRAFT-AUTO-PARTS", bool(twine_ways) and twine_ways[0][1] == "plant_fibre", f"twine made on the way comes from fibre first: the fibre recipe has the lowest number ({twine_ways})")
@@ -973,6 +973,27 @@ def dig_level():
     check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
 
 
+def fish_gear():
+    """R-FISH-GEAR-TIERS: a Primitive, Good and Quality fishing rod and fish trap; each tier catches at least as often, as big and as well at sea, and
+    holds at least as many big fish, as the one below; primitive gear loses some big fish and does worse at sea; better traps hold more."""
+    gear = data("data/items/fishing.json")["gear"]
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    structs = data("data/items/structures.json")["structures"]
+    for group, ladder in (("rods", ["fishing_rod", "good_fishing_rod", "quality_fishing_rod"]), ("traps", ["fish_trap_set", "good_fish_trap_set", "quality_fish_trap_set"])):
+        rows = [gear[group].get(i, {}) for i in ladder]
+        ok = all(rows) and all(float(rows[k][f]) <= float(rows[k + 1][f]) for k in range(2) for f in ("chance", "sea", "size", "big")) \
+            and float(rows[0]["big"]) < 1.0 and float(rows[0]["sea"]) < 1.0 and [r["tier"] for r in rows] == ["primitive", "good", "quality"]
+        check("R-FISH-GEAR-TIERS", ok, f"{group}: Primitive, Good and Quality, each at least as good as the one below; primitive loses big fish and does worse at sea")
+    names = [items[i]["name"] for i in ("fishing_rod", "good_fishing_rod", "quality_fishing_rod", "fish_trap", "good_fish_trap", "quality_fish_trap")]
+    check("R-FISH-GEAR-TIERS", names == ["Primitive fishing rod", "Good fishing rod", "Quality fishing rod", "Primitive fish trap", "Good fish trap", "Quality fish trap"], f"the tier names ({names})")
+    kits = ["fish_trap", "good_fish_trap", "quality_fish_trap"]
+    check("R-FISH-GEAR-TIERS", all(recipes[k].get("station") == "workbench" and not recipes[k].get("retired") for k in kits)
+          and all(not recipes[r].get("station") and not recipes[r].get("retired") for r in ("fishing_rod", "good_fishing_rod", "quality_fishing_rod")), "the traps are made at the workbench, the rods by hand")
+    slots = [int(structs[k + "_set"]["slots"]) for k in kits]
+    check("R-FISH-GEAR-TIERS", slots == sorted(slots) and slots[0] < slots[2] and all(structs[k + "_set"].get("fish_trap") and structs[k + "_set"]["kit"] == k for k in kits), f"better traps hold more ({slots})")
+
+
 def fish_trap_water():
     """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
     trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
@@ -1046,7 +1067,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,

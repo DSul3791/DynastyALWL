@@ -25,6 +25,8 @@ AMETHYST = ((34, 14, 52), (120, 72, 172), (214, 186, 240))   # Amethyst: the cry
 GARNET = ((36, 4, 8), (120, 20, 32), (214, 96, 104))   # Garnet: the crystal lens in deep red
 AGATE = ((52, 22, 10), (176, 104, 60), (238, 206, 168))   # Agate: the crystal lens in banded orange-brown
 HARDWOOD = ((34, 18, 8), (110, 70, 40), (184, 136, 92))   # Hardwood board (Dave 21 Nov 2026): the Plank icon in a darker oak brown
+GOOD_ROD = ((30, 16, 8), (110, 66, 34), (196, 140, 88))   # the Good fishing rod (R-FISH-GEAR-TIERS): the rod in a redder, deeper wood
+QUALITY_ROD = ((14, 8, 4), (68, 40, 20), (150, 104, 64))   # the Quality fishing rod: dark polished hardwood
 
 RECOLOURS = {
 	"leather_trousers": ("hide_trousers", LEATHER),
@@ -38,6 +40,8 @@ RECOLOURS = {
 	"bog_iron_ore": ("iron_ore", BOG_IRON),
 	"iron_chunk": ("iron_ore", METEORITE),
 	"hardwood_board": ("lumber", HARDWOOD),
+	"good_fishing_rod": ("fishing_rod", GOOD_ROD),
+	"quality_fishing_rod": ("fishing_rod", QUALITY_ROD),
 	"gold_nugget": ("copper_ore", GOLD),
 	"silver_ore": ("iron_ore", SILVER_ORE),
 	"amethyst": ("crystal_lens", AMETHYST),
