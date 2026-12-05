@@ -3741,6 +3741,66 @@ func structure_id_near(point: Vector3, reach: float = 3.5) -> int:
 	return best
 
 
+# The blueprint site the aim ray from `from` along `dir` (unit) passes through within `reach`, 0 for none (Dave 5 Dec 2026: a hammer hit on the
+# middle or top of a blueprint said the piece beside it needs no repair; only its legs or side worked). A site has no collider, so the
+# physics ray went through it to whatever stood behind and the nearest piece there was repaired. Each site's drawn box is tested here first.
+# `solid_m`: how far the physics ray hit something solid (INF for nothing): a site behind a wall is not aimed at.
+func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
+	var boxes: Array = []
+
+	for id in _world:
+		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+			boxes.append([int(id), site_box(int(id))])
+
+	return pick_site_on_ray(boxes, from, dir, reach, solid_m)
+
+
+# Of `boxes` ([id, AABB] each), the one the ray enters first within `reach` and no more than SITE_BEHIND_M behind `solid_m`; 0 for none.
+const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
+
+static func pick_site_on_ray(boxes: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
+	var best: int = 0
+	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+
+	for row in boxes:
+		var box: AABB = row[1]
+		var enter_m: float = 0.0
+
+		if not box.has_point(from):
+			var hit: Variant = box.intersects_ray(from, dir)
+
+			if hit == null:
+				continue
+
+			enter_m = from.distance_to(hit as Vector3)
+
+		if enter_m <= best_m:
+			best_m = enter_m
+			best = int(row[0])
+
+	return best
+
+
+# The world box a blueprint site is drawn in: its look's meshes, or for one not drawn yet its footprint 2 m tall.
+func site_box(id: int) -> AABB:
+	var node: Variant = _world[id].get("node")
+	var box: AABB = AABB()
+	var any: bool = false
+
+	if node != null and is_instance_valid(node):
+		for mesh in (node as Node).find_children("*", "GeometryInstance3D", true, false):
+			var part: AABB = (mesh as GeometryInstance3D).global_transform * (mesh as GeometryInstance3D).get_aabb()
+			box = part if not any else box.merge(part)
+			any = true
+
+	if not any:
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+		var half: Vector3 = Vector3(float(def.get("footprint_x", 1.0)), 2.0, float(def.get("footprint_z", def.get("footprint_x", 1.0)))) * 0.5
+		box = AABB(_world[id]["pos"] - Vector3(half.x, 0.0, half.z), Vector3(half.x * 2.0, 2.0, half.z * 2.0))
+
+	return box.grow(0.05)
+
+
 # Every structure standing as {"pos", "state", "yaw" (degrees), "piece"}, for the hammer's "Save building plan".
 func structure_rows() -> Array:
 	var rows: Array = []
