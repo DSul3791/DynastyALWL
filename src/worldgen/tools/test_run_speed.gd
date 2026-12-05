@@ -1,7 +1,7 @@
 extends SceneTree
 
-# BUG-011 (Dave 2026-11-04): running is 9 m/s (+50 percent), and the server's effort anchors move with the speed. R-MOVE-RUN-STRIDE (Dave 3 Dec 2026):
-# the run's stride lengthens to keep up with the 9 m/s, fewer and longer steps, the planted foot stays put, and the footsteps and the camera bob follow its steps.
+# BUG-011 (Dave 2026-11-04): running is 9 m/s (+50 percent), and the server's effort anchors move with the speed. R-MOVE-RUN-STRIDE (Dave 3 and 4 Dec 2026):
+# a sprint's long strides at about 3.7 steps a second, the planted toes keep up, and the footsteps and the camera bob follow its steps.
 # Run: godot --headless --path . --script res://src/worldgen/tools/test_run_speed.gd
 
 const AvatarDriver := preload("res://src/client/character/avatar_driver.gd")
@@ -23,24 +23,22 @@ func _init() -> void:
 	_check(is_equal_approx(float(consts["WALK_SPEED"]), 3.2) and not consts.has("JOG_SPEED"), "two gaits (Dave 10 Nov 2026): the walk is the old 3.2 m/s jog, no jog")
 	_check(is_equal_approx(float(consts["WALK_SPEED"]) * float(load("res://src/client/stance.gd").get_script_constant_map()["SPEED"][1]), 0.64), "crouching stays about 0.64 m/s")
 
-	# The run clip is retimed to 6 m/s (dynasty_body.gd CLIP_MAP). R-MOVE-RUN-STRIDE (Dave 3 Dec 2026, "the stride should be longer and require less foot steps"):
-	# faster the thighs swing wider (dynasty_leg_turn.gd _widen), so the clip plays slower than pace / 6 and the feet still keep up.
+	# R-MOVE-RUN-STRIDE (Dave 4 Dec 2026, "the running cadence is still way to fast like I have little short legs"): a run lands on the ball of the foot, whose
+	# toes move back under the body at about 8.6 m/s as the clip is retimed (8.9 Body A, 8.0 Body B, offline from the glbs); the clip plays at pace / 8.6, not / 6.
 	var clip_cycle: float = 0.4667 * float(load("res://src/client/character/dynasty_body.gd").get_script_constant_map()["CLIP_MAP"]["run"][4])   # one stride, two steps
-	_check(is_equal_approx(AvatarDriver.speed_scale("run", 6.0), 1.0) and is_equal_approx(AvatarDriver.run_stride(6.0), 1.0), "at 6 m/s the run clip plays as made, its own stride")
-	_check(is_equal_approx(AvatarDriver.run_stride(run), 1.2) and is_equal_approx(AvatarDriver.speed_scale("run", run), run / (6.0 * 1.2)), "at 9 m/s a 1.2 wider stride, the clip at %.2fx (was 1.5x)" % AvatarDriver.speed_scale("run", run))
-	_check(AvatarDriver.speed_scale("run", 4.8) < 1.0 and AvatarDriver.speed_scale("run", 4.8) >= 0.8, "a slowed runner still plays it slower")
+	_check(is_equal_approx(AvatarDriver.RUN_CLIP_PACE, 8.6) and absf(AvatarDriver.speed_scale("run", run) - run / 8.6) < 0.001, "at 9 m/s the run clip plays at %.2fx (was 1.5x, then 1.25x)" % AvatarDriver.speed_scale("run", run))
+	_check(is_equal_approx(AvatarDriver.speed_scale("run", 5.0), 5.0 / 8.6), "a runner slowed to 5 m/s plays it slower still, the toes keeping up")
 	var cadence: float = 2.0 * AvatarDriver.speed_scale("run", run) / clip_cycle
-	_check(cadence < 4.7 and AvatarDriver.run_step_m(run) > 1.95, "fewer, longer steps at 9 m/s: %.1f a second of %.2f m (were 5.3 of 1.71)" % [cadence, AvatarDriver.run_step_m(run)])
+	_check(cadence > 3.4 and cadence < 4.0, "a sprint's cadence at 9 m/s: %.2f steps a second (were 5.3)" % cadence)
 
-	# Footsteps follow the feet: the footstep length is the clip's own step, lengthened with the stride, at any running pace.
-	var body_map: Dictionary = load("res://src/client/character/dynasty_body.gd").get_script_constant_map()["CLIP_MAP"]
-	var clip_step_m: float = 6.0 * 0.4667 * float(body_map["run"][4]) / 2.0
-	_check(absf(float(consts["STEP_M"][1]) - clip_step_m) < 0.05 and absf(AvatarDriver.RUN_STEP_M - clip_step_m) < 0.05, "the run's footstep at 6 m/s is the clip's own step (%.2f m)" % clip_step_m)
+	# Footsteps follow the feet: the footstep length is the clip's own step at any running pace it plays.
+	var clip_step_m: float = AvatarDriver.RUN_CLIP_PACE * clip_cycle / 2.0
+	_check(absf(float(consts["STEP_M"][1]) - clip_step_m) < 0.03 and clip_step_m > 2.3, "the run's footstep is the clip's own step (%.2f m, table %.2f)" % [clip_step_m, float(consts["STEP_M"][1])])
 
 	for pace in [5.0, 7.5, run]:
-		var steps_heard: float = pace / AvatarDriver.run_step_m(pace)
+		var steps_heard: float = pace / float(consts["STEP_M"][1])
 		var steps_drawn: float = 2.0 * AvatarDriver.speed_scale("run", pace) / clip_cycle
-		_check(absf(steps_heard - steps_drawn) < 0.15, "%.1f m/s: %.2f footsteps a second, the feet land %.2f" % [pace, steps_heard, steps_drawn])
+		_check(absf(steps_heard - steps_drawn) < 0.1, "%.1f m/s: %.2f footsteps a second, the feet land %.2f" % [pace, steps_heard, steps_drawn])
 
 	_check(is_equal_approx(float(load("res://src/client/player_view.gd").get_script_constant_map()["STEP_M"][1]), float(consts["STEP_M"][1])), "other players' run footsteps use the same step")
 

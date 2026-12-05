@@ -345,6 +345,7 @@ const ART_OVERRIDES := {
 	"grouse_chick": {"shape": "whole", "color": "#6e5a40", "size": 0.45, "bits": ["bird", "alive", "chick", "stripe", "#a89070"]},
 	"whole_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "#ebe5d8"]},
 	"live_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "alive", "#ebe5d8"]},
+	"young_rabbit": {"shape": "whole", "color": "#9a8060", "size": 0.6, "bits": ["beast", "alive", "#f2ece0"]},     # a kit: smaller, paler, short ears (R-ANIMAL-RABBIT-BREEDING)
 	"whole_fox": {"shape": "whole", "color": "#b85620", "size": 1.3, "bits": ["beast", "brush", "#ede0cc"]},
 	"obsidian_knife": {"shape": "knife", "color": "#141418", "size": 1.35, "bits": ["glass"]},     # it lay as the crate: no look row (3 Dec 2026 audit)
 	"stone_adze": {"shape": "axe", "color": "#7d7a74", "size": 1.0, "bits": ["adze"]},
