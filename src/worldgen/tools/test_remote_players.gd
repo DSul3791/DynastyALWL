@@ -574,8 +574,11 @@ func _client() -> void:
 
 			for i in range(100):   # a one-shot still playing plays out first, at its own time (slow on a loaded computer)
 				await create_timer(0.05).timeout
+				var posed: Node3D = view._bodies[7].get("held_node", null)
 
-				if str(view._bodies[7]["rig"].current()) == str(flag_set[1]):
+				# Both the clip and the bow's pose: the clip can switch a frame before the new bow is made and posed (the held model is put
+				# in the hand and posed on a later frame), which read the bow "at the side" now and then (the flaky "bow flags" line).
+				if str(view._bodies[7]["rig"].current()) == str(flag_set[1]) and ((posed != null and is_instance_valid(posed) and _upright_m(posed) > 1.2) == (int(flag_set[0]) != 0)):
 					break
 
 			var bow_node: Node3D = view._bodies[7].get("held_node", null)

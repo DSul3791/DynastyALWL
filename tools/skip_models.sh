@@ -6,14 +6,18 @@
 #   GIT_LFS_SKIP_SMUDGE=1 git clone <url> && cd DynastyALWL && tools/skip_models.sh
 # Undo (to get the models): git sparse-checkout disable && git config --unset lfs.fetchexclude && git lfs pull
 # It sets repository-wide git config: run it in the main clone, not in a worktree of a clone that should keep the models.
+# The starter tool models (assets/tools/starter, Meshy, LFS since 4 Dec 2026) are left out too: the tools are then drawn by their procedural
+# shapes (basic_look.gd _model_mesh: a missing model draws the procedural shape), and Godot never imports an LFS pointer. Under Git Bash on
+# Windows MSYS_NO_PATHCONV=1 keeps the '/...' sparse patterns from being turned into C:/Program Files/Git/... paths.
 set -e
+export MSYS_NO_PATHCONV=1
 cd "$(git rev-parse --show-toplevel)"
-git config lfs.fetchexclude 'assets/animals/**,assets/models/**'
-git sparse-checkout set --no-cone '/*' '!/assets/animals/' '!/assets/models/'
-for dir in assets/animals assets/models; do
+git config lfs.fetchexclude 'assets/animals/**,assets/models/**,assets/tools/starter/**'
+git sparse-checkout set --no-cone '/*' '!/assets/animals/' '!/assets/models/' '!/assets/tools/starter/'
+for dir in assets/animals assets/models assets/tools/starter; do
 	if [ -e "$dir" ]; then
 		echo "skip_models: $dir is still here (files git does not track?); look in it before deleting anything" >&2
 		exit 1
 	fi
 done
-echo "skip_models: assets/animals and assets/models left out of this clone (no LFS download, code-built animals and looks)"
+echo "skip_models: assets/animals, assets/models and assets/tools/starter left out of this clone (no LFS download, code-built animals, looks and starter tools)"
