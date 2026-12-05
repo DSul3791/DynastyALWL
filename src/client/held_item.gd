@@ -585,7 +585,7 @@ func _boulder_aimed() -> bool:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and _inv.boulder_near(hit["position"]) != 0
+	return not hit.is_empty() and int(_inv.rock_struck(hit)[0]) != 0   # a rock, or a chunk of the broken rock round one (R-RES-ALL-ROCKS-BREAK)
 
 
 # Save building plan (hammer menu, then left click): keeps the building you aim at, every blueprint piece joined to it, as a plan in the menu.
@@ -2348,7 +2348,15 @@ func _update_blueprint() -> void:
 	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
 		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
+	var aim_at: Vector3 = hit["position"]
+	var flush: Vector3 = PlacementRules.off_wall(_placement, kit, aim_at, hit.get("normal", Vector3.UP))
+
+	if flush != aim_at:   # a chest aimed at a wall: set down flush against it, on the floor under that spot
+		var drop: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(flush + Vector3(0.0, 0.05, 0.0), flush - Vector3(0.0, 3.0, 0.0))
+		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
+		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
+
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -2583,7 +2591,8 @@ func _strike() -> void:
 	struck.emit(1.0, 1.2 if _tool_class() == "pick" else 1.0)
 	var tree: Array = _tree_near.call(hit["position"]) if _tree_near.is_valid() else []
 	var stump_id: int = _inv.stump_near(hit["position"])
-	var boulder_id: int = _inv.boulder_near(hit["position"])
+	var rock: Array = _inv.rock_struck(hit)   # [world id, chunk of its broken rock or -1]
+	var boulder_id: int = int(rock[0])
 	var log_id: int = _inv.loose_log_near(hit["position"])
 	FeelKicks.chips(_root, hit["position"], hit["normal"], log_id != 0 or stump_id != 0 or not tree.is_empty())
 	var shrub: Array = shrub_near.call(from, hit["position"]) if shrub_near.is_valid() and tree.is_empty() else []   # an axe chops a bush up, a pickaxe digs it up whole (Dave 2 Nov 2026)
@@ -2593,7 +2602,7 @@ func _strike() -> void:
 		_net.inventory_action.rpc_id(1, Net.ACT_PROCESS, log_id, 0, 0, Vector3(float(held_slot + 1), 0.0, 0.0))   # wood work: the tool in hand, an axe or (slowly) a pick (protocol 115)
 	elif boulder_id != 0:
 		_sound.hits.hit(_hit_tool(), "stone", hit["position"], 1.0)   # a boulder is stone whatever the ground under it
-		_net.inventory_action.rpc_id(1, Net.ACT_HIT, boulder_id, Net.HIT_BOULDER, held_slot + 1, Vector3.ZERO)   # the tool in hand does the work (TEST-013)
+		_net.inventory_action.rpc_id(1, Net.ACT_HIT, boulder_id, Net.HIT_BOULDER, held_slot + 1, Vector3(float(int(rock[1]) + 1), 0.0, 0.0))   # the tool in hand does the work (TEST-013); at.x: the chunk of its broken rock + 1, 0 the rock itself
 	elif stump_id != 0:
 		_sound.hits.hit(_hit_tool(), "wood", hit["position"], 1.0)
 		_net.inventory_action.rpc_id(1, Net.ACT_PROCESS, stump_id, 0, 0, Vector3(float(held_slot + 1), 0.0, 0.0))
