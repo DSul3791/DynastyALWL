@@ -53,6 +53,7 @@ func validate(table) -> void:
 				if ch.get("if", {}).has("trainer"):
 					asks[str(ch["if"]["trainer"]) + ">" + str(ch.get("goto", ""))] = true
 
+		check(provider.trees[npc_id]["nodes"]["lessons"]["choices"].size() <= 9, "%s's lessons fit the talk panel's 9 answers (a type of 9 skills hides Never mind)" % npc_id)
 		check(asks.has("ready>lessons") and asks.has("not_ready>not_ready") and str(provider.trees[npc_id]["nodes"].get("not_ready", {}).get("text", "")).begins_with("You are not ready yet."), "%s asks for its lessons and says not ready yet before 24 (%s)" % [npc_id, str(asks.keys())])
 
 	for npc in cfg["npcs"]:
