@@ -140,7 +140,7 @@ func _init() -> void:
 	items._warmth_cfg["body_703"]["enabled"] = true
 	items.insulation_of = Callable()
 	items._soak[1] = 0.0
-	check(stripped < kept and absf(stripped - tenth) < 0.5, "soaked in a gale the clothes keep a tenth of their insulation (%.1f, as 0.05 gives %.1f; dry rules %.1f)" % [stripped, tenth, kept])
+	check(stripped < kept and absf(stripped - tenth) < 0.5, "soaked in a gale, clothes of no known fabric keep a tenth of their insulation (%.1f, as 0.05 gives %.1f; dry rules %.1f)" % [stripped, tenth, kept])
 
 	# 4. Cold stages.
 	var v: Dictionary = items.vitals_of(1)
