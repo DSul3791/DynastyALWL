@@ -4305,7 +4305,7 @@ static func wicker_basket() -> Node3D:
 	return root
 
 
-# The Rabbit cage, 1.2 x 0.7 (Dave 4 Dec 2026: "a large rabbit cage you can put a few rabbits in"): a plank floor and lid on four corner posts,
+# The Animal cage (once the Rabbit cage; Dave 5 Dec 2026: any live small animal), 1.2 x 0.7 (Dave 4 Dec 2026: "a large rabbit cage you can put a few rabbits in"): a plank floor and lid on four corner posts,
 # slatted on every side with gaps between the slats, so the rabbits in it (server animals held in place, server_coops.gd) show through.
 static func rabbit_cage() -> Node3D:
 	_tier_materials()
