@@ -889,8 +889,10 @@ func _load(key: String) -> Dictionary:
 	var pins: Array = []
 	var next_id: int = maxi(int(parsed.get("pin_next", 1)), 1)
 
-	if typeof(parsed.get("pins", [])) == TYPE_ARRAY:
-		for row in parsed["pins"]:
+	var saved_pins: Variant = parsed.get("pins", [])   # absent in a map saved before 173: never index parsed["pins"] directly
+
+	if typeof(saved_pins) == TYPE_ARRAY:
+		for row in saved_pins:
 			if typeof(row) == TYPE_ARRAY and row.size() >= 4 and pins.size() < int(cfg.get("pins_max", 50)):
 				pins.append([int(row[0]), float(row[1]), float(row[2]), str(row[3])])
 				next_id = maxi(next_id, int(row[0]) + 1)
