@@ -130,6 +130,7 @@ func _init() -> void:
 	check(trade.price_to_get(0, 0.55) == 0 and trade.price_to_get(20, 0.55, 0.5) == 5 and trade.price_to_get(1, 0.55) == 1, "worthless pays nothing, half-worn pays half, a copper item pays at least 1")
 	# Stock: the shelf is finite, buying lowers it, supply moves the price, game days restock it.
 	items.add_coins(1, 5000)
+	check(trade._rule("skritch", "claw_necklace") == [4.0, 2.0] and trade._rule("hob", "torch") == [6.0, 3.0], "a row under the floor holds 4 and refills 2 a game day; a bigger row is kept (R-TRADE-SHELF-MIN)")
 	check(trade.stock_of("hob", "stone_axe") == 4 and trade.stock_of("hob", "wooden_shovel") == 4, "the axe sold back is on the shelf again (4), 4 shovels (every shelf holds at least 4, R-TRADE-SHELF-MIN)")
 	var price_full: float = trade.supply("hob", "wooden_shovel")
 	trade.deal(1, "hob", 0, (opened[0][1] as PackedStringArray).find("wooden_shovel"), 1)

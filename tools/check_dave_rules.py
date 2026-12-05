@@ -968,7 +968,8 @@ def trade_shelf_min():
     low = sorted(i for i, r in hob.get("stock_rules", {}).items() if int(r[0]) < 4)
     check("R-TRADE-SHELF-MIN", not low and "simple_backpack" in hob["stock"], f"Hob's own rows hold at least 4 and he sells the Simple backpack (below 4: {low})")
     trade = data("data/items/coins.json")["trade"]
-    check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "a fuller shelf is no resale loop: he always asks more than he pays")
+    check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "the floor changes no price: his asking floor stays above his paying cap (min_sell > max_buy)")
+
 
 def pit_kits():
     """R-HUNT-PIT-KITS: a pit trap is made at the workbench from a wooden shovel (used up), sticks, a lot of twine and thousands of leaves; set
