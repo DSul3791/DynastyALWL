@@ -644,6 +644,25 @@ def skills_train_at_top():
         asks = {(c["if"]["trainer"], c.get("goto")) for n in nodes.values() for c in n.get("choices", []) if "trainer" in c.get("if", {})}
         check("R-SKILLS", {("ready", "lessons"), ("not_ready", "not_ready")} <= asks and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
               f"{npc} says 'not ready yet' when its lessons are asked too early ({sorted(asks)})")
+    cooking_and_archery()
+
+
+def cooking_and_archery():
+    """R-SKILLS (5 Dec 2026): "Yes we need cooking skills and Archery skills will fall under weapons": an open Cooking skill under Trades and an
+    open Archery skill under Fighting (the weapon skills), each practised by its own action; Archery is the bow skill."""
+    sk = data("data/items/skills.json")
+    rows, acts = sk["skills"], sk["actions"]
+    check("R-SKILLS", "fighting" in rows["archery"]["parents"] and not rows["archery"].get("needs") and acts["shoot"]["skill"] == "archery",
+          "Archery is a weapon skill under Fighting, open at 1, practised by a hit with an arrow, bolt or sling stone")
+    check("R-SKILLS", "trades" in rows["cooking"]["parents"] and not rows["cooking"].get("needs") and acts["cook"]["skill"] == "cooking",
+          "Cooking is a Trades skill, open at 1, practised by cooking")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-SKILLS", 'practice(int(ar["peer"]), "shoot")' in src and 'working_level(peer, "archery")' in src and 'skill_level_of("hunting")' not in held,
+          "an arrow's hit practises Archery and the bow's aim reads Archery")
+    check("R-SKILLS", src.count('practice(peer, "cook"') >= 2, "a roast on a fire and a dish at a heat station both practise Cooking")
+    types = data("data/npcs/trainers.json")["types"]
+    check("R-SKILLS", "archery" in types["weapons"]["skills"] and "cooking" in types["chef"]["skills"], "Archery is taught by the weapons trainers, Cooking by the chefs")
 
 
 def skill_trainers():
@@ -657,7 +676,8 @@ def skill_trainers():
     check("R-SKILLS-TRAINERS", want <= set(types) and {"mining", "digging"} <= set(types["miner"]["skills"]), f"the trainer types, digging under the Miner ({sorted(want - set(types)) or 'all'})")
     taught = [s for v in types.values() for s in v["skills"]]
     general = {k for k, v in skills.items() if not v.get("parents") and any(k in (o.get("parents") or {}) for o in skills.values())}
-    loose = [k for k, v in skills.items() if k not in taught and k not in general and not any(p in taught for p in ancestors(skills, k))]
+    groups = {k for k, v in skills.items() if v.get("general")}   # Fighting: the weapons' general skill, rises by use (skill_web.cap_of)
+    loose = [k for k, v in skills.items() if k not in taught and k not in general and k not in groups and not any(p in taught for p in ancestors(skills, k))]
     check("R-SKILLS-TRAINERS", len(taught) == len(set(taught)) and not (general & set(taught)) and not loose,
           f"every skill has one trainer type or is under one; general skills rise by use (untaught: {loose or 'none'})")
     npcs = t["npcs"]

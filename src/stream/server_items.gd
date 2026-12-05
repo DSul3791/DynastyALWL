@@ -4234,7 +4234,7 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 	var melee: Dictionary = MeleeRules.blow(entry, _melee_cfg, SmithingRules.sharpness(entry, inv.inst[slot]))   # a dull axe hits like a hammer
 	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) if float(entry.get("damage", 0.0)) > 0.0 else float(melee["damage"])   # a +2 weapon strikes two harder (master s2.9 item 4)
 	var skill_action: String = _blow_action(table.id_of(inv.numbers[slot]), entry)
-	damage *= blow_skill_mult(peer, skill_action)   # exactly 1.0 at skill 1, so a new player's blows are as before
+	damage *= skill_effect_mult(peer, skill_action)   # exactly 1.0 at skill 1, so a new player's blows are as before
 	var reach: float = float(melee["reach_m"])   # a pike reaches further than a sword; a knife less than an axe
 	var answer: Variant = hit_animal.call(peer, eye, direction, reach, damage)   # {"at": where it struck} from the server (or true from older hooks), {} or false for a miss
 	var hit: bool = not (answer as Dictionary).is_empty() if answer is Dictionary else bool(answer)
@@ -4273,9 +4273,9 @@ static func carried_on(at: Vector3, velocity: Vector3, age_s: float) -> Vector3:
 	return at + on.limit_length(STRIKE_LEAD_M)
 
 
-# What a fighting skill does to a blow: its factor over the factor this character would have at skill 1, so a blow at skill 1 is exactly
-# as before whatever the attributes (the trait effect shows only as the skill grows), up to about max_factor at 100.
-func blow_skill_mult(peer: int, action_name: String) -> float:
+# What a skill does to a blow (a fighting skill) or a cook's pace (Cooking): its factor over the factor this character would have at skill 1, so
+# skill 1 is exactly as before whatever the attributes (the trait effect shows only as the skill grows), up to about max_factor at 100.
+func skill_effect_mult(peer: int, action_name: String) -> float:
 	var skill: String = str(_skills_cfg.get("actions", {}).get(action_name, {}).get("skill", ""))
 
 	if skill == "" or skill_level.is_valid():
@@ -4321,7 +4321,7 @@ func _punch(peer: int, direction: Vector3) -> void:
 
 	_last_strike[peer] = now
 	var eye: Vector3 = strike_origin(peer, now) + Vector3(0.0, 1.4, 0.0)
-	var damage: float = maxf(float(row.get("damage", 2.0)) * blow_skill_mult(peer, "punch"), 0.5)
+	var damage: float = maxf(float(row.get("damage", 2.0)) * skill_effect_mult(peer, "punch"), 0.5)
 	var reach: float = float(row.get("reach_m", 1.8))
 	var answer: Variant = hit_animal.call(peer, eye, direction, reach, damage)
 	var hit: bool = not (answer as Dictionary).is_empty() if answer is Dictionary else bool(answer)
@@ -4579,7 +4579,7 @@ func shot_lag(peer: int, now: int) -> Array:
 
 # ACT_SHOOT: one arrow from the bow in slot `slot`, drawn for `draw_ms` (never trusted: clamped), along `direction`. Plan 4b, data/items/bow.json.
 # `loaded` is the arrow item the bow is loaded with (Dave 10 Nov 2026: arrows dragged onto the bow); 0, or one not in the pack: the first ammo there.
-# The bow skill (the hunting skill's working level) turns the shot by up to aim.spread_deg at random (luck narrows it) and sets aim.damage_mult (BowAim).
+# The bow skill (Archery's working level; Hunting before 5 Dec 2026) turns the shot by up to aim.spread_deg at random (luck narrows it) and sets aim.damage_mult (BowAim).
 func _shoot(peer: int, inv, slot: int, draw_ms: int, direction: Vector3, loaded: int = 0) -> void:
 	if _live_in_hands(peer, inv):
 		return   # a live animal in hand: no bow, rod, net or axe (R-HUNT-STICK-LIVE)
@@ -4628,7 +4628,7 @@ func _shoot(peer: int, inv, slot: int, draw_ms: int, direction: Vector3, loaded:
 		_say(peer, str(_bow.cfg.get("say_weak", "")))
 
 	_wear_slot(peer, inv, slot, "strike")
-	var level: float = working_level(peer, "hunting")
+	var level: float = working_level(peer, "archery")   # Archery is the bow skill (R-SKILLS, Dave 5 Dec 2026: "Archery skills will fall under weapons")
 	var aim: Vector3 = BowAim.spread(direction, BowAim.spread_deg(_bow.cfg, level), LuckScript.low(_aim_rng.randf(), luck_of(peer), _luck_strength()), _aim_rng.randf())   # luck-exempt: the draws that luck nudges (how far out) and which way
 	var fire_cfg: Dictionary = _bow.cfg.get("fire_arrow", {})
 	var aflame: bool = bool(arrow.get("fire", false)) and not fire_cfg.is_empty() and _flame_near(_peer_pos[peer], float(fire_cfg.get("light_m", 3.0)))
@@ -4731,7 +4731,8 @@ func _arrow_fly(delta: float) -> void:
 					landed = true
 					hit_animal_now = true
 					at = hit["at"]
-					practice(int(ar["peer"]), "bow")
+					practice(int(ar["peer"]), "bow")     # a hit still teaches Hunting
+					practice(int(ar["peer"]), "shoot")   # and Archery (its own cooldown: a different skill)
 					hit_number(int(ar["peer"]), at, float(ar["damage"]))
 
 			var at_foot: bool = false
@@ -15380,7 +15381,7 @@ func _cook(peer: int, inv, id: int) -> void:
 
 	var now: int = Time.get_ticks_msec()
 
-	if now - int(_last_cook.get(peer, -100000)) < int(_cooking.get("pace_ms", 1200)):
+	if float(now - int(_last_cook.get(peer, -100000))) < float(_cooking.get("pace_ms", 1200)) / skill_effect_mult(peer, "cook"):   # Cooking roasts faster
 		return
 
 	for slot in range(inv.slot_count):
@@ -15393,6 +15394,7 @@ func _cook(peer: int, inv, id: int) -> void:
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
 			_take_in(peer, inv, cooked, _fish_portions(raw), age)
 			_gain_source = was_src
+			practice(peer, "cook")   # Cooking (R-SKILLS, Dave 5 Dec 2026)
 			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT)
 
 			return
@@ -31295,7 +31297,14 @@ func _head_need_s(peer: int, queue: Dictionary, recipe: Dictionary, variant: int
 
 
 func _need_now(peer: int, recipe: Dictionary, variant: int) -> float:
-	return float(recipe.get("craft_s", 3.0)) * _wheel_slow(peer, recipe) * _saw_slow(peer, recipe) * SmithingRules.time_mult(variant) / _pace_factor(peer, "craft")   # skill, rest, cold
+	var cook: float = skill_effect_mult(peer, "cook") if _is_dish(recipe) else 1.0   # Cooking makes a dish quicker on top of Crafting (1.0 at Cooking 1)
+	return float(recipe.get("craft_s", 3.0)) * _wheel_slow(peer, recipe) * _saw_slow(peer, recipe) * SmithingRules.time_mult(variant) / (_pace_factor(peer, "craft") * cook)   # skill, rest, cold
+
+
+# A dish (R-SKILLS Cooking, Dave 5 Dec 2026): food that spoils, made at a heat station (cooking.json fresh_stations, as R-FOOD-COOKED-FRESH).
+func _is_dish(recipe: Dictionary) -> bool:
+	var gives: Array = recipe.get("gives", [])
+	return not gives.is_empty() and (_cooking.get("fresh_stations", []) as Array).has(str(recipe.get("station", ""))) and table.shelf_units(int(gives[0])) > 0
 
 
 # A station craft waits while you are away from its station (BugsList 192): the first craft behind it that can be made where you are (a hand craft,
@@ -31598,6 +31607,9 @@ func _craft_tick(spent: float) -> void:
 				_wear_slot(peer, inv, _craft_tool_slot(inv, wears_tool), "craft")
 
 			practice(peer, "craft", clampf(float(recipe.get("craft_s", 3.0)) / 3.0, 0.3, 2.0))   # a long craft teaches more than a quick one
+
+			if _is_dish(recipe):
+				practice(peer, "cook", clampf(float(recipe.get("craft_s", 3.0)) / 3.0, 0.3, 2.0))   # and a dish teaches Cooking (R-SKILLS)
 			head[1] = int(head[1]) - times
 
 			if int(head[1]) <= 0:

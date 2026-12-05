@@ -43,10 +43,10 @@ Every skill falls under a trainer type, each with three ranks: a **Trainer** ope
 
 | Type | Trainer / Expert / Master | Skills |
 |---|---|---|
-| weapons | Weapons Trainer / Expert at Arms / Weapons Master | Fighting, Hand to hand, Spear, Swordplay, Knives, Daggers, Rapier, Broadswords (Archery joins when the skill exists) |
+| weapons | Weapons Trainer / Expert at Arms / Weapons Master | Hand to hand, Spear, Swordplay, Knives, Daggers, Rapier, Broadswords, Archery (Fighting left the list when Archery joined, 5 Dec 2026: it is the weapons' general skill and the lesson list holds 9 answers) |
 | hunter | Hunter Trainer / Expert Hunter / Master Hunter | Hunting, Tracking, Stealth, Mapping |
 | fishing | Fishing Trainer / Expert Fisherman / Master Fisherman | Fishing |
-| chef | Chef Trainer / Expert Chef / Master Chef | (Cooking joins when the skill exists) |
+| chef | Chef Trainer / Expert Chef / Master Chef | Cooking |
 | miner | Miner / Expert Miner / Master Miner | Mining, Digging (Dave: "wouldnt digger fall under mining") |
 | forager | Forager / Expert Forager / Master Forager | Foraging |
 | woodsman | Woodsman / Expert Woodsman / Master Woodsman | Woodcutting |
@@ -54,7 +54,7 @@ Every skill falls under a trainer type, each with three ranks: a **Trainer** ope
 | craftsman | Craftsman / Expert Craftsman / Master Craftsman | Crafting |
 
 - **Who trains today:** Edda is the Weapons Trainer (free), Hob the Craftsman (3 stones a lesson). Both are Trainer rank, so both open Advanced only. Asked ("Teach me to fight." / "Teach me a craft.") before any of their skills reaches 24 they say "You are not ready yet. Come back when you have some experience."; at 24 they ask "What shall I teach you?" and list only the skills ready now.
-- **General skills** (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) have no trainer and rise by use: a lesson in one would lift its whole family and skip the other types' trainers. A general skill's cap opens with the furthest trained skill under it (`skill_web.gd` `cap_of`), so Athleticism can rise past 24 once Jumping or Fighting is trained. Thread's pick, open to Dave.
+- **General skills** (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades, and Fighting over the weapon skills) have no trainer and rise by use: a lesson in one would lift its whole family and skip the other types' trainers. A general skill's cap opens with the furthest trained skill under it (`skill_web.gd` `cap_of`), so Athleticism can rise past 24 once Jumping is trained, and Fighting (marked `general` in `skills.json`) once a weapon skill is. Thread's pick, open to Dave.
 - **Data:** `data/npcs/trainers.json` (ranks, types with names, skills and lesson line, and which NPC is which trainer with its price). Adding a trainer is a row there plus two choices in the NPC's dialogue file (condition `trainer` "ready" to `lessons`, "not_ready" to a `not_ready` node); `static_provider.gd` makes the `lessons` and `teach_<skill>` nodes. `src/shared/trainers.gd` reads and checks the file (each taught skill in one type, no general skill taught, no lesson lifting another type's skill); the Journal and character screen name the trainers from it.
 - **Not built:** Expert and Master trainers and any new trainer NPC (who and where are Dave's choice; the town proposal has a hunter, Tam, and a fisher, Bran). Hob also teaching Tracking (Dave 23 Nov 2026) is not built: Tracking now sits with the Hunter.
 - Tests: `src/worldgen/tools/test_skills.gd`.
