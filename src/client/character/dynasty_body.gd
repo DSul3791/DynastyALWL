@@ -32,7 +32,7 @@ const CLIP_MAP := {
 	"idle": ["Idle", 0.0, -1.0, true, 1.0],   # QA #15 (25 Nov 2026, "character still looking around too much"): Dave's Idle looks back over each shoulder in turn every 4 s (the head turns 56 degrees on the neck, the hips 55); it is now held on its first frame, still, and breathes (dynasty_breath.gd). Its hands are the pose every held tool was fitted to; Idle_02 (upright, calm) hangs a bow 38 cm lower, Idle_10 is a low wide stance. Coordinator's call, Dave may ask for the old idle back
 	"walk": ["Walking", 0.0, -1.0, true, 0.82],         # 1.15 m/s in place, 1.4 wanted
 	"jog": ["Running", 0.0, -1.0, true, 1.22],           # 3.9 m/s in place, 3.2 wanted
-	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # 7.3 m/s in place, 6.0 wanted
+	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # the toes 10.9 m/s in place, 8.9 as retimed (avatar_driver RUN_CLIP_PACE); the ankles 7.3
 	"crouch": ["CrouchLookAroundBow", 0.0, -1.0, true, 1.0],     # Dave's own crouch (hips 0.46 m), a slow look around
 	# Crouched movement: the stride is retimed to the game's crouch pace of 0.9 m/s (avatar_driver.gd speed_scale); in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
 	"crouch_walk": ["Cautious_Crouch_Walk_Forward", 0.0, -1.0, true, 1.36],

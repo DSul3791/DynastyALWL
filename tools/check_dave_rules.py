@@ -71,7 +71,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-FARM-SEED-CHANCE": ["test_garden_loop"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
-    "R-MOVE-RUN-STRIDE": ["test_run_speed", "test_dynasty_body"],
+    "R-MOVE-RUN-STRIDE": ["test_run_speed"],
     "R-RES-BOULDER-PHYSICS": ["test_boulder_fall", "test_rock_fields"],
     "R-RES-BOULDER-HARM": ["test_boulder_fall"],
     "R-ANIMAL-ALLIGATOR": ["test_tail_drag"],
@@ -355,13 +355,14 @@ def seen_far():
 
 
 def run_feet():
-    """R-MOVE-RUN-STRIDE: past its 6 m/s the run's stride widens (1.2 at the 9 m/s run), the clip plays pace / (6 x stride), and the footsteps take its lengthened step."""
+    """R-MOVE-RUN-STRIDE: the run clip plays at pace / its toes' own 8.6 m/s (about 3.7 steps a second at 9 m/s), and the footsteps take its 2.45 m step."""
     drv = (ROOT / "src/client/character/avatar_driver.gd").read_text(encoding="utf-8")
-    m = re.search(r"^const RUN_STRIDE_MOST := ([0-9.]+)", drv, re.M)
-    check("R-MOVE-RUN-STRIDE", m is not None and float(m.group(1)) > 1.1, f"the run's stride is wider at 9 m/s ({m.group(1) if m else 'missing'}), so fewer steps")
-    check("R-MOVE-RUN-STRIDE", "return clampf(pace / (RUN_CLIP_PACE * run_stride(pace)), 0.8, 1.6)" in drv, "the run clip plays slower by the stride, so the feet keep up")
+    m = re.search(r"^const RUN_CLIP_PACE := ([0-9.]+)", drv, re.M)
+    check("R-MOVE-RUN-STRIDE", m is not None and float(m.group(1)) > 8.0, f"the run clip's own pace is its toes' speed ({m.group(1) if m else 'missing'} m/s), so long slow strides")
+    check("R-MOVE-RUN-STRIDE", "return clampf(pace / RUN_CLIP_PACE, 0.55, 1.6)" in drv, "the run clip plays at pace / its own pace")
     for rel in ("scenes/terrain_client/terrain_client.gd", "src/client/player_view.gd"):
-        check("R-MOVE-RUN-STRIDE", "AvatarDriver.run_step_m(pace)" in (ROOT / rel).read_text(encoding="utf-8"), f"{rel} running footsteps take the lengthened step")
+        m = re.search(r"^const STEP_M := \[([0-9.]+), ([0-9.]+)\]", (ROOT / rel).read_text(encoding="utf-8"), re.M)
+        check("R-MOVE-RUN-STRIDE", m is not None and abs(float(m.group(2)) - 2.45) < 0.05, f"{rel} run footstep is the clip's 2.45 m step ({m.group(2) if m else 'missing'})")
 
 
 def campfire_both():
