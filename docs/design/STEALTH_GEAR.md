@@ -1,6 +1,6 @@
 # Stealth gear (proposal)
 
-Status: PROPOSAL, nothing built (5 Dec 2026). Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
+Status: Dave said yes on 5 Dec 2026 ("2 yes") to how clothing noise and stealth work; being built by the thread "Build clothing noise and stealth". New items' recipes still wait on his yes. Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
 
 ## What the game does today (checked in code)
 - **Animals and bandits** sense a player through `server_animals.gd` `_sense_factor` (Stealth skill, #2150, `docs/design/STEALTH.md`, numbers in `animals.json` `senses`): wind and scent; stance (crouch, crawl); the Stealth skill; eyes that need facing (view_deg) and a clear line (trunks, boulders, walls, ground, tree crowns, fog, crouched in undergrowth); ears (running, rustling undergrowth, loud work). Bandits use the same senses with a 180 degree view. Goblins do not read Stealth yet.
@@ -53,7 +53,7 @@ A validator check (`tools/validate_items.gd`) would refuse any item with "stealt
 Kept in [Armor](categories/ARMOR.md) ("Worked example").
 
 ## How clothing noise and stealth work (for Dave's yes, 5 Dec 2026)
-Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; nothing is built until he says yes.
+Dave, 5 Dec 2026, 2:04 PM Halifax: "lets figure out how clothing noise and stealth works first." This is that design in plain terms; Dave said yes ("2 yes", 2:17 PM) and the thread "Build clothing noise and stealth" is building it.
 
 **1. What makes noise.** Every worn piece makes its own sound as you move: plant fibre rustles, hide and leather creak, mail jingles, plate clanks, studs click, wool and fur are nearly silent. Standing still, clothes make no noise at all. The **loudest piece you wear decides** how loud you are: one clanking plate gives you away however quiet the rest is.
 
