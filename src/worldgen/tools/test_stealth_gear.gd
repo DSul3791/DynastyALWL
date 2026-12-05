@@ -25,7 +25,7 @@ func _init() -> void:
 	var items: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["items"]
 	var cfg: Dictionary = clothing["stealth"]
 	var layers: Dictionary = clothing["layers"]
-	var pieces: Callable = func(ids: Array) -> Array: return ids.map(func(id): return [id, items[id]])
+	var pieces: Callable = func(ids: Array) -> Array: return ids.map(func(item_id): return [item_id, items[item_id]])
 
 	# Rows: by fabric, mail by fabric and layer, own item rows, none for a bag.
 	check(near(float(GearStealth.row_of("mail_shirt", items["mail_shirt"], cfg)[0]), 1.4), "a mail shirt jingles (metal:mail)")
