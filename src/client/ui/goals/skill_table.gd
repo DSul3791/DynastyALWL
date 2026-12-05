@@ -111,10 +111,10 @@ static func teachers_of(skill: String) -> Array:
 			for npc in roster.get("npcs", []):
 				names[str(npc.get("id", ""))] = str(npc.get("name", npc.get("id", "")))
 
-		var rows: Dictionary = Trainers.by_npc(Trainers.load_cfg())
+		var by_npc: Dictionary = Trainers.by_npc(Trainers.load_cfg())
 
-		for npc_id in rows:
-			var t: Dictionary = rows[npc_id]
+		for npc_id in by_npc:
+			var t: Dictionary = by_npc[npc_id]
 			var who: String = str(names.get(npc_id, npc_id))
 
 			for taught in t["skills"]:
