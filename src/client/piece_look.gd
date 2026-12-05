@@ -2683,7 +2683,7 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0, valley: boo
 		for f in 2:
 			var rise: Vector3 = rises[f]
 			var across: Vector3 = Vector3(-rise.z, 0.0, -rise.x)
-			var lift: Vector3 = off + Vector3(0.0, 0.02, 0.0)
+			var lift: Vector3 = off + Vector3(0.0, 0.005, 0.0)   # low, so a level course strip does not stand off the slope at its downhill edge (review)
 
 			for k in range(1, int(spec[1])):   # a course edge every run / courses, from the low eave
 				var at: Vector3 = rise * (-1.0 + 2.0 * float(k) / float(spec[1]))
