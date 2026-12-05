@@ -16295,6 +16295,7 @@ var _wear_from_s: float = 0.0        # game time the tier ladder took effect in 
 var _wear_ids: Dictionary = {}       # id -> true for every built ladder piece (_grid_add), walked by _wear_sweep
 var _wear_sweep_in: float = 0.0
 var _wear_last_s: float = -1.0       # game time of the last sweep; -1 until the first after a start
+var _wear_retry: Dictionary = {}     # id -> game time before which a piece held up at 0 by its guards is not looked at again (they walk every item)
 var _wear_told: Dictionary = {}      # id -> the wear stage its owner was last told of (not saved: told again once after a restart)
 
 
@@ -16359,6 +16360,7 @@ func _wear_sweep(spent: float) -> void:
 
 	var shelter_keep: float = 1.0 - 1.0 / maxf(float(cfg.get("shelter_x", 1.0)), 1.0)
 	var counts: Dictionary = {}   # peer -> [show wear, failing]
+	var rules: Dictionary = {}    # kind -> its wear rule, for this sweep
 
 	for id in _wear_ids.keys():
 		var it: Dictionary = _items.get(id, {})
@@ -16366,10 +16368,15 @@ func _wear_sweep(spent: float) -> void:
 		if it.is_empty() or not it.has("struct") or it["struct"].has("site"):
 			_wear_ids.erase(id)
 			_wear_told.erase(id)
+			_wear_retry.erase(id)
 			continue
 
 		var kind: String = str(it["struct"]["kind"])
-		var rule: Dictionary = _wear_rule(kind)
+
+		if not rules.has(kind):
+			rules[kind] = _wear_rule(kind)
+
+		var rule: Dictionary = rules[kind]
 
 		if not rule.has("tier"):
 			_wear_ids.erase(id)   # a kind that left the ladder
@@ -16381,7 +16388,7 @@ func _wear_sweep(spent: float) -> void:
 
 		if bool(cfg.get("pause_offline", true)) and key != "" and owner == 0:
 			back = dt   # its owner is away: it does not wear
-		elif not str(_structures.get(kind, {}).get("piece_kind", "")).begins_with("roof") and cover_at.is_valid() and float(cover_at.call(it["pos"] + Vector3(0.0, 0.5, 0.0))) >= 1.5:
+		elif not str(_structures.get(kind, {}).get("piece_kind", "")).begins_with("roof") and not it["struct"].has("roof") and cover_at.is_valid() and float(cover_at.call(it["pos"] + Vector3(0.0, 0.5, 0.0))) >= 1.5:
 			back = dt * shelter_keep   # under a built roof (2.0; a tree's crown is 1.0 and does not count)
 
 		if back > 0.0:
@@ -16391,7 +16398,8 @@ func _wear_sweep(spent: float) -> void:
 		var stage: int = BuildingWear.stage(rule, piece_condition(id))
 
 		if stage == 3:
-			_wear_fall(id, it, owner)
+			if now >= float(_wear_retry.get(id, 0.0)) and not _wear_fall(id, it, owner):
+				_wear_retry[id] = now + BuildingWear.GAME_DAY_S   # held up at 0: looked at again a game day later
 			continue
 
 		if stage == 0:
@@ -16415,28 +16423,29 @@ func _wear_sweep(spent: float) -> void:
 # A ladder piece worn to nothing collapses into rubble: rubble_share of its blueprint materials left lying where it stood. One that holds things
 # or birds, stands under another piece or holds one up, frames a door, carries a load or burns fuel stays standing at 0 until that is cleared:
 # wear never drops what a player keeps.
-func _wear_fall(id: int, it: Dictionary, owner: int) -> void:
+func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
 	var cfg: Dictionary = _wear_cfg.get("tiers", {})
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
 	if (cfg.get("fuel_keys", []) as Array).any(func(k): return def.has(k)) or (coops != null and coops.is_coop(str(it["struct"]["kind"]))):
-		return
+		return false
 
 	if not _struct_empty(id) or it["struct"].has("on") or not _carts.vehicle_of(it).is_empty() or _platter_on(it) or _smithies.broken(id):
-		return
+		return false
 
 	if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH and PlacementRules.door_at(_structures_cfg, it["pos"], _foundation_rows()):
-		return
+		return false
 
 	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
-		return
+		return false
 
 	var piece_name: String = table.in_sentence(table.name_of(int(it["number"])))
 	var blueprint: Dictionary = _blueprints.get(int(_blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
-	var at: Vector3 = _floor_under(it["pos"])
 	_wear_ids.erase(id)
 	_wear_told.erase(id)
+	_wear_retry.erase(id)
 	_remove_struct(id, it, def)
+	var at: Vector3 = _floor_under(it["pos"])   # after it is gone: a foundation's rubble lies on what is under it, not at its own top
 
 	for need in blueprint.get("cost", []):
 		var left: int = int(floor(float(need[1]) * float(cfg.get("rubble_share", 0.5))))
@@ -16448,6 +16457,7 @@ func _wear_fall(id: int, it: Dictionary, owner: int) -> void:
 		_say(owner, "Your %s collapsed from wear. Half its materials lie where it stood." % piece_name)
 
 	save_soon([id])
+	return true
 
 
 # Spends building materials `needs` ([[key, n], ...]) for work on piece `id` with the hammer in pack slot `hammer`: from loose items near the
