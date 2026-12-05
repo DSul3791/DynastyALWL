@@ -17,7 +17,7 @@ func check(ok: bool, what: String) -> void:
 	failures += 0 if ok else 1
 
 
-func _init() -> void:
+func _initialize() -> void:   # not _init: the drawn ghost below needs the scene tree up (global transforms)
 	var table = ItemTableScript.load_default()
 	var view = ViewScript.new()
 	view.table = table
@@ -73,6 +73,8 @@ func _init() -> void:
 	ghost.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	ghost.position = Vector3(1.5, 0.0, 0.0)
 	get_root().add_child(ghost)
+	await process_frame
+	check(ghost.is_inside_tree(), "the drawn ghost is in the scene tree (its box is read from its global transform)")
 	view._world[11] = {"node": ghost, "number": 0, "count": 1, "pos": Vector3(1.5, 0.0, 0.0), "state": state, "yaw": 90.0, "light": null, "site": [[1, 4, 0]]}
 	view._world[12] = {"node": null, "number": 0, "count": 1, "pos": Vector3(1.5, 0.0, -2.0), "state": state, "yaw": 90.0, "light": null}
 	view._world[13] = {"node": null, "number": 0, "count": 1, "pos": Vector3(1.5, 0.0, 2.0), "state": state, "yaw": 90.0, "light": null}
