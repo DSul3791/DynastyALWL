@@ -672,6 +672,17 @@ def bird_reuse():
     check("R-ANIMAL-BIRD-REUSE", rows.get("seabird", {}).get("flock_of"), "one seabird record is a standing flock drawn from the model")
 
 
+def tier_looks():
+    """R-BUILD-TIER-LOOKS: the Rustic wall is a cedar log home wall (no clay chinking); the Refined wall is smooth boards with trim."""
+    src = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf8")
+    at = src.find("static func log_wall(")
+    body = src[at:src.find("\nstatic func ", at + 10)]
+    check("R-BUILD-TIER-LOOKS", "far, _cedar)" in body and "_cedar_dark)" in body and "_daub" not in body, "the Rustic log wall is drawn in cedar with no clay chinking")
+    at = src.find("static func wall(")
+    body = src[at:src.find("\nstatic func ", at + 10)]
+    check("R-BUILD-TIER-LOOKS", 'skin("wall", mat)' in body and "_box(root, Vector3(1.8, 0.16, 0.18), Vector3(0.0, 0.08, 0.0), _frame)" in body and '["wall", "wood"]:\n\t\t\treturn _fine' in src, "the Refined wall is smooth boards with a skirting board")
+
+
 def wall_costs():
     """R-BUILD-WALL-COSTS: Refined wall 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; Rustic wall 48 Copper nails or better, 12 Planks; each tier's empty doorway frames cost one wall (double two)."""
     bps = data("data/items/blueprints.json")["blueprints"]
@@ -986,7 +997,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
