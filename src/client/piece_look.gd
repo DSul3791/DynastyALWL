@@ -2690,8 +2690,8 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0, valley: boo
 				_face_line(root, faces[f], at, across, lift, 0.03, cover_mat)
 
 			if spec[4] == "round":
-				for i in 8:
-					_face_line(root, faces[f], across * (-0.84 + 0.24 * float(i)), rise, lift + Vector3(0.0, 0.01, 0.0), 0.06, cover_mat)
+				for i in 6:   # six ribs a face, not the panel's eight: a corner keeps under its 300 triangle cap (test_look_table)
+					_face_line(root, faces[f], across * (-0.8 + 0.32 * float(i)), rise, lift + Vector3(0.0, 0.01, 0.0), 0.06, cover_mat)
 
 	if kind == "thatch" and not valley:
 		for k in 6:   # the shaggy low eave along both outer edges
