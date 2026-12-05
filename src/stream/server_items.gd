@@ -930,6 +930,7 @@ func peer_left(peer: int) -> void:
 
 	_parked.erase(peer)
 	_heard_ms.erase(peer)
+	_trail.erase(peer)
 	_taken_told.erase(peer)
 	_held.erase(peer)
 	_held_left.erase(peer)
@@ -1152,6 +1153,7 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 
 		var was_parked: bool = _parked.erase(peer)
 		_peer_pos[peer] = position
+		_note_trail(peer, position)
 
 		if was_parked:
 			print("Absent: peer %d is back" % peer)
@@ -16167,6 +16169,10 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		_say(peer, water_why)
 		return
 
+	if site_row.is_empty() and _would_shut_in(str(_peer_key.get(peer, "")), def, spot, float(yaw_deg)) >= 0:
+		_say(peer, "Someone is in the way: this would shut them in.")   # R-BUILD-NO-WALL-IN
+		return
+
 	var dug_pit: bool = _traps.is_kind(str(def["kind"])) and site_row.is_empty() and _traps.needs_dig(spot, str(def["kind"]))
 
 	if dug_pit and not _dig_pit(peer, spot, str(def["kind"]), yaw_deg):
@@ -16832,7 +16838,9 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 
 	_dirty = true
 
-	if missing.is_empty():
+	if missing.is_empty() and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
+		_say(peer, "Pulled %s. Someone is in the way: finished, this would shut them in. It stays a blueprint until they move." % ", ".join(pulled))   # R-BUILD-NO-WALL-IN
+	elif missing.is_empty():
 		_finish_site(peer, id)
 		_say(peer, "Pulled %s. Built." % ", ".join(pulled))
 		_mines.try_finish(peer, id)   # a mine shaft dug out already is finished now its timbers are in
@@ -21241,6 +21249,12 @@ const GUIDE_AGAIN_S := 600.0
 const GUIDE_AGAIN_MAX := 2
 const GUIDE_GAP_S := 30.0
 const GUIDE_KIND := "hint_guide"
+# The first hello (Dave 5 Dec 2026, R-HUD-INNER-VOICE-HELLO): a new character's very first thoughts are the inner voice introducing itself
+# (inner_voice.json "hello", said in order, one part each HELLO_GAP_S so a part never cuts off the one before), then the first goal
+# HELLO_GAP_S after the last part. Once per character: hints_seen HELLO_KEY, saved with the character.
+const HELLO_GAP_S := 10.0
+const HELLO_KIND := "hint_hello"
+const HELLO_KEY := "inner_voice_hello"
 var guide_clock: Callable = Callable()   # seconds now (the tests); else the monotonic clock
 var _guide: Dictionary = {}              # peer -> {first: s the peer was first placed, goal: the goal id last said, at: s, again: repeats said}
 var _voice_at: Dictionary = {}           # peer -> s the last thought went out
@@ -21263,7 +21277,33 @@ func _guide_check(peer: int) -> bool:
 	var g: Dictionary = _guide[peer]
 	var st: Dictionary = _goal_state_of(peer)
 
-	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S or now_s - float(_voice_at.get(peer, -1.0e9)) < GUIDE_GAP_S:
+	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S:
+		return false
+
+	var since: float = now_s - float(_voice_at.get(peer, -1.0e9))
+
+	if typeof(st.get("hints_seen", null)) != TYPE_DICTIONARY:
+		st["hints_seen"] = {}
+
+	var hello: Variant = _voice_lines().get("hello", [])
+
+	if not st["hints_seen"].has(HELLO_KEY) and typeof(hello) == TYPE_ARRAY and not (hello as Array).is_empty():
+		var part: int = int(g.get("hello", 0))
+
+		if since < (HELLO_GAP_S if part > 0 else GUIDE_GAP_S):
+			return false
+
+		g["hello"] = part + 1
+
+		if part + 1 >= (hello as Array).size():
+			st["hints_seen"][HELLO_KEY] = Time.get_unix_time_from_system()   # saved with the character: once ever
+			_dirty = true
+			g["hello_done"] = true
+
+		_send_thought(peer, str(hello[part]), HELLO_KIND)
+		return true
+
+	if since < (HELLO_GAP_S if bool(g.get("hello_done", false)) and str(g["goal"]) == "" else GUIDE_GAP_S):
 		return false
 
 	var next: Dictionary = _goal_next(st)
@@ -22836,6 +22876,226 @@ func _stuck_rescue(peer: int, at: Vector3) -> void:
 	send_died.call(peer, "rescued", to)   # the client moves the body there and waits for the ground, as after a pass-out (no death screen)
 	_say(peer, "You were stuck fast in the rock. Someone dug you out and brought you to the nearest campfire.")
 	print("Stuck: peer %d stuck in rock at %s, carried to the %s at %s" % [peer, str(at), str(spots[0][1]), str(to)])
+
+
+# --- Unstuck (Dave 5 Dec 2026, R-PLAYER-UNSTUCK: "Unstuck is a strong tool incase you get stuck in something but it can't become a tool people
+# use to get into other peoples buildings. so first it needs to check and see if you are actually stuck."). Typed in chat as /unstuck
+# (server_clans.say). The server decides: stuck is a body inside rock or a piece, or a spot no search can walk, jump or swim out of
+# (walk_out.gd: walls, trunks, rocks, cliffs; a shut door is a way out, anyone may open one). Anything else is refused with words. A stuck
+# player is set down on the nearest open ground, on the side they came from where there is a choice: clear, out of rock, not under a roof,
+# and walkable out of with every door shut, so never inside a building or a closed yard. Under rock (a cave or tunnel) only a body in the rock
+# counts, and it goes to the nearest campfire out of the rock as ACT_STUCK. Thread picks open to Dave: UNSTUCK_COOLDOWN_S, UNSTUCK_SEARCH_M.
+const WalkOutScript := preload("res://src/stream/walk_out.gd")
+const UNSTUCK_COOLDOWN_S := 300.0   # after a move: once in five minutes
+const UNSTUCK_ASK_S := 5.0          # a refused ask: again after this
+const UNSTUCK_SEARCH_M := 24.0      # open ground is looked for this far; none: the nearest town or camp (rescue_spots)
+const WALK_OUT_HIGH_M := 2.5        # pieces this far over or under the feet count (one storey), as _free_trapped
+const TRAIL_EVERY_MS := 2000        # where each player was, kept a minute: the side they came from
+var _unstuck_s: Dictionary = {}     # character key -> unix s of the last move (kept over a rejoin)
+var _unstuck_ask_s: Dictionary = {} # character key -> unix s of the last ask
+var _trail: Dictionary = {}         # peer -> Array of [msec, Vector3], oldest first
+
+
+func _note_trail(peer: int, at: Vector3) -> void:
+	var now: int = Time.get_ticks_msec()
+	var rows: Array = _trail.get(peer, [])
+
+	if not rows.is_empty() and now - int(rows[-1][0]) < TRAIL_EVERY_MS:
+		return
+
+	rows.append([now, at])
+
+	while rows.size() > 30:
+		rows.pop_front()
+
+	_trail[peer] = rows
+
+
+# The latest spot in the trail at least 2 m from `here`: where the player came from (here itself when they have not moved).
+func _came_from(peer: int, here: Vector3) -> Vector2:
+	var rows: Array = _trail.get(peer, [])
+
+	for i in range(rows.size() - 1, -1, -1):
+		var at: Vector3 = rows[i][1]
+
+		if Vector2(at.x - here.x, at.z - here.z).length() >= 2.0:
+			return Vector2(at.x, at.z)
+
+	return Vector2(here.x, here.z)
+
+
+# The walk-out search round a body at `at` (its middle, as _peer_pos): the solid pieces of its storey (shut doors marked), trunks and rocks
+# out to `reach`, and the ground as dug and filled. on_ground: also every piece standing on the ground where it is (where a stuck player is
+# set down: a house on the rim of a deep pit counts though it is far over the feet).
+func _walk_out_at(at: Vector3, reach: float, on_ground: bool = false):
+	var feet: float = at.y - SwimRules.BODY_HEIGHT_M * 0.5
+	var rects: Array = []
+	var height: Callable = ground_now if ground_now.is_valid() else ground_height
+
+	for rect in _grid.rects_near(at.x, at.z, reach, _items):
+		var it: Dictionary = _items[int(rect["id"])]
+		var base: float = float(it["pos"].y)
+		var ground_there: float = float(height.call(float(rect["x"]), float(rect["z"]))) if on_ground and height.is_valid() else NAN
+
+		if absf(base - feet) <= WALK_OUT_HIGH_M or (not is_nan(ground_there) and absf(base - ground_there) <= WALK_OUT_HIGH_M):
+			var row: Dictionary = (rect as Dictionary).duplicate()
+			row["door"] = str(_structures.get(str(rect["kind"]), {}).get("use", "")) == "door"
+			rects.append(row)
+
+	var solids: Array = []
+
+	if trunks_near.is_valid():
+		for t in trunks_near.call(at, reach):
+			solids.append([(t[0] as Vector3).x, (t[0] as Vector3).z, float(t[1])])
+
+	for b in boulders_near(at, reach):
+		solids.append([float(b[0]), float(b[1]), float(b[2])])
+
+	return WalkOutScript.new(rects, solids, height)
+
+
+func _body_in_rock(at: Vector3) -> bool:
+	return ground_open.is_valid() and not bool(ground_open.call([at + Vector3(0.0, -0.7, 0.0), at, at + Vector3(0.0, 0.7, 0.0)]))
+
+
+func unstuck(peer: int) -> void:
+	if not _peer_pos.has(peer) or not send_died.is_valid():
+		return
+
+	var now: float = _unix()
+	var who: String = str(_peer_key.get(peer, ""))
+
+	if who == "" or now - float(_unstuck_ask_s.get(who, -1.0e9)) < UNSTUCK_ASK_S:
+		return
+
+	_unstuck_ask_s[who] = now
+	var wait: float = UNSTUCK_COOLDOWN_S - (now - float(_unstuck_s.get(who, -1.0e9)))
+
+	if wait > 0.0:
+		_say(peer, "You used unstuck a short while ago. Try again in %d seconds." % int(ceil(wait)))
+		return
+
+	var at: Vector3 = _peer_pos[peer]
+	var in_rock: bool = _body_in_rock(at)
+
+	if player_under_rock.is_valid() and bool(player_under_rock.call(at)):
+		var fire: Array = cave_rescue.call(at) if in_rock and cave_rescue.is_valid() else []
+
+		if fire.is_empty():
+			_say(peer, "You are not stuck. You can walk or dig your way out from here." if not in_rock else "You are stuck in the rock, but there is no campfire out in the open to carry you to.")
+			return
+
+		_unstuck_move(peer, fire[0][0], "You were stuck fast in the rock. Someone dug you out and brought you to the nearest campfire.")
+		return
+
+	var search = _walk_out_at(at, WalkOutScript.OUT_M + 2.0)
+
+	if not in_rock and search.gets_out(Vector2(at.x, at.z)):
+		_say(peer, "You are not stuck. You can walk, jump, climb or swim out from here, and any door opens.")
+		print("Unstuck: peer %d at %s refused, not stuck" % [peer, str(at.round())])
+		return
+
+	var far = _walk_out_at(at, UNSTUCK_SEARCH_M + WalkOutScript.OUT_M + 2.0, true)
+	var good: Callable = func(p: Vector2) -> bool: return _open_ground_at(p)
+	var spot: Vector2 = far.way_out(Vector2(at.x, at.z), _came_from(peer, at), good, UNSTUCK_SEARCH_M)
+
+	if spot != Vector2.INF:
+		var edited: float = float(ground_now.call(spot.x, spot.y)) if ground_now.is_valid() else NAN
+		var surface: float = float(ground_height.call(spot.x, spot.y)) if ground_height.is_valid() else NAN
+		_unstuck_move(peer, Vector3(spot.x, dug_out_height(surface, edited, NAN), spot.y), "You worked your way free and stepped out onto open ground.")
+		return
+
+	var spots: Array = rescue_spots.call(at) if rescue_spots.is_valid() else []
+
+	if spots.is_empty():
+		_say(peer, "You are stuck, but there is no open ground or camp near to take you to.")
+		return
+
+	_unstuck_move(peer, spots[0][0], "You were stuck with no open ground near. Someone found you and brought you to the nearest camp.")
+
+
+# A spot a stuck player may be set down on (x, z): the ground there, the body clear of rock, not under rock and not under a built roof.
+func _open_ground_at(p: Vector2) -> bool:
+	var h: float = float(ground_now.call(p.x, p.y)) if ground_now.is_valid() else (float(ground_height.call(p.x, p.y)) if ground_height.is_valid() else NAN)
+
+	if is_nan(h):
+		return false   # ground not in memory: never set down blind
+
+	var mid: Vector3 = Vector3(p.x, h + SwimRules.BODY_HEIGHT_M * 0.5, p.y)
+
+	if ground_open.is_valid():
+		for dy in [-0.7, 0.0, 0.7]:
+			if not bool(ground_open.call([mid + Vector3(0.0, dy, 0.0)])):
+				return false
+
+	if player_under_rock.is_valid() and bool(player_under_rock.call(mid)):
+		return false
+
+	return not (cover_at.is_valid() and float(cover_at.call(mid)) >= 1.5)   # 2: a built roof or a cave (a tree's crown is 1, open)
+
+
+func _unstuck_move(peer: int, to: Vector3, line: String) -> void:
+	var from: Vector3 = _peer_pos[peer]
+	_unstuck_s[str(_peer_key.get(peer, ""))] = _unix()
+	_peer_pos[peer] = to
+	_resume_to.erase(peer)
+	_motion.erase(peer)
+	_dirty = true
+	send_died.call(peer, "rescued", to)   # the client fades and moves the body there, waiting for the ground (as _stuck_rescue)
+	_say(peer, line)
+	print("Unstuck: peer %d moved from %s to %s" % [peer, str(from.round()), str(to.round())])
+
+
+# --- No walling in (Dave 5 Dec 2026, R-BUILD-NO-WALL-IN): a solid piece is refused when it would leave a player near it, not its builder and not
+# in the builder's clan, with no way to walk out who had one before. Only players within WALL_IN_NEAR_M are searched; a player already shut in
+# (in a house) is not counted again. Someone who stays in another's unfinished house holds its last piece only WALL_IN_HOLD_S (they were told
+# and had time to walk out; /unstuck still frees them), so nobody can stop an honest build for long. Thread picks open to Dave: both numbers.
+const WALL_IN_NEAR_M := 12.0
+const WALL_IN_HOLD_S := 120.0
+var _wall_in_held: Dictionary = {}   # "builder key|their key" -> unix s of the first refusal for them
+var same_clan: Callable   # (key, key) -> bool: both in one clan (server_clans.same_clan); unset: nobody is
+
+
+# The player this solid piece (def at spot, turned yaw_deg, built by owner_key) would shut in, or -1.
+func _would_shut_in(owner_key: String, def: Dictionary, spot: Vector3, yaw_deg: float) -> int:
+	if not bool(def.get("blocks_walk", false)):
+		return -1
+
+	var turn: float = deg_to_rad(yaw_deg)
+	var rect: Dictionary = {"x": spot.x, "z": spot.z, "hx": float(def.get("grid_x", def.get("footprint_x", 1.0))) * 0.5, "hz": float(def.get("footprint_z", 1.0)) * 0.5, "cos": cos(turn), "sin": sin(turn), "door": str(def.get("use", "")) == "door"}
+
+	for other in _peer_pos:
+		var at: Vector3 = _peer_pos[other]
+		var key: String = str(_peer_key.get(other, ""))
+
+		if key == "" or key == owner_key or Vector2(at.x - spot.x, at.z - spot.z).length() > WALL_IN_NEAR_M or absf(spot.y - (at.y - SwimRules.BODY_HEIGHT_M * 0.5)) > WALK_OUT_HIGH_M:
+			continue
+
+		if same_clan.is_valid() and bool(same_clan.call(owner_key, key)):
+			continue
+
+		var search = _walk_out_at(at, WalkOutScript.OUT_M + 2.0)
+		search.add_rect(rect)
+
+		if search.gets_out(Vector2(at.x, at.z)):
+			continue
+
+		if not _walk_out_at(at, WalkOutScript.OUT_M + 2.0).gets_out(Vector2(at.x, at.z)):
+			continue   # shut in before this piece already
+
+		var pair: String = owner_key + "|" + key
+		var first: float = float(_wall_in_held.get(pair, -1.0e9))
+
+		if _unix() - first > WALL_IN_HOLD_S * 5.0:
+			_wall_in_held[pair] = _unix()   # a fresh hold
+			_say(int(other), "Someone is building round you. Walk out, or you may be shut in.")
+		elif _unix() - first >= WALL_IN_HOLD_S:
+			_say(int(other), "You stayed while they built round you. If you are shut in, type /unstuck in chat.")
+			continue   # held long enough: the piece goes up
+
+		return int(other)   # out before this piece, shut in after it
+
+	return -1
 
 
 # The nearest of `fires` ([position, kind]; a NAN height is read from `ground_y` (x, z)) whose flames are not under rock (`under_rock` (point)):

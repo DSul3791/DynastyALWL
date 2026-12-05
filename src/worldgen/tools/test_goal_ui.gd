@@ -298,7 +298,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	journal.select_skill("trades")
 	text.clear()
 	_collect(layer, text)
-	check(text.has("Skill level 24 of 100, Basic.") and text.has("LESSONS") and text.any(func(t): return str(t).begins_with("Hob: up to level")), "selecting a row shows its level, class and lessons")
+	check(text.has("Skill level 24 of 100, Basic.") and text.has("LESSONS") and text.any(func(t): return str(t).begins_with("Hob, Craftsman: Crafting to 25, 3 stone")), "selecting a row shows its level, class and lessons")
 	check(text.has("Basic  1 to 24: rises by use") and text.has("Advanced  25 to 49: a trainer opens it") and text.has("Expert  50 to 74: a trainer opens it") and text.has("Master  75 to 100: a trainer opens it"), "the four classes are listed with their ranges")
 	check(text.has("Your general hand at making things.") and text.has("HOW TO RAISE IT") and text.has("Rises a little whenever you practise Crafting.") and text.has("WHAT IT HELPS") and text.has("Each level adds a little to Crafting."), "the page explains the skill: what it is, how to raise it and what it helps (skills.json)")
 	view.skill_rows[2] = [5, 25, 0, 50, 1, 0, 25, 0, 100]

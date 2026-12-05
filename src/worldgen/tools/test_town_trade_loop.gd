@@ -165,6 +165,18 @@ func choose(peer: int, npc_id: String, label: String) -> bool:
 	return true
 
 
+# The next answer in a talk already open (choose opened it): picks `label` from the line last shown.
+func pick(peer: int, npc_id: String, label: String) -> bool:
+	var at: int = (said.get(peer, {}).get("choices", []) as Array).find(label)
+
+	if at < 0:
+		return false
+
+	talk._last_msec.clear()
+	talk.talk(peer, npc_id, at)
+	return true
+
+
 func offered(peer: int, npc_id: String, label: String) -> bool:
 	near(peer, npc_id)
 	talk._last_msec.clear()
@@ -415,50 +427,58 @@ func trade_peer_left(_peer: int) -> void:
 	pass   # ServerTrade keeps nothing per connection: a deal is one request, all or nothing
 
 
-# 8. Training at Hob and Edda.
+# 8. Training at Hob and Edda (trainer types, Dave 5 Dec 2026, R-SKILLS-TRAINERS: Hob the Craftsman, Edda the Weapons Trainer).
 func training_part() -> void:
 	var cfg: Dictionary = items._skills_cfg
-	var lesson: String = "Teach me the trade."
-	var trades: Callable = func(peer: int) -> float: return SkillWeb.effective(cfg, "trades", items._skill_records(peer))
+	var lesson: String = "Teach me a craft."
+	var crafting: Callable = func(peer: int) -> float: return SkillWeb.effective(cfg, "crafting", items._skill_records(peer))
 	empty_pack(1)
-	check(trades.call(1) < 24.0, "a new player's Trades is under 24 (%.1f)" % trades.call(1))
+	check(crafting.call(1) < 24.0, "a new player's Crafting is under 24 (%.1f)" % crafting.call(1))
 	items.give_to(1, "stone", 3)
 	# Dave 3 Dec 2026: "you must reach 24. if you go to a trainer early he will tell you you are not ready yet. come back when you have some experience"
 	check(choose(1, "hob", lesson) and str(said[1]["text"]).begins_with("You are not ready yet."), "before 24 Hob says the player is not ready yet (%s)" % str(said.get(1, {}).get("text", "")))
-	check(count("stone") == 3 and int(items._skill_records(1).get("trades", {}).get("t", 0)) == 0 and trades.call(1) < 24.0, "and takes nothing and trains nothing")
+	check(count("stone") == 3 and int(items._skill_records(1).get("crafting", {}).get("t", 0)) == 0 and crafting.call(1) < 24.0, "and takes nothing and trains nothing")
 	empty_pack(1)
 
 	for peer in [1, 2]:
-		var row: Dictionary = items._skill_records(peer).get("trades", {})
-		row["p"] = SkillWeb.units_for(cfg, "trades", 24.0)   # worked up to the top of Basic
-		items._skill_records(peer)["trades"] = row
+		var row: Dictionary = items._skill_records(peer).get("crafting", {})
+		row["p"] = SkillWeb.units_for(cfg, "crafting", 24.0)   # worked up to the top of Basic
+		items._skill_records(peer)["crafting"] = row
 
 	check(not offered(1, "hob", lesson), "at 24, without the stones Hob does not offer the lesson")
 	items.give_to(1, "stone", 3)
 	items.give_to(2, "stone", 3)
 	check(offered(1, "hob", lesson), "with three stones he offers it")
-	check(choose(1, "hob", lesson) and str(said[1]["text"]).contains("stones"), "the player takes the lesson (%s)" % str(said.get(1, {}).get("text", "")))
+	check(choose(1, "hob", lesson) and (said[1]["choices"] as Array) == ["Crafting.", "Never mind."], "the Craftsman's lessons list Crafting only (%s)" % str(said.get(1, {}).get("choices", [])))
+	check(pick(1, "hob", "Crafting.") and str(said[1]["text"]).contains("stones"), "the player takes the lesson (%s)" % str(said.get(1, {}).get("text", "")))
 	check(count("stone") == 0, "the three stones are taken, once")
-	check(absf(trades.call(1) - 25.0) < 0.01, "Trades jumps to 25 (%.2f)" % trades.call(1))
-	check(SkillWeb.cap_of(cfg, "trades", items._skill_records(1)) == 50, "and can now rise by use to 49")
+	check(absf(crafting.call(1) - 25.0) < 0.01, "Crafting jumps to 25 (%.2f)" % crafting.call(1))
+	check(SkillWeb.cap_of(cfg, "crafting", items._skill_records(1)) == 50, "and can now rise by use to 49")
 	offered(2, "hob", lesson)   # the first talk is Hob's greeting to a stranger; the lesson is on his usual list after it
-	var second: bool = choose(2, "hob", lesson)
-	check(second and count("stone", 2) == 0 and absf(trades.call(2) - 25.0) < 0.01, "a second player takes the same lesson at once and gets the same")
+	var second: bool = choose(2, "hob", lesson) and pick(2, "hob", "Crafting.")
+	check(second and count("stone", 2) == 0 and absf(crafting.call(2) - 25.0) < 0.01, "a second player takes the same lesson at once and gets the same")
 	items.give_to(1, "stone", 3)
-	check(not offered(1, "hob", lesson), "Hob does not offer a second lesson: he teaches only to 25")
+	check(not offered(1, "hob", lesson), "Hob does not offer a second lesson: a Craftsman teaches only to 25")
 	check(count("stone") == 3, "and takes nothing")
-	var rec: Dictionary = (items._skill_records(1).get("trades", {}) as Dictionary).duplicate()
+	var rec: Dictionary = (items._skill_records(1).get("crafting", {}) as Dictionary).duplicate()
 	restart()
-	var rec2: Dictionary = items._skill_records(1).get("trades", {})
-	check(int(rec2.get("t", 0)) == int(rec.get("t", -1)) and is_equal_approx(float(rec2.get("tlast", 0.0)), float(rec.get("tlast", 1.0))) and absf(trades.call(1) - 25.0) < 0.01, "a restart keeps the lesson, its time and Trades at 25")
+	var rec2: Dictionary = items._skill_records(1).get("crafting", {})
+	check(int(rec2.get("t", 0)) == int(rec.get("t", -1)) and is_equal_approx(float(rec2.get("tlast", 0.0)), float(rec.get("tlast", 1.0))) and absf(crafting.call(1) - 25.0) < 0.01, "a restart keeps the lesson, its time and Crafting at 25")
+	check(not offered(1, "hob", "Teach me the trade."), "the general Trades skill is not taught: it rises by use")
 
-	# No skill but magic is locked (Dave 1 Dec 2026, R-SKILLS-OPEN): Swordplay is open at 1, so Edda offers the sword as Hob offers Trades.
-	var sword: String = "Teach me the sword."
+	# Edda the Weapons Trainer teaches every weapon skill, each only at 24 (R-SKILLS-OPEN: all open at 1).
+	var fight: String = "Teach me to fight."
 	check(SkillWeb.unlocked(cfg, "swordplay", items._skill_records(1)), "Swordplay is open to a new player")
-	check(choose(1, "edda", sword) and str(said[1]["text"]).begins_with("You are not ready yet.") and SkillWeb.effective(cfg, "swordplay", items._skill_records(1)) < 24.0, "at 1 Edda says the player is not ready yet")
-	var blade: Dictionary = items._skill_records(1).get("swordplay", {})
-	blade["p"] = SkillWeb.units_for(cfg, "swordplay", 24.0)
-	items._skill_records(1)["swordplay"] = blade
-	check(offered(1, "edda", sword), "at 24 Edda offers the lesson")
-	check(choose(1, "edda", sword) and absf(SkillWeb.effective(cfg, "swordplay", items._skill_records(1)) - 25.0) < 0.01, "and Swordplay jumps to 25 (%.2f)" % SkillWeb.effective(cfg, "swordplay", items._skill_records(1)))
-	check(not offered(1, "edda", sword), "she does not offer it again")
+	check(choose(1, "edda", fight) and str(said[1]["text"]).begins_with("You are not ready yet.") and SkillWeb.effective(cfg, "spear", items._skill_records(1)) < 24.0, "at 1 Edda says the player is not ready yet")
+
+	for skill in ["swordplay", "spear"]:
+		var row2: Dictionary = items._skill_records(1).get(skill, {})
+		row2["p"] = SkillWeb.units_for(cfg, skill, 24.0)
+		items._skill_records(1)[skill] = row2
+
+	check(offered(1, "edda", fight), "at 24 Edda offers a lesson")
+	check(choose(1, "edda", fight) and (said[1]["choices"] as Array) == ["Spear.", "Swordplay.", "Never mind."], "only the weapon skills at 24 are listed, Spear and Swordplay (%s)" % str(said.get(1, {}).get("choices", [])))
+	check(pick(1, "edda", "Swordplay.") and absf(SkillWeb.effective(cfg, "swordplay", items._skill_records(1)) - 25.0) < 0.01, "Swordplay jumps to 25 (%.2f)" % SkillWeb.effective(cfg, "swordplay", items._skill_records(1)))
+	check(choose(1, "edda", fight) and (said[1]["choices"] as Array) == ["Spear.", "Never mind."], "then the Spear lesson is still there (%s)" % str(said.get(1, {}).get("choices", [])))
+	check(pick(1, "edda", "Spear.") and absf(SkillWeb.effective(cfg, "spear", items._skill_records(1)) - 25.0) < 0.01, "and Spear jumps to 25 too")
+	check(choose(1, "edda", fight) and str(said[1]["text"]).begins_with("You are not ready yet."), "with no other weapon skill at 24 she says not ready yet")

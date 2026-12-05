@@ -8,6 +8,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_look_build_cost.gd
 
 const BasicLook := preload("res://src/client/basic_look.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 const FIRST_BAR_MS := 40.0     # one look's first build
 const AGAIN_BAR_MS := 0.2      # any later ask for it
 
@@ -30,7 +31,7 @@ func _init() -> void:
 	for id in BasicLook._table.keys() + BasicLook.ART_OVERRIDES.keys():
 		var path: String = str(BasicLook.entry(str(id)).get("model", ""))
 
-		if path != "" and ResourceLoader.exists(path):
+		if path != "" and ResourceLoader.exists(path) and not ModelFiles.is_item_model(str(id)):   # the dropped and carried things' models load when first drawn
 			model_files[path] = true
 
 	check(BasicLook._models_here.size() == model_files.size(), "every model look's file is read ahead (%d of %d)" % [BasicLook._models_here.size(), model_files.size()])
@@ -39,7 +40,7 @@ func _init() -> void:
 	var worst_again: float = 0.0
 
 	for id in ids:
-		if BasicLook._built.has(id):
+		if BasicLook._built.has(id) or ModelFiles.is_item_model(str(id)):   # an item model's first draw reads its file: timed in play (the prewarm and slow lines), not here
 			continue
 
 		var t0: int = Time.get_ticks_usec()
