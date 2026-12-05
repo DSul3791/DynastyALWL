@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The Copper tools (GOALS-REPAIR R2b; CATALOG_IMPLEMENTATION_PLAN R2 "meaningful Copper tools"; master s2: a Copper pick only with a verified
-# mining role, Bronze mines Iron). Roster and stats PROVISIONAL (GOALS-REPAIR A-13, A-14): a Copper - Pickaxe and a Copper - Axe, between
+# mining role, Bronze mines Iron). Roster PROVISIONAL (GOALS-REPAIR A-13): the Copper - Pickaxe, Axe, Hammer and Knife against
 # Stone and Bronze. Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): "copper tools hit the same as stone tools but they have much better durability and
 # are fixable ... copper can be fixed in the smithy". Every amount is read from the live data, so tuning keeps the test valid:
 #   1. the rows: copper material, at least twice the durability of the Stone tool of the same class and less than the Bronze one, repaired with copper at the forge; made at
