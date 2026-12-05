@@ -2,6 +2,12 @@
 
 **Status: FULL-GAME WALKTHROUGH DESIGN DRAFT FOR CREATOR REVIEW — NO GAMEPLAY IMPLEMENTATION APPROVED YET.** Revised 13 November 2026. This is not a short onboarding tutorial: it is the continuous instructional progression and reward system spanning first materials, tools, fire sizes, workstations, construction, production, weapons and the highest currently implemented items.
 
+## Guiding theory (Dave, 5 Dec 2026, R-GOALS-PURPOSE)
+
+"the entire goal system is just there to show players what they can do, why they should and how to do it. so record that somewhere as the guiding theory for how we keep building the goal system"
+
+Every goal, its title, its how-to and its inner voice line answer three things: **what** the player can do, **why** they should, and **how** to do it. A goal that does none of these does not belong in the list.
+
 ## What each goal must teach
 
 Every **Goal** table cell contains both its player-visible title (before the em dash) and instructional **How-to** text (after the em dash). The second and only other column is the automatic monetary **Reward**. The Journal should display the title in the goal list and the How-to in the selected goal details; the HUD shows only the first two unfinished goal titles, never the long instructions.
