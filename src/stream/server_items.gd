@@ -1046,6 +1046,8 @@ func peer_left(peer: int) -> void:
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
+	_guide.erase(peer)      # a rejoin hears the next goal again
+	_voice_at.erase(peer)
 	knock.forget(peer)
 	_dodge_ms.erase(peer)
 	_energy_sent.erase(peer)
@@ -21012,15 +21014,18 @@ var _voice_cfg: Dictionary = {}
 var _voice_last: Dictionary = {}    # peer -> the last inner-voice line, so it does not repeat
 
 
-# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, sparing and
-# never twice in a row). Returns the text.
+# The inner voice speaks: a line of `kind` goes to the player as audio id plus subtitle (design: DESIGN_IDEAS 6.14, fitting and
+# never twice in a row; the goal guide is _guide_check). Returns the text.
 func think(peer: int, kind: String) -> String:
 	var text: String = inner_voice(peer, kind)
+	_send_thought(peer, text, kind)
+	return text
 
+
+func _send_thought(peer: int, text: String, kind: String) -> void:
 	if text != "" and send_thought.is_valid():
 		send_thought.call(peer, voice_line_id(text), text, kind)
-
-	return text
+		_voice_at[peer] = _guide_now()
 
 
 # A stable id for a line, so adding or reordering lines in inner_voice.json never moves a recording to the wrong text.
@@ -21030,11 +21035,8 @@ func voice_line_id(text: String) -> String:
 
 # One inner-voice joke for a symptom kind (data/items/inner_voice.json), never the one just shown.
 func inner_voice(peer: int, kind: String) -> String:
-	if _voice_cfg.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
-		_voice_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
-
-	var lines: Array = _voice_cfg.get(kind, [])
+	var group: Variant = _voice_lines().get(kind, [])
+	var lines: Array = group if typeof(group) == TYPE_ARRAY else []
 
 	if lines.is_empty():
 		return ""
@@ -21048,6 +21050,72 @@ func inner_voice(peer: int, kind: String) -> String:
 
 	_voice_last[peer] = pick
 	return pick
+
+
+func _voice_lines() -> Dictionary:
+	if _voice_cfg.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
+		_voice_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
+
+	return _voice_cfg
+
+
+# The inner voice guides (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE: "it should be the voice telling me what I should do"; "it should have
+# started from the beginning"): the character says the next goal, the Goals box's first line (_goal_next), in their own words
+# (inner_voice.json "guide", goal id -> line), GUIDE_FIRST_S after they are first placed in the world, again as soon as that goal changes, and
+# once more every GUIDE_AGAIN_S while it stays the same, at most GUIDE_AGAIN_MAX times, so it guides without nagging. Never within GUIDE_GAP_S
+# of another thought (a sickness joke, a warning), so it never talks over itself. Kind hint_guide: Esc > Settings > Inner voice > Hints
+# silences it (inner_voice_classes.json). Not saved: a rejoin hears the next goal again. The timings are the thread's picks, open to Dave's change.
+const GUIDE_FIRST_S := 15.0
+const GUIDE_AGAIN_S := 600.0
+const GUIDE_AGAIN_MAX := 2
+const GUIDE_GAP_S := 30.0
+const GUIDE_KIND := "hint_guide"
+var guide_clock: Callable = Callable()   # seconds now (the tests); else the monotonic clock
+var _guide: Dictionary = {}              # peer -> {first: s the peer was first placed, goal: the goal id last said, at: s, again: repeats said}
+var _voice_at: Dictionary = {}           # peer -> s the last thought went out
+
+
+func _guide_now() -> float:
+	return float(guide_clock.call()) if guide_clock.is_valid() else float(Time.get_ticks_msec()) / 1000.0
+
+
+# Once a second per player, beside the hints (_slow_tick). True when it spoke.
+func _guide_check(peer: int) -> bool:
+	if not _peer_pos.has(peer) or _asleep.has(peer):
+		return false   # not in the world yet, or asleep: no thoughts in their sleep
+
+	var now_s: float = _guide_now()
+
+	if not _guide.has(peer):
+		_guide[peer] = {"first": now_s, "goal": "", "at": 0.0, "again": 0}
+
+	var g: Dictionary = _guide[peer]
+	var st: Dictionary = _goal_state_of(peer)
+
+	if st.is_empty() or now_s - float(g["first"]) < GUIDE_FIRST_S or now_s - float(_voice_at.get(peer, -1.0e9)) < GUIDE_GAP_S:
+		return false
+
+	var next: Dictionary = _goal_next(st)
+	var id: String = str(next.get("id", ""))
+	var guide: Variant = _voice_lines().get("guide", {})
+	var line: String = str(guide.get(id, "")) if typeof(guide) == TYPE_DICTIONARY else ""
+
+	if line == "":
+		return false   # every goal done, or a goal with no line yet
+
+	if id == str(g["goal"]):
+		if int(g["again"]) >= GUIDE_AGAIN_MAX or now_s - float(g["at"]) < GUIDE_AGAIN_S:
+			return false
+
+		g["again"] = int(g["again"]) + 1
+	else:
+		g["goal"] = id
+		g["again"] = 0
+
+	g["at"] = now_s
+	_send_thought(peer, line, GUIDE_KIND)
+	return true
 
 
 func _symptom_count(peer: int) -> int:
@@ -28795,6 +28863,7 @@ func _goals_tick(with_goals: bool = true) -> void:
 	for peer in _peer_key.keys():
 		if nth % maxi(1, hint_every) == phase:
 			_hints_check(peer)
+			_guide_check(peer)
 
 		nth += 1
 

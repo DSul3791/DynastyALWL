@@ -2,6 +2,7 @@
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
 		{"phrase": "the 45 degree panel's steeper twin", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-05"},
+		{"phrase": "never a running tutorial", "replaced_by": "R-HUD-INNER-VOICE-GUIDE", "since": "2026-12-05"},
 		{"phrase": "press r and pick", "replaced_by": "R-BUILD-HAMMER-MENU", "since": "2026-12-05"},
 		{"phrase": "with a hammer or a knife (or r)", "replaced_by": "R-BUILD-HAMMER-MENU", "since": "2026-12-05"},
 		{"phrase": "small log sled 200 kg", "replaced_by": "R-HAUL-SLEIGHS", "since": "2026-12-05"},
