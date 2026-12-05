@@ -111,6 +111,10 @@ func _load_players(store_dir: String, data: Dictionary) -> void:
 
 	players_salt = str(data.get("players_salt", "")).hex_decode()
 
+	if players_salt.size() < 16 and (listed as Dictionary).values().any(func(row: Variant) -> bool: return row is Dictionary):
+		problem = "%s has hashed players without a usable players_salt: give each player's password again in %s and start again." % [_path, NEW_PLAYERS_FILE]
+		return
+
 	if players_salt.size() < 16:
 		players_salt = Crypto.new().generate_random_bytes(16)
 
