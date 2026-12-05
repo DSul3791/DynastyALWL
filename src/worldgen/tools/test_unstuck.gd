@@ -142,29 +142,29 @@ func _init() -> void:
 	check(moved.size() == 1 and str(said[-1]).contains("short while ago"), "a second unstuck within the cooldown does nothing and says to wait")
 
 	# A deep pit beside a closed roofless house on its rim: the house's walls are far over the feet but still count, so the player is
-	# never set down inside it. The pit is 2 m across, 6 m deep; the house's west wall is its east rim, door shut, and the player came from it.
+	# never set down inside it. The pit is 2.4 m in radius, 6 m deep, the house just east of it: the first ring on the rim (3 m) has its spot nearest where the player came from inside the house, so this fails if the rim walls are not counted, door shut, and the player came from it.
 	items._unstuck_s.clear()
 	items._unstuck_ask_s.clear()
 	moved.clear()
 	var rim: Vector3 = Vector3(600.0, 10.0, 600.0)
-	items.ground_height = func(x: float, z: float) -> float: return 4.0 if Vector2(x - rim.x, z - rim.z).length() < 1.0 else 10.0
+	items.ground_height = func(x: float, z: float) -> float: return 4.0 if Vector2(x - rim.x, z - rim.z).length() < 2.4 else 10.0
 	var door_n: int = items.table.number_of("stone_wall")
 
-	for s in [[Vector3(2.0, 0.0, -1.0), 0], [Vector3(2.0, 0.0, 1.0), 0], [Vector3(1.0, 0.0, 0.0), 90], [Vector3(3.0, 0.0, 0.0), 90]]:
+	for s in [[Vector3(3.5, 0.0, -1.0), 0], [Vector3(3.5, 0.0, 1.0), 0], [Vector3(2.5, 0.0, 0.0), 90], [Vector3(4.5, 0.0, 0.0), 90]]:
 		var hid: int = items._next_id
 		items._items[hid] = {"number": door_n, "count": 1, "pos": rim + s[0], "left": 1.0e9, "struct": {"kind": "stone_wall", "yaw": float(s[1]), "owner": "unstuckkey2"}}
 		items._grid_add(hid, items._items[hid])
 		items._next_id += 1
 
-	items.report_position(1, rim + Vector3(2.0, 0.9, 0.0))   # inside the house a few seconds ago (the trail)
-	items._trail[1] = [[0, rim + Vector3(2.0, 0.9, 0.0)]]
+	items.report_position(1, rim + Vector3(3.5, 0.9, 0.0))   # inside the house a few seconds ago (the trail)
+	items._trail[1] = [[0, rim + Vector3(3.5, 0.9, 0.0)]]
 	items.report_position(1, Vector3(rim.x, 4.9, rim.z))
 	items.unstuck(1)
 	check(moved.size() == 1, "in a deep pit: moved out (%s)" % str(said))
 
 	if moved.size() == 1:
 		var up: Vector3 = moved[0][2]
-		check(not (absf(up.x - rim.x - 2.0) < 1.0 and absf(up.z - rim.z) < 1.0), "never inside the house on the rim (%s)" % str(up))
+		check(not (absf(up.x - rim.x - 3.5) < 1.0 and absf(up.z - rim.z) < 1.0), "never inside the house on the rim (%s)" % str(up))
 
 	# Chat: "/unstuck" goes to the server, not to anyone's chat.
 	var heard: Array = []
