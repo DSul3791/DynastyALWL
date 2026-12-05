@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bh2xdf7y63bm2"
-path="res://.godot/imported/torch_Image_2.png-577b45d6970a45aea7810e9e7be57d5b.ctex"
+uid="uid://bdj3jytsrhwj1"
+path="res://.godot/imported/stone_hammer_Image_2.jpg-78a4992176fe2aa94da07ac3a1c5357e.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9ddbd23a7f22bf7b2947d81aba91dd1b"
+"md5": "bdf90249fb21d58ee57c413f3b1fd418"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/torch_Image_2.png"
-dest_files=["res://.godot/imported/torch_Image_2.png-577b45d6970a45aea7810e9e7be57d5b.ctex"]
+source_file="res://assets/tools/starter/stone_hammer_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_hammer_Image_2.jpg-78a4992176fe2aa94da07ac3a1c5357e.ctex"]
 
 [params]
 

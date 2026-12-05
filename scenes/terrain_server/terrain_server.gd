@@ -1244,6 +1244,10 @@ func _ready() -> void:
 	_auth.protocol = NetScript.PROTOCOL_VERSION   # a client of another protocol is told why at the first word (161), before any call it would misread
 	_auth.password_hash = _server_settings.password_hash
 	_auth.salt = _server_settings.salt
+
+	if not _server_settings.players.is_empty():   # each player their own name and password (174, R-JOIN-PLAYER-PASSWORDS): the players salt
+		_auth.salt = _server_settings.players_salt
+		_auth.player_hash = Callable(_server_settings, "player_hash")
 	_auth.address_of = func(peer: int) -> String: return server_peer.get_peer(peer).get_remote_address() if server_peer.get_peer(peer) != null else "?"
 	_auth.log_event = func(text: String) -> void: _events.event(text)
 	_auth.attach_server(multiplayer as SceneMultiplayer)
@@ -1321,6 +1325,12 @@ func _ready() -> void:
 		var account: String = identity.authenticate(peer, key)
 
 		if account == "":
+			return
+
+		var player: String = _auth.name_of(peer)
+
+		if player != "" and not _server_settings.link_key(player, key):
+			_refuse_join(peer, build, "This character belongs to another player on this server. Make a new character to play here.")
 			return
 
 		if _full_for(peer, identity.store_key(account)):

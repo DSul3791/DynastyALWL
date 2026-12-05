@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account</title>
+<!-- Dave 5 Dec 2026: a click on your name opens this page: your name, credit balance, change password, and popups of your bugs and your ideas. -->
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-05a">
+<script src="/js/account.js?v=2026-12-05a" defer></script>
+</head>
+<body>
+  <main class="form-page">
+    <section class="panel account">
+      <a class="back" href="/">&larr; Front page</a>
+      <h1>Your account</h1>
+      <dl>
+        <dt>Username</dt><dd id="acct-user">&hellip;</dd>
+        <dt>Credit balance</dt><dd id="acct-balance">&hellip;</dd>
+      </dl>
+      <div class="buttons">
+        <button class="button small" type="button" id="show-change">Change password</button>
+        <button class="button small" type="button" data-mine="bug">My bugs</button>
+        <button class="button small" type="button" data-mine="idea">My ideas</button>
+        <button class="button small" type="button" id="signout">Sign out</button>
+      </div>
+      <form id="change" hidden>
+        <div class="field">
+          <label for="current">Current password</label>
+          <input type="password" id="current" name="current" autocomplete="current-password" required maxlength="200">
+        </div>
+        <div class="field">
+          <label for="new">New password</label>
+          <input type="password" id="new" name="new" autocomplete="new-password" required minlength="6" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="again">Type it again</label>
+          <input type="password" id="again" name="again" autocomplete="new-password" required minlength="6" maxlength="200">
+        </div>
+        <button class="button wide" type="submit">Save my password</button>
+      </form>
+      <p class="error" id="error" role="status"></p>
+    </section>
+  </main>
+  <dialog class="mine" id="mine" aria-labelledby="mine-title">
+    <h2 id="mine-title">My bugs</h2>
+    <ul id="mine-list"></ul>
+    <form method="dialog"><button class="button small" type="submit">Close</button></form>
+  </dialog>
+</body>
+</html>

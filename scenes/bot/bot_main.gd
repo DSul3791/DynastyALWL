@@ -49,6 +49,7 @@ var _net
 var _host: String = "127.0.0.1"
 var _auth = null
 var _password: String = ""
+var _player: String = ""          # --player=: the player name on a server where each player has their own password (174)
 var _port: int = 24600
 var _name: String = "bot"
 var _seconds: float = 60.0
@@ -119,6 +120,8 @@ func _ready() -> void:
 			_seconds = float(argument.trim_prefix("--seconds="))
 		elif argument.begins_with("--password="):
 			_password = argument.trim_prefix("--password=")
+		elif argument.begins_with("--player="):
+			_player = argument.trim_prefix("--player=")
 		elif argument.begins_with("--dig-every="):
 			_dig_every = float(argument.trim_prefix("--dig-every="))
 		elif argument == "--work":
@@ -179,11 +182,11 @@ func _ready() -> void:
 		print("BOT %s: %s" % [_name, text.replace("\n", " ")])
 		_finish())
 	_auth.password_needed.connect(func(_left: int, wrong: bool) -> void:
-		if wrong or _password == "":
+		if wrong or _password == "" or (_auth.named and _player == ""):
 			print("BOT %s: the server wants a password%s" % [_name, " (wrong)" if wrong else ""])
 			_finish()
 		else:
-			_auth.submit(_password))
+			_auth.submit(_password, false, _player))
 	_auth.refused.connect(func(reason: String) -> void:
 		print("BOT %s: password refused (%s)" % [_name, reason])
 		_finish())

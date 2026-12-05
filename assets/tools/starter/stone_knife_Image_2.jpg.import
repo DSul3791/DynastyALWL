@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0q24umnjrndb"
-path="res://.godot/imported/wooden_hoe_Image_1.png-cccd74576c813cf26c9dba5bd26731b7.ctex"
+uid="uid://d10e7s8tx24l6"
+path="res://.godot/imported/stone_knife_Image_2.jpg-0aa0b29cb5a4361518f3edb3872af7ae.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "83a56e6e3df6ee5fe81b71c6e92b0395"
+"md5": "13cebc79e6c238b579948ed8751db0de"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/wooden_hoe_Image_1.png"
-dest_files=["res://.godot/imported/wooden_hoe_Image_1.png-cccd74576c813cf26c9dba5bd26731b7.ctex"]
+source_file="res://assets/tools/starter/stone_knife_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_knife_Image_2.jpg-0aa0b29cb5a4361518f3edb3872af7ae.ctex"]
 
 [params]
 

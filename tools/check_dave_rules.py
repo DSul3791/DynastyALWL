@@ -79,6 +79,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-FARM-WILD-CARROT": ["test_garden_loop", "test_flora_density", "test_every_plant"],
     "R-FARM-SEED-CHANCE": ["test_garden_loop"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
+    "R-JOIN-PLAYER-PASSWORDS": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
     "R-MOVE-RUN-STRIDE": ["test_run_speed"],
     "R-RES-BOULDER-PHYSICS": ["test_boulder_fall", "test_rock_fields"],

@@ -199,3 +199,21 @@ Preservation/reader receipts: independent review PASS on exact tree `09c98947328
 | path (under proposed_removals/) | who | date | why | replaced by |
 |---|---|---|---|---|
 | assets/audio/npc_voice/hob/15286205.ogg | Claude, trade loop thread | 23 Nov | voice of "Three stones for the lesson. Now count with me.", a line no longer in hob.json (a Trusted player pays 2 stones) | assets/audio/npc_voice/hob/a91dee27.ogg ("A few stones for the lesson. Now count with me.") |
+
+## Old starter tool textures, 5 Dec 2026 (#2269: the 7 starter tools swapped for their 1k-texture copies)
+| path (under proposed_removals/) | who | date | why | replaced by |
+|---|---|---|---|---|
+| assets/tools/starter/stone_axe_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_axe_Image_*.jpg) |
+| assets/tools/starter/stone_axe_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_axe_Image_*.jpg) |
+| assets/tools/starter/stone_hammer_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_hammer_Image_*.jpg) |
+| assets/tools/starter/stone_hammer_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_hammer_Image_*.jpg) |
+| assets/tools/starter/stone_knife_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_knife_Image_*.jpg) |
+| assets/tools/starter/stone_knife_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_knife_Image_*.jpg) |
+| assets/tools/starter/stone_pickaxe_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_pickaxe_Image_*.jpg) |
+| assets/tools/starter/stone_pickaxe_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_pickaxe_Image_*.jpg) |
+| assets/tools/starter/torch_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/torch_Image_*.jpg) |
+| assets/tools/starter/torch_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/torch_Image_*.jpg) |
+| assets/tools/starter/wooden_hoe_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_hoe_Image_*.jpg) |
+| assets/tools/starter/wooden_hoe_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_hoe_Image_*.jpg) |
+| assets/tools/starter/wooden_shovel_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_shovel_Image_*.jpg) |
+| assets/tools/starter/wooden_shovel_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_shovel_Image_*.jpg) |
