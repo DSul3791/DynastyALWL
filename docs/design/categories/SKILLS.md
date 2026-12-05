@@ -15,6 +15,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave, R-SKILLS): a Cooking skill and an Archery skill are added; Archery falls under weapons (Fighting family, weapons trainers). Built 5 Dec 2026 (section below): Archery in the Weapons row, Cooking in the Chef row.
 - 5 Dec 2026 (Dave): digging falls under mining: one Mining trainer covers digging and mining.
 - 5 Dec 2026 (Dave, R-SKILLS-TRAINERS): the types and ranks below; Edda is the first Weapons Trainer and Hob the first Craftsman. Built: [Skill training](../SKILL_TRAINING.md), "Trainer types".
+- 5 Dec 2026 (Dave, R-SKILLS-ATHLETICS): Athleticism gains from anything physical. Built: effort seconds of walking, running, swimming, crawling, tool work, carrying and pulling, plus picking, crafting by hand, dressing a carcass, each finished building piece and each jump (`skills.json` system `athletics`); a jump also practises Jumping. Rates are the thread's picks, open to his change.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -22,6 +23,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-SKILLS-OPEN
 - R-SKILL-STEALTH
 - R-SKILLS-TRAINERS
+- R-SKILLS-ATHLETICS
 - R-FITNESS
 - R-HUD-SKILL-UP
 
