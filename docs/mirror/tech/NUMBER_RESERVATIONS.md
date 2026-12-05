@@ -121,3 +121,6 @@ Item 1611 `log_sleigh` (items.json and gathered.json next_number 1612), blueprin
 
 ## Rabbit breeding (Dave 5 Dec 2026, R-ANIMAL-RABBIT-BREEDING)
 Item 1612 `young_rabbit` (coordinator gave 1612; 1611 is the sleighs thread's log_sleigh; items.json and gathered.json next_number 1613). No recipes, blueprints, states or actions.
+
+## Gable ends (5 Dec 2026, coordinator under Dave's overnight order; ideas triage line 4)
+Items 1627 to 1640 and blueprints 397 to 410, in this order: `thatch_gable`, `thatch_gable_65`, `log_gable`, `log_gable_65`, `wooden_gable`, `wooden_gable_65`, `stone_gable`, `stone_gable_65`, `brick_gable`, `brick_gable_65`, `engineered_gable`, `engineered_gable_65`, `fortified_gable`, `fortified_gable_65` (items.json and gathered.json next_number 1641, blueprints next_number 411). Structure states 502 to 529: each of those followed by its second-row shape (`<id>_2`). No recipes, actions or protocol. Next free: item 1641, blueprint 411, structure state 530.
