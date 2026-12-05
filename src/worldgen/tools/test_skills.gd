@@ -335,11 +335,11 @@ func _init() -> void:
 	check(inv.wear[slot] == 3, "factor 2 halves the wear (%d)" % inv.wear[slot])
 
 	# Athleticism from anything physical (Dave 5 Dec 2026, R-SKILLS-ATHLETICS): effort seconds, short physical jobs, building and jumps.
-	for fresh in [dir + "_athletics", dir + "_athletics_run"]:   # fresh characters every run: no save left from an earlier one
-		DirAccess.make_dir_recursive_absolute(fresh)
+	for athl_dir in [dir + "_athletics", dir + "_athletics_run"]:   # fresh characters every run: no save left from an earlier one
+		DirAccess.make_dir_recursive_absolute(athl_dir)
 
-		for file in DirAccess.get_files_at(fresh):
-			DirAccess.remove_absolute(fresh + "/" + file)
+		for file in DirAccess.get_files_at(athl_dir):
+			DirAccess.remove_absolute(athl_dir + "/" + file)
 
 	var fit = make(dir + "_athletics", clock)
 	fit.peer_connected_hello(1, "skill-key-0003")
