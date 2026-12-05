@@ -2,6 +2,30 @@
 
 All Fixed Bugs Go here.
 
+## 234. Take-down and repair reach measured from the feet: a Roof 65 panel could not be reached from the floor
+
+**Found by:** shelter walk, 23 Nov 2026 (docs/TODO.md); built under Dave's night order, 5 Dec 2026. **Status: fixed in dev by PR #2258, not yet played.** Reach for take-down, repair and use is measured from the eyes.
+
+## 233. Roof 65 too steep; no inside corners
+
+**Found by:** Dave, play test of build 12155, 5 Dec 2026: "we are missing the Roof 45 Inside Corner ... the 65 is the wrong angle" (R-BUILD-ROOF-65). **Status: fixed in dev by PR #2255, not yet played.** A lower Roof 65 slope and inside roof corners for every tier.
+
+## 232. The inner voice was silent until food sickness, then loud
+
+**Found by:** Dave, play test of build 12155, 5 Dec 2026: "out of nowhere a loud voice just started saying random stuff"; "it should have started from the beginning." **Status: fixed in dev by PR #2254, not yet played.** The inner voice says the next goal from the start, quieter, and is shown on the welcome card.
+
+## 231. The hammer's build screen opened on R as well as right click
+
+**Found by:** Dave, play test of build 12155, 5 Dec 2026: "the hammer menu should only be right click. not R" (R-BUILD-HAMMER-MENU). **Status: fixed in dev by PR #2253, not yet played.** Right click opens the build screen, R turns pieces, roof panels lean in from inside.
+
+## 230. Dropped logs do not pile like stones
+
+**Found by:** Dave, play test, 4 Dec 2026: "the same way when we drop stones they join in a pile it would be nice if logs did the same thing" (R-RES-LOG-PILES). **Status: fixed in dev by PR #2250, not yet played.** A log dropped near another joins it in a pile lined up with the first log.
+
+## 223. Mark the map by hand (wish, later)
+
+**Found by:** tester, [QA #36](https://github.com/DSul3791/DynastyALWL-QA/issues/36), 2 Dec 2026. **Status: built in dev by PR #2256 (protocol 173), not yet played.** (coordinator, 2 Dec 2026). Marks the player sets on the map, shown by a pointer on the HUD.
+
 ## 229. Rock piles do not look natural
 
 **Found by:** Dave, play test of build 12155, 4 Dec 2026: "the rock piles don't look natural ... they should never be a perfect pyramid they would be more rounded I think." **Status: fixed in dev by PR #2237, not yet played.** Stone and ore piles draw as loose spills and rounded mounds.

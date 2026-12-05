@@ -972,6 +972,7 @@ func peer_left(peer: int) -> void:
 	print("Resume spot: peer %d left (%s) at %s%s" % [peer, "deliberate" if _logout_peers.has(peer) else "disconnect", str(_peer_pos.get(peer, "no position")), ", still on the way to the resume spot: kept" if _resume_to.has(peer) else ""])
 	_logout_peers.erase(peer)
 	_admin_mode_on.erase(peer)   # Admin mode never outlives a session: every login starts with it off
+	_speed_watch.forget(peer)
 	_food_sent.erase(peer)
 	spyglass.erase(peer)
 	spyglass_tier.erase(peer)
@@ -1167,6 +1168,10 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 		if nearest_fresh_water.is_valid() and _drink_hint_due(peer, position):
 			_sync_goals(peer)   # the drink goal's hint names the way to water from here
 		_note_motion(peer, position)
+		var too_fast: String = _speed_watch.note(peer, position, Time.get_ticks_msec(), _admin_mode_on.has(peer))   # watched only (speed_watch.gd)
+
+		if too_fast != "":
+			print(too_fast)
 		_tell_taken_near(peer, position)   # the branches, tide-line nodes and nests taken round here (protocol 160)
 		_carts.follow(peer)   # the cart this player pulls comes after them (nothing for anyone else)
 		_note_road_trip(peer, position)
@@ -1184,6 +1189,8 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 			_note_spot(peer, "online")
 
 
+const SpeedWatch := preload("res://src/stream/speed_watch.gd")
+var _speed_watch = SpeedWatch.new()   # the server's check of running speed: a log line only (docs/TODO.md Piece 0b)
 const ZONE_EVERY_MSEC := 2000       # the biome under a player is read this often
 const VENT_RANGE_M := 1500.0           # the volcano bed is inaudible beyond this (batch2_slots.json max_distance_m)
 const VENT_MOVE_M := 1.0               # a vent anchor is sent again only when it moved by more than this (a different vent, or none)

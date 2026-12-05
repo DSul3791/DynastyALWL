@@ -77,6 +77,7 @@ Grouped so that each piece can be one thread. Order is a suggestion (section 4).
 - Not in the game, and not built (coordinator 23 Nov 2026): moulds, casting and re-smelting a worn tool.
 
 ### Piece 0b. Server check of running speed (coordinator 23 Nov 2026: leave for now, note it)
+- Built (5 Dec 2026, `src/stream/speed_watch.gd`): the server watches each player's flat pace over 2 s windows and writes one "Speed:" log line (at most every 30 s) for one faster than 1.5 x RUN_SPEED (13.5 m/s); teleports over 30 m and admin mode are skipped. It only watches: what to do with a fast mover (pull back, refuse) is Dave's decision when it matters. Still open below: the raised shield's walk-only rule.
 - The server checks no gait speed: walk, run, crouch and a raised shield's walk-only rule (#1688, terrain_client.gd `held.blocking`) are the client's alone. A modified client could run with a shield up, or run faster than RUN_SPEED. When it matters (player versus player, robbery), the server could compare reported positions against the gait's top speed, and ignore the shield flag (hand_flags & 4) while the player moves faster than walking pace.
 - Also open from the no-use audit (#1674, #1688): materials still marked "Nothing uses it yet." wait for Dave or a design doc (withies, thorny canes, thorny wood, burrs, banana leaves, oil, elderflowers, hawthorn blossom, raspberry leaves, cactus pads, fine leather, seeds, brinebells); feeding animals and fodder; the rapier moves; the trellis; ale and mead.
 
