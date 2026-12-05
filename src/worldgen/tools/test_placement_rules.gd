@@ -59,6 +59,9 @@ func _init() -> void:
 	check(Rules.blocked(cfg, "plank_chest_kit", Vector3(0.5, 10, 0), chest_row, 0.0) == "overlap", "but not one inside another")
 	check(Rules.blocked(cfg, "chest_kit", Vector3(0, 12.0, 0), chest_row, 0.0) == "", "a chest on the floor above another stands (boxes, not distance)")
 	check(Rules.blocked(cfg, "workbench_kit", Vector3(2.0, 10, 0), [{"pos": Vector3(0, 10, 0), "state": int(cfg["structures"]["stone_forge"]["state"]), "yaw": 0.0}], 0.0) == "close", "two workstations still keep the 2.5 m gap")
+	var pushed: Vector3 = Rules.off_wall(cfg, "chest_kit", Vector3(0.5, 10.8, 0.125), Vector3(0, 0, 1))
+	check(is_equal_approx(pushed.z, 0.125 + 0.25 + Rules.FLUSH_GAP_M) and Rules.blocked(cfg, "chest_kit", Vector3(pushed.x, 10, pushed.z), against, 0.0) == "", "a chest aimed at a wall's face is set out flush against it, not red inside it")
+	check(Rules.off_wall(cfg, "chest_kit", Vector3(0.5, 10, 1.0), Vector3.UP) == Vector3(0.5, 10, 1.0) and Rules.off_wall(cfg, "workbench_kit", Vector3(0.5, 10.8, 0.125), Vector3(0, 0, 1)) == Vector3(0.5, 10.8, 0.125), "a floor aim, or a piece that is not snug, keeps its spot")
 	for kind in ["chest", "plank_chest", "small_chest", "crude_chest", "fine_chest", "large_wooden_chest", "iron_chest", "wooden_cupboard", "wardrobe", "wooden_shelf", "storage_barrel", "wooden_crate"]:
 		check(bool(cfg["structures"][kind].get("snug", false)), "%s is snug (goes against walls)" % kind)
 

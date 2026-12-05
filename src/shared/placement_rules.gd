@@ -1181,6 +1181,19 @@ static func structure_of_state(cfg: Dictionary, state: int) -> Dictionary:
 	return (cached[1] as Dictionary).get(state, {})
 
 
+# Where a snug piece (a chest, cupboard or rack) aimed at a wall's face stands: pushed out from the face by half its depth, so it sits flush against the
+# wall instead of red half inside it (Dave 5 Dec 2026, R-BUILD-FURNITURE-FLUSH). `normal` is the face's; anything else, or a floor or roof aim, keeps `at`.
+const FLUSH_GAP_M := 0.02   # a hair off the face, so the boxes only touch
+static func off_wall(cfg: Dictionary, kit_id: String, at: Vector3, normal: Vector3) -> Vector3:
+	var def: Dictionary = structure_of_kit(cfg, kit_id)
+
+	if not bool(def.get("snug", false)) or absf(normal.y) >= 0.5:
+		return at
+
+	var out: Vector3 = Vector3(normal.x, 0.0, normal.z).normalized()
+	return at + out * (float(def.get("footprint_z", 0.5)) * 0.5 + FLUSH_GAP_M)
+
+
 # The ghost's footprint in metres: zero for a campfire (drawn as a ring).
 static func footprint(cfg: Dictionary, kit_id: String) -> Vector2:
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
