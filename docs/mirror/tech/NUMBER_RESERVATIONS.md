@@ -113,3 +113,6 @@ Items 1596 `pheasant_egg`, 1597 `grouse_egg`, 1598 `whole_chicken` (coordinator 
 
 ## Coop breeding (Dave 4 Dec 2026, R-ANIMAL-COOP-BREEDING)
 Items 1599 `live_rooster`, 1600 `live_pheasant_cock`, 1601 `live_grouse_cock`, 1602 `young_hen`, 1603 `young_rooster`, 1604 `young_pheasant_hen`, 1605 `young_pheasant_cock`, 1606 `young_grouse_hen`, 1607 `young_grouse_cock`, 1608 `chick`, 1609 `pheasant_chick`, 1610 `grouse_chick` (coordinator gave 1599-1610; items.json and gathered.json next_number 1611). No recipes, blueprints, states or actions.
+
+## Rabbit breeding (Dave 5 Dec 2026, R-ANIMAL-RABBIT-BREEDING)
+Item 1612 `young_rabbit` (coordinator gave 1612; 1611 is the sleighs thread's log_sleigh; items.json and gathered.json next_number 1613). No recipes, blueprints, states or actions.

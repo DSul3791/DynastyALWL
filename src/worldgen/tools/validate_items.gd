@@ -789,6 +789,12 @@ func _init() -> void:
 			want_item.call(String(broods[sp].get(r, "")), "coops.json broods %s" % sp)
 			obtainable[String(broods[sp].get(r, ""))] = true
 
+	var litters: Dictionary = (coops_parsed as Dictionary).get("litters", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
+
+	for adult in litters:   # a cage's rabbits have young (R-ANIMAL-RABBIT-BREEDING)
+		want_item.call(String(litters[adult].get("young", "")), "coops.json litters %s" % adult)
+		obtainable[String(litters[adult].get("young", ""))] = true
+
 	for id in all:
 		if String(all[id].get("kill_to", "")) != "":
 			want_item.call(String(all[id]["kill_to"]), "%s kill_to" % id)
