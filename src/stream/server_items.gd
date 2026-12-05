@@ -16530,7 +16530,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if it.is_empty() or not it.has("struct") or not _peer_pos.has(peer):
 		return
 
-	if Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes: a roof overhead is in reach
+	if Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes: a roof overhead is in reach
 		_say(peer, "Too far to build that. Walk up to the blueprint." if it["struct"].has("site") else "Too far to repair that.")   # a blue blueprint is filled by this same hit (lane A robot run 25 Nov 2026: "repair" read wrong)
 		return
 
@@ -16910,11 +16910,19 @@ func _site_view(peer: int, it: Dictionary) -> Array:
 	return out
 
 
+# How far from a player's body the hammer may build a blueprint (R-BUILD-BLUEPRINT-AIM): the client aims at its drawn face out to
+# Interact.site_hit_m() from the eyes; this side measures to its middle, so half its footprint's diagonal and a metre for lag are added.
+func _site_reach_m(it: Dictionary) -> float:
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var half: float = Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", def.get("footprint_x", 1.0)))).length() * 0.5
+	return maxf(Interact.site_hit_m() + 1.0 + half, Interact.server_reach_m())
+
+
 # The hammer in Repair mode on a blueprint site (Dave 10 Nov 2026: "search the area around me for 12 meters. on the ground, in my inventory, in any containers
 # near me ... anything for materials that this blue print needs and pull those items and put them in the blueprint"; craft from containers, built in and
 # always on). Takes only what the site still needs: the pack first (any member of a group, a `log` need takes any log), then loose items on the ground and
 # the builder's own containers (CraftStock.owner_ok, not keep out) within building_wear.json site_gather_m of the builder, nearest first. One line says
-# what came and what is still missing; with nothing missing the piece is built.
+# what came (what is still missing shows on the blueprint's list); with nothing missing the piece is built.
 func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the one in hand (its tier sets the reach)
 	var it: Dictionary = _items[id]
 	var site: Dictionary = _site_of(it)
@@ -16986,26 +16994,24 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			_note_kinds(site, str(need[0]), taken)
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
-	var missing: PackedStringArray = []
+	var done: bool = _site_needs(site).all(func(n): return int(n[1]) <= 0)
 
-	for need in _site_needs(site):
-		if int(need[1]) > 0:
-			missing.append("%d %s" % [int(need[1]), _item_name_lower(str(need[0]))])
-
+	# What is still needed shows as the blueprint's green and red list while the crosshair is on it (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "I
+	# don't like the sentence style when it needs one item"), so these notices say only what happened.
 	if pulled.is_empty():
-		_say(peer, "Nothing within %d m that it needs. Still needed: %s." % [int(round(reach)), ", ".join(missing)])
+		_say(peer, "Nothing within %d m that it needs (its list shows what is still needed)." % int(round(reach)))
 		return
 
 	_dirty = true
 
-	if missing.is_empty() and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
+	if done and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
 		_say(peer, "Pulled %s. Someone is in the way: finished, this would shut them in. It stays a blueprint until they move." % ", ".join(pulled))   # R-BUILD-NO-WALL-IN
-	elif missing.is_empty():
+	elif done:
 		_finish_site(peer, id)
 		_say(peer, "Pulled %s. Built." % ", ".join(pulled))
 		_mines.try_finish(peer, id)   # a mine shaft dug out already is finished now its timbers are in
 	else:
-		_say(peer, "Pulled %s. Still needed: %s." % [", ".join(pulled), ", ".join(missing)])
+		_say(peer, "Pulled %s." % ", ".join(pulled))
 
 
 # A cost line's name in a sentence: a group reads under its label ("bronze nails or better"), so the player sees which items fill it.
@@ -17407,7 +17413,7 @@ func _frame_owner_at(at: Vector3) -> String:
 func _take_down(peer: int, inv, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes
+	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it.has("struct") and it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes; a blueprint as far as the hammer reaches it
 		return
 
 	if str(it["struct"].get("kind", "")) == "carcass":

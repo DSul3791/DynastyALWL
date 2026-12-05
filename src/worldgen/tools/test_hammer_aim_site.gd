@@ -8,6 +8,7 @@ extends SceneTree
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ViewScript := preload("res://src/client/inventory_view.gd")
+const Interact := preload("res://src/shared/interact_rules.gd")
 
 var failures: int = 0
 
@@ -90,7 +91,54 @@ func _initialize() -> void:   # not _init: the drawn ghost below needs the scene
 	check(view.site_on_ray(eye, beside, 8.0, eye.distance_to(Vector3(1.4, 1.2, -2.0) )) == 0, "aimed at the finished wall beside it: not the blueprint (that wall's own answer comes)")
 	ghost.free()
 
-	# The hammer's repair asks for the site on the aim before the piece nearest the hit.
+	# R-BUILD-BLUEPRINT-AIM (Dave 5 Dec 2026): "if your crosshairs are on a blueprint it should be the only thing targetable", up close as well as
+	# far, and "I would click on this blueprint and the one next to it would complete". Each site's parts are turned boxes now.
+	for id in view._world.keys():
+		view._world.erase(id)
+
+	# Two wall blueprints side by side on a line turned 45 degrees: one world-square box round each overlapped the other's middle.
+	var turn: float = 45.0
+	var along: Vector3 = Vector3(cos(deg_to_rad(turn)), 0.0, -sin(deg_to_rad(turn)))
+	var wall_state: int = int(view._structure_by_state(22).get("state", 22)) if not view._structure_by_state(22).is_empty() else state
+	var left_at: Vector3 = Vector3(2.0, 0.0, 0.0)
+	var right_at: Vector3 = left_at + along * 2.0
+	view._world[21] = {"node": null, "number": 0, "count": 1, "pos": left_at, "state": wall_state, "yaw": turn, "light": null, "site": [["stick", 6, 2]]}
+	view._world[22] = {"node": null, "number": 0, "count": 1, "pos": right_at, "state": wall_state, "yaw": turn, "light": null, "site": [["stick", 6, 2]]}
+	for k in range(5):
+		var f: float = 0.15 + 0.175 * float(k)   # along the left wall, from near its middle to near its edge with the right one
+		var aim: Vector3 = left_at + along * (f * 1.0 - 0.0) + Vector3(0.0, 1.0, 0.0)
+		check(view.site_on_ray(eye, (aim - eye).normalized(), 8.0, INF) == 21, "turned walls side by side: aimed %.2f m along the left one, the left one" % f)
+	check(view.site_on_ray(eye, (right_at + Vector3(0.0, 1.0, 0.0) - eye).normalized(), 8.0, INF) == 22, "aimed at the right one's middle, the right one")
+
+	# Up close: the eyes 0.3 m from the left wall's face, looking at it.
+	var close_eye: Vector3 = left_at + Vector3(0.0, 1.6, 0.0) + (Vector3(-along.z, 0.0, along.x) * -0.4)
+	check(view.site_on_ray(close_eye, (left_at + Vector3(0.0, 1.2, 0.0) - close_eye).normalized(), Interact.site_hit_m(), INF) == 21, "right up against a blueprint, it is aimed at")
+
+	# Standing inside a big blueprint (a lean-to's footprint) and looking at a wall blueprint in front of its far side: the wall, not the lean-to round you.
+	view._world[23] = {"node": null, "number": 0, "count": 1, "pos": Vector3(0.0, 0.0, 10.0), "state": 5, "yaw": 0.0, "light": null, "site": [["stick", 20, 0]]}
+	view._world[24] = {"node": null, "number": 0, "count": 1, "pos": Vector3(1.2, 0.0, 10.0), "state": wall_state, "yaw": 90.0, "light": null, "site": [["stick", 6, 0]]}
+	var inside_eye: Vector3 = Vector3(0.0, 1.6, 10.0)
+	check(view.site_on_ray(inside_eye, Vector3(1.0, -0.4, 0.0).normalized(), Interact.site_hit_m(), INF) == 24, "inside a lean-to blueprint, aimed at a wall blueprint before its far side: the wall")
+	check(view.site_on_ray(inside_eye, Vector3(-1.0, -0.2, 0.0).normalized(), Interact.site_hit_m(), INF) == 23, "inside it, aimed the other way: the lean-to")
+	view._world.erase(23)
+	view._world.erase(24)
+
+	# The nearest-piece fallback (finished pieces) never takes a blueprint.
+	check(view.structure_id_near(left_at, 3.5, true) == 0 and view.structure_id_near(left_at) == 21, "the nearest-piece pick skips blueprints when asked (the hammer asks)")
+
+	# E and the list: the blueprint the crosshair is on, with its name and a list even for one material, though the other is nearer.
+	view._player_position = func(): return Vector3.ZERO
+	view.view_direction = func(): return (left_at + Vector3(0.0, 1.0, 0.0) - eye).normalized()
+	var probe: Dictionary = view._probe_structure()
+	check(int(view._nearest_struct(true)) == 0, "no blueprint is offered by nearness")
+	check(str(probe.get("lines", "")).contains("(blueprint)") and str(probe.get("lines", "")).contains("[color=") and bool(probe.get("always_lines", false)), "the probe is the aimed blueprint: its name and its green/red list, shown in or out of inspection (%s)" % str(probe.get("lines", "")))
+	view.view_direction = func(): return (right_at + Vector3(0.0, 1.0, 0.0) - eye).normalized()
+	var probe_right: Dictionary = view._probe_structure()
+	check(probe_right.get("point", Vector3.ZERO) != probe.get("point", Vector3.ZERO), "turning the crosshair to the other blueprint picks the other one")
+	view.view_direction = Callable()
+	check(view._site_lines([["stick", 1, 0]], "Wall (blueprint)").count("\n") == 1 and view._site_lines([["stick", 1, 0]]).contains("[color=#ff5555]"), "one material needed: still a list line, red when not to hand")
+
+		# The hammer's repair asks for the site on the aim before the piece nearest the hit.
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	var at: int = src.find("func _repair_here")
 	var body: String = src.substr(at, src.find("\nfunc ", at + 10) - at)
