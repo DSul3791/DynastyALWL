@@ -2,7 +2,8 @@ extends SceneTree
 
 # QA #43 (tester TINY, build 12155): in the pack, E ate the food under the mouse, but not after a left click had selected it. This drives the real
 # window through the viewport, as the game does: the pointer onto the food, a left click, then E, routed by _unhandled_input to quick_key as
-# terrain_client does. E must eat the hovered food, the clicked (selected) food under the pointer, and the selected food with the pointer away.
+# terrain_client does. E must eat the hovered food, the clicked (selected) food under the pointer, and the selected food with the pointer away;
+# with a chest or station open too, and food on a hotbar box (Dave 5 Dec 2026, R-INV-E-EATS-ANYWHERE).
 #   godot --headless --path . --script res://src/worldgen/tools/test_pack_click_eat.gd
 
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
@@ -115,6 +116,47 @@ func _initialize() -> void:
 	check(view._hover == -1 and view.hotbar_hover == -1, "the pointer is off every slot, so E has only the selection to go on")
 	await _key(KEY_E)
 	check(_ate(net, slot), "selected + E with the pointer away eats it (%s; keys seen %s)" % [str(net.inventory_action.calls), str(router.seen)])
+
+	_reset(view, net, router)
+
+	# 4. Dave 5 Dec 2026 (R-INV-E-EATS-ANYWHERE): "E wont eat if you are in an inventory. it should work anywhere." A chest or station screen
+	# open (chest_mode, the same flag for both): E on the pack food under the pointer, or selected, still eats it.
+	view.chest_mode = true
+	view._selected = -1
+	await _move(at)
+	view._chest_hover = [false, slot]
+	await _key(KEY_E)
+	check(_ate(net, slot), "with a chest or station open, hover + E eats the pack food (%s)" % str(net.inventory_action.calls))
+	_reset(view, net, router)
+	await _move(Vector2(2.0, 2.0))
+	view._chest_hover = []
+	view._selected = slot
+	await _key(KEY_E)
+	check(_ate(net, slot), "with a chest or station open, selected + E eats it (%s)" % str(net.inventory_action.calls))
+	_reset(view, net, router)
+
+	# A container's own slot under the pointer: E eats nothing from it.
+	view._selected = -1
+	view._chest_hover = [true, 0]
+	await _key(KEY_E)
+	check(net.inventory_action.calls.is_empty(), "E on a container's own slot sends nothing (%s)" % str(net.inventory_action.calls))
+	view._chest_hover = []
+	view.chest_mode = false
+	_reset(view, net, router)
+
+	# 5. A hotbar box: food on it is eaten by E (it used to go to the pack); anything else still goes to the pack.
+	inv.numbers[2] = food
+	inv.counts[2] = 3
+	inv.numbers[3] = view.table.number_of("stone")
+	inv.counts[3] = 2
+	view.hotbar_hover = 2
+	await _key(KEY_E)
+	check(_ate(net, 2), "E on a hotbar box of food eats it (%s)" % str(net.inventory_action.calls))
+	_reset(view, net, router)
+	view.hotbar_hover = 3
+	await _key(KEY_E)
+	check(not net.inventory_action.calls.is_empty() and net.inventory_action.calls[0][0] == Net.ACT_MOVE and net.inventory_action.calls[0][1] == 3, "E on a hotbar box of stones moves them to the pack (%s)" % str(net.inventory_action.calls))
+	view.hotbar_hover = -1
 
 	view.toggle()
 	view.free()
