@@ -2955,7 +2955,7 @@ func _hoe_menu_line(n: int) -> String:
 		return "%d. %s" % [n + 1, str(HOE_MODES[n]["name"])]
 
 	var number: int = _inv.table.number_of(str(_garden_rows[n]["id"]))
-	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   not now"]
+	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   Wrong season"]
 
 
 func _season_now() -> String:
