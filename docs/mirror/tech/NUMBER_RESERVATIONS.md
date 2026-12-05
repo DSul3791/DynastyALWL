@@ -113,3 +113,6 @@ Items 1596 `pheasant_egg`, 1597 `grouse_egg`, 1598 `whole_chicken` (coordinator 
 
 ## Coop breeding (Dave 4 Dec 2026, R-ANIMAL-COOP-BREEDING)
 Items 1599 `live_rooster`, 1600 `live_pheasant_cock`, 1601 `live_grouse_cock`, 1602 `young_hen`, 1603 `young_rooster`, 1604 `young_pheasant_hen`, 1605 `young_pheasant_cock`, 1606 `young_grouse_hen`, 1607 `young_grouse_cock`, 1608 `chick`, 1609 `pheasant_chick`, 1610 `grouse_chick` (coordinator gave 1599-1610; items.json and gathered.json next_number 1611). No recipes, blueprints, states or actions.
+
+## Roof inside corners (Dave 5 Dec 2026, R-BUILD-ROOF-INSIDE-CORNER)
+Items 1613 to 1626, blueprints 383 to 396 and structure states 488 to 501, in this order: `thatch_roof_valley`, `thatch_roof_valley_65`, `log_roof_valley`, `log_roof_valley_65`, `wooden_roof_valley`, `wooden_roof_valley_65`, `stone_roof_valley`, `stone_roof_valley_65`, `brick_roof_valley`, `brick_roof_valley_65`, `engineered_roof_valley`, `engineered_roof_valley_65`, `fortified_roof_valley`, `fortified_roof_valley_65` (items.json and gathered.json next_number 1627, blueprints next_number 397). Items 1611 and 1612, blueprints 381 and 382 and states 486 and 487 were taken by other threads the same night. No recipes, actions or protocol. Next free: item 1627, blueprint 397, structure state 502.

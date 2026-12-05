@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1611,
+	"next_number": 1627,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -10582,12 +10582,12 @@
 			"thatch_roof_65": {
 				"number": 1255,
 				"name": "Crude - Roof 65",
-				"description": "A steep thatch roof panel. It keeps the rain off.",
+				"description": "A low-pitched thatch roof panel. It keeps the rain off.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the 65 degree twin of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
+				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
 			},
 			"thatch_double_doorway": {
 				"number": 1256,
@@ -11072,52 +11072,52 @@
 			"log_roof_65": {
 				"number": 1320,
 				"name": "Rustic - Roof 65",
-				"description": "A steep roof panel of bark shingles on split logs.",
+				"description": "A low-pitched roof panel of bark shingles on split logs.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
+				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
 			},
 			"roof_section_65": {
 				"number": 1321,
 				"name": "Refined - Roof 65",
-				"description": "A steep roof panel of wooden shakes on sawn boards.",
+				"description": "A low-pitched roof panel of wooden shakes on sawn boards.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
+				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
 			},
 			"stone_roof_65": {
 				"number": 1322,
 				"name": "Sturdy - Roof 65",
-				"description": "A steep roof panel of stone shingles.",
+				"description": "A low-pitched roof panel of stone shingles.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
+				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
 			},
 			"brick_roof_65": {
 				"number": 1323,
 				"name": "Superior - Roof 65",
-				"description": "A steep roof panel of fired clay tiles.",
+				"description": "A low-pitched roof panel of fired clay tiles.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
+				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
 			},
 			"engineered_roof_65": {
 				"number": 1324,
 				"name": "Engineered - Roof 65",
-				"description": "A steep roof panel of clay tiles on pinned plank rafters. Does not burn.",
+				"description": "A low-pitched roof panel of clay tiles on pinned plank rafters. Does not burn.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
+				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
 			},
 			"engineered_fence": {
 				"number": 1334,
@@ -11192,12 +11192,12 @@
 			"fortified_roof_65": {
 				"number": 1326,
 				"name": "Fortified - Roof 65",
-				"description": "A steep roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
+				"description": "A low-pitched roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the 65 degree twin of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
+				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
 			},
 			"fortified_roof_corner": {
 				"number": 1327,
@@ -11208,6 +11208,156 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row states 393 (45 degrees) and 394 (65 degrees, fortified_roof_corner_65), A-37; built with the hammer (blueprint 317); cost PROVISIONAL (GOALS-REPAIR A-40)."
+			},
+			"thatch_roof_valley": {
+				"number": 1613,
+				"name": "Crude - Roof 45 inside corner",
+				"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "thatch",
+				"note": "Placed piece: row state 488 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 383); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"thatch_roof_valley_65": {
+				"number": 1614,
+				"name": "Crude - Roof 65 inside corner",
+				"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "thatch",
+				"note": "Placed piece: row state 489 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 384); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"log_roof_valley": {
+				"number": 1615,
+				"name": "Rustic - Roof 45 inside corner",
+				"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "log",
+				"note": "Placed piece: row state 490 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 385); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"log_roof_valley_65": {
+				"number": 1616,
+				"name": "Rustic - Roof 65 inside corner",
+				"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "log",
+				"note": "Placed piece: row state 491 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 386); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"wooden_roof_valley": {
+				"number": 1617,
+				"name": "Refined - Roof 45 inside corner",
+				"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "wood",
+				"note": "Placed piece: row state 492 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 387); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"wooden_roof_valley_65": {
+				"number": 1618,
+				"name": "Refined - Roof 65 inside corner",
+				"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "wood",
+				"note": "Placed piece: row state 493 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 388); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"stone_roof_valley": {
+				"number": 1619,
+				"name": "Sturdy - Roof 45 inside corner",
+				"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "stone",
+				"note": "Placed piece: row state 494 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 389); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"stone_roof_valley_65": {
+				"number": 1620,
+				"name": "Sturdy - Roof 65 inside corner",
+				"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "stone",
+				"note": "Placed piece: row state 495 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 390); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"brick_roof_valley": {
+				"number": 1621,
+				"name": "Superior - Roof 45 inside corner",
+				"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "brick",
+				"note": "Placed piece: row state 496 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 391); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"brick_roof_valley_65": {
+				"number": 1622,
+				"name": "Superior - Roof 65 inside corner",
+				"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "brick",
+				"note": "Placed piece: row state 497 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 392); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"engineered_roof_valley": {
+				"number": 1623,
+				"name": "Engineered - Roof 45 inside corner",
+				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 498 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 393); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"engineered_roof_valley_65": {
+				"number": 1624,
+				"name": "Engineered - Roof 65 inside corner",
+				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 499 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 394); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"fortified_roof_valley": {
+				"number": 1625,
+				"name": "Fortified - Roof 45 inside corner",
+				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters, strapped with iron bands. Does not burn.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 500 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 395); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"fortified_roof_valley_65": {
+				"number": 1626,
+				"name": "Fortified - Roof 65 inside corner",
+				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters, strapped with iron bands. Does not burn.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 		"birch_seeds": {
 			"number": 1360,

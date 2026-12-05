@@ -2623,7 +2623,9 @@ static func pillar(kind: String = "wood") -> Node3D:
 # rise toward -Z and -X: the outer corner (+1, -rise / 2, +1) is low, the inner (-1, +rise / 2, -1) high. Each face is a slab 0.16 m thick round the plane
 # a panel's middle lies on, so it meets the panel beside it flush; a hip cap along the meeting line and, for thatch, the shaggy eave along both low edges.
 # `kind` is "thatch" or a ROOF_SPEC kind ("wood", "log", "stone", "brick", "engineered", "fortified"). One convex collider per face.
-static func roof_hip(kind: String = "wood", slope_deg: float = 45.0) -> Node3D:
+# `valley` draws the inside corner (Dave 5 Dec 2026): the same faces rising the same ways, but meeting in a valley, so the corners at (-1, +1) and
+# (+1, -1) are high, the low outer corner sits where the two wall tops meet, and a valley board runs up the meeting line; no eave.
+static func roof_hip(kind: String = "wood", slope_deg: float = 45.0, valley: bool = false) -> Node3D:
 	_tier_materials()
 	_materials()
 	var root: Node3D = Node3D.new()
@@ -2632,7 +2634,10 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0) -> Node3D:
 	var off: Vector3 = Vector3(0.0, 0.08 / cos(tilt), 0.0)          # half the slab's 0.16 m, measured straight up
 	var outer: Vector3 = Vector3(1.0, -r * 0.5, 1.0)
 	var inner: Vector3 = Vector3(-1.0, r * 0.5, -1.0)
-	var faces: Array = [[outer, Vector3(-1.0, -r * 0.5, 1.0), inner], [outer, inner, Vector3(1.0, -r * 0.5, -1.0)]]   # rising toward -Z, toward -X
+	var side: float = r * 0.5 if valley else -r * 0.5   # the height of the two side corners: low on a hip, high on an inside corner
+	var faces: Array = [[outer, Vector3(-1.0, side, 1.0), inner], [outer, inner, Vector3(1.0, side, -1.0)]]   # a hip's faces rise toward -Z and -X
+	if valley:
+		faces = [[outer, Vector3(1.0, side, -1.0), inner], [outer, inner, Vector3(-1.0, side, 1.0)]]   # rising toward -Z, toward -X, meeting in the valley
 	var cover_mat: StandardMaterial3D = _thatch if kind == "thatch" else _tone_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[0])
 	var under_mat: StandardMaterial3D = _frame if kind == "thatch" else _roof_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[3])
 	var cover: SurfaceTool = SurfaceTool.new()
@@ -2669,9 +2674,9 @@ static func roof_hip(kind: String = "wood", slope_deg: float = 45.0) -> Node3D:
 
 	_mesh_of(root, cover, cover_mat)
 	_mesh_of(root, under, under_mat)
-	_rod(root, outer + off * 1.4, inner + off * 1.4, 0.07, _thatch if kind == "thatch" else cover_mat)   # the hip cap
+	_rod(root, outer + off * (0.6 if valley else 1.4), inner + off * (0.6 if valley else 1.4), 0.07, _thatch if kind == "thatch" else cover_mat)   # the hip cap, or the valley board
 
-	if kind == "thatch":
+	if kind == "thatch" and not valley:
 		for k in 6:   # the shaggy low eave along both outer edges
 			var t: float = -0.85 + 0.34 * float(k)
 			_box_rot(root, Vector3(0.16, 0.18, 0.14), Vector3(t, -r * 0.5, 1.0), Vector3(tilt, 0.0, 0.0), _thatch)

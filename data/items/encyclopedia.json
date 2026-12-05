@@ -1592,6 +1592,8 @@
 				"Used in Crude - Roof 45",
 				"Used in Crude - Roof 65",
 				"Used in Crude - Roof corner",
+				"Used in Crude - Roof 45 inside corner",
+				"Used in Crude - Roof 65 inside corner",
 				"Used in Crude - Wall",
 				"Used in Crude - Window",
 				"Used in Crude - Double doorway",
@@ -2002,6 +2004,8 @@
 				"Used in Crude - Roof 45",
 				"Used in Crude - Roof 65",
 				"Used in Crude - Roof corner",
+				"Used in Crude - Roof 45 inside corner",
+				"Used in Crude - Roof 65 inside corner",
 				"Used in Crude - Wall",
 				"Used in Crude - Window",
 				"Used in Trellis",
@@ -2076,6 +2080,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -2144,6 +2150,8 @@
 				"Used in Crude - Roof 45",
 				"Used in Crude - Roof 65",
 				"Used in Crude - Roof corner",
+				"Used in Crude - Roof 45 inside corner",
+				"Used in Crude - Roof 65 inside corner",
 				"Used in Crude - Wall",
 				"Used in Crude - Window",
 				"Used in Palisade",
@@ -2159,6 +2167,8 @@
 				"Used in Refined - Roof 45",
 				"Used in Refined - Roof 65",
 				"Used in Refined - Roof corner",
+				"Used in Refined - Roof 45 inside corner",
+				"Used in Refined - Roof 65 inside corner",
 				"Used in Refined - Stairs",
 				"Used in Refined - Wall",
 				"Used in Refined - Window",
@@ -2171,6 +2181,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -2529,7 +2541,11 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
+				"Used in Fortified - Roof 45 inside corner",
+				"Used in Fortified - Roof 65 inside corner",
 				"Used in Engineered - Roof corner",
+				"Used in Engineered - Roof 45 inside corner",
+				"Used in Engineered - Roof 65 inside corner",
 				"Used in Fortified - Gate",
 				"Used in Mixer",
 				"Used in Planter box",
@@ -2544,6 +2560,8 @@
 				"Used in Refined - Roof 45",
 				"Used in Refined - Roof 65",
 				"Used in Refined - Roof corner",
+				"Used in Refined - Roof 45 inside corner",
+				"Used in Refined - Roof 65 inside corner",
 				"Used in Refined - Stairs",
 				"Used in Refined - Wall",
 				"Used in Refined - Window",
@@ -2554,11 +2572,15 @@
 				"Used in Sturdy - Roof 45",
 				"Used in Sturdy - Roof 65",
 				"Used in Sturdy - Roof corner",
+				"Used in Sturdy - Roof 45 inside corner",
+				"Used in Sturdy - Roof 65 inside corner",
 				"Used in Superior - Ceiling",
 				"Used in Superior - Gate",
 				"Used in Superior - Roof 45",
 				"Used in Superior - Roof 65",
 				"Used in Superior - Roof corner",
+				"Used in Superior - Roof 45 inside corner",
+				"Used in Superior - Roof 65 inside corner",
 				"Used in Improved - Well",
 				"Used in Wooden shingle",
 				"Used in Refined - Arched doorway",
@@ -3485,6 +3507,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -3543,6 +3567,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -3601,6 +3627,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -3659,6 +3687,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -3717,6 +3747,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -3775,6 +3807,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -3833,6 +3867,8 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner",
 				"Used in Rustic - Stairs",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
@@ -4093,7 +4129,7 @@
 		"roof_section_65": {
 			"name": "Refined - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of wooden shakes on sawn boards.",
+			"description": "A low-pitched roof panel of wooden shakes on sawn boards.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -4449,7 +4485,9 @@
 				"Used in Carved stone shingle",
 				"Used in Sturdy - Roof 45",
 				"Used in Sturdy - Roof 65",
-				"Used in Sturdy - Roof corner"
+				"Used in Sturdy - Roof corner",
+				"Used in Sturdy - Roof 45 inside corner",
+				"Used in Sturdy - Roof 65 inside corner"
 			],
 			"obtainable_now": true
 		},
@@ -4504,7 +4542,11 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
-				"Used in Engineered - Roof corner"
+				"Used in Fortified - Roof 45 inside corner",
+				"Used in Fortified - Roof 65 inside corner",
+				"Used in Engineered - Roof corner",
+				"Used in Engineered - Roof 45 inside corner",
+				"Used in Engineered - Roof 65 inside corner"
 			],
 			"obtainable_now": true
 		},
@@ -4774,7 +4816,7 @@
 		"thatch_roof_65": {
 			"name": "Crude - Roof 65",
 			"kind": "structure",
-			"description": "A steep thatch roof panel. It keeps the rain off.",
+			"description": "A low-pitched thatch roof panel. It keeps the rain off.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -7410,7 +7452,7 @@
 		"log_roof_65": {
 			"name": "Rustic - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of bark shingles on split logs.",
+			"description": "A low-pitched roof panel of bark shingles on split logs.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -7478,7 +7520,7 @@
 		"stone_roof_65": {
 			"name": "Sturdy - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of stone shingles.",
+			"description": "A low-pitched roof panel of stone shingles.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -7546,7 +7588,7 @@
 		"brick_roof_65": {
 			"name": "Superior - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of fired clay tiles.",
+			"description": "A low-pitched roof panel of fired clay tiles.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -11216,7 +11258,7 @@
 		"engineered_roof_65": {
 			"name": "Engineered - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of clay tiles on pinned plank rafters. Does not burn.",
+			"description": "A low-pitched roof panel of clay tiles on pinned plank rafters. Does not burn.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -12958,7 +13000,7 @@
 		"fortified_roof_65": {
 			"name": "Fortified - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
+			"description": "A low-pitched roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -12967,6 +13009,118 @@
 			"name": "Fortified - Roof corner",
 			"kind": "structure",
 			"description": "A clay tile roof corner on pinned plank rafters, strapped with iron bands. Does not burn.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_roof_valley": {
+			"name": "Crude - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_roof_valley_65": {
+			"name": "Crude - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_roof_valley": {
+			"name": "Rustic - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_roof_valley_65": {
+			"name": "Rustic - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_roof_valley": {
+			"name": "Refined - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_roof_valley_65": {
+			"name": "Refined - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_roof_valley": {
+			"name": "Sturdy - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_roof_valley_65": {
+			"name": "Sturdy - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_roof_valley": {
+			"name": "Superior - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_roof_valley_65": {
+			"name": "Superior - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_roof_valley": {
+			"name": "Engineered - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_roof_valley_65": {
+			"name": "Engineered - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_roof_valley": {
+			"name": "Fortified - Roof 45 inside corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters, strapped with iron bands. Does not burn.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_roof_valley_65": {
+			"name": "Fortified - Roof 65 inside corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters, strapped with iron bands. Does not burn.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13155,7 +13309,9 @@
 			"used_for": [
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
-				"Used in Rustic - Roof corner"
+				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside corner",
+				"Used in Rustic - Roof 65 inside corner"
 			],
 			"obtainable_now": true
 		},
@@ -13169,7 +13325,9 @@
 			"used_for": [
 				"Used in Refined - Roof 45",
 				"Used in Refined - Roof 65",
-				"Used in Refined - Roof corner"
+				"Used in Refined - Roof corner",
+				"Used in Refined - Roof 45 inside corner",
+				"Used in Refined - Roof 65 inside corner"
 			],
 			"obtainable_now": true
 		},
@@ -13186,10 +13344,16 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
+				"Used in Fortified - Roof 45 inside corner",
+				"Used in Fortified - Roof 65 inside corner",
 				"Used in Engineered - Roof corner",
+				"Used in Engineered - Roof 45 inside corner",
+				"Used in Engineered - Roof 65 inside corner",
 				"Used in Superior - Roof 45",
 				"Used in Superior - Roof 65",
-				"Used in Superior - Roof corner"
+				"Used in Superior - Roof corner",
+				"Used in Superior - Roof 45 inside corner",
+				"Used in Superior - Roof 65 inside corner"
 			],
 			"obtainable_now": true
 		},
@@ -13273,6 +13437,8 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
+				"Used in Fortified - Roof 45 inside corner",
+				"Used in Fortified - Roof 65 inside corner",
 				"Used in Fortified - Window",
 				"Used in Fortified - Ceiling",
 				"Used in Fortified - Stairs",
