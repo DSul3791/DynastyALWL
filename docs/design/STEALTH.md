@@ -13,6 +13,9 @@ The player seems `distance / factor` away; the species' notice (alert_m), flee (
 
 Rough results for a deer (notice 60 m, flee 35 m): a crouched beginner in its view is noticed at 24 m and it runs at 14 m (as before); at Stealth 100 at 9 m and 5 m; from behind or hidden a master reaches about 3 m, a crawling beginner about 8 m.
 
+## Light
+Day, dusk and night change how well each kind's eyes see a player, and a carried torch or lantern makes a player very visible at night (Dave 5 Dec 2026, R-ANIMAL-EYES-LIGHT): [Animal eyesight](ANIMAL_EYESIGHT.md), `senses.eyes`.
+
 ## Practice
 `_sneak_check`: a crouching or crawling player inside a calm wild animal's or a bandit's notice range, who would have been noticed standing (same wind, cover, noise and Stealth) but is not, earns one Stealth practice, at most once every `sneak_xp_s` per player. Tame animals, companions, trapped animals and Hob's horses give none. The first one completes the goal "Sneak up on a wild animal" (`starter_goals.json`, event `sneaked`).
 
