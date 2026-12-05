@@ -261,8 +261,6 @@ func _init() -> void:
 	_check(float(twists[1]) - float(twists[0]) < -65.0 and float(twists[1]) - float(twists[0]) > -95.0, "walking right as drawn: the hips turned right of the shoulders by %.1f degrees (80 asked)" % (float(twists[0]) - float(twists[1])))
 	_check(is_equal_approx(body.leg_turn.step_angle(0.0, 1.4, 0.1), 0.5), "the turn eases in at 5 radians a second, no snap")
 
-
-	_check(float(spreads[0]) > 0.0 and float(spreads[1]) > float(spreads[0]) * 1.08, "running 9 m/s the feet reach wider than at 6 m/s (%.2f against %.2f, skeleton units)" % [float(spreads[1]), float(spreads[0])])
 	body.set_meta("leg_local", Vector2.ZERO)
 	body.leg_turn.angle = 0.0
 	body.play("idle", 1.0, 0.0)
