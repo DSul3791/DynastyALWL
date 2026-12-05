@@ -1,0 +1,63 @@
+{
+  "build": 12202,
+  "date": "2026-12-05",
+  "fixes": [
+    {
+      "by": "*Dev",
+      "what": "It was not clear how to found or join a clan.",
+      "how": "The Clan page (L) explains both and shows your invites."
+    },
+    {
+      "by": "*Dev",
+      "what": "Local Play closed with no word when its own server did not answer.",
+      "how": "It now says it cannot reach the server, with a Quit button."
+    },
+    {
+      "by": "*Dev",
+      "what": "Hitting a blueprint with the hammer said it needed no repair unless you hit its legs.",
+      "how": "A hit anywhere on a blueprint builds it."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "*Dev",
+      "what": "Bigger chicken coops.",
+      "how": "Seven tiers, Crude to Fortified, holding 5 to 35 birds, with one shared store; upgrade in place with the Hammer's Repair mode."
+    },
+    {
+      "by": "*Dev",
+      "what": "Coop birds need feeding.",
+      "how": "Coops eat any plant food and worms; unfed birds stop laying, and after 3 game days without food one bird dies each day, with warnings first."
+    },
+    {
+      "by": "*Dev",
+      "what": "Breed your birds.",
+      "how": "Birds are hens or males; a male and a hen of the same kind in a fed coop lay some fertile eggs, which hatch chicks that grow up over two game weeks."
+    },
+    {
+      "by": "*Dev",
+      "what": "Eggs from wild birds.",
+      "how": "Pheasants and grouse in a coop lay their own eggs, eaten raw or boiled."
+    },
+    {
+      "by": "*Dev",
+      "what": "A tent.",
+      "how": "A hide wall tent built with the hammer, with rain cover and a bed spot, tall enough to stand on the bed."
+    },
+    {
+      "by": "*Dev",
+      "what": "Proper bird looks.",
+      "how": "Grouse, seabirds and songbirds have their own bird models."
+    },
+    {
+      "by": "*Dev",
+      "what": "Show when a skill rises.",
+      "how": "A notice like \"Stealth +1\" shows at the middle left and fades."
+    },
+    {
+      "by": "*Dev",
+      "what": "Goals in a better order.",
+      "how": "The torch comes right after twine, and wooden tools come before stone tools."
+    }
+  ]
+}
