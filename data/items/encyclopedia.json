@@ -2068,7 +2068,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -2077,13 +2076,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -2150,8 +2145,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Refined - Ceiling",
-				"Used in Refined - Doorway",
-				"Used in Refined - Double doorway",
 				"Used in Refined - Fence",
 				"Used in Refined - Foundation",
 				"Used in Refined - Gate",
@@ -2160,10 +2153,8 @@
 				"Used in Refined - Roof 65",
 				"Used in Refined - Roof corner",
 				"Used in Refined - Stairs",
-				"Used in Refined - Wall",
 				"Used in Refined - Window",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -2172,7 +2163,6 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Shelf",
 				"Used in Torch post",
@@ -2180,11 +2170,6 @@
 				"Used in Crude - Double doorway",
 				"Used in Crude - Arched doorway",
 				"Used in Crude - Double arched doorway",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway",
-				"Used in Refined - Arched doorway",
-				"Used in Refined - Double arched doorway",
 				"Used in Crude - Door",
 				"Used in Crude - Double door",
 				"Used in Crude - Arched door",
@@ -2576,7 +2561,12 @@
 				"Used in Engineered - Arched door",
 				"Used in Engineered - Double arched door",
 				"Used in Engineered - Gate",
-				"Used in Fortified - Ceiling"
+				"Used in Fortified - Ceiling",
+				"Used in Rustic - Wall",
+				"Used in Rustic - Doorway",
+				"Used in Rustic - Double doorway",
+				"Used in Rustic - Arched doorway",
+				"Used in Rustic - Double arched doorway"
 			],
 			"obtainable_now": true
 		},
@@ -3477,7 +3467,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3486,13 +3475,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3535,7 +3520,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3544,13 +3528,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3593,7 +3573,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3602,13 +3581,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3651,7 +3626,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3660,13 +3634,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3709,7 +3679,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3718,13 +3687,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3767,7 +3732,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3776,13 +3740,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3825,7 +3785,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3834,13 +3793,9 @@
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -8991,7 +8946,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (press R): 96 Bronze nails or better, 4 Plank, 20 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13301,7 +13256,12 @@
 				"Used in Barrel",
 				"Used in Crate",
 				"Used in Cupboard",
-				"Used in Quality - Backpack"
+				"Used in Quality - Backpack",
+				"Used in Refined - Wall",
+				"Used in Refined - Doorway",
+				"Used in Refined - Double doorway",
+				"Used in Refined - Arched doorway",
+				"Used in Refined - Double arched doorway"
 			],
 			"obtainable_now": true
 		},
@@ -13853,7 +13813,12 @@
 				"Craft at the Primitive smithy: 1 Copper ingot"
 			],
 			"used_for": [
-				"Used in Quality - Backpack (any nails do)"
+				"Used in Quality - Backpack (any nails do)",
+				"Used in Rustic - Wall",
+				"Used in Rustic - Doorway",
+				"Used in Rustic - Double doorway",
+				"Used in Rustic - Arched doorway",
+				"Used in Rustic - Double arched doorway"
 			],
 			"obtainable_now": true
 		}

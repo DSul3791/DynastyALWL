@@ -73,15 +73,16 @@ func _init() -> void:
 
 	_clear()
 	_give("stone_hammer", 1)
-	_give("log", 6)
-	_give("twine", 2)
+	for c in bp["cost"]:   # its blueprint cost from the data (R-BUILD-WALL-COSTS, 5 Dec 2026: 48 Copper nails or better, 12 Planks)
+		_give(str(c[0]), int(c[1]))
+
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(200.0, 10.0, 202.0))
 	var wall: int = HeldTool.site_of(items, "log_wall")   # placing only sets down a site; the first hammer hit fills it (Dave 18 Nov 2026)
-	check(HeldTool.hit_site(items, wall) and _have("log") == 0, "a hammer hit on the log wall's site builds it from the pack")
+	check(HeldTool.hit_site(items, wall) and bp["cost"].all(func(c): return _have(str(c[0])) == 0), "a hammer hit on the log wall's site builds it from the pack")
 	check(wall >= 0 and is_equal_approx(items.piece_condition(wall), 1.0), "a fresh log wall is in full condition")
-	var before_repair: int = _have("log")
+	var before_repair: int = _have("lumber")
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
-	check(_have("log") == before_repair, "a wall in good repair is not repaired and costs nothing")
+	check(_have("lumber") == before_repair, "a wall in good repair is not repaired and costs nothing")
 
 	var rule: Dictionary = Wear.rule_for(items._wear_cfg, "log_wall")
 	clock += float(rule["T_s"]) * 0.8
@@ -93,11 +94,12 @@ func _init() -> void:
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
 	check(items.piece_condition(wall) < 0.9, "no materials: nothing is repaired")
 
-	var need_logs: int = int(Wear.repair_needs(bp["cost"], worn, 0.5)[0][1])
-	items.drop_in_world(items.table.number_of("twine"), 2, Vector3(200.0, 10.0, 203.0))
-	_give("log", need_logs)
+	var needs: Array = Wear.repair_needs(bp["cost"], worn, 0.5)   # the first in the pack, the rest on the ground beside the wall
+	for k in range(1, needs.size()):
+		items.drop_in_world(items.table.number_of(str(needs[k][0])), int(needs[k][1]), Vector3(200.0, 10.0, 203.0))
+	_give(str(needs[0][0]), int(needs[0][1]))
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
-	check(is_equal_approx(items.piece_condition(wall), 1.0), "with the logs in the pack and the twine on the ground the wall is mended")
-	check(_have("log") == 0 and _have("stone_hammer") == 1, "exactly the logs were taken and the hammer kept")
+	check(is_equal_approx(items.piece_condition(wall), 1.0), "with the %s in the pack and the rest on the ground the wall is mended" % str(needs[0][0]))
+	check(_have(str(needs[0][0])) == 0 and _have("stone_hammer") == 1, "exactly the %s were taken and the hammer kept" % str(needs[0][0]))
 	print("test_building_wear: %d fail" % failures)
 	quit(1 if failures > 0 else 0)
