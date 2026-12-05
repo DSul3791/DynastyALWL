@@ -104,3 +104,23 @@ Items 1584 `live_rabbit`, 1585 `live_pheasant`, 1586 `live_grouse` (items.json a
 
 ## Cages (Dave 4 Dec 2026, R-ANIMAL-CAGES)
 Items 1590 `rabbit_cage`, 1591 `wicker_bird_cage`, 1592 `wooden_bird_cage`, 1593 `iron_bird_cage` (coordinator gave 1590-1593; items.json and gathered.json next_number 1594). Blueprints 375 to 378, the same keys (next_number 379). Structure states 480 to 483, the same keys. No recipes.
+
+## Tent (Dave 4 Dec 2026, R-BUILD-TENT)
+Item 1595 `tent` (items.json and gathered.json next_number 1596). Blueprint 380 `tent` (next_number 381). Structure state 485 `tent`. No recipes, actions or protocol. Next free: item 1596, blueprint 381, structure state 486.
+
+## Coop tiers (Dave 4 Dec 2026, R-ANIMAL-COOP-TIERS)
+Items 1596 `pheasant_egg`, 1597 `grouse_egg`, 1598 `whole_chicken` (coordinator gave 1596-1598; items.json and gathered.json next_number 1599). Recipes 769 `boil_pheasant_eggs`, 770 `boil_grouse_eggs` (next_number 771). No blueprints, states or actions. Items 1599 to 1610 are held for the breeding PR (males, young birds, chicks).
+
+## Coop breeding (Dave 4 Dec 2026, R-ANIMAL-COOP-BREEDING)
+Items 1599 `live_rooster`, 1600 `live_pheasant_cock`, 1601 `live_grouse_cock`, 1602 `young_hen`, 1603 `young_rooster`, 1604 `young_pheasant_hen`, 1605 `young_pheasant_cock`, 1606 `young_grouse_hen`, 1607 `young_grouse_cock`, 1608 `chick`, 1609 `pheasant_chick`, 1610 `grouse_chick` (coordinator gave 1599-1610; items.json and gathered.json next_number 1611). No recipes, blueprints, states or actions.
+
+## Roof inside corners (Dave 5 Dec 2026, R-BUILD-ROOF-INSIDE-CORNER)
+Items 1613 to 1626, blueprints 383 to 396 and structure states 488 to 501, in this order: `thatch_roof_valley`, `thatch_roof_valley_65`, `log_roof_valley`, `log_roof_valley_65`, `wooden_roof_valley`, `wooden_roof_valley_65`, `stone_roof_valley`, `stone_roof_valley_65`, `brick_roof_valley`, `brick_roof_valley_65`, `engineered_roof_valley`, `engineered_roof_valley_65`, `fortified_roof_valley`, `fortified_roof_valley_65` (items.json and gathered.json next_number 1627, blueprints next_number 397). Items 1611 and 1612, blueprints 381 and 382 and states 486 and 487 were taken by other threads the same night. No recipes, actions or protocol. Next free: item 1627, blueprint 397, structure state 502.
+## Sleighs (Dave 4 Dec 2026, R-HAUL-SLEIGHS)
+Item 1611 `log_sleigh` (items.json and gathered.json next_number 1612), blueprint 381 (next_number 382), structure state 486. The Small log sled keeps its id `small_log_sled`, item 1481, blueprint 356 and state 446, renamed Small sleigh. No recipes or actions.
+
+## Rabbit breeding (Dave 5 Dec 2026, R-ANIMAL-RABBIT-BREEDING)
+Item 1612 `young_rabbit` (coordinator gave 1612; 1611 is the sleighs thread's log_sleigh; items.json and gathered.json next_number 1613). No recipes, blueprints, states or actions.
+
+## Gable ends (5 Dec 2026, coordinator under Dave's overnight order; ideas triage line 4)
+Items 1627 to 1640 and blueprints 397 to 410, in this order: `thatch_gable`, `thatch_gable_65`, `log_gable`, `log_gable_65`, `wooden_gable`, `wooden_gable_65`, `stone_gable`, `stone_gable_65`, `brick_gable`, `brick_gable_65`, `engineered_gable`, `engineered_gable_65`, `fortified_gable`, `fortified_gable_65` (items.json and gathered.json next_number 1641, blueprints next_number 411). Structure states 502 to 529: each of those followed by its second-row shape (`<id>_2`). No recipes, actions or protocol. Next free: item 1641, blueprint 411, structure state 530.

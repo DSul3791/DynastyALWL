@@ -4,6 +4,7 @@ const BuildStamp := preload("res://src/shared/build_stamp.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const CraftStock := preload("res://src/shared/craft_stock.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # how long a dug-under rock takes to drop (boulders step 2)
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
@@ -217,6 +218,7 @@ var eat_event: Callable                # (item id) when something eaten or appli
 var bellows_event: Callable            # (where) each stroke of a smelter's worked bellows (sounds)
 var worn_event: Callable               # (changed item ids Array, all worn item ids Array) when what is worn changes; changed is empty for the first list after joining (sounds)
 var skill_up_event: Callable           # () when a skills message shows a skill's level higher than the last one (sounds; not on the first list after joining)
+var skill_gain_event: Callable         # (skill name String, whole levels gained int) for each skill that rose, same rule: the "Stealth +1" notice (R-HUD-SKILL-UP)
 var hurt_event: Callable               # (health lost int) when a vitals update drops health by HURT_MIN or more (a bite, a fall): sounds
 var _vitals_seen: bool = false          # the first vitals after joining sets health; it is not a hurt
 const HURT_MIN := 4                     # a smaller drop is a slow drain (hunger, cold, bleeding), not a blow
@@ -257,6 +259,8 @@ var strength: int = 50                      # attributes the server sends with t
 var memory: int = 50
 var bow_arrow: int = 0                     # the arrow item the bow is loaded with (dragged onto the bow on the hotbar, Dave 10 Nov 2026); 0 = the first one in the pack
 var _skill_order: Array = []                # data/items/skills.json "skills" names, in the order the skill rows number them
+var _skill_defs: Dictionary = {}            # data/items/skills.json "skills", read with _skill_order
+var _skills_seen: bool = false               # the first skills list after joining has come (it sets the levels; no notice for it)
 var skill_rows: Array = []                  # [[skill index, working level, rusty], ...] in skills.json order
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
@@ -668,6 +672,7 @@ func current_interaction() -> Dictionary:
 	var first: Dictionary = {}
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
+	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
 
 	for entry in _interactables:
 		var found: Dictionary = entry["probe"].call()
@@ -681,11 +686,22 @@ func current_interaction() -> Dictionary:
 		if not found.has("point") or not view_direction.is_valid() or not in_aim(found["point"]):
 			continue
 
+		in_cone.append(found)
 		var aim_cos: float = aim_cos_of(found["point"])
 
 		if aim_cos > best_cos + 0.0001:
 			best_cos = aim_cos
 			best = found
+
+	if best.has("door_m"):   # a door's point is on the aim ray itself, so it always looks best centred: a fire, item or plant aimed at in front of it wins
+		var eye: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
+		var front_cos: float = -2.0
+		var door_m: float = float(best["door_m"])
+
+		for found in in_cone:
+			if not found.has("door_m") and eye.distance_to(found["point"]) < door_m - DOOR_FRONT_M and aim_cos_of(found["point"]) > front_cos:
+				front_cos = aim_cos_of(found["point"])
+				best = found
 
 	if not best.is_empty():
 		best["aimed"] = true
@@ -975,7 +991,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if entry.get("log", false) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M:
+			if (entry.get("log", false) or entry.get("log_pile", false)) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
 
 	var out: Vector3 = Vector3.ZERO
@@ -989,6 +1005,18 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 		var node: Node3D = entry["node"]
 		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+
+		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
+			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
+
+			for i in range(mini(int(entry["count"]), LogPile.ROW)):
+				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
+
+				if not pile_touch.is_empty():
+					out += pile_touch["out"]
+
+			continue
+
 		var touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position, (node.quaternion * Vector3.RIGHT).normalized(), LyingLogs.LOG_HALF_M, r)
 
 		if touch.is_empty():
@@ -1105,9 +1133,28 @@ func wheel_note(id: int) -> String:
 
 
 func _probe_structure() -> Dictionary:
+	# A door or gate the aim ray passes through comes first, anywhere on it (Dave 5 Dec 2026, see door_on_ray): its point is where the ray meets
+	# it, so it wins the reticle contest the way the thing under the cursor should.
+	# A chest, bench or station the reticle is on that stands in front of the door still comes first; a building piece (floor, wall) never does.
+	var here: Vector3 = _player_position.call()
+	var eye: Vector3 = here + Vector3(0.0, 1.6, 0.0)
+	var door_hit: Array = door_on_ray(eye, view_direction.call() if view_direction.is_valid() else Vector3.ZERO, DOOR_AIM_REACH_M)
+	var near: int = _nearest_struct(true)
+
+	if not door_hit.is_empty():
+		var near_at: Vector3 = aim_point(near, here) if near != 0 else Vector3.ZERO
+		var in_front: bool = near != 0 and near != int(door_hit[0]) and not bool(_structure_by_state(int(_world[near]["state"])).get("piece", false)) \
+				and in_aim(near_at) and eye.distance_to(near_at) < eye.distance_to(door_hit[1]) - DOOR_FRONT_M
+
+		if not in_front:
+			var door: Dictionary = _probe_structure_for(int(door_hit[0]))
+			door["kind"] = "structure"
+			door["point"] = door_hit[1]
+			door["door_m"] = eye.distance_to(door_hit[1])   # current_interaction: something aimed at nearer than this stands in front of it
+			return door
+
 	# A fire has its own probe (_probe_fire), so it is left out here. Before, this probe found it too, aimed a little higher, and its "Hold E to take down"
 	# line hid "Press E to light" and "Press F to add wood" (Dave 5 Nov, a campfire with no fuel).
-	var near: int = _nearest_struct(true)
 	var found: Dictionary = _probe_structure_for(near)
 
 	if not found.is_empty():
@@ -1193,8 +1240,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if state == 33:
 		return {"prompt": "Press E to take the stones back (hold E to pick up the pile)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
-	if str(_structure_by_state(state).get("piece_kind", "")) == "door":   # a door in a doorway (BUGLIST-002): a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
-		return {"prompt": "Press E to close the door" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the door", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
+		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
+		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	var station_def: Dictionary = _structure_by_state(state)
 
@@ -1817,7 +1865,7 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 		if (skip_fires and int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES) or _world[id].get("camp", false):
 			continue   # Edda and Hob's fire is never offered
 
-		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and here.distance_to(reach_pos(id, here)) <= PIECE_REACH_M:
+		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and Interact.body_distance(here, reach_pos(id, here)) <= PIECE_REACH_M:   # from the feet up to the eyes, as the server
 			ids.append(id)
 
 	return _aimed_or_nearest(_untrapped(_unframed(ids)), here)
@@ -3347,6 +3395,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_vein(id, row)
 			continue
 
+		if _world.has(id) and state == 0 and _is_log(int(row[1])) and (int(row[2]) >= 2) != bool(_world[id].get("log_pile", false)):
+			_gliding.erase(id)
+			_forget(id)   # a log became a pile, or a pile is down to its last log (R-RES-LOG-PILES): drawn again as that
+
 		if _world.has(id):
 			_world[id]["count"] = row[2]
 			var t_a: int = Time.get_ticks_usec()
@@ -3399,6 +3451,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_store(id, row)
 				_note_crop(id, row)
 				_note_bin(id, row, state)
+				_note_load(id, state)
 				var site_now: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 				var site_was: Variant = _world[id].get("site")
 
@@ -3486,6 +3539,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_platter(id, row, state)
 			_note_crop(id, row)
 			_note_bin(id, row, state)
+			_note_load(id, state)
 
 			if site_extra != null:
 				pass   # a site is walked through and climbed by nobody until it is finished
@@ -3534,7 +3588,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				node.rotation = Vector3(0.0, float(row[5].get("rot_y", 0.0)), float(row[5]["tilt"]))
 				node.position = row[3] - Basis.from_euler(node.rotation).x * STUCK_ARROW_BACK_M * node.scale.x   # the model lies along x, its point at +x
 
-			if _is_log(int(row[1])):   # a loose log lies as the server's physics left it (lying_logs.gd): its centre a radius over its point, its whole turn
+			if _is_log(int(row[1])) and int(row[2]) < 2:   # a loose log lies as the server's physics left it (lying_logs.gd): its centre a radius over its point, its whole turn
 				var log_entry: Dictionary = {"pos": row[3], "pose": _row_pose(row), "girth": float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0}
 				var aim: Transform3D = _log_target(log_entry)
 				node.position = aim.origin
@@ -3563,7 +3617,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
-		if state == 0 and _is_log(int(row[1])):
+		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
+			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
+			_world[id]["pile_yaw"] = _row_pose(row).x
+			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
+		elif state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
 			_world[id]["pose"] = _row_pose(row)
 			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
@@ -3707,6 +3765,10 @@ func _refresh_pile(id: int) -> void:
 	if box == null or int(entry.get("state", 0)) != 0:
 		return
 
+	if entry.get("log_pile", false):
+		_dress_log_pile(entry)
+		return
+
 	var unit_kg: float = CarryRules.weight_of(item_id, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
 
 	if PileLookScript.is_pile(table.entry(item_id), int(entry["count"])):
@@ -3720,6 +3782,40 @@ func _refresh_pile(id: int) -> void:
 		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
 		entry.erase("snap_dy")
 		_snap_loose(id)
+
+
+# A log pile (R-RES-LOG-PILES): the loose log's own mesh once per log, each in its LogPile slot, the pile turned as its first log lies.
+# Drawn again only when its count changes. The node itself draws nothing; it stands on the pile's ground point (_snap_loose, snap_dy 0).
+func _dress_log_pile(entry: Dictionary) -> void:
+	var box: MeshInstance3D = entry["node"] as MeshInstance3D
+	var count: int = mini(int(entry["count"]), LogPile.CAP)
+	entry["pile"] = true
+	entry["snap_dy"] = 0.0
+
+	if int(entry.get("pile_drawn", 0)) == count:
+		return
+
+	entry["pile_drawn"] = count
+	var girth: float = float(entry.get("girth", 1.0))
+	var r: float = LyingLogs.LOG_R * girth
+	var mesh: Mesh = _mesh_for(int(entry["number"]))
+	box.mesh = null
+	box.scale = Vector3.ONE
+	box.rotation = Vector3(0.0, float(entry.get("pile_yaw", 0.0)), 0.0)
+
+	for child in box.get_children():
+		if str(child.name).begins_with("PileLog"):
+			box.remove_child(child)
+			child.queue_free()
+
+	for i in range(count):
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "PileLog%d" % i
+		piece.mesh = mesh
+		piece.position = LogPile.slot(i, r) + Vector3(float((i * 7) % 5 - 2) * 0.04, 0.0, 0.0)   # the ends a little uneven, as a hand-laid pile
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
+		piece.scale = Vector3(1.0, girth, girth)
+		box.add_child(piece)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
@@ -3736,6 +3832,182 @@ func structure_id_near(point: Vector3, reach: float = 3.5) -> int:
 				best = int(id)
 
 	return best
+
+
+# The blueprint site the aim ray from `from` along `dir` (unit) passes through within `reach`, 0 for none (Dave 5 Dec 2026: a hammer hit on the
+# middle or top of a blueprint said the piece beside it needs no repair; only its legs or side worked). A site has no collider, so the
+# physics ray went through it to whatever stood behind and the nearest piece there was repaired. Each site's drawn box is tested here first.
+# `solid_m`: how far the physics ray hit something solid (INF for nothing): a site behind a wall is not aimed at.
+func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
+	var boxes: Array = []
+
+	for id in _world:
+		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+			boxes.append([int(id), site_box(int(id))])
+
+	return pick_site_on_ray(boxes, from, dir, reach, solid_m)
+
+
+# Of `boxes` ([id, AABB] each), the one the ray enters first within `reach` and no more than SITE_BEHIND_M behind `solid_m`; 0 for none.
+const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
+
+static func pick_site_on_ray(boxes: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
+	var best: int = 0
+	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+
+	for row in boxes:
+		var box: AABB = row[1]
+		var enter_m: float = 0.0
+
+		if not box.has_point(from):
+			var hit: Variant = box.intersects_ray(from, dir)
+
+			if hit == null:
+				continue
+
+			enter_m = from.distance_to(hit as Vector3)
+
+		if enter_m <= best_m:
+			best_m = enter_m
+			best = int(row[0])
+
+	return best
+
+
+# Dave 5 Dec 2026: "when looking at a door it only wants to give me the hold E to take it down and rarely it will say press E to open or close. it
+# should be the opposite and it should work anytime I am looking at it anywhere from any angle. it should be super easy to open and close a door".
+# A door was chosen like any piece, by one aim point 40 cm above its foot; looking at the middle of it that point lay outside the aim cone, so the
+# nearest piece won (the floor, a wall) and offered only "take down". Now the aim ray is tested against the door's own solid boxes (its look's
+# colliders: the shut leaves across the opening, or the swung leaves), and a doorway frame that holds a door counts as that door (its jambs and
+# lintel), from either side and at any angle, shut or open. Fence gates the same. A wall or empty doorway the ray meets first hides the door. [door id, the point the ray meets it] of the nearest such hit
+# within `reach` of `from`, or [] for none.
+const DOOR_AIM_REACH_M := 3.5   # along the ray from the eyes: a door whose foot is within PIECE_REACH_M of the player, aimed at its top or far edge
+const DOOR_AIM_GROW_M := 0.08   # each solid box a little larger, so the edge of a thin leaf is not missed
+const DOOR_FRONT_M := 0.25      # a chest or station aimed at this much nearer than the door stands in front of it
+var _door_shapes: Dictionary = {}   # state -> Array of [Transform3D in the piece's own space, half size]: built once from its look
+
+
+func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
+	if dir.length() < 0.01:
+		return []
+
+	dir = dir.normalized()
+	var here: Vector3 = _player_position.call()
+	var doors: Array = []
+	var frames: Array = []
+	var walls: Array = []   # a plain wall (or an empty doorway's frame) between the eyes and a door hides it: no door through a wall
+
+	for id in _world:
+		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null or here.distance_to(_world[id]["pos"]) > PIECE_REACH_M + 2.0:
+			continue
+
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+
+		if str(def.get("use", "")) == "door":
+			doors.append(id)
+		elif str(def.get("opening", "")) != "":
+			frames.append(id)
+		elif str(def.get("piece_kind", "")) == "wall":
+			walls.append(id)
+
+	var best: Array = []
+	var best_m: float = reach
+
+	for id in doors + frames + walls:
+		var door: int = id
+
+		if walls.has(id):
+			door = -1   # a wall: a hit on it stops the ray
+		elif not doors.has(id):   # a frame: aimed at only on behalf of the door hanging in it
+			door = 0
+
+			for d in doors:
+				if (_world[d]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M:
+					door = d
+
+			if door == 0:
+				door = -1   # an empty doorway frame stops the ray like a wall
+
+		if door > 0 and here.distance_to(_world[door]["pos"]) > PIECE_REACH_M:
+			continue
+
+		var piece: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"]))), _world[id]["pos"])
+
+		for shape in _door_shapes_of(int(_world[id]["state"])):
+			var to_local: Transform3D = (piece * (shape[0] as Transform3D)).affine_inverse()
+			var half: Vector3 = shape[1]
+			var box: AABB = AABB(-half, half * 2.0)
+			var local_from: Vector3 = to_local * from
+			var enter_m: float = 0.0
+
+			if not box.has_point(local_from):
+				var hit: Variant = box.intersects_ray(local_from, to_local.basis * dir)
+
+				if hit == null:
+					continue
+
+				enter_m = from.distance_to(to_local.affine_inverse() * (hit as Vector3))
+
+			if enter_m < best_m - (0.001 if door < 0 else 0.0):   # a door's own frame beats a wall it touches at the same spot
+				best_m = enter_m
+				best = [door, from + dir * enter_m]
+
+	return best if not best.is_empty() and int(best[0]) > 0 else []
+
+
+# The solid boxes of a door, gate or doorway frame's look, in the piece's own space and grown by DOOR_AIM_GROW_M (cached per state). A look with no
+# solids gets its footprint, 2 m tall.
+func _door_shapes_of(state: int) -> Array:
+	if _door_shapes.has(state):
+		return _door_shapes[state]
+
+	var def: Dictionary = _structure_by_state(state)
+	var look: String = str(def.get("look", ""))
+	var out: Array = []
+
+	if LookTable.has_look(look):
+		var root: Node3D = LookTable.build(look)
+
+		for node in root.find_children("*", "CollisionShape3D", true, false):
+			if not ((node as CollisionShape3D).shape is BoxShape3D):
+				continue
+
+			var xf: Transform3D = Transform3D.IDENTITY
+			var walk: Node = node
+
+			while walk != null and walk != root:
+				xf = (walk as Node3D).transform * xf
+				walk = walk.get_parent()
+
+			out.append([xf, ((node as CollisionShape3D).shape as BoxShape3D).size * 0.5 + Vector3.ONE * DOOR_AIM_GROW_M])
+
+		root.free()
+
+	if out.is_empty():
+		out.append([Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 0.0)), Vector3(float(def.get("footprint_x", 1.0)) * 0.5, 1.0, maxf(float(def.get("footprint_z", 0.1)) * 0.5, 0.1))])
+
+	_door_shapes[state] = out
+	return out
+
+
+# The world box a blueprint site is drawn in: its look's meshes, or for one not drawn yet its footprint 2 m tall.
+func site_box(id: int) -> AABB:
+	var node: Variant = _world[id].get("node")
+	var box: AABB = AABB()
+	var any: bool = false
+
+	if node != null and is_instance_valid(node):
+		for mesh in (node as Node).find_children("*", "GeometryInstance3D", true, false):
+			var part: AABB = (mesh as GeometryInstance3D).global_transform * (mesh as GeometryInstance3D).get_aabb()
+			box = part if not any else box.merge(part)
+			any = true
+
+	if not any:
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+		var half: Vector3 = Vector3(float(def.get("footprint_x", 1.0)), 2.0, float(def.get("footprint_z", def.get("footprint_x", 1.0)))) * 0.5
+		box = AABB(_world[id]["pos"] - Vector3(half.x, 0.0, half.z), Vector3(half.x * 2.0, 2.0, half.z * 2.0))
+
+	return box.grow(0.05)
 
 
 # Every structure standing as {"pos", "state", "yaw" (degrees), "piece"}, for the hammer's "Save building plan".
@@ -3778,6 +4050,14 @@ func _note_platter(id: int, row: Array, state: int) -> void:
 	var extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 	_world[id]["board"] = int(extra.get("board", 0))
 	_world[id]["portions"] = int(extra.get("portions", 0))
+
+
+# The Log sleigh's load (structures.json max_units, Dave 4 Dec 2026, R-HAUL-SLEIGHS): as many of its logs shown as the server's fill says it holds.
+func _note_load(id: int, state: int) -> void:
+	var node: Variant = _world.get(id, {}).get("node")
+
+	if node is Node3D and int(_structure_by_state(state).get("max_units", 0)) > 0:
+		PieceLook.show_load(node, int(_world[id].get("fill", 0)))
 
 
 # A resource bin's row (GOALS-REPAIR R6; row extras "res": the item it holds, -1 mixed from before R6, and "fill_pm": its fill in per mille):
@@ -6851,12 +7131,20 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 	strength = attributes[0] if attributes.size() > 0 else 50
 	memory = attributes[1] if attributes.size() > 1 else 50
-	var rose: bool = not skill_rows.is_empty() and skill_rose(skill_rows, rows)
+	# The first list after joining sets the levels; after it, a skill with no row yet stands at 1 (R-SKILLS-OPEN), so one that first shows
+	# above 1 (an admin set, a training, a parent fed past 1) is a rise too. Hello sends no rows for a new character, so an empty
+	# skill_rows cannot mean "not joined yet".
+	var rises: Array = skill_rises(skill_rows, rows, 1) if _skills_seen else []
+	_skills_seen = true
 	skill_rows = rows
 	_update_trail_mult()
 
-	if rose and skill_up_event.is_valid():
+	if not rises.is_empty() and skill_up_event.is_valid():
 		skill_up_event.call()
+
+	if skill_gain_event.is_valid():
+		for rise in rises:
+			skill_gain_event.call(skill_name_at(int(rise[0])), int(rise[1]))
 
 	if _character != null:
 		_character.refresh()
@@ -6867,16 +7155,44 @@ func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 
 # True when some skill's whole working level (row[1]) is higher in `new_rows` than in `old_rows`. Rust (a drop) and new rows do not count.
 static func skill_rose(old_rows: Array, new_rows: Array) -> bool:
+	return not skill_rises(old_rows, new_rows).is_empty()
+
+
+# Each skill whose whole working level (row[1]) is higher in `new_rows` than in `old_rows`: [skill index, whole levels gained], in row order.
+# Rust (a drop) does not count; progress inside a level is not a rise. A skill with no old row counts from `new_from` (the level every skill
+# starts at), or not at all when `new_from` is negative.
+static func skill_rises(old_rows: Array, new_rows: Array, new_from: int = -1) -> Array:
 	var before: Dictionary = {}
+	var out: Array = []
 
 	for row in old_rows:
 		before[int(row[0])] = int(row[1])
 
 	for row in new_rows:
-		if before.has(int(row[0])) and int(row[1]) > int(before[int(row[0])]):
-			return true
+		var was: int = int(before.get(int(row[0]), new_from))
 
-	return false
+		if (before.has(int(row[0])) or new_from >= 0) and int(row[1]) > was:
+			out.append([int(row[0]), int(row[1]) - was])
+
+	return out
+
+
+# The shown name of the skill a skills row numbers (skills.json "skills" in order: 0 Gathering ...); the id when it has no name.
+func skill_name_at(index: int) -> String:
+	if _skill_order.is_empty():
+		_read_skill_order()
+
+	if index < 0 or index >= _skill_order.size():
+		return "Skill"
+
+	return str(_skill_defs.get(_skill_order[index], {}).get("name", _skill_order[index]))
+
+
+func _read_skill_order() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
+	var defs: Variant = (parsed as Dictionary).get("skills", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+	_skill_defs = defs if typeof(defs) == TYPE_DICTIONARY else {}
+	_skill_order = _skill_defs.keys() if not _skill_defs.is_empty() else ["-"]
 
 
 # The inner voice (protocol 38): the text as a subtitle for a few seconds; Sounds plays the line's recording when there is one.
@@ -6894,8 +7210,7 @@ func _on_thought(line_id: String, text: String, kind: String) -> void:
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
 func skill_level_of(skill: String) -> float:
 	if _skill_order.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
-		_skill_order = (parsed.get("skills", {}) as Dictionary).keys() if typeof(parsed) == TYPE_DICTIONARY else ["-"]
+		_read_skill_order()
 
 	var index: int = _skill_order.find(skill)
 

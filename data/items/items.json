@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1595,
+	"next_number": 1641,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -13,7 +13,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "density_kg_m3": 2600, "cairn": {"r_m": 0.5, "h_m": 0.55, "rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Colour (coordinator 2 Dec 2026, Lane A on e82afc86: very light pinkish-white, like a pile of eggs): a mid to dark grey, linear vertex colour, about 45% grey on screen. Entry 208 (coordinator 2 Dec 2026, Lane A picture pr2144_cairn_6m_high_4b7fd1cf: still a small pale lump at 6 m): a knee-high heap about a metre across, of stones a little over fist size. Before, QA #28 (coordinator 2 Dec 2026, from Lane A pictures: an 8-stone heap drew as a 25 cm plate of egg-sized pebbles nobody noticed): a heap smaller than this is drawn as a cairn r_m wide (radius) and h_m tall, of stones rock_m across (a fist, Dave 5 Nov 2026). Look only: the server keeps the true size."}}
+			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "lumps": 0.25, "density_kg_m3": 2600, "spill": {"rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Dave 4 Dec 2026 (R-RES-ROCK-PILES: \"they should not be in piles naturally. they can be spread around. or a pile can look like you just spilled them on the ground ... maybe 10 in a pile are a single layer with not mud like filling between them ... they should never be a perfect pyramid they would be more rounded\"): up to 12 stones lie as one loose layer with ground between them (PileLook FLAT_MAX); more make a rounded, lopsided mound with a few strays past its foot (PileRules). rock_m: the drawn size of a small pile's stones, a little over fist size so a walker notices them (QA #28; look only, the server keeps the true size). lumps 0.25: broken stone, not smooth eggs. color: every stone pile's grey, a mid to dark grey in linear vertex colour (coordinator 2 Dec 2026, Lane A on e82afc86: 0.47 drew very light pinkish-white, like a pile of eggs)."}}
 		},
 		"stick": {
 			"number": 2,
@@ -3920,6 +3920,26 @@
 			"stack": 12,
 			"look_alikes": [],
 			"value": 3
+		},
+		"pheasant_egg": {
+			"number": 1596,
+			"name": "Pheasant egg",
+			"description": "A pheasant's egg from a coop, smaller than a hen's. Boil it in a pot.",
+			"kind": "food",
+			"stack": 12,
+			"look_alikes": [],
+			"value": 2,
+			"note": "Dave 4 Dec 2026: \"pheasant and grouse lay egss too\" (R-ANIMAL-COOP-TIERS; server_coops.gd)."
+		},
+		"grouse_egg": {
+			"number": 1597,
+			"name": "Grouse egg",
+			"description": "A grouse's egg from a coop, smaller than a pheasant's. Boil it in a pot.",
+			"kind": "food",
+			"stack": 12,
+			"look_alikes": [],
+			"value": 2,
+			"note": "Dave 4 Dec 2026: \"pheasant and grouse lay egss too\" (R-ANIMAL-COOP-TIERS; server_coops.gd)."
 		},
 		"seal_meat": {
 			"number": 359,
@@ -9178,7 +9198,7 @@
 				"note": "Jewellery: worn once a neck slot exists (item_system.md jewellery).",
 				"future": true
 			},
-			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
+			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house under thatch. Room for 15 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
 			"fodder_trough": {
 				"number": 841,
 				"name": "Fodder trough",
@@ -10562,12 +10582,12 @@
 			"thatch_roof_65": {
 				"number": 1255,
 				"name": "Crude - Roof 65",
-				"description": "A steep thatch roof panel. It keeps the rain off.",
+				"description": "A low-pitched thatch roof panel. It keeps the rain off.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the 65 degree twin of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
+				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
 			},
 			"thatch_double_doorway": {
 				"number": 1256,
@@ -11052,52 +11072,52 @@
 			"log_roof_65": {
 				"number": 1320,
 				"name": "Rustic - Roof 65",
-				"description": "A steep roof panel of bark shingles on split logs.",
+				"description": "A low-pitched roof panel of bark shingles on split logs.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
+				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
 			},
 			"roof_section_65": {
 				"number": 1321,
 				"name": "Refined - Roof 65",
-				"description": "A steep roof panel of wooden shakes on sawn boards.",
+				"description": "A low-pitched roof panel of wooden shakes on sawn boards.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
+				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
 			},
 			"stone_roof_65": {
 				"number": 1322,
 				"name": "Sturdy - Roof 65",
-				"description": "A steep roof panel of stone shingles.",
+				"description": "A low-pitched roof panel of stone shingles.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
+				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
 			},
 			"brick_roof_65": {
 				"number": 1323,
 				"name": "Superior - Roof 65",
-				"description": "A steep roof panel of fired clay tiles.",
+				"description": "A low-pitched roof panel of fired clay tiles.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
+				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
 			},
 			"engineered_roof_65": {
 				"number": 1324,
 				"name": "Engineered - Roof 65",
-				"description": "A steep roof panel of clay tiles on pinned plank rafters. Does not burn.",
+				"description": "A low-pitched roof panel of clay tiles on pinned plank rafters. Does not burn.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the 65 degree twin of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
+				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
 			},
 			"engineered_fence": {
 				"number": 1334,
@@ -11172,12 +11192,12 @@
 			"fortified_roof_65": {
 				"number": 1326,
 				"name": "Fortified - Roof 65",
-				"description": "A steep roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
+				"description": "A low-pitched roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the 65 degree twin of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
+				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
 			},
 			"fortified_roof_corner": {
 				"number": 1327,
@@ -11188,6 +11208,296 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row states 393 (45 degrees) and 394 (65 degrees, fortified_roof_corner_65), A-37; built with the hammer (blueprint 317); cost PROVISIONAL (GOALS-REPAIR A-40)."
+			},
+			"thatch_roof_valley": {
+				"number": 1613,
+				"name": "Crude - Roof 45 inside-corner",
+				"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "thatch",
+				"note": "Placed piece: row state 488 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 383); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"thatch_roof_valley_65": {
+				"number": 1614,
+				"name": "Crude - Roof 65 inside-corner",
+				"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "thatch",
+				"note": "Placed piece: row state 489 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 384); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"log_roof_valley": {
+				"number": 1615,
+				"name": "Rustic - Roof 45 inside-corner",
+				"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "log",
+				"note": "Placed piece: row state 490 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 385); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"log_roof_valley_65": {
+				"number": 1616,
+				"name": "Rustic - Roof 65 inside-corner",
+				"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "log",
+				"note": "Placed piece: row state 491 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 386); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"wooden_roof_valley": {
+				"number": 1617,
+				"name": "Refined - Roof 45 inside-corner",
+				"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "wood",
+				"note": "Placed piece: row state 492 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 387); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"wooden_roof_valley_65": {
+				"number": 1618,
+				"name": "Refined - Roof 65 inside-corner",
+				"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "wood",
+				"note": "Placed piece: row state 493 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 388); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"stone_roof_valley": {
+				"number": 1619,
+				"name": "Sturdy - Roof 45 inside-corner",
+				"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "stone",
+				"note": "Placed piece: row state 494 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 389); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"stone_roof_valley_65": {
+				"number": 1620,
+				"name": "Sturdy - Roof 65 inside-corner",
+				"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "stone",
+				"note": "Placed piece: row state 495 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 390); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"brick_roof_valley": {
+				"number": 1621,
+				"name": "Superior - Roof 45 inside-corner",
+				"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "brick",
+				"note": "Placed piece: row state 496 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 391); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"brick_roof_valley_65": {
+				"number": 1622,
+				"name": "Superior - Roof 65 inside-corner",
+				"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"material": "brick",
+				"note": "Placed piece: row state 497 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 392); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"engineered_roof_valley": {
+				"number": 1623,
+				"name": "Engineered - Roof 45 inside-corner",
+				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 498 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 393); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"engineered_roof_valley_65": {
+				"number": 1624,
+				"name": "Engineered - Roof 65 inside-corner",
+				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 499 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 394); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"fortified_roof_valley": {
+				"number": 1625,
+				"name": "Fortified - Roof 45 inside-corner",
+				"description": "A clay tile roof inside corner, a valley of two slopes, strapped with iron bands. Does not burn.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 500 (Dave 5 Dec 2026: inside corner roofs; Roof 45), built with the hammer (blueprint 395); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"fortified_roof_valley_65": {
+				"number": 1626,
+				"name": "Fortified - Roof 65 inside-corner",
+				"description": "A clay tile roof inside corner, a valley of two slopes, strapped with iron bands. Does not burn.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
+			},
+			"thatch_gable": {
+				"number": 1627,
+				"name": "Crude - Gable 45",
+				"description": "The wattle and daub end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 502 (under the first roof row) and 503 (under the second, thatch_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 397); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"thatch_gable_65": {
+				"number": 1628,
+				"name": "Crude - Gable 65",
+				"description": "The wattle and daub end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 504 (under the first roof row) and 505 (under the second, thatch_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 398); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"log_gable": {
+				"number": 1629,
+				"name": "Rustic - Gable 45",
+				"description": "The log end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 506 (under the first roof row) and 507 (under the second, log_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 399); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"log_gable_65": {
+				"number": 1630,
+				"name": "Rustic - Gable 65",
+				"description": "The log end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 508 (under the first roof row) and 509 (under the second, log_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 400); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"wooden_gable": {
+				"number": 1631,
+				"name": "Refined - Gable 45",
+				"description": "The plank end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 510 (under the first roof row) and 511 (under the second, wooden_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 401); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"wooden_gable_65": {
+				"number": 1632,
+				"name": "Refined - Gable 65",
+				"description": "The plank end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 512 (under the first roof row) and 513 (under the second, wooden_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 402); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"stone_gable": {
+				"number": 1633,
+				"name": "Sturdy - Gable 45",
+				"description": "The cut stone end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 514 (under the first roof row) and 515 (under the second, stone_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 403); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"stone_gable_65": {
+				"number": 1634,
+				"name": "Sturdy - Gable 65",
+				"description": "The cut stone end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 516 (under the first roof row) and 517 (under the second, stone_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 404); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"brick_gable": {
+				"number": 1635,
+				"name": "Superior - Gable 45",
+				"description": "The brick end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 518 (under the first roof row) and 519 (under the second, brick_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 405); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"brick_gable_65": {
+				"number": 1636,
+				"name": "Superior - Gable 65",
+				"description": "The brick end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 520 (under the first roof row) and 521 (under the second, brick_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 406); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"engineered_gable": {
+				"number": 1637,
+				"name": "Engineered - Gable 45",
+				"description": "The concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 522 (under the first roof row) and 523 (under the second, engineered_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 407); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"engineered_gable_65": {
+				"number": 1638,
+				"name": "Engineered - Gable 65",
+				"description": "The concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 524 (under the first roof row) and 525 (under the second, engineered_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 408); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"fortified_gable": {
+				"number": 1639,
+				"name": "Fortified - Gable 45",
+				"description": "The iron-banded concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 526 (under the first roof row) and 527 (under the second, fortified_gable_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 409); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"fortified_gable_65": {
+				"number": 1640,
+				"name": "Fortified - Gable 65",
+				"description": "The iron-banded concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 528 (under the first roof row) and 529 (under the second, fortified_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 410); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
 			},
 		"birch_seeds": {
 			"number": 1360,
@@ -12804,13 +13114,23 @@
 		},
 		"small_log_sled": {
 			"number": 1481,
-			"name": "Small log sled",
-			"description": "A small sled pulled by hand. Hauls logs, blocks and firewood on any ground.",
+			"name": "Small sleigh",
+			"description": "A toboggan with a wooden box on top, pulled by hand. Hauls rocks, sticks, fruit, ore and other small goods.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
 			"look_alikes": [],
-			"note": "Placed vehicle (W-14, PROVISIONAL: 2 Logs, 6 Sticks and 4 Twine, hammer blueprint 356). Row state 446; the Handcart's pulled-vehicle controller (server_carts.gd)."
+			"note": "Placed vehicle (W-14, PROVISIONAL: 2 Logs, 6 Sticks and 4 Twine, hammer blueprint 356; the Small log sled until Dave 4 Dec 2026, R-HAUL-SLEIGHS: a box for small goods, no logs). Row state 446; the Handcart's pulled-vehicle controller (server_carts.gd)."
+		},
+		"log_sleigh": {
+			"number": 1611,
+			"name": "Log sleigh",
+			"description": "A big sleigh on long runners with a wooden frame, pulled by hand. Hauls up to four logs.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"note": "Placed vehicle (Dave 4 Dec 2026, R-HAUL-SLEIGHS; PROVISIONAL: 4 Logs, 12 Sticks and 8 Twine, hammer blueprint 381). Row state 486; the Handcart's pulled-vehicle controller (server_carts.gd). Holds 4 logs (structures.json max_units) and shows each one."
 		},
 		"small_wagon": {
 			"number": 1482,
@@ -12855,16 +13175,30 @@
 		"whole_fox": {"number": 1547, "name": "Whole fox", "description": "A fox from a snare, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 45, "carcass_of": "fox", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
 		"whole_grouse": {"number": 1548, "name": "Whole grouse", "description": "A grouse from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 14, "carcass_of": "grouse", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
 		"whole_pheasant": {"number": 1549, "name": "Whole pheasant", "description": "A pheasant from a stick trap, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 16, "carcass_of": "pheasant", "note": "Dave 25 Nov 2026 (snares): \"they should lay in the snare and if you press E on the snare with an animal in it you collect the animal and reset the snare\". A trap's catch taken whole (server_traps collect); laid on the ground it is the carcass again, worked with the knife (server_items drop_in_world, carcass_of). It spoils like the carcass (spoilage.json: 2 game days in all)."},
-		"live_chicken": {"number": 1556, "name": "Live chicken", "description": "A live hen from a stick trap, legs tied. Put it in a chicken coop or bird cage, or set it down to let it go.", "kind": "material", "stack": 5, "look_alikes": [], "value": 25, "live_of": "chicken", "note": "Dave 2 Dec 2026: \"you get them as an item probably called live chicken and you can throw that item down if you build a chicken coop\". Set down within 10 m of a coop with room it goes into that coop; anywhere else it runs off wild (server_coops.gd release)."},
+		"whole_chicken": {"number": 1598, "name": "Whole chicken", "description": "A chicken that died in its coop, not yet cut. Lay it on the ground and work it with a knife.", "kind": "material", "stack": 5, "look_alikes": [], "value": 16, "carcass_of": "chicken", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-TIERS): a bird that starves in its coop stays in it as its carcass; Use on a Live chicken kills it into this too."},
+		"live_chicken": {"number": 1556, "name": "Live hen", "description": "A live hen. In a chicken coop she lays eggs; with a rooster some hatch.", "kind": "material", "stack": 5, "look_alikes": [], "value": 25, "live_of": "chicken", "kill_to": "whole_chicken", "note": "Dave 2 Dec 2026: \"you get them as an item probably called live chicken and you can throw that item down if you build a chicken coop\". Set down within 10 m of a coop with room it goes into that coop; anywhere else it runs off wild (server_coops.gd release)."},
 		"live_rabbit": {"number": 1584, "name": "Live rabbit", "description": "A live rabbit from a stick trap. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "rabbit", "kill_to": "whole_rabbit", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
-		"live_pheasant": {"number": 1585, "name": "Live pheasant", "description": "A live pheasant from a stick trap. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "pheasant", "kill_to": "whole_pheasant", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
-		"live_grouse": {"number": 1586, "name": "Live grouse", "description": "A live grouse from a stick trap. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "grouse", "kill_to": "whole_grouse", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
-		"crude_chicken_coop": {"number": 1557, "name": "Crude - Chicken coop", "description": "A hen house of sticks and thatch on short legs. Room for 3 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 467. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
-		"rustic_chicken_coop": {"number": 1558, "name": "Rustic - Chicken coop", "description": "A hen house of split logs under thatch. Room for 4 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 468. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
-		"sturdy_chicken_coop": {"number": 1559, "name": "Sturdy - Chicken coop", "description": "A stone hen house with a slate roof. Room for 8 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 470. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
-		"superior_chicken_coop": {"number": 1560, "name": "Superior - Chicken coop", "description": "A brick hen house with a tiled roof. Room for 10 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 18, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 471. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
-		"engineered_chicken_coop": {"number": 1561, "name": "Engineered - Chicken coop", "description": "A cast concrete hen house. Room for 12 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 18, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 472. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
-		"fortified_chicken_coop": {"number": 1562, "name": "Fortified - Chicken coop", "description": "A concrete hen house bound with iron. Room for 16 chickens. They lay eggs while it holds seeds.", "kind": "structure", "stack": 1, "slots": 24, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 473. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"young_rabbit": {"number": 1612, "name": "Young rabbit", "description": "A young rabbit born in a rabbit cage. Fed in the cage it is grown after two game weeks.", "kind": "material", "stack": 4, "look_alikes": [], "value": 12, "live_of": "rabbit", "kill_to": "whole_rabbit", "note": "Dave 5 Dec 2026 (R-ANIMAL-RABBIT-BREEDING): \"we can leave sex out of the rabbits. you just need two of them.\" Born in a Rabbit cage, grown after 2 game weeks of feeding (coops.json litters, server_coops.gd)."},
+		"live_pheasant": {"number": 1585, "name": "Live pheasant hen", "description": "A live pheasant hen. In a chicken coop she lays pheasant eggs. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "pheasant", "kill_to": "whole_pheasant", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
+		"live_grouse": {"number": 1586, "name": "Live grouse hen", "description": "A live grouse hen. In a chicken coop she lays grouse eggs. Use it to kill it, or set it down to let it go.", "kind": "material", "stack": 2, "look_alikes": [], "value": 25, "live_of": "grouse", "kill_to": "whole_grouse", "note": "Dave 4 Dec 2026 (R-HUNT-STICK-LIVE): \"the stick trap shouldn't kill them. It should give me live birds and rabbits\" and \"if you take the rabbit you get an item in your inventory called a live rabbit or a live bird. you can only carry 2 because one in each hand and you cant use tools or weapons while holding them.\" Use (E) kills it: it becomes the whole catch. Set down, it runs off."},
+		"live_rooster": {"number": 1599, "name": "Live rooster", "description": "A live cock bird. With hens in a chicken coop some of their eggs hatch.", "kind": "material", "stack": 5, "look_alikes": [], "value": 30, "live_of": "chicken", "kill_to": "whole_chicken", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"live_pheasant_cock": {"number": 1600, "name": "Live pheasant cock", "description": "A live cock pheasant. With pheasant hens in a coop some eggs hatch.", "kind": "material", "stack": 2, "look_alikes": [], "value": 30, "live_of": "pheasant", "kill_to": "whole_pheasant", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"live_grouse_cock": {"number": 1601, "name": "Live grouse cock", "description": "A live cock grouse. With grouse hens in a coop some eggs hatch.", "kind": "material", "stack": 2, "look_alikes": [], "value": 30, "live_of": "grouse", "kill_to": "whole_grouse", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"young_hen": {"number": 1602, "name": "Young hen", "description": "A half-grown hen. In a chicken coop she is a laying hen after a game week.", "kind": "material", "stack": 5, "look_alikes": [], "value": 15, "live_of": "chicken", "kill_to": "whole_chicken", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"young_rooster": {"number": 1603, "name": "Young rooster", "description": "A half-grown cock bird. In a chicken coop it is a rooster after a game week.", "kind": "material", "stack": 5, "look_alikes": [], "value": 15, "live_of": "chicken", "kill_to": "whole_chicken", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"young_pheasant_hen": {"number": 1604, "name": "Young pheasant hen", "description": "A half-grown pheasant hen. In a chicken coop she is grown after a game week.", "kind": "material", "stack": 2, "look_alikes": [], "value": 15, "live_of": "pheasant", "kill_to": "whole_pheasant", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"young_pheasant_cock": {"number": 1605, "name": "Young pheasant cock", "description": "A half-grown pheasant cock. In a chicken coop it is grown after a game week.", "kind": "material", "stack": 2, "look_alikes": [], "value": 15, "live_of": "pheasant", "kill_to": "whole_pheasant", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"young_grouse_hen": {"number": 1606, "name": "Young grouse hen", "description": "A half-grown grouse hen. In a chicken coop she is grown after a game week.", "kind": "material", "stack": 2, "look_alikes": [], "value": 15, "live_of": "grouse", "kill_to": "whole_grouse", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"young_grouse_cock": {"number": 1607, "name": "Young grouse cock", "description": "A half-grown grouse cock. In a chicken coop it is grown after a game week.", "kind": "material", "stack": 2, "look_alikes": [], "value": 15, "live_of": "grouse", "kill_to": "whole_grouse", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"chick": {"number": 1608, "name": "Chick", "description": "A chick hatched in a chicken coop. In the coop it is a young bird after a game week. Any number fit in a coop.", "kind": "material", "stack": 12, "look_alikes": [], "value": 5, "live_of": "chicken", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"pheasant_chick": {"number": 1609, "name": "Pheasant chick", "description": "A pheasant chick hatched in a chicken coop. In the coop it is a young bird after a game week.", "kind": "material", "stack": 12, "look_alikes": [], "value": 5, "live_of": "pheasant", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"grouse_chick": {"number": 1610, "name": "Grouse chick", "description": "A grouse chick hatched in a chicken coop. In the coop it is a young bird after a game week.", "kind": "material", "stack": 12, "look_alikes": [], "value": 5, "live_of": "grouse", "note": "Dave 4 Dec 2026 (R-ANIMAL-COOP-BREEDING): \"they must have a sex like all birds\"; chicks grow to young birds in one game week and to adults in another. Sex is the item; the coop keeps each young bird's age (server_coops.gd)."},
+		"crude_chicken_coop": {"number": 1557, "name": "Crude - Chicken coop", "description": "A hen house of sticks and thatch on short legs. Room for 5 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 467. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"rustic_chicken_coop": {"number": 1558, "name": "Rustic - Chicken coop", "description": "A hen house of split logs under thatch. Room for 10 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 468. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"sturdy_chicken_coop": {"number": 1559, "name": "Sturdy - Chicken coop", "description": "A stone hen house with a slate roof. Room for 20 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 470. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"superior_chicken_coop": {"number": 1560, "name": "Superior - Chicken coop", "description": "A brick hen house with a tiled roof. Room for 25 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 471. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"engineered_chicken_coop": {"number": 1561, "name": "Engineered - Chicken coop", "description": "A cast concrete hen house. Room for 30 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 472. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
+		"fortified_chicken_coop": {"number": 1562, "name": "Fortified - Chicken coop", "description": "A concrete hen house bound with iron. Room for 35 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 473. Dave 2 Dec 2026: \"we can a chicken coop for each building tier\" (server_coops.gd)."},
 		"suet_cake": {"number": 1563, "name": "Suet cake", "description": "Seed pressed into animal fat. Bird food for a Food bowl; a person can eat it in a pinch.", "kind": "material", "stack": 10, "look_alikes": [], "value": 4, "note": "Dave 2 Dec 2026 (R-ANIMAL-TAME-FEEDING): \"a ball of birdseed mixed in some sort of lard could be for birds\". Crafted from wild grain and animal fat (recipe suet_cake); fowl eat it (data/animals/taming.json foods.seed)."},
 		"food_bowl": {"number": 1564, "name": "Food bowl", "description": "A wide wooden bowl. Leave food in it and walk off: animals come to eat, and in time grow tame.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 474. Dave 2 Dec 2026: \"some sort of a food bowl that you leave out for the foxes or the dogs and overtime you might gain the loyalty\" (server_taming.gd)."},
 		"chestnuts_roasted": {"number": 1565, "name": "Roasted chestnuts", "description": "Chestnuts roasted in their shells on the hearth: soft, sweet and floury inside.", "kind": "food", "stack": 50, "look_alikes": [], "value": 2, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
@@ -12877,6 +13211,7 @@
 		"wild_pears_roasted": {"number": 1572, "name": "Roasted pears", "description": "Pears roasted soft in a pan on the griddle, sweet and juicy.", "kind": "food", "stack": 50, "look_alikes": [], "value": 7, "note": "QA #35 (DungeonMaster 2 Dec 2026: \"fiddle heads and chestnuts became the same food\"): each hearth roast is its own item, the cooked form of a food already in the catalog (coordinator's call under R-ITEM-CATALOG, 2 Dec 2026); before, every roast gave Roasted forage, which stays edible."},
 		"wild_apples_roasted": {"number": 1573, "name": "Roasted apples", "description": "Apples roasted soft in a pan on the griddle, sweet and hot.", "kind": "food", "stack": 50, "look_alikes": [], "value": 7, "note": "Dave 3 Dec 2026: \"if we can roast pears can we also roast apples\"; \"they should be roasted in a pan of some sort because they would just turn into a blob like a pear in the fire\". Roasted on the Griddle station (the pan; Dave 17 Nov 2026: cooking stations, not pots and pans)."},
 		"rabbit_cage": {"number": 1590, "name": "Rabbit cage", "description": "A wooden hutch with slatted sides. Holds 4 live rabbits; keep berries, carrots or leaves in it.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 480. Dave 4 Dec 2026 rabbit cage (\"a large rabbit cage you can put a few rabbits in\"): live animals kept and fed in it until tame (server_coops.gd)."},
+		"tent": {"number": 1595, "name": "Tent", "description": "A wall tent of sewn hides on poles, taller than a man to the eaves: a dry place to sleep.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 485. Dave 4 Dec 2026 (R-BUILD-TENT): \"Do you want a tent added to the game?\" \"yes\"; no details, so modelled on the Lean-to: a camp shelter built in place with the hammer like the Lean-to (no kit), the same rain cover, bed spot and come-back shelter (structures.json shelter)."},
 		"wicker_bird_cage": {"number": 1591, "name": "Wicker - Bird cage", "description": "A small woven cage for one live bird. Keep seed in it to feed the bird.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 481. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
 		"wooden_bird_cage": {"number": 1592, "name": "Wooden - Bird cage", "description": "A slatted wooden cage for two live birds. Keep seed in it to feed them.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 482. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
 		"iron_bird_cage": {"number": 1593, "name": "Iron - Bird cage", "description": "A tall iron-barred cage for four live birds. Keep seed in it to feed them.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 483. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."}

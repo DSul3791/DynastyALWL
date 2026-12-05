@@ -30,9 +30,9 @@ var next_peer: int = 100
 
 # Refusals that are the piece's own placing rule, not a break: it needs a frame this bare yard has not got (a door its doorway, a roof panel
 # its wall tops, a mill its tall foundation). Printed as SKIP with the rule, never counted.
-const FRAME_RULES := ["A door goes in a doorway", "A roof panel rests", "A roof corner goes", "It needs a tall foundation"]
+const FRAME_RULES := ["A door goes in a doorway", "A roof panel rests", "A roof corner goes", "A gable end stands", "It needs a tall foundation"]
 var skipped: int = 0
-const SKIP_MOST := 53   # the skips at b1ad56f0 (52 frame pieces, the one jar): more is a new refusal hiding behind a rule, so it fails (gate review S2)
+const SKIP_MOST := 81   # the skips at b1ad56f0 (52 frame pieces, the one jar), the 14 Roof inside corners and the 14 Gables (5 Dec 2026), frame pieces like the outside corners: more is a new refusal hiding behind a rule, so it fails (gate review S2)
 
 
 func check(ok: bool, what: String, peer: int = 0) -> void:

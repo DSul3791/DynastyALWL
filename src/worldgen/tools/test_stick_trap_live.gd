@@ -62,6 +62,7 @@ func lay_trap(items, at: Vector3) -> int:
 func _init() -> void:
 	var items = make()
 	var traps = items._traps
+	items.coops.cfg["male_share"] = 0.0   # every wild bird a hen here; males are test_coop_breeding's
 	var inv = items.inventory_of(1)
 	var live_rabbit: int = items.table.number_of("live_rabbit")
 	var live_pheasant: int = items.table.number_of("live_pheasant")

@@ -8,7 +8,7 @@
 #   2. asks once for the GitHub token and keeps it in ./github_token (only root can read it; never in the site folder)
 #   3. finds Caddy's Docker network and the tester login names (from the Caddyfile's basic_auth lines) and writes ./.env
 #   4. starts the service (container dynasty-reports, no port of its own on the server)
-#   5. copies the pages into the site folder (bug.html, idea.html, index.html, css/, js/), keeping a copy of the old index.html
+#   5. copies the pages into the site folder (bug.html, idea.html, index.html, history.html, css/, js/), keeping a copy of the old index.html
 #   6. adds to the Caddyfile (once, with a backup) the /api/ reverse_proxy block and, if missing, `templates` for the pages
 #      that show the login name (deploy/testplayers/SERVER.md step 3), checks it and reloads Caddy;
 #      if Caddy does not accept it, the old Caddyfile is put back and nothing else changes
@@ -44,7 +44,7 @@ fetch() {  # fetch <path inside deploy/testersite> <where to put it>
 fetch service/reports.py reports.py
 fetch service/compose.yaml compose.yaml
 mkdir -p pages
-for f in index.html bug.html idea.html css/dynasty.css js/tester.js js/contest.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
+for f in index.html bug.html idea.html history.html css/dynasty.css js/tester.js js/contest.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
 if command -v python3 >/dev/null; then
   python3 -c 'import ast; ast.parse(open("reports.py").read())' 2>/dev/null || die "reports.py did not download properly"
 else
@@ -92,8 +92,8 @@ if [ -f "$SITE/index.html" ] && ! grep -q 'id="scores"' "$SITE/index.html"; then
   echo "The old front page is kept as index.before-reports.html"
 fi
 cp -r pages/. "$SITE/"
-chown -R "$OWNER" "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js" "$SITE/art"
-chmod -R a+rX "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/css" "$SITE/js" "$SITE/art"
+chown -R "$OWNER" "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/css" "$SITE/js" "$SITE/art"
+chmod -R a+rX "$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/css" "$SITE/js" "$SITE/art"
 echo "ok"
 
 say "6. Caddy: /api/ to the report service, and the login name on the pages"

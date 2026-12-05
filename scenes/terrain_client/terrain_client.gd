@@ -176,6 +176,8 @@ const HeartPulseScript := preload("res://src/client/heart_pulse.gd")
 const HealthBarScript := preload("res://src/client/health_bar.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
+const SkillNoticeScript := preload("res://src/client/skill_notice.gd")
+const MapPointerScript := preload("res://src/client/map_pointer.gd")
 const NetSettings := preload("res://src/shared/net_settings.gd")
 const StepUpScript := preload("res://src/client/step_up.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
@@ -236,13 +238,13 @@ const STILL_MSEC := 3000              # flying: ground loads again after staying
 const SPACE_WAKE_S := 1.0               # hold Space this long to wake from sleep early
 const WALK_SPEED := 3.2               # the old jog speed (the old walk was 1.4)
 const FAST := 3.0                     # flying: Shift multiplier
-const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run's stride lengthens to keep up (R-MOVE-RUN-STRIDE, avatar_driver run_stride) and the footsteps follow its feet
+const RUN_SPEED := 9.0                # BUG-011 (Dave 2026-11-04): +50 percent over 6.0. The run clip plays at pace / its own 8.6 m/s (R-MOVE-RUN-STRIDE, avatar_driver RUN_CLIP_PACE) and the footsteps follow its feet: STEP_M[1]
 # Walking camera (all tuning is here; each list is [walk, run], the walk taking the old jog's numbers). A footfall
 # is the lowest point of the bob and the far end of the sway: left foot, camera
 # down and leaning left; midway it rises back to the middle; right foot, down
 # and leaning right. The bob therefore repeats every step and the sway every
 # two steps.
-const STEP_M := [1.2, 1.7]               # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 1.7 m at its own 6 m/s, longer faster (avatar_driver run_step_m: 2.05 m at 9 m/s, 4.4 steps a second)
+const STEP_M := [1.2, 2.45]              # metres per step, the clips' own: the walk about 2.7 steps a second at 3.2 m/s; the run clip's step is 2.45 m, so at 9 m/s about 3.7 steps a second (R-MOVE-RUN-STRIDE)
 const BOB_M := [0.052, 0.064]            # how far the camera dips at a footfall
 const SWAY_M := [0.016, 0.020]           # sideways shift at a footfall
 const SWAY_DEG := [0.13, 0.16]           # roll toward the stepping side at a footfall
@@ -536,6 +538,8 @@ var fall_growth                       # FallGrowth: ferns around the foot of the
 var items                             # InventoryView: inventory panel (I), pick-up (E)
 var harvest                           # Harvest: E prompt, tap to pick, hold to sweep
 var pickup_feed                       # PickupFeed: "+3 Firewood" notices on the left of the screen
+var skill_notice                      # SkillNotice: "Stealth +1" when a skill rises, just above the middle left (R-HUD-SKILL-UP)
+var map_pointer                       # MapPointer: the small arrow right of the hotbar to the map mark the player picked (protocol 173)
 var hotbar_strip                      # HotbarStrip: keys 1 to 0 on screen, drag items onto a key (the keys are pack slots 0 to 9)
 var heart_pulse                       # HeartPulse: the line of light over the hotbar that pulses with the heartbeat (heartbeat_design.md)
 var health_bar                        # HealthBar: the red health line just under the pulse line, the hotbar's width (R-HUD-HEALTH-BAR)
@@ -1253,7 +1257,11 @@ func _on_connection_failed() -> void:
 		_cannot_reach("No server answered at %s:%d. Check the address on the server pick page, that the server is running, and this computer's internet connection." % [_host, _port])   # a full server says so (terrain_server.gd SERVER_FULL), so this is a server that is down or unreachable
 		return
 
-	_finish(1)
+	if Engine.has_meta("creator_done"):   # a local Play the player came into through the character pages: say why, never close with no word (4 Dec 2026)
+		_cannot_reach("Your own server did not answer within 2 minutes. It may not have started, or port %d is held by another program. Quit and press Play again." % _port)
+		return
+
+	_finish(1)   # a rig, test or --test run skips the character pages: it quits with code 1 as before (tools read it)
 
 
 # The window's title for a refusal the server explains (terrain_server.gd: _drop_replaced, SERVER_FULL, BuildStamp.refusal).
@@ -1896,6 +1904,7 @@ func _welcome_body(info: Dictionary) -> void:
 	net.map_block_received.connect(map_knowledge.receive)
 	net.map_trails_received.connect(map_knowledge.set_trails)   # the game trails this character was near, drawn on the Map from a Tracking level (protocol 152)
 	net.trap_marks_received.connect(map_knowledge.set_traps)   # the snares this character has set, marked on the Map (protocol 150)
+	net.map_pins_received.connect(map_knowledge.set_pins)   # this character's own map marks (protocol 173, tester idea QA #36)
 	net.blood_received.connect(animal_view.on_blood)
 	var burrow_view: Node3D = BurrowViewScript.new()      # rabbit burrow mounds (MikeW #236 sends the spots, Kathleen draws them)
 	burrow_view.name = "Burrows"
@@ -2155,6 +2164,11 @@ func _welcome_body(info: Dictionary) -> void:
 	hud_fade.setup(layer, [heart_pulse, faint._rect], sound.breath.heart.get("faint_hud", {}))
 	pickup_feed = PickupFeedScript.new()
 	pickup_feed.setup(items, layer)
+	skill_notice = SkillNoticeScript.new()
+	skill_notice.setup(items, layer)
+	map_pointer = MapPointerScript.new()
+	map_pointer.setup(map_knowledge, items._player_position, layer)
+	items.skill_gain_event = func(skill_name: String, gain: int) -> void: skill_notice.push(skill_name, gain)
 
 	# The server's one "received" event for every gain (pickup, quest reward, craft, harvest); Items adds the RPC.
 	if net.has_signal("item_received"):
@@ -3011,7 +3025,11 @@ func _offer_welcome() -> void:
 func _setup_chat() -> void:
 	if items != null and items.journal != null:
 		net.clan_page_received.connect(items.journal.on_clan_page)
+		net.chat_received.connect(func(channel: int, from_name: String, text: String) -> void:
+			if channel == 1 and from_name == "":   # the Clan channel with no speaker: the clan's own notices (server_clans.gd CLAN)
+				items.journal.on_clan_note(text))
 		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+		items.journal.map_pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void: net.map_pin_act.rpc_id(1, kind, id, x, z, text)
 
 	if robot != null or DisplayServer.get_name() == "headless":
 		return
@@ -3081,6 +3099,7 @@ func _audit_hint_line() -> String:
 func _welcome():
 	if welcome_card == null:
 		welcome_card = WelcomeCardScript.new()
+		welcome_card.text_px = func(want: int) -> int: return items.text_px(want) if items != null else want   # Esc > Settings text size
 		add_child(welcome_card)
 
 	return welcome_card
@@ -4943,7 +4962,7 @@ func _run_screen_audit() -> void:
 				items.toggle_character()
 				_unfill_character_worst()]]
 
-		for journal_page in [items.journal.INDEX, items.journal.GOALS, items.journal.SKILLS, items.journal.MAP]:
+		for journal_page in [items.journal.INDEX, items.journal.GOALS, items.journal.SKILLS, items.journal.MAP, items.journal.CLAN]:
 			shows.append(["journal " + journal_page, func() -> void: items.journal.show_page(journal_page), func() -> void: items.journal.close()])
 
 		shows.append(["journal goals, longest how-to", func() -> void:   # the goal with the most words, so its wrapping is seen
@@ -5097,7 +5116,7 @@ K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise an
 Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
-J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints (R too)   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
+J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints, R turns the piece   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
 /: inspection mode
 Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
 Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
@@ -5980,11 +5999,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if menu_open:
 		return
 
-	# The hammer or knife build screen takes the keys and clicks while it is open (its search box, rows and tabs; right click and Esc shut it).
+	# The hammer or knife build screen takes the keys and clicks while it is open (its search box, rows and tabs; right click and Esc shut it; no key
+	# opens or shuts it: Dave 5 Dec 2026, "the hammer menu should only be right click. not R").
 	if held != null and held.blueprints.is_open:
-		if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "blueprints"):
-			held.toggle_blueprints()   # R shuts it too while the search box does not have the key
-
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "inventory") and items != null:
@@ -6143,9 +6160,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			pass
 		elif KeyBindings.matches(event, "garden_shorter") and held != null and held.garden_resize(0, -1):
 			pass
-		elif KeyBindings.matches(event, "blueprints") and items != null and not items.open:
+		elif KeyBindings.matches(event, "turn_piece") and items != null and not items.open:
 			if held != null:
-				held.toggle_blueprints()   # a hammer in hand: its blueprint list
+				held.turn_piece()   # a piece picked or held: R turns it (the build screen is right click only, Dave 5 Dec 2026)
 		elif KeyBindings.matches(event, "ruler") and _horizon != null:
 			_horizon.toggle()   # the inclination ruler underground (Dave 4 Nov 2026); off until asked for
 		elif KeyBindings.matches(event, "open"):
@@ -7044,8 +7061,7 @@ func _update_bob(delta: float) -> void:
 	if moving:
 		# One full turn of the phase is one step (a footfall at 0, then at TAU).
 		var before: float = _bob_phase
-		var step_m: float = AvatarDriver.run_step_m(pace) if stride == 1 else float(STEP_M[0])   # the run's step lengthens with its stride (R-MOVE-RUN-STRIDE)
-		_bob_phase = fposmod(_bob_phase + delta * pace / (step_m * _ice_step_scale()) * TAU, 2.0 * TAU)
+		_bob_phase = fposmod(_bob_phase + delta * pace / (float(STEP_M[stride]) * _ice_step_scale()) * TAU, 2.0 * TAU)
 
 		if floor(before / TAU) != floor(_bob_phase / TAU):
 			sound.footstep(body, gait, 0.0, "left" if _bob_phase < TAU else "right")
@@ -7230,6 +7246,9 @@ func _process(delta: float) -> void:
 
 	if pickup_feed != null:
 		pickup_feed.update(delta)
+
+	if skill_notice != null:
+		skill_notice.update(delta)
 
 	var tp: int = Probe.start()
 	_step_player(delta)

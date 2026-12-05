@@ -1,7 +1,7 @@
 extends RefCounted
 
 # The build screen of the hammers and the knife (Dave 16 Nov 2026: "can we give the right click its own screen similar to crafting so we can have a
-# search bar"; "you just pick it and it closes the screen"). Right click (or R) with a hammer or a knife in hand opens it: a search box at the top that
+# search bar"; "you just pick it and it closes the screen"). Right click with a hammer or a knife in hand opens it (right click only, R-BUILD-HAMMER-MENU): a search box at the top that
 # filters as you type, the groups of blueprints down the side, and the list sorted by item name, then by tier up the ladder, so every smelter or every
 # wall sits together. The materials (have/need) of the row under the mouse show on the right. One left click on a row picks it and shuts the screen
 # (no confirm step: Dave). Right click or Esc shuts it without a pick. The screen remembers the last group. It replaces the old wheel-driven text

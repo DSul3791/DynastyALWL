@@ -62,6 +62,28 @@ func _init() -> void:
 		check(ModelFiles.dress(state, built) == built and _count(built, "MeshInstance3D") == before and built.get_node_or_null(ModelFiles.MODEL_NODE) == null, "%s: no model file, the code-built look is drawn unchanged" % kind)
 		built.free()
 
+	# The Tent (Dave 4 Dec 2026, R-BUILD-TENT): a wall tent, solid at its walls, back and roof and open at the front; the server's roof box is the
+	# drawn tent. Dave: "Make sure the tent is tall enough that if you have a bed inside, you can stand on top of the bed without hitting the your head
+	# on the roof": a 1.8 m player (the standing capsule) on the top of every bed has 0.1 m or more under the eaves, the lowest of the roof.
+	var tent: Node3D = LookTable.build("tent")
+	var tent_def: Dictionary = structures["tent"]
+	check(tent.find_children("*", "StaticBody3D", true, false).size() == 7, "tent: its walls, back, gables and roof are solid")
+	check(is_equal_approx(float(tent_def["half_x"]), PieceLook.TENT_HALF_X) and is_equal_approx(float(tent_def["half_z"]), PieceLook.TENT_HALF_Z) and is_equal_approx(float(tent_def["height"]), PieceLook.TENT_RIDGE_Y) and is_equal_approx(float(tent_def["eave_m"]), PieceLook.TENT_EAVE_Y), "tent: structures.json's roof box and eaves are the drawn tent")
+	tent.free()
+
+	for bed in ["rough_bed", "straw_bed", "feather_bed", "canopy_bed"]:
+		var built_bed: Node3D = LookTable.build(str(structures[bed]["look"]))
+		var bed_top: float = 0.0
+
+		for body in built_bed.find_children("*", "CollisionShape3D", true, false):
+			var box_shape: BoxShape3D = (body as CollisionShape3D).shape as BoxShape3D
+
+			if box_shape != null:
+				bed_top = maxf(bed_top, (body as CollisionShape3D).position.y + box_shape.size.y * 0.5)
+
+		check(bed_top > 0.2 and bed_top + 1.8 + 0.1 <= PieceLook.TENT_EAVE_Y, "tent: standing on a %s (its top %.2f m) a 1.8 m player clears the eaves at %.2f m" % [bed, bed_top, PieceLook.TENT_EAVE_Y])
+		built_bed.free()
+
 	check(ModelFiles.fixture_shift(int(structures["wall_torch"]["state"]), PieceLook.wall_torch(false)) == Vector3.ZERO, "a code-built wall torch's flames do not move")
 	var cold: Node3D = PieceLook.wall()
 	cold.name = "FireBase"
@@ -142,6 +164,13 @@ func _init() -> void:
 	check(is_instance_valid(coal) and coal.get_parent() == flames and coal.mesh != null, "a named hook and its meshes are kept")
 	check(absf(drawn.scale.x - 1.6) < 0.001 and absf(drawn.position.y - 1.5) < 0.001, "the row's scale and offset are used")
 	station.free()
+
+	# A chicken coop's tier (R-ANIMAL-COOP-TIERS): its floor scaled by its birds, its height less (scale_xyz).
+	var coop: Node3D = PieceLook.chicken_coop("sturdy", 2.0, 1.25)
+	ModelFiles.dress_as(coop, {"file": "x.glb", "scale_xyz": [2.0, 1.25, 2.0]}, fake)
+	var coop_model: Node3D = coop.get_node(ModelFiles.MODEL_NODE)
+	check(coop_model.scale.is_equal_approx(Vector3(2.0, 1.25, 2.0)), "a coop's model is scaled by its row's scale_xyz (%s)" % coop_model.scale)
+	coop.free()
 
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
 	var fire: Node3D = Node3D.new()

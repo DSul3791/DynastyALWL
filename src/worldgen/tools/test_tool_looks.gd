@@ -288,7 +288,7 @@ func _init() -> void:
 
 	# Look audit 3 Dec 2026 (Dave: "find bottles or images that do not look like what they're supposed to represent"): each of these drew another
 	# item's look (a hide, the fishing rod, an ingot, the kit box, the crate or the grey lump); now its own, the new shapes under the 300 cap.
-	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "live_rabbit": "whole", "live_pheasant": "whole", "live_grouse": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
+	var audit := {"whole_grouse": "whole", "whole_pheasant": "whole", "live_chicken": "whole", "whole_chicken": "whole", "live_rabbit": "whole", "young_rabbit": "whole", "live_pheasant": "whole", "live_grouse": "whole", "live_rooster": "whole", "live_pheasant_cock": "whole", "live_grouse_cock": "whole", "young_hen": "whole", "young_rooster": "whole", "young_pheasant_hen": "whole", "young_pheasant_cock": "whole", "young_grouse_hen": "whole", "young_grouse_cock": "whole", "chick": "whole", "pheasant_chick": "whole", "grouse_chick": "whole", "whole_rabbit": "whole", "whole_fox": "whole",
 			"obsidian_knife": "knife", "stone_adze": "axe", "pit_cover": "pitkit", "pit_huge": "pitkit", "pit_spiked_huge": "pitkit", "amadou": "felt",
 			"tinder_fungus": "cap", "gum": "pebble", "resin": "pebble", "burrs": "round_berries", "cactus_pads": "leaves", "charcoal_wood": "split_wood",
 			"clay_pipe": "pipe", "wooden_pipe": "pipe", "copper_pipe": "pipe", "spyglass": "spyglass", "hook": "hook", "mangrove_propagules": "pods",

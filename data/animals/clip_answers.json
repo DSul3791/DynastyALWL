@@ -565,6 +565,21 @@
 				"Goose_001": false
 			}
 		},
+		"grouse|res://assets/animals/guineafowl/SK_Guineafowl.fbx": {
+			"shares": {
+				"Guineafowl|FlyFlapping": 0.999999438501818,
+				"Guineafowl|FlyGliding": 0.4904543905320925,
+				"Guineafowl|Idle": 1.4018416017372004,
+				"Guineafowl|Idle_Breathing": 1.4018395429105333,
+				"Guineafowl|RunFast": 0.8137909194139681,
+				"Guineafowl|StandGrazingA_1": 0.6439495576236574,
+				"Guineafowl|StandGrazingB_1": 0.6450739577330372,
+				"Guineafowl|WalkMedium": 0.8241721785511812
+			},
+			"skins": {
+				"Guineafowl_001": false
+			}
+		},
 		"guineafowl|res://assets/animals/guineafowl/SK_Guineafowl.fbx": {
 			"shares": {
 				"Guineafowl|FlyFlapping": 0.999999438501818,
@@ -910,6 +925,33 @@
 			},
 			"skins": {
 				"WhiteRhinoceros_M_001": false
+			}
+		},
+		"seabird|res://assets/animals/goose/SK_Goose.fbx": {
+			"shares": {
+				"Goose|FlyFlapping": 0.9999999216074363,
+				"Goose|FlyGliding": 0.7332849808000933,
+				"Goose|Idle": 1.56510282909355,
+				"Goose|Idle_Breathing": 1.5651018883827865,
+				"Goose|RunFast": 1.1858348243598933,
+				"Goose|StandGrazingA": 0.9924221828377983,
+				"Goose|StandGrazingB": 0.9801970193265891,
+				"Goose|WalkMedium": 1.355312569965363
+			},
+			"skins": {
+				"Goose_001": false
+			}
+		},
+		"songbird|res://assets/animals/crow/SK_Crow.fbx": {
+			"shares": {
+				"SKM_Crow|Float": 0.7312735976167262,
+				"SKM_Crow|Fly": 0.7312375338256053,
+				"SKM_Crow|Look": 0.8094918708496897,
+				"SKM_Crow|Walk": 0.8337433203910177,
+				"SKM_Crow|WalkSpeed": 0.8337433203910177
+			},
+			"skins": {
+				"SKM_Crow_001": false
 			}
 		},
 		"tawny_owl|res://assets/animals/tawny_owl/tawny_owl.glb": {

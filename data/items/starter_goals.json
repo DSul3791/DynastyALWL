@@ -37,6 +37,36 @@
 			"stage": "start"
 		},
 		{
+			"id": "torch_night",
+			"title": "Make a torch",
+			"hint": "Before your first night, craft a Simple - Torch in the inventory (I) from a stick, a twine and a plant fibre. Nights are long and dark: carry it after dark to see your way.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item": "torch",
+				"count": 1
+			},
+			"stage": "start",
+			"needs_code": false
+		},
+		{
+			"id": "hoe",
+			"title": "Make the wooden tools",
+			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item_all": [
+					"wooden_hoe",
+					"wooden_shovel"
+				],
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
 			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it.",
@@ -95,22 +125,6 @@
 					"stone_hammer",
 					"stone_knife",
 					"stone_pickaxe"
-				],
-				"or_have": true
-			},
-			"stage": "start"
-		},
-		{
-			"id": "hoe",
-			"title": "Make the wooden tools",
-			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
-			"after": [
-				"stone_tools"
-			],
-			"check": {
-				"made_item_all": [
-					"wooden_hoe",
-					"wooden_shovel"
 				],
 				"or_have": true
 			},
@@ -190,7 +204,7 @@
 		{
 			"id": "workbench",
 			"title": "Build a Workbench",
-			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"hint": "Hold your hammer, right click and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -353,7 +367,7 @@
 		{
 			"id": "shelter",
 			"title": "Build a lean-to",
-			"hint": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
+			"hint": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
 			"after": [
 				"fire",
 				"hammer"
@@ -368,7 +382,7 @@
 		{
 			"id": "bed",
 			"title": "Make a bed",
-			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, press R and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
+			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
 			"after": [
 				"shelter"
 			],
@@ -401,7 +415,7 @@
 		{
 			"id": "kiln",
 			"title": "Build a Primitive kiln",
-			"hint": "Hold your hammer, press R and pick Primitive kiln: 40 stones and 10 clay. Before you go far for copper or tin, set up your camp's kiln, smelter and smithy: the kiln turns logs into the charcoal they burn.",
+			"hint": "Hold your hammer, right click and pick Primitive kiln: 40 stones and 10 clay. Before you go far for copper or tin, set up your camp's kiln, smelter and smithy: the kiln turns logs into the charcoal they burn.",
 			"after": [
 				"hammer",
 				"dig_clay"
@@ -416,7 +430,7 @@
 		{
 			"id": "smelter",
 			"title": "Build a Primitive smelter",
-			"hint": "Hold your hammer, press R and pick Primitive smelter: 24 clay and 20 stones. Dig clay with a shovel where the ground is clay or under wet lowland soil.",
+			"hint": "Hold your hammer, right click and pick Primitive smelter: 24 clay and 20 stones. Dig clay with a shovel where the ground is clay or under wet lowland soil.",
 			"after": [
 				"kiln"
 			],
@@ -430,7 +444,7 @@
 		{
 			"id": "smithy",
 			"title": "Build a Primitive smithy",
-			"hint": "Hold your hammer, press R and pick Primitive smithy: 24 stones, 10 clay and 2 logs. Keep charcoal or coal in its fuel slot; copper and bronze tools are made at it.",
+			"hint": "Hold your hammer, right click and pick Primitive smithy: 24 stones, 10 clay and 2 logs. Keep charcoal or coal in its fuel slot; copper and bronze tools are made at it.",
 			"after": [
 				"smelter"
 			],
@@ -540,7 +554,7 @@
 		{
 			"id": "small_chest",
 			"title": "Build a Small chest",
-			"hint": "Make Copper nails at the Primitive smithy (1 copper ingot makes 100), then hold your hammer, press R and pick Small chest: 4 hardwood boards and 8 copper nails. It keeps your things safe at camp.",
+			"hint": "Make Copper nails at the Primitive smithy (1 copper ingot makes 100), then hold your hammer, right click and pick Small chest: 4 hardwood boards and 8 copper nails. It keeps your things safe at camp.",
 			"after": [
 				"hardwood_boards"
 			],
@@ -554,7 +568,7 @@
 		{
 			"id": "drying_rack",
 			"title": "Build a drying rack",
-			"hint": "Hold your knife, press R and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
+			"hint": "Hold your knife, right click and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
 			"after": [
 				"hammer",
 				"knife"
@@ -570,7 +584,7 @@
 		{
 			"id": "tanning_rack",
 			"title": "Build a Tanning rack",
-			"hint": "Hold your knife, press R and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
+			"hint": "Hold your knife, right click and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
 			"after": [
 				"hunt",
 				"hammer"
@@ -615,7 +629,7 @@
 		{
 			"id": "leatherworking_table",
 			"title": "Build a Leatherworking table",
-			"hint": "Hold your hammer, press R and pick Leatherworking table: 4 logs, 4 sticks, 4 twine and 4 stones. Straps and leather goods are cut at it.",
+			"hint": "Hold your hammer, right click and pick Leatherworking table: 4 logs, 4 sticks, 4 twine and 4 stones. Straps and leather goods are cut at it.",
 			"after": [
 				"leather"
 			],
@@ -778,7 +792,7 @@
 		{
 			"id": "coop_egg",
 			"title": "Keep hens for eggs",
-			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with wild grain, grain or any seeds in the coop. While it has seed the hen stays within 10 m and lays about an egg a game day into the coop. With no seed for a game day the hens go wild.",
+			"hint": "Put a Live hen from your stick trap into your chicken coop (or set it down within 10 m of the coop) with food in it: any seeds, grain, fruit, vegetables, greens or worms. While it has food the hen stays within 10 m and lays about an egg a game day into the coop. With no food they stop laying, and after 3 game days one dies each day.",
 			"after": [
 				"chicken_coop"
 			],
@@ -790,9 +804,23 @@
 			"done": "Your hens laid their first egg"
 		},
 		{
+			"id": "coop_chick",
+			"title": "Hatch a chick",
+			"hint": "Keep a Live rooster with your hens in a fed chicken coop (pheasants and grouse need their own cock). About half their eggs are fertile; leave eggs in the coop and one hatches after 3 game days. A chick is a young bird after a game week and grown after another. Chicks never count against the coop's room, but grown birds do: move young birds to their own coop before they grow.",
+			"after": [
+				"coop_egg"
+			],
+			"check": {
+				"event": "coop_chick",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "A chick hatched in your coop"
+		},
+		{
 			"id": "cage_animal",
 			"title": "Keep a caught animal in a cage",
-			"hint": "Build a Rabbit cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). Keep berries, carrots or leaves in a rabbit cage and seeds in a bird cage: with no food for a game day the animals escape.",
+			"hint": "Build a Rabbit cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). Keep berries, carrots or leaves in a rabbit cage and seeds in a bird cage: with no food they stop taming, and after 3 game days one dies each game day.",
 			"after": [
 				"stick_trap"
 			],
@@ -816,6 +844,20 @@
 			},
 			"stage": "start",
 			"done": "You tamed {what} in its cage"
+		},
+		{
+			"id": "cage_litter",
+			"title": "Breed rabbits",
+			"hint": "Keep two rabbits in a Rabbit cage with berries, carrots or leaves in it. Each game week they are fed they have one or two young, while the cage has room (it holds 4 in all). A young rabbit eats half as much and is grown and tame after two game weeks.",
+			"after": [
+				"cage_animal"
+			],
+			"check": {
+				"event": "cage_litter",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your {what}s had young"
 		},
 		{
 			"id": "tame_by_feeding",
