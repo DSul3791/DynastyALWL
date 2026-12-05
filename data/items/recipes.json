@@ -4415,7 +4415,8 @@
 			],
 			"craft_s": 30.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true
 		},
 		"wool_tunic": {
 			"number": 237,

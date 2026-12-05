@@ -592,10 +592,6 @@
 					1
 				],
 				[
-					"palm_fronds",
-					1
-				],
-				[
 					"watercress",
 					1
 				],
@@ -707,10 +703,6 @@
 				],
 				[
 					"walnuts",
-					1
-				],
-				[
-					"walnut_husks",
 					1
 				],
 				[
@@ -869,19 +861,11 @@
 					1
 				],
 				[
-					"mirrorbark_bark",
-					1
-				],
-				[
 					"tannin_bark",
 					1
 				],
 				[
 					"willow_bark",
-					1
-				],
-				[
-					"witness_bark",
 					1
 				]
 			]
@@ -898,19 +882,11 @@
 			],
 			"items": [
 				[
-					"cherry_wood",
-					1
-				],
-				[
 					"fine_wood",
 					1
 				],
 				[
 					"hardwood",
-					1
-				],
-				[
-					"palm_wood",
 					1
 				],
 				[
@@ -971,10 +947,6 @@
 					1
 				],
 				[
-					"everember_sap",
-					1
-				],
-				[
 					"honeyspindle_nectar",
 					1
 				],
@@ -984,10 +956,6 @@
 				],
 				[
 					"resin",
-					1
-				],
-				[
-					"gum",
 					1
 				]
 			]
