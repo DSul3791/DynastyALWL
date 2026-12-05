@@ -279,7 +279,7 @@ func repair_tool_checks() -> void:
 # --- ADD-11 building_repaired: a hammer on a worn building piece ---
 func do_repair_building(_i: int) -> void:
 	var wall: int = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "log_wall")[0]
-	items._items[wall]["struct"]["born"] = 0.0   # last cared for a thousand game days ago: worn to the log floor
+	items._items[wall]["struct"]["born"] = 0.0   # last cared for a thousand game days ago: worn right down (the sweep that would let it collapse does not run here)
 	var needs: Array = BuildingWear.repair_needs(blueprint_of("log_wall")["cost"], items.piece_condition(wall), float(items._wear_cfg.get("repair_share", 0.5)))
 
 	for need in needs:

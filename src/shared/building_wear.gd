@@ -11,21 +11,70 @@ static func load_config(path: String = PATH) -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
-# {"T_s", "floor"} for a structure kind, or {} when it does not wear.
-static func rule_for(cfg: Dictionary, kind: String) -> Dictionary:
+# Structure kind -> ladder tier ("crude" ... "fortified") for every hammer-built piece (a blueprints.json row): its name's first word when that is a
+# ladder tier, else name_tiers by that word, else hammer_tiers by the blueprint's hammer; the open or shut twin of each (structures.json toggle)
+# too. A row whose structure has a skip_keys key keeps off the ladder. `blueprints`: the blueprints.json rows; `structures`: structures.json "structures".
+static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionary) -> Dictionary:
+	var t: Dictionary = cfg.get("tiers", {})
+	var ladder: Dictionary = t.get("ladder", {})
+	var out: Dictionary = {}
+
+	for row in blueprints:
+		var kind: String = str(row.get("structure", ""))
+		var def: Dictionary = structures.get(kind, {})
+
+		if bool(row.get("retired", false)) or def.is_empty() or (t.get("skip_keys", []) as Array).any(func(k): return def.has(k)):
+			continue
+
+		var word: String = str(row.get("name", "")).get_slice(" ", 0).to_lower()
+		var tier: String = word if ladder.has(word) else str(t.get("name_tiers", {}).get(word, t.get("hammer_tiers", {}).get(str(int(row.get("hammer", 1))), "")))
+
+		if ladder.has(tier):
+			out[kind] = tier
+
+	for kind in out.keys():
+		var twin: String = str(structures.get(kind, {}).get("toggle", ""))
+
+		if twin != "":
+			out[twin] = out[kind]
+
+	return out
+
+
+# {"T_s", "floor", "power"} for a structure kind, or {} when it does not wear. A ladder piece (`tiers`, from tier_kinds) wears in a straight line
+# to 0 over T_s and also gives "tier", "hp", "shows_wear_at" and "failing_at"; a material wears by the square of the time to its floor.
+static func rule_for(cfg: Dictionary, kind: String, tiers: Dictionary = {}) -> Dictionary:
+	if tiers.has(kind):
+		var t: Dictionary = cfg["tiers"]
+		var step: Dictionary = t["ladder"][tiers[kind]]
+		var upkeep_s: float = float(step["upkeep_weeks"]) * float(t["week_game_days"]) * GAME_DAY_S
+		return {"T_s": upkeep_s / maxf(1.0 - float(t["shows_wear_at"]), 0.01), "floor": 0.0, "power": 1.0, "tier": str(tiers[kind]), "hp": int(step["hp"]),
+				"shows_wear_at": float(t["shows_wear_at"]), "failing_at": float(t["failing_at"])}
+
 	var material: String = str(cfg.get("kinds", {}).get(kind, ""))
 	var row: Dictionary = cfg.get("materials", {}).get(material, {})
 
 	if row.is_empty():
 		return {}
 
-	return {"T_s": float(row["T_game_days"]) * GAME_DAY_S, "floor": float(row["floor"])}
+	return {"T_s": float(row["T_game_days"]) * GAME_DAY_S, "floor": float(row["floor"]), "power": 2.0}
 
 
-# 1.0 when new or just repaired, falling by the square of time since care over T to the material's floor.
+# 1.0 when new or just repaired, falling over T by the rule's power of the time since care (2: the square, 1: a straight line) to its floor.
 static func condition(rule: Dictionary, cared_at_s: float, now_s: float) -> float:
 	var share: float = clampf((now_s - cared_at_s) / maxf(float(rule["T_s"]), 1.0), 0.0, 1.0)
-	return 1.0 - (1.0 - float(rule["floor"])) * share * share
+	return 1.0 - (1.0 - float(rule["floor"])) * pow(share, float(rule.get("power", 2.0)))
+
+
+# A ladder piece's stage at condition `cond`: 0 sound, 1 shows wear (needs upkeep), 2 failing, 3 collapsed. A material piece is always 0.
+static func stage(rule: Dictionary, cond: float) -> int:
+	if not rule.has("tier") or cond > float(rule["shows_wear_at"]):
+		return 0
+
+	if cond <= 0.0:
+		return 3
+
+	return 2 if cond <= float(rule["failing_at"]) else 1
 
 
 # What a repair costs: [[item id, count], ...] from the blueprint's cost [[id, n], ...]; repair_share of each times the condition lost, rounded up, at least 1.

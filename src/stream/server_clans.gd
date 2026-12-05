@@ -39,6 +39,7 @@ var position_of: Callable       # (peer) -> Vector3 or null
 var send_chat: Callable         # (peer, channel, from name, text)
 var send_page: Callable         # (peer, page Dictionary)
 var goal_event: Callable        # (peer, event)
+var unstuck: Callable           # (peer): the line "/unstuck" (server_items.unstuck, R-PLAYER-UNSTUCK); never said aloud
 var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
 
 var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}}}
@@ -74,6 +75,12 @@ func say(peer: int, channel: int, raw: String) -> void:
 	if key == "" or text == "" or channel < PUBLIC or channel > NEAR or not _pace(_said_ms, peer, float(cfg["gap_s"])):
 		return
 
+	if text.to_lower() in ["/unstuck", "/stuck"]:
+		if unstuck.is_valid():
+			unstuck.call(peer)
+
+		return
+
 	var who: String = _name(peer)
 
 	match channel:
@@ -99,6 +106,11 @@ func say(peer: int, channel: int, raw: String) -> void:
 
 				if there != null and (there as Vector3).distance_to(at) <= float(cfg["near_m"]):
 					send_chat.call(other, NEAR, who, text)
+
+
+# Both characters are in the same clan (R-BUILD-NO-WALL-IN: a clan mate may build round you).
+func same_clan(a: String, b: String) -> bool:
+	return a != "" and b != "" and str(_member_of.get(a, "")) != "" and str(_member_of.get(a, "")) == str(_member_of.get(b, ""))
 
 
 static func _clean(raw: String, most: int) -> String:

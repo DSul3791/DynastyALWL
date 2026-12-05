@@ -6,9 +6,26 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 
 ## Dave's thoughts
 - 5 Dec 2026 (playing 12155): "if your crosshairs are on a blueprint it should be the only thing targetable. you should not be able to target through the blueprint." "I expect the reticle to be looking at my exact target." "you should always be able to hammer on blueprint that are close and we can adjust the hammer to blueprint range over time." "when targeting a blue print it should show its name and what materials it still needs in a list format. I like the current green and red list. style. I don't like the sentence style when it needs one item." "anytime you press and hold E to tear something down. before tearing it down it should ask for confirmation. Press Enter to tear this down" (R-BUILD-BLUEPRINT-AIM).
+- 5 Dec 2026, 1:34 PM Halifax: "Unstuck is a strong tool incase you get stuck in something but it can't become a tool people use to get into other peoples buildings. so first it needs to check and see if you are actually stuck."
+- 5 Dec 2026, 1:35 PM: "I don't know how to address the idea of someone griefing by walling in another character. do you have any suggestions" To the coordinator's three ways (refuse a piece that shuts another player in; unstuck as the safety net; fresh pieces breakable by the stranger beside them), 1:37 PM: "I agree lets use 1 and 2"
+- 5 Dec 2026, 1:42 PM: "Wear for Refined, Crude, Engineered and Fortified pieces - the idea is the lower the tier the less HP and durability it has. each tier up gives more HP and better Durability. Hp is the damage it withstands from attacks, Durability is the damage over time from wear and tear by the elements. all things degrade over time but the top tier could take years to fall apart because of the quality and the materials used to make it. the lowest tier primative should be designed to probably be ok for a week. after a week it will need some upkeep. because the twine and leaves fall apart easy compared to concrete. so if you understand the idea you can build a layered tiered system that works for each tier. upkeep is done using a hammer in repair mode or by hiring NPC character in the future to do the hammer work for you."
+- 5 Dec 2026, the same, more: "it should be a game week. thats when it starts to show wear. this is just an example of how it could work. I expect you to improve on this. all items degrade every day, after a week primative stuff has degraded to start showing signs of degradation maybe they are at 75% durability. they keep degrading and when they hit zero they collapse into a rubble that is 50% of the materials it took to make them. if building components like walls, windows, doors, foundations or any furniture or work stations etc are not under a roof they degrade faster. so putting stuff inside a building under some sort of a roof slows down their degradation significantly. things inside under a roof can last multiples of times longer than they can out in the weather and elements. Roofs are the exceptions they don't take any different degradation because they are made to be outside. a primative roof last for a week before showing any degradation and then it just needs a little upkeep."
 
 ## Decisions
-None recorded here yet; the standing rulings are listed below.
+- 5 Dec 2026 (Dave): unstuck first checks that the player is truly stuck, and never becomes a way into other people's buildings.
+- 5 Dec 2026 (Dave, way 1): the server refuses a wall or door that would leave another player, not in the builder's clan, with no way to walk out.
+- 5 Dec 2026 (Dave, way 2): a player shut in by someone else's pieces passes the stuck check, and unstuck sets them down outward on open ground, never into a building.
+- 5 Dec 2026 (Dave, way 3 not chosen): nobody gets the right to take down another player's pieces.
+- Being built by the thread "Make unstuck safe from misuse", which records the ruling line.
+- 5 Dec 2026 (Dave): building pieces wear by tier. HP is what a piece withstands from attacks, durability is wear from the elements; both rise with each tier; the lowest (primitive) tier lasts about a week before it needs upkeep, the top tier years. Upkeep is a hammer in repair mode, or a hired NPC later. Being built by the thread "Build tiered wear and upkeep for buildings".
+- 5 Dec 2026 (R-BUILD-TIER-WEAR; the thread's picks, open to Dave's change). Numbers in `data/items/building_wear.json` tiers.
+  - Every hammer-built piece wears by its tier: Crude, Rustic, Refined, Sturdy, Superior, Engineered, Fortified. Pieces named by another word take a tier from it (Primitive, Wicker, Straw and Hide are Crude; Log and Wooden Rustic; Stone Sturdy; Improved, Fine, Feather and Wool Refined; Ornate and Advanced Superior; Iron Engineered), and the rest from the hammer their blueprint needs. Vehicles, pipes and water works, mine shafts, braces, garden plots, cages and fire sites keep their own rules.
+  - Out in the weather a Crude piece is at 75 percent after one game week (7 real hours) and collapses at four; each tier up lasts twice as long, so Fortified shows wear after 64 game weeks and stands about 5 game years. HP is 100 at Crude and doubles each tier to 6,400.
+  - Under a built roof everything but a roof wears 4 times slower. Roofs (panels, corners, gables) always wear at the open rate.
+  - At 0 a piece collapses into rubble: half its blueprint materials lie where it stood. A piece that holds things or birds, holds another piece up, frames a door, carries a load or burns fuel stays standing at 0 until that is cleared, so wear never drops what a player keeps.
+  - The owner, when on, is told once when pieces show wear and again when they are failing (25 percent). Upkeep is the hammer in Repair mode, at half the blueprint cost times the wear (a Crude wall at 75 percent: about 1 twine, 3 thatch, 1 stick). A hired NPC doing it is left for later.
+  - A piece wears only while its owner is on the server, so nobody loses a home to time away. Wear runs on the world clock, so nothing wears while the server is down.
+  - A world kept from before this starts every piece's clock at the update. HP is shown when the hammer checks a piece; nothing attacks buildings yet.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -16,6 +33,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-BUILD-ROOF-65
 - R-BUILD-ROOF-INSIDE-CORNER
 - R-BUILD-WALL-COSTS
+- R-BUILD-TIER-WEAR
 - R-BUILD-TIER-LOOKS
 - R-BUILD-HAMMER-MENU
 - R-BUILD-BLUEPRINT-AIM
