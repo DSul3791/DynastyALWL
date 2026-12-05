@@ -597,12 +597,41 @@ def skills_train_at_top():
     """R-SKILLS: a trainer opens the next class only at its top (24, 49, 74); before that every trainer says the player is not ready yet."""
     sk = data("data/items/skills.json")["system"]
     check("R-SKILLS", int(sk["train_near_cap"]) == 1 and int(sk["step"]) == 25, "training only at cap minus 1: 24, 49, 74 (skills.json train_near_cap 1)")
-    for npc in ("hob", "edda"):
+    trainers = data("data/npcs/trainers.json")
+    for npc in trainers["npcs"]:
         nodes = data(f"data/npcs/dialogue/{npc}.json")["nodes"]
-        taught = {str(c["if"]["can_train"][0]) for n in nodes.values() for c in n.get("choices", []) if "can_train" in c.get("if", {})}
-        early = {str(c["if"]["not_ready"][0]) for n in nodes.values() for c in n.get("choices", []) if "not_ready" in c.get("if", {}) and c.get("goto") == "not_ready"}
-        check("R-SKILLS", taught <= early and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
-              f"{npc} says 'not ready yet' for every lesson asked too early ({sorted(taught - early) or 'all'})")
+        asks = {(c["if"]["trainer"], c.get("goto")) for n in nodes.values() for c in n.get("choices", []) if "trainer" in c.get("if", {})}
+        check("R-SKILLS", {("ready", "lessons"), ("not_ready", "not_ready")} <= asks and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
+              f"{npc} says 'not ready yet' when its lessons are asked too early ({sorted(asks)})")
+
+
+def skill_trainers():
+    """R-SKILLS-TRAINERS: every skill falls under a trainer type with ranks Trainer, Expert, Master; Edda is the Weapons Trainer, Hob the Craftsman."""
+    t = data("data/npcs/trainers.json")
+    skills = data("data/items/skills.json")["skills"]
+    types = t["types"]
+    check("R-SKILLS-TRAINERS", [r["level"] for r in t["ranks"]] == [1, 2, 3] and all(len(v["names"]) == 3 for v in types.values()),
+          "three ranks per type, opening Advanced, Expert and Master (trainers.json ranks)")
+    want = {"weapons", "hunter", "fishing", "chef", "miner", "forager", "woodsman", "athletics", "craftsman"}
+    check("R-SKILLS-TRAINERS", want <= set(types) and {"mining", "digging"} <= set(types["miner"]["skills"]), f"the trainer types, digging under the Miner ({sorted(want - set(types)) or 'all'})")
+    taught = [s for v in types.values() for s in v["skills"]]
+    general = {k for k, v in skills.items() if not v.get("parents") and any(k in (o.get("parents") or {}) for o in skills.values())}
+    loose = [k for k, v in skills.items() if k not in taught and k not in general and not any(p in taught for p in ancestors(skills, k))]
+    check("R-SKILLS-TRAINERS", len(taught) == len(set(taught)) and not (general & set(taught)) and not loose,
+          f"every skill has one trainer type or is under one; general skills rise by use (untaught: {loose or 'none'})")
+    npcs = t["npcs"]
+    check("R-SKILLS-TRAINERS", npcs.get("edda", {}).get("type") == "weapons" and npcs.get("hob", {}).get("type") == "craftsman"
+          and all(v.get("rank") == "trainer" for v in npcs.values()), "Edda is the Weapons Trainer and Hob the Craftsman (Dave 5 Dec 2026)")
+
+
+def ancestors(skills, skill):
+    out, todo = [], [skill]
+    while todo:
+        for p in skills.get(todo.pop(), {}).get("parents") or {}:
+            if p not in out:
+                out.append(p)
+                todo.append(p)
+    return out
 
 
 def skill_notice():
@@ -1045,7 +1074,7 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,

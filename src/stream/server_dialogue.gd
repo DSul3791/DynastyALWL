@@ -114,7 +114,8 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var ctx: Dictionary = {"flags": flags_of(key, npc_id), "rep": points, "rank": items.rank_of(points), "rank_reached": func(rank: String) -> bool: return items.rank_reached(points, rank), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 		"has_item": func(id: String, n: int) -> bool: return items.count_fill_for(peer, id) >= n, "recent": _recent.get("%s|%s" % [key, npc_id], []), "rest_key": npc_id,
 		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == "",
-		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY}
+		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY,
+		"trainer": func() -> String: return trainer_state(peer, npc_id)}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:
@@ -161,6 +162,23 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		_sessions[peer] = {"npc": npc_id, "node": line["node"], "map": line["map"]}
 
 	_say(peer, npc, str(line["text"]), str(line.get("voice_id", npc_id)), line["choices"], bool(line["end"]))
+
+
+# A trainer NPC's lessons for this player (data/npcs/trainers.json): "ready" when one of its type's skills can be trained now (paid for too),
+# "not_ready" when none can and one waits on the player earning 24, 49 or 74 (Dave 3 Dec 2026: "you must reach 24"), "" otherwise.
+func trainer_state(peer: int, npc_id: String) -> String:
+	var t: Dictionary = static_provider.trainers.get(npc_id, {}) if static_provider != null else {}
+	var early: bool = false
+
+	for skill in t.get("skills", []):
+		var why: String = items.npc_train(peer, str(skill), int(t["level"]), str(t["cost_id"]), items.price_for(peer, npc_id, int(t["cost_n"])), true)
+
+		if why == "":
+			return "ready"
+
+		early = early or why == SkillWeb.NOT_READY
+
+	return "not_ready" if early else ""
 
 
 func _say(peer: int, npc: Dictionary, text: String, voice: String, choices: Array, ends: bool) -> void:
