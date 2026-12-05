@@ -57,6 +57,37 @@ func _init() -> void:
 	view._world[3] = {"node": null, "number": 0, "count": 1, "pos": Vector3(6.0 + foot, 0.0, 0.0), "state": state, "yaw": 0.0, "light": null, "site": [[1, 4, 0]]}
 	check(view.site_on_ray(eye, (Vector3(9.0, 1.0, 0.0) - eye).normalized(), 12.0, INF) == 1, "two blueprints in line: the nearer one")
 
+	# Dave 5 Dec 2026, build 12155 (before this fix): "really hard to get it to pick the wall", standing at arm's length before a wall blueprint set
+	# between two finished walls, the crosshair in its open middle, "Too far to repair that." A drawn wall ghost (2 m wide, 2.4 m high, turned to face
+	# the player), finished walls in line either side of it, and a finished wall of the room behind it that the physics ray hits through the ghost.
+	for id in [1, 2, 3]:
+		view._world.erase(id)
+
+	var ghost: Node3D = Node3D.new()
+	var slab: MeshInstance3D = MeshInstance3D.new()
+	var shape: BoxMesh = BoxMesh.new()
+	shape.size = Vector3(2.0, 2.4, 0.2)
+	slab.mesh = shape
+	slab.position = Vector3(0.0, 1.2, 0.0)
+	ghost.add_child(slab)
+	ghost.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	ghost.position = Vector3(1.5, 0.0, 0.0)
+	get_root().add_child(ghost)
+	view._world[11] = {"node": ghost, "number": 0, "count": 1, "pos": Vector3(1.5, 0.0, 0.0), "state": state, "yaw": 90.0, "light": null, "site": [[1, 4, 0]]}
+	view._world[12] = {"node": null, "number": 0, "count": 1, "pos": Vector3(1.5, 0.0, -2.0), "state": state, "yaw": 90.0, "light": null}
+	view._world[13] = {"node": null, "number": 0, "count": 1, "pos": Vector3(1.5, 0.0, 2.0), "state": state, "yaw": 90.0, "light": null}
+	view._world[14] = {"node": null, "number": 0, "count": 1, "pos": Vector3(4.5, 0.0, 0.0), "state": state, "yaw": 90.0, "light": null}
+	var centre: Vector3 = (Vector3(1.5, 1.4, 0.0) - eye).normalized()
+	var back_hit: Vector3 = eye + centre * ((4.5 - 0.1) / centre.x)   # the room's far wall, through the ghost
+	check(view.structure_id_near(back_hit) == 14, "12155's pick, the piece nearest the far wall the ray hit, is a finished wall: \"Too far to repair that\" (%d)" % view.structure_id_near(back_hit))
+	check(view.site_on_ray(eye, centre, 8.0, eye.distance_to(back_hit)) == 11, "crosshair in the open middle of the wall blueprint between two walls: the blueprint")
+	for aim in [Vector3(1.5, 2.2, 0.85), Vector3(1.5, 0.3, -0.85), Vector3(1.5, 1.2, 0.95)]:
+		var d: Vector3 = (aim - eye).normalized()
+		check(view.site_on_ray(eye, d, 8.0, eye.distance_to(eye + d * ((4.5 - 0.1) / d.x))) == 11, "aimed at %s on the blueprint, near its edges: the blueprint" % str(aim))
+	var beside: Vector3 = (Vector3(1.5, 1.2, -2.0) - eye).normalized()
+	check(view.site_on_ray(eye, beside, 8.0, eye.distance_to(Vector3(1.4, 1.2, -2.0) )) == 0, "aimed at the finished wall beside it: not the blueprint (that wall's own answer comes)")
+	ghost.free()
+
 	# The hammer's repair asks for the site on the aim before the piece nearest the hit.
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	var at: int = src.find("func _repair_here")
