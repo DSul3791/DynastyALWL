@@ -1146,7 +1146,10 @@ func _probe_structure() -> Dictionary:
 
 	# A blueprint the crosshair is on is the only thing aimed at, near or far within the hammer's reach (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026:
 	# "if your crosshairs are on a blueprint it should be the only thing targetable. you should not be able to target through the blueprint").
-	var site: int = site_on_ray(eye, look.normalized(), Interact.site_hit_m(), solid_ahead_m(eye, look, Interact.site_hit_m())) if look.length() > 0.01 else 0
+	var site: int = site_on_ray(eye, look.normalized(), Interact.site_hit_m()) if look.length() > 0.01 else 0
+
+	if site != 0:   # one on the crosshair: now check nothing solid stands in front of it (the physics ray only when it matters)
+		site = site_on_ray(eye, look.normalized(), Interact.site_hit_m(), solid_ahead_m(eye, look, Interact.site_hit_m()))
 
 	if site != 0:
 		var aimed_site: Dictionary = _probe_structure_for(site)
@@ -1925,7 +1928,7 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 		if (skip_fires and int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES) or _world[id].get("camp", false):
 			continue   # Edda and Hob's fire is never offered
 
-		if skip_fires and _world[id].get("site") != null:
+		if _world[id].get("site") != null:
 			continue   # a blueprint is offered only when the crosshair is on it (_probe_structure, site_on_ray): never the one beside it
 
 		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and Interact.body_distance(here, reach_pos(id, here)) <= PIECE_REACH_M:   # from the feet up to the eyes, as the server
@@ -3933,11 +3936,7 @@ func solid_ahead_m(from: Vector3, dir: Vector3, reach: float) -> float:
 # the ray leaves it: the far side you look at, so a blueprint the crosshair is on in front of that side still wins.
 const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
 
-static func pick_site_on_ray(rows: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
-	return int(pick_site_meet(rows, from, dir, reach, solid_m)[0])
-
-
-# pick_site_on_ray's site and how far along the ray it is met: [id, metres], [0, INF] for none.
+# Returns the site and how far along the ray it is met: [id, metres], [0, INF] for none.
 static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> Array:
 	var best: int = 0
 	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
@@ -6426,7 +6425,6 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	return _make_block()   # the chopping block (and any name nobody drew yet) is a plain block
 
 
-# The materials a blueprint site still needs, one line each: green when the pack, the ground beside you and containers within 30 m hold enough, red when not.
 # The blueprint list (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "when targeting a blue print it should show its name and what materials it still needs
 # in a list format. I like the current green and red list"): its name, then one line per material still needed, green when what is to hand covers
 # it, red when not; a list even for one material, shown whenever the crosshair is on the blueprint (inspection mode or not).

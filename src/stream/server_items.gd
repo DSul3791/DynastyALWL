@@ -16828,11 +16828,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			_note_kinds(site, str(need[0]), taken)
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
-	var missing: PackedStringArray = []
-
-	for need in _site_needs(site):
-		if int(need[1]) > 0:
-			missing.append("%d %s" % [int(need[1]), _item_name_lower(str(need[0]))])
+	var done: bool = _site_needs(site).all(func(n): return int(n[1]) <= 0)
 
 	# What is still needed shows as the blueprint's green and red list while the crosshair is on it (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "I
 	# don't like the sentence style when it needs one item"), so these notices say only what happened.
@@ -16842,7 +16838,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 
 	_dirty = true
 
-	if missing.is_empty():
+	if done:
 		_finish_site(peer, id)
 		_say(peer, "Pulled %s. Built." % ", ".join(pulled))
 		_mines.try_finish(peer, id)   # a mine shaft dug out already is finished now its timbers are in
@@ -17242,7 +17238,7 @@ func _frame_owner_at(at: Vector3) -> String:
 func _take_down(peer: int, inv, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes
+	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it.has("struct") and it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes; a blueprint as far as the hammer reaches it
 		return
 
 	if str(it["struct"].get("kind", "")) == "carcass":
