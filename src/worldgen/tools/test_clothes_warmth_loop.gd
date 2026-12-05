@@ -194,7 +194,7 @@ func _init() -> void:
 	items._soak[2] = 0.6
 	items.vitals_of(1)["warmth"] = 70.0
 	items.vitals_of(2)["warmth"] = 30.0
-	dress(items, 2, "wool")
+	dress(items, 2, "hide")   # soaked hide in wind gets cold (wool would keep her warm, R-CLOTH-WET-WARMTH)
 
 	# 4. A restart: both come back in what they wore, Anna still wet, each with their own warmth.
 	var dave_worn: Array = worn_ids(items, 1)
