@@ -11,7 +11,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 
 ## Decisions
 - 5 Dec 2026 (Dave): every skill falls under a trainer type (weapons, hunting, chef, fishing and so on), with ranks from trainer to master and every level between. Proposal below; new NPC roles wait on his yes.
-- 5 Dec 2026 (Dave, R-SKILLS): a Cooking skill and an Archery skill are added; Archery falls under weapons (Fighting family, weapons trainers). Not built yet.
+- 5 Dec 2026 (Dave, R-SKILLS): a Cooking skill and an Archery skill are added; Archery falls under weapons (Fighting family, weapons trainers). Built 5 Dec 2026 (section below); trainers not built.
 - 5 Dec 2026 (Dave): digging falls under mining: one Mining trainer covers digging and mining.
 
 ## Standing rulings
@@ -56,7 +56,7 @@ Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anythin
 - Attributes: [ATTRIBUTES.md](../ATTRIBUTES.md)
 - Stealth: [STEALTH.md](../STEALTH.md)
 
-## Cooking and Archery skills (Dave yes 5 Dec 2026; smallest build, thread's picks)
-- **Archery** (under Fighting, beside the weapon skills): raised when an arrow or sling stone the player shot hits an animal or a target, as the weapon skills are raised by landed blows. It makes bow and sling shots hit harder (as Spear makes spear blows hit harder). Today a hit arrow raises Hunting (`skills.json` action `bow`); that stays for kills, and the hit itself raises Archery.
-- **Cooking** (under Trades, beside Crafting): raised each time the player cooks on a fire (`server_items._cook`) or makes a dish at a heat station. It makes the food they cook keep fresh longer, up to half again at 100 (no food made better or worse otherwise, until Dave says).
-- Both start at 1 for everyone, unlocked (R-SKILLS-OPEN); each needs a skills.json row and an action, its check in `tools/check_dave_rules.py`, and the Journal shows it.
+## Cooking and Archery skills (Dave yes 5 Dec 2026; built, thread's picks open to his change)
+- **Archery** (under Fighting, beside the weapon skills; `skills.json` action `shoot`): rises when an arrow, bolt or sling stone the player shot hits an animal (`server_items._arrow_fly`). Archery is now the bow skill: the bow's steadiness at full draw, the pull to a vital spot, the shot's spread and its damage curve (`bow.json` aim) read Archery, which before read Hunting. The hit still practises Hunting too (action `bow`), so Hunting keeps rising from hunting with a bow.
+- **Cooking** (under Trades, beside Crafting; action `cook`): rises on each roast at a fire (`server_items._cook`) and each dish made at a heat station (food that spoils, at a `cooking.json` fresh_stations station; the dish still practises Crafting too). It makes roasting and dishes quicker: exactly as before at 1, up to about half again as fast at 100 (`max_factor` 1.5). Food keeping fresh longer was the first idea, but a food's age lives in the slot's wear (a u16 on the wire, never below 0), so it would need a save and protocol change; left for Dave if he wants it.
+- Both start at 1 for everyone, unlocked (R-SKILLS-OPEN), and show in the Journal's Skills page with the others. No new items. Checked by `tools/check_dave_rules.py` (R-SKILLS). New skill rows sit at the end of `skills.json`, so the skill row indexes sent to clients keep their meaning; no protocol or save change.

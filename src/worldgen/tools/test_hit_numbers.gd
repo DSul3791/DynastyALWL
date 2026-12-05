@@ -123,6 +123,20 @@ func _init() -> void:
 	records["athletics"] = {"p": 0.0}
 	items.action(1, Net.ACT_STRIKE, -1, 0, 0, Vector3(0.0, 0.0, 1.0))
 	check(punched.size() == 1, "punches keep bare_hand's pace (recover_ms)")
+
+	# Archery and Cooking (R-SKILLS, Dave 5 Dec 2026): both open at 1 and trained by their own actions; Cooking quickens a dish at a heat station.
+	items._last_practice.clear()
+	check(items.practice(1, "shoot") > 0.0 and records.has("archery") and items.practice(1, "cook") > 0.0 and records.has("cooking"), "an arrow's hit trains Archery and a cook trains Cooking, from 1")
+	var dish: Dictionary = {"craft_s": 10.0, "station": "campfire_pot", "gives": [items.table.number_of("roast_forage"), 1]}
+	var plank: Dictionary = {"craft_s": 10.0, "station": "workbench", "gives": [items.table.number_of("rough_plank"), 1]}
+	check(items._is_dish(dish) and not items._is_dish(plank), "food made at a heat station is a dish; a plank at the workbench is not")
+	var cooking_index: int = (items._skills_cfg["skills"] as Dictionary).keys().find("cooking")
+	items.admin_set_skill(1, cooking_index, 1)
+	var dish_s1: float = items._need_now(1, dish, 0)
+	var plank_s1: float = items._need_now(1, plank, 0)
+	items.admin_set_skill(1, cooking_index, 24)
+	check(items.skill_effect_mult(1, "cook") > 1.0 and items._need_now(1, dish, 0) < dish_s1 and is_equal_approx(items._need_now(1, plank, 0), plank_s1),
+		"Cooking 24 makes a dish quicker (%.2f s against %.2f s at 1) and leaves other crafts alone" % [items._need_now(1, dish, 0), dish_s1])
 	var empty_slot: int = items.inventory_of(1).numbers.find(0)
 	items._last_strike.clear()
 	items.action(1, Net.ACT_STRIKE, empty_slot, 0, 0, Vector3(0.0, 0.0, 1.0))
