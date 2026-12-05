@@ -193,7 +193,7 @@ func _aim_all(view, net, kind: String, def: Dictionary, is_door: bool, yaw: floa
 			check(found.has("hold"), "%s: hold E still takes it down" % where)
 
 
-func _special_cases(view, net, table, structures: Dictionary, feet: Array, facing: Array) -> void:
+func _special_cases(view, _net, table, structures: Dictionary, feet: Array, facing: Array) -> void:
 	var door: Dictionary = structures["crude_door_open"]
 	var frame: Dictionary = structures["doorway_section"]
 	view._world.clear()
