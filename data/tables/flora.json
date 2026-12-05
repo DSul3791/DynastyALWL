@@ -401,7 +401,7 @@
 			"water": [
 				"marsh"
 			],
-			"yields": ["willow_bark"],
+			"yields": ["withies", "willow_bark"],
 			"season": [
 				"all"
 			],
@@ -721,7 +721,8 @@
 			],
 			"water": [],
 			"yields": [
-				"blackberries"
+				"blackberries",
+				"thorny_canes"
 			],
 			"season": [
 				"summer",
@@ -1875,7 +1876,8 @@
 			],
 			"water": [],
 			"yields": [
-				"raspberries"
+				"raspberries",
+				"raspberry_leaves"
 			],
 			"season": [
 				"summer"
@@ -1993,7 +1995,7 @@
 				700
 			],
 			"water": [],
-			"yields": ["elderberries"],
+			"yields": ["elderberries", "elderflowers"],
 			"season": [
 				"spring",
 				"summer",
@@ -2183,7 +2185,8 @@
 			],
 			"water": [],
 			"yields": [
-				"sloes"
+				"sloes",
+				"thorny_wood"
 			],
 			"season": [
 				"autumn"
@@ -2243,7 +2246,7 @@
 				700
 			],
 			"water": [],
-			"yields": ["haws"],
+			"yields": ["haws", "hawthorn_blossom"],
 			"season": [
 				"spring",
 				"autumn"
@@ -3846,7 +3849,8 @@
 			],
 			"water": [],
 			"yields": [
-				"burdock_roots"
+				"burdock_roots",
+				"burrs"
 			],
 			"season": [
 				"autumn"
@@ -4676,7 +4680,8 @@
 			],
 			"water": [],
 			"yields": [
-				"bananas"
+				"bananas",
+				"banana_leaves"
 			],
 			"season": [
 				"all"
@@ -4781,7 +4786,8 @@
 			],
 			"water": [],
 			"yields": [
-				"prickly_pears"
+				"prickly_pears",
+				"cactus_pads"
 			],
 			"season": [
 				"summer",

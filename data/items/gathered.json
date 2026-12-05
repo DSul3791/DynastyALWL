@@ -97,7 +97,6 @@
 		},
 		"banana_leaves": {
 			"number": 1006,
-			"retired": true,
 			"name": "Banana leaves",
 			"kind": "material",
 			"stack": 20,
@@ -106,7 +105,7 @@
 				"Date palm"
 			],
 			"familiarity": 90,
-			"description": "Broad glossy leaves of the wild banana. Nothing uses it; Hob still buys it.",
+			"description": "Broad glossy leaves of the wild banana. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 20
 		},
@@ -288,7 +287,6 @@
 		},
 		"burrs": {
 			"number": 1018,
-			"retired": true,
 			"name": "Burrs",
 			"kind": "material",
 			"stack": 20,
@@ -300,13 +298,12 @@
 				"Mountain avens"
 			],
 			"familiarity": 50,
-			"description": "Hooked seed heads of burdock that cling to cloth and fur. Nothing uses it; Hob still buys it.",
+			"description": "Hooked seed heads of burdock that cling to cloth and fur. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 100
 		},
 		"cactus_pads": {
 			"number": 1019,
-			"retired": true,
 			"name": "Cactus pads",
 			"kind": "material",
 			"stack": 20,
@@ -315,7 +312,7 @@
 				"Aloe"
 			],
 			"familiarity": 85,
-			"description": "Flat fleshy cactus pads, spines still on. Nothing uses it; Hob still buys it.",
+			"description": "Flat fleshy cactus pads, spines still on. Nothing uses it yet.",
 			"value": 6
 		},
 		"chamomile_flowers": {
@@ -718,7 +715,6 @@
 		},
 		"elderflowers": {
 			"number": 1044,
-			"retired": true,
 			"name": "Elderflowers",
 			"kind": "material",
 			"stack": 20,
@@ -728,7 +724,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 85,
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it; Hob still buys it.",
+			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1092,7 +1088,6 @@
 		},
 		"hawthorn_blossom": {
 			"number": 1068,
-			"retired": true,
 			"name": "Hawthorn blossom",
 			"kind": "material",
 			"stack": 20,
@@ -1105,7 +1100,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it; Hob still buys it.",
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1784,7 +1779,6 @@
 		},
 		"raspberry_leaves": {
 			"number": 1113,
-			"retired": true,
 			"name": "Raspberry leaves",
 			"kind": "material",
 			"stack": 20,
@@ -1796,7 +1790,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 96,
-			"description": "Toothed leaves of the raspberry cane. Nothing uses it; Hob still buys it.",
+			"description": "Toothed leaves of the raspberry cane. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -2353,7 +2347,6 @@
 		},
 		"thorny_canes": {
 			"number": 1147,
-			"retired": true,
 			"name": "Thorny canes",
 			"kind": "material",
 			"stack": 20,
@@ -2365,13 +2358,12 @@
 				"Tanglewort"
 			],
 			"familiarity": 97,
-			"description": "Long thorny bramble canes. Nothing uses it; Hob still buys it.",
+			"description": "Long thorny bramble canes. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 6
 		},
 		"thorny_wood": {
 			"number": 1148,
-			"retired": true,
 			"name": "Thorny wood",
 			"kind": "material",
 			"stack": 20,
@@ -2384,7 +2376,7 @@
 				"Drakethorn"
 			],
 			"familiarity": 60,
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it; Hob still buys it.",
+			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it yet.",
 			"value": 1
 		},
 		"thyme": {
@@ -2707,7 +2699,6 @@
 		},
 		"withies": {
 			"number": 1170,
-			"retired": true,
 			"name": "Withies",
 			"kind": "material",
 			"stack": 20,
@@ -2716,7 +2707,7 @@
 				"Hag willow"
 			],
 			"familiarity": 92,
-			"description": "Long thin willow shoots. Nothing uses it; Hob still buys it.",
+			"description": "Long thin willow shoots. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 10
 		},

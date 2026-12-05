@@ -1006,13 +1006,12 @@ def saw_metal():
 
 
 def item_purpose():
-    """R-ITEM-PURPOSE: the materials retired 5 Dec 2026 for having no purpose stay retired and are no longer gathered, dropped or made."""
-    gone = ["fine_leather", "withies", "thorny_canes", "thorny_wood", "burrs", "banana_leaves", "cactus_pads", "elderflowers", "hawthorn_blossom",
-            "raspberry_leaves", "charcoal_wood", "cherry_wood", "everember_needles", "everember_sap", "everember_wood", "gum", "hearthwood_logs",
+    """R-ITEM-PURPOSE: the materials retired 5 Dec 2026 for having no purpose (no plant: Dave "keep all the plants") stay retired and are no longer gathered, dropped or made."""
+    gone = ["fine_leather", "charcoal_wood", "cherry_wood", "everember_needles", "everember_sap", "everember_wood", "gum", "hearthwood_logs",
             "mirrorbark_bark", "mirrorbark_wood", "palm_fronds", "palm_wood", "walnut_husks", "wardpine_resin", "wardpine_wood", "witness_bark", "witness_leaves"]
     rows = dict(data("data/items/gathered.json")["items"], **data("data/items/items.json")["items"])
     live = [k for k in gone if not rows.get(k, {}).get("retired")]
-    check("R-ITEM-PURPOSE", not live, f"the 26 purposeless materials are retired ({live})")
+    check("R-ITEM-PURPOSE", not live, f"the 17 purposeless materials are retired ({live})")
     yields = {y for e in data("data/tables/flora.json")["entries"] for y in e.get("yields", [])}
     trunk = json.dumps(data("data/items/drops.json")["trunk"])
     given = [k for k in gone if k in yields or f'"{k}"' in trunk]

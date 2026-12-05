@@ -62,11 +62,10 @@
 		"banana_leaves": {
 			"name": "Banana leaves",
 			"kind": "material",
-			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs. Nothing uses it; Hob still buys it.",
+			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"bananas": {
 			"name": "Bananas",
@@ -189,20 +188,18 @@
 		"burrs": {
 			"name": "Burrs",
 			"kind": "material",
-			"description": "Hooked seed heads of burdock that cling to cloth and fur. Pests, and a kind of fastener. Nothing uses it; Hob still buys it.",
+			"description": "Hooked seed heads of burdock that cling to cloth and fur. Pests, and a kind of fastener. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"cactus_pads": {
 			"name": "Cactus pads",
 			"kind": "material",
-			"description": "Flat fleshy cactus pads, spines still on. Peeled and cooked they make food and water. Nothing uses it; Hob still buys it.",
+			"description": "Flat fleshy cactus pads, spines still on. Peeled and cooked they make food and water. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"chamomile_flowers": {
 			"name": "Chamomile flowers",
@@ -483,11 +480,10 @@
 		"elderflowers": {
 			"name": "Elderflowers",
 			"kind": "material",
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial. Nothing uses it; Hob still buys it.",
+			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"emberroots": {
 			"name": "Emberroots",
@@ -718,11 +714,10 @@
 		"hawthorn_blossom": {
 			"name": "Hawthorn blossom",
 			"kind": "material",
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic. Nothing uses it; Hob still buys it.",
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"hazelnuts": {
 			"name": "Hazelnuts",
@@ -1224,11 +1219,10 @@
 		"raspberry_leaves": {
 			"name": "Raspberry leaves",
 			"kind": "material",
-			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea. Nothing uses it; Hob still buys it.",
+			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"reed_stems": {
 			"name": "Reed stems",
@@ -1613,20 +1607,18 @@
 		"thorny_canes": {
 			"name": "Thorny canes",
 			"kind": "material",
-			"description": "Long thorny bramble canes. Used for fencing and snares. Nothing uses it; Hob still buys it.",
+			"description": "Long thorny bramble canes. Used for fencing and snares. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"thorny_wood": {
 			"name": "Thorny wood",
 			"kind": "material",
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles. Nothing uses it; Hob still buys it.",
+			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles. Nothing uses it yet.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"thyme": {
 			"name": "Thyme",
@@ -1889,13 +1881,12 @@
 		"withies": {
 			"name": "Withies",
 			"kind": "material",
-			"description": "Long thin willow shoots. Woven into baskets and hurdles. Nothing uses it; Hob still buys it.",
+			"description": "Long thin willow shoots. Woven into baskets and hurdles. Nothing uses it yet.",
 			"how_to_get": [
 				"From a felled willow"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"obtainable_now": true
 		},
 		"witness_bark": {
 			"name": "Witness bark",

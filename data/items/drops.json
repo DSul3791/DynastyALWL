@@ -489,7 +489,8 @@
 				["birch_bark", 2, 4]
 			],
 			"willow": [
-				["willow_bark", 1, 3]
+				["willow_bark", 1, 3],
+				["withies", 2, 4]
 			],
 			"oak": [
 				[

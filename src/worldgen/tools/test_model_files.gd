@@ -50,7 +50,7 @@ func _init() -> void:
 	# never also a held row, and read when first drawn, not at the join (a GTX 1050 must not load 700 files at once).
 	var items: Dictionary = data.get("items", {})
 	var table = ItemTable.load_default()
-	check(items.size() > 650, "the manifest lists the dropped and carried things (%d)" % items.size())   # 693 after the 26 purposeless materials went (R-ITEM-PURPOSE)
+	check(items.size() > 700, "the manifest lists the dropped and carried things (%d)" % items.size())
 
 	for id in items:
 		var row: Dictionary = items[id]
