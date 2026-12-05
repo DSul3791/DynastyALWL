@@ -5555,16 +5555,7 @@
 			"number": 295,
 			"name": "Log wall",
 			"category": "Shelter and building",
-			"needs": [
-				[
-					"log",
-					6
-				],
-				[
-					"twine",
-					2
-				]
-			],
+			"needs": [["copper_nails", 48], ["lumber", 12]],
 			"gives": [
 				"log_wall_kit",
 				1
