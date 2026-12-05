@@ -11211,7 +11211,7 @@
 			},
 			"thatch_roof_valley": {
 				"number": 1613,
-				"name": "Crude - Roof 45 inside corner",
+				"name": "Crude - Roof 45 inside-corner",
 				"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11222,7 +11222,7 @@
 			},
 			"thatch_roof_valley_65": {
 				"number": 1614,
-				"name": "Crude - Roof 65 inside corner",
+				"name": "Crude - Roof 65 inside-corner",
 				"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11233,7 +11233,7 @@
 			},
 			"log_roof_valley": {
 				"number": 1615,
-				"name": "Rustic - Roof 45 inside corner",
+				"name": "Rustic - Roof 45 inside-corner",
 				"description": "The inside corner of a log roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11244,7 +11244,7 @@
 			},
 			"log_roof_valley_65": {
 				"number": 1616,
-				"name": "Rustic - Roof 65 inside corner",
+				"name": "Rustic - Roof 65 inside-corner",
 				"description": "The inside corner of a log roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11255,7 +11255,7 @@
 			},
 			"wooden_roof_valley": {
 				"number": 1617,
-				"name": "Refined - Roof 45 inside corner",
+				"name": "Refined - Roof 45 inside-corner",
 				"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11266,7 +11266,7 @@
 			},
 			"wooden_roof_valley_65": {
 				"number": 1618,
-				"name": "Refined - Roof 65 inside corner",
+				"name": "Refined - Roof 65 inside-corner",
 				"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11277,7 +11277,7 @@
 			},
 			"stone_roof_valley": {
 				"number": 1619,
-				"name": "Sturdy - Roof 45 inside corner",
+				"name": "Sturdy - Roof 45 inside-corner",
 				"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11288,7 +11288,7 @@
 			},
 			"stone_roof_valley_65": {
 				"number": 1620,
-				"name": "Sturdy - Roof 65 inside corner",
+				"name": "Sturdy - Roof 65 inside-corner",
 				"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11299,7 +11299,7 @@
 			},
 			"brick_roof_valley": {
 				"number": 1621,
-				"name": "Superior - Roof 45 inside corner",
+				"name": "Superior - Roof 45 inside-corner",
 				"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11310,7 +11310,7 @@
 			},
 			"brick_roof_valley_65": {
 				"number": 1622,
-				"name": "Superior - Roof 65 inside corner",
+				"name": "Superior - Roof 65 inside-corner",
 				"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
 				"kind": "structure",
 				"stack": 1,
@@ -11321,7 +11321,7 @@
 			},
 			"engineered_roof_valley": {
 				"number": 1623,
-				"name": "Engineered - Roof 45 inside corner",
+				"name": "Engineered - Roof 45 inside-corner",
 				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
 				"kind": "structure",
 				"stack": 1,
@@ -11331,7 +11331,7 @@
 			},
 			"engineered_roof_valley_65": {
 				"number": 1624,
-				"name": "Engineered - Roof 65 inside corner",
+				"name": "Engineered - Roof 65 inside-corner",
 				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
 				"kind": "structure",
 				"stack": 1,
@@ -11341,8 +11341,8 @@
 			},
 			"fortified_roof_valley": {
 				"number": 1625,
-				"name": "Fortified - Roof 45 inside corner",
-				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters, strapped with iron bands. Does not burn.",
+				"name": "Fortified - Roof 45 inside-corner",
+				"description": "A clay tile roof inside corner, a valley of two slopes, strapped with iron bands. Does not burn.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11351,8 +11351,8 @@
 			},
 			"fortified_roof_valley_65": {
 				"number": 1626,
-				"name": "Fortified - Roof 65 inside corner",
-				"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters, strapped with iron bands. Does not burn.",
+				"name": "Fortified - Roof 65 inside-corner",
+				"description": "A clay tile roof inside corner, a valley of two slopes, strapped with iron bands. Does not burn.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
