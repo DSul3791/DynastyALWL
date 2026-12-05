@@ -184,6 +184,35 @@ func _init() -> void:
 	items._items.erase(wet_bed)
 	items._bed_cache.clear()
 	items._comfort_meter_tick(1, v, 0.0)   # dry again: the next wetting takes the 2 off again
+	# Dave 5 Dec 2026: "when you get wet your comfort goes down two but when you become dry it doesnt go back up. it should". Walked away from
+	# camp the meter stands above its target and falls slowly; wet takes 2 at once, and dry must give those 2 back at once, not leave them lost.
+	items._characters[items._peer_key[1]]["comfort"] = 6.0
+	items._by_fire[1] = false
+	covered[0] = false
+	items._comfort_cache.clear()
+	var away_target: float = items.comfort_target(1)
+	items._soak[1] = 1.0
+	v["soak"] = 1.0
+	items._comfort_meter_tick(1, v, 0.0)
+	var wet_m: float = items.comfort_meter(1)
+	items._soak[1] = 0.0
+	v["soak"] = 0.0
+	items._comfort_meter_tick(1, v, 0.0)
+	check(away_target < 4.0 and absf(wet_m - 4.0) < 0.001 and absf(items.comfort_meter(1) - 6.0) < 0.001, "above its target (%.0f), wet takes 2 (6 to %.2f) and dry gives them back at once (%.2f)" % [away_target, wet_m, items.comfort_meter(1)])
+	items._soak[1] = 1.0
+	items._comfort_meter_tick(1, v, 0.0)
+	items._comfort_wet.erase(1)   # a rejoin while still wet
+	items._soak[1] = 0.0
+	items._comfort_meter_tick(1, v, 0.0)
+	check(absf(items.comfort_meter(1) - 6.0) < 0.001 and not items._characters[items._peer_key[1]].has("comfort_wet"), "a rejoin while wet still gets the 2 back once dry (%.2f)" % items.comfort_meter(1))
+	items._characters[items._peer_key[1]]["comfort"] = 1.0
+	items._soak[1] = 1.0
+	items._comfort_meter_tick(1, v, 0.0)
+	items._soak[1] = 0.0
+	items._comfort_meter_tick(1, v, 0.0)
+	check(absf(items.comfort_meter(1) - 1.0) < 0.001, "at 1, wet takes only the 1 there is and dry gives back that 1 (%.2f)" % items.comfort_meter(1))
+	covered[0] = true
+	items._comfort_cache.clear()
 	v["fed"] = 0.0
 	v["wet"] = 0.0
 	items._by_fire[1] = false
