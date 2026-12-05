@@ -511,7 +511,7 @@ func _valley_checks(cfg: Dictionary) -> void:
 		for slope in [45, 65]:
 			var id: String = pre + "_roof_valley" + ("" if slope == 45 else "_65")
 			var name: String = "%s - Roof %d inside corner" % [tier, slope]
-			var def: Dictionary = cfg["structures"].get(id, {})
+			var def: Dictionary = Rules.structure_of_kit(cfg, id) if cfg["structures"].has(id) else {}   # its kit is its id; structure_of_kit adds "kind", as the server reads it
 			check(str(def.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and bool(def.get("valley", false)) and float(def.get("slope_deg", 0.0)) == (45.0 if slope == 45 else 25.0) and not def.has("slope_twin") and int(states.get(int(def.get("state", -1)), 0)) == 1, "%s: an inside corner at its own slope, a state of its own" % id)
 			check(blueprints.has(id) and str(blueprints[id]["name"]) == name and str(blueprints[id]["structure"]) == id and str(blueprints[id]["cost"]) == str(blueprints[corner]["cost"]) and str(blueprints[id]["category"]) == str(blueprints[corner]["category"]), "%s: blueprint %s on the Roof corner's materials" % [id, name])
 			check(items.has(id) and str(items[id]["name"]) == name and enc.has(id) and str(enc[id]["name"]) == name and str(def.get("material", "")) == str(cfg["structures"][corner]["material"]), "%s: item and encyclopedia named, the corner's material" % id)

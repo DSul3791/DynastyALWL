@@ -648,8 +648,25 @@ static func reshaped_roof_shifts(cfg: Dictionary, rows: Array) -> Array:
 
 	var held: Dictionary = {}   # Vector2i cell -> [[point at its old height, how far it moves], ...]: where settled pieces hold a roof up
 
+	var by_cell: Dictionary = {}   # the walls and ceilings by ROOF_ROW_REACH_M cell, so each roof reads only those round it
+
+	for row in fixed:
+		var c: Vector2i = Vector2i(floori(row["pos"].x / ROOF_ROW_REACH_M), floori(row["pos"].z / ROOF_ROW_REACH_M))
+
+		if not by_cell.has(c):
+			by_cell[c] = []
+
+		by_cell[c].append(row)
+
 	for i in roofs:
-		for edge in roof_connections(cfg, fixed, rows[i]["pos"]):
+		var c: Vector2i = Vector2i(floori(rows[i]["pos"].x / ROOF_ROW_REACH_M), floori(rows[i]["pos"].z / ROOF_ROW_REACH_M))
+		var near: Array = []
+
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				near.append_array(by_cell.get(c + Vector2i(dx, dz), []))
+
+		for edge in roof_connections(cfg, near, rows[i]["pos"]):
 			_hold(held, edge["p"], 0.0)
 
 	var settled: Dictionary = {}
