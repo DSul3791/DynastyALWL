@@ -28,6 +28,7 @@ func make(dir: String):
 	items.send_notice = func(_p, text): said.append(text)
 	items.send_sick = func(_p, h): hours.append(h)
 	items.send_thought = func(_p, id, text, kind): thoughts.append([id, text, kind])
+	items.guide_clock = func(): return 0.0   # the goal guide stays quiet here (test_inner_voice_guide.gd): these checks read the first thought
 	items.setup(ItemTableScript.load_default(), dir)
 	return items
 

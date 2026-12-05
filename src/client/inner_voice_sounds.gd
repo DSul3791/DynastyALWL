@@ -8,7 +8,8 @@ extends Node
 # the subtitle is all there is). The files are text to voice (tools/gen_inner_voice.py, Kokoro). Line ids and voice direction:
 # /mnt/project-files/sound/INNER_VOICE_LINES.md. Dry and close: 2D, no room reverb, on its own
 # "Inner" bus that sends to Master, with a light headset whisper on it (high-pass 150 Hz, low-pass 6.5 kHz, soft compressor, small
-# room, 14 ms stereo widening). A new thought cuts off the one still speaking (interruptible).
+# room, 14 ms stereo widening); the bus plays at half loudness times Esc > Settings > Sound > Inner voice volume (sound_stage.gd INNER_SHARE,
+# Dave 5 Dec 2026: at 0 dB it came in loud). A new thought cuts off the one still speaking (interruptible).
 # Cost: nothing until a thought arrives; one AudioStreamPlayer.
 
 const FOLDER := "res://assets/audio/inner_voice/"
@@ -61,7 +62,7 @@ func set_character(body: String, traits: Dictionary, character_id: String) -> vo
 var enabled: bool = true               # Esc > Advanced experiment switch
 
 
-func speak(line_id: String, _kind: String = "") -> void:
+func speak(line_id: String, kind: String = "") -> void:
 	if _player == null or not enabled:
 		return
 
@@ -74,4 +75,6 @@ func speak(line_id: String, _kind: String = "") -> void:
 				_player.play()
 				played += 1
 				last = line_id
+				var bus: int = AudioServer.get_bus_index("Inner")
+				print("inner voice: %s %s (%s), Inner bus %.1f dB, %.1f s after start" % [voice_set, line_id, kind, AudioServer.get_bus_volume_db(bus) if bus >= 0 else 0.0, float(Time.get_ticks_msec()) / 1000.0])   # one line a thought (rare): the lanes cannot hear it
 				return

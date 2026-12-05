@@ -38,6 +38,7 @@ func _initialize() -> void:
 	check(text.contains("Press E to use what you look at") and text.contains("Press F to open a chest"), "E and F by their default keys")
 	check(text.contains("Press / (the key with ? on it) to turn inspection mode on or off"), "inspection mode by its key, the plain / (Dave's ? key): %s" % text)
 	check(text.contains("Leave it off for a cleaner screen") and text.contains("Esc > Settings > Controls"), "a cleaner screen with it off, and where the other keys are")
+	check(text.contains("your inner voice") and text.contains("what to do next") and text.contains("volume and switches are in Esc > Settings"), "it explains the inner voice (R-HUD-INNER-VOICE-GUIDE)")
 
 	check(Bindings.set_binding("interact", KEY_Y, false, false) == "", "Y is free for E")
 	check(Bindings.set_binding("inspect", KEY_PERIOD, false, false) == "", ". is free for inspection")
@@ -76,6 +77,16 @@ func _initialize() -> void:
 	root.add_child(again)
 	check(not again.offer("character_c", world, 10700), "the record lives in the file: a new game start does not show it again")
 	again.free()
+
+	# R-HUD-INNER-VOICE-GUIDE: every card names the inner voice; a character that saw the welcome card before that line existed is told once.
+	check(Card.new_world_lines(10800).has(Card.VOICE_LINE), "the new-world card names the inner voice")
+	var old: ConfigFile = ConfigFile.new()
+	old.load(SEEN)
+	old.set_value("seen", "character_old", true)   # a record from before the line: seen, never told
+	old.save(SEEN)
+	check(card.offer("character_old") and card._text.text.contains(Card.VOICE_LINE) and card._text.text.begins_with("New: your inner voice."), "a character that saw the old card is told about the inner voice once")
+	card.close()
+	check(not card.offer("character_old") and not card.offer("character_a"), "only once, and never for a character whose card already said it")
 
 	card.free()
 	DirAccess.remove_absolute(KEYS)
