@@ -4975,7 +4975,8 @@ func _log_supported(it: Dictionary, undermined: bool = false) -> bool:
 		return false
 
 	if undermined:
-		return true   # in the air over a dig (a floor under it returned above): it comes down
+		var rock_top: float = _floor_top_below(at + Vector3(0.0, 0.1, 0.0), [], true)   # a boulder's top under it holds it as before (the rolling world adds the rock later)
+		return is_nan(rock_top) or rock_top <= ground + 0.05 or at.y - rock_top >= 0.15   # in the air over a dig (a floor under it returned above): it comes down
 
 	if at.y - ground > 3.0:
 		return false
