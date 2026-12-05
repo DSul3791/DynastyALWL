@@ -596,7 +596,8 @@ func _init() -> void:
 
 	for id in gathered_file.get("items", {}):
 		if not yields.has(id):
-			warn("gathered.json: '%s' is no longer a flora yield" % id)
+			if not bool(gathered_file["items"][id].get("retired", false)):   # a retired material is no flora yield on purpose (R-ITEM-PURPOSE)
+				warn("gathered.json: '%s' is no longer a flora yield" % id)
 		else:
 			gatherable[id] = true
 			obtainable[id] = true

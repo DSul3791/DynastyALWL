@@ -3201,8 +3201,9 @@
 		},
 		"fine_leather": {
 			"number": 284,
+			"retired": true,
 			"name": "Fine leather",
-			"description": "The best of a batch of leather, soft and even. Nothing uses it yet.",
+			"description": "The best of a batch of leather, soft and even. Nothing uses it; Hob still buys it.",
 			"kind": "material",
 			"stack": 10,
 			"look_alikes": [],
@@ -4554,7 +4555,7 @@
 		"lettuce": {
 			"number": 427,
 			"name": "Lettuce",
-			"description": "Soft green leaves that grow fast and spoil fast.",
+			"description": "Soft green leaves that grow fast and spoil fast. Nothing uses it yet.",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [],

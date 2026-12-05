@@ -2,7 +2,7 @@ extends SceneTree
 
 # GOALS-REPAIR WP-R1A commit A (recovery GA-01 and GA-02): what a felled tree gives as it comes down in its logs (Dave 16 Nov 2026), through the real server.
 #   Scots pine: every by_species row can drop (resin AND pine_tar); the resin roll is unchanged.
-#   Willow: its second row (withies) drops too.
+#   Willow: no withies (retired 5 Dec 2026, R-ITEM-PURPOSE: nothing used them).
 #   Oak: its tannin_bark (drops.json harvest_yield, 12) once per felled tree, in the heap beside its logs; the landing adds none.
 #   Maple: its 1 to 5 maple keys lie on the ground, not in the pack.
 #   Tar (campfire) -> Water wheel: the data chain is as written (pine_tar 5 -> tar 1; the Water wheel asks for tar).
@@ -128,7 +128,7 @@ func _init() -> void:
 
 	check(on_ground("pine_tar") > 0 and on_ground("resin") > 0, "14 felled pines lay pine tar (%d) and resin (%d)" % [on_ground("pine_tar"), on_ground("resin")])
 
-	# GA-02: willow's second row (withies) is the same repair.
+	# Withies are retired (Dave 5 Dec 2026, R-ITEM-PURPOSE): a felled willow gives none.
 	var withy_total: int = 0
 
 	for n in range(40):
@@ -140,7 +140,7 @@ func _init() -> void:
 
 		items._items.erase(700200 + n)
 
-	check(withy_total > 0, "willow trunks give withies too (%d)" % withy_total)
+	check(withy_total == 0, "willow trunks give no withies (%d)" % withy_total)
 
 	# GA-02: Tar -> Water wheel as the data has it (not changed here).
 	var tar_recipe: Dictionary = {}
