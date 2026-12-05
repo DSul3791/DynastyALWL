@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbn04g6hbi5t6"
-path="res://.godot/imported/stone_hammer_Image_2.png-ef64c9388745af0a0050cc13f7d105b0.ctex"
+uid="uid://dt41e6gyy4wwn"
+path="res://.godot/imported/stone_knife_Image_1.jpg-11841d8b84537d42f79b29eae39a5f3b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "40a5482041cc632e2eb24ddb6e70b17f"
+"md5": "760da0e40fe5dd9a4b0dabf369a8ef13"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/stone_hammer_Image_2.png"
-dest_files=["res://.godot/imported/stone_hammer_Image_2.png-ef64c9388745af0a0050cc13f7d105b0.ctex"]
+source_file="res://assets/tools/starter/stone_knife_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_knife_Image_1.jpg-11841d8b84537d42f79b29eae39a5f3b.ctex"]
 
 [params]
 

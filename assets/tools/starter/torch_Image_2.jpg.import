@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://v121qxyyvc51"
-path="res://.godot/imported/torch_Image_1.png-7c491655a0307ebb8fa3243ddc416799.ctex"
+uid="uid://bxy3bdneyl3uk"
+path="res://.godot/imported/torch_Image_2.jpg-7b4a11ce7dd195a84d3d1c62ae6831c0.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "6ef102d991dda17fec6e7fc069d6d01f"
+"md5": "5fdadc1f817198bb36785225039d9fca"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/torch_Image_1.png"
-dest_files=["res://.godot/imported/torch_Image_1.png-7c491655a0307ebb8fa3243ddc416799.ctex"]
+source_file="res://assets/tools/starter/torch_Image_2.jpg"
+dest_files=["res://.godot/imported/torch_Image_2.jpg-7b4a11ce7dd195a84d3d1c62ae6831c0.ctex"]
 
 [params]
 

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cigypddtjwpwd"
-path="res://.godot/imported/wooden_shovel_Image_1.png-f9853de9c7bb66e1a99084f871859d7f.ctex"
+uid="uid://cyjypf6w8mbfu"
+path="res://.godot/imported/wooden_hoe_Image_2.jpg-ba973de22bbcbe660e453401f10042ae.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "48649413b0c450026043915c26b47a12"
+"md5": "49976ad3f7ccdbd154be975a5dd53838"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/wooden_shovel_Image_1.png"
-dest_files=["res://.godot/imported/wooden_shovel_Image_1.png-f9853de9c7bb66e1a99084f871859d7f.ctex"]
+source_file="res://assets/tools/starter/wooden_hoe_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_hoe_Image_2.jpg-ba973de22bbcbe660e453401f10042ae.ctex"]
 
 [params]
 

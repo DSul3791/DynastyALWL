@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhegslholtypn"
-path="res://.godot/imported/stone_pickaxe_Image_1.png-8bbffb9098b2334c647adfb6106e2c69.ctex"
+uid="uid://cs0vnm0t1hoq1"
+path="res://.godot/imported/torch_Image_1.jpg-60196a4c534a858f3be9283e085af8fd.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "b3618d7472e78e15a782b4f82f2cdedf"
+"md5": "a9d1d521d1dfeee02c3cc84e49b1bcc3"
 }
 
 [deps]
 
-source_file="res://assets/tools/starter/stone_pickaxe_Image_1.png"
-dest_files=["res://.godot/imported/stone_pickaxe_Image_1.png-8bbffb9098b2334c647adfb6106e2c69.ctex"]
+source_file="res://assets/tools/starter/torch_Image_1.jpg"
+dest_files=["res://.godot/imported/torch_Image_1.jpg-60196a4c534a858f3be9283e085af8fd.ctex"]
 
 [params]
 
