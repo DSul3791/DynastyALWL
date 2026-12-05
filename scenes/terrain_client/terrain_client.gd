@@ -176,6 +176,7 @@ const HeartPulseScript := preload("res://src/client/heart_pulse.gd")
 const HealthBarScript := preload("res://src/client/health_bar.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
+const SkillNoticeScript := preload("res://src/client/skill_notice.gd")
 const NetSettings := preload("res://src/shared/net_settings.gd")
 const StepUpScript := preload("res://src/client/step_up.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
@@ -536,6 +537,7 @@ var fall_growth                       # FallGrowth: ferns around the foot of the
 var items                             # InventoryView: inventory panel (I), pick-up (E)
 var harvest                           # Harvest: E prompt, tap to pick, hold to sweep
 var pickup_feed                       # PickupFeed: "+3 Firewood" notices on the left of the screen
+var skill_notice                      # SkillNotice: "Stealth +1" when a skill rises, just above the middle left (R-HUD-SKILL-UP)
 var hotbar_strip                      # HotbarStrip: keys 1 to 0 on screen, drag items onto a key (the keys are pack slots 0 to 9)
 var heart_pulse                       # HeartPulse: the line of light over the hotbar that pulses with the heartbeat (heartbeat_design.md)
 var health_bar                        # HealthBar: the red health line just under the pulse line, the hotbar's width (R-HUD-HEALTH-BAR)
@@ -2159,6 +2161,9 @@ func _welcome_body(info: Dictionary) -> void:
 	hud_fade.setup(layer, [heart_pulse, faint._rect], sound.breath.heart.get("faint_hud", {}))
 	pickup_feed = PickupFeedScript.new()
 	pickup_feed.setup(items, layer)
+	skill_notice = SkillNoticeScript.new()
+	skill_notice.setup(items, layer)
+	items.skill_gain_event = func(skill_name: String, gain: int) -> void: skill_notice.push(skill_name, gain)
 
 	# The server's one "received" event for every gain (pickup, quest reward, craft, harvest); Items adds the RPC.
 	if net.has_signal("item_received"):
@@ -7237,6 +7242,9 @@ func _process(delta: float) -> void:
 
 	if pickup_feed != null:
 		pickup_feed.update(delta)
+
+	if skill_notice != null:
+		skill_notice.update(delta)
 
 	var tp: int = Probe.start()
 	_step_player(delta)
