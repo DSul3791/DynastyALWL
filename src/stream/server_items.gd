@@ -2401,7 +2401,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true,
 			"digs": _digs_now()}}
 
 
@@ -10191,6 +10191,7 @@ func _load_world_items() -> void:
 		return
 
 	_old_seed_files["ground"] = not bool(parsed.get("seed_pinch", false))   # the header and the area files it names are read as one save (_read_area)
+	var old_roofs: bool = not bool(parsed.get("roof_65_low", false))   # saved before Roof 65 became the lower slope (R-BUILD-ROOF-65): reshaped once below
 
 	if parsed.has("areas"):   # version 4: the rows are in the area files the header names (an older file holds them itself)
 		_save_gen = int(parsed.get("gen", 0))
@@ -10541,7 +10542,46 @@ func _load_world_items() -> void:
 		_dirty = true
 
 	_clear_retired_pieces()
+
+	if old_roofs:
+		_reshape_old_roofs()
+
 	_refresh_pots()   # a pot hangs over whatever fire shares its spot: nothing about it is saved
+
+
+# Dave 5 Dec 2026 (R-BUILD-ROOF-65): Roof 65 is now the lower slope. A world saved before keeps its Roof 65 panels and corners, each moved up or down in
+# place so it keeps the end it rests on, and the pieces resting on them move with them (PlacementRules.reshaped_roof_shifts): nothing is taken away.
+func _reshape_old_roofs() -> void:
+	var ids: Array = []
+	var rows: Array = []
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and _structures.has(str(it["struct"]["kind"])) and _structures[str(it["struct"]["kind"])].has("state"):
+			ids.append(id)
+			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"].get("yaw", 0.0))})
+
+	var shifts: Array = PlacementRules.reshaped_roof_shifts(_structures_cfg, rows)
+	var moved: int = 0
+
+	for i in ids.size():
+		if absf(float(shifts[i])) < 0.001:
+			continue
+
+		var id: int = int(ids[i])
+		var at: Vector3 = _items[id]["pos"]
+		_items[id]["pos"] = Vector3(at.x, at.y + float(shifts[i]), at.z)
+		_area_recovered[area_key_of(at.x, at.z)] = true   # its area file is written again at the first save, as _clear_retired_pieces does
+
+		if _load_row_of.has(id) and int(_load_row_of[id]) < _load_row_area.size():
+			_area_recovered[str(_load_row_area[int(_load_row_of[id])])] = true
+
+		moved += 1
+
+	if moved > 0:
+		_dirty = true
+		print("server items: %d roof pieces reshaped to the lower Roof 65 (R-BUILD-ROOF-65)" % moved)
 
 
 const CLEARED_LIFETIME_S := 1.0e9   # over _expire_items' never-expires mark: what a cleared piece leaves never despawns (PROVISIONAL, PLUMBING_DESIGN s10 PV-11)

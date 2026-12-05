@@ -1290,7 +1290,7 @@ func wheel(down: bool) -> bool:
 
 		if str(picked_def.get("piece_kind", "")) == PlacementRules.ROOF_HIP_KIND:
 			lift_steps = 1 - clampi(lift_steps, 0, 1)   # the corner's shape where no panel stands beside it yet (a panel beside it decides)
-			_inv._on_notice("Roof corner at %d degrees where no roof panel is beside it (a panel beside it sets the slope)" % (65 if lift_steps == 1 else 45))
+			_inv._on_notice("Roof corner shaped as a Roof %d where no roof panel is beside it (a panel beside it sets the slope)" % (65 if lift_steps == 1 else 45))
 			return true
 
 		return false
