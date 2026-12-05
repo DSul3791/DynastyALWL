@@ -177,7 +177,7 @@ func data_checks() -> void:
 		var row: Dictionary = item_file["items"][id]
 		var text: String = str(row["description"])
 		check(int(row["number"]) in [1481, 1482, 1611] and str(row["kind"]) == "structure" and not bool(items.table.entry(id).get("future", false)), "%s is a live structure item (%d)" % [id, int(row["number"])])
-		check(text.length() <= 150 and text.ends_with(".") and str(row["name"]).split(" ").size() <= 4, "%s: a name of at most four words and a description of at most 150 characters ending in a full stop" % id)
+		check(text.length() <= 110 and text.ends_with(".") and str(row["name"]).split(" ").size() <= 4, "%s: a name of at most four words and a description of at most 110 characters ending in a full stop" % id)
 		check(weights["by_id"].has(id) and float(weights["by_id"][id]) > 0.0, "%s has a weight (%.1f kg)" % [id, float(weights["by_id"].get(id, 0.0))])
 
 	# W-15: the Handcart's payload.

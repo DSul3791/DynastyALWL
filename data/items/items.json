@@ -12825,7 +12825,7 @@
 		"small_log_sled": {
 			"number": 1481,
 			"name": "Small sleigh",
-			"description": "A toboggan with a wooden box on top, pulled by hand. Hauls rocks, sticks, fruit, ore and anything else small enough to fit in the box.",
+			"description": "A toboggan with a wooden box on top, pulled by hand. Hauls rocks, sticks, fruit, ore and other small goods.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
