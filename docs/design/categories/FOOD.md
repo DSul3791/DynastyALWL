@@ -11,6 +11,7 @@ None recorded here yet; his words so far are in the rulings below.
 - 1 Dec 2026 (R-FOOD-COOKED-FRESH): cooked food starts 100% fresh if cooked before it rots.
 - 3 Dec 2026 (R-FOOD-FIRE-OR-POT): few things cook straight on a fire (meat, fish, roots, nuts); most go in a pot or pan.
 - Standing: cooking stations, preservation, serving platters and food effects as s3.12 and s3.14 to s3.16 below; stations as [COOKING_STATIONS.md](../COOKING_STATIONS.md), which replaces s3.12's cookware part.
+- 5 Dec 2026 (Dave): keep every plant; review any unused plant for a purpose. Plant fibre comes several ways; some plants are medicinal, some herbs, some edible. (See [Materials](MATERIALS.md).)
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
