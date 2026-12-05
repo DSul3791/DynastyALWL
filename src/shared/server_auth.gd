@@ -194,7 +194,7 @@ func _server_got(peer: int, data: PackedByteArray) -> void:
 	var left: int = TRIES - int(_wrong[peer])
 
 	if left <= 0 or _guarded(ip):
-		_drop(peer, {"t": "wrong", "left": 0} if left <= 0 else {"t": "busy"}, "wrong password %d times from %s%s" % [int(_wrong[peer]), ip, " (last name tried: %s)" % name if name != "" else ""])
+		_drop(peer, {"t": "wrong", "left": 0} if left <= 0 else {"t": "busy"}, "wrong password %d times from %s" % [int(_wrong[peer]), ip])
 		return
 
 	_nonces[peer] = Crypto.new().generate_random_bytes(16)

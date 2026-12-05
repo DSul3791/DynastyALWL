@@ -62,7 +62,7 @@ PORT = int(os.environ.get("PORT", "8080"))
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") != "0"   # the tests run over plain http
 COOKIE = "dynasty_session"
 SESSION_DAYS = 30
-PBKDF2_ROUNDS = 200000
+PBKDF2_ROUNDS = 600000             # OWASP's figure for PBKDF2-SHA256
 MIN_PASSWORD = 6
 LOGIN_TRIES = 5                      # wrong passwords for one login within LOGIN_WAIT seconds, then it waits
 LOGIN_WAIT = 600
@@ -455,9 +455,18 @@ def password_ok(user, password):
 
 
 def waiting(user):
+    """Counts this try before the hash is checked (so parallel guesses cannot all slip past) and refuses past LOGIN_TRIES."""
     t = time.time()
-    _fails[user.lower()] = [f for f in _fails.get(user.lower(), []) if t - f < LOGIN_WAIT]
-    return len(_fails[user.lower()]) >= LOGIN_TRIES
+    with DB_LOCK:
+        if len(_fails) > 1000:   # many made-up names: forget the stale ones, so the table cannot grow without end
+            for name in [n for n, times in _fails.items() if not times or t - times[-1] >= LOGIN_WAIT]:
+                del _fails[name]
+        recent = [f for f in _fails.get(user.lower(), []) if t - f < LOGIN_WAIT]
+        if len(recent) >= LOGIN_TRIES:
+            _fails[user.lower()] = recent
+            return True
+        _fails[user.lower()] = recent + [t]
+        return False
 
 
 def token_hash(token):
@@ -551,15 +560,15 @@ class Handler(BaseHTTPRequestHandler):
     def sign_in(self):
         data = self.json_body() or {}
         user, password = str(data.get("user", "")).strip(), str(data.get("password", ""))
-        if not user or not password:
+        if not user or not password or len(user) > 64:
             return self.answer(400, {"error": "Type your name and password."})
         if waiting(user):
             return self.answer(429, {"error": "Too many wrong passwords. Wait ten minutes and try again."})
         row = password_ok(user, password)
         if row is None:
-            _fails.setdefault(user.lower(), []).append(time.time())
             return self.answer(401, {"error": "That name and password do not match."})
-        _fails.pop(user.lower(), None)
+        with DB_LOCK:
+            _fails.pop(user.lower(), None)
         token = new_session(row["user"])
         return self.answer(200, {"ok": True, "must_change": bool(row["must_change"])},
                            extra={"Set-Cookie": cookie_header(token, SESSION_DAYS * 86400)})
@@ -570,10 +579,15 @@ class Handler(BaseHTTPRequestHandler):
         row = account(user)
         if row is None:
             return self.answer(401, {"error": "Please sign in again."})
-        if not row["must_change"] and password_ok(user, current) is None:   # the first change follows the sign-in just made
-            return self.answer(403, {"error": "Your current password is not right."})
+        if not row["must_change"]:   # the first change follows the sign-in just made; a later one needs the current password
+            if waiting(user):
+                return self.answer(429, {"error": "Too many wrong passwords. Wait ten minutes and try again."})
+            if password_ok(user, current) is None:
+                return self.answer(403, {"error": "Your current password is not right."})
+            with DB_LOCK:
+                _fails.pop(user.lower(), None)
         if len(new) < MIN_PASSWORD or len(new) > 200:
-            return self.answer(400, {"error": f"Use at least {MIN_PASSWORD} characters."})
+            return self.answer(400, {"error": f"Use {MIN_PASSWORD} to 200 characters."})
         set_password(row["user"], new, False)
         query("DELETE FROM sessions WHERE user = ? AND token != ?", (row["user"], token_hash(self.cookie())), commit=True)
         return self.answer(200, {"ok": True})
@@ -712,7 +726,8 @@ def command(args):
         if len(first) < MIN_PASSWORD or getpass.getpass("Type it again: ") != first:
             print(f"Not set: the two did not match, or it is under {MIN_PASSWORD} characters.")
             return
-        set_password(account(name)["user"] if account(name) else name, first, True)
+        name = account(name)["user"] if account(name) else name   # the account's own spelling: sessions are kept under it
+        set_password(name, first, True)
         query("DELETE FROM sessions WHERE user = ?", (name,), commit=True)
         print(f"{name} can sign in with it once, then chooses their own password.")
     elif args[0] == "users":
@@ -722,7 +737,7 @@ def command(args):
         if not rows:
             print("No logins yet. Add one with: setpass <login>")
     elif args[0] == "deluser" and len(args) == 2:
-        query("DELETE FROM sessions WHERE user = ?", (args[1],), commit=True)
+        query("DELETE FROM sessions WHERE user = (SELECT user FROM accounts WHERE user = ?)", (args[1],), commit=True)
         query("DELETE FROM accounts WHERE user = ?", (args[1],), commit=True)
         print(f"{args[1]} can no longer sign in (their reports and balance stay).")
     elif args[0] == "balances":

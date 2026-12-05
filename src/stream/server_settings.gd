@@ -114,7 +114,7 @@ func _load_players(store_dir: String, data: Dictionary) -> void:
 	if players_salt.size() < 16:
 		players_salt = Crypto.new().generate_random_bytes(16)
 
-	var changed: bool = str(data.get("players_salt", "")) != players_salt.hex_encode()
+	var changed: bool = false
 	var new_path: String = store_dir.path_join(NEW_PLAYERS_FILE)
 	var adding: Dictionary = {}
 
@@ -161,6 +161,9 @@ func _load_players(store_dir: String, data: Dictionary) -> void:
 			return
 
 		players[name] = kept
+
+	if not players.is_empty() and str(data.get("players_salt", "")) != players_salt.hex_encode():
+		changed = true   # a new players salt is kept with the first players (an open server's file is never rewritten for it)
 
 	if not changed:
 		return

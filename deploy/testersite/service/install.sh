@@ -164,6 +164,7 @@ else
   rm -f "$HERE/Caddyfile.new"
   if docker exec "$CADDY" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
      && docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+    CHANGED=1
     echo "Added, checked and loaded. The old file is $CADDYFILE.before-reports"
   else
     cat "$CADDYFILE.before-reports" > "$CADDYFILE"
@@ -177,7 +178,14 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   if docker exec "$CADDY" wget -qO- http://dynasty-reports:8080/api/health 2>/dev/null | grep -q '"ok"'; then ok=1; break; fi
   sleep 1
 done
-[ -n "$ok" ] || die "Caddy cannot reach the report service. Run: sudo docker logs --tail 50 dynasty-reports"
+if [ -z "$ok" ]; then
+  if [ "${CHANGED:-0}" = 1 ]; then   # the sign-in needs the service: without it nobody could open a page, so Caddy's old login goes back
+    cat "$CADDYFILE.before-reports" > "$CADDYFILE"
+    docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
+    die "Caddy cannot reach the report service, so the old Caddyfile (and its login) is back. Run: sudo docker logs --tail 50 dynasty-reports"
+  fi
+  die "Caddy cannot reach the report service. Run: sudo docker logs --tail 50 dynasty-reports"
+fi
 echo "Caddy reaches the report service."
 echo
 echo "DONE. Open https://hannibalshouse.duckdns.org/ and log in: the high-score table shows under the three boxes."

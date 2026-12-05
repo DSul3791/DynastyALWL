@@ -325,6 +325,12 @@ def check_sign_in(port, env, check):
         raw(port, "/api/login", {"user": "alice", "password": "guess"}, form)
     code, _, j = raw(port, "/api/login", {"user": "alice", "password": "Second2"}, form)
     check(code == 429, "five wrong passwords: that login waits ten minutes")
+    import concurrent.futures
+    subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import reports; reports.set_password('bob', 'Start1', False)",
+                    os.path.dirname(SERVICE)], env=env, check=True)
+    with concurrent.futures.ThreadPoolExecutor(20) as pool:
+        codes = list(pool.map(lambda _: raw(port, "/api/login", {"user": "bob", "password": "guess"}, form)[0], range(20)))
+    check(codes.count(401) <= 5 and codes.count(429) >= 15, "twenty guesses at once: still only five are checked")
 
 
 def check_history():
