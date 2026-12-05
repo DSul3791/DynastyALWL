@@ -1317,7 +1317,8 @@ static func stands_on_floor(def: Dictionary) -> bool:
 #   ("overlap"); otherwise their own points and anchors decide;
 # - a building piece and a station or furniture clash only where their boxes meet ("overlap"): a station stands on a floor, beside a wall, under a
 #   ceiling, but never through a wall, a pillar, a fence or a doorway (Dave 17 Nov 2026). Roofs never meet a station (PROVISIONAL PL-4);
-# - anything else (two stations, a fire and anything but a floor it stands on) keeps the gap_m between middles ("close").
+# - storage furniture ("snug": chests, cupboards, shelves, racks, cages) and any other station or store clash only where their boxes meet ("overlap");
+# - anything else (two workstations, a fire and anything but a floor it stands on) keeps the gap_m between middles ("close").
 static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: float, row: Dictionary) -> String:
 	var state: int = int(row["state"])
 	var fire: bool = FIRE_STATES.has(state)
@@ -1339,6 +1340,11 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 		return ""
 
 	var piece: bool = bool(def.get("piece", false))
+
+	if not fire and not piece and not bool(other.get("piece", false)) and (bool(def.get("snug", false)) or bool(other.get("snug", false))):
+		# A chest, cupboard, shelf, rack or cage (structures.json "snug") goes right up to a wall and beside a workbench or another chest: only boxes
+		# that meet keep it off, not the 2.5 m gap (Dave 5 Dec 2026, R-BUILD-FURNITURE-FLUSH). A fire still keeps its gap from it.
+		return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _box(other, row["pos"], other_yaw)) else ""
 
 	if piece and bool(other.get("piece", false)):
 		# Pieces meet at their anchors and corners; two wall, doorway, fence, gate or railing pieces along the same line on the same stretch are one
