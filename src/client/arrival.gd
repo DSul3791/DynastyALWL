@@ -47,6 +47,7 @@ static func floor_below(body: CollisionObject3D, depth_m: float = 200.0) -> floa
 	var p: Vector3 = body.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + Vector3(0.0, RAY_UP_M, 0.0), p + Vector3(0.0, -depth_m, 0.0))
 	query.exclude = [body.get_rid()]
+	query.collision_mask = body.collision_mask   # what the body stands on, nothing it passes through
 	query.hit_back_faces = false
 	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
 	return float(hit["position"].y) if not hit.is_empty() else NAN

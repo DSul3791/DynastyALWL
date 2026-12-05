@@ -29,7 +29,6 @@ const MAX_SPARE := 8192
 var cache                             # ClientBlockCache
 var timeout_msec: int = TIMEOUT_MSEC  # a block not answered in this long fails (tests shorten it)
 var ask_again_msec: int = ASK_AGAIN_MSEC
-var asked_again: int = 0              # blocks asked for once more after ask_again_msec with no answer
 var blocks_received: int = 0
 var bytes_received: int = 0
 var timeouts: int = 0
@@ -244,7 +243,7 @@ func _load_inner(out_buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 
 		# Held while the player flies: the wait only counts once the request has gone out. A request already sent keeps its
 		# clock (2 Nov 2026, join hang: a pause flipping on and off restarted it for ever, "1 block still arriving" with nothing timing out).
-		if paused and _unsent.has(key) and not again:
+		if paused and _unsent.has(key):
 			started = Time.get_ticks_msec()
 
 		# Sent and not answered for ask_again_msec: asked for once more (QA #47, TINY, build 12155: a request the server never answered left the
@@ -254,7 +253,6 @@ func _load_inner(out_buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 
 		if ask:
 			again = true
-			asked_again += 1
 			_flying.erase(key)
 			_ask_again_locked(key)
 

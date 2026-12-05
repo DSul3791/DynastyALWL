@@ -6194,6 +6194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "fly") and is_admin_here:
 			flying = not flying
 			body.velocity = Vector3.ZERO
+			_respawn_spot_y = NAN   # a spot waited on before the flight no longer judges where it lands
 
 			if not flying:
 				arrival_protect_until_msec = Time.get_ticks_msec() + FLY_LAND_PROTECT_MS

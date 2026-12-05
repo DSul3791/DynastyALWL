@@ -1983,7 +1983,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 # QA #47 (TINY, build 12155): an urgent key is a client loader waiting for that block. Over the key budget or with a full queue it was dropped
 # with the prefetch and never answered, so the loader gave up after 30 s ("Error loading voxel block") and the engine kept the block empty: a
 # hole in the ground until it went out of view. Now the budget and the queue cap hold back only prefetch; urgent keys (at most URGENT_PER_ASK
-# an ask, the client has a few loaders) are always queued and run the budget into debt, so prefetch waits until it refills.
+# an ask, the client has a few loaders) are queued and run the budget into debt, so prefetch waits until it refills; a debt of KEY_BURST stops all.
 func _on_blocks_requested(peer_id: int, keys: PackedInt32Array, urgent: int) -> void:
 	var added: int = 0
 	var now: int = Time.get_ticks_msec()
@@ -1996,6 +1996,9 @@ func _on_blocks_requested(peer_id: int, keys: PackedInt32Array, urgent: int) -> 
 	var urgent_n: int = clampi(urgent, 0, mini(count, URGENT_PER_ASK))
 
 	for n in range(count):
+		if float(budget[0]) <= -float(KEY_BURST):
+			break   # a peer KEY_BURST in debt is flooding (a game has a few loaders waiting): nothing more until the budget refills
+
 		if n >= urgent_n and (float(budget[0]) < 1.0 or _queue.size() + _prefetch.size() >= MAX_QUEUE_PER_PEER):
 			break   # urgent keys come first in an ask: the rest is prefetch
 
