@@ -391,6 +391,11 @@ func _client() -> void:
 
 	var node: Node3D = body["node"]
 	check((node.get_node("Name") as Label3D).text == "Dana", "the name is over the head")
+	# R-PLAYER-NAME-HIDE: crouching or crawling hides the name; standing or asleep shows it.
+	for row in [[1, false, "crouching"], [3, false, "crawling"], [3 | PlayerViewScript.ASLEEP, true, "asleep"], [0, true, "standing"]]:
+		body["state"] = int(row[0])
+		view._show_name(body)
+		check((node.get_node("Name") as Label3D).visible == bool(row[1]), "the name is %s while %s" % ["shown" if row[1] else "hidden", row[2]])
 
 	for i in range(5):
 		await process_frame

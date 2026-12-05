@@ -292,6 +292,7 @@ func _process(delta: float) -> void:
 		_show_held(b)
 		_show_left(b, distance)
 		_show_line(b, distance)
+		_show_name(b)
 		_pose_bow(b, distance)
 		var player: AnimationPlayer = rig.get("animation_player") as AnimationPlayer
 
@@ -542,6 +543,19 @@ static func cast_point(body: Vector3, code: int) -> Vector3:
 	var y: int = (code >> 8) & 255
 	var z: int = code & 255
 	return body + Vector3(x - 256 if x > 127 else x, y - 256 if y > 127 else y, z - 256 if z > 127 else z) * CAST_STEP_M
+
+
+# The name over the head is hidden while that player crouches or crawls (Dave 5 Dec 2026, R-PLAYER-NAME-HIDE: "crouching or crawling makes
+# your name tag invisible"), for every other player, clan mates too; lying asleep (on a bed or the ground) keeps it shown.
+func _show_name(b: Dictionary) -> void:
+	var label: Label3D = b.get("label", null) as Label3D
+
+	if label == null or not is_instance_valid(label):
+		return
+
+	var state: int = int(b["state"])
+	var stance: int = state & 3
+	label.visible = not ((stance == StanceScript.CROUCH or stance == StanceScript.LIE) and (state & ASLEEP) == 0)
 
 
 func _show_line(b: Dictionary, distance: float) -> void:
@@ -1058,7 +1072,7 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		rig.play("idle")
 
-	var b: Dictionary = {"peer": peer, "node": root, "rig": rig, "samples": [], "row_ms": -1, "state": 0, "held": 0, "shown_held": 0}
+	var b: Dictionary = {"peer": peer, "node": root, "rig": rig, "label": label, "samples": [], "row_ms": -1, "state": 0, "held": 0, "shown_held": 0}
 	_dress(b)
 	return b
 
