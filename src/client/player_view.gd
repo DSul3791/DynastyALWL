@@ -60,7 +60,7 @@ const CARRY_LOG_RADIUS_M := 0.14
 const LOG_COLOR := Color(0.32, 0.23, 0.15)
 const NAME_HEIGHT_M := 2.05
 const NO_NAME := "Traveller"
-const STEP_M := [1.2, 1.7]               # terrain_client.gd STEP_M: metres per step walking, running at the run clip's own pace (the run lengthens: avatar_driver run_step_m)
+const STEP_M := [1.2, 2.45]              # terrain_client.gd STEP_M: metres per step walking, running (the clips' own steps, R-MOVE-RUN-STRIDE)
 const RUN_FROM_MPS: float = AvatarDriver.RUN_FROM   # drawn pace from which the run clip plays (5 m/s), so its footsteps take the run step: they follow the feet drawn
 const STEP_FROM_MPS := 1.0               # slower than this makes no steps (terrain_client.gd _update_bob)
 const FALL_FROM_MPS := 3.0              # sinking this fast, and steeper than the flat pace (no walk down a slope does both), is a fall
@@ -363,7 +363,7 @@ func _count_steps(b: Dictionary, velocity: Vector3, delta: float, distance: floa
 		return
 
 	var running: bool = pace >= RUN_FROM_MPS
-	var length: float = AvatarDriver.run_step_m(pace) if running else float(STEP_M[0])   # the run's step lengthens with its stride (R-MOVE-RUN-STRIDE)
+	var length: float = float(STEP_M[1 if running else 0])
 	var travelled: float = float(b.get("stride", 0.0)) + pace * delta
 
 	if travelled >= length:

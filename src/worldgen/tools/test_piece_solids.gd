@@ -99,7 +99,7 @@ func _init() -> void:
 	for kind in cfg["structures"]:
 		var def: Dictionary = cfg["structures"][kind]
 
-		if not def.has("state") or bool(def.get("piece", false)) or str(def.get("attach_to", "")) != "" or kind in ["saw_mill", "fireplace", "handcart", "small_log_sled", "small_wagon"]:
+		if not def.has("state") or bool(def.get("piece", false)) or str(def.get("attach_to", "")) != "" or kind in ["saw_mill", "fireplace", "handcart", "small_log_sled", "log_sleigh", "small_wagon"]:
 			continue
 
 		var model: Node3D = view._model_for_state(int(def["state"]), {})

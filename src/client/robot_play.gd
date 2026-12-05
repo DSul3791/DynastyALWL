@@ -2007,7 +2007,7 @@ func _screens() -> void:
 	if admin:
 		await _container_round(view)
 
-	# The hammer's build screen: opens on R with a hammer in hand, and every row it shows as covered is placed or refused with words.
+	# The hammer's build screen: opens on right click with a hammer in hand, and every row it shows as covered is placed or refused with words.
 	if admin:
 		await _build_round()
 
@@ -2048,19 +2048,19 @@ func _build_round() -> void:
 
 	client.held.press_slot(hammer)
 	await _wait(0.8)
-	await _tap("blueprints")
+	client.held.mouse_button(MOUSE_BUTTON_RIGHT, true)   # right click opens it (the only way since Dave 5 Dec 2026)
 	await _wait(1.0)
 
 	if not client.held.blueprints.is_open:
-		_fail("build", "open", "R with a hammer in hand opened no build screen")
+		_fail("build", "open", "right click with a hammer in hand opened no build screen")
 		return
 
 	var rows: Array = client.held.blueprints.rows(1).filter(func(r): return bool(r["can"]) and str(r["station"]) == "")
-	await _tap("blueprints")   # R shuts it again
+	client.held.toggle_blueprints()   # right click shuts it again (the open screen takes the click itself)
 	await _wait(0.5)
 
 	if client.held.blueprints.is_open:
-		_fail("build", "close", "R did not shut the build screen")
+		_fail("build", "close", "right click did not shut the build screen")
 
 	# Away from Edda and Hob's camp (no building there) onto open ground, then one piece at a time 3 m ahead, stepping aside between them.
 	_step = "build walk"
@@ -3658,12 +3658,15 @@ func _moves() -> void:
 
 
 # The built stretches of plan moves: two Refined foundations side by side with a wall, a doorway and stairs, set down and hammered up here
-# (each piece's lumber and twine given as it goes down); then in through the doorway, along the wall onto the second foundation, over the
+# (each piece's cost given as it goes down); then in through the doorway, along the wall onto the second foundation, over the
 # stairs and down, off the edge onto the ground, back on from the side and out through the doorway, standing and crouched. The MOTION lines name every stop, slow, snap and push among the pieces.
 const MV_FOUNDATION_BP := 54    # wood_foundation: 8 lumber, 2 twine (4 x 4 m)
-const MV_WALL_BP := 1           # wall_section: 4 lumber, 1 twine
-const MV_DOORWAY_BP := 5        # doorway_section: 4 lumber, 1 twine
-const MV_STAIRS_BP := 36        # stairs_wood: 8 lumber, 2 twine
+const MV_WALL_BP := 1           # wall_section
+const MV_DOORWAY_BP := 5        # doorway_section (costs one wall)
+const MV_STAIRS_BP := 36        # stairs_wood
+const MV_FOUNDATION_COST := [["lumber", 8], ["twine", 2]]
+const MV_WALL_COST := [["bronze_nails", 48], ["lumber", 2], ["hardwood_board", 10]]   # R-BUILD-WALL-COSTS (5 Dec 2026)
+const MV_STAIRS_COST := [["lumber", 8], ["twine", 2]]
 
 func _moves_built() -> void:
 	await _tg_hammer()
@@ -3671,7 +3674,7 @@ func _moves_built() -> void:
 	var base: int = -1
 
 	for off in [Vector3(0, 0, -5), Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 5), Vector3(-6, 0, -6), Vector3(6, 0, 6)]:
-		base = await _mv_piece(MV_FOUNDATION_BP, here + off, 0, 8, 2)
+		base = await _mv_piece(MV_FOUNDATION_BP, here + off, 0, MV_FOUNDATION_COST)
 
 		if base >= 0:
 			break
@@ -3681,12 +3684,12 @@ func _moves_built() -> void:
 		return
 
 	var f: Vector3 = client.items._world[base]["pos"]
-	var second: int = await _mv_piece(MV_FOUNDATION_BP, f + Vector3(4.0, 0.0, 0.0), 0, 8, 2)
+	var second: int = await _mv_piece(MV_FOUNDATION_BP, f + Vector3(4.0, 0.0, 0.0), 0, MV_FOUNDATION_COST)
 	var g: Vector3 = client.items._world[second]["pos"] if second >= 0 else f
-	var wall: int = await _mv_piece(MV_WALL_BP, f + Vector3(0.0, 0.0, -2.0), 0, 4, 1)
-	var door: int = await _mv_piece(MV_DOORWAY_BP, f + Vector3(0.0, 0.0, 2.0), 0, 4, 1)
-	var east: int = await _mv_piece(MV_WALL_BP, g + Vector3(2.0, 0.0, 0.0), 90, 4, 1)
-	var stairs: int = await _mv_piece(MV_STAIRS_BP, g, 0, 8, 2)
+	var wall: int = await _mv_piece(MV_WALL_BP, f + Vector3(0.0, 0.0, -2.0), 0, MV_WALL_COST)
+	var door: int = await _mv_piece(MV_DOORWAY_BP, f + Vector3(0.0, 0.0, 2.0), 0, MV_WALL_COST)
+	var east: int = await _mv_piece(MV_WALL_BP, g + Vector3(2.0, 0.0, 0.0), 90, MV_WALL_COST)
+	var stairs: int = await _mv_piece(MV_STAIRS_BP, g, 0, MV_STAIRS_COST)
 	var rows: PackedStringArray = PackedStringArray()
 
 	for id in [base, second, wall, door, east, stairs]:
@@ -3835,9 +3838,9 @@ func _mv_why_held(dir: Vector3) -> void:
 
 # One piece set down at `spot` from 3 m south of it (on the ground there, or snapped onto the foundations by the server), its lumber and twine
 # given first, and hammered until it stands: its world id, or -1 when the server would not take it.
-func _mv_piece(bp: int, spot: Vector3, yaw: int, lumber: int, twine: int) -> int:
-	_give("lumber", lumber)   # only this piece's cost: a pack of lumber is heavy and slows the walk
-	_give("twine", twine)
+func _mv_piece(bp: int, spot: Vector3, yaw: int, cost: Array) -> int:
+	for c in cost:   # only this piece's cost ([item id, count] pairs): a pack of lumber is heavy and slows the walk
+		_give(str(c[0]), int(c[1]))
 	await _check_pack("moves piece %d" % bp)
 	var _near_spot: bool = await _go_to(spot + Vector3(0.0, 0.0, 3.0), 20.0, 1.0)
 	var ground: float = float(client.items._ground_below.call(spot))
@@ -4856,7 +4859,7 @@ func _tg_stock_now(stick: int, fibre: int) -> Array:
 
 
 const TG_CRATE_BP := 168      # data/items/blueprints.json wooden_crate: 5 lumber, 8 copper nails
-const TG_FRAME_BP := 5        # doorway_section: 4 lumber, 1 twine
+const TG_FRAME_BP := 5        # doorway_section: 48 bronze nails, 2 lumber, 10 hardwood boards (R-BUILD-WALL-COSTS)
 const TG_DOOR_BP := 276       # rustic_door: 5 lumber (hangs in a doorway_section)
 const TG_SWINGS := 4          # Robot 2's blows while Robot 1 watches
 const TG_SPOTS := [Vector3(0.0, 0.0, -3.0), Vector3(0.0, 0.0, 3.0), Vector3(-3.0, 0.0, 0.0), Vector3(3.0, 0.0, 0.0), Vector3(-3.0, 0.0, -3.0), Vector3(3.0, 0.0, 3.0)]   # where Robot 1 tries a blueprint, from its own place
@@ -5103,8 +5106,9 @@ func _tg_door() -> void:
 	var door: int = -1
 
 	if one:
-		_give("lumber", 12)
-		_give("twine", 2)
+		_give("bronze_nails", 48)   # the frame (one Refined wall) and the door's 5 lumber
+		_give("lumber", 7)
+		_give("hardwood_board", 10)
 		await _check_pack("together door wood")
 		var frame: int = await _tg_place(TG_FRAME_BP, TG_SPOTS, "tg_frame.txt")
 		var at: Vector3 = client.items._world.get(frame, {}).get("pos", client.body.global_position)
