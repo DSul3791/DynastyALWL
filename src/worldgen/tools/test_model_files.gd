@@ -10,6 +10,7 @@ const ModelFiles := preload("res://src/client/model_files.gd")
 const LookTable := preload("res://src/client/look_table.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
 const PieceLook := preload("res://src/client/piece_look.gd")
+const ItemTable := preload("res://src/shared/item_table.gd")
 
 const RAISED := ["wall_torch", "chandelier"]   # the wall torch's backplate at 1.5 m on the wall, the chandelier from its hook at 2.3 m
 
@@ -44,6 +45,37 @@ func _init() -> void:
 	for id in held:
 		check(groups.has(str(held[id]["file"]).get_slice("/", 0)), "held %s: %s is in an import group" % [id, held[id]["file"]])
 		check(float(held[id].get("model_length_m", 0.0)) > 0.0, "held %s: a real length" % id)
+
+	# The dropped and carried things (Dave 5 Dec 2026 "ok push all models"): each a real item, in an import group, a real length, a plain turn,
+	# never also a held row, and read when first drawn, not at the join (a GTX 1050 must not load 700 files at once).
+	var items: Dictionary = data.get("items", {})
+	var table = ItemTable.load_default()
+	check(items.size() > 700, "the manifest lists the dropped and carried things (%d)" % items.size())
+
+	for id in items:
+		var row: Dictionary = items[id]
+		check(table.has_id(str(id)), "items %s is an item" % id)
+		check(not held.has(id), "items %s is not also a held row" % id)
+		check(groups.has(str(row["file"]).get_slice("/", 0)) and str(row["file"]).ends_with(".glb"), "items %s: %s is a .glb in an import group" % [id, row["file"]])
+		check(float(row.get("model_length_m", 0.0)) > 0.0 and float(row.get("model_length_m", 0.0)) < 4.0, "items %s: a real length" % id)
+		var axes: Array = row.get("model_turn", [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+		var turn: Basis = Basis(Vector3(axes[0][0], axes[0][1], axes[0][2]), Vector3(axes[1][0], axes[1][1], axes[1][2]), Vector3(axes[2][0], axes[2][1], axes[2][2]))
+		check(turn.is_conformal() and absf(turn.determinant() - 1.0) < 0.001, "items %s: model_turn is a plain turn" % id)
+		check(ModelFiles.is_item_model(str(id)), "items %s: read when first drawn, not at the join" % id)
+
+		if ModelFiles.scene(str(row["file"])) == null:   # with the models imported (Lane A) this reads every file once: a PC test
+			check(ModelFiles.held_look(str(id)).is_empty() and BasicLook.entry(str(id)) == BasicLook.base_entry(str(id)), "%s: no model file, its look is unchanged" % id)
+			continue
+
+		# The file is here: drawn at its real length along x, centred, and a long thing (a shovel, an arrow, a rod) lies along x, never metres long.
+		var item_mesh: Mesh = BasicLook.mesh_for(str(id))
+		var item_box: AABB = item_mesh.get_aabb() if item_mesh != null else AABB()
+		check(item_mesh != null and absf(item_box.size.x - float(row["model_length_m"])) < 0.01 and item_box.get_center().length() < 0.01, "%s: drawn from its model, %.3f m along x (row %.3f), centred" % [id, item_box.size.x, float(row["model_length_m"])])
+
+		if str(BasicLook.base_entry(str(id)).get("shape", "")) in ["shovel", "hoe", "hammer", "torch", "rod", "arrow"]:
+			check(item_box.size.x >= maxf(item_box.size.y, item_box.size.z), "%s: a long thing lies along x (%.2f x %.2f x %.2f m)" % [id, item_box.size.x, item_box.size.y, item_box.size.z])
+
+	check(not ModelFiles.is_item_model("bronze_axe"), "a held tool's model is still read ahead at the join")
 
 	# No model files in this clone: nothing changes. (On a machine with the models imported, only the rows whose file is here are skipped.)
 	for kind in placed:

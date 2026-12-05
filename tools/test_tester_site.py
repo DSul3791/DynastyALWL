@@ -153,7 +153,7 @@ def main():
         with open(token, "w") as f:
             f.write("test-token\n")
         env = dict(os.environ, GITHUB_REPO="o/qa", GITHUB_TOKEN_FILE=token, GITHUB_API=f"http://127.0.0.1:{gh_port}",
-                   DATA_DIR=os.path.join(tmp, "data"), PORT=str(port), TESTERS="Zed,alice,slayervegeta")
+                   DATA_DIR=os.path.join(tmp, "data"), PORT=str(port), TESTERS="Zed,alice,slayervegeta", COOKIE_SECURE="0")
         proc = subprocess.Popen([sys.executable, SERVICE], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         failures = []
 
@@ -251,7 +251,8 @@ def main():
             check(FakeGitHub.issues[-1]["title"] == "[Idea] After the refused one",
                   "a report GitHub refuses (422) does not hold up the ones after it")
             code, j = call(port, "/api/me", user="DungeonMaster")
-            check(j == {"user": "DungeonMaster", "balance": {"amount": "0.00", "currency": "CAD"}}, "/api/me gives the login name and own balance in CAD")
+            check(j == {"user": "DungeonMaster", "must_change": False, "balance": {"amount": "0.00", "currency": "CAD"}}, "/api/me gives the login name and own balance in CAD")
+            check_sign_in(port, env, check)
         finally:
             proc.terminate()
             out = proc.communicate(timeout=10)[0]
@@ -262,6 +263,74 @@ def main():
             return 1
         print("all tester-site checks passed")
         return 0
+
+
+def raw(port, path, body=None, headers=None):
+    """(code, headers, json or b"") without following a redirect."""
+    class Keep(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=None if body is None else json.dumps(body).encode(),
+                                 headers=dict(headers or {}, **({"Content-Type": "application/json"} if body is not None else {})))
+    try:
+        r = urllib.request.build_opener(Keep).open(req, timeout=30)
+    except urllib.error.HTTPError as e:
+        r = e
+    data = r.read()
+    return r.status if hasattr(r, "status") else r.code, r.headers, (json.loads(data) if data[:1] == b"{" else data)
+
+
+def check_sign_in(port, env, check):
+    # Dave 5 Dec 2026 (R-SITE-OWN-PASSWORD): each tester's own password, chosen at the first sign-in; the account page's calls.
+    subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import reports; reports.set_password('alice', 'Start1', True)",
+                    os.path.dirname(SERVICE)], env=env, check=True)
+    form = {"X-Dynasty-Form": "1"}
+    code, h, _ = raw(port, "/api/auth", headers={"X-Forwarded-Uri": "/"})
+    check(code == 302 and h["Location"] == "/login.html", "not signed in: a page is sent to the sign-in page")
+    code, _, _ = raw(port, "/api/auth", headers={"X-Forwarded-Uri": "/api/scores"})
+    check(code == 401, "not signed in: a call is refused")
+    code, _, j = raw(port, "/api/login", {"user": "alice", "password": "start1"}, form)
+    check(code == 401 and "do not match" in j["error"], "a wrong password is refused")
+    code, _, j = raw(port, "/api/login", {"user": "nobody", "password": "Start1"}, form)
+    check(code == 401 and "do not match" in j["error"], "an unknown name gets the same answer")
+    code, _, _ = raw(port, "/api/login", {"user": "alice", "password": "Start1"})
+    check(code == 403, "a sign-in from outside the site's page is refused")
+    code, h, j = raw(port, "/api/login", {"user": "ALICE", "password": "Start1"}, form)
+    cookie = (h["Set-Cookie"] or "").split(";")[0]
+    check(code == 200 and j["must_change"] and "HttpOnly" in h["Set-Cookie"] and cookie.startswith("dynasty_session="), "the starting password signs in (name not case sensitive)")
+    me = dict(form, Cookie=cookie)
+    code, h, _ = raw(port, "/api/auth", headers={"X-Forwarded-Uri": "/bug.html", "Cookie": cookie})
+    check(code == 302 and h["Location"] == "/password.html", "until she chooses her own password, a page sends her to choose it")
+    code, h, _ = raw(port, "/api/auth", headers={"X-Forwarded-Uri": "/password.html", "Cookie": cookie})
+    check(code == 200 and h["X-Dynasty-User"] == "alice", "the choose page itself opens, with her name")
+    code, _, j = raw(port, "/api/password", {"new": "abc"}, dict(me, **{"X-Dynasty-User": "alice"}))
+    check(code == 400, "a password under 6 characters is refused")
+    code, _, j = raw(port, "/api/password", {"new": "Start1"}, dict(me, **{"X-Dynasty-User": "alice"}))
+    check(code == 200, "she may keep the same password (Dave: \"we don't care\")")
+    code, h, _ = raw(port, "/api/auth", headers={"X-Forwarded-Uri": "/", "Cookie": cookie})
+    check(code == 200 and h["X-Dynasty-User"] == "alice", "then every page opens")
+    code, _, j = raw(port, "/api/password", {"current": "wrong!", "new": "Second2"}, dict(me, **{"X-Dynasty-User": "alice"}))
+    check(code == 403, "a later change needs the current password")
+    code, _, j = raw(port, "/api/password", {"current": "Start1", "new": "Second2"}, dict(me, **{"X-Dynasty-User": "alice"}))
+    check(code == 200 and raw(port, "/api/login", {"user": "alice", "password": "Second2"}, form)[0] == 200, "the account page changes it")
+    code, _, j = raw(port, "/api/mine?kind=idea", headers={"X-Dynasty-User": "alice"})
+    check(code == 200 and [r["title"] for r in j["reports"]][:1] == ["[Idea] Name my horse"] and all("issue" not in str(r) for r in j["reports"]),
+          "My ideas lists her own ideas, with no link off the site")
+    code, _, j = raw(port, "/api/mine?kind=bug", headers={"X-Dynasty-User": "alice"})
+    check(code == 200 and all(r["title"].startswith("[Bug]") for r in j["reports"]), "My bugs lists only bugs")
+    raw(port, "/api/logout", {}, me)
+    code, _, _ = raw(port, "/api/auth", headers={"X-Forwarded-Uri": "/api/me", "Cookie": cookie})
+    check(code == 401, "after Sign out the old cookie no longer works")
+    for _ in range(5):
+        raw(port, "/api/login", {"user": "alice", "password": "guess"}, form)
+    code, _, j = raw(port, "/api/login", {"user": "alice", "password": "Second2"}, form)
+    check(code == 429, "five wrong passwords: that login waits ten minutes")
+    import concurrent.futures
+    subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import reports; reports.set_password('bob', 'Start1', False)",
+                    os.path.dirname(SERVICE)], env=env, check=True)
+    with concurrent.futures.ThreadPoolExecutor(20) as pool:
+        codes = list(pool.map(lambda _: raw(port, "/api/login", {"user": "bob", "password": "guess"}, form)[0], range(20)))
+    check(codes.count(401) <= 5 and codes.count(429) >= 15, "twenty guesses at once: still only five are checked")
 
 
 def check_history():
