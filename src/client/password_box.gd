@@ -2,14 +2,15 @@ extends RefCounted
 
 # The password popup on the joining screen (Dave 19 Nov 2026: "once you pick your server and try to connect we will have a popup that asks for
 # the password. you get 3 tries"; docs/design/SERVER_PICK_PAGE.md "Server passwords"). Hidden text with a Show tick, a Caps Lock warning,
-# "Remember on this computer" (ticked; Dave: "yes it should"), OK and Cancel; Enter is OK. ask(...) shows it; on_ok(password, remember) and
-# on_cancel() are called. After the third wrong try the caller shows the message from fail() with one OK.
+# "Remember on this computer" (ticked; Dave: "yes it should"), OK and Cancel; Enter is OK. ask(...) shows it; on_ok(password, remember, name) and
+# on_cancel() are called. A server where each player has their own password (Dave 5 Dec 2026, R-JOIN-PLAYER-PASSWORDS) adds a name box above. After the third wrong try the caller shows the message from fail() with one OK.
 
 const CAPS_TEXT := "Caps Lock looks to be on."
 
 var layer: CanvasLayer = CanvasLayer.new()
 var title: Label = Label.new()
 var note: Label = Label.new()
+var name_box: LineEdit = LineEdit.new()
 var box: LineEdit = LineEdit.new()
 var caps: Label = Label.new()
 var show: CheckBox = CheckBox.new()
@@ -47,7 +48,13 @@ func setup(parent: Node) -> void:
 	note.add_theme_font_size_override("font_size", 19)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rows.add_child(note)
+	name_box.placeholder_text = "Your player name"
+	name_box.custom_minimum_size = Vector2(0.0, 46.0)
+	name_box.add_theme_font_size_override("font_size", 22)
+	name_box.text_submitted.connect(func(_t: String): box.grab_focus())
+	_rows.add_child(name_box)
 	box.secret = true
+	box.placeholder_text = "Password"
 	box.custom_minimum_size = Vector2(0.0, 46.0)
 	box.add_theme_font_size_override("font_size", 22)
 	box.text_submitted.connect(func(_t: String): _ok())
@@ -78,19 +85,24 @@ func setup(parent: Node) -> void:
 
 
 # Shows the box for this server; wrong = the last try was wrong; tries_left counts the one about to be made.
-func ask(server: String, tries_left: int, wrong: bool, remembered_failed: bool = false) -> void:
+func ask(server: String, tries_left: int, wrong: bool, remembered_failed: bool = false, named: bool = false, name: String = "") -> void:
 	_ending = false
-	title.text = "%s needs a password" % server
+	title.text = "%s needs %s" % [server, "your name and password" if named else "a password"]
 	title.remove_theme_color_override("font_color")
 
 	if remembered_failed:
 		note.text = "The saved password no longer works (the server's password may have changed). %s" % _tries(tries_left)
 	elif wrong:
-		note.text = "Wrong password. %s" % _tries(tries_left)
+		note.text = "Wrong %s. %s" % ["name or password" if named else "password", _tries(tries_left)]
 	else:
-		note.text = "Type the server's password. %s" % _tries(tries_left)
+		note.text = "%s %s" % ["Type your player name and your own password." if named else "Type the server's password.", _tries(tries_left)]
 
 	box.text = ""
+	name_box.visible = named
+
+	if named and name_box.text == "":
+		name_box.text = name
+
 	box.visible = true
 	show.visible = true
 	remember.visible = true
@@ -98,7 +110,11 @@ func ask(server: String, tries_left: int, wrong: bool, remembered_failed: bool =
 	ok_button.text = "OK"
 	layer.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	box.grab_focus()
+
+	if named and name_box.text.strip_edges() == "":
+		name_box.grab_focus()
+	else:
+		box.grab_focus()
 
 
 # The last word (three wrong, or the guard): one OK, which calls on_cancel.
@@ -108,6 +124,7 @@ func fail(heading: String, text: String) -> void:
 	title.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
 	note.text = text
 	box.visible = false
+	name_box.visible = false
 	caps.text = ""
 	show.visible = false
 	remember.visible = false
@@ -128,13 +145,13 @@ func _ok() -> void:
 		on_cancel.call()
 		return
 
-	if box.text == "":
+	if box.text == "" or (name_box.visible and name_box.text.strip_edges() == ""):
 		return
 
 	var typed: String = box.text
 	box.text = ""
 	hide()
-	on_ok.call(typed, remember.button_pressed)
+	on_ok.call(typed, remember.button_pressed, name_box.text.strip_edges() if name_box.visible else "")
 
 
 func _cancel() -> void:

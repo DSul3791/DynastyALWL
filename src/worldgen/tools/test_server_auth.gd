@@ -24,13 +24,14 @@ func check(ok: bool, what: String) -> void:
 # One join: a server (open when password is "") and a client that answers each ask from `answers` in turn. Returns what happened.
 # Both sides speak protocol `server_protocol` / `client_protocol` (server_auth.gd 161; 0 is the handshake from before 161, as a 9257 build).
 # `session`: the client's session_address (a game joining that server; "" as a bot or a test with no address).
-func join(password: String, answers: Array, server_auth = null, server_protocol: int = Net.PROTOCOL_VERSION, client_protocol: int = Net.PROTOCOL_VERSION, session: String = "") -> Dictionary:
+# `name`: the player name typed with each answer on a server where each player has their own password (174); "" for none.
+func join(password: String, answers: Array, server_auth = null, server_protocol: int = Net.PROTOCOL_VERSION, client_protocol: int = Net.PROTOCOL_VERSION, session: String = "", name: String = "") -> Dictionary:
 	port += 1
 	var server_mp: SceneMultiplayer = SceneMultiplayer.new()
 	var client_mp: SceneMultiplayer = SceneMultiplayer.new()
 	var server_peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	var client_peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
-	var result: Dictionary = {"connected": false, "asked": [], "refused": "", "accepted": "", "outdated": "", "heard": false, "kept_wrong": false}
+	var result: Dictionary = {"connected": false, "asked": [], "refused": "", "accepted": "", "outdated": "", "heard": false, "kept_wrong": false, "named": false, "signed_in": ""}
 
 	if server_auth == null:
 		server_auth = ServerAuth.new()
@@ -51,7 +52,8 @@ func join(password: String, answers: Array, server_auth = null, server_protocol:
 		var index: int = result["asked"].size() - 1
 
 		if index < answers.size():
-			client_auth.submit(str(answers[index]), true))
+			client_auth.submit(str(answers[index]), true, name)
+		result["named"] = client_auth.named)
 	client_auth.refused.connect(func(reason: String) -> void: result["refused"] = reason)
 	client_auth.accepted.connect(func(_salt: String, hash_hex: String) -> void: result["accepted"] = hash_hex)
 	server_auth.attach_server(server_mp)
@@ -76,6 +78,7 @@ func join(password: String, answers: Array, server_auth = null, server_protocol:
 		await process_frame
 
 	result["heard"] = client_auth.heard
+	result["signed_in"] = server_auth.name_of(server_mp.get_peers()[0]) if not server_mp.get_peers().is_empty() else ""
 	client_peer.close()
 	server_peer.close()
 	return result
@@ -136,7 +139,7 @@ func _initialize() -> void:
 	ServerAuth.session_forget(address)
 	ServerAuth.session_forget("127.0.0.1:1")
 	var client_code: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
-	check(client_code.contains("_auth.session_address = ") and client_code.contains("_auth.submit(typed, keep)"), "the game gives its server address to the handshake")
+	check(client_code.contains("_auth.session_address = ") and client_code.contains("_auth.submit(typed, keep, name)"), "the game gives its server address to the handshake")
 
 	# Protocol 161: a game and a server of different versions say so at the first word, before any call either would misread (a build 9257
 	# client on a newer server, 23 Nov 2026: every call landed on the wrong method and the player was never told).
@@ -194,6 +197,58 @@ func _initialize() -> void:
 	none.load_from(dir)
 	check(not none.locked() and none.server_name == "", "no server.json: an open server with no name, as before")
 	DirAccess.remove_absolute(dir)
+
+	# Each player their own name and password (protocol 174, Dave 5 Dec 2026, R-JOIN-PLAYER-PASSWORDS).
+	var players_dir: String = OS.get_cache_dir().path_join("dynasty_test_players_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(players_dir)
+	var players_file: FileAccess = FileAccess.open(players_dir.path_join("server.json"), FileAccess.WRITE)
+	players_file.store_string(JSON.stringify({"name": "Hannibal's House", "password": "Shared"}))
+	players_file.close()
+	var adding: FileAccess = FileAccess.open(players_dir.path_join(ServerSettings.NEW_PLAYERS_FILE), FileAccess.WRITE)
+	adding.store_string(JSON.stringify({"Slayer": "Sword1", "mojo": "Kitten2"}))
+	adding.close()
+	var roster = ServerSettings.new()
+	roster.load_from(players_dir)
+	var roster_disk: String = FileAccess.get_file_as_string(players_dir.path_join("server.json"))
+	check(roster.problem == "" and roster.players.size() == 2 and roster.locked(), "new_players.json adds two players")
+	check(not FileAccess.file_exists(players_dir.path_join(ServerSettings.NEW_PLAYERS_FILE)) and not roster_disk.contains("Sword1") and roster_disk.contains("players_salt"), "and is deleted; only hashes stay on disk")
+	check(roster.player_hash("slayer") == ServerAuth.player_hash_of(roster.players_salt, "Slayer", "Sword1"), "names are not case sensitive; the stored hash checks the password")
+	check(ServerAuth.player_hash_of(roster.players_salt, "slayer", "Same") != ServerAuth.player_hash_of(roster.players_salt, "mojo", "Same"), "two players with one password still have different keys")
+	var server_side = ServerAuth.new()
+	server_side.salt = roster.players_salt
+	server_side.player_hash = Callable(roster, "player_hash")
+	var named_in: Dictionary = await join("", ["Sword1"], server_side, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, "", "Slayer")
+	check(named_in["connected"] and named_in["named"] and named_in["signed_in"] == "slayer", "the right name and password get in, signed in as that player")
+	var other_pass: Dictionary = await join("", ["Kitten2", "Sword1"], server_side, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, "", "Slayer")
+	check(other_pass["connected"] and other_pass["asked"] == [[3, false], [2, true]], "another player's password is wrong for this name")
+	var nobody: Dictionary = await join("", ["Sword1"], ServerAuth.new(), Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, "", "")
+	check(nobody["connected"] and not nobody["named"], "an open server still asks nothing")
+	var stranger = ServerAuth.new()
+	stranger.salt = roster.players_salt
+	stranger.player_hash = Callable(roster, "player_hash")
+	var unknown: Dictionary = await join("", ["Sword1", "Sword1", "Sword1"], stranger, Net.PROTOCOL_VERSION, Net.PROTOCOL_VERSION, "", "nobody")
+	check(not unknown["connected"] and unknown["refused"] == "wrong", "an unknown name is refused exactly like a wrong password")
+	check(roster.link_key("slayer", "key-one-aaaa") and roster.link_key("slayer", "key-one-aaaa"), "a character key joins under its player, again and again")
+	check(not roster.link_key("mojo", "key-one-aaaa") and roster.link_key("mojo", "key-two-bbbb"), "another player cannot play that character, but makes their own")
+	var reread = ServerSettings.new()
+	reread.load_from(players_dir)
+	check(not reread.link_key("mojo", "key-one-aaaa") and reread.player_hash("slayer") == roster.player_hash("slayer"), "the owners and hashes are kept over a restart")
+	var change: FileAccess = FileAccess.open(players_dir.path_join(ServerSettings.NEW_PLAYERS_FILE), FileAccess.WRITE)
+	change.store_string(JSON.stringify({"SLAYER": "Sword9", "mojo": ""}))
+	change.close()
+	var changed_roster = ServerSettings.new()
+	changed_roster.load_from(players_dir)
+	check(changed_roster.player_hash("slayer") == ServerAuth.player_hash_of(changed_roster.players_salt, "slayer", "Sword9") and not changed_roster.players.has("mojo"), "a new password replaces the old one, and \"\" removes a player")
+	check(((changed_roster.players["slayer"] as Dictionary)["keys"] as Array).has("key-one-aaaa"), "a changed password keeps the player's characters")
+	var bad_name: FileAccess = FileAccess.open(players_dir.path_join(ServerSettings.NEW_PLAYERS_FILE), FileAccess.WRITE)
+	bad_name.store_string(JSON.stringify({"two words": "x"}))
+	bad_name.close()
+	var refused_roster = ServerSettings.new()
+	refused_roster.load_from(players_dir)
+	check(refused_roster.problem != "", "a name with a space stops the server with the reason")
+	DirAccess.remove_absolute(players_dir.path_join(ServerSettings.NEW_PLAYERS_FILE))
+	DirAccess.remove_absolute(players_dir.path_join("server.json"))
+	DirAccess.remove_absolute(players_dir)
 
 	var link = BlockLinkServer.new()
 	link.is_peer = func(_peer: int) -> bool: return false
