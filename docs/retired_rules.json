@@ -1,6 +1,7 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "small log sled 200 kg", "replaced_by": "R-HAUL-SLEIGHS", "since": "2026-12-05"},
 		{"phrase": "no rabbit breeding", "replaced_by": "R-ANIMAL-RABBIT-BREEDING", "since": "2026-12-05"},
 		{"phrase": "thighs swing wider", "replaced_by": "R-MOVE-RUN-STRIDE", "since": "2026-12-05"},
 		{"phrase": "with no seed for a game day the hens go wild", "replaced_by": "R-ANIMAL-COOP-TIERS", "since": "2026-12-04"},

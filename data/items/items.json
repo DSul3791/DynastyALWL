@@ -12824,13 +12824,23 @@
 		},
 		"small_log_sled": {
 			"number": 1481,
-			"name": "Small log sled",
-			"description": "A small sled pulled by hand. Hauls logs, blocks and firewood on any ground.",
+			"name": "Small sleigh",
+			"description": "A toboggan with a wooden box on top, pulled by hand. Hauls rocks, sticks, fruit, ore and other small goods.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
 			"look_alikes": [],
-			"note": "Placed vehicle (W-14, PROVISIONAL: 2 Logs, 6 Sticks and 4 Twine, hammer blueprint 356). Row state 446; the Handcart's pulled-vehicle controller (server_carts.gd)."
+			"note": "Placed vehicle (W-14, PROVISIONAL: 2 Logs, 6 Sticks and 4 Twine, hammer blueprint 356; the Small log sled until Dave 4 Dec 2026, R-HAUL-SLEIGHS: a box for small goods, no logs). Row state 446; the Handcart's pulled-vehicle controller (server_carts.gd)."
+		},
+		"log_sleigh": {
+			"number": 1611,
+			"name": "Log sleigh",
+			"description": "A big sleigh on long runners with a wooden frame, pulled by hand. Hauls up to four logs.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"note": "Placed vehicle (Dave 4 Dec 2026, R-HAUL-SLEIGHS; PROVISIONAL: 4 Logs, 12 Sticks and 8 Twine, hammer blueprint 381). Row state 486; the Handcart's pulled-vehicle controller (server_carts.gd). Holds 4 logs (structures.json max_units) and shows each one."
 		},
 		"small_wagon": {
 			"number": 1482,

@@ -242,6 +242,7 @@ const LOOKS := {
 	"warehouse_desk": {"builder": "table", "args": []},
 	"handcart": {"builder": "handcart", "args": []},
 	"small_log_sled": {"builder": "small_log_sled", "args": []},
+	"log_sleigh": {"builder": "log_sleigh", "args": []},
 	"small_wagon": {"builder": "small_wagon", "args": []},
 	"engineered_foundation": {"builder": "concrete_foundation", "args": [false]},
 	"engineered_wall": {"builder": "concrete_wall", "args": [false]},
