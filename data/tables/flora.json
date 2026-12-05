@@ -336,7 +336,7 @@
 			"water": [
 				"marsh"
 			],
-			"yields": ["charcoal_wood"],
+			"yields": [],
 			"season": [
 				"all"
 			],
@@ -457,9 +457,7 @@
 			],
 			"water": [],
 			"yields": [
-				"palm_wood",
-				"coconuts",
-				"palm_fronds"
+				"coconuts"
 			],
 			"season": [
 				"all"
@@ -556,7 +554,7 @@
 				1500
 			],
 			"water": [],
-			"yields": ["gum"],
+			"yields": [],
 			"season": [
 				"all"
 			],
@@ -2494,9 +2492,7 @@
 			],
 			"water": [],
 			"yields": [
-				"cherries",
-				"cherry_wood",
-				"gum"
+				"cherries"
 			],
 			"season": [
 				"summer"
@@ -2614,7 +2610,7 @@
 				600
 			],
 			"water": [],
-			"yields": ["walnuts", "walnut_husks"],
+			"yields": ["walnuts"],
 			"season": [
 				"autumn"
 			],
@@ -4737,9 +4733,7 @@
 			],
 			"water": [],
 			"yields": [
-				"dates",
-				"palm_fronds",
-				"palm_wood"
+				"dates"
 			],
 			"season": [
 				"autumn"
@@ -5197,10 +5191,7 @@
 				1100
 			],
 			"water": [],
-			"yields": [
-				"mirrorbark_bark",
-				"mirrorbark_wood"
-			],
+			"yields": [],
 			"season": [
 				"all"
 			],
@@ -5384,10 +5375,7 @@
 				2400
 			],
 			"water": [],
-			"yields": [
-				"wardpine_resin",
-				"wardpine_wood"
-			],
+			"yields": [],
 			"season": [
 				"all"
 			],
@@ -6607,9 +6595,7 @@
 				1000
 			],
 			"water": [],
-			"yields": [
-				"hearthwood_logs"
-			],
+			"yields": [],
 			"season": [
 				"all"
 			],
@@ -7136,9 +7122,7 @@
 				1800
 			],
 			"water": [],
-			"yields": [
-				"everember_needles", "everember_wood", "everember_sap"
-			],
+			"yields": [],
 			"season": [
 				"all"
 			],
@@ -7196,7 +7180,7 @@
 				1200
 			],
 			"water": [],
-			"yields": ["witness_leaves", "witness_bark"],
+			"yields": [],
 			"season": ["spring", "summer", "autumn"],
 			"rarity": "uncommon",
 			"familiarity": 3,

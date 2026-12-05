@@ -41,6 +41,12 @@ func _init() -> void:
 		check(float(row.get("at", [0, 0, 0])[1]) <= 0.0 or kind in RAISED, "placed %s: its model is not lifted off the ground" % kind)
 		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage"], "placed %s: a known kind of moving part" % kind)
 		check(bool(row.get("open", false)) == str(kind).ends_with("_open"), "placed %s: open only for an open look" % kind)
+		var backing_ok: bool = true
+
+		for box in row.get("backing", []):   # plain boxes under a model with slits: size and centre, all within the 4 m piece
+			backing_ok = backing_ok and box.size() == 6 and float(box[0]) > 0.0 and float(box[1]) > 0.0 and float(box[2]) > 0.0 and absf(float(box[3])) <= 2.0 and absf(float(box[5])) <= 2.0
+
+		check(backing_ok, "placed %s: each backing box is size x, y, z and centre x, y, z inside the piece" % kind)
 
 	for id in held:
 		check(groups.has(str(held[id]["file"]).get_slice("/", 0)), "held %s: %s is in an import group" % [id, held[id]["file"]])
@@ -203,6 +209,28 @@ func _init() -> void:
 	var coop_model: Node3D = coop.get_node(ModelFiles.MODEL_NODE)
 	check(coop_model.scale.is_equal_approx(Vector3(2.0, 1.25, 2.0)), "a coop's model is scaled by its row's scale_xyz (%s)" % coop_model.scale)
 	coop.free()
+
+	# The wooden ceiling's backing (data/look/model_files.json floor_section): its boxes under the model, one shared material, no light through.
+	var ceiling: Node3D = Node3D.new()
+	ModelFiles.dress_as(ceiling, ModelFiles.data()["placed"]["floor_section"], fake)
+	var backing: MeshInstance3D = ceiling.get_node_or_null(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D
+	check(backing != null and backing.mesh != null and backing.mesh.get_surface_count() == 1 and backing.mesh.surface_get_material(0) != null, "the wooden ceiling's model has its backing, one mesh with one material")
+
+	if backing != null and backing.mesh != null:
+		var span: AABB = backing.mesh.get_aabb()
+		check(absf(span.size.x - 2.0) < 0.001 and absf(span.size.z - 2.0) < 0.001 and absf(span.end.y - 0.095) < 0.001 and absf(span.position.y) < 0.001, "the backing fills the 2 m piece from the joists' foot to inside its boards (%s)" % span)
+		var again: Node3D = Node3D.new()
+		ModelFiles.dress_as(again, ModelFiles.data()["placed"]["floor_section"], fake)
+		check((again.get_node(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D).mesh == backing.mesh, "every wooden ceiling shares the one backing mesh")
+		again.free()
+
+	ceiling.free()
+	# The Rustic log wall's plate down its middle (its notched log ends leave gaps where two walls meet in a line).
+	var log_wall: Node3D = Node3D.new()
+	ModelFiles.dress_as(log_wall, ModelFiles.data()["placed"]["log_wall"], fake)
+	var plate: MeshInstance3D = log_wall.get_node_or_null(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D
+	check(plate != null and plate.mesh != null and absf(plate.mesh.get_aabb().size.x - 2.0) < 0.001 and absf(plate.mesh.get_aabb().size.y - 2.4) < 0.001 and plate.mesh.get_aabb().size.z < 0.05, "the log wall has its 2 m by 2.4 m plate down its middle")
+	log_wall.free()
 
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
 	var fire: Node3D = Node3D.new()

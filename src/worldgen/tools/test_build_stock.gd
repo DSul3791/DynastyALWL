@@ -175,10 +175,10 @@ func _check_site_gather(blocks: int, mortar: int, site3: Vector3) -> void:
 	check(float(items._wear_cfg.get("site_gather_m", 0.0)) == 12.0, "the gather reach is 12 m, from the json")
 	# Hit from beyond reach: the line names the blueprint, not a repair (lane A robot run 25 Nov 2026), and nothing goes in.
 	var stood: Vector3 = items._peer_pos[1]
-	items.report_position(1, items._items[site]["pos"] + Vector3(5.0, 0.0, 0.0))
+	items.report_position(1, items._items[site]["pos"] + Vector3(9.0, 0.0, 0.0))   # past site_hit_m + 1 m + half the piece (R-BUILD-BLUEPRINT-AIM)
 	said.clear()
 	items.action(1, Net.ACT_REPAIR_STRUCT, site, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
-	check(said == ["Too far to build that. Walk up to the blueprint."] and (items._site_of(items._items[site])["have"] as Dictionary).is_empty(), "a blueprint hit from 5 m away says to walk up to it (%s)" % str(said))
+	check(said == ["Too far to build that. Walk up to the blueprint."] and (items._site_of(items._items[site])["have"] as Dictionary).is_empty(), "a blueprint hit from 9 m away says to walk up to it (%s)" % str(said))
 	items.report_position(1, stood)
 	var block_n: int = items.table.number_of("cut_stone_block")
 	# The 20 m stack is out of reach: nothing comes, and the line says what is missing.
@@ -205,7 +205,7 @@ func _check_site_gather(blocks: int, mortar: int, site3: Vector3) -> void:
 	check(_have("cut_stone_block") == 0 and _on_ground("cut_stone_block") == blocks, "the pack first, then the near stack; the 20 m stack untouched")
 	check(int(have.get("mortar", 0)) == mortar and own_box.count_of(items.table.number_of("mortar")) == 3, "only the mortar it needs, from the builder's own chest")
 	check(stranger_box.count_of(items.table.number_of("mortar")) == mortar, "a stranger's chest is never used")
-	check(said.size() == 1 and str(said[0]).begins_with("Pulled ") and str(said[0]).contains("Still needed: %d " % (blocks - 2 - half)), "one line: what came and what is still missing (%s)" % str(said))
+	check(said.size() == 1 and str(said[0]).begins_with("Pulled ") and not str(said[0]).contains("Still needed"), "one line: what came; what is still missing shows on the blueprint's list, not in a sentence (R-BUILD-BLUEPRINT-AIM) (%s)" % str(said))
 	# The rest carried to within reach: the next hit finishes it.
 	items.drop_in_world(block_n, blocks, site3 + Vector3(-3.0, 0.0, 2.0))
 	said.clear()

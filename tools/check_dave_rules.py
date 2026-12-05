@@ -28,6 +28,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
+    "R-BUILD-TIER-WEAR": ["test_building_wear"],
     "R-PLAYER-UNSTUCK": ["test_unstuck"],
     "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
@@ -96,10 +97,12 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CHAR-UPGRADE-OLD": ["check_character_store"],
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
     "R-SLEEP-WET": ["test_survival_loop"],
+    "R-CLOTH-WET-WARMTH": ["test_clothes_warmth_loop", "test_clothing_layers"],
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
     "R-BUILD-HAMMER-MENU": ["test_key_bindings", "test_roof_panels"],
+    "R-BUILD-BLUEPRINT-AIM": ["test_hammer_aim_site", "test_e_priority", "test_build_stock"],
     "R-ITEM-COPPER-TOOLS": ["test_copper_tools", "test_tier_better", "test_tool_ladder"],
 }
 
@@ -145,6 +148,19 @@ def wet_rules():
     check("R-SURV-DRYING", rate == 3.0, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes, 2% a step (Dave 2 Dec 2026: 2% each time instead of 1, his own change to the locked speed; still locked; dry_heat_cover_per_h {rate} == 3.0)")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
+    fabrics = warm["layers"]["fabrics"]
+    cloth = {k: v for k, v in fabrics.items() if k in ("plant", "hide", "leather", "wool", "linen", "fur")}
+    check("R-CLOTH-WET-WARMTH", max(cloth, key=lambda k: cloth[k]["wet_keep"]) == "wool", "wool keeps the most warmth wet of the cloths (wet_keep %s)" % {k: v["wet_keep"] for k, v in cloth.items()})
+    caps = [float(fabrics[k].get("warmth_cap", warm["max_insulation"])) for k in ("hide", "leather", "wool", "fur")]
+    check("R-CLOTH-WET-WARMTH", caps == sorted(caps) and len(set(caps)) == 4, f"the fabric warmth ceilings rise hide < leather < wool < fur ({caps}), so a hide set never reaches wool or fur")
+    items = data("data/items/items.json")["items"]
+    check("R-CLOTH-WET-WARMTH", float(items["oilcloth_cloak"].get("rain_shed", 0)) > 0.5 and float(items["hide_cloak"].get("rain_shed", 0)) > 0.5, "the oiled cloak and the hide cloak shed most rain")
+    check("R-CLOTH-WET-WARMTH", all("rain_shed" not in v for v in fabrics.values()), "rain shedding is on the outerwear, not every piece of a fabric")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-CLOTH-WET-WARMTH", re.search(r"_swimming\.get\(peer, false\)\):\n\t+soak = 1\.0", src) is not None, "swimming soaks you through whatever you wear")
+    wade = warm.get("wade", {})
+    check("R-CLOTH-WET-WARMTH", 0.0 < float(wade.get("dry_m", 0)) < float(wade.get("full_m", 0)) <= 1.0 and float(wade.get("soak_per_h", 0)) > 0, f"wading wets you: none to {wade.get('dry_m')} m over the feet, soaked through at {wade.get('full_m')} m")
+    check("R-CLOTH-WET-WARMTH", "elif wade_to > soak:" in src and "set_wade(peer_id" in (ROOT / "scenes/terrain_server/terrain_server.gd").read_text(encoding="utf-8"), "the server reads the water over each player's feet and wets them by it, before any cloak's rain shed")
 
 
 def tracking():
@@ -407,7 +423,7 @@ def campfire_both():
     hammer = [b for b in bps.values() if not b.get("retired") and b.get("known", True) and b.get("lays") == "campfire_kit"]
     check("R-CRAFT-MAKING", len(hammer) == 1 and int(hammer[0].get("hammer", 1)) == 1, "the Campfire is also a known hammer blueprint any hammer builds")
     check("R-CRAFT-MAKING", "kit" not in items["campfire_kit"]["name"].lower(), "the Campfire's name never says kit")
-    traps = ["snare", "bird_trap", "fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
+    traps = ["snare", "bird_trap", "fish_trap", "good_fish_trap", "quality_fish_trap", "pit_cover", "pit_large", "pit_huge", "pit_spiked", "pit_spiked_large", "pit_spiked_huge", "rope_net"]
     check("R-CRAFT-TRAPS-WORKBENCH", all(str(recipes.get(t, {}).get("station", "")) == "workbench" for t in traps), "every trap (snare, stick trap, fish trap, the pit traps, rope net) is made at the workbench, none by hand")
     twine_ways = sorted((int(r["number"]), r["needs"][0][0]) for r in recipes.values() if not r.get("retired") and r.get("gives", [None])[0] == "twine")
     check("R-CRAFT-AUTO-PARTS", bool(twine_ways) and twine_ways[0][1] == "plant_fibre", f"twine made on the way comes from fibre first: the fibre recipe has the lowest number ({twine_ways})")
@@ -1110,6 +1126,27 @@ def dig_level():
     check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
 
 
+def fish_gear():
+    """R-FISH-GEAR-TIERS: a Primitive, Good and Quality fishing rod and fish trap; each tier catches at least as often, as big and as well at sea, and
+    holds at least as many big fish, as the one below; primitive gear loses some big fish and does worse at sea; better traps hold more."""
+    gear = data("data/items/fishing.json")["gear"]
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    structs = data("data/items/structures.json")["structures"]
+    for group, ladder in (("rods", ["fishing_rod", "good_fishing_rod", "quality_fishing_rod"]), ("traps", ["fish_trap_set", "good_fish_trap_set", "quality_fish_trap_set"])):
+        rows = [gear[group].get(i, {}) for i in ladder]
+        ok = all(rows) and all(float(rows[k][f]) <= float(rows[k + 1][f]) for k in range(2) for f in ("chance", "sea", "size", "big")) \
+            and float(rows[0]["big"]) < 1.0 and float(rows[0]["sea"]) < 1.0 and [r["tier"] for r in rows] == ["primitive", "good", "quality"]
+        check("R-FISH-GEAR-TIERS", ok, f"{group}: Primitive, Good and Quality, each at least as good as the one below; primitive loses big fish and does worse at sea")
+    names = [items[i]["name"] for i in ("fishing_rod", "good_fishing_rod", "quality_fishing_rod", "fish_trap", "good_fish_trap", "quality_fish_trap")]
+    check("R-FISH-GEAR-TIERS", names == ["Primitive fishing rod", "Good fishing rod", "Quality fishing rod", "Primitive fish trap", "Good fish trap", "Quality fish trap"], f"the tier names ({names})")
+    kits = ["fish_trap", "good_fish_trap", "quality_fish_trap"]
+    check("R-FISH-GEAR-TIERS", all(recipes[k].get("station") == "workbench" and not recipes[k].get("retired") for k in kits)
+          and all(not recipes[r].get("station") and not recipes[r].get("retired") for r in ("fishing_rod", "good_fishing_rod", "quality_fishing_rod")), "the traps are made at the workbench, the rods by hand")
+    slots = [int(structs[k + "_set"]["slots"]) for k in kits]
+    check("R-FISH-GEAR-TIERS", slots == sorted(slots) and slots[0] < slots[2] and all(structs[k + "_set"].get("fish_trap") and structs[k + "_set"]["kit"] == k for k in kits), f"better traps hold more ({slots})")
+
+
 def fish_trap_water():
     """R-BUILD-FISH-TRAP-WATER: a fish trap goes in any water deep enough for fish, shallow margins included."""
     trap = data("data/items/structures.json")["structures"]["fish_trap_set"]
@@ -1126,6 +1163,17 @@ def hammer_menu():
     check("R-BUILD-HAMMER-MENU", '["turn_piece",' in keys and "KEY_R" in keys.split('["turn_piece",')[1].split("\n")[0] and "held.turn_piece()" in client, "R turns the piece being placed")
 
 
+def blueprint_aim():
+    """R-BUILD-BLUEPRINT-AIM: the blueprint under the crosshair is the only target, near or far; its list shows; hold E take-down asks for Enter."""
+    reach = data("data/items/interact.json")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-BUILD-BLUEPRINT-AIM", float(reach["site_hit_m"]) >= 2.5, f"the hammer reaches a blueprint out to one tunable number (site_hit_m {reach['site_hit_m']})")
+    check("R-BUILD-BLUEPRINT-AIM", '"site_aimed"' in view and "Interact.site_hit_m(), true)" not in held and "Interact.site_hit_m()" in held and "3.5, true)" in held, "the crosshair's blueprint wins E, and the hammer never builds the blueprint nearest its hit")
+    check("R-BUILD-BLUEPRINT-AIM", '"always_lines": true' in view, "a blueprint's name and green/red list show whenever it is aimed at")
+    check("R-BUILD-BLUEPRINT-AIM", "Press Enter to tear down" in view and "func(): ask_tear_down(id, tear)" in view, "hold E take-down asks \"Press Enter to tear this down\" first")
+
+
 def saw_metal():
     """R-ITEM-SAW-METAL: no stone saw; every live saw, and every member of the "Any saw" group, is metal (copper first)."""
     items = data("data/items/items.json")["items"]
@@ -1140,6 +1188,22 @@ def saw_metal():
     check("R-ITEM-SAW-METAL", all(items[k].get("material") in metals and not items[k].get("retired") for k in group), f"the Any saw group is metal only ({group})")
     goals = json.dumps(data("data/items/starter_goals.json"))
     check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
+
+
+def item_purpose():
+    """R-ITEM-PURPOSE: the materials retired 5 Dec 2026 for having no purpose (no plant: Dave "keep all the plants") stay retired and are no longer gathered, dropped or made."""
+    gone = ["fine_leather", "charcoal_wood", "cherry_wood", "everember_needles", "everember_sap", "everember_wood", "gum", "hearthwood_logs",
+            "mirrorbark_bark", "mirrorbark_wood", "palm_fronds", "palm_wood", "walnut_husks", "wardpine_resin", "wardpine_wood", "witness_bark", "witness_leaves"]
+    rows = dict(data("data/items/gathered.json")["items"], **data("data/items/items.json")["items"])
+    live = [k for k in gone if not rows.get(k, {}).get("retired")]
+    check("R-ITEM-PURPOSE", not live, f"the 17 purposeless materials are retired ({live})")
+    yields = {y for e in data("data/tables/flora.json")["entries"] for y in e.get("yields", [])}
+    trunk = json.dumps(data("data/items/drops.json")["trunk"])
+    given = [k for k in gone if k in yields or f'"{k}"' in trunk]
+    check("R-ITEM-PURPOSE", not given, f"no plant or felled tree gives one ({given})")
+    check("R-ITEM-PURPOSE", data("data/items/recipes.json")["recipes"]["fine_leather"].get("retired") is True, "the Fine leather recipe is retired")
+    models = [k for k in gone if k in data("data/look/model_files.json")["items"]]
+    check("R-ITEM-PURPOSE", not models, f"no model row for a retired material ({models})")
 
 
 def copper_tools():
@@ -1165,6 +1229,20 @@ def copper_tools():
     check("R-ITEM-COPPER-TOOLS", coppers and not bad, f"every copper tool is mended at a smithy ({bad})")
 
 
+def tier_wear():
+    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; a game week to show wear at the bottom; rubble of half the materials."""
+    tiers = data("data/items/building_wear.json")["tiers"]
+    ladder = list(tiers["ladder"].values())
+    check("R-BUILD-TIER-WEAR", list(tiers["ladder"]) == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder is the seven building tiers in order")
+    check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] > a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier up lasts longer and has more HP")
+    check("R-BUILD-TIER-WEAR", tiers["week_game_days"] == 7 and ladder[0]["upkeep_weeks"] == 1, "the bottom tier shows wear after one game week (7 game days)")
+    check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.85, f"after that week it is at about 75 percent ({tiers['shows_wear_at']})")
+    check("R-BUILD-TIER-WEAR", tiers["rubble_share"] == 0.5, "a collapsed piece leaves half its materials as rubble")
+    check("R-BUILD-TIER-WEAR", tiers["shelter_x"] > 1, "under a roof things wear slower")
+    life_days = ladder[-1]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])
+    check("R-BUILD-TIER-WEAR", life_days >= 2 * 365, f"the top tier takes game years to fall apart out in the weather ({life_days:.0f} game days)")
+
+
 def no_remake():
     """R-ASSET-NO-REMAKE: the asset agent and its process forbid remaking any existing model; new ones only after approval."""
     for rel in (".claude/agents/asset-developer.md", "docs/assets/MESHY_PIPELINE.md", ".claude/skills/meshy-3d-generation/SKILL.md"):
@@ -1183,9 +1261,9 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear}
     for key, step in steps.items():

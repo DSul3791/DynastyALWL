@@ -245,6 +245,7 @@ var _breath_sent: Dictionary = {}   # peer -> tenths of a second last sent (-1 =
 var _speed3: Dictionary = {}        # peer -> smoothed speed in m/s, vertical included (the breath drain)
 var _cave_pool: Dictionary = {}     # peer -> true while swimming in a spring cave pool (icy; BUG-008)
 var _swimming: Dictionary = {}      # peer -> true while the server reads them as swimming
+var _wade: Dictionary = {}          # peer -> metres of water over their feet, wading or swimming (terrain_server, swim.gd wade_m): wading wets you
 var _soak: Dictionary = {}          # peer -> 0..1, how rain-soaked they are (warmth.json soak_*: rain wets, only shelter dries; Dave 5 Nov on the rain card)
 var _overheat: Dictionary = {}      # peer -> 0..1, the worn heat load times how hot it feels, at the last warmth reading (warmth.json layers; adds to exertion)
 var _peer_pos: Dictionary = {}      # peer -> Vector3 last reported
@@ -992,6 +993,7 @@ func peer_left(peer: int) -> void:
 	_last_fish.erase(peer)
 	_wear_carry.erase(peer)
 	_swimming.erase(peer)
+	_wade.erase(peer)
 	_torch_seen.erase(peer)
 	_cave_pool.erase(peer)
 	_soak.erase(peer)
@@ -2411,7 +2413,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -3648,6 +3650,7 @@ func reset_world() -> int:
 		gone += 1
 
 	_grid = StructureGridScript.new()
+	_wear_ids.clear()
 	_spawn_zones.clear()
 
 	for id in _items:
@@ -5553,7 +5556,7 @@ func _thrown_spear_fish(peer: int, at: Vector3) -> void:
 
 # A caught fish's weight (Dave 1 Dec 2026, R-FISH-WEIGHT: "deeper water should have slightly bigger fish ... its weight determines how many
 # fish steaks you get"): its kind's usual weight (weights.json) times a size roll, up to weight.deep_mult more in water weight.deep_m deep.
-func _fish_inst(species: String, at: Vector3) -> Dictionary:
+func _fish_inst(species: String, at: Vector3, gear_size: float = 1.0) -> Dictionary:
 	var cfg: Dictionary = _fishing_data().get("weight", {})
 	var base: float = CarryRules.weight_of(species, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
 
@@ -5567,7 +5570,7 @@ func _fish_inst(species: String, at: Vector3) -> Dictionary:
 
 	var size: Array = cfg.get("size", [0.6, 1.4])
 	var deep: float = clampf((depth - float(cfg.get("shallow_m", 2.0))) / maxf(float(cfg.get("deep_m", 10.0)) - float(cfg.get("shallow_m", 2.0)), 0.1), 0.0, 1.0)
-	var kg: float = base * lerpf(float(size[0]), float(size[1]), _fate_rng.randf()) * (1.0 + deep * (float(cfg.get("deep_mult", 1.5)) - 1.0))   # luck-exempt: the size of the fish
+	var kg: float = base * lerpf(float(size[0]), float(size[1]), _fate_rng.randf()) * (1.0 + deep * (float(cfg.get("deep_mult", 1.5)) - 1.0)) * gear_size   # luck-exempt: the size of the fish; gear_size: a better rod or trap (fishing.json gear)
 	return {"g": maxi(int(round(kg * 1000.0)), 1)}
 
 
@@ -10206,6 +10209,7 @@ func _load_world_items() -> void:
 		return
 
 	_old_seed_files["ground"] = not bool(parsed.get("seed_pinch", false))   # the header and the area files it names are read as one save (_read_area)
+	_wear_from_s = float(parsed.get("wear_from_s", -1.0))   # saved before the tier ladder (R-BUILD-TIER-WEAR): its clock starts at the first sweep
 	var old_roofs: bool = not bool(parsed.get("roof_65_low", false))   # saved before Roof 65 became the lower slope (R-BUILD-ROOF-65): reshaped once below
 
 	if parsed.has("areas"):   # version 4: the rows are in the area files the header names (an older file holds them itself)
@@ -10326,7 +10330,7 @@ func _load_world_items() -> void:
 				if not _chests.has(int(row[10])):
 					_chests[int(row[10])] = InventoryScript.new(table)
 
-			if row.size() > 12 and (_structures.get(str(row[9]), {}).has("support") or (not BuildingWear.rule_for(_wear_cfg, str(entry["struct"]["kind"])).is_empty() and float(row[12]) > 0.0)):
+			if row.size() > 12 and (_structures.get(str(row[9]), {}).has("support") or (not _wear_rule(str(entry["struct"]["kind"])).is_empty() and float(row[12]) > 0.0)):
 				entry["struct"]["born"] = float(row[12])
 
 			if row.size() > 12 and str(row[9]) == "remains":
@@ -16223,7 +16227,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if attaching:
 		_refresh_pots()   # the fire under it takes the firewood cap now
 
-	if not BuildingWear.rule_for(_wear_cfg, str(def["kind"])).is_empty():
+	if not _wear_rule(str(def["kind"])).is_empty():
 		entry["struct"]["born"] = _now_game_s()   # last cared for: placed now
 
 	if not site_row.is_empty():
@@ -16297,16 +16301,32 @@ func _snap_to_fire(peer: int, spot: Vector3) -> Vector3:
 # --- Building wear and repair (DESIGN_IDEAS.md Section 8.13; Dave 4 Nov 2026) ---
 const BuildingWear := preload("res://src/shared/building_wear.gd")
 var _wear_cfg: Dictionary = BuildingWear.load_config()
+var _wear_tier_of: Dictionary = {}   # structure kind -> ladder tier (BuildingWear.tier_kinds), filled once the blueprints are read
+var _wear_from_s: float = 0.0        # game time the tier ladder took effect in this world; < 0: a world kept from before it, set at the first sweep
+var _wear_ids: Dictionary = {}       # id -> true for every built ladder piece (_grid_add), walked by _wear_sweep
+var _wear_sweep_in: float = 0.0
+var _wear_last_s: float = -1.0       # game time of the last sweep; -1 until the first after a start
+var _wear_retry: Dictionary = {}     # id -> game time before which a piece held up at 0 by its guards is not looked at again (they walk every item)
+var _wear_told: Dictionary = {}      # id -> the wear stage its owner was last told of (not saved: told again once after a restart)
 
 
-# The condition (0 to 1) of a placed piece now; 1.0 for a kind that does not wear. A piece placed before wear existed starts its clock now.
+# The wear rule of a structure kind (BuildingWear.rule_for with this world's tier map), {} when it does not wear.
+func _wear_rule(kind: String) -> Dictionary:
+	if _wear_tier_of.is_empty() and not _blueprints.is_empty():
+		_wear_tier_of = BuildingWear.tier_kinds(_wear_cfg, _blueprints.values(), _structures)
+
+	return BuildingWear.rule_for(_wear_cfg, kind, _wear_tier_of)
+
+
+# The condition (0 to 1) of a placed piece now; 1.0 for a kind that does not wear. A piece placed before wear existed starts its clock now,
+# and a ladder piece's clock starts no earlier than the ladder itself in this world (R-BUILD-TIER-WEAR: a kept world's buildings do not fall at the update).
 func piece_condition(id: int) -> float:
 	var it: Dictionary = _items.get(id, {})
 
 	if it.is_empty() or not it.has("struct"):
 		return 1.0
 
-	var rule: Dictionary = BuildingWear.rule_for(_wear_cfg, str(it["struct"]["kind"]))
+	var rule: Dictionary = _wear_rule(str(it["struct"]["kind"]))
 
 	if rule.is_empty():
 		return 1.0
@@ -16314,7 +16334,141 @@ func piece_condition(id: int) -> float:
 	if not it["struct"].has("born"):
 		it["struct"]["born"] = _now_game_s()
 
-	return BuildingWear.condition(rule, float(it["struct"]["born"]), _now_game_s())
+	var cared: float = float(it["struct"]["born"])
+
+	if rule.has("tier"):
+		cared = maxf(cared, _now_game_s() if _wear_from_s < 0.0 else _wear_from_s)
+
+	return BuildingWear.condition(rule, cared, _now_game_s())
+
+
+# Every sweep_s real seconds (R-BUILD-TIER-WEAR): the game time since the last sweep is given back to each ladder piece that did not wear in it,
+# all of it while its owner was off the server (pause_offline), all but 1 / shelter_x of it under a built roof (never for a roof itself); then
+# each owner on the server is told, in one line a stage, of their pieces that came to show wear or to fail, and a piece worn to 0 collapses.
+func _wear_sweep(spent: float) -> void:
+	_wear_sweep_in -= spent
+
+	if _wear_sweep_in > 0.0:
+		return
+
+	var cfg: Dictionary = _wear_cfg.get("tiers", {})
+	_wear_sweep_in = float(cfg.get("sweep_s", 300.0))
+	var now: float = _now_game_s()
+
+	if now <= 0.0:
+		return   # the world clock is not running yet: a kept world's clock must start at the update, not at 0
+
+	if _wear_from_s < 0.0:
+		_wear_from_s = now   # a kept world: every piece's clock starts at the update
+		_dirty = true
+
+	var dt: float = maxf(now - _wear_last_s, 0.0) if _wear_last_s >= 0.0 else 0.0   # 0 at the first sweep after a start: the server was down, the clock did not run
+	_wear_last_s = now
+	var peer_of: Dictionary = {}
+
+	for peer in _peer_key:
+		peer_of[str(_peer_key[peer])] = int(peer)
+
+	var shelter_keep: float = 1.0 - 1.0 / maxf(float(cfg.get("shelter_x", 1.0)), 1.0)
+	var counts: Dictionary = {}   # peer -> [show wear, failing]
+	var rules: Dictionary = {}    # kind -> its wear rule, for this sweep
+
+	for id in _wear_ids.keys():
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or not it.has("struct") or it["struct"].has("site"):
+			_wear_ids.erase(id)
+			_wear_told.erase(id)
+			_wear_retry.erase(id)
+			continue
+
+		var kind: String = str(it["struct"]["kind"])
+
+		if not rules.has(kind):
+			rules[kind] = _wear_rule(kind)
+
+		var rule: Dictionary = rules[kind]
+
+		if not rule.has("tier"):
+			_wear_ids.erase(id)   # a kind that left the ladder
+			continue
+
+		var key: String = str(it["struct"].get("owner", ""))
+		var owner: int = int(peer_of.get(key, 0))
+		var back: float = 0.0
+
+		if bool(cfg.get("pause_offline", true)) and key != "" and owner == 0:
+			back = dt   # its owner is away: it does not wear
+		elif not str(_structures.get(kind, {}).get("piece_kind", "")).begins_with("roof") and not it["struct"].has("roof") and cover_at.is_valid() and float(cover_at.call(it["pos"] + Vector3(0.0, 0.5, 0.0))) >= 1.5:
+			back = dt * shelter_keep   # under a built roof (2.0; a tree's crown is 1.0 and does not count)
+
+		if back > 0.0:
+			it["struct"]["born"] = maxf(float(it["struct"].get("born", now)), _wear_from_s) + back
+			_dirty = true
+
+		var stage: int = BuildingWear.stage(rule, piece_condition(id))
+
+		if stage == 3:
+			if now >= float(_wear_retry.get(id, 0.0)) and not _wear_fall(id, it, owner):
+				_wear_retry[id] = now + BuildingWear.GAME_DAY_S   # held up at 0: looked at again a game day later
+			continue
+
+		if stage == 0:
+			_wear_told.erase(id)
+		elif owner != 0 and int(_wear_told.get(id, 0)) < stage:
+			_wear_told[id] = stage
+
+			if not counts.has(owner):
+				counts[owner] = [0, 0]
+
+			counts[owner][stage - 1] += 1
+
+	for peer in counts:
+		if int(counts[peer][0]) > 0:
+			_say(peer, "%d of your buildings show wear: mend them with a hammer in Repair mode." % int(counts[peer][0]))
+
+		if int(counts[peer][1]) > 0:
+			_say(peer, "%d of your buildings are falling apart. Mend them with a hammer soon or they will collapse." % int(counts[peer][1]))
+
+
+# A ladder piece worn to nothing collapses into rubble: rubble_share of its blueprint materials left lying where it stood. One that holds things
+# or birds, stands under another piece or holds one up, frames a door, carries a load or burns fuel stays standing at 0 until that is cleared:
+# wear never drops what a player keeps.
+func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
+	var cfg: Dictionary = _wear_cfg.get("tiers", {})
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if (cfg.get("fuel_keys", []) as Array).any(func(k): return def.has(k)) or (coops != null and coops.is_coop(str(it["struct"]["kind"]))):
+		return false
+
+	if not _struct_empty(id) or it["struct"].has("on") or not _carts.vehicle_of(it).is_empty() or _platter_on(it) or _smithies.broken(id):
+		return false
+
+	if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH and PlacementRules.door_at(_structures_cfg, it["pos"], _foundation_rows()):
+		return false
+
+	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
+		return false
+
+	var piece_name: String = table.in_sentence(table.name_of(int(it["number"])))
+	var blueprint: Dictionary = _blueprints.get(int(_blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
+	_wear_ids.erase(id)
+	_wear_told.erase(id)
+	_wear_retry.erase(id)
+	_remove_struct(id, it, def)
+	var at: Vector3 = _floor_under(it["pos"])   # after it is gone: a foundation's rubble lies on what is under it, not at its own top
+
+	for need in blueprint.get("cost", []):
+		var left: int = int(floor(float(need[1]) * float(cfg.get("rubble_share", 0.5))))
+
+		for pair in _kinds_back(str(need[0]), left, it["struct"].get("kinds", {})):
+			drop_in_world(int(pair[0]), int(pair[1]), at, 0, CLEARED_LIFETIME_S)
+
+	if owner != 0:
+		_say(owner, "Your %s collapsed from wear. Half its materials lie where it stood." % piece_name)
+
+	save_soon([id])
+	return true
 
 
 # Spends building materials `needs` ([[key, n], ...]) for work on piece `id` with the hammer in pack slot `hammer`: from loose items near the
@@ -16376,7 +16530,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if it.is_empty() or not it.has("struct") or not _peer_pos.has(peer):
 		return
 
-	if Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes: a roof overhead is in reach
+	if Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes: a roof overhead is in reach
 		_say(peer, "Too far to build that. Walk up to the blueprint." if it["struct"].has("site") else "Too far to repair that.")   # a blue blueprint is filled by this same hit (lane A robot run 25 Nov 2026: "repair" read wrong)
 		return
 
@@ -16404,18 +16558,21 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if smithy:
 		piece_name = table.in_sentence(str(table.entry(str(def.get("item", kind))).get("name", piece_name)))   # "improved smithy", not its old kind
 
-	if coops != null and coops.next_tier(kind) != "" and (BuildingWear.rule_for(_wear_cfg, kind).is_empty() or piece_condition(id) >= float(_wear_cfg.get("good_condition", 0.98))):
+	if coops != null and coops.next_tier(kind) != "" and (_wear_rule(kind).is_empty() or piece_condition(id) >= float(_wear_cfg.get("good_condition", 0.98))):
 		_upgrade_coop(peer, inv, id, hammer)   # a coop in good repair: the hammer builds it up to the next tier in place (R-ANIMAL-COOP-TIERS)
 		return
 
-	if (BuildingWear.rule_for(_wear_cfg, kind).is_empty() and not smithy) or blueprint.is_empty():
+	if (_wear_rule(kind).is_empty() and not smithy) or blueprint.is_empty():
 		_say(peer, "The %s does not wear, so it needs no repair." % piece_name)
 		return
 
 	var cond: float = minf(piece_condition(id), _smithies.condition(id))
 
+	var rule: Dictionary = _wear_rule(kind)
+	var strength: String = (", strength %d" % int(rule["hp"])) if rule.has("hp") else ""   # its HP against attacks (R-BUILD-TIER-WEAR), apart from wear
+
 	if cond >= float(_wear_cfg.get("good_condition", 0.98)):
-		_say(peer, "The %s is in good repair (%d percent)." % [piece_name, int(round(cond * 100.0))])
+		_say(peer, "The %s is in good repair (%d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
 		return
 
 	var needs: Array = BuildingWear.repair_needs(_smithies.repair_cost(blueprint["cost"]) if smithy else blueprint["cost"], cond, float(_wear_cfg.get("repair_share", 0.5)))
@@ -16753,11 +16910,19 @@ func _site_view(peer: int, it: Dictionary) -> Array:
 	return out
 
 
+# How far from a player's body the hammer may build a blueprint (R-BUILD-BLUEPRINT-AIM): the client aims at its drawn face out to
+# Interact.site_hit_m() from the eyes; this side measures to its middle, so half its footprint's diagonal and a metre for lag are added.
+func _site_reach_m(it: Dictionary) -> float:
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var half: float = Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", def.get("footprint_x", 1.0)))).length() * 0.5
+	return maxf(Interact.site_hit_m() + 1.0 + half, Interact.server_reach_m())
+
+
 # The hammer in Repair mode on a blueprint site (Dave 10 Nov 2026: "search the area around me for 12 meters. on the ground, in my inventory, in any containers
 # near me ... anything for materials that this blue print needs and pull those items and put them in the blueprint"; craft from containers, built in and
 # always on). Takes only what the site still needs: the pack first (any member of a group, a `log` need takes any log), then loose items on the ground and
 # the builder's own containers (CraftStock.owner_ok, not keep out) within building_wear.json site_gather_m of the builder, nearest first. One line says
-# what came and what is still missing; with nothing missing the piece is built.
+# what came (what is still missing shows on the blueprint's list); with nothing missing the piece is built.
 func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the one in hand (its tier sets the reach)
 	var it: Dictionary = _items[id]
 	var site: Dictionary = _site_of(it)
@@ -16829,26 +16994,24 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			_note_kinds(site, str(need[0]), taken)
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
-	var missing: PackedStringArray = []
+	var done: bool = _site_needs(site).all(func(n): return int(n[1]) <= 0)
 
-	for need in _site_needs(site):
-		if int(need[1]) > 0:
-			missing.append("%d %s" % [int(need[1]), _item_name_lower(str(need[0]))])
-
+	# What is still needed shows as the blueprint's green and red list while the crosshair is on it (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "I
+	# don't like the sentence style when it needs one item"), so these notices say only what happened.
 	if pulled.is_empty():
-		_say(peer, "Nothing within %d m that it needs. Still needed: %s." % [int(round(reach)), ", ".join(missing)])
+		_say(peer, "Nothing within %d m that it needs (its list shows what is still needed)." % int(round(reach)))
 		return
 
 	_dirty = true
 
-	if missing.is_empty() and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
+	if done and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
 		_say(peer, "Pulled %s. Someone is in the way: finished, this would shut them in. It stays a blueprint until they move." % ", ".join(pulled))   # R-BUILD-NO-WALL-IN
-	elif missing.is_empty():
+	elif done:
 		_finish_site(peer, id)
 		_say(peer, "Pulled %s. Built." % ", ".join(pulled))
 		_mines.try_finish(peer, id)   # a mine shaft dug out already is finished now its timbers are in
 	else:
-		_say(peer, "Pulled %s. Still needed: %s." % [", ".join(pulled), ", ".join(missing)])
+		_say(peer, "Pulled %s." % ", ".join(pulled))
 
 
 # A cost line's name in a sentence: a group reads under its label ("bronze nails or better"), so the player sees which items fill it.
@@ -16879,6 +17042,10 @@ func _finish_site(peer: int, id: int) -> void:
 
 	it["struct"].erase("site")
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if _wear_rule(str(it["struct"]["kind"])).has("tier"):
+		it["struct"]["born"] = _now_game_s()   # a ladder piece's wear starts when it stands, not when its blueprint was laid
+
 	_grid_add(id, it)
 	_add_roof(it)
 	_after_built(peer, it, def)
@@ -16934,6 +17101,9 @@ func _grid_add(id: int, entry: Dictionary) -> void:
 
 	if entry["struct"].has("site"):
 		return   # a blueprint site is walked through and blocks nothing until it is finished (_finish_site)
+
+	if not bool(entry["struct"].get("transient", false)) and _wear_rule(str(entry["struct"]["kind"])).has("tier"):
+		_wear_ids[id] = true   # a built ladder piece: _wear_sweep warns its owner and lets it fall when worn out (a camp's or ruin's pieces never wear)
 
 	var kind: String = str(entry["struct"]["kind"])
 
@@ -17243,7 +17413,7 @@ func _frame_owner_at(at: Vector3) -> String:
 func _take_down(peer: int, inv, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > Interact.server_reach_m():   # from the feet up to the eyes
+	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it.has("struct") and it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes; a blueprint as far as the hammer reaches it
 		return
 
 	if str(it["struct"].get("kind", "")) == "carcass":
@@ -17337,6 +17507,14 @@ func _take_down(peer: int, inv, id: int) -> void:
 				drop_in_world(into.numbers[s], into.counts[s], _floor_under(it["pos"]), into.wear[s], CLEARED_LIFETIME_S, NAN, NAN, "", into.inst_of(s))
 
 		_say(peer, "Taken down. It was another player's: what it was built from lies here for them.")
+
+	_remove_struct(id, it, def)
+
+
+# A built piece taken out of the world (taken down, or fallen apart from wear): its roof, store, viewers, what lay on it, its plot's crops, the
+# pots on its fire and the supports it gave.
+func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
+	_kiln_lit_by.erase(id)
 
 	if it["struct"].has("roof") and roof_remove.is_valid():
 		roof_remove.call(int(it["struct"]["roof"]))
@@ -20161,8 +20339,9 @@ func _armour_kg_of(worn: Array) -> float:
 
 # What follows from the worn pieces alone, worked out again only when what is worn changes (vitals cut 2, 26 Nov 2026: insulation, heat
 # load, rain shed, armour, the carry bonus and the comfort meter's dressed points were each walked over every worn piece several times a
-# look, about 7 ms a pass at 64 players). The insulation keeps each slot's [warmth, wet_keep] in worn order, since the soak changes it.
-var _dress: Dictionary = {}          # peer -> {"worn", "armour", "heat" (slot -> values), "shed", "bonus", "dressed", "fine", "slots"}
+# look, about 7 ms a pass at 64 players). The insulation keeps each slot's [warmth, wet_keep] in worn order, since the soak changes it,
+# and "ceiling", the most the worn fabrics can keep together (_ceiling_of).
+var _dress: Dictionary = {}          # peer -> {"worn", "armour", "heat" (slot -> values), "shed", "bonus", "dressed", "fine", "slots", "ceiling"}
 var _dress_from: Array = []          # [_warmth_cfg, _carry_cfg, table] the kept rows were worked out with (a test may swap one)
 
 
@@ -20182,6 +20361,7 @@ func _dress_of(peer: int) -> Dictionary:
 	var covered: Dictionary = {}
 	var fine: bool = true
 	var shed: float = 0.0
+	var ceiling: Array = [0.0, 0.0]   # sum of warmth x the fabric's warmth_cap, sum of warmth
 
 	for number in worn:
 		if number <= 0:
@@ -20197,16 +20377,18 @@ func _dress_of(peer: int) -> Dictionary:
 
 		slots[slot].append([float(entry.get("warmth", 0.0)), float(fabric.get("wet_keep", 1.0))])
 		heat_by_slot[slot].append(float(entry.get("warmth", 0.0)) * (1.0 - float(fabric.get("breath", 1.0))))
+		_ceiling_add(ceiling, entry)
 
 		if slot == "body":
-			shed = maxf(shed, float(fabric.get("rain_shed", 0.0)))
+			shed = maxf(shed, float(entry.get("rain_shed", 0.0)))
 
 		if slot in ["body", "legs", "feet"]:
 			covered[slot] = true
 			fine = fine and str(entry.get("fabric", "")) != "plant"
 
 	kept = {"worn": worn, "armour": _armour_kg_of(worn) if not _carry_cfg.is_empty() else 0.0, "heat": heat_by_slot,
-			"shed": clampf(shed, 0.0, 1.0), "bonus": CarryRules.carry_bonus_kg(worn, table), "dressed": covered.size() == 3, "fine": fine, "slots": slots}
+			"shed": clampf(shed, 0.0, 1.0), "bonus": CarryRules.carry_bonus_kg(worn, table), "dressed": covered.size() == 3, "fine": fine, "slots": slots,
+			"ceiling": _ceiling_of(ceiling)}
 	_dress[peer] = kept
 	return kept
 
@@ -20655,6 +20837,14 @@ func stance_of(peer: int) -> int:
 # see terrain_server._swim_state): swimming is work whatever the client says.
 func set_swimming(peer: int, swimming: bool) -> void:
 	_swimming[peer] = swimming
+
+
+# How deep the water stands over this player's feet, from the same server read (0 on land): wading wets the clothes (_update_soak).
+func set_wade(peer: int, metres: float) -> void:
+	if metres > 0.0:
+		_wade[peer] = metres
+	else:
+		_wade.erase(peer)
 
 
 # Protocol 151 (server_players.gd): what the other players see of this one.
@@ -21536,26 +21726,55 @@ func _layered_worn(peer: int, value_of: Callable) -> float:
 
 
 # Share of body heat the worn pieces keep, 0..max_insulation (warmth.json): layered per slot, each piece's warmth cut toward its fabric's
-# wet_keep as the body is soaked. The `insulation_of` hook, when set, takes over.
-func insulation_worn(peer: int) -> float:
-	var soak: float = clampf(float(_soak.get(peer, 0.0)), 0.0, 1.0)
+# wet_keep as the body is soaked, and (body_703) cut again by the wind through wet cloth, by the share it loses wet (1 - wet_keep): soaked
+# wool still keeps you warm in a wind, soaked hide does not (Dave 5 Dec 2026, R-CLOTH-WET-WARMTH). Capped by the worn fabrics' own ceiling
+# (_ceiling_of). `wind` 0..1 is the wind on the body; `soak` < 0 reads the peer's own. The `insulation_of` hook, when set, takes over in warmth_target.
+func insulation_worn(peer: int, wind: float = 0.0, soak: float = -1.0) -> float:
+	soak = clampf(float(_soak.get(peer, 0.0)) if soak < 0.0 else soak, 0.0, 1.0)
+	var body: Dictionary = _body_cfg()
+	var strip: float = float(body.get("wet_strip", 0.9)) * soak * minf(wind / maxf(float(body.get("wet_strip_wind", 0.6)), 0.01), 1.0) if not body.is_empty() else 0.0
 
 	if vitals_memo:
-		var slots: Dictionary = _dress_of(peer)["slots"]
+		var dress: Dictionary = _dress_of(peer)
+		var slots: Dictionary = dress["slots"]
 		var total: float = 0.0
 
 		for slot in slots:
 			var values: Array = []
 
 			for piece in slots[slot]:
-				values.append(float(piece[0]) * lerpf(1.0, float(piece[1]), soak))
+				values.append(_wet_kept(float(piece[0]), float(piece[1]), soak, strip))
 
 			total += _layered(values)
 
-		return minf(total, float(_warmth_cfg.get("max_insulation", 0.85)))
+		return minf(total, float(dress["ceiling"]))
 
-	var kept: Callable = func(entry: Dictionary) -> float: return float(entry.get("warmth", 0.0)) * lerpf(1.0, float(_fabric(entry).get("wet_keep", 1.0)), soak)
-	return minf(_layered_worn(peer, kept), float(_warmth_cfg.get("max_insulation", 0.85)))
+	var kept: Callable = func(entry: Dictionary) -> float: return _wet_kept(float(entry.get("warmth", 0.0)), float(_fabric(entry).get("wet_keep", 1.0)), soak, strip)
+	var ceiling: Array = [0.0, 0.0]
+
+	for number in worn_of(peer):
+		if number > 0:
+			_ceiling_add(ceiling, table.entry(table.id_of(number)))
+
+	return minf(_layered_worn(peer, kept), _ceiling_of(ceiling))
+
+
+# One piece's warmth kept at this soak (toward wet_keep) and wind strip (its wet loss, 1 - wet_keep, scales the strip).
+func _wet_kept(warmth: float, wet_keep: float, soak: float, strip: float) -> float:
+	return warmth * lerpf(1.0, wet_keep, soak) * (1.0 - strip * (1.0 - wet_keep))
+
+
+# The warmth the worn fabrics can keep together (Dave 5 Dec 2026, "clothes yes agreed": a hide set no longer reaches the same cap as wool and
+# fur): each piece's fabric warmth_cap (warmth.json layers fabrics; none = max_insulation), weighted by the piece's warmth, never over max_insulation.
+func _ceiling_add(acc: Array, entry: Dictionary) -> void:
+	var warmth: float = float(entry.get("warmth", 0.0))
+	acc[0] = float(acc[0]) + warmth * float(_fabric(entry).get("warmth_cap", _warmth_cfg.get("max_insulation", 0.85)))
+	acc[1] = float(acc[1]) + warmth
+
+
+func _ceiling_of(acc: Array) -> float:
+	var top: float = float(_warmth_cfg.get("max_insulation", 0.85))
+	return minf(float(acc[0]) / float(acc[1]), top) if float(acc[1]) > 0.0 else top
 
 
 # How much heat the worn pieces trap in warm air, 0..max_insulation: their warmth times (1 - breath), layered the same way (fur hot, linen cool).
@@ -21573,7 +21792,8 @@ func heat_load(peer: int) -> float:
 	return minf(_layered_worn(peer, trapped), float(_warmth_cfg.get("max_insulation", 0.85)))
 
 
-# The share of falling rain the worn body pieces keep off: the best shedder's rain_shed (an Oilcloth - Cloak), 0 with none.
+# The share of falling rain the worn body pieces keep off: the best shedder's items.json rain_shed (outerwear only: an Oilcloth - Cloak, a Hide -
+# Cloak; Dave 5 Dec 2026, R-CLOTH-WET-WARMTH), 0 with none. Rain only: in the water you are soaked whatever you wear (_update_soak).
 func rain_shed(peer: int) -> float:
 	if vitals_memo:
 		return float(_dress_of(peer)["shed"])
@@ -21585,7 +21805,7 @@ func rain_shed(peer: int) -> float:
 			var entry: Dictionary = table.entry(table.id_of(number))
 
 			if str(entry.get("slot", "")) == "body":
-				best = maxf(best, float(_fabric(entry).get("rain_shed", 0.0)))
+				best = maxf(best, float(entry.get("rain_shed", 0.0)))
 
 	return clampf(best, 0.0, 1.0)
 
@@ -22024,10 +22244,11 @@ func warmth_target(peer: int) -> float:
 
 	_wet_wind[peer] = not body.is_empty() and soak >= float(body.get("wet_wind_say_soak", 0.5)) and wind >= float(body.get("wet_wind_say_wind", 0.3)) and not roofed and not bool(_swimming.get(peer, false))   # under a roof the line would send them where they are
 
-	var insulation: float = clampf(float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer), 0.0, float(cfg.get("max_insulation", 0.85)))
+	var insulation: float = clampf(float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer, wind, soak), 0.0, float(cfg.get("max_insulation", 0.85)))
 
-	if not body.is_empty():
-		# Soaked in a gale, clothes keep a tenth of their insulation (Pugh, Four Inns 1964: "nearly nothing").
+	if not body.is_empty() and insulation_of.is_valid():
+		# Soaked in a gale, clothes of no known fabric keep a tenth of their insulation (Pugh, Four Inns 1964: "nearly nothing"); worn pieces
+		# lose it by their fabric in insulation_worn (soaked wool keeps most).
 		insulation *= 1.0 - float(body.get("wet_strip", 0.9)) * soak * minf(wind / maxf(float(body.get("wet_strip_wind", 0.6)), 0.01), 1.0)
 
 	if bool(_swimming.get(peer, false)):
@@ -22347,8 +22568,15 @@ func _update_soak(peer: int, game_s: float) -> void:
 				by_heat = true
 				break
 
+	# Wading (Dave 5 Dec 2026: "walking in the water is still going to soak you"): as wet as the water is deep over the feet, from
+	# warmth.json wade dry_m (a puddle or a stream's edge, none) to full_m (soaked through); no cloak keeps it off, and nothing dries you below that wetness while you stand in it.
+	var wade_cfg: Dictionary = cfg.get("wade", {})
+	var wade_to: float = clampf(inverse_lerp(float(wade_cfg.get("dry_m", 0.2)), maxf(float(wade_cfg.get("full_m", 0.9)), float(wade_cfg.get("dry_m", 0.2)) + 0.01), float(_wade.get(peer, 0.0))), 0.0, 1.0) if not wade_cfg.is_empty() else 0.0
+
 	if bool(_swimming.get(peer, false)):
 		soak = 1.0   # in the water: soaked through
+	elif wade_to > soak:
+		soak = minf(soak + float(wade_cfg.get("soak_per_h", 30.0)) * hours, wade_to)
 	elif precip > 0.05 and not covered:
 		var reaches: float = 1.0 - rain_shed(peer)   # an oilcloth cloak keeps most of the rain off: slower to soak, and less wet in the end
 		soak = minf(soak + float(cfg.get("soak_per_h", 4.0)) * reaches * hours, maxf(soak, minf(precip * 2.0, 1.0) * reaches))
@@ -23910,6 +24138,34 @@ func school_hit(pos: Vector3, reach: float) -> Dictionary:
 	return best
 
 
+# The tier row of a rod (group "rods", by item id) or a fish trap (group "traps", by structure kind) (Dave 5 Dec 2026, R-FISH-GEAR-TIERS;
+# fishing.json gear): {} for gear not listed, which counts 1.0 everywhere.
+func _fish_gear(group: String, id: String) -> Dictionary:
+	return _fishing_data().get("gear", {}).get(group, {}).get(id, {})
+
+
+# The gear's chance multiplier at `pos`: its chance, times its sea share when the water there (within `reach`) is sea.
+func _gear_mult(gear: Dictionary, pos: Vector3, reach: float) -> float:
+	if gear.is_empty():
+		return 1.0
+
+	var sea: bool = water_kind_at.is_valid() and _water_kind_near(pos, reach).begins_with("sea")
+	return float(gear.get("chance", 1.0)) * (float(gear.get("sea", 1.0)) if sea else 1.0)
+
+
+# True when a big fish (gear.big_species) is too much for the gear: it holds one only gear.big of the time. `peer` >= 0: a player's rod, luck applies.
+func _gear_loses(gear: Dictionary, species: String, peer: int = -1) -> bool:
+	if gear.is_empty() or not _fishing_data().get("gear", {}).get("big_species", []).has(species):
+		return false
+
+	var hold: float = float(gear.get("big", 1.0))
+
+	if hold >= 1.0:
+		return false
+
+	return not fate(peer, "fish", hold) if peer >= 0 else _fate_rng.randf() >= hold   # luck-exempt for a trap: nobody stands at it
+
+
 func _fish_chance(peer: int, _cell: Vector2i, bait: bool, hit: Dictionary = {}) -> float:
 	var cfg: Dictionary = _fishing_data()
 	var chance: float = float(cfg.get("base_chance", 0.55)) * skill_factor(peer, "fish")
@@ -24028,7 +24284,9 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 	var cell: Vector2i = _fish_cell(_peer_pos[peer])
 	var bait_slot: int = _fish_bait_slot(inv, cfg)
 	var hit: Dictionary = school_hit(_peer_pos[peer], float(cfg.get("reach_m", 8.0)))
-	var chance: float = _fish_chance(peer, cell, bait_slot >= 0, hit) * (float(cfg.get("ice", {}).get("ice_mult", 0.8)) if icy else 1.0)
+	var rod_id: String = table.id_of(inv.numbers[slot])
+	var gear_mult: float = _gear_mult(_fish_gear("rods", rod_id), _peer_pos[peer], float(cfg.get("reach_m", 8.0)))   # a better rod gets more bites, a weak one few at sea (R-FISH-GEAR-TIERS)
+	var chance: float = minf(_fish_chance(peer, cell, bait_slot >= 0, hit) * gear_mult, float(cfg.get("max_chance", 0.93))) * (float(cfg.get("ice", {}).get("ice_mult", 0.8)) if icy else 1.0)
 
 	if bait_slot >= 0:
 		inv.take_from_slot(bait_slot, 1)
@@ -24037,7 +24295,7 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 	var bites: bool = fish_stock(cell) > 0 and fate(peer, "fish", chance)
 	var wait_s: Array = cfg.get("wait_s", [6.0, 22.0])
 	var wait_ms: int = int(lerpf(float(wait_s[0]), float(wait_s[1]), _fate_rng.randf()) * 1000.0)   # luck-exempt: the length of a wait
-	_fishing[peer] = {"phase": "wait", "at": now + wait_ms, "spot": _peer_pos[peer], "cell": cell, "bites": bites, "species": str(hit.get("species", "")), "float": _float_spot(_peer_pos[peer], at, float(cfg.get("reach_m", 8.0)))}
+	_fishing[peer] = {"phase": "wait", "at": now + wait_ms, "spot": _peer_pos[peer], "cell": cell, "bites": bites, "species": str(hit.get("species", "")), "rod": rod_id, "float": _float_spot(_peer_pos[peer], at, float(cfg.get("reach_m", 8.0)))}
 	_say(peer, str(cfg.get("say_cast", "")))
 
 
@@ -24365,36 +24623,39 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 		return
 
 	var caught: int = 0
+	var gear: Dictionary = _fish_gear("traps", str(st.get("kind", "")))   # Primitive, Good or Quality (R-FISH-GEAR-TIERS)
+	var mult: float = _gear_mult(gear, it["pos"], 0.0)
 
 	for h in mini(whole_h, int(cfg.get("catch_up_h", 24))):
-		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0):   # the hour it rolls for: eels go in only at night
+		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0, gear, mult):   # the hour it rolls for: eels go in only at night
 			caught += 1
 
 	if caught > 0:
 		_push_box(id, box)
 
 
-# One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it.
-func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN) -> bool:
+# One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it. gear, mult: the trap's tier row and its
+# chance multiplier there (_fish_gear, _gear_mult).
+func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear: Dictionary = {}, mult: float = 1.0) -> bool:
 	var cell: Vector2i = _fish_cell(pos)
 
 	if fish_stock(cell) <= 0:
 		return false
 
 	var bait_slot: int = _fish_bait_slot(box, cfg)
-	var chance: float = float(cfg.get("bait_chance", 0.2)) if bait_slot >= 0 else float(cfg.get("hour_chance", 0.12))
+	var chance: float = minf((float(cfg.get("bait_chance", 0.2)) if bait_slot >= 0 else float(cfg.get("hour_chance", 0.12))) * mult, 1.0)
 
 	if _fate_rng.randf() >= chance:   # luck-exempt: nobody stands at a trap while it fishes
 		return false
 
 	var number: int = table.number_of(_fish_species(cell, {}, pos, 0.0, at_s))
 
-	if number == 0:
-		return false
+	if number == 0 or _gear_loses(gear, table.id_of(number)):
+		return false   # a big fish breaks out of a trap too weak for it: no catch this hour, the bait stays
 
 	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
 
-	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos)) > 0:
+	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos, float(gear.get("size", 1.0)))) > 0:
 		if int(eaten.get("number", 0)) != 0:
 			box.add(int(eaten["number"]), 1, int(eaten.get("wear", 0)))   # full: nothing caught, the bait stays
 
@@ -24414,9 +24675,15 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 		_say(peer, str(_fishing_data().get("say_empty", "")))
 		return
 
-	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	var species: String = _fish_species(cell, {"species": str(state.get("species", ""))}, state.get("spot", Vector3.INF), float(_fishing_data().get("reach_m", 8.0)))
-	var fish_inst: Dictionary = _fish_inst(species, state.get("spot", Vector3.INF))
+	var gear: Dictionary = _fish_gear("rods", str(state.get("rod", "")))
+
+	if _gear_loses(gear, species, peer):
+		_say(peer, str(_fishing_data().get("gear", {}).get("say_big_lost", "It got away.")).replace("%s", table.sentence_name(table.number_of(species))))
+		return   # the big fish snaps the line and stays in the water: the stock keeps it
+
+	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
+	var fish_inst: Dictionary = _fish_inst(species, state.get("spot", Vector3.INF), float(gear.get("size", 1.0)))
 	_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 	practice(peer, "fish")
 	_goal_event(peer, "fish_caught")   # the fish goal counts a catch even after the fish is eaten
@@ -27876,6 +28143,7 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_slow_mark("learn-fish-remains-spoil-traps", t0)
 
 	_expire_items(spent)
+	_wear_sweep(spent)
 	_tick_ids = {}
 
 

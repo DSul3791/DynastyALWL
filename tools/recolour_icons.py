@@ -31,6 +31,8 @@ SOFT = ((26, 20, 16), (94, 76, 60), (178, 160, 140))   # Leather - Soft boots: w
 INK = ((6, 6, 8), (28, 26, 30), (92, 90, 100))   # Black dye: the dye pot in inky black
 BRONZE = ((48, 28, 10), (140, 98, 48), (226, 180, 112))   # Bronze buckles: the hinge hardware in cast bronze
 HARDWOOD = ((34, 18, 8), (110, 70, 40), (184, 136, 92))   # Hardwood board (Dave 21 Nov 2026): the Plank icon in a darker oak brown
+GOOD_ROD = ((30, 16, 8), (110, 66, 34), (196, 140, 88))   # the Good fishing rod (R-FISH-GEAR-TIERS): the rod in a redder, deeper wood
+QUALITY_ROD = ((14, 8, 4), (68, 40, 20), (150, 104, 64))   # the Quality fishing rod: dark polished hardwood
 
 RECOLOURS = {
 	"leather_trousers": ("hide_trousers", LEATHER),
@@ -44,6 +46,8 @@ RECOLOURS = {
 	"bog_iron_ore": ("iron_ore", BOG_IRON),
 	"iron_chunk": ("iron_ore", METEORITE),
 	"hardwood_board": ("lumber", HARDWOOD),
+	"good_fishing_rod": ("fishing_rod", GOOD_ROD),
+	"quality_fishing_rod": ("fishing_rod", QUALITY_ROD),
 	"gold_nugget": ("copper_ore", GOLD),
 	"silver_ore": ("iron_ore", SILVER_ORE),
 	"amethyst": ("crystal_lens", AMETHYST),

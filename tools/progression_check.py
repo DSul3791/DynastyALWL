@@ -247,12 +247,15 @@ def consumers(r):
     describe = {"items.json", "gathered.json", "encyclopedia.json", "looks.json", "weights.json", "descriptions_voice.json", "gathered_text.json",
                 "item_uses.json", "renames.json", "id_renames.json", "design_names.json", "hints.json", "look_placeholders.json", "showroom.json",
                 "recipes.json", "blueprints.json", "structures.json", "drops.json", "digging.json", "carcass.json", "nests.json", "shore_nodes.json",
-                "fishing.json", "fish_schools.json", "boulders.json", "crops.json"}
+                "fishing.json", "fish_schools.json", "boulders.json", "crops.json", "wild_foods.json", "seasons.json"}   # wild_foods.json and seasons.json are read by no code
     folder = os.path.join(er.ROOT, "data", "items")
     for name in sorted(os.listdir(folder)):
         if name.endswith(".json") and name not in describe and not name.startswith("inner_voice"):
             with open(os.path.join(folder, name), encoding="utf-8") as f:
                 used.update(re.findall(r'"([a-z0-9_]+)"', f.read()))
+    for name in ["taming.json", "traps.json"]:   # taming food and trap bait (coops.json is left out: its id lists say what hens will NOT eat)
+        with open(os.path.join(er.ROOT, "data", "animals", name), encoding="utf-8") as f:
+            used.update(re.findall(r'"([a-z0-9_]+)"', f.read()))
     for d in r.structures.values():   # a laid run or placed piece whose item is the piece itself (Copper - Pipe, Copper - Tap)
         if d.get("item") == d.get("kit"):
             used.add(d.get("item"))
@@ -274,6 +277,7 @@ CODE_USES = {
     "agate": "sold", "amethyst": "sold", "garnet": "sold", "gold_nugget": "sold", "silver_ore": "sold",   # sell-only finds (#1469)
     "claw": "sold", "soap": "sold",
     "suet_cake": "bird food left in a Food bowl (data/animals/taming.json foods.seed, server_taming.gd)",
+    "seeds": "bird taming food (data/animals/taming.json foods.seed) and coop feed (coops.json poultry)",
 }
 
 

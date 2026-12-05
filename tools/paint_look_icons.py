@@ -144,6 +144,25 @@ def bird_trap_kit():
 ITEMS["fish_trap_set"] = ("fish_trap_set", STATION_VIEW)   # traps (#941, #944): the set pieces, and the carried kits named fish_trap and bird_trap
 ITEMS["bird_trap_set"] = ("bird_trap_set", STATION_VIEW)
 ITEMS["fish_trap"] = (fish_trap_kit, STATION_VIEW)
+
+
+def tier_trap_kit(look):
+    """The Good and Quality fish traps (R-FISH-GEAR-TIERS) carried: their own bigger, darker cone, as fish_trap_kit; the look's size is one level down."""
+    def build():
+        rt = look_runtime
+        root = rt.build(look)
+        inner = root.children[0]
+        cone = inner.children[0]
+        inner.children = [cone]
+        cone.position = rt.Vector3(0.0, 0.2, 0.0)
+        cone.rotation = rt.Vector3(0.0, 0.0, 0.0)
+        return root
+    return build
+
+
+for _tier in ("good", "quality"):
+    ITEMS[_tier + "_fish_trap_set"] = (_tier + "_fish_trap_set", STATION_VIEW)
+    ITEMS[_tier + "_fish_trap"] = (tier_trap_kit(_tier + "_fish_trap_set"), STATION_VIEW)
 ITEMS["bird_trap"] = (bird_trap_kit, rot_y(math.radians(-20.0)) @ rot_x(math.radians(20.0)))
 ITEMS["iron_anvil"] = ("iron_anvil", STATION_VIEW)   # the forge add-on (#950), and its kit
 ITEMS["iron_anvil_kit"] = ("iron_anvil", STATION_VIEW)

@@ -685,6 +685,10 @@ func current_interaction() -> Dictionary:
 		if first.is_empty():
 			first = found
 
+		if bool(found.get("site_aimed", false)):   # the crosshair is on a blueprint: it is the only target (R-BUILD-BLUEPRINT-AIM)
+			found["aimed"] = true
+			return found
+
 		if not found.has("point") or not view_direction.is_valid() or not in_aim(found["point"]):
 			continue
 
@@ -1140,7 +1144,23 @@ func _probe_structure() -> Dictionary:
 	# A chest, bench or station the reticle is on that stands in front of the door still comes first; a building piece (floor, wall) never does.
 	var here: Vector3 = _player_position.call()
 	var eye: Vector3 = here + Vector3(0.0, 1.6, 0.0)
-	var door_hit: Array = door_on_ray(eye, view_direction.call() if view_direction.is_valid() else Vector3.ZERO, DOOR_AIM_REACH_M)
+	var look: Vector3 = view_direction.call() if view_direction.is_valid() else Vector3.ZERO
+
+	# A blueprint the crosshair is on is the only thing aimed at, near or far within the hammer's reach (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026:
+	# "if your crosshairs are on a blueprint it should be the only thing targetable. you should not be able to target through the blueprint").
+	var site: int = site_on_ray(eye, look.normalized(), Interact.site_hit_m()) if look.length() > 0.01 else 0
+
+	if site != 0:   # one on the crosshair: now check nothing solid stands in front of it (the physics ray only when it matters)
+		site = site_on_ray(eye, look.normalized(), Interact.site_hit_m(), solid_ahead_m(eye, look, Interact.site_hit_m()))
+
+	if site != 0:
+		var aimed_site: Dictionary = _probe_structure_for(site)
+		aimed_site["kind"] = "structure"
+		aimed_site["point"] = eye + look.normalized() * site_meet_m   # on the crosshair itself
+		aimed_site["site_aimed"] = true   # current_interaction: nothing else is aimed at past or round it
+		return aimed_site
+
+	var door_hit: Array = door_on_ray(eye, look, DOOR_AIM_REACH_M)
 	var near: int = _nearest_struct(true)
 
 	if not door_hit.is_empty():
@@ -1171,12 +1191,13 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {}
 
 	var state: int = _world[id]["state"]
-	var take_down: Callable = func():
+	var tear: Callable = func():
 		clear_prompt()
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
+	var take_down: Callable = func(): ask_tear_down(id, tear)   # hold E asks first; Enter tears it down (R-BUILD-BLUEPRINT-AIM)
 
 	if _world[id].get("site") != null:   # a blueprint site: only a hammer hit adds the materials (Dave 18 Nov 2026); hold E takes it down and gives back what was put in
-		return {"prompt": "Hit it with a hammer to add materials (hold E to take the blueprint down)", "lines": _site_lines(_world[id]["site"]), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+		return {"prompt": "Hit it with a hammer to add materials (hold E to take the blueprint down)", "lines": _site_lines(_world[id]["site"], site_name(id)), "always_lines": true, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	if state == 11 or state == 12:
 		return {"prompt": "Press E to search the remains", "tap": func(): _ask_open(id)}
@@ -1574,6 +1595,44 @@ func press_e() -> bool:
 	return true
 
 
+# Hold E to take something down asks first (Dave 5 Dec 2026: "anytime you press and hold E to tear something down. before tearing it down it
+# should ask for confirmation. Press Enter to tear this down"). The question stands TEAR_CONFIRM_MS (as long as a notice shows); Enter tears it
+# down, Esc or waiting keeps it. Thread's picks: the time, Esc, and the wording naming the piece.
+const TEAR_CONFIRM_MS := 4000
+var _tear_pending: Callable = Callable()
+var _tear_until_msec: int = 0
+
+
+func ask_tear_down(id: int, tear: Callable) -> void:
+	var what: String = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
+	_tear_pending = tear
+	_on_notice("Press Enter to tear down %s (Esc keeps it)" % what)
+	_tear_until_msec = Time.get_ticks_msec() + TEAR_CONFIRM_MS
+
+
+# Enter or Esc while a take-down is being asked (terrain_client asks this before its other keys). True when the key was the question's.
+func take_tear_key(event: InputEventKey) -> bool:
+	if not _tear_pending.is_valid() or not event.pressed or event.echo:
+		return false
+
+	if Time.get_ticks_msec() > _tear_until_msec:
+		_tear_pending = Callable()
+		return false
+
+	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+		var tear: Callable = _tear_pending
+		_tear_pending = Callable()
+		tear.call()
+		return true
+
+	if event.keycode == KEY_ESCAPE:
+		_tear_pending = Callable()
+		clear_prompt()
+		return true
+
+	return false
+
+
 func release_e() -> void:
 	if _e_active.is_empty():
 		return
@@ -1806,14 +1865,18 @@ func _process_body(_delta: float) -> void:
 	_update_trunk_colliders()
 	FrameProbe.stop("inventory: trunk colliders", t)
 
-	if now < _notice_until_msec:
-		return
 	t = FrameProbe.start()
 	var interaction: Dictionary = current_interaction()
-	_prompt.text = prompt_text(interaction)
-	if _site_list != null:
-		_site_list.text = str(interaction.get("lines", "")) if _prompt.text != "" else ""
+
+	if _site_list != null:   # a blueprint's list shows whenever the crosshair is on it, under a notice too (R-BUILD-BLUEPRINT-AIM)
+		_site_list.text = str(interaction.get("lines", "")) if bool(interaction.get("always_lines", false)) or prompt_text(interaction) != "" else ""
 		_site_list.visible = _site_list.text != ""
+
+	if now < _notice_until_msec:
+		FrameProbe.stop("inventory: prompt", t)
+		return
+
+	_prompt.text = prompt_text(interaction)
 	FrameProbe.stop("inventory: prompt", t)
 
 	if _prompt.text == "" and stance_confirmed == 3 and not asleep and not body_out():
@@ -1866,6 +1929,9 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 	for id in _world:
 		if (skip_fires and int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES) or _world[id].get("camp", false):
 			continue   # Edda and Hob's fire is never offered
+
+		if _world[id].get("site") != null:
+			continue   # a blueprint is offered only when the crosshair is on it (_probe_structure, site_on_ray): never the one beside it
 
 		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and Interact.body_distance(here, reach_pos(id, here)) <= PIECE_REACH_M:   # from the feet up to the eyes, as the server
 			ids.append(id)
@@ -3821,12 +3887,12 @@ func _dress_log_pile(entry: Dictionary) -> void:
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
-func structure_id_near(point: Vector3, reach: float = 3.5) -> int:
+func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = false) -> int:   # skip_sites: a blueprint only by the crosshair (site_on_ray)
 	var best: int = 0
 	var best_d: float = reach
 
 	for id in _world:
-		if _world[id].has("yaw") and int(_world[id]["state"]) >= 5:
+		if _world[id].has("yaw") and int(_world[id]["state"]) >= 5 and not (skip_sites and _world[id].get("site") != null):
 			var d: float = (_world[id]["pos"] as Vector3).distance_to(point)
 
 			if d <= best_d:
@@ -3838,42 +3904,69 @@ func structure_id_near(point: Vector3, reach: float = 3.5) -> int:
 
 # The blueprint site the aim ray from `from` along `dir` (unit) passes through within `reach`, 0 for none (Dave 5 Dec 2026: a hammer hit on the
 # middle or top of a blueprint said the piece beside it needs no repair; only its legs or side worked). A site has no collider, so the
-# physics ray went through it to whatever stood behind and the nearest piece there was repaired. Each site's drawn box is tested here first.
+# physics ray went through it to whatever stood behind and the nearest piece there was repaired. Each site's drawn parts are tested here first.
+# Dave 5 Dec 2026 (R-BUILD-BLUEPRINT-AIM): "if your crosshairs are on a blueprint it should be the only thing targetable", near or far, and "the
+# reticle to be looking at my exact target": each drawn part is tested as its own turned box (site_shapes), not one box squared to the world
+# round the whole ghost, which reached over a turned neighbour and, standing inside it up close, won wherever the crosshair was.
 # `solid_m`: how far the physics ray hit something solid (INF for nothing): a site behind a wall is not aimed at.
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
-	var boxes: Array = []
+	var rows: Array = []
 
 	for id in _world:
 		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
-			boxes.append([int(id), site_box(int(id))])
+			rows.append([int(id), site_shapes(int(id))])
 
-	return pick_site_on_ray(boxes, from, dir, reach, solid_m)
+	var met: Array = pick_site_meet(rows, from, dir, reach, solid_m)
+	site_meet_m = float(met[1])
+	return int(met[0])
 
 
-# Of `boxes` ([id, AABB] each), the one the ray enters first within `reach` and no more than SITE_BEHIND_M behind `solid_m`; 0 for none.
+var site_meet_m: float = INF   # how far along the ray the last site_on_ray met its blueprint (INF for none)
+
+
+# How far along the ray from `from` the first solid thing stands (a finished wall, the ground), within `reach`; INF with nothing hit or no world.
+func solid_ahead_m(from: Vector3, dir: Vector3, reach: float) -> float:
+	if _root == null or not _root.is_inside_tree() or dir.length() < 0.01:
+		return INF
+
+	var hit: Dictionary = _root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * reach))
+	return INF if hit.is_empty() else from.distance_to(hit["position"])
+
+
+# Of `rows` ([id, [[Transform3D, AABB], ...]] each: a site and its turned boxes, the AABB in the transform's own space), the one the ray meets first
+# within `reach` and no more than SITE_BEHIND_M behind `solid_m`; 0 for none. Seen from inside a box (the eyes in a big blueprint) it counts where
+# the ray leaves it: the far side you look at, so a blueprint the crosshair is on in front of that side still wins.
 const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
 
-static func pick_site_on_ray(boxes: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
+# Returns the site and how far along the ray it is met: [id, metres], [0, INF] for none.
+static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> Array:
 	var best: int = 0
 	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
 
-	for row in boxes:
-		var box: AABB = row[1]
-		var enter_m: float = 0.0
+	for row in rows:
+		for shape in row[1]:
+			var xform: Transform3D = shape[0]
+			var box: AABB = shape[1]
+			var back: Transform3D = xform.affine_inverse()
+			var local_from: Vector3 = back * from
+			var local_dir: Vector3 = back.basis * dir
+			var hit: Variant = null
 
-		if not box.has_point(from):
-			var hit: Variant = box.intersects_ray(from, dir)
+			if box.has_point(local_from):
+				hit = box.intersects_ray(local_from + local_dir * 1000.0, -local_dir)   # where the ray leaves the box
+			else:
+				hit = box.intersects_ray(local_from, local_dir)
 
 			if hit == null:
 				continue
 
-			enter_m = from.distance_to(hit as Vector3)
+			var meet_m: float = from.distance_to(xform * (hit as Vector3))
 
-		if enter_m <= best_m:
-			best_m = enter_m
-			best = int(row[0])
+			if meet_m <= best_m:
+				best_m = meet_m
+				best = int(row[0])
 
-	return best
+	return [best, best_m if best != 0 else INF]
 
 
 # Dave 5 Dec 2026: "when looking at a door it only wants to give me the hold E to take it down and rarely it will say press E to open or close. it
@@ -3992,24 +4085,25 @@ func _door_shapes_of(state: int) -> Array:
 	return out
 
 
-# The world box a blueprint site is drawn in: its look's meshes, or for one not drawn yet its footprint 2 m tall.
-func site_box(id: int) -> AABB:
+# The boxes a blueprint site is drawn in, each [its transform in the world, its box in that transform's own space]: every drawn part's mesh box
+# turned with the part, or for one not drawn yet its footprint 2 m tall, turned with the piece.
+func site_shapes(id: int) -> Array:
 	var node: Variant = _world[id].get("node")
-	var box: AABB = AABB()
-	var any: bool = false
+	var out: Array = []
 
-	if node != null and is_instance_valid(node):
+	if node != null and is_instance_valid(node) and (node as Node).is_inside_tree():
 		for mesh in (node as Node).find_children("*", "GeometryInstance3D", true, false):
-			var part: AABB = (mesh as GeometryInstance3D).global_transform * (mesh as GeometryInstance3D).get_aabb()
-			box = part if not any else box.merge(part)
-			any = true
+			var part: AABB = (mesh as GeometryInstance3D).get_aabb()
 
-	if not any:
+			if part.size.length() > 0.001:
+				out.append([(mesh as GeometryInstance3D).global_transform, part.grow(0.05)])
+
+	if out.is_empty():
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 		var half: Vector3 = Vector3(float(def.get("footprint_x", 1.0)), 2.0, float(def.get("footprint_z", def.get("footprint_x", 1.0)))) * 0.5
-		box = AABB(_world[id]["pos"] - Vector3(half.x, 0.0, half.z), Vector3(half.x * 2.0, 2.0, half.z * 2.0))
+		out.append([Transform3D(Basis(Vector3.UP, deg_to_rad(float(_world[id].get("yaw", 0.0)))), _world[id]["pos"]), AABB(Vector3(-half.x, 0.0, -half.z), Vector3(half.x * 2.0, 2.0, half.z * 2.0)).grow(0.05)])
 
-	return box.grow(0.05)
+	return out
 
 
 # Every structure standing as {"pos", "state", "yaw" (degrees), "piece"}, for the hammer's "Save building plan".
@@ -6333,9 +6427,14 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	return _make_block()   # the chopping block (and any name nobody drew yet) is a plain block
 
 
-# The materials a blueprint site still needs, one line each: green when the pack, the ground beside you and containers within 30 m hold enough, red when not.
-func _site_lines(site: Array) -> String:
+# The blueprint list (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "when targeting a blue print it should show its name and what materials it still needs
+# in a list format. I like the current green and red list"): its name, then one line per material still needed, green when what is to hand covers
+# it, red when not; a list even for one material, shown whenever the crosshair is on the blueprint (inspection mode or not).
+func _site_lines(site: Array, title: String = "") -> String:
 	var lines: PackedStringArray = []
+
+	if title != "":
+		lines.append("[b]%s[/b]" % title)
 
 	for line in site:
 		var need: int = int(line[1])
@@ -6347,6 +6446,16 @@ func _site_lines(site: Array) -> String:
 		lines.append("[color=%s]%d %s  (%d to hand)[/color]" % [colour, need, table.cost_sentence(table.number_of(str(line[0]))), int(line[2])])
 
 	return "[center]%s[/center]" % "\n".join(lines)
+
+
+# A blueprint's name for its list: the piece it builds, "Wall - Crude (blueprint)".
+func site_name(id: int) -> String:
+	var number: int = int(_world[id].get("number", 0))
+	if number <= 0:
+		number = table.number_of(str(_structure_by_state(int(_world[id]["state"])).get("item", "")))
+
+	var piece: String = table.name_of(number) if number > 0 else ""
+	return ("%s (blueprint)" % piece) if piece != "" else "Blueprint"
 
 
 # A blueprint site is the real model drawn blue and 60 percent see-through, with nothing solid about it: you walk through it.

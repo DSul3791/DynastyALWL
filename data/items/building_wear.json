@@ -1,23 +1,107 @@
 {
-	"note": "Building wear (DESIGN_IDEAS.md Section 8.13, Dave 4 Nov 2026: go). A piece's condition is worked out lazily from the game time since it was last cared for (placed or repaired, struct 'born'): condition = 1 - (1 - floor) * min(1, t / T) squared. T is in game days (a game day is 3600 real seconds, so 168 game days is one real week), floor is the lowest condition the material can wear to (stone never wears, so it is not listed). kinds maps a structures.json kind to a material; a kind not listed does not wear. Repair (hammer, Repair mode) costs repair_share of the piece's blueprint materials times the condition it lost (rounded up, at least 1 of each), taken from loose items near the piece, then containers within reach, then the pack, and sets the piece back to full condition. A piece above good_condition counts as in good repair.",
+	"note": "Building wear (DESIGN_IDEAS.md Section 8.13, Dave 4 Nov 2026: go; the tier ladder, Dave 5 Dec 2026, R-BUILD-TIER-WEAR). A piece's condition is worked out lazily from the game time since it was last cared for (placed or repaired, struct 'born'). Every hammer-built piece wears by its tier (\"tiers\" below). Only the kinds in \"kinds\" wear by a material instead: condition = 1 - (1 - floor) * min(1, t / T) squared, T in game days (a game day is 3600 real seconds), never below the floor and never falling. Repair (hammer, Repair mode) costs repair_share of the piece's blueprint materials times the condition it lost (rounded up, at least 1 of each), taken from loose items near the piece, then containers within reach, then the pack, and sets the piece back to full condition. A piece above good_condition counts as in good repair.",
 	"materials": {
-		"log": {"T_game_days": 168, "floor": 0.5},
-		"wood": {"T_game_days": 168, "floor": 0.5},
-		"brick": {"T_game_days": 600, "floor": 0.8},
-		"pipe_wood": {"T_game_days": 56, "floor": 0.25}
+		"pipe_wood": {
+			"T_game_days": 56,
+			"floor": 0.25
+		}
 	},
 	"kinds": {
-		"log_wall": "log", "log_floor": "log", "log_roof": "log", "log_roof_65": "log",
-		"brick_wall": "brick", "brick_floor": "brick", "brick_roof": "brick", "brick_roof_65": "brick",
-		"log_workbench": "log", "woodworking_table": "wood", "saw_mill": "wood", "stone_forge": "brick", "blacksmithy": "brick", "clay_hearth": "brick", "oven": "brick", "fireplace": "brick",
 		"wooden_pipe": "pipe_wood"
+	},
+	"tiers": {
+		"note": "Tiered wear and upkeep (Dave 5 Dec 2026, R-BUILD-TIER-WEAR). Every hammer-built piece (a blueprints.json row) has a tier: its name's first word when it is a ladder tier (\"Crude - Wall\"), else name_tiers by that word (\"Primitive smithy\" is crude), else hammer_tiers by the hammer its blueprint needs; its open or shut twin wears the same. A row whose structure has any of skip_keys keeps out of the ladder (vehicles, pipes and water works, mine shafts, braces, garden plots, cages, fire sites: they have their own rules). The condition falls in a straight line from 1 (placed or repaired): after upkeep_weeks it shows wear at shows_wear_at (its owner is told it needs upkeep), at failing_at it is failing (told again), and at 0 it collapses into rubble: rubble_share of its blueprint materials left lying where it stood. A piece that holds things, holds something up, frames a door, carries a load, burns fuel (fuel_keys) or keeps birds stays standing at 0 until that is cleared, so wear never drops what a player keeps. Under a built roof (the server's cover index, the same cover that keeps rain off) everything but a roof (piece_kind roof_...) wears shelter_x times slower; roofs are made for the weather and always wear at the open rate. pause_offline: a piece wears only while its owner is on the server (a piece with no owner always wears), so nobody comes back from time away to a fallen home. week_game_days is the time base: 7 = a game week (Dave 5 Dec 2026: \"it should be a game week\"; a game day is one real hour). A world kept from before the ladder starts every piece's clock at the update (world_items.json wear_from_s). hp is the piece's strength against attacks, kept apart from wear; nothing attacks buildings yet, so it is only shown when the hammer checks a piece. Thread's picks, open to Dave's change: each tier lasts twice the one below; a roof shelters 4 times; pause while the owner is away; failing at 25 percent; hp doubles from 100.",
+		"week_game_days": 7,
+		"shows_wear_at": 0.75,
+		"failing_at": 0.25,
+		"shelter_x": 4,
+		"pause_offline": true,
+		"rubble_share": 0.5,
+		"sweep_s": 300,
+		"ladder": {
+			"crude": {
+				"upkeep_weeks": 1,
+				"hp": 100
+			},
+			"rustic": {
+				"upkeep_weeks": 2,
+				"hp": 200
+			},
+			"refined": {
+				"upkeep_weeks": 4,
+				"hp": 400
+			},
+			"sturdy": {
+				"upkeep_weeks": 8,
+				"hp": 800
+			},
+			"superior": {
+				"upkeep_weeks": 16,
+				"hp": 1600
+			},
+			"engineered": {
+				"upkeep_weeks": 32,
+				"hp": 3200
+			},
+			"fortified": {
+				"upkeep_weeks": 64,
+				"hp": 6400
+			}
+		},
+		"name_tiers": {
+			"primitive": "crude",
+			"wicker": "crude",
+			"straw": "crude",
+			"hide": "crude",
+			"log": "rustic",
+			"wooden": "rustic",
+			"stone": "sturdy",
+			"improved": "refined",
+			"fine": "refined",
+			"feather": "refined",
+			"wool": "refined",
+			"ornate": "superior",
+			"advanced": "superior",
+			"iron": "engineered"
+		},
+		"hammer_tiers": {
+			"1": "rustic",
+			"2": "refined",
+			"3": "sturdy",
+			"4": "superior",
+			"5": "engineered"
+		},
+		"skip_keys": [
+			"vehicle",
+			"hand_laid",
+			"water",
+			"piped_water",
+			"mine",
+			"support",
+			"plot",
+			"cage",
+			"fire_site"
+		],
+		"fuel_keys": [
+			"fuel",
+			"fuel_slot",
+			"smelt"
+		]
 	},
 	"repair_share": 0.5,
 	"good_condition": 0.98,
 	"ground_m": 6.0,
 	"site_gather_m": 12.0,
-	"hammer_reach_x": {"1": 1.0, "2": 1.25, "3": 1.5, "4": 2.0, "5": 2.5},
-	"hammer_reach_material": {"copper": 1.375},
+	"hammer_reach_x": {
+		"1": 1.0,
+		"2": 1.25,
+		"3": 1.5,
+		"4": 2.0,
+		"5": 2.5
+	},
+	"hammer_reach_material": {
+		"copper": 1.375
+	},
 	"hammer_reach_material_note": "Tier consistency (coordinator 23 Nov 2026: a better tool is always better at its job): the Copper hammer shares tier 2 with the Stone one, so by tier it reached no farther; by its material it reaches between Stone (1.25) and Bronze (1.5), as copper sits on every other ladder.",
 	"hammer_reach_note": "Master s2.1 (better hammers gain only automatic material-sourcing range and durability), Mission 001 T18: by the hammer tier (Wooden 1 to Steel 5) of the heaviest working hammer on the hotbar, every building distance is multiplied by this (or by hammer_reach_material for a material listed there): the 12 m stock of a blueprint and a site deposit (pack, ground, own containers and station stores), site_gather_m, the 4 m heavy stock beside a site, and a repair's ground_m and container reach. A wooden hammer keeps today's distances (Dave 10 Nov: 12 m); a steel one reaches 30 m. s5 tuning numbers.",
 	"site_gather_note": "Dave 10 Nov 2026 ('craft from containers is always a mode people love in other games we are going to build it right in and make it better. it will even pick stuff up from the ground'): the hammer in Repair mode, left click on a blue blueprint site, pulls what it still needs from within site_gather_m of the builder: the pack first, then loose items on the ground and the builder's own containers (not ticked keep out; the crafting rule, craft_stock.gd), nearest first. Always on. Only what is still needed is taken."

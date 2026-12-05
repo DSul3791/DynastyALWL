@@ -16,7 +16,7 @@
 		"aloe_gel": {
 			"name": "Aloe gel",
 			"kind": "material",
-			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin.",
+			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from aloe (all)"
 			],
@@ -34,7 +34,7 @@
 		"angelica_roots": {
 			"name": "Angelica roots",
 			"kind": "material",
-			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy.",
+			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from angelica"
 			],
@@ -52,7 +52,7 @@
 		"arnica_flowers": {
 			"name": "Arnica flowers",
 			"kind": "material",
-			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them.",
+			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from arnica"
 			],
@@ -107,7 +107,7 @@
 		"belladonna_berries": {
 			"name": "Belladonna berries",
 			"kind": "material",
-			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat.",
+			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from belladonna (summer/autumn)"
 			],
@@ -117,7 +117,7 @@
 		"belladonna_leaves": {
 			"name": "Belladonna leaves",
 			"kind": "material",
-			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best.",
+			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from belladonna (summer/autumn)"
 			],
@@ -234,7 +234,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"cherries": {
 			"name": "Cherries",
@@ -256,7 +256,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"chestnuts": {
 			"name": "Chestnuts",
@@ -275,7 +275,7 @@
 		"cinderfoot_caps": {
 			"name": "Cinderfoot caps",
 			"kind": "material",
-			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified.",
+			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from cinderfoot (all)"
 			],
@@ -379,7 +379,7 @@
 		"dandelion_flowers": {
 			"name": "Dandelion flowers",
 			"kind": "material",
-			"description": "Bright yellow flower heads. Fried or steeped for tea.",
+			"description": "Bright yellow flower heads. Fried or steeped for tea. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
@@ -399,7 +399,7 @@
 		"dandelion_roots": {
 			"name": "Dandelion roots",
 			"kind": "material",
-			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled.",
+			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
@@ -420,7 +420,7 @@
 		"drakethorn_berries": {
 			"name": "Drakethorn berries",
 			"kind": "material",
-			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified.",
+			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from drakethorn"
 			],
@@ -430,7 +430,7 @@
 		"duskmallow_flowers": {
 			"name": "Duskmallow flowers",
 			"kind": "material",
-			"description": "Soft violet blooms that open at dusk. Their scent is calming.",
+			"description": "Soft violet blooms that open at dusk. Their scent is calming. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from duskmallow (summer/autumn)"
 			],
@@ -440,7 +440,7 @@
 		"duskmallow_roots": {
 			"name": "Duskmallow roots",
 			"kind": "material",
-			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat.",
+			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from duskmallow (summer/autumn)"
 			],
@@ -450,7 +450,7 @@
 		"dye": {
 			"name": "Plant dye",
 			"kind": "material",
-			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood.",
+			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from mountain avens (summer)"
 			],
@@ -460,7 +460,7 @@
 		"echo_moss": {
 			"name": "Echo moss",
 			"kind": "material",
-			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows.",
+			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from echo moss (all)"
 			],
@@ -488,7 +488,7 @@
 		"emberroots": {
 			"name": "Emberroots",
 			"kind": "material",
-			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice.",
+			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from emberroot (autumn/winter)"
 			],
@@ -502,7 +502,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"everember_sap": {
 			"name": "Everember sap",
@@ -511,7 +511,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"everember_wood": {
 			"name": "Everember wood",
@@ -520,12 +520,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"feverfew": {
 			"name": "Feverfew",
 			"kind": "material",
-			"description": "Small daisy-like flowers with bitter leaves. A headache remedy.",
+			"description": "Small daisy-like flowers with bitter leaves. A headache remedy. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from feverfew"
 			],
@@ -563,7 +563,7 @@
 		"fly_agaric_caps": {
 			"name": "Fly agaric caps",
 			"kind": "material",
-			"description": "Bright red caps with white flecks. Poisonous: do not eat.",
+			"description": "Bright red caps with white flecks. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from fly agaric"
 			],
@@ -573,7 +573,7 @@
 		"fodder": {
 			"name": "Fodder",
 			"kind": "material",
-			"description": "Coarse leaves and twigs that animals will eat. No good for people.",
+			"description": "Coarse leaves and twigs that animals will eat. No good for people. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gorse (all)",
 				"Picked from saltbush (all)"
@@ -593,7 +593,7 @@
 		"foxglove_leaves": {
 			"name": "Foxglove leaves",
 			"kind": "material",
-			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands.",
+			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from foxglove"
 			],
@@ -603,7 +603,7 @@
 		"frostglass_petals": {
 			"name": "Frostglass petals",
 			"kind": "material",
-			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch.",
+			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from frostglass orchid (winter)"
 			],
@@ -613,7 +613,7 @@
 		"gloaming_star": {
 			"name": "Gloaming star",
 			"kind": "material",
-			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning.",
+			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gloaming star (all)"
 			],
@@ -623,7 +623,7 @@
 		"gloomthistle_down": {
 			"name": "Gloomthistle down",
 			"kind": "material",
-			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick.",
+			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gloomthistle (autumn)"
 			],
@@ -633,7 +633,7 @@
 		"gloomthistle_heads": {
 			"name": "Gloomthistle heads",
 			"kind": "material",
-			"description": "Spiny dark thistle heads. Handle with gloves.",
+			"description": "Spiny dark thistle heads. Handle with gloves. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gloomthistle (autumn)"
 			],
@@ -661,12 +661,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"hagwillow_bark": {
 			"name": "Hagwillow bark",
 			"kind": "material",
-			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches.",
+			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from hagwillow (all)"
 			],
@@ -676,7 +676,7 @@
 		"hagwillow_withies": {
 			"name": "Hagwillow withies",
 			"kind": "material",
-			"description": "Springy shoots of the hag willow. Woven into baskets and fences.",
+			"description": "Springy shoots of the hag willow. Woven into baskets and fences. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from hagwillow (all)"
 			],
@@ -742,12 +742,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"heartroots": {
 			"name": "Heartroots",
 			"kind": "material",
-			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy.",
+			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from heartroot"
 			],
@@ -757,7 +757,7 @@
 		"henbane_leaves": {
 			"name": "Henbane leaves",
 			"kind": "material",
-			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat.",
+			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from henbane (summer)"
 			],
@@ -791,7 +791,7 @@
 		"honey_flowers": {
 			"name": "Honey flowers",
 			"kind": "material",
-			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey.",
+			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from heather (summer/autumn)"
 			],
@@ -819,7 +819,7 @@
 		"honeyspindle_pods": {
 			"name": "Honeyspindle pods",
 			"kind": "material",
-			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew.",
+			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from honeyspindle (summer)"
 			],
@@ -829,7 +829,7 @@
 		"hushfern_fronds": {
 			"name": "Hushfern fronds",
 			"kind": "material",
-			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat.",
+			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from hushfern (summer/autumn)"
 			],
@@ -865,7 +865,7 @@
 		"lantern_dew": {
 			"name": "Lantern dew",
 			"kind": "material",
-			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner.",
+			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from dewlantern (spring/summer)"
 			],
@@ -875,7 +875,7 @@
 		"lavender_flowers": {
 			"name": "Lavender flowers",
 			"kind": "material",
-			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen.",
+			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from lavender"
 			],
@@ -937,7 +937,7 @@
 		"marrowroots": {
 			"name": "Marrowroots",
 			"kind": "material",
-			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling.",
+			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from marrowroot"
 			],
@@ -947,7 +947,7 @@
 		"meadowsweet_flowers": {
 			"name": "Meadowsweet flowers",
 			"kind": "material",
-			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches.",
+			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from meadowsweet"
 			],
@@ -977,7 +977,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"mirrorbark_wood": {
 			"name": "Mirrorbark wood",
@@ -986,12 +986,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"mirrorcap_caps": {
 			"name": "Mirrorcap caps",
 			"kind": "material",
-			"description": "Shiny silver-grey mushroom caps. Not for eating until identified.",
+			"description": "Shiny silver-grey mushroom caps. Not for eating until identified. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from mirrorcap (autumn)"
 			],
@@ -1013,7 +1013,7 @@
 		"mournbloom_petals": {
 			"name": "Mournbloom petals",
 			"kind": "material",
-			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating.",
+			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from mournbloom"
 			],
@@ -1023,7 +1023,7 @@
 		"mugwort": {
 			"name": "Mugwort",
 			"kind": "material",
-			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned.",
+			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from mugwort"
 			],
@@ -1033,7 +1033,7 @@
 		"nightcrown_blooms": {
 			"name": "Nightcrown blooms",
 			"kind": "material",
-			"description": "Large pale flowers that open only at night. Scent heavy and sweet.",
+			"description": "Large pale flowers that open only at night. Scent heavy and sweet. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from nightcrown"
 			],
@@ -1065,7 +1065,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"palm_wood": {
 			"name": "Palm wood",
@@ -1074,12 +1074,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"pilgrims_cup_pitchers": {
 			"name": "Pilgrim's cup pitchers",
 			"kind": "material",
-			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain. Pick one to drink from.",
+			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain. Pick one to drink from. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from pilgrim's cup (summer)"
 			],
@@ -1195,7 +1195,7 @@
 		"quenchbell_heads": {
 			"name": "Quenchbell heads",
 			"kind": "material",
-			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water.",
+			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from quenchbell (summer)"
 			],
@@ -1227,7 +1227,7 @@
 		"reed_stems": {
 			"name": "Reed stems",
 			"kind": "material",
-			"description": "Long hollow stems of reed. Woven or bundled.",
+			"description": "Long hollow stems of reed. Woven or bundled. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from common reed (all)"
 			],
@@ -1251,7 +1251,7 @@
 		"rimecap_caps": {
 			"name": "Rimecap caps",
 			"kind": "material",
-			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified.",
+			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from rimecap (autumn/winter)"
 			],
@@ -1261,7 +1261,7 @@
 		"riverbraid_stems": {
 			"name": "Riverbraid stems",
 			"kind": "material",
-			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets.",
+			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from riverbraid (summer/autumn)"
 			],
@@ -1271,7 +1271,7 @@
 		"rose_hips": {
 			"name": "Rose hips",
 			"kind": "material",
-			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup.",
+			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from wild rose in autumn"
 			],
@@ -1281,7 +1281,7 @@
 		"rose_petals": {
 			"name": "Rose petals",
 			"kind": "material",
-			"description": "Soft pink wild rose petals. Scent a room or steep in water.",
+			"description": "Soft pink wild rose petals. Scent a room or steep in water. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from wild rose in summer"
 			],
@@ -1361,7 +1361,7 @@
 		"seeds": {
 			"name": "Seeds",
 			"kind": "material",
-			"description": "A handful of plant seeds. Nothing uses it yet.",
+			"description": "A handful of plant seeds. Hens and wild birds eat them.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1369,7 +1369,7 @@
 		"sevenyear_blossoms": {
 			"name": "Sevenyear blossoms",
 			"kind": "material",
-			"description": "Rare white lily blooms, they flower once in seven years. Treasured.",
+			"description": "Rare white lily blooms, they flower once in seven years. Treasured. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from sevenyear lily (summer)"
 			],
@@ -1379,7 +1379,7 @@
 		"sevenyear_bulbs": {
 			"name": "Sevenyear bulbs",
 			"kind": "material",
-			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season.",
+			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from sevenyear lily (summer)"
 			],
@@ -1430,7 +1430,7 @@
 		"spines": {
 			"name": "Cactus spines",
 			"kind": "material",
-			"description": "Long sharp cactus spines. Used as needles and pins.",
+			"description": "Long sharp cactus spines. Used as needles and pins. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from barrel cactus (all)"
 			],
@@ -1440,7 +1440,7 @@
 		"st_johns_wort": {
 			"name": "St John's wort",
 			"kind": "material",
-			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy.",
+			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from St John's wort"
 			],
@@ -1463,7 +1463,7 @@
 		"stillwater_petals": {
 			"name": "Stillwater petals",
 			"kind": "material",
-			"description": "Pale petals of the stillwater lotus. Float on calm pools.",
+			"description": "Pale petals of the stillwater lotus. Float on calm pools. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from stillwater lotus (summer)"
 			],
@@ -1483,7 +1483,7 @@
 		"stormreed_stalks": {
 			"name": "Stormreed stalks",
 			"kind": "material",
-			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible.",
+			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from stormreed (summer/autumn)"
 			],
@@ -1521,7 +1521,7 @@
 		"stuffing": {
 			"name": "Stuffing",
 			"kind": "material",
-			"description": "Soft fluff for filling a bed or a pack.",
+			"description": "Soft fluff for filling a bed or a pack. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from cotton grass (summer)"
 			],
@@ -1541,7 +1541,7 @@
 		"sunsilver_leaves": {
 			"name": "Sunsilver leaves",
 			"kind": "material",
-			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic.",
+			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from sunsilver vine (summer)"
 			],
@@ -1551,7 +1551,7 @@
 		"tanglewort_vines": {
 			"name": "Tanglewort vines",
 			"kind": "material",
-			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted.",
+			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from tanglewort (all)"
 			],
@@ -1639,7 +1639,7 @@
 		"tidecrown_pearls": {
 			"name": "Tidecrown pearls",
 			"kind": "material",
-			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued.",
+			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from tidecrown (summer)"
 			],
@@ -1649,7 +1649,7 @@
 		"tideglass_fronds": {
 			"name": "Tideglass fronds",
 			"kind": "material",
-			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust.",
+			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from tideglass weed (summer)"
 			],
@@ -1690,7 +1690,7 @@
 		"truthsage_leaves": {
 			"name": "Truthsage leaves",
 			"kind": "material",
-			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue.",
+			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from truthsage"
 			],
@@ -1700,7 +1700,7 @@
 		"valerian_roots": {
 			"name": "Valerian roots",
 			"kind": "material",
-			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep.",
+			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from valerian"
 			],
@@ -1714,7 +1714,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"walnuts": {
 			"name": "Walnuts",
@@ -1737,7 +1737,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"wardpine_wood": {
 			"name": "Wardpine wood",
@@ -1746,7 +1746,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"water": {
 			"name": "Water",
@@ -1791,7 +1791,7 @@
 		"whisperfern_fronds": {
 			"name": "Whisperfern fronds",
 			"kind": "material",
-			"description": "Long fronds that rustle in still air. Said to hear secrets.",
+			"description": "Long fronds that rustle in still air. Said to hear secrets. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from whisperfern (summer/autumn)"
 			],
@@ -1817,7 +1817,7 @@
 		"wild_garlic_bulbs": {
 			"name": "Wild garlic bulbs",
 			"kind": "material",
-			"description": "Small white bulbs with a sharp smell. Flavour any dish.",
+			"description": "Small white bulbs with a sharp smell. Flavour any dish. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from wild garlic (spring)"
 			],
@@ -1871,7 +1871,7 @@
 		"wispbloom_heads": {
 			"name": "Wispbloom heads",
 			"kind": "material",
-			"description": "Light seed heads that float away at a breath. Drifts on the wind.",
+			"description": "Light seed heads that float away at a breath. Drifts on the wind. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from wispbloom"
 			],
@@ -1895,7 +1895,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"witness_leaves": {
 			"name": "Witness leaves",
@@ -1904,12 +1904,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"wolfsbane_roots": {
 			"name": "Wolfsbane roots",
 			"kind": "material",
-			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat.",
+			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from wolfsbane (summer)"
 			],
@@ -1928,7 +1928,7 @@
 		"yarrow": {
 			"name": "Yarrow",
 			"kind": "material",
-			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding.",
+			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from yarrow",
 				"Picked from yarrow"
@@ -3223,11 +3223,31 @@
 			"obtainable_now": true
 		},
 		"fishing_rod": {
-			"name": "Fishing rod",
+			"name": "Primitive fishing rod",
 			"kind": "tool",
-			"description": "A stick, line and hook. Cast at water, then click again when something bites.",
+			"description": "A stick, twine and a bone hook. Cast at water, then click again when something bites. Big fish snap its line.",
 			"how_to_get": [
 				"Craft: 2 Stick, 2 Twine, 1 Hook"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"good_fishing_rod": {
+			"name": "Good fishing rod",
+			"kind": "tool",
+			"description": "A long springy rod with a thread line and copper hooks. More bites, bigger fish, and it holds most big ones.",
+			"how_to_get": [
+				"Craft: 3 Stick, 4 Thread, 2 Copper nails"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"quality_fishing_rod": {
+			"name": "Quality fishing rod",
+			"kind": "tool",
+			"description": "A hardwood rod with a fine thread line and bronze hooks. The most bites and the biggest fish, at sea too.",
+			"how_to_get": [
+				"Craft: 1 Hardwood board, 6 Thread, 2 Bronze nails (keep Knife)"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5129,12 +5149,13 @@
 		"fine_leather": {
 			"name": "Fine leather",
 			"kind": "material",
-			"description": "The best of a batch of leather, soft and even. Nothing uses it yet.",
+			"description": "The best of a batch of leather, soft and even. Nothing uses it; Hob still buys it.",
 			"how_to_get": [
 				"Craft at a campfire pot: 1 Leather, 1 Animal fat"
 			],
 			"used_for": [],
-			"obtainable_now": true
+			"obtainable_now": false,
+			"status": "retired"
 		},
 		"heavy_leather": {
 			"name": "Heavy leather",
@@ -6894,7 +6915,7 @@
 		"lettuce": {
 			"name": "Lettuce",
 			"kind": "material",
-			"description": "Soft green leaves that grow fast and spoil fast.",
+			"description": "Soft green leaves that grow fast and spoil fast. Nothing uses it yet.",
 			"how_to_get": [
 				"Not yet obtainable"
 			],
@@ -10774,9 +10795,9 @@
 			"obtainable_now": true
 		},
 		"fish_trap": {
-			"name": "Fish trap",
+			"name": "Primitive fish trap",
 			"kind": "placeable",
-			"description": "A cone of woven sticks set in the water. Fish swim in and cannot find the way out.",
+			"description": "Woven sticks set in water. Fine for a few river fish; big fish break out and it does poorly at sea.",
 			"how_to_get": [
 				"Craft at a workbench: 10 Stick, 4 Twine"
 			],
@@ -10784,9 +10805,45 @@
 			"obtainable_now": true
 		},
 		"fish_trap_set": {
-			"name": "Fish trap",
+			"name": "Primitive fish trap",
 			"kind": "structure",
-			"description": "A fish trap set in the water.",
+			"description": "A primitive fish trap set in the water.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"good_fish_trap": {
+			"name": "Good fish trap",
+			"kind": "placeable",
+			"description": "A slatted plank trap weighted with stones. More and bigger fish than a primitive one; holds most big ones.",
+			"how_to_get": [
+				"Craft at a workbench: 8 Plank, 2 Rope, 4 Stone, 20 Copper nails"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"good_fish_trap_set": {
+			"name": "Good fish trap",
+			"kind": "structure",
+			"description": "A good fish trap set in the water.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"quality_fish_trap": {
+			"name": "Quality fish trap",
+			"kind": "placeable",
+			"description": "A hardwood pot with rope mesh and stone ballast. The most and biggest fish, at sea as well as in rivers.",
+			"how_to_get": [
+				"Craft at a workbench: 6 Hardwood board, 4 Rope, 6 Stone, 30 Bronze nails"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"quality_fish_trap_set": {
+			"name": "Quality fish trap",
+			"kind": "structure",
+			"description": "A quality fish trap set in the water.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
