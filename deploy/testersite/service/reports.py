@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Dynasty tester reports: the small service behind the tester site's bug and idea forms (deploy/testersite/INSTALL.md).
 
-Caddy checks the tester's login, then passes /api/* here with the login name in the X-Dynasty-User header (it overwrites any
-header of that name the browser sent, so nobody can post as somebody else). This service:
+Sign-in (Dave 5 Dec 2026, R-SITE-OWN-PASSWORD): this service keeps each tester's own password (salted PBKDF2 hashes in reports.db).
+Caddy asks /api/auth about every page and call except the sign-in page and its css/js (forward_auth); a good session cookie answers
+with the login name in the X-Dynasty-User header, which Caddy passes on (it removes any header of that name the browser sent, so
+nobody can post as somebody else). A tester whose password Dave set is sent to /password.html first to choose their own. This service:
   - saves every report in a SQLite file first, so a report is never lost if GitHub cannot be reached,
   - files it as an issue on the QA repo (same headings as its bug.yml / idea.yml forms) with the tester's name in it,
     and posts an attached game log or crash report as comments under the issue,
@@ -25,10 +27,17 @@ Commands (docker exec dynasty-reports python /app/reports.py <command>):
   tally YYYY-MM-DD   after that day's week has closed: split the prize by share and add it to each balance (once per week only)
   payout <login> <CAD>  record a payout (subtracted from that player's balance)
   balances           every player's balance, in CAD and in the currency their page shows
+  setpass <login>    set a tester's starting password (typed, not shown); they choose their own at their next sign-in. Adds the login if new
+  users              every login and whether it still has to choose its own password
+  deluser <login>    remove a login (their reports and balance stay)
 Waiting reports are retried every two minutes, and at once after `docker restart dynasty-reports`.
 """
 
 import email.parser
+import getpass
+import hashlib
+import hmac
+import secrets
 import email.policy
 import json
 import os
@@ -50,6 +59,15 @@ SITE_URL = os.environ.get("SITE_URL", "https://hannibalshouse.duckdns.org").rstr
 TESTERS = [t.strip() for t in os.environ.get("TESTERS", "").split(",") if t.strip()]
 ADMINS = {a.strip().lower() for a in os.environ.get("ADMINS", "HannibalSpecter").split(",") if a.strip()}
 PORT = int(os.environ.get("PORT", "8080"))
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") != "0"   # the tests run over plain http
+COOKIE = "dynasty_session"
+SESSION_DAYS = 30
+PBKDF2_ROUNDS = 600000             # OWASP's figure for PBKDF2-SHA256
+MIN_PASSWORD = 6
+LOGIN_TRIES = 5                      # wrong passwords for one login within LOGIN_WAIT seconds, then it waits
+LOGIN_WAIT = 600
+# Asked while a tester still has to choose their own password: only the change-password page and what it needs.
+WHILE_CHANGING = ("/password.html", "/api/password", "/api/logout", "/api/me")
 USER_HEADER = "X-Dynasty-User"
 FORM_HEADER = "X-Dynasty-Form"  # pages send it; another web site cannot without the browser asking first (stops forged posts)
 
@@ -100,6 +118,10 @@ def db():
         # Contest money (Dave 1 Dec 2026): one row per prize or payout; a balance is the sum of a player's rows, in CAD.
         _db.execute("""CREATE TABLE IF NOT EXISTS ledger (
             id INTEGER PRIMARY KEY, user TEXT, created TEXT, kind TEXT, week_end TEXT, cad REAL, note TEXT)""")
+        # Sign-in (Dave 5 Dec 2026): one row per tester; sessions keep only a hash of the cookie.
+        _db.execute("""CREATE TABLE IF NOT EXISTS accounts (
+            user TEXT PRIMARY KEY COLLATE NOCASE, salt TEXT, hash TEXT, must_change INTEGER DEFAULT 1, changed TEXT)""")
+        _db.execute("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT, expires TEXT)")
         _db.commit()
     return _db
 
@@ -362,12 +384,19 @@ def iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def testers():
+    """TESTERS and every sign-in login, once each (TESTERS' spelling first)."""
+    rows, _ = query("SELECT user FROM accounts")
+    names = {t.lower(): t for t in [r["user"] for r in rows] + TESTERS}
+    return list(names.values())
+
+
 def scores():
     """This contest week's table: bugs, ideas and each player's share of the week's entries. Admins never count or show."""
     start, end = week_bounds()
     rows, _ = query("SELECT user, kind, COUNT(*) AS n FROM reports WHERE status != 'removed' AND created >= ? AND created < ? "
                     "GROUP BY user, kind", (iso(start), iso(end)))
-    table = {t: {"user": t, "bugs": 0, "ideas": 0} for t in TESTERS if t.lower() not in ADMINS}
+    table = {t: {"user": t, "bugs": 0, "ideas": 0} for t in testers() if t.lower() not in ADMINS}
     for r in rows:
         if r["user"].lower() in ADMINS:
             continue
@@ -381,7 +410,7 @@ def scores():
     players.sort(key=lambda p: (-p["total"], p["user"].lower()))
     # All time (Dave 1 Dec): every bug and idea each player has ever sent, below the weekly table.
     rows, _ = query("SELECT user, kind, COUNT(*) AS n FROM reports WHERE status != 'removed' GROUP BY user, kind")
-    ever = {t: {"user": t, "bugs": 0, "ideas": 0} for t in TESTERS if t.lower() not in ADMINS}
+    ever = {t: {"user": t, "bugs": 0, "ideas": 0} for t in testers() if t.lower() not in ADMINS}
     for r in rows:
         if r["user"].lower() not in ADMINS:
             ever.setdefault(r["user"], {"user": r["user"], "bugs": 0, "ideas": 0})["bugs" if r["kind"] == "bug" else "ideas"] += r["n"]
@@ -395,6 +424,81 @@ def scores():
     waiting, _ = query("SELECT user FROM reports WHERE status='waiting'")
     return {"players": players, "recent": recent, "waiting": sum(1 for r in waiting if r["user"].lower() not in ADMINS),
             "week": {"start": iso(start), "end": iso(end), "total": week_total}, "alltime": alltime}
+
+
+# ---------------------------------------------------------------- sign-in (Dave 5 Dec 2026, R-SITE-OWN-PASSWORD)
+_fails = {}   # lower-case login -> [times of wrong passwords]
+
+
+def hash_password(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), PBKDF2_ROUNDS).hex()
+
+
+def set_password(user, password, must_change):
+    salt = secrets.token_hex(16)
+    query("INSERT INTO accounts (user, salt, hash, must_change, changed) VALUES (?, ?, ?, ?, ?) "
+          "ON CONFLICT(user) DO UPDATE SET salt=excluded.salt, hash=excluded.hash, must_change=excluded.must_change, changed=excluded.changed",
+          (user, salt, hash_password(password, salt), 1 if must_change else 0, now()), commit=True)
+
+
+def account(user):
+    rows, _ = query("SELECT user, salt, hash, must_change FROM accounts WHERE user = ?", (user,))
+    return rows[0] if rows else None
+
+
+def password_ok(user, password):
+    row = account(user)
+    if row is None:
+        hash_password(password, "00" * 16)   # the same time as a real check, so a wrong name cannot be told from a wrong password
+        return None
+    return row if hmac.compare_digest(hash_password(password, row["salt"]), row["hash"]) else None
+
+
+def waiting(user):
+    """Counts this try before the hash is checked (so parallel guesses cannot all slip past) and refuses past LOGIN_TRIES."""
+    t = time.time()
+    with DB_LOCK:
+        if len(_fails) > 1000:   # many made-up names: forget the stale ones, so the table cannot grow without end
+            for name in [n for n, times in _fails.items() if not times or t - times[-1] >= LOGIN_WAIT]:
+                del _fails[name]
+        recent = [f for f in _fails.get(user.lower(), []) if t - f < LOGIN_WAIT]
+        if len(recent) >= LOGIN_TRIES:
+            _fails[user.lower()] = recent
+            return True
+        _fails[user.lower()] = recent + [t]
+        return False
+
+
+def token_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_session(user):
+    token = secrets.token_urlsafe(32)
+    expires = (datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    query("DELETE FROM sessions WHERE expires < ?", (now(),), commit=True)
+    query("INSERT INTO sessions (token, user, expires) VALUES (?, ?, ?)", (token_hash(token), user, expires), commit=True)
+    return token
+
+
+def session_user(token):
+    if not token:
+        return None
+    rows, _ = query("SELECT s.user AS user, a.must_change AS must_change FROM sessions s JOIN accounts a ON a.user = s.user "
+                    "WHERE s.token = ? AND s.expires > ?", (token_hash(token), now()))
+    return rows[0] if rows else None
+
+
+def cookie_header(token, max_age):
+    return f"{COOKIE}={token}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax" + ("; Secure" if COOKIE_SECURE else "")
+
+
+def mine(user, kind):
+    """The tester's own bugs or ideas, newest first: no GitHub link (Dave: no link on a tester page leaves the site)."""
+    rows, _ = query("SELECT id, created, title, status FROM reports WHERE lower(user) = lower(?) AND kind = ? AND status != 'removed' "
+                    "ORDER BY id DESC", (user, kind))
+    return [{"id": r["id"], "created": r["created"], "title": r["title"] or "(no title)",
+             "status": "on the list" if r["status"] == "sent" else "waiting to be filed"} for r in rows]
 
 
 # ---------------------------------------------------------------- the web side
@@ -421,18 +525,95 @@ class Handler(BaseHTTPRequestHandler):
         name = (self.headers.get(USER_HEADER) or "").strip()
         return name if 0 < len(name) <= 64 and "{" not in name else None
 
+    def cookie(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == COOKIE:
+                return v
+        return ""
+
+    def auth(self):
+        """Caddy's forward_auth asks here about every page and call (the original path is in X-Forwarded-Uri)."""
+        wanted = (self.headers.get("X-Forwarded-Uri") or "/").split("?")[0]
+        api = wanted.startswith("/api/")
+        who = session_user(self.cookie())
+        if who is None:
+            if api:
+                return self.answer(401, {"error": "Please sign in again."})
+            return self.answer(302, b"", "text/plain", {"Location": "/login.html"})
+        if who["must_change"] and wanted not in WHILE_CHANGING:
+            if api:
+                return self.answer(403, {"error": "Choose your own password first."})
+            return self.answer(302, b"", "text/plain", {"Location": "/password.html"})
+        return self.answer(200, b"", "text/plain", {USER_HEADER: who["user"]})
+
+    def json_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > 4096:
+            return None
+        try:
+            data = json.loads(self.rfile.read(length))
+        except ValueError:
+            return None
+        return data if isinstance(data, dict) else None
+
+    def sign_in(self):
+        data = self.json_body() or {}
+        user, password = str(data.get("user", "")).strip(), str(data.get("password", ""))
+        if not user or not password or len(user) > 64:
+            return self.answer(400, {"error": "Type your name and password."})
+        if waiting(user):
+            return self.answer(429, {"error": "Too many wrong passwords. Wait ten minutes and try again."})
+        row = password_ok(user, password)
+        if row is None:
+            return self.answer(401, {"error": "That name and password do not match."})
+        with DB_LOCK:
+            _fails.pop(user.lower(), None)
+        token = new_session(row["user"])
+        return self.answer(200, {"ok": True, "must_change": bool(row["must_change"])},
+                           extra={"Set-Cookie": cookie_header(token, SESSION_DAYS * 86400)})
+
+    def change_password(self, user):
+        data = self.json_body() or {}
+        new, current = str(data.get("new", "")), str(data.get("current", ""))
+        row = account(user)
+        if row is None:
+            return self.answer(401, {"error": "Please sign in again."})
+        if not row["must_change"]:   # the first change follows the sign-in just made; a later one needs the current password
+            if waiting(user):
+                return self.answer(429, {"error": "Too many wrong passwords. Wait ten minutes and try again."})
+            if password_ok(user, current) is None:
+                return self.answer(403, {"error": "Your current password is not right."})
+            with DB_LOCK:
+                _fails.pop(user.lower(), None)
+        if len(new) < MIN_PASSWORD or len(new) > 200:
+            return self.answer(400, {"error": f"Use {MIN_PASSWORD} to 200 characters."})
+        set_password(row["user"], new, False)
+        query("DELETE FROM sessions WHERE user = ? AND token != ?", (row["user"], token_hash(self.cookie())), commit=True)
+        return self.answer(200, {"ok": True})
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/api/health":
             return self.answer(200, {"ok": True})
+        if path == "/api/auth":
+            return self.auth()
         user = self.user()
         if not user:
             return self.answer(401, {"error": "No tester login came through."})
         if path == "/api/me":
             me = {"user": user}
+            row = account(user)
+            me["must_change"] = bool(row["must_change"]) if row else False
             if user.lower() not in ADMINS:
                 me["balance"] = shown_balance(user)
             return self.answer(200, me)
+        if path == "/api/mine":
+            kind = (self.path.split("?", 1) + [""])[1]
+            kind = {"kind=bug": "bug", "kind=idea": "idea"}.get(kind)
+            if not kind:
+                return self.answer(400, {"error": "Ask for kind=bug or kind=idea."})
+            return self.answer(200, {"reports": mine(user, kind)})
         if path == "/api/scores":
             return self.answer(200, scores())
         m = re.fullmatch(r"/api/pictures/(\d+-\d\.(png|jpg|gif|webp))", path)
@@ -446,6 +627,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
+        if path in ("/api/login", "/api/password", "/api/logout"):
+            if self.headers.get(FORM_HEADER) != "1":
+                return self.answer(403, {"error": "Please use the tester site's own page."})
+            if path == "/api/login":
+                return self.sign_in()
+            if path == "/api/logout":
+                query("DELETE FROM sessions WHERE token = ?", (token_hash(self.cookie()),), commit=True)
+                return self.answer(200, {"ok": True}, extra={"Set-Cookie": cookie_header("", 0)})
+            user = self.user()
+            return self.change_password(user) if user else self.answer(401, {"error": "Please sign in again."})
         kind = {"/api/bug": "bug", "/api/idea": "idea"}.get(path)
         if not kind:
             return self.answer(404, {"error": "Not found."})
@@ -526,6 +717,29 @@ def command(args):
               (args[1], now(), -cad), commit=True)
         b = shown_balance(args[1])
         print(f"Paid {args[1]} ${cad:.2f} CAD. Balance now ${balance_cad(args[1]):.2f} CAD (shown as ${b['amount']} {b['currency']}).")
+    elif args[0] == "setpass" and len(args) == 2:
+        name = args[1].strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name):
+            print("A login is 1 to 64 letters, numbers, dots, - or _.")
+            return
+        first = getpass.getpass(f"Starting password for {name} (not shown): ")
+        if len(first) < MIN_PASSWORD or getpass.getpass("Type it again: ") != first:
+            print(f"Not set: the two did not match, or it is under {MIN_PASSWORD} characters.")
+            return
+        name = account(name)["user"] if account(name) else name   # the account's own spelling: sessions are kept under it
+        set_password(name, first, True)
+        query("DELETE FROM sessions WHERE user = ?", (name,), commit=True)
+        print(f"{name} can sign in with it once, then chooses their own password.")
+    elif args[0] == "users":
+        rows, _ = query("SELECT user, must_change, changed FROM accounts ORDER BY user COLLATE NOCASE")
+        for r in rows:
+            print(f"  {r['user']:<24} {'has not chosen their own password yet' if r['must_change'] else 'own password'}  ({r['changed']})")
+        if not rows:
+            print("No logins yet. Add one with: setpass <login>")
+    elif args[0] == "deluser" and len(args) == 2:
+        query("DELETE FROM sessions WHERE user = (SELECT user FROM accounts WHERE user = ?)", (args[1],), commit=True)
+        query("DELETE FROM accounts WHERE user = ?", (args[1],), commit=True)
+        print(f"{args[1]} can no longer sign in (their reports and balance stay).")
     elif args[0] == "balances":
         rows, _ = query("SELECT user FROM ledger WHERE user != '' GROUP BY lower(user)")
         names = sorted({r["user"] for r in rows} | {t for t in TESTERS if t.lower() not in ADMINS}, key=str.lower)

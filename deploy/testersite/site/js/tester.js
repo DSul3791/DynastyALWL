@@ -25,7 +25,12 @@
     return getJSON("/api/me").then(function (j) {
       me = j.user || me;
       if (!who) return;
-      who.textContent = me;
+      who.textContent = "";
+      // Dave 5 Dec 2026: a click on your name opens your account page.
+      var link = el("a", "me", me);
+      link.href = "/account.html";
+      link.title = "Your account";
+      who.appendChild(link);
       if (me && !isAdmin(me)) {
         var b = j.balance || { amount: "0.00", currency: "" };
         who.appendChild(el("span", "bal", "Balance: $" + b.amount + (b.currency ? " " + b.currency : "")));

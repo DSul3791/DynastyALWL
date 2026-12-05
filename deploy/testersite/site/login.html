@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<!-- Tester site sign-in (Dave 5 Dec 2026, R-SITE-OWN-PASSWORD). Open to everyone: Caddy sends anyone not signed in here (deploy/testersite/INSTALL.md). -->
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-05a">
+<script src="/js/account.js?v=2026-12-05a" defer></script>
+</head>
+<body>
+  <div class="hero short"><img src="/art/main.jpg" alt="" width="1672" height="941"></div>
+  <main class="form-page">
+    <section class="panel">
+      <h1>Sign in</h1>
+      <form id="signin">
+        <div class="field">
+          <label for="user">Your name</label>
+          <input type="text" id="user" name="user" autocomplete="username" required maxlength="64">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" required maxlength="200">
+        </div>
+        <button class="button wide" type="submit">Sign in</button>
+        <p class="error" id="error" role="alert"></p>
+      </form>
+    </section>
+    <footer><span class="mark">Dynasty &middot; A Life Well Lived</span>Thank you for testing.</footer>
+  </main>
+</body>
+</html>

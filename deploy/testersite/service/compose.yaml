@@ -19,6 +19,7 @@ services:
       SITE_URL: https://hannibalshouse.duckdns.org
       TESTERS: ${TESTERS:-}
       ADMINS: ${ADMINS:-HannibalSpecter}
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}   # the sign-in cookie only over https (the cloud test sets 0)
     volumes:
       - ./reports.py:/app/reports.py:ro
       - ./github_token:/run/secrets/github_token:ro
