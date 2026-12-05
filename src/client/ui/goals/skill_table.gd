@@ -3,15 +3,16 @@ extends RefCounted
 # The Journal's Skills page (Dave 23 Nov 2026): every skill in a table, Name, Skill level and Class (Basic, Advanced, Expert or Master), in
 # alphabetical order at first, sorted by any column by clicking its heading (again: the other way). The rows come from the server's skills
 # message (inventory_view.gd skill_rows, server_items.gd _send_skills) and skills.json; the class from SkillClasses.class_of. Who teaches a skill is
-# read from the shipped dialogue (a can_train condition), for the "needs training to go further (ask Hob)" note here and on the character screen.
+# read from data/npcs/trainers.json (Trainers), for the "needs training to go further (ask Hob)" note here and on the character screen.
 
 const SkillClasses := preload("res://src/shared/skill_classes.gd")
+const Trainers := preload("res://src/shared/trainers.gd")
 const NAME := "name"
 const LEVEL := "level"
 const CLASS := "class"
 
-static var _teachers: Dictionary = {}             # skill id -> NPC names whose dialogue offers a lesson in it
-static var _lessons: Dictionary = {}              # skill id -> lesson lines "Hob: up to level 40, 3 stone"
+static var _teachers: Dictionary = {}             # skill id -> NPC names who teach it (trainers.json)
+static var _lessons: Dictionary = {}              # skill id -> lesson lines "Hob, Craftsman: Crafting to 25, 3 stone"
 
 
 # One entry per skill to list: practised or open skills, and locked ones with what they wait for. A planned skill (skills.json "placeholder",
@@ -96,52 +97,62 @@ static func unmet_need(def: Dictionary, by_id: Dictionary, defs: Dictionary) -> 
 	return ""
 
 
-# The NPCs who teach a skill: any dialogue node with a can_train condition on it, found once in the shipped dialogue files.
+# The NPCs who teach a skill, from data/npcs/trainers.json (Dave 5 Dec 2026 trainer types). A general skill (no parents, skills under it) has no
+# trainer of its own: it opens when one of its skills is trained (skill_web.gd cap_of), so those skills' trainers are named for it.
 static func teachers_of(skill: String) -> Array:
 	if _teachers.is_empty():
 		_teachers["_"] = []
 		var names: Dictionary = {}
 		var roster: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/npcs.json"))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
+		var defs: Dictionary = parsed.get("skills", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 		if typeof(roster) == TYPE_DICTIONARY:
 			for npc in roster.get("npcs", []):
 				names[str(npc.get("id", ""))] = str(npc.get("name", npc.get("id", "")))
 
-		for file in DirAccess.get_files_at("res://data/npcs/dialogue"):
-			var tree: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/dialogue/" + file)) if file.ends_with(".json") else null
+		var by_npc: Dictionary = Trainers.by_npc(Trainers.load_cfg())
 
-			if typeof(tree) != TYPE_DICTIONARY:
-				continue
+		for npc_id in by_npc:
+			var t: Dictionary = by_npc[npc_id]
+			var who: String = str(names.get(npc_id, npc_id))
 
-			for node in tree.get("nodes", {}).values():
-				for choice in node.get("choices", []):
-					var cond: Dictionary = choice.get("if", {})
+			for taught in t["skills"]:
+				var price: String = "%d %s" % [int(t["cost_n"]), str(t["cost_id"]).replace("_", " ")] if int(t["cost_n"]) > 0 else "free"
+				var lesson: String = "%s, %s: %s to %d, %s" % [who, t["title"], str(defs.get(str(taught), {}).get("name", taught)), 25 * int(t["level"]), price]
 
-					if cond.has("can_train"):
-						var taught: String = str(cond["can_train"][0])
+				for s in [str(taught)] + _general_above(defs, str(taught)):
+					if not _teachers.has(s):
+						_teachers[s] = []
+						_lessons[s] = []
 
-						if not _teachers.has(taught):
-							_teachers[taught] = []
+					if not _teachers[s].has(who):
+						_teachers[s].append(who)
 
-						var who: String = str(names.get(str(tree.get("npc", "")), tree.get("npc", "")))
-
-						if not _teachers[taught].has(who):
-							_teachers[taught].append(who)
-
-						var can: Array = cond["can_train"]
-						var price: String = "%d %s" % [int(can[3]), str(can[2]).replace("_", " ")] if can.size() > 3 and int(can[3]) > 0 else "free"
-						var lesson: String = "%s: up to level %d, %s" % [who, int(can[1]), price]
-
-						if not _lessons.has(taught):
-							_lessons[taught] = []
-
-						if not _lessons[taught].has(lesson):
-							_lessons[taught].append(lesson)
+					if not _lessons[s].has(lesson):
+						_lessons[s].append(lesson)
 
 	return _teachers.get(skill, [])
 
 
-# Lesson lines for a skill ("Hob: up to level 40, 3 stone"); empty when nobody teaches it.
+# The general skills over a skill (ancestors with no parents of their own).
+static func _general_above(defs: Dictionary, skill: String) -> Array:
+	var out: Array = []
+	var todo: Array = [skill]
+
+	while not todo.is_empty():
+		var id: String = todo.pop_back()
+
+		for parent in defs.get(id, {}).get("parents", {}):
+			if (defs.get(parent, {}).get("parents", {}) as Dictionary).is_empty() and not out.has(str(parent)):
+				out.append(str(parent))
+
+			todo.append(str(parent))
+
+	return out
+
+
+# Lesson lines for a skill ("Hob, Craftsman: Crafting to 25, 3 stone"); empty when nobody teaches it.
 static func lessons_of(skill: String) -> Array:
 	teachers_of(skill)
 	return _lessons.get(skill, [])

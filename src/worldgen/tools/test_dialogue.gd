@@ -11,8 +11,9 @@ const DialogueScript := preload("res://src/stream/server_dialogue.gd")
 const SkillWebScript := preload("res://src/shared/skill_web.gd")
 const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const Trainers := preload("res://src/shared/trainers.gd")
 
-const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "min_rep", "rank"]
+const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "trainer", "min_rep", "rank"]
 const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward", "ruin_place", "ghost_met", "ghost_lead"]
 const BARKS := ["greeting", "farewell", "idle", "complaint", "cooldown"]
 
@@ -39,6 +40,21 @@ func validate(table) -> void:
 	var provider = StaticProvider.new()
 	provider.load_dir()
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/npcs.json"))
+
+	var bad: Array = Trainers.problems(Trainers.load_cfg(), JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json")))
+	check(bad.is_empty(), "trainers.json fits skills.json: each taught skill in one type, no general skill taught, no lesson lifting another type's skill (%s)" % str(bad))
+	check(Trainers.by_npc(Trainers.load_cfg()).get("edda", {}).get("title", "") == "Weapons Trainer" and Trainers.by_npc(Trainers.load_cfg()).get("hob", {}).get("title", "") == "Craftsman", "Edda is the Weapons Trainer and Hob the Craftsman (Dave 5 Dec 2026)")
+
+	for npc_id in provider.trainers:
+		var asks: Dictionary = {}
+
+		for node in provider.trees.get(npc_id, {}).get("nodes", {}).values():
+			for ch in node.get("choices", []):
+				if ch.get("if", {}).has("trainer"):
+					asks[str(ch["if"]["trainer"]) + ">" + str(ch.get("goto", ""))] = true
+
+		check(provider.trees[npc_id]["nodes"]["lessons"]["choices"].size() <= 9, "%s's lessons fit the talk panel's 9 answers (a type of 9 skills hides Never mind)" % npc_id)
+		check(asks.has("ready>lessons") and asks.has("not_ready>not_ready") and str(provider.trees[npc_id]["nodes"].get("not_ready", {}).get("text", "")).begins_with("You are not ready yet."), "%s asks for its lessons and says not ready yet before 24 (%s)" % [npc_id, str(asks.keys())])
 
 	for npc in cfg["npcs"]:
 		var id: String = str(npc["id"])
@@ -166,7 +182,7 @@ func _init() -> void:
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
 	var again: Dictionary = said.back()
-	check(again["choices"].size() == 7 and str(again["choices"][2]).contains("help") and str(again["choices"][3]) == "Teach me the trade." and str(again["choices"][4]).contains("order") and str(again["choices"][5]).contains("thieves"), "a known visitor is offered the quest, the lesson (answered with not ready yet), the order of the day and the thieves (%s)" % str(again["choices"]))
+	check(again["choices"].size() == 7 and str(again["choices"][2]).contains("help") and str(again["choices"][3]) == "Teach me a craft." and str(again["choices"][4]).contains("order") and str(again["choices"][5]).contains("thieves"), "a known visitor is offered the quest, the lesson (answered with not ready yet), the order of the day and the thieves (%s)" % str(again["choices"]))
 	talk._last_msec.clear()
 	talk.talk(1, "hob", 2)
 	check(talk.flags_of("talk-key-000001", "hob").has("quest_firewood"), "taking the quest sets its flag")
@@ -214,35 +230,34 @@ func _init() -> void:
 	talk.talk(1, "hob", -1)
 	check(not str(said.back()["choices"]).contains("help") and not str(said.back()["choices"]).contains("firewood"), "after it is done the quest does not come back")
 
-	# Trainer: Hob teaches trades for three stones, only at 24 (Dave 3 Dec 2026: "you must reach 24. if you go to a trainer early he will tell
-	# you you are not ready yet. come back when you have some experience").
+	# Trainer: Hob the Craftsman teaches Crafting for three stones, only at 24 (Dave 3 Dec 2026: "you must reach 24. if you go to a trainer early he
+	# will tell you you are not ready yet. come back when you have some experience"; Dave 5 Dec 2026 trainer types).
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
-	var early: int = (said.back()["choices"] as Array).find("Teach me the trade.")
+	var early: int = (said.back()["choices"] as Array).find("Teach me a craft.")
 	check(early >= 0, "a beginner asking for the lesson is answered")
 	talk._last_msec.clear()
 	talk.talk(1, "hob", early)
-	check(str(said.back()["text"]) == "You are not ready yet. Come back when you have some experience." and int(items._skill_records(1).get("trades", {}).get("t", 0)) == 0, "before 24 Hob says not ready yet and trains nothing")
+	check(str(said.back()["text"]) == "You are not ready yet. Come back when you have some experience." and int(items._skill_records(1).get("crafting", {}).get("t", 0)) == 0, "before 24 Hob says not ready yet and trains nothing")
 	var rec: Dictionary = items._skill_records(1)
-	rec["trades"] = {"p": SkillWebScript.units_for(items._skills_cfg, "trades", 22.0), "peak": 0.0, "t": 0}
-	check(items.npc_train(1, "trades", 1, "stone", 3, true) == SkillWebScript.NOT_READY, "at 22 still not ready")
-	rec["trades"] = {"p": SkillWebScript.units_for(items._skills_cfg, "trades", 24.0), "peak": 0.0, "t": 0}
-	check(items.npc_train(1, "trades", 1, "stone", 3, true) == "not enough to pay", "no stones: cannot pay")
+	rec["crafting"] = {"p": SkillWebScript.units_for(items._skills_cfg, "crafting", 22.0), "peak": 0.0, "t": 0}
+	check(items.npc_train(1, "crafting", 1, "stone", 3, true) == SkillWebScript.NOT_READY, "at 22 still not ready")
+	rec["crafting"] = {"p": SkillWebScript.units_for(items._skills_cfg, "crafting", 24.0), "peak": 0.0, "t": 0}
+	check(items.npc_train(1, "crafting", 1, "stone", 3, true) == "not enough to pay", "no stones: cannot pay")
+	check(talk.trainer_state(1, "hob") == "", "at 24 without the stones Hob neither offers the lesson nor says not ready")
 	items.action(1, Net.ACT_ADMIN_GIVE, table.number_of("stone"), 0, 3, Vector3.ZERO)
-	check(items.npc_train(1, "trades", 0, "stone", 3, true) != "", "a trainer who only teaches level 0 refuses")
+	check(items.npc_train(1, "crafting", 0, "stone", 3, true) != "", "a trainer who only teaches level 0 refuses")
 	talk._last_msec.clear()
 	talk.talk(1, "hob", -1)
-	var tidx: int = -1
-
-	for i in said.back()["choices"].size():
-		if str(said.back()["choices"][i]) == "Teach me the trade.":
-			tidx = i
-
-	check(tidx >= 0, "with the stones and the skill the lesson is offered")
+	var tidx: int = (said.back()["choices"] as Array).find("Teach me a craft.")
+	check(tidx >= 0 and talk.trainer_state(1, "hob") == "ready", "with the stones and the skill the lesson is offered")
 	talk._last_msec.clear()
 	talk.talk(1, "hob", tidx)
-	check(int(items._skill_records(1)["trades"]["t"]) == 1 and items.count_for(1, "stone") == 0, "the lesson raises the training level and takes the stones")
-	check(items.npc_train(1, "trades", 1, "stone", 3, true) != "", "training twice in a row is refused")
+	check(str(said.back()["text"]) == "What shall I teach you?" and Array(said.back()["choices"]) == ["Crafting.", "Never mind."], "he asks what to teach: Crafting, or never mind (%s)" % str(said.back()["choices"]))
+	talk._last_msec.clear()
+	talk.talk(1, "hob", 0)
+	check(int(items._skill_records(1)["crafting"]["t"]) == 1 and items.count_for(1, "stone") == 0, "the lesson raises the training level and takes the stones")
+	check(items.npc_train(1, "crafting", 1, "stone", 3, true) != "", "training twice in a row is refused")
 
 	# A sleeping NPC mumbles from the role pool and does not open a talk; a role pool fills a kind a file lacks.
 	var fallback = StaticProvider.new()

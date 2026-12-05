@@ -28,6 +28,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
+    "R-PLAYER-UNSTUCK": ["test_unstuck"],
+    "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],
@@ -44,6 +46,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-HEART-ON-LINE": ["test_heartbeat"],
     "R-HUD-SKILL-UP": ["test_skill_notice"],
     "R-HUD-INNER-VOICE-GUIDE": ["test_inner_voice_guide", "test_welcome_card"],
+    "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -597,12 +600,12 @@ def skills_train_at_top():
     """R-SKILLS: a trainer opens the next class only at its top (24, 49, 74); before that every trainer says the player is not ready yet."""
     sk = data("data/items/skills.json")["system"]
     check("R-SKILLS", int(sk["train_near_cap"]) == 1 and int(sk["step"]) == 25, "training only at cap minus 1: 24, 49, 74 (skills.json train_near_cap 1)")
-    for npc in ("hob", "edda"):
+    trainers = data("data/npcs/trainers.json")
+    for npc in trainers["npcs"]:
         nodes = data(f"data/npcs/dialogue/{npc}.json")["nodes"]
-        taught = {str(c["if"]["can_train"][0]) for n in nodes.values() for c in n.get("choices", []) if "can_train" in c.get("if", {})}
-        early = {str(c["if"]["not_ready"][0]) for n in nodes.values() for c in n.get("choices", []) if "not_ready" in c.get("if", {}) and c.get("goto") == "not_ready"}
-        check("R-SKILLS", taught <= early and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
-              f"{npc} says 'not ready yet' for every lesson asked too early ({sorted(taught - early) or 'all'})")
+        asks = {(c["if"]["trainer"], c.get("goto")) for n in nodes.values() for c in n.get("choices", []) if "trainer" in c.get("if", {})}
+        check("R-SKILLS", {("ready", "lessons"), ("not_ready", "not_ready")} <= asks and nodes.get("not_ready", {}).get("text", "").startswith("You are not ready yet."),
+              f"{npc} says 'not ready yet' when its lessons are asked too early ({sorted(asks)})")
     cooking_and_archery()
 
 
@@ -620,6 +623,38 @@ def cooking_and_archery():
     check("R-SKILLS", 'practice(int(ar["peer"]), "shoot")' in src and 'working_level(peer, "archery")' in src and 'skill_level_of("hunting")' not in held,
           "an arrow's hit practises Archery and the bow's aim reads Archery")
     check("R-SKILLS", src.count('practice(peer, "cook"') >= 2, "a roast on a fire and a dish at a heat station both practise Cooking")
+    types = data("data/npcs/trainers.json")["types"]
+    check("R-SKILLS", "archery" in types["weapons"]["skills"] and "cooking" in types["chef"]["skills"], "Archery is taught by the weapons trainers, Cooking by the chefs")
+
+
+def skill_trainers():
+    """R-SKILLS-TRAINERS: every skill falls under a trainer type with ranks Trainer, Expert, Master; Edda is the Weapons Trainer, Hob the Craftsman."""
+    t = data("data/npcs/trainers.json")
+    skills = data("data/items/skills.json")["skills"]
+    types = t["types"]
+    check("R-SKILLS-TRAINERS", [r["level"] for r in t["ranks"]] == [1, 2, 3] and all(len(v["names"]) == 3 for v in types.values()),
+          "three ranks per type, opening Advanced, Expert and Master (trainers.json ranks)")
+    want = {"weapons", "hunter", "fishing", "chef", "miner", "forager", "woodsman", "athletics", "craftsman"}
+    check("R-SKILLS-TRAINERS", want <= set(types) and {"mining", "digging"} <= set(types["miner"]["skills"]), f"the trainer types, digging under the Miner ({sorted(want - set(types)) or 'all'})")
+    taught = [s for v in types.values() for s in v["skills"]]
+    general = {k for k, v in skills.items() if not v.get("parents") and any(k in (o.get("parents") or {}) for o in skills.values())}
+    groups = {k for k, v in skills.items() if v.get("general")}   # Fighting: the weapons' general skill, rises by use (skill_web.cap_of)
+    loose = [k for k, v in skills.items() if k not in taught and k not in general and k not in groups and not any(p in taught for p in ancestors(skills, k))]
+    check("R-SKILLS-TRAINERS", len(taught) == len(set(taught)) and not (general & set(taught)) and not loose,
+          f"every skill has one trainer type or is under one; general skills rise by use (untaught: {loose or 'none'})")
+    npcs = t["npcs"]
+    check("R-SKILLS-TRAINERS", npcs.get("edda", {}).get("type") == "weapons" and npcs.get("hob", {}).get("type") == "craftsman"
+          and all(v.get("rank") == "trainer" for v in npcs.values()), "Edda is the Weapons Trainer and Hob the Craftsman (Dave 5 Dec 2026)")
+
+
+def ancestors(skills, skill):
+    out, todo = [], [skill]
+    while todo:
+        for p in skills.get(todo.pop(), {}).get("parents") or {}:
+            if p not in out:
+                out.append(p)
+                todo.append(p)
+    return out
 
 
 def skill_notice():
@@ -650,6 +685,32 @@ def inner_voice_guide():
     check("R-HUD-INNER-VOICE-GUIDE", first and float(first.group(1)) <= 60.0 and "_guide_check(peer)" in src, "it speaks from the beginning of play (GUIDE_FIRST_S, called each second)")
     card = (ROOT / "src/client/welcome_card.gd").read_text(encoding="utf-8")
     check("R-HUD-INNER-VOICE-GUIDE", "inner voice" in card and "what to do next" in card, "the welcome card explains the inner voice")
+
+
+def inner_voice_hello():
+    """R-HUD-INNER-VOICE-HELLO: a new character's first thoughts are the inner voice's hello, voiced in every set; no inner voice sounds like an NPC."""
+    import hashlib
+    voice = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8"))
+    hello = voice.get("hello", [])
+    text = " ".join(hello).lower()
+    check("R-HUD-INNER-VOICE-HELLO", len(hello) >= 3 and all(w in text for w in ("welcome to dynasty", "inner voice", "hints", "ideas", "feelings", "not to you", "skills", "instincts", "ambitious", "report bugs")),
+          "the hello says every point of Dave's (welcome, inner voice, hints ideas feelings, the character's not yours, grows with skills, ambitious, read the text, report bugs and ideas)")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    inner = {}
+    for fam, temps in sets.items():
+        for temp, voices in temps.items():
+            for n, v in enumerate(voices):
+                set_id = f"{fam}_{temp}_{n}"
+                inner[set_id] = {b[0] for b in v.get("blend", [])} or {v["voice"]}
+    unheard = [f"{s}/{i}" for i, line in enumerate(hello) for s in inner
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(line.encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-HELLO", not unheard, f"every hello part is voiced in all {len(inner)} sets (missing {unheard[:3]})")
+    npcs = json.loads((ROOT / "data/npcs/voices.json").read_text(encoding="utf-8"))["voices"]
+    npc_used = {v["voice"] for v in npcs.values()} | {b[0] for v in npcs.values() for b in v.get("blend", [])}
+    shared = sorted(f"{s}: {sorted(ids & npc_used)}" for s, ids in inner.items() if ids & npc_used)
+    check("R-HUD-INNER-VOICE-HELLO", not shared, f"no inner voice uses a voice an NPC speaks with or blends in ({shared})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-HELLO", "HELLO_KEY" in src and '_voice_lines().get("hello"' in src, "the server says the hello before the first goal (_guide_check)")
 
 
 def ruling_lines():
@@ -1062,12 +1123,12 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SURV-DRYING": wet_rules,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-SKILL-STEALTH": stealth_skill, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-HAMMER-MENU": hammer_menu,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-TEAM-CATEGORY-DOCS": category_docs}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-TEAM-CATEGORY-DOCS": category_docs}
     for key, step in steps.items():
         try:
             step()

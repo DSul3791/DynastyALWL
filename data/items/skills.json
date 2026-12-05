@@ -350,6 +350,8 @@
 			"order": 12
 		},
 		"fighting": {
+			"general": true,
+			"_general": "Dave 5 Dec 2026 (R-SKILLS, Archery under weapons): Fighting left the weapons trainers' list when Archery joined (trainers.json, 9 lessons at most), so like the root general skills it has no trainer and its cap opens with the furthest trained weapon skill under it (skill_web.cap_of).",
 			"name": "Fighting",
 			"about": "Fighting with whatever is in your hand.",
 			"raise": "Land blows with an axe, club, mace, stone or any tool that is not a sword, knife or spear. Practising any weapon skill adds a little too.",

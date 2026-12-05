@@ -5,10 +5,12 @@ extends "res://src/stream/dialogue_provider.gd"
 # the last five (ctx.recent). Everything it returns is data the server then applies.
 
 const VOICE_RECENT := 5
+const Trainers := preload("res://src/shared/trainers.gd")
 
 var trees: Dictionary = {}    # npc id -> parsed file
 var role_pools: Dictionary = {}   # role -> bark kind -> lines
 var roles: Dictionary = {}        # npc id -> role
+var trainers: Dictionary = {}     # npc id -> its trainer row (Trainers.by_npc): type, title, level, skills, cost
 
 
 func load_dir(path: String = "res://data/npcs/dialogue") -> void:
@@ -21,6 +23,33 @@ func load_dir(path: String = "res://data/npcs/dialogue") -> void:
 
 			if typeof(parsed) == TYPE_DICTIONARY and str(parsed.get("npc", "")) != "":
 				trees[str(parsed["npc"])] = parsed
+
+	_add_lessons(Trainers.load_cfg())
+
+
+# Each trainer's lessons from data/npcs/trainers.json (R-SKILLS-TRAINERS): a "lessons" node with one choice per skill of its type, shown only when
+# that lesson can be given now (can_train), and a "teach_<skill>" node that gives it. The NPC's own file asks for them (condition trainer).
+# shortcut: the talk panel shows 9 answers; a type of 9 or more skills all ready at once would hide the last; revisit if a type grows that big.
+func _add_lessons(cfg: Dictionary) -> void:
+	trainers = Trainers.by_npc(cfg)
+	var skills: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
+	var defs: Dictionary = skills.get("skills", {}) if typeof(skills) == TYPE_DICTIONARY else {}
+
+	for npc_id in trainers:
+		if not trees.has(npc_id):
+			continue
+
+		var t: Dictionary = trainers[npc_id]
+		var nodes: Dictionary = trees[npc_id]["nodes"]
+		var lessons: Array = []
+
+		for skill in t["skills"]:
+			var args: Array = [str(skill), int(t["level"])] + ([t["cost_id"], int(t["cost_n"])] if str(t["cost_id"]) != "" else [])
+			lessons.append({"text": str(defs.get(str(skill), {}).get("name", skill)) + ".", "goto": "teach_" + str(skill), "if": {"can_train": args}})
+			nodes["teach_" + str(skill)] = {"text": t["teach_line"], "effects": [{"train_skill": args}], "choices": [{"text": "Thank you.", "goto": "bye"}]}
+
+		lessons.append({"text": "Never mind.", "goto": t["back"] if str(t["back"]) != "" else "bye"})
+		nodes["lessons"] = {"text": str(cfg.get("ask_line", "What shall I teach you?")), "choices": lessons}
 
 
 # Role pools (data/npcs/role_barks.json) and each NPC's role (data/npcs/npcs.json) for the barks a dialogue file does not have.
@@ -77,6 +106,11 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 			var early: Callable = ctx.get("not_ready", Callable())
 
 			if not early.is_valid() or not bool(early.call(str(want[0]), int(want[1]))):
+				return false
+		elif key == "trainer":   # "ready": a lesson of this NPC's type can be given now; "not_ready": none can, and one waits on the player reaching 24, 49 or 74
+			var state: Callable = ctx.get("trainer", Callable())
+
+			if not state.is_valid() or str(state.call()) != str(want):
 				return false
 		elif key == "can_train":
 			var can: Callable = ctx.get("can_train", Callable())
