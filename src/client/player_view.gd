@@ -6,7 +6,7 @@ extends Node3D
 # its own character, the body the creator made (dynasty_body.gd with its sliders, skin and hair, dressed like the player's own body by
 # avatar_driver.gd dress_worn), a little in the past between its sent points (motion_buffer.gd, as the animals), with the player's own
 # clip rules (avatar_driver.gd clip_for, hook_clip: idle, walk, jog, run, crouch, sit, lie, swim, a log on the shoulder), its held item
-# in the right hand and its name above. A player who leaves or goes out of range is removed.
+# in the right hand and its name above (hidden while they crouch or crawl, R-PLAYER-NAME-HIDE). A player who leaves or goes out of range is removed.
 # Nothing collides with these bodies and nothing can hit them (no collider): player-versus-player rules are Dave's.
 # Animation by distance, as npc_view.gd: every frame to 15 m, every 2nd to 40 m, every 4th to 70 m, a held pose beyond.
 # Footsteps (Dave 23 Nov 2026, sound hard to pinpoint; other players made no step sound at all): a step every stride of drawn travel on
@@ -163,6 +163,7 @@ func on_rows(ids: PackedInt32Array, positions: PackedVector3Array, yaws: PackedF
 
 		b["swings"] = swings
 		b["state"] = int(states[i])
+		_show_name(b)   # at once, so a crouching player coming into range never shows the name for a frame
 		b["left"] = int(left[i]) if i < left.size() else 0
 		var more_now: int = int(more[i]) if i < more.size() else 0
 
@@ -546,7 +547,7 @@ static func cast_point(body: Vector3, code: int) -> Vector3:
 
 
 # The name over the head is hidden while that player crouches or crawls (Dave 5 Dec 2026, R-PLAYER-NAME-HIDE: "crouching or crawling makes
-# your name tag invisible"), for every other player, clan mates too; lying asleep (on a bed or the ground) keeps it shown.
+# your name tag invisible"), for every other player, clan mates too, and not while swimming; asleep or fainted keeps it shown (thread's picks).
 func _show_name(b: Dictionary) -> void:
 	var label: Label3D = b.get("label", null) as Label3D
 
@@ -555,7 +556,7 @@ func _show_name(b: Dictionary) -> void:
 
 	var state: int = int(b["state"])
 	var stance: int = state & 3
-	label.visible = not ((stance == StanceScript.CROUCH or stance == StanceScript.LIE) and (state & ASLEEP) == 0)
+	label.visible = not ((stance == StanceScript.CROUCH or stance == StanceScript.LIE) and (state & (ASLEEP | SWIM)) == 0)
 
 
 func _show_line(b: Dictionary, distance: float) -> void:
