@@ -135,11 +135,14 @@ func _initialize() -> void:
 	check(_ate(net, slot), "with a chest or station open, selected + E eats it (%s)" % str(net.inventory_action.calls))
 	_reset(view, net, router)
 
-	# A container's own slot under the pointer: E eats nothing from it.
-	view._selected = -1
+	# The pointer on a container's own slot: E eats the selected pack food, and with nothing selected sends nothing (never eats out of the container).
 	view._chest_hover = [true, 0]
 	await _key(KEY_E)
-	check(net.inventory_action.calls.is_empty(), "E on a container's own slot sends nothing (%s)" % str(net.inventory_action.calls))
+	check(_ate(net, slot), "with the pointer on a container slot, E still eats the selected pack food (%s)" % str(net.inventory_action.calls))
+	_reset(view, net, router)
+	view._selected = -1
+	await _key(KEY_E)
+	check(net.inventory_action.calls.is_empty(), "nothing selected, the pointer on a container slot: E sends nothing (%s)" % str(net.inventory_action.calls))
 	view._chest_hover = []
 	view.chest_mode = false
 	_reset(view, net, router)

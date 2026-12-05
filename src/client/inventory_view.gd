@@ -3037,7 +3037,7 @@ func move_slot(from_slot: int, to_slot: int) -> void:
 	_selected = -1
 
 
-# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot.
+# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot; food there is eaten instead (quick_key).
 var hotbar_hover: int = -1
 var held_key_now: Callable = Callable()      # () -> the hotbar key the right hand holds (0 to 9), -1 for empty hands; set by the client
 
@@ -3219,7 +3219,7 @@ func _eat_sign(slot: int) -> Array:
 
 
 # Each frame while E is held on a slot: the next bite once the last one landed and the pace allows; stop on release, an empty or changed slot,
-# the pointer leaving it, the screen closing or a container opening, or a bite the server refused.
+# the pointer leaving it (or its hotbar box), the screen closing, or a bite the server refused.
 func _eat_hold_tick(now: int) -> void:
 	if _eat_hold_slot < 0:
 		return
@@ -7857,13 +7857,10 @@ func quick_key(event: InputEventKey) -> bool:
 
 	var slot: int = _hover if _hover >= 0 else (key_slot(hotbar_hover) if hotbar_hover >= 0 else _selected)   # a hotbar box is a pack slot too (TEST-008)
 
-	# E eats food anywhere: the pack alone, with a chest or station open, on a pack slot or a hotbar box (Dave 5 Dec 2026, QA #43: "E wont eat if
-	# you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar box goes to the pack; with
-	# a container open nothing else), food wins. A container's own slot is not eaten from: E uses what you carry.
+	# E eats food anywhere: the pack alone, with a chest or station open, on a pack slot or a hotbar box, hovered or selected (Dave 5 Dec 2026,
+	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
+	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
-		if chest_mode and _chest_hover.size() == 2 and bool(_chest_hover[0]):
-			return true
-
 		if hotbar_hover >= 0 and _hover < 0 and not e_eats(key_slot(hotbar_hover)):
 			hotbar_to_pack(hotbar_hover)
 			return true
