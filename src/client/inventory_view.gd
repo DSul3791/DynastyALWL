@@ -6665,7 +6665,7 @@ func _start_loose_prewarm() -> void:
 	_warm_queue = _loose_prewarm_numbers()
 	FrameProbe.stop("loose prewarm start: item list", tq_nums)
 	var tq_models: int = FrameProbe.start()
-	BasicLook.warm_models()   # the handsaw models' files, on a loader thread
+	BasicLook.warm_models(_warm_queue.map(func(n: int) -> String: return table.id_of(n)))   # the handsaw models' files and these loose things' models, on a loader thread
 	FrameProbe.stop("loose prewarm start: model loads asked", tq_models)
 	_warm_usec = Time.get_ticks_usec() - t0
 	_warm_frames = 0
@@ -6683,8 +6683,16 @@ func _start_loose_prewarm() -> void:
 func _warm_step() -> void:
 	var t0: int = Time.get_ticks_usec()
 
-	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC:
+	var waiting: int = 0   # models still on the loader thread this frame: put back, built a later frame (never read again on the main thread)
+
+	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC and waiting < _warm_queue.size():
 		var number: int = int(_warm_queue.pop_front())
+
+		if BasicLook.model_waiting(table.id_of(number)):
+			_warm_queue.append(number)
+			waiting += 1
+			continue
+
 		var t_one: int = Time.get_ticks_usec()
 		_mesh_for(number)
 		var one_ms: float = float(Time.get_ticks_usec() - t_one) / 1000.0
@@ -6706,7 +6714,7 @@ func _prewarm_loose_meshes() -> void:
 	for group in PICKUP_FILES:
 		_pickup_group(group)
 
-	BasicLook.warm_models()   # the handsaw models' files, read before anyone takes one in hand
+	BasicLook.warm_models(_loose_prewarm_numbers().map(func(n: int) -> String: return table.id_of(n)))   # the handsaw models' files and the loose things' models, read before anyone sees one
 	var t_pick: int = Time.get_ticks_usec()
 
 	for id in table.ids():

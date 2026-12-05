@@ -63,8 +63,8 @@ static func held_look(item_id: String) -> Dictionary:
 	return look
 
 
-# An item drawn from an "items" row: its model is read when first drawn, not ahead at the join (BasicLook.warm_models), so 700-odd files do not all
-# load at once on a small graphics card (one tester has a GTX 1050).
+# An item drawn from an "items" row: its model is read when first drawn, or for the loose things every join sees on a loader thread at the join
+# (BasicLook.warm_models), never all 700-odd files at once on a small graphics card (one tester has a GTX 1050).
 static func is_item_model(item_id: String) -> bool:
 	return not (data().get("held", {}) as Dictionary).has(item_id) and (data().get("items", {}) as Dictionary).has(item_id)
 

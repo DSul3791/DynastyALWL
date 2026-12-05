@@ -63,8 +63,17 @@ func _init() -> void:
 		check(turn.is_conformal() and absf(turn.determinant() - 1.0) < 0.001, "items %s: model_turn is a plain turn" % id)
 		check(ModelFiles.is_item_model(str(id)), "items %s: read when first drawn, not at the join" % id)
 
-		if ModelFiles.scene(str(row["file"])) == null:
+		if ModelFiles.scene(str(row["file"])) == null:   # with the models imported (Lane A) this reads every file once: a PC test
 			check(ModelFiles.held_look(str(id)).is_empty() and BasicLook.entry(str(id)) == BasicLook.base_entry(str(id)), "%s: no model file, its look is unchanged" % id)
+			continue
+
+		# The file is here: drawn at its real length along x, centred, and a long thing (a shovel, an arrow, a rod) lies along x, never metres long.
+		var drawn: Mesh = BasicLook.mesh_for(str(id))
+		var box: AABB = drawn.get_aabb() if drawn != null else AABB()
+		check(drawn != null and absf(box.size.x - float(row["model_length_m"])) < 0.01 and box.get_center().length() < 0.01, "%s: drawn from its model, %.3f m along x (row %.3f), centred" % [id, box.size.x, float(row["model_length_m"])])
+
+		if str(BasicLook.base_entry(str(id)).get("shape", "")) in ["shovel", "hoe", "hammer", "torch", "rod", "arrow"]:
+			check(box.size.x >= maxf(box.size.y, box.size.z), "%s: a long thing lies along x (%.2f x %.2f x %.2f m)" % [id, box.size.x, box.size.y, box.size.z])
 
 	check(not ModelFiles.is_item_model("bronze_axe"), "a held tool's model is still read ahead at the join")
 
