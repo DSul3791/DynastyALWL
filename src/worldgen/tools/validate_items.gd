@@ -781,6 +781,14 @@ func _init() -> void:
 		want_item.call(laid, "coops.json lay")
 		obtainable[laid] = true
 
+	# Breeding (R-ANIMAL-COOP-BREEDING): a trap's bird is a hen or a male of its kind; chicks hatch in a coop and grow to young birds and adults.
+	var broods: Dictionary = (coops_parsed as Dictionary).get("broods", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
+
+	for sp in broods:
+		for r in ["hen", "male", "chick", "young_hen", "young_male", "egg"]:
+			want_item.call(String(broods[sp].get(r, "")), "coops.json broods %s" % sp)
+			obtainable[String(broods[sp].get(r, ""))] = true
+
 	for id in all:
 		if String(all[id].get("kill_to", "")) != "":
 			want_item.call(String(all[id]["kill_to"]), "%s kill_to" % id)

@@ -5541,6 +5541,66 @@
    "shape": "hide",
    "color": "#c9a06a",
    "size": 0.75
+  },
+  "live_rooster": {
+   "shape": "hide",
+   "color": "#a8461c",
+   "size": 0.75
+  },
+  "live_pheasant_cock": {
+   "shape": "hide",
+   "color": "#c86a2a",
+   "size": 0.85
+  },
+  "live_grouse_cock": {
+   "shape": "hide",
+   "color": "#4a2a1a",
+   "size": 0.72
+  },
+  "young_hen": {
+   "shape": "hide",
+   "color": "#b8844e",
+   "size": 0.55
+  },
+  "young_rooster": {
+   "shape": "hide",
+   "color": "#b05a2a",
+   "size": 0.58
+  },
+  "young_pheasant_hen": {
+   "shape": "hide",
+   "color": "#a87a4a",
+   "size": 0.6
+  },
+  "young_pheasant_cock": {
+   "shape": "hide",
+   "color": "#b8682e",
+   "size": 0.62
+  },
+  "young_grouse_hen": {
+   "shape": "hide",
+   "color": "#86664a",
+   "size": 0.52
+  },
+  "young_grouse_cock": {
+   "shape": "hide",
+   "color": "#5a3a26",
+   "size": 0.54
+  },
+  "chick": {
+   "shape": "chunk",
+   "color": "#f0d060",
+   "size": 0.4
+  },
+  "pheasant_chick": {
+   "shape": "chunk",
+   "color": "#c8a060",
+   "size": 0.4
+  },
+  "grouse_chick": {
+   "shape": "chunk",
+   "color": "#a88a5a",
+   "size": 0.38
   }
  }
 }

@@ -223,6 +223,22 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	check(journal.page == Journal.CLAN and journal._tabs.get_child(6).disabled and not journal._tabs.get_child(0).disabled, "the book stops at its last page, the Clan page (R-SOCIAL-CLANS)")
 	journal.turn(-1)
 	check(journal.page == Journal.MAP, "Page back turns from the Clan page to the Map")
+	# The Clan page out of a clan says how to found one and how to join one (Dave 4 Dec 2026: "On the clan page it should tell us").
+	var acts: Array = []
+	journal.clan_act = func(kind: int, who: String, words: String) -> void: acts.append([kind, who, words])
+	journal.show_page(Journal.CLAN)
+	journal.on_clan_page({"clan": "", "elder": false, "members": [], "votes": [], "invites": [], "free": []})
+	journal.on_clan_note("A clan's name needs at least 3 letters.")
+	text.clear()
+	_collect(layer, text)
+	check(text.has("Found a clan") or text.has("FOUND A CLAN"), "the Clan page names Found a clan (%s)" % str(text))
+	check(text.has("JOIN A CLAN") and text.any(func(t): return str(t).contains("Ask an elder of the clan to invite you")), "the Clan page says how to join")
+	check(text.has("No invites yet.") and text.has("A clan's name needs at least 3 letters."), "no invites yet, and the server's last clan word shows on the page")
+	journal._clan_name.text = "Oak Hall"
+	journal._clan_name.text_submitted.emit("Oak Hall")
+	check(acts.has([Net.CLAN_ASK, "", ""]) and acts.has([Net.CLAN_FOUND, "", "Oak Hall"]), "opening asks for the page; Enter in the name box founds the clan")
+	journal.clan_act = Callable()
+	journal.show_page(Journal.MAP)
 	journal._tabs.get_child(1).pressed.emit()
 	check(journal.page == Journal.INDEX, "a tab goes to its page")
 	journal.show_page(Journal.SKILLS)
