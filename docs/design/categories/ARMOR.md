@@ -17,7 +17,8 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave): anything labelled stealth is plain and quiet.
 - Standing: the category and roles in s3.7 below (approved category, not approval to implement).
 - 5 Dec 2026 (Dave): Stealthy leather is dyed black and uses bronze buckles instead of shiny steel. Black dye and bronze buckles do not exist yet; recipes proposed in [Stealth gear](../STEALTH_GEAR.md).
-- 5 Dec 2026 (Dave): a torch makes you very visible (built with day and night eyesight); crouching or crawling hides your name tag (R-PLAYER-NAME-HIDE, PR #2280).
+- 5 Dec 2026 (Dave): a torch makes you very visible (being built by the thread "Give animals day and night eyesight"); crouching or crawling hides your name tag (R-PLAYER-NAME-HIDE, PR #2280, not merged yet).
+- 5 Dec 2026 (Dave, "2 yes"): yes to how clothing noise and stealth work; being built by the thread "Build clothing noise and stealth".
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -26,10 +27,9 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-HUD-INVENTORY-WORN
 
 ## Open questions
-1. Say yes or change: how clothing noise and stealth work ([Stealth gear](../STEALTH_GEAR.md), "How clothing noise and stealth work"). Nothing is built before.
-2. The proposed recipes for Black dye (tannin bark, bog iron ore, water at the tanning rack) and Bronze buckles (bronze ingot at the forge), and the Stealthy and Studded leather recipes.
-3. Studded leather: rule 7 in s3.7 (12 Nov) left it out as redundant; does "all options" (5 Dec) bring it back? (Thread's reading: yes.)
-4. Names: "Stealthy leather - Jerkin", "Studded leather - Jerkin" and so on, following the game's "Material - Piece" names.
+1. The proposed recipes for Black dye (tannin bark, bog iron ore, water at the tanning rack) and Bronze buckles (bronze ingot at the forge), and the Stealthy and Studded leather recipes.
+2. Studded leather: rule 7 in s3.7 (12 Nov) left it out as redundant; does "all options" (5 Dec) bring it back? (Thread's reading: yes.)
+3. Names: "Stealthy leather - Jerkin", "Studded leather - Jerkin" and so on, following the game's "Material - Piece" names.
 
 ## Worked example: Stealthy leather vs Leather vs Studded leather (proposal, thread's picks)
 Leather armour exists today (Leather - Jerkin, Cap, Trousers, Boots, Gloves; 4.1 kg for the set). Stealthy and Studded leather do not exist yet; Dave named them. Studs would use the Rivets (made at the iron-tier brick forge) or Copper nails already in the game. Noise and look: 1.0 = plain clothes today; lower is heard or seen closer.

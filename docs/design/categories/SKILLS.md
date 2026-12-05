@@ -8,6 +8,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026, 2:08 PM Halifax: "trainers all skills will fall under certain trainer types like a weapons trainer or weapons master etc. all weapons could fall under that . Hunting training might be a thing from a Hunter Trainer or Master Hunter. a Chef Trainer, Master chef, fishing Trainer, Master Fisherman and every level in between also."
 - 5 Dec 2026, 2:12 PM: "wouldnt digger fall under mining"
 - 5 Dec 2026, 2:12 PM: "Yes we need cooking skills and Archery skills will fall under weapons"
+- 5 Dec 2026, 2:17 PM Halifax, answering four questions: "1 yes" (the trainer plan)
 
 ## Decisions
 - 5 Dec 2026 (Dave): every skill falls under a trainer type (weapons, hunting, chef, fishing and so on), with ranks from trainer to master and every level between.
