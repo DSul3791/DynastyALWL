@@ -559,8 +559,13 @@ func _repair_here() -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 8.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
-	# A blue blueprint site has no collider (it is walked through): with nothing hit, the point 4 m ahead finds it.
-	var id: int = _inv.structure_id_near(hit["position"] if not hit.is_empty() else from - _camera.global_transform.basis.z * 4.0)
+	# A blue blueprint site has no collider (it is walked through), so the ray is tested against the sites' drawn boxes first: a hit anywhere on
+	# the ghost builds it (Dave 5 Dec 2026: only its legs or side worked; the middle hit the ground behind, and the finished piece there "needs no
+	# repair"). With no site on the aim, the piece the ray hit, or with nothing hit the point 4 m ahead.
+	var id: int = _inv.site_on_ray(from, -_camera.global_transform.basis.z, 8.0, from.distance_to(hit["position"]) if not hit.is_empty() else INF)
+
+	if id == 0:
+		id = _inv.structure_id_near(hit["position"] if not hit.is_empty() else from - _camera.global_transform.basis.z * 4.0)
 
 	if id == 0:
 		_inv._on_notice("Aim at the wall, floor, roof or station you want to repair, or a blueprint to fill")
