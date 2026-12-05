@@ -56,6 +56,7 @@ var _list_scroll: ScrollContainer
 var map_knowledge = null                                # MapKnowledge (terrain_client.gd sets it): what this character has surveyed
 var clan: Dictionary = {}                               # the Clan page as the server last sent it (server_clans.gd page_of)
 var clan_act: Callable                                  # (kind, who, text): net.clan_act
+var map_pin_act: Callable                               # (kind, id, x, z, text): net.map_pin_act, the Map page's own marks (protocol 173)
 var clan_note: String = ""                               # the server's last clan line (on_clan_note), shown on the Clan page
 var _clan_name: LineEdit
 var _map_page: MapPageScript                            # made at the first look and kept
@@ -650,13 +651,16 @@ func _show_map() -> void:
 		_map_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_map_page.where = _items._player_position
 		_map_page.tracking = func() -> float: return float(_items.skill_level_of("tracking"))
+		_map_page.pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void:
+			if map_pin_act.is_valid():
+				map_pin_act.call(kind, id, x, z, text)
 
 	if _map_page.knowledge != map_knowledge:
 		_map_page.knowledge = map_knowledge
 
 	_map_page.follow = true   # each opening starts on where you stand
 	_whole.add_child(_map_page)
-	_whole.add_child(_text("Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+	_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, point, remove      Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
 
 
 # The key line at a page's foot, with the player's own keys: "J  Index      G  Goals      Esc  Close".

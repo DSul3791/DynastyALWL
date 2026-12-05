@@ -10,6 +10,7 @@ const TrailCodec := preload("res://src/shared/trail_codec.gd")
 signal block_changed(block: Vector2i)
 signal traps_changed
 signal trails_changed
+signal pins_changed
 
 const TRAP_KINDS := ["snare_trap", "bird_trap_set", "pit_trap_set", "net_trap_set"]   # the kinds the Map page has a mark for (data/animals/traps.json)
 
@@ -21,6 +22,10 @@ var trails: Dictionary = {}   # Vector2i trail block -> [[kind, PackedVector2Arr
 var trails_tracking: int = 10 # the Tracking level from which the Map draws them (data/map.json trails_tracking)
 var marks: Dictionary = {}    # Vector2i block -> [[kind, Vector2 world x/z, label], ...]: landmarks this character has seen there (protocol 166)
 var paths: Dictionary = {}    # Vector2i block -> {cell index: 1 path, 2 road}
+var pins: Array = []          # [[id, Vector2 world x/z, name], ...]: the marks this character placed by hand (protocol 173, tester idea QA #36)
+var pointed: int = -1         # the id of the mark the HUD pointer shows (map_pointer.gd), -1 none
+var pins_max: int = 50        # data/map.json pins_max (the server holds the real limit)
+var pin_name_max: int = 24
 var _steps: Dictionary = {}   # Vector2i trail block -> its surveyed steps (surveyed_trail_steps), dropped when its routes or a map block over it change
 
 
@@ -31,6 +36,8 @@ func _init() -> void:
 		cell_m = float(parsed.get("cell_m", cell_m))
 		block_cells = int(parsed.get("block_cells", block_cells))
 		trails_tracking = int(parsed.get("trails_tracking", trails_tracking))
+		pins_max = int(parsed.get("pins_max", pins_max))
+		pin_name_max = int(parsed.get("pin_name_max", pin_name_max))
 
 
 # net.map_block_received: a block replaces what was held for it, its landmarks and path cells with it.
@@ -75,6 +82,28 @@ func set_block(block: Vector2i, cells: Dictionary, block_marks: Array = [], bloc
 			_steps.erase(trail_block)
 
 	block_changed.emit(block)
+
+
+# net.map_pins_received: the whole set of this character's own marks replaces the last one (protocol 173). A bad row is dropped.
+func set_pins(rows: Array, pointed_id: int) -> void:
+	var kept: Array = []
+
+	for row in rows:
+		if typeof(row) == TYPE_ARRAY and row.size() >= 4 and typeof(row[1]) in [TYPE_FLOAT, TYPE_INT] and typeof(row[2]) in [TYPE_FLOAT, TYPE_INT]:
+			kept.append([int(row[0]), Vector2(float(row[1]), float(row[2])), str(row[3]).left(pin_name_max)])
+
+	pins = kept
+	pointed = pointed_id if pin_by_id(pointed_id).size() > 0 else -1
+	pins_changed.emit()
+
+
+# The mark with this id ([id, Vector2, name]), or [] when there is none.
+func pin_by_id(id: int) -> Array:
+	for pin in pins:
+		if int(pin[0]) == id:
+			return pin
+
+	return []
 
 
 # net.trap_marks_received: the whole set of this character's traps replaces the last one. A row the page has no mark for is dropped.

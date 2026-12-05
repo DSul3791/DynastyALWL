@@ -1865,7 +1865,7 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 		if (skip_fires and int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES) or _world[id].get("camp", false):
 			continue   # Edda and Hob's fire is never offered
 
-		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and here.distance_to(reach_pos(id, here)) <= PIECE_REACH_M:
+		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and Interact.body_distance(here, reach_pos(id, here)) <= PIECE_REACH_M:   # from the feet up to the eyes, as the server
 			ids.append(id)
 
 	return _aimed_or_nearest(_untrapped(_unframed(ids)), here)

@@ -57,7 +57,7 @@ func _init() -> void:
 
 	for book_row in list._book:
 		for need in book_row["cost"]:
-			if str(need[0]) == "log" and log_row.is_empty() and int(book_row.get("hammer", 1)) <= 1:
+			if str(need[0]) == "log" and log_row.is_empty() and str(book_row["tool"]) == str(list.tool) and int(book_row.get("hammer", 1)) <= 1:   # a row rows() lists: the hammer's, not the knife's (the Rustic doorway, first before, has cost nails and planks since 5 Dec 2026)
 				log_row = {"number": int(book_row["number"]), "count": int(need[1])}
 
 	pack.add(table.number_of("log_oak"), int(log_row.get("count", 0)))

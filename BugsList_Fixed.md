@@ -2,6 +2,20 @@
 
 All Fixed Bugs Go here.
 
+## 229. Rock piles do not look natural
+
+**Found by:** Dave, play test of build 12155, 4 Dec 2026: "the rock piles don't look natural ... they should never be a perfect pyramid they would be more rounded I think." **Status: fixed in dev by PR #2237, not yet played.** Stone and ore piles draw as loose spills and rounded mounds.
+
+## 228. The small log sled is a sleigh; logs need a bigger Log sleigh
+
+**Found by:** Dave, play test of build 12155, 4 Dec 2026 (R-HAUL-SLEIGHS). **Status: fixed in dev by PR #2246, not yet played.** The Small sleigh carries small goods; a new Log sleigh holds and shows 1 to 4 logs.
+
+## 227. Comfort does not come back after drying
+
+**Found by:** Dave, 5 Dec 2026: "when you get wet your comfort goes down two but when you become dry it doesnt go back up. it should". **Status: fixed in dev by PR #2248, not yet played.**
+
+Getting wet took 2 points off the comfort meter at once; drying only raised the meter's target, so a meter standing above its target kept falling and never got the 2 back. Fix: the points wet took are kept on the character (`comfort_wet`, saved) and given back when the clothes dry. Test: `test_comfort.gd` goes wet then dry and checks the meter returns.
+
 ## 226. It is not clear how to found a clan or join one
 
 **Found by:** Dave, play test of build 12155, 4 Dec 2026: "its not clear how to found a clan or to join one." Then: "On the clan page it should tell us." **Status: fixed in dev, not yet played.** Out of a clan, the Clan page (L) now explains both ways in: Found a clan (type a name of 3 to 24 letters, press Found the clan or Enter, and you become its first elder) and Join a clan (an elder invites you while you are both playing, and you press Join). The right side lists your invites ("No invites yet." when there are none), and a plain Found the clan button replaces the small link. The server's latest clan message (a refused name, an invite) now shows on the page itself, because the chat lines are hidden while the Journal is open. The invite message names the Clan page (L) and Join. How clans work is unchanged. Test: test_goal_ui.
