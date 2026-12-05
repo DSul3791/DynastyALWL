@@ -495,6 +495,18 @@ def name_hide():
     check("R-PLAYER-NAME-HIDE", ok, "the name over a crouching or crawling player is hidden every frame, an asleep one's shown")
 
 
+def hotbar_transfer():
+    """R-CTRL-TRANSFER-HOTBAR: the Transfer key on a hotbar box moves its stack into the open container or station, by the player's binding."""
+    code = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    start = code.index('KeyBindings.matches(event, "transfer_item")')
+    branch = code[start:code.index("return true", start)]
+    check("R-CTRL-TRANSFER-HOTBAR", "hotbar_hover" in branch and "put_from_pack(key_slot(hotbar_hover))" in branch,
+          "the Transfer key acts on the hovered hotbar box while a container is open")
+    tip = code[code.index("func hotbar_tip("):code.index("\nfunc ", code.index("func hotbar_tip(") + 1)]
+    check("R-CTRL-TRANSFER-HOTBAR", 'KeyBindings.label("transfer_item")' in tip,
+          "a hotbar box's tip names the Transfer key from the player's bindings")
+
+
 def inventory_worn():
     """R-HUD-INVENTORY-WORN: the inventory's You column has no character picture and a well for every worn position."""
     code = (ROOT / "src/client/ui/inventory/you_column.gd").read_text(encoding="utf-8")
@@ -1265,7 +1277,7 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear}
     for key, step in steps.items():
         try:
             step()
