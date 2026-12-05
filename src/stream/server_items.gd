@@ -30,6 +30,7 @@ const MeleeRules := preload("res://src/shared/melee_rules.gd")   # anything in h
 const BogIron := preload("res://src/shared/bog_iron.gd")   # bog iron under fens and marshes (digging.json bog_iron)
 const ResourceContextScript := preload("res://src/stream/resource_context.gd")   # the island resource landscape (boulders.json distribution, Dave 21 Nov 2026)
 const SwimRules := preload("res://src/shared/swim.gd")
+const GearStealth := preload("res://src/shared/gear_stealth.gd")   # clothing noise and stealth (clothing.json stealth)
 const CpuBudget := preload("res://src/shared/cpu_budget.gd")   # the container's CPU quota pauses (the slow-cell line)
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the survey line: only a building stops a surveyed road (Dave 17 Nov 2026)
@@ -19573,6 +19574,26 @@ func peer_stealth_levels() -> Array:
 
 	for peer in _peer_pos:
 		out.append(working_level(peer, "stealth"))
+
+	return out
+
+
+# What each player's worn clothes add to how they are sensed (GearStealth.of: the loudest piece per way of moving, the outer layer's look),
+# in peer_positions order (server_animals.player_gear; Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR).
+func peer_gear() -> Array:
+	var cfg: Dictionary = _clothing_cfg().get("stealth", {})
+	var layers: Dictionary = _clothing_cfg().get("layers", {})
+	var out: Array = []
+
+	for peer in _peer_pos:
+		var pieces: Array = []
+
+		for number in worn_of(peer):
+			if int(number) > 0:
+				var id: String = table.id_of(int(number))
+				pieces.append([id, table.entry(id)])
+
+		out.append(GearStealth.of(pieces, cfg, layers))
 
 	return out
 

@@ -1,6 +1,6 @@
 # Stealth gear (proposal)
 
-Status: PROPOSAL, nothing built (5 Dec 2026). Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
+Status: approved by Dave 5 Dec 2026 ("yes make clothing", R-CLOTH-STEALTH-GEAR). Step 1 built (existing clothes: `data/items/clothing.json` stealth, `src/shared/gear_stealth.gd`, `server_animals._gear_factor`, a tooltip line, the stealth-label check in `validate_items.gd`); the new items come in a second change. Numbers are the thread's picks, tuned in play. Dave's thoughts and decisions on it are kept in the category documents [Armor](categories/ARMOR.md) and [Clothing](categories/CLOTHING.md); this file holds the worked proposal. Builds on the Stealth skill ([Stealth](STEALTH.md)). Read on `origin/dev` dea23865.
 
 ## What the game does today (checked in code)
 - **Animals and bandits** sense a player through `server_animals.gd` `_sense_factor` (Stealth skill, #2150, `docs/design/STEALTH.md`, numbers in `animals.json` `senses`): wind and scent; stance (crouch, crawl); the Stealth skill; eyes that need facing (view_deg) and a clear line (trunks, boulders, walls, ground, tree crowns, fog, crouched in undergrowth); ears (running, rustling undergrowth, loud work). Bandits use the same senses with a 180 degree view. Goblins do not read Stealth yet.
