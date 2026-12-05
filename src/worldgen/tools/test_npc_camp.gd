@@ -69,8 +69,8 @@ func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
 	var index = CoverScript.Index.new()
 	var blockers: Array = []   # [Vector2 foot, name]
 	var camp_tree: Array = []
-	var lo: Vector2i = placer.chunk_of(tree.x - 20.0, tree.y - 20.0)
-	var hi: Vector2i = placer.chunk_of(tree.x + 20.0, tree.y + 20.0)
+	var lo: Vector2i = placer.chunk_of(tree.x - 40.0, tree.y - 40.0)   # out past the trainers' caravan ring
+	var hi: Vector2i = placer.chunk_of(tree.x + 40.0, tree.y + 40.0)
 
 	for ci in range(lo.x, hi.x + 1):
 		for cj in range(lo.y, hi.y + 1):
@@ -107,6 +107,22 @@ func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
 
 		for b in blockers:
 			check((b[0] as Vector2).distance_to(at) >= 1.5, "%s's spot is 1.5 m clear of the %s at %s" % [id, b[1], str(b[0])])
+
+	# The trainers' caravan (Dave 5 Dec 2026, camp.json caravan): no tree or shrub stands under a wagon, and each is clear of the camp tree and the others.
+	var wagons: Array = NpcCamp.caravan_wagons()
+	check(wagons.size() >= 5, "the caravan has its wagons (%d)" % wagons.size())
+
+	for w in wagons:
+		var at: Vector2 = Vector2(float(w["x"]), float(w["z"]))
+		var reach: float = float(w["size"][0]) * 0.5 + 0.5
+
+		for b in blockers:
+			check((b[0] as Vector2).distance_to(at) >= reach, "%s stands clear of the %s at %s" % [w["id"], b[1], str(b[0])])
+
+		check(at.distance_to(tree) > float(NpcCamp.cfg()["tree"].get("shelter_m", 3.0)) + 8.0 and at.distance_to(SpawnPoint.OVERRIDE) > 8.0, "%s is off the camp tree and the spawn" % w["id"])
+
+		for o in wagons:
+			check(o == w or at.distance_to(Vector2(float(o["x"]), float(o["z"]))) > 8.0, "%s is apart from %s" % [w["id"], o["id"]])
 
 	print("camp tree: %s at %.2f, %.2f, %.1f m tall" % [camp_tree[0], camp_tree[1].x, camp_tree[1].z, float(camp_tree[2])])
 	_trodden(placer, fire)
@@ -188,6 +204,20 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 		check(facing.dot((fire - spot).normalized()) > 0.99, "%s faces the fire" % id)
 
 	check(int(npcs.npcs["hob"]["state"]) == npcs.STAND and int(npcs.npcs["edda"]["state"]) == npcs.SIT, "Hob stands, Edda sits")
+
+	# The caravan's trainers each stand at their own post by their wagon at noon (markers.json post_<id>).
+	for w in NpcCamp.caravan_wagons():
+		for id in w["owners"]:
+			if str(id) == "edda":
+				continue
+
+			var post: Vector2 = Vector2.INF
+
+			for m in (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/markers.json")) as Dictionary)["markers"]:
+				if str(m["id"]) == "post_" + str(id):
+					post = Vector2(float(m["x"]), float(m["z"]))
+
+			check(npcs.npcs.has(id) and Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z).distance_to(post) < 0.01, "%s stands at their post by %s" % [id, w["id"]])
 
 	# Another NPC never takes a camp spot.
 	npcs._add_npc({"id": "stranger", "name": "S", "schedule": []}, Vector3(fire.x, 0.0, fire.y))
