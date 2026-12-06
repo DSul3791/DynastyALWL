@@ -262,14 +262,12 @@ static var _shaders: Array = [null, null, null, null]
 static func shader_for(quality: int) -> Shader:
 	var q: int = clampi(quality, 0, OCTAVES.size() - 1)
 	if _shaders[q] == null:
-		var shader: Shader = Shader.new()
 		var defines: String = "#define OCTAVES %d\n#define LIGHT_SAMPLES %d\n#define CIRRUS %s\n" % [
 			OCTAVES[q], LIGHT_SAMPLES[q], "true" if CIRRUS[q] else "false"]
 		# Windows checkouts have CRLF line ends (.gitattributes text=auto), so match the first
 		# line without its newline; build 44 matched "\n" only, the defines went missing and the
 		# shader failed to compile on the owner's PC (black sky, dark ambient light).
-		shader.code = SHADER.replace("\r", "").replace("shader_type sky;", "shader_type sky;\n" + defines)
-		_shaders[q] = shader
+		_shaders[q] = preload("res://src/client/shader_pool.gd").shared(SHADER.replace("\r", "").replace("shader_type sky;", "shader_type sky;\n" + defines))
 	return _shaders[q]
 
 

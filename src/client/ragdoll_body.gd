@@ -230,8 +230,7 @@ void fragment() {
 # Paint this character: skin, coat (torso and arms), trousers (hips and legs) and shoes, one cheap shader material each.
 func dress(skin_color: Color, coat: Color, trousers: Color, shoes: Color = Color(0.14, 0.11, 0.09)) -> void:
 	if _dress_shader == null:
-		_dress_shader = Shader.new()
-		_dress_shader.code = DRESS_SHADER
+		_dress_shader = preload("res://src/client/shader_pool.gd").shared(DRESS_SHADER)
 
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = _dress_shader

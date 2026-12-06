@@ -13,8 +13,9 @@ extends Node3D
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const LookSettings := preload("res://src/client/look_settings.gd")
-const FEATURE_FRAMES := 4
+const ShaderPool := preload("res://src/client/shader_pool.gd")
 const DIR := "user://shader_warm/"
+const SHIPPED_DIR := "res://assets/shader_warm/"   # a starting list made from a recorded join, so a first start replays too
 const MAX_FILES := 600
 
 var _frames: int = 0
@@ -27,25 +28,30 @@ var _stopped: bool = false
 var _box: MeshInstance3D
 var _particles: GPUParticles3D
 var _environment: Environment
-var _last_what: String = "features"
+var _target: Environment               # the game's look; the stand-in's environment takes its features one a frame
+var _sun: DirectionalLight3D
+var _lamp: OmniLight3D
+var _quality: int = 0
+var _feature_steps: Array[String] = ["sun shadows", "lamp shadows", "ssao", "glow", "taa", "look"]
+var _last_what: String = "the first 3D frame"
 
 
 func setup(quality: int) -> void:
 	name = "FeatureWarm"
+	_quality = quality
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_COLOR
 	_environment.background_color = Color.BLACK
-	_environment.fog_enabled = true
-	var sun: DirectionalLight3D = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
-	sun.shadow_enabled = true
-	add_child(sun)
-	LookSettings.apply(_environment, sun, get_viewport() if is_inside_tree() else null, quality)
-	var lamp: OmniLight3D = OmniLight3D.new()   # a kiln or fire's lamp with shadows (building_look.gd)
-	lamp.shadow_enabled = true
-	lamp.omni_range = 6.0
-	lamp.position = Vector3(1.0, 2.0, -3.0)
-	add_child(lamp)
+	_target = Environment.new()
+	LookSettings.apply(_target, null, null, quality)
+	get_viewport().use_taa = false   # switched on in its own frame below; the welcome sets the game's own again
+	_sun = DirectionalLight3D.new()
+	_sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
+	add_child(_sun)
+	_lamp = OmniLight3D.new()   # a kiln or fire's lamp with shadows (building_look.gd)
+	_lamp.omni_range = 6.0
+	_lamp.position = Vector3(1.0, 2.0, -3.0)
+	add_child(_lamp)
 	_box = MeshInstance3D.new()
 	_box.mesh = BoxMesh.new()
 	_box.material_override = StandardMaterial3D.new()
@@ -57,12 +63,6 @@ func setup(quality: int) -> void:
 	floor_piece.material_override = StandardMaterial3D.new()
 	floor_piece.position = Vector3(0.0, -0.5, -4.0)
 	add_child(floor_piece)
-	_particles = GPUParticles3D.new()
-	_particles.amount = 1
-	_particles.draw_pass_1 = BoxMesh.new()
-	_particles.position = Vector3(-1.0, 0.0, -4.0)
-	_particles.emitting = false
-	add_child(_particles)
 	var camera: Camera3D = Camera3D.new()
 	camera.environment = _environment
 	add_child(camera)
@@ -90,7 +90,9 @@ func _process(_delta: float) -> void:
 	FreezeWatchScript.printer.line("Terrain client: feature warm frame %d took %d ms after %s, pipelines built: %s" % [_frames, now - _last_msec, _last_what, _counts()])
 	_last_msec = now
 
-	if _frames < FEATURE_FRAMES:
+	if not _feature_steps.is_empty():
+		_last_what = _feature_steps.pop_front()
+		_switch_on(_last_what)
 		return
 
 	if _next_file >= _files.size():
@@ -100,29 +102,63 @@ func _process(_delta: float) -> void:
 		visible = false
 		return
 
-	var path: String = DIR + _files[_next_file]
+	var path: String = _files[_next_file]
 	_next_file += 1
 	var material: Material = load(path) as Material
-	_last_what = _files[_next_file - 1]
+	_last_what = path.get_file()
+
+	if is_instance_valid(_particles):
+		_particles.queue_free()   # a new one for each process material: one changed under a running system lost its uniform set (Lane A 48E)
+		_particles = null
 
 	if material == null:
 		_last_what += " (unreadable)"
 		return
 
-	_kept.append(material)
+	var mode: int = Shader.MODE_SPATIAL
 
-	if material is ParticleProcessMaterial or (material is ShaderMaterial and (material as ShaderMaterial).shader != null and (material as ShaderMaterial).shader.get_mode() == Shader.MODE_PARTICLES):
+	if material is ShaderMaterial:
+		var code: String = str(material.get_meta("code", ""))
+
+		if code == "":
+			_last_what += " (no shader)"
+			return
+
+		(material as ShaderMaterial).shader = ShaderPool.shared(code)   # the same Shader the game's own material gets
+		mode = (material as ShaderMaterial).shader.get_mode()
+	elif material is ParticleProcessMaterial:
+		mode = Shader.MODE_PARTICLES
+
+	_kept.append(material)
+	_last_what += " (%s, mode %d)" % [material.get_class(), mode]
+
+	if mode == Shader.MODE_PARTICLES:
+		_particles = GPUParticles3D.new()
+		_particles.amount = 1
+		_particles.draw_pass_1 = BoxMesh.new()
+		_particles.position = Vector3(-1.0, 0.0, -4.0)
 		_particles.process_material = material
-		_particles.emitting = true
-	elif material is ShaderMaterial and (material as ShaderMaterial).shader != null and (material as ShaderMaterial).shader.get_mode() == Shader.MODE_SKY:
-		var sky: Sky = Sky.new()
-		sky.sky_material = material
-		_environment.sky = sky
-		_environment.background_mode = Environment.BG_SKY
-	elif material is ShaderMaterial and (material as ShaderMaterial).shader != null and (material as ShaderMaterial).shader.get_mode() != Shader.MODE_SPATIAL:
-		_last_what += " (not drawn: %d)" % (material as ShaderMaterial).shader.get_mode()
-	else:
+		add_child(_particles)
+	elif mode == Shader.MODE_SPATIAL:
 		_box.material_override = material
+	else:
+		_last_what += " not drawn"   # sky, fog and 2D shaders: compiled where the game draws them
+
+
+func _switch_on(feature: String) -> void:
+	match feature:
+		"sun shadows":
+			_sun.shadow_enabled = true
+		"lamp shadows":
+			_lamp.shadow_enabled = true
+		"ssao":
+			_environment.ssao_enabled = _target.ssao_enabled
+		"glow":
+			_environment.glow_enabled = _target.glow_enabled
+		"taa":
+			get_viewport().use_taa = _quality >= LookSettings.TAA_FROM
+		"look":
+			LookSettings.apply(_environment, _sun, get_viewport(), _quality)
 
 
 func _counts() -> String:
@@ -143,15 +179,29 @@ func _counts() -> String:
 	return "none" if parts.is_empty() else ", ".join(parts)
 
 
+# The recorded materials' paths: this computer's own and the shipped starting list, one per file name (exported games list a text
+# resource as name.tres.remap).
 static func _list() -> PackedStringArray:
-	var names: PackedStringArray = PackedStringArray()
+	var by_name: Dictionary = {}
 
-	for file in DirAccess.get_files_at(DIR):
-		if file.ends_with(".res"):
-			names.append(file)
+	for dir in [SHIPPED_DIR, DIR]:
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
 
+		for file in DirAccess.get_files_at(dir):
+			var plain: String = file.trim_suffix(".remap")
+
+			if plain.ends_with(".tres"):
+				by_name[plain] = dir + plain
+
+	var names: Array = by_name.keys()
 	names.sort()
-	return names
+	var paths: PackedStringArray = PackedStringArray()
+
+	for file in names:
+		paths.append(by_name[file])
+
+	return paths
 
 
 # Records every material the world under `root` draws with (and the looks made ahead in LookWarm), one file per distinct shader, for the
@@ -164,8 +214,8 @@ static func record(root: Node) -> int:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var have: Dictionary = {}
 
-	for file in _list():
-		have[file] = true
+	for path in _list():
+		have[path.get_file()] = true
 
 	var found: Dictionary = {}   # file name -> material
 	var stack: Array[Node] = [root]
@@ -184,7 +234,7 @@ static func record(root: Node) -> int:
 			var key: String = _signature(material)
 
 			if key != "":
-				found["%s.res" % key.md5_text()] = material
+				found["%s.tres" % key.md5_text()] = material
 
 	var written: int = 0
 
@@ -266,8 +316,14 @@ static func _signature(material: Material) -> String:
 	return ",".join(parts)
 
 
-# A copy to save: textures become one shared 1x1 picture (a filled slot is what changes a built-in material's shader), no next pass.
+# A copy to save: textures become one shared 1x1 picture (a filled slot is what changes a built-in material's shader), no next pass. A
+# custom shader is kept as its code only (a Shader in the file would be compiled once more on loading).
 static func _stand_in(material: Material) -> Material:
+	if material is ShaderMaterial:
+		var bare: ShaderMaterial = ShaderMaterial.new()
+		bare.set_meta("code", (material as ShaderMaterial).shader.code)
+		return bare
+
 	var copy: Material = material.duplicate()
 	copy.next_pass = null
 	var pixel: ImageTexture = ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))

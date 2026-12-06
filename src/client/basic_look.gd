@@ -4679,8 +4679,7 @@ static func _metal_material(rough: float = 0.4, metallic: float = 0.8) -> Standa
 # environment reflection from ROUGHNESS). Vertex colour is the body colour.
 static func _glass_material() -> ShaderMaterial:
 	if _glass == null:
-		var shader: Shader = Shader.new()
-		shader.code = """
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(""")
 shader_type spatial;
 render_mode specular_schlick_ggx;
 

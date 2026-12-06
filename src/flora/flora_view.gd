@@ -1365,10 +1365,8 @@ func _setup_entry(entry: Dictionary, deadline_usec: int = 1 << 62) -> bool:
 	return true
 
 func _make_tree_materials() -> void:
-	var foliage: Shader = Shader.new()
-	foliage.code = FOLIAGE_SHADER
-	var bark: Shader = Shader.new()
-	bark.code = BARK_SHADER
+	var foliage: Shader = preload("res://src/client/shader_pool.gd").shared(FOLIAGE_SHADER)
+	var bark: Shader = preload("res://src/client/shader_pool.gd").shared(BARK_SHADER)
 	_tree_materials = {}
 	var bark_material: ShaderMaterial = ShaderMaterial.new()
 	bark_material.shader = bark
@@ -1382,18 +1380,15 @@ func _make_tree_materials() -> void:
 	smooth_material.shader = bark
 	smooth_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark_smooth.png"))
 	_tree_materials["smooth_bark"] = smooth_material
-	var fruit_shader: Shader = Shader.new()
-	fruit_shader.code = FRUIT_SHADER
+	var fruit_shader: Shader = preload("res://src/client/shader_pool.gd").shared(FRUIT_SHADER)
 	var fruit_material: ShaderMaterial = ShaderMaterial.new()
 	fruit_material.shader = fruit_shader
 	_tree_materials["fruit"] = fruit_material
-	var petal_shader: Shader = Shader.new()
-	petal_shader.code = PETAL_SHADER
+	var petal_shader: Shader = preload("res://src/client/shader_pool.gd").shared(PETAL_SHADER)
 	var petal_material: ShaderMaterial = ShaderMaterial.new()
 	petal_material.shader = petal_shader
 	_tree_materials["petal"] = petal_material
-	var far_flower_shader: Shader = Shader.new()
-	far_flower_shader.code = FAR_FLOWER_SHADER
+	var far_flower_shader: Shader = preload("res://src/client/shader_pool.gd").shared(FAR_FLOWER_SHADER)
 	_far_flower_material = ShaderMaterial.new()
 	_far_flower_material.shader = far_flower_shader
 	_far_flower_material.set_shader_parameter("fade_in_start", FAR_FLOWER_IN_M[0])
@@ -1403,29 +1398,24 @@ func _make_tree_materials() -> void:
 	_far_flower_mesh = QuadMesh.new()
 	_far_flower_mesh.size = Vector2.ONE
 	_far_flower_mesh.material = _far_flower_material
-	var chrome: Shader = Shader.new()
-	chrome.code = CHROME_SHADER
+	var chrome: Shader = preload("res://src/client/shader_pool.gd").shared(CHROME_SHADER)
 	var chrome_material: ShaderMaterial = ShaderMaterial.new()
 	chrome_material.shader = chrome
 	_tree_materials["chrome"] = chrome_material
-	var ember: Shader = Shader.new()
-	ember.code = EMBER_SHADER
+	var ember: Shader = preload("res://src/client/shader_pool.gd").shared(EMBER_SHADER)
 	var ember_material: ShaderMaterial = ShaderMaterial.new()
 	ember_material.shader = ember
 	ember_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark.png"))
 	_tree_materials["ember"] = ember_material
-	var greens: Shader = Shader.new()
-	greens.code = GREENS_SHADER
+	var greens: Shader = preload("res://src/client/shader_pool.gd").shared(GREENS_SHADER)
 	var greens_material: ShaderMaterial = ShaderMaterial.new()
 	greens_material.shader = greens
 	_tree_materials["greens"] = greens_material
-	var berry: Shader = Shader.new()
-	berry.code = BERRY_SHADER
+	var berry: Shader = preload("res://src/client/shader_pool.gd").shared(BERRY_SHADER)
 	var berry_material: ShaderMaterial = ShaderMaterial.new()
 	berry_material.shader = berry
 	_tree_materials["berry"] = berry_material
-	var fungus: Shader = Shader.new()
-	fungus.code = FUNGUS_SHADER
+	var fungus: Shader = preload("res://src/client/shader_pool.gd").shared(FUNGUS_SHADER)
 	var fungus_material: ShaderMaterial = ShaderMaterial.new()
 	fungus_material.shader = fungus
 	_tree_materials["fungus"] = fungus_material

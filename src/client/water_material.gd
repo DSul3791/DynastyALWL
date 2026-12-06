@@ -518,10 +518,8 @@ static var _shader_low: Shader = null    # Low: no screen or depth copy
 
 static func make() -> ShaderMaterial:
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = "#define SCENE_READS\n" + SHADER
-		_shader_low = Shader.new()
-		_shader_low.code = SHADER
+		_shader = preload("res://src/client/shader_pool.gd").shared("#define SCENE_READS\n" + SHADER)
+		_shader_low = preload("res://src/client/shader_pool.gd").shared(SHADER)
 
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = _shader

@@ -114,8 +114,7 @@ func _init(genome_in: Dictionary = {}, voxel: float = 0.04, fingers: bool = true
 
 func _build_material() -> void:
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = SHADER
+		_shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 
 	_material = ShaderMaterial.new()
 	_material.shader = _shader

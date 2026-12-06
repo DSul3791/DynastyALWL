@@ -1816,7 +1816,12 @@ func _process_body(_delta: float) -> void:
 		_recipe_part.step()
 		FrameProbe.stop("inventory: recipe list", t_list)
 
-	if not _warm_queue.is_empty():
+	if not _warm_stages.is_empty():
+		var stage: Array = _warm_stages.pop_front()
+		var ts: int = FrameProbe.start()
+		(stage[1] as Callable).call()
+		FrameProbe.stop("loose prewarm: " + str(stage[0]), ts)
+	elif not _warm_queue.is_empty():
 		var tw: int = FrameProbe.start()
 		_warm_step()
 		FrameProbe.stop("inventory: loose mesh prewarm", tw)
@@ -2232,8 +2237,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	var builder_script: GDScript = load("res://src/flora/tree_builder.gd")
 
 	if _felled_bark_shader == null:
-		_felled_bark_shader = Shader.new()
-		_felled_bark_shader.code = flora_script.BARK_SHADER
+		_felled_bark_shader = preload("res://src/client/shader_pool.gd").shared(flora_script.BARK_SHADER)
 
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = _felled_bark_shader
@@ -4414,8 +4418,7 @@ func _show_boulder(id: int, row: Array) -> void:
 		# Granite with moss (Kathleen, white-sphere fix): the plain mid-grey material drew server boulders near white in full sun, big smooth pale eggs. The scenery
 		# boulder shader of grass_view.gd (stone mottle, moss on the tops and north side) is used instead, with its per-instance custom data turned into
 		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m).
-		var shader: Shader = Shader.new()
-		shader.code = String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);)
 uniform float mossiness = 0.65;
 uniform vec3 ore_tint = vec3(0.30, 0.29, 0.27);
 uniform float tint_share = 0.0;
@@ -5182,8 +5185,7 @@ void fragment() {
 
 func _crack_material() -> ShaderMaterial:
 	if _boulder_cracks == null:
-		var shader: Shader = Shader.new()
-		shader.code = CRACK_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(CRACK_SHADER)
 		_boulder_cracks = ShaderMaterial.new()
 		_boulder_cracks.shader = shader
 
@@ -6878,6 +6880,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 const WARM_BUDGET_USEC := 6000
 const SLOW_WARM_MS := 50.0         # a single loose mesh slower than this is named in the log
 var _warm_queue: Array = []        # item numbers still to build
+var _warm_stages: Array = []       # [name, Callable] prewarm pieces still to run, one a frame before the queue
 var _warm_usec: int = 0            # time spent building them so far
 var _warm_frames: int = 0
 
@@ -6925,13 +6928,6 @@ func _start_loose_prewarm() -> void:
 	_queue_rock_hulls()
 	FrameProbe.stop("loose prewarm start: rock shapes", tq_rocks)
 	var t0: int = Time.get_ticks_usec()
-
-	var tq_pick: int = FrameProbe.start()
-
-	for group in PICKUP_FILES:
-		_pickup_group(group)
-
-	FrameProbe.stop("loose prewarm start: pickup models", tq_pick)
 	var tq_nums: int = FrameProbe.start()
 	_warm_queue = _loose_prewarm_numbers()
 	FrameProbe.stop("loose prewarm start: item list", tq_nums)
@@ -6940,15 +6936,18 @@ func _start_loose_prewarm() -> void:
 	FrameProbe.stop("loose prewarm start: model loads asked", tq_models)
 	_warm_usec = Time.get_ticks_usec() - t0
 	_warm_frames = 0
-	var tq_piece: int = FrameProbe.start()
-	PieceLook.prewarm()
-	FrameProbe.stop("loose prewarm start: piece pictures", tq_piece)
-	var tq_felled: int = FrameProbe.start()
-	_prewarm_felled()
-	FrameProbe.stop("loose prewarm start: stump", tq_felled)
-	var tq_fires: int = FrameProbe.start()
-	_prewarm_fires()
-	FrameProbe.stop("loose prewarm start: fires", tq_fires)
+	# The rest, one a frame after the welcome (QA #48, R-CORE-FIRST-TIME: the welcome's frame held 0.6 s warm and 2.1 s cold of these, Lane A 6 Dec 2026).
+	_warm_stages = [
+		["pickup models", _pickup_groups],
+		["piece pictures", func(): PieceLook.prewarm()],
+		["stump", _prewarm_felled],
+		["fires", _prewarm_fires],
+	]
+
+
+func _pickup_groups() -> void:
+	for group in PICKUP_FILES:
+		_pickup_group(group)
 
 
 func _warm_step() -> void:

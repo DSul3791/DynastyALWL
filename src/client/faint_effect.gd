@@ -53,8 +53,7 @@ var _slow: bool = false
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
 
 func setup(layer: CanvasLayer) -> void:
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	_rect = ColorRect.new()

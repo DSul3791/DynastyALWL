@@ -345,8 +345,7 @@ static func _material(color: Color, stuff: String = "wool", fitted: bool = false
 
 	if not _materials.has(key):
 		if _cloth_shader == null:
-			_cloth_shader = Shader.new()
-			_cloth_shader.code = CLOTH_SHADER
+			_cloth_shader = preload("res://src/client/shader_pool.gd").shared(CLOTH_SHADER)
 
 		var look: Array = STUFF_LOOKS.get(stuff, STUFF_LOOKS["wool"])
 		var m: ShaderMaterial = ShaderMaterial.new()

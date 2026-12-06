@@ -66,8 +66,7 @@ func setup(quality: int) -> void:
 	add_to_group("liquid_sheet")   # daylight from flora_view.set_day_sky
 	_quality = clampi(quality, 0, PUFFS.size() - 1)
 	_material = ShaderMaterial.new()
-	var shader: Shader = Shader.new()
-	shader.code = FallMist.SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(FallMist.SHADER)
 	_material.shader = shader
 
 	for n in range(MOUTHS):
