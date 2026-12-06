@@ -25,7 +25,7 @@ const KeyBindings := preload("res://src/client/key_bindings.gd")
 const TIER_ORDER := ["Primitive", "Crude", "Thatch", "Straw", "Wicker", "Hide", "Rustic", "Log", "Improved", "Fine", "Ornate", "Refined", "Wooden", "Feather", "Sturdy", "Stone", "Advanced", "Superior", "Brick", "Engineered", "Fortified", "Bronze", "Iron", "Steel"]
 const LADDER_WORDS := ["Primitive", "Improved", "Advanced"]   # station names that carry the tier as a plain first word: "Primitive smelter"
 # The groups down the side, in this order (blueprints.json "category"); a group not named here follows them, by name.
-const CATEGORY_ORDER := ["Walls and doors", "Foundations", "Roofs and ceilings", "Stairs, ladders and supports", "Fences and gates", "Workshops and stations", "Furniture", "Storage and shelter", "Lights and decoration", "Water", "Garden"]
+const CATEGORY_ORDER := ["Walls and doors", "Foundations", "Roofs and ceilings", "Stairs, ladders and supports", "Bridges", "Fences and gates", "Workshops and stations", "Furniture", "Storage and shelter", "Lights and decoration", "Water", "Garden"]
 const PLANS_TAB := "Saved plans"
 
 const DEFAULT_MODE := "repair"           # Dave 10 Nov 2026: a hammer first taken in hand (and after a game start) is on Repair, the first line of its list
@@ -88,6 +88,7 @@ func setup(item_table, pack, hud_layer: CanvasLayer = null, plans_path: String =
 			row["tool"] = str(row.get("tool", "hammer"))
 			row["kit"] = str(row["lays"]) if row.has("lays") else str(kinds[str(row["structure"])].get("kit", ""))   # the campfire blueprint places as the hand-made Campfire (its ghost and rules)
 			row["state"] = int(kinds[str(row["structure"])].get("state", 0))
+			row["bridge"] = (kinds[str(row["structure"])] as Dictionary).has("bridge")   # placed from its near end, so never kept in a saved plan
 			row["twin_state"] = int(kinds.get(str(kinds[str(row["structure"])].get("slope_twin", "")), {}).get("state", -1))   # a roof corner's 65 shape (A-37)
 			row["shown_name"] = display_name(str(row["name"]))
 			_book.append(row)
@@ -210,8 +211,8 @@ func bp_of_state() -> Dictionary:
 	var out: Dictionary = {}
 
 	for row in _book:
-		if str(row["tool"]) != "hammer":
-			continue   # a saved plan is placed with the hammer; knife pieces are left out of it
+		if str(row["tool"]) != "hammer" or bool(row.get("bridge", false)):
+			continue   # a saved plan is placed with the hammer; knife pieces are left out of it, and bridges (laid from a near end, not their middle)
 
 		out[int(row["state"])] = int(row["number"])
 

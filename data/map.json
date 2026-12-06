@@ -18,7 +18,7 @@
 	"bank_practices": 2,
 	"save_every_s": 120.0,
 	"trails_tracking": 10,
-	"pins_note": "Hand-placed marks (tester idea QA #36, DungeonMaster; 5 Dec 2026): on the Map page a player double-clicks to place a mark, names it, removes it, and may pick one to point to with a small pointer right of the hotbar. Saved per character with the map (server_map.gd pin_act). pins_max marks a character, pin_name_max letters a name, pin_acts_per_s mark changes a second at most. Thread picks, open to Dave's change.",
+	"pins_note": "Hand-placed marks (tester idea QA #36, DungeonMaster; 5 Dec 2026): on the Map page a player double-clicks to place a mark, names it and removes it. Saved per character with the map (server_map.gd pin_act). On the map only: no HUD pointer, no distance (Dave 5 Dec 2026, R-MAP-NO-GPS). pins_max marks a character, pin_name_max letters a name, pin_acts_per_s mark changes a second at most. Thread picks, open to Dave's change.",
 	"pins_max": 50,
 	"pin_name_max": 24,
 	"pin_acts_per_s": 8,

@@ -56,6 +56,7 @@ var _list_scroll: ScrollContainer
 var map_knowledge = null                                # MapKnowledge (terrain_client.gd sets it): what this character has surveyed
 var clan: Dictionary = {}                               # the Clan page as the server last sent it (server_clans.gd page_of)
 var clan_act: Callable                                  # (kind, who, text): net.clan_act
+var notice: Callable                                    # (text): the game's on-screen notice (inventory_view.gd show_notice)
 var map_pin_act: Callable                               # (kind, id, x, z, text): net.map_pin_act, the Map page's own marks (protocol 173)
 var clan_note: String = ""                               # the server's last clan line (on_clan_note), shown on the Clan page
 var _clan_name: LineEdit
@@ -387,7 +388,12 @@ func _show_index() -> void:
 
 # The server's Clan page (protocol 172); a Clan page on show is drawn again.
 func on_clan_page(new_page: Dictionary) -> void:
+	var had: Array = (clan.get("invites", []) as Array).map(func(i) -> String: return str(i[0]))
 	clan = new_page
+
+	for invite in clan.get("invites", []):   # [clan id, clan name, inviter]: a new invite is said on screen, not only in the chat (Dave 6 Dec 2026)
+		if not had.has(str(invite[0])) and notice.is_valid():
+			notice.call("%s invites you to the clan %s. Press %s and Join." % [invite[2], invite[1], KeyBindings.label("clan")])
 
 	if open and page == CLAN:
 		_show()
@@ -469,8 +475,8 @@ func _show_clan() -> void:
 			var tag: String = str(vote[0])
 			var buttons: HBoxContainer = HBoxContainer.new()
 			buttons.add_theme_constant_override("separation", 30)
-			buttons.add_child(_link("Yes, remove them", func() -> void: _clan_do(Net.CLAN_VOTE_YES, tag)))
-			buttons.add_child(_link("No, they stay", func() -> void: _clan_do(Net.CLAN_VOTE_NO, tag)))
+			buttons.add_child(_one_line(_link("Yes, remove them", func() -> void: _clan_do(Net.CLAN_VOTE_YES, tag))))
+			buttons.add_child(_one_line(_link("No, they stay", func() -> void: _clan_do(Net.CLAN_VOTE_NO, tag))))
 			_right.add_child(buttons)
 
 	if not in_clan:
@@ -484,8 +490,8 @@ func _show_clan() -> void:
 			_right.add_child(_text("%s invites you to the clan %s." % [invite[2], invite[1]], 22, ArtKit.CREAM))
 			var buttons: HBoxContainer = HBoxContainer.new()
 			buttons.add_theme_constant_override("separation", 30)
-			buttons.add_child(_link("Join", func() -> void: _clan_do(Net.CLAN_ACCEPT, id)))
-			buttons.add_child(_link("Decline", func() -> void: _clan_do(Net.CLAN_DECLINE, id)))
+			buttons.add_child(_one_line(_link("Join", func() -> void: _clan_do(Net.CLAN_ACCEPT, id))))   # _one_line: a wrapping link in a row was zero wide (12155: no Join button)
+			buttons.add_child(_one_line(_link("Decline", func() -> void: _clan_do(Net.CLAN_DECLINE, id))))
 			_right.add_child(buttons)
 
 		_right.add_child(_section("Found a clan"))
@@ -660,7 +666,7 @@ func _show_map() -> void:
 
 	_map_page.follow = true   # each opening starts on where you stand
 	_whole.add_child(_map_page)
-	_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, point, remove      Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+	_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, remove      Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
 
 
 # The key line at a page's foot, with the player's own keys: "J  Index      G  Goals      Esc  Close".

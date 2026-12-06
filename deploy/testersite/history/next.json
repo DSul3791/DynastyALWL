@@ -1,0 +1,259 @@
+{
+  "build": "next",
+  "date": "",
+  "note": "Coming with the next release. Not out yet.",
+  "fixes": [
+    {
+      "by": "TINY",
+      "what": "E did not eat food in an open chest or station screen, or on the hotbar.",
+      "how": "E eats food in every inventory screen and on the hotbar."
+    },
+    {
+      "by": "*Dev",
+      "what": "Running looked like short, quick steps.",
+      "how": "Sprinting now takes long strides."
+    },
+    {
+      "by": "*Dev",
+      "what": "Comfort did not come back after you dried off.",
+      "how": "Drying gives back the comfort that getting wet took."
+    },
+    {
+      "by": "*Dev",
+      "what": "Logs hung in the air where the ground had been dug away.",
+      "how": "Logs roll on the ground as it is now, dug or filled."
+    },
+    {
+      "by": "*Dev",
+      "what": "Very little copper where tin is found.",
+      "how": "More and bigger copper rocks near tin, and bigger stone boulders inland."
+    },
+    {
+      "by": "*Dev",
+      "what": "Doors mostly offered \"take down\" instead of open.",
+      "how": "E opens or shuts a door when you look anywhere on it."
+    },
+    {
+      "by": "*Dev",
+      "what": "The build screen also opened on R.",
+      "how": "Right click only; R turns the piece."
+    },
+    {
+      "by": "*Dev",
+      "what": "The inner voice was silent for hours, then suddenly loud.",
+      "how": "It speaks from the start, quieter, and tells you your next goal."
+    },
+    {
+      "by": "*Dev",
+      "what": "Roof 65 pieces had the wrong slope, and roofs had no inside corners.",
+      "how": "Roof 65 is lower as it should be, and every tier has inside corners."
+    },
+    {
+      "by": "*Dev",
+      "what": "A roof panel overhead could not be taken down or repaired from the floor.",
+      "how": "Reach is measured from your eyes."
+    },
+    {
+      "by": "*Dev",
+      "what": "Hitting a blueprint with the hammer said it needed no repair unless you hit its legs.",
+      "how": "A hit anywhere on a blueprint builds it."
+    },
+    {
+      "by": "*Dev",
+      "what": "The hammer sometimes finished the blueprint next to the one you aimed at.",
+      "how": "Only the blueprint under the crosshair is hit, its name and materials always show, and taking one down asks you to press Enter."
+    },
+    {
+      "by": "*Dev",
+      "what": "It was not clear how to found or join a clan.",
+      "how": "The Clan page (L) explains both and shows your invites."
+    },
+    {
+      "by": "*Dev",
+      "what": "Rock and ore piles looked like perfect pyramids.",
+      "how": "Small piles lie spread in one layer; big piles are low rounded mounds."
+    },
+    {
+      "by": "*Dev",
+      "what": "The welcome card ignored the text size setting.",
+      "how": "It follows the text size."
+    },
+    {
+      "by": "*Dev",
+      "what": "Local Play closed with no word when its own server did not answer.",
+      "how": "It now says it cannot reach the server, with a Quit button."
+    },
+    {
+      "by": "*Dev",
+      "what": "Many boulders made a noise when hit but gave no rock.",
+      "how": "Every boulder and rock breaks, and boulder fields hold much more iron and copper, and some tin."
+    },
+    {
+      "by": "*Dev",
+      "what": "Chests could not be placed close to a wall or to each other.",
+      "how": "Chests and storage go right up to walls and each other."
+    },
+    {
+      "by": "*Dev",
+      "what": "Hob had only one backpack for sale.",
+      "how": "Every trader keeps at least 4 of each item."
+    },
+    {
+      "by": "*Dev",
+      "what": "The planting list said \"not now\" for out-of-season seeds.",
+      "how": "It says \"Wrong season\"."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "DungeonMaster",
+      "what": "Mark the map by hand.",
+      "how": "Double-click the map (M) to place a named mark; the mark you point to shows as a small arrow with its distance by the hotbar."
+    },
+    {
+      "by": "TINY",
+      "what": "Drop part of a stack.",
+      "how": "Shift+D drops one and S splits a stack; the pack tooltip now says so."
+    },
+    {
+      "by": "*Dev",
+      "what": "Bigger chicken coops.",
+      "how": "Seven tiers, Crude to Fortified, holding 5 to 35 birds, with one shared store; upgrade in place with the Hammer's Repair mode."
+    },
+    {
+      "by": "*Dev",
+      "what": "Coop birds need feeding.",
+      "how": "Coops eat any plant food and worms; unfed birds stop laying, and after 3 game days without food one bird dies each day, with warnings first."
+    },
+    {
+      "by": "*Dev",
+      "what": "Breed your birds.",
+      "how": "Birds are hens or males; a male and a hen of the same kind in a fed coop lay some fertile eggs, which hatch chicks that grow up over two game weeks."
+    },
+    {
+      "by": "*Dev",
+      "what": "Eggs from wild birds.",
+      "how": "Pheasants and grouse in a coop lay their own eggs, eaten raw or boiled."
+    },
+    {
+      "by": "*Dev",
+      "what": "Breed rabbits.",
+      "how": "Two or more fed rabbits in a rabbit cage have young."
+    },
+    {
+      "by": "*Dev",
+      "what": "A tent.",
+      "how": "A hide wall tent built with the hammer, with rain cover and a bed spot, tall enough to stand on the bed."
+    },
+    {
+      "by": "*Dev",
+      "what": "Proper bird looks.",
+      "how": "Grouse, seabirds and songbirds have their own bird models."
+    },
+    {
+      "by": "*Dev",
+      "what": "Sleighs that fit what they carry.",
+      "how": "A Small sleigh for small goods, and a new Log sleigh that holds and shows up to 4 logs."
+    },
+    {
+      "by": "*Dev",
+      "what": "Logs pile like stones.",
+      "how": "A log you drop near another joins its pile, lined up with the first log."
+    },
+    {
+      "by": "*Dev",
+      "what": "Rustic and Refined should look different.",
+      "how": "Rustic is a cedar log home; Refined walls are smooth boards with trim."
+    },
+    {
+      "by": "*Dev",
+      "what": "Close the ends of a roof.",
+      "how": "Gable ends for every roof tier."
+    },
+    {
+      "by": "*Dev",
+      "what": "Buildings should wear.",
+      "how": "Every tier wears with weather, lower tiers faster; under a roof things last longer; a worn-out piece collapses into half its materials."
+    },
+    {
+      "by": "*Dev",
+      "what": "Copper tools worth having.",
+      "how": "Copper hits like stone but lasts much longer and can be mended at the smithy; stone tools cannot be mended."
+    },
+    {
+      "by": "*Dev",
+      "what": "Goals that start with the basics.",
+      "how": "Make fibre clothes first, then twine, a torch, wooden tools and stone tools; the goals also teach tool care."
+    },
+    {
+      "by": "*Dev",
+      "what": "An inner voice that welcomes you.",
+      "how": "A new character hears a short hello explaining the inner voice, in a voice of its own."
+    },
+    {
+      "by": "*Dev",
+      "what": "A way out when you are stuck.",
+      "how": "Type /unstuck in chat; it works only if you are really stuck and never puts you inside someone's building."
+    },
+    {
+      "by": "*Dev",
+      "what": "Sneaking should hide you from players too.",
+      "how": "Another player's name tag hides while they crouch or crawl."
+    },
+    {
+      "by": "*Dev",
+      "what": "Clothes that suit the weather.",
+      "how": "Wool stays warm when wet, each fabric has its own warmth limit, and cloaks shed rain."
+    },
+    {
+      "by": "*Dev",
+      "what": "Clothes that matter for stealth.",
+      "how": "What you wear changes how noisy and visible you are."
+    },
+    {
+      "by": "*Dev",
+      "what": "Animals see like real animals.",
+      "how": "Each kind sees better by day or by night, and a torch makes you very easy to spot."
+    },
+    {
+      "by": "*Dev",
+      "what": "Better fishing gear.",
+      "how": "Primitive, Good and Quality fishing rods and fish traps; better gear catches more and bigger fish."
+    },
+    {
+      "by": "*Dev",
+      "what": "Archery and cooking skills.",
+      "how": "Archery (under Fighting) and Cooking (under Trades)."
+    },
+    {
+      "by": "*Dev",
+      "what": "Trainers by type.",
+      "how": "Edda is the Weapons Trainer and Hob the Craftsman."
+    },
+    {
+      "by": "*Dev",
+      "what": "Show when a skill rises.",
+      "how": "A notice like \"Stealth +1\" shows at the middle left and fades."
+    },
+    {
+      "by": "*Dev",
+      "what": "Your own password.",
+      "how": "Each player can have their own password to join the game and to sign in to this site."
+    },
+    {
+      "by": "*Dev",
+      "what": "No pointless materials.",
+      "how": "17 materials that had no use are gone; every plant stays."
+    },
+    {
+      "by": "*Dev",
+      "what": "Stealth gear.",
+      "how": "A ghillie suit, soft boots, black dye, and stealthy and studded leather."
+    },
+    {
+      "by": "*Dev",
+      "what": "Move hotbar items into a chest quickly.",
+      "how": "With a chest or station open, T moves a hotbar item into it."
+    }
+  ]
+}

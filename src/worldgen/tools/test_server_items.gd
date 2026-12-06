@@ -1018,9 +1018,51 @@ func _init() -> void:
 	m._last_dig.clear()
 	m.action(1, Net.ACT_FILL, HeldTool.slot_of(m, "shovel"), 0, 0, Vector3(6.0, 10.0, 0.0))
 	check(fills.size() == 1 and fills[0][1] < 1.8 and m.inventory_of(1).count_of(soil_n) == 0, "a short pack raises a smaller heap")
+	check(not m._shovel_fills.is_empty() and str(m._shovel_fills.back()[4]) == "soil" and int(m._shovel_fills.back()[5]) == 3, "a pack running out mid-raise keeps only the shovelfuls it took in the heap (%s)" % str(m._shovel_fills.back() if not m._shovel_fills.is_empty() else []))
 	m.take_fill(1, 100000)
 	m.inventory_of(1).remove(m.table.number_of("iron_shovel"), 1)
 	m.action(1, Net.ACT_ADMIN_GIVE, m.table.number_of("wooden_shovel"), 0, 1, Vector3.ZERO)
+
+	# QA #45 (tester TINY, 5 Dec 2026, live 12155): Raise kept raising past the pack's soil and clay, and digging the raised ground gave stone,
+	# clay and soil. A raise takes soil, sand, gravel, clay, then stone, and with none of them raises nothing; a dig that strikes a raise gives
+	# back exactly what went into it, never the ground's own yield, until it is all back.
+	m._shovel_fills.clear()
+	m.take_fill(1, 100000)
+	var qa_stone: int = m.table.number_of("stone")
+	var qa_shovel: int = HeldTool.slot_of(m, "shovel")
+	fills.clear()
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(fills.is_empty() and m._shovel_fills.is_empty(), "with nothing to fill with, a raise makes no ground")
+	m.action(1, Net.ACT_ADMIN_GIVE, qa_stone, 0, 1, Vector3.ZERO)
+	m.action(1, Net.ACT_ADMIN_GIVE, clay_n, 0, 1, Vector3.ZERO)
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(fills.size() == 2 and int(fills[0][2]) == 4 and int(fills[1][2]) == 9 and m.inventory_of(1).count_of(clay_n) == 0 and m.inventory_of(1).count_of(qa_stone) == 0, "the clay goes first, then the stone (%s)" % str(fills))
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(fills.size() == 2, "out of clay and stone, Raise stops")
+	mat[0] = "loam"
+
+	for n in 2:
+		m._last_dig.clear()
+		m.action(1, Net.ACT_DIG, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+
+	check(m.inventory_of(1).count_of(clay_n) == 1 and m.inventory_of(1).count_of(qa_stone) == 1 and m.inventory_of(1).count_of(soil_n) == 0 and m._shovel_fills.is_empty(), "digging the raise gives back its clay and stone and nothing more (soil %d, clay %d, stone %d)" % [m.inventory_of(1).count_of(soil_n), m.inventory_of(1).count_of(clay_n), m.inventory_of(1).count_of(qa_stone)])
+	m._last_dig.clear()
+	m.action(1, Net.ACT_DIG, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(m.inventory_of(1).count_of(soil_n) >= 1, "then the ground under it digs as before")
+	m.action(1, Net.ACT_ADMIN_GIVE, soil_n, 0, 1, Vector3.ZERO)
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	m._dirty = true
+	m.save()
+	var m_again = make("user://test_server_items_e")
+	check(m_again._shovel_fills.size() == 1 and str(m_again._shovel_fills[0][4]) == "soil" and int(m_again._shovel_fills[0][5]) == 1, "a raise is kept with the world (%s)" % str(m_again._shovel_fills))
+	m._shovel_fills.clear()
+	m.take_fill(1, 100000)
 
 	# The shovel tier adds to the top of the dig roll (digging.json tier_extra).
 	check(m._shovel_tier(m.inventory_of(1), HeldTool.slot_of(m, "shovel")) >= 1, "the shovel tier is read from the tool in the pack")
