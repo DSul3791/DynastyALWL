@@ -71,7 +71,7 @@ func _init() -> void:
 	var hob: Dictionary = npcs.npcs["hob"]
 	var edda: Dictionary = npcs.npcs["edda"]
 	check(hob["placed"] and int(hob["state"]) == npcs.SLEEP and str(hob["package"]) == "sleep", "3:30 the shopkeeper sleeps (%s)" % str(hob["package"]))
-	check(edda["placed"] and int(edda["state"]) == npcs.STAND and str(edda["package"]) == "work", "3:30 the guard stands at his post (%s)" % str(edda["package"]))
+	check(edda["placed"] and int(edda["state"]) == npcs.SIT and str(edda["package"]) == "watch", "3:30 the guard keeps watch from her chair (%s)" % str(edda["package"]))
 	check(str(hob["claims"].get("bed", "")) != "", "the shopkeeper holds a bed")
 	check(npcs.rows_near(players[0]).filter(func(row): return str(row[0]) == "hob" or str(row[0]) == "edda").size() == 2, "both are sent to a player nearby")
 
