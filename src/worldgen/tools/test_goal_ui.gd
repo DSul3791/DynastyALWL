@@ -237,6 +237,22 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	journal._clan_name.text = "Oak Hall"
 	journal._clan_name.text_submitted.emit("Oak Hall")
 	check(acts.has([Net.CLAN_ASK, "", ""]) and acts.has([Net.CLAN_FOUND, "", "Oak Hall"]), "opening asks for the page; Enter in the name box founds the clan")
+	# An invite (Dave 6 Dec 2026, live 12155: "it says hannibal invites you with no buttons"): said on screen once, and Join is a real button.
+	var notices: Array = []
+	journal.notice = func(words: String) -> void: notices.append(words)
+	var invited: Dictionary = {"clan": "", "elder": false, "members": [], "votes": [], "invites": [["k1", "Hill Fort", "Hannibal"]], "free": []}
+	journal.on_clan_page(invited)
+	journal.on_clan_page(invited)
+	check(notices.size() == 1 and str(notices[0]).contains("Hannibal invites you to the clan Hill Fort"), "a new invite is said on screen once (%s)" % str(notices))
+	await process_frame
+	var joins: Array = layer.find_children("", "Button", true, false).filter(func(b): return str(b.text) == "Join" and b.is_visible_in_tree())
+	check(joins.size() == 1 and joins[0].size.x > 20.0, "the Join button has room to be seen and pressed (%s)" % (str(joins[0].size) if joins.size() == 1 else "none"))
+
+	if joins.size() == 1:
+		joins[0].pressed.emit()
+
+	check(acts.has([Net.CLAN_ACCEPT, "k1", ""]), "Join sends the accept for that clan")
+	journal.notice = Callable()
 	journal.clan_act = Callable()
 	journal.show_page(Journal.MAP)
 	journal._tabs.get_child(1).pressed.emit()

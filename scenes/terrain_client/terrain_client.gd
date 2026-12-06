@@ -3036,6 +3036,7 @@ func _setup_chat() -> void:
 			if channel == 1 and from_name == "":   # the Clan channel with no speaker: the clan's own notices (server_clans.gd CLAN)
 				items.journal.on_clan_note(text))
 		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+		items.journal.notice = items.show_notice   # a new clan invite is said on screen (Dave 6 Dec 2026)
 		items.journal.map_pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void: net.map_pin_act.rpc_id(1, kind, id, x, z, text)
 
 	if robot != null or DisplayServer.get_name() == "headless":

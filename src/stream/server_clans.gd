@@ -171,6 +171,9 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			_dirty = true
 			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [_name(peer), mine["name"]])
 			_tell_clan(id, CLAN, "", "%s invited %s." % [_name(peer), _display(target)])
+
+			for target_peer in _peers_of(target):
+				_send_page(target_peer)   # the invited player's page carries the invite now: their screen says so and an open Clan page shows Join
 		ACCEPT:
 			var asked: Dictionary = clans.get(who, {})
 
@@ -347,9 +350,15 @@ func joined(peer: int) -> void:
 			if target != key and not (clans[id]["votes"][target] as Dictionary).has(key):
 				send_chat.call(peer, CLAN, "", "A vote on removing %s from the clan waits for you on the Clan page in your Journal." % _display(target))
 
+	var asked: bool = false
+
 	for other in clans:
 		if (clans[other]["invited"] as Dictionary).has(key) and id == "":
 			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [clans[other]["invited"][key], clans[other]["name"]])
+			asked = true
+
+	if asked:
+		_send_page(peer)   # an invite that waited while they were away is said on their screen too
 
 
 # The Clan page as this player sees it (protocol 172): no character keys, only tags.
