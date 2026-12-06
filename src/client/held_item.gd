@@ -211,7 +211,7 @@ var _ghost_material: StandardMaterial3D
 var _blueprint_at: Vector3 = Vector3.ZERO
 var _mine_ghost_on: bool = false   # the ghost is a mine shaft section: placed with its tilt (_mine_code) in the action's b
 var _mine_code: int = 0            # its tilt in whole signed degrees (+ server_mines.PITCH_OFFSET)
-var _bridge_ramps: Vector2 = -Vector2.ONE   # the ramp lengths the bridge ghost is drawn with (rebuilt when they change)
+var _bridge_drawn: Array = []   # the ramp lengths and support heights the bridge ghost is drawn with (rebuilt when they change)
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
@@ -2330,7 +2330,7 @@ func _update_blueprint() -> void:
 		_ghost_clean(model)
 		_blueprint.add_child(model)
 		_blueprint_shape = footprint
-		_bridge_ramps = -Vector2.ONE
+		_bridge_drawn = []
 
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
@@ -2496,8 +2496,8 @@ func _is_bridge(kit: String) -> bool:
 
 # A bridge's ghost (Dave 5 Dec 2026, R-BUILD-BRIDGES): aimed at the near end of its deck, running the way the player looks (15 degree steps), the
 # deck on the higher bank and raised by the wheel; its ramps drawn as long as the shared rule (BridgeRules.shape) finds them on this player's
-# ground, which the server works out again on its own and keeps. Red where the server refuses: an end with no ground, a bank in the deck's way,
-# a ramp dropping more than 5 m, Edda and Hob's camp, too far, or a piece standing in its room.
+# ground, which the server works out again on its own and keeps, and its supports likewise. Red where the server refuses: an end with no ground,
+# a bank in the deck's way, a ramp dropping or a support reaching more than 5 m, Edda and Hob's camp, too far, or a piece standing in its room.
 func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
 	var c: Dictionary = BridgeRules.cfg_of(def)
 	var look: Vector3 = -_camera.global_transform.basis.z
@@ -2511,15 +2511,15 @@ func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
 	blueprint_state = str(s["why"])
 
 	if blueprint_state == "":
-		var ramps: Vector2 = Vector2(snappedf(float(s["ra"]), 0.25), snappedf(float(s["rb"]), 0.25))
+		var drawn: Array = [snappedf(float(s["ra"]), 0.25), snappedf(float(s["rb"]), 0.25), (s["sup"] as Array).map(func(h): return snappedf(float(h), 0.25))]
 
-		if ramps != _bridge_ramps:   # drawn again only when a ramp's length changes
-			_bridge_ramps = ramps
+		if drawn != _bridge_drawn:   # drawn again only when a ramp's length or a support's height changes
+			_bridge_drawn = drawn
 
 			for child in _blueprint.get_children():
 				child.queue_free()
 
-			var model: Node3D = _inv.ghost_model(_ghost_state, {"ra": ramps.x, "rb": ramps.y})
+			var model: Node3D = _inv.ghost_model(_ghost_state, {"ra": drawn[0], "rb": drawn[1], "sup": drawn[2]})
 			_ghost_clean(model)
 			_blueprint.add_child(model)
 

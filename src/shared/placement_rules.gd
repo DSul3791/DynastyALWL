@@ -1669,6 +1669,8 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "the ground rises into the deck: lift it with the wheel or aim across lower ground"
 		"bridge_drop":
 			return "a ramp would fall more than 5 m before it meets the ground"
+		"bridge_deep":
+			return "a support would reach more than 5 m down: a shorter bridge, or across shallower ground"
 		"nopanel":
 			return "a roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it"
 		"nocorner":

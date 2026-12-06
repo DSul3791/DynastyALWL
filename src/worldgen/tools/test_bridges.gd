@@ -4,7 +4,8 @@ extends SceneTree
 # shape: the deck rests on the higher bank, a 1 in 6 ramp at each end runs down to the ground and 1 m into it, a ramp may fall at most 5 m (Dave
 # 24 Oct 2026), ground rising into the deck refuses it, the wheel lifts it. On the server: placed with the hammer it is a site whose ramps come
 # from the server's own ground and are sent on its row, its cost is by the metre of deck and ramp, a restart keeps the ramps, a take-down gives
-# back what its length cost.
+# back what its length cost. Step 2: the Rustic, Refined and Sturdy bridges at 5, 10 and 20 m, with supports where the span needs them, each
+# reaching at most 5 m below the deck, kept and sent like the ramps and costed by the metre of their height.
 #   godot --headless --path . --script res://src/worldgen/tools/test_bridges.gd      Prints "Test done: N pass, N fail".
 
 const BridgeRules := preload("res://src/shared/bridge_rules.gd")
@@ -34,9 +35,14 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-func _cfg() -> Dictionary:
+func _cfg(kind: String = "crude_log_bridge") -> Dictionary:
 	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
-	return BridgeRules.cfg_of(rows["crude_log_bridge"])
+	return BridgeRules.cfg_of(rows.get(kind, {}))
+
+
+func _bp_row(kind: String) -> Dictionary:
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["blueprints"]
+	return rows.get(kind, {})
 
 
 func _shared() -> void:
@@ -81,6 +87,44 @@ func _shared() -> void:
 	# Cost by the metre, rounded up.
 	var cost: Array = BridgeRules.cost([["log", 1], ["stick", 3], ["twine", 4]], 10.5)
 	check(cost == [["log", 11], ["stick", 32], ["twine", 42]], "1 log, 3 sticks and 4 twine a metre over 10.5 m (%s)" % str(cost))
+	_tiers()
+
+
+# Step 2: the Rustic (Log row), Refined (Fine wood row) and Sturdy (Mason row) bridges at 5, 10 and 20 m, with supports where the span needs them,
+# each from the deck's underside to the ground and 1 m into it, at most 5 m below the deck (Dave 24 Oct 2026), costed by the metre of height.
+func _tiers() -> void:
+	var spots: Dictionary = {"rustic_log_bridge": [[], [5.0], [5.0, 10.0, 15.0]], "refined_board_bridge": [[], [5.0], [5.0, 10.0, 15.0]], "sturdy_stone_bridge": [[], [], [10.0]]}
+
+	for base in spots:
+		for k in 3:
+			var kind: String = "%s_%d" % [base, [5, 10, 20][k]]
+			var c: Dictionary = _cfg(kind)
+			check(is_equal_approx(BridgeRules.deck_m(c), float([5, 10, 20][k])) and BridgeRules.support_spots(c) == spots[base][k], "%s: a %d m deck with supports at %s (%s)" % [kind, [5, 10, 20][k], str(spots[base][k]), str(BridgeRules.support_spots(c))])
+
+	check(BridgeRules.support_spots(_cfg()).is_empty(), "the Crude bridge has no supports")
+	var flat: Callable = func(_x: float, _z: float) -> float: return 0.0
+	var rustic: Dictionary = _cfg("rustic_log_bridge_20")
+	var r: Dictionary = BridgeRules.shape(rustic, Vector3.ZERO, 0.0, 0, flat)
+	check(str(r["why"]) == "" and r["sup"] == [1.0, 1.0, 1.0], "on flat ground each of its three cribs runs from the deck's underside 1 m into the ground (%s)" % str(r.get("sup")))
+
+	# A 20 m stone bridge over a 4 m deep river bed: its one pier stands in the middle, 4 m down to the bed and 1 m in.
+	var sturdy: Dictionary = _cfg("sturdy_stone_bridge_20")
+	var bed: Callable = func(_x: float, z: float) -> float: return -4.0 if z < -1.0 and z > -19.0 else 0.0
+	var p: Dictionary = BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 0, bed)
+	check(str(p["why"]) == "" and (p["sup"] as Array).size() == 1 and is_equal_approx(float(p["sup"][0]), 0.3 - 0.4 + 4.0 + 1.0), "a 4 m deep bed: the pier reaches it and 1 m in (%s)" % str(p.get("sup")))
+	var deep: Callable = func(_x: float, z: float) -> float: return -6.0 if z < -1.0 and z > -19.0 else 0.0
+	check(str(BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 0, deep)["why"]) == "bridge_deep", "a 6 m deep bed: the pier would reach more than 5 m down, refused")
+	check(str(BridgeRules.shape(_cfg("sturdy_stone_bridge_10"), Vector3.ZERO, 0.0, 0, func(_x: float, z: float) -> float: return -6.0 if z < -1.0 and z > -9.0 else 0.0)["why"]) == "", "a 10 m stone bridge spans the same bed with no pier")
+
+	# The bill: the deck and ramps by the metre, every support by the metre of its height, one line an item.
+	var row: Dictionary = _bp_row("rustic_log_bridge_20")
+	var b: Array = BridgeRules.bill(row, rustic, r)
+	var metres: float = BridgeRules.metres(rustic, float(r["ra"]), float(r["rb"]))
+	check(b == [["log", int(ceil(2.0 * metres - 0.001)) + 18], ["wooden_pin", int(ceil(4.0 * metres - 0.001))]], "Rustic 20 m: 2 logs and 4 pins a metre over %.2f m, and 6 logs a metre of 3 m of cribs (%s)" % [metres, str(b)])
+	var refined: Dictionary = _bp_row("refined_board_bridge_10")
+	check(refined.get("per_m", []) == [["lumber", 2], ["nails", 6]] and refined.get("support_per_m", []) == [["lumber", 4], ["nails", 12]], "Refined: 2 lumber and 6 nails a metre, trestles 4 lumber and 12 nails a metre of height (the plan's Fine wood row)")
+	var stone: Dictionary = _bp_row("sturdy_stone_bridge_5")
+	check(stone.get("per_m", []) == [["cut_stone_block", 3], ["mortar", 1]] and stone.get("support_per_m", []) == [["cut_stone_block", 6], ["mortar", 4]] and stone.get("cost", []) == [["cut_stone_block", 15], ["mortar", 5]], "Sturdy: 3 cut stone blocks and 1 mortar a metre, piers 6 blocks and 4 mortar a metre of height; the list shows the 5 m deck (the plan's Mason row)")
 
 
 func _server() -> void:
@@ -178,6 +222,35 @@ func _server() -> void:
 	check(PlacementRules.keeps_off(items._structures_cfg, chest, first["pos"] + Vector3(0.0, 0.05, 0.0), 0.0, row) == "overlap", "a chest on the deck is in the way")
 	check(PlacementRules.keeps_off(items._structures_cfg, chest, first["pos"] + Vector3(3.0, -0.3, 0.0), 0.0, row) == "", "a chest beside the bridge is not")
 
+	# A 10 m Refined bridge beside them: its trestle is kept and sent, a restart keeps it, its site asks for the trestle too.
+	var board: Dictionary = {}
+
+	for number in items._blueprints:
+		if str(items._blueprints[number].get("structure", "")) == "refined_board_bridge_10":
+			board = items._blueprints[number]
+
+	items.report_position(1, Vector3(-8.0, 10.0, 1.0))
+	said.clear()
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(board.get("number", -1)), 0, 0, Vector3(-8.0, 10.0, -1.0))
+	var boards: Array = _bridges(items, "refined_board_bridge_10")
+	check(boards.size() == 1, "a 10 m Refined bridge placed (%s)" % str(said))
+
+	if boards.size() == 1:
+		var bit: Dictionary = items._items[boards[0]]
+		check(bit["struct"]["bridge"]["sup"] == [1.0] and items._struct_extra(bit).get("sup", []) == [1.0], "its one trestle, 1 m from the deck's underside into flat ground, is kept and sent (%s)" % str(bit["struct"]["bridge"]))
+		var back2: Dictionary = {}
+		items._bridges.restore_state(back2, items._bridges.saved_state(bit["struct"]))
+		check(back2["bridge"]["sup"] == [1.0], "a restart keeps its trestle")
+		var nails: int = -1
+
+		for n in items._site_needs(bit["struct"]["site"], bit):
+			if str(n[0]) == "nails":
+				nails = int(n[2])
+
+		check(nails == int(ceil(6.0 * items._bridges.metres(bit) - 0.001)) + 12, "its site asks 6 nails a metre of deck and ramp and 12 for the 1 m trestle (%d)" % nails)
+
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+
 	# The cap per chunk, as every piece has.
 	items._structures["crude_log_bridge"]["cap_per_chunk"] = 1
 	said.clear()
@@ -185,11 +258,11 @@ func _server() -> void:
 	check(_bridges(items).size() == 1 and str(said[-1]).contains("Too many"), "past the cap for the chunk, refused (%s)" % str(said))
 
 
-func _bridges(items) -> Array:
+func _bridges(items, kind: String = "crude_log_bridge") -> Array:
 	var out: Array = []
 
 	for id in items._items:
-		if items._items[id].has("struct") and str(items._items[id]["struct"].get("kind", "")) == "crude_log_bridge":
+		if items._items[id].has("struct") and str(items._items[id]["struct"].get("kind", "")) == kind:
 			out.append(id)
 
 	return out

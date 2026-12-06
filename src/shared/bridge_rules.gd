@@ -47,7 +47,8 @@ static func yaw_of_look(look_yaw_deg: float, c: Dictionary) -> int:
 
 
 # The whole bridge from the near end of its deck. ground: Callable(x, z) -> float, the ground height there (NAN where none is known).
-# Returns {"why": "" or a PlacementRules reason, "pos": the deck's middle at its top, "top", "ra" (near ramp length), "rb" (far ramp length)}.
+# Returns {"why": "" or a PlacementRules reason, "pos": the deck's middle at its top, "top", "ra" (near ramp length), "rb" (far ramp length),
+# "sup": each support's height from the deck's underside to 1 m into the ground, in the order of support_spots}.
 static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, ground: Callable) -> Dictionary:
 	var d: Vector3 = forward(yaw_deg)
 	var length: float = deck_m(c)
@@ -77,8 +78,32 @@ static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, groun
 	if ra < 0.0 or rb < 0.0:
 		return {"why": "bridge_drop"}
 
+	var sup: Array = []
+
+	for at in support_spots(c):
+		var p: Vector3 = near + d * float(at)
+		var g: float = float(ground.call(p.x, p.z))
+
+		if is_nan(g) or under - g > float(c.get("max_drop_m", 5.0)):
+			return {"why": "bridge_deep"}   # a support reaches at most 5 m below the deck (Dave 24 Oct 2026: "make the poles 5 m long")
+
+		sup.append(snappedf(maxf(under - g, 0.0) + float(c.get("bury_m", 1.0)), 0.01))
+
 	var mid: Vector3 = near + d * (length * 0.5)
-	return {"why": "", "pos": Vector3(mid.x, top, mid.z), "top": top, "ra": ra, "rb": rb}
+	return {"why": "", "pos": Vector3(mid.x, top, mid.z), "top": top, "ra": ra, "rb": rb, "sup": sup}
+
+
+# Where a deck's supports stand, in metres from its near end: as few as keep every free span within max_free_m, evenly spaced (the plan: a trestle,
+# crib or pier "where the span needs them"). A deck no longer than its free span has none.
+static func support_spots(c: Dictionary) -> Array:
+	var length: float = deck_m(c)
+	var gaps: int = maxi(int(ceil(length / float(c.get("max_free_m", length)) - 0.001)), 1)
+	var out: Array = []
+
+	for k in range(1, gaps):
+		out.append(length * float(k) / float(gaps))
+
+	return out
 
 
 # How long a ramp from the deck's end at `start` (deck top `top`) runs outward along `out` at 1 in slope until it meets the ground, plus bury_m into
@@ -114,6 +139,29 @@ static func cost(per_m: Array, length_m: float) -> Array:
 
 	for need in per_m:
 		out.append([str(need[0]), int(ceil(float(need[1]) * length_m - 0.001))])
+
+	return out
+
+
+# The whole bill (blueprints.json "per_m" over deck and ramps, "support_per_m" over every support's height), one line an item.
+static func bill(row: Dictionary, c: Dictionary, b: Dictionary) -> Array:
+	var height: float = 0.0
+
+	for h in b.get("sup", []):
+		height += float(h)
+
+	var out: Array = cost(row.get("per_m", []), metres(c, float(b.get("ra", 0.0)), float(b.get("rb", 0.0))))
+
+	for need in cost(row.get("support_per_m", []), height):
+		var merged: bool = false
+
+		for line in out:
+			if str(line[0]) == str(need[0]):
+				line[1] = int(line[1]) + int(need[1])
+				merged = true
+
+		if not merged and int(need[1]) > 0:
+			out.append(need)
 
 	return out
 

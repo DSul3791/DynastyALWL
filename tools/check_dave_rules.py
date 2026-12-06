@@ -938,6 +938,13 @@ def bridges():
     check("R-BUILD-BRIDGES", len(bridges) >= 1 and len(bps) == len(bridges) and all(b.get("known") and not b.get("retired") and b.get("per_m") for b in bps), "every bridge is a known hammer blueprint costed by the metre")
     check("R-BUILD-BRIDGES", all(float(r["bridge"]["width_m"]) == 2.0 and float(r["bridge"]["slope"]) == 6.0 and float(r["bridge"]["bury_m"]) == 1.0 for r in bridges.values()), "2 m wide, ramps 1 in 6 that run 1 m into the ground")
     check("R-BUILD-BRIDGES", all(float(r["bridge"]["max_drop_m"]) == 5.0 for r in bridges.values()), "\"make the poles 5 m long from the bottom of the bridge floor and make the ramps go down to whatever that same height is\"")
+    sizes = {}
+    for r in bridges.values():
+        sizes.setdefault(r["bridge"]["tier"], set()).add(float(r["bridge"]["deck_m"]))
+    check("R-BUILD-BRIDGES", all(sizes.get(t) == {5.0, 10.0, 20.0} for t in ("rustic", "refined", "sturdy")), "bridge blueprints in 5 m, 10 m and 20 m for each tier past Crude (the plan's sizes)")
+    check("R-BUILD-BRIDGES", all(b.get("support_per_m") for b in bps if float(rows[b["structure"]]["bridge"]["deck_m"]) > float(rows[b["structure"]]["bridge"].get("max_free_m", 99.0))), "a bridge longer than its free span has supports, costed by the metre of their height")
+    shared = (ROOT / "src/shared/bridge_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-BRIDGES", "under - g > float(c.get(\"max_drop_m\", 5.0))" in shared, "a support reaches at most 5 m below the deck (\"make the poles 5 m long from the bottom of the bridge floor\")")
     src = (ROOT / "src/stream/server_bridges.gd").read_text(encoding="utf-8")
     check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at)" in src, "the server works the ramps out from its own ground, never the client's")
 

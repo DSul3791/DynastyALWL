@@ -266,6 +266,9 @@ func build_one(number: int, bp: Dictionary) -> void:
 	for c in bp.get("per_m", []):   # a bridge costs by the metre of deck and ramp (server_bridges.cost_of): its ramps on this flat yard add some
 		give_any(peer, items.table.number_of(str(c[0])), int(c[1]) * 8)
 
+	for c in bp.get("support_per_m", []):   # and by the metre of support height (BridgeRules.bill): about 1 m a support on flat ground
+		give_any(peer, items.table.number_of(str(c[0])), int(c[1]) * 8)
+
 	var at: Vector3 = yard(peer) + Vector3(-3.0, 0.0, 2.0)
 
 	if kind == "campfire_pot":   # it hangs over a small fire

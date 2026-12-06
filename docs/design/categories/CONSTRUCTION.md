@@ -15,7 +15,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 
 ## Decisions
 - 22 and 24 Oct 2026 (Dave): bridges are hammer blueprints, each a whole bridge (deck, 1 in 6 ramps at both ends into the ground, supports), 2 m wide, cost by the metre; "make the poles 5 m long from the bottom of the bridge floor and make the ramps go down to whatever that same height is". Low wooden bridges wash out in floods, high stone ones with piers survive. Detail: [Bridges](../BRIDGES.md).
-- 6 Dec 2026 (thread's pick, open to Dave's change): the plan's old tier rows read as today's tiers: Crude = Basic log and rope, Rustic = Log, Refined = Fine wood, Sturdy = Mason. The Crude - Log bridge (5 m) is built first.
+- 6 Dec 2026 (thread's pick, open to Dave's change): the plan's old tier rows read as today's tiers: Crude = Basic log and rope, Rustic = Log, Refined = Fine wood, Sturdy = Mason. The Crude - Log bridge (5 m) is built first, then the Rustic log, Refined board and Sturdy stone bridges at 5, 10 and 20 m with their cribs, trestles and piers.
 - 5 Dec 2026 (Dave): unstuck first checks that the player is truly stuck, and never becomes a way into other people's buildings.
 - 5 Dec 2026 (Dave, way 1): the server refuses a wall or door that would leave another player, not in the builder's clan, with no way to walk out.
 - 5 Dec 2026 (Dave, way 2): a player shut in by someone else's pieces passes the stuck check, and unstuck sets them down outward on open ground, never into a building.

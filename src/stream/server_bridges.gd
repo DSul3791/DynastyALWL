@@ -29,7 +29,7 @@ func metres(it: Dictionary) -> float:
 # A blueprint row's materials for this piece: a bridge's per-metre amounts times its length, any other piece its plain cost.
 func cost_of(row: Dictionary, it: Dictionary) -> Array:
 	if row.has("per_m") and is_bridge(it):
-		return BridgeRules.cost(row["per_m"], metres(it))
+		return BridgeRules.bill(row, BridgeRules.cfg_of(host._structures.get(str(it["struct"]["kind"]), {})), it["struct"]["bridge"])
 
 	return row.get("cost", [])
 
@@ -87,7 +87,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 
 	var entry: Dictionary = {"number": host.table.number_of(str(def.get("item", kind))), "count": 1, "pos": s["pos"], "left": 1.0e9,
 		"struct": {"kind": kind, "yaw": float(yaw_deg), "owner": str(host._peer_key.get(peer, "")), "born": host._now_game_s(),
-			"bridge": {"ra": float(s["ra"]), "rb": float(s["rb"])}}}
+			"bridge": {"ra": float(s["ra"]), "rb": float(s["rb"]), "sup": s["sup"]}}}
 
 	if not blueprint.is_empty() and not host.free_build:
 		entry["struct"]["site"] = {"bp": int(blueprint["number"]), "have": {}}
@@ -146,10 +146,11 @@ static func _sentence(why: String) -> String:
 	return why.left(1).to_upper() + why.substr(1) + "."
 
 
-# The row extras a bridge sends (server_items._struct_extra): its two ramp lengths.
+# The row extras a bridge sends (server_items._struct_extra): its two ramp lengths and its supports' heights.
 func extra_of(it: Dictionary, extra: Dictionary) -> void:
 	extra["ra"] = float(it["struct"]["bridge"]["ra"])
 	extra["rb"] = float(it["struct"]["bridge"]["rb"])
+	extra["sup"] = it["struct"]["bridge"].get("sup", [])
 
 
 # What a restart keeps of a bridge (server_items._save_copy writes it as row 24).
@@ -162,4 +163,4 @@ func restore_state(st: Dictionary, text: String) -> void:
 	var kept: Variant = JSON.parse_string(text)
 
 	if typeof(kept) == TYPE_DICTIONARY:
-		st["bridge"] = {"ra": float(kept.get("ra", 0.0)), "rb": float(kept.get("rb", 0.0))}
+		st["bridge"] = {"ra": float(kept.get("ra", 0.0)), "rb": float(kept.get("rb", 0.0)), "sup": (kept.get("sup", []) as Array).map(func(h): return float(h))}

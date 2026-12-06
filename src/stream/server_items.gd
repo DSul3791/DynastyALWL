@@ -4404,7 +4404,7 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 		_mines.extra_of(it, extra)   # a mine shaft: its tilt, the share left to dig, done
 
 	if _bridges.is_bridge(it):
-		_bridges.extra_of(it, extra)   # a bridge: its two ramp lengths
+		_bridges.extra_of(it, extra)   # a bridge: its two ramp lengths and its supports' heights
 
 	return extra
 
