@@ -148,7 +148,9 @@ func _init() -> void:
 	var says_wall: Array = ghost(WALL_KIT, Vector3(x2, top, 1.9), 0)
 	check(str(says_wall[1]) == "overlap" and put(WALL_KIT, Vector3(x2, top, 1.9)) < 0, "a wall through the chest is red and refused (%s %s)" % [str(says_wall[1]), str(said)])
 	check(str(ghost(WALL_KIT, Vector3(x2, top, -1.9), 0)[1]) == "" and put(WALL_KIT, Vector3(x2, top, -1.9)) >= 0, "a wall on the back edge goes up")
-	agree("workbench_kit", Vector3(x2 + 0.5, top, 0.0), 0, false, "a workbench 1.8 m from the chest (stations keep their gap)")
+	var bench: int = agree("workbench_kit", Vector3(x2 + 0.5, top, 0.0), 0, true, "a workbench 1.8 m from the chest (a chest goes beside a station: boxes only, R-BUILD-FURNITURE-FLUSH)", true)
+	agree("workbench_kit", Vector3(x2 - 1.5, top, 0.0), 0, false, "a second workbench 2 m from the first (two stations keep their gap)")
+	items._items.erase(bench)   # the rest of this test reads the chest alone on this floor
 
 	# A floor with a station on it is not taken down from under it.
 	var base_id: int = -1

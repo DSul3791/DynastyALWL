@@ -1,5 +1,5 @@
 {
-	"note": "Shops (Dave 2026-10-21). An NPC with an entry here can trade: a dialogue effect {\"open_shop\": true} opens the trade window. stock: items the trader sells (unlimited for now); buys: item kinds the trader will buy from the player, or \"all\"; title: the window title. Prices come from items.json value (copper) and data/items/coins.json trade. stock_rules: item id -> [most on the shelf, restock per game day]; purse_cap and purse_regen_per_day: the coin the trader can pay out (copper) and how fast it refills (data/items/coins.json trade.stock has the defaults).",
+	"note": "Shops (Dave 2026-10-21). An NPC with an entry here can trade: a dialogue effect {\"open_shop\": true} opens the trade window. stock: items the trader sells (unlimited for now); buys: item kinds the trader will buy from the player, or \"all\"; title: the window title. Prices come from items.json value (copper) and data/items/coins.json trade. stock_rules: item id -> [most on the shelf, restock per game day]; purse_cap and purse_regen_per_day: the coin the trader can pay out (copper) and how fast it refills (data/items/coins.json trade.stock has the defaults). Every shelf holds at least trade.stock shelf_min (4) and refills at least shelf_min_per_day (2) a game day, whatever its rule says (Dave 5 Dec 2026, R-TRADE-SHELF-MIN: \"just give him like 4 of each item for now and he can replenish as he needs\").",
 	"hob": {
 		"title": "Hob's stall",
 		"stock": [
@@ -65,16 +65,16 @@
 				10
 			],
 			"stone_axe": [
-				3,
-				1
+				4,
+				2
 			],
 			"stone_knife": [
-				3,
-				1
+				4,
+				2
 			],
 			"wooden_shovel": [
-				2,
-				1
+				4,
+				2
 			],
 			"torch": [
 				6,
@@ -101,8 +101,8 @@
 				2
 			],
 			"simple_backpack": [
-				1,
-				1
+				4,
+				2
 			],
 			"roast_forage": [
 				10,
