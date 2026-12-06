@@ -22,6 +22,12 @@ const MAX_STALL := 2
 # 2 Nov 2026 (rig join hang, "1 blocks still arriving" for ever): after the stall retries, blocks still outstanding and none arriving for this long is a
 # failure the window shows (with the logs to send), not an endless wait. Only with blocks outstanding: a join whose blocks all arrived keeps waiting.
 const HARD_STALL_S := 180.0
+# In play (Dave 6 Dec 2026, TINY on 12155: his ground went and never came back, not even back at camp): a block that failed for good stays empty air
+# (no ground drawn, no collision) until it leaves the view and comes back. Once the stream has been quiet REPAIR_QUIET_S after a new failure, the client
+# starts a new stream (repair_due), at most every REPAIR_EVERY_S, and the engine asks again for what it lacks. Nothing outstanding: a restart with loaders
+# still waiting would leave their blocks empty too.
+const REPAIR_QUIET_S := 10.0
+const REPAIR_EVERY_S := 30.0
 
 var tries: int = 0
 var stall_tries: int = 0
@@ -80,6 +86,18 @@ func step(now_msec: int, waiting: bool, pending: int, received: int = 0, failed:
 	_progress_msec = now_msec
 	_failed_at_try = failed
 	return "retry"
+
+
+# In play, not waiting for ground: true when a block failed for good since the last repair (`failed` > `failed_at`), the last failure was
+# REPAIR_QUIET_S ago, the stream has nothing outstanding and the last repair was REPAIR_EVERY_S ago (`repaired_msec` < 0: none yet).
+static func repair_due(now_msec: int, pending: int, failed: int, failed_at: int, last_fail_msec: int, repaired_msec: int) -> bool:
+	if failed <= failed_at or pending > 0 or last_fail_msec < 0:
+		return false
+
+	if float(now_msec - last_fail_msec) * 0.001 < REPAIR_QUIET_S:
+		return false
+
+	return repaired_msec < 0 or float(now_msec - repaired_msec) * 0.001 >= REPAIR_EVERY_S
 
 
 # The line the join window shows after the first retry.
