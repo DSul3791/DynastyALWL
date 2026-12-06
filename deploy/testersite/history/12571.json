@@ -1,7 +1,6 @@
 {
-  "build": "next",
-  "date": "",
-  "note": "Coming with the next release. Not out yet.",
+  "build": 12571,
+  "date": "2026-12-08",
   "fixes": [
     {
       "by": "TINY",
