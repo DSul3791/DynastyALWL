@@ -130,6 +130,8 @@ const FaintEffectScript := preload("res://src/client/faint_effect.gd")
 const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
+const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
+var _first_draw_hold = FirstDrawHoldScript.new()   # no 3D drawn from the welcome until the world's pipelines are built (QA #48)
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
 const FallGrowthScript := preload("res://src/client/fall_growth.gd")
 # Shown on the HUD. Owner (2026-10-19): raise it by one with every push.
@@ -1054,7 +1056,7 @@ func _update_connect_window() -> void:
 
 		var wagon_ok: bool = hob_wagon == null or body == null or hob_wagon.settled(body.global_position) or since >= WAGON_WAIT_S   # a player starting at the camp sees Hob's wagon there at once
 
-		if landed and since >= 3 and wagon_ok:   # never before the ground is there: a window closed at 120 s left a player looking at an empty world, and the ground watchdog's give-up (up to 180 s and more) then had no window to say it on
+		if landed and since >= 3 and wagon_ok and not _first_draw_hold.busy:   # never before the ground is there: a window closed at 120 s left a player looking at an empty world, and the ground watchdog's give-up (up to 180 s and more) then had no window to say it on
 			_telemetry.event("connect window closed after %d s in the world" % since)
 
 			if landed:
@@ -2281,6 +2283,9 @@ func _welcome_body(info: Dictionary) -> void:
 	_join_log("JOIN: at the welcome: player y %s, viewer y %s" % ["?" if body == null else "%.1f" % body.global_position.y, _viewer_y_text()])
 	Probe.stop("welcome: join line logged", tq_join)
 	_after_welcome = []   # the next frames are timed too (_note_after_welcome)
+
+	if _connect_window != null and not shot_lock:   # a window run behind the Joining window; picture runs draw at once
+		_first_draw_hold.start(get_viewport())
 
 
 
@@ -7262,6 +7267,9 @@ func _process(delta: float) -> void:
 	Probe.frame(delta)
 	_note_after_welcome(delta)
 	_tick_hint_card()
+
+	if _first_draw_hold.busy and _first_draw_hold.step():
+		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))
 	_log_frame(delta)
 	if _water_spam_per_s > 0.0 and flora != null and Time.get_ticks_msec() >= _dig_spam_next_msec and Time.get_ticks_msec() - connected_msec > 8000:
 		_dig_spam_next_msec = Time.get_ticks_msec() + int(1000.0 / _water_spam_per_s)
