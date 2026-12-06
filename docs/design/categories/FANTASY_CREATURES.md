@@ -1,6 +1,6 @@
 # Fantasy creatures designs
 
-Dragons, giants, fantasy birds, beasts and sea creatures, and the ocean fish that feed them: the big things that give the world its atmosphere.
+Dragons, giants, roving goblins, fantasy birds, beasts and sea creatures, and the ocean fish that feed them: the big things that give the world its atmosphere.
 
 Category design document (Dave, 6 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
@@ -13,6 +13,7 @@ Category design document (Dave, 6 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - Hill Giants: "a small clan of Hill Giants that are Guarded but fairly Neutral. They like to keep to themselves, they probably farm on the highes flatspots on the mountains. they raise Giant Goats and Sheep. They sell the meat and wool if anyone actually stops in to befriends them. If someone attacks them they go crazy and become murderous. Throwing boulders they pick up. Trying to smash you to death with their fists and such. They Tent to Excavate big caves and decorate them with Giant furniture made from logs and fabric they make from their giant Sheep."
 - 6 Dec 2026, 12:17 PM Halifax, size reference for Hill Giants: "A D&D hill giant is typically 16 feet (about 4.9 meters) tall"; "Weight: Roughly 4,500 pounds"; "their stooped posture, long arms, and simian build, making them roughly three times as tall as an average human."
 - Birds: "Exotic fantasy Type Birds That have different qualities like a MegaParrot that looks like a cross between a Beautiful Parrot and Some sort of prehistoric flying thing. They are carnivorous but skittish like normal birds. They can also be trained like most other animals. They can also be hunted. They lay big eggs if you can find their nests but they tend to be up on the medium mountain peaks or tucked into large cracks or flatspots on the mountain sides."
+- 6 Dec 2026, 12:22 PM Halifax, roving goblins: "we also need enough little goblin models to create roving bands of bad goblins. Im thinking they sometimes might come around and raid smaller towns or travelers at night. They don't like the light and they won't come into the firelight zones but they will be mischievous anywhere the light doesnt reach. They will be really quiet until they attack then they will be noisy and disruptive, jumping around like little monkeys. The roving Goblins tend to have greener skin and look dirtier. They are very tribal and nomadic. If you kill a couple the rest will lose heart and run away. Often if you just damage them the individual will probably hiss and flee screaming into the night. They are cowards one on one but in packs they get a little braver. the more in the pack the braver they are."
 - "Lets make up 5 fantasy land creatures, 4 legged, 4 flying creatures and 4 fantasy aquatic creatures. give them Names that have some sort of a latin base like The Blue Squid but in Latinish. the MultiColoredMissle in a Latinish name could be a really fast Parrot Bird." "create a list of Creatures, discribe them, their tendancies and attitudes and give me a list then once we approve it we can discuss models"
 
 ## Decisions
@@ -84,6 +85,16 @@ Each entry: name (plain meaning), look and size, where it lives, its day, how it
 - Day: rockets between trees faster than any other bird; feeds on fruit and nuts; roosts in a big flock at night.
 - Players: harmless; scatters in a rainbow burst when startled.
 - Can do: hunt (feathers for fletching and dye); tame by feeding fruit as a shoulder pet.
+
+### Roving goblin bands (Dave's)
+**Roving goblins** (Goblini vagantes, "wandering goblins")
+- What exists already (not remade): the wild goblins (`data/creatures/goblins.json`: 2 to 5, river-side caves, active at night, steal anything not lit, watch from the light's edge, skittish) and the friendly Ragtooth camp ([GOBLIN_CAMP.md](../GOBLIN_CAMP.md)), drawn with two goblin models (Skritch, Rukz) plus Vrixa's and Grikka's bodies. Ragtooth goblins cannot be killed for now.
+- What is new: a bad, tribal, nomadic variant. Greener skin, dirtier, ragged hide and bone gear, war paint per band. About 1.1 m like the others.
+- Lives: no fixed home; a band of 4 to 10 moves camp every few days through forest and hills.
+- Night: raids small towns and travellers after dark. Never steps into firelight or torchlight; anywhere the light does not reach it makes mischief (steals, scatters, cuts loose, spooks animals). Silent while it creeps up, then bursts into noise when it attacks: shrieks, jabbering, leaping about like monkeys.
+- Courage: a lone goblin is a coward; the more in the band, the braver each one. A goblin you hurt hisses and flees screaming into the night. Kill a couple and the rest lose heart and run. Under R-CORE-NO-DEATH a raid can rob and hurt you but leaves you at 1 health.
+- Can do: drive them off with fire and light, fight them (killable, unlike Ragtooth), take back what they stole from their dropped loot or their camp.
+- Models: a band should not look like clones. Pick: 4 new body models (2 male, 2 female builds, one of each scrawny and stocky), each with 2 or 3 swaps of skin tint, war paint and gear (hood, bone necklace, hide scraps), and 3 weapons (crude spear, club, sling). That gives a dozen distinct looks from 4 rigged models. They need the existing goblin clips plus leap, shriek and flee-screaming.
 
 ### Made-up land creatures (four legs)
 **Lumicervus** ("light deer")
@@ -194,6 +205,8 @@ The game already has herring, mackerel, smelt and cod at sea, and trout, perch, 
 5. Garden tortoise, island turtle and sea horse: never huntable (Claude's pick), or huntable like other animals?
 6. White one-horn: huntable, or tame-only?
 7. Names: keep Aurelius and Argentia for the dragons, or other names?
+8. Roving goblins: 4 new body models with tint and gear swaps (Claude's pick), or more full models?
+9. Roving goblins: can a band raid a player's own camp or only towns and travellers on the road?
 
 ## To pull in
 - Existing animals (not to be remade): `data/animals/animals.json`; see [Animals](ANIMALS.md).
