@@ -162,7 +162,66 @@ static func warm(models: Array = [], hairs: Array = []) -> void:
 				_loaded_here[path] = load(path)
 				FreezeWatchScript.printer.line("dynasty body: %s read on the main thread (headless) in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
 		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+			ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (sub-threads: the join hang below)
+
+
+# The NPCs' own bodies (the trainers', the ghosts') are not warmed with the rest: every one of them read at once on loader threads, with
+# sub-threads, right at the welcome froze every windowed join after an import (Lane A, 6 Dec 2026, dev 57443e74: the whole game stopped for
+# 20 minutes, the watch thread too, amid those loads and the first shader compiles). They are queued here instead and read one at a time once
+# queue_open (the world's first draw done, terrain_client.gd), the one an NPC in sight waits for first (ready_to_make).
+static var queue_open: bool = false
+static var _queue: Array[String] = []
+static var _queue_loading: String = ""
+
+
+static func warm_later(models: Array) -> void:
+	for id in models:
+		var path: String = BodyModels.glb(str(id))
+
+		if BodyModels.has(str(id)) and ResourceLoader.exists(path) and not _queue.has(path) and path != _queue_loading:
+			_queue.append(path)
+
+
+# True when the body `model_id` can be made now without the main thread waiting for its file (load_warm); otherwise false, and its file is
+# put first in the queue.
+static func ready_to_make(model_id: String) -> bool:
+	if force_unavailable or headless() or not BodyModels.has(model_id) or _checked.has(model_id):
+		return true
+
+	var path: String = BodyModels.glb(model_id)
+
+	if not ResourceLoader.exists(path) or _loaded_here.get(path) != null:
+		return true
+
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+		return true
+
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and path != _queue_loading:
+		_queue.erase(path)
+		_queue.push_front(path)
+
+	return false
+
+
+# Every frame (npc_view.gd): the next queued body file starts once the last one is read.
+static func pump() -> void:
+	if not queue_open or headless():
+		return
+
+	if _queue_loading != "" and ResourceLoader.load_threaded_get_status(_queue_loading) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+
+	_queue_loading = ""
+
+	while not _queue.is_empty():
+		var path: String = _queue.pop_front()
+
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:
+			_queue_loading = path
+			FreezeWatchScript.printer.line("dynasty body: reading %s (%d more queued)" % [path.get_file(), _queue.size()])
+			return
 
 
 # The same test ground_material.start_early uses: no window, the dummy renderer.
