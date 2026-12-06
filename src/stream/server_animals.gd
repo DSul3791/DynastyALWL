@@ -250,6 +250,8 @@ func setup() -> void:
 		if not reactions.has(sp):
 			push_error("animals.json reactions.notice_flee_safe_m: no row for %s (it would never notice a player)" % sp)
 
+	_gate_on_models()
+
 	rng.randomize()   # luck-exempt: world wildlife placement, no player outcome
 	wolves = WolvesScript.new()
 	wolves.host = self
@@ -296,6 +298,20 @@ static func sighted_in(spots: Array, at: Vector3) -> Array:
 
 func species_def(sp: String) -> Dictionary:
 	return cfg.get("species", {}).get(sp, {})
+
+
+# A species row with needs_model (the fantasy creatures, Dave 6 Dec 2026: "get them in the game") is spawned in the wild only once its
+# model file is in the build: its models.json scene must exist, else its row takes model false and _top_up skips it, so code can land
+# in dev before every model does and no creature is ever drawn as a code-built stand-in. Admin and test spawns are not gated.
+func _gate_on_models() -> void:
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json"))
+	var models: Dictionary = (rows as Dictionary).get("species", {}) if rows is Dictionary else {}
+
+	for sp in cfg.get("species", {}):
+		var def: Dictionary = cfg["species"][sp]
+
+		if bool(def.get("needs_model", false)):
+			def["model"] = ResourceLoader.exists(str(models.get(sp, {}).get("scene", "")))
 
 
 # Admin and tests: put an animal down at once (x, z; the ground gives y). Returns its id or 0. over_cap: a player's own companion made

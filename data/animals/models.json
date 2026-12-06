@@ -2822,6 +2822,88 @@
 					"head"
 				]
 			}
+		},
+		"hill_giant": {
+			"scene": "res://assets/creatures/hill_giant/hill_giant.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.1,
+			"run_mps": 4.0,
+			"stride_m": 1.8,
+			"height_m": 4.9,
+			"height_variation_m": 0.4,
+			"clips": {
+				"0": "Idle",
+				"1": "Walking",
+				"2": "Running",
+				"3": "Idle",
+				"10": "Idle",
+				"11": "Running",
+				"12": "Idle",
+				"walk": "Walking",
+				"run": "Running"
+			},
+			"note": "Hill giant (Meshy biped rig). Clip names are the Meshy library's first guesses: set them from the file when it lands (Lane A tools/model_clips.py --scan)."
+		},
+		"giant_goat": {
+			"scene": "res://assets/creatures/giant_goat/giant_goat.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.3,
+			"trot_mps": 3.5,
+			"run_mps": 8.0,
+			"stride_m": 1.6,
+			"length_m": 3.0,
+			"clips": {
+				"0": "cattle_idle",
+				"3": "cattle_alert",
+				"10": "cattle_alert",
+				"12": "cattle_idle",
+				"walk": "cattle_Fwalk",
+				"run": "cattle_Frun",
+				"die": "cattle_dead"
+			},
+			"note": "Giant goat (Meshy quadruped rig). Clip names are first guesses from the Meshy quadruped library: set them from the file when it lands."
+		},
+		"giant_sheep": {
+			"scene": "res://assets/creatures/giant_sheep/giant_sheep.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.1,
+			"trot_mps": 3.0,
+			"run_mps": 7.0,
+			"stride_m": 1.4,
+			"length_m": 2.8,
+			"clips": {
+				"0": "cattle_idle",
+				"3": "cattle_alert",
+				"10": "cattle_alert",
+				"12": "cattle_idle",
+				"walk": "cattle_Fwalk",
+				"run": "cattle_Frun",
+				"die": "cattle_dead"
+			},
+			"note": "Giant sheep (Meshy quadruped rig). Clip names are first guesses from the Meshy quadruped library: set them from the file when it lands."
+		},
+		"sheep": {
+			"scene": "res://assets/creatures/sheep/sheep.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.0,
+			"trot_mps": 2.5,
+			"run_mps": 7.0,
+			"stride_m": 0.7,
+			"length_m": 1.3,
+			"clips": {
+				"0": "cattle_idle",
+				"3": "cattle_alert",
+				"10": "cattle_alert",
+				"12": "cattle_idle",
+				"walk": "cattle_Fwalk",
+				"run": "cattle_Frun",
+				"die": "cattle_dead"
+			},
+			"note": "Sheep (Meshy quadruped rig). Clip names are first guesses from the Meshy quadruped library: set them from the file when it lands."
 		}
 	}
 }
