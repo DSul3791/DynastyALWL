@@ -67,7 +67,7 @@ func _init() -> void:
 			f["marks"] = true
 		return f
 	var NpcCamp = load("res://src/shared/npc_camp.gd")
-	var rows: Array = [[990001, Vector3(50.0, 10.0, 0.0), null, false, "campfire"], [990002, Vector3(60.0, 10.0, 0.0), 0, false, "town" if NpcCamp.fire_spot().x != INF else "goblin"], [990003, Vector3(70.0, 10.0, 0.0), 2, false, "goblin"], [990004, Vector3(80.0, 10.0, 0.0), "bandit_3_4", false, "bandit"], [990005, Vector3(90.0, 10.0, 0.0), "bandit_3_4", true, ""]]
+	var rows: Array = [[990001, Vector3(50.0, 10.0, 0.0), null, false, "campfire"], [990002, Vector3(60.0, 10.0, 0.0), 0, false, "town" if NpcCamp.fire_spot().x != INF else "goblin"], [990003, Vector3(70.0, 10.0, 0.0), NpcCamp.town_fires(), false, "goblin"], [990004, Vector3(80.0, 10.0, 0.0), "bandit_3_4", false, "bandit"], [990005, Vector3(90.0, 10.0, 0.0), "bandit_3_4", true, ""]]
 
 	for r in rows:
 		items._items[int(r[0])] = {"number": 1, "count": 1, "pos": r[1], "left": 1.0e9, "fire": fire_row.call(r[2], bool(r[3]))}
