@@ -9,11 +9,13 @@ Category design document (Dave, 6 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 ## Dave's thoughts
 - 6 Dec 2026, 12:14 PM Halifax: "they need to get used up on the important things. I really want to add some interesting things to the game for atmosphere and I was thinking of some Big stuff but not like we usually expect."
 - Dragons: "a Couple of Good Aligned Dragons that spend their days Flying over the island, They often land and sleep in the mountains or sometimes the fields. They probably spend a lot of their days fishing for big fish like Giant Tunas, Swordfish, sharks and whales." "Let the dragons plunge right into the ocean like some birds do and they can swim pretty fast back to shore and eat thier meal. Its probably pretty common to find the Dragons along the beach fishing or eating. They are intellegent NPCs that are good, they like a good conversation and they like to play in the water or the breezes. One should be The Classic D&D Type Gold dragon the other can be the Silver Dragon. They should be massive and really scary until you actually talk to them. They should roar for fun once in a while."
+- 6 Dec 2026, 12:30 PM Halifax: "put in the notes the dragons can be great for giving the players lore and quests. They are hundreds if not thousands of years old and they are good and kind."
 - Fish: "We should create models for a plethora of ocean type fish, small, medium and large so we can populate the waters and give the players stuff to fish for and for the dragons to fish and eat."
 - Hill Giants: "a small clan of Hill Giants that are Guarded but fairly Neutral. They like to keep to themselves, they probably farm on the highes flatspots on the mountains. they raise Giant Goats and Sheep. They sell the meat and wool if anyone actually stops in to befriends them. If someone attacks them they go crazy and become murderous. Throwing boulders they pick up. Trying to smash you to death with their fists and such. They Tent to Excavate big caves and decorate them with Giant furniture made from logs and fabric they make from their giant Sheep."
 - 6 Dec 2026, 12:17 PM Halifax, size reference for Hill Giants: "A D&D hill giant is typically 16 feet (about 4.9 meters) tall"; "Weight: Roughly 4,500 pounds"; "their stooped posture, long arms, and simian build, making them roughly three times as tall as an average human."
 - Birds: "Exotic fantasy Type Birds That have different qualities like a MegaParrot that looks like a cross between a Beautiful Parrot and Some sort of prehistoric flying thing. They are carnivorous but skittish like normal birds. They can also be trained like most other animals. They can also be hunted. They lay big eggs if you can find their nests but they tend to be up on the medium mountain peaks or tucked into large cracks or flatspots on the mountain sides."
 - 6 Dec 2026, 12:22 PM Halifax, roving goblins: "we also need enough little goblin models to create roving bands of bad goblins. Im thinking they sometimes might come around and raid smaller towns or travelers at night. They don't like the light and they won't come into the firelight zones but they will be mischievous anywhere the light doesnt reach. They will be really quiet until they attack then they will be noisy and disruptive, jumping around like little monkeys. The roving Goblins tend to have greener skin and look dirtier. They are very tribal and nomadic. If you kill a couple the rest will lose heart and run away. Often if you just damage them the individual will probably hiss and flee screaming into the night. They are cowards one on one but in packs they get a little braver. the more in the pack the braver they are."
+- 6 Dec 2026, 12:28 PM Halifax: "make the roving Goblins, shorter, meaner, dirtier and greener"
 - "Lets make up 5 fantasy land creatures, 4 legged, 4 flying creatures and 4 fantasy aquatic creatures. give them Names that have some sort of a latin base like The Blue Squid but in Latinish. the MultiColoredMissle in a Latinish name could be a really fast Parrot Bird." "create a list of Creatures, discribe them, their tendancies and attitudes and give me a list then once we approve it we can discuss models"
 
 ## Decisions
@@ -45,19 +47,20 @@ How they shape this list: creatures move and act like real animals of their size
 Each entry: name (plain meaning), look and size, where it lives, its day, how it treats players, what players can do.
 
 ### The two good dragons
+Both are hundreds if not thousands of years old, good and kind, and a main source of lore and quests for players (Dave 6 Dec).
 **Aurelius, the Gold Dragon** (Draco aureus, "golden dragon")
 - Look: classic gold dragon, scales like hammered gold, swept-back horns, whisker frills. About 30 m nose to tail, 40 m wings. Massive.
 - Lives: roams the whole island; sleeps on a high mountain shelf or, now and then, in an open field.
 - Day: wakes late, glides the coast in long loops, folds and plunges into the sea like a gannet for tuna, swordfish, sharks and whales, swims back fast and eats on the beach. Plays in surf and rides updrafts over cliffs. Roars for fun once in a while (heard island-wide).
 - Players: looks terrifying; animals flee when it lands. Walk up and it talks: calm, wise, likes long talks and riddles, remembers you. Never starts a fight.
-- Can do: talk (stories, rumours, hints about the island), trade odd favours. Its leftovers on the beach (whale meat, blubber, bone, shark teeth) are free to take.
+- Can do: talk (lore of the island's past, stories, rumours, hints), take quests from it, trade odd favours. Its leftovers on the beach (whale meat, blubber, bone, shark teeth) are free to take.
 
 **Argentia, the Silver Dragon** (Draco argenteus, "silver dragon")
 - Look: bright silver, smooth plated face, frilled crest, pale blue eyes. A little smaller than Aurelius, about 25 m.
 - Lives: likes the colder north and mountain tops; sleeps in snowfields and high meadows.
 - Day: playful. Chases breezes and storm fronts, skims the waves, dives for big fish, sunbathes on the beach after eating. Roars for fun more often than Aurelius.
 - Players: friendly and curious once you speak; loves people and gossip. Scary until then.
-- Can do: talk, share news of what she saw from the air (a herd, a wreck, a bandit camp). Leftovers as above.
+- Can do: talk (lore, quests), share news of what she saw from the air (a herd, a wreck, a bandit camp). Leftovers as above.
 
 ### The Hill Giant clan
 **Hill Giants** (Gigantes collium, "giants of the hills")
@@ -99,7 +102,7 @@ Each entry: name (plain meaning), look and size, where it lives, its day, how it
 ### Roving goblin bands (Dave's)
 **Roving goblins** (Goblini vagantes, "wandering goblins")
 - What exists already (not remade): the wild goblins (`data/creatures/goblins.json`: 2 to 5, river-side caves, active at night, steal anything not lit, watch from the light's edge, skittish) and the friendly Ragtooth camp ([GOBLIN_CAMP.md](../GOBLIN_CAMP.md)), drawn with two goblin models (Skritch, Rukz) plus Vrixa's and Grikka's bodies. Ragtooth goblins cannot be killed for now.
-- What is new: a bad, tribal, nomadic variant. Greener skin, dirtier, ragged hide and bone gear, war paint per band. About 1.1 m like the others.
+- What is new: a bad, tribal, nomadic variant, shorter, meaner, dirtier and greener than the others (Dave 6 Dec): about 0.9 m (the others are 1.1 m), sharp mean faces, grimy green skin, ragged hide and bone gear, war paint per band.
 - Lives: no fixed home; a band of 4 to 10 moves camp every few days through forest and hills.
 - Night: raids small towns and travellers after dark. Never steps into firelight or torchlight; anywhere the light does not reach it makes mischief (steals, scatters, cuts loose, spooks animals). Silent while it creeps up, then bursts into noise when it attacks: shrieks, jabbering, leaping about like monkeys.
 - Courage: a lone goblin is a coward; the more in the band, the braver each one. A goblin you hurt hisses and flees screaming into the night. Kill a couple and the rest lose heart and run. Under R-CORE-NO-DEATH a raid can rob and hurt you but leaves you at 1 health.
