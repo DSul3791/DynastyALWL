@@ -2606,7 +2606,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -6115,7 +6115,7 @@ func _hoe_path(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	if hoe < 0:
 		return
 
-	var ground: float = float(ground_height.call(at.x, at.z))
+	var ground: float = float(_ground_top(at.x, at.z))   # as dug and filled (Dave 6 Dec 2026: the path on the ground that is there, not the ground first made)
 
 	if is_nan(ground):
 		return
@@ -6179,7 +6179,7 @@ func _hoe_path(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		# The ground under the patches laid before has moved: they are laid again on the new surface (new ids, so the clients redraw them).
 		for id in near_paths:
 			var old: Dictionary = _items[id]
-			var old_ground: float = _edited_height(old["pos"].x, old["pos"].z, edits)
+			var old_ground: float = _ground_top(old["pos"].x, old["pos"].z) if ground_now.is_valid() else _edited_height(old["pos"].x, old["pos"].z, edits)   # the server's ground as dug and filled, this click's edits in it
 
 			if not is_nan(old_ground) and absf(old_ground + 0.02 - old["pos"].y) > 0.03:
 				_items.erase(id)
@@ -6187,7 +6187,7 @@ func _hoe_path(peer: int, inv, at: Vector3, held_slot: int) -> void:
 				_zone_add(_next_id)
 				_next_id += 1
 
-		var new_ground: float = _edited_height(at.x, at.z, edits)
+		var new_ground: float = _ground_top(at.x, at.z) if ground_now.is_valid() else _edited_height(at.x, at.z, edits)
 		spot.y = (new_ground if not is_nan(new_ground) else ground) + 0.02
 
 	_items[_next_id] = {"number": table.number_of("path_patch"), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}}
@@ -6432,7 +6432,7 @@ func _hoe_grade_point(peer: int, inv, which: int, at: Vector3, held_slot: int) -
 	if not ground_height.is_valid() or not _peer_pos.has(peer) or Vector2(_peer_pos[peer].x - at.x, _peer_pos[peer].z - at.z).length() > SURVEY_REACH_M or _swing_tool(peer, inv, held_slot, "hoe") < 0:
 		return
 
-	var h: float = float(ground_height.call(at.x, at.z))
+	var h: float = float(_ground_top(at.x, at.z))   # as dug and filled
 
 	if is_nan(h):
 		return
@@ -6671,7 +6671,7 @@ func _road_section_height(a: Vector3, b: Vector3, t: float) -> float:
 
 	for k in range(-3, 4):
 		var tt: float = clampf(t + float(k) * (ROAD_SECTION_M / 6.0) / maxf(length, 0.01), 0.0, 1.0)
-		var h: float = float(ground_height.call(lerpf(a.x, b.x, tt), lerpf(a.z, b.z, tt)))
+		var h: float = float(_ground_top(lerpf(a.x, b.x, tt), lerpf(a.z, b.z, tt)))   # as dug and filled (Dave 6 Dec 2026)
 
 		if not is_nan(h):
 			total += h
@@ -6778,9 +6778,9 @@ func _road_drop(info: Dictionary, side: Vector2, off: float) -> void:
 		if not is_log and lat < ROAD_CLEAR_M:
 			pos += out * (ROAD_CLEAR_M - lat)   # crown litter or a heap that came out over the road
 
-		if ground_height.is_valid():
-			var was: float = float(ground_height.call(piece[2].x, piece[2].z))
-			var ground: float = float(ground_height.call(pos.x, pos.z))
+		if ground_height.is_valid() or ground_now.is_valid():
+			var was: float = float(_ground_top(piece[2].x, piece[2].z))
+			var ground: float = float(_ground_top(pos.x, pos.z))   # as dug and filled
 
 			if not is_nan(ground):
 				pos.y = ground if is_log or is_nan(was) else ground + maxf(float(piece[2].y) - was, 0.0)
@@ -6804,7 +6804,7 @@ func _road_drop(info: Dictionary, side: Vector2, off: float) -> void:
 			left -= count
 
 	var heap: Vector3 = spot + out * (shift + 0.5)   # its pieces scatter 0.4 m round this: all clear of the road
-	var heap_ground: float = float(ground_height.call(heap.x, heap.z)) if ground_height.is_valid() else NAN
+	var heap_ground: float = _ground_top(heap.x, heap.z)
 	_stump_pieces(seed_id, Vector3(heap.x, heap_ground if not is_nan(heap_ground) else heap.y, heap.z), radius)   # beside the road with the rest, not on it
 	_dirty = true
 	_road_sync_in = 0.0   # the pieces go out on the next tick with the flora cut, so the tree never vanishes before they lie there (as _fell_record, bug 6), to the players near the road only (finding 4)
@@ -6825,7 +6825,7 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> vo
 				break
 
 			var spot: Vector2 = centre + side * float(offset)
-			var h: float = float(ground_height.call(spot.x, spot.y))
+			var h: float = float(_ground_top(spot.x, spot.y))   # as dug and filled: never fills the dug ground back up to the ground first made (Dave 6 Dec 2026)
 
 			if is_nan(h) or absf(h - target) < PATH_AVERAGE_MIN_M:
 				continue
@@ -6845,7 +6845,7 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> vo
 
 			edits += 1
 
-	var ground: float = float(ground_height.call(centre.x, centre.y))
+	var ground: float = float(_ground_top(centre.x, centre.y))
 
 	if is_nan(ground):
 		return
@@ -6931,7 +6931,7 @@ func _hoe_grade(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		if Vector2(x, z).distance_to(Vector2(a.x, a.z) + dir * t * length) > GRADE_WIDTH_M or from_a.length() > GRADE_REACH_M:
 			continue
 
-		var h: float = float(ground_height.call(x, z))
+		var h: float = float(_ground_top(x, z))   # as dug and filled
 
 		if is_nan(h):
 			continue
@@ -10533,7 +10533,7 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
-				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours (server_coops.gd)
+				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
 					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
 						entry["struct"][k] = trap_state[k]
 

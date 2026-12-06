@@ -74,7 +74,8 @@ func _init() -> void:
 			check(int(order.get("pay", 0)) >= 5 and int(order.get("pay", 0)) <= 50, "%s's order pays 5 to 50 copper (%s)" % [npc_id, str(order)])
 			check(str(order.get("kind", "forage")) == "forage" or str(order.get("how", "")) != "", "%s's order says how (%s)" % [npc_id, str(order["needs"])])
 
-	check(not trade.has_shop("edda"), "Edda's bounties give her no shop")
+	# Edda keeps a weapons stall (Dave 5 Dec 2026, R-SKILLS-TRAINERS: every trainer is a vendor), but her orders stay her bounties (bounties.json), not a shop row.
+	check(trade.has_shop("edda") and not (trade._shops["edda"] as Dictionary).has("wanted_orders") and trade._orders_cfg("edda") == trade._bounties["edda"]["wanted_orders"], "Edda's stall leaves her bounties as they were")
 
 	# Hob: three orders today, one of each kind.
 	var orders: Array = trade._orders_cfg("hob")["orders"]

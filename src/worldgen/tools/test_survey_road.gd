@@ -24,6 +24,7 @@ func check(ok: bool, what: String) -> void:
 func _init() -> void:
 	_line_rules()
 	_server_road()
+	_dug_ground()
 	print("survey road tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -198,6 +199,67 @@ func _server_road() -> void:
 		again._road_tick(0.6)
 
 	check(_road_patches_near(again, Vector3(80.0, 10.0, 80.0), 8.0) >= before + 4, "a road still lays its patches in a chunk holding 450 already")
+
+
+# Dave 6 Dec 2026 (play test, 12155): on a hillside players had dug away, the hoe "put the dirt back and made a path over it": the road, the
+# grade line and a trodden patch read the ground first made (ground_height), not the ground as dug and filled (ground_now). Here the ground was
+# made at 10 m and dug down evenly to 8 m: nothing is filled back, every patch lies on the 8 m ground.
+func _dug_ground() -> void:
+	var dir: String = "user://test_survey_road_dug_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var m = _make(dir)
+	m.ground_now = func(_x, _z): return 8.0   # dug 2 m below the ground first made, all along the line
+	m.report_position(1, Vector3(5.0, 8.0, 0.0))
+	var fills: Array = []
+	var digs: Array = []
+	m.fill_ground = func(c, r, _mat):
+		fills.append([c, r])
+		return true
+	m.dig_ground = func(c, r):
+		digs.append([c, r])
+		return true
+	var hoe: int = HeldTool.slot_of(m, "hoe")
+	m.action(1, Net.ACT_HOE_GRADE_POINT, hoe, 0, 0, Vector3(0.0, 8.0, 0.0))
+	m.action(1, Net.ACT_HOE_GRADE_POINT, hoe, 1, 0, Vector3(12.0, 8.0, 0.0))
+	var guard: int = 0
+
+	while m._roads.has(1) and guard < 200:
+		m._road_tick(0.6)
+		guard += 1
+
+	check(not m._roads.has(1), "the road on dug ground is built (%d ticks)" % guard)
+	check(fills.is_empty(), "the road fills nothing back onto ground dug away (%d fills)" % fills.size())
+	check(digs.is_empty(), "nor digs: the dug ground is already level (%d digs)" % digs.size())
+	var patches: int = 0
+	var off_ground: int = 0
+
+	for k in m._items:
+		var it: Dictionary = m._items[k]
+
+		if it.has("struct") and str(it["struct"]["kind"]) == "path_patch":
+			patches += 1
+
+			if absf(float(it["pos"].y) - 8.02) > 0.01:
+				off_ground += 1
+
+	check(patches > 0 and off_ground == 0, "every road patch lies on the dug ground at 8 m, not over it at 10 m (%d of %d off)" % [off_ground, patches])
+
+	m._grade_points[1] = [Vector3(0.0, 8.0, 0.0), Vector3(12.0, 8.0, 0.0)]
+	m._last_dig.erase(1)
+	m.action(1, Net.ACT_HOE_GRADE, hoe, 0, 0, Vector3(5.0, 8.0, 0.0))
+	check(fills.is_empty() and digs.is_empty(), "a grade stroke on the dug line moves no ground (%d fills, %d digs)" % [fills.size(), digs.size()])
+
+	m._last_dig.erase(1)
+	m.action(1, Net.ACT_HOE_PATH, hoe, 0, 0, Vector3(5.0, 8.0, 4.0))
+	var trodden: Array = []
+
+	for k in m._items:
+		var it: Dictionary = m._items[k]
+
+		if it.has("struct") and str(it["struct"]["kind"]) == "path_patch" and Vector2(it["pos"].x - 5.0, it["pos"].z - 4.0).length() < 0.1:
+			trodden.append(it["pos"].y)
+
+	check(trodden.size() == 1 and absf(float(trodden[0]) - 8.02) < 0.01, "a trodden patch lies on the dug ground (%s)" % str(trodden))
 
 
 func _make(dir: String):

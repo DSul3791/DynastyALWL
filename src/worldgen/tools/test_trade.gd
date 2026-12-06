@@ -46,7 +46,7 @@ func _init() -> void:
 	trade.game_seconds = func(): return gclock[0]
 	trade.send_shop = func(_peer, npc, _title, ids, pay_milli, got_milli, _buys, _tired_ids, _tired, stock, supply, till): opened.append([npc, ids, pay_milli, got_milli, stock, supply, till])
 	check(trade.open(1, "hob") and opened.size() == 1, "Hob's shop opens beside him")
-	check(not trade.open(1, "edda"), "an NPC without a shop has no window")
+	check(not trade.open(1, "stranger"), "an NPC without a shop has no window")   # Edda has a stall since 5 Dec 2026 (R-SKILLS-TRAINERS)
 	var pay: int = int(opened[0][2])
 	var got: int = int(opened[0][3])
 	check(pay == 1300 and got == 550, "a plain stranger pays 130 percent and is paid 55 percent (%d, %d)" % [pay, got])
