@@ -30,7 +30,6 @@ img/resources-and-mining.png
 img/riding-and-hauling.png
 img/storage.png
 img/tools.png
-img/trade-and-coins.png
 index.html
 map.html
 materials.html
