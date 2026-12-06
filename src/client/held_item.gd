@@ -1516,10 +1516,9 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			_arm_play("use", 0.6)
 
 			if str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
-				if raise_mode:
-					_fill_here()
-				else:
-					_dig_here()
+				_shovel_stroke()
+				_shovel_t = 0.0
+				_shovel_down = true   # holding the button from here keeps shoveling (_shovel_repeat)
 			elif str(_inv.table.entry(held_id()).get("tool_class", "")) == "rod":
 				_net.inventory_action.rpc_id(1, Net.ACT_FISH, held_slot, 0, 0, _camera.global_position - _camera.global_transform.basis.z * 4.0)
 				_cast_at = _camera.global_position - _camera.global_transform.basis.z * 4.0   # where the line went in (the server's cast point)
@@ -1787,6 +1786,7 @@ func _process_body(delta: float) -> void:
 	_survey_line()
 	_pipe_mode()
 	_hoe_repeat(delta)
+	_shovel_repeat(delta)
 
 	if _sound != null:
 		var flame_kind: String = "" if _slot_out(held_slot) else str(_inv.table.entry(held_id()).get("tool_class", ""))   # a torch that went out is silent
@@ -2642,6 +2642,52 @@ func _dig_here() -> void:
 		return
 
 	_net.inventory_action.rpc_id(1, Net.ACT_DIG, held_slot, 0, 0, hit["position"])
+
+
+# Holding the left button with a shovel keeps shoveling (Dave 6 Dec 2026: "using a shovel should be able to hold down the mouse button and keep shoveling"),
+# Dig or Raise, one stroke each time the server would take the next one (server_items DIG_COOLDOWN_MS times the cube root of the shovel's pieces),
+# so a hold is never faster than clicking. It also digs a mine shaft's guide: the server sends a dig there by where the player stands.
+const DIG_STROKE_S := 0.7          # server_items DIG_COOLDOWN_MS (test_shovel_hold checks they agree)
+const DIG_REPEAT_SLACK_S := 0.08   # a little after the server's pace, so network jitter does not drop a stroke and leave a double gap
+var _shovel_t: float = 0.0
+var _shovel_down: bool = false     # the button went down on a shovel stroke (not on an animal or a menu) and has not come up since
+var _shovel_sizes: Dictionary = {}
+
+
+static func shovel_repeat_s(pieces: int) -> float:
+	return DIG_STROKE_S * pow(float(maxi(pieces, 1)), 1.0 / 3.0) + DIG_REPEAT_SLACK_S
+
+
+func _shovel_pieces() -> int:
+	if _shovel_sizes.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/digging.json"))
+		_shovel_sizes = (parsed.get("shovel_sizes", {}) as Dictionary) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+	var size: String = str(_inv.table.entry(held_id()).get("shovel_size", "small"))
+	return int((_shovel_sizes.get(size, {"pieces": 1}) as Dictionary).get("pieces", 1))
+
+
+func _shovel_stroke() -> void:
+	if raise_mode:
+		_fill_here()
+	else:
+		_dig_here()
+
+
+func _shovel_repeat(delta: float) -> void:
+	if not _shovel_down:
+		return
+
+	if _inv == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or held_number() == 0 or _tool_class() != "shovel" or _body_out():
+		_shovel_down = false   # let go, put away or passed out (QA #19): the next stroke needs a new click
+		return
+
+	_shovel_t += delta
+
+	if _shovel_t >= shovel_repeat_s(_shovel_pieces()):
+		_shovel_t = 0.0
+		_arm_play("use", 0.6)
+		_shovel_stroke()
 
 
 # Holding the left button with the hoe in Level repeats the stroke every HOE_REPEAT_S (the server paces it at 0.5 s too, and keeps the height it started
