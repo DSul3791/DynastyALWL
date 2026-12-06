@@ -1174,7 +1174,7 @@ func _no_overstep(a: Dictionary, was: Vector3, dt: float) -> void:
 
 	var def: Dictionary = species_def(str(a["sp"]))
 
-	if def.has("flock") or (companions != null and companions.handles(a)):
+	if def.has("flock") or def.has("soar") or (companions != null and companions.handles(a)):
 		return
 
 	var sp: String = str(a["sp"])
@@ -1349,7 +1349,7 @@ func ground_changed(centre: Vector3, radius: float) -> void:
 		if Vector2(p.x - centre.x, p.z - centre.z).length() > radius + 1.0:
 			continue
 
-		if a["state"] == HIDDEN or a.has("fly") or bool(a.get("perched", false)) or bool(a.get("in_cave", false)):
+		if a["state"] == HIDDEN or a.has("fly") or a.has("soar_ang") or bool(a.get("perched", false)) or bool(a.get("in_cave", false)):
 			continue
 
 		if in_water(species_def(str(a["sp"])), p):
@@ -1429,7 +1429,7 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or species_def(str(a["sp"])).has("flock") or a.has("fly"):
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
 		return false
 
 	a["held"] = {"at": Vector2(at.x, at.z), "m": float(c.get("hold_m", 0.35)), "lift": float(c.get("lift_m", 0.0)), "level": float(c.get("level_m", 1.2)),
@@ -1756,11 +1756,11 @@ func tick(delta: float) -> void:
 
 			a["moving"] = false   # standing: rows_near stamps its row with the send time
 
-		if trails != null and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)):
+		if trails != null and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):
 			trails.note(id, str(a["sp"]), a["pos"])
 
 		# Last, as it may take the animal out of the world: a set trap it walked up to (Dave 22 Nov 2026: traps cost nothing until an animal comes by).
-		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)):
+		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
 			snare_pass.call(id, str(a["sp"]), was, a["pos"])
 
 	sun_z = NAN   # the steps are done: what follows goes by the starter row's sun unless it says its own
@@ -1863,6 +1863,91 @@ func _stop_m(a: Dictionary, def: Dictionary) -> float:
 	return float(def.get("tame", {}).get("stop_m", 9.0))
 
 
+# A creature that only ever flies (a "soar" row: the still-posed fantasy fliers, Dave 6 Dec 2026 "get them in the game"; the coordinator: "static
+# flyers can glide on a simple circling path moved in code"): it circles its home radius_m out at mps, height_m over the ground or water
+# below (climbing or sinking to it at CLIMB_MPS, so a hill under the circle lifts it smoothly), gliding (state 17), and never lands.
+# It is made out of sight already up at its height. Reacting to players comes later.
+const SOAR_CLIMB_MPS := 4.0
+
+
+func _soar(a: Dictionary, def: Dictionary, dt: float) -> void:
+	var row: Dictionary = def["soar"]
+	var r: float = maxf(float(row.get("radius_m", 60.0)), 5.0)
+	var first: bool = not a.has("soar_ang")
+
+	if first and int(a.get("herd", 0)) != 0:
+		a["soar_ang"] = fposmod(float(a["herd"]) * 2.4, TAU) + rng.randf() * 0.4   # luck-exempt: a flock circles together, a little apart
+		a["soar_dir"] = 1.0 if int(a["herd"]) % 2 == 0 else -1.0
+	elif first:
+		a["soar_ang"] = rng.randf() * TAU   # luck-exempt: where on its circle a flier starts
+		a["soar_dir"] = 1.0 if rng.randf() < 0.5 else -1.0   # luck-exempt: which way it circles
+
+	var ang: float = fposmod(float(a["soar_ang"]) + float(a["soar_dir"]) * float(row.get("mps", 8.0)) / r * dt, TAU)
+	var home: Vector3 = a["home"]
+	var x: float = home.x + cos(ang) * r
+	var z: float = home.z + sin(ang) * r
+
+	if row.has("depth_m"):
+		_swim_circle(a, row, ang, x, z, first, dt)
+		return
+
+	a["soar_ang"] = ang
+	var below: float = float(ground_height.call(x, z)) if ground_height.is_valid() else home.y
+
+	if water_level.is_valid():
+		var level: float = float(water_level.call(x, z))
+
+		if not is_nan(level):
+			below = maxf(below, level) if not is_nan(below) else level
+
+	if is_nan(below):
+		below = home.y
+
+	var want: float = below + float(row.get("height_m", 30.0))
+	var y: float = want if first else move_toward(float(a["pos"].y), want, SOAR_CLIMB_MPS * dt)
+	a["pos"] = Vector3(x, y, z)
+	a["target"] = a["pos"]
+	a["heading"] = atan2(cos(ang) * float(a["soar_dir"]), -sin(ang) * float(a["soar_dir"]))   # along the circle, the way it goes
+	a["state"] = 17
+
+
+# Sea life (a soar row with "depth_m"; coordinator 6 Dec 2026: the sea creatures and ocean fish are still models): it circles the same way,
+# depth_m under the sea's surface, never closer than 0.3 m to the sea floor or the surface. Where its circle would take it into water too
+# shallow for it (sea_deep), it turns back the way it came instead: never onto the beach, never under the ground.
+func _swim_circle(a: Dictionary, row: Dictionary, ang: float, x: float, z: float, first: bool, dt: float) -> void:
+	if not sea_deep(row, x, z):
+		if not first:
+			a["soar_dir"] = -float(a["soar_dir"])
+			return
+
+		x = float(a["home"].x)   # its first point on the circle is not deep sea: it starts over its home (sea, as it was made there)
+		z = float(a["home"].z)
+
+	a["soar_ang"] = ang
+	var level: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
+	var floor_y: float = float(ground_height.call(x, z)) if ground_height.is_valid() else NAN
+
+	if is_nan(level) or is_nan(floor_y):
+		return
+
+	var want: float = clampf(level - float(row["depth_m"]), floor_y + 0.3, maxf(level - 0.3, floor_y + 0.3))
+	var y: float = want if first else move_toward(float(a["pos"].y), want, SOAR_CLIMB_MPS * dt)
+	a["pos"] = Vector3(x, y, z)
+	a["target"] = a["pos"]
+	a["heading"] = atan2(cos(ang) * float(a["soar_dir"]), -sin(ang) * float(a["soar_dir"]))
+	a["state"] = 17
+
+
+# Sea at least the row's depth_m plus 1 m deep here (and the sea, not a lake or river).
+func sea_deep(row: Dictionary, x: float, z: float) -> bool:
+	if not water_level.is_valid() or not ground_height.is_valid() or (biome_at.is_valid() and str(biome_at.call(x, z)) != "ocean"):
+		return false
+
+	var level: float = float(water_level.call(x, z))
+	var floor_y: float = float(ground_height.call(x, z))
+	return not is_nan(level) and not is_nan(floor_y) and level - floor_y >= float(row.get("depth_m", 1.0)) + 1.0
+
+
 func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: float, seen_p: Vector3) -> void:
 	ticks_run += 1
 	var def: Dictionary = species_def(a["sp"])
@@ -1879,6 +1964,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
+		return
+
+	if def.has("soar"):
+		_soar(a, def, dt)
 		return
 
 	if flight != null and flight.handles(a):
@@ -2758,10 +2847,12 @@ func _top_up(players: Array, only: int) -> void:
 		# animals each top-up once species 17 to 22 came in, Tyler 7 Nov 2026: tick 1.89 -> 2.14 ms).
 		var spawn_max_sq: float = pow(float(cfg.get("spawn_max_m", 250.0)), 2.0)
 		var near_by_sp: Dictionary = {}
+		var all_by_sp: Dictionary = {}   # on the whole server, for world_max (counted in this one pass, not a pass per one-of-a-kind species)
 		var all_near: int = 0
 
 		for id in animals:
 			var at: Vector3 = animals[id]["pos"]
+			all_by_sp[animals[id]["sp"]] = int(all_by_sp.get(animals[id]["sp"], 0)) + 1
 
 			if (at.x - p.x) * (at.x - p.x) + (at.z - p.z) * (at.z - p.z) <= spawn_max_sq:
 				all_near += 1
@@ -2776,6 +2867,9 @@ func _top_up(players: Array, only: int) -> void:
 
 			if not bool(def.get("model", true)):
 				continue   # waiting for a model: never spawned, so nothing invisible (or a stand-in rabbit) appears
+
+			if def.has("world_max") and int(all_by_sp.get(sp, 0)) >= int(def["world_max"]):
+				continue   # one of a kind (the Gold and the Silver dragon, Dave 6 Dec 2026): never more than this many on the whole server
 
 			if def.has("lair"):
 				_top_up_lair(sp, def, p, players)
@@ -2821,8 +2915,9 @@ func _top_up(players: Array, only: int) -> void:
 				too_near = _near_any(cx, cz, players, never if cfg.has("near_share") else maxf(never, float(cfg.get("spawn_min_m", 150.0)) * 0.9))
 
 				too_near = too_near or no_spawn_at(cx, cz)
+				too_near = too_near or (def.has("home_m") and town.x != INF and Vector2(cx - town.x, cz - town.y).length() > float(def["home_m"]))   # the dragons live on the starter island
 
-				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
+				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and not def.get("soar", {}).has("depth_m") and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
 
 				if in_any_view(_spawn_feet(cx, cz), sp, players, 9.0 if not (def.get("herd", []) as Array).is_empty() else 0.0):
@@ -2869,6 +2964,9 @@ func _top_up(players: Array, only: int) -> void:
 				continue
 
 			var members: int = clampi(rng.randi_range(int(herd[0]), int(herd[1])), 1, maxi(per_player - all_near, 1))   # luck-exempt: how many deer in a herd
+
+			if def.has("world_max"):
+				members = mini(members, maxi(int(def["world_max"]) - int(all_by_sp.get(sp, 0)), 1))   # a one-of-a-kind herd (whales, the island turtle) stays within world_max
 			var hid: int = _next_herd
 			_next_herd += 1
 			_herds[hid] = []
@@ -2917,7 +3015,7 @@ func _come_in_spot(def: Dictionary, p: Vector3, x: float, z: float) -> Vector3:
 
 # Whether a species walks in to a player at all (_come_in_spot, _made_nearer).
 func _walks_in(def: Dictionary) -> bool:
-	if stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight"):
+	if stays_wet(def) or (def.has("flock") and not bool(def["flock"].get("on_land", false))) or def.has("flight") or def.has("soar"):
 		return false   # water and air animals keep to their water and sky
 
 	if def.has("den") or def.has("feeds") or def.has("water") or (def.get("habitat", {}) as Dictionary).has("near_fresh_water_m"):
@@ -3459,6 +3557,9 @@ const HABITAT_KEYS_LATER := ["altitude_m", "slope_deg", "rock", "water_kind", "c
 func _habitat_score(def: Dictionary, x: float, z: float, player_y: float) -> float:
 	var hab: Dictionary = def.get("habitat", {})
 
+	if def.get("soar", {}).has("depth_m"):
+		return 2.0 if sea_deep(def["soar"], x, z) and sea_deep(def["soar"], x + float(def["soar"].get("radius_m", 10.0)), z) else -1.0   # sea life: deep sea under it and along its circle's start
+
 	if def.has("flock") and not bool(def["flock"].get("on_land", false)):
 		var level: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
 		if bool(def["flock"].get("fresh_only", false)) and biome_at.is_valid() and str(biome_at.call(x, z)) == "ocean":
@@ -3701,7 +3802,7 @@ func _wire_state_now(a: Dictionary) -> int:
 	if a["state"] == GRAZE and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("companion_id"):
 		var def: Dictionary = species_def(str(a["sp"]))
 
-		if not def.has("flock") and not def.has("flight") and lies_down(a, def):
+		if not def.has("flock") and (not def.has("flight") or bool(def.get("lies", false))) and lies_down(a, def):   # lies: a flier that sleeps on the ground (the dragons)
 			return LIE
 
 	return int(a["state"])
@@ -4459,7 +4560,7 @@ func weather_activity_x(def: Dictionary) -> float:
 		x *= float(r.get("hunter_wind_x", 1.25))
 
 	if _wx_stormy():
-		x *= float(r.get("storm_activity_x", 0.3))
+		x *= float(def.get("storm_x", r.get("storm_activity_x", 0.3)))   # a row's own storm_x: the Silver dragon is out more in a storm, not less
 	elif _storm_ahead and role in ["bird", "small", "deer"]:
 		x *= float(r.get("ahead_feed_x", 1.4))
 

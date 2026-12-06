@@ -134,7 +134,7 @@ func _init() -> void:
 	for sp in a.cfg.get("species", {}).keys():
 		var def: Dictionary = a.species_def(str(sp))
 
-		if def.has("flock") or def.has("flight"):
+		if (def.has("flock") or def.has("flight")) and not bool(def.get("lies", false)):   # lies: the dragons sleep on the ground at night
 			var fid: int = a.spawn(str(sp), 500.0, 0.0)
 
 			if fid != 0 and a.animals.has(fid):

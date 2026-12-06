@@ -225,8 +225,53 @@ func _init() -> void:
 		if bool(def.get("needs_model", false)):
 			var there: bool = ResourceLoader.exists(str(model_rows.get(sp, {}).get("scene", "")))
 			check(bool(def.get("model", true)) == there, "%s spawns in the wild only with its model file (file there: %s)" % [sp, there])
+
+	# The dragons: one of each on the whole server (world_max), only on the starter island (home_m from the town), out by day.
+	for far in [false, true]:
+		var gold = make([Vector3(0.0, 10.0, 0.0), Vector3(2000.0, 10.0, 0.0)], "gold_dragon")
+		gold.cfg["species"]["gold_dragon"]["model"] = true
+		gold.cfg["species"]["gold_dragon"]["tries"] = 40
+		gold.biome_at = func(_x, _z): return "bare_rock"
+		gold.hour_now = func(): return 12.0
+		gold.town = Vector2(20000.0, 0.0) if far else Vector2(0.0, 0.0)
+		run(gold, 40.0)
+
+		if far:
+			check(count(gold, "gold_dragon") == 0, "no Gold dragon far off the starter island (%d)" % count(gold, "gold_dragon"))
+		else:
+			check(count(gold, "gold_dragon") == 1, "one Gold dragon for two players far apart, never two (%d)" % count(gold, "gold_dragon"))
+	# Sea life (coordinator 6 Dec 2026, still models): a school of sardines circles depth_m under the sea, over the floor, never on land or
+	# under the ground; where its circle meets the shore it turns back.
+	for shore in [false, true]:
+		var sea = make(players, "sardine")
+		sea.cfg["species"]["sardine"]["model"] = true
+		sea.cfg["species"]["sardine"]["tries"] = 40
+		sea.hour_now = func(): return 12.0
+		sea.biome_at = func(x, _z): return "ocean" if (not shore or x > -150.0) else "beach"
+		sea.ground_height = func(x, _z): return -20.0 if (not shore or x > -150.0) else 2.0
+		sea.water_level = func(x, _z): return 0.0 if (not shore or x > -150.0) else NAN
+		run(sea, 30.0)
+		var fish: int = 0
+		var ok: bool = true
+
+		for id in sea.animals:
+			var f: Dictionary = sea.animals[id]
+
+			if f["sp"] != "sardine":
+				continue
+
+			fish += 1
+			ok = ok and float(f["pos"].y) < -0.2 and float(f["pos"].y) > -19.75 and int(f["state"]) == 17 and (not shore or float(f["pos"].x) > -150.0)
+
+		check(fish > 0 and ok, "sardines circle under the sea, over the floor%s (%d)" % [", never past the shore" if shore else "", fish])
+
+	var land = make(players, "sardine")
+	land.cfg["species"]["sardine"]["model"] = true
+	land.biome_at = func(_x, _z): return "temperate_grassland"
+	run(land, 20.0)
+	check(count(land, "sardine") == 0, "no sea life on land (%d)" % count(land, "sardine"))
 	var unknown: int = int(AnimalViewScript.KIND_OF_SPECIES.keys().max()) + 1      # one past the highest known species, so a new species never collides
-	check(view._make_for_species(unknown, 1) == null and view._make_for_species(99, 1) == null, "an unknown species number (%d, 99) draws nothing, not a rabbit" % unknown)
+	check(view._make_for_species(unknown, 1) == null and view._make_for_species(250, 1) == null, "an unknown species number (%d, 250) draws nothing, not a rabbit" % unknown)
 	# Hours (Sal's spawn_plan active flags): songbirds, grouse and seabirds are diurnal, boar and frog come out at dusk and night; the chance by hour per species.
 	var by_hour = make(players, "rabbit")
 	var expected: Dictionary = {"songbirds": [1.0, 0.0], "grouse": [1.0, 0.0], "seabird": [1.0, 0.0], "boar": [0.0, 1.0], "frog": [0.0, 1.0]}   # [wanted at noon, wanted at 02:00]

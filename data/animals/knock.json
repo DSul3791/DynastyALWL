@@ -6,8 +6,8 @@
 		"small": {"push_m": 0.0, "push_s": 0.0, "down_s": 0.0}
 	},
 	"kinds": {
-		"big": ["moose", "elk", "bear", "black_bear", "boar", "warthog", "horse", "cow", "buffalo", "rhino", "elephant", "mammoth", "lion", "tiger", "camel", "wildebeest", "alligator", "hill_giant", "giant_goat", "giant_sheep"],
-		"medium": ["wolves", "wolf", "lynx", "puma", "leopard", "hyena", "deer", "goat", "mountain_goat", "chamois", "bighorn", "kangaroo", "pronghorn", "donkey", "goblin", "bandit", "honey_badger", "sheep"]
+		"big": ["moose", "elk", "bear", "black_bear", "boar", "warthog", "horse", "cow", "buffalo", "rhino", "elephant", "mammoth", "lion", "tiger", "camel", "wildebeest", "alligator", "hill_giant", "giant_goat", "giant_sheep", "lumicervus", "monoceros"],
+		"medium": ["wolves", "wolf", "lynx", "puma", "leopard", "hyena", "deer", "goat", "mountain_goat", "chamois", "bighorn", "kangaroo", "pronghorn", "donkey", "goblin", "bandit", "honey_badger", "sheep", "testudo", "caligofelis"]
 	},
 	"default_size": "small",
 	"safe_s": 3.0,
