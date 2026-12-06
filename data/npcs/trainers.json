@@ -19,6 +19,13 @@
 	},
 	"npcs": {
 		"edda": {"type": "weapons", "rank": "trainer", "back": "post"},
-		"hob": {"type": "craftsman", "rank": "trainer", "cost": ["stone", 3], "back": "again"}
+		"hob": {"type": "craftsman", "rank": "trainer", "cost": ["stone", 3], "back": "again"},
+		"cadoc": {"type": "hunter", "rank": "trainer", "back": "post"},
+		"tobin": {"type": "fishing", "rank": "trainer", "back": "post"},
+		"marga": {"type": "chef", "rank": "trainer", "back": "post"},
+		"durgrim": {"type": "miner", "rank": "trainer", "back": "post"},
+		"kesska": {"type": "forager", "rank": "trainer", "back": "post"},
+		"ithren": {"type": "woodsman", "rank": "trainer", "back": "post"},
+		"wren": {"type": "athletics", "rank": "trainer", "back": "post"}
 	}
 }
