@@ -589,6 +589,54 @@
    "status": "filled",
    "note": "borrowed from fox"
   },
+  "hill_giant_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/moose_step_0.ogg",
+    "res://assets/audio/batch1/moose_step_1.ogg",
+    "res://assets/audio/batch1/moose_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -6,
+   "status": "filled",
+   "note": "borrowed from moose"
+  },
+  "giant_goat_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/deer_step_0.ogg",
+    "res://assets/audio/batch1/deer_step_1.ogg",
+    "res://assets/audio/batch1/deer_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -10,
+   "status": "filled",
+   "note": "borrowed from deer"
+  },
+  "giant_sheep_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/horse_step_0.ogg",
+    "res://assets/audio/batch1/horse_step_1.ogg",
+    "res://assets/audio/batch1/horse_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -10,
+   "status": "filled",
+   "note": "borrowed from horse"
+  },
+  "sheep_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/deer_step_0.ogg",
+    "res://assets/audio/batch1/deer_step_1.ogg",
+    "res://assets/audio/batch1/deer_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -12,
+   "status": "filled",
+   "note": "borrowed from deer"
+  },
   "ladder_rung": {
    "group": "ladder",
    "files": [
@@ -698,6 +746,18 @@
    "peak_db": -14,
    "status": "filled",
    "note": "light footstep, borrowed from wolf paws (a goblin is small; level -14 below). Jason may replace it with a bare-foot step"
+  },
+  "goblin_raider_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/wolf_step_0.ogg",
+    "res://assets/audio/batch1/wolf_step_1.ogg",
+    "res://assets/audio/batch1/wolf_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -15,
+   "status": "filled",
+   "note": "a roving goblin's light footstep: the goblin's own (borrowed wolf paws), a touch quieter for a smaller goblin"
   },
   "songbird_step": {
    "group": "creature step",

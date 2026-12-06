@@ -20,6 +20,7 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Medicines](MEDICINES.md) | Poultices, bandages, salves, splints, antidotes; sickness and healing. |
 | [Potions](POTIONS.md) | Potions. Nothing built yet; named as a category by Dave 5 Dec 2026. |
 | [Magic](MAGIC.md) | Magic and magic skills. Nothing built yet; magic is the only area where a skill is locked behind training. |
+| [Ghosts](GHOSTS.md) | Ghosts: their look, night appearances, and the mysteries they lead players to solve. |
 | [Construction](CONSTRUCTION.md) | Building pieces, walls, roofs, doors, foundations, tents and mine shafts. |
 | [Furniture and stations](FURNITURE_AND_STATIONS.md) | Placeable furniture, beds and work stations: workbench, kilns, smelters, smithy, cooking stations. |
 | [Storage](STORAGE.md) | Chests, barrels, crates, warehouses and autoload. |
@@ -28,6 +29,8 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Materials](MATERIALS.md) | Raw and processed materials: wood, stone, ore, metal, leather, fibre, cloth, clay. |
 | [Crafting](CRAFTING.md) | How things are made: by hand, at stations, part chains, sizes, progression. |
 | [Animals](ANIMALS.md) | Wild and tame animals, how they behave, cages, coops and breeding. |
+| [Fantasy creatures](FANTASY_CREATURES.md) | Dragons, giants, fantasy birds, beasts and sea creatures, and the ocean fish that feed them. |
+| [Dragons](DRAGONS.md) | The two good dragons of the starter island, Gold and Silver: their lives, lore, quests and storms. |
 | [Hunting and trapping](HUNTING_AND_TRAPPING.md) | Tracking signs, trails, snares, pit traps, stick traps, stealth while hunting. |
 | [Fishing](FISHING.md) | Fishing spots, rods, spears and fish traps. |
 | [Seafaring](SEAFARING.md) | Boats and ships, fishing at sea, pirates, sea battles, diving and the sea itself. |

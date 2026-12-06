@@ -28,7 +28,10 @@ func _initialize() -> void:
 	var s = CreatureSounds.new()
 
 	for kind in AnimalView.KIND_OF_SPECIES.values():
-		check(s.mood_for(kind, 2) == "", "a %s runs in silence" % kind)
+		if kind in s.FLEE_HEARD:
+			check(s.mood_for(kind, 2) == "flee", "a %s flees screaming (Dave 6 Dec 2026)" % kind)
+		else:
+			check(s.mood_for(kind, 2) == "", "a %s runs in silence" % kind)
 
 	for kind in ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin"]:
 		check(s.mood_for(kind, 3) == "alert", "a %s gives its own alarm call when it looks up" % kind)

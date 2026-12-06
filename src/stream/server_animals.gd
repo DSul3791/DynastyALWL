@@ -14,6 +14,7 @@ const BigGameScript := preload("res://src/stream/server_big_game.gd")
 const ThievesScript := preload("res://src/stream/server_thieves.gd")
 const FlocksScript := preload("res://src/stream/server_flocks.gd")
 const GoblinsScript := preload("res://src/stream/server_goblins.gd")
+const RaidersScript := preload("res://src/stream/server_raiders.gd")
 const CompanionsScript := preload("res://src/stream/server_companions.gd")
 const FlightScript := preload("res://src/stream/server_flight.gd")
 const WeatherRules := preload("res://src/shared/weather.gd")
@@ -117,6 +118,7 @@ var _lair_state: Dictionary = {}   # mouth "x,z" -> {"made": a group has been ma
 var lair_path: Callable              # (mouth x, z) -> PackedVector3Array: the cave floor path from that den mouth to the den (tile goblin_den_paths), empty when none
 var berry_bushes: Callable           # (Vector3, radius) -> PackedVector3Array: standing berry plants near a point, from flora chunks already made (goblins forage at them)
 var bandit_camps = null              # server_bandits.gd: camp bandits and tethered horses take their own step (docs/design/BANDIT_CAMPS.md stage 2)
+var raiders = null                  # roving goblin bands (server_raiders.gd, Dave 6 Dec 2026): night raids, moved by their band brain like pack wolves
 var goblins = null                   # den life (server_goblins.gd): species with a "den_life" row sleep in the cave by day, watch fires and forage at night
 var flight = null                    # single birds in flight (server_flight.gd, bird_flight_server_design.md): species with a "flight" row fly when they bolt
 var taming = null                    # taming by feeding at a Food bowl (server_taming.gd, Dave 2 Dec 2026; terrain_server sets it): lure walks, tame ones
@@ -250,6 +252,8 @@ func setup() -> void:
 		if not reactions.has(sp):
 			push_error("animals.json reactions.notice_flee_safe_m: no row for %s (it would never notice a player)" % sp)
 
+	_gate_on_models()
+
 	rng.randomize()   # luck-exempt: world wildlife placement, no player outcome
 	wolves = WolvesScript.new()
 	wolves.host = self
@@ -261,6 +265,8 @@ func setup() -> void:
 	flocks.host = self
 	goblins = GoblinsScript.new()
 	goblins.host = self
+	raiders = RaidersScript.new()
+	raiders.host = self
 	goblins.trust.cfg = species_def("goblin").get("ally", {})
 	flight = FlightScript.new()
 	flight.host = self
@@ -296,6 +302,20 @@ static func sighted_in(spots: Array, at: Vector3) -> Array:
 
 func species_def(sp: String) -> Dictionary:
 	return cfg.get("species", {}).get(sp, {})
+
+
+# A species row with needs_model (the fantasy creatures, Dave 6 Dec 2026: "get them in the game") is spawned in the wild only once its
+# model file is in the build: its models.json scene must exist, else its row takes model false and _top_up skips it, so code can land
+# in dev before every model does and no creature is ever drawn as a code-built stand-in. Admin and test spawns are not gated.
+func _gate_on_models() -> void:
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json"))
+	var models: Dictionary = (rows as Dictionary).get("species", {}) if rows is Dictionary else {}
+
+	for sp in cfg.get("species", {}):
+		var def: Dictionary = cfg["species"][sp]
+
+		if bool(def.get("needs_model", false)):
+			def["model"] = ResourceLoader.exists(str(models.get(sp, {}).get("scene", "")))
 
 
 # Admin and tests: put an animal down at once (x, z; the ground gives y). Returns its id or 0. over_cap: a player's own companion made
@@ -787,7 +807,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 		if a.has("loot") and drop_loot.is_valid():
 			drop_loot.call(int(a["loot"][0]), int(a["loot"][1]), a["pos"])
 
-		if a.has("pack") and wolves != null:
+		if a.has("raider") and raiders != null:
+			raiders.on_death(id, a)   # a couple killed and the band loses heart
+		elif a.has("pack") and wolves != null:
 			wolves.on_death(id, a["pack"])
 
 		if died.is_valid():
@@ -824,6 +846,10 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 		for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
 			if int(info["peer"]) == source_peer and Vector2(info["pos"].x - m["pos"].x, info["pos"].z - m["pos"].z).length() <= reach:
 				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
+
+	if a.has("raider") and raiders != null:
+		raiders.on_hit(a)   # a hurt band goblin hisses and flees screaming into the night
+		return false
 
 	if a.has("pack"):
 		wolves.on_hit(a)   # a wolf does not bolt: its pack decides
@@ -1766,6 +1792,9 @@ func tick(delta: float) -> void:
 
 	if wolves != null:   # wild packs are always on, so the wolves always tick (they place packs round the players)
 		wolves.tick(delta)   # each pack by the weather at its centre (server_wolves._think)
+
+	if raiders != null:
+		raiders.tick(delta)   # roving goblin bands (server_raiders.gd): at night a band may come for a player
 
 	_spawn_acc += delta
 

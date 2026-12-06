@@ -18,11 +18,11 @@
 		"way": "It was heading %s.",
 		"warning": "A predator passed this way: keep your eyes open.",
 		"predators": ["wolf", "bear", "black_bear", "lynx", "puma", "lion", "leopard", "tiger", "hyena"],
-		"names": {"black_bear": "black bear", "mountain_goat": "mountain goat", "honey_badger": "honey badger", "deer": "deer", "elk": "elk", "moose": "moose"}
+		"names": {"black_bear": "black bear", "mountain_goat": "mountain goat", "honey_badger": "honey badger", "deer": "deer", "elk": "elk", "moose": "moose", "giant_goat": "giant goat", "giant_sheep": "giant sheep"}
 	},
 	"size_m": {"hoof": [0.07, 0.09], "paw": [0.08, 0.09], "hop": [0.04, 0.08]},
 	"kinds": {
-		"hoof": ["deer", "moose", "elk", "boar", "horse", "bighorn", "mountain_goat", "chamois", "buffalo", "pronghorn", "warthog", "wildebeest", "camel", "rhino"],
+		"hoof": ["deer", "moose", "elk", "boar", "horse", "bighorn", "mountain_goat", "chamois", "buffalo", "pronghorn", "warthog", "wildebeest", "camel", "rhino", "giant_goat", "giant_sheep", "sheep"],
 		"paw": ["wolf", "fox", "bear", "black_bear", "lynx", "puma", "lion", "leopard", "tiger", "hyena", "raccoon", "badger", "honey_badger", "beaver"],
 		"hop": ["rabbit", "kangaroo"]
 	}
