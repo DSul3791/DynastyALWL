@@ -26,7 +26,7 @@
 		"trade": {
 			"marker": "post",
 			"state": "stand",
-			"roam_m": 4.0
+			"roam_m": 3.0
 		},
 		"eat": {
 			"marker": "table",

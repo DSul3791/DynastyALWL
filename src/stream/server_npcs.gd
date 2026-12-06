@@ -414,6 +414,9 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 		npc["stuck"] = int(npc.get("stuck", 0)) + 1   # boxed in: it picks again (the marker) after a while
 		npc["state"] = STAND
 
+		if int(npc["stuck"]) >= 20 and str(task["kind"]) == "post":   # boxed in on the way to its own marker: put it there rather than leave it in a wall
+			npc["pos"] = _marker_pos(marker)
+
 
 # Where a busy NPC goes next: {for, kind "post" | "seat" | "task", pos, heading, until}.
 func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) -> Dictionary:

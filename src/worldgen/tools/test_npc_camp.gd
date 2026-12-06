@@ -233,7 +233,7 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 	# Camp life (R-NPC-CAMP-LIFE): with busy picks quickly made, Hob works round his post and sits by the fire now and then.
 	check((npcs.cfg["test_hold"] as Dictionary).values().all(func(pkg): return float(npcs.cfg["packages"][str(pkg)].get("roam_m", 0.0)) > 0.0), "the hold keeps Hob and Edda busy, not still")
 	var life: Dictionary = npcs.cfg["camp_life"]
-	life["busy_s"] = [1.0, 1.0]
+	life["busy_s"] = [3.0, 3.0]
 	life["post_share"] = 0.0
 	npcs.npcs["hob"].erase("task")   # its first pick (the post) is made again with these spans
 	var seen: Dictionary = {}
