@@ -14,7 +14,7 @@
 		"miner": {"names": ["Miner", "Expert Miner", "Master Miner"], "skills": ["mining", "digging"], "teach_line": "Let the pick fall. Follow the grain of the rock."},
 		"forager": {"names": ["Forager", "Expert Forager", "Master Forager"], "skills": ["foraging"], "teach_line": "Look under the leaves. Leave some for the next."},
 		"woodsman": {"names": ["Woodsman", "Expert Woodsman", "Master Woodsman"], "skills": ["woodcutting"], "teach_line": "Cut the notch first. Then stand clear."},
-		"athletics": {"names": ["Athletics Trainer", "Expert Athlete", "Master Athlete"], "skills": ["jumping"], "teach_line": "Bend the knees. Land soft. Again."},
+		"athletics": {"names": ["Athletics Trainer", "Expert Athlete", "Master Athlete"], "skills": ["jumping", "swimming"], "teach_line": "Bend the knees. Land soft. Again."},
 		"craftsman": {"names": ["Craftsman", "Expert Craftsman", "Master Craftsman"], "skills": ["crafting"], "teach_line": "A few stones for the lesson. Now count with me."}
 	},
 	"npcs": {

@@ -1765,7 +1765,7 @@ func _welcome_body(info: Dictionary) -> void:
 	link_bars.size = Vector2(80.0, 36.0)
 	layer.add_child(link_bars)
 	_horizon = HorizonScript.new()
-	_horizon.setup(camera, func() -> bool: return swimming or (items != null and items.breath_ds >= 0))
+	_horizon.setup(camera, func() -> bool: return swimming or (items != null and items.breath_ds >= 0), func() -> bool: return inspecting, func() -> bool: return flying)   # only in Inspect mode (R-HUD-ANGLE-INSPECT)
 	layer.add_child(_horizon)
 	debug_hud.add_line("server link", func() -> String: return link_bars.text())
 	# Under water: a gentle wobble and a darker rim over the 3D picture (no flat blue sheet; the water's colour is the fog,
@@ -5153,7 +5153,7 @@ var _pit_shadow_msec: int = 0
 var _in_pit: bool = false
 var _lose_after_s: float = 0.0
 var _link_print_msec: int = 0
-var _horizon = null                   # artificial horizon (horizon_indicator.gd), shown underground or in water
+var _horizon = null                   # artificial horizon (horizon_indicator.gd), shown in Inspect mode underground, in water or flying
 var link_bars = null                      # server connection indicator (link_bars.gd)
 var _server_closing: String = ""          # NetScript.SERVER_CLOSING once the server said it is stopping
 var _lost_layer: CanvasLayer             # "Connection to the server was lost" window
@@ -6268,8 +6268,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "turn_piece") and items != null and not items.open:
 			if held != null:
 				held.turn_piece()   # a piece picked or held: R turns it (the build screen is right click only, Dave 5 Dec 2026)
-		elif KeyBindings.matches(event, "ruler") and _horizon != null:
-			_horizon.toggle()   # the inclination ruler underground (Dave 4 Nov 2026); off until asked for
 		elif KeyBindings.matches(event, "open"):
 			if items != null and not flying:
 				items.press_f(Time.get_ticks_msec())   # F opens the chest beside you (Dave 2026-10-22; fly is Ctrl+Shift+G); with a log on the shoulder and nothing to open, F twice puts the log down
@@ -7052,13 +7050,13 @@ func _water_here() -> Dictionary:
 	return SwimScript.water_at(here.y, surface, ground, _sea_height_at(here))   # a swimmer in the sea rides the swell (M5)
 
 
-# The swimmer's velocity: strokes at the swim pace (never more than the walking pace the player's
+# The swimmer's velocity: strokes at the swim pace for their Swimming skill (R-PLAYER-SWIM-REST; never more than the walking pace the player's
 # load and strain allow), buoyancy and Space/Ctrl up and down, and the pull-out onto a bank or floe
 # edge (walking into a ledge up to CLIMB_MAX_M above the water climbs it).
 func _swim_velocity(wanted: Vector3, direction: Vector3, pace: float, hard: bool, strain_cap: float, surface: float, delta: float) -> Vector3:
 	var now: int = Time.get_ticks_msec()
 	var velocity: Vector3 = wanted
-	var horizontal: Vector3 = direction.normalized() * minf(pace, SwimScript.pace(hard)) if direction != Vector3.ZERO else Vector3.ZERO
+	var horizontal: Vector3 = direction.normalized() * minf(pace, SwimScript.pace(hard, items.skill_level_of("swimming") if items != null else 1.0)) if direction != Vector3.ZERO else Vector3.ZERO
 
 	if strain_cap < 0.0:
 		horizontal = Vector3.ZERO

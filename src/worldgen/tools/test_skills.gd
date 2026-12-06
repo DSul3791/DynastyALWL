@@ -389,5 +389,20 @@ func _init() -> void:
 	var hour_level: float = Web.raw_value(run._skills_cfg, "athletics", run._skill_records(1).get("athletics", {}))
 	check(hour_level > 3.0 and hour_level < 7.0, "an hour of running lifts Athleticism to %.1f (3 to 7)" % hour_level)
 
+	# Swimming (Dave 6 Dec 2026, R-PLAYER-SWIM-REST): time in deep water, treading included, practises Swimming; out of the water nothing.
+	var swim: Callable = func() -> float: return float(fit._skill_records(1).get("swimming", {}).get("p", 0.0))
+	fit._last_practice.clear()
+	fit._train_swimming(1, true, 60.0)
+	check(swim.call() == 0.0, "a minute on land gives Swimming nothing")
+	fit.set_swimming(1, true)
+	fit._train_swimming(1, true, 13.0)
+	var one_swim: float = swim.call()
+	check(one_swim > 0.0, "13 s treading water is one Swimming practice (%.2f)" % one_swim)
+	fit._last_practice.clear()
+	fit._train_swimming(1, false, 30.0)
+	check(swim.call() == one_swim, "asleep or fainted in the water is no practice")
+	check(float(fit._swim_skill.get(1, 0.0)) >= 1.0, "the swimmer's skill is kept for the swim pace's effort")
+	fit.set_swimming(1, false)
+
 	print("skills tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

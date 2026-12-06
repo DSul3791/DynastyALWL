@@ -179,7 +179,7 @@ func _init() -> void:
 	check(Bindings.matches(_key(KEY_R), "turn_piece") and not Bindings.matches(_key(KEY_R, true, true), "turn_piece"), "plain R turns the piece being placed, Ctrl+Shift+R does not")
 	check(not Bindings._known("blueprints"), "no key opens the build screen: it is right click only (Dave 5 Dec 2026)")
 	check(Bindings.matches(_key(KEY_D, false, true), "drop_item"), "Shift+D still drops one (inventory keys ignore Shift)")
-	check(Bindings.matches(_key(KEY_H), "ruler"), "the inclination ruler has a key")
+	check(not Bindings._known("ruler"), "no key for the inclination ruler: it shows with Inspect mode (Dave 6 Dec 2026, R-HUD-ANGLE-INSPECT)")
 	check(Bindings.label("admin_rabbit") == "Ctrl+Shift+R", "label shows the Ctrl and Shift")
 	# The hoe grid (Dave 14 Nov 2026: "size it using the arrow keys plus the alt button"): Alt + arrows.
 	var alt_right: InputEventKey = _key(KEY_RIGHT)
@@ -216,8 +216,8 @@ func _init() -> void:
 	Bindings.forget_loaded()
 	check(Bindings.label("open") == "F" and Bindings.is_default("open") and Bindings.is_default("run"), "reset all puts everything back and saves it")
 
-	Bindings.clear("ruler")
-	check(not Bindings.matches(_key(KEY_H), "ruler") and Bindings.label("ruler") == "(none)", "an action can be left without a key")
+	Bindings.clear("lie")
+	check(not Bindings.matches(_key(KEY_Z), "lie") and Bindings.label("lie") == "(none)", "an action can be left without a key")
 	Bindings.reset_all()
 
 	var file: FileAccess = FileAccess.open(TEMP, FileAccess.WRITE)
@@ -233,10 +233,10 @@ func _init() -> void:
 
 	check(Bindings.localize("Press E to gather") == "Press E to gather", "prompts are untouched while the keys are the defaults")
 	Bindings.set_binding("interact", KEY_Q, false, false)
-	Bindings.set_binding("ruler", KEY_U, false, false)
+	Bindings.set_binding("lie", KEY_U, false, false)
 	check(Bindings.localize("Press E to gather") == "Press Q to gather", "a prompt shows the bound key")
 	check(Bindings.localize("Press E to light (hold E to pick it up, F for wood)") == "Press Q to light (hold Q to pick it up, F for wood)", "every E in a prompt follows the key, F stays while unchanged")
-	check(Bindings.localize("Press H to show inclination") == "Press U to show inclination", "the ruler hint follows its key")
+	check(Bindings.localize("Press Z to lie down") == "Press U to lie down", "the lie-down prompt follows its key")
 	check(Bindings.localize("Enter the Fire pit") == "Enter the Fire pit", "words that only contain a key letter are left alone")
 	check(Bindings.localize("Press E on nettles or tall grass to get plant fibre.") == "Press Q on nettles or tall grass to get plant fibre.", "a server hint with 'press E on' shows the bound key")
 	check(Bindings.localize("Stand at the water's edge and press E to drink.") == "Stand at the water's edge and press Q to drink.", "a hint in mid-sentence shows the bound key")
