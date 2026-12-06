@@ -65,6 +65,22 @@ const WIND_FRONT_FULL := 0.8
 const WIND_FRONT_SHARP := 0.06             # the trend that gives the full turn: small, so the back at the front comes in an hour or two
 const WIND_REVERSAL_FROM := 0.75           # the blocked-spell noise (3-day step) above this starts swinging the wind round
 const WIND_REVERSAL_FULL := 0.9
+# Thunderstorms (Dave 6 Dec 2026, R-WORLD-STORMS: "good down pouring heavy storms"): some rain fronts break as a heavy thunderstorm, a
+# pouring downpour under a dark sky with lightning (thunder.gd) as the storm level climbs. A slow noise (STORM_STREAM, the fronts' 12 h
+# grid) picks those fronts; it needs rain under way (STORM_RAIN) and warm air (STORM_WARM_C), never in a desert. On seeds 12345, 777 and
+# 4242 (a Python copy) the starter coast gets about 50 to 60 a game year (one every 6 to 7 real hours), each about 6 game hours
+# (15 real minutes) at storm 0.4 or more. Neutral town spirit peaks at STORM_PEAK; low spirit to 1, high spirit has fewer and weaker.
+const STORM_STREAM := 13
+const STORM_PICK := [0.55, 0.7]            # the storm noise from which a front breaks as a thunderstorm, fully by the second
+const STORM_RAIN := [0.15, 0.45]           # the front's own rain over which the storm builds
+const STORM_WARM_C := [0.5, 4.5]           # sea-level air (C) with the snow layer's bias (as `snowing`) from which a storm builds: rain only, never a snowfall
+const STORM_PEAK := 0.85                   # the storm level at neutral spirit
+# Sea waves (Dave 6 Dec 2026: "During storms there should be bigger waves"): 0 for the everyday swell, 1 for storm waves; the wind
+# alone gives up to WAVE_WIND_SHARE. The sea plane's swell grows to 1 + WAVE_STORM_X times (water_material.gd sea_waves).
+const WAVE_WIND_SHARE := 0.4
+const WAVE_STORM_X := 1.0                  # the long swell 0.30 m becomes 0.6 m in a full storm
+# shortcut: swimmers float at the still sea level (0 m), not on the drawn swell; bigger storm waves wait until they ride it.
+const STORM_ON := 0.4                      # a thunderstorm is ON from this storm level with rain Thunder.RAIN_FROM (weather_sounds' "storm" kind)
 const WIND_SPELL_STREAM := 11              # noise streams: 8 and 9 are the sea fog's, 10 the blocked spell's
 const WIND_REVERSAL_STREAM := 10
 
@@ -319,11 +335,18 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		precip = clampf(maxf(precip, longer) * (1.0 + 0.9 * -spirit), 0.0, 1.0) if group != "desert" else precip
 
 	var storm: float = clampf((precip - 0.7) / 0.3, 0.0, 1.0) * (0.5 + 0.5 * -minf(spirit, 0.0)) if precip > 0.7 else 0.0
+	# The low ground's air (as the fog's below), so one storm covers the whole zone row, hills included.
+	var low_temp: float = air_c(game_s, group, 0.0, seed_value, row, equator_row)
+	var thunderstorm: float = _thunderstorm(seed_value, game_s, group, precip, low_temp + Climate.snow_bias_c(Climate.of_zone(group)), spirit)
+
+	if thunderstorm > 0.0:
+		precip = lerpf(precip, 1.0, minf(thunderstorm / STORM_PEAK, 1.0))   # the downpour: as wet as rain gets at the storm's peak
+		storm = maxf(storm, thunderstorm)
+
 	var snowing: bool = temp + Climate.snow_bias_c(Climate.of_zone(group)) < 0.5   # rain or snow: the snow layer's air (snow_bias_c, row 21)
 	var cloud: float = clampf(maxf(precip, front * wet * 1.2), 0.0, 1.0)
 	var wind: float = clampf(0.15 + 0.45 * _noise(seed_value, 3, game_s / (6.0 * 3600.0)) + 0.4 * storm, 0.0, 1.0)
 	# The fog's air is the low ground's (sea level), not the caller's altitude: one fog for the zone row, the same on server and client.
-	var low_temp: float = air_c(game_s, group, 0.0, seed_value, row, equator_row)
 	var low_snowing: bool = low_temp + Climate.snow_bias_c(Climate.of_zone(group)) < 0.5
 	var low_air: float = low_temp - RAIN_COOL_C * (0.0 if low_snowing else precip)
 	var mist: float = _mist(seed_value, game_s, group, phase, hour, wind, front, precip, spirit, latitude_deg, need, low_air)
@@ -674,6 +697,35 @@ static func sea_breeze_mps(near: float, game_s: float, base_mps: float, cloud: f
 	var onshore: float = lerpf(SEA_BREEZE_MPS[0], SEA_BREEZE_MPS[1], summer) * day * clampf(sun, 0.0, 1.0)
 	var offshore: float = LAND_BREEZE_MPS * _night_flow(hour, rise) * (1.0 - smoothstep(0.4, 0.8, cloud))
 	return calm * near * (onshore - offshore)
+
+
+# How strong a thunderstorm the front brings now, 0 to STORM_PEAK (1 at the lowest town spirit); see STORM_STREAM.
+static func _thunderstorm(seed_value: int, game_s: float, group: String, precip: float, temp_c: float, spirit: float) -> float:
+	if group == "desert":
+		return 0.0
+
+	var pick: float = smoothstep(float(STORM_PICK[0]), float(STORM_PICK[1]), _noise(seed_value, STORM_STREAM, game_s / (FRONT_HOURS * 3600.0)))
+	var build: float = smoothstep(float(STORM_RAIN[0]), float(STORM_RAIN[1]), precip) * smoothstep(float(STORM_WARM_C[0]), float(STORM_WARM_C[1]), temp_c)
+	var peak: float = lerpf(STORM_PEAK, 1.0, -minf(spirit, 0.0)) * (1.0 - maxf(spirit, 0.0))
+	return pick * build * peak
+
+
+# Whether a thunderstorm is on in this weather state (Weather.state): pouring rain, dark sky, lightning and thunder. For other code
+# (creatures that fly in storms): the strikes themselves, the same on server and client, are Thunder.strikes (thunder.gd); on a client
+# weather_look.gd's `flash_started(at_world, distance_m)` fires with each flash and `flash_level` (0..1) is the light now.
+static func thunderstorm_on(weather_state: Dictionary) -> bool:
+	return float(weather_state.get("storm", 0.0)) >= STORM_ON and float(weather_state.get("rain", 0.0)) >= 0.5
+
+
+# How big the sea's waves are in this weather state (Weather.state, the spot's own): 0 the everyday swell, 1 storm waves. For other code
+# (how hard treading water is); the same on server and client.
+static func wave_size(weather_state: Dictionary) -> float:
+	return waves_of(float(weather_state.get("storm", 0.0)), float(weather_state.get("wind", 0.0)))
+
+
+# wave_size from the storm and wind levels themselves (the client's per-frame call, no dictionary).
+static func waves_of(storm: float, wind: float) -> float:
+	return clampf(maxf(storm, WAVE_WIND_SHARE * smoothstep(0.4, 1.0, wind)), 0.0, 1.0)
 
 
 # Smooth value noise in 0..1 along one axis, per (seed, stream).
