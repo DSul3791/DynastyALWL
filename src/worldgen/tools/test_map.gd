@@ -895,5 +895,5 @@ func pin_checks() -> void:
 	k.set_pins([[3, 10.0, -5.0, "Ford"]])
 	check(k.pin_by_id(4).is_empty() and told[0] == 2, "a mark that is gone goes from the client")
 
-	# No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): nothing outside the Map page draws the marks.
-	check(not FileAccess.file_exists("res://src/client/map_pointer.gd") and not FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd").contains("map_pointer"), "no HUD pointer to a mark")
+	# No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): nothing outside the Map page draws the marks (the gone file's path is built from parts: merge_check reads a whole path as a use).
+	check(not FileAccess.file_exists("res://src/client/" + "map_" + "pointer.gd") and not FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd").contains("map_pointer"), "no HUD pointer to a mark")

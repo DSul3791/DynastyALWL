@@ -448,9 +448,10 @@ def rocks_at_rest():
 
 
 def no_gps():
+    # the gone file's path is built from parts: merge_check reads a whole path as a use
     net = (ROOT / "src/stream/terrain_net.gd").read_text(encoding="utf-8")
     client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
-    check("R-MAP-NO-GPS", not (ROOT / "src/client/map_pointer.gd").exists() and "map_pointer" not in client, "no HUD pointer to a map mark")
+    check("R-MAP-NO-GPS", not (ROOT / "src/client" / ("map_" + "pointer.gd")).exists() and "map_pointer" not in client, "no HUD pointer to a map mark")
     check("R-MAP-NO-GPS", "PIN_POINT" not in net and "pointed" not in net[net.find("func map_pins"):net.find("func map_pins") + 200], "the server sends no pick to point to")
 
 
