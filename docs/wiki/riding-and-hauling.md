@@ -8,8 +8,8 @@ table: Hauling and tack | items match=sleigh,sled,cart,wagon,saddle,harness,halt
 Some loads are too much for your back. Sleighs and carts carry them, and later, horses and oxen will pull them.
 
 ## Hauling
-- [now] The **small sleigh** carries small things: rocks, sticks, ore, apples and the like.
-- [next] It is remodelled as a toboggan with a wooden box on it.
+- [now] The **small sleigh** is a toboggan with a wooden box: it carries small things like rocks, sticks, ore and apples.
+- [next] Its new model, drawn as a toboggan with the box on it.
 - [next] The **log sleigh** carries 4 logs, shown loaded on it.
 - [now] The handcart and the small wagon move goods on wheels.
 

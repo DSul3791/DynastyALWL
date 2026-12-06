@@ -3,7 +3,7 @@ title: Materials
 group: work
 order: 30
 blurb: Raw and worked materials: wood, stone, ore and metal, leather, fibre, cloth and clay, all at their real weights.
-table: Every material | items kind=material skip=_seed,_seeds,_cones,_keys,_pods,_propagules,live_,young_,chick,whole_,_bush,_arrow,_bolt,_wheel,_pipe,_tap,_anvil drop=rotten_food,sea_water,fish,mushrooms,nuts,berries,fuel,fruit,vegetable,knife,wheat,barley,carrot,potato,turnip,oats,rye,cabbage,onion,peas,beet,radish,lettuce,parsnip,worm,axe,saw
+table: Every material | items kind=material skip=_seed,_seeds,_cones,_keys,_pods,_propagules,live_,young_,chick,whole_,_bush,_arrow,_bolt,_wheel,_pipe,_tap,_anvil drop=rotten_food,sea_water,fish,mushrooms,nuts,berries,fuel,fruit,vegetable,knife,wheat,barley,carrot,potato,turnip,oats,rye,cabbage,onion,peas,beet,radish,lettuce,parsnip,worm,axe,saw,sling_stone,seed_bundle,suet_cake
 ---
 Materials are what everything else is made from. Most come straight from the land; others are worked up at a station, like logs into planks, ore into ingots or hides into leather.
 

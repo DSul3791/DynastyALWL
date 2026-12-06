@@ -224,7 +224,7 @@ def item_rows(data, spec, where):
 	piece = opts.get("piece")   # yes: building pieces only, no: no building pieces (structures.json "piece")
 	if piece not in (None, "yes", "no"):
 		raise SystemExit(f"{where}: piece= is yes or no")
-	for i in ids:
+	for i in ids + sorted(drop):
 		if i not in data.items:
 			raise SystemExit(f"{where}: no item '{i}'")
 	rows, names = [], set()

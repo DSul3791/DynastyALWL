@@ -10,6 +10,6 @@ Storage keeps what you gather safe at home. Every kind holds a set number of sta
 ## Chests and boxes
 - [now] Storage comes in rows of 6 slots, a row more with each tier.
 - [now] There is no weight limit in storage, and no cap on how much can lie on the ground.
-- [now] There is a chest for each tier of nails: copper nails make the smallest, then bronze, iron and steel.
+- [now] The old wicker chest is no longer built. There is a chest for each tier of nails: copper nails make the smallest, then bronze, iron and steel.
 - [now] Autoload: a container can gather up loose items lying on the ground nearby (about 30 m) and load them in, once or every ten minutes. It never takes from your pack.
 - [now] Food kept somewhere cold, like a root cellar, goes off more slowly.
