@@ -418,14 +418,11 @@ func setup(terrain: Node3D, flora, tables) -> void:
 	_tint.frequency = 0.08
 	_cover.seed = 113
 	_cover.frequency = 0.45
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 
-	var branch_shader: Shader = Shader.new()
-	branch_shader.code = BRANCH_SHADER
+	var branch_shader: Shader = preload("res://src/client/shader_pool.gd").shared(BRANCH_SHADER)
 
-	var boulder_shader: Shader = Shader.new()
-	boulder_shader.code = BOULDER_SHADER
+	var boulder_shader: Shader = preload("res://src/client/shader_pool.gd").shared(BOULDER_SHADER)
 
 	for layer in LAYERS:
 		if layer.get("boulder", false):

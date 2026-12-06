@@ -1,0 +1,31 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Image" id="Image_50xou"]
+data = {
+"data": PackedByteArray(0, 0, 0, 0),
+"format": "RGBA8",
+"height": 1,
+"mipmaps": false,
+"width": 1
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_slwwu"]
+image = SubResource("Image_50xou")
+
+[resource]
+emission_shape = 1
+emission_sphere_radius = 0.12
+direction = Vector3(0, 1, 0)
+spread = 18.0
+initial_velocity_min = 0.7
+initial_velocity_max = 1.6
+gravity = Vector3(1.9648361, 0.25, -0.21205889)
+damping_min = 0.3
+damping_max = 0.6
+scale_min = 0.6
+scale_max = 1.2
+color_ramp = SubResource("ImageTexture_slwwu")
+color_initial_ramp = SubResource("ImageTexture_slwwu")
+turbulence_enabled = true
+turbulence_noise_strength = 0.6
+turbulence_noise_scale = 0.8

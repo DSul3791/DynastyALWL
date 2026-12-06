@@ -119,8 +119,7 @@ func setup(client) -> void:
 			_held_ice = parts.size() > 1 and parts[1] == "ice"
 			set_ice(1.0 if _held_ice else 0.0)
 
-	var shader: Shader = Shader.new()
-	shader.code = RING_SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(RING_SHADER)
 	var ring_material: ShaderMaterial = ShaderMaterial.new()
 	ring_material.shader = shader
 	var quad: QuadMesh = QuadMesh.new()

@@ -1461,8 +1461,7 @@ static var _log_shader: Shader
 
 func _log_bark() -> ShaderMaterial:
 	if _log_shader == null:
-		_log_shader = Shader.new()
-		_log_shader.code = (load("res://src/flora/flora_view.gd") as GDScript).get_script_constant_map()["BARK_SHADER"]
+		_log_shader = preload("res://src/client/shader_pool.gd").shared((load("res://src/flora/flora_view.gd") as GDScript).get_script_constant_map()["BARK_SHADER"])
 
 	var bark: ShaderMaterial = ShaderMaterial.new()
 	bark.shader = _log_shader

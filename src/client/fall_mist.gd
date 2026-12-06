@@ -73,8 +73,7 @@ var _material: ShaderMaterial = null
 func setup(quality: int) -> void:
 	add_to_group("liquid_sheet")   # day light from flora_view.set_day_sky
 	_quality = clampi(quality, 0, CARDS.size() - 1)
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 

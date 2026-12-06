@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[sub_resource type="Image" id="Image_brgeo"]
+data = {
+"data": PackedByteArray(0, 0, 0, 0),
+"format": "RGBA8",
+"height": 1,
+"mipmaps": false,
+"width": 1
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_5fvf0"]
+image = SubResource("Image_brgeo")
+
+[resource]
+albedo_texture = SubResource("ImageTexture_5fvf0")
+roughness = 0.9

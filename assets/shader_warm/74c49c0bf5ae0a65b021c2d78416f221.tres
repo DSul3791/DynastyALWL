@@ -1,0 +1,716 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+uniform vec3 palette[64];
+// Ground detail (ART_DIRECTION.md step 2): six tileable surface textures in one array
+// (0 turf, 1 forest litter, 2 gravel, 3 mud and clay, 4 sand, 5 rock). R is a brightness
+// detail the soil colour is multiplied by, G and B a bump, A the height (the photo sets of
+// assets/pbr/ground, packed by tools/pack_ground_pbr.py: R brightness, G and B the normal, A roughness). Each palette
+// entry names the layer it uses; a mix of materials mixes the layers.
+global uniform sampler2DArray ground_detail : filter_linear_mipmap, repeat_enable;
+uniform float layer_of[64];
+uniform float layer_mean[6];
+uniform float layer_strength[6];
+uniform float layer_bump[6];            // how hard each layer's normal map tilts the surface
+uniform bool has_pbr = false;           // the photo sets are loaded (A is roughness); false keeps the old tiles and the flat 0.92
+uniform float tile_m = 3.0;             // metres one texture tile covers
+global uniform bool ground_triplanar;          // Low skips the side projections
+global uniform float ground_wet;                // 0 dry, 1 soaked by rain: darker and glossier (weather_look.gd)
+global uniform vec4 ground_cloud_shade;   // moving cloud shadows (weather_look.gd): strength 0..1 (0 = off at Low), drift x, z, coverage
+global uniform vec3 ground_sun_toward;          // unit vector from the ground toward the sun
+global uniform float ground_snow;               // 0 bare, 1 snow lies on level ground (weather_look.gd)
+global uniform float ground_grass_far;         // where the drawn grass cards end (grass_view.gd radius); the ground carries the meadow beyond it
+global uniform sampler2D ground_canopy : filter_linear, hint_default_black;   // where trees shelter the ground (canopy_map.gd)
+global uniform vec3 ground_canopy_box;                // its corner x, z and width in metres
+global uniform float ground_puddle_any;         // the highest of them, already faded in caves; 0 skips the puddle work
+global uniform float ground_puddle_ice;         // 0 open .. 1 frozen (ice.gd at 0.1 m)
+global uniform vec4 ground_puddle_air;    // rain 0..1, wind 0..1, wind heading x, z (where it blows toward)
+global uniform vec2 ground_puddle_origin; // a corner near the camera, in 60 m steps: the ripples are drawn from it, so they keep their precision far from 0
+global uniform sampler2D ground_trail_map : filter_linear, repeat_enable, hint_default_black;   // worn game trails (grass_view.gd), 4 m texels over 1024 m
+global uniform float ground_trail_draw;
+global uniform sampler2D ground_run_map : filter_linear, repeat_disable, hint_default_black;   // rabbit runs and deer trails round the player (grass_view.gd, the grass's own run map)
+global uniform vec2 ground_run_origin;    // its south-west corner, world x, z
+global uniform float ground_run_size;         // metres it covers
+global uniform vec4 ground_worn_earth;   // worn earth on bare ground (data/look/worn_earth.json): on 0/1, draw_m, dark, litter_cut
+global uniform vec4 ground_worn_soil;  // the packed soil's colour (linear) and how much smoother it is
+global uniform vec2 ground_summit_snow; // summit snow (weather_look.gd, art_weather_light.md 8.2.1): the island's summit height (0 none known), lowest patches as a share of it
+global uniform bool ground_wet_look;          // set on by puddles.gd for the terrain (rain_look_design.md 3.4): wetness per layer (puddles.gd) instead of the one wet value
+global uniform float ground_wet_streak;         // run-off streaks on steep rock, kept an hour longer than the face
+global uniform vec2 ground_wet_wind; // where the wind blows toward (x, z): faces looking into it wet first
+global uniform float ground_splash_rain;        // (rain_look_design.md 3.2): how hard it rains on open ground now; 0 skips the splash flecks
+uniform vec3 pool_level = vec3(0.63, 0.68, 0.56);   // fen, bog, swamp: the hollow depth (puddle_hollow) from which still water stands (POOL_LEVEL)
+global uniform vec3 ground_caustics;      // under water (underwater_look.gd): surface height, strength 0..1 (0 off), how deep the lines reach
+// Mine veins near the camera (set_veins), in one small float texture shared by every ground chunk: VoxelLodTerrain draws each chunk with its
+// own copy of this material, so a uniform set on it later never reaches the chunks already drawn (Lane A 4 Dec 2026: no ore ever showed, even
+// forced magenta), but a texture is shared and updated in place. Column v (0..7): row 0 its line's start x, y, z and radius, row 1 its end
+// x, y, z and metal (0 iron, 1 copper, 2 tin); row 2 column 0: r how many are set (0 skips the ore), g 1 = the rig's check (solid magenta).
+uniform sampler2D vein_tex : hint_default_black, filter_nearest, repeat_disable;
+// The lists the ground reads near the camera, in one small float texture shared by every chunk (as vein_tex; set_bogs, set_falls, set_list):
+// row 0 bog iron patches (centre x, z, radius, strength 0..1, the share of its ore left), row 1 r each patch's generated ground height (ground
+// dug below it shows no rust), row 2 the nearest waterfalls (base x, z, spray radius, strength 0..1), row 3 rg their base and top height (the
+// walls are damp up to the top), row 4 r puddles per ground layer then worn tracks and peat (0 dry .. 1 full), row 5 r wetness per layer (turf,
+// litter, gravel, mud, sand, rock), row 6 column 0 r how many bog patches are set (0 skips the rust), column 1 r how many falls.
+uniform sampler2D ground_lists : hint_default_black, filter_nearest, repeat_disable;
+varying vec3 world_pos;
+varying vec3 world_normal;
+varying vec4 material_indices;
+varying vec4 material_weights;
+
+vec4 ground_list(int col, int row) {
+	return texelFetch(ground_lists, ivec2(col, row), 0);
+}
+
+vec4 decode_8bit_vec4(float v) {
+	uint i = floatBitsToUint(v);
+	return vec4(float(i & 255u), float((i >> 8u) & 255u), float((i >> 16u) & 255u), float((i >> 24u) & 255u));
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	material_indices = decode_8bit_vec4(CUSTOM1.x);
+	material_weights = decode_8bit_vec4(CUSTOM1.y) / 255.0;
+}
+
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+		f.z);
+}
+
+// Broken rock blocks on a face (Dave 27 Nov 2026: \"can we put a texture on the mountain side its just smooth gray\"): 2D cells in the face's
+// own plane, [nearest cell's shade 0..1, edge closeness 0..1 (1 on a joint)]. Nine taps of one cheap hash each; at most two calls a pixel.
+vec2 rock_blocks(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	float shade = 0.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			vec2 g = vec2(float(x), float(y));
+			vec3 h = fract(vec3((i + g).xyx) * vec3(0.1031, 0.1030, 0.0973));   // one hash a tap: offset x, y and the cell's shade
+			h += dot(h, h.yxz + 33.33);
+			h = fract((h.xxy + h.yzz) * h.zyx);
+			vec2 r = g + h.xy - f;
+			float d = dot(r, r);
+			if (d < d1) { d2 = d1; d1 = d; shade = h.z; } else if (d < d2) { d2 = d; }
+		}
+	}
+	return vec2(shade, 1.0 - smoothstep(0.04, 0.16, sqrt(d2) - sqrt(d1)));
+}
+
+// Puddles: an exact integer hash, so puddles.gd draws the same hollows on the CPU (the splash under a foot).
+float puddle_hash(ivec2 c) {
+	uint h = uint(c.x) * 374761393u + uint(c.y) * 668265263u;
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	h = h ^ (h >> 16u);
+	return float(h & 16777215u) / 16777215.0;
+}
+
+float puddle_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	ivec2 c = ivec2(i);
+	return mix(mix(puddle_hash(c), puddle_hash(c + ivec2(1, 0)), f.x), mix(puddle_hash(c + ivec2(0, 1)), puddle_hash(c + ivec2(1, 1)), f.x), f.y);
+}
+
+// 0 .. 1: higher is a deeper hollow. Two sizes, about 3.6 m and 1.1 m.
+float puddle_hollow(vec2 xz) {
+	return 0.65 * puddle_noise(xz * 0.28) + 0.35 * puddle_noise(xz * 0.9 + vec2(4.0));
+}
+
+// One layer of rain rings on a jittered 0.3 m grid: the slope of the water surface (x, z) at `q` (metres from ground_puddle_origin).
+vec2 rain_rings(vec2 q, float rain, float t, int salt) {
+	vec2 cell = floor(q / 0.3);
+	ivec2 c = ivec2(cell) + ivec2(salt * 7, salt * 13);
+	float offset = puddle_hash(c + ivec2(41, 11));
+	float cycle = floor(t / 0.6 + offset);
+	float phase = fract(t / 0.6 + offset);
+	if (puddle_hash(c + ivec2(int(cycle) * 7, 3)) > rain) {
+		return vec2(0.0);
+	}
+	vec2 centre = (cell + vec2(0.35) + 0.3 * vec2(puddle_hash(c + ivec2(17, 3)), puddle_hash(c + ivec2(5, 29)))) * 0.3;
+	vec2 away = q - centre;
+	float d = length(away);
+	float off_ring = d - phase * 0.11;
+	float bump = exp(-off_ring * off_ring / 0.00012) * (1.0 - phase);
+	return away / max(d, 0.001) * bump * sin(off_ring * 160.0) * 0.6;
+}
+
+// A splash crown where a drop lands on hard ground (rain_look_design.md 3.2): a 0.25 m grid of cells, each landing at its own phase in a
+// 0.5 s cycle and showing for 0.12 s (a pale dot that opens into a ring about 3 cm across); more cells land the harder it rains.
+float rain_crowns(vec2 q, float rain, float t, int salt) {
+	vec2 cell = floor(q / 0.25);
+	ivec2 c = ivec2(cell) + ivec2(salt * 11, salt * 5);
+	float offset = puddle_hash(c + ivec2(23, 7));
+	float cycle = floor(t / 0.5 + offset);
+	float phase = fract(t / 0.5 + offset) / 0.24;
+	if (phase > 1.0 || puddle_hash(c + ivec2(int(cycle) * 5, 9)) > rain) {
+		return 0.0;
+	}
+	vec2 centre = (cell + vec2(0.3) + 0.4 * vec2(puddle_hash(c + ivec2(13, 2)), puddle_hash(c + ivec2(3, 31)))) * 0.25;
+	float d = length(q - centre);
+	float ring = 1.0 - smoothstep(0.004, 0.012, abs(d - 0.03 * phase));
+	float drop = 1.0 - smoothstep(0.008, 0.02, d + 0.02 * phase);
+	return max(ring, drop) * (1.0 - phase);
+}
+
+void fragment() {
+	float total = max(dot(material_weights, vec4(1.0)), 0.0001);
+	vec3 color = vec3(0.0);
+	float stone = 0.0;
+	float mud = 0.0;
+	float peat = 0.0;
+	vec3 wet_kind = vec3(0.0);              // fen, bog, swamp (terrain_layout.gd MATERIAL_FEN 29, MATERIAL_BOG 30, MATERIAL_SWAMP 31)
+	for (int n = 0; n < 4; n++) {
+		int index = clamp(int(material_indices[n] + 0.5), 0, 63);
+		color += palette[index] * material_weights[n];
+		stone += (index >= 32 || index == 0) ? material_weights[n] : 0.0;
+		mud += (index == 16) ? material_weights[n] : 0.0;
+		peat += (index == 6 || index == 29 || index == 30) ? material_weights[n] : 0.0;
+		wet_kind += vec3(index == 29 ? 1.0 : 0.0, index == 30 ? 1.0 : 0.0, index == 31 ? 1.0 : 0.0) * material_weights[n];
+	}
+	color /= total;
+	stone /= total;
+	mud /= total;
+	peat /= total;
+	wet_kind /= total;
+	float wetland = wet_kind.x + wet_kind.y + wet_kind.z;
+
+	// The table colors are display (sRGB) values; convert so they read as
+	// intended, then mute them toward natural earth tones.
+	color = pow(color, vec3(2.2));
+	float grey = dot(color, vec3(0.299, 0.587, 0.114));
+	color = mix(vec3(grey), color, 0.78) * 1.25;
+
+	float slope = 1.0 - clamp(world_normal.y, 0.0, 1.0);
+	float rock_mask = smoothstep(0.3, 0.6, slope);
+	// Grass and soil hold on a hillside only up to a point (owner, 2026-10-20: real slopes
+	// lose their cover in patches and keep it on ledges): the cover thins as the slope grows,
+	// with noise so it breaks up in patches; flat ledges keep theirs because their own surface
+	// is flat. grass_view.gd uses the same rule to place the grass.
+	float cover_noise = 0.6 * vnoise(world_pos * 0.45) + 0.4 * vnoise(world_pos * 1.6 + 5.0);
+	float cover = 1.0 - smoothstep(0.14, 0.42, slope + (cover_noise - 0.5) * 0.24);
+	float bare = (1.0 - stone) * (1.0 - cover);
+	rock_mask = max(rock_mask, bare);
+	// Steep faces: stone turns toward grey rock, soil toward darker bare earth.
+	vec3 steep_tint = mix(vec3(0.40, 0.31, 0.21), vec3(0.42, 0.40, 0.38), stone);
+	color = mix(color, color * 0.7 + steep_tint * 0.15, rock_mask);
+	// Where the cover has failed the stone beneath shows through.
+	color = mix(color, vec3(0.22, 0.205, 0.185), bare * 0.8);
+
+	// Detail: broad noise for patches, painted textures for the surface up close. The
+	// texture fades out with distance so far ground stays calm and cheap.
+	float dist = length(VERTEX);
+	float closeness = 1.0 - smoothstep(60.0, 260.0, dist);
+	float large = vnoise(world_pos * 0.012);
+	float medium = vnoise(world_pos * 0.31) * 0.6 + vnoise(world_pos * 0.9 + 7.0) * 0.4;
+	color *= 1.0 + (medium - 0.5) * 0.35 * (1.0 - 0.7 * smoothstep(100.0, 400.0, dist));
+
+	float lw[6];
+	for (int k = 0; k < 6; k++) {
+		lw[k] = 0.0;
+	}
+	for (int n = 0; n < 4; n++) {
+		int index = clamp(int(material_indices[n] + 0.5), 0, 63);
+		lw[clamp(int(layer_of[index] + 0.5), 0, 5)] += material_weights[n] / total;
+	}
+	// Slopes that lose their cover turn to loose ground first (owner, 2026-10-20): gravel, or sand
+	// and gravel where the rock is soft or the patch is dry (broad noise picks), and only the
+	// steepest faces show bare cracked rock: from about 42 degrees in patches and everywhere past about 50 (the tiles' own bare rock, TERRAIN
+	// 74; Dave 27 Nov 2026 on the rocky ground pictures: \"we should give them a rocky texture\"; it began at 58 degrees, so mountainsides
+	// drew as smooth gravel and sand). The loose ground stays on the gentler bare slopes below, where the fallen rocks lie.
+	float face = smoothstep(0.26, 0.36, slope + (cover_noise - 0.5) * 0.12);
+	rock_mask = max(rock_mask, face);   // a face that steep is rock even on stone ground, where rock_mask alone came in only from 0.3 to 0.6
+	float scree = rock_mask * (1.0 - face);
+	float sandy = smoothstep(0.35, 0.65, vnoise(world_pos * 0.017 + 3.0)) * (1.0 - stone * 0.6);
+	for (int k = 0; k < 5; k++) {
+		lw[k] *= 1.0 - rock_mask;
+	}
+	lw[2] += scree * (1.0 - 0.55 * sandy);
+	lw[4] += scree * 0.55 * sandy;
+	lw[5] = mix(lw[5] * (1.0 - scree), 1.0, face * rock_mask);
+	color = mix(color, mix(vec3(0.27, 0.25, 0.22), vec3(0.40, 0.34, 0.24), sandy), scree * 0.5);
+
+	// The projections follow the triangle's own facing where it differs a lot from the smoothed vertex normal (Dino's cave shots 6 Nov 2026: a
+	// thin steep step in a cave floor, where carved shapes meet, has vertex normals averaged with the flat floor, so it took the top projection
+	// and drew a strip of long vertical streaks; the same at a pool's rim drew a pale band like a plank).
+	vec3 face_normal = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
+	float sliver = smoothstep(0.25, 0.5, abs(world_normal.y) - abs(face_normal.y));
+	vec3 tri_normal = normalize(mix(abs(world_normal), abs(face_normal), sliver));
+	vec3 tw = vec3(0.0, 1.0, 0.0);
+	if (ground_triplanar && tri_normal.y < 0.93) {
+		tw = pow(tri_normal, vec3(4.0));
+		tw /= tw.x + tw.y + tw.z;
+	}
+	float detail = 0.0;
+	float contrast = 0.0;
+	vec2 slope_push = vec2(0.0);
+	float tex_rough = 0.0;
+	float rough_w = 0.0;
+	vec2 uv_top = world_pos.xz / tile_m;
+	vec2 uv_x = world_pos.zy / tile_m;
+	vec2 uv_z = world_pos.xy / tile_m;
+	for (int k = 0; k < 6; k++) {
+		if (lw[k] < 0.02) {
+			continue;
+		}
+		vec4 t = texture(ground_detail, vec3(uv_top, float(k)));
+		float d = t.r;
+		vec2 b = t.gb * 2.0 - 1.0;
+		if (tw.y < 0.99) {
+			d = d * tw.y + texture(ground_detail, vec3(uv_x, float(k))).r * tw.x + texture(ground_detail, vec3(uv_z, float(k))).r * tw.z;
+		}
+		detail += (d - layer_mean[k]) * layer_strength[k] * lw[k];
+		slope_push += b * tw.y * layer_bump[k] * lw[k];
+		tex_rough += t.a * lw[k];
+		rough_w += lw[k];
+	}
+	color *= 1.0 + detail * closeness;
+	// Grassy ground takes the colour of the grass drawn on it (grass_view.gd), so the meadow reads
+	// as one green carpet near and far, and no dark soil shows between the blades.
+	vec3 meadow = mix(vec3(0.15, 0.25, 0.07), vec3(0.22, 0.27, 0.08), large) * (0.85 + 0.3 * medium);
+	color = mix(color, meadow, 0.8 * lw[0] * cover);
+	// Far field of the meadow (step 2): past the drawn grass the grassy ground carries grass-like streaks
+	// and clump mottling, so the meadow fades into grass-coloured ground instead of stopping. Only where
+	// it shows (grass soil, beyond 60 percent of the card radius), about 40 ALU there.
+	float field = smoothstep(ground_grass_far * 0.6, ground_grass_far, dist) * (1.0 - smoothstep(ground_grass_far * 5.0, ground_grass_far * 9.0, dist)) * lw[0] * cover;
+	if (field > 0.01) {
+		float streak = vnoise(vec3(world_pos.x * 5.0, 0.0, world_pos.z * 1.4));
+		float clump = vnoise(vec3(world_pos.x * 0.9, 0.0, world_pos.z * 0.9));
+		color *= 1.0 + field * ((streak - 0.5) * 0.3 + (clump - 0.5) * 0.35);
+		color = mix(color, color * vec3(1.05, 1.08, 0.9), field * 0.3);
+	}
+	// Broad patches of dry and lush, so wide fields are not one flat color.
+	color *= mix(vec3(1.06, 1.0, 0.86), vec3(0.92, 1.04, 0.94), large);
+
+	// Fen, bog and swamp (Dave 21 Nov 2026: \"make fens, bogs and swamps stand out\"): dark, wet ground that reads as a dark patch from far off,
+	// each its own: fen near-black peat with sedge-green flecks, bog brown with rust-red and ochre-green moss, swamp black mud. Linear colours.
+	if (wetland > 0.01) {
+		float mottle = vnoise(world_pos * 0.45) * 0.6 + vnoise(world_pos * 1.7 + 3.0) * 0.4;
+		float moss_patch = vnoise(world_pos * 0.08 + 9.0);
+		vec3 fen_c = mix(vec3(0.035, 0.032, 0.016), vec3(0.06, 0.075, 0.022), smoothstep(0.5, 0.78, mottle));
+		vec3 bog_c = mix(vec3(0.05, 0.03, 0.016), mix(vec3(0.15, 0.05, 0.025), vec3(0.11, 0.11, 0.035), moss_patch), smoothstep(0.45, 0.75, mottle));
+		vec3 swamp_c = vec3(0.022, 0.019, 0.014) * (0.85 + 0.3 * mottle);
+		vec3 wet_c = (fen_c * wet_kind.x + bog_c * wet_kind.y + swamp_c * wet_kind.z) / wetland;
+		color = mix(color, wet_c * (1.0 + 0.5 * detail * closeness), min(wetland, 1.0) * (1.0 - rock_mask));
+	}
+
+	// Rock strata on steep faces: bands that wander with the surface.
+	float strata = vnoise(vec3(world_pos.x * 0.03, world_pos.y * 0.4 + large * 3.0, world_pos.z * 0.03));
+	// The bands are about 2.5 m thick, so from far away they alias into wavy ripples across a cliff
+	// (owner screenshot, build 393): they fade out with distance and are a little gentler near.
+	float strata_fade = 1.0 - smoothstep(60.0, 220.0, dist);
+	color *= mix(1.0, 0.86 + 0.28 * strata, rock_mask * strata_fade);
+
+	// Mountain macro look (Tyler, 2026-10-21: far rock was one smooth lilac blob once the detail faded):
+	// colour and shading that survive distance. Broad patches of warm, cool and rusty rock on steep faces, and
+	// creases (where the surface bends sharply) darkened so gullies and ridges read from far away.
+	float macro_a = vnoise(world_pos * vec3(0.006, 0.02, 0.006));
+	float macro_b = vnoise(world_pos * vec3(0.02, 0.05, 0.02) + 11.0);
+	vec3 rock_color = mix(vec3(0.24, 0.25, 0.27), vec3(0.30, 0.25, 0.20), smoothstep(0.3, 0.7, macro_a));
+	rock_color = mix(rock_color, vec3(0.34, 0.22, 0.15), smoothstep(0.62, 0.8, macro_b) * 0.5);
+	float steep_rock = rock_mask * smoothstep(0.26, 0.45, slope);   // from the same 42 degrees as the face above, so far mountainsides read as rock
+	color = mix(color, rock_color * (0.8 + 0.5 * macro_b), steep_rock * 0.8);   // 0.6 left the faces pale (rocks8)
+	// The rocky texture itself (Dave 27 Nov 2026: \"can we put a texture on the mountain side its just smooth gray\"): blocks a few metres
+	// across, each its own shade, with dark joints between and a finer set of cracks near, on all bare mountainside from about 25 degrees (the
+	// terrain's smoothed normals put most mountain foot slopes at 30 to 40 degrees, under the 42 of steep_rock: rocks9 showed no blocks
+	// there). Laid in the slope's own plane (along the contour and down the fall line), so neither a face nor a gentle slope stretches them.
+	// The joints fade past 250 m (they would shimmer), the block shades carry on so a far mountainside still reads as broken rock.
+	// Low (no triplanar) draws the blocks to 120 m only, fading from 80 m (rocks10/11: +1.5 then +1.15 ms at Low).
+	float block_reach = ground_triplanar ? 100000.0 : 120.0;
+	float rocky = rock_mask * smoothstep(0.1, 0.2, slope) * (1.0 - smoothstep(block_reach * 0.67, block_reach, dist));
+	if (rocky > 0.01) {
+		float tilt_len = max(length(world_normal.xz), 0.0001);
+		vec2 fall_dir = world_normal.xz / tilt_len;
+		vec2 slope_uv = vec2(world_pos.x * -fall_dir.y + world_pos.z * fall_dir.x, dot(world_pos.xz, fall_dir) * world_normal.y - world_pos.y * tilt_len);
+		vec2 big = rock_blocks(slope_uv * vec2(0.24, 0.36));
+		float joints = big.y * (1.0 - smoothstep(150.0, 250.0, dist));
+		float cracks = 0.0;
+		if (ground_triplanar && dist < 60.0) {   // Low (no triplanar) keeps the blocks and joints only
+			cracks = rock_blocks(slope_uv * vec2(0.9, 1.3) + 5.0).y * (1.0 - smoothstep(30.0, 60.0, dist));
+		}
+		float block_shade = 0.66 + 0.6 * big.x;
+		color *= mix(1.0, block_shade * (1.0 - 0.6 * joints) * (1.0 - 0.4 * cracks), rocky);
+	}
+	float crease = clamp(length(fwidth(world_normal)) * 4.0, 0.0, 1.0);
+	color *= 1.0 - 0.3 * crease * rock_mask;
+
+	// Sea bed and shallows: wet, muddy.
+	color = mix(vec3(0.07, 0.065, 0.05), color, smoothstep(-3.0, 0.0, world_pos.y));
+
+	// Beach (31 Oct 2026): within a few metres of sea level the ground is sand whatever the cover below it: pale above the waterline, darker and wet at it. Not on steep ground (cliffs and
+	// rock stay rock), and the edge of the beach wanders with noise so it is not a contour line. The beach reaches up to about 5 to 7 m (it was 3 to 4.6 m): the soil layers change at 8 m cells, and a 12 to 16 m dark square of forest soil stood in the sand under a willow at x 52548, z 66528 (ground 3 to 4.5 m, soil 6 and 8 among 15); the wider soft blend covers such cell borders.
+	float beach = (1.0 - smoothstep(1.2, 5.0 + 2.2 * vnoise(world_pos * 0.05), world_pos.y)) * smoothstep(-0.5, 0.1, world_pos.y) * (1.0 - smoothstep(0.35, 0.6, slope));
+	vec3 sand = mix(vec3(0.58, 0.50, 0.35), vec3(0.68, 0.60, 0.44), vnoise(world_pos * 0.9));
+	sand = mix(sand, vec3(0.78, 0.70, 0.52), 0.35 * vnoise(world_pos * 0.13));      // broad pale and darker drifts, so the beach is not one flat tone
+	// Wet sand: a narrow darker band at the waterline (it was a wide dark patch on flat shore), lighter than before.
+	float wet_sand = beach * (1.0 - smoothstep(0.05, 0.5 + 0.2 * vnoise(world_pos * 0.5), world_pos.y));
+	sand = mix(sand, vec3(0.42, 0.36, 0.27), 0.85 * (1.0 - smoothstep(0.05, 0.4 + 0.15 * vnoise(world_pos * 0.5), world_pos.y)));
+	// Pebbles and shells: small grey and pale stones in patches, more of them near the waterline and where the beach meets the land.
+	float pebble_zone = max(1.0 - smoothstep(0.0, 1.2, world_pos.y), smoothstep(1.2, 2.4, world_pos.y)) * smoothstep(0.35, 0.6, vnoise(world_pos * 0.35));
+	float pebble = smoothstep(0.64, 0.7, vnoise(world_pos * 4.0)) * pebble_zone;
+	vec3 pebble_color = mix(vec3(0.36, 0.35, 0.34), vec3(0.62, 0.60, 0.55), vnoise(world_pos * 11.0));
+	float cobble = smoothstep(0.7, 0.74, vnoise(world_pos * 1.6 + 5.0)) * pebble_zone;      // a few larger stones
+	sand = mix(sand, pebble_color * mix(0.8, 1.15, vnoise(world_pos * 3.0)), max(pebble * 0.85, cobble * 0.9));
+	sand *= 1.0 - 0.07 * smoothstep(0.45, 0.8, vnoise(world_pos * vec3(0.7, 0.0, 0.45)));      // faint ripple marks and dune drifts
+	color = mix(color, sand, beach);
+
+	// Waterfall base (owner, 2026-10-20): the spray keeps the rock and ground around a fall wet:
+	// darker, glossy, with moss and ferny green on the walls and down the banks.
+	float damp = 0.0;
+	int fall_count = int(ground_list(1, 6).r + 0.5);   // 0: no fall near, no more reads
+	for (int f = 0; f < 3; f++) {
+		if (f >= fall_count) {
+			break;
+		}
+		float zone_r = ground_list(f, 2).z;
+		if (zone_r > 0.0) {
+			float spray = 1.0 - smoothstep(0.3 * zone_r, zone_r, distance(world_pos.xz, ground_list(f, 2).xy));
+			float up = 1.0 - smoothstep(ground_list(f, 3).y, ground_list(f, 3).y + 5.0, world_pos.y);
+			float down = smoothstep(ground_list(f, 3).x - 4.0, ground_list(f, 3).x, world_pos.y);
+			damp = max(damp, spray * up * down * ground_list(f, 2).w);
+		}
+	}
+	if (damp > 0.0) {
+		float moss_n = vnoise(world_pos * vec3(0.9, 0.6, 0.9)) * 0.65 + vnoise(world_pos * 3.1) * 0.35;
+		float moss = damp * smoothstep(0.35, 0.65, moss_n) * (0.55 + 0.45 * rock_mask);
+		vec3 moss_color = mix(vec3(0.05, 0.12, 0.04), vec3(0.11, 0.2, 0.06), vnoise(world_pos * 1.7));
+		color *= 1.0 - 0.38 * damp;
+		color = mix(color, moss_color, moss * 0.8);
+	}
+
+	// Light touches on the surface: the texture's bump on the normal near the eye.
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(slope_push.x, 0.0, slope_push.y, 0.0)).xyz * 0.6 * closeness);
+
+	// Cave rock (Dave 5 Nov 2026: \"they look boring and smooth like you drill them ... the floor should definitely be smooth or there should be
+	// like roots growing through the top\"). The carved passages are smooth ellipsoids and the photo bump above only tilts surfaces that face up,
+	// so walls and roofs were bare paint. Bare stone that faces sideways or down (cave walls and roofs, cliff faces and overhangs) now gets a
+	// lumpy, cracked rock relief from 3D noise: hollows darker, bumps catching the torch. It fades out where the wall curves down into the
+	// floor, so the lower walls where the stream runs read water-worn and smooth, and floors stay flat to walk on: they get only fine grit and
+	// pebble specks in the colour. Roofs get patches of thin roots coming through. Near the eye only; nothing changes the collision ground.
+	float rock_relief = stone * (1.0 - smoothstep(0.3, 0.75, world_normal.y)) * (1.0 - smoothstep(25.0, 70.0, dist));
+	if (rock_relief > 0.01) {
+		// Small, rough relief (Dino's shots 6 Nov: the first try drew noise contour lines, big blotchy loops that read as a repeated pattern).
+		// Three octaves 0.4 m to 0.07 m across, as shading and bump only: no lines are drawn.
+		vec3 q = world_pos;
+		float e = 0.02;
+		float f0 = vnoise(q * 2.6) * 0.45 + vnoise(q * 6.5 + 2.0) * 0.33 + vnoise(q * 15.0 + 5.0) * 0.22;
+		float fx = vnoise((q + vec3(e, 0.0, 0.0)) * 2.6) * 0.45 + vnoise((q + vec3(e, 0.0, 0.0)) * 6.5 + 2.0) * 0.33 + vnoise((q + vec3(e, 0.0, 0.0)) * 15.0 + 5.0) * 0.22;
+		float fy = vnoise((q + vec3(0.0, e, 0.0)) * 2.6) * 0.45 + vnoise((q + vec3(0.0, e, 0.0)) * 6.5 + 2.0) * 0.33 + vnoise((q + vec3(0.0, e, 0.0)) * 15.0 + 5.0) * 0.22;
+		float fz = vnoise((q + vec3(0.0, 0.0, e)) * 2.6) * 0.45 + vnoise((q + vec3(0.0, 0.0, e)) * 6.5 + 2.0) * 0.33 + vnoise((q + vec3(0.0, 0.0, e)) * 15.0 + 5.0) * 0.22;
+		vec3 grad = vec3(fx - f0, fy - f0, fz - f0) / e;
+		vec3 along = grad - world_normal * dot(grad, world_normal);
+		vec3 bumped = normalize(world_normal - along * 0.12 * rock_relief);
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(bumped, 0.0)).xyz, rock_relief));
+		// Hollows a little darker, knobs a little lighter: mottled rock, not lines.
+		color *= 1.0 + rock_relief * 0.5 * (f0 - 0.5);
+		// Roots through the roof: sparse thin strands that run one way in a patch (stretched noise), only on surfaces that face down.
+		float roof = smoothstep(-0.2, -0.6, world_normal.y) * rock_relief;
+		if (roof > 0.01) {
+			float patch = smoothstep(0.6, 0.8, vnoise(q * 0.2 + 17.0));
+			if (patch > 0.01) {
+				float strand = 1.0 - smoothstep(0.0, 0.02, abs(vnoise(vec3(q.x * 5.0, q.y * 0.5, q.z * 0.35) + 13.0) - 0.5));
+				color = mix(color, vec3(0.16, 0.10, 0.06) * (0.8 + 0.4 * vnoise(q * 6.0)), strand * patch * roof * 0.8);
+			}
+		}
+	}
+	// Bare stone floors: fine grit and small pebble specks in the colour only (no relief, nothing to trip on).
+	float rock_floor = stone * smoothstep(0.75, 0.95, world_normal.y) * (1.0 - smoothstep(15.0, 40.0, dist));
+	if (rock_floor > 0.01) {
+		float grit = vnoise(world_pos * 9.0);
+		float speck = smoothstep(0.7, 0.76, vnoise(world_pos * 3.2 + 21.0));
+		color *= 1.0 + rock_floor * ((grit - 0.5) * 0.18);
+		color = mix(color, mix(vec3(0.30, 0.29, 0.27), vec3(0.48, 0.46, 0.42), vnoise(world_pos * 12.0)), speck * rock_floor * 0.6);
+	}
+
+	// Bog iron (Dave 21 Nov 2026: \"it should be the actual color of the ground so change the grounds color and when I dig it the color goes away
+	// as I get the ore\"): the ground of a patch is rust, an uneven soft-edged blotch strongest at its heart, with a faint rusty tinge out to five
+	// radii so the patches of a field show between them. All of it scales with the ore left, so no colour means no ore; ground dug more than
+	// a quarter metre below the patch's generated level (more away from its centre, where a gentle slope may fall below it) shows its own plain peat (a silted hole comes back up and the rust with it).
+	int bog_count = int(ground_list(0, 6).r + 0.5);
+	if (bog_count > 0) {
+		float rust = 0.0;
+		for (int b = 0; b < 16; b++) {
+			if (b >= bog_count) {
+				break;
+			}
+			vec4 spot = ground_list(b, 0);
+			float r = max(spot.z, 0.5);
+			float d = distance(world_pos.xz, spot.xy);
+			if (spot.w > 0.0 && d < r * 5.0) {
+				float wobble = vnoise(vec3(world_pos.x * 0.6, float(b) * 3.7, world_pos.z * 0.6));
+				float core = 1.0 - smoothstep(0.25 * r, r * (0.7 + 0.55 * wobble), d);
+				float halo = 0.22 * (1.0 - smoothstep(r, r * 5.0, d + 2.0 * (wobble - 0.5)));
+				float kept = d < r * 1.3 ? smoothstep(ground_list(b, 1).r - 0.45 - 0.15 * d, ground_list(b, 1).r - 0.25 - 0.15 * d, world_pos.y) : 1.0;
+				rust = max(rust, max(core, halo) * spot.w * kept);
+			}
+		}
+		if (rust > 0.001) {
+			rust *= 0.7 + 0.6 * vnoise(world_pos * 2.3 + vec3(41.0));
+			vec3 ochre = mix(vec3(0.30, 0.10, 0.025), vec3(0.44, 0.20, 0.04), vnoise(world_pos * 0.9 + vec3(13.0)));
+			color = mix(color, ochre, clamp(rust, 0.0, 0.92));
+		}
+	}
+
+	// Mine veins (Dave 4 Dec 2026: ore left standing \"needs a pickaxe\", so it must be seen to be ore): ground cut within a vein's radius of its
+	// line takes the ore's own colour with bright flecks, iron rust red, copper green with orange, tin dark brown with pale grains. The ore
+	// line lies 2 m under the ground at its source (boulders.json mine_veins top_m): dug ground shows it, and where the vein's top comes within
+	// half a metre of the surface by its source it shows faintly through as an outcrop to find it by.
+	vec4 vein_head = texelFetch(vein_tex, ivec2(0, 2), 0);
+	int vein_count = int(vein_head.r + 0.5);
+	if (vein_count > 0) {
+		for (int v = 0; v < 8; v++) {
+			if (v >= vein_count) {
+				break;
+			}
+			vec4 from_r = texelFetch(vein_tex, ivec2(v, 0), 0);
+			vec4 to_m = texelFetch(vein_tex, ivec2(v, 1), 0);
+			vec3 a = from_r.xyz;
+			vec3 ab = to_m.xyz - a;
+			float t = clamp(dot(world_pos - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+			float d = distance(world_pos, a + ab * t);
+			float r = from_r.w;
+			if (d > r + 1.1) {
+				continue;   // far from this vein: no noise or colour work
+			}
+			// Full colour out to 0.6 m past the vein's surface, fading by 1 m: the ground is 1 m voxels, so the drawn face of a cut lies up
+			// to about half a metre off the cut itself; near its source the vein's top is half a metre down, so the ground there shows its
+			// metal plainly, the outcrop that finds the vein (coordinator, 4 Dec 2026).
+			float edge = 0.15 * (vnoise(world_pos * 3.1 + vec3(float(v) * 5.3)) - 0.5);
+			float ore = 1.0 - smoothstep(r + 0.6, r + 1.0, d + edge);
+			if (vein_head.g > 0.5 && ore > 0.5) {
+				color = vec3(1.0, 0.0, 1.0);   // the rig's check: solid magenta wherever the ore colour reaches,
+				EMISSION = vec3(1.0, 0.0, 1.0);   // glowing too, so a dark view cannot hide it
+				continue;
+			}
+			if (ore > 0.001) {
+				int metal = int(to_m.w + 0.5);
+				float grain = vnoise(world_pos * 7.0 + vec3(19.0));
+				float fleck = smoothstep(0.7, 0.78, vnoise(world_pos * 16.0 + vec3(float(v))));
+				vec3 base = metal == 0 ? mix(vec3(0.32, 0.08, 0.03), vec3(0.52, 0.17, 0.06), grain)
+					: (metal == 1 ? mix(vec3(0.06, 0.30, 0.18), vec3(0.14, 0.46, 0.28), grain) : mix(vec3(0.09, 0.075, 0.065), vec3(0.22, 0.18, 0.15), grain));
+				vec3 spark = metal == 0 ? vec3(0.66, 0.30, 0.10) : (metal == 1 ? vec3(0.85, 0.45, 0.12) : vec3(0.80, 0.78, 0.72));
+				color = mix(color, mix(base, spark, fleck), clamp(ore, 0.0, 0.97));
+			}
+		}
+	}
+
+	// Cloud shadows (Tyler, 2026-10-21): the cloud layer's own noise shape, projected along the sun ray from the
+	// cloud layer 2 km up, drifting with the wind. A 15 to 30 percent light drop in patches, Medium and up.
+	if (ground_cloud_shade.x > 0.001 && ground_sun_toward.y > 0.05) {
+		vec2 on_layer = world_pos.xz + ground_sun_toward.xz * (max(2000.0 - world_pos.y, 0.0) / ground_sun_toward.y) + ground_cloud_shade.yz;
+		float cn = vnoise(vec3(on_layer / 1800.0, 3.0)) * 0.6 + vnoise(vec3(on_layer / 700.0, 7.0)) * 0.3 + vnoise(vec3(on_layer / 260.0, 11.0)) * 0.1;
+		float patch = smoothstep(ground_cloud_shade.w - 0.08, ground_cloud_shade.w + 0.1, cn);
+		color *= 1.0 - 0.28 * patch * ground_cloud_shade.x;
+	}
+
+	// Weather: rain darkens the ground and gives it a sheen, snow whitens level ground above the sea.
+	float shelter = 0.0;
+	if (ground_wet + ground_snow + ground_puddle_any > 0.01 || ground_wet_look) {
+		vec2 cuv = (world_pos.xz - ground_canopy_box.xy) / ground_canopy_box.z;
+		if (cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0) {
+			shelter = texture(ground_canopy, cuv).r;      // under a crown the rain and the snow do not reach the ground
+		}
+	}
+	float soak = ground_wet * (1.0 - shelter);
+	float wet_rough = 0.38;
+	if (!ground_wet_look) {
+		color *= 1.0 - 0.35 * soak * (1.0 - ground_snow);
+	} else {
+		// Lekner and Dorf: light, porous ground darkens most (sand), dense rock least but turns glossy, mud hardly changes. Faces that look up or
+		// into the wind wet first and the underside of an overhang stays dry. Under a crown the ground stays dry, but its edge (the drip line)
+		// takes the drips and is wet. Steep rock carries run-off streaks.
+		float drip_line = smoothstep(0.12, 0.3, shelter) * (1.0 - smoothstep(0.8, 0.95, shelter));
+		float open_sky = max(1.0 - shelter, drip_line);
+		float facing = clamp(0.6 * world_normal.y + 0.4 * dot(world_normal.xz, -ground_wet_wind) + 0.4, 0.0, 1.0) * smoothstep(-0.15, 0.0, world_normal.y);
+		float dark[6] = float[6](0.72, 0.65, 0.70, 0.92, 0.55, 0.78);
+		float rough_to[6] = float[6](0.45, 0.45, 0.30, 0.18, 0.30, 0.22);
+		float keep = 0.0;
+		float rough_sum = 0.0;
+		soak = 0.0;
+		for (int k = 0; k < 6; k++) {
+			float s = clamp(ground_list(k, 5).r * facing * open_sky, 0.0, 1.0);
+			keep += lw[k] * mix(1.0, dark[k], s);
+			soak += lw[k] * s;
+			rough_sum += lw[k] * s * rough_to[k];
+		}
+		wet_rough = soak > 0.001 ? rough_sum / soak : 0.38;
+		if (ground_wet_streak > 0.01 && world_normal.y < 0.64) {
+			float run = smoothstep(0.55, 0.75, vnoise(vec3(world_pos.x * 0.6, world_pos.y * 0.075, world_pos.z * 0.6)));
+			float streaked = run * 0.6 * ground_wet_streak * smoothstep(0.64, 0.5, world_normal.y) * open_sky;
+			keep *= 1.0 - 0.25 * streaked * rock_mask;
+			soak = max(soak, streaked * rock_mask);
+		}
+		color *= mix(keep, 1.0, ground_snow);
+		soak = clamp(soak / 0.7, 0.0, 1.0);    // the roughness mix below scales it by 0.7
+	}
+	float lying = ground_snow * (1.0 - 0.75 * shelter) * smoothstep(0.62, 0.9, world_normal.y) * smoothstep(0.0, 1.0, world_pos.y) * (1.0 - 0.6 * rock_mask);
+	// Summit snow (art_weather_light.md 8.2.1), the look of Sonny's A4 snow window until the baked window exists: patches above a
+	// share of the island's summit that falls with the season, lower on faces that look north (-Z) and on lee faces (a west wind
+	// for now), broad on gentle ground and only in creases and streaks on faces steeper than about 45 degrees. No distance fade:
+	// it is meant to be read from the town.
+	if (ground_summit_snow.x > 1.0 && world_pos.y > ground_summit_snow.x * 0.4) {
+		// Jamie's snow-on-slopes page (#632): under a south-west prevailing wind the deepest old snow lies on north to east aspects, lee slopes
+		// fill (2 to 5 times the mean) and windward ones are scoured nearly bare; the last summer patches lie only where lee and shade meet.
+		// -Z is north: north-east is (+x, -z). The island's climate record will give the wind; south-west stands in for now.
+		float rel = world_pos.y / ground_summit_snow.x;
+		vec2 flat_n = world_normal.xz / max(length(world_normal.xz), 0.001) * min(length(world_normal.xz) * 3.0, 1.0);
+		float north = clamp(-flat_n.y, 0.0, 1.0);
+		float lee = dot(flat_n, vec2(0.7071, -0.7071));          // +1 facing north-east (downwind), -1 facing south-west (into the wind)
+		float line = ground_summit_snow.y - 0.07 * north - 0.06 * max(lee, 0.0) + 0.07 * max(-lee, 0.0);
+		float patches = 0.6 * vnoise(world_pos * 0.017 + 31.0) + 0.4 * vnoise(world_pos * 0.07 + 7.0);
+		float above = smoothstep(0.0, 0.035, rel - line + (patches - 0.5) * 0.12);
+		float gentle = smoothstep(0.66, 0.78, world_normal.y);
+		float streak = smoothstep(0.6, 0.74, vnoise(vec3(world_pos.x * 0.09, world_pos.y * 0.012, world_pos.z * 0.09)));
+		float hold = max(gentle, (1.0 - gentle) * max(streak * 0.8, crease * 0.6));
+		// In summer (a high line) only the lee and shaded spots keep their patches; open and windward ground is bare.
+		float summer = smoothstep(0.72, 0.8, ground_summit_snow.y);
+		hold *= mix(1.0, smoothstep(0.25, 0.65, 0.5 * north + 0.5 * max(lee, 0.0) + 0.3 * crease), summer);
+		// Windward faces stay scoured nearly bare even in winter (0 to 0.3 of the mean).
+		hold *= 1.0 - 0.7 * smoothstep(0.3, 0.8, -lee);
+		lying = max(lying, above * hold * (1.0 - 0.5 * shelter));
+	}
+	color = mix(color, vec3(0.88, 0.9, 0.94), lying);
+
+	// Puddles (art_weather_light.md 8.1.1): flat ground only, in a fixed pattern of hollows, more of each hollow under water the
+	// fuller the ground's level and the more easily water stands on it. A mirror of the sky over dark mud, a damp rim, rain rings
+	// and a wind ruffle; frozen, pale and glossy with no ripples. Not on river and lake beds (the mud soil), not under crowns, not
+	// on snow or by the sea. puddles.gd keeps the levels and reads the same hollows under a foot.
+	float puddle = 0.0;
+	float puddle_rim = 0.0;
+	float pool = 0.0;
+	vec2 ripple = vec2(0.0);
+	if (ground_puddle_any > 0.001 && dist < 220.0 && world_normal.y > 0.951) {
+		float trail = smoothstep(ground_trail_draw, ground_trail_draw + 0.35, texture(ground_trail_map, world_pos.xz / 1024.0).r);
+		float prone[6] = float[6](0.35, 0.25, 0.7, 1.0, 0.0, 0.6);
+		// Peat (soil 6) is drawn as litter but keeps its own level (its pools never dry); worn trails add their own level on any ground
+		// but sand (tracks dry in days). puddles.gd water_at matches this on unblended ground.
+		float peat_w = min(peat * (1.0 - rock_mask), lw[1]);
+		float amount = peat_w * ground_list(7, 4).r * 0.6 + (1.0 - lw[4]) * ground_list(6, 4).r * 0.5 * trail;
+		for (int k = 0; k < 6; k++) {
+			amount += (k == 1 ? lw[1] - peat_w : lw[k]) * ground_list(k, 4).r * prone[k];
+		}
+		amount = min(amount, 1.2);
+		amount *= smoothstep(0.951, 0.985, world_normal.y) * (1.0 - shelter) * (1.0 - lying) * (1.0 - mud) * smoothstep(1.0, 1.5, world_pos.y);
+		if (amount > 0.001) {
+			float hollow = puddle_hollow(world_pos.xz);
+			float level_at = 1.02 - 0.54 * amount;
+			float fade = 1.0 - smoothstep(120.0, 220.0, dist);
+			puddle = smoothstep(level_at, level_at + 0.035, hollow) * fade;
+			puddle_rim = smoothstep(level_at - 0.05, level_at, hollow) * (1.0 - puddle) * fade;
+			if (puddle > 0.01 && ground_puddle_ice < 0.99 && dist < 40.0) {
+				vec2 q = world_pos.xz - ground_puddle_origin;
+				float near = 1.0 - smoothstep(25.0, 40.0, dist);
+				float rain_now = ground_puddle_air.x;
+				if (rain_now > 0.05) {
+					ripple += rain_rings(q, rain_now, TIME, 0) + rain_rings(q + vec2(0.15), rain_now * 0.8, TIME + 0.3, 1);
+				}
+				float wind = smoothstep(0.2, 0.8, ground_puddle_air.y);
+				if (wind > 0.01) {
+					vec2 drift = q * 5.0 - ground_puddle_air.zw * TIME * 0.9;
+					float e = 0.05;
+					float w0 = puddle_noise(drift) + 0.5 * puddle_noise(drift * 2.3 + vec2(9.0));
+					float wx = puddle_noise(drift + vec2(e, 0.0)) + 0.5 * puddle_noise((drift + vec2(e, 0.0)) * 2.3 + vec2(9.0));
+					float wz = puddle_noise(drift + vec2(0.0, e)) + 0.5 * puddle_noise((drift + vec2(0.0, e)) * 2.3 + vec2(9.0));
+					ripple += vec2(wx - w0, wz - w0) / e * 0.05 * wind;
+				}
+				ripple *= near * (1.0 - ground_puddle_ice);
+			}
+		}
+	}
+	// Still water standing in the wetland's hollows whatever the weather (the rain puddles' hollows; puddles.gd pool_at reads the same):
+	// most in swamp, least in bog. It freezes with the puddles. Flat ground only, drawn out to 600 m so a wetland shines from a hill.
+	if (wetland > 0.01 && dist < 600.0 && world_normal.y > 0.951) {
+		float at = dot(wet_kind, pool_level) / wetland;
+		float hollow = puddle_hollow(world_pos.xz);
+		float share = min(wetland * 2.0, 1.0) * smoothstep(0.951, 0.985, world_normal.y) * (1.0 - lying) * (1.0 - smoothstep(400.0, 600.0, dist));
+		pool = smoothstep(at, at + 0.03, hollow) * share;
+		puddle_rim = max(puddle_rim, smoothstep(at - 0.06, at, hollow) * (1.0 - pool) * share);
+		puddle = max(puddle, pool);
+	}
+	if (puddle + puddle_rim > 0.001) {
+		color *= 1.0 - 0.3 * puddle_rim;                                       // the damp edge
+		vec3 water = color * 0.3 + vec3(0.012, 0.010, 0.007);                    // clear water over mud: dark, the sky does the rest
+		water = mix(water, vec3(0.022, 0.014, 0.006), pool);                    // wetland water is peat-stained brown
+		vec3 ice_look = mix(color * 0.5, vec3(0.6, 0.64, 0.68), 0.55);
+		float crack = 1.0 - smoothstep(0.0, 0.025, abs(puddle_noise((world_pos.xz - ground_puddle_origin) * 3.0) - 0.5));
+		float bubble = smoothstep(0.82, 0.86, puddle_noise((world_pos.xz - ground_puddle_origin) * 9.0 + vec2(3.0)));
+		ice_look = mix(ice_look, vec3(0.82, 0.85, 0.88), max(crack * 0.5, bubble * 0.35));
+		color = mix(color, mix(water, ice_look, ground_puddle_ice), puddle);
+		vec3 surface = normalize(vec3(-ripple.x, 1.0, -ripple.y));
+		vec3 puddle_n = mix(NORMAL, (VIEW_MATRIX * vec4(surface, 0.0)).xyz, puddle);
+		NORMAL = dot(puddle_n, puddle_n) > 1e-8 ? normalize(puddle_n) : NORMAL;
+	}
+	// Splash crowns on hard open ground in rain (rain_look_design.md 3.2): strong on rock, less on gravel, sand and mud (a dull dark plop on
+	// mud), almost none in turf and litter, none in puddles (they have rings), under crowns or on lying snow; drawn within 20 m.
+	if (ground_splash_rain > 0.3 && dist < 20.0 && puddle < 0.5) {
+		float hard_ground = lw[5] * 1.0 + lw[2] * 0.7 + lw[4] * 0.35 + lw[3] * 0.3 + lw[0] * 0.1 + lw[1] * 0.05;
+		float where = hard_ground * (1.0 - shelter) * (1.0 - lying) * (1.0 - smoothstep(12.0, 20.0, dist)) * smoothstep(-0.2, 0.3, world_normal.y);
+		if (where > 0.01) {
+			vec2 q = world_pos.xz - ground_puddle_origin;
+			float amount = smoothstep(0.3, 1.0, ground_splash_rain);
+			float crown = max(rain_crowns(q, amount, TIME, 0), rain_crowns(q + vec2(0.11, 0.07), amount * 0.8, TIME + 0.21, 1)) * where;
+			color = mix(color, mix(vec3(0.80, 0.83, 0.86), color * 0.6, lw[3]), crown * 0.8);
+		}
+	}
+	// Worn earth (TR-14): a run or trail across ground with no meadow turf is a line of bared, packed soil, the litter pushed aside; it fades
+	// out toward draw_m. One run map read, only near the eye and only while the trails are on (grass_view.gd binds it after the routes come).
+	float worn = 0.0;
+	if (ground_worn_earth.x > 0.5 && dist < ground_worn_earth.y) {
+		vec2 run_uv = (world_pos.xz - ground_run_origin) / ground_run_size;
+		if (run_uv.x > 0.0 && run_uv.y > 0.0 && run_uv.x < 1.0 && run_uv.y < 1.0) {
+			worn = textureLod(ground_run_map, run_uv, 0.0).r * (1.0 - lw[0] * cover) * (1.0 - lw[5]) * (1.0 - lying) * (1.0 - puddle) * (1.0 - smoothstep(ground_worn_earth.y * 0.7, ground_worn_earth.y, dist));
+			color = mix(color, mix(color, ground_worn_soil.rgb, ground_worn_earth.w * lw[1]) * ground_worn_earth.z, worn);
+		}
+	}
+	// Never a NaN or an over-bright albedo (fen pools drawn flat white under Vulkan, gate Z4 A4 22 Nov 2026): a bad value is dark ground.
+	if (any(isnan(color)) || any(isinf(color))) {
+		color = vec3(0.05, 0.045, 0.04);
+	}
+	ALBEDO = clamp(color, vec3(0.0), vec3(1.0));
+	// Mud is wet: a little sheen.
+	// Photo roughness near the eye, fading to the flat value with distance (it shimmers when far).
+	float base_rough = has_pbr && rough_w > 0.01 ? mix(0.92, clamp(tex_rough / rough_w, 0.35, 1.0), closeness) : 0.92;
+	ROUGHNESS = mix(mix(base_rough - ground_worn_soil.a * worn, 0.55, mud), wet_rough, max(soak * 0.7 * (1.0 - lying), damp * 0.8));
+	ROUGHNESS = mix(ROUGHNESS, 0.36, min(wetland, 1.0) * (1.0 - rock_mask) * (1.0 - lying));      // wet peat and mud have a sheen
+	ROUGHNESS = mix(ROUGHNESS, 0.18, wet_sand);      // wet sand shines and mirrors the sky
+	ROUGHNESS = mix(ROUGHNESS, 0.3, puddle_rim);
+	ROUGHNESS = mix(ROUGHNESS, mix(0.12, 0.2, ground_puddle_ice), puddle);      // a puddle shines with the sky; ice a little less (not a 0.03 mirror: white under Vulkan, gate Z4 A4)
+	ROUGHNESS = isnan(ROUGHNESS) ? 0.9 : clamp(ROUGHNESS, 0.05, 1.0);
+	if (any(isnan(NORMAL))) {
+		NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	}
+
+	// Caustics while the player is under water: the ripples overhead focus the sun into a moving net of bright lines on the bed,
+	// strongest in shallow water facing up, gone with depth, with distance and at night (the sun's own light carries them).
+	if (ground_caustics.y > 0.01) {
+		float under_m = ground_caustics.x - world_pos.y;
+		float sun_up = clamp(ground_sun_toward.y * 2.5, 0.0, 1.0);
+		float reach = smoothstep(0.05, 0.4, under_m) * (1.0 - smoothstep(ground_caustics.z * 0.3, ground_caustics.z, under_m))
+			* smoothstep(0.2, 0.8, world_normal.y) * (1.0 - smoothstep(12.0, 35.0, length(VERTEX))) * sun_up;
+		if (reach > 0.01) {
+			float t = TIME * 0.35;
+			vec3 q = vec3(world_pos.xz / 1.3, t);
+			float c1 = 1.0 - abs(vnoise(q) * 2.0 - 1.0);
+			float c2 = 1.0 - abs(vnoise(q * vec3(1.7, 1.7, 1.3) + vec3(3.1, 7.7, 0.0)) * 2.0 - 1.0);
+			float net = pow(c1 * c2, 6.0) + 0.35 * pow(c1, 10.0);
+			EMISSION = vec3(0.75, 0.95, 0.9) * net * reach * 0.9 * ground_caustics.y;
+		}
+	}
+}
+"
