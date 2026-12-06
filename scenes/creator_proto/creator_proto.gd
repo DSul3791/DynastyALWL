@@ -754,6 +754,10 @@ func _archetype_card(id: String) -> Control:
 		body.rotation_degrees.y = 180.0
 		body.play("idle", 1.0, 0.0)
 
+		if BodyModels.grey_skin(id):      # a grey culture body shows in a skin of its culture (R-CHAR-STYLES): Dave's painted skin for humans, else the first preset
+			var culture: String = BodyModels.culture(id)
+			body.set_proportions(Generator.make_genome("average", DynastyBody.DEFAULT_SKIN if culture == Cultures.DEFAULT else Cultures.skins(culture)[0]))
+
 	var pick: Button = Style.big_button("Choose", Style.FONT_BUTTON, Style.PRIMARY)      # no body name on the card (Dave 28 Nov 2026: "dont put names on them")
 	pick.pressed.connect(func() -> void: pick_archetype(id))
 	card.add_child(pick)

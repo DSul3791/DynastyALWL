@@ -331,3 +331,20 @@ func _check_cultures() -> void:
 	# Skin tint: Dave's painted bodies as before; a body drawn from grey is tinted by colour / its grey, brightened more so a pale skin reaches it.
 	_ok(DynastyBody.skin_tint(DynastyBody.DEFAULT_SKIN, "body_1").is_equal_approx(Color(1, 1, 1)), "Body A in the default skin is drawn as painted")
 	_ok(not BodyModels.grey_skin("body_1"), "Body A is a painted body, not a grey one")
+
+	# The Meshy culture bodies (6 Dec 2026): grey, with an untinted mask, playing body_1's clips; goblins playable as men and women.
+	var goblins: int = 0
+
+	for id in BodyModels.ids():
+		if not BodyModels.grey_skin(str(id)):
+			continue
+
+		var grey: Color = BodyModels.painted_skin(str(id))
+		_ok(absf(grey.r - grey.b) < 0.05 and grey.r > 0.5, "%s is painted a light grey (%s)" % [id, grey])
+		_ok(BodyModels.untinted_mask(str(id)) != "" and BodyModels.borrow(str(id)) == "body_1" and BodyModels.borrow_all(str(id)), "%s has its untinted mask and plays body_1's clips" % id)
+		_ok(DynastyBody.skin_tint(grey, str(id)).is_equal_approx(Color(1, 1, 1)), "%s in its own grey is drawn as painted" % id)
+		var pale: Color = DynastyBody.skin_tint(Color(0.93, 0.78, 0.66), str(id))
+		_ok(pale.r > 1.3 and pale.r <= DynastyBody.GREY_TINT_MAX, "%s reaches a pale skin (tint %s)" % [id, pale])
+		goblins += 1 if BodyModels.culture(str(id)) == "goblins" else 0
+
+	_ok(goblins >= 4, "goblins are playable: %d goblin bodies" % goblins)

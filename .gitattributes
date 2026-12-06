@@ -37,3 +37,20 @@ assets/tools/starter/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/models/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/models/**/*.png filter=lfs diff=lfs merge=lfs -text
 assets/models/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+# The culture bodies (Meshy, Dave 6 Dec 2026, R-CHAR-STYLES) and the textures Godot extracts beside them, through LFS; their untinted masks (masks/) and .import notes
+# stay plain. The six new hair styles of R-CHAR-HAIR-STYLES likewise (the older styles in that folder stay plain files).
+assets/character/Players/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Players/*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Players/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_ShortMohawk*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_ShortMohawk*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongMohawk*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongMohawk*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongLoose*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongLoose*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_SingleBraid*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_SingleBraid*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_TopKnot*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_TopKnot*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_Undercut*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_Undercut*.png filter=lfs diff=lfs merge=lfs -text
