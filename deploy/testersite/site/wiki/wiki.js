@@ -1,4 +1,4 @@
-// Game Wiki search (tools/make_wiki.py writes /wiki/search.json; this file is written by hand). Every word typed must appear.
+// Game Wiki search: every word typed must appear. Written by hand.
 (function () {
   "use strict";
   var q = document.getElementById("wiki-q"), list = document.getElementById("wiki-hits"), data = null, LABEL = { now: "In game", next: "Next build", coming: "Coming" };
