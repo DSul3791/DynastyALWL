@@ -49,7 +49,9 @@ static func yaw_of_look(look_yaw_deg: float, c: Dictionary) -> int:
 # The whole bridge from the near end of its deck. ground: Callable(x, z) -> float, the ground height there (NAN where none is known).
 # Returns {"why": "" or a PlacementRules reason, "pos": the deck's middle at its top, "top", "ra" (near ramp length), "rb" (far ramp length),
 # "sup": each support's height from the deck's underside to 1 m into the ground, in the order of support_spots}.
-static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, ground: Callable) -> Dictionary:
+# water: Callable(x, z) -> metres of water over the ground there (0 or NAN: none), flow: Callable(x, z) -> how fast it runs in m/s (below 0: none);
+# either unset is not checked (the ghost has no flow: the server alone refuses fast water, as it alone knows it).
+static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, ground: Callable, water: Callable = Callable(), flow: Callable = Callable()) -> Dictionary:
 	var d: Vector3 = forward(yaw_deg)
 	var length: float = deck_m(c)
 	var far: Vector3 = near + d * length
@@ -71,6 +73,9 @@ static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, groun
 		if not is_nan(g) and g > under + 0.05:
 			return {"why": "bridge_bank"}   # the ground rises into the deck between its ends
 
+		if not is_nan(g) and under < g + _depth(water, p) + flood_m(c):
+			return {"why": "bridge_low"}   # the plan: the deck's underside clears the flood height + 0.5 m (until floods exist, the water + 1 m)
+
 		t += STEP_M
 
 	var ra: float = ramp(c, top, near, -d, ground)
@@ -88,10 +93,27 @@ static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, groun
 		if is_nan(g) or under - g > float(c.get("max_drop_m", 5.0)):
 			return {"why": "bridge_deep"}   # a support reaches at most 5 m below the deck (Dave 24 Oct 2026: "make the poles 5 m long")
 
+		if _depth(water, p) > 0.05 and flow.is_valid() and float(flow.call(p.x, p.z)) > float(c.get("flow_max_m_s", 99.0)):
+			return {"why": "bridge_current"}   # the plan: no support foot in water running faster than its tier holds
+
 		sup.append(snappedf(maxf(under - g, 0.0) + float(c.get("bury_m", 1.0)), 0.01))
 
 	var mid: Vector3 = near + d * (length * 0.5)
 	return {"why": "", "pos": Vector3(mid.x, top, mid.z), "top": top, "ra": ra, "rb": rb, "sup": sup}
+
+
+# How far the deck's underside must stand over the water: the flood height (the water + flood_rise_m, 1 m, until floods exist) and flood_clear_m
+# (0.5 m) over it, the building tiers plan s7. Over dry ground nothing more than the bank rule.
+static func flood_m(c: Dictionary) -> float:
+	return float(c.get("flood_rise_m", 1.0)) + float(c.get("flood_clear_m", 0.5))
+
+
+static func _depth(water: Callable, p: Vector3) -> float:
+	if not water.is_valid():
+		return -INF   # not checked
+
+	var d: float = float(water.call(p.x, p.z))
+	return d if not is_nan(d) and d > 0.05 else -INF
 
 
 # Where a deck's supports stand, in metres from its near end: as few as keep every free span within max_free_m, evenly spaced (the plan: a trestle,

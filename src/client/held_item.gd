@@ -2507,7 +2507,7 @@ func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
 	_ghost_on_base = false
 	_door_shape = ""
 	var probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, aim.y + 3.0, 14.0)
-	var s: Dictionary = BridgeRules.shape(c, aim, float(_blueprint_yaw), lift_steps, probe)
+	var s: Dictionary = BridgeRules.shape(c, aim, float(_blueprint_yaw), lift_steps, probe, water_depth_at)   # no flow here: fast water under a support is the server's word alone
 	blueprint_state = str(s["why"])
 
 	if blueprint_state == "":

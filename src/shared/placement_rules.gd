@@ -1669,6 +1669,10 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "the ground rises into the deck: lift it with the wheel or aim across lower ground"
 		"bridge_drop":
 			return "a ramp would fall more than 5 m before it meets the ground"
+		"bridge_low":
+			return "the deck must stand 1.5 m over the water (the flood height and room under it): raise it with the wheel"
+		"bridge_current":
+			return "a support would stand in water running too fast for this bridge"
 		"bridge_deep":
 			return "a support would reach more than 5 m down: a shorter bridge, or across shallower ground"
 		"nopanel":
