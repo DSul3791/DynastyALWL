@@ -118,6 +118,7 @@ One live line per subject. The line here beats any older text anywhere: designs,
 ## Map
 - **R-MAP-LOOK** · 23 Nov 2026 · suggestion · Black and white, hand-drawn: water edges, ocean, rivers, roads and paths, campfires, cave mouths, bog iron, orchards, fishing spots, a goblin clan's face and name, half-broken resource rocks (gone once broken). "you" is a small all-black person stamp, "simple and obvious"; "be able to zoom in more."
 - **R-MAP-AUTO** · 23 Nov 2026 · suggestion · "we should create an entire settings section dedicated to automapping. it should list all the items in game you might want auto mapped and if you turn it on it will automap it for you as you run within 50m-100m of it." Not built yet.
+- **R-MAP-NO-GPS** · 5 Dec 2026 · rule · "we do not have gps in this game. you should be able to put markers on the map for stuff but no gps like hud markers." Hand-placed marks live on the Map page only (`map_page.gd`, protocol 173); no HUD or in-world waypoint, pointer or distance to a mark. Map waypoints are on hold.
 
 ## Items, crafting and resources
 - **R-ITEM-CATALOG** · 26 Nov 2026 · rule · The 11 Nov catalog freeze "is not still on but I don't want AI inventing random stuff to put in the Item Catalogue. if we find a hole where we need a new item because we can't actually play without it then that is ok and we can review it and include it but otherwise try to keep it to our strictly designed list." New items only to fill a hole that stops play, reviewed by Dave through the coordinator before they are included.
