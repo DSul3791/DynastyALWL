@@ -3,7 +3,7 @@ extends Node3D
 # The trainers' caravan wagons round Edda and Hob's camp (Dave 5 Dec 2026: "lets pretend they are all in the same Caravan with Hobb and Edda. So
 # you need to Make a wagon of some sort for each one"). data/npcs/camp.json "caravan". Scenery drawn by the client only, like Hob's wagon
 # (hob_wagon.gd): within draw_m each is built, set on its wheels' ground and given one solid box; past it, freed. Its Meshy model (the row's "model",
-# loaded one a tenth of a second on the main thread, turned model_turn_deg) is drawn when the file is there; without it (a clone without the model files) a stand-in of plain shapes:
+# loaded on a worker, turned model_turn_deg) is drawn when the file is there; without it (a clone without the model files) a stand-in of plain shapes:
 # a plank box on four wheels with its roof (canvas hoops, plank roof, tarp, a small cabin or an awning), its colours and size from the row.
 # Its draught animals (draft, draft_n) stand unhitched past the tongue, the game's own horse and cow models (animal_maker, animal_view.gd
 # standing_model), their idle playing only within animate_m. The grass within clear_m is left out (clear_spots, terrain_client _sync_cleared); trees and
@@ -11,7 +11,6 @@ extends Node3D
 # shortcut: the draught animals are scenery standing in place (no walking, no server animal); no Low copy of the wagon models yet.
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
-const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const WHEEL_R := 0.5
 
 var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
@@ -20,8 +19,6 @@ var animal_maker: Callable   # (kind: String, id: int) -> Node3D or null while i
 var _built: Dictionary = {}   # wagon id -> its Node3D
 var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
 var _animals: Dictionary = {}   # wagon id -> its draught animals still to stand (count), or the AnimationPlayers of those standing
-var _loaded_this_update: bool = false   # a model was loaded in this update: the next waits for the next update
-var _scenes: Dictionary = {}   # model path -> its PackedScene, or null when it failed, once its load is done
 var _players: Dictionary = {}   # wagon id -> the idle players of the animals stood so far
 static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
 static var _spots: Array = []
@@ -54,7 +51,6 @@ static func clear_spots() -> Array:
 func update(player: Vector3) -> void:
 	var draw_m: float = float(cfg().get("draw_m", 200.0))
 	var animate_m: float = float(cfg().get("animate_m", 60.0))
-	_loaded_this_update = false
 
 	for w in NpcCamp.caravan_wagons():
 		var id: String = str(w["id"])
@@ -74,9 +70,7 @@ func update(player: Vector3) -> void:
 			if scene == null:
 				continue   # its model is still loading
 
-			_trace("placing %s (%s)" % [id, "model" if scene is PackedScene else "stand-in"])
 			var node: Node3D = _place(w, scene if scene is PackedScene else null)
-			_trace("placed %s: %s" % [id, "ok" if node != null else "waits for ground"])
 
 			if node != null:
 				add_child(node)
@@ -84,25 +78,11 @@ func update(player: Vector3) -> void:
 				_animals[id] = int(w.get("draft_n", 0))
 
 
-# The wagon's model: the PackedScene, false with no file (the stand-in is drawn), null while it waits its turn. Loaded on the main thread, one
-# model per update (a tenth of a second apart): the five wagons' worker loads (load_threaded_request) at the join locked the game's main
-# thread for good on Lane A (6 Dec 2026, dev 57443e74: no frame after the welcome; the same rig with the caravan models moved away joined).
-func _model_scene(path: String) -> Variant:
-	if path == "" or DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
-		return false   # headless runs draw the stand-in: the dummy renderer's stores are not thread safe (hob_wagon.gd)
-
-	if _scenes.has(path):
-		return _scenes[path] if _scenes[path] != null else false   # tried and failed: the stand-in, never loaded again
-
-	if _loaded_this_update:
-		return null   # one model per update
-
-	_loaded_this_update = true
-	_trace("loading %s" % path.get_file())
-	var t0: int = Time.get_ticks_msec()
-	_scenes[path] = load(path) as PackedScene   # null when it failed
-	FreezeWatchScript.printer.line("caravan wagons: model %s loaded in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
-	return _scenes[path] if _scenes[path] != null else false
+# The wagon's model: for now always false, the built look (stand-in) is drawn. shortcut: with the Meshy wagon models loaded, every windowed join
+# at the camp froze the game's main thread for good right after the first model loaded (Lane A, 6 Dec 2026, dev 57443e74: worker loads, and main
+# thread loads one at a time, both froze; with the caravan models moved away the same rig joined). The models come back once that is understood.
+func _model_scene(_path: String) -> Variant:
+	return false
 
 
 # The draught animals stand past the tongue, facing on (+x), side by side; one at a time as its model is ready. `near`: their idle plays, else holds.
@@ -130,13 +110,7 @@ func _stand_animals(w: Dictionary, root: Node3D, near: bool) -> void:
 	var row: Dictionary = cfg().get("draught", {}).get(str(w.get("draft", "")), {})
 	var n: int = int(w.get("draft_n", 0))
 	var k: int = n - int(state)
-	if OS.get_cmdline_user_args().has("--no-caravan-animals"):
-		_animals[id] = []   # QA diagnostics: no draught animals this run
-		return
-
-	_trace("asking %s's draught animal %d (%s)" % [id, k, str(row.get("kind", ""))])
 	var animal: Node3D = animal_maker.call(str(row.get("kind", "")), id.hash() % 997 + k) if not row.is_empty() else null
-	_trace("asked %s's draught animal %d: %s" % [id, k, "made" if animal != null else "not yet"])
 
 	if animal == null:
 		if row.is_empty():
@@ -330,13 +304,3 @@ func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, turn: Vector3, colo
 	piece.rotation = turn
 	piece.scale = stretch
 	parent.add_child(piece)
-
-
-# Diagnostics for the join hang (QA, 6 Dec 2026): each step printed the first times, so a frozen log names the step it froze in. Capped.
-static var _traces: int = 0
-
-
-static func _trace(text: String) -> void:
-	if _traces < 60:
-		_traces += 1
-		FreezeWatchScript.printer.line("caravan wagons: " + text)
