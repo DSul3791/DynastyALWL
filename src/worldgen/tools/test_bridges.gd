@@ -111,7 +111,7 @@ func _tiers() -> void:
 	var sturdy: Dictionary = _cfg("sturdy_stone_bridge_20")
 	var bed: Callable = func(_x: float, z: float) -> float: return -4.0 if z < -1.0 and z > -19.0 else 0.0
 	var p: Dictionary = BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 0, bed)
-	check(str(p["why"]) == "" and (p["sup"] as Array).size() == 1 and is_equal_approx(float(p["sup"][0]), 0.3 - 0.4 + 4.0 + 1.0), "a 4 m deep bed: the pier reaches it and 1 m in (%s)" % str(p.get("sup")))
+	check(str(p["why"]) == "" and (p["sup"] as Array).size() == 1 and is_equal_approx(float(p["sup"][0]), 4.0 + 1.0) and is_equal_approx(float(p["top"]), 0.4), "a 4 m deep bed: the 0.4 m stone deck rests on the banks, its pier reaches the bed and 1 m in (%s)" % str(p.get("sup")))
 	var deep: Callable = func(_x: float, z: float) -> float: return -6.0 if z < -1.0 and z > -19.0 else 0.0
 	check(str(BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 0, deep)["why"]) == "bridge_deep", "a 6 m deep bed: the pier would reach more than 5 m down, refused")
 	check(str(BridgeRules.shape(_cfg("sturdy_stone_bridge_10"), Vector3.ZERO, 0.0, 0, func(_x: float, z: float) -> float: return -6.0 if z < -1.0 and z > -9.0 else 0.0)["why"]) == "", "a 10 m stone bridge spans the same bed with no pier")
@@ -149,6 +149,7 @@ func _server() -> void:
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	var inv = items.inventory_of(1)
 	inv.add(items.table.number_of("wooden_hammer"), 1)
+	inv.move(inv.numbers.find(items.table.number_of("wooden_hammer")), 0)   # held in the hand bar, as building from a blueprint needs
 	var bp: Dictionary = {}
 
 	for number in items._blueprints:

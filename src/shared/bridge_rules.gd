@@ -59,8 +59,9 @@ static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, groun
 	if is_nan(ga) or is_nan(gb):
 		return {"why": "bridge_ends"}   # no ground known under an end yet (or a bank too far below to reach)
 
-	var top: float = maxf(ga, gb) + float(c.get("clear_m", 0.3)) + float(clampi(lift, 0, lift_max(c))) * lift_step_m(c)
-	var under: float = top - float(c.get("thick_m", 0.3))
+	var thick: float = float(c.get("thick_m", 0.3))
+	var top: float = maxf(ga, gb) + maxf(float(c.get("clear_m", 0.3)), thick) + float(clampi(lift, 0, lift_max(c))) * lift_step_m(c)   # never lower than its own thickness: the deck's underside rests on the bank, not in it
+	var under: float = top - thick
 	var t: float = ENDS_FREE_M
 
 	while t <= length - ENDS_FREE_M + 0.001:
