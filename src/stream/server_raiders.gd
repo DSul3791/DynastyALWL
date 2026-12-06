@@ -1,0 +1,446 @@
+extends RefCounted
+
+# Roving goblin bands (Dave 6 Dec 2026, docs/design/categories/FANTASY_CREATURES.md "Roving goblin bands"; R-ANIMAL-GOBLIN-RAIDERS):
+# "roving bands of bad goblins ... raid smaller towns or travelers at night. They don't like the light and they won't come into the
+# firelight zones but they will be mischievous anywhere the light doesnt reach. They will be really quiet until they attack then they
+# will be noisy and disruptive, jumping around like little monkeys ... If you kill a couple the rest will lose heart and run away. Often
+# if you just damage them the individual will probably hiss and flee screaming into the night. They are cowards one on one but in packs
+# they get a little braver. the more in the pack the braver they are." Coordinator picks (6 Dec 2026): a band may raid a player's own
+# camp too, never steps into firelight, and harasses and steals rather than kills (R-CORE-NO-DEATH: a blow never takes a player below
+# the wolves' maim floor).
+#
+# A band goblin is an ordinary goblin record (species goblin: health, blood, carcass and sounds rows are shared) carrying "pack" (a
+# NEGATIVE band id, so never a wolf pack's) and "raider". Like a pack wolf, the per-animal tick leaves it alone and this brain moves it.
+# It is sent as look number LOOK_NUM, which the client draws from the goblin_raider row (models.json: shorter, greener, dirtier).
+# Pure server code: reads the players, fires, blows and notices through the wolves' wiring, and stealing through the den goblins'.
+
+const GRAZE := 0
+const HOP := 1
+const FLEE := 2
+const ALERT := 3
+const STALK := 6
+const ATTACK := 7
+const WARN := 10   # the warn pose: voiced, so a jumping, jabbing goblin chatters (creature_sounds goblin_raider)
+const SNEAK := 13
+const LOOK_NUM := 54   # animal_view.gd KIND_OF_SPECIES 54: goblin_raider
+
+var host                          # ServerAnimals
+var on_raid: Callable             # (band centre Vector3, target peer) when a band breaks cover and raids: how NPCs react (the skill trainers' thread wires it; may be unset)
+var bands: Dictionary = {}        # band id (negative) -> {id, ids, target peer, phase, timer, kills, lunge_t, steal_t, hop_t, angle}
+var _next: int = -1
+var _check_acc: float = 0.0
+var _clock: float = 0.0
+var _last_raid: Dictionary = {}   # peer -> _clock when a band last came for them
+
+
+func cfgr() -> Dictionary:
+	return host.cfg.get("raiders", {})
+
+
+func _infos() -> Array:
+	return host.wolves.player_info.call() if host.wolves != null and host.wolves.player_info.is_valid() else []
+
+
+# Night as the goblins keep it (their "active" row: 1 at night, 0.5 at dusk, 0 by day).
+func night() -> bool:
+	return host.activity_chance(host.species_def("goblin")) >= float(cfgr().get("night_from", 0.9))
+
+
+func lit(p: Vector3, infos: Array) -> bool:
+	return host.wolves != null and host.wolves.lit(p.x, p.z, infos)
+
+
+func tick(delta: float) -> void:
+	_clock += delta
+
+	if cfgr().is_empty():
+		return
+
+	var infos: Array = _infos()
+	_check_acc += delta
+
+	if _check_acc >= float(cfgr().get("check_s", 60.0)):
+		_check_acc = 0.0
+		_maybe_band(infos)
+
+	for bid in bands.keys():
+		if bands.has(bid):
+			_think(bands[bid], delta, infos)
+
+
+# --- a band comes ---
+
+# Once a check at night: each player not raided within raid_gap_s, with no band already near, draws raid_chance; a band of band_size
+# goblins is put down spawn_m from them, out of every player's view, outside every light.
+func _maybe_band(infos: Array) -> void:
+	var r: Dictionary = cfgr()
+
+	if not night() or bands.size() >= int(r.get("max_bands", 2)):
+		return
+
+	var feet: Array = infos.map(func(i): return i["pos"])
+
+	for info in infos:
+		var peer: int = int(info["peer"])
+
+		if _clock - float(_last_raid.get(peer, -1.0e9)) < float(r.get("raid_gap_s", 1800.0)) or _band_near(info["pos"], float(r.get("apart_m", 400.0))):
+			continue
+
+		if host.rng.randf() >= float(r.get("raid_chance", 0.15)):   # luck-exempt: whether a band comes tonight, not a player outcome
+			continue
+
+		_last_raid[peer] = _clock
+		var span: Array = r.get("spawn_m", [110.0, 160.0])
+		var d: float = host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: where a band comes from
+
+		for _try in 8:
+			var ang: float = host.rng.randf() * TAU   # luck-exempt
+			var at: Vector3 = info["pos"] + Vector3(cos(ang), 0.0, sin(ang)) * d
+
+			if host.no_spawn_at(at.x, at.z) or lit(at, infos) or host.in_any_view(at, "goblin", feet):
+				continue
+
+			if spawn_band(at.x, at.z, peer) != 0:
+				return
+
+
+func _band_near(p: Vector3, m: float) -> bool:
+	for bid in bands:
+		for m_rec in _members(bands[bid]):
+			if Vector2(m_rec["pos"].x - p.x, m_rec["pos"].z - p.z).length() < m:
+				return true
+
+	return false
+
+
+# Admin and tests too: a band at (x, z) creeping on player `target`. Returns the band id (negative) or 0.
+func spawn_band(x: float, z: float, target: int, count: int = 0) -> int:
+	var r: Dictionary = cfgr()
+	var span: Array = r.get("band_size", [3, 7])
+	var n: int = count if count > 0 else host.rng.randi_range(int(span[0]), int(span[1]))   # luck-exempt: how many in a band
+	var bid: int = _next
+	_next -= 1
+	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "creep", "timer": float(r.get("creep_s", 240.0)), "kills": 0,
+		"lunge_t": 0.0, "steal_t": 0.0, "hop_t": 0.0, "angle": host.rng.randf() * TAU}   # luck-exempt: which side they circle from
+
+	for k in n:
+		var ang: float = TAU * float(k) / float(n)
+		var id: int = host.spawn("goblin", x + cos(ang) * 2.5, z + sin(ang) * 2.5)
+
+		if id == 0:
+			continue
+
+		var a: Dictionary = host.animals[id]
+		a["pack"] = bid
+		a["raider"] = true
+		a["num"] = LOOK_NUM
+		a["hp"] = float(r.get("health", 18.0))
+		a["state"] = SNEAK   # its "den" (spawn) is only where the band came in: what it carries off ends up there (stash, _maybe_gone)
+		band["ids"].append(id)
+
+	if band["ids"].is_empty():
+		return 0
+
+	bands[bid] = band
+	print("raiders: a band of %d roving goblins at %.0f,%.0f for player %d" % [band["ids"].size(), x, z, target])
+	return bid
+
+
+# --- hits ---
+
+# A hurt band goblin hisses and flees screaming into the night (the client hears its flight, creature_sounds goblin_raider "flee");
+# it is out of the band for good. What it carried it dropped already (ServerAnimals.damage).
+func on_hit(a: Dictionary) -> void:
+	a["fleeing"] = true
+	a["state"] = FLEE
+
+
+# A killed band goblin: kill_break of them and the rest lose heart and run.
+func on_death(_id: int, a: Dictionary) -> void:
+	var bid: int = int(a.get("pack", 0))
+
+	if not bands.has(bid):
+		return
+
+	var band: Dictionary = bands[bid]
+	band["kills"] = int(band["kills"]) + 1
+
+	if int(band["kills"]) >= int(cfgr().get("kill_break", 2)):
+		_rout(band)
+
+
+func _rout(band: Dictionary) -> void:
+	band["phase"] = "rout"
+
+	for m in _members(band):
+		m["fleeing"] = true
+		m["state"] = FLEE
+
+
+# --- the band brain ---
+
+func _members(band: Dictionary) -> Array:
+	var out: Array = []
+
+	for id in band["ids"]:
+		if host.animals.has(id):
+			out.append(host.animals[id])
+
+	return out
+
+
+func _info_of(infos: Array, peer: int) -> Dictionary:
+	for info in infos:
+		if int(info["peer"]) == peer:
+			return info
+
+	return {}
+
+
+# Courage: the more in the band still standing with it, the braver. Under brave_at they never close in; they skulk and steal.
+func brave(band: Dictionary) -> bool:
+	var n: int = 0
+
+	for m in _members(band):
+		n += 0 if bool(m.get("fleeing", false)) else 1
+
+	return n >= int(cfgr().get("brave_at", 3))
+
+
+func _think(band: Dictionary, dt: float, infos: Array) -> void:
+	var members: Array = _members(band)
+	band["ids"] = members.map(func(m): return int(m["id"]))
+
+	if members.is_empty():
+		bands.erase(band["id"])
+		return
+
+	var r: Dictionary = cfgr()
+	var info: Dictionary = _info_of(infos, int(band["target"]))
+	var feet: Array = infos.map(func(i): return i["pos"])
+	var now_ms: int = Time.get_ticks_msec()
+	band["timer"] = float(band["timer"]) - dt
+
+	if band["phase"] != "rout" and (info.is_empty() or not night() or float(band["timer"]) <= 0.0):
+		band["phase"] = "leave"
+
+	var p: Vector3 = info["pos"] if not info.is_empty() else members[0]["pos"]
+	var active: Array = members.filter(func(m): return not bool(m.get("fleeing", false)))
+
+	if band["phase"] in ["creep", "raid", "skulk", "jeer"] and not active.is_empty():
+		var c: Vector3 = _centre(active)
+		var near: bool = Vector2(c.x - p.x, c.z - p.z).length() <= float(r.get("strike_m", 14.0))
+
+		if lit(p, infos):
+			if band["phase"] != "jeer" and (near or band["phase"] == "raid"):
+				_set_phase(band, "jeer", float(r.get("jeer_s", 40.0)))   # the target stands in the light: they hold at its edge and jeer
+		elif band["phase"] == "creep" and near:
+			_set_phase(band, "raid" if brave(band) else "skulk", float(r.get("raid_s", 60.0)))
+		elif band["phase"] == "jeer" and brave(band):
+			_set_phase(band, "raid", float(r.get("raid_s", 60.0)))   # out of the light again
+		elif band["phase"] == "raid" and not brave(band):
+			_set_phase(band, "skulk", float(r.get("skulk_s", 40.0)))
+
+	band["hop_t"] = float(band["hop_t"]) - dt
+
+	if float(band["hop_t"]) <= 0.0:
+		band["hop_t"] = host.rng.randf_range(0.6, 1.4)   # luck-exempt: when they jump about
+		band["angle"] = float(band["angle"]) + host.rng.randf_range(-0.9, 0.9)   # luck-exempt
+
+	_steal(band, active, p, dt, infos)
+
+	for k in members.size():
+		var m: Dictionary = members[k]
+
+		if bool(m.get("fleeing", false)) or band["phase"] in ["leave", "rout"]:
+			m.erase("steal_at")
+			_flee(m, p, dt, infos, feet)
+			host.wolves.pace(m, now_ms)
+			continue
+
+		if m.has("steal_at") and _step_steal(m, dt, infos):
+			host.wolves.pace(m, now_ms)
+			continue
+
+		match str(band["phase"]):
+			"creep":
+				m["state"] = SNEAK   # silent: the creep pose has no call
+				_walk(m, _ring(band, k, members.size(), p, float(r.get("hold_m", 8.0))), float(r.get("sneak_mps", 1.4)), dt, infos)
+			"raid":
+				_raid_step(band, m, k, members.size(), info, dt, infos)
+			"skulk":
+				m["state"] = STALK
+				_walk(m, _ring(band, k, members.size(), p, float(r.get("skulk_m", 18.0))), float(r.get("run_mps", 4.5)), dt, infos)
+			"jeer":
+				m["state"] = WARN if (k + int(_clock * 2.0)) % 3 == 0 else STALK   # hopping, jabbing, chattering at the light's edge
+				_walk(m, _ring(band, k, members.size(), p, _light_edge(p)), float(r.get("run_mps", 4.5)), dt, infos)
+
+		host.wolves.pace(m, now_ms)
+
+
+
+func _set_phase(band: Dictionary, phase: String, s: float) -> void:
+	band["phase"] = phase
+	band["timer"] = s
+
+	if phase == "raid":
+		var ms: Array = _members(band)
+
+		for m in ms:
+			m["state"] = ALERT   # the burst of noise as they break cover (animal_view plays the alarm call once)
+
+		if on_raid.is_valid() and not ms.is_empty():
+			on_raid.call(_centre(ms), int(band["target"]))
+
+
+# One raid step: the band circles the target, jumping about; one at a time lunges in for a blow and springs back.
+func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionary, dt: float, infos: Array) -> void:
+	var r: Dictionary = cfgr()
+
+	if info.is_empty():
+		return
+
+	var p: Vector3 = info["pos"]
+	band["lunge_t"] = float(band["lunge_t"]) - dt / float(maxi(n, 1))
+
+	if not m.has("lunge") and float(band["lunge_t"]) <= 0.0:
+		m["lunge"] = true
+		band["lunge_t"] = float(r.get("lunge_every_s", 1.6))
+
+	if bool(m.get("lunge", false)):
+		m["state"] = ATTACK
+		_walk(m, p, float(r.get("run_mps", 4.5)) * 1.2, dt, infos)
+
+		var gap: float = Vector2(m["pos"].x - p.x, m["pos"].z - p.z).length()
+
+		if gap > float(r.get("strike_m", 14.0)):
+			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
+		elif gap <= float(r.get("reach_m", 1.6)) and not host.blow_blocked(m["pos"], p):
+			m.erase("lunge")
+
+			if host.wolves.hurt_player.is_valid():
+				var said: String = str(host.wolves.hurt_player.call(int(band["target"]), float(r.get("damage", 5.0)), false, "goblins", m["pos"]))
+
+				if said == "maimed":
+					band["phase"] = "leave"   # they have had their fun: off into the night with what they took
+		return
+
+	m["state"] = WARN if (k + int(_clock * 2.0)) % 2 == 0 else STALK   # jumping about, chattering: the noise of a raid
+	_walk(m, _ring(band, k, n, p, float(r.get("ring_m", 4.0))), float(r.get("run_mps", 4.5)), dt, infos)
+
+
+# A thief in the band: one at a time, a goblin with empty hands goes for one small loose thing outside every light within steal_m of
+# the target (the den goblins' own pick: server_items.stealable_near), creeping there, and takes one piece (take_one).
+func _steal(band: Dictionary, active: Array, p: Vector3, dt: float, infos: Array) -> void:
+	var g = host.goblins
+	band["steal_t"] = float(band["steal_t"]) - dt
+
+	if not (band["phase"] in ["raid", "skulk", "jeer"]) or float(band["steal_t"]) > 0.0 or g == null or not g.stealable.is_valid() or not g.take_one.is_valid():
+		return
+
+	band["steal_t"] = float(cfgr().get("steal_every_s", 15.0))
+
+	for m in active:
+		if m.has("loot") or m.has("steal_at") or m.has("lunge"):
+			continue
+
+		for hit in g.stealable.call(p, float(cfgr().get("steal_m", 25.0))):
+			if not lit(hit[1], infos):
+				m["steal_at"] = [hit[0], hit[1], float(cfgr().get("steal_give_up_s", 20.0))]
+				return
+
+		return
+
+
+# Creep to the thing and take one piece; light reaching it, the thing gone or too long and it gives up. True while it is on the job.
+func _step_steal(m: Dictionary, dt: float, infos: Array) -> bool:
+	var job: Array = m["steal_at"]
+	job[2] = float(job[2]) - dt
+
+	if float(job[2]) <= 0.0 or lit(job[1], infos):
+		m.erase("steal_at")
+		return false
+
+	m["state"] = SNEAK
+
+	if _walk(m, job[1], float(cfgr().get("run_mps", 4.5)), dt, infos) or Vector2(job[1].x - m["pos"].x, job[1].z - m["pos"].z).length() <= 1.2:
+		var got: Array = host.goblins.take_one.call(job[0])
+		m.erase("steal_at")
+
+		if not got.is_empty():
+			m["loot"] = got
+
+	return true
+
+
+# Run away from `from`, out of the light, screaming (state FLEE: the client's goblin_raider flight call).
+func _flee(m: Dictionary, from: Vector3, dt: float, infos: Array, feet: Array) -> void:
+	var away: Vector2 = Vector2(m["pos"].x - from.x, m["pos"].z - from.z)
+	away = away.normalized() if away.length() > 0.1 else Vector2.RIGHT
+	m["state"] = FLEE if bool(m.get("fleeing", false)) else HOP   # a band that only leaves walks off quietly
+	var speed: float = float(cfgr().get("flee_mps", 6.0)) if bool(m.get("fleeing", false)) else float(cfgr().get("run_mps", 4.5))
+	_walk(m, m["pos"] + Vector3(away.x, 0.0, away.y) * 20.0, speed, dt, infos)
+	_maybe_gone(m, feet)
+
+
+# Out of every player's sight and gone_m from the nearest, a band goblin is gone (what it carried goes on a pile where the band came in).
+func _maybe_gone(m: Dictionary, feet: Array) -> void:
+	for q in feet:
+		if Vector2(q.x - m["pos"].x, q.z - m["pos"].z).length() < float(cfgr().get("gone_m", 45.0)):
+			return
+
+	if host.in_any_view(m["pos"], "goblin", feet):
+		return
+
+	if m.has("loot") and host.goblins != null:
+		host.goblins.stash(m)
+
+	host.animals.erase(int(m["id"]))
+
+
+func _centre(members: Array) -> Vector3:
+	var c: Vector3 = Vector3.ZERO
+
+	for m in members:
+		c += m["pos"]
+
+	return c / float(maxi(members.size(), 1))
+
+
+# A goblin's place on the ring round the target (the ring drifts as they jump about).
+func _ring(band: Dictionary, k: int, n: int, p: Vector3, radius: float) -> Vector3:
+	var ang: float = float(band["angle"]) + TAU * float(k) / float(maxi(n, 1))
+	return p + Vector3(cos(ang), 0.0, sin(ang)) * radius
+
+
+# Just outside the light round the target: the nearest fire's keep-off radius (or a torch's) plus a step.
+func _light_edge(p: Vector3) -> float:
+	var w = host.wolves
+	var edge: float = float(w.cfgw().get("torch_light_m", 9.0)) + 1.5
+	var f: Vector3 = w.fire_near(p, 60.0)
+
+	if f != Vector3.INF:
+		edge = maxf(edge, Vector2(f.x - p.x, f.z - p.z).length() + w._fire_m(f) + 1.5)
+
+	return edge
+
+
+# A step that never enters a light (fires and torches: the wolves' keep-out) and keeps off the players' bodies.
+func _walk(m: Dictionary, goal: Vector3, speed: float, dt: float, infos: Array) -> bool:
+	var me = self
+	var blocked: Callable = host.blocked
+	var shy: Callable = func(x, z): return (blocked.is_valid() and bool(blocked.call(x, z))) or me.lit(Vector3(x, 0.0, z), infos)
+	host.plan(m, goal)
+	var res: Dictionary = host.walk_step(m["pos"], goal, speed, dt, host.ground_height, shy, 0.5, m["heading"], host.crossing)
+	m["moving"] = bool(res["moved"])
+
+	if res["moved"]:
+		var was: Vector3 = m["pos"]
+		m["pos"] = res["pos"]
+		m["heading"] = res["heading"]
+		host.bend_plan(m, was, dt)
+
+		if host.keep_off_players(m, was, infos) and m["pos"] == was:
+			m["moving"] = false
+
+	return bool(res["arrived"])

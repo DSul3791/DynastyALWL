@@ -39,6 +39,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-ANIMAL-TAME-FEEDING
 - R-COMBAT-HIT-FELT
 - R-ART-STYLE
+- R-ANIMAL-GOBLIN-RAIDERS
 
 How they shape this list: creatures move and act like real animals of their size (no teleporting, no sliding); the game does not want the player dead, so even a furious giant leaves you at 1 health, never dead; taming is by feeding; models are "photorealistic fantasy exaggerated".
 
@@ -106,7 +107,8 @@ Both are hundreds if not thousands of years old, good and kind, and a main sourc
 - Lives: no fixed home; a band of 4 to 10 moves camp every few days through forest and hills.
 - Night: raids small towns and travellers after dark. Never steps into firelight or torchlight; anywhere the light does not reach it makes mischief (steals, scatters, cuts loose, spooks animals). Silent while it creeps up, then bursts into noise when it attacks: shrieks, jabbering, leaping about like monkeys.
 - Courage: a lone goblin is a coward; the more in the band, the braver each one. A goblin you hurt hisses and flees screaming into the night. Kill a couple and the rest lose heart and run. Under R-CORE-NO-DEATH a raid can rob and hurt you but leaves you at 1 health.
-- Can do: drive them off with fire and light, fight them (killable, unlike Ragtooth), take back what they stole from their dropped loot or their camp.
+- Can do: drive them off with fire and light, fight them (killable, unlike Ragtooth), take back what they stole: a hurt or killed goblin drops it, and what a band carries off ends up in a pile where it came in.
+- As built (6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS, `src/stream/server_raiders.gd`, numbers in `animals.json` raiders, all open to Dave): at night, about once an hour of real time per player at most, a band of 3 to 7 comes from 110-160 m out of sight. It creeps silently, then within 14 m raids: circles 4 m out jumping about and chattering, one at a time lunging for a 5-point blow (never below the wolves' maim floor), and steals one small unlit loose thing at a time within 25 m. A player in a fire's or torch's light is jeered at from the light's edge. Fewer than 3 skulk at 18 m and only steal. A hurt one flees hissing; 2 killed and the rest run; at dawn or after a minute's raid they leave. Drawn from the goblin models at 0.9 m, tinted green and grimy (`models.json` goblin_raider) until their own four bodies are made.
 - Models: a band should not look like clones. Pick: 4 new body models (2 male, 2 female builds, one of each scrawny and stocky), each with 2 or 3 swaps of skin tint, war paint and gear (hood, bone necklace, hide scraps), and 3 weapons (crude spear, club, sling). That gives a dozen distinct looks from 4 rigged models. They need the existing goblin clips plus leap, shriek and flee-screaming.
 
 ### Made-up land creatures (four legs)
