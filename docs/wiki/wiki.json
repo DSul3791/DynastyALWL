@@ -5,8 +5,8 @@
     {"key": "world", "name": "The world", "blurb": "The island, its ground and water, weather, seasons, day and night."},
     {"key": "alive", "name": "Staying alive", "blurb": "Your body, food, medicine, clothes and armour."},
     {"key": "work", "name": "Work and making", "blurb": "Tools, crafting, materials, mining, farming and building."},
-    {"key": "wild", "name": "The wild", "blurb": "Animals, hunting, trapping, fishing and the sea."},
+    {"key": "wild", "name": "The wild", "blurb": "Animals, hunting, trapping and fishing."},
     {"key": "people", "name": "People", "blurb": "Skills, trade, the folk you meet, clans and goals."},
-    {"key": "later", "name": "Coming later", "blurb": "The Dynasty layer: family, settlements, magic."}
+    {"key": "later", "name": "Coming later", "blurb": "Family, heirs, towns and magic."}
   ]
 }
