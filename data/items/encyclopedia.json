@@ -62,7 +62,7 @@
 		"banana_leaves": {
 			"name": "Banana leaves",
 			"kind": "material",
-			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs. Nothing uses it yet.",
+			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -107,7 +107,7 @@
 		"belladonna_berries": {
 			"name": "Belladonna berries",
 			"kind": "material",
-			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat.",
+			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from belladonna (summer/autumn)"
 			],
@@ -117,7 +117,7 @@
 		"belladonna_leaves": {
 			"name": "Belladonna leaves",
 			"kind": "material",
-			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best.",
+			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from belladonna (summer/autumn)"
 			],
@@ -165,7 +165,7 @@
 		"brinebells": {
 			"name": "Brinebells",
 			"kind": "material",
-			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste. Nothing uses it yet.",
+			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste.",
 			"how_to_get": [
 				"Picked from brinebell (summer)"
 			],
@@ -234,7 +234,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"cherries": {
 			"name": "Cherries",
@@ -256,7 +256,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"chestnuts": {
 			"name": "Chestnuts",
@@ -450,7 +450,7 @@
 		"dye": {
 			"name": "Plant dye",
 			"kind": "material",
-			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood.",
+			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from mountain avens (summer)"
 			],
@@ -460,7 +460,7 @@
 		"echo_moss": {
 			"name": "Echo moss",
 			"kind": "material",
-			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows.",
+			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from echo moss (all)"
 			],
@@ -480,7 +480,7 @@
 		"elderflowers": {
 			"name": "Elderflowers",
 			"kind": "material",
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial. Nothing uses it yet.",
+			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -502,7 +502,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"everember_sap": {
 			"name": "Everember sap",
@@ -511,7 +511,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"everember_wood": {
 			"name": "Everember wood",
@@ -520,7 +520,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"feverfew": {
 			"name": "Feverfew",
@@ -563,7 +563,7 @@
 		"fly_agaric_caps": {
 			"name": "Fly agaric caps",
 			"kind": "material",
-			"description": "Bright red caps with white flecks. Poisonous: do not eat.",
+			"description": "Bright red caps with white flecks. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from fly agaric"
 			],
@@ -573,7 +573,7 @@
 		"fodder": {
 			"name": "Fodder",
 			"kind": "material",
-			"description": "Coarse leaves and twigs that animals will eat. No good for people.",
+			"description": "Coarse leaves and twigs that animals will eat. No good for people. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gorse (all)",
 				"Picked from saltbush (all)"
@@ -593,7 +593,7 @@
 		"foxglove_leaves": {
 			"name": "Foxglove leaves",
 			"kind": "material",
-			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands.",
+			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from foxglove"
 			],
@@ -603,7 +603,7 @@
 		"frostglass_petals": {
 			"name": "Frostglass petals",
 			"kind": "material",
-			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch.",
+			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from frostglass orchid (winter)"
 			],
@@ -613,7 +613,7 @@
 		"gloaming_star": {
 			"name": "Gloaming star",
 			"kind": "material",
-			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning.",
+			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gloaming star (all)"
 			],
@@ -623,7 +623,7 @@
 		"gloomthistle_down": {
 			"name": "Gloomthistle down",
 			"kind": "material",
-			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick.",
+			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gloomthistle (autumn)"
 			],
@@ -633,7 +633,7 @@
 		"gloomthistle_heads": {
 			"name": "Gloomthistle heads",
 			"kind": "material",
-			"description": "Spiny dark thistle heads. Handle with gloves.",
+			"description": "Spiny dark thistle heads. Handle with gloves. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from gloomthistle (autumn)"
 			],
@@ -661,7 +661,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"hagwillow_bark": {
 			"name": "Hagwillow bark",
@@ -714,7 +714,7 @@
 		"hawthorn_blossom": {
 			"name": "Hawthorn blossom",
 			"kind": "material",
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic. Nothing uses it yet.",
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -742,7 +742,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"heartroots": {
 			"name": "Heartroots",
@@ -757,7 +757,7 @@
 		"henbane_leaves": {
 			"name": "Henbane leaves",
 			"kind": "material",
-			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat.",
+			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from henbane (summer)"
 			],
@@ -791,7 +791,7 @@
 		"honey_flowers": {
 			"name": "Honey flowers",
 			"kind": "material",
-			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey.",
+			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from heather (summer/autumn)"
 			],
@@ -829,7 +829,7 @@
 		"hushfern_fronds": {
 			"name": "Hushfern fronds",
 			"kind": "material",
-			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat.",
+			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from hushfern (summer/autumn)"
 			],
@@ -865,7 +865,7 @@
 		"lantern_dew": {
 			"name": "Lantern dew",
 			"kind": "material",
-			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner.",
+			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from dewlantern (spring/summer)"
 			],
@@ -875,7 +875,7 @@
 		"lavender_flowers": {
 			"name": "Lavender flowers",
 			"kind": "material",
-			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen.",
+			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from lavender"
 			],
@@ -977,7 +977,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"mirrorbark_wood": {
 			"name": "Mirrorbark wood",
@@ -986,7 +986,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"mirrorcap_caps": {
 			"name": "Mirrorcap caps",
@@ -1013,7 +1013,7 @@
 		"mournbloom_petals": {
 			"name": "Mournbloom petals",
 			"kind": "material",
-			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating.",
+			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from mournbloom"
 			],
@@ -1033,7 +1033,7 @@
 		"nightcrown_blooms": {
 			"name": "Nightcrown blooms",
 			"kind": "material",
-			"description": "Large pale flowers that open only at night. Scent heavy and sweet.",
+			"description": "Large pale flowers that open only at night. Scent heavy and sweet. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from nightcrown"
 			],
@@ -1065,7 +1065,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"palm_wood": {
 			"name": "Palm wood",
@@ -1074,12 +1074,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"pilgrims_cup_pitchers": {
 			"name": "Pilgrim's cup pitchers",
 			"kind": "material",
-			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain. Pick one to drink from.",
+			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain. Pick one to drink from. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from pilgrim's cup (summer)"
 			],
@@ -1219,7 +1219,7 @@
 		"raspberry_leaves": {
 			"name": "Raspberry leaves",
 			"kind": "material",
-			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea. Nothing uses it yet.",
+			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1361,7 +1361,7 @@
 		"seeds": {
 			"name": "Seeds",
 			"kind": "material",
-			"description": "A handful of plant seeds. Nothing uses it yet.",
+			"description": "A handful of plant seeds. Hens and wild birds eat them.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1369,7 +1369,7 @@
 		"sevenyear_blossoms": {
 			"name": "Sevenyear blossoms",
 			"kind": "material",
-			"description": "Rare white lily blooms, they flower once in seven years. Treasured.",
+			"description": "Rare white lily blooms, they flower once in seven years. Treasured. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from sevenyear lily (summer)"
 			],
@@ -1430,7 +1430,7 @@
 		"spines": {
 			"name": "Cactus spines",
 			"kind": "material",
-			"description": "Long sharp cactus spines. Used as needles and pins.",
+			"description": "Long sharp cactus spines. Used as needles and pins. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from barrel cactus (all)"
 			],
@@ -1463,7 +1463,7 @@
 		"stillwater_petals": {
 			"name": "Stillwater petals",
 			"kind": "material",
-			"description": "Pale petals of the stillwater lotus. Float on calm pools.",
+			"description": "Pale petals of the stillwater lotus. Float on calm pools. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from stillwater lotus (summer)"
 			],
@@ -1521,7 +1521,7 @@
 		"stuffing": {
 			"name": "Stuffing",
 			"kind": "material",
-			"description": "Soft fluff for filling a bed or a pack.",
+			"description": "Soft fluff for filling a bed or a pack. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from cotton grass (summer)"
 			],
@@ -1541,7 +1541,7 @@
 		"sunsilver_leaves": {
 			"name": "Sunsilver leaves",
 			"kind": "material",
-			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic.",
+			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from sunsilver vine (summer)"
 			],
@@ -1592,7 +1592,11 @@
 				"Used in Crude - Roof 45",
 				"Used in Crude - Roof 65",
 				"Used in Crude - Roof corner",
+				"Used in Crude - Roof 45 inside-corner",
+				"Used in Crude - Roof 65 inside-corner",
 				"Used in Crude - Wall",
+				"Used in Crude - Gable 45",
+				"Used in Crude - Gable 65",
 				"Used in Crude - Window",
 				"Used in Crude - Double doorway",
 				"Used in Crude - Arched doorway",
@@ -1603,7 +1607,7 @@
 		"thorny_canes": {
 			"name": "Thorny canes",
 			"kind": "material",
-			"description": "Long thorny bramble canes. Used for fencing and snares. Nothing uses it yet.",
+			"description": "Long thorny bramble canes. Used for fencing and snares.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1611,7 +1615,7 @@
 		"thorny_wood": {
 			"name": "Thorny wood",
 			"kind": "material",
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles. Nothing uses it yet.",
+			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1635,7 +1639,7 @@
 		"tidecrown_pearls": {
 			"name": "Tidecrown pearls",
 			"kind": "material",
-			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued.",
+			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from tidecrown (summer)"
 			],
@@ -1710,7 +1714,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"walnuts": {
 			"name": "Walnuts",
@@ -1733,7 +1737,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"wardpine_wood": {
 			"name": "Wardpine wood",
@@ -1742,7 +1746,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"water": {
 			"name": "Water",
@@ -1787,7 +1791,7 @@
 		"whisperfern_fronds": {
 			"name": "Whisperfern fronds",
 			"kind": "material",
-			"description": "Long fronds that rustle in still air. Said to hear secrets.",
+			"description": "Long fronds that rustle in still air. Said to hear secrets. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from whisperfern (summer/autumn)"
 			],
@@ -1867,7 +1871,7 @@
 		"wispbloom_heads": {
 			"name": "Wispbloom heads",
 			"kind": "material",
-			"description": "Light seed heads that float away at a breath. Drifts on the wind.",
+			"description": "Light seed heads that float away at a breath. Drifts on the wind. Nothing uses it yet.",
 			"how_to_get": [
 				"Harvested from wispbloom"
 			],
@@ -1877,7 +1881,7 @@
 		"withies": {
 			"name": "Withies",
 			"kind": "material",
-			"description": "Long thin willow shoots. Woven into baskets and hurdles. Nothing uses it yet.",
+			"description": "Long thin willow shoots. Woven into baskets and hurdles.",
 			"how_to_get": [
 				"From a felled willow"
 			],
@@ -1891,7 +1895,7 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"witness_leaves": {
 			"name": "Witness leaves",
@@ -1900,12 +1904,12 @@
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": false,
-			"status": "planned"
+			"status": "retired"
 		},
 		"wolfsbane_roots": {
 			"name": "Wolfsbane roots",
 			"kind": "material",
-			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat.",
+			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat. Nothing uses it yet.",
 			"how_to_get": [
 				"Picked from wolfsbane (summer)"
 			],
@@ -2002,7 +2006,11 @@
 				"Used in Crude - Roof 45",
 				"Used in Crude - Roof 65",
 				"Used in Crude - Roof corner",
+				"Used in Crude - Roof 45 inside-corner",
+				"Used in Crude - Roof 65 inside-corner",
 				"Used in Crude - Wall",
+				"Used in Crude - Gable 45",
+				"Used in Crude - Gable 65",
 				"Used in Crude - Window",
 				"Used in Trellis",
 				"Used in Crude - Double doorway",
@@ -2068,7 +2076,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -2076,14 +2083,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -2144,14 +2149,16 @@
 				"Used in Crude - Roof 45",
 				"Used in Crude - Roof 65",
 				"Used in Crude - Roof corner",
+				"Used in Crude - Roof 45 inside-corner",
+				"Used in Crude - Roof 65 inside-corner",
 				"Used in Crude - Wall",
+				"Used in Crude - Gable 45",
+				"Used in Crude - Gable 65",
 				"Used in Crude - Window",
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Refined - Ceiling",
-				"Used in Refined - Doorway",
-				"Used in Refined - Double doorway",
 				"Used in Refined - Fence",
 				"Used in Refined - Foundation",
 				"Used in Refined - Gate",
@@ -2159,11 +2166,11 @@
 				"Used in Refined - Roof 45",
 				"Used in Refined - Roof 65",
 				"Used in Refined - Roof corner",
+				"Used in Refined - Roof 45 inside-corner",
+				"Used in Refined - Roof 65 inside-corner",
 				"Used in Refined - Stairs",
-				"Used in Refined - Wall",
 				"Used in Refined - Window",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -2171,8 +2178,9 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Shelf",
 				"Used in Torch post",
@@ -2180,11 +2188,6 @@
 				"Used in Crude - Double doorway",
 				"Used in Crude - Arched doorway",
 				"Used in Crude - Double arched doorway",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway",
-				"Used in Refined - Arched doorway",
-				"Used in Refined - Double arched doorway",
 				"Used in Crude - Door",
 				"Used in Crude - Double door",
 				"Used in Crude - Arched door",
@@ -2226,7 +2229,7 @@
 			"description": "Stones and sticks for a fire. Set it down, put wood on it, then press E to light it.",
 			"how_to_get": [
 				"Craft: 6 Stick, 16 Stone",
-				"Build with a hammer (press R): 6 Stick, 16 Stone"
+				"Build with a hammer (right click): 6 Stick, 16 Stone"
 			],
 			"used_for": [
 				"Placed on the ground as a laid fire. Press E with plant fibre, kindling, tinder, birch bark, tinder fungus or amadou in your pack to light it, then put wood in with F. Cooks, warms, lights."
@@ -2407,7 +2410,7 @@
 			"kind": "placeable",
 			"description": "Sticks, boughs and twine for a ridge-pole shelter. Leaned sticks roof it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Stick, 60 Leaves, 6 Twine"
+				"Build with a hammer (right click): 20 Stick, 60 Leaves, 6 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -2529,7 +2532,11 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
+				"Used in Fortified - Roof 45 inside-corner",
+				"Used in Fortified - Roof 65 inside-corner",
 				"Used in Engineered - Roof corner",
+				"Used in Engineered - Roof 45 inside-corner",
+				"Used in Engineered - Roof 65 inside-corner",
 				"Used in Fortified - Gate",
 				"Used in Mixer",
 				"Used in Planter box",
@@ -2544,6 +2551,8 @@
 				"Used in Refined - Roof 45",
 				"Used in Refined - Roof 65",
 				"Used in Refined - Roof corner",
+				"Used in Refined - Roof 45 inside-corner",
+				"Used in Refined - Roof 65 inside-corner",
 				"Used in Refined - Stairs",
 				"Used in Refined - Wall",
 				"Used in Refined - Window",
@@ -2554,11 +2563,15 @@
 				"Used in Sturdy - Roof 45",
 				"Used in Sturdy - Roof 65",
 				"Used in Sturdy - Roof corner",
+				"Used in Sturdy - Roof 45 inside-corner",
+				"Used in Sturdy - Roof 65 inside-corner",
 				"Used in Superior - Ceiling",
 				"Used in Superior - Gate",
 				"Used in Superior - Roof 45",
 				"Used in Superior - Roof 65",
 				"Used in Superior - Roof corner",
+				"Used in Superior - Roof 45 inside-corner",
+				"Used in Superior - Roof 65 inside-corner",
 				"Used in Improved - Well",
 				"Used in Wooden shingle",
 				"Used in Refined - Arched doorway",
@@ -2576,7 +2589,16 @@
 				"Used in Engineered - Arched door",
 				"Used in Engineered - Double arched door",
 				"Used in Engineered - Gate",
-				"Used in Fortified - Ceiling"
+				"Used in Fortified - Ceiling",
+				"Used in Rustic - Wall",
+				"Used in Rustic - Doorway",
+				"Used in Rustic - Double doorway",
+				"Used in Rustic - Arched doorway",
+				"Used in Rustic - Double arched doorway",
+				"Used in Rustic - Gable 45",
+				"Used in Rustic - Gable 65",
+				"Used in Refined - Gable 45",
+				"Used in Refined - Gable 65"
 			],
 			"obtainable_now": true
 		},
@@ -2585,7 +2607,7 @@
 			"kind": "placeable",
 			"description": "Boards and twine for a stronger storage chest, ready to set down.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine, 2 Bronze hinges or better"
+				"Build with a hammer (right click): 8 Plank, 2 Twine, 2 Bronze hinges or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3187,7 +3209,7 @@
 			"kind": "placeable",
 			"description": "Lashed sticks and a flat top. Set it down and it counts as a workbench, for better tools.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Stick, 6 Twine, 8 Stone"
+				"Build with a hammer (right click): 16 Stick, 6 Twine, 8 Stone"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3201,11 +3223,31 @@
 			"obtainable_now": true
 		},
 		"fishing_rod": {
-			"name": "Fishing rod",
+			"name": "Primitive fishing rod",
 			"kind": "tool",
-			"description": "A stick, line and hook. Cast at water, then click again when something bites.",
+			"description": "A stick, twine and a bone hook. Cast at water, then click again when something bites. Big fish snap its line.",
 			"how_to_get": [
 				"Craft: 2 Stick, 2 Twine, 1 Hook"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"good_fishing_rod": {
+			"name": "Good fishing rod",
+			"kind": "tool",
+			"description": "A long springy rod with a thread line and copper hooks. More bites, bigger fish, and it holds most big ones.",
+			"how_to_get": [
+				"Craft: 3 Stick, 4 Thread, 2 Copper nails"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"quality_fishing_rod": {
+			"name": "Quality fishing rod",
+			"kind": "tool",
+			"description": "A hardwood rod with a fine thread line and bronze hooks. The most bites and the biggest fish, at sea too.",
+			"how_to_get": [
+				"Craft: 1 Hardwood board, 6 Thread, 2 Bronze nails (keep Knife)"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3329,7 +3371,7 @@
 			"kind": "placeable",
 			"description": "Pegs and a crossbar. Set it beside a bench to raise its level.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Stick, 4 Twine"
+				"Build with a hammer (right click): 10 Stick, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3363,7 +3405,7 @@
 			"kind": "placeable",
 			"description": "A pinned plank bench with its own rack and vice, ready to set down.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 4 Twine, 6 Wooden pin"
+				"Build with a hammer (right click): 8 Plank, 4 Twine, 6 Wooden pin"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3381,7 +3423,7 @@
 			"kind": "placeable",
 			"description": "A clay and rough stone dome forge under a log roof, ready to raise.",
 			"how_to_get": [
-				"Build with a hammer (press R): 48 Stone, 10 Clay, 2 Hide"
+				"Build with a hammer (right click): 48 Stone, 10 Clay, 2 Hide"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3399,7 +3441,7 @@
 			"kind": "placeable",
 			"description": "A brick forge with a stepped hood and iron straps, ready to raise. Hot enough for iron.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Brick, 20 Stone, 4 Clay mortar"
+				"Build with a hammer (right click): 20 Brick, 20 Stone, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3477,7 +3519,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3485,14 +3526,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3535,7 +3574,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3543,14 +3581,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3593,7 +3629,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3601,14 +3636,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3651,7 +3684,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3659,14 +3691,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3709,7 +3739,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3717,14 +3746,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3767,7 +3794,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3775,14 +3801,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -3825,7 +3849,6 @@
 				"Used in Palisade gate",
 				"Used in Post",
 				"Used in Rustic - Ceiling",
-				"Used in Rustic - Doorway",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3833,14 +3856,12 @@
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
 				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner",
 				"Used in Rustic - Stairs",
-				"Used in Rustic - Wall",
 				"Used in Rustic - Window",
 				"Used in Seat",
-				"Used in Torch post",
-				"Used in Rustic - Double doorway",
-				"Used in Rustic - Arched doorway",
-				"Used in Rustic - Double arched doorway"
+				"Used in Torch post"
 			],
 			"obtainable_now": true
 		},
@@ -4041,7 +4062,7 @@
 			"kind": "placeable",
 			"description": "A plank wall, two metres wide. Set pieces edge to edge to build a house.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4059,7 +4080,7 @@
 			"kind": "placeable",
 			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4077,7 +4098,7 @@
 			"kind": "placeable",
 			"description": "A plank roof on four posts, to set over walls and ceilings.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 18 Wooden shingle, 2 Twine"
+				"Build with a hammer (right click): 3 Plank, 18 Wooden shingle, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4093,7 +4114,7 @@
 		"roof_section_65": {
 			"name": "Refined - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of wooden shakes on sawn boards.",
+			"description": "A low-pitched roof panel of wooden shakes on sawn boards.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -4103,7 +4124,7 @@
 			"kind": "placeable",
 			"description": "A stone and clay slab, four metres square. Walls and ceilings snap onto it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Stone, 2 Clay"
+				"Build with a hammer (right click): 16 Stone, 2 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4121,7 +4142,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4139,7 +4160,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an opening at chest height to see through.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine"
+				"Build with a hammer (right click): 3 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4157,7 +4178,7 @@
 			"kind": "placeable",
 			"description": "A log stood on end to hold up a low roof of earth. Short reach, quick to wear.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Log, 1 Twine"
+				"Build with a hammer (right click): 1 Log, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4175,7 +4196,7 @@
 			"kind": "placeable",
 			"description": "A post and cap frame that braces a tunnel. Longer reach and slower to wear.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine, 1 Stick"
+				"Build with a hammer (right click): 4 Plank, 1 Twine, 1 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4202,6 +4223,8 @@
 				"Used in Root cellar",
 				"Used in Sturdy - Doorway",
 				"Used in Sturdy - Wall",
+				"Used in Sturdy - Gable 45",
+				"Used in Sturdy - Gable 65",
 				"Used in Sturdy - Window",
 				"Used in Sturdy - Double doorway",
 				"Used in Sturdy - Arched doorway",
@@ -4229,6 +4252,8 @@
 				"Used in Superior - Pillar",
 				"Used in Superior - Stairs",
 				"Used in Superior - Wall",
+				"Used in Superior - Gable 45",
+				"Used in Superior - Gable 65",
 				"Used in Superior - Window",
 				"Used in Superior - Double doorway",
 				"Used in Superior - Arched doorway",
@@ -4264,6 +4289,8 @@
 				"Used in Sturdy - Pillar",
 				"Used in Sturdy - Stairs",
 				"Used in Sturdy - Wall",
+				"Used in Sturdy - Gable 45",
+				"Used in Sturdy - Gable 65",
 				"Used in Sturdy - Window",
 				"Used in Superior - Ceiling",
 				"Used in Superior - Doorway",
@@ -4273,6 +4300,8 @@
 				"Used in Superior - Pillar",
 				"Used in Superior - Stairs",
 				"Used in Superior - Wall",
+				"Used in Superior - Gable 45",
+				"Used in Superior - Gable 65",
 				"Used in Superior - Window",
 				"Used in Torch pillar",
 				"Used in Improved - Well",
@@ -4291,7 +4320,7 @@
 			"kind": "placeable",
 			"description": "A wooden ladder, 2.4 m tall. Set it against a wall or an edge and climb.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 2 Twine"
+				"Build with a hammer (right click): 4 Plank, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4449,7 +4478,9 @@
 				"Used in Carved stone shingle",
 				"Used in Sturdy - Roof 45",
 				"Used in Sturdy - Roof 65",
-				"Used in Sturdy - Roof corner"
+				"Used in Sturdy - Roof corner",
+				"Used in Sturdy - Roof 45 inside-corner",
+				"Used in Sturdy - Roof 65 inside-corner"
 			],
 			"obtainable_now": true
 		},
@@ -4504,7 +4535,11 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
-				"Used in Engineered - Roof corner"
+				"Used in Fortified - Roof 45 inside-corner",
+				"Used in Fortified - Roof 65 inside-corner",
+				"Used in Engineered - Roof corner",
+				"Used in Engineered - Roof 45 inside-corner",
+				"Used in Engineered - Roof 65 inside-corner"
 			],
 			"obtainable_now": true
 		},
@@ -4584,7 +4619,7 @@
 			"kind": "placeable",
 			"description": "A saw frame on a tall foundation, driven by a water wheel in running water.",
 			"how_to_get": [
-				"Build with a hammer (press R): 40 Plank, 100 Iron nails or better, 1 Saw blade, 1 Water wheel"
+				"Build with a hammer (right click): 40 Plank, 100 Iron nails or better, 1 Saw blade, 1 Water wheel"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4602,7 +4637,7 @@
 			"kind": "placeable",
 			"description": "A heavy table with vices and clamps for fine woodwork. Set it down in a workshop.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Plank, 60 Bronze nails or better"
+				"Build with a hammer (right click): 12 Plank, 60 Bronze nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -4686,7 +4721,7 @@
 			"kind": "placeable",
 			"description": "Bundled thatch on a frame of sticks. Set it up to close in a shelter.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Twine, 20 Thatch, 6 Stick"
+				"Build with a hammer (right click): 3 Twine, 20 Thatch, 6 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4704,7 +4739,7 @@
 			"kind": "placeable",
 			"description": "A pot on sticks and a chain. Hang it on a small fire to cook stews. The fire stays at firewood.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Stick, 3 Twine, 1 Clay - Pot"
+				"Build with a hammer (right click): 3 Stick, 3 Twine, 1 Clay - Pot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4722,7 +4757,7 @@
 			"kind": "placeable",
 			"description": "Stones and clay built into a low hearth with a spit. Cooks better than an open fire.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Brick, 6 Clay, 8 Stone"
+				"Build with a hammer (right click): 10 Brick, 6 Clay, 8 Stone"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4740,7 +4775,7 @@
 			"kind": "placeable",
 			"description": "A mat of thatch on stakes. The first foundation: walls and roofs stand on it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Twine, 20 Thatch"
+				"Build with a hammer (right click): 4 Twine, 20 Thatch"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4758,7 +4793,7 @@
 			"kind": "placeable",
 			"description": "Bundled thatch on a frame of sticks. Set it up over your walls.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Twine, 30 Thatch, 12 Stick"
+				"Build with a hammer (right click): 6 Twine, 30 Thatch, 12 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4774,7 +4809,7 @@
 		"thatch_roof_65": {
 			"name": "Crude - Roof 65",
 			"kind": "structure",
-			"description": "A steep thatch roof panel. It keeps the rain off.",
+			"description": "A low-pitched thatch roof panel. It keeps the rain off.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -4784,7 +4819,7 @@
 			"kind": "placeable",
 			"description": "A thatch wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Twine, 20 Thatch, 6 Stick"
+				"Build with a hammer (right click): 3 Twine, 20 Thatch, 6 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4854,7 +4889,7 @@
 			"kind": "placeable",
 			"description": "A brick oven, built with a hammer next to a clay hearth.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Brick, 10 Clay, 16 Stone"
+				"Build with a hammer (right click): 24 Brick, 10 Clay, 16 Stone"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5114,12 +5149,13 @@
 		"fine_leather": {
 			"name": "Fine leather",
 			"kind": "material",
-			"description": "The best of a batch of leather, soft and even. Nothing uses it yet.",
+			"description": "The best of a batch of leather, soft and even. Nothing uses it; Hob still buys it.",
 			"how_to_get": [
 				"Craft at a campfire pot: 1 Leather, 1 Animal fat"
 			],
 			"used_for": [],
-			"obtainable_now": true
+			"obtainable_now": false,
+			"status": "retired"
 		},
 		"heavy_leather": {
 			"name": "Heavy leather",
@@ -5884,7 +5920,7 @@
 			"kind": "structure",
 			"description": "Two heavy millstones set on a stone base, turned by a handle. Grinds grain to flour.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Stone, 1 Stick"
+				"Build with a hammer (right click): 4 Stone, 1 Stick"
 			],
 			"used_for": [
 				"Grinds Flour, Barley flour, Oat flour, Rye flour, Wild grain flour and Bonemeal"
@@ -7294,7 +7330,7 @@
 		"copper_axe": {
 			"name": "Copper - Axe",
 			"kind": "tool",
-			"description": "A copper blade on a hardwood handle. Fells trees faster than stone; bronze is faster still.",
+			"description": "A copper blade on a hardwood handle. Fells trees as fast as stone, lasts far longer, and a smithy mends it.",
 			"how_to_get": [
 				"Craft at a forge: 2 Copper ingot, 1 Stick, 1 Leather strap"
 			],
@@ -7326,7 +7362,7 @@
 			"kind": "placeable",
 			"description": "Planks and twine for a flight of stairs. Set it against a floor edge to climb up.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (right click): 8 Plank, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7346,7 +7382,7 @@
 			"kind": "placeable",
 			"description": "Round logs lashed in a wall, two metres wide. Warm and sturdy.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Log, 2 Twine"
+				"Build with a hammer (right click): 48 Copper nails or better, 12 Plank"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -7368,7 +7404,7 @@
 			"kind": "placeable",
 			"description": "Logs laid side by side on a frame. A rough, strong ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Log, 2 Twine"
+				"Build with a hammer (right click): 8 Log, 2 Twine"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -7390,7 +7426,7 @@
 			"kind": "placeable",
 			"description": "A log frame covered in thatch. Keeps the rain off a cabin.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Log, 14 Bark shingle, 2 Twine"
+				"Build with a hammer (right click): 4 Log, 14 Bark shingle, 2 Twine"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -7410,7 +7446,7 @@
 		"log_roof_65": {
 			"name": "Rustic - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of bark shingles on split logs.",
+			"description": "A low-pitched roof panel of bark shingles on split logs.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -7420,7 +7456,7 @@
 			"kind": "placeable",
 			"description": "Cut stone laid in mortar, two metres wide. Fire proof and strong.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Stone block, 4 Clay mortar"
+				"Build with a hammer (right click): 12 Stone block, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7440,7 +7476,7 @@
 			"kind": "placeable",
 			"description": "Cobbles bedded in sand. A hard dry ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 8 Wooden pin, 2 Clay mortar"
+				"Build with a hammer (right click): 6 Plank, 8 Wooden pin, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7460,7 +7496,7 @@
 			"kind": "placeable",
 			"description": "Stone shingles on a timber frame. Heavy, and nearly fire proof.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Stone shingle, 6 Plank"
+				"Build with a hammer (right click): 20 Stone shingle, 6 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7478,7 +7514,7 @@
 		"stone_roof_65": {
 			"name": "Sturdy - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of stone shingles.",
+			"description": "A low-pitched roof panel of stone shingles.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -7488,7 +7524,7 @@
 			"kind": "placeable",
 			"description": "Fired bricks laid in mortar, two metres wide.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Brick, 4 Clay mortar"
+				"Build with a hammer (right click): 16 Brick, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7508,7 +7544,7 @@
 			"kind": "placeable",
 			"description": "Bricks laid on sand. A smooth hard ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 7 Plank, 8 Wooden pin, 3 Clay mortar"
+				"Build with a hammer (right click): 7 Plank, 8 Wooden pin, 3 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7528,7 +7564,7 @@
 			"kind": "placeable",
 			"description": "Fired tiles on a timber frame. Dry and durable.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Plank, 24 Clay roof tile"
+				"Build with a hammer (right click): 5 Plank, 24 Clay roof tile"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7546,7 +7582,7 @@
 		"brick_roof_65": {
 			"name": "Superior - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of fired clay tiles.",
+			"description": "A low-pitched roof panel of fired clay tiles.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -7616,7 +7652,7 @@
 			"kind": "placeable",
 			"description": "A log set on end with the top flattened. Sit on it by the fire.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Log"
+				"Build with a hammer (right click): 1 Log"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7626,7 +7662,7 @@
 			"kind": "placeable",
 			"description": "A three-legged stool of lashed sticks. Sit on it by the fire.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Stick, 1 Twine, 2 Wooden pin"
+				"Build with a hammer (right click): 6 Stick, 1 Twine, 2 Wooden pin"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7827,7 +7863,7 @@
 			"kind": "placeable",
 			"description": "A plank seat on four legs. Seats you by the fire and adds comfort.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine"
+				"Build with a hammer (right click): 3 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7837,7 +7873,7 @@
 			"kind": "placeable",
 			"description": "A plank chair with a hide seat. More comfortable than a bench.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Hide, 4 Wooden pin"
+				"Build with a hammer (right click): 4 Plank, 1 Hide, 4 Wooden pin"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7847,7 +7883,7 @@
 			"kind": "placeable",
 			"description": "A plank table to eat and work at. Adds comfort to a camp.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 2 Twine"
+				"Build with a hammer (right click): 6 Plank, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7857,7 +7893,7 @@
 			"kind": "placeable",
 			"description": "A tanned hide spread on the floor. Warm underfoot.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Hide, 1 Sinew"
+				"Build with a hammer (right click): 3 Hide, 1 Sinew"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7867,7 +7903,7 @@
 			"kind": "placeable",
 			"description": "A thick wool rug. Warmer and softer than hide.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Wool cloth, 1 Twine"
+				"Build with a hammer (right click): 2 Wool cloth, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -7878,7 +7914,7 @@
 			"kind": "placeable",
 			"description": "A frame stuffed with clean straw. Softer than a rough bed.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Straw, 6 Stick, 2 Twine"
+				"Build with a hammer (right click): 12 Straw, 6 Stick, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7888,7 +7924,7 @@
 			"kind": "placeable",
 			"description": "A rough bed topped with feathers and a wool blanket.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Thatch, 20 Feather, 10 Down, 2 Fibre cloth"
+				"Build with a hammer (right click): 10 Thatch, 20 Feather, 10 Down, 2 Fibre cloth"
 			],
 			"used_for": [
 				"Used in Canopy bed"
@@ -7900,7 +7936,7 @@
 			"kind": "placeable",
 			"description": "A feather bed under a timber canopy with linen curtains.",
 			"how_to_get": [
-				"Build with a hammer (press R): 30 Feather, 8 Plank, 4 Fibre cloth"
+				"Build with a hammer (right click): 30 Feather, 8 Plank, 4 Fibre cloth"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7910,7 +7946,7 @@
 			"kind": "placeable",
 			"description": "A torch in a bracket on a post. Lights a camp; light it first.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Stick, 1 Tallow"
+				"Build with a hammer (right click): 2 Stick, 1 Tallow"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7920,7 +7956,7 @@
 			"kind": "placeable",
 			"description": "A wooden hoop hung from a beam, with six candles. Light them first.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 2 Twine, 6 Candle"
+				"Build with a hammer (right click): 2 Plank, 2 Twine, 6 Candle"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7930,7 +7966,7 @@
 			"kind": "placeable",
 			"description": "A brick hearth with a chimney. Warm and bright; light it first.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Brick, 4 Clay mortar, 6 Clay"
+				"Build with a hammer (right click): 24 Brick, 4 Clay mortar, 6 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7940,7 +7976,7 @@
 			"kind": "placeable",
 			"description": "A clay pot of soil with a living plant.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Clay, 1 Soil"
+				"Build with a hammer (right click): 2 Clay, 1 Soil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7950,7 +7986,7 @@
 			"kind": "placeable",
 			"description": "A pair of antlers on a plaque. A hunter's trophy.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Antler, 1 Plank, 1 Twine"
+				"Build with a hammer (right click): 2 Antler, 1 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8061,7 +8097,7 @@
 			"kind": "placeable",
 			"description": "A log and plank base, four metres square. Walls and ceilings snap onto it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (right click): 8 Plank, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8079,7 +8115,7 @@
 			"kind": "placeable",
 			"description": "Log sills on stone footings, four metres square. Walls and ceilings snap onto it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Log, 12 Stone, 2 Twine"
+				"Build with a hammer (right click): 10 Log, 12 Stone, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8097,7 +8133,7 @@
 			"kind": "placeable",
 			"description": "A brick plinth, four metres square. Walls and ceilings snap onto it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Brick, 4 Clay mortar, 8 Stone"
+				"Build with a hammer (right click): 16 Brick, 4 Clay mortar, 8 Stone"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8115,7 +8151,7 @@
 			"kind": "placeable",
 			"description": "A log wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Log, 2 Twine"
+				"Build with a hammer (right click): 48 Copper nails or better, 12 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8133,7 +8169,7 @@
 			"kind": "placeable",
 			"description": "A stone wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Stone block, 4 Clay mortar"
+				"Build with a hammer (right click): 12 Stone block, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8151,7 +8187,7 @@
 			"kind": "placeable",
 			"description": "A brick wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Brick, 4 Clay mortar"
+				"Build with a hammer (right click): 16 Brick, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8169,7 +8205,7 @@
 			"kind": "placeable",
 			"description": "A thatch wall with an opening at chest height to see through.",
 			"how_to_get": [
-				"Build with a hammer (press R): 15 Thatch, 8 Stick, 3 Twine"
+				"Build with a hammer (right click): 15 Thatch, 8 Stick, 3 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8187,7 +8223,7 @@
 			"kind": "placeable",
 			"description": "A log wall with an opening at chest height to see through.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Log, 2 Twine"
+				"Build with a hammer (right click): 5 Log, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8205,7 +8241,7 @@
 			"kind": "placeable",
 			"description": "A stone wall with a sill and an opening at chest height to see through.",
 			"how_to_get": [
-				"Build with a hammer (press R): 9 Stone block, 3 Clay mortar"
+				"Build with a hammer (right click): 9 Stone block, 3 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8223,7 +8259,7 @@
 			"kind": "placeable",
 			"description": "A brick wall with an arched opening at chest height to see through.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Brick, 3 Clay mortar"
+				"Build with a hammer (right click): 12 Brick, 3 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8261,7 +8297,7 @@
 			"kind": "placeable",
 			"description": "Stakes woven with sticks and lashed with twine, two metres long.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Stick, 2 Twine"
+				"Build with a hammer (right click): 12 Stick, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8279,7 +8315,7 @@
 			"kind": "placeable",
 			"description": "A woven hurdle hung on twine hinges. Opens like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 14 Stick, 3 Twine"
+				"Build with a hammer (right click): 14 Stick, 3 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8297,7 +8333,7 @@
 			"kind": "placeable",
 			"description": "A picket fence of planks, two metres long.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine"
+				"Build with a hammer (right click): 3 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8315,7 +8351,7 @@
 			"kind": "placeable",
 			"description": "A plank gate with a Z brace. Opens like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine, 1 Bronze hinges or better"
+				"Build with a hammer (right click): 3 Plank, 1 Twine, 1 Bronze hinges or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8333,7 +8369,7 @@
 			"kind": "placeable",
 			"description": "Split rails pegged into log posts, two metres long.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Log, 1 Twine"
+				"Build with a hammer (right click): 3 Log, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8351,7 +8387,7 @@
 			"kind": "placeable",
 			"description": "A rail gate of split logs. Opens like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Log, 2 Twine"
+				"Build with a hammer (right click): 4 Log, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8369,7 +8405,7 @@
 			"kind": "placeable",
 			"description": "Pointed log stakes taller than a man. Keeps out wolves and goblins.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Log, 2 Twine"
+				"Build with a hammer (right click): 6 Log, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8387,7 +8423,7 @@
 			"kind": "placeable",
 			"description": "A palisade section that swings open like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Log, 3 Twine, 1 Rope"
+				"Build with a hammer (right click): 8 Log, 3 Twine, 1 Rope"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8405,7 +8441,7 @@
 			"kind": "placeable",
 			"description": "A low dry-stone wall with capstones, two metres long.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Cobblestone"
+				"Build with a hammer (right click): 10 Cobblestone"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8423,7 +8459,7 @@
 			"kind": "placeable",
 			"description": "A timber gate between stone piers. Opens like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Cobblestone, 3 Plank, 2 Iron hinges"
+				"Build with a hammer (right click): 6 Cobblestone, 3 Plank, 2 Iron hinges"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8441,7 +8477,7 @@
 			"kind": "placeable",
 			"description": "A low brick wall on a stone plinth, two metres long.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Brick, 2 Clay mortar"
+				"Build with a hammer (right click): 10 Brick, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8459,7 +8495,7 @@
 			"kind": "placeable",
 			"description": "A timber gate between brick piers. Opens like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Brick, 2 Clay mortar, 3 Plank, 2 Iron hinges"
+				"Build with a hammer (right click): 6 Brick, 2 Clay mortar, 3 Plank, 2 Iron hinges"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8477,7 +8513,7 @@
 			"kind": "placeable",
 			"description": "Iron railings on a brick plinth, two metres long.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Iron ingot, 6 Iron nails or better"
+				"Build with a hammer (right click): 3 Iron ingot, 6 Iron nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8495,7 +8531,7 @@
 			"kind": "placeable",
 			"description": "A wrought iron gate. Opens like a door.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Iron ingot, 2 Iron hinges"
+				"Build with a hammer (right click): 4 Iron ingot, 2 Iron hinges"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8513,7 +8549,7 @@
 			"kind": "placeable",
 			"description": "A thatch pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Stick, 2 Twine"
+				"Build with a hammer (right click): 6 Stick, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8531,7 +8567,7 @@
 			"kind": "placeable",
 			"description": "A wooden pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 1 Twine"
+				"Build with a hammer (right click): 2 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8549,7 +8585,7 @@
 			"kind": "placeable",
 			"description": "A log pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Log, 1 Twine"
+				"Build with a hammer (right click): 1 Log, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8567,7 +8603,7 @@
 			"kind": "placeable",
 			"description": "A stone pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Cobblestone, 2 Clay mortar"
+				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8585,7 +8621,7 @@
 			"kind": "placeable",
 			"description": "A brick pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Brick, 2 Clay mortar"
+				"Build with a hammer (right click): 8 Brick, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8603,7 +8639,7 @@
 			"kind": "placeable",
 			"description": "The corner of a thatch roof, where two slopes meet.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Twine, 18 Thatch, 8 Stick"
+				"Build with a hammer (right click): 4 Twine, 18 Thatch, 8 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8621,7 +8657,7 @@
 			"kind": "placeable",
 			"description": "The corner of a wooden roof, where two slopes meet.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 11 Wooden shingle, 1 Twine"
+				"Build with a hammer (right click): 2 Plank, 11 Wooden shingle, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8639,7 +8675,7 @@
 			"kind": "placeable",
 			"description": "The corner of a log roof, where two slopes meet.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Log, 9 Bark shingle, 2 Twine"
+				"Build with a hammer (right click): 3 Log, 9 Bark shingle, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8657,7 +8693,7 @@
 			"kind": "placeable",
 			"description": "The corner of a stone roof, where two slopes meet.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Stone shingle, 4 Plank"
+				"Build with a hammer (right click): 12 Stone shingle, 4 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8675,7 +8711,7 @@
 			"kind": "placeable",
 			"description": "The corner of a brick roof, where two slopes meet.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 15 Clay roof tile"
+				"Build with a hammer (right click): 3 Plank, 15 Clay roof tile"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8729,7 +8765,7 @@
 			"kind": "placeable",
 			"description": "A heavy stone slab on stone feet. Seats two or three.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Cobblestone, 2 Clay mortar"
+				"Build with a hammer (right click): 10 Cobblestone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8747,7 +8783,7 @@
 			"kind": "placeable",
 			"description": "A thick stone-footed table with a plank top.",
 			"how_to_get": [
-				"Build with a hammer (press R): 14 Cobblestone, 3 Clay mortar, 2 Plank"
+				"Build with a hammer (right click): 14 Cobblestone, 3 Clay mortar, 2 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8765,7 +8801,7 @@
 			"kind": "placeable",
 			"description": "A timber bench bound with iron. Seats two or three.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Iron ingot, 12 Bronze nails or better"
+				"Build with a hammer (right click): 4 Plank, 1 Iron ingot, 12 Bronze nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8783,7 +8819,7 @@
 			"kind": "placeable",
 			"description": "An iron-bound chair with a hide seat.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Iron ingot, 12 Bronze nails or better, 1 Hide"
+				"Build with a hammer (right click): 4 Plank, 1 Iron ingot, 12 Bronze nails or better, 1 Hide"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8801,7 +8837,7 @@
 			"kind": "placeable",
 			"description": "A plank table bound with iron.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 1 Iron ingot, 20 Bronze nails or better"
+				"Build with a hammer (right click): 6 Plank, 1 Iron ingot, 20 Bronze nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8819,7 +8855,7 @@
 			"kind": "placeable",
 			"description": "A stone-topped workbench, the biggest of the three. Takes the tool rack and vice.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Cobblestone, 4 Clay mortar, 6 Plank"
+				"Build with a hammer (right click): 20 Cobblestone, 4 Clay mortar, 6 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8837,7 +8873,7 @@
 			"kind": "placeable",
 			"description": "Plank shelves to set against a wall. Holds 8 stacks.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine"
+				"Build with a hammer (right click): 3 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8855,7 +8891,7 @@
 			"kind": "placeable",
 			"description": "A tall plank cupboard with doors. Holds 16 stacks.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 12 Bronze nails or better, 2 Bronze hinges or better"
+				"Build with a hammer (right click): 6 Plank, 12 Bronze nails or better, 2 Bronze hinges or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8873,7 +8909,7 @@
 			"kind": "placeable",
 			"description": "A hooped plank barrel for water.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 2 Twine, 8 Bronze nails or better"
+				"Build with a hammer (right click): 4 Plank, 2 Twine, 8 Bronze nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8891,7 +8927,7 @@
 			"kind": "structure",
 			"description": "A hooped barrel of hardwood staves for keeping food and goods. Holds 12 stacks.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Hardwood board, 2 Twine, 8 Bronze nails or better"
+				"Build with a hammer (right click): 4 Hardwood board, 2 Twine, 8 Bronze nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8901,7 +8937,7 @@
 			"kind": "placeable",
 			"description": "A flight of hewn log steps up to the next ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Log, 2 Twine"
+				"Build with a hammer (right click): 8 Log, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8919,7 +8955,7 @@
 			"kind": "placeable",
 			"description": "A flight of mortared stone steps up to the next ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Cobblestone, 4 Clay mortar"
+				"Build with a hammer (right click): 20 Cobblestone, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8937,7 +8973,7 @@
 			"kind": "placeable",
 			"description": "A flight of brick steps up to the next ceiling.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Brick, 4 Clay mortar"
+				"Build with a hammer (right click): 20 Brick, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8955,7 +8991,7 @@
 			"kind": "placeable",
 			"description": "A plank railing along a ceiling or foundation edge. Stops falls.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 1 Twine"
+				"Build with a hammer (right click): 2 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8973,7 +9009,7 @@
 			"kind": "placeable",
 			"description": "An iron railing along a ceiling or foundation edge. Stops falls.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Iron ingot, 4 Iron nails or better"
+				"Build with a hammer (right click): 2 Iron ingot, 4 Iron nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8991,7 +9027,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (right click): 96 Bronze nails or better, 4 Plank, 20 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9127,7 +9163,7 @@
 			"kind": "placeable",
 			"description": "A plank lantern on a hook. Burns a candle a game day; rain cannot reach it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Plank, 1 Twine, 2 Horn pane, 1 Candle"
+				"Build with a hammer (right click): 1 Plank, 1 Twine, 2 Horn pane, 1 Candle"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9145,7 +9181,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a hook. Lamp oil lasts three game days.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
+				"Build with a hammer (right click): 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9163,7 +9199,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a bracket arm. Lamp oil lasts three game days.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
+				"Build with a hammer (right click): 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9181,7 +9217,7 @@
 			"kind": "placeable",
 			"description": "A tall post with a tallow-soaked head. Keeps wolves off; rain puts it out.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Log, 1 Twine, 2 Tallow"
+				"Build with a hammer (right click): 1 Log, 1 Twine, 2 Tallow"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9199,7 +9235,7 @@
 			"kind": "placeable",
 			"description": "A stone pillar with a hooded iron bowl. Keeps wolves off, rain or shine.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Cobblestone, 2 Clay mortar, 1 Iron ingot, 2 Tallow"
+				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar, 1 Iron ingot, 2 Tallow"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9217,7 +9253,7 @@
 			"kind": "placeable",
 			"description": "An iron stand with a torch bowl. Keeps wolves off; rain puts it out.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Iron ingot, 2 Tallow"
+				"Build with a hammer (right click): 2 Iron ingot, 2 Tallow"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9235,7 +9271,7 @@
 			"kind": "placeable",
 			"description": "A wooden lantern on a pole with a hook arm. Rain cannot reach it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 2 Twine, 1 Wooden - Lantern"
+				"Build with a hammer (right click): 3 Plank, 2 Twine, 1 Wooden - Lantern"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9253,7 +9289,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a tall iron post.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Iron ingot, 1 Iron - Lantern"
+				"Build with a hammer (right click): 4 Iron ingot, 1 Iron - Lantern"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9271,7 +9307,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a stone post.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Cobblestone, 2 Clay mortar, 1 Iron - Lantern"
+				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar, 1 Iron - Lantern"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9289,7 +9325,7 @@
 			"kind": "placeable",
 			"description": "A stone fire bowl. Burns logs for light.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Cobblestone, 3 Clay mortar"
+				"Build with a hammer (right click): 12 Cobblestone, 3 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9307,7 +9343,7 @@
 			"kind": "placeable",
 			"description": "An iron fire bowl on legs. Burns logs for light.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Iron ingot"
+				"Build with a hammer (right click): 3 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9343,7 +9379,7 @@
 			"kind": "placeable",
 			"description": "A plank-edged bed of soil, two metres square, nailed at the corners. Sow and tend it like a tilled bed.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 8 Copper nails or better"
+				"Build with a hammer (right click): 3 Plank, 8 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9361,7 +9397,7 @@
 			"kind": "structure",
 			"description": "A plank-edged bed of soil, one metre square, nailed at the corners. Sow and tend it like a tilled bed.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 8 Copper nails or better"
+				"Build with a hammer (right click): 2 Plank, 8 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9371,7 +9407,7 @@
 			"kind": "structure",
 			"description": "A plank-edged bed of soil, three metres square, nailed at the corners. Sow and tend it like a tilled bed.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 8 Copper nails or better"
+				"Build with a hammer (right click): 4 Plank, 8 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9417,7 +9453,7 @@
 			"kind": "placeable",
 			"description": "A plank window box of soil for herbs and flowers.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 2 Soil"
+				"Build with a hammer (right click): 2 Plank, 2 Soil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9435,7 +9471,7 @@
 			"kind": "placeable",
 			"description": "A big stone pot of soil for a herb or a small shrub.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Cobblestone, 1 Clay mortar, 3 Soil"
+				"Build with a hammer (right click): 6 Cobblestone, 1 Clay mortar, 3 Soil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9453,7 +9489,7 @@
 			"kind": "placeable",
 			"description": "A lattice of sticks to set beside a plot for climbing plants.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Stick, 4 Twine"
+				"Build with a hammer (right click): 10 Stick, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9471,7 +9507,7 @@
 			"kind": "placeable",
 			"description": "A slatted bin that rots plant waste down into compost.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9491,7 +9527,7 @@
 			"kind": "placeable",
 			"description": "A straw figure on a pole to watch over the plots.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Stick, 10 Thatch, 2 Twine"
+				"Build with a hammer (right click): 6 Stick, 10 Thatch, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9509,7 +9545,7 @@
 			"kind": "placeable",
 			"description": "A horn-paned box over a plot that keeps frost off seedlings.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine, 4 Horn pane"
+				"Build with a hammer (right click): 3 Plank, 1 Twine, 4 Horn pane"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9529,7 +9565,7 @@
 			"kind": "structure",
 			"description": "A log-lined well with a windlass and clay pot. Gives a household's water each day.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Log, 4 Twine, 1 Clay - Pot"
+				"Build with a hammer (right click): 8 Log, 4 Twine, 1 Clay - Pot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9539,7 +9575,7 @@
 			"kind": "structure",
 			"description": "A wide round stone well under a four-posted roof. Gives a village's water each day.",
 			"how_to_get": [
-				"Build with a hammer (press R): 60 Cobblestone, 16 Clay mortar, 12 Plank, 4 Log, 16 Bark shingle, 2 Rope, 2 Bucket"
+				"Build with a hammer (right click): 60 Cobblestone, 16 Clay mortar, 12 Plank, 4 Log, 16 Bark shingle, 2 Rope, 2 Bucket"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9549,7 +9585,7 @@
 			"kind": "placeable",
 			"description": "A stone well with a windlass and bucket. E draws ten litres.",
 			"how_to_get": [
-				"Build with a hammer (press R): 30 Cobblestone, 8 Clay mortar, 4 Plank, 1 Rope, 1 Bucket"
+				"Build with a hammer (right click): 30 Cobblestone, 8 Clay mortar, 4 Plank, 1 Rope, 1 Bucket"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9623,7 +9659,7 @@
 			"kind": "placeable",
 			"description": "A plank trough that holds a hundred litres. Can sit at a channel's end.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9641,7 +9677,7 @@
 			"kind": "placeable",
 			"description": "An open plank flume on trestles, two metres long. Water runs downhill along it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine"
+				"Build with a hammer (right click): 3 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9659,7 +9695,7 @@
 			"kind": "placeable",
 			"description": "A flume that turns a quarter circle.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 1 Twine"
+				"Build with a hammer (right click): 3 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9677,7 +9713,7 @@
 			"kind": "placeable",
 			"description": "A flume that splits its water two ways.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9695,7 +9731,7 @@
 			"kind": "placeable",
 			"description": "A flume with a gate. E opens or shuts it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 1 Bronze hinges or better"
+				"Build with a hammer (right click): 2 Plank, 1 Bronze hinges or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9723,7 +9759,7 @@
 			"kind": "structure",
 			"description": "A bored log pipe that turns a quarter circle.",
 			"how_to_get": [
-				"Build with a hammer (press R): 1 Log, 1 Twine"
+				"Build with a hammer (right click): 1 Log, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9734,7 +9770,7 @@
 			"kind": "structure",
 			"description": "A bored log pipe that splits its water two ways.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Log, 1 Twine"
+				"Build with a hammer (right click): 2 Log, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9790,7 +9826,7 @@
 			"kind": "placeable",
 			"description": "A carved stone trough that holds two hundred litres.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Cobblestone, 3 Clay mortar"
+				"Build with a hammer (right click): 12 Cobblestone, 3 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9808,7 +9844,7 @@
 			"kind": "placeable",
 			"description": "An open stone channel, two metres long. Carries more than a flume.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Cobblestone, 2 Clay mortar"
+				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9826,7 +9862,7 @@
 			"kind": "placeable",
 			"description": "A stone channel that turns a quarter circle.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Cobblestone, 2 Clay mortar"
+				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9844,7 +9880,7 @@
 			"kind": "placeable",
 			"description": "A stone channel that splits its water two ways.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Cobblestone, 2 Clay mortar"
+				"Build with a hammer (right click): 10 Cobblestone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9862,7 +9898,7 @@
 			"kind": "placeable",
 			"description": "A closed clay pipe, two metres long. Drain it before a hard frost.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Clay pipe"
+				"Build with a hammer (right click): 2 Clay pipe"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9882,7 +9918,7 @@
 			"kind": "placeable",
 			"description": "A clay pipe that turns a quarter circle.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Clay pipe"
+				"Build with a hammer (right click): 2 Clay pipe"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9902,7 +9938,7 @@
 			"kind": "placeable",
 			"description": "A clay pipe that splits its water two ways.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Clay pipe"
+				"Build with a hammer (right click): 3 Clay pipe"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -9994,7 +10030,7 @@
 			"kind": "placeable",
 			"description": "A stone tank that holds two thousand litres, with an overflow at the rim.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Cobblestone, 6 Clay mortar"
+				"Build with a hammer (right click): 24 Cobblestone, 6 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10012,7 +10048,7 @@
 			"kind": "placeable",
 			"description": "A big copper-lined tank on a wooden frame. Rain and pipes from above fill it; it feeds pipes below.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Plank, 20 Hardwood board, 30 Copper ingot, 40 Copper nails or better"
+				"Build with a hammer (right click): 16 Plank, 20 Hardwood board, 30 Copper ingot, 40 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10216,7 +10252,7 @@
 			"kind": "structure",
 			"description": "A kiln of stone and clay. Fires bricks and lime, and burns logs and firewood to charcoal: a log gives a hundred, a firewood ten.",
 			"how_to_get": [
-				"Build with a hammer (press R): 40 Stone, 10 Clay"
+				"Build with a hammer (right click): 40 Stone, 10 Clay"
 			],
 			"used_for": [
 				"Holds two logs' worth of wood: logs, wooden blocks, firewood, sticks, driftwood or kindling (kindling burns but gives no charcoal)"
@@ -10228,7 +10264,7 @@
 			"kind": "structure",
 			"description": "A bigger kiln of stone and clay bound with iron. Holds four logs' worth of wood to burn to charcoal.",
 			"how_to_get": [
-				"Build with a hammer (press R): 60 Stone, 15 Clay, 4 Iron ingot"
+				"Build with a hammer (right click): 60 Stone, 15 Clay, 4 Iron ingot"
 			],
 			"used_for": [
 				"Fires bricks and lime, and burns any wood to charcoal"
@@ -10240,7 +10276,7 @@
 			"kind": "structure",
 			"description": "A great kiln of stone and clay bound with iron and steel. Holds six logs' worth of wood to burn to charcoal.",
 			"how_to_get": [
-				"Build with a hammer (press R): 80 Stone, 20 Clay, 6 Iron ingot, 4 Steel ingot"
+				"Build with a hammer (right click): 80 Stone, 20 Clay, 6 Iron ingot, 4 Steel ingot"
 			],
 			"used_for": [
 				"Fires bricks and lime, and burns any wood to charcoal"
@@ -10252,7 +10288,7 @@
 			"kind": "structure",
 			"description": "A brick barbecue with an iron grate over the coals. Grills skewers, sausages and joints.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Brick, 8 Stone, 2 Iron ingot"
+				"Build with a hammer (right click): 12 Brick, 8 Stone, 2 Iron ingot"
 			],
 			"used_for": [
 				"Cooks Meat skewer, Mushroom skewer, Sausage and Rosemary joint"
@@ -10264,7 +10300,7 @@
 			"kind": "structure",
 			"description": "A big iron pot on a chain over a fire. Cooks stews in big batches, and all a campfire pot cooks.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Iron ingot, 2 Iron band"
+				"Build with a hammer (right click): 5 Iron ingot, 2 Iron band"
 			],
 			"used_for": [
 				"Cooks big batches of Hunter's stew, Forager's stew, Fish stew, Cabbage stew, Mussel stew, Seal stew and Hearty pottage, and everything a campfire pot cooks"
@@ -10276,7 +10312,7 @@
 			"kind": "structure",
 			"description": "A flat iron griddle on iron legs over an open fire. Fries eggs, cakes and fritters and bakes flatbread.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Iron ingot, 8 Stone"
+				"Build with a hammer (right click): 3 Iron ingot, 8 Stone"
 			],
 			"used_for": [
 				"Cooks Crab cakes, Egg and nettle fry, Herb omelette, Banana fritter, Meatballs, Flatbread, Rye flatbread, Garlic bread, Oat cakes and Chestnut cakes"
@@ -10288,7 +10324,7 @@
 			"kind": "placeable",
 			"description": "A log frame to stretch scraped hides on while bark tannin turns them to leather.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Log, 4 Twine"
+				"Build with a hammer (right click): 6 Log, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10306,7 +10342,7 @@
 			"kind": "placeable",
 			"description": "A rack of sticks in the air and sun. Dries meat into jerky and fruit to keep.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Stick, 4 Twine"
+				"Build with a hammer (right click): 8 Stick, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10324,7 +10360,7 @@
 			"kind": "placeable",
 			"description": "A stone and clay smoke chamber over a slow fire. Smokes fish to keep for weeks.",
 			"how_to_get": [
-				"Build with a hammer (press R): 32 Stone, 6 Clay"
+				"Build with a hammer (right click): 32 Stone, 6 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10342,7 +10378,7 @@
 			"kind": "placeable",
 			"description": "A stone press on a log frame. Squeezes linseed and walnuts for lamp oil.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Stone, 4 Log"
+				"Build with a hammer (right click): 24 Stone, 4 Log"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10360,7 +10396,7 @@
 			"kind": "placeable",
 			"description": "A tall lidded clay jar for grain, oil or water. Small, but it keeps damp and mice out.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Clay"
+				"Build with a hammer (right click): 8 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10378,7 +10414,7 @@
 			"kind": "placeable",
 			"description": "A hide sack tied at the neck. A first store for a camp before there are planks for a chest.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Hide, 1 Twine"
+				"Build with a hammer (right click): 2 Hide, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10396,7 +10432,7 @@
 			"kind": "placeable",
 			"description": "A woven basket of sticks and twine. A first store for a camp.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Stick, 4 Twine"
+				"Build with a hammer (right click): 8 Stick, 4 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10414,7 +10450,7 @@
 			"kind": "placeable",
 			"description": "A plank rack against a wall for spears, bows and blades.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 2 Twine"
+				"Build with a hammer (right click): 6 Plank, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10432,7 +10468,7 @@
 			"kind": "placeable",
 			"description": "A plank figure to hang a set of armour and clothes on.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (right click): 8 Plank, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10450,7 +10486,7 @@
 			"kind": "placeable",
 			"description": "A plank board on a stick to mark a camp or a path.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Plank, 1 Stick"
+				"Build with a hammer (right click): 2 Plank, 1 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10468,7 +10504,7 @@
 			"kind": "placeable",
 			"description": "A pair of boar tusks on a plank. Hang it on a wall for comfort.",
 			"how_to_get": [
-				"Build with a hammer (press R): 2 Tusk, 1 Plank, 1 Twine"
+				"Build with a hammer (right click): 2 Tusk, 1 Plank, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10486,7 +10522,7 @@
 			"kind": "placeable",
 			"description": "A clay chimney furnace fed with charcoal. Smelts iron ore to an ingot, slowly, before a brick forge.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Clay, 20 Stone, 2 Clay mortar"
+				"Build with a hammer (right click): 24 Clay, 20 Stone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -10506,7 +10542,7 @@
 			"kind": "placeable",
 			"description": "A heavy stone bench for squaring and carving stone. Gets more blocks from the stone, but needs a metal chisel.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Cobblestone, 4 Log"
+				"Build with a hammer (right click): 20 Cobblestone, 4 Log"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10759,9 +10795,9 @@
 			"obtainable_now": true
 		},
 		"fish_trap": {
-			"name": "Fish trap",
+			"name": "Primitive fish trap",
 			"kind": "placeable",
-			"description": "A cone of woven sticks set in the water. Fish swim in and cannot find the way out.",
+			"description": "Woven sticks set in water. Fine for a few river fish; big fish break out and it does poorly at sea.",
 			"how_to_get": [
 				"Craft at a workbench: 10 Stick, 4 Twine"
 			],
@@ -10769,9 +10805,45 @@
 			"obtainable_now": true
 		},
 		"fish_trap_set": {
-			"name": "Fish trap",
+			"name": "Primitive fish trap",
 			"kind": "structure",
-			"description": "A fish trap set in the water.",
+			"description": "A primitive fish trap set in the water.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"good_fish_trap": {
+			"name": "Good fish trap",
+			"kind": "placeable",
+			"description": "A slatted plank trap weighted with stones. More and bigger fish than a primitive one; holds most big ones.",
+			"how_to_get": [
+				"Craft at a workbench: 8 Plank, 2 Rope, 4 Stone, 20 Copper nails"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"good_fish_trap_set": {
+			"name": "Good fish trap",
+			"kind": "structure",
+			"description": "A good fish trap set in the water.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"quality_fish_trap": {
+			"name": "Quality fish trap",
+			"kind": "placeable",
+			"description": "A hardwood pot with rope mesh and stone ballast. The most and biggest fish, at sea as well as in rivers.",
+			"how_to_get": [
+				"Craft at a workbench: 6 Hardwood board, 4 Rope, 6 Stone, 30 Bronze nails"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"quality_fish_trap_set": {
+			"name": "Quality fish trap",
+			"kind": "structure",
+			"description": "A quality fish trap set in the water.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -10799,7 +10871,7 @@
 			"kind": "placeable",
 			"description": "A forged iron anvil on a banded log stump. Set beside a brick forge, it raises the forge a level, for steel.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Iron ingot, 1 Log"
+				"Build with a hammer (right click): 5 Iron ingot, 1 Log"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -10819,7 +10891,7 @@
 			"kind": "placeable",
 			"description": "A wide-mouthed clay jar with a lid, for pickling and preserving.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Clay"
+				"Build with a hammer (right click): 6 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10837,7 +10909,7 @@
 			"kind": "placeable",
 			"description": "A stone-lined store dug into the ground. Cool all year, so food keeps far longer.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Stone block, 6 Clay mortar"
+				"Build with a hammer (right click): 20 Stone block, 6 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10927,7 +10999,7 @@
 			"kind": "structure",
 			"description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Plank, 6 Thatch, 2 Twine"
+				"Build with a hammer (right click): 12 Plank, 6 Thatch, 2 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11020,7 +11092,7 @@
 			"kind": "placeable",
 			"description": "A braced plank crate with a nailed lid. Holds 10 stacks.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Plank, 8 Copper nails or better"
+				"Build with a hammer (right click): 5 Plank, 8 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11038,7 +11110,7 @@
 			"kind": "placeable",
 			"description": "A plank chest plated and strapped in iron. Holds 30 stacks, more than a wooden chest.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 3 Iron ingot, 16 Bronze nails or better, 2 Bronze hinges or better"
+				"Build with a hammer (right click): 8 Plank, 3 Iron ingot, 16 Bronze nails or better, 2 Bronze hinges or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11056,7 +11128,7 @@
 			"kind": "placeable",
 			"description": "A stone trough with a cranked wooden paddle. Mixes lime powder, sand, stone and water into concrete.",
 			"how_to_get": [
-				"Build with a hammer (press R): 9 Plank, 8 Cobblestone, 2 Clay mortar"
+				"Build with a hammer (right click): 9 Plank, 8 Cobblestone, 2 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11074,7 +11146,7 @@
 			"kind": "placeable",
 			"description": "A poured concrete slab on a stone footing, four metres square. Walls and ceilings snap onto it.",
 			"how_to_get": [
-				"Build with a hammer (press R): 14 Concrete, 8 Stone"
+				"Build with a hammer (right click): 14 Concrete, 8 Stone"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11092,7 +11164,7 @@
 			"kind": "placeable",
 			"description": "A poured concrete wall, two metres wide.",
 			"how_to_get": [
-				"Build with a hammer (press R): 11 Concrete"
+				"Build with a hammer (right click): 11 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11110,7 +11182,7 @@
 			"kind": "placeable",
 			"description": "A concrete wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 11 Concrete"
+				"Build with a hammer (right click): 11 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11128,7 +11200,7 @@
 			"kind": "placeable",
 			"description": "A concrete wall with a window opening, two metres wide.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Concrete"
+				"Build with a hammer (right click): 8 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11146,7 +11218,7 @@
 			"kind": "placeable",
 			"description": "A square concrete pillar to hold up a ceiling or a roof.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Concrete"
+				"Build with a hammer (right click): 5 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11164,7 +11236,7 @@
 			"kind": "placeable",
 			"description": "A flight of poured concrete steps up to the next storey.",
 			"how_to_get": [
-				"Build with a hammer (press R): 15 Concrete"
+				"Build with a hammer (right click): 15 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11182,7 +11254,7 @@
 			"kind": "placeable",
 			"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Concrete, 2 Plank"
+				"Build with a hammer (right click): 12 Concrete, 2 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11200,7 +11272,7 @@
 			"kind": "placeable",
 			"description": "Clay roof tiles on pinned plank rafters. Does not burn.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Plank, 24 Clay roof tile, 8 Wooden pin"
+				"Build with a hammer (right click): 5 Plank, 24 Clay roof tile, 8 Wooden pin"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11216,7 +11288,7 @@
 		"engineered_roof_65": {
 			"name": "Engineered - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of clay tiles on pinned plank rafters. Does not burn.",
+			"description": "A low-pitched roof panel of clay tiles on pinned plank rafters. Does not burn.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -12958,7 +13030,7 @@
 		"fortified_roof_65": {
 			"name": "Fortified - Roof 65",
 			"kind": "structure",
-			"description": "A steep roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
+			"description": "A low-pitched roof panel of clay tiles on pinned plank rafters, strapped with iron bands. Does not burn.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -12967,6 +13039,230 @@
 			"name": "Fortified - Roof corner",
 			"kind": "structure",
 			"description": "A clay tile roof corner on pinned plank rafters, strapped with iron bands. Does not burn.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_roof_valley": {
+			"name": "Crude - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_roof_valley_65": {
+			"name": "Crude - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a thatch roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_roof_valley": {
+			"name": "Rustic - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_roof_valley_65": {
+			"name": "Rustic - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a log roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_roof_valley": {
+			"name": "Refined - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_roof_valley_65": {
+			"name": "Refined - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a wooden roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_roof_valley": {
+			"name": "Sturdy - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_roof_valley_65": {
+			"name": "Sturdy - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a stone roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_roof_valley": {
+			"name": "Superior - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_roof_valley_65": {
+			"name": "Superior - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "The inside corner of a brick roof, where two slopes meet in a valley.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_roof_valley": {
+			"name": "Engineered - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_roof_valley_65": {
+			"name": "Engineered - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, where two slopes meet in a valley, on pinned plank rafters.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_roof_valley": {
+			"name": "Fortified - Roof 45 inside-corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, a valley of two slopes, strapped with iron bands. Does not burn.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_roof_valley_65": {
+			"name": "Fortified - Roof 65 inside-corner",
+			"kind": "structure",
+			"description": "A clay tile roof inside corner, a valley of two slopes, strapped with iron bands. Does not burn.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_gable": {
+			"name": "Crude - Gable 45",
+			"kind": "structure",
+			"description": "The wattle and daub end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_gable_65": {
+			"name": "Crude - Gable 65",
+			"kind": "structure",
+			"description": "The wattle and daub end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_gable": {
+			"name": "Rustic - Gable 45",
+			"kind": "structure",
+			"description": "The log end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_gable_65": {
+			"name": "Rustic - Gable 65",
+			"kind": "structure",
+			"description": "The log end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_gable": {
+			"name": "Refined - Gable 45",
+			"kind": "structure",
+			"description": "The plank end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_gable_65": {
+			"name": "Refined - Gable 65",
+			"kind": "structure",
+			"description": "The plank end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_gable": {
+			"name": "Sturdy - Gable 45",
+			"kind": "structure",
+			"description": "The cut stone end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_gable_65": {
+			"name": "Sturdy - Gable 65",
+			"kind": "structure",
+			"description": "The cut stone end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_gable": {
+			"name": "Superior - Gable 45",
+			"kind": "structure",
+			"description": "The brick end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_gable_65": {
+			"name": "Superior - Gable 65",
+			"kind": "structure",
+			"description": "The brick end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_gable": {
+			"name": "Engineered - Gable 45",
+			"kind": "structure",
+			"description": "The concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_gable_65": {
+			"name": "Engineered - Gable 65",
+			"kind": "structure",
+			"description": "The concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_gable": {
+			"name": "Fortified - Gable 45",
+			"kind": "structure",
+			"description": "The iron-banded concrete end of a steep roof, set on a wall top to close it up to the roof's slope.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_gable_65": {
+			"name": "Fortified - Gable 65",
+			"kind": "structure",
+			"description": "The iron-banded concrete end of a low roof, set on a wall top to close it up to the roof's slope.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13024,7 +13320,7 @@
 			"kind": "placeable",
 			"description": "A clay tile roof corner on pinned plank rafters.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Plank, 15 Clay roof tile, 5 Wooden pin"
+				"Build with a hammer (right click): 3 Plank, 15 Clay roof tile, 5 Wooden pin"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13042,7 +13338,7 @@
 			"kind": "placeable",
 			"description": "A concrete slab tied with iron bands, four metres square. The base of a fort.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Concrete, 4 Iron band"
+				"Build with a hammer (right click): 16 Concrete, 4 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13060,7 +13356,7 @@
 			"kind": "placeable",
 			"description": "A concrete wall banded with iron, two metres wide. Built to stand a siege.",
 			"how_to_get": [
-				"Build with a hammer (press R): 13 Concrete, 4 Iron band"
+				"Build with a hammer (right click): 13 Concrete, 4 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13078,7 +13374,7 @@
 			"kind": "placeable",
 			"description": "A banded concrete wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 13 Concrete, 4 Iron band"
+				"Build with a hammer (right click): 13 Concrete, 4 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13096,7 +13392,7 @@
 			"kind": "placeable",
 			"description": "A heavy plank gate strapped with iron, hung between concrete posts.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Concrete, 7 Iron band, 5 Plank, 2 Iron hinges, 12 Steel nails"
+				"Build with a hammer (right click): 6 Concrete, 7 Iron band, 5 Plank, 2 Iron hinges, 12 Steel nails"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13114,7 +13410,7 @@
 			"kind": "placeable",
 			"description": "A concrete pillar bound with iron bands.",
 			"how_to_get": [
-				"Build with a hammer (press R): 7 Concrete, 2 Iron band"
+				"Build with a hammer (right click): 7 Concrete, 2 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13132,7 +13428,7 @@
 			"kind": "placeable",
 			"description": "A crenellated concrete parapet with iron ties. Cover for whoever holds the wall.",
 			"how_to_get": [
-				"Build with a hammer (press R): 7 Concrete, 2 Iron band"
+				"Build with a hammer (right click): 7 Concrete, 2 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13155,7 +13451,9 @@
 			"used_for": [
 				"Used in Rustic - Roof 45",
 				"Used in Rustic - Roof 65",
-				"Used in Rustic - Roof corner"
+				"Used in Rustic - Roof corner",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65 inside-corner"
 			],
 			"obtainable_now": true
 		},
@@ -13169,7 +13467,9 @@
 			"used_for": [
 				"Used in Refined - Roof 45",
 				"Used in Refined - Roof 65",
-				"Used in Refined - Roof corner"
+				"Used in Refined - Roof corner",
+				"Used in Refined - Roof 45 inside-corner",
+				"Used in Refined - Roof 65 inside-corner"
 			],
 			"obtainable_now": true
 		},
@@ -13186,10 +13486,16 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
+				"Used in Fortified - Roof 45 inside-corner",
+				"Used in Fortified - Roof 65 inside-corner",
 				"Used in Engineered - Roof corner",
+				"Used in Engineered - Roof 45 inside-corner",
+				"Used in Engineered - Roof 65 inside-corner",
 				"Used in Superior - Roof 45",
 				"Used in Superior - Roof 65",
-				"Used in Superior - Roof corner"
+				"Used in Superior - Roof corner",
+				"Used in Superior - Roof 45 inside-corner",
+				"Used in Superior - Roof 65 inside-corner"
 			],
 			"obtainable_now": true
 		},
@@ -13231,12 +13537,16 @@
 				"Used in Engineered - Pillar",
 				"Used in Engineered - Stairs",
 				"Used in Engineered - Wall",
+				"Used in Engineered - Gable 45",
+				"Used in Engineered - Gable 65",
 				"Used in Engineered - Window",
 				"Used in Fortified - Doorway",
 				"Used in Fortified - Foundation",
 				"Used in Fortified - Gate",
 				"Used in Fortified - Pillar",
 				"Used in Fortified - Wall",
+				"Used in Fortified - Gable 45",
+				"Used in Fortified - Gable 65",
 				"Used in Fortified - Wall top",
 				"Used in Engineered - Double doorway",
 				"Used in Engineered - Arched doorway",
@@ -13266,6 +13576,8 @@
 				"Used in Fortified - Gate",
 				"Used in Fortified - Pillar",
 				"Used in Fortified - Wall",
+				"Used in Fortified - Gable 45",
+				"Used in Fortified - Gable 65",
 				"Used in Fortified - Wall top",
 				"Used in Fortified - Double doorway",
 				"Used in Fortified - Arched doorway",
@@ -13273,6 +13585,8 @@
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 65",
 				"Used in Fortified - Roof corner",
+				"Used in Fortified - Roof 45 inside-corner",
+				"Used in Fortified - Roof 65 inside-corner",
 				"Used in Fortified - Window",
 				"Used in Fortified - Ceiling",
 				"Used in Fortified - Stairs",
@@ -13301,7 +13615,14 @@
 				"Used in Barrel",
 				"Used in Crate",
 				"Used in Cupboard",
-				"Used in Quality - Backpack"
+				"Used in Quality - Backpack",
+				"Used in Refined - Wall",
+				"Used in Refined - Doorway",
+				"Used in Refined - Double doorway",
+				"Used in Refined - Arched doorway",
+				"Used in Refined - Double arched doorway",
+				"Used in Refined - Gable 45",
+				"Used in Refined - Gable 65"
 			],
 			"obtainable_now": true
 		},
@@ -13330,7 +13651,7 @@
 			"kind": "structure",
 			"description": "A thatch wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Twine, 40 Thatch, 12 Stick"
+				"Build with a hammer (right click): 6 Twine, 40 Thatch, 12 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13340,7 +13661,7 @@
 			"kind": "structure",
 			"description": "A thatch wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 3 Twine, 20 Thatch, 6 Stick"
+				"Build with a hammer (right click): 3 Twine, 20 Thatch, 6 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13350,7 +13671,7 @@
 			"kind": "structure",
 			"description": "A thatch wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Twine, 40 Thatch, 12 Stick"
+				"Build with a hammer (right click): 6 Twine, 40 Thatch, 12 Stick"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13360,7 +13681,7 @@
 			"kind": "structure",
 			"description": "A log wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Log, 4 Twine"
+				"Build with a hammer (right click): 96 Copper nails or better, 24 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13370,7 +13691,7 @@
 			"kind": "structure",
 			"description": "A log wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Log, 2 Twine"
+				"Build with a hammer (right click): 48 Copper nails or better, 12 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13380,7 +13701,7 @@
 			"kind": "structure",
 			"description": "A log wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Log, 4 Twine"
+				"Build with a hammer (right click): 96 Copper nails or better, 24 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13390,7 +13711,7 @@
 			"kind": "structure",
 			"description": "A plank wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 4 Plank, 1 Twine"
+				"Build with a hammer (right click): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13400,7 +13721,7 @@
 			"kind": "structure",
 			"description": "A plank wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 8 Plank, 2 Twine"
+				"Build with a hammer (right click): 96 Bronze nails or better, 4 Plank, 20 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13410,7 +13731,7 @@
 			"kind": "structure",
 			"description": "A stone wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Stone block, 8 Clay mortar"
+				"Build with a hammer (right click): 24 Stone block, 8 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13420,7 +13741,7 @@
 			"kind": "structure",
 			"description": "A stone wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Stone block, 4 Clay mortar"
+				"Build with a hammer (right click): 12 Stone block, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13430,7 +13751,7 @@
 			"kind": "structure",
 			"description": "A stone wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Stone block, 8 Clay mortar"
+				"Build with a hammer (right click): 24 Stone block, 8 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13440,7 +13761,7 @@
 			"kind": "structure",
 			"description": "A brick wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 32 Brick, 8 Clay mortar"
+				"Build with a hammer (right click): 32 Brick, 8 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13450,7 +13771,7 @@
 			"kind": "structure",
 			"description": "A brick wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 16 Brick, 4 Clay mortar"
+				"Build with a hammer (right click): 16 Brick, 4 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13460,7 +13781,7 @@
 			"kind": "structure",
 			"description": "A brick wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 32 Brick, 8 Clay mortar"
+				"Build with a hammer (right click): 32 Brick, 8 Clay mortar"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13470,7 +13791,7 @@
 			"kind": "structure",
 			"description": "A concrete wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 22 Concrete"
+				"Build with a hammer (right click): 22 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13480,7 +13801,7 @@
 			"kind": "structure",
 			"description": "A concrete wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 11 Concrete"
+				"Build with a hammer (right click): 11 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13490,7 +13811,7 @@
 			"kind": "structure",
 			"description": "A concrete wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 22 Concrete"
+				"Build with a hammer (right click): 22 Concrete"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13500,7 +13821,7 @@
 			"kind": "structure",
 			"description": "A banded concrete wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 26 Concrete, 8 Iron band"
+				"Build with a hammer (right click): 26 Concrete, 8 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13510,7 +13831,7 @@
 			"kind": "structure",
 			"description": "A banded concrete wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 13 Concrete, 4 Iron band"
+				"Build with a hammer (right click): 13 Concrete, 4 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13520,7 +13841,7 @@
 			"kind": "structure",
 			"description": "A banded concrete wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (press R): 26 Concrete, 8 Iron band"
+				"Build with a hammer (right click): 26 Concrete, 8 Iron band"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13530,7 +13851,7 @@
 			"kind": "structure",
 			"description": "Sticks lashed with twine and one cross-brace. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 50 Stick, 100 Twine"
+				"Build with a hammer (right click): 50 Stick, 100 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13540,7 +13861,7 @@
 			"kind": "structure",
 			"description": "Sticks lashed with twine and one cross-brace. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 100 Stick, 200 Twine"
+				"Build with a hammer (right click): 100 Stick, 200 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13550,7 +13871,7 @@
 			"kind": "structure",
 			"description": "Sticks lashed with twine and one cross-brace. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 50 Stick, 100 Twine"
+				"Build with a hammer (right click): 50 Stick, 100 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13560,7 +13881,7 @@
 			"kind": "structure",
 			"description": "Sticks lashed with twine and one cross-brace. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 100 Stick, 200 Twine"
+				"Build with a hammer (right click): 100 Stick, 200 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13570,7 +13891,7 @@
 			"kind": "structure",
 			"description": "Rough 6x4 planks with wooden hinges. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Plank"
+				"Build with a hammer (right click): 5 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13580,7 +13901,7 @@
 			"kind": "structure",
 			"description": "Rough 6x4 planks with wooden hinges. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Plank"
+				"Build with a hammer (right click): 10 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13590,7 +13911,7 @@
 			"kind": "structure",
 			"description": "Rough 6x4 planks with wooden hinges. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 5 Plank"
+				"Build with a hammer (right click): 5 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13600,7 +13921,7 @@
 			"kind": "structure",
 			"description": "Rough 6x4 planks with wooden hinges. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Plank"
+				"Build with a hammer (right click): 10 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13610,7 +13931,7 @@
 			"kind": "structure",
 			"description": "Smooth hardwood boards with nails and metal hinges. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Hardwood board, 1 Iron ingot"
+				"Build with a hammer (right click): 6 Hardwood board, 1 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13620,7 +13941,7 @@
 			"kind": "structure",
 			"description": "Smooth hardwood boards with nails and metal hinges. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Hardwood board, 2 Iron ingot"
+				"Build with a hammer (right click): 12 Hardwood board, 2 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13630,7 +13951,7 @@
 			"kind": "structure",
 			"description": "Smooth hardwood boards with nails and metal hinges. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Hardwood board, 1 Iron ingot"
+				"Build with a hammer (right click): 6 Hardwood board, 1 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13640,7 +13961,7 @@
 			"kind": "structure",
 			"description": "Smooth hardwood boards with nails and metal hinges. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Hardwood board, 2 Iron ingot"
+				"Build with a hammer (right click): 12 Hardwood board, 2 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13650,7 +13971,7 @@
 			"kind": "structure",
 			"description": "Thick rough planks with nails and metal hinges. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 2 Iron ingot"
+				"Build with a hammer (right click): 6 Plank, 2 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13660,7 +13981,7 @@
 			"kind": "structure",
 			"description": "Thick rough planks with nails and metal hinges. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Plank, 4 Iron ingot"
+				"Build with a hammer (right click): 12 Plank, 4 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13670,7 +13991,7 @@
 			"kind": "structure",
 			"description": "Thick rough planks with nails and metal hinges. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 6 Plank, 2 Iron ingot"
+				"Build with a hammer (right click): 6 Plank, 2 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13680,7 +14001,7 @@
 			"kind": "structure",
 			"description": "Thick rough planks with nails and metal hinges. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Plank, 4 Iron ingot"
+				"Build with a hammer (right click): 12 Plank, 4 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13690,7 +14011,7 @@
 			"kind": "structure",
 			"description": "Two layers of hardwood boards, ornate hinges and a handsome handle. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Hardwood board, 2 Iron ingot, 1 Steel ingot"
+				"Build with a hammer (right click): 12 Hardwood board, 2 Iron ingot, 1 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13700,7 +14021,7 @@
 			"kind": "structure",
 			"description": "Two layers of hardwood boards, ornate hinges and a handsome handle. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Hardwood board, 4 Iron ingot, 2 Steel ingot"
+				"Build with a hammer (right click): 24 Hardwood board, 4 Iron ingot, 2 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13710,7 +14031,7 @@
 			"kind": "structure",
 			"description": "Two layers of hardwood boards, ornate hinges and a handsome handle. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Hardwood board, 2 Iron ingot, 1 Steel ingot"
+				"Build with a hammer (right click): 12 Hardwood board, 2 Iron ingot, 1 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13720,7 +14041,7 @@
 			"kind": "structure",
 			"description": "Two layers of hardwood boards, ornate hinges and a handsome handle. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Hardwood board, 4 Iron ingot, 2 Steel ingot"
+				"Build with a hammer (right click): 24 Hardwood board, 4 Iron ingot, 2 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13730,7 +14051,7 @@
 			"kind": "structure",
 			"description": "Thick planks strapped with iron on heavy hinge plates. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Plank, 4 Iron ingot"
+				"Build with a hammer (right click): 12 Plank, 4 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13740,7 +14061,7 @@
 			"kind": "structure",
 			"description": "Thick planks strapped with iron on heavy hinge plates. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Plank, 8 Iron ingot"
+				"Build with a hammer (right click): 24 Plank, 8 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13750,7 +14071,7 @@
 			"kind": "structure",
 			"description": "Thick planks strapped with iron on heavy hinge plates. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 12 Plank, 4 Iron ingot"
+				"Build with a hammer (right click): 12 Plank, 4 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13760,7 +14081,7 @@
 			"kind": "structure",
 			"description": "Thick planks strapped with iron on heavy hinge plates. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 24 Plank, 8 Iron ingot"
+				"Build with a hammer (right click): 24 Plank, 8 Iron ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13770,7 +14091,7 @@
 			"kind": "structure",
 			"description": "All iron and steel, riveted, on heavy hinges. Fits any doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Iron ingot, 10 Steel ingot"
+				"Build with a hammer (right click): 10 Iron ingot, 10 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13780,7 +14101,7 @@
 			"kind": "structure",
 			"description": "All iron and steel, riveted, on heavy hinges. Fits any double doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Iron ingot, 20 Steel ingot"
+				"Build with a hammer (right click): 20 Iron ingot, 20 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13790,7 +14111,7 @@
 			"kind": "structure",
 			"description": "All iron and steel, riveted, on heavy hinges. Fits any arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 10 Iron ingot, 10 Steel ingot"
+				"Build with a hammer (right click): 10 Iron ingot, 10 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13800,7 +14121,7 @@
 			"kind": "structure",
 			"description": "All iron and steel, riveted, on heavy hinges. Fits any double arched doorway.",
 			"how_to_get": [
-				"Build with a hammer (press R): 20 Iron ingot, 20 Steel ingot"
+				"Build with a hammer (right click): 20 Iron ingot, 20 Steel ingot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13853,7 +14174,14 @@
 				"Craft at the Primitive smithy: 1 Copper ingot"
 			],
 			"used_for": [
-				"Used in Quality - Backpack (any nails do)"
+				"Used in Quality - Backpack (any nails do)",
+				"Used in Rustic - Wall",
+				"Used in Rustic - Doorway",
+				"Used in Rustic - Double doorway",
+				"Used in Rustic - Arched doorway",
+				"Used in Rustic - Double arched doorway",
+				"Used in Rustic - Gable 45",
+				"Used in Rustic - Gable 65"
 			],
 			"obtainable_now": true
 		}

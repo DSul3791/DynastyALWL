@@ -741,6 +741,30 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 	return root
 
 
+# A standing animal that is scenery, not a server animal (the caravan's draught horses and oxen, caravan_wagons.gd): the species' model, its
+# idle playing, or null while its files load on a worker (ask again later) or when it has no model file. `id` picks its look and size.
+func standing_model(kind: String, id: int) -> Node3D:
+	var number: int = -1
+
+	for n in KIND_OF_SPECIES:
+		if str(KIND_OF_SPECIES[n]) == kind:
+			number = int(n)
+
+	if number < 0 or not _scenes_ready(number):
+		return null
+
+	var model: Node3D = _make_model(number, id)
+
+	if model != null and model.has_meta("player"):
+		var player: AnimationPlayer = model.get_meta("player")
+		var idle: String = str((player.get_meta("roles", {}) as Dictionary).get("0", ""))
+
+		if idle != "" and player.has_animation(idle):
+			player.play(idle)   # looping, as _make_model set it
+
+	return model
+
+
 # A fresh model put under its dead body's root, out of the tree: one with no death clip is tipped now (Lane A at 840c6068: tipping it in its
 # ready failed, "Parent node is busy adding/removing children", and it stood grazing); its pose is set once it is in the tree (_lie_dead).
 func _lay_dead(root: Node3D, model: Node3D) -> void:
@@ -1098,8 +1122,7 @@ func on_blood(points: PackedVector3Array) -> void:
 	if _blood_mat == null:
 		# A blood trail spot as a ragged splash, not a perfect red disc (Kathreen, 3 Nov 2026): the edge is cut by noise into drips and a few flung drops,
 		# wet and dark red in the middle, drying brown at the rim. Each spot is turned at random, so no two look the same.
-		var shader: Shader = Shader.new()
-		shader.code = BLOOD_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(BLOOD_SHADER)
 		_blood_mat = ShaderMaterial.new()
 		_blood_mat.shader = shader
 
@@ -2100,8 +2123,7 @@ func _eye_glow(meshes: Array, row: Dictionary) -> void:
 		return
 
 	if _eye_shader == null:
-		_eye_shader = Shader.new()
-		_eye_shader.code = EYE_GLOW_SHADER
+		_eye_shader = preload("res://src/client/shader_pool.gd").shared(EYE_GLOW_SHADER)
 
 	for m in meshes:
 		var mi: MeshInstance3D = m
@@ -3361,8 +3383,7 @@ func _material(color: Color) -> Material:
 
 	if not _mats.has(key):
 		if _coat_shader == null:
-			_coat_shader = Shader.new()
-			_coat_shader.code = COAT_SHADER
+			_coat_shader = preload("res://src/client/shader_pool.gd").shared(COAT_SHADER)
 
 		var m: ShaderMaterial = ShaderMaterial.new()
 		m.shader = _coat_shader

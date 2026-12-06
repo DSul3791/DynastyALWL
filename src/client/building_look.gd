@@ -169,8 +169,7 @@ static func _card_material() -> StandardMaterial3D:
 
 static func _flame_material() -> ShaderMaterial:
 	if _flame == null:
-		var shader: Shader = Shader.new()
-		shader.code = FLAME_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(FLAME_SHADER)
 		_flame = ShaderMaterial.new()
 		_flame.shader = shader
 	return _flame
@@ -178,8 +177,7 @@ static func _flame_material() -> ShaderMaterial:
 
 static func _flame_card_material() -> ShaderMaterial:
 	if _flame_card == null:
-		var shader: Shader = Shader.new()
-		shader.code = FLAME_CARD_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(FLAME_CARD_SHADER)
 		_flame_card = ShaderMaterial.new()
 		_flame_card.shader = shader
 	return _flame_card
@@ -195,8 +193,7 @@ static func _fixture_flame_card_material() -> ShaderMaterial:
 
 static func _coal_material() -> ShaderMaterial:
 	if _coal == null:
-		var shader: Shader = Shader.new()
-		shader.code = COAL_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(COAL_SHADER)
 		_coal = ShaderMaterial.new()
 		_coal.shader = shader
 	return _coal
@@ -1136,8 +1133,7 @@ static func _forge_coals() -> ArrayMesh:
 # nearest-lights limit and fire_light_near treat it alike. The torch flame sits above and in front of the head and its light further out, so the wall behind gets no hard shadow cone.
 static func _fixture_flame_material() -> ShaderMaterial:
 	if _fixture_flame == null:
-		var shader: Shader = Shader.new()
-		shader.code = FIXTURE_FLAME_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(FIXTURE_FLAME_SHADER)
 		_fixture_flame = ShaderMaterial.new()
 		_fixture_flame.shader = shader
 
@@ -1774,8 +1770,7 @@ static func _campfire_smoke(tier: int) -> GPUParticles3D:
 	if _camp_smoke_mesh == null:
 		_camp_smoke_mesh = QuadMesh.new()
 		_camp_smoke_mesh.size = Vector2(1.0, 1.0)
-		var shader: Shader = Shader.new()
-		shader.code = CAMP_SMOKE_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(CAMP_SMOKE_SHADER)
 		var look: ShaderMaterial = ShaderMaterial.new()
 		look.shader = shader
 
@@ -1825,8 +1820,7 @@ static func _tall_smoke_plume(tier: int, register: bool = true) -> GPUParticles3
 	if _tall_smoke_mesh == null:
 		_tall_smoke_mesh = QuadMesh.new()
 		_tall_smoke_mesh.size = Vector2(1.0, 1.0)
-		var shader: Shader = Shader.new()
-		shader.code = CAMP_SMOKE_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(CAMP_SMOKE_SHADER)
 		var look: ShaderMaterial = ShaderMaterial.new()
 		look.shader = shader
 
@@ -1937,8 +1931,7 @@ static func _ember_sparks(tier: int) -> GPUParticles3D:
 		_embers.color_initial_ramp = hue_tex
 		_ember_mesh = QuadMesh.new()
 		_ember_mesh.size = Vector2(0.025, 0.025)
-		var shader: Shader = Shader.new()
-		shader.code = EMBER_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(EMBER_SHADER)
 		var material: ShaderMaterial = ShaderMaterial.new()
 		material.shader = shader
 		_ember_mesh.material = material

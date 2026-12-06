@@ -2,6 +2,7 @@
 # Writes the tester site's Version History page (Dave 4 Dec 2026): one section per build, newest first, with a table of bug fixes
 # ("- Fix:") and a table of ideas put in ("- How:"), each row credited to the site login that reported it first ("*Dev" for our own).
 # Data: deploy/testersite/history/<build>.json, one file per build: {"build", "date", "note"?, "fixes": [{by, what, how}], "ideas": [...]}.
+# The build not out yet is next.json with "build": "next" (shown first as "Next build"); at release rename it to <build>.json and set the number.
 # Run after adding or editing a build's file:  python tools/make_history_page.py   (--check: exit 1 if history.html is out of date)
 import html
 import json
@@ -19,7 +20,7 @@ HEAD = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Version History</title>
 <!-- Made by tools/make_history_page.py from deploy/testersite/history/*.json; edit those, not this page. -->
-<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-01b">
+<link rel="stylesheet" href="/css/dynasty.css?v=2026-12-05a">
 <style>
 .hist { width: 100%; border-collapse: collapse; margin: 0 0 18px; }
 .hist th { text-align: left; font: 700 0.8rem/1.2 "Cinzel", Georgia, serif; letter-spacing: 0.08em; color: var(--muted); padding: 6px 10px; }
@@ -52,7 +53,7 @@ def load():
 	builds = []
 	for f in sorted(DATA.glob("*.json")):
 		d = json.loads(f.read_text(encoding="utf-8"))
-		if f.stem != str(d.get("build")):
+		if f.stem != str(d.get("build")) or (f.stem != "next" and not f.stem.isdigit()):
 			raise SystemExit(f"{f.name}: file name must be the build number ({d.get('build')})")
 		for kind in ("fixes", "ideas"):
 			for row in d.get(kind, []):
@@ -60,7 +61,7 @@ def load():
 					if not str(row.get(key, "")).strip():
 						raise SystemExit(f"{f.name}: a {kind} row has no '{key}'")
 		builds.append(d)
-	return sorted(builds, key=lambda d: d["build"], reverse=True)
+	return sorted(builds, key=lambda d: 10**9 if d["build"] == "next" else d["build"], reverse=True)
 
 
 def table(rows, label, head, word):
@@ -80,7 +81,7 @@ def render():
 	for d in load():
 		e = html.escape
 		parts.append(f'    <section class="panel" id="build-{d["build"]}">\n'
-			f'      <h1>Build {d["build"]} <small class="build-date">{e(d.get("date", ""))}</small></h1>\n')
+			f'      <h1>{"Next build" if d["build"] == "next" else "Build " + str(d["build"])} <small class="build-date">{e(d.get("date", ""))}</small></h1>\n')
 		if d.get("note"):
 			parts.append(f'      <p class="note">{e(d["note"])}</p>\n')
 		parts.append('      <h2>Updates and bug fixes</h2>\n')

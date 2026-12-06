@@ -55,7 +55,7 @@ func _ledges(rn: Node3D, ticks_s: int) -> void:
 		var lintel: StaticBody3D = _box(rn, Vector3(0, h + 2.2, -2.0), Vector3(4, 0.4, 0.2)) if bool(case[1]) else null   # a doorway on the edge: 2 m clear over its top
 		var where: String = " under a doorway's lintel" if bool(case[1]) else ""
 
-		for gait in [["crouch", 0.64], ["walk", 3.2], ["run", 9.0]]:
+		for gait in [["crouch loaded", 0.64], ["crouch", 2.8], ["walk", 3.2], ["run", 9.0]]:   # the crouch is 2.8 m/s (R-MOVE-CROUCH-PACE, was 0.64); a load can still slow it to 0.64
 			var pace: float = float(gait[1])
 			var body: CharacterBody3D = CharacterBody3D.new()
 			body.wall_min_slide_angle = 0.0

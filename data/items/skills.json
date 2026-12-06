@@ -29,6 +29,7 @@
 		"train_cooldown_days": 3.0,
 		"teacher_margin": 10,
 		"send_every_s": 5.0,
+		"athletics": {"every_s": 15.0, "min_effort": 0.1, "jump_up_mps": 2.5, "jump_max_mps": 20.0, "_note": "Dave 5 Dec 2026 (R-SKILLS-ATHLETICS): Athleticism gains from anything physical. Physical effort (server_items physical_effort_of: 0.4 a walk, 1 a run, tool work 0.6 to 0.9, swimming, crawling, carrying and pulling; not sickness, shivering or heat) adds up in effort seconds and every every_s of them is one practice of actions.exert (a run about every 15 s, a walk about every 37 s). A short job with no held effort adds its action's body_s (x its difficulty) to the same count; a finished building piece is actions.build; a jump (a position report rising at jump_up_mps or more) is actions.jump. Rates are the thread's picks, open to Dave's change: with the day cap an hour of walking and work lifts Athleticism from 1 to about 3, a running hour to about 5.5, and 24 takes roughly 10 to 15 hours of active play."},
 		"classes_note": "Dave 23 Nov 2026: every skill runs 1 to 100 in four classes. A class starts at its value; use rises inside it, a trainer opens the next (docs/design/SKILL_TRAINING.md). Each class after the first starts at step x its place.",
 		"classes": [
 			{"name": "Basic", "from": 1},
@@ -51,6 +52,7 @@
 			"effect": "quiet"
 		},
 		"gather_plant": {
+			"body_s": 2.0,
 			"skill": "foraging",
 			"effect": "yield"
 		},
@@ -71,11 +73,15 @@
 			"effect": "speed",
 			"difficulty": 1.0
 		},
+		"jump": {"skill": "jumping", "effect": "toughness", "difficulty": 0.3},
+		"exert": {"skill": "athletics", "effect": "toughness", "difficulty": 0.25},
+		"build": {"skill": "athletics", "effect": "toughness", "difficulty": 0.25},
 		"fall": {
 			"skill": "jumping",
 			"effect": "toughness"
 		},
 		"craft": {
+			"body_s": 3.0,
 			"skill": "crafting",
 			"effect": "speed"
 		},
@@ -103,6 +109,7 @@
 		"track_follow": {"skill": "tracking", "effect": "yield", "difficulty": 1.0},
 		"track_sign": {"skill": "tracking", "effect": "yield", "difficulty": 1.0},
 		"dress_carcass": {
+			"body_s": 4.0,
 			"skill": "hunting",
 			"effect": "yield"
 		},
@@ -151,6 +158,16 @@
 		"sneak": {
 			"skill": "stealth",
 			"effect": "quiet"
+		},
+		"shoot": {
+			"skill": "archery",
+			"effect": "accuracy",
+			"_note": "Dave 5 Dec 2026 (R-SKILLS): an arrow, bolt or sling stone the player shot that hits an animal (server_items._arrow_fly). The hit still practises Hunting too (actions.bow). Archery is the bow skill: bow.json aim reads it (steadiness, spread, pull and damage_mult)."
+		},
+		"cook": {
+			"skill": "cooking",
+			"effect": "speed",
+			"_note": "Dave 5 Dec 2026 (R-SKILLS): a roast on a fire (server_items._cook) or a dish (food that spoils) made at a cooking.json fresh_stations heat station. The factor over its value at skill 1 speeds both (1.0 at skill 1, about max_factor at 100); a dish also still practises Crafting."
 		}
 	},
 	"skills": {
@@ -208,8 +225,8 @@
 		},
 		"athletics": {
 			"name": "Athleticism",
-			"about": "Your body's general fitness for jumping and fighting.",
-			"raise": "Rises a little whenever you practise Jumping, Fighting or any weapon skill.",
+			"about": "Your body's general fitness: running, working, building, jumping, swimming, carrying and fighting.",
+			"raise": "Rises with anything physical: walking and running, swimming, tool work, picking, crafting by hand, building, jumping and carrying a load. Practising Jumping, Fighting or any weapon skill raises it a little too.",
 			"helps": "Each level adds a little to Jumping and to every fighting skill.",
 			"parents": {},
 			"traits": {
@@ -223,8 +240,8 @@
 		"trades": {
 			"name": "Trades",
 			"about": "Your general hand at making things.",
-			"raise": "Rises a little whenever you practise Crafting.",
-			"helps": "Each level adds a little to Crafting.",
+			"raise": "Rises a little whenever you practise Crafting or Cooking.",
+			"helps": "Each level adds a little to Crafting and Cooking.",
 			"parents": {},
 			"traits": {
 				"dexterity": 0.5,
@@ -296,7 +313,7 @@
 		"jumping": {
 			"name": "Jumping",
 			"about": "Landing well when you jump down or fall.",
-			"raise": "Live through a fall that hurts you; a longer drop teaches more.",
+			"raise": "Jump, or live through a fall that hurts you; a longer drop teaches more.",
 			"helps": "You can drop further without harm and take less damage from a bad fall.",
 			"parents": {
 				"athletics": 1.0
@@ -340,6 +357,8 @@
 			"order": 12
 		},
 		"fighting": {
+			"general": true,
+			"_general": "Dave 5 Dec 2026 (R-SKILLS, Archery under weapons): Fighting left the weapons trainers' list when Archery joined (trainers.json, 9 lessons at most), so like the root general skills it has no trainer and its cap opens with the furthest trained weapon skill under it (skill_web.cap_of).",
 			"name": "Fighting",
 			"about": "Fighting with whatever is in your hand.",
 			"raise": "Land blows with an axe, club, mace, stone or any tool that is not a sword, knife or spear. Practising any weapon skill adds a little too.",
@@ -555,7 +574,7 @@
 			"name": "Hunting",
 			"about": "Hunting game: stalking, shooting and dressing the kill.",
 			"raise": "Kill game (harder animals teach more), hit an animal with an arrow and dress a carcass. Practising Tracking adds a little too.",
-			"helps": "Your arrows fly truer and hit harder, you rustle less pushing through bushes, and you get more from each carcass.",
+			"helps": "You rustle less pushing through bushes and you get more from each carcass. (How well you shoot is Archery.)",
 			"parents": {
 				"gathering": 1.0
 			},
@@ -610,6 +629,40 @@
 			"max_factor": 1.5,
 			"order": 8,
 			"_note": "Dave 3 Dec 2026 (R-SKILL-STEALTH, docs/design/STEALTH.md): \"it gets xp anytime you are crawling or crouching in a range where something would normally notice you but it doesn't because of your crouching and crawling. the higher your Stealth skill the quieter you are in general and the better your crouching and crawling will work.\" Practised by actions.sneak (server_animals._sneak_check); what each level does is animals.json senses (stealth_*). A root of its own; traits, max_factor and order are engineering defaults."
+		},
+		"archery": {
+			"name": "Archery",
+			"about": "Shooting with a bow, crossbow or sling.",
+			"raise": "Hit an animal with an arrow, a bolt or a sling stone.",
+			"helps": "Your bow is steadier at full draw, your shots fly truer and they hit harder.",
+			"parents": {
+				"fighting": 1.0
+			},
+			"traits": {
+				"dexterity": 0.5,
+				"perception": 0.3,
+				"strength": 0.2
+			},
+			"max_factor": 1.5,
+			"order": 4,
+			"_note": "Dave 5 Dec 2026: \"Yes we need cooking skills and Archery skills will fall under weapons\" (R-SKILLS; docs/design/categories/SKILLS.md). A weapon skill under Fighting, open at 1 (R-SKILLS-OPEN). Practised by actions.shoot; bow.json aim curves read it (before 5 Dec they read Hunting, which a hit still practises). Traits, max_factor and order are engineering defaults."
+		},
+		"cooking": {
+			"name": "Cooking",
+			"about": "Cooking food on a fire and at the cooking stations.",
+			"raise": "Roast food on a fire, or make a dish at a heat station (a campfire, pot, hearth, griddle, oven, grill or smoker).",
+			"helps": "You roast and cook faster.",
+			"parents": {
+				"trades": 1.0
+			},
+			"traits": {
+				"memory": 0.5,
+				"perception": 0.3,
+				"dexterity": 0.2
+			},
+			"max_factor": 1.5,
+			"order": 12,
+			"_note": "Dave 5 Dec 2026: \"Yes we need cooking skills and Archery skills will fall under weapons\" (R-SKILLS; docs/design/categories/SKILLS.md). A Trades skill beside Crafting, open at 1 (R-SKILLS-OPEN). Practised by actions.cook. Its effect (faster cooking, up to max_factor at 100) is the thread's pick, open to Dave's change; food keeping longer would need a save and wire change (a food's age is the slot's u16 wear, never below 0). Traits, max_factor and order are engineering defaults."
 		}
 	},
 	"migration": {

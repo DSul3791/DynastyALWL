@@ -191,7 +191,7 @@ const TIERS := {
 	"brick_floor": "brick_floor",
 	"brick_roof": "brick_roof",
 	"brick_roof_65": "brick_roof_65",
-	"roof_section_65": "roof_65",              # GOALS-REPAIR A-36: each tier roof's 65 degree panel
+	"roof_section_65": "roof_65",              # GOALS-REPAIR A-36: each tier roof's Roof 65 panel
 	"engineered_roof": "engineered_roof",
 	"engineered_roof_65": "engineered_roof_65",
 	"fortified_roof": "fortified_roof",        # Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65

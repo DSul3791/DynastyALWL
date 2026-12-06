@@ -1,5 +1,5 @@
 {
-	"note": "Classic NPC system, step A (Radar, Steve-approved 2026-10-21; design in items/NPC_DESIGN.md). packages: what an NPC does in a slot; 'marker' is the kind of world marker it goes to (bed, chair, post) and 'state' the body state there. schedule: 24 hourly slots of package names, read with the NPC's own jitter (+/- jitter_min). Beyond active_radius_m from every player an NPC is dormant: not simulated, placed at the marker its schedule says when a player comes in range. Tick rates by distance to the nearest player: near (hz_near within near_m), mid (hz_mid within mid_m), far (hz_far). Markers live in markers.json (x, z; the ground gives y) and admin additions in the store folder. test_hold (Dave 2026-10-21, TEST): while an NPC id is listed there it does that package all day (Hob at a post, Edda in a chair, both facing the spawn x 53301 z 68427); delete test_hold to restore the day schedules. Routines (build 566): packages eat (table), wander (square, a short walk about the town) and shelter (a roofed marker). In rain at or above shelter_rain an NPC doing a package listed in shelter_from goes to the nearest free shelter marker instead and returns when it stops. Every schedule is 24 slots naming a package; tests/test_npc_routines.gd checks sleep hours, marker kinds and slot counts. body and hair (Dave 1 Dec 2026, Edda a woman): the client draws the NPC with that body model (body_models.gd id, Body A when left out) and hair style (hair_models.gd id, none when left out), npc_view.gd look_of.",
+	"note": "Classic NPC system, step A (Radar, Steve-approved 2026-10-21; design in items/NPC_DESIGN.md). packages: what an NPC does in a slot; 'marker' is the kind of world marker it goes to (bed, chair, post) and 'state' the body state there. schedule: 24 hourly slots of package names, read with the NPC's own jitter (+/- jitter_min). Beyond active_radius_m from every player an NPC is dormant: not simulated, placed at the marker its schedule says when a player comes in range. Tick rates by distance to the nearest player: near (hz_near within near_m), mid (hz_mid within mid_m), far (hz_far). Markers live in markers.json (x, z; the ground gives y) and admin additions in the store folder. test_hold (Dave 2026-10-21, TEST): while an NPC id is listed there it does that package all day (Hob at a post, Edda in a chair, both facing the spawn x 53301 z 68427); delete test_hold to restore the day schedules. Routines (build 566): packages eat (table), wander (square, a short walk about the town) and shelter (a roofed marker). In rain at or above shelter_rain an NPC doing a package listed in shelter_from goes to the nearest free shelter marker instead and returns when it stops. Every schedule is 24 slots naming a package; tests/test_npc_routines.gd checks sleep hours, marker kinds and slot counts. body and hair (Dave 1 Dec 2026, Edda a woman): the client draws the NPC with that body model (body_models.gd id, Body A when left out) and hair style (hair_models.gd id, none when left out), npc_view.gd look_of. role trainer: the trainers' caravan (Dave 5 Dec 2026, R-SKILLS-TRAINERS; data/npcs/trainers.json, data/npcs/camp.json caravan; stories and looks in /mnt/project-files/trainers/CAST.md). sheet: the character's kind and character sheet, attributes 0 to 100 (50 an ordinary person) and its own skills 1 to 100 (Dave: \"Create a new character background with a name and stats/attributes for each Trainer\"); the game does not read it yet. trade: a trainer at their post by their wagon; unlike work it is not in shelter_from, because the wagon is their roof and a shower must not empty the caravan.",
 	"active_radius_m": 200.0,
 	"near_m": 60.0,
 	"mid_m": 120.0,
@@ -20,6 +20,10 @@
 			"state": "sit"
 		},
 		"work": {
+			"marker": "post",
+			"state": "stand"
+		},
+		"trade": {
 			"marker": "post",
 			"state": "stand"
 		},
@@ -104,6 +108,367 @@
 				"work",
 				"work"
 			]
+		},
+		{
+			"id": "cadoc",
+			"name": "Cadoc",
+			"role": "trainer",
+			"voice": "cadoc",
+			"outfit": "hunter",
+			"body": "trainer_cadoc",
+			"hair": "crew_cut",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "human",
+				"attributes": {
+					"strength": 60,
+					"dexterity": 70,
+					"fitness": 68,
+					"perception": 85,
+					"charisma": 45,
+					"memory": 72,
+					"luck": 55
+				},
+				"skills": {
+					"hunting": 78,
+					"tracking": 82,
+					"stealth": 74,
+					"mapping": 66,
+					"spear": 48
+				}
+			}
+		},
+		{
+			"id": "tobin",
+			"name": "Tobin",
+			"role": "trainer",
+			"voice": "tobin",
+			"outfit": "fisher",
+			"body": "trainer_tobin",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "human",
+				"attributes": {
+					"strength": 55,
+					"dexterity": 62,
+					"fitness": 50,
+					"perception": 70,
+					"charisma": 75,
+					"memory": 48,
+					"luck": 80
+				},
+				"skills": {
+					"fishing": 84,
+					"foraging": 40
+				}
+			}
+		},
+		{
+			"id": "marga",
+			"name": "Marga",
+			"role": "trainer",
+			"voice": "marga",
+			"outfit": "cook",
+			"body": "trainer_marga",
+			"hair": "medium_swept_back",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "half-ogre",
+				"attributes": {
+					"strength": 88,
+					"dexterity": 52,
+					"fitness": 55,
+					"perception": 60,
+					"charisma": 70,
+					"memory": 66,
+					"luck": 45
+				},
+				"skills": {
+					"crafting": 40,
+					"hand_to_hand": 55
+				}
+			}
+		},
+		{
+			"id": "durgrim",
+			"name": "Durgrim",
+			"role": "trainer",
+			"voice": "durgrim",
+			"outfit": "miner",
+			"body": "trainer_durgrim",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "dwarf",
+				"attributes": {
+					"strength": 90,
+					"dexterity": 55,
+					"fitness": 80,
+					"perception": 65,
+					"charisma": 40,
+					"memory": 78,
+					"luck": 50
+				},
+				"skills": {
+					"mining": 90,
+					"digging": 80,
+					"crafting": 60,
+					"hand_to_hand": 58
+				}
+			}
+		},
+		{
+			"id": "kesska",
+			"name": "Kesska",
+			"role": "trainer",
+			"voice": "kesska",
+			"outfit": "forager",
+			"body": "trainer_kesska",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "dragon kind",
+				"attributes": {
+					"strength": 70,
+					"dexterity": 60,
+					"fitness": 72,
+					"perception": 88,
+					"charisma": 58,
+					"memory": 90,
+					"luck": 60
+				},
+				"skills": {
+					"foraging": 88,
+					"mapping": 45,
+					"stealth": 40
+				}
+			}
+		},
+		{
+			"id": "ithren",
+			"name": "Ithren",
+			"role": "trainer",
+			"voice": "ithren",
+			"outfit": "woodsman",
+			"body": "trainer_ithren",
+			"hair": "slicked_back",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "elf",
+				"attributes": {
+					"strength": 62,
+					"dexterity": 85,
+					"fitness": 78,
+					"perception": 80,
+					"charisma": 60,
+					"memory": 82,
+					"luck": 50
+				},
+				"skills": {
+					"woodcutting": 88,
+					"foraging": 50
+				}
+			}
+		},
+		{
+			"id": "wren",
+			"name": "Wren",
+			"role": "trainer",
+			"voice": "wren",
+			"outfit": "runner",
+			"body": "trainer_wren",
+			"hair": "short_curly",
+			"schedule": [
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"sleep",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"sleep",
+				"sleep"
+			],
+			"sheet": {
+				"kind": "human",
+				"attributes": {
+					"strength": 55,
+					"dexterity": 80,
+					"fitness": 95,
+					"perception": 65,
+					"charisma": 72,
+					"memory": 50,
+					"luck": 62
+				},
+				"skills": {
+					"jumping": 82,
+					"athletics": 70,
+					"stealth": 35
+				}
+			}
 		}
 	],
 	"test_hold": {

@@ -28,6 +28,11 @@
 - Drawing a Map Scroll may produce a tradeable artifact representing the cartographic information known at creation. **Whether scrolls transfer knowledge into a recipient's map, how partial knowledge blends, scroll recipes/tools, item costs, trade value, map-scale/region selection, and any inheritance rules are still deliberately unresolved.** A scroll should not reveal knowledge the author never possessed.
 - Existing independently proposed **Field Journal animal knowledge** in `docs/design/field_journal_design.md` is a separate not-yet-approved wildlife feature; reuse one Journal window but do not conflate creature journal rungs with cartography skill or silently inherit the latter.
 
+## 2a. Hand-placed marks (built 5 Dec 2026, tester idea QA #36; thread picks, open to Dave's change)
+- A double-click on the Map page places a mark; a click opens its box (name, remove); a right click removes it. Marks are the character's own, saved with its map on the server (`server_map.gd` pin_act, protocol 173), at most `pins_max` (50) a character, names up to `pin_name_max` (24) letters (`data/map.json`).
+- No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): marks are on the map only; nothing on the HUD or in the world points to them or tells their distance.
+- Not built: sharing marks with other players or a clan, mark symbols or colours. Possible follow-ups, each needing Dave's yes.
+
 ## 3. Practical Godot architecture (recommendation, not preauthorization)
 
 - **Server-owned per-character discovery record**, in sparse area/chunk/tile cells rather than a massive full-world screenshot. Record what was observed, when/at what effective mapping skill, and enough observed feature summaries to reproduce or refine the sketch on revisit. Treat terrain expansion, rebakes, save upgrades, deleted tiles, multiplayer and rejoining deterministically.

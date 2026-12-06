@@ -178,6 +178,8 @@ const ART_OVERRIDES := {
 	"down": {"shape": "crumble", "color": "#f0ead8", "size": 1.0},
 	"egg": {"shape": "egg", "color": "#e9dcc0", "size": 1.0},
 	"boiled_egg": {"shape": "egg", "color": "#f4f0e4", "size": 1.0, "bits": ["boiled"]},
+	"pheasant_egg": {"shape": "egg", "color": "#a8a07a", "size": 0.85},     # olive-brown, smaller than a hen's (R-ANIMAL-COOP-TIERS)
+	"grouse_egg": {"shape": "egg", "color": "#c9a467", "size": 0.75},       # buff, the smallest
 	"shellfish": {"shape": "shellfish", "color": "#2e3a4a", "size": 1.0},
 	"roast_shellfish": {"shape": "shellfish", "color": "#2e3a4a", "size": 1.0, "bits": ["steamed"]},
 	"crab_meat": {"shape": "crab", "color": "#e88a6a", "size": 1.0},
@@ -323,10 +325,27 @@ const ART_OVERRIDES := {
 	"whole_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "#8a5a3a"]},     # the catch itself, not a hide (Dave 3 Dec 2026)
 	"whole_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "#c99a5e"]},
 	"live_chicken": {"shape": "whole", "color": "#a36b3a", "size": 1.0, "bits": ["bird", "alive", "#e6d2b0"]},
-	"live_pheasant": {"shape": "whole", "color": "#b0602a", "size": 1.1, "bits": ["bird", "long_tail", "alive", "#c99a5e"]},     # a stick trap's live catch (Dave 4 Dec 2026)
+	"whole_chicken": {"shape": "whole", "color": "#c98a4a", "size": 1.0, "bits": ["bird", "#e6d2b0"]},     # a hen dead in its coop (R-ANIMAL-COOP-TIERS)
+	"live_pheasant": {"shape": "whole", "color": "#a0703e", "size": 1.1, "bits": ["bird", "hen_tail", "stripe", "alive", "#c99a5e"]},     # a stick trap's live catch (Dave 4 Dec 2026), a hen now: plain brown, the cock has the green head
 	"live_grouse": {"shape": "whole", "color": "#6b3a22", "size": 1.0, "bits": ["bird", "alive", "#8a5a3a"]},
+	# Breeding (R-ANIMAL-COOP-BREEDING): each sex and age its own look. "comb": a male's red comb or wattle; "chick": a downy ball with a big
+	# head, no wing or tail; "hen_tail": a pheasant hen's long plain tail (no green head or red face); "stripe": a dark band down the back (pheasant
+	# and grouse young: their mottling and barring).
+	"live_rooster": {"shape": "whole", "color": "#a8461c", "size": 1.1, "bits": ["bird", "alive", "comb", "#2a3a2a"]},
+	"live_pheasant_cock": {"shape": "whole", "color": "#c86a2a", "size": 1.2, "bits": ["bird", "long_tail", "alive", "comb", "#d9a860"]},
+	"live_grouse_cock": {"shape": "whole", "color": "#4a2a1a", "size": 1.05, "bits": ["bird", "alive", "comb", "#3a2a20"]},
+	"young_hen": {"shape": "whole", "color": "#e0c07a", "size": 0.75, "bits": ["bird", "alive", "#f4e8c8"]},
+	"young_rooster": {"shape": "whole", "color": "#b05a2a", "size": 0.8, "bits": ["bird", "alive", "comb", "#5a4a3a"]},
+	"young_pheasant_hen": {"shape": "whole", "color": "#9a6a3a", "size": 0.8, "bits": ["bird", "hen_tail", "stripe", "alive", "#c8a878"]},
+	"young_pheasant_cock": {"shape": "whole", "color": "#b8682e", "size": 0.85, "bits": ["bird", "long_tail", "alive", "comb", "#d0a870"]},
+	"young_grouse_hen": {"shape": "whole", "color": "#5e4632", "size": 0.7, "bits": ["bird", "stripe", "alive", "#8a7056"]},
+	"young_grouse_cock": {"shape": "whole", "color": "#5a3a26", "size": 0.75, "bits": ["bird", "alive", "comb", "#4a3628"]},
+	"chick": {"shape": "whole", "color": "#f4d83c", "size": 0.5, "bits": ["bird", "alive", "chick", "#faf0a0"]},
+	"pheasant_chick": {"shape": "whole", "color": "#b88a4e", "size": 0.5, "bits": ["bird", "alive", "chick", "stripe", "#e0c890"]},
+	"grouse_chick": {"shape": "whole", "color": "#6e5a40", "size": 0.45, "bits": ["bird", "alive", "chick", "stripe", "#a89070"]},
 	"whole_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "#ebe5d8"]},
 	"live_rabbit": {"shape": "whole", "color": "#73593f", "size": 1.0, "bits": ["beast", "long_ears", "alive", "#ebe5d8"]},
+	"young_rabbit": {"shape": "whole", "color": "#9a8060", "size": 0.6, "bits": ["beast", "alive", "#f2ece0"]},     # a kit: smaller, paler, short ears (R-ANIMAL-RABBIT-BREEDING)
 	"whole_fox": {"shape": "whole", "color": "#b85620", "size": 1.3, "bits": ["beast", "brush", "#ede0cc"]},
 	"obsidian_knife": {"shape": "knife", "color": "#141418", "size": 1.35, "bits": ["glass"]},     # it lay as the crate: no look row (3 Dec 2026 audit)
 	"stone_adze": {"shape": "axe", "color": "#7d7a74", "size": 1.0, "bits": ["adze"]},
@@ -374,6 +393,8 @@ const ART_OVERRIDES := {
 	"iron_anvil_part": {"shape": "anvil_stump", "color": "#4a4c50", "size": 1.0},
 	"steel_anvil_part": {"shape": "anvil_stump", "color": "#8f989f", "size": 1.0},
 	"fish_trap": {"shape": "creel", "color": "#9a7a44", "size": 0.8},     # a wicker fish trap, not the kit box
+	"good_fish_trap": {"shape": "creel", "color": "#7a5a34", "size": 1.0},     # the Good and Quality fish traps (R-FISH-GEAR-TIERS): bigger, darker wood
+	"quality_fish_trap": {"shape": "creel", "color": "#4e3420", "size": 1.2},
 	"bird_trap": {"shape": "parcel", "color": "#8a6a3a", "size": 0.8, "bits": ["snare"]},
 	"rope_net": {"shape": "net", "color": "#b8a46a", "size": 0.9},
 	"copper_tap": {"shape": "tap", "color": "#b87333", "size": 0.8},
@@ -595,19 +616,34 @@ static func mesh_for(item_id: String) -> Mesh:
 static var _models_here: Dictionary = {}   # model path -> its PackedScene, read here headless and held so the cache keeps it (empty in a window: the loader holds it)
 
 
-static func warm_models() -> void:
+# The dropped and carried things' models (model_files.json "items", 700-odd) are not all read here: only those in `also`, the loose things every join
+# sees (inventory_view: stone, flint, firewood, a felled trunk's and a broken rock's drops). The rest load when first drawn (one tester has a GTX 1050).
+static func warm_models(also: Array = []) -> void:
 	entry("")   # loads looks.json
 
 	for id in _table.keys() + ART_OVERRIDES.keys():
-		var path: String = str(entry(str(id)).get("model", ""))
+		if not ModelFiles.is_item_model(str(id)):
+			_warm_file(str(entry(str(id)).get("model", "")))
 
-		if path == "" or _models_here.has(path) or not ResourceLoader.exists(path):
-			continue
+	for id in also:
+		if ModelFiles.is_item_model(str(id)):
+			_warm_file(str(entry(str(id)).get("model", "")))
 
-		if DisplayServer.get_name() == "headless":
-			_models_here[path] = load(path)
-		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+
+static func _warm_file(path: String) -> void:
+	if path == "" or _models_here.has(path) or not ResourceLoader.exists(path):
+		return
+
+	if DisplayServer.get_name() == "headless":
+		_models_here[path] = load(path)
+	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(path, "", true)
+
+
+# Whether an item's model is still being read on the loader thread (the loose warm-up waits for it rather than read it again on the main thread).
+static func model_waiting(item_id: String) -> bool:
+	var path: String = str(entry(item_id).get("model", ""))
+	return path != "" and DisplayServer.get_name() != "headless" and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 
 # A look from one of Dave's own meshes (looks.json "model": a .glb holding one mesh, used as it is): turned by "model_turn" (where the file's x, y and z axes
@@ -2755,7 +2791,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 		"whole":
 			# A trap's catch carried whole (Dave 3 Dec 2026: drawn as a flat hide, the grouse the same as the bedroll): the small animal itself lying on its
 			# side, head to -x. bits "bird": a plump bird with a beak, a folded wing, a fanned tail and tucked feet; "beast": a furred body, ears, four
-			# legs and a tail ("brush": the fox's thick one); "alive": a bird sitting up (the live chicken). Second colour in bits: belly or breast. Body 80 + belly 48 + head 48, bird +84 (260), beast +72 and a 12 or 48 tail (296 with the brush).
+			# legs and a tail ("brush": the fox's thick one); "alive": a bird sitting up (the live chicken). Second colour in bits: belly or breast. Body 80 + belly 48 + head 48, bird +84 (260; a long tail +12, a comb +24: a pheasant cock 296; a chick 212), beast +72 and a 12 or 48 tail (296 with the brush).
 			var bird: bool = bits.has("bird")
 			var alive: bool = bits.has("alive")
 			var under: Color = Color.html(str(bits[bits.size() - 1])) if bits.size() > 0 and str(bits[bits.size() - 1]).begins_with("#") else light
@@ -2763,10 +2799,23 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var lie: Basis = Basis.from_euler(Vector3(tilt, 0.0, 0.0))
 			_sph(parts, 0.1, Vector3(1.5, 1.0, 0.95), Vector3(0.0, 0.0, 0.0), color)
 			_sph(parts, 0.07, Vector3(1.3, 0.8, 0.9), lie * Vector3(0.02, -0.03, 0.0), under, true)
-			var long_tail: bool = bits.has("long_tail")   # a pheasant: a long barred tail, a dark green head with a red face (the grouse's is short and plain)
-			_sph(parts, 0.055, Vector3(1.0, 1.0, 0.95), lie * Vector3(-0.17, 0.05 if bird else 0.02, 0.0), Color(0.12, 0.28, 0.16) if long_tail else color, true)
+			var long_tail: bool = bits.has("long_tail") or bits.has("hen_tail")   # a pheasant: a long barred tail, a cock's dark green head with a red face (the grouse's is short and plain)
+			var cock_head: bool = bits.has("long_tail")
+			_sph(parts, 0.075 if bits.has("chick") else 0.055, Vector3(1.0, 1.0, 0.95), lie * Vector3(-0.17, 0.05 if bird else 0.02, 0.0), Color(0.12, 0.28, 0.16) if cock_head else color, true)
 
-			if bird:
+			if bits.has("stripe"):   # a dark band down the back (12)
+				_box_rot(parts, Vector3(0.18, 0.02, 0.035), lie * Vector3(0.0, 0.095, 0.0), Vector3(tilt, 0.0, 0.0), dark)
+
+			if bird and bits.has("comb"):   # a male: a red comb on the crown and a wattle under the beak (12 + 12)
+				_box_rot(parts, Vector3(0.05, 0.035, 0.012), lie * Vector3(-0.17, 0.115, 0.0), Vector3(tilt, 0.0, 0.0), Color(0.78, 0.1, 0.08))
+				_box_rot(parts, Vector3(0.018, 0.03, 0.01), lie * Vector3(-0.22, 0.0, 0.0), Vector3(tilt, 0.0, 0.0), Color(0.78, 0.1, 0.08))
+
+			if bird and bits.has("chick"):   # a chick: a downy ball with a beak and feet, no wing or tail
+				_box_rot(parts, Vector3(0.03, 0.012, 0.014), lie * Vector3(-0.225, 0.045, 0.0), Vector3(tilt, 0.0, -0.3), Color(0.9, 0.62, 0.2))
+
+				for z in [-0.03, 0.03]:
+					_box_rot(parts, Vector3(0.012, 0.07, 0.012), lie * Vector3(0.0, -0.1, z), Vector3(tilt, 0.0, 0.3), Color(0.9, 0.62, 0.2))
+			elif bird:
 				_box_rot(parts, Vector3(0.035, 0.014, 0.016), lie * Vector3(-0.235, 0.045, 0.0), Vector3(tilt, 0.0, -0.3), Color(0.82, 0.66, 0.3))
 				_box_rot(parts, Vector3(0.16, 0.025, 0.11), lie * Vector3(0.02, 0.03, 0.06), Vector3(tilt, 0.0, -0.1), dark)
 
@@ -2774,7 +2823,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 					var tail_len: float = 0.3 if long_tail else 0.12
 					_box_rot(parts, Vector3(tail_len, 0.012, 0.03), lie * Vector3(0.13 + tail_len * 0.5, 0.03, (float(k) - 1.0) * 0.022), Vector3(tilt, (float(k) - 1.0) * 0.12, 0.15), dark if k != 1 else color.lightened(0.15))
 
-				if long_tail:
+				if cock_head:
 					_box_rot(parts, Vector3(0.03, 0.03, 0.035), lie * Vector3(-0.19, 0.06, 0.0), Vector3(tilt, 0.0, 0.0), Color(0.75, 0.12, 0.08))
 
 				for z in [-0.03, 0.03]:
@@ -3472,7 +3521,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 		"rod":
 			# A fishing rod (item 75) or a wooden pin (bits "pin", item 233). The rod: a tapering ash cane 1.6 m, a leather-wrapped handle at the butt (-x), a small reel on a seat below it,
 			# three guide rings and a pale line running to the tip. The pin: a short tapered peg with a rounded head.
-			var cane: Color = Color(0.46, 0.3, 0.14)                                                                 # the warm brown of the ground rod
+			var cane: Color = color if bits.has("own_cane") else Color(0.46, 0.3, 0.14)                              # the warm brown of the ground rod; the Good and Quality rods (R-FISH-GEAR-TIERS) their own wood
 			if bits.has("pin"):
 				_cyl_taper(parts, 0.011, 0.016, 0.1, Vector3(0.1, 0.0, 0.0), _tone(color, 1, 0.05), 14)
 				_cyl_taper(parts, 0.004, 0.011, 0.18, Vector3(-0.04, 0.0, 0.0), _tone(color, 2, 0.05), 14)
@@ -4630,8 +4679,7 @@ static func _metal_material(rough: float = 0.4, metallic: float = 0.8) -> Standa
 # environment reflection from ROUGHNESS). Vertex colour is the body colour.
 static func _glass_material() -> ShaderMaterial:
 	if _glass == null:
-		var shader: Shader = Shader.new()
-		shader.code = """
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared("""
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
@@ -4647,7 +4695,7 @@ void light() {
 	float h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
 	SPECULAR_LIGHT += (pow(h, 300.0) * 3.0 + pow(h, 24.0) * 0.25) * lit * ATTENUATION * LIGHT_COLOR;
 }
-"""
+""")
 		_glass = ShaderMaterial.new()
 		_glass.shader = shader
 

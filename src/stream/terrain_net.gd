@@ -40,7 +40,9 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 172  # 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
+const PROTOCOL_VERSION := 174  # 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
+# 173 (5 Dec 2026, tester idea QA #36: hand-placed map marks): map_pin_act(kind, id, x, z, text) from the Map page (PIN_ADD, PIN_RENAME, PIN_REMOVE; server_map.gd pin_act checks each) and map_pins(rows), this character's marks [[id, x, z, name], ...], sent when they change. Marks are on the map only: no HUD pointer (Dave 5 Dec 2026, R-MAP-NO-GPS). Client and server must be updated together.
+# 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
 # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
 # 170 (24 Nov 2026, Dave: skip the night when everyone sleeps): game_time(game_seconds) tells every client the clock after a night skip, and their copy jumps to it (sky, sun, weather). Client and server must be updated together.
 # 169 (24 Nov 2026, Dave: "are fish pools actually a thing in the rivers yet because I have never seen any"): fish_jump(at, kind, seed), server to client, unreliable: a fish of a school jumped there (kind = size class * 4 + group); fish_shadows(rows), server to client, reliable: the schools within 40 m in shallow water, [x, y, z, radius, size class] per school (src/server/server_fish_signs.gd). Client and server must be updated together.
@@ -172,6 +174,8 @@ signal animal_info_received(id: int, info: Dictionary)
 signal blood_received(points: PackedVector3Array)
 signal burrows_received(points: PackedVector3Array)
 signal trap_marks_received(rows: Array)
+signal map_pins_received(rows: Array)
+signal map_pin_acted(peer_id: int, kind: int, id: int, x: float, z: float, text: String)
 signal map_trails_received(block_x: int, block_z: int, routes: PackedByteArray)
 signal nests_received(points: PackedVector3Array, kinds: PackedByteArray)
 signal ice_holes_received(points: PackedVector3Array, untils: PackedFloat32Array)
@@ -808,6 +812,23 @@ func blood(points: PackedVector3Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func trap_marks(rows: Array) -> void:
 	trap_marks_received.emit(rows)
+
+
+# map_pin_act kinds (protocol 173, server_map.gd pin_act): the player's own marks on the Map page (tester idea QA #36).
+const PIN_ADD := 0      # a new mark at x, z named text
+const PIN_RENAME := 1   # mark id gets the name text
+const PIN_REMOVE := 2   # mark id goes
+
+@rpc("any_peer", "call_remote", "reliable")
+func map_pin_act(kind: int, id: int, x: float, z: float, text: String) -> void:
+	if multiplayer.is_server():
+		map_pin_acted.emit(multiplayer.get_remote_sender_id(), kind, id, x, z, text)
+
+
+# This character's own map marks (protocol 173): [[id, x, z, name], ...], sent when they change.
+@rpc("authority", "call_remote", "reliable")
+func map_pins(rows: Array) -> void:
+	map_pins_received.emit(rows)
 
 
 # The Map's game trails (protocol 152, server_map.gd note_trails): one 256 m trail block's routes (trail_codec.gd decode_routes) this

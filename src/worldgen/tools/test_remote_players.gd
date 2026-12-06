@@ -391,6 +391,19 @@ func _client() -> void:
 
 	var node: Node3D = body["node"]
 	check((node.get_node("Name") as Label3D).text == "Dana", "the name is over the head")
+	# R-PLAYER-NAME-HIDE: crouching or crawling hides the name; standing or asleep shows it.
+	for row in [[1, false, "crouching"], [3, false, "crawling"], [3 | PlayerViewScript.ASLEEP, true, "asleep"], [1 | PlayerViewScript.SWIM, true, "swimming"], [0, true, "standing"]]:
+		body["state"] = int(row[0])
+		view._show_name(body)
+		check((node.get_node("Name") as Label3D).visible == bool(row[1]), "the name is %s while %s" % ["shown" if row[1] else "hidden", row[2]])
+
+	view.on_rows(PackedInt32Array([7]), PackedVector3Array([at]), PackedFloat32Array([0.0]), PackedByteArray([1]), PackedInt32Array([axe]), PackedInt32Array([t0]))   # a crouching row: the frame loop keeps it hidden
+	await process_frame
+	await process_frame
+	check(not (node.get_node("Name") as Label3D).visible, "a crouching player's row hides the name through the frame loop")
+	view.on_rows(PackedInt32Array([7]), PackedVector3Array([at]), PackedFloat32Array([0.0]), PackedByteArray([0]), PackedInt32Array([axe]), PackedInt32Array([t0]))
+	await process_frame
+	check((node.get_node("Name") as Label3D).visible, "standing again shows the name")
 
 	for i in range(5):
 		await process_frame
@@ -573,9 +586,16 @@ func _client() -> void:
 			view._bodies[7]["rig"].set_meta("hook_t", 0.0)   # a drink still held from the checks above is not this check's business
 
 			for i in range(100):   # a one-shot still playing plays out first, at its own time (slow on a loaded computer)
+				# The drink from the checks above is cleared on every wait, not once: under a frame hitch the drink was noticed (its stamp seen
+				# in a row drawn late) after the single clear, held the body in "drink" for its whole length and failed "bow flags 2" (Lane B,
+				# 5 Dec 2026: 1 run in 5, a 144 ms hitch, 52 s instead of 43 s). The drink clip has its own check above.
+				view._bodies[7]["rig"].set_meta("hook_t", 0.0)
 				await create_timer(0.05).timeout
+				var posed: Node3D = view._bodies[7].get("held_node", null)
 
-				if str(view._bodies[7]["rig"].current()) == str(flag_set[1]):
+				# Both the clip and the bow's pose: the clip can switch a frame before the new bow is made and posed (the held model is put
+				# in the hand and posed on a later frame), which read the bow "at the side" now and then (the flaky "bow flags" line).
+				if str(view._bodies[7]["rig"].current()) == str(flag_set[1]) and ((posed != null and is_instance_valid(posed) and _upright_m(posed) > 1.2) == (int(flag_set[0]) != 0)):
 					break
 
 			var bow_node: Node3D = view._bodies[7].get("held_node", null)

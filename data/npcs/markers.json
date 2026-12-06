@@ -100,6 +100,132 @@
 			"z": 71362.44,
 			"slots": 1,
 			"yaw": 64
+		},
+		{
+			"id": "post_cadoc",
+			"kind": "post",
+			"npc": "cadoc",
+			"x": 58151.53,
+			"z": 71345.39,
+			"slots": 1,
+			"yaw": 74
+		},
+		{
+			"id": "bed_cadoc",
+			"kind": "bed",
+			"npc": "cadoc",
+			"x": 58150.17,
+			"z": 71339.34,
+			"slots": 1,
+			"yaw": 13
+		},
+		{
+			"id": "post_tobin",
+			"kind": "post",
+			"npc": "tobin",
+			"x": 58165.43,
+			"z": 71346.26,
+			"slots": 1,
+			"yaw": 115
+		},
+		{
+			"id": "bed_tobin",
+			"kind": "bed",
+			"npc": "tobin",
+			"x": 58168.36,
+			"z": 71340.79,
+			"slots": 1,
+			"yaw": -28
+		},
+		{
+			"id": "post_marga",
+			"kind": "post",
+			"npc": "marga",
+			"x": 58167.55,
+			"z": 71347.39,
+			"slots": 1,
+			"yaw": 122
+		},
+		{
+			"id": "bed_marga",
+			"kind": "bed",
+			"npc": "marga",
+			"x": 58170.47,
+			"z": 71341.92,
+			"slots": 1,
+			"yaw": -28
+		},
+		{
+			"id": "post_durgrim",
+			"kind": "post",
+			"npc": "durgrim",
+			"x": 58176.58,
+			"z": 71355.98,
+			"slots": 1,
+			"yaw": 157
+		},
+		{
+			"id": "bed_durgrim",
+			"kind": "bed",
+			"npc": "durgrim",
+			"x": 58182.4,
+			"z": 71353.84,
+			"slots": 1,
+			"yaw": -70
+		},
+		{
+			"id": "post_kesska",
+			"kind": "post",
+			"npc": "kesska",
+			"x": 58177.41,
+			"z": 71358.23,
+			"slots": 1,
+			"yaw": 163
+		},
+		{
+			"id": "bed_kesska",
+			"kind": "bed",
+			"npc": "kesska",
+			"x": 58183.23,
+			"z": 71356.09,
+			"slots": 1,
+			"yaw": -70
+		},
+		{
+			"id": "post_ithren",
+			"kind": "post",
+			"npc": "ithren",
+			"x": 58149.29,
+			"z": 71382.07,
+			"slots": 1,
+			"yaw": -66
+		},
+		{
+			"id": "bed_ithren",
+			"kind": "bed",
+			"npc": "ithren",
+			"x": 58146.79,
+			"z": 71387.74,
+			"slots": 1,
+			"yaw": 156
+		},
+		{
+			"id": "post_wren",
+			"kind": "post",
+			"npc": "wren",
+			"x": 58166.44,
+			"z": 71381.21,
+			"slots": 1,
+			"yaw": -119
+		},
+		{
+			"id": "bed_wren",
+			"kind": "bed",
+			"npc": "wren",
+			"x": 58169.46,
+			"z": 71386.62,
+			"slots": 1,
+			"yaw": -151
 		}
 	]
 }

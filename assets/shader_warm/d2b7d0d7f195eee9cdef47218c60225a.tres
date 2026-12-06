@@ -1,0 +1,86 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_disabled;
+uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
+uniform float sway = 0.012;
+// Sway by wind (FloraView.set_wind): until its first call the old two sines.
+uniform bool wind_on = false;
+uniform float wind_k = 1.0;        // sway scale from the wind speed, k(u) = smoothstep(1.5, 3, u) * (u / 12)^2
+uniform float wind_flutter = 1.0;  // leaf flutter scale, 0.1 + 0.9 * smoothstep(2, 8, u)
+uniform vec2 wind_to = vec2(0.0);  // where the wind blows toward (x, z), unit length
+uniform float flutter = 0.06;
+// Leaves are not opaque: about 40% of the sunlight comes through, so a crown
+// glows when the sun is behind it (owner, 2026-10-18: autumn leaves shine).
+uniform float backlight = 0.4;      // 0.3 to 0.4 (Kathleen 3 Nov, Art_Direction.md: crowns read near-black at noon; more sun through the leaves)
+// Leaves that glow (the witness tree): only the veins (R-FLORA-WITNESS-GLOW; Dave's picture,
+// art/references/witness_tree_dave_2026-11-25.jpg: near-black leaves at night, each with a midrib and side veins
+// glowing bright violet, almost white at the centre of each line). veins is the glow mask painted with the leaf
+// texture (leaf_witness_veins.png: 1 at the centre of a vein line, 0 on the blade); EMISSION = the mask x the colour
+// (glow, turning to glow_core on the line centres) x glow_energy x the instance custom alpha (how strongly this tree
+// glows; young ones weakly). glow_energy is 0 for every other species (no glow, no texture read) and follows the
+// daylight for the witness (set_day_sky: barely seen by day, full at night).
+uniform sampler2D veins : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform vec3 glow : source_color = vec3(0.0);
+uniform vec3 glow_core : source_color = vec3(0.0);
+uniform float glow_energy = 0.0;
+uniform float core_boost = 1.0;     // how much brighter the line centres glow than the violet round them
+// Snow lying on the crown (art_weather_light.md 8.2.2), 0 none .. 1 full: the ground's snow memory (weather_look.gd, set_snow).
+uniform float snow = 0.0;
+varying vec3 tint;
+varying float glow_amount;
+varying vec3 view_normal;
+varying float crown_up;
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bend = max(VERTEX.y, 0.0) * sway;
+	if (wind_on) {
+		// Sway by wind (docs/design/trees_weather_design.md part A): one 0.26 Hz sway under a slow gust swell, about a crown bent downwind by half the sway.
+		float swell = 0.6 + 0.4 * sin(TIME * 0.38 + wp.x * 0.013 + wp.z * 0.017);
+		float swing = swell * sin(TIME * 1.63 + wp.x * 0.05 + wp.z * 0.04);
+		vec2 push = wind_to * (0.5 + swing) + vec2(-wind_to.y, wind_to.x) * 0.25 * swing;
+		VERTEX.xz += push * bend * wind_k;
+	} else {
+		float gust = sin(TIME * 0.9 + wp.x * 0.05 + wp.z * 0.04) + 0.4 * sin(TIME * 1.9 + wp.x * 0.11 + wp.z * 0.09);
+		VERTEX.x += gust * bend;
+		VERTEX.z += gust * bend * 0.6;
+	}
+	crown_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
+	VERTEX += vec3(sin(TIME * 3.7 + wp.x * 1.7 + VERTEX.y), 0.0, cos(TIME * 3.1 + wp.z * 1.3 + VERTEX.y)) * flutter * wind_flutter * COLOR.a;
+	tint = INSTANCE_CUSTOM.rgb;
+	glow_amount = INSTANCE_CUSTOM.a;
+	view_normal = normalize((MODELVIEW_NORMAL_MATRIX * NORMAL));
+}
+
+void fragment() {
+	vec4 t = texture(leaves, UV);
+	if (t.a < 0.5) {
+		discard;
+	}
+	// Light every card the same from both sides, using the crown's soft normals.
+	NORMAL = view_normal;
+	// Crown shading: undersides sit in the crown's own shadow, and each patch of leaves
+	// gets its own tone so a crown reads as clusters, not one smooth lump.
+	float under = mix(0.72, 1.0, smoothstep(-0.7, 0.5, crown_up));      // undersides 0.72, was 0.6: the crowns read as dark walls (starter-area critique 3 Nov)
+	vec2 cell = floor(UV * 7.0);
+	float speck = 0.88 + 0.24 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+	ALBEDO = t.rgb * COLOR.rgb * tint * under * speck;
+	// Snow only on the upward-facing clusters, in patches that join up as more falls; the undersides stay dark.
+	float patch_ = fract(sin(dot(floor(UV * 4.0) + cell * 0.13, vec2(39.346, 11.135))) * 43758.5453);
+	float snowed = snow * smoothstep(0.15, 0.75, crown_up) * smoothstep(0.45, 0.75, patch_ + 0.45 * snow);
+	ALBEDO = mix(ALBEDO, vec3(0.86, 0.88, 0.92), snowed * 0.9);
+	BACKLIGHT = ALBEDO * backlight * (1.0 - snowed);
+	ROUGHNESS = 1.0;
+	if (glow_energy > 0.0) {
+		float vein_mask = texture(veins, UV).r;
+		// Far off, a pixel covers many texels and the thin lines blur into an even violet: fade toward a third so the crown stays dark
+		// with flecks (Lane A 25 Nov 2026: at 60 m a purple speckled mass).
+		float texels_per_px = max(length(dFdx(UV)), length(dFdy(UV))) * 256.0;
+		float far_fade = 1.0 - 0.65 * smoothstep(1.5, 6.0, texels_per_px);
+		EMISSION = mix(glow, glow_core * core_boost, smoothstep(0.75, 1.0, vein_mask)) * vein_mask * glow_energy * glow_amount * far_fade;
+	}
+}
+"

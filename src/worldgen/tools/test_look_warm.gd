@@ -28,7 +28,7 @@ func _init() -> void:
 
 	if rain != null and rain.draw_pass_1 is ArrayMesh:
 		var material: ShaderMaterial = (rain.draw_pass_1 as ArrayMesh).surface_get_material(0) as ShaderMaterial
-		_check(material != null and material.shader != null and material.shader.code == WeatherLook.RAIN_SHADER_LIT, "its streaks wear the lit rain shader")
+		_check(material != null and material.shader != null and material.shader == preload("res://src/client/shader_pool.gd").shared(WeatherLook.RAIN_SHADER_LIT), "its streaks wear the lit rain shader")
 		_check(rain.process_material is ParticleProcessMaterial and (rain.process_material as ParticleProcessMaterial).particle_flag_align_y, "its drops align to their fall")
 
 	var snow: GPUParticles3D = LookWarm._make("snow") as GPUParticles3D

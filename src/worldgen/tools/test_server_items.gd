@@ -235,10 +235,10 @@ func _init() -> void:
 	check(items.world_item_count() == 1, "a pile outlives the loose 20 minutes")
 	items.tick(ItemsScript.PILE_LIFETIME_S + 1.0)
 	check(items.world_item_count() == 0, "and goes after its 2 hours")
-	# Cone piles (Dave 19 Nov 2026, boulders PLAN.md 5b): a big pile takes in what lands beside it, however wide it grew, but stops at a building.
+	# Rock piles (Dave 19 Nov 2026, boulders PLAN.md 5b; rounded mounds since 4 Dec 2026, R-RES-ROCK-PILES): a big pile takes in what lands beside it, however wide it grew, but stops at a building.
 	items.drop_in_world(stone, 20000, pile_at)
 	var cone_r: float = items._cone_radius_of(stone, 20000)
-	check(cone_r > 1.5 and cone_r < 2.0, "20,000 stones of 0.5 kg make a solid cone about 1.75 m in radius (%f)" % cone_r)
+	check(cone_r > 1.9 and cone_r < 2.4, "20,000 stones of 0.5 kg make a rounded mound about 2.1 m in radius (%f)" % cone_r)
 	items._sync_world_items()   # the grid files the pile in its 100 m cell (x 2000 up); its foot at x 1998 lies in the next cell down
 	items.drop_in_world(stone, 10, pile_at - Vector3(cone_r + 0.5, 0.0, 0.0))
 	check(items.world_item_count() == 1 and int(items._items[items._items.keys()[0]]["count"]) == 20010, "a drop at the foot of a big pile joins it, across a grid cell's edge (the wide-pile list)")
@@ -250,7 +250,7 @@ func _init() -> void:
 		var beside: Array = items._items.keys().filter(func(k): return int(items._items[k]["count"]) == 200000)
 		check(items.world_item_count() == 3 and int(items._items[items._items.keys()[0]]["count"]) == 20010 and beside.size() == 1 and items._items[beside[0]]["pos"].x > pile_at.x + cone_r, "a pile that would grow into a building stops; the rest starts a new pile beside it, away from the building")
 		items.drop_in_world(stone, 10, pile_at + Vector3(0.5, 0.0, 0.0))
-		check(items.world_item_count() == 3 and int(items._items[beside[0]]["count"]) == 200010, "and the next drop there joins the pile beside, not a third cone on the first")
+		check(items.world_item_count() == 3 and int(items._items[beside[0]]["count"]) == 200010, "and the next drop there joins the pile beside, not a third pile on the first")
 	items._items.erase(pile_stop_id)
 	items.clear_dropped(Vector3.ZERO, 1.0e7)
 	# A floor under a pile or a roof over it does not stop it (gate review, PR #1322): only what stands in the pile's own height range does.
@@ -1018,9 +1018,51 @@ func _init() -> void:
 	m._last_dig.clear()
 	m.action(1, Net.ACT_FILL, HeldTool.slot_of(m, "shovel"), 0, 0, Vector3(6.0, 10.0, 0.0))
 	check(fills.size() == 1 and fills[0][1] < 1.8 and m.inventory_of(1).count_of(soil_n) == 0, "a short pack raises a smaller heap")
+	check(not m._shovel_fills.is_empty() and str(m._shovel_fills.back()[4]) == "soil" and int(m._shovel_fills.back()[5]) == 3, "a pack running out mid-raise keeps only the shovelfuls it took in the heap (%s)" % str(m._shovel_fills.back() if not m._shovel_fills.is_empty() else []))
 	m.take_fill(1, 100000)
 	m.inventory_of(1).remove(m.table.number_of("iron_shovel"), 1)
 	m.action(1, Net.ACT_ADMIN_GIVE, m.table.number_of("wooden_shovel"), 0, 1, Vector3.ZERO)
+
+	# QA #45 (tester TINY, 5 Dec 2026, live 12155): Raise kept raising past the pack's soil and clay, and digging the raised ground gave stone,
+	# clay and soil. A raise takes soil, sand, gravel, clay, then stone, and with none of them raises nothing; a dig that strikes a raise gives
+	# back exactly what went into it, never the ground's own yield, until it is all back.
+	m._shovel_fills.clear()
+	m.take_fill(1, 100000)
+	var qa_stone: int = m.table.number_of("stone")
+	var qa_shovel: int = HeldTool.slot_of(m, "shovel")
+	fills.clear()
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(fills.is_empty() and m._shovel_fills.is_empty(), "with nothing to fill with, a raise makes no ground")
+	m.action(1, Net.ACT_ADMIN_GIVE, qa_stone, 0, 1, Vector3.ZERO)
+	m.action(1, Net.ACT_ADMIN_GIVE, clay_n, 0, 1, Vector3.ZERO)
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(fills.size() == 2 and int(fills[0][2]) == 4 and int(fills[1][2]) == 9 and m.inventory_of(1).count_of(clay_n) == 0 and m.inventory_of(1).count_of(qa_stone) == 0, "the clay goes first, then the stone (%s)" % str(fills))
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(fills.size() == 2, "out of clay and stone, Raise stops")
+	mat[0] = "loam"
+
+	for n in 2:
+		m._last_dig.clear()
+		m.action(1, Net.ACT_DIG, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+
+	check(m.inventory_of(1).count_of(clay_n) == 1 and m.inventory_of(1).count_of(qa_stone) == 1 and m.inventory_of(1).count_of(soil_n) == 0 and m._shovel_fills.is_empty(), "digging the raise gives back its clay and stone and nothing more (soil %d, clay %d, stone %d)" % [m.inventory_of(1).count_of(soil_n), m.inventory_of(1).count_of(clay_n), m.inventory_of(1).count_of(qa_stone)])
+	m._last_dig.clear()
+	m.action(1, Net.ACT_DIG, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(m.inventory_of(1).count_of(soil_n) >= 1, "then the ground under it digs as before")
+	m.action(1, Net.ACT_ADMIN_GIVE, soil_n, 0, 1, Vector3.ZERO)
+	m._last_dig.clear()
+	m.action(1, Net.ACT_FILL, qa_shovel, 0, 0, Vector3(6.0, 10.0, 0.0))
+	m._dirty = true
+	m.save()
+	var m_again = make("user://test_server_items_e")
+	check(m_again._shovel_fills.size() == 1 and str(m_again._shovel_fills[0][4]) == "soil" and int(m_again._shovel_fills[0][5]) == 1, "a raise is kept with the world (%s)" % str(m_again._shovel_fills))
+	m._shovel_fills.clear()
+	m.take_fill(1, 100000)
 
 	# The shovel tier adds to the top of the dig roll (digging.json tier_extra).
 	check(m._shovel_tier(m.inventory_of(1), HeldTool.slot_of(m, "shovel")) >= 1, "the shovel tier is read from the tool in the pack")
@@ -3487,7 +3529,7 @@ func _init() -> void:
 		bo._last_hit.clear()
 		bo.action(1, Net.ACT_HIT, 900001, Net.HIT_BOULDER, pick_slot + 1, Vector3.ZERO)   # count: the held pack slot + 1 (protocol 115)
 
-	check(bo.inventory_of(1).count_of(stone_id) == 30 and int(bo._items[900001]["count"]) == small_total - 30, "an iron pick takes three stones a blow (boulders.json tools: stone 1.5, copper 1.75, bronze 2, iron 3, steel 4): 10 blows, 30 stones (%d stones, %d left)" % [bo.inventory_of(1).count_of(stone_id), int(bo._items[900001]["count"])])
+	check(bo.inventory_of(1).count_of(stone_id) == 30 and int(bo._items[900001]["count"]) == small_total - 30, "an iron pick takes three stones a blow (boulders.json tools: stone 1.5, copper 1.5, bronze 2, iron 3, steel 4): 10 blows, 30 stones (%d stones, %d left)" % [bo.inventory_of(1).count_of(stone_id), int(bo._items[900001]["count"])])
 	check(int(bo.inventory_of(1).wear[pick_slot]) == 10, "every blow wears the pick one (%d)" % int(bo.inventory_of(1).wear[pick_slot]))
 	# TEST-013 (Dave 12 Nov 2026): the tool IN HAND does the work, not the best one on the hotbar. With the iron pick still on the hotbar,
 	# a held stone axe takes half a stone a blow (the fewest of the three; Dave 12 Nov 2026) and wears five a blow (drops.json tool_wear axe rock: it dulls fast on stone).

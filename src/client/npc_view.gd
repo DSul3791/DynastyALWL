@@ -65,8 +65,9 @@ func _ready() -> void:
 		look_of("")   # reads the table
 
 		for look in _looks.values():
-			if not models.has(look.get("body", BodyModels.DEFAULT)):
-				models.append(look.get("body", BodyModels.DEFAULT))
+			for wears in [look.get("body", BodyModels.DEFAULT), BodyModels.stand_in(str(look.get("body", "")))]:   # an NPC's own body and the one it wears until that is imported
+				if wears != "" and not models.has(wears):
+					models.append(wears)
 
 			hairs.append(look.get("hair", ""))
 
@@ -252,7 +253,7 @@ func _process_body(delta: float) -> void:
 		var lift: float = 0.25 if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0)   # lying on the bed, sitting on the chair
 		ragdoll.position.y = lerpf(ragdoll.position.y, lift, clampf(delta * 4.0, 0.0, 1.0))
 		var player: AnimationPlayer = ragdoll.animation_player
-		player.speed_scale = clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 6.0, 0.8, 2.0) if clip == "run" else 1.0))
+		player.speed_scale = clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 2.0) if clip == "run" else 1.0))   # run: the clip at its toes' own 8.6 m/s, as the player (avatar_driver RUN_CLIP_PACE, R-MOVE-RUN-STRIDE)
 		var distance: float = eye.distance_to(node.global_position)
 		body["far_t"] = float(body.get("far_t", randf())) - delta
 
@@ -265,7 +266,8 @@ func _process_body(delta: float) -> void:
 			if ragdoll.has_method("set_far"):
 				ragdoll.set_far(far)
 
-			WornSync.apply(ragdoll, _worn_of(str(roster.get(id, {}).get("outfit", ""))), far)
+			if not BodyModels.own_clothes(str(ragdoll.get("model"))):   # a trainer's own body is clothed in its mesh
+				WornSync.apply(ragdoll, _worn_of(str(roster.get(id, {}).get("outfit", ""))), far)
 
 			if node.has_meta("ghost"):
 				ghost_look(node, float(body.get("fade", 1.0)))   # a far or near swap may have made new meshes
@@ -424,8 +426,11 @@ static func look_of(id: String) -> Dictionary:
 
 static func make_rig(id: String) -> Node3D:
 	if DynastyBodyScript.available():
-		var body: Node3D = DynastyBodyScript.new(str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears Body A
-		body.set_proportions(genome_of(id))
+		var body: Node3D = DynastyBodyScript.new(str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears its stand-in or Body A
+
+		if not BodyModels.own_clothes(str(body.get("model"))):   # a trainer's own body keeps the shape it was made with
+			body.set_proportions(genome_of(id))
+
 		return body
 
 	return GeneratedBodyScript.new(BodyGenerator.genome_from_seed(id.hash() % VARIANTS), 0.045, false, true)
@@ -449,8 +454,11 @@ func _make_body(id: String) -> Node3D:
 	var h: int = id.hash()
 	var shade: float = 1.0 + (float(h & 255) / 255.0 - 0.5) * 0.35
 	var skin: Color = Color(0.78, 0.62, 0.5).lerp(Color(0.5, 0.36, 0.28), float((h >> 8) & 255) / 255.0 * 0.6)
-	ragdoll.dress(skin, Color(coat.r * shade, coat.g * shade, coat.b * shade), Color(trousers.r * shade, trousers.g * shade, trousers.b * shade))
-	WornSync.apply(ragdoll, _worn_of(outfit), false)
+
+	if not BodyModels.own_clothes(str(ragdoll.get("model"))):   # a trainer's own body is clothed and coloured in its mesh
+		ragdoll.dress(skin, Color(coat.r * shade, coat.g * shade, coat.b * shade), Color(trousers.r * shade, trousers.g * shade, trousers.b * shade))
+		WornSync.apply(ragdoll, _worn_of(outfit), false)
+
 	ragdoll.animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	ragdoll.play("idle")
 	# The furniture they use goes with them (shown by state): a chair under a sitter, a bed under a sleeper. The markers are on the

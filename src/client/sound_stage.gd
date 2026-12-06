@@ -186,7 +186,9 @@ var wind_strength: float = 0.0          # the wind loudness measure now (HUD)
 var exposure: float = 0.0               # -1 valley floor .. +1 ridge or hilltop (height against the ground around)
 var gust: float = 0.0                   # 0 calm .. 1 strongest gust
 var volume_index: int = 0
-var levels: Dictionary = {"master": 1.0, "effects": 1.0, "ambient": 1.0, "interface": 1.0, "music": 1.0}   # Esc > Settings sliders, 0 to 1 (music: the menu song, title_music.gd)
+var levels: Dictionary = {"master": 1.0, "effects": 1.0, "ambient": 1.0, "interface": 1.0, "music": 1.0, "voice": 1.0}   # Esc > Settings sliders, 0 to 1 (music: the menu song, title_music.gd; voice: the inner voice)
+# The inner voice's bus at full slider: half (-6 dB). At 0 dB it came in loud over the world (Dave 5 Dec 2026: "a loud voice just started saying random stuff").
+const INNER_SHARE := 0.5
 var mix_level: Dictionary = {"wind": 1.0, "surf": 1.0, "nature": 1.0, "steps": 1.0}   # per group, 0 to 1 (Esc > Settings > Sound sliders)
 var tier: int = 2                       # quality index (0 Low); set_quality()
 var voice_cap: int = 96                 # preset["voices"]
@@ -376,6 +378,7 @@ func setup(terrain: VoxelLodTerrain, flora, grass) -> void:
 	add_child(inner)
 	var t_inner: int = Probe.start()
 	inner.setup(self)
+	_apply_buses()   # the new Inner bus takes its level now, not at full until the next change
 	Probe.stop("sound setup: inner", t_inner)
 	spear = SpearScript.new()
 	spear.name = "Spear"
@@ -612,7 +615,8 @@ static func collect_players(node: Node, listener: Vector3, t_seconds: int, lines
 			if (child.playing or assume_playing) and not child.stream_paused and child.stream != null and child.volume_db > -70.0:
 				var file: String = String(child.stream.resource_path).get_file()
 				var dist: float = listener.distance_to(child.global_position) if child is AudioStreamPlayer3D else 0.0
-				lines.append("SOUND LOG t=%d name=%s dist=%.1f db=%.1f bus=%s node=%s" % [t_seconds, file if file != "" else str(child.stream.get_class()), dist, child.volume_db, str(child.bus), str(child.get_path()).get_slice("/", 3) if str(child.get_path()).count("/") >= 3 else str(child.name)])
+				# a copied stream has no path: the player's name says what it is (QA #40)
+				lines.append("SOUND LOG t=%d name=%s dist=%.1f db=%.1f bus=%s node=%s" % [t_seconds, file if file != "" else "%s (%s)" % [str(child.name), str(child.stream.get_class())], dist, child.volume_db, str(child.bus), str(child.get_path()).get_slice("/", 3) if str(child.get_path()).count("/") >= 3 else str(child.name)])
 
 		collect_players(child, listener, t_seconds, lines)
 
@@ -961,7 +965,8 @@ func ambient_dump(body: CharacterBody3D, limit: int = 14) -> String:
 			heard -= 20.0 * log(maxf(distance / maxf(player.unit_size, 0.1), 1.0)) / log(10.0)
 
 		var bus_db: float = AudioServer.get_bus_volume_db(AudioServer.get_bus_index(player.bus)) if AudioServer.get_bus_index(player.bus) >= 0 else 0.0
-		rows.append([player.stream.resource_path.get_file().get_basename(), str(player.bus), player.volume_db, distance, heard + bus_db])
+		var sound_name: String = player.stream.resource_path.get_file().get_basename()
+		rows.append([sound_name if sound_name != "" else str(player.name), str(player.bus), player.volume_db, distance, heard + bus_db])   # a copied stream has no path: name the player
 
 	rows.sort_custom(func(a, b): return a[4] > b[4])
 
@@ -1494,6 +1499,7 @@ func _apply_buses() -> void:
 		"Nature": float(levels["ambient"]) * float(mix_level["nature"]),
 		"Weather": float(levels["ambient"]) * float(mix_level["nature"]),
 		"Interface": float(levels["interface"]),
+		"Inner": float(levels["voice"]) * INNER_SHARE,   # the bus exists once inner_voice_sounds.gd setup has run
 		"Body": float(levels["effects"]) * float(mix_level["steps"]),
 		"Music": float(levels["music"]),   # the bus exists once the menu music has played (title_music.gd); skipped below when it does not
 	}

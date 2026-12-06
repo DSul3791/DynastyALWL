@@ -41,7 +41,9 @@
 			"nettle_tea": 500,
 			"stomach_tea": 500,
 			"chamomile_tea": 500,
-			"willow_bark_tea": 500
+			"willow_bark_tea": 500,
+			"quenchbell_heads": 50,
+			"pilgrims_cup_water": 250
 		},
 		"by_suffix": {}
 	},
@@ -134,6 +136,8 @@
 			"shellfish": 120,
 			"crab_meat": 130,
 			"egg": 90,
+			"pheasant_egg": 50,
+			"grouse_egg": 35,
 			"seal_meat": 280,
 			"roast_shellfish": 360,
 			"boiled_egg": 280,
@@ -149,6 +153,12 @@
 			"tree_roots": 0,
 			"wild_garlic_leaves": 40,
 			"dandelion_leaves": 40,
+			"lettuce": 15,
+			"dandelion_flowers": 40,
+			"hawthorn_blossom": 20,
+			"rose_petals": 10,
+			"brinebells": 20,
+			"tideglass_fronds": 30,
 			"sorrel_leaves": 40,
 			"watercress": 40,
 			"samphire": 40,

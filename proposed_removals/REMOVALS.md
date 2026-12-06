@@ -115,6 +115,11 @@ Also removed inside live files: the three clay_pipe rows of look_table.gd (their
 |---|---|---|---|---|
 | assets/ui/item_icons/thatch_garden_plot.png, stone_garden_plot.png, brick_garden_plot.png | Claude (gardening) | 14 Nov | Dave: "it would just be called gardening plot there would not be any Tiers": Thatch, Stone and Brick - Garden plot are retired (their .import files deleted) | none: a saved one loads as the Gardening plot (wooden_garden_plot, whose icon stays) |
 
+## No GPS, 5 Dec 2026 (Claude, map marks thread, PR #2310)
+| path (under proposed_removals/) | who | date | why | replaced by |
+|---|---|---|---|---|
+| src/client/map_pointer.gd | Claude (map marks) | 5 Dec | Kept as map_pointer.gd.removed; its .uid deleted. Dave: "we do not have gps in this game. you should be able to put markers on the map for stuff but no gps like hud markers." (R-MAP-NO-GPS) The HUD arrow and distance to a picked map mark are removed | none: marks stay on the Map page only |
+
 ## Replaced code (deleted outright, Decision 61 as clarified by Dave, 12 Nov 2026)
 Code that new code replaced is deleted, not moved here. Add one row per deleted file in the same PR; `tools/merge_check.py` checks that the replacement exists and that nothing still uses the old file. Code with no replacement is an ordinary unused file: move it aside as above.
 | deleted path | replaced by (path at HEAD) | who | date | why |
@@ -199,3 +204,21 @@ Preservation/reader receipts: independent review PASS on exact tree `09c98947328
 | path (under proposed_removals/) | who | date | why | replaced by |
 |---|---|---|---|---|
 | assets/audio/npc_voice/hob/15286205.ogg | Claude, trade loop thread | 23 Nov | voice of "Three stones for the lesson. Now count with me.", a line no longer in hob.json (a Trusted player pays 2 stones) | assets/audio/npc_voice/hob/a91dee27.ogg ("A few stones for the lesson. Now count with me.") |
+
+## Old starter tool textures, 5 Dec 2026 (#2269: the 7 starter tools swapped for their 1k-texture copies)
+| path (under proposed_removals/) | who | date | why | replaced by |
+|---|---|---|---|---|
+| assets/tools/starter/stone_axe_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_axe_Image_*.jpg) |
+| assets/tools/starter/stone_axe_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_axe_Image_*.jpg) |
+| assets/tools/starter/stone_hammer_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_hammer_Image_*.jpg) |
+| assets/tools/starter/stone_hammer_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_hammer_Image_*.jpg) |
+| assets/tools/starter/stone_knife_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_knife_Image_*.jpg) |
+| assets/tools/starter/stone_knife_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_knife_Image_*.jpg) |
+| assets/tools/starter/stone_pickaxe_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_pickaxe_Image_*.jpg) |
+| assets/tools/starter/stone_pickaxe_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/stone_pickaxe_Image_*.jpg) |
+| assets/tools/starter/torch_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/torch_Image_*.jpg) |
+| assets/tools/starter/torch_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/torch_Image_*.jpg) |
+| assets/tools/starter/wooden_hoe_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_hoe_Image_*.jpg) |
+| assets/tools/starter/wooden_hoe_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_hoe_Image_*.jpg) |
+| assets/tools/starter/wooden_shovel_Image_1.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_shovel_Image_*.jpg) |
+| assets/tools/starter/wooden_shovel_Image_2.png | Claude, models thread | 5 Dec | full-size PNG texture of the first starter tool model | the 1k JPEG textures beside the model (assets/tools/starter/wooden_shovel_Image_*.jpg) |

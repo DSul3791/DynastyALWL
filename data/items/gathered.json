@@ -2,7 +2,7 @@
 	"table": "gathered_items",
 	"format_version": 1,
 	"note": "Generated from data/tables/flora.json yields by tools/gen_gathered_items.py. Numbers start at 1000 and are append-only: re-running only adds new yields. Each yield becomes a plain material until food, herb and potion systems give them effects. Numbers 1008 and 1083 are retired (bark and leaves became core items 13 and 14); never reuse them.",
-	"next_number": 1595,
+	"next_number": 1671,
 	"items": {
 		"acorns": {
 			"number": 1000,
@@ -105,7 +105,7 @@
 				"Date palm"
 			],
 			"familiarity": 90,
-			"description": "Broad glossy leaves of the wild banana. Nothing uses it yet.",
+			"description": "Broad glossy leaves of the wild banana.",
 			"value": 1,
 			"sell_lot": 20
 		},
@@ -169,7 +169,7 @@
 				"Sleetberry"
 			],
 			"familiarity": 60,
-			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat.",
+			"description": "Shiny black berries of deadly nightshade. Poisonous: do not eat. Nothing uses it yet.",
 			"value": 3,
 			"sell_lot": 250,
 			"lot_name": "bowl",
@@ -192,7 +192,7 @@
 				"Sleetberry"
 			],
 			"familiarity": 60,
-			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best.",
+			"description": "Dull green leaves of deadly nightshade. Poisonous: a healer's herb at best. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -265,7 +265,7 @@
 				"Dewlantern"
 			],
 			"familiarity": 70,
-			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste. Nothing uses it yet.",
+			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -345,6 +345,7 @@
 		},
 		"charcoal_wood": {
 			"number": 1022,
+			"retired": true,
 			"name": "Charcoal wood",
 			"kind": "material",
 			"stack": 20,
@@ -382,6 +383,7 @@
 		},
 		"cherry_wood": {
 			"number": 1024,
+			"retired": true,
 			"name": "Cherry wood",
 			"kind": "material",
 			"stack": 20,
@@ -673,7 +675,7 @@
 				"Burdock"
 			],
 			"familiarity": 70,
-			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood.",
+			"description": "A pot of plant colour pressed from flowers and roots. Stains cloth and wood. Nothing uses it yet.",
 			"value": 3
 		},
 		"echo_moss": {
@@ -688,7 +690,7 @@
 				"Whisperfern"
 			],
 			"familiarity": 20,
-			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows.",
+			"description": "Springy grey-green moss that seems to muffle sound around it. Grows in damp hollows. Nothing uses it yet.",
 			"value": 1
 		},
 		"elderberries": {
@@ -722,7 +724,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 85,
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it yet.",
+			"description": "Creamy lacy flower sprays with a sweet musky smell.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -742,6 +744,7 @@
 		},
 		"everember_needles": {
 			"number": 1046,
+			"retired": true,
 			"name": "Everember needles",
 			"kind": "material",
 			"stack": 20,
@@ -756,6 +759,7 @@
 		},
 		"everember_sap": {
 			"number": 1047,
+			"retired": true,
 			"name": "Everember sap",
 			"kind": "material",
 			"stack": 20,
@@ -770,6 +774,7 @@
 		},
 		"everember_wood": {
 			"number": 1048,
+			"retired": true,
 			"name": "Everember wood",
 			"kind": "material",
 			"stack": 20,
@@ -860,7 +865,7 @@
 				"Mirrorcap"
 			],
 			"familiarity": 88,
-			"description": "Bright red caps with white flecks. Poisonous: do not eat.",
+			"description": "Bright red caps with white flecks. Poisonous: do not eat. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -874,7 +879,7 @@
 				"Sea buckthorn"
 			],
 			"familiarity": 70,
-			"description": "Coarse leaves and twigs that animals will eat. No good for people.",
+			"description": "Coarse leaves and twigs that animals will eat. No good for people. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 2
 		},
@@ -904,7 +909,7 @@
 				"Wolfsbane"
 			],
 			"familiarity": 75,
-			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands.",
+			"description": "Soft downy leaves of foxglove. Poisonous: a heart medicine in the right hands. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -919,7 +924,7 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 8,
-			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch.",
+			"description": "Clear glassy petals of an orchid that grows on the frozen slopes. Brittle and cold to touch. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -934,7 +939,7 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 3,
-			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning.",
+			"description": "A pale star-shaped flower that glows faintly at dusk. Picked, it fades by morning. Nothing uses it yet.",
 			"value": 1
 		},
 		"gloomthistle_down": {
@@ -947,7 +952,7 @@
 				"Mountain avens"
 			],
 			"familiarity": 40,
-			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick.",
+			"description": "Dark grey thistle fluff, soft and light. Fills pillows and burns quick. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 100
 		},
@@ -961,7 +966,7 @@
 				"Mountain avens"
 			],
 			"familiarity": 40,
-			"description": "Spiny dark thistle heads. Handle with gloves.",
+			"description": "Spiny dark thistle heads. Handle with gloves. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -982,6 +987,7 @@
 		},
 		"gum": {
 			"number": 1062,
+			"retired": true,
 			"name": "Gum",
 			"kind": "material",
 			"stack": 20,
@@ -1094,7 +1100,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it yet.",
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1115,6 +1121,7 @@
 		},
 		"hearthwood_logs": {
 			"number": 1070,
+			"retired": true,
 			"name": "Hearthwood logs",
 			"kind": "material",
 			"stack": 20,
@@ -1153,7 +1160,7 @@
 				"Mugwort"
 			],
 			"familiarity": 8,
-			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat.",
+			"description": "Sticky hairy leaves of henbane. Poisonous: do not eat. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -1201,7 +1208,7 @@
 				"Duskmallow"
 			],
 			"familiarity": 88,
-			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey.",
+			"description": "Heather flowers heavy with nectar. Bees love them; so does a good honey. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1246,7 +1253,7 @@
 				"Echo moss"
 			],
 			"familiarity": 40,
-			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat.",
+			"description": "Soft grey fronds that deaden footfalls. Poisonous: do not eat. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -1296,7 +1303,7 @@
 				"Quenchbell"
 			],
 			"familiarity": 70,
-			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner.",
+			"description": "Glowing drops collected from the dewlantern plant. Faintly lights a dark corner. Nothing uses it yet.",
 			"value": 6
 		},
 		"lavender_flowers": {
@@ -1313,7 +1320,7 @@
 				"Mountain avens"
 			],
 			"familiarity": 90,
-			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen.",
+			"description": "Purple flower spikes with a clean scent. Dried they sweeten linen. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1439,6 +1446,7 @@
 		},
 		"mirrorbark_bark": {
 			"number": 1091,
+			"retired": true,
 			"name": "Mirrorbark bark",
 			"kind": "material",
 			"stack": 20,
@@ -1454,6 +1462,7 @@
 		},
 		"mirrorbark_wood": {
 			"number": 1092,
+			"retired": true,
 			"name": "Mirrorbark wood",
 			"kind": "material",
 			"stack": 20,
@@ -1508,7 +1517,7 @@
 				"Duskmallow"
 			],
 			"familiarity": 20,
-			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating.",
+			"description": "Dark petals of the mournbloom, grown over old graves. Not for eating. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -1539,7 +1548,7 @@
 				"Mournbloom"
 			],
 			"familiarity": 20,
-			"description": "Large pale flowers that open only at night. Scent heavy and sweet.",
+			"description": "Large pale flowers that open only at night. Scent heavy and sweet. Nothing uses it yet.",
 			"value": 1
 		},
 		"oil": {
@@ -1571,6 +1580,7 @@
 		},
 		"palm_fronds": {
 			"number": 1100,
+			"retired": true,
 			"name": "Palm fronds",
 			"kind": "material",
 			"stack": 20,
@@ -1584,6 +1594,7 @@
 		},
 		"palm_wood": {
 			"number": 1101,
+			"retired": true,
 			"name": "Palm wood",
 			"kind": "material",
 			"stack": 20,
@@ -1605,7 +1616,7 @@
 				"Water mint"
 			],
 			"familiarity": 20,
-			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain.",
+			"description": "The cup-shaped leaves of the pilgrim's cup, holding rain. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 20
 		},
@@ -1619,7 +1630,7 @@
 				"Water mint"
 			],
 			"familiarity": 20,
-			"description": "Clear rainwater held in a pilgrim's cup leaf. Nothing uses it yet."
+			"description": "Clear rainwater held in a pilgrim's cup leaf."
 		},
 		"pine_tar": {
 			"number": 1104,
@@ -1779,7 +1790,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 96,
-			"description": "Toothed leaves of the raspberry cane. Nothing uses it yet.",
+			"description": "Toothed leaves of the raspberry cane.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -2001,7 +2012,7 @@
 				"Marrowroot"
 			],
 			"familiarity": 65,
-			"description": "A handful of plant seeds. Nothing uses it yet.",
+			"description": "A handful of plant seeds. Hens and wild birds eat them.",
 			"sell_lot": 100
 		},
 		"sevenyear_blossoms": {
@@ -2015,7 +2026,7 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 8,
-			"description": "Rare white lily blooms, they flower once in seven years. Treasured.",
+			"description": "Rare white lily blooms, they flower once in seven years. Treasured. Nothing uses it yet.",
 			"value": 1
 		},
 		"sevenyear_bulbs": {
@@ -2117,7 +2128,7 @@
 				"Aloe"
 			],
 			"familiarity": 97,
-			"description": "Long sharp cactus spines. Used as needles and pins.",
+			"description": "Long sharp cactus spines. Used as needles and pins. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 100
 		},
@@ -2163,7 +2174,7 @@
 				"Sevenyear lily"
 			],
 			"familiarity": 8,
-			"description": "Pale petals of the stillwater lotus. Float on calm pools.",
+			"description": "Pale petals of the stillwater lotus. Float on calm pools. Nothing uses it yet.",
 			"value": 1
 		},
 		"stillwater_seeds": {
@@ -2245,7 +2256,7 @@
 				"Wild flax"
 			],
 			"familiarity": 100,
-			"description": "Soft fluff for filling a bed or a pack.",
+			"description": "Soft fluff for filling a bed or a pack. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -2284,7 +2295,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 8,
-			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic.",
+			"description": "Silvery leaves of a vine that catch the sun. Said to be a good tonic. Nothing uses it yet.",
 			"value": 1
 		},
 		"tanglewort_vines": {
@@ -2347,7 +2358,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 97,
-			"description": "Long thorny bramble canes. Nothing uses it yet.",
+			"description": "Long thorny bramble canes.",
 			"value": 1,
 			"sell_lot": 6
 		},
@@ -2365,7 +2376,7 @@
 				"Drakethorn"
 			],
 			"familiarity": 60,
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it yet.",
+			"description": "Hard dark wood of the blackthorn, covered in thorns.",
 			"value": 1
 		},
 		"thyme": {
@@ -2399,7 +2410,7 @@
 				"Wispbloom"
 			],
 			"familiarity": 3,
-			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued.",
+			"description": "Smooth pearly beads that grow on a tidal plant. Pretty and valued. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 2
 		},
@@ -2495,6 +2506,7 @@
 		},
 		"walnut_husks": {
 			"number": 1157,
+			"retired": true,
 			"name": "Walnut husks",
 			"kind": "material",
 			"stack": 20,
@@ -2528,6 +2540,7 @@
 		},
 		"wardpine_resin": {
 			"number": 1159,
+			"retired": true,
 			"name": "Wardpine resin",
 			"kind": "material",
 			"stack": 20,
@@ -2541,6 +2554,7 @@
 		},
 		"wardpine_wood": {
 			"number": 1160,
+			"retired": true,
 			"name": "Wardpine wood",
 			"kind": "material",
 			"stack": 20,
@@ -2593,7 +2607,7 @@
 				"Echo moss"
 			],
 			"familiarity": 40,
-			"description": "Long fronds that rustle in still air. Said to hear secrets.",
+			"description": "Long fronds that rustle in still air. Said to hear secrets. Nothing uses it yet.",
 			"value": 1
 		},
 		"wild_carrot_roots": {
@@ -2680,7 +2694,7 @@
 				"Tidecrown"
 			],
 			"familiarity": 20,
-			"description": "Light seed heads that float away at a breath. Drifts on the wind.",
+			"description": "Light seed heads that float away at a breath. Drifts on the wind. Nothing uses it yet.",
 			"value": 1
 		},
 		"withies": {
@@ -2693,12 +2707,13 @@
 				"Hag willow"
 			],
 			"familiarity": 92,
-			"description": "Long thin willow shoots. Nothing uses it yet.",
+			"description": "Long thin willow shoots.",
 			"value": 1,
 			"sell_lot": 10
 		},
 		"witness_bark": {
 			"number": 1171,
+			"retired": true,
 			"name": "Witness bark",
 			"kind": "material",
 			"stack": 20,
@@ -2715,6 +2730,7 @@
 		},
 		"witness_leaves": {
 			"number": 1172,
+			"retired": true,
 			"name": "Witness leaves",
 			"kind": "material",
 			"stack": 20,
@@ -2741,7 +2757,7 @@
 				"Burdock"
 			],
 			"familiarity": 18,
-			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat.",
+			"description": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat. Nothing uses it yet.",
 			"value": 1,
 			"sell_lot": 5
 		},

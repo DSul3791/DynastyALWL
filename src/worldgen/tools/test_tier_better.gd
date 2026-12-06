@@ -3,7 +3,9 @@ extends SceneTree
 # A better tool is always better at its job (coordinator, 23 Nov 2026, as bugs; Dave 12 Nov 2026 TEST-013: "higher tiers more rocks per swing
 # ... destroy the rock faster ... degrading the durability less for higher tiers"). Every family is put in its ladder order (tier, then
 # material: Copper sits between Stone and Bronze on tier 2) and each step up must beat the one below in the job's own number: yield a blow,
-# pace, reach or protection, and always in durability. Fails whenever a new or retuned tool gives nothing over the one below it.
+# pace, reach or protection, and always in durability. Fails whenever a new or retuned tool gives nothing over the one below it. Copper over
+# Stone (Dave 5 Dec 2026, R-ITEM-COPPER-TOOLS: "copper tools hit the same as stone tools but they have much better durability") only needs to
+# be no worse at the job; its gain is durability and the smithy mend.
 #   godot --headless --path . --script res://src/worldgen/tools/test_tier_better.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -37,7 +39,7 @@ func _init() -> void:
 
 	# Durability: every tool family and weapon class climbs (better tools wear less for the same work).
 	for cls in ["axe", "pick", "hammer", "knife", "saw", "shovel", "hoe", "sickle", "scythe", "chisel"]:
-		_rises(cls, "durability", func(e): return float(e.get("durability", 0)))
+		_rises(cls, "durability", func(e): return float(e.get("durability", 0)), true)
 
 	# The job numbers, by class.
 	var rock: Dictionary = items._boulder_cfg.get("tools", {})
@@ -109,8 +111,8 @@ func _ladder(cls: String, key: String = "tool_class") -> Array:
 	return out
 
 
-# Each step of the family's ladder beats the one below in `what`.
-func _rises(cls: String, what: String, value: Callable) -> void:
+# Each step of the family's ladder beats the one below in `what`; Copper may equal Stone unless `copper_beats` (durability).
+func _rises(cls: String, what: String, value: Callable, copper_beats: bool = false) -> void:
 	var ladder: Array = _ladder(cls)
 	var flat: Array = []
 	var shown: Array = []
@@ -119,7 +121,13 @@ func _rises(cls: String, what: String, value: Callable) -> void:
 		var v: float = float(value.call(ladder[i]))
 		shown.append("%s %s" % [str(table.id_of(int(ladder[i]["number"]))), str(snappedf(v, 0.01))])
 
-		if i > 0 and v <= float(value.call(ladder[i - 1])) + 0.0001:
+		if i == 0:
+			continue
+
+		var below: float = float(value.call(ladder[i - 1]))
+		var even_ok: bool = not copper_beats and str(ladder[i - 1].get("material", "")) == "stone" and str(ladder[i].get("material", "")) == "copper"
+
+		if (v < below - 0.0001) if even_ok else (v <= below + 0.0001):
 			flat.append(str(table.id_of(int(ladder[i]["number"]))))
 
 	check(ladder.size() < 2 or flat.is_empty(), "%s: each better %s beats the one below in %s (%s)%s" % [cls, cls, what, ", ".join(shown), "" if flat.is_empty() else "; no better: " + ", ".join(flat)])

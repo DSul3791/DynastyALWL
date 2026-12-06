@@ -25,6 +25,11 @@
 	},
 	"path_rules": [
 		{
+			"why": "trader and bounty data (read by server_trade.gd, which the scan does not follow from a data file: #2303 gave Edda a shop and test_wanted_order went red on dev, 6 Dec 2026)",
+			"paths": ["data/npcs/shops.json", "data/npcs/bounties.json"],
+			"tests": ["test_trade", "test_trade_buy_rules", "test_wanted_order", "test_night_watch", "test_goblin_stealing", "test_goblin_camp", "test_town_trade_loop", "test_earn_loop"]
+		},
+		{
 			"why": "NPC talk data (Lane B, 1 Dec 2026: an Edda line too long reached dev red, test_dialogue loads the folder by a built path the scan misses)",
 			"paths": ["data/npcs/dialogue/**"],
 			"tests": ["test_dialogue"]
@@ -44,6 +49,11 @@
 			"paths": ["src/client/piece_look.gd", "src/client/basic_look.gd", "src/client/building_look.gd", "src/client/inventory_view.gd", "src/client/*_look.gd", "src/client/avatar*", "src/client/**/avatar*", "src/client/held_item.gd", "src/client/look_table.gd", "data/items/looks.json", "data/items/structures.json", "data/items/clothing.json", "data/look/**"],
 			"tests": ["test_tool_looks", "test_pick_axes", "test_look_table", "test_structure_look", "test_thatch_pieces", "test_placement_rules", "test_blueprints", "test_build_stock", "test_hammer_list", "test_building_plans", "test_doors", "test_door_looks"],
 			"checks": ["check_look_names.py", "warnings"]
+		},
+		{
+			"why": "model files (assets/models: a swap or import changes what mesh_for and the placed pieces draw where the file is present; #2228 turned dev red on test_pick_axes, 5 Dec 2026)",
+			"paths": ["assets/models/**", "src/client/model_files.gd", "data/look/model_files.json"],
+			"tests": ["test_model_files", "test_tool_looks", "test_pick_axes", "test_look_build_cost", "test_loose_prewarm", "test_item_looks", "test_buildable_looks", "test_net_look", "test_pile_logs", "test_structure_look", "test_build_holds"]
 		},
 		{
 			"why": "server solid footprints (walls and stations stop animals)",

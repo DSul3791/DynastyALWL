@@ -62,8 +62,7 @@ var puffs_live: int = 0               # for checks
 func setup(client) -> void:
 	_client = client
 	_rng.randomize()
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	var quad: QuadMesh = QuadMesh.new()

@@ -24,6 +24,24 @@
 			"stage": "start"
 		},
 		{
+			"id": "clothing",
+			"title": "Make fibre clothes",
+			"hint": "Clothes come first: every piece you wear keeps you warmer, and cold wears you down until you pass out. You can make them by hand from the fibre you gather, in the inventory (I): a Fibre - Skirt takes 8 plant fibre and nothing else. Once you have twine, Fibre - Sandals take 6 plant fibre and 1 twine, and a Fibre - Cloak, the warmest of the three, 16 plant fibre and 1 twine. Double-click a piece in the inventory to put it on.",
+			"after": [
+				"fibre"
+			],
+			"check": {
+				"made_item_any": [
+					"grass_skirt",
+					"fibre_sandals",
+					"grass_cloak"
+				],
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "twine",
 			"title": "Twist twine",
 			"hint": "Open the inventory (I), pick Twine and craft it: 3 plant fibre make 1 twine.",
@@ -37,9 +55,39 @@
 			"stage": "start"
 		},
 		{
+			"id": "torch_night",
+			"title": "Make a torch",
+			"hint": "Before your first night, craft a Simple - Torch in the inventory (I) from a stick, a twine and a plant fibre. Nights are long and dark: carry it after dark to see your way.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item": "torch",
+				"count": 1
+			},
+			"stage": "start",
+			"needs_code": false
+		},
+		{
+			"id": "hoe",
+			"title": "Make the wooden tools",
+			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
+			"after": [
+				"twine"
+			],
+			"check": {
+				"made_item_all": [
+					"wooden_hoe",
+					"wooden_shovel"
+				],
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
-			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it.",
+			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it. A stone tool is a stone bound to a stick with twine: it is not durable and it cannot be sharpened or mended. Every blow wears it down, and when it is worn out it breaks and is gone, so you make another. Copper tools, later, do the same work a blow but last twice as long, keep a sharp edge you can sharpen, and are mended at the smithy.",
 			"after": [
 				"twine"
 			],
@@ -95,22 +143,6 @@
 					"stone_hammer",
 					"stone_knife",
 					"stone_pickaxe"
-				],
-				"or_have": true
-			},
-			"stage": "start"
-		},
-		{
-			"id": "hoe",
-			"title": "Make the wooden tools",
-			"hint": "Craft both in the inventory (I), keeping a stone in your pack: a Wooden - Hoe (2 sticks, 1 twine) treads paths and breaks ground for beds, and a Wooden - Shovel (2 sticks) digs clay, sand and bog iron.",
-			"after": [
-				"stone_tools"
-			],
-			"check": {
-				"made_item_all": [
-					"wooden_hoe",
-					"wooden_shovel"
 				],
 				"or_have": true
 			},
@@ -190,7 +222,7 @@
 		{
 			"id": "workbench",
 			"title": "Build a Workbench",
-			"hint": "Hold your hammer, press R and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"hint": "Hold your hammer, right click and pick Wooden - Workbench: 16 sticks, 6 twine and 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -293,8 +325,8 @@
 		},
 		{
 			"id": "fish_trap",
-			"title": "Make a Fish trap",
-			"hint": "At your Workbench, make a Fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
+			"title": "Make a Primitive fish trap",
+			"hint": "At your Workbench, make a Primitive fish trap from 10 sticks and 4 twine. Set it in a river or lake where the water is at least 30 cm deep and leave it: each hour fish may swim in, and at night eels go in too. Come back and take the catch out of it.",
 			"after": [
 				"workbench"
 			],
@@ -322,8 +354,8 @@
 		},
 		{
 			"id": "fishing_rod",
-			"title": "Make a Fishing rod",
-			"hint": "Carve a Hook from 1 bone in the inventory (I) (bone comes from working an animal's body with your knife), then craft a Fishing rod from 2 sticks, 2 twine and the Hook. Cast it at water, at any depth, and click again when something bites.",
+			"title": "Make a Primitive fishing rod",
+			"hint": "Carve a Hook from 1 bone in the inventory (I) (bone comes from working an animal's body with your knife), then craft a Primitive fishing rod from 2 sticks, 2 twine and the Hook. Cast it at water, at any depth, and click again when something bites.",
 			"after": [
 				"fishing_spear",
 				"hunt"
@@ -353,7 +385,7 @@
 		{
 			"id": "shelter",
 			"title": "Build a lean-to",
-			"hint": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
+			"hint": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
 			"after": [
 				"fire",
 				"hammer"
@@ -368,7 +400,7 @@
 		{
 			"id": "bed",
 			"title": "Make a bed",
-			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, press R and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
+			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
 			"after": [
 				"shelter"
 			],
@@ -401,7 +433,7 @@
 		{
 			"id": "kiln",
 			"title": "Build a Primitive kiln",
-			"hint": "Hold your hammer, press R and pick Primitive kiln: 40 stones and 10 clay. Before you go far for copper or tin, set up your camp's kiln, smelter and smithy: the kiln turns logs into the charcoal they burn.",
+			"hint": "Hold your hammer, right click and pick Primitive kiln: 40 stones and 10 clay. Before you go far for copper or tin, set up your camp's kiln, smelter and smithy: the kiln turns logs into the charcoal they burn.",
 			"after": [
 				"hammer",
 				"dig_clay"
@@ -416,7 +448,7 @@
 		{
 			"id": "smelter",
 			"title": "Build a Primitive smelter",
-			"hint": "Hold your hammer, press R and pick Primitive smelter: 24 clay and 20 stones. Dig clay with a shovel where the ground is clay or under wet lowland soil.",
+			"hint": "Hold your hammer, right click and pick Primitive smelter: 24 clay and 20 stones. Dig clay with a shovel where the ground is clay or under wet lowland soil.",
 			"after": [
 				"kiln"
 			],
@@ -430,7 +462,7 @@
 		{
 			"id": "smithy",
 			"title": "Build a Primitive smithy",
-			"hint": "Hold your hammer, press R and pick Primitive smithy: 24 stones, 10 clay and 2 logs. Keep charcoal or coal in its fuel slot; copper and bronze tools are made at it.",
+			"hint": "Hold your hammer, right click and pick Primitive smithy: 24 stones, 10 clay and 2 logs. Keep charcoal or coal in its fuel slot; copper and bronze tools are made at it.",
 			"after": [
 				"smelter"
 			],
@@ -501,7 +533,7 @@
 		{
 			"id": "copper_tool",
 			"title": "Make a copper tool",
-			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper tools work faster and last longer than stone.",
+			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper does the same work a blow as stone but is better made: it lasts twice as long, and the axe, pickaxe, knife, saw, sickle, scythe and chisel have an edge. An edge goes dull with use: a dull edge wears twice as fast, and a dull axe strikes an animal no harder than a hammer. A worn copper tool is mended, not lost: beside the lit Primitive smithy press R on it in the inventory, for 1 copper ingot (and 1 stick for a long-handled tool).",
 			"after": [
 				"smithy",
 				"copper_ingot"
@@ -524,6 +556,19 @@
 			"stage": "copper_bronze"
 		},
 		{
+			"id": "sharpen",
+			"title": "Sharpen a dull copper tool",
+			"hint": "Craft a Whetstone in the inventory (I) from 1 stone. With the whetstone in your pack and water at hand (a filled water container, or stand by fresh water), open the inventory and press R on the dull tool: it comes back to a full edge. Each sharpening costs the tool a little durability. A Grindstone (hammer, R: 24 stones and 2 logs) sharpens faster and needs no water.",
+			"after": [
+				"copper_tool"
+			],
+			"check": {
+				"event": "tool_sharpened",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
 			"id": "hardwood_boards",
 			"title": "Saw hardwood boards",
 			"hint": "Make a Copper - Saw at the Primitive smithy (2 copper ingots, 2 sticks) and put it on the hotbar, then craft Hardwood boards by hand in the inventory (I): an oak log makes 4. A Sawbuck nearby saws twice as fast. Boards build storage like the Small chest.",
@@ -540,7 +585,7 @@
 		{
 			"id": "small_chest",
 			"title": "Build a Small chest",
-			"hint": "Make Copper nails at the Primitive smithy (1 copper ingot makes 100), then hold your hammer, press R and pick Small chest: 4 hardwood boards and 8 copper nails. It keeps your things safe at camp.",
+			"hint": "Make Copper nails at the Primitive smithy (1 copper ingot makes 100), then hold your hammer, right click and pick Small chest: 4 hardwood boards and 8 copper nails. It keeps your things safe at camp.",
 			"after": [
 				"hardwood_boards"
 			],
@@ -554,7 +599,7 @@
 		{
 			"id": "drying_rack",
 			"title": "Build a drying rack",
-			"hint": "Hold your knife, press R and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
+			"hint": "Hold your knife, right click and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
 			"after": [
 				"hammer",
 				"knife"
@@ -570,7 +615,7 @@
 		{
 			"id": "tanning_rack",
 			"title": "Build a Tanning rack",
-			"hint": "Hold your knife, press R and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
+			"hint": "Hold your knife, right click and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
 			"after": [
 				"hunt",
 				"hammer"
@@ -615,7 +660,7 @@
 		{
 			"id": "leatherworking_table",
 			"title": "Build a Leatherworking table",
-			"hint": "Hold your hammer, press R and pick Leatherworking table: 4 logs, 4 sticks, 4 twine and 4 stones. Straps and leather goods are cut at it.",
+			"hint": "Hold your hammer, right click and pick Leatherworking table: 4 logs, 4 sticks, 4 twine and 4 stones. Straps and leather goods are cut at it.",
 			"after": [
 				"leather"
 			],
@@ -642,7 +687,7 @@
 		{
 			"id": "copper_tools",
 			"title": "Make every copper tool",
-			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each tool works faster and lasts longer than its stone one.",
+			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each lasts twice as long as its stone one and is mended at the smithy.",
 			"after": [
 				"copper_tool",
 				"leather_strap"
@@ -778,7 +823,7 @@
 		{
 			"id": "coop_egg",
 			"title": "Keep hens for eggs",
-			"hint": "Put a Live chicken from your stick trap into your chicken coop (or set it down within 10 m of the coop) with wild grain, grain or any seeds in the coop. While it has seed the hen stays within 10 m and lays about an egg a game day into the coop. With no seed for a game day the hens go wild.",
+			"hint": "Put a Live hen from your stick trap into your chicken coop (or set it down within 10 m of the coop) with food in it: any seeds, grain, fruit, vegetables, greens or worms. While it has food the hen stays within 10 m and lays about an egg a game day into the coop. With no food they stop laying, and after 3 game days one dies each day.",
 			"after": [
 				"chicken_coop"
 			],
@@ -790,9 +835,23 @@
 			"done": "Your hens laid their first egg"
 		},
 		{
+			"id": "coop_chick",
+			"title": "Hatch a chick",
+			"hint": "Keep a Live rooster with your hens in a fed chicken coop (pheasants and grouse need their own cock). About half their eggs are fertile; leave eggs in the coop and one hatches after 3 game days. A chick is a young bird after a game week and grown after another. Chicks never count against the coop's room, but grown birds do: move young birds to their own coop before they grow.",
+			"after": [
+				"coop_egg"
+			],
+			"check": {
+				"event": "coop_chick",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "A chick hatched in your coop"
+		},
+		{
 			"id": "cage_animal",
 			"title": "Keep a caught animal in a cage",
-			"hint": "Build a Rabbit cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). Keep berries, carrots or leaves in a rabbit cage and seeds in a bird cage: with no food for a game day the animals escape.",
+			"hint": "Build an Animal cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). An Animal cage takes any small animal: keep berries, carrots or leaves in it for rabbits and seeds for birds; a bird cage needs seeds: with no food they stop taming, and after 3 game days one dies each game day.",
 			"after": [
 				"stick_trap"
 			],
@@ -816,6 +875,20 @@
 			},
 			"stage": "start",
 			"done": "You tamed {what} in its cage"
+		},
+		{
+			"id": "cage_litter",
+			"title": "Breed rabbits",
+			"hint": "Keep two rabbits in an Animal cage with berries, carrots or leaves in it. Each game week they are fed they have one or two young, while the cage has room (it holds 4 in all). A young rabbit eats half as much and is grown and tame after two game weeks.",
+			"after": [
+				"cage_animal"
+			],
+			"check": {
+				"event": "cage_litter",
+				"count": 1
+			},
+			"stage": "start",
+			"done": "Your {what}s had young"
 		},
 		{
 			"id": "tame_by_feeding",
@@ -886,6 +959,40 @@
 				"count": 1
 			},
 			"stage": "start"
+		},
+		{
+			"id": "good_fishing",
+			"title": "Make a Good fishing rod or fish trap",
+			"hint": "Better fishing gear catches more fish and bigger ones. A big salmon, pike, carp or cod snaps a Primitive rod's line and breaks out of a Primitive fish trap, and primitive gear does poorly at sea. At the Primitive smithy make Copper nails from a copper ingot, then craft a Good fishing rod by hand from 3 sticks, 4 thread and 2 copper nails, or make a Good fish trap at your Workbench from 8 planks, 2 rope, 4 stones and 20 copper nails.",
+			"after": [
+				"fish",
+				"copper_tool"
+			],
+			"check": {
+				"made_item_any": [
+					"good_fishing_rod",
+					"good_fish_trap"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "quality_fishing",
+			"title": "Make a Quality fishing rod or fish trap",
+			"hint": "Quality gear catches the most fish and the biggest, holds every big one and does as well at sea as in a river. At the Primitive smithy make Bronze nails from a bronze ingot. With a knife in your pack, craft a Quality fishing rod by hand from 1 hardwood board, 6 thread and 2 bronze nails, or make a Quality fish trap at your Workbench from 6 hardwood boards, 4 rope, 6 stones and 30 bronze nails. A fish trap can go in the sea at any depth from 30 cm.",
+			"after": [
+				"good_fishing",
+				"bronze_tool"
+			],
+			"check": {
+				"made_item_any": [
+					"quality_fishing_rod",
+					"quality_fish_trap"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
 		},
 		{
 			"id": "sell",

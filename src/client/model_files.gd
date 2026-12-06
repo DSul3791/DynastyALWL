@@ -8,7 +8,7 @@ extends RefCounted
 # and the model is added in their place. Doors and gates swing the way the code-built ones do; lids and cage doors turn by set_open.
 
 const PATH := "res://data/look/model_files.json"
-const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface"]   # drawn hook nodes the game finds by name: kept with all under them
+const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface", "Load"]   # drawn hook nodes the game finds by name: kept with all under them (Load: the Log sleigh's logs, PieceLook.show_load)
 const MODEL_NODE := "GlbModel"
 const LID_OPEN_DEG := -75.0     # a hinged chest lid: the hinge on the back top edge, the lid turned back about x (hand-off)
 const LIFT_M := 0.3             # a crate, barrel, jar or basket lid lifted off
@@ -20,6 +20,7 @@ static var _data: Dictionary = {}
 static var _kind_by_state: Dictionary = {}
 static var _scenes: Dictionary = {}   # file -> its PackedScene, or null when it is not in the project (looked up once a run)
 static var _held: Dictionary = {}     # item id -> the looks fields its model adds, {} when it has none here (looked up once a run)
+static var _backing_meshes: Dictionary = {}   # a row's backing boxes and colour -> their one shared mesh
 
 
 static func data() -> Dictionary:
@@ -45,11 +46,13 @@ static func scene(file: String) -> PackedScene:
 
 # The looks.json fields a held item's model adds (basic_look.gd entry merges them): the model path, its turn, length and grip, and the shape it is
 # held as where its looks row is a placeholder. Empty while its file is not in the project.
+# A "held" row (tools, weapons) wins; else an "items" row: the dropped and carried things (food, materials, plants, seeds, hand gear: Dave 5 Dec 2026
+# "ok push all models"), drawn from their model wherever the item's look is drawn (lying loose, in the hand) and the built look otherwise.
 static func held_look(item_id: String) -> Dictionary:
 	if _held.has(item_id):
 		return _held[item_id]
 
-	var row: Dictionary = (data().get("held", {}) as Dictionary).get(item_id, {})
+	var row: Dictionary = (data().get("held", {}) as Dictionary).get(item_id, (data().get("items", {}) as Dictionary).get(item_id, {}))
 	var look: Dictionary = {}
 
 	if not row.is_empty() and ResourceLoader.exists(path_of(str(row["file"]))):
@@ -59,6 +62,12 @@ static func held_look(item_id: String) -> Dictionary:
 
 	_held[item_id] = look
 	return look
+
+
+# An item drawn from an "items" row: its model is read when first drawn, or for the loose things every join sees on a loader thread at the join
+# (BasicLook.warm_models), never all 700-odd files at once on a small graphics card (one tester has a GTX 1050).
+static func is_item_model(item_id: String) -> bool:
+	return not (data().get("held", {}) as Dictionary).has(item_id) and (data().get("items", {}) as Dictionary).has(item_id)
 
 
 static func placed_row(state: int) -> Dictionary:
@@ -103,11 +112,28 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 		return node
 
 	node.add_child(_instance(packed, row))
+	_dress_load(node, row)
 
 	if bool(row.get("open", false)):
 		set_open(node, true)
 
 	return node
+
+
+# A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load4) drawn from the row's "load_file" when that file is here too.
+static func _dress_load(node: Node3D, row: Dictionary) -> void:
+	var logs: Node = node.get_node_or_null("Load")
+	var piece: PackedScene = scene(str(row["load_file"])) if row.has("load_file") else null
+
+	if logs == null or piece == null:
+		return
+
+	for spot in logs.get_children():
+		for child in spot.get_children():
+			spot.remove_child(child)
+			child.free()
+
+		spot.add_child(piece.instantiate())
 
 
 # One named part of a code-built look swapped for the piece's model (the campfire: its stone ring "FireBase" goes, the flames, coals, smoke and
@@ -194,9 +220,44 @@ static func _instance(packed: PackedScene, row: Dictionary) -> Node3D:
 	model.name = MODEL_NODE
 	model.set_meta("kind", str(row.get("kind", "whole")))
 	model.scale = Vector3.ONE * float(row.get("scale", 1.0))
+
+	if row.get("scale_xyz", []).size() == 3:   # a chicken coop's tier: its floor by its birds, its height a little (R-ANIMAL-COOP-TIERS)
+		model.scale = Vector3(float(row["scale_xyz"][0]), float(row["scale_xyz"][1]), float(row["scale_xyz"][2]))
 	var at: Array = row.get("at", [0.0, 0.0, 0.0])
 	model.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+
+	if not (row.get("backing", []) as Array).is_empty():
+		var backing: MeshInstance3D = MeshInstance3D.new()
+		backing.name = "Backing"
+		backing.mesh = _backing_mesh(row["backing"], str(row.get("backing_color", "#3b2a1c")))
+		model.add_child(backing)
+
 	return model
+
+
+# Plain boxes under a model with slits in it (the wooden ceiling: thin gaps between its boards and an open space under them over a wall top let
+# daylight into a closed room, test_build_holds 5 Dec 2026), each [size x, y, z, centre x, y, z] in the file's own metres. Hidden inside the boards or
+# along the piece's edges like a rim joist, so the approved look stays as it is. One mesh for all the boxes, built once and shared by every piece
+# (one node and one draw per piece).
+static func _backing_mesh(boxes: Array, color: String) -> ArrayMesh:
+	var key: String = color + str(boxes)
+
+	if not _backing_meshes.has(key):
+		var material: StandardMaterial3D = StandardMaterial3D.new()
+		material.albedo_color = Color.html(color)
+		material.roughness = 1.0
+		var maker: SurfaceTool = SurfaceTool.new()
+		maker.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+		for box in boxes:
+			var shape: BoxMesh = BoxMesh.new()
+			shape.size = Vector3(float(box[0]), float(box[1]), float(box[2]))
+			maker.append_from(shape, 0, Transform3D(Basis.IDENTITY, Vector3(float(box[3]), float(box[4]), float(box[5]))))
+
+		maker.set_material(material)
+		_backing_meshes[key] = maker.commit()
+
+	return _backing_meshes[key]
 
 
 static func _part(model: Node, prefix: String) -> Node3D:

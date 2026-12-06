@@ -1,0 +1,20 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[sub_resource type="Image" id="Image_5mhxc"]
+data = {
+"data": PackedByteArray(0, 0, 0, 0),
+"format": "RGBA8",
+"height": 1,
+"mipmaps": false,
+"width": 1
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_bfku0"]
+image = SubResource("Image_5mhxc")
+
+[resource]
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.07, 1.07, 1.07, 1)
+albedo_texture = SubResource("ImageTexture_bfku0")
+uv1_scale = Vector3(5, 5, 5)
+uv1_triplanar = true

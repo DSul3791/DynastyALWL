@@ -564,8 +564,7 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = SHADER
+		_shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 
 	_material = ShaderMaterial.new()
 	_material.shader = _shader

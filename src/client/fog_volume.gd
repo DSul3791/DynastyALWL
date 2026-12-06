@@ -69,8 +69,7 @@ func _build() -> void:
 	texture.seamless = true
 	texture.normalize = true
 	texture.noise = noise
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	_material.set_shader_parameter("patches", texture)

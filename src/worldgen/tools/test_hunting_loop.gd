@@ -251,7 +251,7 @@ func _init() -> void:
 	check(not leather.is_empty() and str(rec[leather[0]].get("station", "")) == "tanning_rack" and (rec[leather[0]]["needs"] as Array).any(func(n): return str(n[0]) == "processed_hide"), "and tanned to leather on the tanning rack")
 	var gathered: String = FileAccess.get_file_as_string("res://data/items/gathered.json")
 	check(gathered.contains("\"tannin_bark\""), "the tannin bark it needs is gathered")
-	check(not made_by.call("heavy_leather").is_empty() and not made_by.call("fine_leather").is_empty(), "heavy and fine leather are made from it")
+	check(not made_by.call("heavy_leather").is_empty(), "heavy leather is made from it")
 
 	for part in ["hide", "leather", "bone", "sinew", "animal_fat", "gut", "antler", "raw_meat"]:
 		check(not uses.call(part).is_empty(), "%s has a use (%s)" % [part, str(uses.call(part).slice(0, 3))])

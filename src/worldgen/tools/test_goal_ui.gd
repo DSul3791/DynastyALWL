@@ -223,6 +223,39 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	check(journal.page == Journal.CLAN and journal._tabs.get_child(6).disabled and not journal._tabs.get_child(0).disabled, "the book stops at its last page, the Clan page (R-SOCIAL-CLANS)")
 	journal.turn(-1)
 	check(journal.page == Journal.MAP, "Page back turns from the Clan page to the Map")
+	# The Clan page out of a clan says how to found one and how to join one (Dave 4 Dec 2026: "On the clan page it should tell us").
+	var acts: Array = []
+	journal.clan_act = func(kind: int, who: String, words: String) -> void: acts.append([kind, who, words])
+	journal.show_page(Journal.CLAN)
+	journal.on_clan_page({"clan": "", "elder": false, "members": [], "votes": [], "invites": [], "free": []})
+	journal.on_clan_note("A clan's name needs at least 3 letters.")
+	text.clear()
+	_collect(layer, text)
+	check(text.has("Found a clan") or text.has("FOUND A CLAN"), "the Clan page names Found a clan (%s)" % str(text))
+	check(text.has("JOIN A CLAN") and text.any(func(t): return str(t).contains("Ask an elder of the clan to invite you")), "the Clan page says how to join")
+	check(text.has("No invites yet.") and text.has("A clan's name needs at least 3 letters."), "no invites yet, and the server's last clan word shows on the page")
+	journal._clan_name.text = "Oak Hall"
+	journal._clan_name.text_submitted.emit("Oak Hall")
+	check(acts.has([Net.CLAN_ASK, "", ""]) and acts.has([Net.CLAN_FOUND, "", "Oak Hall"]), "opening asks for the page; Enter in the name box founds the clan")
+	# An invite (Dave 6 Dec 2026, live 12155: "it says hannibal invites you with no buttons"): said on screen once, and Join is a real button.
+	var notices: Array = []
+	journal.notice = func(words: String) -> void: notices.append(words)
+	var invited: Dictionary = {"clan": "", "elder": false, "members": [], "votes": [], "invites": [["k1", "Hill Fort", "Hannibal"]], "free": []}
+	journal.on_clan_page(invited)
+	journal.on_clan_page(invited)
+	check(notices.size() == 1 and str(notices[0]).contains("Hannibal invites you to the clan Hill Fort"), "a new invite is said on screen once (%s)" % str(notices))
+	await process_frame
+	var joins: Array = layer.find_children("", "Button", true, false).filter(func(b): return str(b.text) == "Join" and b.is_visible_in_tree())
+	var word_w: float = joins[0].get_theme_font("font").get_string_size("Join", HORIZONTAL_ALIGNMENT_LEFT, -1, joins[0].get_theme_font_size("font_size")).x if joins.size() == 1 else 0.0
+	check(joins.size() == 1 and word_w > 0.0 and joins[0].size.x >= word_w, "the Join button is as wide as its word, to be seen and pressed (%s, word %.0f)" % [str(joins[0].size) if joins.size() == 1 else "none", word_w])
+
+	if joins.size() == 1:
+		joins[0].pressed.emit()
+
+	check(acts.has([Net.CLAN_ACCEPT, "k1", ""]), "Join sends the accept for that clan")
+	journal.notice = Callable()
+	journal.clan_act = Callable()
+	journal.show_page(Journal.MAP)
 	journal._tabs.get_child(1).pressed.emit()
 	check(journal.page == Journal.INDEX, "a tab goes to its page")
 	journal.show_page(Journal.SKILLS)
@@ -278,13 +311,13 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	journal.sort_skills("class")
 	check(read_table.call()[0][0] == "mining", "and the other way, Master first")
 	journal.sort_skills("name")
-	check(read_table.call()[0][1] == "Athleticism" and not journal.skill_descending, "Name sorts A to Z again")
+	check(read_table.call()[0][1] == "Archery" and not journal.skill_descending, "Name sorts A to Z again")
 	journal.select_skill("trades")
 	text.clear()
 	_collect(layer, text)
-	check(text.has("Skill level 24 of 100, Basic.") and text.has("LESSONS") and text.any(func(t): return str(t).begins_with("Hob: up to level")), "selecting a row shows its level, class and lessons")
+	check(text.has("Skill level 24 of 100, Basic.") and text.has("LESSONS") and text.any(func(t): return str(t).begins_with("Hob, Craftsman: Crafting to 25, 3 stone")), "selecting a row shows its level, class and lessons")
 	check(text.has("Basic  1 to 24: rises by use") and text.has("Advanced  25 to 49: a trainer opens it") and text.has("Expert  50 to 74: a trainer opens it") and text.has("Master  75 to 100: a trainer opens it"), "the four classes are listed with their ranges")
-	check(text.has("Your general hand at making things.") and text.has("HOW TO RAISE IT") and text.has("Rises a little whenever you practise Crafting.") and text.has("WHAT IT HELPS") and text.has("Each level adds a little to Crafting."), "the page explains the skill: what it is, how to raise it and what it helps (skills.json)")
+	check(text.has("Your general hand at making things.") and text.has("HOW TO RAISE IT") and text.has("Rises a little whenever you practise Crafting or Cooking.") and text.has("WHAT IT HELPS") and text.has("Each level adds a little to Crafting and Cooking."), "the page explains the skill: what it is, how to raise it and what it helps (skills.json)")
 	view.skill_rows[2] = [5, 25, 0, 50, 1, 0, 25, 0, 100]
 	journal.refresh_skills()
 	text.clear()

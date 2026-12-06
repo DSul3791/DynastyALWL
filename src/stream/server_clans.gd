@@ -39,6 +39,7 @@ var position_of: Callable       # (peer) -> Vector3 or null
 var send_chat: Callable         # (peer, channel, from name, text)
 var send_page: Callable         # (peer, page Dictionary)
 var goal_event: Callable        # (peer, event)
+var unstuck: Callable           # (peer): the line "/unstuck" (server_items.unstuck, R-PLAYER-UNSTUCK); never said aloud
 var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
 
 var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}}}
@@ -74,6 +75,12 @@ func say(peer: int, channel: int, raw: String) -> void:
 	if key == "" or text == "" or channel < PUBLIC or channel > NEAR or not _pace(_said_ms, peer, float(cfg["gap_s"])):
 		return
 
+	if text.to_lower() in ["/unstuck", "/stuck"]:
+		if unstuck.is_valid():
+			unstuck.call(peer)
+
+		return
+
 	var who: String = _name(peer)
 
 	match channel:
@@ -84,7 +91,7 @@ func say(peer: int, channel: int, raw: String) -> void:
 			var id: String = str(_member_of.get(key, ""))
 
 			if id == "":
-				send_chat.call(peer, CLAN, "", "You are not in a clan. Open the Clan page in your Journal to found one.")
+				send_chat.call(peer, CLAN, "", "You are not in a clan. Open your Journal's Clan page (L): it says how to found a clan or join one.")
 				return
 
 			_tell_clan(id, CLAN, who, text)
@@ -99,6 +106,11 @@ func say(peer: int, channel: int, raw: String) -> void:
 
 				if there != null and (there as Vector3).distance_to(at) <= float(cfg["near_m"]):
 					send_chat.call(other, NEAR, who, text)
+
+
+# Both characters are in the same clan (R-BUILD-NO-WALL-IN: a clan mate may build round you).
+func same_clan(a: String, b: String) -> bool:
+	return a != "" and b != "" and str(_member_of.get(a, "")) != "" and str(_member_of.get(a, "")) == str(_member_of.get(b, ""))
 
 
 static func _clean(raw: String, most: int) -> String:
@@ -157,8 +169,11 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 
 			mine["invited"][target] = _name(peer)
 			_dirty = true
-			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [_name(peer), mine["name"]])
+			_tell_key(target, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [_name(peer), mine["name"]])
 			_tell_clan(id, CLAN, "", "%s invited %s." % [_name(peer), _display(target)])
+
+			for target_peer in _peers_of(target):
+				_send_page(target_peer)   # the invited player's page carries the invite now: their screen says so and an open Clan page shows Join
 		ACCEPT:
 			var asked: Dictionary = clans.get(who, {})
 
@@ -335,9 +350,15 @@ func joined(peer: int) -> void:
 			if target != key and not (clans[id]["votes"][target] as Dictionary).has(key):
 				send_chat.call(peer, CLAN, "", "A vote on removing %s from the clan waits for you on the Clan page in your Journal." % _display(target))
 
+	var asked: bool = false
+
 	for other in clans:
 		if (clans[other]["invited"] as Dictionary).has(key) and id == "":
-			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open the Clan page in your Journal to join." % [clans[other]["invited"][key], clans[other]["name"]])
+			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [clans[other]["invited"][key], clans[other]["name"]])
+			asked = true
+
+	if asked:
+		_send_page(peer)   # an invite that waited while they were away is said on their screen too
 
 
 # The Clan page as this player sees it (protocol 172): no character keys, only tags.

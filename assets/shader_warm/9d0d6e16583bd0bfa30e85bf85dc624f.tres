@@ -1,0 +1,14 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[resource]
+particle_flag_align_y = true
+emission_shape = 3
+emission_box_extents = Vector3(24, 0.3, 24)
+direction = Vector3(0.90107507, -0.4226183, -0.09725034)
+spread = 0.6
+initial_velocity_min = 5.205643
+initial_velocity_max = 6.625364
+gravity = Vector3(0, 0, 0)
+collision_mode = 2
+sub_emitter_mode = 3
+sub_emitter_amount_at_collision = 4

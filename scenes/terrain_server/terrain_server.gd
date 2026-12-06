@@ -108,6 +108,7 @@ var max_players: int = MAX_PLAYERS       # --max-players=N (tests: a full server
 const MAX_QUEUE_PER_PEER := 20000
 const KEY_BURST := 8000                # block keys one peer may ask for at once; it refills KEY_REFILL_PER_S a second (one peer flooding must not fill the queue)
 const KEY_REFILL_PER_S := 4000.0
+const URGENT_PER_ASK := 1024            # urgent keys (a loader waiting on the block) taken from one ask whatever the budget; more are prefetch
 const WeatherScript := preload("res://src/shared/weather.gd")
 const ClimateScript := preload("res://src/shared/climate.gd")
 const DrinkRulesScript := preload("res://src/shared/drink_rules.gd")
@@ -170,6 +171,7 @@ var _rain_hours_hour: int = -1
 var _blood_sent: Dictionary = {}       # peer -> hash of the blood trail last sent
 var _burrows_sent: Dictionary = {}     # peer -> hash of the burrow spots last sent
 var _trap_marks_sent: Dictionary = {}  # peer -> hash of the trap marks last sent for its Map
+var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map marks last sent (protocol 173)
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
 var _far_fires_sent: Dictionary = {}   # peer -> hash of the far lit campfires last sent (protocol 114)
@@ -533,6 +535,8 @@ func _ready() -> void:
 	clans.goal_event = func(peer, event): items._goal_event(peer, event)
 	clans.setup(store_dir)
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
+	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
+	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
@@ -857,6 +861,8 @@ func _ready() -> void:
 	animals.canopy_ready = func(x, z): return _cover_ready(Vector3(x, 0.0, z))
 	animals.undergrowth = func(point): return flora.in_undergrowth(point)
 	animals.player_stalk = func(): return items.peer_stalk_factors()
+	animals.player_gear = func(): return items.peer_gear()   # worn clothes: noise and look (R-CLOTH-STEALTH-GEAR)
+	animals.player_lit = func(): return items.peer_lit()   # a torch bearer is easy to see at night (docs/design/ANIMAL_EYESIGHT.md)
 	animals.player_stealth = func(): return items.peer_stealth_levels()   # Stealth (docs/design/STEALTH.md)
 	animals.sneak_xp = func(index): items.practice_sneak(index)
 	animals.player_cover = func(at):   # trunks and boulders near a player that can hide them from eyes (senses.hide_reach_m, trunk_m)
@@ -933,6 +939,7 @@ func _ready() -> void:
 	map_knowledge.in_cave = _in_cave
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
+	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
 	items.forgot_key = func(key): map_knowledge.forget_key(key)
@@ -1242,6 +1249,10 @@ func _ready() -> void:
 	_auth.protocol = NetScript.PROTOCOL_VERSION   # a client of another protocol is told why at the first word (161), before any call it would misread
 	_auth.password_hash = _server_settings.password_hash
 	_auth.salt = _server_settings.salt
+
+	if not _server_settings.players.is_empty():   # each player their own name and password (174, R-JOIN-PLAYER-PASSWORDS): the players salt
+		_auth.salt = _server_settings.players_salt
+		_auth.player_hash = Callable(_server_settings, "player_hash")
 	_auth.address_of = func(peer: int) -> String: return server_peer.get_peer(peer).get_remote_address() if server_peer.get_peer(peer) != null else "?"
 	_auth.log_event = func(text: String) -> void: _events.event(text)
 	_auth.attach_server(multiplayer as SceneMultiplayer)
@@ -1319,6 +1330,12 @@ func _ready() -> void:
 		var account: String = identity.authenticate(peer, key)
 
 		if account == "":
+			return
+
+		var player: String = _auth.name_of(peer)
+
+		if player != "" and not _server_settings.link_key(player, key):
+			_refuse_join(peer, build, "This character belongs to another player on this server. Make a new character to play here.")
 			return
 
 		if _full_for(peer, identity.store_key(account)):
@@ -1846,6 +1863,7 @@ func _on_position_reported(peer_id: int, position: Vector3, velocity: Vector3) -
 	if generator.tile_cached(position.x, position.z):
 		var water: Array = _player_water_at(position)
 		items.set_swimming(peer_id, SwimScript.swimming(position.y, water[0], water[1]))
+		items.set_wade(peer_id, SwimScript.wade_m(position.y, water[0], water[1]))
 		items.set_head_under(peer_id, SwimScript.head_under(position.y, water[0], water[1]))
 		items.set_cave_pool(peer_id, SwimScript.swimming(position.y, water[0], water[1]) and _in_cave_pool(position))
 	else:
@@ -1932,6 +1950,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_blood_sent.erase(peer_id)
 	_burrows_sent.erase(peer_id)
 	_trap_marks_sent.erase(peer_id)
+	_pins_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
 	clans.forget_peer(peer_id)
@@ -1961,6 +1980,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 # Urgent keys go before every prefetch key; a prefetch key asked for again
 # as urgent moves up.
+# QA #47 (TINY, build 12155): an urgent key is a client loader waiting for that block. Over the key budget or with a full queue it was dropped
+# with the prefetch and never answered, so the loader gave up after 30 s ("Error loading voxel block") and the engine kept the block empty: a
+# hole in the ground until it went out of view. Now the budget and the queue cap hold back only prefetch; urgent keys (at most URGENT_PER_ASK
+# an ask, the client has a few loaders) are queued and run the budget into debt, so prefetch waits until it refills; a debt of KEY_BURST stops all.
 func _on_blocks_requested(peer_id: int, keys: PackedInt32Array, urgent: int) -> void:
 	var added: int = 0
 	var now: int = Time.get_ticks_msec()
@@ -1969,19 +1992,22 @@ func _on_blocks_requested(peer_id: int, keys: PackedInt32Array, urgent: int) -> 
 	budget[0] = minf(float(KEY_BURST), float(budget[0]) + float(now - int(budget[1])) * 0.001 * KEY_REFILL_PER_S)
 	budget[1] = now
 	@warning_ignore("integer_division")
-	var wanted: int = mini(keys.size() / 4, int(budget[0]))
-	budget[0] = float(budget[0]) - float(wanted)
-	_key_budget[peer_id] = budget
+	var count: int = keys.size() / 4
+	var urgent_n: int = clampi(urgent, 0, mini(count, URGENT_PER_ASK))
 
-	for n in range(wanted):
-		if _queue.size() + _prefetch.size() >= MAX_QUEUE_PER_PEER:
-			break
+	for n in range(count):
+		if float(budget[0]) <= -float(KEY_BURST):
+			break   # a peer KEY_BURST in debt is flooding (a game has a few loaders waiting): nothing more until the budget refills
 
+		if n >= urgent_n and (float(budget[0]) < 1.0 or _queue.size() + _prefetch.size() >= MAX_QUEUE_PER_PEER):
+			break   # urgent keys come first in an ask: the rest is prefetch
+
+		budget[0] = maxf(float(budget[0]) - 1.0, -float(KEY_BURST))
 		var key: Vector4i = Vector4i(keys[4 * n], keys[4 * n + 1], keys[4 * n + 2], clampi(keys[4 * n + 3], 0, 15))
 		var id: Array = [peer_id, key]
 		var state: String = _queued.get(id, "")
 
-		if n < urgent:
+		if n < urgent_n:
 			if key.w == 0:
 				_idle_anchor[peer_id] = Vector3i(key.x, key.y, key.z)
 
@@ -3701,6 +3727,12 @@ func _send_npcs(delta: float) -> void:
 		if not _trap_marks_sent.has(peer) or int(_trap_marks_sent[peer]) != marks_sig:
 			_trap_marks_sent[peer] = marks_sig
 			net.trap_marks.rpc_id(peer, items.trap_marks(peer))
+
+		var pins_sig: int = map_knowledge.pins_sig(peer)   # the player's own map marks (protocol 173): sent on joining and when they change
+
+		if pins_sig >= 0 and int(_pins_sent.get(peer, -1)) != pins_sig:
+			_pins_sent[peer] = pins_sig
+			net.map_pins.rpc_id(peer, map_knowledge.pins_of(peer))
 
 		var trail: PackedVector3Array = animals.blood_near(at)
 		var trail_sig: int = hash(trail)

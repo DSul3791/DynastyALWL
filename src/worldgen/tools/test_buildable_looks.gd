@@ -181,12 +181,15 @@ func _b1a_run() -> void:
 		check(not _solid_at(node, Vector3(0.0, 1.3, 0.0)) and _solid_at(node, Vector3(0.0, 0.5, 0.0)) and _solid_at(node, Vector3(0.0, 2.1, 0.0)) and _solid_at(node, Vector3(0.75, 1.3, 0.0)), "%s: open at 1.3 m, solid under, over and beside the gap" % look)
 
 	for item in ["bronze_hammer", "iron_hammer", "steel_hammer"]:
-		var mesh: Mesh = BasicLook.mesh_for(item)
+		# Their procedural shape (base_entry), drawn where the approved Meshy model is not imported (data/look/model_files.json "held"; Lane A has the
+		# models since 4 Dec 2026, so mesh_for gives the model there).
+		var shaped: Dictionary = BasicLook.base_entry(item)
+		var mesh: Mesh = BasicLook.mesh(str(shaped.get("shape", "hammer")), Color.html(str(shaped.get("color", "#8a8a8a"))), float(shaped.get("size", 1.0)), shaped.get("bits", [])) if not shaped.is_empty() else null
 		check(mesh != null and mesh.get_surface_count() >= 2, "%s: a hammer with a metal surface" % item)
 
 		if mesh != null:
 			var box: AABB = mesh.get_aabb()
-			# The stone hammer's procedural shape (its looks row), not its Meshy model (4 Dec 2026): the metal hammers are still drawn by shape.
+			# The stone hammer's procedural shape (its looks row), not its Meshy model (4 Dec 2026), as the metal hammers' above.
 			var row: Dictionary = BasicLook.entry("stone_hammer")
 			var stone: AABB = BasicLook.mesh(str(row.get("shape", "hammer")), Color.html(str(row.get("color", "#7d7a74"))), float(row.get("size", 1.0)), row.get("bits", [])).get_aabb()
 			# The same haft as the stone hammer (its grip end and a hammer's length); the forged head across it is longer than the stone lump, so only its
@@ -442,20 +445,21 @@ const C34_SIZES := {
 	"weapon_rack": Vector3(1.2, 1.6, 0.3), "armour_stand": Vector3(0.6, 1.8, 0.6), "sign": Vector3(0.6, 1.35, 0.1),
 	"tusk_mount": Vector3(0.44, 2.15, 0.3), "clay_bloomery": Vector3(1.2, 1.45, 1.2), "stonecutters_bench": Vector3(2.0, 1.15, 1.0),
 	"fish_trap_set": Vector3(0.8, 0.45, 0.5), "bird_trap_set": Vector3(1.2, 0.8, 1.2),   # drawn at twice its 0.6 m footprint (Dave 1 Dec 2026, looks only)
+	"good_fish_trap_set": Vector3(1.0, 0.6, 0.65), "quality_fish_trap_set": Vector3(1.2, 0.7, 0.8),   # the fish trap drawn 1.25 and 1.5 times as big (R-FISH-GEAR-TIERS)
 	"iron_anvil": Vector3(0.6, 0.85, 0.4), "preserving_jar": Vector3(0.5, 0.6, 0.5), "root_cellar": Vector3(2.0, 0.7, 2.0),
 	"log_shelf": Vector3(1.2, 1.25, 0.3), "iron_chest": Vector3(1.0, 0.65, 0.6), "wooden_crate": Vector3(0.8, 0.85, 0.8),
 	"engineered_pillar": Vector3(0.5, 2.6, 0.5), "fortified_pillar": Vector3(0.6, 2.6, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),
 	"fortified_wall_top": Vector3(2.0, 0.85, 0.4), "mixer": Vector3(1.2, 1.1, 0.8),
-	"chicken_coop": Vector3(1.6, 1.5, 2.0), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
+	"chicken_coop": Vector3(2.78, 1.75, 3.47), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
-	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
-	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.45, 2.0), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough
+	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 1.6 x 2.0 floor times 1.732 and 1.5 tall times 1.167, its Refined tier's size for 15 birds (R-ANIMAL-COOP-TIERS); 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
+	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.6, 2.0), "log_sleigh": Vector3(1.4, 1.2, 3.6), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough; the two sleighs (R-HAUL-SLEIGHS)
 	"bellows": Vector3(0.8, 0.5, 0.5), "grindstone": Vector3(0.9, 0.9, 0.6), "cooking_crane": Vector3(0.6, 1.25, 0.4),   # stations with their own looks (3 Dec 2026)
 	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
 	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
 }
-const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
-const C34_LOW := {"fish_trap_set": 0.3, "bird_trap_set": 0.3, "small_log_sled": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
+const C34_NOT_SOLID := ["tusk_mount", "fish_trap_set", "good_fish_trap_set", "quality_fish_trap_set", "bird_trap_set", "sap_tap", "cooking_crane"]   # hung on a wall, a trap you can walk over (no blocks_walk), or hung in a fireplace
+const C34_LOW := {"fish_trap_set": 0.3, "good_fish_trap_set": 0.3, "quality_fish_trap_set": 0.3, "bird_trap_set": 0.3}   # pieces lower than the usual 0.4 m: the traps lie on the ground
 
 
 func _c34_mesh_box(node: Node3D) -> AABB:

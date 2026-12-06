@@ -110,8 +110,7 @@ func setup() -> void:
 	_particles.process_material = _process_material
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(0.08, 0.08)
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	_shader_material = ShaderMaterial.new()
 	_shader_material.shader = shader
 	_shader_material.set_shader_parameter("fade_from", FADE_FROM_M)

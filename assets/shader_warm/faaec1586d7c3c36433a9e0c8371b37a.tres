@@ -1,0 +1,55 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+uniform float sway = 0.006;
+// Sway by wind (FloraView.set_wind): until its first call the old two sines.
+uniform bool wind_on = false;
+uniform float wind_k = 1.0;        // sway scale from the wind speed, k(u) = smoothstep(1.5, 3, u) * (u / 12)^2
+uniform float wind_flutter = 1.0;  // leaf flutter scale, 0.1 + 0.9 * smoothstep(2, 8, u)
+uniform vec2 wind_to = vec2(0.0);  // where the wind blows toward (x, z), unit length
+uniform float gain = 0.72;   // 0.85 until 5 Nov 2026: in the PC meadow noon shot (spawn meadow, sun 1.0) the tall reeds read near white and the tufts a shade brighter than the meadow grass round them
+varying vec3 lp;
+
+float h3(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+void vertex() {
+	lp = VERTEX;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bend = max(VERTEX.y, 0.0) * sway;
+	if (wind_on) {
+		// Sway by wind (docs/design/trees_weather_design.md part A): one 0.26 Hz sway under a slow gust swell, about a crown bent downwind by half the sway.
+		float swell = 0.6 + 0.4 * sin(TIME * 0.38 + wp.x * 0.013 + wp.z * 0.017);
+		float swing = swell * sin(TIME * 1.63 + wp.x * 0.05 + wp.z * 0.04);
+		vec2 push = wind_to * (0.5 + swing) + vec2(-wind_to.y, wind_to.x) * 0.25 * swing;
+		VERTEX.xz += push * bend * wind_k;
+	} else {
+		float gust = sin(TIME * 0.9 + wp.x * 0.05 + wp.z * 0.04) + 0.4 * sin(TIME * 1.9 + wp.x * 0.11 + wp.z * 0.09);
+		VERTEX.x += gust * bend;
+		VERTEX.z += gust * bend * 0.6;
+	}
+}
+
+void fragment() {
+	float streak = vnoise(lp * vec3(260.0, 30.0, 260.0));     // fine lines running up a blade or a cactus rib
+	vec3 c = COLOR.rgb * gain * (0.9 + 0.18 * streak);
+	c *= mix(0.78, 1.0, smoothstep(0.0, 0.25, lp.y));         // a little shade at the foot, among the other stems
+	ALBEDO = c;
+	BACKLIGHT = c * 0.2;   // 0.3 until 5 Nov 2026: with the noon sun behind them the pale reeds glowed white
+	ROUGHNESS = 0.9;
+}
+"

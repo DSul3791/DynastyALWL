@@ -1,0 +1,159 @@
+{
+	"npc": "wren",
+	"note": "Wren of the trainers' caravan (Dave 5 Dec 2026; /mnt/project-files/trainers/CAST.md). See hob.json for the format.",
+	"barks": {
+		"greeting": [
+			"Hey! You run here?",
+			"Hi there. Want a race?",
+			"Welcome! Stretch first."
+		],
+		"farewell": [
+			"Run well!",
+			"Keep your knees soft.",
+			"See you at the finish."
+		],
+		"idle": [
+			"I beat a horse once. Ask anyone.",
+			"Hills are faster than roads.",
+			"My legs want to go."
+		],
+		"complaint": [
+			"Forgive me, I feel poorly today.",
+			"My head aches. Speak quickly.",
+			"Pardon me, I did not sleep.",
+			"I am not myself today.",
+			"A fever has me. Be brief.",
+			"My back is sore from the road.",
+			"Forgive my temper, I am unwell.",
+			"I need a rest. Come back soon."
+		],
+		"cooldown": [
+			"Later, friend.",
+			"Give me a moment."
+		],
+		"info": [
+			"Bend your knees when you land.",
+			"Drink before you are thirsty.",
+			"Short steps uphill."
+		]
+	},
+	"roots": [
+		{
+			"node": "post"
+		}
+	],
+	"nodes": {
+		"post": {
+			"text": "$greeting",
+			"choices": [
+				{
+					"text": "What do you sell?",
+					"goto": "wares"
+				},
+				{
+					"text": "Teach me to jump.",
+					"goto": "lessons",
+					"if": {
+						"trainer": "ready"
+					}
+				},
+				{
+					"text": "Teach me to jump.",
+					"goto": "not_ready",
+					"if": {
+						"trainer": "not_ready"
+					}
+				},
+				{
+					"text": "Tell me about yourself.",
+					"goto": "about"
+				},
+				{
+					"text": "Any advice?",
+					"goto": "advice"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"wares": {
+			"text": [
+				"Shoes, water, bandages and nut cakes.",
+				"Everything a runner needs."
+			],
+			"effects": [
+				{
+					"open_shop": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"about": {
+			"text": "I carried letters between towns. I ran over the hills while riders took the road.",
+			"choices": [
+				{
+					"text": "And then?",
+					"goto": "about2"
+				},
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				}
+			]
+		},
+		"about2": {
+			"text": "I raced a horse once and won. Now I teach the young ones in every town we stop at.",
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"advice": {
+			"text": [
+				"Bend your knees when you land.",
+				"Drink before you are thirsty.",
+				"Short steps uphill."
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"not_ready": {
+			"text": "You are not ready yet. Come back when you have some experience.",
+			"choices": [
+				{
+					"text": "I will.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bye": {
+			"text": "$farewell",
+			"end": true
+		}
+	}
+}

@@ -6,7 +6,7 @@ extends Node3D
 # its own character, the body the creator made (dynasty_body.gd with its sliders, skin and hair, dressed like the player's own body by
 # avatar_driver.gd dress_worn), a little in the past between its sent points (motion_buffer.gd, as the animals), with the player's own
 # clip rules (avatar_driver.gd clip_for, hook_clip: idle, walk, jog, run, crouch, sit, lie, swim, a log on the shoulder), its held item
-# in the right hand and its name above. A player who leaves or goes out of range is removed.
+# in the right hand and its name above (hidden while they crouch or crawl, R-PLAYER-NAME-HIDE). A player who leaves or goes out of range is removed.
 # Nothing collides with these bodies and nothing can hit them (no collider): player-versus-player rules are Dave's.
 # Animation by distance, as npc_view.gd: every frame to 15 m, every 2nd to 40 m, every 4th to 70 m, a held pose beyond.
 # Footsteps (Dave 23 Nov 2026, sound hard to pinpoint; other players made no step sound at all): a step every stride of drawn travel on
@@ -60,7 +60,7 @@ const CARRY_LOG_RADIUS_M := 0.14
 const LOG_COLOR := Color(0.32, 0.23, 0.15)
 const NAME_HEIGHT_M := 2.05
 const NO_NAME := "Traveller"
-const STEP_M := [1.2, 1.7]               # terrain_client.gd STEP_M: metres per step walking, running at the run clip's own pace (the run lengthens: avatar_driver run_step_m)
+const STEP_M := [1.2, 2.45]              # terrain_client.gd STEP_M: metres per step walking, running (the clips' own steps, R-MOVE-RUN-STRIDE)
 const RUN_FROM_MPS: float = AvatarDriver.RUN_FROM   # drawn pace from which the run clip plays (5 m/s), so its footsteps take the run step: they follow the feet drawn
 const STEP_FROM_MPS := 1.0               # slower than this makes no steps (terrain_client.gd _update_bob)
 const FALL_FROM_MPS := 3.0              # sinking this fast, and steeper than the flat pace (no walk down a slope does both), is a fall
@@ -88,7 +88,7 @@ func on_look(peer: int, char_name: String, body: String, code: String, worn: Pac
 	var before: Dictionary = _looks.get(peer, {})
 	_looks[peer] = {"name": char_name, "body": body, "code": code, "worn": worn}
 	var genome: Dictionary = BodyGenerator.decode(code) if code != "" else {}
-	DynastyBodyScript.warm([body if BodyModels.has(body) else BodyModels.DEFAULT], [str(genome.get("hair_model", HairModels.NONE))])   # on loader threads, before the body is made
+	DynastyBodyScript.warm([body if BodyModels.pickable(body) else BodyModels.DEFAULT], [str(genome.get("hair_model", HairModels.NONE))])   # on loader threads, before the body is made
 
 	if not _bodies.has(peer):
 		return
@@ -163,6 +163,7 @@ func on_rows(ids: PackedInt32Array, positions: PackedVector3Array, yaws: PackedF
 
 		b["swings"] = swings
 		b["state"] = int(states[i])
+		_show_name(b)   # at once, so a crouching player coming into range never shows the name for a frame
 		b["left"] = int(left[i]) if i < left.size() else 0
 		var more_now: int = int(more[i]) if i < more.size() else 0
 
@@ -292,6 +293,7 @@ func _process(delta: float) -> void:
 		_show_held(b)
 		_show_left(b, distance)
 		_show_line(b, distance)
+		_show_name(b)
 		_pose_bow(b, distance)
 		var player: AnimationPlayer = rig.get("animation_player") as AnimationPlayer
 
@@ -363,7 +365,7 @@ func _count_steps(b: Dictionary, velocity: Vector3, delta: float, distance: floa
 		return
 
 	var running: bool = pace >= RUN_FROM_MPS
-	var length: float = AvatarDriver.run_step_m(pace) if running else float(STEP_M[0])   # the run's step lengthens with its stride (R-MOVE-RUN-STRIDE)
+	var length: float = float(STEP_M[1 if running else 0])
 	var travelled: float = float(b.get("stride", 0.0)) + pace * delta
 
 	if travelled >= length:
@@ -542,6 +544,19 @@ static func cast_point(body: Vector3, code: int) -> Vector3:
 	var y: int = (code >> 8) & 255
 	var z: int = code & 255
 	return body + Vector3(x - 256 if x > 127 else x, y - 256 if y > 127 else y, z - 256 if z > 127 else z) * CAST_STEP_M
+
+
+# The name over the head is hidden while that player crouches or crawls (Dave 5 Dec 2026, R-PLAYER-NAME-HIDE: "crouching or crawling makes
+# your name tag invisible"), for every other player, clan mates too, and not while swimming; asleep or fainted keeps it shown (thread's picks).
+func _show_name(b: Dictionary) -> void:
+	var label: Label3D = b.get("label", null) as Label3D
+
+	if label == null or not is_instance_valid(label):
+		return
+
+	var state: int = int(b["state"])
+	var stance: int = state & 3
+	label.visible = not ((stance == StanceScript.CROUCH or stance == StanceScript.LIE) and (state & (ASLEEP | SWIM)) == 0)
 
 
 func _show_line(b: Dictionary, distance: float) -> void:
@@ -1058,7 +1073,7 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		rig.play("idle")
 
-	var b: Dictionary = {"peer": peer, "node": root, "rig": rig, "samples": [], "row_ms": -1, "state": 0, "held": 0, "shown_held": 0}
+	var b: Dictionary = {"peer": peer, "node": root, "rig": rig, "label": label, "samples": [], "row_ms": -1, "state": 0, "held": 0, "shown_held": 0}
 	_dress(b)
 	return b
 
@@ -1066,7 +1081,7 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 # The body a look wears: Dave's Dynasty body of that model shaped by the creator's code, or the generated body when the glb is not imported.
 static func make_rig(body: String, genome: Dictionary) -> Node3D:
 	if DynastyBodyScript.available():
-		var rig: Node3D = DynastyBodyScript.new(body if BodyModels.has(body) else BodyModels.DEFAULT)
+		var rig: Node3D = DynastyBodyScript.new(body if BodyModels.pickable(body) else BodyModels.DEFAULT)
 
 		if not genome.is_empty():
 			rig.set_proportions(genome)

@@ -58,8 +58,7 @@ void fragment() {
 
 
 func _ready() -> void:
-	var shader: Shader = Shader.new()
-	shader.code = ICE_SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(ICE_SHADER)
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 

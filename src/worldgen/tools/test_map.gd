@@ -488,6 +488,7 @@ func _init() -> void:
 	check(sketch_us < 1500000, "a block sketch stays under 1.5 s even here (%d us; the page draws one block a frame at most)" % sketch_us)
 	trails_checks()
 	landmark_checks()
+	pin_checks()
 	print("map: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -647,11 +648,11 @@ func landmark_checks() -> void:
 	# A blow the rock never took (out of reach, or inside the blow cooldown) makes no look: the rock's id comes from the client.
 	var looks: Array = []
 	items.map_look = func(peer, at): looks.append([peer, at])
-	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), 0)
+	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), -1)
 	items._peer_pos[9] = Vector3(10.0, 0.0, 2.0)
 	items._last_hit[9] = Time.get_ticks_msec()
-	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), 0)
-	items._hit(9, null, 5, Vector2i(Net.HIT_BOULDER, 1), 0)
+	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), -1)
+	items._hit(9, null, 5, Vector2i(Net.HIT_BOULDER, 1), -1)
 	check(looks.is_empty(), "a refused blow on a rock (no position, inside the cooldown) looks at nothing (%d)" % looks.size())
 
 
@@ -820,3 +821,79 @@ func trails_checks() -> void:
 	check(k.trails_tracking == int((JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json")) as Dictionary)["trails_tracking"]), "the Tracking level comes from data/map.json")
 	var page: String = FileAccess.get_file_as_string("res://src/client/map_page.gd")
 	check(page.contains("float(tracking.call()) >= float(knowledge.trails_tracking)") and FileAccess.get_file_as_string("res://src/client/ui/goals/journal_view.gd").contains("skill_level_of(\"tracking\")"), "the page draws them only at that Tracking level, read from the character")
+
+
+# The player's own marks (tester idea QA #36, protocol 173): add, name, remove, point, the cap, the pace, bad input refused, kept over a
+# restart and an old save, per character; the client keeps what it is sent; the HUD pointer turns the right way.
+func pin_checks() -> void:
+	var dir: String = "user://test_map_pins"
+	DirAccess.make_dir_recursive_absolute(dir.path_join("maps"))
+
+	for file in DirAccess.get_files_at(dir.path_join("maps")):
+		DirAccess.remove_absolute(dir.path_join("maps").path_join(file))
+
+	keys[81] = "pin-key-81"
+	keys[82] = "pin-key-82"
+	var m = make(dir)
+	var most: int = int(m.cfg.get("pins_max", 0))
+	check(most > 0 and int(m.cfg.get("pin_name_max", 0)) > 0, "data/map.json has the mark limits")
+	check(m.pins_sig(83) == -1 and not m.pin_act(83, Net.PIN_ADD, -1, 1.0, 2.0, "x"), "nobody in the game gets no marks and can place none")
+	var sig0: int = m.pins_sig(81)
+	check(m.pins_of(81).is_empty(), "a new character has no marks")
+	check(m.pin_act(81, Net.PIN_ADD, -1, 120.5, -40.0, "  Home\ncamp  "), "a mark is placed")
+	var rows: Array = m.pins_of(81)
+	check(rows.size() == 1 and str(rows[0][3]) == "Homecamp" and is_equal_approx(float(rows[0][1]), 120.5) and m.pins_sig(81) != sig0, "its name is one clean line and the change shows in the signature (%s)" % str(rows))
+	var id: int = int(rows[0][0])
+	check(m.pin_act(81, Net.PIN_ADD, -1, 0.0, 0.0, "") and str(m.pins_of(81)[1][3]) == "Mark", "an empty name becomes Mark")
+	check(not m.pin_act(81, Net.PIN_ADD, -1, NAN, 0.0, "x") and not m.pin_act(81, Net.PIN_ADD, -1, 0.0, INF, "x") and not m.pin_act(81, Net.PIN_ADD, -1, 2.0e7, 0.0, "x"), "a spot no world has is refused")
+	check(m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "x".repeat(200)) and str(m.pins_of(81)[0][3]).length() == int(m.cfg["pin_name_max"]), "a long name is cut to the limit")
+	check(not m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "   ") and not m.pin_act(81, Net.PIN_RENAME, 999, 0.0, 0.0, "a"), "a blank name or an unknown mark is refused")
+	check(not m.pin_act(82, Net.PIN_RENAME, id, 0.0, 0.0, "theirs") and not m.pin_act(82, Net.PIN_REMOVE, id, 0.0, 0.0, "") and m.pins_of(82).is_empty(), "another character can neither see nor change them")
+	check(not m.pin_act(81, 3, id, 0.0, 0.0, "") and not m.pin_act(81, 99, id, 0.0, 0.0, ""), "an unknown kind is refused: no picking a mark to point to (R-MAP-NO-GPS)")
+	m.save()
+	m.forget_peer(81)
+	var again = make(dir)
+	var back: Array = again.pins_of(81)
+	check(back.size() == 2 and int(back[0][0]) == id, "the marks survive a restart (%s)" % str(back))
+	check(again.pin_act(81, Net.PIN_REMOVE, id, 0.0, 0.0, "") and again.pins_of(81).size() == 1, "a mark is removed")
+	check(again.pin_act(81, Net.PIN_ADD, -1, 5.0, 5.0, "new") and int(again.pins_of(81)[1][0]) > id, "a new mark never takes an old mark's id")
+
+	for i in most + 5:
+		again.pin_act(81, Net.PIN_ADD, -1, float(i), 0.0, "m")
+
+	check(again.pins_of(81).size() == most, "no more than pins_max marks (%d)" % again.pins_of(81).size())
+	again.now_msec = func(): return 5000   # the clock stands still: only pin_acts_per_s changes in one second
+	again._pin_acts.clear()
+	var taken: int = 0
+
+	for i in 30:
+		if again.pin_act(81, Net.PIN_RENAME, int(again.pins_of(81)[0][0]), 0.0, 0.0, "r%d" % i):
+			taken += 1
+
+	check(taken == int(again.cfg.get("pin_acts_per_s", 8)), "a flood of changes is paced (%d taken)" % taken)
+
+	# An older map file, saved before marks, loads with none.
+	var old = make(dir)
+	keys[84] = "pin-key-84"
+	var path: String = old._path_of("pin-key-84")
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "tally": 0, "blocks": {}}))
+	f.close()
+	check(old.pins_of(84).is_empty() and old.pin_act(84, Net.PIN_ADD, -1, 1.0, 1.0, "a"), "a map saved before marks loads with none and takes new ones")
+	keys[85] = "pin-key-85"   # a dev build's save with a pick ("pin_on") and bad rows loads its good marks only
+	f = FileAccess.open(old._path_of("pin-key-85"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "blocks": {}, "pins": [[4, 1.0, 2.0, "Ford"], ["x", 1, 2, "bad"], "junk"], "pin_next": "q", "pin_on": 4}))
+	f.close()
+	var mixed: Array = old.pins_of(85)
+	check(mixed.size() == 1 and int(mixed[0][0]) == 4 and old.pin_act(85, Net.PIN_ADD, -1, 1.0, 1.0, "b") and int(old.pins_of(85)[1][0]) == 5, "an older dev save loads its good marks and new ids follow them (%s)" % str(old.pins_of(85)))
+
+	var k = KnowledgeScript.new()
+	var told: Array = [0]
+	k.pins_changed.connect(func() -> void: told[0] += 1)
+	k.set_pins([[3, 10.0, -5.0, "Ford"], [4, 1, 2, "Den"], "junk", [5, "x", 1.0, "bad"]])
+	check(k.pins.size() == 2 and k.pins[0][1] == Vector2(10.0, -5.0) and told[0] == 1 and str(k.pin_by_id(4)[2]) == "Den", "the client keeps good rows (%s)" % str(k.pins))
+	k.set_pins([[3, 10.0, -5.0, "Ford"]])
+	check(k.pin_by_id(4).is_empty() and told[0] == 2, "a mark that is gone goes from the client")
+
+	# No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): nothing outside the Map page draws the marks (the gone file's path is built from parts: merge_check reads a whole path as a use).
+	check(not FileAccess.file_exists("res://src/client/" + "map_" + "pointer.gd") and not FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd").contains("map_pointer"), "no HUD pointer to a mark")

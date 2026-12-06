@@ -29,8 +29,8 @@ All true construction pieces use the established building hammer and placement v
 | Wall quality | Single straight or arched empty frame | Double straight or arched empty frame |
 |---|---|---|
 | **Crude** | 3 Twine, 20 Thatch, 6 Stick | 6 Twine, 40 Thatch, 12 Stick |
-| **Rustic** | 6 Logs, 2 Twine | 12 Logs, 4 Twine |
-| **Refined** | 4 Planks, 1 Twine | 8 Planks, 2 Twine |
+| **Rustic** | 48 Copper nails or better, 12 Planks | 96 Copper nails or better, 24 Planks |
+| **Refined** | 48 Bronze nails or better, 2 Planks, 10 Hardwood boards | 96 Bronze nails or better, 4 Planks, 20 Hardwood boards |
 | **Sturdy** | 12 Cut Stone Blocks, 4 Mortar | 24 Cut Stone Blocks, 8 Mortar |
 | **Superior** | 16 Brick, 4 Mortar | 32 Brick, 8 Mortar |
 | **Engineered** | 11 Concrete | 22 Concrete |
@@ -91,5 +91,5 @@ The ghost and the server now use one rule for what keeps a piece out (`Placement
 |---|---|---|
 | PL-1 | Floors a station or furniture stands on: every foundation and every ceiling cell (piece_kind "floor"), not roofs, walls, stairs or fences. Not on a floor: what hangs on something (doors, pots, platters), the sawmill and water wheel, the fish trap, path patches and tilled beds, mine props, the lean-to, wells and pumps. A campfire still goes on foundations only, never on a ceiling. Where floors are stacked the one nearest the aim wins, so a ground-floor aim is not lifted to the floor above (a fire on a foundation took the highest one before). | **Assumed on Dave's behalf** (provisional) |
 | PL-2 | Only the middle of the station need be over the floor; it may hang a little past the edge. | **Assumed on Dave's behalf** (provisional) |
-| PL-3 | A building piece and a station or furniture are kept apart only where they would overlap (stations counted 1.6 m tall so they fit under a stacked foundation 2 m up, walls 2.4 m; touching is fine), not by the old 2.5 m gap, so stations go inside houses and against walls. Furniture (gap_exempt) still ignores walls, as before, so wall torches, mounts and signs still hang on them. Two stations, and a fire and anything, keep the 2.5 m gap as before. | **Assumed on Dave's behalf** (provisional) |
+| PL-3 | A building piece and a station or furniture are kept apart only where they would overlap (stations counted 1.6 m tall so they fit under a stacked foundation 2 m up, walls 2.4 m; touching is fine), not by the old 2.5 m gap, so stations go inside houses and against walls. Furniture (gap_exempt) still ignores walls, as before, so wall torches, mounts and signs still hang on them. Two workstations, and a fire and anything, keep the 2.5 m gap; storage ("snug": chests, cupboards, shelves, racks, cages) is kept off any station or store only by boxes that meet (Dave 5 Dec 2026, R-BUILD-FURNITURE-FLUSH). | **Assumed on Dave's behalf** (provisional) |
 | PL-4 | Roof panels and corners never keep a station out (they lie above it). | **Assumed on Dave's behalf** (provisional) |

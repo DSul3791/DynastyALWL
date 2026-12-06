@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled;
+
+instance uniform float age = 0.0;      // 0 .. 1 over the splash
+
+void fragment() {
+	float d = length(UV - vec2(0.5)) * 2.0;
+	float r = 0.2 + 0.8 * age;
+	float ring = exp(-pow((d - r) * 9.0, 2.0)) + 0.5 * exp(-pow((d - r * 0.6) * 12.0, 2.0));
+	ALBEDO = vec3(0.78, 0.8, 0.82);
+	ALPHA = clamp(ring, 0.0, 1.0) * (1.0 - age) * 0.55 * step(d, 1.0);
+}
+"
