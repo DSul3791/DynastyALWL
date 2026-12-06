@@ -1261,13 +1261,17 @@ func _set_widths(g: Dictionary) -> void:
 # tints the whole albedo by skin / DEFAULT_SKIN. The default creator skin leaves Dave's look exactly as painted; a darker or paler skin keeps every painted crease and the loincloth
 # stays a darker shade of it. The skin comes from the genome (set_proportions), not from the argument, so a body without a genome is never tinted by the old bodies' fixed SKIN.
 # Clothes colours are baked in and not painted yet (worn clothing is gap 1 of docs/DYNASTY_BODY.md).
-const DEFAULT_SKIN := Color(0.82, 0.62, 0.48)      # body_generator.gd make_genome's default skin = Dave's painted skin
+const DEFAULT_SKIN := BodyModels.PAINTED_SKIN     # body_generator.gd make_genome's default skin = Dave's painted skin
 const TINT_MAX := 1.3                              # a much paler skin than Dave's brightens the texture at most this much per channel
+const GREY_TINT_MAX := 2.5                         # a body drawn from grey (body_models.gd "painted_skin", R-CHAR-STYLES) is brightened up to this, so a pale skin reaches it
 var _skin_material: BaseMaterial3D
 
 
-static func skin_tint(skin: Color) -> Color:
-	return Color(clampf(skin.r / DEFAULT_SKIN.r, 0.05, TINT_MAX), clampf(skin.g / DEFAULT_SKIN.g, 0.05, TINT_MAX), clampf(skin.b / DEFAULT_SKIN.b, 0.05, TINT_MAX))
+# The tint for a skin colour on a body ("" = Dave's painted bodies, and the first-person arms, which are Body A's parts).
+static func skin_tint(skin: Color, model: String = "") -> Color:
+	var painted: Color = BodyModels.painted_skin(model) if model != "" else DEFAULT_SKIN
+	var most: float = GREY_TINT_MAX if model != "" and BodyModels.grey_skin(model) else TINT_MAX
+	return Color(clampf(skin.r / painted.r, 0.05, most), clampf(skin.g / painted.g, 0.05, most), clampf(skin.b / painted.b, 0.05, most))
 
 
 func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = Color(0.14, 0.11, 0.09)) -> void:
@@ -1283,7 +1287,7 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 		_skin_material = painted.duplicate() as BaseMaterial3D       # each body its own copy: the glb's material is shared by every body
 		body_mesh.set_surface_override_material(0, _skin_material)
 
-	_skin_material.albedo_color = skin_tint(genome["skin"])
+	_skin_material.albedo_color = skin_tint(genome["skin"], model)
 
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it

@@ -1415,6 +1415,12 @@ def player_styles():
     lines = [l.lower() for l in rows.splitlines() if not l.strip().startswith("#") and '"npc": true' not in l]
     bad = [w for w in ("dragon", "draconic") if any(w in l for l in lines)]
     check("R-CHAR-STYLES", not bad, f"no dragon-people body among the player bodies ({bad or 'none'})")
+    prop = (ROOT / "src/client/character/dynasty_proportions.gd").read_text(encoding="utf-8")
+    spans = {k: re.search(r'"%s": \[([0-9.]+), ([0-9.]+)\]' % k, prop) for k in ("arms", "legs", "torso")}
+    wide = re.search(r'^const WIDE := \[([^\]]*)\]', (ROOT / "src/client/character/creator_logic.gd").read_text(encoding="utf-8"), re.M)
+    check("R-CHAR-STYLES", all(m and abs(float(m.group(1)) - 0.8) < 0.03 and abs(float(m.group(2)) - 1.2) < 0.03 for m in spans.values())
+          and wide and all(f'"{k}"' in wide.group(1) for k in ("arms", "legs", "torso", "build")),
+          "arms, legs and torso reach about 20 percent either way and the creator lets arms, legs, torso and build run their whole range")
 
 
 def hair_any_body():

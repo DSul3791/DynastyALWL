@@ -4,7 +4,7 @@ extends Control
 # a lock on every value, a dice for everything and one per section, undo and redo, a reset, a share code box and a preview of the body that turns only when dragged and zooms to the part being changed.
 # Dave 28 Nov 2026 (R-CHAR-CREATOR-PAGES): "start with a different page that say pick your Archtype and show all our Base Player Character models for people to choose", "remove the preset
 # button. make a reset button and remove the body drop down". So the page opens on Pick your Archetype (one card per body_models.gd row, each its own turning-free preview); picking one
-# opens the editor on that body, and the editor's Archetype button goes back to the cards. The sliders reach 3/4 as far as before (creator_logic.gd LIMIT).
+# opens the editor on that body, and the editor's Archetype button goes back to the cards. The sliders reach 3/4 as far as before (creator_logic.gd LIMIT), arms, legs, torso and build all the way (WIDE).
 # Not connected to the game, the server or any account: it only edits a genome and shows the body. The rules live in src/client/character/creator_logic.gd.
 #   godot --path . res://scenes/creator_proto/creator_proto.tscn        (a window opens)
 
@@ -16,6 +16,7 @@ const Store := preload("res://src/client/character/character_store.gd")
 const Record := preload("res://src/client/character/character_record.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
+const Cultures := preload("res://src/client/character/cultures.gd")
 const Style := preload("res://src/client/character/page_style.gd")
 
 const SELECT_SCENE := "res://scenes/character_select/character_select.tscn"
@@ -337,7 +338,7 @@ func _build_sliders(body: VBoxContainer, section: String) -> void:
 		row.add_child(name_label)
 		var slider: HSlider = HSlider.new()
 		slider.min_value = Logic.low(key)
-		slider.max_value = Logic.LIMIT
+		slider.max_value = Logic.high(key)
 		slider.step = 0.01
 		slider.custom_minimum_size = Vector2(180, 32)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -641,6 +642,7 @@ func _use_dynasty() -> bool:
 # The body model: the preview changes to it at once, keeping the sliders.
 func _pick_body(id: String) -> void:
 	_body_model = id
+	logic.culture = BodyModels.culture(id)
 	_rebuild_body()
 	_show_hair_model()
 
@@ -683,14 +685,37 @@ func _build_archetypes() -> void:
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(title)
 	_add_back(row)
-	var cards: HBoxContainer = HBoxContainer.new()
-	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cards.add_theme_constant_override("separation", 16)
-	page.add_child(cards)
+	# The bodies grouped by culture (Dave 6 Dec 2026, R-CHAR-STYLES), each group under its culture's name, in cultures.gd order; a culture with no body is not shown.
+	# The cards themselves still carry no name (R-CHAR-CREATOR-PAGES).
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	var groups: VBoxContainer = VBoxContainer.new()
+	groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	groups.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	groups.add_theme_constant_override("separation", 12)
+	scroll.add_child(groups)
 
-	for id in BodyModels.ids():
-		cards.add_child(_archetype_card(str(id)))
+	for culture in Cultures.ids():
+		var members: Array = BodyModels.ids().filter(func(id: Variant) -> bool: return BodyModels.culture(str(id)) == culture)
+
+		if members.is_empty():
+			continue
+
+		var heading: Label = Label.new()
+		heading.text = Cultures.label(culture)
+		heading.add_theme_font_size_override("font_size", Style.FONT_BUTTON)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		groups.add_child(heading)
+		var cards: HBoxContainer = HBoxContainer.new()
+		cards.alignment = BoxContainer.ALIGNMENT_CENTER
+		cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cards.add_theme_constant_override("separation", 16)
+		groups.add_child(cards)
+
+		for id in members:
+			cards.add_child(_archetype_card(str(id)))
 
 
 func _archetype_card(id: String) -> Control:
@@ -740,7 +765,14 @@ func pick_archetype(id: String) -> void:
 		return
 
 	if id != _body_model:
+		var culture_before: String = BodyModels.culture(_body_model)
 		_pick_body(id)
+
+		# A card of another culture starts in that culture's first skin colour unless the skin is already one of its presets (R-CHAR-STYLES). Only on a
+		# click here, so a saved character opened for editing keeps its own colour.
+		if logic.culture != culture_before and not Cultures.is_preset(logic.culture, logic.genome.get("skin", Color.BLACK)):
+			logic.set_color("skin", Cultures.skins(logic.culture)[0])
+			_changed("Skin set for the " + Cultures.label(logic.culture))
 
 	show_archetypes(false)
 	_status.text = "Open a section and drag a slider, or press Randomise everything."
