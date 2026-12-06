@@ -62,17 +62,18 @@ func _init() -> void:
 
 	var npcs = make(dir)
 	var town: Array = npcs.npcs.keys().filter(func(id): return str(npcs.npcs[id].get("tribe", "")) == "")   # the goblin tribes' members are test_goblin_camp's
-	check(town.size() == 2 and npcs.markers.size() >= 6, "the data loads: two townspeople and the markers (%s)" % str(town))
-	check(npcs.roster().filter(func(row): return not str(row[3]).begins_with("goblin:")).size() == 2, "the roster lists both")
+	var cast: int = (npcs.cfg["npcs"] as Array).size()   # Hob, Edda and the caravan's trainers (R-SKILLS-TRAINERS)
+	check(town.size() == cast and town.has("hob") and town.has("edda") and npcs.markers.size() >= 6, "the data loads: the camp's people and the markers (%s)" % str(town))
+	check(npcs.roster().filter(func(row): return not str(row[3]).begins_with("goblin:")).size() == cast, "the roster lists them all")
 
 	# A player arrives at night: the shopkeeper is in bed, the guard is at his post, both placed by the schedule.
 	run(npcs, 0.2)
 	var hob: Dictionary = npcs.npcs["hob"]
 	var edda: Dictionary = npcs.npcs["edda"]
 	check(hob["placed"] and int(hob["state"]) == npcs.SLEEP and str(hob["package"]) == "sleep", "3:30 the shopkeeper sleeps (%s)" % str(hob["package"]))
-	check(edda["placed"] and int(edda["state"]) == npcs.STAND and str(edda["package"]) == "work", "3:30 the guard stands at his post (%s)" % str(edda["package"]))
+	check(edda["placed"] and int(edda["state"]) == npcs.SIT and str(edda["package"]) == "watch", "3:30 the guard keeps watch from her chair (%s)" % str(edda["package"]))
 	check(str(hob["claims"].get("bed", "")) != "", "the shopkeeper holds a bed")
-	check(npcs.rows_near(players[0]).size() == 2, "both are sent to a player nearby")
+	check(npcs.rows_near(players[0]).filter(func(row): return str(row[0]) == "hob" or str(row[0]) == "edda").size() == 2, "both are sent to a player nearby")
 
 	# Morning: Hob gets up and walks to his post (work at 7); it takes about distance / 1.4 seconds.
 	hour = 7.5

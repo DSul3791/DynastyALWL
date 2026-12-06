@@ -16,6 +16,7 @@ const GUARD := 5                # protocol 146: a goblin tribe member standing i
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # goblin tribe members (server_tribes.gd): NPCs at their own camp spots
 const OWN := "own"              # a tribe member's one package and marker kind: it stands at its own spot all day (data/creatures/goblin_tribes.json)
 const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
 
 var hour_now: Callable          # () -> hour of the game day, 0..24
 var ground_height: Callable     # (x, z) -> height
@@ -325,6 +326,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	if pkg_name != npc["package"]:
 		npc["package"] = pkg_name
+		npc.erase("task")   # a new package starts at its marker (_step_busy)
 		_release_other(npc, str(pkg.get("marker", "")))
 
 		if npc["state"] != WALK:
@@ -349,6 +351,11 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		return
 
 	var marker: Dictionary = markers[id]
+
+	if float(pkg.get("roam_m", 0.0)) > 0.0:
+		_step_busy(npc, id, pkg, dt)
+		return
+
 	var target: Vector3 = Vector3(marker["x"], 0.0, marker["z"])
 	var r: Dictionary = Steering.step(npc["pos"], target, float(cfg.get("walk_mps", 1.4)), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
 
@@ -370,6 +377,73 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		if npc["stuck"] >= 20:   # boxed in for a while: put it on its marker rather than leave it standing in a wall
 			npc["pos"] = _marker_pos(marker)
 			npc["stuck"] = 0
+
+
+# --- Camp life (Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "they should walk around their campsites mostly. Look like they are working on stuff.
+# Have seats to sit on from time to time near the fire") ---
+# A package with roam_m (npcs.json camp_life) keeps its NPC busy round its marker: at the marker itself as the package says, on a seat by the
+# camp fire (SIT, facing it), or at a task spot near the marker (WORK: npc_view.gd plays one of the NPC's own busy clips). It picks again
+# every busy_s; its first pick in a package is the marker. shortcut: the seat ring is round the one camp fire (each household's own fire
+# comes with the vendor move); a task spot is any open ground near the marker.
+func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) -> void:
+	var marker: Dictionary = markers[marker_id]
+	var task: Dictionary = npc.get("task", {})
+
+	if task.is_empty() or str(task.get("for", "")) != marker_id or _t >= float(task["until"]) or int(npc.get("stuck", 0)) >= 20:
+		task = _pick_task(npc, marker_id, float(pkg.get("roam_m", 0.0)), task.is_empty() or str(task.get("for", "")) != marker_id or int(npc.get("stuck", 0)) >= 20)
+		npc["task"] = task
+		npc["stuck"] = 0
+
+	var r: Dictionary = Steering.step(npc["pos"], task["pos"], float(cfg.get("walk_mps", 1.4)), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+
+	if r["arrived"]:
+		var kind: String = str(task["kind"])
+		npc["pos"] = _marker_pos(marker) if kind == "post" else r["pos"]
+		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
+		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else WORK)
+		npc["stuck"] = 0
+
+		if kind == "post":
+			_watch(npc, npc.get("look", Vector3.INF))
+	elif r["moved"]:
+		npc["pos"] = r["pos"]
+		npc["heading"] = r["heading"]
+		npc["state"] = WALK
+		npc["stuck"] = 0
+	else:
+		npc["stuck"] = int(npc.get("stuck", 0)) + 1   # boxed in: it picks again (the marker) after a while
+		npc["state"] = STAND
+
+		if int(npc["stuck"]) >= 20 and str(task["kind"]) == "post":   # boxed in on the way to its own marker: put it there rather than leave it in a wall
+			npc["pos"] = _marker_pos(marker)
+
+
+# Where a busy NPC goes next: {for, kind "post" | "seat" | "task", pos, heading, until}.
+func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) -> Dictionary:
+	var life: Dictionary = cfg.get("camp_life", {})
+	var span: Array = life.get("busy_s", [40.0, 90.0])
+	var marker: Dictionary = markers[marker_id]
+	var home: Vector2 = Vector2(float(marker["x"]), float(marker["z"]))
+	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}
+	var roll: float = randf()
+	var fire: Vector2 = NpcCamp.fire_spot()
+
+	if first or roll < float(life.get("post_share", 0.35)):
+		return task
+
+	if roll < float(life.get("post_share", 0.35)) + float(life.get("seat_share", 0.25)) and fire.is_finite() and fire.distance_to(home) <= float(life.get("seat_reach_m", 45.0)):
+		var round_at: float = float(absi(str(npc["id"]).hash()) % 12) * TAU / 12.0   # each its own place in the ring
+		var seat: Vector2 = fire + Vector2(cos(round_at), sin(round_at)) * float(life.get("seat_m", 2.6))
+		task["kind"] = "seat"
+		task["pos"] = Vector3(seat.x, 0.0, seat.y)
+		task["heading"] = _facing(task["pos"], Vector3(fire.x, 0.0, fire.y), 0.0)
+		return task
+
+	var spot: Vector2 = home + Vector2.from_angle(randf() * TAU) * randf_range(1.0, maxf(roam, 1.0))
+	task["kind"] = "task"
+	task["pos"] = Vector3(spot.x, 0.0, spot.y)
+	task["heading"] = randf() * TAU
+	return task
 
 
 # A tribe member near players (ServerTribes.avoid): true when that decided this step. From a character who struck one it runs into the cave

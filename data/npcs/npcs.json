@@ -1,5 +1,5 @@
 {
-	"note": "Classic NPC system, step A (Radar, Steve-approved 2026-10-21; design in items/NPC_DESIGN.md). packages: what an NPC does in a slot; 'marker' is the kind of world marker it goes to (bed, chair, post) and 'state' the body state there. schedule: 24 hourly slots of package names, read with the NPC's own jitter (+/- jitter_min). Beyond active_radius_m from every player an NPC is dormant: not simulated, placed at the marker its schedule says when a player comes in range. Tick rates by distance to the nearest player: near (hz_near within near_m), mid (hz_mid within mid_m), far (hz_far). Markers live in markers.json (x, z; the ground gives y) and admin additions in the store folder. test_hold (Dave 2026-10-21, TEST): while an NPC id is listed there it does that package all day (Hob at a post, Edda in a chair, both facing the spawn x 53301 z 68427); delete test_hold to restore the day schedules. Routines (build 566): packages eat (table), wander (square, a short walk about the town) and shelter (a roofed marker). In rain at or above shelter_rain an NPC doing a package listed in shelter_from goes to the nearest free shelter marker instead and returns when it stops. Every schedule is 24 slots naming a package; tests/test_npc_routines.gd checks sleep hours, marker kinds and slot counts. body and hair (Dave 1 Dec 2026, Edda a woman): the client draws the NPC with that body model (body_models.gd id, Body A when left out) and hair style (hair_models.gd id, none when left out), npc_view.gd look_of. role trainer: the trainers' caravan (Dave 5 Dec 2026, R-SKILLS-TRAINERS; data/npcs/trainers.json, data/npcs/camp.json caravan; stories and looks in /mnt/project-files/trainers/CAST.md). sheet: the character's kind and character sheet, attributes 0 to 100 (50 an ordinary person) and its own skills 1 to 100 (Dave: \"Create a new character background with a name and stats/attributes for each Trainer\"); the game does not read it yet. trade: a trainer at their post by their wagon; unlike work it is not in shelter_from, because the wagon is their roof and a shower must not empty the caravan.",
+	"note": "Classic NPC system, step A (Radar, Steve-approved 2026-10-21; design in items/NPC_DESIGN.md). packages: what an NPC does in a slot; 'marker' is the kind of world marker it goes to (bed, chair, post) and 'state' the body state there. schedule: 24 hourly slots of package names, read with the NPC's own jitter (+/- jitter_min). Beyond active_radius_m from every player an NPC is dormant: not simulated, placed at the marker its schedule says when a player comes in range. Tick rates by distance to the nearest player: near (hz_near within near_m), mid (hz_mid within mid_m), far (hz_far). Markers live in markers.json (x, z; the ground gives y) and admin additions in the store folder. test_hold (Dave 2026-10-21, TEST): while an NPC id is listed there it does that package all day; since camp life (6 Dec 2026) it holds Hob to trade and Edda to watch, both busy round the camp (roam_m) and awake at every hour so the camp's shop and trainer are always open; delete test_hold to restore the day schedules. Routines (build 566): packages eat (table), wander (square, a short walk about the town) and shelter (a roofed marker). In rain at or above shelter_rain an NPC doing a package listed in shelter_from goes to the nearest free shelter marker instead and returns when it stops. Every schedule is 24 slots naming a package; tests/test_npc_routines.gd checks sleep hours, marker kinds and slot counts. body and hair (Dave 1 Dec 2026, Edda a woman): the client draws the NPC with that body model (body_models.gd id, Body A when left out) and hair style (hair_models.gd id, none when left out), npc_view.gd look_of. role trainer: the trainers' caravan (Dave 5 Dec 2026, R-SKILLS-TRAINERS; data/npcs/trainers.json, data/npcs/camp.json caravan; stories and looks in /mnt/project-files/trainers/CAST.md). sheet: the character's kind and character sheet, attributes 0 to 100 (50 an ordinary person) and its own skills 1 to 100 (Dave: \"Create a new character background with a name and stats/attributes for each Trainer\"); the game does not read it yet. trade: a trainer at their post by their wagon; unlike work it is not in shelter_from, because the wagon is their roof and a shower must not empty the caravan.",
 	"active_radius_m": 200.0,
 	"near_m": 60.0,
 	"mid_m": 120.0,
@@ -25,7 +25,8 @@
 		},
 		"trade": {
 			"marker": "post",
-			"state": "stand"
+			"state": "stand",
+			"roam_m": 3.0
 		},
 		"eat": {
 			"marker": "table",
@@ -35,6 +36,11 @@
 			"marker": "square",
 			"state": "stand"
 		},
+		"watch": {
+			"marker": "chair",
+			"state": "sit",
+			"roam_m": 5.0
+		},
 		"shelter": {
 			"marker": "shelter",
 			"state": "stand"
@@ -43,6 +49,7 @@
 	"npcs": [
 		{
 			"id": "hob",
+			"busy": ["use", "crouch", "idle"],
 			"name": "Hob",
 			"role": "shopkeeper",
 			"voice": "hob",
@@ -55,17 +62,17 @@
 				"sleep",
 				"sleep",
 				"sit",
-				"work",
-				"work",
-				"work",
-				"work",
-				"work",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
 				"eat",
-				"work",
-				"work",
-				"work",
-				"work",
-				"work",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
+				"trade",
 				"eat",
 				"sit",
 				"sit",
@@ -76,6 +83,7 @@
 		},
 		{
 			"id": "edda",
+			"busy": ["idle", "swing", "use"],
 			"name": "Edda",
 			"role": "guard",
 			"voice": "edda",
@@ -83,12 +91,12 @@
 			"body": "body_2",
 			"hair": "medium_bob",
 			"schedule": [
-				"work",
-				"work",
-				"work",
-				"work",
-				"work",
-				"work",
+				"watch",
+				"watch",
+				"watch",
+				"watch",
+				"watch",
+				"watch",
 				"sleep",
 				"sleep",
 				"wander",
@@ -100,17 +108,18 @@
 				"eat",
 				"sit",
 				"wander",
-				"work",
-				"work",
-				"work",
-				"work",
-				"work",
-				"work",
-				"work"
+				"watch",
+				"watch",
+				"watch",
+				"watch",
+				"watch",
+				"watch",
+				"watch"
 			]
 		},
 		{
 			"id": "cadoc",
+			"busy": ["crouch", "use"],
 			"name": "Cadoc",
 			"role": "trainer",
 			"voice": "cadoc",
@@ -165,6 +174,7 @@
 		},
 		{
 			"id": "tobin",
+			"busy": ["crouch", "use", "drink"],
 			"name": "Tobin",
 			"role": "trainer",
 			"voice": "tobin",
@@ -215,6 +225,7 @@
 		},
 		{
 			"id": "marga",
+			"busy": ["use", "crouch", "drink"],
 			"name": "Marga",
 			"role": "trainer",
 			"voice": "marga",
@@ -266,6 +277,7 @@
 		},
 		{
 			"id": "durgrim",
+			"busy": ["pick_overhead", "crouch", "use"],
 			"name": "Durgrim",
 			"role": "trainer",
 			"voice": "durgrim",
@@ -318,6 +330,7 @@
 		},
 		{
 			"id": "kesska",
+			"busy": ["crouch", "use"],
 			"name": "Kesska",
 			"role": "trainer",
 			"voice": "kesska",
@@ -369,6 +382,7 @@
 		},
 		{
 			"id": "ithren",
+			"busy": ["chop", "use"],
 			"name": "Ithren",
 			"role": "trainer",
 			"voice": "ithren",
@@ -420,6 +434,7 @@
 		},
 		{
 			"id": "wren",
+			"busy": ["jab", "use", "idle"],
 			"name": "Wren",
 			"role": "trainer",
 			"voice": "wren",
@@ -472,9 +487,10 @@
 		}
 	],
 	"test_hold": {
-		"hob": "work",
-		"edda": "sit"
+		"hob": "trade",
+		"edda": "watch"
 	},
+	"camp_life": {"note": "Dave 6 Dec 2026, R-NPC-CAMP-LIFE (server_npcs.gd _step_busy): a package with roam_m keeps its NPC busy round its marker: every busy_s (a random span) it picks again: back at the marker itself (post_share), a seat by the camp fire seat_m out (seat_share; a stool is drawn under a sitter), or a task spot 1 to roam_m from the marker where it works (state WORK; npc_view.gd plays one of the NPC's own busy clips). Its first pick after waking is the marker.", "busy_s": [40.0, 90.0], "post_share": 0.35, "seat_share": 0.25, "seat_m": 2.6, "seat_reach_m": 45.0},
 	"shelter_rain": 0.35,
 	"shelter_from": [
 		"work",
