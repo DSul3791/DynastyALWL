@@ -2978,6 +2978,99 @@
 				"die": "cattle_dead"
 			},
 			"note": "Sheep (Meshy quadruped rig). Clip names are first guesses from the Meshy quadruped library: set them from the file when it lands."
+		},
+		"lumicervus": {
+			"scene": "res://assets/creatures/lumicervus/lumicervus.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.3,
+			"run_mps": 11.0,
+			"stride_m": 1.4,
+			"length_m": 2.4,
+			"clips": {
+				"0": "cattle_idle",
+				"3": "cattle_alert",
+				"10": "cattle_alert",
+				"12": "cattle_idle",
+				"walk": "cattle_Fwalk",
+				"run": "cattle_Frun",
+				"die": "cattle_dead"
+			},
+			"note": "lumicervus (Meshy quadruped rig). Clip names are first guesses: set from the file when it lands."
+		},
+		"testudo": {
+			"scene": "res://assets/creatures/testudo/testudo.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.25,
+			"run_mps": 0.4,
+			"stride_m": 0.3,
+			"length_m": 3.0,
+			"clips": {
+				"0": "cattle_idle",
+				"3": "cattle_alert",
+				"10": "cattle_alert",
+				"12": "cattle_idle",
+				"walk": "cattle_Fwalk",
+				"run": "cattle_Frun",
+				"die": "cattle_dead"
+			},
+			"note": "testudo (Meshy quadruped rig). Clip names are first guesses: set from the file when it lands."
+		},
+		"caligofelis": {
+			"scene": "res://assets/creatures/caligofelis/caligofelis.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.0,
+			"run_mps": 9.0,
+			"stride_m": 0.6,
+			"length_m": 1.1,
+			"clips": {
+				"0": "cat_idle",
+				"3": "cat_idle",
+				"10": "cat_idle",
+				"12": "cat_idle",
+				"walk": "cat_walk",
+				"run": "cat_run",
+				"19": "cat_sleep"
+			},
+			"note": "caligofelis (Meshy quadruped rig). Clip names are first guesses: set from the file when it lands."
+		},
+		"monoceros": {
+			"scene": "res://assets/creatures/monoceros/monoceros.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.6,
+			"run_mps": 12.0,
+			"stride_m": 1.6,
+			"length_m": 2.4,
+			"clips": {
+				"0": "horse_Idle",
+				"3": "horse_Idle1",
+				"10": "horse_Idle1",
+				"12": "horse_Idle",
+				"walk": "horse_Walk",
+				"run": "horse_Canter"
+			},
+			"note": "monoceros (Meshy quadruped rig). Clip names are first guesses: set from the file when it lands."
+		},
+		"lapidivorax": {
+			"scene": "res://assets/creatures/lapidivorax/lapidivorax.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.6,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.0,
+			"clips": {
+				"0": "cat_idle",
+				"3": "cat_idle",
+				"10": "cat_idle",
+				"12": "cat_idle",
+				"walk": "cat_walk",
+				"run": "cat_run"
+			},
+			"note": "lapidivorax (Meshy quadruped rig). Clip names are first guesses: set from the file when it lands."
 		}
 	}
 }

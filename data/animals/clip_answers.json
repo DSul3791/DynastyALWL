@@ -4,7 +4,12 @@
 		"hill_giant|res://assets/creatures/hill_giant/hill_giant.glb",
 		"giant_goat|res://assets/creatures/giant_goat/giant_goat.glb",
 		"giant_sheep|res://assets/creatures/giant_sheep/giant_sheep.glb",
-		"sheep|res://assets/creatures/sheep/sheep.glb"
+		"sheep|res://assets/creatures/sheep/sheep.glb",
+		"lumicervus|res://assets/creatures/lumicervus/lumicervus.glb",
+		"testudo|res://assets/creatures/testudo/testudo.glb",
+		"caligofelis|res://assets/creatures/caligofelis/caligofelis.glb",
+		"monoceros|res://assets/creatures/monoceros/monoceros.glb",
+		"lapidivorax|res://assets/creatures/lapidivorax/lapidivorax.glb"
 	],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {

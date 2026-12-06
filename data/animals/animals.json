@@ -4588,6 +4588,419 @@
 			"spawn_share": 0.5,
 			"needs_model": true,
 			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). An ordinary woolly sheep (0.8 m at the shoulder; the game had none): flocks of three to seven on grassland and heath, runs from a player."
+		},
+		"lumicervus": {
+			"group_spacing_m": 4.0,
+			"number": 58,
+			"weather": "deer",
+			"name": "Lumicervus",
+			"target_per_player": 1,
+			"spawn_share": 0.25,
+			"health": 70.0,
+			"walk_mps": 1.6,
+			"step_sound_min_mps": 3.0,
+			"note_step_sound": "Dave 2 Dec 2026: \"moose should be the same. silent when walking. moose and deer\" (elk added by the coordinator under his \"deer\"). Its steps are heard only at step_sound_min_mps or faster (a trot or a run; its walk is walk_mps); the prints are left at every pace (client animal_view.gd step_heard).",
+			"flee_mps": 14.0,
+			"lope_mps": 11.0,
+			"graze_s": [
+				8.0,
+				25.0
+			],
+			"wander_m": 14.0,
+			"flee_run_m": 70.0,
+			"herd": [
+				2,
+				4
+			],
+			"alarm_s": [
+				0.3,
+				1.0
+			],
+			"alert_s": [
+				2.0,
+				4.0
+			],
+			"burst_s": 8.0,
+			"trot_share": 0.45,
+			"zig_deg": 10.0,
+			"zig_leg_m": 20.0,
+			"herd_pull_m": 14.0,
+			"eye_m": 2.0,
+			"protective_share": 0.0,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": true
+			},
+			"defend": {
+				"fair_dodge": true,
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 10.0,
+				"charge_m": 10.0,
+				"turn_rad_s": 0.25,
+				"hit_m": 2.2,
+				"damage": 18.0,
+				"recover_s": 5.0,
+				"calm_m": 10.0,
+				"cool_s": 30.0,
+				"corner_m": 4.0,
+				"corner_warn_s": 1.2,
+				"provoked_m": 6.0,
+				"provoked_warn_s": 0.8,
+				"threat_m": 4.0,
+				"threat_warn_s": 0.8
+			},
+			"biomes": {
+				"boreal_forest": 1.0,
+				"mixed_forest": 0.8,
+				"temperate_forest": 0.6,
+				"alpine_meadow": 0.4
+			},
+			"active": {
+				"day": 0.4,
+				"dusk": 1.0,
+				"night": 0.9
+			},
+			"temperament": {
+				"passive": 1.0
+			},
+			"seasons": {
+				"spring": {
+					"threat_x": 1.2
+				},
+				"autumn": {
+					"threat_x": 1.5
+				}
+			},
+			"young": {
+				"hides": true,
+				"share": 0.3,
+				"count": [
+					1,
+					2
+				],
+				"seasons": [
+					"spring",
+					"summer"
+				],
+				"follow_m": 3.0,
+				"spook_x": 1.4,
+				"between_m": 10.0,
+				"warn_s": 0.6,
+				"hp_x": 0.3
+			},
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). An elk-sized deer (1.5 m at the shoulder) whose antlers glow soft blue-white (emissive in the model): small herds in northern and mixed forest, out most at dusk and night, when the glow shows. Elk ways, but always runs (passive)."
+		},
+		"testudo": {
+			"group_spacing_m": 3.0,
+			"number": 59,
+			"weather": "stock",
+			"name": "Garden tortoise",
+			"target_per_player": 1,
+			"spawn_share": 0.2,
+			"health": 400.0,
+			"walk_mps": 0.25,
+			"flee_mps": 0.4,
+			"graze_s": [
+				30.0,
+				120.0
+			],
+			"wander_m": 20.0,
+			"flee_run_m": 4.0,
+			"alarm_s": [
+				0.2,
+				0.8
+			],
+			"alert_s": [
+				1.5,
+				3.5
+			],
+			"burst_s": 2.0,
+			"trot_share": 0.5,
+			"zig_deg": 12.0,
+			"zig_leg_m": 20.0,
+			"herd_pull_m": 0.0,
+			"eye_m": 1.0,
+			"habitat": {
+				"slope_max": 0.4,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": false
+			},
+			"biomes": {
+				"temperate_grassland": 1.0,
+				"heath": 0.8,
+				"dry_scrub": 0.8,
+				"savanna": 0.6,
+				"beach": 0.4
+			},
+			"active": {
+				"day": 1.0,
+				"dusk": 0.3,
+				"night": 0.0
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a wild horse runs from a player at spook_m but kicks one who gets within threat_m or corners it. protective_share 0.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 1.5,
+				"charge_m": 4.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 1.6,
+				"damage": 5.0,
+				"recover_s": 3.0,
+				"calm_m": 7.5,
+				"cool_s": 30.0,
+				"corner_m": 0.0,
+				"corner_warn_s": 0.6,
+				"provoked_m": 3.0,
+				"provoked_warn_s": 0.5,
+				"threat_m": 0.0,
+				"threat_warn_s": 0.5
+			},
+			"needs_model": true,
+			"temperament": {
+				"passive": 1.0
+			},
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Testudo hortulana, a giant tortoise (shell 2.5 m) with moss, flowers and herbs growing on its shell: grazes slowly over grassland and scrub by day, never runs and never fights. Hiding in its shell comes with its clip."
+		},
+		"caligofelis": {
+			"hunger": {
+				"seasons": {
+					"winter": 0.2,
+					"spring": 0.1,
+					"summer": 0.05,
+					"autumn": 0.05
+				}
+			},
+			"number": 60,
+			"weather": "hunter",
+			"name": "Fog cat",
+			"target_per_player": 1,
+			"spawn_share": 0.2,
+			"health": 30.0,
+			"walk_mps": 1.5,
+			"flee_mps": 12.0,
+			"lope_mps": 10.0,
+			"graze_s": [
+				4.0,
+				14.0
+			],
+			"wander_m": 12.0,
+			"flee_run_m": 50.0,
+			"herd": [],
+			"alert_s": [
+				1.0,
+				2.5
+			],
+			"burst_s": 6.0,
+			"trot_share": 0.55,
+			"zig_deg": 20.0,
+			"zig_leg_m": 12.0,
+			"herd_pull_m": 0.0,
+			"eye_m": 0.7,
+			"habitat": {
+				"slope_max": 0.6,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": true
+			},
+			"biomes": {
+				"marsh": 1.0,
+				"boreal_forest": 0.8,
+				"mixed_forest": 0.6,
+				"heath": 0.6
+			},
+			"active": {
+				"day": 0.1,
+				"dusk": 1.0,
+				"night": 1.0
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a fox runs, but bites a player who gets within threat_m or corners it. protective_share 0.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 10.0,
+				"charge_m": 6.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 1.4,
+				"damage": 10.0,
+				"recover_s": 3.0,
+				"calm_m": 6.0,
+				"cool_s": 30.0,
+				"corner_m": 2.5,
+				"corner_warn_s": 0.6,
+				"provoked_m": 4.0,
+				"provoked_warn_s": 0.5,
+				"threat_m": 2.5,
+				"threat_warn_s": 0.5
+			},
+			"temperament": {
+				"passive": 0.9,
+				"neutral": 0.1
+			},
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Caligofelis, a lynx-sized fog cat (1 m) with smoky grey stripes and pale eyes: alone in marsh, heath and northern forest at dusk and night; lynx ways (keeps away from people)."
+		},
+		"monoceros": {
+			"group_spacing_m": 3.5,
+			"number": 61,
+			"weather": "stock",
+			"name": "Unicorn",
+			"target_per_player": 1,
+			"spawn_share": 0.1,
+			"health": 60.0,
+			"walk_mps": 1.6,
+			"step_sound_min_mps": 3.0,
+			"note_step_sound": "Dave 2 Dec 2026: \"horse don't really make any sound while walking only when galloping or running. fix that.\" Its hoof steps are heard only at step_sound_min_mps or faster (a trot, a lope, a gallop; its walk is walk_mps); the prints are left at every pace (client animal_view.gd step_heard).",
+			"flee_mps": 13.7,
+			"lope_mps": 11.0,
+			"graze_s": [
+				6.0,
+				22.0
+			],
+			"wander_m": 12.0,
+			"flee_run_m": 80.0,
+			"herd": [
+				1,
+				3
+			],
+			"alarm_s": [
+				0.2,
+				0.8
+			],
+			"alert_s": [
+				1.5,
+				3.5
+			],
+			"burst_s": 8.0,
+			"trot_share": 0.5,
+			"zig_deg": 12.0,
+			"zig_leg_m": 20.0,
+			"herd_pull_m": 14.0,
+			"eye_m": 1.6,
+			"habitat": {
+				"slope_max": 0.4,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": false
+			},
+			"biomes": {
+				"temperate_grassland": 1.0,
+				"heath": 0.8,
+				"alpine_meadow": 0.6
+			},
+			"active": {
+				"day": 1.0,
+				"dusk": 0.4,
+				"night": 0.0
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a wild horse runs from a player at spook_m but kicks one who gets within threat_m or corners it. protective_share 0.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 7.0,
+				"charge_m": 6.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 1.6,
+				"damage": 10.0,
+				"recover_s": 3.0,
+				"calm_m": 7.5,
+				"cool_s": 30.0,
+				"corner_m": 3.0,
+				"corner_warn_s": 0.6,
+				"provoked_m": 4.5,
+				"provoked_warn_s": 0.5,
+				"threat_m": 3.0,
+				"threat_warn_s": 0.5
+			},
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Monoceros albus, a white wild horse with a long spiral horn: rare, in ones to threes on grassland, heath and alpine meadow; horse ways (runs fast). A shed horn item comes later."
+		},
+		"lapidivorax": {
+			"number": 62,
+			"weather": "small",
+			"name": "Rock licker",
+			"target_per_player": 1,
+			"spawn_share": 0.3,
+			"health": 40.0,
+			"walk_mps": 1.0,
+			"flee_mps": 7.0,
+			"graze_s": [
+				4.0,
+				14.0
+			],
+			"wander_m": 12.0,
+			"flee_run_m": 50.0,
+			"herd": [],
+			"alert_s": [
+				1.0,
+				2.5
+			],
+			"burst_s": 6.0,
+			"trot_share": 0.55,
+			"zig_deg": 20.0,
+			"zig_leg_m": 12.0,
+			"herd_pull_m": 0.0,
+			"eye_m": 0.3,
+			"habitat": {
+				"slope_max": 1.2,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": false,
+				"near_fresh_water_m": 60.0
+			},
+			"biomes": {
+				"bare_rock": 1.0,
+				"alpine_meadow": 0.6,
+				"tundra": 0.5,
+				"dry_scrub": 0.4
+			},
+			"active": {
+				"day": 0.8,
+				"dusk": 1.0,
+				"night": 0.4
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a fox runs, but bites a player who gets within threat_m or corners it. protective_share 0.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 5.0,
+				"charge_m": 3.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 0.8,
+				"damage": 3.0,
+				"recover_s": 3.0,
+				"calm_m": 4.0,
+				"cool_s": 30.0,
+				"corner_m": 2.0,
+				"corner_warn_s": 0.6,
+				"provoked_m": 2.5,
+				"provoked_warn_s": 0.5,
+				"threat_m": 1.5,
+				"threat_warn_s": 0.5
+			},
+			"temperament": {
+				"passive": 1.0
+			},
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Lapidivorax, a badger-sized armoured rock licker (1 m) with granite-speckled plates: alone on bare rock and high ground, licks minerals from stones; runs from people. Curling into a ball comes with its clip."
 		}
 	},
 	"raiders": {"note": "Roving goblin bands (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS; docs/design/categories/FANTASY_CREATURES.md; src/stream/server_raiders.gd). At night (goblin activity >= night_from), every check_s each player not raided within raid_gap_s s and with no band within apart_m draws raid_chance; a band of band_size goblins (health each) comes spawn_m from them out of sight and outside every light. It creeps silently (sneak_mps) to hold_m; within strike_m it raids if at least brave_at stand with it (fewer skulk at skulk_m and only steal). A raid circles at ring_m jumping about and chattering, one lunging in every lunge_every_s for damage within reach_m (never below the wolves' maim floor). A goblin with empty hands takes one unlit loose thing within steal_m every steal_every_s. The target in a fire's or torch's light: they jeer at its edge for jeer_s. A hurt one hisses and flees at flee_mps; kill_break killed and the rest run. creep_s, raid_s, skulk_s: how long each lasts before they leave; gone_m and out of sight, a goblin is gone. All numbers are Claude's picks open to Dave (RAID-1).", "check_s": 60.0, "night_from": 0.9, "raid_chance": 0.15, "raid_gap_s": 1800.0, "apart_m": 400.0, "max_bands": 2, "band_size": [3, 7], "health": 18.0, "spawn_m": [110.0, 160.0], "sneak_mps": 1.4, "run_mps": 4.5, "flee_mps": 6.0, "hold_m": 8.0, "strike_m": 14.0, "brave_at": 3, "ring_m": 4.0, "skulk_m": 18.0, "lunge_every_s": 1.6, "reach_m": 1.6, "damage": 5.0, "steal_m": 25.0, "steal_every_s": 15.0, "steal_give_up_s": 20.0, "jeer_s": 40.0, "kill_break": 2, "creep_s": 240.0, "raid_s": 60.0, "skulk_s": 40.0, "gone_m": 45.0},
@@ -4702,7 +5115,12 @@
 			"hill_giant": [45.0, 8.0, 25.0],
 			"giant_goat": [50.0, 28.0, 60.0],
 			"giant_sheep": [50.0, 35.0, 65.0],
-			"sheep": [50.0, 35.0, 65.0]
+			"sheep": [50.0, 35.0, 65.0],
+			"lumicervus": [70.0, 40.0, 80.0],
+			"testudo": [12.0, 0.0, 0.0],
+			"caligofelis": [50.0, 30.0, 70.0],
+			"monoceros": [50.0, 25.0, 70.0],
+			"lapidivorax": [40.0, 18.0, 40.0]
 		}
 	},
 	"senses": {
@@ -4795,7 +5213,12 @@
 				"hill_giant": "human",
 				"giant_goat": "day_grazer",
 				"giant_sheep": "day_grazer",
-				"sheep": "day_grazer"
+				"sheep": "day_grazer",
+				"lumicervus": "deer",
+				"testudo": "big_herbivore",
+				"caligofelis": "big_cat",
+				"monoceros": "day_grazer",
+				"lapidivorax": "small_night"
 			}
 		},
 		"stealth_skill_note": "Stealth (Dave 3 Dec 2026, docs/design/STEALTH.md, R-SKILL-STEALTH): \"animals and villans etc don't just automatically detect you at a certain range. they have to be look toward you and you need to be visible ... if you are behind a big rock or a tree or anything that hides you there is no way they can see you.\" A calm animal sees only within view_deg round the way it faces, a bird (a flock or flight row) within bird_view_deg, its eyes on the sides of its head (a species row's view_deg wins; a staring one turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one; an animal that has just fled looks all round for wary_s after; animals sense dogs as before, facing and cover are for players). A tree trunk (trunk_m round the tree), a boulder taller than the sight line or a wall within hide_reach_m of the player hides them from eyes; crouched in undergrowth a player is brush_hide_crouch as visible, crawling or lying brush_hide_lie. Hidden or unseen, only ears and nose are left (blind_factor). The player's Stealth 1 to 100 runs the crouch and lie factors from crouch_factor and lie_factor at 1 to stealth_crouch_factor and stealth_lie_factor at 100, the ears-and-nose range and the undergrowth rustle down to stealth_quiet of it at 100 (quieter in general, standing too), and always_notice_m for a crouching or crawling player down to stealth_close_share of it. A deer (notice 60, flee 35) seeing a crouched beginner notices at 24 m and runs at 14 m (as before); at Stealth 100 it notices at 9 m and runs at about 5 m, and from behind or hidden a master gets to about 3 m. Stealth practice (skills.json actions.sneak): a calm animal or bandit within its notice range that would have noticed the player standing but has not because they crouch or crawl, at most once every sneak_xp_s per player. Judged numbers, to be tuned in play.",

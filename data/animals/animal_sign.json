@@ -859,6 +859,76 @@
 					"hint": "Tufts of wool caught on a bush. Sheep passed here."
 				}
 			]
+		},
+		"lumicervus": {
+			"group": "hoofed",
+			"track": "large heart-shaped prints",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Big hoof prints, faint blue dust in them. A lumicervus passed."
+				},
+				{
+					"kind": "rubbing",
+					"hint": "Bark rubbed bare, glowing flecks on it. A lumicervus marked it."
+				}
+			]
+		},
+		"testudo": {
+			"group": "hoofed",
+			"track": "wide round prints and a dragging shell",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Round prints and a shell drag. A garden tortoise passed."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Cropped flowers and a trail of petals. A garden tortoise grazed here."
+				}
+			]
+		},
+		"caligofelis": {
+			"group": "clawed",
+			"track": "round soft prints with no claws",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Soft round prints fading into the mist. A fog cat passed."
+				},
+				{
+					"kind": "scratch",
+					"hint": "Thin claw lines on a dewy log. A fog cat marked it."
+				}
+			]
+		},
+		"monoceros": {
+			"group": "hoofed",
+			"track": "neat unshod hoof prints",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Small neat hoof prints, the grass hardly bent. A unicorn passed."
+				},
+				{
+					"kind": "hair",
+					"hint": "Long white hairs caught on a thorn. A unicorn passed."
+				}
+			]
+		},
+		"lapidivorax": {
+			"group": "clawed",
+			"track": "short wide prints with long claws",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Short clawed prints on bare rock. A rock licker passed."
+				},
+				{
+					"kind": "browse",
+					"hint": "A stone licked smooth and shiny. A rock licker fed here."
+				}
+			]
 		}
 	}
 }

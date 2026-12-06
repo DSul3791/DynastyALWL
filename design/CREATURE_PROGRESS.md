@@ -69,6 +69,11 @@ What the animal view already does for every model (do not rebuild): size from th
 | Giant goat | 55 | done in code, model pending | waiting | Alpine meadow and bare rock, ones to threes |
 | Giant sheep | 56 | done in code, model pending | waiting | Alpine meadow and heath, twos to fours |
 | Sheep | 57 | done in code, model pending | waiting | Grassland and heath, flocks of three to seven |
+| Lumicervus | 58 | done in code, model pending | waiting | Northern and mixed forest, dusk and night, glowing antlers |
+| Garden tortoise | 59 | done in code, model pending | waiting | Grassland and scrub, slow, never runs or fights |
+| Fog cat | 60 | done in code, model pending | waiting | Marsh, heath, northern forest, dusk and night |
+| Unicorn | 61 | done in code, model pending | waiting | Grassland, heath, alpine meadow; rare |
+| Rock licker | 62 | done in code, model pending | waiting | Bare rock and high ground |
 
 New species are added with `python tools/add_species.py <spec.json>` (specs for batch 2 in E:/Software/godotDev/specs on the PC); `--clips` on the creature check lists a file's clips.
 

@@ -505,6 +505,44 @@
 				"roots",
 				"fruit"
 			]
+		},
+		"lumicervus": {
+			"days": 12,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"testudo": {
+			"days": 10,
+			"eats": [
+				"roots",
+				"fruit",
+				"grain"
+			]
+		},
+		"caligofelis": {
+			"days": 16,
+			"eats": [
+				"meat",
+				"fish"
+			]
+		},
+		"monoceros": {
+			"days": 20,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"lapidivorax": {
+			"days": 8,
+			"eats": [
+				"roots",
+				"fruit"
+			]
 		}
 	}
 }

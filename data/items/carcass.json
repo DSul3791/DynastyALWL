@@ -2287,6 +2287,176 @@
 			],
 			"hunt_difficulty": 1.8,
 			"blows": 3
+		},
+		"lumicervus": {
+			"size_kg": 300.0,
+			"parts": [
+				[
+					"raw_meat",
+					14,
+					20
+				],
+				[
+					"hide",
+					2,
+					3
+				],
+				[
+					"bone",
+					8,
+					12
+				],
+				[
+					"sinew",
+					5,
+					8
+				],
+				[
+					"animal_fat",
+					3,
+					6
+				],
+				[
+					"antler",
+					1,
+					2
+				],
+				[
+					"gut",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 2.0,
+			"blows": 8
+		},
+		"testudo": {
+			"size_kg": 900.0,
+			"parts": [
+				[
+					"raw_meat",
+					20,
+					30
+				],
+				[
+					"bone",
+					8,
+					12
+				],
+				[
+					"animal_fat",
+					4,
+					6
+				]
+			],
+			"hunt_difficulty": 0.5,
+			"blows": 20
+		},
+		"caligofelis": {
+			"size_kg": 20.0,
+			"parts": [
+				[
+					"raw_meat",
+					3,
+					5
+				],
+				[
+					"hide",
+					1,
+					2
+				],
+				[
+					"bone",
+					3,
+					4
+				],
+				[
+					"sinew",
+					2,
+					4
+				],
+				[
+					"claw",
+					1,
+					2
+				],
+				[
+					"fur",
+					1,
+					2
+				],
+				[
+					"gut",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 2.4,
+			"blows": 3
+		},
+		"monoceros": {
+			"size_kg": 450.0,
+			"parts": [
+				[
+					"raw_meat",
+					16,
+					22
+				],
+				[
+					"hide",
+					2,
+					3
+				],
+				[
+					"bone",
+					8,
+					12
+				],
+				[
+					"sinew",
+					5,
+					8
+				],
+				[
+					"animal_fat",
+					3,
+					5
+				],
+				[
+					"gut",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 2.0,
+			"blows": 8
+		},
+		"lapidivorax": {
+			"size_kg": 20.0,
+			"parts": [
+				[
+					"raw_meat",
+					2,
+					4
+				],
+				[
+					"hide",
+					1,
+					1
+				],
+				[
+					"bone",
+					2,
+					3
+				],
+				[
+					"animal_fat",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.0,
+			"blows": 4
 		}
 	},
 	"species_note": "Per-species `blows` (Sal, 2026-10-31) = knife blows to dress the body, by size: under 2 kg 1, under 15 kg 2, under 60 kg 3, under 150 kg 4, under 300 kg 6, larger 8. The server reads the species row's `blows`, and the top-level `blows` (4) only for a species without one (server_items.gd _process_carcass). All species use tool_class knife.",
