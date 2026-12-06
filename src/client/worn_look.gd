@@ -368,7 +368,7 @@ static func _material(color: Color, stuff: String = "wool", fitted: bool = false
 const MOTTLE := [0.0, 0.25, -0.15, 0.12, 0.35]      # how much darker (below 0 lighter) each ghillie tuft is than the suit: mottled grass and dead leaves
 const STUD_COLOR := Color(0.74, 0.71, 0.64)      # a rivet head: bright worn metal, so studded leather tells from plain at a glance
 const STUD_M := Vector3(0.026, 0.026, 0.014)
-const STUD_MIN_H := 0.06      # tubes lower than this (ring bands, seams) get no studs
+const STUD_MIN_H := 0.06      # six-sided tubes lower than this (ring bands, cuffs of seams) get no studs; a round cap rim does
 
 
 # Rivet heads for a studded garment (Studded leather, R-CLOTH-STEALTH-GEAR; Lane A worn pictures 6 Dec 2026: it drew exactly as plain leather): small metal squares on
@@ -383,7 +383,7 @@ static func studs_of(parts: Array) -> Array:
 		var size: Vector3 = part["size"]
 		var bone: String = str(part["bone"])
 
-		if not (shape == "cyl" or shape == "cyls") or size.y < STUD_MIN_H or part.has("basis") or (part.get("rot", Vector3.ZERO) as Vector3) != Vector3.ZERO:
+		if not (shape == "cyl" or shape == "cyls") or (shape == "cyl" and size.y < STUD_MIN_H) or part.has("basis") or (part.get("rot", Vector3.ZERO) as Vector3) != Vector3.ZERO:
 			continue
 
 		var body: bool = bone == "chest" or bone == "hips"
@@ -397,7 +397,8 @@ static func studs_of(parts: Array) -> Array:
 			for a in angles:
 				var normal: Vector3 = Vector3(sin(float(a)), 0.0, -cos(float(a)))
 				var spot: Vector3 = Vector3(normal.x * size.x * 0.5 * face, y, normal.z * size.z * 0.5 * face) + normal * 0.004
-				var stud: Dictionary = _p(bone, "box", at * Vector3(1.0, 0.0, 1.0) + spot, STUD_M, Vector3(0.0, -float(a), 0.0), true)
+				var stud: Dictionary = _p(bone, "box", at * Vector3(1.0, 0.0, 1.0) + spot, STUD_M, Vector3.ZERO, true)
+				stud["basis"] = Basis(Vector3.UP, -float(a)) * Basis.from_scale(STUD_M)      # turned flat to the face, sized in its own axes (as _strap)
 				stud["stud"] = true
 				out.append(stud)
 
