@@ -1,0 +1,61 @@
+/* Game Wiki (tools/make_wiki.py builds the pages; this file is written by hand). Colours come from /css/dynasty.css. */
+.wiki { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; max-width: 1180px; margin: -60px auto 0; padding: 0 16px 30px; position: relative; }
+.side { align-self: start; margin-top: 26px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 14px 16px; font-size: 1.02rem; }
+.side h2 { font: 700 0.75rem/1.2 "Cinzel", Georgia, serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); margin: 16px 0 4px; }
+.side ul { list-style: none; margin: 0; padding: 0; }
+.side li a, .side a.home, .side a.front { display: block; padding: 3px 6px; border-radius: 4px; text-decoration: none; color: var(--text); }
+.side a:hover { background: var(--panel-hi); color: var(--red); }
+.side a.here { background: var(--panel-hi); color: var(--ink); font-weight: 600; }
+.side a.home { font-weight: 600; margin-top: 10px; }
+.side a.front { margin-top: 14px; color: var(--gold); }
+.search { position: relative; margin: 0; }
+.search input { width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--text); }
+.search ol { position: absolute; z-index: 5; left: 0; width: min(520px, 90vw); max-height: 60vh; overflow: auto; margin: 4px 0 0; padding: 6px 0;
+             list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18); }
+.search ol a { display: block; padding: 6px 12px; text-decoration: none; color: var(--text); }
+.search ol a:hover, .search ol a:focus { background: var(--panel-hi); }
+.search ol b { display: block; font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+.search ol li.none { padding: 6px 12px; color: var(--muted); }
+.wiki-main { min-width: 0; max-width: none; margin: 0; padding: 0; }
+.wiki-main h2 { margin-top: 26px; }
+.crumbs { margin: 0 0 6px; font-size: 0.95rem; color: var(--muted); }
+.blurb { font-size: 1.2rem; color: var(--ink); margin-top: 0; }
+.legend { font-size: 0.95rem; color: var(--muted); text-align: left; }
+.menu summary { display: none; cursor: pointer; font-weight: 600; padding: 8px 6px 0; }
+.legend .tag { margin-left: 10px; }
+.legend .tag:first-child { margin-left: 0; }
+.toc { font-size: 0.98rem; margin: 10px 0 0; padding: 8px 12px; background: var(--panel-hi); border-radius: 4px; }
+.tag { display: inline-block; font: 700 0.68rem/1 "Cinzel", Georgia, serif; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+       padding: 4px 6px 3px; border-radius: 3px; vertical-align: 2px; color: #fff; }
+.tag.now { background: var(--ok); }
+.tag.next { background: var(--sky); }
+.tag.coming { background: var(--gold-hi); color: var(--ink); }
+ul.facts { padding-left: 0; list-style: none; }
+ul.facts li { margin: 0 0 9px; padding-left: 92px; text-indent: -92px; }
+ul.facts li .tag { width: 84px; text-align: center; text-indent: 0; margin-right: 6px; }
+blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--gold-hi); background: var(--panel-hi); font-style: italic; }
+blockquote cite { display: block; font-style: normal; font-size: 0.95rem; color: var(--muted); margin-top: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-top: 18px; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; background: #fff8; }
+.card h2 { margin: 0 0 2px; font-size: 1.2rem; }
+.card .gb { margin: 0 0 8px; color: var(--muted); font-size: 0.95rem; }
+.card ul { margin: 0; padding-left: 18px; }
+.card li span { display: block; color: var(--muted); font-size: 0.9rem; line-height: 1.35; margin-bottom: 4px; }
+.card .soon { color: var(--muted); font-style: italic; margin: 0; }
+.scroll { overflow-x: auto; }
+.wt { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.wt th { text-align: left; font: 700 0.75rem/1.2 "Cinzel", Georgia, serif; letter-spacing: 0.06em; color: var(--muted); padding: 6px 8px; }
+.wt td { vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
+.wt td.nm { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.wt tr:target td { background: #f6e4b4; }
+.ic { display: inline-block; width: 40px; height: 40px; vertical-align: middle; margin: -6px 8px -6px 0; background-repeat: no-repeat; }
+.ic.none { background: var(--panel-hi); border-radius: 4px; }
+@media (max-width: 820px) {
+  .wiki { grid-template-columns: minmax(0, 1fr); margin-top: -30px; }
+  .menu summary { display: block; }
+  .side ul { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+  ul.facts li { padding-left: 0; text-indent: 0; }
+  ul.facts li .tag { width: auto; }
+  .wt td.nm { white-space: normal; }
+}
