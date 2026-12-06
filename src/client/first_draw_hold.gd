@@ -11,6 +11,10 @@ extends RefCounted
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const MAX_MSEC := 90000                # whatever is still hidden then is shown at once, as before
 const DONE_QUIET_MSEC := 500           # nothing new to show for this long: done
+const EMPTY_FRAMES := 3                # EXP-48C: first a few frames with no world piece at all (sky, light, shadow pass alone)
+const PIPELINE_MONITORS := [["surface", Performance.PIPELINE_COMPILATIONS_SURFACE], ["mesh", Performance.PIPELINE_COMPILATIONS_MESH],
+	["specialization", Performance.PIPELINE_COMPILATIONS_SPECIALIZATION], ["draw", Performance.PIPELINE_COMPILATIONS_DRAW],
+	["canvas", Performance.PIPELINE_COMPILATIONS_CANVAS]]
 
 var busy: bool = false
 var hidden_count: int = 0
@@ -26,6 +30,8 @@ var _last_msec: int = 0
 var _quiet_since_msec: int = 0
 var _frames: int = 0
 var _last_shown: String = ""           # what the previous frame showed, printed with the time that frame then took
+var _pipelines_seen: Array[int] = []
+var _at_welcome: bool = false          # EXP-48C: each piece hidden at the welcome is its own group, to name the one that costs
 
 
 func start(root: Node) -> void:
@@ -37,7 +43,10 @@ func start(root: Node) -> void:
 	_started_msec = Time.get_ticks_msec()
 	_last_msec = _started_msec
 	_quiet_since_msec = _started_msec
+	_pipelines_text()
+	_at_welcome = true
 	_hide_under(root)
+	_at_welcome = false
 	root.get_tree().node_added.connect(_on_node_added)
 	FreezeWatchScript.printer.line("Terrain client: first draw: %d 3D pieces hidden at the welcome in %d material groups (%d ms)" % [hidden_count, _order.size(), Time.get_ticks_msec() - _started_msec])
 
@@ -52,16 +61,23 @@ func step() -> bool:
 	var frame_ms: int = now - _last_msec
 	_last_msec = now
 
-	if _last_shown != "" and frame_ms >= 200:
-		FreezeWatchScript.printer.line("Terrain client: first draw frame %d took %d ms after showing %s" % [_frames - 1, frame_ms, _last_shown])
+	var built: String = _pipelines_text()
+
+	if _last_shown != "" or frame_ms >= 200:
+		FreezeWatchScript.printer.line("Terrain client: first draw frame %d took %d ms after showing %s, pipelines built: %s" % [_frames - 1, frame_ms, _last_shown if _last_shown != "" else "nothing", built])
 
 	_last_shown = ""
+
+	if _frames <= EMPTY_FRAMES:
+		_quiet_since_msec = now
+		_last_shown = "nothing (empty frame)"
+		return false
 
 	if now - _started_msec >= MAX_MSEC:
 		finish("cap reached")
 		return true
 
-	var count: int = 8 if frame_ms < 100 else (2 if frame_ms < 300 else 1)
+	var count: int = 1   # EXP-48C: one group a frame, to pin the cost on one piece
 	var names: PackedStringArray = PackedStringArray()
 
 	while count > 0 and not _order.is_empty():
@@ -125,7 +141,9 @@ func _consider(node: Node) -> void:
 
 	var key: String = _key(node)
 
-	if _shown.has(key):
+	if _at_welcome:
+		key += "#%d" % node.get_instance_id()
+	elif _shown.has(key):
 		return   # its materials are built already
 
 	(node as Node3D).visible = false
@@ -148,7 +166,7 @@ func _on_game_changed(node: Node) -> void:
 
 
 func _show_group(key: String) -> int:
-	_shown[key] = true
+	_shown[key.get_slice("#", 0)] = true   # a welcome piece's own group stands for its materials too
 	var shown_nodes: int = 0
 
 	for node in _groups.get(key, []):
@@ -166,6 +184,25 @@ func _show_group(key: String) -> int:
 
 	_groups.erase(key)
 	return shown_nodes
+
+
+# Pipelines built since the last call, as "surface 3, mesh 1" ("none" when none).
+func _pipelines_text() -> String:
+	if _pipelines_seen.size() != PIPELINE_MONITORS.size():
+		_pipelines_seen.resize(PIPELINE_MONITORS.size())
+		_pipelines_seen.fill(0)
+
+	var parts: PackedStringArray = PackedStringArray()
+
+	for i in range(PIPELINE_MONITORS.size()):
+		var total: int = int(Performance.get_monitor(PIPELINE_MONITORS[i][1]))
+
+		if total != _pipelines_seen[i]:
+			parts.append("%s %d" % [PIPELINE_MONITORS[i][0], total - _pipelines_seen[i]])
+
+		_pipelines_seen[i] = total
+
+	return "none" if parts.is_empty() else ", ".join(parts)
 
 
 # The piece's kind and the materials it draws with: pieces with the same key need the same pipelines.
