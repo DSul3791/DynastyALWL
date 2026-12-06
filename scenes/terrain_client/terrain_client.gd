@@ -682,7 +682,7 @@ func _ready() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			break
 
-	if DisplayServer.get_name() != "headless" and not shot_lock:   # QA #48 EXP-48D: the renderer's features switched on before any world material exists
+	if DisplayServer.get_name() != "headless":   # QA #48 EXP-48D: the renderer's features switched on before any world material exists (picture runs too: unwarmed, their first draw after an import stalled 14 s to 20 minutes, Lane A 6 Dec 2026)
 		_feature_warm = FeatureWarmScript.new()
 		add_child(_feature_warm)
 		_feature_warm.setup(quality)
@@ -2296,7 +2296,7 @@ func _welcome_body(info: Dictionary) -> void:
 	if is_instance_valid(_feature_warm):
 		_feature_warm.stop()
 
-	if _connect_window != null and not shot_lock:   # a window run behind the Joining window; picture runs draw at once
+	if _connect_window != null or (shot_lock and DisplayServer.get_name() != "headless"):   # a window run behind the Joining window; picture runs too (the shot runner waits for it)
 		_first_draw_hold.start(self)
 
 	DynastyBodyScript.queue_open = not _first_draw_hold.busy   # the NPCs' own bodies load one at a time once the world's first draw is done
