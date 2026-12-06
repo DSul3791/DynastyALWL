@@ -237,13 +237,13 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 	life["post_share"] = 0.0
 	npcs.npcs["hob"].erase("task")   # its first pick (the post) is made again with these spans
 	var seen: Dictionary = {}
-	var post: Vector2 = Vector2(float(own["hob"]["x"]), float(own["hob"]["z"]))
+	var hob_post: Vector2 = Vector2(float(own["hob"]["x"]), float(own["hob"]["z"]))
 	var kept: bool = true
 
 	for i in 600:
 		npcs.tick(0.1)
 		seen[int(npcs.npcs["hob"]["state"])] = true
-		kept = kept and Vector2(npcs.npcs["hob"]["pos"].x, npcs.npcs["hob"]["pos"].z).distance_to(post) <= float(npcs.cfg["packages"]["trade"]["roam_m"]) + fire.distance_to(post) + float(life["seat_m"]) + 0.5
+		kept = kept and Vector2(npcs.npcs["hob"]["pos"].x, npcs.npcs["hob"]["pos"].z).distance_to(hob_post) <= float(npcs.cfg["packages"]["trade"]["roam_m"]) + fire.distance_to(hob_post) + float(life["seat_m"]) + 0.5
 
 	check(seen.has(npcs.WORK) and seen.has(npcs.SIT) and seen.has(npcs.WALK), "Hob walks, works and sits by the fire (%s)" % str(seen.keys()))
 	check(kept, "and stays round his camp")
