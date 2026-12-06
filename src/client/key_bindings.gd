@@ -37,7 +37,6 @@ const ACTIONS := [
 	["delete_plan", "Hammer build screen: remove the saved plan under the mouse", "Actions", CONTEXT_WORLD, KEY_DELETE, false, false, false],
 	["auto_pickup", "Auto pickup on / off", "Actions", CONTEXT_WORLD, KEY_P, false, false, false],
 	["inspect", "Inspection mode on / off", "Actions", CONTEXT_WORLD, KEY_SLASH, false, false, false],
-	["ruler", "Inclination ruler on / off", "Actions", CONTEXT_WORLD, KEY_H, false, false, false],
 	["block", "Shield in the left hand: hold to raise it", "Actions", CONTEXT_WORLD, KEY_B, false, false, true],
 	# The hoe's garden grid (Dave 14 Nov 2026: "you can size it using the arrow keys plus the alt button"): the group always needs Alt (GARDEN_GROUP, _garden_alt).
 	["garden_wider", "Hoe grid: wider", GARDEN_GROUP, CONTEXT_WORLD, KEY_RIGHT, false, false, false],
@@ -522,7 +521,7 @@ static func shared_note() -> String:
 # Tab and Shift for the first hints ("Press Tab to see Health ...", "Hold Shift to run"; client bug hunt 23 Nov 2026). A Shift that is part of
 # a fixed mouse combination ("Shift + right click") has no "Hold"/"Press" before it and is left alone.
 # Q and Space for the log and sleep lines ("Put them down first (Q).", "hold Space to wake early"; screens and keys check 23 Nov 2026).
-const PROMPT_LETTERS := {"E": "interact", "F": "open", "Z": "lie", "H": "ruler", "I": "inventory", "R": "turn_piece", "Tab": "character", "Shift": "run", "M": "map", "Q": "put_down_log", "Space": "jump"}
+const PROMPT_LETTERS := {"E": "interact", "F": "open", "Z": "lie", "I": "inventory", "R": "turn_piece", "Tab": "character", "Shift": "run", "M": "map", "Q": "put_down_log", "Space": "jump"}
 const MOVE_KEYS_TEXT := "W A S D"   # the first hint's movement keys, rewritten whole to the four bound keys
 static var _prompt_regex: RegEx = null
 
