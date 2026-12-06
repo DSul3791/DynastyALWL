@@ -602,6 +602,12 @@ func _init() -> void:
 	# Real size (Dave 10 Nov 2026: the bow was too small): the arrows were drawn at 0.55 of their 0.7 m from the days held looks were enlarged 1.8x.
 	_check(_look("wooden_arrow").get_aabb().size.x > 0.65 and _look("wooden_arrow").get_aabb().size.x < 0.76, "wooden arrow: about 0.7 m at real size")
 	_check(_look("stone_arrow").get_aabb().size.x > 0.65 and _look("stone_arrow").get_aabb().size.x < 0.76, "stone arrow: about 0.7 m at real size")
+	# In hand (#2298 Lane A, 6 Dec 2026: the stone arrow model read as a club): only the built arrow's hairline shaft is drawn twice as thick; a model is drawn as made.
+	for id in ["wooden_arrow", "stone_arrow", "iron_arrow"]:
+		var held_arrow: Node3D = HeldItem.look_tool_node(id)
+		var thick: float = (held_arrow.get_child(0) as MeshInstance3D).basis.get_scale().y
+		held_arrow.free()
+		_check(absf(thick - (1.0 if BasicLook.entry(id).has("model") else 2.0)) < 0.01, "%s in hand: shaft drawn x%.1f thick (%s)" % [id, thick, "model" if BasicLook.entry(id).has("model") else "built look"])
 
 	quit(1 if failures > 0 else 0)
 
