@@ -3960,26 +3960,42 @@ func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
 
 	var drops: Dictionary = (info.get("drops", {}) as Dictionary).duplicate()
 	var moved: bool = false
+	var plan: Array = RockSkirt.layout(v)["chunks"]
+	var r: float = RockSkirt.scale_of(float(info["radius"]))
+	var apart: float = Vector2(float(it["pos"].x) - centre.x, float(it["pos"].z) - centre.z).length()
 
-	for n in RockSkirt.chunk_count(v):
+	for n in plan.size():
+		var size: float = float(plan[n][2]) * r
+
+		if apart - Vector2(float(plan[n][0]), float(plan[n][1])).length() * r * 1.05 > radius + size:
+			continue   # too far from the edit, whatever the slope (the cheap test first)
+
 		var w: Array = RockSkirt.worked(info, n)
 
 		if not w.is_empty() and int(w[0]) <= 0:
 			continue   # broken up and gone
 
-		var size: float = RockSkirt.chunk_radius(v, float(info["radius"]), n)
 		var foot: Vector3 = RockSkirt.chunk_spot(it["pos"], info, n)
 
-		if Vector2(foot.x - centre.x, foot.z - centre.z).length() > radius + size:
+		if Vector2(foot.x - centre.x, foot.z - centre.z).length() > radius + size or not ground_height.is_valid():
 			continue
 
+		# Only ground that was there and is gone moves it: the generated ground under its middle against the ground now, so a chunk the slope's
+		# plane left a little over or under the ground is not moved by an edit that took nothing from under it.
 		var rest: Vector3 = _settled(foot)
+		var was: float = float(ground_height.call(foot.x, foot.z))
 
-		if rest.y < foot.y - 0.05:
-			drops.erase(str(n))
-			drops[n] = snappedf(RockSkirt.drop_of(info, n) + foot.y - rest.y, 0.01)
+		if is_nan(was) or was - rest.y <= 0.05:
+			continue
+
+		var old: float = RockSkirt.drop_of(info, n)
+		var plane: float = foot.y + old   # the chunk's foot as laid
+		var now: float = snappedf(maxf(old, plane - rest.y), 0.01)
+
+		if now > old + 0.05:
+			drops[n] = now
 			moved = true
-			_boulder_fell(foot, rest, size)
+			_boulder_fell(foot, Vector3(foot.x, plane - now, foot.z), size)
 
 	if moved:
 		info["drops"] = drops
@@ -12148,7 +12164,12 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 		# A rock broken up keeps its row while any of its broken rock is left (noted in _skirt_left when it went; a rock mined out before that
 		# took its talus with it, as it did then).
 		if left > 0 or (row.has("skirt") and _skirt_left.has(key) and not RockSkirt.all_spent(row)):
-			_items[_next_id] = {"number": 0, "count": maxi(left, 0), "pos": _settled(spot) - Vector3(0.0, sink, 0.0), "left": 1.0e9, "scatter": key, "boulder": row}
+			var rest: Vector3 = _settled(spot)
+
+			if row.has("skirt") and rest.y < spot.y:
+				row["skirt"][2] = snappedf(sink + spot.y - rest.y, 0.01)   # a rock dug under lies lower, its broken rock where it lay, as when it fell (settle_loose_near); chunks that came down too ride their drops
+
+			_items[_next_id] = {"number": 0, "count": maxi(left, 0), "pos": rest - Vector3(0.0, sink, 0.0), "left": 1.0e9, "scatter": key, "boulder": row}
 			_next_id += 1
 
 		return true

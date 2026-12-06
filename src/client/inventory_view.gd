@@ -4397,7 +4397,9 @@ func _show_boulder(id: int, row: Array) -> void:
 		if falls and known["node"] != null:
 			_rock_fall(id, from, drop)
 
-		if moved or reskirt or redrop or rechunk or was_worked != (left < int(known["total"])):
+		if redrop and not (moved or reskirt or rechunk or was_worked != (left < int(known["total"]))):
+			_rock_cell_dirty(id)   # come down onto dug ground: its block draws again in turn (a hoe stroke over a field moves many in one sync)
+		elif moved or reskirt or redrop or rechunk or was_worked != (left < int(known["total"])):
 			_rock_cell_dirty(id)
 			_rock_dirty.erase(_rock_block_of(_rock_cell_of(known)))
 			_rock_refill(_rock_block_of(_rock_cell_of(known)))   # at once: the whole rock of the MultiMesh must not hide the worked one under it
