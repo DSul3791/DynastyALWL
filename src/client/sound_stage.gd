@@ -615,7 +615,8 @@ static func collect_players(node: Node, listener: Vector3, t_seconds: int, lines
 			if (child.playing or assume_playing) and not child.stream_paused and child.stream != null and child.volume_db > -70.0:
 				var file: String = String(child.stream.resource_path).get_file()
 				var dist: float = listener.distance_to(child.global_position) if child is AudioStreamPlayer3D else 0.0
-				lines.append("SOUND LOG t=%d name=%s dist=%.1f db=%.1f bus=%s node=%s" % [t_seconds, file if file != "" else "%s (%s)" % [str(child.name), str(child.stream.get_class())],   # a copied stream has no path: the player's name says what it is (QA #40) dist, child.volume_db, str(child.bus), str(child.get_path()).get_slice("/", 3) if str(child.get_path()).count("/") >= 3 else str(child.name)])
+				# a copied stream has no path: the player's name says what it is (QA #40)
+				lines.append("SOUND LOG t=%d name=%s dist=%.1f db=%.1f bus=%s node=%s" % [t_seconds, file if file != "" else "%s (%s)" % [str(child.name), str(child.stream.get_class())], dist, child.volume_db, str(child.bus), str(child.get_path()).get_slice("/", 3) if str(child.get_path()).count("/") >= 3 else str(child.name)])
 
 		collect_players(child, listener, t_seconds, lines)
 
