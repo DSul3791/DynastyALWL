@@ -1345,6 +1345,11 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 
 	var other_yaw: float = float(row.get("yaw", 0.0))
 
+	if def.has("bridge") or other.has("bridge"):
+		# A bridge (R-BUILD-BRIDGES): nothing is built or lit on its deck, but anything may stand right beside it or under it (its box: the deck's
+		# top up). A new bridge's own room check, ramps included, is server_bridges._in_the_way.
+		return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _box(other, row["pos"], other_yaw)) else ""
+
 	if bool(def.get("gap_exempt", false)) or bool(other.get("gap_exempt", false)):
 		# Furniture and garden things stand close to anything, but never in a wall, doorway or fence line (23 Nov 2026: a scarecrow or trellis in a doorway).
 		if not fire and (_stands_in(def, spot, other, row["pos"], other_yaw) or _stands_in(other, row["pos"], def, spot, yaw_deg)):

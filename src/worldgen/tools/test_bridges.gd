@@ -11,6 +11,7 @@ const BridgeRules := preload("res://src/shared/bridge_rules.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const DIR := "user://test_bridges"
 
 var passes: int = 0
@@ -169,6 +170,19 @@ func _server() -> void:
 	said.clear()
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 10.0, -1.5))
 	check(_bridges(items).size() == 1 and str(said[-1]).contains("in the way"), "a second bridge on the first is refused (%s)" % str(said))
+
+	# Nothing built on its deck: a campfire's row on it keeps off (the ghost's and server's PlacementRules.keeps_off), one beside it does not.
+	var first: Dictionary = items._items[_bridges(items)[0]]
+	var row: Dictionary = {"pos": first["pos"], "state": int(items._structures["crude_log_bridge"]["state"]), "yaw": float(first["struct"]["yaw"])}
+	var chest: Dictionary = items._structures.get("chest", {})
+	check(PlacementRules.keeps_off(items._structures_cfg, chest, first["pos"] + Vector3(0.0, 0.05, 0.0), 0.0, row) == "overlap", "a chest on the deck is in the way")
+	check(PlacementRules.keeps_off(items._structures_cfg, chest, first["pos"] + Vector3(3.0, -0.3, 0.0), 0.0, row) == "", "a chest beside the bridge is not")
+
+	# The cap per chunk, as every piece has.
+	items._structures["crude_log_bridge"]["cap_per_chunk"] = 1
+	said.clear()
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 90, Vector3(4.0, 10.0, 0.0))
+	check(_bridges(items).size() == 1 and str(said[-1]).contains("Too many"), "past the cap for the chunk, refused (%s)" % str(said))
 
 
 func _bridges(items) -> Array:

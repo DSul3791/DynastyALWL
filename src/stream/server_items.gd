@@ -16955,7 +16955,7 @@ func _site_of(it: Dictionary) -> Dictionary:
 
 
 # [[item id, still needed, total needed], ...] for a site's blueprint.
-func _site_needs(site: Dictionary, it: Dictionary = {}) -> Array:   # it: the site's own entry, so a bridge is costed by its length
+func _site_needs(site: Dictionary, it: Dictionary) -> Array:   # it: the site's own entry, so a bridge is costed by its length
 	var out: Array = []
 	var have: Dictionary = site.get("have", {})
 
