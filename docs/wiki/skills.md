@@ -25,7 +25,7 @@ Your character learns by doing. Every skill starts at 1 and grows as you use it,
 ## Trainers
 - [next] Every trainable skill belongs to a trainer type, and each type has three ranks: Trainer opens Advanced, Expert opens Expert, and Master opens Master.
 - [next] The types are Weapons, Hunter, Fishing, Chef, Miner (mining and digging), Forager, Woodsman, Athletics and Craftsman.
-- [next] Edda becomes the Weapons Trainer and Hob the Craftsman, and a caravan of trainers camps beside them, one for each other type. See [Folk you meet](folk-you-meet).
+- [next] A caravan of trainers camps beside Edda and Hob, one for each other type. See [Folk you meet](folk-you-meet).
 - [coming] Expert and Master trainers are still to come.
 
 ## Magic
