@@ -34,6 +34,26 @@ func cost_of(row: Dictionary, it: Dictionary) -> Array:
 	return row.get("cost", [])
 
 
+# The water over the ground at (x, z), in metres, measured from `ground` (dug and filled), the same ground the rule reads: water_depth_at gives
+# the surface over the generated bed, so a dug bed holds more and a filled one less (none once filled over the surface). Unset in tests: none.
+func _water(ground: Callable) -> Callable:
+	if not host.water_depth_at.is_valid() or not host.ground_height.is_valid():
+		return Callable()
+
+	return func(x: float, z: float) -> float:
+		var bed: float = float(host.ground_height.call(x, z))
+		var depth: float = float(host.water_depth_at.call(Vector3(x, bed, z)))
+		return 0.0 if is_nan(bed) or depth <= 0.0 else maxf(bed + depth - float(ground.call(x, z)), 0.0)
+
+
+# How fast the water runs at (x, z), m/s, below 0 none (server_items.water_flow_at, WaterFlow.speed_at); unset in tests: not checked.
+func _flow() -> Callable:
+	if not host.water_flow_at.is_valid():
+		return Callable()
+
+	return func(x: float, z: float) -> float: return float(host.water_flow_at.call(Vector3(x, 0.0, z)))
+
+
 # The ground under a spot as the placing checks read it: the generated surface with the saved digs and fills (server_items._place), read out
 # past the far end of a deck `deck` m long and its ramp (up to 31 m more, a 5 m fall at 1 in 6 and 1 m into the ground).
 func _surface(at: Vector3, deck: float) -> Callable:
@@ -57,7 +77,8 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 		return _refuse(peer, "The ground there is not ready yet. Try again in a moment.")
 
 	yaw_deg = BridgeRules.yaw_of_look(float(yaw_deg), c)
-	var s: Dictionary = BridgeRules.shape(c, at, float(yaw_deg), lift, _surface(at, BridgeRules.deck_m(c)))
+	var ground: Callable = _surface(at, BridgeRules.deck_m(c))
+	var s: Dictionary = BridgeRules.shape(c, at, float(yaw_deg), lift, ground, _water(ground), _flow())
 
 	if str(s["why"]) != "":
 		return _refuse(peer, _sentence(PlacementRules.reason_text(str(s["why"]))))

@@ -3,8 +3,8 @@ extends RefCounted
 # How a bridge is drawn (Dave 5 Dec 2026, R-BUILD-BRIDGES; docs/design/BRIDGES.md; the shape in src/shared/bridge_rules.gd). Origin: the middle
 # of the deck at its top; the deck runs along Z, the near ramp off +Z and the far ramp off -Z, each falling 1 in `slope` for its own length (ra, rb
 # from the server, so every player draws the same bridge), and its supports (sup: each one's height from the deck's underside, at
-# BridgeRules.support_spots). By the structure's tier: Crude (the plan's Basic row) round logs lashed with twine; Rustic (Log row) cedar logs
-# pinned, on log cribs; Refined (Fine wood row) smooth boards between rails, on trestles; Sturdy (Mason row) cut stone with low parapets, on
+# BridgeRules.support_spots). By the structure's tier: Crude (the plan's Basic row) round logs lashed with twine; Rustic (Log row) squared cedar timbers
+# pinned, on log cribs; Refined (Fine wood row) smooth boards between rails, on trestles; Sturdy (Mason row) cut grey stone with low parapets, on
 # stone piers. Deck, ramps and supports are solid, so you walk up one ramp, over and down the other. Good enough placeholders; no Meshy model.
 
 const BridgeRules := preload("res://src/shared/bridge_rules.gd")
@@ -63,20 +63,25 @@ static func _span(parent: Node3D, tier: String, length: float, width: float, thi
 
 				PieceLook._solid(parent, Vector3(0.1, 1.0, length), Vector3(x, 0.5, mid))   # nobody walks off the side by mistake
 		"sturdy":
-			PieceLook._box(parent, Vector3(width, thick, length), Vector3(0.0, -thick * 0.5, mid), PieceLook._blocks)
+			PieceLook._box(parent, Vector3(width, thick, length), Vector3(0.0, -thick * 0.5, mid), PieceLook._stone)   # grey cut stone, as the game's other stone pieces
 
 			for side in [-1.0, 1.0]:
 				var x: float = side * (width * 0.5 - 0.15)
-				PieceLook._box(parent, Vector3(0.3, 0.5, length), Vector3(x, 0.25, mid), PieceLook._blocks)   # low parapet
+				PieceLook._box(parent, Vector3(0.3, 0.5, length), Vector3(x, 0.25, mid), PieceLook._stone)   # low parapet
 				PieceLook._solid(parent, Vector3(0.3, 0.5, length), Vector3(x, 0.25, mid))
+
+				for end in [-1.0, 1.0]:   # a block over each joint, where a sloping ramp's parapet meets the level one (no gap shows)
+					PieceLook._box(parent, Vector3(0.3, 0.6, 0.6), Vector3(x, 0.25, mid + end * length * 0.5), PieceLook._stone)
+		"rustic":
+			_timbers(parent, length, width, thick, mid)
 		_:
-			_logs(parent, tier, length, width, thick, mid)
+			_logs(parent, length, width, thick, mid)
 
 	PieceLook._solid(parent, Vector3(width, thick, length), Vector3(0.0, -thick * 0.5, mid))
 
 
-# Round logs side by side: Crude ones lashed with twine across each end and the middle, Rustic cedar ones pinned (a dark peg head per log there).
-static func _logs(parent: Node3D, tier: String, length: float, width: float, thick: float, mid: float) -> void:
+# Round logs side by side, lashed with twine across each end and the middle: the Crude deck.
+static func _logs(parent: Node3D, length: float, width: float, thick: float, mid: float) -> void:
 	var count: int = maxi(int(round(width / thick)), 2)
 	var r: float = width / float(count) * 0.5
 	var mesh: CylinderMesh = CylinderMesh.new()
@@ -85,12 +90,11 @@ static func _logs(parent: Node3D, tier: String, length: float, width: float, thi
 	mesh.height = length
 	mesh.radial_segments = LOG_SIDES
 	mesh.rings = 1
-	var rustic: bool = tier == "rustic"
 
 	for k in count:
 		var log_node: MeshInstance3D = MeshInstance3D.new()
 		log_node.mesh = mesh
-		log_node.material_override = PieceLook._cedar if rustic else _log_mat
+		log_node.material_override = _log_mat
 		log_node.rotation.x = PI * 0.5   # the cylinder's axis along Z
 		log_node.position = Vector3(-width * 0.5 + r * (2.0 * float(k) + 1.0), -r, mid)
 		parent.add_child(log_node)
@@ -101,11 +105,21 @@ static func _logs(parent: Node3D, tier: String, length: float, width: float, thi
 		ties.append(mid)
 
 	for z in ties:
-		if rustic:
-			for k in count:
-				PieceLook._box(parent, Vector3(0.06, 0.03, 0.06), Vector3(-width * 0.5 + r * (2.0 * float(k) + 1.0), 0.0, float(z)), PieceLook._cedar_dark)
-		else:
-			PieceLook._box(parent, Vector3(width + 0.04, 0.05, 0.08), Vector3(0.0, 0.0, float(z)), _rope_mat)   # twine lashed over the logs
+		PieceLook._box(parent, Vector3(width + 0.04, 0.05, 0.08), Vector3(0.0, 0.0, float(z)), _rope_mat)   # twine lashed over the logs
+
+
+# Squared cedar timbers laid across two log stringers, a dark seam between them and a wooden pin head at each end: the Rustic deck, plainly
+# hewn and thicker than the Crude one from the side.
+static func _timbers(parent: Node3D, length: float, width: float, thick: float, mid: float) -> void:
+	PieceLook._box(parent, Vector3(width, thick * 0.5, length), Vector3(0.0, -thick * 0.25, mid), PieceLook._cedar)   # the boards' top layer
+	var seams: int = maxi(int(length / 0.35), 1)
+
+	for k in range(1, seams):   # a dark seam every 35 cm across the deck
+		PieceLook._box(parent, Vector3(width, 0.02, 0.03), Vector3(0.0, 0.0, mid - length * 0.5 + length * float(k) / float(seams)), PieceLook._cedar_dark)
+
+	for side in [-1.0, 1.0]:
+		PieceLook._box(parent, Vector3(0.3, thick * 0.5, length), Vector3(side * (width * 0.5 - 0.35), -thick * 0.75, mid), PieceLook._cedar_dark)   # stringer log under the boards
+		PieceLook._box(parent, Vector3(0.1, 0.03, length - 0.1), Vector3(side * (width * 0.5 - 0.12), 0.0, mid), PieceLook._cedar_dark)   # the row of pin heads
 
 
 # One support under the deck at z, `height` from the deck's underside down (1 m of it in the ground): a crib of stacked logs, a trestle of two
@@ -126,7 +140,7 @@ static func _support(parent: Node3D, tier: String, height: float, width: float, 
 			PieceLook._box_rot(parent, Vector3(0.1, brace, 0.1), Vector3(0.0, y, z), Vector3(0.0, 0.0, atan2(width - 0.4, height)), PieceLook._frame)
 			PieceLook._solid(parent, Vector3(width - 0.2, height, 0.25), Vector3(0.0, y, z))
 		"sturdy":
-			PieceLook._box(parent, Vector3(width + 0.4, height, 1.2), Vector3(0.0, y, z), PieceLook._blocks)
+			PieceLook._box(parent, Vector3(width + 0.4, height, 1.2), Vector3(0.0, y, z), PieceLook._stone)
 			PieceLook._solid(parent, Vector3(width + 0.4, height, 1.2), Vector3(0.0, y, z))
 		_:
 			PieceLook._box(parent, Vector3(width, height, 1.6), Vector3(0.0, y, z), PieceLook._logs)   # a log crib: whole logs stacked crosswise
