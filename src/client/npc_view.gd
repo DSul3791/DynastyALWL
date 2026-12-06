@@ -237,14 +237,17 @@ func _process_body(delta: float) -> void:
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
 		node.rotation.y = lerp_angle(node.rotation.y, -float(body["heading"]) - PI * 0.5, clampf(delta * 8.0, 0.0, 1.0))
 		var ragdoll: Node3D = node.get_node("Rig")
-		node.get_node("Chair").visible = state == SIT
+		node.get_node("Chair").visible = state == SIT   # on a chair marker or a seat by the camp fire (server_npcs.gd _step_busy)
 		node.get_node("Bed").visible = state == SLEEP
 		var pace: float = lerpf(float(body.get("pace", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), clampf(delta * 5.0, 0.0, 1.0))
 		body["pace"] = pace
 		# On the chair, not on the ground inside it (Dave 10 Nov 2026: "Edda is still sitting on the ground"): the chair clip, hips on the seat.
 		var clip: String = "lie" if state == SLEEP else (_sit_clip(ragdoll) if state == SIT else "idle")
 
-		if state == WALK or (state == STAND and pace > 0.5):
+		if state == WORK:
+			clip = _busy_clip(id, body, delta)
+
+		if state == WALK or ((state == STAND or state == WORK) and pace > 0.5):
 			clip = "run" if pace > 5.0 else ("jog" if pace > 2.2 else ("walk" if pace > 0.4 else "idle"))
 
 		if ragdoll.current() != clip and not ragdoll.is_one_shot_playing():
@@ -280,6 +283,20 @@ func _process_body(delta: float) -> void:
 			body["owed"] = 0.0
 		elif every == 0:
 			body["owed"] = 0.0
+
+
+# A camp NPC at work (state WORK, Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "Look like they are working on stuff"): one of its own npcs.json busy
+# clips (DynastyBody CLIP_MAP names: use, crouch, chop, pick_overhead, drink, jab, swing, idle), a new one every few seconds. A one-shot clip
+# plays again each time it ends, so the work goes on.
+func _busy_clip(id: String, body: Dictionary, delta: float) -> String:
+	body["busy_t"] = float(body.get("busy_t", 0.0)) - delta
+
+	if float(body["busy_t"]) <= 0.0 or not body.has("busy_clip"):
+		var clips: Array = look_of(id).get("busy", ["idle"])
+		body["busy_t"] = randf_range(5.0, 10.0)
+		body["busy_clip"] = str(clips[randi() % clips.size()]) if not clips.is_empty() else "idle"
+
+	return str(body["busy_clip"])
 
 
 # A goblin tribe member (outfit "goblin:<variant>"): drawn a little in the past on the line between its sent points (MotionBuffer, as the
@@ -419,7 +436,7 @@ static func look_of(id: String) -> Dictionary:
 		_looks[""] = {}
 
 		for row in (parsed as Dictionary).get("npcs", []) if parsed is Dictionary else []:
-			_looks[str(row.get("id", ""))] = {"body": str(row.get("body", BodyModels.DEFAULT)), "hair": str(row.get("hair", ""))}
+			_looks[str(row.get("id", ""))] = {"body": str(row.get("body", BodyModels.DEFAULT)), "hair": str(row.get("hair", "")), "busy": row.get("busy", ["idle"])}
 
 	return _looks.get(id, {})
 
