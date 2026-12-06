@@ -23813,7 +23813,7 @@ func campfires() -> Array:
 		if typeof(camp) == TYPE_STRING:
 			kind = "bandit"
 		elif typeof(camp) == TYPE_INT:
-			kind = "town" if int(camp) == 0 and town_first else "goblin"
+			kind = "town" if int(camp) < NpcCamp.town_fires() and town_first else "goblin"   # Edda and Hob's, or a caravan household's (R-WORLD-VENDOR-SHELTER)
 
 		out.append([_items[id]["pos"], kind])
 
