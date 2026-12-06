@@ -1017,6 +1017,8 @@ func peer_left(peer: int) -> void:
 	_skills_sent.erase(peer)
 	_skills_send_in.erase(peer)
 	_last_practice.erase(peer)
+	_athletic_s.erase(peer)
+	_jump_up.erase(peer)
 	_head_under.erase(peer)
 	_breath.erase(peer)
 	_suffocate.erase(peer)
@@ -1155,6 +1157,30 @@ func _park_quiet(now: int) -> void:
 			print("Absent: peer %d not heard from for %.0f s: out of the world until it reports again" % [peer, float(now - int(_heard_ms.get(peer, now))) / 1000.0])
 
 
+var _jump_up: Dictionary = {}   # peer -> true while the reports show the body rising fast (one jump is counted once)
+
+
+# A jump (R-SKILLS-ATHLETICS): the reported climb rate crosses skills.json system athletics.jump_up_mps. The client's jump leaves the ground
+# at 7 m/s under 20 m/s2 gravity, so one of its 0.2 s position reports reads at least 3 m/s up wherever the jump falls in it; a ladder is
+# 1.1. Practises the "jump" action (Jumping, and Athleticism above it). Never while swimming, flying in Admin mode, or for a teleport.
+# shortcut: a fast run onto very steep ground can read as one jump (once per climb, the latch below); a jump message would need a protocol bump.
+func _note_jump(peer: int, velocity: Vector3) -> void:
+	var cfg: Dictionary = _skills_cfg.get("system", {}).get("athletics", {})
+
+	if cfg.is_empty() or not velocity.is_finite():
+		return
+
+	var rising: bool = velocity.y >= float(cfg.get("jump_up_mps", 2.5)) and velocity.length() <= float(cfg.get("jump_max_mps", 20.0))
+
+	if rising and not _jump_up.has(peer) and not bool(_swimming.get(peer, false)) and not _admin_mode_on.has(peer):
+		practice(peer, "jump")
+
+	if rising:
+		_jump_up[peer] = true
+	else:
+		_jump_up.erase(peer)
+
+
 func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.ZERO) -> void:
 	if _peer_key.has(peer):
 		_heard_ms[peer] = Time.get_ticks_msec()
@@ -1173,6 +1199,7 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 				if open_box != null:
 					_push_box(open_id, open_box)   # what the others put in or took out while it was away: its open window shows the truth again
 
+		_note_jump(peer, velocity)
 		_peer_move[peer] = [velocity if velocity.is_finite() else Vector3.ZERO, Time.get_ticks_msec()]
 
 		if nearest_fresh_water.is_valid() and _drink_hint_due(peer, position):
@@ -3406,6 +3433,9 @@ func practice(peer: int, action_name: String, difficulty: float = 1.0, own_coold
 
 	if def.is_empty() or not _characters.has(_peer_key.get(peer, "")):
 		return 0.0
+
+	if float(def.get("body_s", 0.0)) > 0.0:
+		_add_athletic_s(peer, float(def["body_s"]) * difficulty)   # a short physical job with no held effort also works the body (R-SKILLS-ATHLETICS)
 
 	var skill: String = SkillWeb.trainable(_skills_cfg, str(def.get("skill", "")), records)   # a locked skill's practice goes to its nearest unlocked parent
 
@@ -16412,6 +16442,7 @@ func _after_built(peer: int, entry: Dictionary, def: Dictionary) -> void:
 		_record_rest(str(_peer_key.get(peer, "")), _shelter_floor(spot, def), "shelter")   # a lean-to you built is a place to come back to
 
 	_goal_event(peer, "placed", str(entry["struct"]["kind"]))   # the piece's own kind: a finished site passes the raw structures row, which has none (GOALS-REPAIR F1)
+	practice(peer, "build")   # putting a piece up is physical work: Athleticism (R-SKILLS-ATHLETICS)
 
 
 # A campfire pot goes onto the nearest small fire (laid, lit or burnt out; never a bonfire) within POT_ATTACH_M of where it was put and
@@ -19205,13 +19236,18 @@ func effort_of(peer: int) -> float:
 
 		level += float(_layers_cfg().get("heat_effort", 0.5)) * float(_overheat.get(peer, 0.0))   # too warmly dressed for the heat is work too
 
+	return level + _carry_effort(peer)
+
+
+# The armour, pack and cart terms of effort_of: all work on the move, nought standing still (vitals cut 2: no weighing then).
+func _carry_effort(peer: int) -> float:
 	var moving: float = float(_moving.get(peer, 0.0))
 
 	if moving <= 0.0:
-		return level   # the armour, pack and cart terms below are all work on the move: nought standing still (vitals cut 2: no weighing then)
+		return 0.0
 
 	# Armour past effort_free_kg is work on the move (protection.json): plate tires; clothing and light leather never make a walk non-restful.
-	level += moving * float(_protection_cfg.get("effort_per_kg", 0.0)) * maxf(_armour_kg(peer) - float(_protection_cfg.get("effort_free_kg", 0.0)), 0.0)
+	var level: float = moving * float(_protection_cfg.get("effort_per_kg", 0.0)) * maxf(_armour_kg(peer) - float(_protection_cfg.get("effort_free_kg", 0.0)), 0.0)
 
 	# A pack past 80 percent of the limit is work for anyone on the move, even at a crawl: load_effort x fraction^power added.
 	if not _carry_cfg.is_empty():
@@ -19219,6 +19255,17 @@ func effort_of(peer: int) -> float:
 		level += moving * _carts.pull_effort(peer)   # a loaded cart in hand
 
 	return level
+
+
+# The body's own physical work (Athleticism, R-SKILLS-ATHLETICS): walking, running, swimming, crawling, tool work, a dodge, carrying and
+# pulling, as effort_of, without sickness, shivering or overheating (those are the body suffering, not exercise).
+func physical_effort_of(peer: int) -> float:
+	var level: float = float(_exertion.get(peer, 0.0))
+
+	if Time.get_ticks_msec() < int(_work_until.get(peer, 0)):
+		level = maxf(level, float(_work_level.get(peer, 0.6)))
+
+	return level + _carry_effort(peer)
 
 
 # How far into the hindering band the load is: 0 up to 80 percent of the limit, 1 at the limit.
@@ -32382,6 +32429,7 @@ func _strain_tick(peer: int, spent: float) -> void:
 	st["s"] = strain
 	st["state"] = state
 	_train_fitness(peer, effort_of(peer) if state < 2 else 0.0, spent)
+	_train_athletics(peer, physical_effort_of(peer) if state < 2 and not _asleep.has(peer) else 0.0, spent)
 	var fade: float = 0.0
 
 	if state <= 1:
@@ -32943,6 +32991,33 @@ func _train_fitness(peer: int, effort: float, spent: float) -> void:
 		_sync_vitals(peer, true)
 	else:
 		_sync_training(peer, false)   # a new whole percent of today's training (at most every few ticks), or the midnight reset to 0
+
+
+# Athleticism from anything physical (Dave 5 Dec 2026, R-SKILLS-ATHLETICS: "it should go up and gain xp by doing anything physical like running,
+# working, building, jumping running etc. its anything physical"). Physical effort (physical_effort_of, 0.4 a walk, 1 a run) adds up in effort
+# seconds; every skills.json system athletics.every_s of them is one practice of the "exert" action. A short job with no held effort (picking a
+# plant, a craft by hand) adds its action's body_s through practice(). Kept per session only: a logout loses under one practice.
+var _athletic_s: Dictionary = {}     # peer -> effort seconds toward the next Athleticism practice
+
+
+func _train_athletics(peer: int, effort: float, spent: float) -> void:
+	var cfg: Dictionary = _skills_cfg.get("system", {}).get("athletics", {})
+
+	if cfg.is_empty() or effort <= float(cfg.get("min_effort", 0.1)):
+		return
+
+	_add_athletic_s(peer, effort * spent)
+
+
+func _add_athletic_s(peer: int, effort_s: float) -> void:
+	var every: float = maxf(float(_skills_cfg.get("system", {}).get("athletics", {}).get("every_s", 15.0)), 1.0)
+	var banked: float = float(_athletic_s.get(peer, 0.0)) + effort_s
+
+	if banked >= every:
+		banked = minf(banked - every, every)   # at most one practice waits behind this one (the 2 s practice cooldown)
+		practice(peer, "exert")
+
+	_athletic_s[peer] = banked
 
 
 # The shared multiplier on the exertion rise: below 1 for the fit, above 1 for the unfit (fitness.json). From 50 up it falls in a straight
