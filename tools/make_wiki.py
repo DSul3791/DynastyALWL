@@ -3,7 +3,7 @@
 # every topic in our game design"; "it should also have our bug fix history and implemented ideas history").
 # Source: docs/wiki/<topic>.md, one short note per topic in player words, and the game data for the tables (items, food, animals).
 # Every line of a note carries a tag: [now] in the live build, [next] in dev for the next build, [coming] decided but not built.
-# Table spec: "items kind=a,b match=x,y ids=p,q skip=z piece=yes|no cols=kcal,durability" (kind AND match, or any of ids), or "species".
+# Table spec: "items kind=a,b match=x,y ids=p,q skip=z drop=exact_id piece=yes|no cols=kcal,durability" (kind AND match, or any of ids), or "species".
 # Undecided ideas stay out (Dave 6 Dec: show only what is decided). Table rows get their tag from the data (docs/wiki/live_items.json).
 # Output: deploy/testersite/site/wiki/ (index.html, <topic>.html, search.json, files.txt, img/<topic>.png icon sheets); wiki.css and
 # wiki.js there are written by hand. install.sh copies every file named in files.txt.
@@ -211,13 +211,19 @@ def species_rows(data):
 
 
 def item_rows(data, spec, where):
+	bad = [p for p in spec.split()[1:] if "=" not in p]
+	if bad:
+		raise SystemExit(f"{where}: table option without '=': {bad[0]}")
 	opts = dict(p.split("=", 1) for p in spec.split()[1:])
 	kinds = set(opts.get("kind", "").split(",")) - {""}
 	ids = opts.get("ids", "").split(",") if opts.get("ids") else []
 	match = opts.get("match", "").split(",") if opts.get("match") else []
 	cols = opts.get("cols", "").split(",") if opts.get("cols") else []
 	skip = opts.get("skip", "").split(",") if opts.get("skip") else []
+	drop = set(opts.get("drop", "").split(",")) - {""}   # exact ids left out
 	piece = opts.get("piece")   # yes: building pieces only, no: no building pieces (structures.json "piece")
+	if piece not in (None, "yes", "no"):
+		raise SystemExit(f"{where}: piece= is yes or no")
 	for i in ids:
 		if i not in data.items:
 			raise SystemExit(f"{where}: no item '{i}'")
@@ -226,7 +232,7 @@ def item_rows(data, spec, where):
 		if it.get("retired") or it["name"] in names:
 			continue
 		picked = bool(kinds or match) and (not kinds or it.get("kind") in kinds) and (not match or any(m in key for m in match))
-		if not (picked or key in ids) or any(k in key for k in skip):
+		if not (picked or key in ids) or (key not in ids and any(k in key for k in skip)) or key in drop:
 			continue
 		if piece and (key in data.pieces) != (piece == "yes"):
 			continue
@@ -317,7 +323,8 @@ def render_table(title, heads, rows, sheet_pos, key):
 		cells = "".join(f"<td>{e(c)}</td>" for c in r["cells"])
 		out.append(f'          <tr id="i-{e(r["key"])}"><td class="nm">{pic}{e(r["name"])}</td>{desc}{cells}<td>{tag_html(r["tag"])}</td></tr>\n')
 	out.append("        </tbody>\n      </table></div>\n")
-	out.append('      <p class="note">The figures are the current working numbers and may change with play-testing.</p>\n')
+	if heads[1:] if heads and heads[0] == "What it is" else heads:
+		out.append('      <p class="note">The figures are the current working numbers and may change with play-testing.</p>\n')
 	return "".join(out)
 
 
@@ -341,6 +348,9 @@ def build(notes, groups, data):
 				raise SystemExit(f'{n["key"]}.md: unknown table "{spec}"')
 			tables.append((title, heads, rows))
 			icons += [(r["key"], r["icon"]) for r in rows if r.get("icon") and r["key"] not in dict(icons)]
+		slugs = [b[2] for b in blocks if b[0] == "h"] + [slug(t) for t, _, _ in tables]
+		if len(slugs) != len(set(slugs)):
+			raise SystemExit(f'{n["key"]}.md: two headings or tables share a name')
 		pos = {k: ((i % SHEET_COLS) * CELL, (i // SHEET_COLS) * CELL) for i, (k, _) in enumerate(icons)}
 		sheets[n["key"]] = icons
 		url = f'/wiki/{n["key"]}.html'

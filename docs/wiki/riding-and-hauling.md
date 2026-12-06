@@ -3,12 +3,13 @@ title: Riding and hauling
 group: work
 order: 100
 blurb: Sleighs, carts and wagons for moving heavy loads, and horses and their tack.
-table: Hauling and tack | items match=sleigh,sled,cart,wagon,saddle,harness,halter,bridle,horseshoe,barding,yoke,pannier,feedbag,grooming,lashings,horse_blanket
+table: Hauling and tack | items match=sleigh,sled,cart,wagon,saddle,harness,halter,bridle,horseshoe,barding,yoke,pannier,feedbag,grooming,lashings,horse_blanket skip=plate_harness
 ---
 Some loads are too much for your back. Sleighs and carts carry them, and later, horses and oxen will pull them.
 
 ## Hauling
-- [next] The **small sleigh** is a toboggan with a wooden box: pull it along loaded with rocks, sticks, ore, apples or anything small.
+- [now] The **small sleigh** carries small things: rocks, sticks, ore, apples and the like.
+- [next] It is remodelled as a toboggan with a wooden box on it.
 - [next] The **log sleigh** carries 4 logs, shown loaded on it.
 - [now] The handcart and the small wagon move goods on wheels.
 

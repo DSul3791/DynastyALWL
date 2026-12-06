@@ -3,7 +3,7 @@ title: Furniture and stations
 group: work
 order: 70
 blurb: Workbenches, kilns, smelters, smithies, looms, cooking stations, beds and the rest of the things you set down.
-table: Stations and furniture | items kind=structure,placeable piece=no skip=chest,barrel,crate,coop,cage,bridge,sleigh,sled,cart,wagon,trap,pit,snare,_net,storage,jar,cellar,warehouse,remains,carcass,timber_,mine_shaft,path_patch,irrigation,rock_pile,passenger,tent,stairs,board_rack,log_rack,firewood_rack,ore_and_metal_rack,tool_rack,weapon_rack,bottle
+table: Stations and furniture | items kind=structure,placeable piece=no skip=chest,bellows,quenching,large_forge,master_forge,tilled_bed,cold_frame,compost,scarecrow,planter,resource_bin,ladder,lean_to,barrel,crate,coop,cage,bridge,sleigh,sled,cart,wagon,trap,pit,snare,_net,storage,jar,cellar,warehouse,remains,carcass,timber_,mine_shaft,path_patch,irrigation,rock_pile,passenger,tent,stairs,board_rack,log_rack,firewood_rack,ore_and_metal_rack,tool_rack,weapon_rack,bottle
 ---
 Stations turn materials into better things: the workbench for wood and traps, kilns for charcoal and bricks, smelters for metal, smithies for tools, a loom for cloth and cooking stations for meals.
 
