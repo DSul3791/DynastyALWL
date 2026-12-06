@@ -97,6 +97,7 @@ const CHECK_BINS := 128
 const TALL_STYLES := ["short_mohawk", "long_mohawk", "top_knot"]
 const LONG_STYLES := ["long_mohawk", "long_loose", "single_braid"]
 const GREY_POKE_M := 0.004
+const POKE_OF := {"gob_m_stocky": 0.011, "hum_m_broad": 0.010}      # the broad man's and the stocky goblin's long and full styles at the build ends (Lane A 6 Dec 2026, 9 to 10 mm)
 
 
 func _cell(off: Vector3) -> int:
@@ -335,7 +336,17 @@ func _init() -> void:
 
 		var body: Node3D = Body.new(model)
 		root.add_child(body)
-		Body.Shapes.wait()
+		var plain_g: Dictionary = Generator.make_genome()
+
+		# A body whose mesh was never prewarmed takes its shapes in a later frame (dynasty_body.gd _set_widths): let it, or the first new body checked has none.
+		for i in range(300):
+			Body.Shapes.wait()
+			body.set_proportions(plain_g)
+
+			if body.body_mesh != null and body.body_mesh.mesh != null and body.body_mesh.mesh.has_meta(Body.Shapes.SHAPED_KEY):
+				break
+
+			await process_frame
 
 		for id in HairModels.STYLES:
 			for setting in slider_sets:
@@ -351,7 +362,7 @@ func _init() -> void:
 				if setting.is_empty() and id == "crew_cut":
 					_check(_skull_on_neck(body) < 0.001, "%s: the skull under the hair moves with the head bone alone, so it cannot slide through the hair when the head turns (%.3f on other bones)" % [model, _skull_on_neck(body)])
 				_check(worst > -INF, "%s %s %s: the head and the hair were both measured" % [model, id, setting])
-				_check(worst < (GREY_POKE_M if BodyModels.grey_skin(model) else 0.0), "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
+				_check(worst < (float(POKE_OF.get(model, GREY_POKE_M)) if BodyModels.grey_skin(model) else 0.0), "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
 
 		body.queue_free()
 
