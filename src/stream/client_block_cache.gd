@@ -16,6 +16,11 @@ extends RefCounted
 # decided in Section 4.10.
 #
 # Thread safe: load and save run on Voxel Tools' worker threads.
+#
+# No disk work on those threads when saving (Dave 6 Dec 2026, his son on a hard drive "keeps running out of ground"): Voxel
+# Tools' SQLite stream writes its memory copies to disk inside save_voxel_block about every 64 blocks, so the ground workers
+# waited on the disk in turns and the ground built slower than the player moved. save_block keeps a copy in _pending
+# (load_block serves it from there) and flush, on the cache task's worker, hands them to the files.
 
 const BLOCK_SIZE := 16
 
@@ -41,6 +46,9 @@ var _held: Dictionary = {}            # "x,z" -> true: waiting for the edits sin
 var _catch_up: Array = []             # [tile, since] asks for take_catch_up
 var _stale_dirty: bool = false
 var _mutex: Mutex = Mutex.new()
+var _pending: Dictionary = {}         # Vector4i(block, lod) -> [tile key, VoxelBuffer copy]: saved, not yet handed to the tile's file (flush)
+const PENDING_MAX := 1024             # past this many the loader threads save to the file themselves (as before), so memory stays bounded
+const PENDING_DRAIN_AT := 256         # the client starts a flush early once this many wait (needs_drain)
 
 const STALE_LODS := 16                # LODs an edit marks (more than any terrain uses)
 const STALE_MARGIN_VOXELS := 2        # an edit also changes the distances this many voxels round it (the mesher's band)
@@ -132,6 +140,7 @@ func clear_all() -> void:
 		file.close()
 
 	_streams.clear()
+	_pending.clear()
 	_stale.clear()
 	_file_rev.clear()
 	_valid.clear()
@@ -254,6 +263,7 @@ func apply_catch_up(tile: Vector2i, since: int, revision: int, spheres: PackedFl
 	if whole:
 		_mutex.lock()
 		_streams.erase(key)
+		_drop_pending_locked(key)
 		_remove_files(key, int(_file_rev.get(key, revision)))
 		_file_rev[key] = revision
 		_valid[key] = revision
@@ -383,7 +393,16 @@ func forget_area(center: Vector3, radius: float) -> Array:
 func load_block(buffer: VoxelBuffer, block: Vector3i, lod: int) -> bool:
 	var tile: Vector2i = tile_of_block(block, lod)
 	_mutex.lock()
-	var skip: bool = _stale.has(Vector4i(block.x, block.y, block.z, lod)) or _held.has("%d,%d" % [tile.x, tile.y])
+	var key: Vector4i = Vector4i(block.x, block.y, block.z, lod)
+	var skip: bool = _stale.has(key) or _held.has("%d,%d" % [tile.x, tile.y])
+	var waiting: Array = _pending.get(key, []) if not skip else []
+
+	if not waiting.is_empty():
+		_copy_into(buffer, waiting[1])   # under the lock: flush hands out copies, never this buffer
+		hits += 1
+		_mutex.unlock()
+		return true
+
 	_mutex.unlock()
 	var found: bool = not skip and _stream_for(tile).load_voxel_block(buffer, block, lod) == VoxelStream.RESULT_BLOCK_FOUND
 	_mutex.lock()
@@ -402,32 +421,59 @@ func load_block(buffer: VoxelBuffer, block: Vector3i, lod: int) -> bool:
 # box (server_block_store.copy_of has the details).
 func save_block(buffer: VoxelBuffer, block: Vector3i, lod: int) -> void:
 	var tile: Vector2i = tile_of_block(block, lod)
+	var tile_key: String = "%d,%d" % [tile.x, tile.y]
+	var key: Vector4i = Vector4i(block.x, block.y, block.z, lod)
+	var copy: VoxelBuffer = _copy_of(buffer)
 	_mutex.lock()
-	var held: bool = _held.has("%d,%d" % [tile.x, tile.y])
-	_mutex.unlock()
 
-	if held:
+	if _held.has(tile_key):
+		_mutex.unlock()
 		return   # the file may yet be dropped (apply_catch_up); the block is fetched again later if needed
 
-	_stream_for(tile).save_voxel_block(_copy_of(buffer), block, lod)
-	_mutex.lock()
+	var kept: bool = _pending.has(key) or _pending.size() < PENDING_MAX
 
-	if _stale.erase(Vector4i(block.x, block.y, block.z, lod)):   # the server's copy, made after the edit
+	if kept:
+		_pending[key] = [tile_key, copy]
+
+	if _stale.erase(key):   # the server's copy, made after the edit
 		_stale_dirty = true
 
 	_mutex.unlock()
+
+	if not kept:
+		_stream_for(tile).save_voxel_block(copy, block, lod)   # a long backlog (flush not keeping up): the old way, on this thread
+
+
+# Blocks saved and not yet handed to their files.
+func pending_count() -> int:
+	_mutex.lock()
+	var n: int = _pending.size()
+	_mutex.unlock()
+	return n
+
+
+func needs_drain() -> bool:
+	return pending_count() >= PENDING_DRAIN_AT
+
+
+func _drop_pending_locked(tile_key: String) -> void:
+	for key in _pending.keys():
+		if _pending[key][0] == tile_key:
+			_pending.erase(key)
 
 
 static func _copy_of(buffer: VoxelBuffer) -> VoxelBuffer:
 	var size: Vector3i = buffer.get_size()
 	var copy: VoxelBuffer = VoxelBuffer.new()
 	copy.create(size.x, size.y, size.z)
-
-	for channel in range(VoxelBuffer.MAX_CHANNELS):
-		copy.set_channel_depth(channel, buffer.get_channel_depth(channel))
-		copy.copy_channel_from(buffer, channel)
-
+	_copy_into(copy, buffer)
 	return copy
+
+
+static func _copy_into(to: VoxelBuffer, from: VoxelBuffer) -> void:
+	for channel in range(VoxelBuffer.MAX_CHANNELS):
+		to.set_channel_depth(channel, from.get_channel_depth(channel))
+		to.copy_channel_from(from, channel)
 
 
 # Writes pending blocks to disk. CACHE_SLOW_MS (a test setting) adds that many ms to each flush, to
@@ -440,17 +486,47 @@ func flush() -> void:
 	# Taken before the blocks are flushed and written after: a block saved meanwhile stays marked (fetched once more), never the
 	# other way round (a mark dropped for a block that never reached the disk).
 	_mutex.lock()
-	var streams: Array = _streams.values()
 	var rows: Dictionary = {}
 
 	if _stale_dirty:
 		_stale_dirty = false
 		rows = _side_rows(_file_rev.keys().filter(func(key): return not _held.has(key)))
 
+	var generation: int = _generation
+	var waiting: Dictionary = _pending.duplicate()   # stay in _pending (load_block serves them) until their file has them
+	_mutex.unlock()
+
+	# The saved blocks to their files, here on the cache task's worker: the disk writes Voxel Tools makes inside save_voxel_block
+	# wait here and not on the ground workers. Each gets its own copy (a save can empty the buffer it is given, see save_block).
+	for key in waiting:
+		var entry: Array = waiting[key]
+		var parts: PackedStringArray = str(entry[0]).split(",")
+		var stream: VoxelStreamSQLite = null
+		_mutex.lock()
+
+		# A tile dropped meanwhile (clear_all, a whole catch-up) or held again: the block is not written; it is fetched again if needed.
+		if _generation == generation and not _held.has(entry[0]) and _pending.get(key, []) == entry:
+			stream = _stream_for_locked(Vector2i(int(parts[0]), int(parts[1])))
+
+		_mutex.unlock()
+
+		if stream != null:
+			stream.save_voxel_block(_copy_of(entry[1]), Vector3i(key.x, key.y, key.z), key.w)
+
+	_mutex.lock()
+	var streams: Array = _streams.values()
 	_mutex.unlock()
 
 	for stream in streams:
 		stream.flush()
+
+	_mutex.lock()
+
+	for key in waiting:
+		if _pending.get(key, []) == waiting[key]:   # not saved again meanwhile (a newer copy stays for the next flush)
+			_pending.erase(key)
+
+	_mutex.unlock()
 
 	_write_sides(rows)
 
@@ -517,8 +593,14 @@ func enforce_budget(player_tile: Vector2i) -> int:
 
 
 func _stream_for(tile: Vector2i) -> VoxelStreamSQLite:
-	var key: String = "%d,%d" % [tile.x, tile.y]
 	_mutex.lock()
+	var stream: VoxelStreamSQLite = _stream_for_locked(tile)
+	_mutex.unlock()
+	return stream
+
+
+func _stream_for_locked(tile: Vector2i) -> VoxelStreamSQLite:
+	var key: String = "%d,%d" % [tile.x, tile.y]
 	var stream: VoxelStreamSQLite = _streams.get(key)
 
 	if stream == null:
@@ -530,7 +612,6 @@ func _stream_for(tile: Vector2i) -> VoxelStreamSQLite:
 		stream.database_path = "%s/tile_%d_%d_r%d.sqlite" % [_dir, tile.x, tile.y, int(_file_rev[key])]
 		_streams[key] = stream
 
-	_mutex.unlock()
 	return stream
 
 
