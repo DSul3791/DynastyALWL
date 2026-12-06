@@ -77,6 +77,11 @@ What the animal view already does for every model (do not rebuild): size from th
 | Gold dragon | 63 | done in code, model pending | waiting | One on the starter island; sleeps at night, flies off when approached and at thunder |
 | Silver dragon | 64 | done in code, model pending | waiting | One on the starter island; sleeps at night, flies off when approached and at thunder |
 | MegaParrot | 65 | done in code, model pending | waiting | Forest and coast by day; perches, never walks (still models) |
+| Missilis | 66 | done in code, model pending | waiting | Circles in the air (still model) |
+| Storm swan | 67 | done in code, model pending | waiting | Circles in the air (still model) |
+| Giant eagle | 68 | done in code, model pending | waiting | Circles in the air (still model) |
+| Little dragon | 69 | done in code, model pending | waiting | Circles in the air (still model) |
+| Fox bat | 70 | done in code, model pending | waiting | Circles in the air (still model) |
 
 New species are added with `python tools/add_species.py <spec.json>` (specs for batch 2 in E:/Software/godotDev/specs on the PC); `--clips` on the creature check lists a file's clips.
 

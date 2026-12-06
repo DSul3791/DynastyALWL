@@ -2910,14 +2910,18 @@
 				"0": "Idle",
 				"1": "Walking",
 				"2": "Running",
-				"3": "Idle",
-				"10": "Idle",
+				"3": "Idle_02",
+				"10": "Combat_Stance",
 				"11": "Running",
 				"12": "Idle",
+				"19": "Sleep_Normally",
 				"walk": "Walking",
-				"run": "Running"
+				"run": "Running",
+				"hit": "Hit_Reaction",
+				"die": "Dead",
+				"work": "Pull_Radish"
 			},
-			"note": "Hill giant (Meshy biped rig). Clip names are the Meshy library's first guesses: set them from the file when it lands (Lane A tools/model_clips.py --scan)."
+			"note": "Hill giant (Meshy humanoid on the body_1 skeleton; READY.md 6 Dec 2026: rest height 4.97 m). Smash Heavy_Hammer_Swing, throw Crouch_Pull_and_Throw, sit Stand_to_Sit_Transition_M + Sit_and_Drink are in the file for later."
 		},
 		"giant_goat": {
 			"scene": "res://assets/creatures/giant_goat/giant_goat.glb",
@@ -3070,17 +3074,9 @@
 			"run_mps": 3.0,
 			"stride_m": 0.3,
 			"length_m": 1.0,
-			"clips": {
-				"0": "Eat",
-				"3": "Alert",
-				"10": "Alert",
-				"12": "Idle",
-				"19": "Lie_Down",
-				"walk": "Walking",
-				"run": "Running",
-				"die": "Dead"
-			},
-			"note": "lapidivorax (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+			"clips": {},
+			"note": "Rock licker: a still model (no rig), drawn standing; it never moves.",
+			"bounds": "mesh"
 		},
 		"gold_dragon": {
 			"scene": "res://assets/creatures/gold_dragon/gold_dragon.glb",
@@ -3104,7 +3100,7 @@
 				"run": "Running",
 				"die": "Dead"
 			},
-			"note": "Gold dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Check the clip names against the file when it lands."
+			"note": "Gold dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
 		},
 		"silver_dragon": {
 			"scene": "res://assets/creatures/silver_dragon/silver_dragon.glb",
@@ -3128,17 +3124,17 @@
 				"run": "Running",
 				"die": "Dead"
 			},
-			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Check the clip names against the file when it lands."
+			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
 		},
 		"megaparrot": {
-			"scene": "res://assets/creatures/megaparrot/megaparrot.glb",
-			"air_scene": "res://assets/creatures/megaparrot/megaparrot_spread.glb",
+			"scene": "res://assets/creatures/megaparrot/megaparrot_perched.glb",
+			"air_scene": "res://assets/creatures/megaparrot/megaparrot.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
 			"walk_mps": 0.5,
 			"run_mps": 3.0,
 			"stride_m": 0.3,
-			"length_m": 1.4,
+			"length_m": 1.8,
 			"air_length_m": 3.0,
 			"bounds": "mesh",
 			"clips": {
@@ -3146,7 +3142,67 @@
 				"15": "Idle",
 				"17": "Idle"
 			},
-			"note": "MegaParrot: still perched model on the ground, still wings-spread model in the air (air_scene); the clip names are placeholders for a file with no clips."
+			"note": "MegaParrot: still perched model (with its driftwood perch) on the ground, still wings-spread model in the air (air_scene); no clips (no rig), the names are placeholders the bird-flight test asks for."
+		},
+		"missilis": {
+			"scene": "res://assets/creatures/missilis/missilis.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.6,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Missilis: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"cygnus": {
+			"scene": "res://assets/creatures/cygnus/cygnus.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 3.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Storm swan: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"aquila": {
+			"scene": "res://assets/creatures/aquila/aquila.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 6.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Giant eagle: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"parvidraco": {
+			"scene": "res://assets/creatures/parvidraco/parvidraco.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Little dragon: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"vespertilio": {
+			"scene": "res://assets/creatures/vespertilio/vespertilio.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Fox bat: a still flying pose (no rig, no clips); it is only ever drawn in the air."
 		}
 	}
 }

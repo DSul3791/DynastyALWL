@@ -971,6 +971,56 @@
 					"hint": "Cracked nut shells under a branch. A MegaParrot fed here."
 				}
 			]
+		},
+		"missilis": {
+			"group": "bird",
+			"track": "tiny four-toed prints",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A small feather of every colour. Missilis flew over here."
+				}
+			]
+		},
+		"cygnus": {
+			"group": "bird",
+			"track": "broad webbed prints",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A huge white feather tipped storm grey. A storm swan flew over."
+				}
+			]
+		},
+		"aquila": {
+			"group": "bird",
+			"track": "huge taloned prints",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A brown feather as long as an arm. A giant eagle passed."
+				}
+			]
+		},
+		"parvidraco": {
+			"group": "bird",
+			"track": "small clawed prints and a tail line",
+			"signs": [
+				{
+					"kind": "scratch",
+					"hint": "Tiny scorch marks on a stump. A little dragon rested here."
+				}
+			]
+		},
+		"vespertilio": {
+			"group": "bird",
+			"track": "no prints, only fruit dropped below",
+			"signs": [
+				{
+					"kind": "droppings",
+					"hint": "Half-eaten fruit under a tree. A fox bat fed above."
+				}
+			]
 		}
 	}
 }

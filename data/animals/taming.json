@@ -32,7 +32,12 @@
 		"bandit": "people, not animals",
 		"hill_giant": "a people of their own, not animals",
 		"gold_dragon": "a dragon is nobody's pet",
-		"silver_dragon": "a dragon is nobody's pet"
+		"silver_dragon": "a dragon is nobody's pet",
+		"missilis": "a wild flier that never lands",
+		"cygnus": "a wild flier that never lands",
+		"aquila": "a wild flier that never lands",
+		"parvidraco": "a wild flier that never lands",
+		"vespertilio": "a wild flier that never lands"
 	},
 	"foods": {
 		"seed": [

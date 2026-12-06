@@ -1863,6 +1863,49 @@ func _stop_m(a: Dictionary, def: Dictionary) -> float:
 	return float(def.get("tame", {}).get("stop_m", 9.0))
 
 
+# A creature that only ever flies (a "soar" row: the still-posed fantasy fliers, Dave 6 Dec 2026 "get them in the game"; the coordinator: "static
+# flyers can glide on a simple circling path moved in code"): it circles its home radius_m out at mps, height_m over the ground or water
+# below (climbing or sinking to it at CLIMB_MPS, so a hill under the circle lifts it smoothly), gliding (state 17), and never lands.
+# It is made out of sight already up at its height. Reacting to players comes later.
+const SOAR_CLIMB_MPS := 4.0
+
+
+func _soar(a: Dictionary, def: Dictionary, dt: float) -> void:
+	var row: Dictionary = def["soar"]
+	var r: float = maxf(float(row.get("radius_m", 60.0)), 5.0)
+	var first: bool = not a.has("soar_ang")
+
+	if first and int(a.get("herd", 0)) != 0:
+		a["soar_ang"] = fposmod(float(a["herd"]) * 2.4, TAU) + rng.randf() * 0.4   # luck-exempt: a flock circles together, a little apart
+		a["soar_dir"] = 1.0 if int(a["herd"]) % 2 == 0 else -1.0
+	elif first:
+		a["soar_ang"] = rng.randf() * TAU   # luck-exempt: where on its circle a flier starts
+		a["soar_dir"] = 1.0 if rng.randf() < 0.5 else -1.0   # luck-exempt: which way it circles
+
+	var ang: float = fposmod(float(a["soar_ang"]) + float(a["soar_dir"]) * float(row.get("mps", 8.0)) / r * dt, TAU)
+	a["soar_ang"] = ang
+	var home: Vector3 = a["home"]
+	var x: float = home.x + cos(ang) * r
+	var z: float = home.z + sin(ang) * r
+	var below: float = float(ground_height.call(x, z)) if ground_height.is_valid() else home.y
+
+	if water_level.is_valid():
+		var level: float = float(water_level.call(x, z))
+
+		if not is_nan(level):
+			below = maxf(below, level) if not is_nan(below) else level
+
+	if is_nan(below):
+		below = home.y
+
+	var want: float = below + float(row.get("height_m", 30.0))
+	var y: float = want if first else move_toward(float(a["pos"].y), want, SOAR_CLIMB_MPS * dt)
+	a["pos"] = Vector3(x, y, z)
+	a["target"] = a["pos"]
+	a["heading"] = atan2(cos(ang) * float(a["soar_dir"]), -sin(ang) * float(a["soar_dir"]))   # along the circle, the way it goes
+	a["state"] = 17
+
+
 func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: float, seen_p: Vector3) -> void:
 	ticks_run += 1
 	var def: Dictionary = species_def(a["sp"])
@@ -1879,6 +1922,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
+		return
+
+	if def.has("soar"):
+		_soar(a, def, dt)
 		return
 
 	if flight != null and flight.handles(a):

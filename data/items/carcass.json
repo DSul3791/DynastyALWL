@@ -2523,6 +2523,111 @@
 			],
 			"hunt_difficulty": 1.5,
 			"blows": 2
+		},
+		"missilis": {
+			"size_kg": 0.54,
+			"parts": [
+				[
+					"feather",
+					3,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"cygnus": {
+			"size_kg": 18.375,
+			"parts": [
+				[
+					"raw_meat",
+					3,
+					5
+				],
+				[
+					"feather",
+					15,
+					25
+				],
+				[
+					"bone",
+					2,
+					3
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"aquila": {
+			"size_kg": 54.0,
+			"parts": [
+				[
+					"raw_meat",
+					4,
+					6
+				],
+				[
+					"feather",
+					20,
+					30
+				],
+				[
+					"bone",
+					2,
+					4
+				],
+				[
+					"claw",
+					2,
+					4
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"parvidraco": {
+			"size_kg": 1.5,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					1
+				],
+				[
+					"hide",
+					1,
+					1
+				],
+				[
+					"bone",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"vespertilio": {
+			"size_kg": 3.375,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					1
+				],
+				[
+					"hide",
+					1,
+					1
+				],
+				[
+					"bone",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
 		}
 	},
 	"species_note": "Per-species `blows` (Sal, 2026-10-31) = knife blows to dress the body, by size: under 2 kg 1, under 15 kg 2, under 60 kg 3, under 150 kg 4, under 300 kg 6, larger 8. The server reads the species row's `blows`, and the top-level `blows` (4) only for a species without one (server_items.gd _process_carcass). All species use tool_class knife.",

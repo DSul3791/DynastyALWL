@@ -12,7 +12,12 @@
 		"lapidivorax|res://assets/creatures/lapidivorax/lapidivorax.glb",
 		"gold_dragon|res://assets/creatures/gold_dragon/gold_dragon.glb",
 		"silver_dragon|res://assets/creatures/silver_dragon/silver_dragon.glb",
-		"megaparrot|res://assets/creatures/megaparrot/megaparrot.glb"
+		"megaparrot|res://assets/creatures/megaparrot/megaparrot_perched.glb",
+		"missilis|res://assets/creatures/missilis/missilis.glb",
+		"cygnus|res://assets/creatures/cygnus/cygnus.glb",
+		"aquila|res://assets/creatures/aquila/aquila.glb",
+		"parvidraco|res://assets/creatures/parvidraco/parvidraco.glb",
+		"vespertilio|res://assets/creatures/vespertilio/vespertilio.glb"
 	],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {
