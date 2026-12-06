@@ -392,8 +392,8 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 # Have seats to sit on from time to time near the fire") ---
 # A package with roam_m (npcs.json camp_life) keeps its NPC busy round its marker: at the marker itself as the package says, on a seat by the
 # camp fire (SIT, facing it), or at a task spot near the marker (WORK: npc_view.gd plays one of the NPC's own busy clips). It picks again
-# every busy_s; its first pick in a package is the marker. shortcut: the seat ring is round the one camp fire (each household's own fire
-# comes with the vendor move); a task spot is any open ground near the marker.
+# every busy_s; its first pick in a package is the marker. The seat ring is round the town camp fire nearest the marker (a caravan household
+# sits at its own). shortcut: a task spot is any open ground near the marker.
 func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) -> void:
 	var marker: Dictionary = markers[marker_id]
 	var task: Dictionary = npc.get("task", {})
@@ -435,7 +435,14 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	var home: Vector2 = Vector2(float(marker["x"]), float(marker["z"]))
 	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}
 	var roll: float = randf()
-	var fire: Vector2 = NpcCamp.fire_spot()
+	var fire: Vector2 = Vector2(INF, INF)   # the nearest of the town's camp fires: Edda and Hob's, or the household's own (R-WORLD-VENDOR-SHELTER)
+	var fires: Array = NpcCamp.fires()
+
+	for k in mini(NpcCamp.town_fires(), fires.size()):
+		var at: Vector2 = Vector2(float(fires[k]["x"]), float(fires[k]["z"]))
+
+		if not fire.is_finite() or at.distance_to(home) < fire.distance_to(home):
+			fire = at
 
 	if first or roll < float(life.get("post_share", 0.35)):
 		return task
