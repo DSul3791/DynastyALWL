@@ -21,7 +21,7 @@ NOTES = ROOT / "docs" / "wiki"
 OUT = ROOT / "deploy" / "testersite" / "site" / "wiki"
 ICONS = ROOT / "assets" / "ui" / "item_icons"
 DATA = ROOT / "data"
-HISTORY = ROOT / "deploy" / "testersite" / "history"
+HISTORY = ROOT / "deploy" / "testersite" / "history"   # build numbers for --release
 CSS_V = "2026-12-06a"
 CELL = 40          # icon size on the sheet, px
 SHEET_COLS = 16
@@ -33,7 +33,7 @@ FORBIDDEN = [
 	(r"\bPR\b|#\d", "a PR or issue number"),
 	(r"\bR-[A-Z]+-", "a ruling key"),
 	(r"\.(md|gd|json|py|tscn|ps1|sh)\b", "a file name"),
-	(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", "an address"),
+	(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b|duckdns|\.(org|com|net|ca)\b", "an address"),
 	(r"\b(claude|coordinator|lane [abc]|meshy|password)", "a team word"),
 ]
 ICON_STRIP = ["_kit", "_doused", "_medium", "_large", "_roasted"]     # as the game borrows icons (inventory_look.gd icon_ids)
@@ -96,6 +96,10 @@ def inline(text, where, topics):
 	return re.sub(r"\[([^\]]+)\]\(([a-z0-9_-]+)\)", link, out)
 
 
+def plain(text):
+	return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text).replace("**", "")
+
+
 def parse_body(note, topics):
 	"""Blocks: ('h', text, id), ('p', html), ('ul', [(tag, html, plain)])."""
 	where = note["key"] + ".md"
@@ -103,8 +107,8 @@ def parse_body(note, topics):
 
 	def flush():
 		if para:
-			plain = " ".join(para)
-			blocks.append(("p", inline(plain, where, topics), plain))
+			txt = " ".join(para)
+			blocks.append(("p", inline(txt, where, topics), plain(txt)))
 			para.clear()
 		if items:
 			blocks.append(("ul", list(items)))
@@ -122,10 +126,10 @@ def parse_body(note, topics):
 			m = re.match(r"- \[(now|next|coming)\] (.+)", line)
 			if not m:
 				raise SystemExit(f"{where}: every list line starts with [now], [next] or [coming]: {line[:60]}")
-			items.append((m.group(1), inline(m.group(2), where, topics), m.group(2)))
+			items.append((m.group(1), inline(m.group(2), where, topics), plain(m.group(2))))
 		elif line.startswith("  ") and items:
-			tag, h, plain = items[-1]
-			items[-1] = (tag, h + " " + inline(line.strip(), where, topics), plain + " " + line.strip())
+			tag, h, txt = items[-1]
+			items[-1] = (tag, h + " " + inline(line.strip(), where, topics), txt + " " + plain(line.strip()))
 		else:
 			if items:
 				flush()
@@ -178,6 +182,7 @@ def icon_for(key):
 	return None
 
 
+NO_BOWL = {"duck", "seabird", "wolf"}   # taming note: a flock on the water and a pack wolf never come to a bowl
 NATURE = {"passive": "Shy", "defensive": "Defends itself", "neutral": "Ignores you", "aggressive": "Can attack", "friendly": "Friendly"}
 
 
@@ -188,12 +193,13 @@ def species_rows(data):
 		if key in never:
 			continue
 		temper = s.get("temperament") or {}
-		nature = ", ".join(NATURE[k] for k, v in sorted(temper.items(), key=lambda kv: -kv[1]) if v >= 0.2) or "-"
+		nature = ("Mostly " + NATURE[max(temper, key=temper.get)].lower()) if temper else "-"
 		act = s.get("active") or {}
 		best = max(("day", "dusk", "night"), key=lambda k: act.get(k, 0)) if act else ""
 		when = {"day": "By day", "dusk": "Dusk and dawn", "night": "At night"}.get(best, "-")
-		lives = ", ".join(b.replace("_", " ").capitalize() for b in list((s.get("biomes") or {}).keys())[:2]) or "-"
-		tame = data.taming.get("kinds", {}).get(key)
+		biomes = s.get("biomes") or {}
+		lives = ", ".join(b.replace("_", " ").capitalize() for b in sorted(biomes, key=lambda b: -biomes[b])[:2]) or "-"
+		tame = None if key in NO_BOWL else data.taming.get("kinds", {}).get(key)
 		tame_txt = f'{tame["days"]} game day{"s" if tame["days"] != 1 else ""} of feeding' if tame and "days" in tame else "-"
 		tag = "coming" if s.get("needs_model") else ("now" if key in data.live_species else "next")
 		rows.append({"key": key, "name": s.get("name", key), "cells": [nature, when, lives, tame_txt], "tag": tag, "icon": None})
@@ -210,9 +216,9 @@ def item_rows(data, spec, where):
 	for i in ids:
 		if i not in data.items:
 			raise SystemExit(f"{where}: no item '{i}'")
-	rows = []
-	for key, it in data.items.items():
-		if it.get("retired"):
+	rows, names = [], set()
+	for key, it in sorted(data.items.items(), key=lambda kv: (len(kv[0]), kv[0])):   # a state of an item (a set trap, a dark lantern) has a longer id
+		if it.get("retired") or it["name"] in names:
 			continue
 		if not (it.get("kind") in kinds or key in ids or any(m in key for m in match)):
 			continue
@@ -226,6 +232,7 @@ def item_rows(data, spec, where):
 				cells.append(f"{d:,}" if isinstance(d, (int, float)) else "-")
 			else:
 				raise SystemExit(f"{where}: unknown column '{c}'")
+		names.add(it["name"])
 		rows.append({"key": key, "name": it["name"], "desc": it.get("description", ""), "cells": cells,
 			"tag": data.item_tag(key, it), "icon": icon_for(key)})
 	rows.sort(key=lambda r: r["name"].lower())
@@ -242,7 +249,6 @@ def head(title):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
-<!-- Made by tools/make_wiki.py from docs/wiki/ and the game data; edit those, not this page. -->
 <link rel="stylesheet" href="/css/dynasty.css?v=2026-12-05a">
 <link rel="stylesheet" href="/wiki/wiki.css?v={CSS_V}">
 <script src="/wiki/wiki.js?v={CSS_V}" defer></script>
@@ -282,7 +288,7 @@ def menu(groups, notes, here):
 	return "".join(out)
 
 
-LEGEND = ('      <p class="legend"><span class="tag now">In game</span> on the live server now '
+LEGEND = ('      <p class="tagkey"><span class="tag now">In game</span> on the live server now '
 	'<span class="tag next">Next build</span> done, in the next build '
 	'<span class="tag coming">Coming</span> decided, not built yet</p>\n')
 
@@ -303,6 +309,7 @@ def render_table(title, heads, rows, sheet_pos, key):
 		cells = "".join(f"<td>{e(c)}</td>" for c in r["cells"])
 		out.append(f'          <tr id="i-{e(r["key"])}"><td class="nm">{pic}{e(r["name"])}</td>{desc}{cells}<td>{tag_html(r["tag"])}</td></tr>\n')
 	out.append("        </tbody>\n      </table></div>\n")
+	out.append('      <p class="note">The figures are the current working numbers and may change with play-testing.</p>\n')
 	return "".join(out)
 
 
@@ -361,19 +368,11 @@ def build(notes, groups, data):
 	pages["index.html"] = home(notes, groups)
 	search.sort(key=lambda s: (s["t"], s.get("s", ""), s["x"]))
 	pages["search.json"] = json.dumps(search, ensure_ascii=False, separators=(",", ":")) + "\n"
+	for name, text in pages.items():   # the data's names and descriptions too, not only the notes
+		refuse("wiki/" + name, re.sub(r'(href|src)="/[^"]*"|url\(/[^)]*\)', "", text))
 	img = [f"img/{k}.png" for k, v in sorted(sheets.items()) if v]
 	pages["files.txt"] = "\n".join(sorted(list(pages) + ["wiki.css", "wiki.js"] + img)) + "\n"
 	return pages, sheets
-
-
-def history_lines():
-	out = []
-	for f in sorted(HISTORY.glob("*.json"), key=lambda f: (f.stem != "next", -int(f.stem) if f.stem.isdigit() else 0)):
-		d = load_json(f)
-		name = "Next build" if d["build"] == "next" else f'Build {d["build"]}'
-		nf, ni = len(d.get("fixes", [])), len(d.get("ideas", []))
-		out.append(f'{name}: {nf} bug fix{"es" if nf != 1 else ""} and {ni} idea{"s" if ni != 1 else ""} put in')
-	return out[:3]
 
 
 def home(notes, groups):
@@ -382,16 +381,15 @@ def home(notes, groups):
 		'      <p class="blurb">How Dynasty: A Life Well Lived works, and how it is going to be. Each page covers one part of the game; '
 		'every line says whether it is in the game now, in the next build, or decided and still to come.</p>\n',
 		'      <blockquote>&ldquo;The goal is to create a working fantasy society simulator that allows people to explore and interact in a '
-		'fantasy world, then to fill that fantasy world with fantasy-like adventures.&rdquo; <cite>Dave, Game Director</cite></blockquote>\n',
+		'fantasy world. Then to fill that fantasy world with fantasy like adventures.&rdquo; <cite>Dave, Game Director</cite></blockquote>\n',
 		LEGEND, '      <div class="cards">\n']
 	for g in groups:
 		mine = [n for n in notes if n["group"] == g["key"]]
 		links = "".join(f'<li><a href="/wiki/{n["key"]}.html">{e(n["title"])}</a> <span>{e(n["blurb"])}</span></li>' for n in mine)
 		body = f"<ul>{links}</ul>" if mine else '<p class="soon">Pages being written.</p>'
 		p.append(f'        <div class="card"><h2>{e(g["name"])}</h2><p class="gb">{e(g["blurb"])}</p>{body}</div>\n')
-	hist = "".join(f"<li>{e(h)}</li>" for h in history_lines())
-	p.append(f'        <div class="card hist"><h2>Changes</h2><p class="gb">Every build&rsquo;s bug fixes and the ideas put in, with who reported them first.</p>'
-		f'<ul>{hist}</ul><p><a href="/history.html">Version History - Bug Fixes/Implemented Ideas</a></p></div>\n')
+	p.append('        <div class="card hist"><h2>Changes</h2><p class="gb">Every build&rsquo;s bug fixes and the ideas put in.</p>'
+		'<p><a href="/history.html">Version History - Bug Fixes/Implemented Ideas</a></p></div>\n')
 	p.append("      </div>\n      </section>\n")
 	p.append(FOOT)
 	return "".join(p)

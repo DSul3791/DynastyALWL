@@ -48,8 +48,12 @@ fetch service/compose.yaml compose.yaml
 mkdir -p pages
 for f in index.html bug.html idea.html history.html login.html password.html account.html css/dynasty.css js/tester.js js/contest.js js/account.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
 # The Game Wiki (tools/make_wiki.py): its page list names every file in site/wiki/.
+rm -rf pages/wiki
 fetch site/wiki/files.txt pages/wiki/files.txt
-while read -r f; do [ -n "$f" ] && fetch "site/wiki/$f" "pages/wiki/$f"; done < pages/wiki/files.txt
+while read -r f; do
+  case "$f" in "") continue ;; /*|*..*) die "bad name in wiki/files.txt: $f" ;; esac
+  fetch "site/wiki/$f" "pages/wiki/$f"
+done < pages/wiki/files.txt
 if command -v python3 >/dev/null; then
   python3 -c 'import ast; ast.parse(open("reports.py").read())' 2>/dev/null || die "reports.py did not download properly"
 else
@@ -108,6 +112,7 @@ if [ -f "$SITE/index.html" ] && ! grep -q 'id="scores"' "$SITE/index.html"; then
   cp -p "$SITE/index.html" "$SITE/index.before-reports.html"
   echo "The old front page is kept as index.before-reports.html"
 fi
+rm -rf "$SITE/wiki"   # a page taken out of the wiki leaves the site too
 cp -r pages/. "$SITE/"
 PAGES=("$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/login.html" "$SITE/password.html" "$SITE/account.html" "$SITE/css" "$SITE/js" "$SITE/art" "$SITE/wiki")
 chown -R "$OWNER" "${PAGES[@]}"

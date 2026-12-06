@@ -368,7 +368,16 @@ def check_wiki():
             with open(os.path.join(wiki, name), encoding="utf-8") as f:
                 text = f.read()
             ok = ok and "github" not in text.lower() and "http://" not in text and "https://" not in text and "HannibalSpecter" not in text
-    ok = ok and 'href="/history.html"' in open(os.path.join(wiki, "index.html"), encoding="utf-8").read()
+    with open(os.path.join(wiki, "index.html"), encoding="utf-8") as f:
+        ok = ok and 'href="/history.html"' in f.read()
+    sys.path.insert(0, os.path.join(root, "tools"))
+    import make_wiki
+    for bad in ("see github", "PR #12", "hannibalshouse.duckdns.org", "data/items.json", "ask the coordinator"):
+        try:
+            make_wiki.refuse("test", bad)
+            ok = False
+        except SystemExit:
+            pass
     print(("ok   " if ok else "FAIL ") + "game wiki up to date, linked, installed, every listed file there, no outside links")
     return ok
 

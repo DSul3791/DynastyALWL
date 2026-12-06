@@ -26,7 +26,7 @@ Animals behave like the real animal. A deer is shy, a moose stands its ground, a
 
 ## Taming
 - [now] Animals are tamed only by feeding, never by force. Leave food in a **food bowl** and step away; a wild one comes to eat. Each game day of feeding earns its trust, and its kind decides how many days it takes.
-- [now] Every kind can be tamed. A chicken or a dog is easy; a bear or a moose takes a very long time.
+- [now] Any animal that comes to a bowl can be tamed. A chicken or a dog is easy; a bear or a moose takes a very long time. Ducks and gulls on the water and wolves in a pack never come to a bowl; a wolf pup with no pack is fed at its den instead.
 - [now] A tame animal stays near its bowl and never runs from or attacks you. Keep feeding it, or it slowly goes wild again.
 
 ## Coops and cages
@@ -39,4 +39,4 @@ Animals behave like the real animal. A deer is shy, a moose stands its ground, a
 - [next] Birds are hens and roosters. With a rooster, some eggs hatch into chicks. Chicks grow into young birds in a game week and into adults a week later. Move young birds to their own coop, or the coop gets crowded.
 - [next] Two rabbits in a cage with food have a litter of 1 or 2 young each game week while there is room. The young are grown and tame after two weeks.
 
-Taming in the table is how many game days of feeding a kind needs.
+Taming in the table is how many game days of feeding a kind needs. These are starting numbers, tuned as people play.
