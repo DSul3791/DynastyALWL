@@ -30,6 +30,25 @@ All camp round Hob's tree with Hob and Edda. Five wagons are parked in a ring, o
 - **Voices:** each has a Kokoro voice no other NPC or inner voice uses (`data/npcs/voices.json`). Clips are rendered on Dave's PC by `tools/gen_npc_voice.py`.
 - **Looks until the models come:** existing body models, hair and outfits (`npcs.json` body and hair, `outfits.json`). The wagons are stand-in shapes in each wagon's colours (`src/client/caravan_wagons.gd`, `camp.json` caravan). The Meshy models for the 5 wagons and 7 bodies come from the cast sheet (thread "Make new models with Meshy"). The draught animals are not drawn yet.
 
+## Camp life (Dave 6 Dec 2026, R-NPC-CAMP-LIFE; NOT BUILT, plan only)
+
+**What exists now** (src/stream/server_npcs.gd, data/npcs/npcs.json): each NPC follows 24 hourly packages (sleep, work, trade, sit, eat, wander, shelter) and walks between markers; states stand, walk, sit, sleep. Hob and Edda are held at their camp spots all day (test_hold). Only goblin tribe members have chores (WORK state: gather, feed the fire, chest, rack; ServerTribes.chore_plan) and a GUARD stance. Town NPCs have no health, no fighting and no hurt look.
+
+**Per-NPC action lists** (the thread's pick; each is a short loop of walk-to-spot + clip, a few minutes each, mixed with standing at the post and sitting by their fire):
+- Hob: sort goods at the wagon, tend his horses, mend a tool at the stall, feed the camp fire.
+- Edda: walk the camp edge on watch, sharpen a blade, drill with a spear, sit at the fire.
+- Cadoc: scrape a hide on a frame, fletch arrows, check snares at the camp edge, sit with Edda.
+- Tobin: mend a net on the wagon tail, gut fish at a block, carry water.
+- Marga: stir the pot at her fire, chop at the block, carry firewood, taste and season.
+- Durgrim: sort ore into piles, sharpen picks on a stone, haul a sack to the wagon.
+- Kesska: sort herbs on a cloth, hang bundles to dry, walk the camp edge picking.
+- Ithren: split wood, stack logs, shape a handle with a knife.
+- Wren: stretch, jog a lap of the camp, pack and unpack her satchel.
+
+**Goblin attacks:** NPCs with a fighting skill (Edda, Cadoc; Hob and Durgrim with tools) take a weapon from their wagon, shout a bark ("Goblins!"), close and strike using the animal defend row style (strike, recover); the others back off toward the camp tree. The fighters move as a trained unit (Dave, same day): they close up back to back or side by side, facing out, against goblins or any enemy that threatens the camp, and keep that formation as they strike. NPCs get health; at 1 hp they stop taking damage (never killed, as R-CORE-NO-DEATH for players), sit and recover. Hurt (under half): walk speed x0.5, a limp clip, blood decals on the body until healed (a game hour).
+
+**Build steps, in order:** 1. vendor move (R-WORLD-VENDOR-SHELTER: shelter tree, wagon near, own fire and seats). 2. action spots as markers per NPC (kind "task", clip name) and a "busy" package that cycles them; drop test_hold. 3. sit seats round each fire (chair markers). 4. clips for each task from body_1's set (borrowed by the trainers). 5. NPC health and never-dead floor, hurt limp and blood look. 6. goblin raid reaction: fighters arm and fight, others flee to the tree; barks. 7. tests (routines, raid, no death) and Lane A pictures.
+
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-SKILLS-TRAINERS
