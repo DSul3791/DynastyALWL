@@ -216,6 +216,15 @@ func _init() -> void:
 	waiting.biome_at = func(x, z): return "beach"
 	run(waiting, 40.0)
 	check(count(waiting, "seal") == 0, "a species waiting for its model never spawns")
+	# The fantasy creatures (needs_model, 6 Dec 2026): spawned in the wild only when their models.json scene is in the build.
+	var model_rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json"))["species"]
+
+	for sp in waiting.cfg["species"]:
+		var def: Dictionary = waiting.species_def(sp)
+
+		if bool(def.get("needs_model", false)):
+			var there: bool = ResourceLoader.exists(str(model_rows.get(sp, {}).get("scene", "")))
+			check(bool(def.get("model", true)) == there, "%s spawns in the wild only with its model file (file there: %s)" % [sp, there])
 	var unknown: int = int(AnimalViewScript.KIND_OF_SPECIES.keys().max()) + 1      # one past the highest known species, so a new species never collides
 	check(view._make_for_species(unknown, 1) == null and view._make_for_species(99, 1) == null, "an unknown species number (%d, 99) draws nothing, not a rabbit" % unknown)
 	# Hours (Sal's spawn_plan active flags): songbirds, grouse and seabirds are diurnal, boar and frog come out at dusk and night; the chance by hour per species.

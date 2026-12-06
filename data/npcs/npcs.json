@@ -7,6 +7,7 @@
 	"hz_mid": 3.0,
 	"hz_far": 0.5,
 	"walk_mps": 1.4,
+	"camp_defence": {"note": "Dave 6 Dec 2026, R-NPC-CAMP-LIFE (server_npcs.gd _defend): a hostile kind within raid_m of a camp NPC starts the fight. fighters line up side by side gap_m apart, stand_m off the foe, and strike damage every strike_s; a foe within reach_m wounds them foe_dps a second, never below 1 hp (never killed). The rest go to the camp tree. on_raid (the raid entry point) calls the same defence toward a point for alarm_s, for NPCs within alarm_m of it, the line alarm_out_m out from the tree. Health comes back heal_per_s; under hurt_share of hp an NPC is hurt: hurt_speed of its walk, and it limps with blood on it.", "raid_m": 25.0, "hostile": ["goblin", "bandit", "wolf", "bear", "black_bear", "boar", "lynx", "puma"], "fighters": ["edda", "cadoc", "hob", "durgrim"], "hp": 100.0, "hurt_share": 0.5, "hurt_speed": 0.5, "heal_per_s": 0.03, "stand_m": 1.6, "gap_m": 1.2, "reach_m": 3.0, "alarm_s": 60.0, "alarm_m": 80.0, "alarm_out_m": 4.0, "strike_s": 1.6, "damage": 15.0, "foe_dps": 4.0},
 	"arrive_m": 0.4,
 	"jitter_min": 10,
 	"send_radius_m": 120.0,
