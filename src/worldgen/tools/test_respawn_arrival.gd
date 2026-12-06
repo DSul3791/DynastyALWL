@@ -157,7 +157,7 @@ func _initialize() -> void:
 	# 4. QA #47: the server's key budget holds back prefetch only; urgent keys are always queued.
 	var host = load("res://scenes/terrain_server/terrain_server.gd").new()
 	var now: int = Time.get_ticks_msec()
-	host._key_budget[7] = [0.0, now + 60000]   # spent (its refill time ahead, so no key comes back while the test runs)
+	host._key_budget[7] = [-3000.0, now]   # spent, 0.75 s of refill in debt: no key comes back while the test runs (refill time is never set ahead: a negative wait refills a negative amount)
 	var keys: PackedInt32Array = PackedInt32Array()
 
 	for n in 8:
@@ -173,7 +173,7 @@ func _initialize() -> void:
 	var more: PackedInt32Array = PackedInt32Array([20, 0, 0, 0, 21, 0, 0, 0])
 	host._on_blocks_requested(7, more, 1)
 	check(host._queue.size() == 4 and host._prefetch.size() == host.MAX_QUEUE_PER_PEER, "the queue full: an urgent key still goes in, a prefetch key does not (%d urgent)" % host._queue.size())
-	host._key_budget[7] = [-float(host.KEY_BURST), Time.get_ticks_msec() + 60000]
+	host._key_budget[7] = [-float(host.KEY_BURST) - 4000.0, Time.get_ticks_msec()]   # at the debt floor with 1 s of refill to spare
 	host._on_blocks_requested(7, PackedInt32Array([30, 0, 0, 0]), 1)
 	check(host._queue.size() == 4, "a peer KEY_BURST in debt (flooding) gets nothing, urgent or not (%d urgent)" % host._queue.size())
 	host.free()
