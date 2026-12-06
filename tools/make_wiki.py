@@ -3,7 +3,7 @@
 # every topic in our game design"; "it should also have our bug fix history and implemented ideas history").
 # Source: docs/wiki/<topic>.md, one short note per topic in player words, and the game data for the tables (items, food, animals).
 # Every line of a note carries a tag: [now] in the live build, [next] in dev for the next build, [coming] decided but not built.
-# Table spec: "items kind=a,b match=x,y ids=p,q skip=z drop=exact_id piece=yes|no cols=kcal,durability" (kind AND match, or any of ids), or "species".
+# Table spec: "items kind=a,b match=x,y ids=p,q skip=z drop=exact_id piece=yes|no has=field lacks=field cols=kcal,durability" (kind AND match, or any of ids), or "species".
 # Undecided ideas stay out (Dave 6 Dec: show only what is decided). Table rows get their tag from the data (docs/wiki/live_items.json).
 # Output: deploy/testersite/site/wiki/ (index.html, <topic>.html, search.json, files.txt, img/<topic>.png icon sheets); wiki.css and
 # wiki.js there are written by hand. install.sh copies every file named in files.txt.
@@ -221,6 +221,7 @@ def item_rows(data, spec, where):
 	cols = opts.get("cols", "").split(",") if opts.get("cols") else []
 	skip = opts.get("skip", "").split(",") if opts.get("skip") else []
 	drop = set(opts.get("drop", "").split(",")) - {""}   # exact ids left out
+	has, lacks = opts.get("has"), opts.get("lacks")   # an items.json field the item must have, or must not have
 	piece = opts.get("piece")   # yes: building pieces only, no: no building pieces (structures.json "piece")
 	if piece not in (None, "yes", "no"):
 		raise SystemExit(f"{where}: piece= is yes or no")
@@ -235,6 +236,8 @@ def item_rows(data, spec, where):
 		if not (picked or key in ids) or (key not in ids and any(k in key for k in skip)) or key in drop:
 			continue
 		if piece and (key in data.pieces) != (piece == "yes"):
+			continue
+		if (has and has not in it) or (lacks and lacks in it):
 			continue
 		cells = []
 		for c in cols:
