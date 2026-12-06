@@ -19,6 +19,8 @@ var animal_maker: Callable   # (kind: String, id: int) -> Node3D or null while i
 var _built: Dictionary = {}   # wagon id -> its Node3D
 var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
 var _animals: Dictionary = {}   # wagon id -> its draught animals still to stand (count), or the AnimationPlayers of those standing
+var _asked: Dictionary = {}   # model path -> true once its worker load was asked
+var _scenes: Dictionary = {}   # model path -> its PackedScene, or null when it failed, once its load is done
 var _players: Dictionary = {}   # wagon id -> the idle players of the animals stood so far
 static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
 static var _spots: Array = []
@@ -78,11 +80,28 @@ func update(player: Vector3) -> void:
 				_animals[id] = int(w.get("draft_n", 0))
 
 
-# The wagon's model: for now always false, the built look (stand-in) is drawn. shortcut: with the Meshy wagon models loaded, every windowed join
-# at the camp froze the game's main thread for good right after the first model loaded (Lane A, 6 Dec 2026, dev 57443e74: worker loads, and main
-# thread loads one at a time, both froze; with the caravan models moved away the same rig joined). The models come back once that is understood.
-func _model_scene(_path: String) -> Variant:
-	return false
+# The wagon's model once its worker load is done: the PackedScene, false with no file (the stand-in is drawn), null while it loads.
+func _model_scene(path: String) -> Variant:
+	if path == "" or DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
+		return false   # headless runs draw the stand-in: the dummy renderer's stores are not thread safe (hob_wagon.gd)
+
+	if _scenes.has(path):
+		return _scenes[path] if _scenes[path] != null else false   # tried and failed: the stand-in, never loaded again
+
+	if not _asked.has(path):
+		_asked[path] = true
+
+		if ResourceLoader.load_threaded_request(path) != OK:
+			return false
+
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return null
+
+	var got: Resource = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	_scenes[path] = got as PackedScene   # null when it failed
+	return _scenes[path] if _scenes[path] != null else false
 
 
 # The draught animals stand past the tongue, facing on (+x), side by side; one at a time as its model is ready. `near`: their idle plays, else holds.

@@ -2299,6 +2299,8 @@ func _welcome_body(info: Dictionary) -> void:
 	if _connect_window != null and not shot_lock:   # a window run behind the Joining window; picture runs draw at once
 		_first_draw_hold.start(self)
 
+	DynastyBodyScript.queue_open = not _first_draw_hold.busy   # the NPCs' own bodies load one at a time once the world's first draw is done
+
 
 
 func _on_blocks(keys: PackedInt32Array, payloads: Array) -> void:
@@ -7280,6 +7282,7 @@ func _process(delta: float) -> void:
 
 	if _first_draw_hold.busy and _first_draw_hold.step():
 		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))
+		DynastyBodyScript.queue_open = true
 		FeatureWarmScript.record(self)
 
 		if is_instance_valid(_feature_warm):
