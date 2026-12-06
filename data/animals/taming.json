@@ -29,7 +29,8 @@
 	],
 	"never": {
 		"goblin": "people, not animals",
-		"bandit": "people, not animals"
+		"bandit": "people, not animals",
+		"hill_giant": "a people of their own, not animals"
 	},
 	"foods": {
 		"seed": [
@@ -479,6 +480,30 @@
 			"days": 40,
 			"eats": [
 				"meat"
+			]
+		},
+		"giant_goat": {
+			"days": 16,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"giant_sheep": {
+			"days": 16,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"sheep": {
+			"days": 6,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
 			]
 		}
 	}
