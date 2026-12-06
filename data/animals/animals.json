@@ -5427,6 +5427,1646 @@
 				"mps": 8.0
 			},
 			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Its model is a still flying pose (Meshy rigs no wings), so it only ever circles in the air (soar row, server_animals._soar: the coordinator 6 Dec, \"static flyers can glide on a simple circling path moved in code\"). Vespertilio vulpinus, a russet fox-faced fruit bat (1.5 m wingspan): circles over the trees at dusk and night."
+		},
+		"loligo": {
+			"weather": "bird",
+			"number": 71,
+			"name": "Blue squid",
+			"target_per_player": 1,
+			"health": 360.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 0.1,
+				"dusk": 0.6,
+				"night": 1.0
+			},
+			"spawn_share": 0.15,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 120.0,
+				"depth_m": 25.0,
+				"mps": 3.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Loligo caerulea, a giant deep-sea squid that glows blue: deep offshore, rising near the surface at night.",
+			"world_max": 3
+		},
+		"chelonia": {
+			"weather": "bird",
+			"number": 72,
+			"name": "Island turtle",
+			"target_per_player": 1,
+			"health": 1200.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.2,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 600.0,
+				"depth_m": 12.0,
+				"mps": 1.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Chelonia insularis, an enormous sea turtle with a little island on its back: drifts slowly far offshore, its island above the water. Never hunted.",
+			"world_max": 1
+		},
+		"hippocampus": {
+			"weather": "bird",
+			"number": 73,
+			"name": "Sea horse",
+			"target_per_player": 1,
+			"health": 120.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 0.8,
+				"night": 0.3
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				2,
+				4
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 40.0,
+				"depth_m": 3.0,
+				"mps": 4.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Hippocampus marinus, a horse's head and forelegs with fins for hooves and a fish tail: small herds in bays and reefs."
+		},
+		"anguilla": {
+			"weather": "bird",
+			"number": 74,
+			"name": "Lightning eel",
+			"target_per_player": 1,
+			"health": 75.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 0.2,
+				"dusk": 0.8,
+				"night": 1.0
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 12.0,
+				"depth_m": 6.0,
+				"mps": 1.2
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Anguilla fulgurans, a dark eel with glowing yellow streaks: rocky shores, hunts at night."
+		},
+		"sardine": {
+			"weather": "bird",
+			"number": 75,
+			"name": "Sardine",
+			"target_per_player": 1,
+			"health": 6.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.5,
+			"herd": [
+				6,
+				9
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 8.0,
+				"depth_m": 3.0,
+				"mps": 1.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A school of sardines."
+		},
+		"anchovy": {
+			"weather": "bird",
+			"number": 76,
+			"name": "Anchovy",
+			"target_per_player": 1,
+			"health": 5.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.5,
+			"herd": [
+				6,
+				9
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 7.0,
+				"depth_m": 3.0,
+				"mps": 1.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A school of anchovies."
+		},
+		"whiting": {
+			"weather": "bird",
+			"number": 77,
+			"name": "Whiting",
+			"target_per_player": 1,
+			"health": 10.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.4,
+			"herd": [
+				3,
+				6
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 10.0,
+				"depth_m": 6.0,
+				"mps": 1.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Whiting near the sea floor."
+		},
+		"mullet": {
+			"weather": "bird",
+			"number": 78,
+			"name": "Mullet",
+			"target_per_player": 1,
+			"health": 14.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.4,
+			"herd": [
+				3,
+				6
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 10.0,
+				"depth_m": 2.0,
+				"mps": 1.2
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Mullet in shallow water."
+		},
+		"garfish": {
+			"weather": "bird",
+			"number": 79,
+			"name": "Garfish",
+			"target_per_player": 1,
+			"health": 18.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.5
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				3,
+				5
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 14.0,
+				"depth_m": 1.0,
+				"mps": 2.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Garfish just under the surface."
+		},
+		"flounder": {
+			"weather": "bird",
+			"number": 81,
+			"name": "Flounder",
+			"target_per_player": 1,
+			"health": 12.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.4,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 4.0,
+				"depth_m": 40.0,
+				"mps": 0.3
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A flounder lying flat on the sea floor."
+		},
+		"sea_bream": {
+			"weather": "bird",
+			"number": 82,
+			"name": "Sea bream",
+			"target_per_player": 1,
+			"health": 12.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.4,
+			"herd": [
+				3,
+				6
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 10.0,
+				"depth_m": 4.0,
+				"mps": 1.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Sea bream over the reef."
+		},
+		"sea_bass": {
+			"weather": "bird",
+			"number": 83,
+			"name": "Sea bass",
+			"target_per_player": 1,
+			"health": 21.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.4,
+			"herd": [
+				2,
+				4
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 12.0,
+				"depth_m": 4.0,
+				"mps": 1.2
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Sea bass."
+		},
+		"haddock": {
+			"weather": "bird",
+			"number": 84,
+			"name": "Haddock",
+			"target_per_player": 1,
+			"health": 18.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				3,
+				5
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 12.0,
+				"depth_m": 10.0,
+				"mps": 1.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Haddock near the bottom."
+		},
+		"pollock": {
+			"weather": "bird",
+			"number": 85,
+			"name": "Pollock",
+			"target_per_player": 1,
+			"health": 24.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				3,
+				6
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 14.0,
+				"depth_m": 8.0,
+				"mps": 1.2
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Pollock."
+		},
+		"red_snapper": {
+			"weather": "bird",
+			"number": 86,
+			"name": "Red snapper",
+			"target_per_player": 1,
+			"health": 21.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				2,
+				4
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 12.0,
+				"depth_m": 6.0,
+				"mps": 1.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Red snapper over the reef."
+		},
+		"bonito": {
+			"weather": "bird",
+			"number": 87,
+			"name": "Bonito",
+			"target_per_player": 1,
+			"health": 18.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.4
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				3,
+				6
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 20.0,
+				"depth_m": 4.0,
+				"mps": 3.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A fast school of bonito."
+		},
+		"skate": {
+			"weather": "bird",
+			"number": 88,
+			"name": "Skate",
+			"target_per_player": 1,
+			"health": 36.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 8.0,
+				"depth_m": 40.0,
+				"mps": 0.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A skate gliding on the sea floor."
+		},
+		"conger_eel": {
+			"weather": "bird",
+			"number": 89,
+			"name": "Conger eel",
+			"target_per_player": 1,
+			"health": 45.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 0.3,
+				"dusk": 0.8,
+				"night": 1.0
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 6.0,
+				"depth_m": 40.0,
+				"mps": 0.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A conger eel along the rocky bottom."
+		},
+		"lobster": {
+			"weather": "bird",
+			"number": 90,
+			"name": "Lobster",
+			"target_per_player": 1,
+			"health": 15.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 0.5,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.3,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 3.0,
+				"depth_m": 40.0,
+				"mps": 0.15
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A lobster crawling on the sea floor."
+		},
+		"crab": {
+			"weather": "bird",
+			"number": 91,
+			"name": "Crab",
+			"target_per_player": 1,
+			"health": 8.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.4,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 3.0,
+				"depth_m": 40.0,
+				"mps": 0.2
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A crab crawling on the sea floor."
+		},
+		"halibut": {
+			"weather": "bird",
+			"number": 92,
+			"name": "Halibut",
+			"target_per_player": 1,
+			"health": 60.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.2,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 8.0,
+				"depth_m": 40.0,
+				"mps": 0.4
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A big halibut lying flat on the sea floor."
+		},
+		"sturgeon": {
+			"weather": "bird",
+			"number": 93,
+			"name": "Sturgeon",
+			"target_per_player": 1,
+			"health": 75.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.2,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 25.0,
+				"depth_m": 10.0,
+				"mps": 1.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A sturgeon cruising near the bottom."
+		},
+		"mahi_mahi": {
+			"weather": "bird",
+			"number": 94,
+			"name": "Mahi-mahi",
+			"target_per_player": 1,
+			"health": 45.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.4
+			},
+			"spawn_share": 0.2,
+			"herd": [
+				2,
+				4
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 30.0,
+				"depth_m": 3.0,
+				"mps": 3.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Mahi-mahi near the surface offshore."
+		},
+		"blue_shark": {
+			"weather": "bird",
+			"number": 95,
+			"name": "Blue shark",
+			"target_per_player": 1,
+			"health": 90.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.15,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 40.0,
+				"depth_m": 6.0,
+				"mps": 2.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A blue shark offshore. Wary of swimmers; never hunts people.",
+			"world_max": 4
+		},
+		"bluefin_tuna": {
+			"weather": "bird",
+			"number": 96,
+			"name": "Giant bluefin tuna",
+			"target_per_player": 1,
+			"health": 75.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.15,
+			"herd": [
+				2,
+				4
+			],
+			"herd_pull_m": 2.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 40.0,
+				"depth_m": 6.0,
+				"mps": 3.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). Giant bluefin tuna offshore; dragon prey."
+		},
+		"swordfish": {
+			"weather": "bird",
+			"number": 97,
+			"name": "Swordfish",
+			"target_per_player": 1,
+			"health": 90.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.15,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 50.0,
+				"depth_m": 8.0,
+				"mps": 3.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A swordfish offshore; dragon prey."
+		},
+		"marlin": {
+			"weather": "bird",
+			"number": 98,
+			"name": "Marlin",
+			"target_per_player": 1,
+			"health": 105.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.15,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 50.0,
+				"depth_m": 5.0,
+				"mps": 3.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A marlin offshore; dragon prey."
+		},
+		"great_white_shark": {
+			"weather": "bird",
+			"number": 99,
+			"name": "Great white shark",
+			"target_per_player": 1,
+			"health": 165.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.1,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 60.0,
+				"depth_m": 8.0,
+				"mps": 2.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A great white shark far offshore. Wary of swimmers; never hunts people (dragon prey only).",
+			"world_max": 2
+		},
+		"hammerhead_shark": {
+			"weather": "bird",
+			"number": 100,
+			"name": "Hammerhead shark",
+			"target_per_player": 1,
+			"health": 135.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.1,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 50.0,
+				"depth_m": 8.0,
+				"mps": 2.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A hammerhead offshore. Wary of swimmers; never hunts people (dragon prey only).",
+			"world_max": 3
+		},
+		"ocean_sunfish": {
+			"weather": "bird",
+			"number": 101,
+			"name": "Ocean sunfish",
+			"target_per_player": 1,
+			"health": 75.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 0.6
+			},
+			"spawn_share": 0.1,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 30.0,
+				"depth_m": 2.0,
+				"mps": 0.6
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). An ocean sunfish basking near the surface offshore.",
+			"world_max": 3
+		},
+		"minke_whale": {
+			"weather": "bird",
+			"number": 102,
+			"name": "Minke whale",
+			"target_per_player": 1,
+			"health": 240.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.1,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 150.0,
+				"depth_m": 5.0,
+				"mps": 2.5
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A minke whale offshore (dragon prey only).",
+			"world_max": 2
+		},
+		"humpback_whale": {
+			"weather": "bird",
+			"number": 103,
+			"name": "Humpback whale",
+			"target_per_player": 1,
+			"health": 420.0,
+			"walk_mps": 1.5,
+			"flee_mps": 7.5,
+			"graze_s": [
+				3.0,
+				10.0
+			],
+			"wander_m": 0.0,
+			"flee_run_m": 25.0,
+			"alert_s": [
+				1.0,
+				2.0
+			],
+			"burst_s": 3.0,
+			"trot_share": 0.5,
+			"zig_deg": 35.0,
+			"zig_leg_m": 8.0,
+			"eye_m": 0.25,
+			"habitat": {
+				"slope_max": 0.5,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0
+			},
+			"biomes": {
+				"ocean": 1.0
+			},
+			"active": {
+				"day": 1,
+				"dusk": 1,
+				"night": 1
+			},
+			"spawn_share": 0.1,
+			"herd": [
+				2,
+				5
+			],
+			"herd_pull_m": 0.0,
+			"needs_model": true,
+			"soar": {
+				"radius_m": 250.0,
+				"depth_m": 6.0,
+				"mps": 2.0
+			},
+			"note": "Sea life (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; fish: \"populate the waters\"). needs_model: spawned only once its model file is in the build (server_animals._gate_on_models). Its model is one still swim pose, so it only circles under the sea (soar row with depth_m, server_animals._swim_circle), depth_m under the surface and never below the sea floor, turning back where the water gets too shallow. Not caught or hunted yet (fishing stays the schools in fish_schools.json). A humpback whale cruising offshore (dragon prey only).",
+			"world_max": 2
 		}
 	},
 	"raiders": {"note": "Roving goblin bands (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS; docs/design/categories/FANTASY_CREATURES.md; src/stream/server_raiders.gd). At night (goblin activity >= night_from), every check_s each player not raided within raid_gap_s s and with no band within apart_m draws raid_chance; a band of band_size goblins (health each) comes spawn_m from them out of sight and outside every light. It creeps silently (sneak_mps) to hold_m; within strike_m it raids if at least brave_at stand with it (fewer skulk at skulk_m and only steal). A raid circles at ring_m jumping about and chattering, one lunging in every lunge_every_s for damage within reach_m (never below the wolves' maim floor). A goblin with empty hands takes one unlit loose thing within steal_m every steal_every_s. The target in a fire's or torch's light: they jeer at its edge for jeer_s. A hurt one hisses and flees at flee_mps; kill_break killed and the rest run. creep_s, raid_s, skulk_s: how long each lasts before they leave; gone_m and out of sight, a goblin is gone. All numbers are Claude's picks open to Dave (RAID-1).", "check_s": 60.0, "night_from": 0.9, "raid_chance": 0.15, "raid_gap_s": 1800.0, "apart_m": 400.0, "max_bands": 2, "band_size": [3, 7], "health": 18.0, "spawn_m": [110.0, 160.0], "sneak_mps": 1.4, "run_mps": 4.5, "flee_mps": 6.0, "hold_m": 8.0, "strike_m": 14.0, "brave_at": 3, "ring_m": 4.0, "skulk_m": 18.0, "lunge_every_s": 1.6, "reach_m": 1.6, "damage": 5.0, "steal_m": 25.0, "steal_every_s": 15.0, "steal_give_up_s": 20.0, "jeer_s": 40.0, "kill_break": 2, "creep_s": 240.0, "raid_s": 60.0, "skulk_s": 40.0, "gone_m": 45.0},
@@ -5554,7 +7194,39 @@
 			"cygnus": [60.0, 0.0, 0.0],
 			"aquila": [80.0, 0.0, 0.0],
 			"parvidraco": [25.0, 0.0, 0.0],
-			"vespertilio": [25.0, 0.0, 0.0]
+			"vespertilio": [25.0, 0.0, 0.0],
+			"loligo": [0.0, 0.0, 0.0],
+			"chelonia": [0.0, 0.0, 0.0],
+			"hippocampus": [0.0, 0.0, 0.0],
+			"anguilla": [0.0, 0.0, 0.0],
+			"sardine": [0.0, 0.0, 0.0],
+			"anchovy": [0.0, 0.0, 0.0],
+			"whiting": [0.0, 0.0, 0.0],
+			"mullet": [0.0, 0.0, 0.0],
+			"garfish": [0.0, 0.0, 0.0],
+			"flounder": [0.0, 0.0, 0.0],
+			"sea_bream": [0.0, 0.0, 0.0],
+			"sea_bass": [0.0, 0.0, 0.0],
+			"haddock": [0.0, 0.0, 0.0],
+			"pollock": [0.0, 0.0, 0.0],
+			"red_snapper": [0.0, 0.0, 0.0],
+			"bonito": [0.0, 0.0, 0.0],
+			"skate": [0.0, 0.0, 0.0],
+			"conger_eel": [0.0, 0.0, 0.0],
+			"lobster": [0.0, 0.0, 0.0],
+			"crab": [0.0, 0.0, 0.0],
+			"halibut": [0.0, 0.0, 0.0],
+			"sturgeon": [0.0, 0.0, 0.0],
+			"mahi_mahi": [0.0, 0.0, 0.0],
+			"blue_shark": [0.0, 0.0, 0.0],
+			"bluefin_tuna": [0.0, 0.0, 0.0],
+			"swordfish": [0.0, 0.0, 0.0],
+			"marlin": [0.0, 0.0, 0.0],
+			"great_white_shark": [0.0, 0.0, 0.0],
+			"hammerhead_shark": [0.0, 0.0, 0.0],
+			"ocean_sunfish": [0.0, 0.0, 0.0],
+			"minke_whale": [0.0, 0.0, 0.0],
+			"humpback_whale": [0.0, 0.0, 0.0]
 		}
 	},
 	"senses": {
@@ -5660,7 +7332,39 @@
 				"cygnus": "waterfowl",
 				"aquila": "day_bird",
 				"parvidraco": "day_bird",
-				"vespertilio": "small_night"
+				"vespertilio": "small_night",
+				"loligo": "day_bird",
+				"chelonia": "day_bird",
+				"hippocampus": "day_bird",
+				"anguilla": "day_bird",
+				"sardine": "day_bird",
+				"anchovy": "day_bird",
+				"whiting": "day_bird",
+				"mullet": "day_bird",
+				"garfish": "day_bird",
+				"flounder": "day_bird",
+				"sea_bream": "day_bird",
+				"sea_bass": "day_bird",
+				"haddock": "day_bird",
+				"pollock": "day_bird",
+				"red_snapper": "day_bird",
+				"bonito": "day_bird",
+				"skate": "day_bird",
+				"conger_eel": "day_bird",
+				"lobster": "day_bird",
+				"crab": "day_bird",
+				"halibut": "day_bird",
+				"sturgeon": "day_bird",
+				"mahi_mahi": "day_bird",
+				"blue_shark": "day_bird",
+				"bluefin_tuna": "day_bird",
+				"swordfish": "day_bird",
+				"marlin": "day_bird",
+				"great_white_shark": "day_bird",
+				"hammerhead_shark": "day_bird",
+				"ocean_sunfish": "day_bird",
+				"minke_whale": "day_bird",
+				"humpback_whale": "day_bird"
 			}
 		},
 		"stealth_skill_note": "Stealth (Dave 3 Dec 2026, docs/design/STEALTH.md, R-SKILL-STEALTH): \"animals and villans etc don't just automatically detect you at a certain range. they have to be look toward you and you need to be visible ... if you are behind a big rock or a tree or anything that hides you there is no way they can see you.\" A calm animal sees only within view_deg round the way it faces, a bird (a flock or flight row) within bird_view_deg, its eyes on the sides of its head (a species row's view_deg wins; a staring one turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one; an animal that has just fled looks all round for wary_s after; animals sense dogs as before, facing and cover are for players). A tree trunk (trunk_m round the tree), a boulder taller than the sight line or a wall within hide_reach_m of the player hides them from eyes; crouched in undergrowth a player is brush_hide_crouch as visible, crawling or lying brush_hide_lie. Hidden or unseen, only ears and nose are left (blind_factor). The player's Stealth 1 to 100 runs the crouch and lie factors from crouch_factor and lie_factor at 1 to stealth_crouch_factor and stealth_lie_factor at 100, the ears-and-nose range and the undergrowth rustle down to stealth_quiet of it at 100 (quieter in general, standing too), and always_notice_m for a crouching or crawling player down to stealth_close_share of it. A deer (notice 60, flee 35) seeing a crouched beginner notices at 24 m and runs at 14 m (as before); at Stealth 100 it notices at 9 m and runs at about 5 m, and from behind or hidden a master gets to about 3 m. Stealth practice (skills.json actions.sneak): a calm animal or bandit within its notice range that would have noticed the player standing but has not because they crouch or crawl, at most once every sneak_xp_s per player. Judged numbers, to be tuned in play.",

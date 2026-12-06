@@ -2628,6 +2628,440 @@
 			],
 			"hunt_difficulty": 1.5,
 			"blows": 2
+		},
+		"loligo": {
+			"size_kg": 25920.0,
+			"parts": [
+				[
+					"raw_meat",
+					48,
+					96
+				],
+				[
+					"bone",
+					2,
+					24
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"chelonia": {
+			"size_kg": 960000.0,
+			"parts": [
+				[
+					"raw_meat",
+					160,
+					320
+				],
+				[
+					"bone",
+					2,
+					80
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"hippocampus": {
+			"size_kg": 960.0,
+			"parts": [
+				[
+					"raw_meat",
+					16,
+					32
+				],
+				[
+					"bone",
+					2,
+					8
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"anguilla": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sardine": {
+			"size_kg": 0.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"anchovy": {
+			"size_kg": 0.0,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"whiting": {
+			"size_kg": 0.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"mullet": {
+			"size_kg": 1.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"garfish": {
+			"size_kg": 2.6,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"flounder": {
+			"size_kg": 0.8,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sea_bream": {
+			"size_kg": 0.8,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sea_bass": {
+			"size_kg": 4.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"haddock": {
+			"size_kg": 2.6,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"pollock": {
+			"size_kg": 6.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"red_snapper": {
+			"size_kg": 4.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"bonito": {
+			"size_kg": 2.6,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"skate": {
+			"size_kg": 20.7,
+			"parts": [
+				[
+					"fish",
+					1,
+					3
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"conger_eel": {
+			"size_kg": 40.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					4
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"lobster": {
+			"size_kg": 1.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"crab": {
+			"size_kg": 0.2,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"halibut": {
+			"size_kg": 96.0,
+			"parts": [
+				[
+					"fish",
+					1,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sturgeon": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"mahi_mahi": {
+			"size_kg": 40.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					4
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"blue_shark": {
+			"size_kg": 405.0,
+			"parts": [
+				[
+					"raw_meat",
+					12,
+					24
+				],
+				[
+					"bone",
+					2,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"bluefin_tuna": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"swordfish": {
+			"size_kg": 405.0,
+			"parts": [
+				[
+					"raw_meat",
+					12,
+					24
+				],
+				[
+					"bone",
+					2,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"marlin": {
+			"size_kg": 643.0,
+			"parts": [
+				[
+					"raw_meat",
+					14,
+					28
+				],
+				[
+					"bone",
+					2,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"great_white_shark": {
+			"size_kg": 2496.0,
+			"parts": [
+				[
+					"raw_meat",
+					22,
+					44
+				],
+				[
+					"bone",
+					2,
+					11
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"hammerhead_shark": {
+			"size_kg": 1367.0,
+			"parts": [
+				[
+					"raw_meat",
+					18,
+					36
+				],
+				[
+					"bone",
+					2,
+					9
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"ocean_sunfish": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"minke_whale": {
+			"size_kg": 7680.0,
+			"parts": [
+				[
+					"raw_meat",
+					32,
+					64
+				],
+				[
+					"bone",
+					2,
+					16
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"humpback_whale": {
+			"size_kg": 41160.0,
+			"parts": [
+				[
+					"raw_meat",
+					56,
+					112
+				],
+				[
+					"bone",
+					2,
+					28
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
 		}
 	},
 	"species_note": "Per-species `blows` (Sal, 2026-10-31) = knife blows to dress the body, by size: under 2 kg 1, under 15 kg 2, under 60 kg 3, under 150 kg 4, under 300 kg 6, larger 8. The server reads the species row's `blows`, and the top-level `blows` (4) only for a species without one (server_items.gd _process_carcass). All species use tool_class knife.",

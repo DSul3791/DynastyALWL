@@ -82,6 +82,38 @@ What the animal view already does for every model (do not rebuild): size from th
 | Giant eagle | 68 | done in code, model pending | waiting | Circles in the air (still model) |
 | Little dragon | 69 | done in code, model pending | waiting | Circles in the air (still model) |
 | Fox bat | 70 | done in code, model pending | waiting | Circles in the air (still model) |
+| Blue squid | 71 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Island turtle | 72 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Sea horse | 73 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Lightning eel | 74 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Sardine | 75 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Anchovy | 76 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Whiting | 77 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Mullet | 78 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Garfish | 79 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Flounder | 81 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Sea bream | 82 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Sea bass | 83 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Haddock | 84 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Pollock | 85 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Red snapper | 86 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Bonito | 87 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Skate | 88 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Conger eel | 89 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Lobster | 90 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Crab | 91 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Halibut | 92 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Sturgeon | 93 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Mahi-mahi | 94 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Blue shark | 95 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Giant bluefin tuna | 96 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Swordfish | 97 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Marlin | 98 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Great white shark | 99 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Hammerhead shark | 100 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Ocean sunfish | 101 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Minke whale | 102 | done in code, model pending | waiting | Circles under the sea (still model) |
+| Humpback whale | 103 | done in code, model pending | waiting | Circles under the sea (still model) |
 
 New species are added with `python tools/add_species.py <spec.json>` (specs for batch 2 in E:/Software/godotDev/specs on the PC); `--clips` on the creature check lists a file's clips.
 

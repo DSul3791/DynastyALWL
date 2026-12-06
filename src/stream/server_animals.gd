@@ -1883,10 +1883,15 @@ func _soar(a: Dictionary, def: Dictionary, dt: float) -> void:
 		a["soar_dir"] = 1.0 if rng.randf() < 0.5 else -1.0   # luck-exempt: which way it circles
 
 	var ang: float = fposmod(float(a["soar_ang"]) + float(a["soar_dir"]) * float(row.get("mps", 8.0)) / r * dt, TAU)
-	a["soar_ang"] = ang
 	var home: Vector3 = a["home"]
 	var x: float = home.x + cos(ang) * r
 	var z: float = home.z + sin(ang) * r
+
+	if row.has("depth_m"):
+		_swim_circle(a, row, ang, x, z, first, dt)
+		return
+
+	a["soar_ang"] = ang
 	var below: float = float(ground_height.call(x, z)) if ground_height.is_valid() else home.y
 
 	if water_level.is_valid():
@@ -1904,6 +1909,43 @@ func _soar(a: Dictionary, def: Dictionary, dt: float) -> void:
 	a["target"] = a["pos"]
 	a["heading"] = atan2(cos(ang) * float(a["soar_dir"]), -sin(ang) * float(a["soar_dir"]))   # along the circle, the way it goes
 	a["state"] = 17
+
+
+# Sea life (a soar row with "depth_m"; coordinator 6 Dec 2026: the sea creatures and ocean fish are still models): it circles the same way,
+# depth_m under the sea's surface, never closer than 0.3 m to the sea floor or the surface. Where its circle would take it into water too
+# shallow for it (sea_deep), it turns back the way it came instead: never onto the beach, never under the ground.
+func _swim_circle(a: Dictionary, row: Dictionary, ang: float, x: float, z: float, first: bool, dt: float) -> void:
+	if not sea_deep(row, x, z):
+		if not first:
+			a["soar_dir"] = -float(a["soar_dir"])
+			return
+
+		x = float(a["home"].x)   # its first point on the circle is not deep sea: it starts over its home (sea, as it was made there)
+		z = float(a["home"].z)
+
+	a["soar_ang"] = ang
+	var level: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
+	var floor_y: float = float(ground_height.call(x, z)) if ground_height.is_valid() else NAN
+
+	if is_nan(level) or is_nan(floor_y):
+		return
+
+	var want: float = clampf(level - float(row["depth_m"]), floor_y + 0.3, maxf(level - 0.3, floor_y + 0.3))
+	var y: float = want if first else move_toward(float(a["pos"].y), want, SOAR_CLIMB_MPS * dt)
+	a["pos"] = Vector3(x, y, z)
+	a["target"] = a["pos"]
+	a["heading"] = atan2(cos(ang) * float(a["soar_dir"]), -sin(ang) * float(a["soar_dir"]))
+	a["state"] = 17
+
+
+# Sea at least the row's depth_m plus 1 m deep here (and the sea, not a lake or river).
+func sea_deep(row: Dictionary, x: float, z: float) -> bool:
+	if not water_level.is_valid() or not ground_height.is_valid() or (biome_at.is_valid() and str(biome_at.call(x, z)) != "ocean"):
+		return false
+
+	var level: float = float(water_level.call(x, z))
+	var floor_y: float = float(ground_height.call(x, z))
+	return not is_nan(level) and not is_nan(floor_y) and level - floor_y >= float(row.get("depth_m", 1.0)) + 1.0
 
 
 func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: float, seen_p: Vector3) -> void:
@@ -2883,7 +2925,7 @@ func _top_up(players: Array, only: int) -> void:
 				too_near = too_near or no_spawn_at(cx, cz)
 				too_near = too_near or (def.has("home_m") and town.x != INF and Vector2(cx - town.x, cz - town.y).length() > float(def["home_m"]))   # the dragons live on the starter island
 
-				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
+				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and not def.get("soar", {}).has("depth_m") and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
 
 				if in_any_view(_spawn_feet(cx, cz), sp, players, 9.0 if not (def.get("herd", []) as Array).is_empty() else 0.0):
@@ -3519,6 +3561,9 @@ const HABITAT_KEYS_LATER := ["altitude_m", "slope_deg", "rock", "water_kind", "c
 # 1 for open ground, 2 under trees for a species that likes forest ("forest": true in its habitat).
 func _habitat_score(def: Dictionary, x: float, z: float, player_y: float) -> float:
 	var hab: Dictionary = def.get("habitat", {})
+
+	if def.get("soar", {}).has("depth_m"):
+		return 2.0 if sea_deep(def["soar"], x, z) and sea_deep(def["soar"], x + float(def["soar"].get("radius_m", 10.0)), z) else -1.0   # sea life: deep sea under it and along its circle's start
 
 	if def.has("flock") and not bool(def["flock"].get("on_land", false)):
 		var level: float = float(water_level.call(x, z)) if water_level.is_valid() else NAN
