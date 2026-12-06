@@ -3,6 +3,7 @@
 # every topic in our game design"; "it should also have our bug fix history and implemented ideas history").
 # Source: docs/wiki/<topic>.md, one short note per topic in player words, and the game data for the tables (items, food, animals).
 # Every line of a note carries a tag: [now] in the live build, [next] in dev for the next build, [coming] decided but not built.
+# Table spec: "items kind=a,b match=x,y ids=p,q skip=z piece=yes|no cols=kcal,durability" (kind AND match, or any of ids), or "species".
 # Undecided ideas stay out (Dave 6 Dec: show only what is decided). Table rows get their tag from the data (docs/wiki/live_items.json).
 # Output: deploy/testersite/site/wiki/ (index.html, <topic>.html, search.json, files.txt, img/<topic>.png icon sheets); wiki.css and
 # wiki.js there are written by hand. install.sh copies every file named in files.txt.
@@ -147,6 +148,8 @@ class Data:
 		self.taming = load_json(DATA / "animals" / "taming.json")
 		vit = load_json(DATA / "items" / "vitals.json")["food"]
 		self.kcal_id, self.kcal_end = vit["by_id"], vit["by_suffix"]
+		self.pieces = {v["item"] for v in load_json(DATA / "items" / "structures.json")["structures"].values()
+			if isinstance(v, dict) and v.get("piece") and v.get("item")}
 		live = load_json(NOTES / "live_items.json")
 		self.live_items, self.live_species = set(live["items"]), set(live["species"])
 
@@ -213,6 +216,8 @@ def item_rows(data, spec, where):
 	ids = opts.get("ids", "").split(",") if opts.get("ids") else []
 	match = opts.get("match", "").split(",") if opts.get("match") else []
 	cols = opts.get("cols", "").split(",") if opts.get("cols") else []
+	skip = opts.get("skip", "").split(",") if opts.get("skip") else []
+	piece = opts.get("piece")   # yes: building pieces only, no: no building pieces (structures.json "piece")
 	for i in ids:
 		if i not in data.items:
 			raise SystemExit(f"{where}: no item '{i}'")
@@ -220,7 +225,10 @@ def item_rows(data, spec, where):
 	for key, it in sorted(data.items.items(), key=lambda kv: (len(kv[0]), kv[0])):   # a state of an item (a set trap, a dark lantern) has a longer id
 		if it.get("retired") or it["name"] in names:
 			continue
-		if not (it.get("kind") in kinds or key in ids or any(m in key for m in match)):
+		picked = bool(kinds or match) and (not kinds or it.get("kind") in kinds) and (not match or any(m in key for m in match))
+		if not (picked or key in ids) or any(k in key for k in skip):
+			continue
+		if piece and (key in data.pieces) != (piece == "yes"):
 			continue
 		cells = []
 		for c in cols:
