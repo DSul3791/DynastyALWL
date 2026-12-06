@@ -4,7 +4,7 @@ Dragons, giants, roving goblins, fantasy birds, beasts and sea creatures, and th
 
 Category design document (Dave, 6 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
-**Status: a list for Dave to approve. Nothing is built and no models are made.** Once he approves the list, models are discussed (his leftover Meshy credits are meant for this). Every creature below is a proposal; names, sizes and habits are Claude's picks open to his change.
+**Status: approved 6 Dec 2026 (coordinator, on Dave's delegation). Models next; roving goblins being built.** Once he approves the list, models are discussed (his leftover Meshy credits are meant for this). Every creature below is a proposal; names, sizes and habits are Claude's picks open to his change.
 
 ## Dave's thoughts
 - 6 Dec 2026, 12:14 PM Halifax: "they need to get used up on the important things. I really want to add some interesting things to the game for atmosphere and I was thinking of some Big stuff but not like we usually expect."
@@ -17,7 +17,17 @@ Category design document (Dave, 6 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - "Lets make up 5 fantasy land creatures, 4 legged, 4 flying creatures and 4 fantasy aquatic creatures. give them Names that have some sort of a latin base like The Blue Squid but in Latinish. the MultiColoredMissle in a Latinish name could be a really fast Parrot Bird." "create a list of Creatures, discribe them, their tendancies and attitudes and give me a list then once we approve it we can discuss models"
 
 ## Decisions
-None yet: the list below waits on his approval.
+- 6 Dec 2026, 12:26 PM Halifax: Dave handed the open choices to the coordinator ("you be my brains for all these projects. and get them done. today"). On that delegation the list is approved as written, and the choices below are coordinator picks, open to Dave's change:
+  1. The whole list stays.
+  2. Dragons cannot be killed: attack one and it sweeps you aside and flies off for a while.
+  3. Giants can be killed, but very hard, and the clan never forgives you.
+  4. Ordinary sheep are added as well as the giant ones.
+  5. Garden tortoise, island turtle and sea horse are never hunted.
+  6. The white one-horn is tame-only (shed horns found on the ground).
+  7. The dragons are Aurelius (gold) and Argentia (silver).
+  8. Roving goblins: 4 new bodies with swaps of skin tint, war paint and gear.
+  9. A roving band may raid a player's own camp as well as towns and travellers, never steps into firelight, and harasses and steals rather than kills.
+- Next: models from `/mnt/project-files/creatures/MODEL_BRIEF.md` (thread "Make new models with Meshy"); roving goblin bands built first in game.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
