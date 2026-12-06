@@ -6,6 +6,7 @@ extends SceneTree
 
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const GearStealth := preload("res://src/shared/gear_stealth.gd")
+const WornLook := preload("res://src/client/worn_look.gd")
 
 var failures: int = 0
 
@@ -110,6 +111,17 @@ func _init() -> void:
 	var by_night: float = a._gear_factor(bandit, 1, 1.0, 0)
 	check(by_night < by_day, "a bandit sees dark gear less at night (%.3f) than at noon (%.3f)" % [by_night, by_day])
 	check(near(a._gear_factor(r, 1, 0.0, 0), 0.8), "a hidden player in dark gear: only its noise for the rabbit")
+
+	# Worn looks (Lane A worn pictures 6 Dec 2026): studded leather shows metal studs; the ghillie suit covers chest, back and shoulders with tufts.
+	var worn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/worn.json"))["items"]
+	var studs: Array = WornLook.studs_of(WornLook.parts_of("jerkin", 0.03))
+	check(bool(worn["studded_leather_jerkin"].get("studs", false)) and not bool(worn["leather_jerkin"].get("studs", false)), "only studded leather has studs")
+	check(studs.size() >= 8 and studs.all(func(part: Dictionary) -> bool: return bool(part.get("stud", false)) and bool(part["detail"])), "a studded jerkin gets rivet heads (%d)" % studs.size())
+	check(studs.any(func(part: Dictionary) -> bool: return (part["at"] as Vector3).z < 0.0) and studs.any(func(part: Dictionary) -> bool: return (part["at"] as Vector3).z > 0.0), "studs front and back")
+	check(not WornLook.studs_of(WornLook.parts_of("cap", 0.015)).is_empty() and not WornLook.studs_of(WornLook.parts_of("trousers", 0.015)).is_empty(), "a studded cap and trousers get studs too")
+	var suit: Array = WornLook.parts_of(str(worn["ghillie_suit"]["builder"]), 0.03)
+	check(suit.any(func(part: Dictionary) -> bool: return not bool(part["detail"]) and str(part["bone"]) == "chest" and (part["at"] as Vector3).z < -0.1), "the ghillie suit closes over the chest")
+	check(suit.any(func(part: Dictionary) -> bool: return str(part["bone"]).begins_with("arm_")) and suit.filter(func(part: Dictionary) -> bool: return str(part["shape"]) == "cone").size() >= 30, "the ghillie suit covers the shoulders and hangs with tufts")
 
 	if failures == 0:
 		print("PASS test_stealth_gear")
