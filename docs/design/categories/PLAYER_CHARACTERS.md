@@ -14,7 +14,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 6 Dec 2026 (R-CHAR-HAIR-STYLES): new hair styles, men's, women's and unisex, a short and a long mohawk among them; any style on any body.
 - 6 Dec 2026: option 1 (more human base bodies for men and women on the one 24-bone skeleton, today's sliders, hair and colours) and option 2 (people-shaped cultures) are approved. No dragon people (half-dragon, dragonborn). Option 3's other part, swappable arms, legs and torsos, was not approved; swappable heads stay a later stage.
 - Stages (thread's plan, the coordinator's to change): 1. four new Meshy human bodies (two men, two women: muscular, tall and lean), each borrowing Body A's clips (`body_models.gd` "borrow"); 2. one culture at human height (Elves or Half-Orcs); 3. Dwarves, which makes short bodies right in play (server capsule and eye height, stride, worn gear, held items), Goblins after; hair styles alongside; 4. swappable heads once stage 2 shows how Meshy heads match.
-- Built (code, not yet played): `src/client/character/cultures.gd` lists the cultures with skin presets (plain labels until Dave names them); each player body names its culture in `body_models.gd`; the Archetype page groups the cards under culture headings; the skin dice draws the culture's presets and picking a card of another culture starts on its first preset; a grey body names its `painted_skin` and is tinted by colour / grey; arms, legs and torso run 0.8 to 1.2 and build its full shape (`creator_logic.gd` WIDE), older share codes carried over (body_generator.gd RESCALED_V6, code version 6).
+- Built (code, not yet played): `src/client/character/cultures.gd` lists the cultures with skin presets (named as below); each player body names its culture in `body_models.gd`; the Archetype page groups the cards under culture headings; the skin dice draws the culture's presets and picking a card of another culture starts on its first preset; a grey body names its `painted_skin` and is tinted by colour / grey; arms, legs and torso run 0.8 to 1.2 and build its full shape (`creator_logic.gd` WIDE), older share codes carried over (body_generator.gd RESCALED_V6, code version 6).
 - Each new body is a row in `src/client/character/body_models.gd` with its `hair_fit`, a worn-frame check and pictures on Lane A; models under the triangle cap with 1k or 2k textures so Low still runs on a GTX 1050.
 
 ## Standing rulings
@@ -26,23 +26,22 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-CHAR-UPGRADE-OLD
 
 ## Open questions
-- Culture names (proposals below).
 - Cultures as looks only, or with small traits (none may lock a skill, R-SKILLS-OPEN)? Until Dave says, looks only.
 - How many base bodies per sex (plan: two new each, three per sex with today's).
 - Male or female labels on the Archetype cards (R-CHAR-CREATOR-PAGES: no names on the cards; 17 Nov 2026: no gender selection, only bodies to pick). The culture headings over the groups are the coordinator's call (6 Dec 2026).
 - Does a short or tall culture play differently (smaller target, reach, carry), or looks only?
 - Meshy credits for the new bodies (spending stopped 4 Dec; one rigged character each).
 
-### Culture name proposals (thread's, for Dave to pick or replace)
-Dave 6 Dec 2026: "Make sure none of these match or are too similar to any other games out there. we do not want to plegerize." The first list (Hearthfolk, Sylvaren, Stonekin, Tuskborn, Skrattlings and the others) was dropped: each was used or too close to something (Hearthfolk in a tabletop game, Sylvaren next to Guild Wars 2's Sylvari, Tuskborn and Skrattlings already in use). The names below are made-up words that a web search (6 Dec 2026) found in no game, book or setting; it was not a trademark search.
-| Culture | Pick | Spare |
+### Culture names
+Dave 6 Dec 2026: "Make sure none of these match or are too similar to any other games out there. we do not want to plegerize." then "Make up Names that start with the same letter Like Humans start with an H for half orcs use O Goblins G etc", and on the list below "sounds good for now". Each was searched on the web (6 Dec 2026) and found in no game or setting; it was not a trademark search.
+| Culture | Name | Spare |
 |---|---|---|
-| Humans | Corrowen | |
-| Elves | Ysmeren | |
-| Dwarves | Kelderim | Durhalm |
-| Half-Orcs | Brakkhen | |
-| Goblins | Snaglets | Pikkerin |
-Also dropped as too close: Quellari (Warcraft's Quel'dorei), Velunari (Elvenari), Gharrun (Fharun clan, Elder Scrolls), Gnarrets (Gnoblars, Warhammer), Skivvin (Skoblins, RuneScape), Othrask, Vorrhak, Lethrae, Aldmark. Ragtooth stays a goblin clan name (the NPC camp), not the culture.
+| Humans | Hollvar | |
+| Elves | Eluvane | Esmerin |
+| Dwarves | Durhalm | Delkarr (Durhalm is a little like the small indie game "Dornhald") |
+| Half-Orcs | Ombrakk | Ondrakar |
+| Goblins | Grisklings | |
+Dropped earlier as used or too close: Hearthfolk, Sylvaren (Guild Wars 2 Sylvari), Tuskborn, Skrattlings, Quellari (Warcraft Quel'dorei), Velunari, Gharrun, Gnarrets (Warhammer Gnoblars), Skivvin (RuneScape Skoblins), Hethrin. Ragtooth stays a goblin clan name (the NPC camp), not the culture.
 
 ## To pull in
 - Survey of other games and the cost table: `/mnt/project-files/characters/CHARACTER_STYLES_PLAN.md` (project files).
