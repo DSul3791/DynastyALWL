@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FreezeWatch := preload("res://src/debug/freeze_watch.gd")
+const CheckpointLog := preload("res://src/debug/checkpoint_log.gd")
 
 # Owner (2026-10-19): find what makes the game pause, as a regular routine while coding.
 # Times named pieces of main-thread work. Wrap a piece with
@@ -39,6 +40,9 @@ const SHOWN_PRINT := 12
 
 
 static func start() -> int:
+	if CheckpointLog.on():
+		CheckpointLog.mark("start " + CheckpointLog.caller())
+
 	return Time.get_ticks_usec()
 
 

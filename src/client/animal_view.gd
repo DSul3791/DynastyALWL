@@ -1,5 +1,6 @@
 extends Node3D
 
+const CheckpointLog := preload("res://src/debug/checkpoint_log.gd")
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
 
 # Animals on the client (protocol 48): a simple rabbit until Art makes a real one (brown body, head, two ears, white
@@ -1562,6 +1563,13 @@ func _exit_tree() -> void:
 
 
 func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool = false) -> Node3D:
+	CheckpointLog.mark("animal make model start %d" % number)
+	var made: Node3D = _make_model_body(number, id, young, every_look)
+	CheckpointLog.mark("animal make model end %d" % number)
+	return made
+
+
+func _make_model_body(number: int, id: int = 0, young: bool = false, every_look: bool = false) -> Node3D:
 	_clip_maps.clear()      # the last model's rig is drawn now, or freed: its maps are not wanted
 	_track_nodes.clear()
 	_track_bones.clear()

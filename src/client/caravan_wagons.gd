@@ -10,6 +10,7 @@ extends Node3D
 # shrubs by flora_placer.gd; nothing is put down within keep_m (npc_camp.gd).
 # shortcut: the draught animals are scenery standing in place (no walking, no server animal); no Low copy of the wagon models yet.
 
+const CheckpointLog := preload("res://src/debug/checkpoint_log.gd")
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const WHEEL_R := 0.5
 
@@ -72,7 +73,9 @@ func update(player: Vector3) -> void:
 			if scene == null:
 				continue   # its model is still loading
 
+			CheckpointLog.mark("caravan place start %s" % id)
 			var node: Node3D = _place(w, scene if scene is PackedScene else null)
+			CheckpointLog.mark("caravan place end %s" % id)
 
 			if node != null:
 				add_child(node)

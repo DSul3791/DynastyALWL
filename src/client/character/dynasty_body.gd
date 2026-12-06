@@ -8,6 +8,7 @@ extends Node3D
 # Known gaps (docs/DYNASTY_BODY.md): worn clothing is not hung (the worn pieces are written for other bones), the skin and clothes colours are baked into the texture, the log on the
 # shoulder does not raise the arm, the lie clip is the nearest of Dave's, the first-person arms stay the ragdoll arms.
 
+const CheckpointLog := preload("res://src/debug/checkpoint_log.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
 # Each body wears the model its character picked (body_models.gd; NPCs wear the default). GLB is the default model's file, which NPCs need.
 # shortcut: every model's first-person arms are the default model's parts (ARMS_GLB); a model with its own "parts_glb" would need dynasty_arms.gd to load it.
@@ -220,6 +221,7 @@ static func pump() -> void:
 
 		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:
 			_queue_loading = path
+			CheckpointLog.mark("body queue requested %s" % path.get_file())
 			FreezeWatchScript.printer.line("dynasty body: reading %s (%d more queued)" % [path.get_file(), _queue.size()])
 			return
 
@@ -238,6 +240,13 @@ static func load_status(path: String) -> int:
 
 
 static func load_warm(path: String) -> Resource:
+	CheckpointLog.mark("body load_warm start %s (status %d)" % [path.get_file(), ResourceLoader.load_threaded_get_status(path)])
+	var got_it: Resource = _load_warm(path)
+	CheckpointLog.mark("body load_warm end %s" % path.get_file())
+	return got_it
+
+
+static func _load_warm(path: String) -> Resource:
 	if _loaded_here.get(path) != null:
 		var got_here: Resource = _loaded_here[path]
 		_loaded_here.erase(path)     # taken, as load_threaded_get takes a threaded load: load_status then says what it says in a window

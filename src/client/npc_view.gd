@@ -1,5 +1,6 @@
 extends Node3D
 
+const CheckpointLog := preload("res://src/debug/checkpoint_log.gd")
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
 
 # Classic NPCs on the client (protocol 45). Each is the player's rounded ragdoll (ragdoll_body.gd), dressed in a coat, trousers
@@ -147,7 +148,9 @@ func on_rows(rows: Array) -> void:
 			if _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
 				continue   # its own body still loading: it is drawn once its file is read, never by the main thread waiting for it
 
+			CheckpointLog.mark("npc make body start %s (%s)" % [id, _body_model(id)])
 			var node: Node3D = _make_body(id)
+			CheckpointLog.mark("npc make body end %s" % id)
 			node.position = row[1]
 			add_child(node)
 			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}

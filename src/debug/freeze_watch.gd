@@ -22,6 +22,7 @@ const DRAWN := "drawn (the draw done; next the physics step, then frame start)" 
 const PHYSICS_STEP := "physics callbacks done (next the physics engine's step, the network poll, then frame start)"   # terrain_client _physics_process
 
 const PrintQueueScript := preload("res://src/shared/print_queue.gd")
+const CheckpointLog := preload("res://src/debug/checkpoint_log.gd")
 static var printer = PrintQueueScript.new()   # the client's diagnostic lines, printed on a worker (D-LAG-1): a print on the main thread flushed the log 0.4-1.6 s
 static var _mutex: Mutex = Mutex.new()
 static var _beat_msec: int = 0
@@ -46,6 +47,7 @@ var _running: bool = false
 
 
 static func beat() -> void:
+	CheckpointLog.mark("frame start (beat)")
 	var now: int = Time.get_ticks_msec()
 	var now_usec: int = Time.get_ticks_usec()
 
@@ -112,6 +114,7 @@ static func _pipelines_built() -> String:
 
 
 static func note(piece: String) -> void:
+	CheckpointLog.mark("piece " + piece)
 	_mutex.lock()
 	_last_piece = piece
 	_mutex.unlock()
@@ -157,6 +160,7 @@ func _on_post_draw() -> void:
 # The last _process of the frame (src/debug/process_end_mark.gd, lowest process priority): what follows before the draw is the deferred calls and
 # the engine's own end-of-process work.
 static func process_end_mark() -> void:
+	CheckpointLog.mark("last _process done; deferred calls and the engine next")
 	_end_usec = Time.get_ticks_usec()
 
 
