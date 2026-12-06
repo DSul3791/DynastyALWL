@@ -4360,6 +4360,16 @@ func _show_boulder(id: int, row: Array) -> void:
 			known["variant"] = maxi(RockSkirt.variant_of(extra), 0)
 			_rock_unbody(id)   # its body's chunk shapes are made again from the new talus (never changed in the tree)
 
+		# Chunks of its broken rock came down onto dug or levelled ground (server _settle_skirt): their shapes are made again lower.
+		var drops_now: Dictionary = extra.get("drops", {})
+		var redrop: bool = drops_now != (known["drops"] as Dictionary)
+
+		if redrop:
+			known["drops"] = drops_now.duplicate(true)
+
+			if not reskirt:
+				_rock_unbody(id)
+
 		# A chunk of its broken rock worked (R-RES-ALL-ROCKS-BREAK): that chunk shrinks or goes, in its body and in its block's drawing.
 		var chunks_now: Dictionary = extra.get("chunks", {})
 		var rechunk: bool = chunks_now != (known["chunks"] as Dictionary)
@@ -4368,7 +4378,7 @@ func _show_boulder(id: int, row: Array) -> void:
 			var before: Dictionary = known["chunks"]
 			known["chunks"] = chunks_now.duplicate(true)
 
-			if not reskirt and known["node"] != null:
+			if not reskirt and not redrop and known["node"] != null:
 				_rock_rechunk(id, before)
 
 		# Dug under (boulders step 2, Dave 27 Nov 2026 "if you dig out under them they should fall on your head or in the hole"): it drops into the
@@ -4377,7 +4387,7 @@ func _show_boulder(id: int, row: Array) -> void:
 		var drop: float = from.y - to.y
 		var falls: bool = moved and drop > 0.05 and Vector2(from.x - to.x, from.z - to.z).length() < 0.3
 
-		if known["node"] == null and (left < int(known["total"]) or falls or (reskirt and had_body)):
+		if known["node"] == null and (left < int(known["total"]) or falls or ((reskirt or redrop) and had_body)):
 			_rock_body(id)   # first blow on a rock that was only drawn (a blow is struck from near, so this is rare), a rock that falls, a new talus
 		elif known["node"] != null:
 			(known["node"] as Node3D).position = row[3]
@@ -4387,7 +4397,9 @@ func _show_boulder(id: int, row: Array) -> void:
 		if falls and known["node"] != null:
 			_rock_fall(id, from, drop)
 
-		if moved or reskirt or rechunk or was_worked != (left < int(known["total"])):
+		if redrop and not (moved or reskirt or rechunk or was_worked != (left < int(known["total"]))):
+			_rock_cell_dirty(id)   # come down onto dug ground: its block draws again in turn (a hoe stroke over a field moves many in one sync)
+		elif moved or reskirt or redrop or rechunk or was_worked != (left < int(known["total"])):
 			_rock_cell_dirty(id)
 			_rock_dirty.erase(_rock_block_of(_rock_cell_of(known)))
 			_rock_refill(_rock_block_of(_rock_cell_of(known)))   # at once: the whole rock of the MultiMesh must not hide the worked one under it
@@ -4428,7 +4440,8 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
-		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true)}   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
+		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
+		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
 	_rock_cell_dirty(id)
 
@@ -4583,9 +4596,10 @@ func _rock_body(id: int) -> void:
 
 			var chunk: CollisionShape3D = CollisionShape3D.new()
 			chunk.shape = hulls[n] if share >= 1.0 else _chunk_hull(entry, n, share)
-			chunk.transform = local
+			var down: Vector3 = Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0)   # come down onto dug ground (server _settle_skirt)
+			chunk.transform = local if down.y == 0.0 else body.transform.affine_inverse() * skirt_xf.translated(down)
 			chunk.set_meta("chunk", n)
-			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r)
+			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r) + down
 
 			if _rock_round_player(middle, float(spheres[n][1]) * r, player):
 				chunk.disabled = true
@@ -4806,13 +4820,14 @@ func _rock_refill(block: Vector2i) -> void:
 					var foot: bool = int(entry["variant"]) >= SKIRT_VARIANTS   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
 					var near_m: float = (ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M) if foot else (ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M)
 
-					if (entry["chunks"] as Dictionary).is_empty():
+					if (entry["chunks"] as Dictionary).is_empty() and (entry["drops"] as Dictionary).is_empty():
 						_rock_group(groups, skirt[0], _field_rock_material(), foot and not _rock_low, near_m).append(skirt_place)
 
 						if foot:
 							_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, near_m).append(skirt_place)
 					else:
-						# A worked skirt (R-RES-ALL-ROCKS-BREAK): its small stones, then each chunk still there at its own size.
+						# A worked skirt (R-RES-ALL-ROCKS-BREAK) or one with chunks come down onto dug ground: its small stones, then each chunk still
+						# there at its own size and height.
 						_rock_group(groups, skirt[4], _field_rock_material(), false, near_m).append(skirt_place)
 						var near_looks: Array = _skirt_chunk_looks(1)
 						var far_looks: Array = _skirt_chunk_looks(0)
@@ -4823,7 +4838,7 @@ func _rock_refill(block: Vector2i) -> void:
 							if share <= 0.0:
 								continue
 
-							var chunk_place: Transform3D = skirt_place * _chunk_xf(skirt[5][n], share)
+							var chunk_place: Transform3D = (skirt_place * _chunk_xf(skirt[5][n], share)).translated(Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0))
 							_rock_group(groups, near_looks[int(skirt[6][n])], _field_rock_material(), foot and not _rock_low, near_m).append(chunk_place)
 
 							if foot:
