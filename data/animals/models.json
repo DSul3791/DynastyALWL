@@ -2924,6 +2924,7 @@
 			"note": "Hill giant (Meshy humanoid on the body_1 skeleton; READY.md 6 Dec 2026: rest height 4.97 m). Smash Heavy_Hammer_Swing, throw Crouch_Pull_and_Throw, sit Stand_to_Sit_Transition_M + Sit_and_Drink are in the file for later."
 		},
 		"giant_goat": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/giant_goat/giant_goat.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -2945,6 +2946,7 @@
 			"note": "Giant goat (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"giant_sheep": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/giant_sheep/giant_sheep.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -2966,6 +2968,7 @@
 			"note": "Giant sheep (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"sheep": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/sheep/sheep.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -2987,6 +2990,7 @@
 			"note": "Sheep (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"lumicervus": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/lumicervus/lumicervus.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3007,6 +3011,7 @@
 			"note": "lumicervus (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"testudo": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/testudo/testudo.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3027,6 +3032,7 @@
 			"note": "testudo (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"caligofelis": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/caligofelis/caligofelis.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3047,6 +3053,7 @@
 			"note": "caligofelis (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"monoceros": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/monoceros/monoceros.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3067,6 +3074,7 @@
 			"note": "monoceros (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
 		},
 		"lapidivorax": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/lapidivorax/lapidivorax.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3079,6 +3087,7 @@
 			"bounds": "mesh"
 		},
 		"gold_dragon": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/gold_dragon/gold_dragon.glb",
 			"air_scene": "res://assets/creatures/gold_dragon/gold_dragon_glide.glb",
 			"scale": 1.0,
@@ -3103,6 +3112,7 @@
 			"note": "Gold dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
 		},
 		"silver_dragon": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/silver_dragon/silver_dragon.glb",
 			"air_scene": "res://assets/creatures/silver_dragon/silver_dragon_glide.glb",
 			"scale": 1.0,
@@ -3127,6 +3137,7 @@
 			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
 		},
 		"megaparrot": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/megaparrot/megaparrot_perched.glb",
 			"air_scene": "res://assets/creatures/megaparrot/megaparrot.glb",
 			"scale": 1.0,
@@ -3145,6 +3156,7 @@
 			"note": "MegaParrot: still perched model (with its driftwood perch) on the ground, still wings-spread model in the air (air_scene); no clips (no rig), the names are placeholders the bird-flight test asks for."
 		},
 		"missilis": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/missilis/missilis.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3157,6 +3169,7 @@
 			"note": "Missilis: a still flying pose (no rig, no clips); it is only ever drawn in the air."
 		},
 		"cygnus": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/cygnus/cygnus.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3169,6 +3182,7 @@
 			"note": "Storm swan: a still flying pose (no rig, no clips); it is only ever drawn in the air."
 		},
 		"aquila": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/aquila/aquila.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3181,6 +3195,7 @@
 			"note": "Giant eagle: a still flying pose (no rig, no clips); it is only ever drawn in the air."
 		},
 		"parvidraco": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/parvidraco/parvidraco.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3193,6 +3208,7 @@
 			"note": "Little dragon: a still flying pose (no rig, no clips); it is only ever drawn in the air."
 		},
 		"vespertilio": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/vespertilio/vespertilio.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3205,6 +3221,7 @@
 			"note": "Fox bat: a still flying pose (no rig, no clips); it is only ever drawn in the air."
 		},
 		"loligo": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/loligo/loligo.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3217,6 +3234,7 @@
 			"note": "Blue squid: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"chelonia": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/chelonia/chelonia.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3229,6 +3247,7 @@
 			"note": "Island turtle: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"hippocampus": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/hippocampus/hippocampus.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3241,6 +3260,7 @@
 			"note": "Sea horse: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"anguilla": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/anguilla/anguilla.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3253,6 +3273,7 @@
 			"note": "Lightning eel: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"sardine": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/sardine/sardine.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3265,6 +3286,7 @@
 			"note": "Sardine: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"anchovy": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/anchovy/anchovy.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3277,6 +3299,7 @@
 			"note": "Anchovy: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"whiting": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/whiting/whiting.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3289,6 +3312,7 @@
 			"note": "Whiting: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"mullet": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/mullet/mullet.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3301,6 +3325,7 @@
 			"note": "Mullet: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"garfish": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/garfish/garfish.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3313,6 +3338,7 @@
 			"note": "Garfish: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"flounder": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/flounder/flounder.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3325,6 +3351,7 @@
 			"note": "Flounder: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"sea_bream": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/sea_bream/sea_bream.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3337,6 +3364,7 @@
 			"note": "Sea bream: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"sea_bass": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/sea_bass/sea_bass.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3349,6 +3377,7 @@
 			"note": "Sea bass: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"haddock": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/haddock/haddock.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3361,6 +3390,7 @@
 			"note": "Haddock: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"pollock": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/pollock/pollock.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3373,6 +3403,7 @@
 			"note": "Pollock: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"red_snapper": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/red_snapper/red_snapper.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3385,6 +3416,7 @@
 			"note": "Red snapper: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"bonito": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/bonito/bonito.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3397,6 +3429,7 @@
 			"note": "Bonito: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"skate": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/skate/skate.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3409,6 +3442,7 @@
 			"note": "Skate: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"conger_eel": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/conger_eel/conger_eel.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3421,6 +3455,7 @@
 			"note": "Conger eel: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"lobster": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/lobster/lobster.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3433,6 +3468,7 @@
 			"note": "Lobster: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"crab": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/crab/crab.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3445,6 +3481,7 @@
 			"note": "Crab: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"halibut": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/halibut/halibut.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3457,6 +3494,7 @@
 			"note": "Halibut: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"sturgeon": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/sturgeon/sturgeon.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3469,6 +3507,7 @@
 			"note": "Sturgeon: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"mahi_mahi": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/mahi_mahi/mahi_mahi.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3481,6 +3520,7 @@
 			"note": "Mahi-mahi: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"blue_shark": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/blue_shark/blue_shark.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3493,6 +3533,7 @@
 			"note": "Blue shark: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"bluefin_tuna": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/bluefin_tuna/bluefin_tuna.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3505,6 +3546,7 @@
 			"note": "Giant bluefin tuna: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"swordfish": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/swordfish/swordfish.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3517,6 +3559,7 @@
 			"note": "Swordfish: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"marlin": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/marlin/marlin.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3529,6 +3572,7 @@
 			"note": "Marlin: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"great_white_shark": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/great_white_shark/great_white_shark.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3541,6 +3585,7 @@
 			"note": "Great white shark: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"hammerhead_shark": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/hammerhead_shark/hammerhead_shark.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3553,6 +3598,7 @@
 			"note": "Hammerhead shark: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"ocean_sunfish": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/ocean_sunfish/ocean_sunfish.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3565,6 +3611,7 @@
 			"note": "Ocean sunfish: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"minke_whale": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/minke_whale/minke_whale.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3577,6 +3624,7 @@
 			"note": "Minke whale: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		},
 		"humpback_whale": {
+			"ground_m": 0.0,
 			"scene": "res://assets/creatures/humpback_whale/humpback_whale.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
