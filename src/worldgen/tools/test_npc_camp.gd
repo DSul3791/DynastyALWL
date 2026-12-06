@@ -3,7 +3,7 @@ extends SceneTree
 # Edda and Hob's camp under its tree (Dave 17 Nov 2026, moved to the starter town 20 Nov 2026; data/npcs/camp.json, src/shared/npc_camp.gd). Checks, on the real code and data:
 # - the flora placer still stands a sheltering tree at the camp tree's foot, the fire spot is under its rain shelter (Cover index, as the server
 #   fills it) and the two NPC spots are clear of trees and shrubs (the camp markers clear no wood);
-# - Hob takes his own post and Edda her own chair there, facing the fire, and the town's middle does not move;
+# - Hob takes his own post and Edda her own chair there, facing the fire, and the town's middle does not move; then they keep busy round the camp;
 # - the server lays the large camp fire, keeps it lit in rain, never saves it, lays it again when it goes, and refuses every use of it;
 # - a world saved before the camp (admin markers and NPC homes at the old town, a saved fire) loads with Hob and Edda at the camp tree and the camp fire laid;
 # - nothing is put down within keep_m of the tree (the ghost and the server), and the server's tree hit refuses the camp tree;
@@ -192,8 +192,8 @@ func _trodden(placer, fire: Vector2) -> void:
 # Hob takes his post and Edda her chair at the camp, turned to the fire; the town's middle is the old markers' middle.
 func _npcs(fire: Vector2, own: Dictionary) -> void:
 	var npcs = NpcsScript.new()
-	NpcsScript.test_hold_off = false   # the shipped hold: Hob at work, Edda sitting, all day
-	npcs.hour_now = func(): return 12.0
+	NpcsScript.test_hold_off = false   # the shipped hold: Hob trades and Edda keeps watch, busy round the camp (camp life, 6 Dec 2026)
+	npcs.hour_now = func(): return 10.0
 	npcs.ground_height = func(_x, _z): return 10.0
 	npcs.rain_now = func(): return 1.0   # rain does not send them off: they are under the camp tree
 	npcs.player_positions = func(): return [Vector3(fire.x, 10.0, fire.y)]
@@ -229,6 +229,25 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 		var draught: Dictionary = NpcCamp.cfg()["caravan"].get("draught", {}).get(str(w.get("draft", "")), {})
 		var species: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
 		check(str(w.get("model", "")).begins_with("res://assets/props/caravan/") and species.has(str(draught.get("kind", ""))) and int(w.get("draft_n", 0)) >= 1, "%s has its model and %d %s of the game's own animals" % [w["id"], int(w.get("draft_n", 0)), str(draught.get("kind", "?"))])
+
+	# Camp life (R-NPC-CAMP-LIFE): with busy picks quickly made, Hob works round his post and sits by the fire now and then.
+	check((npcs.cfg["test_hold"] as Dictionary).values().all(func(pkg): return float(npcs.cfg["packages"][str(pkg)].get("roam_m", 0.0)) > 0.0), "the hold keeps Hob and Edda busy, not still")
+	var life: Dictionary = npcs.cfg["camp_life"]
+	life["busy_s"] = [3.0, 3.0]
+	life["post_share"] = 0.0
+	npcs.npcs["hob"].erase("task")   # its first pick (the post) is made again with these spans
+	var seen: Dictionary = {}
+	var hob_post: Vector2 = Vector2(float(own["hob"]["x"]), float(own["hob"]["z"]))
+	var kept: bool = true
+
+	for i in 600:
+		npcs.tick(0.1)
+		seen[int(npcs.npcs["hob"]["state"])] = true
+		kept = kept and Vector2(npcs.npcs["hob"]["pos"].x, npcs.npcs["hob"]["pos"].z).distance_to(hob_post) <= float(npcs.cfg["packages"]["trade"]["roam_m"]) + fire.distance_to(hob_post) + float(life["seat_m"]) + 0.5
+
+	check(seen.has(npcs.WORK) and seen.has(npcs.SIT) and seen.has(npcs.WALK), "Hob walks, works and sits by the fire (%s)" % str(seen.keys()))
+	check(kept, "and stays round his camp")
+	check((NpcViewScript.look_of("hob").get("busy", []) as Array).size() >= 2 and (NpcViewScript.look_of("ithren").get("busy", []) as Array).has("chop"), "each has their own work clips (Ithren chops)")
 
 	# Another NPC never takes a camp spot.
 	npcs._add_npc({"id": "stranger", "name": "S", "schedule": []}, Vector3(fire.x, 0.0, fire.y))
@@ -363,7 +382,7 @@ func _old_world(fire: Vector2, own: Dictionary) -> void:
 	admin.close()
 	var npcs = NpcsScript.new()
 	NpcsScript.test_hold_off = false
-	npcs.hour_now = func(): return 12.0
+	npcs.hour_now = func(): return 10.0
 	npcs.ground_height = func(_x, _z): return 10.0
 	npcs.player_positions = func(): return [Vector3(fire.x, 10.0, fire.y)]
 	npcs.setup(dir)

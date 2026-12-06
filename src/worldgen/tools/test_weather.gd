@@ -173,6 +173,33 @@ func _init() -> void:
 	check(low["storm"] > neutral["storm"] and high["storm"] <= neutral["storm"], "storms: low %.2f neutral %.2f high %.2f" % [low["storm"], neutral["storm"], high["storm"]])
 	check(low["wet"] > neutral["wet"], "low spirit rains more (%.2f vs %.2f)" % [low["wet"], neutral["wet"]])
 	check(high["night_wet"] > 0.05, "high spirit gets night rain (%.2f)" % high["night_wet"])
+	# Thunderstorms (R-WORLD-STORMS): now and then a rain front breaks as a downpour with lightning; never in the desert.
+	var storm_hours: int = 0
+	var storm_runs: int = 0
+	var was_on: bool = false
+	var peak_storm: float = 0.0
+	var peak_rain: float = 0.0
+
+	for h in range(24 * 365):
+		var w: Dictionary = Weather.state(777, float(h) * 3600.0, "temperate", 0.0, 0.0)
+		var on: bool = Weather.thunderstorm_on(w)
+		storm_hours += 1 if on else 0
+		storm_runs += 1 if on and not was_on else 0
+		was_on = on
+
+		if on:
+			peak_storm = maxf(peak_storm, float(w["storm"]))
+			peak_rain = maxf(peak_rain, float(w["rain"]))
+
+	check(storm_runs >= 20 and storm_runs <= 120 and storm_hours >= 87 and storm_hours <= 876, "thunderstorms now and then: %d a game year, %d game hours" % [storm_runs, storm_hours])
+	check(peak_storm >= 0.8 and peak_rain >= 0.95, "a thunderstorm pours (storm %.2f, rain %.2f at the peak)" % [peak_storm, peak_rain])
+	var desert_storm: bool = false
+
+	for h in range(24 * 365):
+		desert_storm = desert_storm or Weather.thunderstorm_on(Weather.state(777, float(h) * 3600.0, "desert", 0.0, 0.0))
+
+	check(not desert_storm, "no thunderstorms in the desert")
+	check(Weather.wave_size({"storm": 0.0, "wind": 0.2}) == 0.0 and Weather.wave_size({"storm": 1.0, "wind": 0.9}) == 1.0 and Weather.wave_size({"storm": 0.0, "wind": 1.0}) <= 0.5, "waves: calm 0, storm 1, wind alone at most half")
 	# Rivers: dry weather is the start flow, steady rain x1.6, a big storm the whole x2.
 	check(is_equal_approx(Weather.river_push({"rain": 0.0, "storm": 0.0}), 0.0) and is_equal_approx(Weather.river_push({"rain": 1.0, "storm": 0.0}), 0.6) and is_equal_approx(Weather.river_push({"rain": 1.0, "storm": 1.0}), 1.0), "river push: dry 0, heavy rain 0.6, storm 1")
 	# Land fog (Dave's fog instruction, 14 Nov 2026; docs/design/FOG_PLAN.md): mist 0..1 with a depth only when present; a dry afternoon

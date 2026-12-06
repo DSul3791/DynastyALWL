@@ -661,6 +661,7 @@ const SEA_MURK_RISE_S := 120.0
 const SEA_MURK_CLEAR_S := 360.0
 var land_murk: float = 0.0
 var sea_murk: float = 0.0
+var _sea_waves_sent: float = 1.0        # the sea shader's sea_waves last sent
 var _liquid_rain: float = 0.0   # what the liquid water sheets were last told (liquid_surface.gd, rain rings)
 
 
@@ -716,6 +717,13 @@ func _update_water_murk(delta: float, storm: float, rain: float) -> void:
 
 		if material != null:
 			material.set_shader_parameter("storm", sea)
+
+	# Storm waves (Dave 6 Dec 2026): the swell grows with the lagged sea storm and the wind, sent only when it moves.
+	var waves: float = 1.0 + WeatherRules.WAVE_STORM_X * WeatherRules.waves_of(sea, float(_s["wind"]))
+
+	if absf(waves - _sea_waves_sent) > 0.01 and _client.sea != null and _client.sea.material_override is ShaderMaterial:
+		_sea_waves_sent = waves
+		(_client.sea.material_override as ShaderMaterial).set_shader_parameter("sea_waves", waves)
 
 	land_murk = land
 	sea_murk = sea

@@ -837,6 +837,10 @@ func _ready() -> void:
 
 		return heads
 	animals.player_positions = npcs.player_positions
+	# Camp defence (R-NPC-CAMP-LIFE): the camp NPCs see every animal near that may attack (wild goblins, bandits, wolves, bears; never a tamed one) and strike it.
+	npcs.threats = func(point: Vector3, radius: float) -> Array:
+		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and animals.may_attack(animals.animals[t["id"]]))
+	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
 	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
 	animals.wind = func(): return weather
@@ -983,6 +987,7 @@ func _ready() -> void:
 	animals.wolves.load_dens()   # wolf_dens.json: killed packs' dens resting, and their orphans (wolf_packs_and_pups_design.md)
 	animals.thieves.fires = func(): return animals.wolves.fires.call() if animals.wolves.fires.is_valid() else []
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
+	animals.raiders.on_raid = npcs.on_raid   # a roving goblin band breaking cover: the camp folk react (server_npcs.on_raid, NPC defence #2336)
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
 	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)

@@ -220,6 +220,7 @@ func _init() -> void:
 	npcs.player_positions = func(): return []
 	npcs.setup("")
 	var hob: Dictionary = npcs.npcs["hob"]
+	hob["schedule"] = (hob["schedule"] as Array).map(func(p): return "work" if str(p) == "trade" else p)   # a townsperson at outdoor work (Hob himself trades under the camp tree)
 	hob["placed"] = true
 	hob["pos"] = COAST
 	check(npcs.package_of(hob, 10.0) == "shelter", "the rain over the town sends Hob under cover, whatever the starter row's sky")
