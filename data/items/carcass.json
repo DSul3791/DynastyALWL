@@ -2457,6 +2457,50 @@
 			],
 			"hunt_difficulty": 1.0,
 			"blows": 4
+		},
+		"gold_dragon": {
+			"size_kg": 20000.0,
+			"parts": [
+				[
+					"hide",
+					10,
+					20
+				],
+				[
+					"bone",
+					40,
+					60
+				],
+				[
+					"sinew",
+					20,
+					30
+				]
+			],
+			"hunt_difficulty": 10.0,
+			"blows": 60
+		},
+		"silver_dragon": {
+			"size_kg": 20000.0,
+			"parts": [
+				[
+					"hide",
+					10,
+					20
+				],
+				[
+					"bone",
+					40,
+					60
+				],
+				[
+					"sinew",
+					20,
+					30
+				]
+			],
+			"hunt_difficulty": 10.0,
+			"blows": 60
 		}
 	},
 	"species_note": "Per-species `blows` (Sal, 2026-10-31) = knife blows to dress the body, by size: under 2 kg 1, under 15 kg 2, under 60 kg 3, under 150 kg 4, under 300 kg 6, larger 8. The server reads the species row's `blows`, and the top-level `blows` (4) only for a species without one (server_items.gd _process_carcass). All species use tool_class knife.",

@@ -40,7 +40,7 @@ signal fell(kind: String, at: Vector3, small: bool)            # an animal went 
 
 # Species numbers 8 to 13 were missing, so their voices and footsteps never fired (Kathreen, 2 Nov 2026). The sound side (creature_sounds.gd KINDS, the `<kind>_step` slots in
 # data/sound/batch1_slots.json) skips a kind it has no clip for, so these stay silent until Jason adds the clips; the names here are the ones to use.
-const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl", 54: "hill_giant", 55: "giant_goat", 56: "giant_sheep", 57: "sheep", 58: "lumicervus", 59: "testudo", 60: "caligofelis", 61: "monoceros", 62: "lapidivorax", 80: "goblin_raider"}
+const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl", 54: "hill_giant", 55: "giant_goat", 56: "giant_sheep", 57: "sheep", 58: "lumicervus", 59: "testudo", 60: "caligofelis", 61: "monoceros", 62: "lapidivorax", 63: "gold_dragon", 64: "silver_dragon", 80: "goblin_raider"}
 const FELL_WINDOW_MS := 1500             # a body gone this soon after a hit near it fell from that hit
 const FELL_M := 3.0                      # how near the hit (the hit is placed at the chest; rows move up to a few metres between updates)
 const CODE_BODY_DEAD := [9, 10, 11, 12, 13]   # songbird, frog, grouse, seal, gull (one of the flock): no model file, their code-built body lies dead (the gulls are a flock, drawn by carcass_look)
@@ -1705,6 +1705,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 	t_part = FrameProbe.start()
 	_model_materials(meshes, row)
 	_eye_glow(meshes, row)
+	_add_air_look(root, row, kind)
 	FrameProbe.stop("animal body: materials", t_part)
 	t_part = FrameProbe.start()
 
@@ -1998,6 +1999,66 @@ func _to_ancestor(node: Node, ancestor: Node) -> Transform3D:
 
 # The pack's FBX files name normal maps that are not in the pack, so the materials are set here: each surface whose material or
 # mesh name contains a row.materials "match" gets that colour texture (the first entry with match "" covers the rest).
+# A creature with a still flight pose of its own (models.json "air_scene", the dragons, Dave 6 Dec 2026: Meshy rigs no wings): that model is
+# hung under the body as "Air", sized so its longest side is air_length_m (else length_m), hidden; _animate_model shows it and hides the
+# rigged "Rig" while the animal is in the air (AIR_STATES), so a dragon glides with its wings spread and walks on its own legs.
+func _add_air_look(root: Node3D, row: Dictionary, kind: String) -> void:
+	var path: String = str(row.get("air_scene", ""))
+
+	if path == "" or not ResourceLoader.exists(path):
+		return
+
+	var packed: PackedScene = load(path) as PackedScene
+	var inst: Node = packed.instantiate() if packed != null else null
+
+	if not (inst is Node3D):
+		_model_note(kind, "air_scene %s did not load as a 3D scene: it flies in its standing look" % path)
+
+		if inst != null:
+			inst.free()
+
+		return
+
+	var air: Node3D = Node3D.new()
+	air.name = "Air"
+	air.visible = false
+	root.add_child(air)
+	air.add_child(inst)
+	var body: Node3D = inst as Node3D
+	body.rotation.y += deg_to_rad(float(row.get("air_yaw_deg", row.get("yaw_deg", 0.0))))
+	var box: AABB = AABB()
+	var first: bool = true
+
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		var piece: AABB = _local_box(m as MeshInstance3D, air)
+		box = piece if first else box.merge(piece)
+		first = false
+
+	var longest: float = maxf(box.size.x, maxf(box.size.y, box.size.z))
+
+	if first or longest <= 0.0001:
+		air.free()
+		return
+
+	var k: float = float(row.get("air_length_m", row.get("length_m", longest))) / longest
+	body.scale *= k
+	body.position -= box.get_center() * k      # hung by its middle: in the air there is no ground to stand on
+
+
+# A mesh's box in `top`'s space, by its node transforms (the node is not in the tree yet when a body is built).
+static func _local_box(mi: MeshInstance3D, top: Node3D) -> AABB:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var n: Node = mi
+
+	while n != null and n != top:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+
+		n = n.get_parent()
+
+	return xf * mi.get_aabb()
+
+
 func _model_materials(meshes: Array, row: Dictionary) -> void:
 	var sets: Array = row.get("materials", [])
 
@@ -3141,6 +3202,13 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 
 	if count_gait:
 		b["gait"] = float(b.get("gait", 0.0)) + speed * delta / maxf(float(row.get("stride_m", 1.2)), 0.1)
+
+	if node.has_node("Air"):      # a still flight pose of its own (_add_air_look): shown in the air, the rigged body on the ground
+		var up: bool = state in AIR_STATES
+		(node.get_node("Air") as Node3D).visible = up
+
+		if node.has_node("Rig"):
+			(node.get_node("Rig") as Node3D).visible = not up
 
 	if not node.has_meta("player"):
 		return

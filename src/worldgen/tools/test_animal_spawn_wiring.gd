@@ -225,6 +225,21 @@ func _init() -> void:
 		if bool(def.get("needs_model", false)):
 			var there: bool = ResourceLoader.exists(str(model_rows.get(sp, {}).get("scene", "")))
 			check(bool(def.get("model", true)) == there, "%s spawns in the wild only with its model file (file there: %s)" % [sp, there])
+
+	# The dragons: one of each on the whole server (world_max), only on the starter island (home_m from the town), out by day.
+	for far in [false, true]:
+		var gold = make([Vector3(0.0, 10.0, 0.0), Vector3(2000.0, 10.0, 0.0)], "gold_dragon")
+		gold.cfg["species"]["gold_dragon"]["model"] = true
+		gold.cfg["species"]["gold_dragon"]["tries"] = 40
+		gold.biome_at = func(x, z): return "bare_rock"
+		gold.hour_now = func(): return 12.0
+		gold.town = Vector2(20000.0, 0.0) if far else Vector2(0.0, 0.0)
+		run(gold, 40.0)
+
+		if far:
+			check(count(gold, "gold_dragon") == 0, "no Gold dragon far off the starter island (%d)" % count(gold, "gold_dragon"))
+		else:
+			check(count(gold, "gold_dragon") == 1, "one Gold dragon for two players far apart, never two (%d)" % count(gold, "gold_dragon"))
 	var unknown: int = int(AnimalViewScript.KIND_OF_SPECIES.keys().max()) + 1      # one past the highest known species, so a new species never collides
 	check(view._make_for_species(unknown, 1) == null and view._make_for_species(99, 1) == null, "an unknown species number (%d, 99) draws nothing, not a rabbit" % unknown)
 	# Hours (Sal's spawn_plan active flags): songbirds, grouse and seabirds are diurnal, boar and frog come out at dusk and night; the chance by hour per species.

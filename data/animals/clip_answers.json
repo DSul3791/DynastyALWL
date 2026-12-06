@@ -9,7 +9,9 @@
 		"testudo|res://assets/creatures/testudo/testudo.glb",
 		"caligofelis|res://assets/creatures/caligofelis/caligofelis.glb",
 		"monoceros|res://assets/creatures/monoceros/monoceros.glb",
-		"lapidivorax|res://assets/creatures/lapidivorax/lapidivorax.glb"
+		"lapidivorax|res://assets/creatures/lapidivorax/lapidivorax.glb",
+		"gold_dragon|res://assets/creatures/gold_dragon/gold_dragon.glb",
+		"silver_dragon|res://assets/creatures/silver_dragon/silver_dragon.glb"
 	],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {

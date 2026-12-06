@@ -2823,6 +2823,20 @@
 			],
 			"months": "all year",
 			"note": "year round"
+		},
+		"gold_dragon": {
+			"seasons": [
+				"all"
+			],
+			"months": "all year",
+			"note": "year round"
+		},
+		"silver_dragon": {
+			"seasons": [
+				"all"
+			],
+			"months": "all year",
+			"note": "year round"
 		}
 	},
 	"season_hints": {

@@ -30,7 +30,9 @@
 	"never": {
 		"goblin": "people, not animals",
 		"bandit": "people, not animals",
-		"hill_giant": "a people of their own, not animals"
+		"hill_giant": "a people of their own, not animals",
+		"gold_dragon": "a dragon is nobody's pet",
+		"silver_dragon": "a dragon is nobody's pet"
 	},
 	"foods": {
 		"seed": [

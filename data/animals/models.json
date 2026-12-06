@@ -3081,6 +3081,54 @@
 				"die": "Dead"
 			},
 			"note": "lapidivorax (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"gold_dragon": {
+			"scene": "res://assets/creatures/gold_dragon/gold_dragon.glb",
+			"air_scene": "res://assets/creatures/gold_dragon/gold_dragon_glide.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.5,
+			"run_mps": 6.0,
+			"stride_m": 3.0,
+			"length_m": 30.0,
+			"air_length_m": 40.0,
+			"clips": {
+				"0": "Idle",
+				"3": "Alert",
+				"10": "Roar",
+				"12": "Idle",
+				"15": "Idle",
+				"17": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Gold dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Check the clip names against the file when it lands."
+		},
+		"silver_dragon": {
+			"scene": "res://assets/creatures/silver_dragon/silver_dragon.glb",
+			"air_scene": "res://assets/creatures/silver_dragon/silver_dragon_glide.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.5,
+			"run_mps": 6.0,
+			"stride_m": 3.0,
+			"length_m": 25.0,
+			"air_length_m": 33.0,
+			"clips": {
+				"0": "Idle",
+				"3": "Alert",
+				"10": "Roar",
+				"12": "Idle",
+				"15": "Idle",
+				"17": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Check the clip names against the file when it lands."
 		}
 	}
 }

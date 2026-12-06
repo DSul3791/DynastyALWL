@@ -929,6 +929,34 @@
 					"hint": "A stone licked smooth and shiny. A rock licker fed here."
 				}
 			]
+		},
+		"gold_dragon": {
+			"group": "clawed",
+			"track": "huge three-toed prints, talons deep in the ground",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Three-toed prints as long as a man. A dragon landed here."
+				},
+				{
+					"kind": "scratch",
+					"hint": "Deep gouges in the rock. A dragon sharpened its claws here."
+				}
+			]
+		},
+		"silver_dragon": {
+			"group": "clawed",
+			"track": "huge three-toed prints, talons deep in the ground",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Three-toed prints as long as a man. A dragon landed here."
+				},
+				{
+					"kind": "scratch",
+					"hint": "Deep gouges in the rock. A dragon sharpened its claws here."
+				}
+			]
 		}
 	}
 }

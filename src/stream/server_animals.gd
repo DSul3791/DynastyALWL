@@ -2735,6 +2735,16 @@ func _born_starving(def: Dictionary) -> bool:
 	return rng.randf() < chance   # luck-exempt: whether it is starving
 
 
+# How many animals of a species are alive on the whole server (world_max: a few kinds are one of a kind).
+func _count_of(sp: String) -> int:
+	var n: int = 0
+
+	for id in animals:
+		n += 1 if animals[id]["sp"] == sp else 0
+
+	return n
+
+
 # Keep each player's share topped up: new animals out of sight (spawn_min_m..spawn_max_m away), never near any player.
 func _top_up(players: Array, only: int) -> void:
 	for hid in _herds.keys():
@@ -2776,6 +2786,9 @@ func _top_up(players: Array, only: int) -> void:
 
 			if not bool(def.get("model", true)):
 				continue   # waiting for a model: never spawned, so nothing invisible (or a stand-in rabbit) appears
+
+			if def.has("world_max") and _count_of(sp) >= int(def["world_max"]):
+				continue   # one of a kind (the Gold and the Silver dragon, Dave 6 Dec 2026): never more than this many on the whole server
 
 			if def.has("lair"):
 				_top_up_lair(sp, def, p, players)
@@ -2821,6 +2834,7 @@ func _top_up(players: Array, only: int) -> void:
 				too_near = _near_any(cx, cz, players, never if cfg.has("near_share") else maxf(never, float(cfg.get("spawn_min_m", 150.0)) * 0.9))
 
 				too_near = too_near or no_spawn_at(cx, cz)
+				too_near = too_near or (def.has("home_m") and town.x != INF and Vector2(cx - town.x, cz - town.y).length() > float(def["home_m"]))   # the dragons live on the starter island
 
 				if too_near or ((not def.has("flock") or bool(def["flock"].get("on_land", false))) and not stays_wet(def) and blocked.is_valid() and bool(blocked.call(cx, cz))) or crosses_wall(cx, cz, cx, cz):
 					continue
@@ -3701,7 +3715,7 @@ func _wire_state_now(a: Dictionary) -> int:
 	if a["state"] == GRAZE and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("companion_id"):
 		var def: Dictionary = species_def(str(a["sp"]))
 
-		if not def.has("flock") and not def.has("flight") and lies_down(a, def):
+		if not def.has("flock") and (not def.has("flight") or bool(def.get("lies", false))) and lies_down(a, def):   # lies: a flier that sleeps on the ground (the dragons)
 			return LIE
 
 	return int(a["state"])
@@ -4459,7 +4473,7 @@ func weather_activity_x(def: Dictionary) -> float:
 		x *= float(r.get("hunter_wind_x", 1.25))
 
 	if _wx_stormy():
-		x *= float(r.get("storm_activity_x", 0.3))
+		x *= float(def.get("storm_x", r.get("storm_activity_x", 0.3)))   # a row's own storm_x: the Silver dragon is out more in a storm, not less
 	elif _storm_ahead and role in ["bird", "small", "deer"]:
 		x *= float(r.get("ahead_feed_x", 1.4))
 
