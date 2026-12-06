@@ -6,7 +6,7 @@ extends SceneTree
 # - the ground tests: flat dry ground fits; steep ground, water, a trunk in a wall or unread ground do not;
 # - a player within lay_m lays the ruin (its spot saved, its pieces handed to the world) and adds its ghost to the NPCs and the roster;
 # - the ghost is hidden by day and shown by night; its talk opens on its story, then where to dig once led, then its thanks once found;
-# - Show me: it glides to its cache, waits for a player who falls behind, and fades there with a notice;
+# - Show me: it glides to its cache, waits for a player who falls behind, stops 3 m short and points at it, then fades with a notice;
 # - a dig within find_m of the cache by a player it led pays the story's copper once, with the goal event; others pay nothing;
 # - a ghost at rest for a player is left out of the rows sent to them; the placed spots are saved and read back; Edda's line says which way.
 #   godot --headless --path . --script res://src/worldgen/tools/test_ruin_ghosts.gd
@@ -178,16 +178,27 @@ func _ghost_life() -> void:
 	r.tick(0.5, [player[0]])
 	check(Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z).distance_to(Vector2(spot.x, spot.y)) < 0.01, "it waits for a player who falls behind")
 
+	var pointed: int = 0
+	var aimed: bool = true
+
 	for n in 200:
 		var g: Vector3 = npcs.npcs[id]["pos"]
 		player[0] = g + Vector3(1.0, 0.0, 0.0)
 		r.tick(0.5, [player[0]])
 
+		if int(npcs.npcs[id]["state"]) == npcs.POINT:
+			pointed += 1
+			var at: Vector2 = Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z)
+			aimed = aimed and absf(angle_difference(float(npcs.npcs[id]["heading"]), (cache - at).angle())) < 0.05
+
 		if bool(npcs.npcs[id]["hidden"]):
 			break
 
-	check(bool(npcs.npcs[id]["hidden"]) and said.any(func(t): return str(t).contains("Dig there")), "it fades at its cache and tells the player to dig")
-	check(Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z).distance_to(cache) < 0.6, "it faded where its thing lies")
+	check(pointed >= 10 and aimed, "near its cache it stops and points at it for a few seconds (%d ticks of 0.5 s)" % pointed)
+	check(bool(npcs.npcs[id]["hidden"]) and said.any(func(t): return str(t).contains("Dig there")), "then it fades and tells the player to dig")
+	var left_at: float = Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z).distance_to(cache)
+	check(left_at > 2.5 and left_at < 3.2, "it pointed from about 3 m off its thing (%.2f m)" % left_at)
+	check(str(npcs.roster().filter(func(row): return row[0] == id)[0][3]) == "ghost:%d" % r.story_index(cell), "its roster outfit names its story, so it is drawn as that story's ghost")
 	ctx = {"flags": dialogue.flags_of("dana", id)}
 	check(str(dialogue.static_provider.open(id, ctx).get("node", "")) == "waiting", "led, it says where to dig")
 

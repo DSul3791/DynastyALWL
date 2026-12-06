@@ -13,6 +13,7 @@ const SIT := 2
 const SLEEP := 3
 const WORK := 4                 # protocol 146: a goblin tribe member at a chore (gathering, feeding the fire, at the chest or a rack)
 const GUARD := 5                # protocol 146: a goblin tribe member standing its ground, spear forward, at a player with a weapon in hand
+const POINT := 6                # a ruin's ghost pointing where its thing lies (server_ruins.gd; the client raises its arm along its heading)
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # goblin tribe members (server_tribes.gd): NPCs at their own camp spots
 const OWN := "own"              # a tribe member's one package and marker kind: it stands at its own spot all day (data/creatures/goblin_tribes.json)
 const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
@@ -392,8 +393,8 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 # Have seats to sit on from time to time near the fire") ---
 # A package with roam_m (npcs.json camp_life) keeps its NPC busy round its marker: at the marker itself as the package says, on a seat by the
 # camp fire (SIT, facing it), or at a task spot near the marker (WORK: npc_view.gd plays one of the NPC's own busy clips). It picks again
-# every busy_s; its first pick in a package is the marker. shortcut: the seat ring is round the one camp fire (each household's own fire
-# comes with the vendor move); a task spot is any open ground near the marker.
+# every busy_s; its first pick in a package is the marker. The seat ring is round the town camp fire nearest the marker (a caravan household
+# sits at its own). shortcut: a task spot is any open ground near the marker.
 func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) -> void:
 	var marker: Dictionary = markers[marker_id]
 	var task: Dictionary = npc.get("task", {})
@@ -435,7 +436,14 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	var home: Vector2 = Vector2(float(marker["x"]), float(marker["z"]))
 	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}
 	var roll: float = randf()
-	var fire: Vector2 = NpcCamp.fire_spot()
+	var fire: Vector2 = Vector2(INF, INF)   # the nearest of the town's camp fires: Edda and Hob's, or the household's own (R-WORLD-VENDOR-SHELTER)
+	var fires: Array = NpcCamp.fires()
+
+	for k in mini(NpcCamp.town_fires(), fires.size()):
+		var at: Vector2 = Vector2(float(fires[k]["x"]), float(fires[k]["z"]))
+
+		if not fire.is_finite() or at.distance_to(home) < fire.distance_to(home):
+			fire = at
 
 	if first or roll < float(life.get("post_share", 0.35)):
 		return task
@@ -722,8 +730,8 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 
 # A ruin's ghost (server_ruins.gd, docs/design/RUIN_GHOSTS.md): an NPC with no schedule standing at `home`, drawn pale and see-through
 # (outfit "ghost", npc_view.gd), hidden by day. Never saved here: the ruin adds it again each run when a player comes near.
-func add_ghost(id: String, name: String, home: Vector3) -> void:
-	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost"}, home)
+func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
+	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost" if look < 0 else "ghost:%d" % look}, home)
 	npcs[id]["ghost"] = true
 
 

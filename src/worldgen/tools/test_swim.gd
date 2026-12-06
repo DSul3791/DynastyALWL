@@ -104,7 +104,34 @@ func _init() -> void:
 	_check(Swim.wading(99.2 + 0.9, 100.0) and not Swim.wading(100.0 + 0.9, 100.0), "standing on the bed is wading; standing on ice at the surface (1.5 m over the bed) is not, so it is not slowed")
 	_check(Swim.pace(false) < 6.0 and Swim.pace(true) > Swim.pace(false), "swimming is slower than walking, hard swimming faster")
 
-	# Effort: walking is 0.4, rest 0.52 (exertion.json): a steady swim is work, hard swimming more.
-	_check(Swim.effort(0.0) > 0.52 and Swim.effort(2.0) > Swim.effort(0.0) and Swim.effort(3.0) > Swim.effort(2.0), "treading water, swimming and swimming hard cost more and more")
+	# R-PLAYER-SWIM-REST (Dave 6 Dec 2026): calm water floats at rest, a normal stroke tires like walking, the Swimming skill sets the pace,
+	# storm waves make treading a little work. Rest line 0.52, walking 0.4 (exertion.json).
+	_check(Swim.pace(false, 100.0) > Swim.pace(false, 1.0) + 0.5 and Swim.pace(true, 100.0) > Swim.pace(true, 1.0) + 0.5, "a skilled swimmer is faster (%.1f to %.1f m/s, hard %.1f to %.1f)" % [Swim.pace(false, 1.0), Swim.pace(false, 100.0), Swim.pace(true, 1.0), Swim.pace(true, 100.0)])
+	_check(Swim.pace(false, 50.0) > Swim.pace(false, 1.0) and Swim.pace(false, 50.0) < Swim.pace(false, 100.0), "the pace rises with the skill between")
+	_check(Swim.effort(0.0) == 0.0 and Swim.effort(0.2, 1.0, 0.0) == 0.0, "floating or treading in calm water is rest, like standing")
+	_check(Swim.effort(Swim.pace(false, 1.0), 1.0) <= 0.45 and Swim.effort(Swim.pace(false, 1.0), 1.0) < 0.52, "a normal stroke is walking work, under the rest line (%.2f)" % Swim.effort(Swim.pace(false, 1.0), 1.0))
+	_check(Swim.effort(Swim.pace(false, 100.0), 100.0) < 0.52, "a skilled swimmer's faster normal stroke is still walking work")
+	_check(Swim.effort(Swim.pace(true, 1.0), 1.0) > 0.52, "swimming hard tires (%.2f)" % Swim.effort(Swim.pace(true, 1.0), 1.0))
+	_check(Swim.effort(0.0, 1.0, 0.4) > 0.0 and Swim.effort(0.0, 1.0, 0.4) < 0.52, "treading in wind-roughened water costs a little, still resting")
+	_check(Swim.effort(0.0, 1.0, 1.0) > 0.52 and Swim.effort(0.0, 1.0, 1.0) < 0.75, "treading in storm waves climbs, very slowly (%.2f)" % Swim.effort(0.0, 1.0, 1.0))
+
+	# Head and view out of the water: floating, the eyes ride clear of the surface; just under the line a swimmer floats up to it.
+	_check(Swim.float_centre(100.0) + Swim.EYE_ABOVE_CENTRE_M >= 100.2, "floating, the eyes are at least 0.2 m above the water")
+	y = Swim.float_centre(100.0) - 0.4
+	vy = 0.0
+
+	for step in range(180):
+		vy = Swim.vertical_speed(y, 100.0, vy, false, false, 1.0 / 60.0)
+		y += vy / 60.0
+
+	_check(absf(y - Swim.float_centre(100.0)) < 0.05, "0.4 m under the float line with no key, a swimmer floats up to it in 3 s (%.2f)" % (Swim.float_centre(100.0) - y))
+	y = 97.0
+	vy = 0.0
+
+	for step in range(600):
+		vy = Swim.vertical_speed(y, 100.0, vy, false, false, 1.0 / 60.0, Swim.pitch_wish(deg_to_rad(60.0), 1.0, Swim.pace(false, 1.0)))
+		y += vy / 60.0
+
+	_check(not Swim.head_under(y, 100.0, 96.0) and y + Swim.EYE_ABOVE_CENTRE_M > 100.15, "looking up and swimming from 3 m down reaches the surface with the eyes out (eyes %.2f)" % (y + Swim.EYE_ABOVE_CENTRE_M - 100.0))
 	print("swim: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -1,5 +1,5 @@
 {
-	"note": "Ghosts in ruins (Dave 30 Nov 2026: \"watching for ghosts or exploring ruins only at night to meet the ghostly inhabitants\"; docs/design/RUIN_GHOSTS.md, src/stream/server_ruins.gd). One chance of a ruin per cell_m square (share of the squares), fixed by the seed, kept start_clear_m from the starter town point. A ruin is laid from existing stone pieces when a player comes within lay_m, at its spot or the first spot on rings of slide_m that fits (dry, rise under rise_max_m across it, its walls clear of trunks, no cave mouth within cave_clear_m, no building within building_clear_m). Its ghost shows from night_from_hour to night_to_hour only. All numbers are first tries (GHOST-1..8), tune after play.",
+	"note": "Ghosts in ruins (Dave 30 Nov 2026: \"watching for ghosts or exploring ruins only at night to meet the ghostly inhabitants\"; docs/design/RUIN_GHOSTS.md, src/stream/server_ruins.gd). One chance of a ruin per cell_m square (share of the squares), fixed by the seed, kept start_clear_m from the starter town point. A ruin is laid from existing stone pieces when a player comes within lay_m, at its spot or the first spot on rings of slide_m that fits (dry, rise under rise_max_m across it, its walls clear of trunks, no cave mouth within cave_clear_m, no building within building_clear_m). Its ghost shows from night_from_hour to night_to_hour only. Led to its cache, the ghost stops point_m short, points at it for point_s and fades. Each story draws its ghost as its body (src/client/character/body_models.gd) at height and width times that body (Dave 6 Dec 2026: two female and two male ghosts, \"adjust thier heights, and proportions in code to make them look like different ghosts\"). All numbers are first tries (GHOST-1..8), tune after play.",
 	"cell_m": 1500.0,
 	"share": 0.35,
 	"start_clear_m": 800.0,
@@ -18,10 +18,15 @@
 	"cache_m": [20.0, 50.0],
 	"find_m": 2.5,
 	"gone_s": 60.0,
+	"point_m": 3.0,
+	"point_s": 6.0,
 	"ghost_name": "Pale figure",
 	"stories": [
 		{
 			"who": "I was Aldric, the miller. Raiders came up the valley in the dry year and burned the house round me.",
+			"body": "ghost_m_monk",
+			"height": 1.0,
+			"width": 1.08,
 			"want": "I hid my savings before they came, in a pot under the earth. Nobody ever dug it up.",
 			"thing": "a clay pot of old coins",
 			"copper": 30,
@@ -29,6 +34,9 @@
 		},
 		{
 			"who": "My name was Wenna. I kept this house with my husband until the fever took us both in one winter.",
+			"body": "ghost_f_young",
+			"height": 1.0,
+			"width": 1.0,
 			"want": "We buried our wedding money by the old stone, for our children. They never came back for it.",
 			"thing": "a rotted purse of coins",
 			"copper": 25,
@@ -36,6 +44,9 @@
 		},
 		{
 			"who": "I was the shepherd here, Tobin. A storm caught me on the hill and I never came down.",
+			"body": "ghost_m_gaunt",
+			"height": 0.96,
+			"width": 0.92,
 			"want": "The wool money is still in the ground where I hid it from my brother. He was a thief.",
 			"thing": "a leather bag of coins",
 			"copper": 20,
@@ -43,6 +54,9 @@
 		},
 		{
 			"who": "Hild, I was. I brewed ale for the travellers on the old road, before the road was lost.",
+			"body": "ghost_f_noble",
+			"height": 1.03,
+			"width": 1.06,
 			"want": "The takings of my last summer are buried out there. I meant to dig them up in the spring.",
 			"thing": "a small iron box of coins",
 			"copper": 35,
@@ -50,6 +64,9 @@
 		},
 		{
 			"who": "I was Osric, a soldier. I came home from the war to find this place empty, and I waited here for them.",
+			"body": "ghost_m_gaunt",
+			"height": 1.07,
+			"width": 1.1,
 			"want": "My pay is buried by the house. I kept it for my family. They will not come now.",
 			"thing": "a soldier's coin pouch",
 			"copper": 40,
@@ -57,6 +74,9 @@
 		},
 		{
 			"who": "They called me old Marra. I lived here alone and the village said I was a witch.",
+			"body": "ghost_f_noble",
+			"height": 0.92,
+			"width": 0.94,
 			"want": "I was only a woman who saved her pennies. They lie in the ground still, where no one thought to look.",
 			"thing": "a cracked jar of coins",
 			"copper": 25,
