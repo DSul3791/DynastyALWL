@@ -851,7 +851,7 @@
 		{
 			"id": "cage_animal",
 			"title": "Keep a caught animal in a cage",
-			"hint": "Build a Rabbit cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). Keep berries, carrots or leaves in a rabbit cage and seeds in a bird cage: with no food they stop taming, and after 3 game days one dies each game day.",
+			"hint": "Build an Animal cage or a Bird cage (Wicker, Wooden or Iron) with your hammer. Put a live rabbit or bird from your stick trap in it (or set it down within 10 m of the cage). An Animal cage takes any small animal: keep berries, carrots or leaves in it for rabbits and seeds for birds; a bird cage needs seeds: with no food they stop taming, and after 3 game days one dies each game day.",
 			"after": [
 				"stick_trap"
 			],
@@ -879,7 +879,7 @@
 		{
 			"id": "cage_litter",
 			"title": "Breed rabbits",
-			"hint": "Keep two rabbits in a Rabbit cage with berries, carrots or leaves in it. Each game week they are fed they have one or two young, while the cage has room (it holds 4 in all). A young rabbit eats half as much and is grown and tame after two game weeks.",
+			"hint": "Keep two rabbits in an Animal cage with berries, carrots or leaves in it. Each game week they are fed they have one or two young, while the cage has room (it holds 4 in all). A young rabbit eats half as much and is grown and tame after two game weeks.",
 			"after": [
 				"cage_animal"
 			],

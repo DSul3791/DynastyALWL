@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "two stations, and a fire and anything, keep the 2.5 m gap", "replaced_by": "R-BUILD-FURNITURE-FLUSH", "since": "2026-12-05"},
+		{"phrase": "look only: no rows, no collision", "replaced_by": "R-RES-ALL-ROCKS-BREAK", "since": "2026-12-05"},
 		{"phrase": "stone never wears", "replaced_by": "R-BUILD-TIER-WEAR", "since": "2026-12-05"},
 		{"phrase": "copper tools work faster and last longer than stone", "replaced_by": "R-ITEM-COPPER-TOOLS", "since": "2026-12-05"},
 		{"phrase": "fells trees faster than stone", "replaced_by": "R-ITEM-COPPER-TOOLS", "since": "2026-12-05"},
@@ -11,6 +13,7 @@
 		{"phrase": "with a hammer or a knife (or r)", "replaced_by": "R-BUILD-HAMMER-MENU", "since": "2026-12-05"},
 		{"phrase": "small log sled 200 kg", "replaced_by": "R-HAUL-SLEIGHS", "since": "2026-12-05"},
 		{"phrase": "no rabbit breeding", "replaced_by": "R-ANIMAL-RABBIT-BREEDING", "since": "2026-12-05"},
+		{"phrase": "holds 4 live rabbits", "replaced_by": "R-ANIMAL-CAGES", "since": "2026-12-05"},
 		{"phrase": "thighs swing wider", "replaced_by": "R-MOVE-RUN-STRIDE", "since": "2026-12-05"},
 		{"phrase": "with no seed for a game day the hens go wild", "replaced_by": "R-ANIMAL-COOP-TIERS", "since": "2026-12-04"},
 		{"phrase": "a game day with no food and they escape", "replaced_by": "R-ANIMAL-COOP-TIERS", "since": "2026-12-04"},

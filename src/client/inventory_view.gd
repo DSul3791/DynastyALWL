@@ -6,6 +6,7 @@ const CraftStock := preload("res://src/shared/craft_stock.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const RockSkirt := preload("res://src/shared/rock_skirt.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # how long a dug-under rock takes to drop (boulders step 2)
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
 const CraftPlanner := preload("res://src/shared/craft_planner.gd")
@@ -148,6 +149,7 @@ var _boulders: Dictionary = {}            # boulder world id -> {node, shape, lu
 var crown_landed: Callable = Callable()   # (centre Vector3, radius m): a felled crown hit the ground there; the client flattens the grass (Dave 10 Nov 2026)
 var _boulder_mesh: ArrayMesh
 var _skirt_meshes: Array = []        # the rocky ground's talus skirts (_skirt_mesh), SKIRT_VARIANTS of them, made once
+var _skirt_looks: Dictionary = {}     # detail -> the chunk shapes a skirt picks from (_skirt_chunk_looks)
 var _skirt_hulls_made: Dictionary = {}   # their chunks' convex hulls by variant and size (_skirt_hulls)
 var _rock_cells: Dictionary = {}    # 32 m cell -> {id: true}: the server rocks lying there
 var _rock_draws: Dictionary = {}    # drawing block (ROCK_BLOCK cells a side) -> its MultiMeshInstance3D nodes (_rock_refill)
@@ -3037,9 +3039,17 @@ func move_slot(from_slot: int, to_slot: int) -> void:
 	_selected = -1
 
 
-# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot.
+# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot; food there is eaten instead (quick_key).
 var hotbar_hover: int = -1
 var held_key_now: Callable = Callable()      # () -> the hotbar key the right hand holds (0 to 9), -1 for empty hands; set by the client
+
+
+# True when E on this pack slot eats or drinks it (food, medicine, a water container holding water): eating wins over E's other meanings.
+func e_eats(slot: int) -> bool:
+	if slot < 0 or slot >= inventory.slot_count or inventory.numbers[slot] == 0:
+		return false
+
+	return edible_slot(slot) or (container_cap(slot) > 0 and inventory.wear[slot] > 0)
 
 
 func hotbar_to_pack(key: int) -> void:
@@ -3075,7 +3085,7 @@ func hotbar_tip(key: int) -> String:
 	var key_name: String = "0" if key == 9 else str(key + 1)
 
 	if slot >= 0:
-		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) moves it to the inventory" % KeyBindings.label("use_item") if open else "")
+		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) %s" % [KeyBindings.label("use_item"), ("drinks from it" if container_cap(slot) > 0 else "eats it") if e_eats(slot) else "moves it to the inventory"] if open else "") + ("\nKeys: Transfer (%s) moves it into the open container or station" % KeyBindings.label("transfer_item") if open and chest_mode else "")
 
 	return "Drag an item here from the inventory. Key %s holds it." % key_name
 
@@ -3211,7 +3221,7 @@ func _eat_sign(slot: int) -> Array:
 
 
 # Each frame while E is held on a slot: the next bite once the last one landed and the pace allows; stop on release, an empty or changed slot,
-# the pointer leaving it, the screen closing or a container opening, or a bite the server refused.
+# the pointer leaving it (or its hotbar box), the screen closing, or a bite the server refused.
 func _eat_hold_tick(now: int) -> void:
 	if _eat_hold_slot < 0:
 		return
@@ -4347,8 +4357,29 @@ func _show_boulder(id: int, row: Array) -> void:
 
 		if reskirt:
 			known["skirt"] = skirt_now
-			known["variant"] = int(absi(id)) % SKIRT_VARIANTS + (SKIRT_VARIANTS if skirt_now.size() >= 4 else 0)
+			known["variant"] = maxi(RockSkirt.variant_of(extra), 0)
 			_rock_unbody(id)   # its body's chunk shapes are made again from the new talus (never changed in the tree)
+
+		# Chunks of its broken rock came down onto dug or levelled ground (server _settle_skirt): their shapes are made again lower.
+		var drops_now: Dictionary = extra.get("drops", {})
+		var redrop: bool = drops_now != (known["drops"] as Dictionary)
+
+		if redrop:
+			known["drops"] = drops_now.duplicate(true)
+
+			if not reskirt:
+				_rock_unbody(id)
+
+		# A chunk of its broken rock worked (R-RES-ALL-ROCKS-BREAK): that chunk shrinks or goes, in its body and in its block's drawing.
+		var chunks_now: Dictionary = extra.get("chunks", {})
+		var rechunk: bool = chunks_now != (known["chunks"] as Dictionary)
+
+		if rechunk:
+			var before: Dictionary = known["chunks"]
+			known["chunks"] = chunks_now.duplicate(true)
+
+			if not reskirt and not redrop and known["node"] != null:
+				_rock_rechunk(id, before)
 
 		# Dug under (boulders step 2, Dave 27 Nov 2026 "if you dig out under them they should fall on your head or in the hole"): it drops into the
 		# hole as a falling rock, never a jump (no teleporting); out of its block's MultiMesh while it falls.
@@ -4356,17 +4387,19 @@ func _show_boulder(id: int, row: Array) -> void:
 		var drop: float = from.y - to.y
 		var falls: bool = moved and drop > 0.05 and Vector2(from.x - to.x, from.z - to.z).length() < 0.3
 
-		if known["node"] == null and (left < int(known["total"]) or falls or (reskirt and had_body)):
+		if known["node"] == null and (left < int(known["total"]) or falls or ((reskirt or redrop) and had_body)):
 			_rock_body(id)   # first blow on a rock that was only drawn (a blow is struck from near, so this is rare), a rock that falls, a new talus
 		elif known["node"] != null:
 			(known["node"] as Node3D).position = row[3]
-			(known["lump"] as MeshInstance3D).visible = left < int(known["total"])   # a worked rock draws itself, cracks and all
+			(known["lump"] as MeshInstance3D).visible = left > 0 and left < int(known["total"])   # a worked rock draws itself, cracks and all; broken up, only its broken rock is left
 			_size_boulder(known)
 
 		if falls and known["node"] != null:
 			_rock_fall(id, from, drop)
 
-		if moved or reskirt or was_worked != (left < int(known["total"])):
+		if redrop and not (moved or reskirt or rechunk or was_worked != (left < int(known["total"]))):
+			_rock_cell_dirty(id)   # come down onto dug ground: its block draws again in turn (a hoe stroke over a field moves many in one sync)
+		elif moved or reskirt or redrop or rechunk or was_worked != (left < int(known["total"])):
 			_rock_cell_dirty(id)
 			_rock_dirty.erase(_rock_block_of(_rock_cell_of(known)))
 			_rock_refill(_rock_block_of(_rock_cell_of(known)))   # at once: the whole rock of the MultiMesh must not hide the worked one under it
@@ -4406,13 +4439,15 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field else _boulder_material(str(extra.get("ore", "")))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
-		"variant": int(absi(id)) % SKIRT_VARIANTS + (SKIRT_VARIANTS if (extra.get("skirt", []) as Array).size() >= 4 else 0)}   # 4 values: the foot band's boulder field
+		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
+		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
+		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
 	_rock_cell_dirty(id)
 
 	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
 	# scene) every rock gets its body at once, as before.
-	if not _player_position.is_valid() or left < int(entry["total"]) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
+	if not _player_position.is_valid() or (left > 0 and left < int(entry["total"])) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
 		_rock_body(id)
 
 
@@ -4526,7 +4561,7 @@ func _rock_body(id: int) -> void:
 	var lump: MeshInstance3D = MeshInstance3D.new()
 	lump.mesh = entry["mesh"]
 	lump.material_override = entry["material"]
-	lump.visible = int(entry["left"]) < int(entry["total"])   # a whole rock is drawn by its cell; a worked one draws itself
+	lump.visible = int(entry["left"]) > 0 and int(entry["left"]) < int(entry["total"])   # a whole rock is drawn by its cell; a worked one draws itself
 	body.add_child(lump)   # the crack overlay comes with the first blow (_size_boulder)
 	body.transform = Transform3D(_rock_basis(entry), entry["pos"])
 	# A shape that would come into being round the player (a rock that turns solid where the player already stands: a join, a teleport, a
@@ -4536,9 +4571,15 @@ func _rock_body(id: int) -> void:
 	var left_open: Array = []
 	var radius: float = float(entry["radius"])
 
-	if _rock_round_player((entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1, player):
+	body.set_meta("rock_id", id)   # a blow names the rock it struck (rock_struck), and a chunk of its broken rock by the shape's "chunk"
+
+	if int(entry["left"]) <= 0:
+		shape.disabled = true   # the rock itself is broken up; its broken rock round it is still there to break (R-RES-ALL-ROCKS-BREAK)
+	elif _rock_round_player((entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1, player):
 		shape.disabled = true
 		left_open.append([shape, (entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1])
+
+	entry["chunk_shapes"] = {}
 
 	if (entry["skirt"] as Array).size() >= 3:
 		var skirt_xf: Transform3D = _rock_skirt_xf(entry)
@@ -4548,16 +4589,24 @@ func _rock_body(id: int) -> void:
 		var hulls: Array = _skirt_hulls(int(entry["variant"]), radius)
 
 		for n in hulls.size():
+			var share: float = _chunk_share(entry, n)
+
+			if share <= 0.0:
+				continue   # broken up and gone
+
 			var chunk: CollisionShape3D = CollisionShape3D.new()
-			chunk.shape = hulls[n]
-			chunk.transform = local
-			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r)
+			chunk.shape = hulls[n] if share >= 1.0 else _chunk_hull(entry, n, share)
+			var down: Vector3 = Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0)   # come down onto dug ground (server _settle_skirt)
+			chunk.transform = local if down.y == 0.0 else body.transform.affine_inverse() * skirt_xf.translated(down)
+			chunk.set_meta("chunk", n)
+			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r) + down
 
 			if _rock_round_player(middle, float(spheres[n][1]) * r, player):
 				chunk.disabled = true
 				left_open.append([chunk, middle, float(spheres[n][1]) * r])
 
 			body.add_child(chunk)
+			entry["chunk_shapes"][n] = chunk
 
 	if not left_open.is_empty():
 		entry["open"] = left_open
@@ -4571,6 +4620,47 @@ func _rock_body(id: int) -> void:
 	_rock_near[id] = true
 
 
+# Chunk `n`'s hull at `share` of its full size, shrunk round its own foot (_chunk_xf), at the rock's skirt scale: made for a worked chunk only.
+func _chunk_hull(entry: Dictionary, n: int, share: float) -> ConvexPolygonShape3D:
+	var skirt: Array = _skirt_mesh(int(entry["variant"]))
+	var origin: Vector3 = (skirt[5][n] as Transform3D).origin
+	var foot: Vector3 = Vector3(origin.x, origin.y * share, origin.z)
+	var r: float = snappedf(float(entry["radius"]), 0.1)
+	var points: PackedVector3Array = PackedVector3Array()
+
+	for v in skirt[1][n]:
+		points.append(((v - origin) * share + foot) * r)
+
+	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	hull.points = points
+	return hull
+
+
+# A rock's broken-rock chunks changed (the server's "chunks", `before` what it was): each changed chunk's shape is made at its new size, or
+# taken away once it is gone. The block draws it again (_show_boulder marks it).
+func _rock_rechunk(id: int, before: Dictionary) -> void:
+	var entry: Dictionary = _boulders[id]
+	var shapes: Dictionary = entry.get("chunk_shapes", {})
+
+	for n in RockSkirt.chunk_count(int(entry["variant"])):
+		var was: Array = RockSkirt.worked({"chunks": before}, n)
+
+		if was == RockSkirt.worked(entry, n):
+			continue
+
+		var share: float = _chunk_share(entry, n)
+		var node: CollisionShape3D = shapes.get(n, null)
+
+		if node == null or not is_instance_valid(node):
+			continue
+
+		if share <= 0.0:
+			shapes.erase(n)
+			node.queue_free()
+		else:
+			node.shape = _chunk_hull(entry, n, share)
+
+
 # A dug-under rock drops from `from` onto its new spot (its node is already there) as a falling body does, in BoulderFall.fall_s.
 func _rock_fall(id: int, from: Vector3, drop: float) -> void:
 	var entry: Dictionary = _boulders[id]
@@ -4580,7 +4670,7 @@ func _rock_fall(id: int, from: Vector3, drop: float) -> void:
 	if entry.get("fall") is Tween and (entry["fall"] as Tween).is_valid():
 		(entry["fall"] as Tween).kill()   # a second dig while it still falls: it drops on from the last spot
 
-	(entry["lump"] as MeshInstance3D).visible = true   # it draws itself while it falls
+	(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) > 0   # it draws itself while it falls
 	body.position = from
 
 	if not body.is_inside_tree():
@@ -4603,7 +4693,7 @@ func _rock_landed(id: int) -> void:
 	entry.erase("fall")
 
 	if entry["lump"] != null:
-		(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) < int(entry["total"])
+		(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) > 0 and int(entry["left"]) < int(entry["total"])
 
 	_rock_cell_dirty(id)
 
@@ -4626,6 +4716,7 @@ func _rock_unbody(id: int) -> void:
 	entry["lump"] = null
 	entry.erase("now")
 	entry.erase("open")
+	entry.erase("chunk_shapes")
 
 	if entry.has("fall"):   # freed while it fell (its tween goes with it): drawn by its block again
 		entry.erase("fall")
@@ -4664,7 +4755,7 @@ func _rock_tick() -> void:
 
 		if entry.is_empty():
 			_rock_near.erase(id)
-		elif int(entry["left"]) >= int(entry["total"]) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:
+		elif (int(entry["left"]) >= int(entry["total"]) or int(entry["left"]) <= 0) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:   # a rock broken up is only its broken rock: a body near only
 			_rock_unbody(id)
 		elif entry.has("open"):
 			var still: Array = []
@@ -4672,7 +4763,7 @@ func _rock_tick() -> void:
 			for gap in entry["open"]:   # a shape left open round the player turns solid once the player is clear of it
 				if _rock_round_player(gap[1], float(gap[2]), at):
 					still.append(gap)
-				elif is_instance_valid(gap[0]):
+				elif is_instance_valid(gap[0]) and not (gap[0] == entry["shape"] and int(entry["left"]) <= 0):   # a rock broken up meanwhile stays open
 					(gap[0] as CollisionShape3D).disabled = false
 
 			if still.is_empty():
@@ -4726,11 +4817,32 @@ func _rock_refill(block: Vector2i) -> void:
 					var skirt: Array = _skirt_mesh(int(entry["variant"]))
 					var skirt_place: Transform3D = _rock_skirt_xf(entry) * Transform3D(Basis.from_scale(Vector3.ONE * snappedf(float(entry["radius"]), 0.1)), Vector3.ZERO)   # the size its collision has
 
-					if int(entry["variant"]) >= SKIRT_VARIANTS:   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
-						_rock_group(groups, skirt[0], _field_rock_material(), not _rock_low, ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M).append(skirt_place)
-						_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M).append(skirt_place)
+					var foot: bool = int(entry["variant"]) >= SKIRT_VARIANTS   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
+					var near_m: float = (ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M) if foot else (ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M)
+
+					if (entry["chunks"] as Dictionary).is_empty() and (entry["drops"] as Dictionary).is_empty():
+						_rock_group(groups, skirt[0], _field_rock_material(), foot and not _rock_low, near_m).append(skirt_place)
+
+						if foot:
+							_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, near_m).append(skirt_place)
 					else:
-						_rock_group(groups, skirt[0], _field_rock_material(), false, ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M).append(skirt_place)
+						# A worked skirt (R-RES-ALL-ROCKS-BREAK) or one with chunks come down onto dug ground: its small stones, then each chunk still
+						# there at its own size and height.
+						_rock_group(groups, skirt[4], _field_rock_material(), false, near_m).append(skirt_place)
+						var near_looks: Array = _skirt_chunk_looks(1)
+						var far_looks: Array = _skirt_chunk_looks(0)
+
+						for n in (skirt[5] as Array).size():
+							var share: float = _chunk_share(entry, n)
+
+							if share <= 0.0:
+								continue
+
+							var chunk_place: Transform3D = (skirt_place * _chunk_xf(skirt[5][n], share)).translated(Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0))
+							_rock_group(groups, near_looks[int(skirt[6][n])], _field_rock_material(), foot and not _rock_low, near_m).append(chunk_place)
+
+							if foot:
+								_rock_group(groups, far_looks[int(skirt[6][n])], _field_rock_material(), false, ROCK_DRAW_M, near_m).append(chunk_place)
 
 				if int(entry["left"]) >= int(entry["total"]) and not entry.has("fall"):   # a worked or falling rock draws itself
 					var place: Transform3D = Transform3D(_rock_basis(entry), entry["pos"]) * _rock_lump_xf(entry)
@@ -4785,10 +4897,10 @@ func _rock_group(groups: Dictionary, mesh: Mesh, material: Material, shadows: bo
 
 
 
-const SKIRT_VARIANTS := 4   # talus variants; the next SKIRT_VARIANTS are the foot band's boulder fields
-const FOOT_CHUNKS := 36     # big broken boulders in a foot field round a rock (Dave 27 Nov 2026: "multiply the boulders numbers by like 30 and make them bigger the lower they go")
-const SKIRT_STONES := 16   # small broken stones in a skirt, SKIRT_NEAR to SKIRT_FAR radii out
-const SKIRT_CHUNKS := 14   # broken chunks round the rock (Dave 27 Nov 2026: "broken rocks and smaller 1-3m chunks in between and on the ground around them")
+const SKIRT_VARIANTS := RockSkirt.VARIANTS   # talus variants; the next SKIRT_VARIANTS are the foot band's boulder fields (src/shared/rock_skirt.gd lays them out)
+const FOOT_CHUNKS := RockSkirt.FOOT_CHUNKS
+const SKIRT_STONES := RockSkirt.SKIRT_STONES
+const SKIRT_CHUNKS := RockSkirt.SKIRT_CHUNKS
 
 
 # The talus round a big mountain rock of radius 1 (PR #1988): SKIRT_CHUNKS angular chunks 0.25 to 0.7 radii in size, 1.1 to 2.6 radii out, packed
@@ -4800,56 +4912,33 @@ const SKIRT_CHUNKS := 14   # broken chunks round the rock (Dave 27 Nov 2026: "br
 # off (server_items _bare_skirts_near), and the client draws and builds it again without.
 func _skirt_mesh(variant: int) -> Array:
 	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
-		var foot: bool = _skirt_meshes.size() >= SKIRT_VARIANTS   # a foot field: FOOT_CHUNKS chunks 0.35 to 0.95 radii, out to 4.5 radii
-		var chunks: int = FOOT_CHUNKS if foot else SKIRT_CHUNKS
+		var plan: Dictionary = RockSkirt.layout(_skirt_meshes.size())   # the server reads the same layout: every chunk is a rock to break (R-RES-ALL-ROCKS-BREAK)
 		var pebble: ArrayMesh = load("res://src/client/grass_view.gd")._make_pebble()
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.seed = 9100 + _skirt_meshes.size()
 		var tool: SurfaceTool = SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var far: SurfaceTool = SurfaceTool.new()   # the same chunks of 20 faces, drawn past the near blocks
 		far.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var bare: SurfaceTool = SurfaceTool.new()   # the small stones alone: a skirt with a worked chunk draws its chunks one by one over these
+		bare.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var hulls: Array = []
 		var spheres: Array = []
-		var low: Array = []   # three small-chunk shapes of 80 faces (rocks8: 9 chunks of 320 faces a skirt drew over a million triangles in range)
+		var places: Array = []
+		var looks: Array = []
+		var low: Array = _skirt_chunk_looks(1)   # three small-chunk shapes of 80 faces (rocks8: 9 chunks of 320 faces a skirt drew over a million triangles in range)
+		var lowest: Array = _skirt_chunk_looks(0)
 
-		var lowest: Array = []
-
-		for k in 3:
-			low.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, 1))
-			lowest.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, 0))
-
-		var placed: Array = [[0.0, 0.0, 1.0]]   # [x, z, size]: the rock itself, then each chunk
-
-		for n in range(chunks * 8):   # tries: a chunk that would overlap another is left out
-			if placed.size() > chunks:
-				break
-
-			var angle: float = rng.randf() * TAU
-			var size: float = lerpf(0.35, 0.95, pow(rng.randf(), 1.2)) if foot else lerpf(0.25, 0.7, pow(rng.randf(), 1.4))
-			var out: float = (lerpf(1.1, 4.5, sqrt(rng.randf())) if foot else lerpf(1.1, 2.6, rng.randf())) + size * 0.5
-			var at: Vector2 = Vector2(cos(angle), sin(angle)) * out
-			var clear: bool = true
-
-			for q in placed:
-				var gap: float = at.distance_to(Vector2(float(q[0]), float(q[1]))) - size - float(q[2])
-				if foot:   # a field hard to cross: packed, touching or a gap of at least 0.2 radii (0.4 m at the smallest foot rock)
-					clear = clear and gap > -(size + float(q[2])) * 0.25 and (gap < 0.0 or gap >= 0.2)
-				else:
-					clear = clear and gap > -(size + float(q[2])) * 0.15 and (gap < 0.0 or gap >= 0.5)   # a little into each other, or well apart
-
-			if not clear:
-				continue
-
-			placed.append([at.x, at.y, size])
-			var pick: int = rng.randi() % low.size()
+		for c in plan["chunks"]:
+			var pick: int = int(c[3])
 			var chunk: ArrayMesh = low[pick]   # fresh, angular
+			var size: float = float(c[2])
 			var box: AABB = chunk.get_aabb()
 			var unit: float = maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
-			var place: Transform3D = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3(1.0, 0.0, 0.0), rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * (size / unit)),
-				Vector3(at.x, -(box.position.y + box.size.y * 0.35) * (size / unit), at.y))   # a third set into the ground
+			var place: Transform3D = Transform3D(Basis(Vector3.UP, float(c[4])).rotated(Vector3(1.0, 0.0, 0.0), float(c[5])).scaled(Vector3.ONE * (size / unit)),
+				Vector3(float(c[0]), -(box.position.y + box.size.y * 0.35) * (size / unit), float(c[1])))   # a third set into the ground
 			tool.append_from(chunk, 0, place)
 			far.append_from(lowest[pick], 0, place)
+			places.append(place)
+			looks.append(pick)
 			var points: PackedVector3Array = PackedVector3Array()
 
 			for v in chunk.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -4863,15 +4952,48 @@ func _skirt_mesh(variant: int) -> Array:
 
 			spheres.append([bounds.get_center(), bounds.size.length() * 0.5])   # a sphere round the chunk (the open-round-the-player test)
 
-		for n in range(SKIRT_STONES):
-			var angle: float = rng.randf() * TAU
-			var out: float = lerpf(1.05, 3.0, pow(rng.randf(), 1.3))
-			var size: float = lerpf(0.06, 0.18, rng.randf())
-			tool.append_from(pebble, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(cos(angle) * out, -0.25 * size, sin(angle) * out)))
+		for st in plan["stones"]:
+			var angle: float = float(st[0])
+			var out: float = float(st[1])
+			var size: float = float(st[2])
+			var stone_xf: Transform3D = Transform3D(Basis(Vector3.UP, float(st[3])).scaled(Vector3.ONE * size), Vector3(cos(angle) * out, -0.25 * size, sin(angle) * out))
+			tool.append_from(pebble, 0, stone_xf)
+			bare.append_from(pebble, 0, stone_xf)
 
-		_skirt_meshes.append([tool.commit(), hulls, far.commit(), spheres])
+		_skirt_meshes.append([tool.commit(), hulls, far.commit(), spheres, bare.commit(), places, looks])
 
 	return _skirt_meshes[variant]
+
+
+# The chunk shapes a skirt picks from (RockSkirt.LOOKS), at OreRockLook detail `detail` (1: 80 faces, 0: 20), made once.
+func _skirt_chunk_looks(detail: int) -> Array:
+	if not _skirt_looks.has(detail):
+		var made: Array = []
+
+		for k in RockSkirt.LOOKS:
+			made.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, detail))
+
+		_skirt_looks[detail] = made
+
+	return _skirt_looks[detail]
+
+
+# How big chunk `n` of a rock is drawn and built now, as a share of its full size: 1 untouched, BoulderWear's line as it is broken, 0 gone.
+func _chunk_share(entry: Dictionary, n: int) -> float:
+	var w: Array = RockSkirt.worked(entry, n)
+
+	if w.is_empty():
+		return 1.0
+
+	if int(w[0]) <= 0:
+		return 0.0
+
+	return BoulderWear.radius_now(1.0, int(w[0]), int(w[1]))
+
+
+# Chunk `n`'s place in its skirt (`place`, at radius 1) scaled by `share` round its own foot, so a worked chunk shrinks where it lies.
+static func _chunk_xf(place: Transform3D, share: float) -> Transform3D:
+	return Transform3D(place.basis.scaled(Vector3.ONE * share), Vector3(place.origin.x, place.origin.y * share, place.origin.z))
 
 
 # The collision of a skirt's chunks at `radius` (a talus field to climb over, not walk through): a convex hull a chunk (cheaper than one concave
@@ -5013,6 +5135,10 @@ func _size_boulder(entry: Dictionary) -> void:
 				entry["shape"].position = Vector3.ZERO
 
 			convex.points = points
+	if int(entry["left"]) <= 0:
+		(entry["shape"] as CollisionShape3D).disabled = true   # broken up: nothing of the rock itself to stand on or strike (its broken rock round it stays)
+		lump_node.visible = false
+
 	var crack: float = BoulderWear.crack(int(entry["left"]), int(entry["total"]))
 	lump_node.material_overlay = _crack_material() if crack >= 0.01 else null   # the overlay draws nothing under 0.01 (CRACK_SHADER discards): a whole rock skips that second pass
 	lump_node.set_instance_shader_parameter("crack", crack)   # cracks from the first blow, more and wider as the rock is used up
@@ -5089,12 +5215,32 @@ func _crumble_boulder(entry: Dictionary) -> void:
 
 # The boulder a strike at this point landed on (0 when none): within its radius and a little; of rocks lying together (scree, rocky ground)
 # the one whose edge is nearest the point, so a blow lands on the rock struck, not on a neighbour listed first.
+# What rock a ray `hit` (intersect_ray's answer) struck: [world id, chunk], the chunk of its broken rock (RockSkirt) or -1 for the rock itself;
+# [0, -1] for none. A rock's own body names it (Dave 5 Dec 2026, R-RES-ALL-ROCKS-BREAK: the broken rock round a mountain rock gave the stone
+# sound and nothing, its blows fell through to the ground under it); else the nearest rock to the point (boulder_near).
+func rock_struck(hit: Dictionary) -> Array:
+	var body: Object = hit.get("collider")
+
+	if body is CollisionObject3D and body.has_meta("rock_id") and _boulders.has(int(body.get_meta("rock_id"))):
+		var shape_node: Object = (body as CollisionObject3D).shape_owner_get_owner((body as CollisionObject3D).shape_find_owner(int(hit.get("shape", 0))))
+		var chunk: int = int(shape_node.get_meta("chunk", -1)) if shape_node != null else -1
+
+		if chunk >= 0 or int(_boulders[int(body.get_meta("rock_id"))]["left"]) > 0:
+			return [int(body.get_meta("rock_id")), chunk]
+
+	return [boulder_near(hit["position"]) if hit.has("position") else 0, -1]
+
+
 func boulder_near(point: Vector3) -> int:
 	var best: int = 0
 	var best_gap: float = INF
 
 	for id in _boulders:
 		var entry: Dictionary = _boulders[id]
+
+		if int(entry["left"]) <= 0:
+			continue   # broken up: only its broken rock is left, struck by its own shapes (rock_struck)
+
 		var flat: float = Vector2(point.x - entry["pos"].x, point.z - entry["pos"].z).length()
 
 		var now: float = float(entry.get("now", entry["radius"]))
@@ -5183,7 +5329,7 @@ func _forget(id: int) -> void:
 	if _boulders.has(id):
 		var gone: Dictionary = _boulders[id]
 
-		if int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
+		if int(gone["left"]) > 0 and int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
 			_crumble_boulder(gone)   # mined out, not just out of range
 
 		_rock_cell_dirty(id)   # its cell draws again without it
@@ -7849,15 +7995,19 @@ func quick_key(event: InputEventKey) -> bool:
 
 	var slot: int = _hover if _hover >= 0 else (key_slot(hotbar_hover) if hotbar_hover >= 0 else _selected)   # a hotbar box is a pack slot too (TEST-008)
 
+	# E eats food anywhere: the pack alone, with a chest or station open, on a pack slot or a hotbar box, hovered or selected (Dave 5 Dec 2026,
+	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
+	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
-		if hotbar_hover >= 0 and _hover < 0:
+		if hotbar_hover >= 0 and _hover < 0 and not e_eats(key_slot(hotbar_hover)):
 			hotbar_to_pack(hotbar_hover)
 			return true
 
-		if slot >= 0 and not chest_mode and eat_slot(slot):
+		if slot >= 0 and (not chest_mode or e_eats(slot)) and eat_slot(slot):
 			var hover: int = _hover   # the pointer moving to another slot (or off) stops it
+			var box: int = hotbar_hover
 			var e_key: Key = int(KeyBindings.binding("use_item")["key"]) as Key
-			_start_eat_hold(slot, func() -> bool: return Input.is_key_pressed(e_key) and open and not chest_mode and _hover == hover)
+			_start_eat_hold(slot, func() -> bool: return Input.is_key_pressed(e_key) and open and _hover == hover and hotbar_hover == box)
 
 		return true
 
@@ -7889,6 +8039,8 @@ func quick_key(event: InputEventKey) -> bool:
 	if KeyBindings.matches(event, "transfer_item"):
 		if chest_mode and _chest_hover.size() == 2:
 			_container_part.on_slot(bool(_chest_hover[0]), int(_chest_hover[1]))
+		elif chest_mode and hotbar_hover >= 0:
+			_container_part.put_from_pack(key_slot(hotbar_hover))   # a hotbar box is a pack slot too (Dave's play test 5 Dec 2026)
 
 		return true
 
@@ -8078,7 +8230,7 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	if int(entry.get("value", 0)) > 0 and str(entry.get("kind", "")) != "coin":
 		text += "\nWorth about %s" % coin_text(int(entry["value"]) * count) + (" (%s each)" % coin_text(int(entry["value"])) if count > 1 else "")
 
-	text += "\nKeys: Split (%s), Drop (%s), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]
+	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 
 	if int(entry.get("durability", 0)) > 0:
 		text += "\nlasts %d uses; " % SmithingRules.max_of(entry, item_inst)
@@ -9192,6 +9344,31 @@ func run_chest_test(client) -> void:
 	quick_key(press)
 	await get_tree().create_timer(1.0).timeout
 	FreezeWatchScript.printer.line("Chest test: quick key T, stones in chest %d, in pack %d" % [chest_inv.count_of(stone) if chest_inv != null else -1, inventory.count_of(stone)])
+
+	# T on a hotbar box moves its stack in too (Dave's play test 5 Dec 2026): take the stones back, put them on a hotbar key, hover that box.
+	if chest_inv == null or chest_inv.numbers.find(stone) < 0:
+		_finish_early(client)
+		return
+
+	net.inventory_action.rpc_id(1, Net.ACT_CHEST_TAKE, chest_inv.numbers.find(stone), id, chest_inv.count_of(stone), Vector3.ZERO)
+	await get_tree().create_timer(1.0).timeout
+	stone_slot = inventory.numbers.find(stone)
+
+	if stone_slot >= inventory.hotbar_slots:
+		var free_key: int = inventory.numbers.slice(0, inventory.hotbar_slots).find(0)
+
+		if free_key >= 0:
+			net.inventory_action.rpc_id(1, Net.ACT_MOVE, stone_slot, free_key, 0, Vector3.ZERO)
+			await get_tree().create_timer(1.0).timeout
+			stone_slot = inventory.numbers.find(stone)
+
+	var on_key: int = stone_slot if stone_slot >= 0 and stone_slot < inventory.hotbar_slots else -1
+	_chest_hover = []
+	hotbar_hover = on_key
+	quick_key(press)
+	hotbar_hover = -1
+	await get_tree().create_timer(1.0).timeout
+	FreezeWatchScript.printer.line("Chest test: hotbar key %d T, stones in chest %d, in pack %d" % [on_key, chest_inv.count_of(stone) if chest_inv != null else -1, inventory.count_of(stone)])
 	_finish_early(client)
 
 

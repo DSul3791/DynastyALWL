@@ -24,6 +24,12 @@ SILVER_ORE = ((26, 26, 28), (96, 98, 102), (196, 198, 204))   # Silver ore: the 
 AMETHYST = ((34, 14, 52), (120, 72, 172), (214, 186, 240))   # Amethyst: the crystal lens in violet quartz
 GARNET = ((36, 4, 8), (120, 20, 32), (214, 96, 104))   # Garnet: the crystal lens in deep red
 AGATE = ((52, 22, 10), (176, 104, 60), (238, 206, 168))   # Agate: the crystal lens in banded orange-brown
+BLACK_LEATHER = ((10, 9, 9), (40, 37, 35), (98, 92, 86))   # Stealthy leather (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR): black-dyed leather, flat, no shine
+STUDDED = ((30, 16, 9), (100, 60, 34), (176, 118, 72))   # Studded leather: leather with rivet studs added (STUDS)
+GHILLIE = ((14, 20, 8), (70, 92, 42), (150, 168, 92))   # Ghillie suit: the fibre cloak in darker, mottled field greens
+SOFT = ((26, 20, 16), (94, 76, 60), (178, 160, 140))   # Leather - Soft boots: wool-lined, a soft grey-brown
+INK = ((6, 6, 8), (28, 26, 30), (92, 90, 100))   # Black dye: the dye pot in inky black
+BRONZE = ((48, 28, 10), (140, 98, 48), (226, 180, 112))   # Bronze buckles: the hinge hardware in cast bronze
 HARDWOOD = ((34, 18, 8), (110, 70, 40), (184, 136, 92))   # Hardwood board (Dave 21 Nov 2026): the Plank icon in a darker oak brown
 GOOD_ROD = ((30, 16, 8), (110, 66, 34), (196, 140, 88))   # the Good fishing rod (R-FISH-GEAR-TIERS): the rod in a redder, deeper wood
 QUALITY_ROD = ((14, 8, 4), (68, 40, 20), (150, 104, 64))   # the Quality fishing rod: dark polished hardwood
@@ -47,6 +53,20 @@ RECOLOURS = {
 	"amethyst": ("crystal_lens", AMETHYST),
 	"garnet": ("crystal_lens", GARNET),
 	"agate": ("crystal_lens", AGATE),
+	"stealthy_leather_jerkin": ("leather_jerkin", BLACK_LEATHER),
+	"stealthy_leather_cap": ("leather_cap", BLACK_LEATHER),
+	"stealthy_leather_trousers": ("hide_trousers", BLACK_LEATHER),
+	"stealthy_leather_boots": ("hide_boots", BLACK_LEATHER),
+	"stealthy_leather_gloves": ("hide_gloves", BLACK_LEATHER),
+	"studded_leather_jerkin": ("leather_jerkin", STUDDED),
+	"studded_leather_cap": ("leather_cap", STUDDED),
+	"studded_leather_trousers": ("hide_trousers", STUDDED),
+	"studded_leather_boots": ("hide_boots", STUDDED),
+	"studded_leather_gloves": ("hide_gloves", STUDDED),
+	"ghillie_suit": ("grass_cloak", GHILLIE),
+	"soft_boots": ("hide_boots", SOFT),
+	"black_dye": ("dye", INK),
+	"bronze_buckles": ("bronze_hinges", BRONZE),
 }
 # A metal tier of a tool that shares its sibling's look (basic_look.gd: the same shape, a different colour) while no bake has drawn it
 # (Dave 21 Nov 2026: "how does the copper pickaxe not have an icon"): the sibling's icon with only its metal recoloured. The metal is
@@ -56,6 +76,7 @@ METAL_TIERS = {
 	"copper_pickaxe": ("bronze_pickaxe", "iron_pickaxe", "#b87333", "#b5803a"),
 }
 GAIN = 2.5
+STUDS = {"studded_leather_jerkin", "studded_leather_cap", "studded_leather_trousers", "studded_leather_boots", "studded_leather_gloves"}   # rivet dots on a grid over the solid part
 NAMES = tuple(RECOLOURS) + tuple(METAL_TIERS)
 
 
@@ -86,6 +107,22 @@ def metal_tier(source, other, target_hex, source_hex):
 	return Image.fromarray(out.round().astype(np.uint8), "RGBA")
 
 
+def studs(image, step=13):
+	"""Bright rivet heads every `step` px where the icon is solid all round, so a studded piece reads apart from plain leather."""
+	pixels = np.asarray(image).copy()
+	solid = pixels[..., 3] > 220
+	h, w = solid.shape
+
+	for y in range(step // 2, h - 3, step):
+		for x in range(step // 2 + (step // 2 if (y // step) % 2 else 0), w - 3, step):
+			if solid[y - 3:y + 4, x - 3:x + 4].all():
+				pixels[y - 1:y + 2, x - 1:x + 2, :3] = (196, 188, 170)
+				pixels[y - 1, x - 1, :3] = (236, 230, 214)
+				pixels[y + 1, x + 1, :3] = (90, 82, 70)
+
+	return Image.fromarray(pixels, "RGBA")
+
+
 def _rgb(hex_colour):
 	return tuple(int(hex_colour[k:k + 2], 16) for k in (1, 3, 5))
 
@@ -102,7 +139,8 @@ def main():
 			continue
 
 		path = os.path.join(args.out, name + ".png")
-		recolour(os.path.join(args.out, source + ".png"), ramp).save(path)
+		made = recolour(os.path.join(args.out, source + ".png"), ramp)
+		(studs(made) if name in STUDS else made).save(path)
 		print("recoloured", path, "from", source)
 
 	for name, (source, other, target_hex, source_hex) in METAL_TIERS.items():

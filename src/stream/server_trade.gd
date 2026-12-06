@@ -87,7 +87,9 @@ func _rule(npc_id: String, item_id: String) -> Array:
 	var rules: Dictionary = _shops.get(npc_id, {}).get("stock_rules", {})
 	var rule: Array = rules.get(item_id, [])
 	var c: Dictionary = _stock_cfg()
-	return [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
+	var r: Array = [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
+	# Dave 5 Dec 2026 (R-TRADE-SHELF-MIN): "just give him like 4 of each item for now and he can replenish as he needs".
+	return [maxf(r[0], float(c.get("shelf_min", 0))), maxf(r[1], float(c.get("shelf_min_per_day", 0)))]
 
 
 func _purse_cap(npc_id: String) -> float:

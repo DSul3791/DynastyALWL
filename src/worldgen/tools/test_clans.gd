@@ -162,5 +162,30 @@ func _init() -> void:
 	act(d, 4, Net.CLAN_LEAVE)
 	check(d.clans[fen]["members"].has("kc") and (d.clans[fen]["votes"] as Dictionary).is_empty(), "with no other elder left the vote lapses and Cat stays")
 
+	# Two players, an invite and its Join (Dave 6 Dec 2026, live 12155: "it says hannibal invites you with no buttons"): the invited
+	# player's page comes at once without asking, comes again when they rejoin, and Join puts them in the clan.
+	var e = make()
+	playing = [1, 2]
+
+	for peer in playing:
+		e.joined(peer)
+
+	act(e, 1, Net.CLAN_FOUND, "", "Hill Fort")
+	var fort: String = e._member_of["ka"]
+	pages.erase(2)
+	act(e, 1, Net.CLAN_INVITE, tag_of(e, 2))
+	check(pages.has(2) and (pages[2]["invites"] as Array).size() == 1 and str(pages[2]["invites"][0][0]) == fort, "Bob's page carries Ann's invite the moment she sends it")
+	check(str(pages[2]["invites"][0][2]) == "Ann" and str(pages[2]["invites"][0][1]) == "Hill Fort", "the invite names who asked and the clan")
+	pages.erase(2)
+	e.joined(2)
+	check(pages.has(2) and (pages[2]["invites"] as Array).size() == 1, "a waiting invite comes again when Bob joins the game")
+	pages.erase(1)
+	e.joined(1)
+	check(not pages.has(1), "a player with no invite gets no extra page on joining")
+	goals.clear()
+	act(e, 2, Net.CLAN_ACCEPT, fort)
+	check(e._member_of.get("kb", "") == fort and str(pages[2]["clan"]) == "Hill Fort" and (pages[2]["invites"] as Array).is_empty(), "Bob presses Join and is in Hill Fort")
+	check(goals.has([2, "clan_joined"]), "joining counts Bob's clan goal")
+
 	print("test_clans: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
