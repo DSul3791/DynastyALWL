@@ -893,13 +893,17 @@ def chicken_coop():
 
 
 def cages():
-    """R-ANIMAL-CAGES: a Rabbit cage fed on berries, vegetables or leaves; bird cages in more than one size fed on seed; live birds also go
-    in chicken coops."""
+    """R-ANIMAL-CAGES: an Animal cage (the old Rabbit cage) takes any live small animal, rabbits fed on berries, vegetables or leaves and birds
+    on seed; bird cages in more than one size fed on seed; live birds also go in chicken coops."""
     coops = data("data/animals/coops.json")
+    items = data("data/items/items.json")["items"]
     rows = {k: v["cage"] for k, v in data("data/items/structures.json")["structures"].items() if "cage" in v}
-    rabbit = [r for r in rows.values() if r.get("takes") == "rabbits"]
+    small = coops["live"].get("small", [])
+    rabbit = [r for r in rows.values() if r.get("takes") == "small"]
     birds = sorted({int(r.get("room", 0)) for r in rows.values() if r.get("takes") == "birds"})
-    check("R-ANIMAL-CAGES", rabbit and all(int(r["room"]) > 1 and r.get("feed") == "greens" for r in rabbit), "a large rabbit cage holds a few rabbits, fed on greens (\"a large rabbit cage you can put a few rabbits in\")")
+    check("R-ANIMAL-CAGES", rabbit and all(int(r["room"]) > 1 and r.get("feed") == "greens" for r in rabbit), "a large cage holds a few animals, its rabbits fed on greens (\"a large rabbit cage you can put a few rabbits in\")")
+    check("R-ANIMAL-CAGES", all(k in small for k in coops["live"]["rabbits"] + coops["live"]["birds"]) and items["rabbit_cage"]["name"] == "Animal cage", "the Animal cage takes any live small animal (\"the rabbit cages should just be animal cages you can put any live small animal in it\")")
+    check("R-ANIMAL-CAGES", coops["cage_feed"].get("rabbit") == "greens" and all(coops["cage_feed"].get(items[k]["live_of"]) == "seed" for k in coops["live"]["birds"]), "in an Animal cage rabbits eat greens and birds seed, each kind its own food")
     greens = coops["feeds"]["greens"]
     check("R-ANIMAL-CAGES", all(any(g == x or g.endswith(x) for x in greens["ids"] + greens["suffix"]) for g in ("berries", "carrot", "leaves")), "berries, vegetables and leaves feed them")
     check("R-ANIMAL-CAGES", len(birds) >= 2 and all(r.get("feed") == "seed" for r in rows.values() if r.get("takes") == "birds"), f"bird cages in different sizes ({birds}), fed on seed")
