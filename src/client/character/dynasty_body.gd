@@ -511,6 +511,10 @@ func _build_animations() -> void:
 				own[String(clip)] = own_library.get_animation(clip)
 
 		var root: Node = animation_player.get_node_or_null(animation_player.root_node)
+
+		if BodyModels.borrow_all(model):
+			own.clear()      # its file's clips were only a rig check (body_models.gd "borrow_all"): every clip comes from the donor
+
 		_borrow_clips(own, model, skeleton, String(root.get_path_to(skeleton)) if root != null else "")
 
 		if not clips_on_worker:
@@ -1344,9 +1348,26 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 			return
 
 		_skin_material = painted.duplicate() as BaseMaterial3D       # each body its own copy: the glb's material is shared by every body
+		_spare_untinted(_skin_material)
 		body_mesh.set_surface_override_material(0, _skin_material)
 
 	_skin_material.albedo_color = skin_tint(genome["skin"], model)
+
+
+# A grey body's undergarments and eyes keep their paint (R-CHAR-STYLES; body_models.gd "untinted_mask", tools/character/untint_mask.py): the material's detail
+# layer draws the untinted texture over the tinted one where the mask is white (detail blend Mix, its alpha 1), so the skin colour (albedo_color) tints only the skin.
+func _spare_untinted(material: BaseMaterial3D) -> void:
+	var path: String = BodyModels.untinted_mask(model)
+
+	if path == "" or material.albedo_texture == null or not ResourceLoader.exists(path):
+		return
+
+	material.detail_enabled = true
+	material.detail_mask = load(path) as Texture2D
+	material.detail_albedo = material.albedo_texture
+	material.detail_normal = material.normal_texture
+	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it
