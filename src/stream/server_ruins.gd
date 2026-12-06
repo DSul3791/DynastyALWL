@@ -218,6 +218,7 @@ func tick(delta: float, players: Array) -> void:
 			_leads.erase(id)
 			npc["placed"] = false
 			npc["dormant"] = true
+			npc["state"] = npcs.STAND   # not still pointing when it shows again at dusk
 
 		npc["hidden"] = not shown
 

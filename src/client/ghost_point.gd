@@ -36,7 +36,7 @@ func steer(delta: float) -> void:
 	weight = move_toward(weight, want, RAISE_S * delta)
 
 
-func _process_modification() -> void:
+func _process_modification_with_delta(_delta: float) -> void:
 	var sk: Skeleton3D = get_skeleton()
 
 	if sk == null or weight <= 0.001 or _chain.is_empty() or dir_world.length() < 0.001:

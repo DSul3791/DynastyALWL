@@ -100,6 +100,12 @@ func _ready() -> void:
 
 			hairs.append(look.get("hair", ""))
 
+		ghost_of("")   # reads the ruin stories
+
+		for story in _ghost_rows:   # the ghosts' own bodies, so the first ghost seen does not wait for its file
+			if str(story.get("body", "")) != "" and not models.has(str(story["body"])):
+				models.append(str(story["body"]))
+
 		DynastyBodyScript.warm(models, hairs)   # an NPC's own body and hair too (npcs.json), so the first sight of her does not wait for the file
 	# The generated body (only when the glb is not there): start building the body types on worker threads now, so no NPC waits for its mesh when it first appears.
 	else:
@@ -421,6 +427,9 @@ static func seat_lift(node: Node3D, ragdoll: Node3D) -> float:
 
 # The worn items of an outfit name (data/npcs/outfits.json), read once.
 func _worn_of(outfit: String) -> Array:
+	if outfit.begins_with("ghost"):
+		outfit = "ghost"   # a story's ghost ("ghost:<n>") on a stand-in body wears the ghost outfit
+
 	if _outfits.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUTFITS_PATH))
 		_outfits = parsed if typeof(parsed) == TYPE_DICTIONARY else {"": []}

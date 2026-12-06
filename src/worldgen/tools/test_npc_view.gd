@@ -113,8 +113,12 @@ func _check_ghost() -> void:
 
 	view.on_rows([["ghost_1_2", at, 0.0, NpcViewScript.POINT]])
 
-	for i in range(60):
+	var since: int = Time.get_ticks_msec()
+
+	while Time.get_ticks_msec() - since < 5000 and not (node.get_meta("ghost_point", null) is Node and float(node.get_meta("ghost_point").weight) > 0.95):
 		await process_frame
+
+	await process_frame
 
 	if node.get_meta("ghost_point", null) is Node:
 		var point: Node = node.get_meta("ghost_point")
