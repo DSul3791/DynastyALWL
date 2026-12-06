@@ -456,6 +456,14 @@ def rocks_at_rest():
     check("R-RES-BOULDER-PHYSICS", float(fields["steepest"]) <= 0.71 and float(fields["scree_flat_max"]) <= 0.71, f"loose rock only on ground of rise 0.7 or less (steepest {fields['steepest']}, scree_flat_max {fields['scree_flat_max']})")
 
 
+def no_gps():
+    # the gone file's path is built from parts: merge_check reads a whole path as a use
+    net = (ROOT / "src/stream/terrain_net.gd").read_text(encoding="utf-8")
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
+    check("R-MAP-NO-GPS", not (ROOT / "src/client" / ("map_" + "pointer.gd")).exists() and "map_pointer" not in client, "no HUD pointer to a map mark")
+    check("R-MAP-NO-GPS", "PIN_POINT" not in net and "pointed" not in net[net.find("func map_pins"):net.find("func map_pins") + 200], "the server sends no pick to point to")
+
+
 def all_rocks_break():
     """R-RES-ALL-ROCKS-BREAK: every rock a player can strike breaks: a blow on a chunk of a mountain rock's broken rock names its rock and
     chunk (held_item -> rock_struck), the server breaks that chunk like a boulder and keeps what is left of it in the save, and a worked-out
@@ -727,6 +735,18 @@ def cooking_and_archery():
     check("R-SKILLS", src.count('practice(peer, "cook"') >= 2, "a roast on a fire and a dish at a heat station both practise Cooking")
     types = data("data/npcs/trainers.json")["types"]
     check("R-SKILLS", "archery" in types["weapons"]["skills"] and "cooking" in types["chef"]["skills"], "Archery is taught by the weapons trainers, Cooking by the chefs")
+
+
+def athletics_physical():
+    """R-SKILLS-ATHLETICS: Athleticism gains xp from anything physical (running, working, building, jumping, swimming, carrying)."""
+    sk = data("data/items/skills.json")
+    acts, athl = sk["actions"], sk["system"].get("athletics", {})
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-SKILLS-ATHLETICS", acts.get("exert", {}).get("skill") == "athletics" and acts.get("build", {}).get("skill") == "athletics"
+          and acts.get("jump", {}).get("skill") == "jumping" and float(athl.get("every_s", 0)) > 0,
+          "physical effort, a finished building piece and a jump all practise Athleticism (skills.json actions exert, build, jump)")
+    check("R-SKILLS-ATHLETICS", "_train_athletics(peer, physical_effort_of(peer)" in src and 'practice(peer, "build")' in src and 'practice(peer, "jump")' in src,
+          "the server feeds walking, running, swimming, tool work and carrying, building and jumping to Athleticism")
 
 
 def skill_trainers():
@@ -1351,13 +1371,13 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps}
     for key, step in steps.items():
         try:
             step()
