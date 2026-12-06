@@ -399,8 +399,8 @@ func setup(owner_client, args: Array) -> void:
 
 
 func _process(delta: float) -> void:
-	if client == null or client.body == null or client.connected_msec == 0:
-		return
+	if client == null or client.body == null or client.connected_msec == 0 or client._first_draw_hold.busy:
+		return   # (the world's first draw, a few materials a frame: terrain_client.gd _first_draw_hold, as a player's join)
 
 	if stance_index >= 0 and client.shot_stance != stance_index:
 		client.shot_stance = stance_index   # the runner flies the body, which stands it up, so the avatar clip is forced instead

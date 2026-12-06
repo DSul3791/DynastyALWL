@@ -350,5 +350,37 @@ def check_history():
     return ok
 
 
+def check_wiki():
+    # The Game Wiki (tools/make_wiki.py) matches its notes and the data, the front page and install.sh carry it, and no page links out.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ok = subprocess.run([sys.executable, os.path.join(root, "tools", "make_wiki.py"), "--check"]).returncode == 0
+    site = os.path.join(root, "deploy", "testersite", "site")
+    with open(os.path.join(site, "index.html"), encoding="utf-8") as f:
+        ok = ok and 'href="/wiki/"' in f.read()
+    with open(os.path.join(root, "deploy", "testersite", "service", "install.sh"), encoding="utf-8") as f:
+        ok = ok and "site/wiki/files.txt" in f.read()
+    wiki = os.path.join(site, "wiki")
+    with open(os.path.join(wiki, "files.txt"), encoding="utf-8") as f:
+        names = f.read().split()
+    for name in names:
+        ok = ok and os.path.exists(os.path.join(wiki, name))
+        if name.endswith((".html", ".json", ".js", ".css")):
+            with open(os.path.join(wiki, name), encoding="utf-8") as f:
+                text = f.read()
+            ok = ok and "github" not in text.lower() and "http://" not in text and "https://" not in text and "HannibalSpecter" not in text
+    with open(os.path.join(wiki, "index.html"), encoding="utf-8") as f:
+        ok = ok and 'href="/history.html"' in f.read()
+    sys.path.insert(0, os.path.join(root, "tools"))
+    import make_wiki
+    for bad in ("see github", "PR #12", "hannibalshouse.duckdns.org", "data/items.json", "ask the coordinator"):
+        try:
+            make_wiki.refuse("test", bad)
+            ok = False
+        except SystemExit:
+            pass
+    print(("ok   " if ok else "FAIL ") + "game wiki up to date, linked, installed, every listed file there, no outside links")
+    return ok
+
+
 if __name__ == "__main__":
-    sys.exit(main() or (0 if check_weeks() and check_money() and check_history() else 1))
+    sys.exit(main() or (0 if check_weeks() and check_money() and check_history() and check_wiki() else 1))

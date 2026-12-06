@@ -162,7 +162,66 @@ static func warm(models: Array = [], hairs: Array = []) -> void:
 				_loaded_here[path] = load(path)
 				FreezeWatchScript.printer.line("dynasty body: %s read on the main thread (headless) in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
 		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+			ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (sub-threads: the join hang below)
+
+
+# The NPCs' own bodies (the trainers', the ghosts') are not warmed with the rest: every one of them read at once on loader threads, with
+# sub-threads, right at the welcome froze every windowed join after an import (Lane A, 6 Dec 2026, dev 57443e74: the whole game stopped for
+# 20 minutes, the watch thread too, amid those loads and the first shader compiles). They are queued here instead and read one at a time once
+# queue_open (the world's first draw done, terrain_client.gd), the one an NPC in sight waits for first (ready_to_make).
+static var queue_open: bool = false
+static var _queue: Array[String] = []
+static var _queue_loading: String = ""
+
+
+static func warm_later(models: Array) -> void:
+	for id in models:
+		var path: String = BodyModels.glb(str(id))
+
+		if BodyModels.has(str(id)) and ResourceLoader.exists(path) and not _queue.has(path) and path != _queue_loading:
+			_queue.append(path)
+
+
+# True when the body `model_id` can be made now without the main thread waiting for its file (load_warm); otherwise false, and its file is
+# put first in the queue.
+static func ready_to_make(model_id: String) -> bool:
+	if force_unavailable or headless() or not BodyModels.has(model_id) or _checked.has(model_id):
+		return true
+
+	var path: String = BodyModels.glb(model_id)
+
+	if not ResourceLoader.exists(path) or _loaded_here.get(path) != null:
+		return true
+
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+		return true
+
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and path != _queue_loading:
+		_queue.erase(path)
+		_queue.push_front(path)
+
+	return false
+
+
+# Every frame (npc_view.gd): the next queued body file starts once the last one is read.
+static func pump() -> void:
+	if not queue_open or headless():
+		return
+
+	if _queue_loading != "" and ResourceLoader.load_threaded_get_status(_queue_loading) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+
+	_queue_loading = ""
+
+	while not _queue.is_empty():
+		var path: String = _queue.pop_front()
+
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:
+			_queue_loading = path
+			FreezeWatchScript.printer.line("dynasty body: reading %s (%d more queued)" % [path.get_file(), _queue.size()])
+			return
 
 
 # The same test ground_material.start_early uses: no window, the dummy renderer.
@@ -1261,13 +1320,17 @@ func _set_widths(g: Dictionary) -> void:
 # tints the whole albedo by skin / DEFAULT_SKIN. The default creator skin leaves Dave's look exactly as painted; a darker or paler skin keeps every painted crease and the loincloth
 # stays a darker shade of it. The skin comes from the genome (set_proportions), not from the argument, so a body without a genome is never tinted by the old bodies' fixed SKIN.
 # Clothes colours are baked in and not painted yet (worn clothing is gap 1 of docs/DYNASTY_BODY.md).
-const DEFAULT_SKIN := Color(0.82, 0.62, 0.48)      # body_generator.gd make_genome's default skin = Dave's painted skin
+const DEFAULT_SKIN := BodyModels.PAINTED_SKIN     # body_generator.gd make_genome's default skin = Dave's painted skin
 const TINT_MAX := 1.3                              # a much paler skin than Dave's brightens the texture at most this much per channel
+const GREY_TINT_MAX := 2.5                         # a body drawn from grey (body_models.gd "painted_skin", R-CHAR-STYLES) is brightened up to this, so a pale skin reaches it
 var _skin_material: BaseMaterial3D
 
 
-static func skin_tint(skin: Color) -> Color:
-	return Color(clampf(skin.r / DEFAULT_SKIN.r, 0.05, TINT_MAX), clampf(skin.g / DEFAULT_SKIN.g, 0.05, TINT_MAX), clampf(skin.b / DEFAULT_SKIN.b, 0.05, TINT_MAX))
+# The tint for a skin colour on a body ("" = Dave's painted bodies, and the first-person arms, which are Body A's parts).
+static func skin_tint(skin: Color, model_id: String = "") -> Color:
+	var painted: Color = BodyModels.painted_skin(model_id) if model_id != "" else DEFAULT_SKIN
+	var most: float = GREY_TINT_MAX if model_id != "" and BodyModels.grey_skin(model_id) else TINT_MAX
+	return Color(clampf(skin.r / painted.r, 0.05, most), clampf(skin.g / painted.g, 0.05, most), clampf(skin.b / painted.b, 0.05, most))
 
 
 func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = Color(0.14, 0.11, 0.09)) -> void:
@@ -1283,7 +1346,7 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 		_skin_material = painted.duplicate() as BaseMaterial3D       # each body its own copy: the glb's material is shared by every body
 		body_mesh.set_surface_override_material(0, _skin_material)
 
-	_skin_material.albedo_color = skin_tint(genome["skin"])
+	_skin_material.albedo_color = skin_tint(genome["skin"], model)
 
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it

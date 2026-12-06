@@ -1430,7 +1430,7 @@ func _scenes_ready(number: int) -> bool:
 				all_in = false
 			elif status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.has_cached(path):
 				_scene_held[path] = load(path)      # already in memory (another view loaded it): no file read
-			elif status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", true) == OK:
+			elif status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:   # one loader task per file (dynasty_body.gd warm: the join hang)
 				all_in = false
 			else:
 				_scene_held[path] = null      # it failed: _make_model's own load() says so and draws the code-built body

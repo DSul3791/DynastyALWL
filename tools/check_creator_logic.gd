@@ -7,6 +7,10 @@ extends SceneTree
 const Logic := preload("res://src/client/character/creator_logic.gd")
 const Generator := preload("res://src/client/character/body_generator.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
+const Cultures := preload("res://src/client/character/cultures.gd")
+const BodyModels := preload("res://src/client/character/body_models.gd")
+const Proportions := preload("res://src/client/character/dynasty_proportions.gd")
+const DynastyBody := preload("res://src/client/character/dynasty_body.gd")
 
 var _fails: int = 0
 var _checked: int = 0
@@ -21,6 +25,7 @@ func _initialize() -> void:
 	_check_seed()
 	_check_frames()
 	_check_hair_style()
+	_check_cultures()
 	print("checked %d cases, %d failures" % [_checked, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -95,7 +100,7 @@ func _check_ranges_and_wild() -> void:
 		for key in Logic.SECTIONS["Body"]:
 			var gv: float = float(gentle.genome[key])
 			var wv: float = float(wild.genome[key])
-			_ok(gv >= Logic.low(key) and gv <= Logic.LIMIT and wv >= Logic.low(key) and wv <= Logic.LIMIT, "dice values stay inside the 3/4 slider range")
+			_ok(gv >= Logic.low(key) and gv <= Logic.high(key) and wv >= Logic.low(key) and wv <= Logic.high(key), "dice values stay inside the slider range")
 			gentle_sum += absf(gv)
 			wild_sum += absf(wv)
 
@@ -274,3 +279,55 @@ func _check_hair_style() -> void:
 
 	_ok(str(a.genome["hair_model"]) == "crew_cut", "a locked hair style survives every dice")
 	_ok(str(Generator.decode(a.code())["hair_model"]) == "crew_cut", "and the share code keeps it")
+
+
+# Dave 6 Dec 2026 (R-CHAR-STYLES): cultures with their own skin presets, grey bodies tinted by the skin colour, and arms, legs, torso and build about 20 percent either way.
+func _check_cultures() -> void:
+	for id in BodyModels.ids():
+		_ok(Cultures.has(BodyModels.culture(str(id))), "player body %s belongs to a known culture (%s)" % [id, BodyModels.culture(str(id))])
+
+	for culture in Cultures.ids():
+		_ok(Cultures.skins(culture).size() >= 4, "%s has a few skin presets" % culture)
+
+	var c: RefCounted = Logic.new({}, 21)
+	c.culture = "goblins"
+
+	for i in range(20):
+		c.dice_section("Skin")
+		_ok(Cultures.is_preset("goblins", c.genome["skin"]), "a goblin's skin dice draws a goblin colour")
+
+	c.culture = "humans"
+	c.set_lock("skin", true)
+	var kept: Color = c.genome["skin"]
+	c.dice_section("Skin")
+	_ok(c.genome["skin"] == kept, "a locked skin stays when the skin dice is rolled")
+	c.set_lock("skin", false)
+
+	for key in Logic.WIDE:
+		c.set_slider(key, 5.0)
+		_ok(is_equal_approx(float(c.genome[key]), 1.0), "%s reaches +1" % key)
+		c.set_slider(key, -5.0)
+		_ok(is_equal_approx(float(c.genome[key]), -1.0), "%s reaches -1" % key)
+
+	for key in ["arms", "legs", "torso"]:
+		_ok(absf(Proportions.factor({key: 1.0}, key) - 1.2) < 0.001 and absf(Proportions.factor({key: -1.0}, key) - 0.8) < 0.001, "%s is 20 percent longer or shorter at the ends" % key)
+
+	# R-CHAR-UPGRADE-OLD: a code from before version 6 keeps its lengths. Old ranges: arms 0.88 to 1.15, legs and torso 0.9 to 1.12.
+	var old: Dictionary = Generator.make_genome("average")
+	old["arms"] = 1.0
+	old["legs"] = -1.0
+	old["torso"] = 0.5
+	var bytes: PackedByteArray = Marshalls.base64_to_raw(Generator.encode(old))
+	bytes[0] = 5
+	bytes[bytes.size() - 1] = Generator._crc8(bytes.slice(0, bytes.size() - 1))
+	var back: Dictionary = Generator.decode(Marshalls.raw_to_base64(bytes))
+	_ok(not back.is_empty(), "a version 5 code still loads")
+	_ok(absf(Proportions.factor(back, "arms") - 1.15) < 0.005, "its arms are as long as before (%.3f)" % Proportions.factor(back, "arms"))
+	_ok(absf(Proportions.factor(back, "legs") - 0.9) < 0.005, "its legs are as short as before (%.3f)" % Proportions.factor(back, "legs"))
+	_ok(absf(Proportions.factor(back, "torso") - 1.06) < 0.005, "its torso is as long as before (%.3f)" % Proportions.factor(back, "torso"))
+	var now: Dictionary = Generator.decode(Generator.encode(old))
+	_ok(absf(float(now["arms"]) - 1.0) < 0.01, "a version 6 code is read as it is")
+
+	# Skin tint: Dave's painted bodies as before; a body drawn from grey is tinted by colour / its grey, brightened more so a pale skin reaches it.
+	_ok(DynastyBody.skin_tint(DynastyBody.DEFAULT_SKIN, "body_1").is_equal_approx(Color(1, 1, 1)), "Body A in the default skin is drawn as painted")
+	_ok(not BodyModels.grey_skin("body_1"), "Body A is a painted body, not a grey one")
