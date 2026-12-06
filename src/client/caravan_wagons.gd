@@ -74,7 +74,9 @@ func update(player: Vector3) -> void:
 			if scene == null:
 				continue   # its model is still loading
 
+			_trace("placing %s (%s)" % [id, "model" if scene is PackedScene else "stand-in"])
 			var node: Node3D = _place(w, scene if scene is PackedScene else null)
+			_trace("placed %s: %s" % [id, "ok" if node != null else "waits for ground"])
 
 			if node != null:
 				add_child(node)
@@ -96,6 +98,7 @@ func _model_scene(path: String) -> Variant:
 		return null   # one model per update
 
 	_loaded_this_update = true
+	_trace("loading %s" % path.get_file())
 	var t0: int = Time.get_ticks_msec()
 	_scenes[path] = load(path) as PackedScene   # null when it failed
 	FreezeWatchScript.printer.line("caravan wagons: model %s loaded in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
@@ -127,7 +130,13 @@ func _stand_animals(w: Dictionary, root: Node3D, near: bool) -> void:
 	var row: Dictionary = cfg().get("draught", {}).get(str(w.get("draft", "")), {})
 	var n: int = int(w.get("draft_n", 0))
 	var k: int = n - int(state)
+	if OS.get_cmdline_user_args().has("--no-caravan-animals"):
+		_animals[id] = []   # QA diagnostics: no draught animals this run
+		return
+
+	_trace("asking %s's draught animal %d (%s)" % [id, k, str(row.get("kind", ""))])
 	var animal: Node3D = animal_maker.call(str(row.get("kind", "")), id.hash() % 997 + k) if not row.is_empty() else null
+	_trace("asked %s's draught animal %d: %s" % [id, k, "made" if animal != null else "not yet"])
 
 	if animal == null:
 		if row.is_empty():
@@ -321,3 +330,13 @@ func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, turn: Vector3, colo
 	piece.rotation = turn
 	piece.scale = stretch
 	parent.add_child(piece)
+
+
+# Diagnostics for the join hang (QA, 6 Dec 2026): each step printed the first times, so a frozen log names the step it froze in. Capped.
+static var _traces: int = 0
+
+
+static func _trace(text: String) -> void:
+	if _traces < 60:
+		_traces += 1
+		FreezeWatchScript.printer.line("caravan wagons: " + text)
