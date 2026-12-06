@@ -20,7 +20,7 @@ var _built: Dictionary = {}   # wagon id -> its Node3D
 var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
 var _animals: Dictionary = {}   # wagon id -> its draught animals still to stand (count), or the AnimationPlayers of those standing
 var _asked: Dictionary = {}   # model path -> true once its worker load was asked
-var _scenes: Dictionary = {}   # model path -> its PackedScene, or false when it failed, once its load is done
+var _scenes: Dictionary = {}   # model path -> its PackedScene, or null when it failed, once its load is done
 var _players: Dictionary = {}   # wagon id -> the idle players of the animals stood so far
 static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
 static var _spots: Array = []
@@ -86,7 +86,7 @@ func _model_scene(path: String) -> Variant:
 		return false   # headless runs draw the stand-in: the dummy renderer's stores are not thread safe (hob_wagon.gd)
 
 	if _scenes.has(path):
-		return _scenes[path]
+		return _scenes[path] if _scenes[path] != null else false   # tried and failed: the stand-in, never loaded again
 
 	if not _asked.has(path):
 		_asked[path] = true
@@ -100,8 +100,8 @@ func _model_scene(path: String) -> Variant:
 		return null
 
 	var got: Resource = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
-	_scenes[path] = got if got is PackedScene else false
-	return _scenes[path]
+	_scenes[path] = got as PackedScene   # null when it failed
+	return _scenes[path] if _scenes[path] != null else false
 
 
 # The draught animals stand past the tongue, facing on (+x), side by side; one at a time as its model is ready. `near`: their idle plays, else holds.
