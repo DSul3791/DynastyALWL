@@ -115,7 +115,7 @@
 			"role": "trainer",
 			"voice": "cadoc",
 			"outfit": "hunter",
-			"body": "body_1",
+			"body": "trainer_cadoc",
 			"hair": "crew_cut",
 			"schedule": [
 				"sleep",
@@ -169,7 +169,7 @@
 			"role": "trainer",
 			"voice": "tobin",
 			"outfit": "fisher",
-			"body": "body_1",
+			"body": "trainer_tobin",
 			"schedule": [
 				"sleep",
 				"sleep",
@@ -219,7 +219,7 @@
 			"role": "trainer",
 			"voice": "marga",
 			"outfit": "cook",
-			"body": "body_1",
+			"body": "trainer_marga",
 			"hair": "medium_swept_back",
 			"schedule": [
 				"sleep",
@@ -270,7 +270,7 @@
 			"role": "trainer",
 			"voice": "durgrim",
 			"outfit": "miner",
-			"body": "body_3",
+			"body": "trainer_durgrim",
 			"schedule": [
 				"sleep",
 				"sleep",
@@ -322,7 +322,7 @@
 			"role": "trainer",
 			"voice": "kesska",
 			"outfit": "forager",
-			"body": "body_2",
+			"body": "trainer_kesska",
 			"schedule": [
 				"sleep",
 				"sleep",
@@ -373,7 +373,7 @@
 			"role": "trainer",
 			"voice": "ithren",
 			"outfit": "woodsman",
-			"body": "body_1",
+			"body": "trainer_ithren",
 			"hair": "slicked_back",
 			"schedule": [
 				"sleep",
@@ -424,7 +424,7 @@
 			"role": "trainer",
 			"voice": "wren",
 			"outfit": "runner",
-			"body": "body_2",
+			"body": "trainer_wren",
 			"hair": "short_curly",
 			"schedule": [
 				"sleep",

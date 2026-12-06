@@ -208,7 +208,9 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 
 			if packed != null:
 				var probe: Node = packed.instantiate()
-				var ok: bool = not probe.find_children("*", "Skeleton3D", true, false).is_empty() and not probe.find_children("*", "MeshInstance3D", true, false).is_empty() and not probe.find_children("*", "AnimationPlayer", true, false).is_empty()
+				var clips_in: bool = not probe.find_children("*", "AnimationPlayer", true, false).is_empty() or BodyModels.borrow(model_id) != ""   # a body with no clips of its own plays its donor's (the trainers' bodies)
+				var skeletons: Array = probe.find_children("*", "Skeleton3D", true, false)
+				var ok: bool = not skeletons.is_empty() and (skeletons[0] as Skeleton3D).find_bone(P + "Hips") >= 0 and not probe.find_children("*", "MeshInstance3D", true, false).is_empty() and clips_in   # the game's bone names, or the mounts and clips find nothing
 				probe.free()
 
 				if ok:
@@ -216,7 +218,7 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 					_checked[model_id] = true
 
 		if not _checked[model_id]:
-			FreezeWatchScript.printer.line("dynasty body: %s is not imported or has no skeleton, mesh or animations: %s this run (run godot --import once)" % [path, "using the previous body" if model_id == BodyModels.DEFAULT else "wearing the default body instead"])
+			FreezeWatchScript.printer.line("dynasty body: %s is not imported or has no skeleton, mesh or animations: %s this run (run godot --import once)" % [path, "using the previous body" if model_id == BodyModels.DEFAULT else "wearing %s instead" % (BodyModels.stand_in(model_id) if BodyModels.stand_in(model_id) != "" else "the default body")])
 
 	return bool(_checked[model_id])
 
@@ -224,7 +226,8 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 # `model_id`: the body model to wear (body_models.gd); one that is unknown or not imported wears the default.
 func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	name = "DynastyBody"
-	model = model_id if available(model_id) else BodyModels.DEFAULT
+	var stand_in: String = BodyModels.stand_in(model_id)
+	model = model_id if available(model_id) else (stand_in if stand_in != "" and available(stand_in) else BodyModels.DEFAULT)   # an NPC's own body not imported yet wears its stand-in
 
 	if not available(model):
 		_make_empty()
@@ -241,7 +244,15 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	body_mesh = inst.find_children("*", "MeshInstance3D", true, false)[0]
 	body_mesh.layers |= 1 << 19   # no ground decals on the body (piece_look.gd NO_DECAL_LAYER)
 	_wear_albedo()
-	animation_player = inst.find_children("*", "AnimationPlayer", true, false)[0]
+	var players: Array = inst.find_children("*", "AnimationPlayer", true, false)
+
+	if players.is_empty():   # a body with no clips of its own (available() let it in for its donor's): a player for them
+		var made: AnimationPlayer = AnimationPlayer.new()
+		made.name = "AnimationPlayer"
+		inst.add_child(made)
+		players = [made]
+
+	animation_player = players[0]
 	Shapes.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)      # the width and face shapes, on a worker thread, ready before an NPC or a slider needs them (dynasty_shapes.gd)
 	WornShell.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)   # and the sleeved garments' fitted layers, ready before the first one is worn (worn_shell.gd)
 	_build_mounts()
@@ -431,13 +442,17 @@ func _rest_origin(bone: String) -> Vector3:
 # and the menus (clips_on_worker off) make them here, as before.
 func _build_animations() -> void:
 	if not _libraries.has(model) and not _library_jobs.has(model) and not (clips_on_worker and _failed.has(model)):
-		var own_library: AnimationLibrary = animation_player.get_animation_library(animation_player.get_animation_library_list()[0])
+		var lists: Array = animation_player.get_animation_library_list()
 		var own: Dictionary = {}       # clip name -> its source Animation, on this rig
 
-		for clip in own_library.get_animation_list():
-			own[String(clip)] = own_library.get_animation(clip)
+		if not lists.is_empty():
+			var own_library: AnimationLibrary = animation_player.get_animation_library(lists[0])
 
-		_borrow_clips(own, model, skeleton)
+			for clip in own_library.get_animation_list():
+				own[String(clip)] = own_library.get_animation(clip)
+
+		var root: Node = animation_player.get_node_or_null(animation_player.root_node)
+		_borrow_clips(own, model, skeleton, String(root.get_path_to(skeleton)) if root != null else "")
 
 		if not clips_on_worker:
 			var t0: int = Time.get_ticks_msec()
@@ -598,10 +613,11 @@ static func _row(game_name: String, swap: Dictionary) -> Array:
 
 # A model with a "borrow" row (body_models.gd; Dave 28 Nov 2026 of Slayer Steve: "transplant the moves into him. they should be the same hooks"): every source clip
 # the game plays that its own file lacks is taken from the other model's file and carried onto this rig (_transplant), added to `own` under its own name. Main thread.
-static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -> void:
+# `skel_path`: the skeleton's path from the player's root, for a body with no clips of its own to read it from.
+static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D, skel_path: String = "") -> void:
 	var donor: String = BodyModels.borrow(model_id)
 
-	if donor == "" or donor == model_id or not available(donor) or own.is_empty():
+	if donor == "" or donor == model_id or not available(donor) or (own.is_empty() and skel_path == ""):
 		return
 
 	var swap: Dictionary = BodyModels.clips(model_id)
@@ -616,9 +632,9 @@ static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -
 	if not own.has("Idle"):
 		wanted.append("Idle")      # the ground sit is shaped from Idle (_ground_sit)
 
-	var prefix: String = ""      # this file's skeleton path, as its own clips name it
+	var prefix: String = skel_path      # this file's skeleton path, as its own clips name it (or as its player reaches it, with none)
 
-	for t in range((own.values()[0] as Animation).get_track_count()):
+	for t in range((own.values()[0] as Animation).get_track_count() if not own.is_empty() else 0):
 		var path: String = String((own.values()[0] as Animation).track_get_path(t))
 
 		if path.contains(":" + P):

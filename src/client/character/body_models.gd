@@ -7,6 +7,7 @@ extends RefCounted
 const DEFAULT := "body_1"
 const DEFAULT_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male.glb"
 const DEFAULT_PARTS_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male_Parts_Split.glb"
+const TRAINERS := "res://assets/character/Trainers/"
 
 # id -> label (shown under a saved character's name; the creator's Archetype cards show no name, R-CHAR-CREATOR-PAGES), a short look note ("note", not shown), the body glb and the first-person arm parts glb. Each model's file holds every clip CLIP_MAP plays (dynasty_body.gd), on the same 24 Mixamo bones.
 # body_2: Dave's female player character (Playercharacter_Female_01.glb, 20 Nov 2026: "she should be the female selection now and be fully adjustable"). Her file
@@ -39,15 +40,41 @@ const MODELS := {
 		# hair and wears no style (coordinator's call). A saved style on him still loads and is kept in the code; it just does not show on him.
 		"own_hair": true,
 		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
+	# The trainers' own bodies (Dave 5 Dec 2026: "use Meshy to create models for Their bodies as well"; /mnt/project-files/trainers/CAST.md), worn only by
+	# that NPC (npcs.json "body"), never offered in the creator ("npc"). Each is clothed and haired in its own mesh ("own_clothes", "own_hair": no outfit,
+	# no hair style, no body sliders) and plays body_1's clips ("borrow"). Until its file is imported it wears its "stand_in" body, dressed as before.
+	"trainer_cadoc": {"label": "Cadoc", "glb": TRAINERS + "cadoc.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_tobin": {"label": "Tobin", "glb": TRAINERS + "tobin.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_marga": {"label": "Marga", "glb": TRAINERS + "marga.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_durgrim": {"label": "Durgrim", "glb": TRAINERS + "durgrim.glb", "stand_in": "body_3", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_kesska": {"label": "Kesska", "glb": TRAINERS + "kesska.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_ithren": {"label": "Ithren", "glb": TRAINERS + "ithren.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_wren": {"label": "Wren", "glb": TRAINERS + "wren.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 }
 
 
+# The bodies a player can pick (the creator's cards): not the NPCs' own.
 static func ids() -> Array:
-	return MODELS.keys()
+	return MODELS.keys().filter(func(id: Variant) -> bool: return not bool(MODELS[id].get("npc", false)))
 
 
 static func has(id: String) -> bool:
 	return MODELS.has(id)
+
+
+# A body a player may wear (a saved character's): known and not an NPC's own.
+static func pickable(id: String) -> bool:
+	return MODELS.has(id) and not bool(MODELS[id].get("npc", false))
+
+
+# The body worn while this one's file is not imported (an NPC's own body: its look before its model came), "" = the default.
+static func stand_in(id: String) -> String:
+	return str(MODELS.get(id, {}).get("stand_in", ""))
+
+
+# True for a body clothed in its own mesh: no outfit is hung on it and no body sliders reshape it (the trainers' own bodies).
+static func own_clothes(id: String) -> bool:
+	return bool(MODELS.get(id, {}).get("own_clothes", false))
 
 
 static func label(id: String) -> String:

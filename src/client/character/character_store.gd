@@ -79,7 +79,7 @@ static func count() -> int:
 
 # Saves a new character and returns its id, or "" when the name is not acceptable, the code does not decode, or the body model or frame is unknown.
 static func add(name: String, code: String, body: String = BodyModels.DEFAULT, frame: String = Record.DEFAULT_FRAME) -> String:
-	if not name_ok(name) or Generator.decode(code).is_empty() or not BodyModels.has(body) or not Record.FRAMES.has(frame):
+	if not name_ok(name) or Generator.decode(code).is_empty() or not BodyModels.pickable(body) or not Record.FRAMES.has(frame):
 		return ""
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir) if dir.begins_with("user://") else dir)

@@ -131,7 +131,7 @@ static func validate(rec: Dictionary, ancestries: Array) -> PackedStringArray:
 	if not ancestries.has(str(rec.get("ancestry", ""))):
 		errors.append("unknown ancestry")
 
-	if int(rec.get("version", 1)) >= 3 and not BodyModels.has(str(rec.get("body", ""))):
+	if int(rec.get("version", 1)) >= 3 and not BodyModels.pickable(str(rec.get("body", ""))):
 		errors.append("unknown body model")
 
 	if int(rec.get("version", 1)) >= 2 and not FRAMES.has(str(rec.get("frame", ""))):
@@ -223,7 +223,7 @@ static func from_text(text: String) -> Dictionary:
 	rec.erase("gender")
 	rec.erase("pronouns")
 
-	if not BodyModels.has(str(rec.get("body", ""))):
+	if not BodyModels.pickable(str(rec.get("body", ""))):
 		rec["body"] = BodyModels.DEFAULT
 
 	return rec

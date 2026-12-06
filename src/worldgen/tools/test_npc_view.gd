@@ -5,6 +5,7 @@ extends SceneTree
 # NPCs but none is drawn.
 #   godot --headless --path . --script res://src/worldgen/tools/test_npc_view.gd
 
+const BodyModelsScript := preload("res://src/client/character/body_models.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
 const DynastyBodyScript := preload("res://src/client/character/dynasty_body.gd")
 const Shapes := preload("res://src/client/character/dynasty_shapes.gd")
@@ -33,6 +34,10 @@ func _check_bodies(view: Node3D) -> void:
 		check(rig.get_script() == DynastyBodyScript, "NPC %s wears Dave's body" % id)
 
 		if rig.get_script() != DynastyBodyScript:
+			continue
+
+		if BodyModelsScript.own_clothes(str(rig.model)):   # a trainer's own model (body_models.gd own_clothes): its own shape and hair, no sliders or hair style
+			check(rig.proportions == null and rig.hair == null, "NPC %s wears its own model as made (%s)" % [id, rig.model])
 			continue
 
 		var g: Dictionary = rig.genome
