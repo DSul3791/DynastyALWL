@@ -2,7 +2,7 @@
 	"table": "gathered_items",
 	"format_version": 1,
 	"note": "Generated from data/tables/flora.json yields by tools/gen_gathered_items.py. Numbers start at 1000 and are append-only: re-running only adds new yields. Each yield becomes a plain material until food, herb and potion systems give them effects. Numbers 1008 and 1083 are retired (bark and leaves became core items 13 and 14); never reuse them.",
-	"next_number": 1647,
+	"next_number": 1671,
 	"items": {
 		"acorns": {
 			"number": 1000,
@@ -33,7 +33,7 @@
 				"Water mint"
 			],
 			"familiarity": 92,
-			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin. Nothing uses it yet.",
+			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin.",
 			"value": 2
 		},
 		"amadou": {
@@ -62,7 +62,7 @@
 				"Valerian"
 			],
 			"familiarity": 25,
-			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy. Nothing uses it yet.",
+			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy.",
 			"value": 3
 		},
 		"angelica_stems": {
@@ -91,7 +91,7 @@
 				"Marrowroot"
 			],
 			"familiarity": 20,
-			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them. Nothing uses it yet.",
+			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -105,7 +105,7 @@
 				"Date palm"
 			],
 			"familiarity": 90,
-			"description": "Broad glossy leaves of the wild banana. Nothing uses it yet.",
+			"description": "Broad glossy leaves of the wild banana.",
 			"value": 1,
 			"sell_lot": 20
 		},
@@ -265,7 +265,7 @@
 				"Dewlantern"
 			],
 			"familiarity": 70,
-			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste. Nothing uses it yet.",
+			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -425,7 +425,7 @@
 				"Fly agaric"
 			],
 			"familiarity": 40,
-			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified. Nothing uses it yet.",
+			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -562,7 +562,7 @@
 				"Marrowroot"
 			],
 			"familiarity": 99,
-			"description": "Bright yellow flower heads. Fried or steeped for tea. Nothing uses it yet.",
+			"description": "Bright yellow flower heads. Fried or steeped for tea.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -592,7 +592,7 @@
 				"Marrowroot"
 			],
 			"familiarity": 99,
-			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled. Nothing uses it yet.",
+			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled.",
 			"value": 3
 		},
 		"dates": {
@@ -619,7 +619,7 @@
 				"Hawthorn"
 			],
 			"familiarity": 40,
-			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified. Nothing uses it yet.",
+			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified.",
 			"value": 8,
 			"sell_lot": 250,
 			"lot_name": "bowl",
@@ -641,7 +641,7 @@
 				"Mournbloom"
 			],
 			"familiarity": 40,
-			"description": "Soft violet blooms that open at dusk. Their scent is calming. Nothing uses it yet.",
+			"description": "Soft violet blooms that open at dusk. Their scent is calming.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -659,7 +659,7 @@
 				"Mournbloom"
 			],
 			"familiarity": 40,
-			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat. Nothing uses it yet.",
+			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat.",
 			"value": 3
 		},
 		"dye": {
@@ -724,7 +724,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 85,
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Nothing uses it yet.",
+			"description": "Creamy lacy flower sprays with a sweet musky smell.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -739,7 +739,7 @@
 				"Wild carrot"
 			],
 			"familiarity": 40,
-			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice. Nothing uses it yet.",
+			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice.",
 			"value": 3
 		},
 		"everember_needles": {
@@ -797,7 +797,7 @@
 				"Yarrow"
 			],
 			"familiarity": 15,
-			"description": "Small daisy-like flowers with bitter leaves. A headache remedy. Nothing uses it yet.",
+			"description": "Small daisy-like flowers with bitter leaves. A headache remedy.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1010,7 +1010,7 @@
 				"Alder"
 			],
 			"familiarity": 20,
-			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches. Nothing uses it yet.",
+			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches.",
 			"value": 2
 		},
 		"hagwillow_withies": {
@@ -1023,7 +1023,7 @@
 				"Alder"
 			],
 			"familiarity": 20,
-			"description": "Springy shoots of the hag willow. Woven into baskets and fences. Nothing uses it yet.",
+			"description": "Springy shoots of the hag willow. Woven into baskets and fences.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -1100,7 +1100,7 @@
 				"Honeyspindle"
 			],
 			"familiarity": 70,
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. Nothing uses it yet.",
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1147,7 +1147,7 @@
 				"Wild carrot"
 			],
 			"familiarity": 20,
-			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy. Nothing uses it yet.",
+			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy.",
 			"value": 3
 		},
 		"henbane_leaves": {
@@ -1237,7 +1237,7 @@
 				"Hawthorn"
 			],
 			"familiarity": 70,
-			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew. Nothing uses it yet.",
+			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -1407,7 +1407,7 @@
 				"Wild carrot"
 			],
 			"familiarity": 70,
-			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling. Nothing uses it yet.",
+			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling.",
 			"value": 3
 		},
 		"meadowsweet_flowers": {
@@ -1422,7 +1422,7 @@
 				"Valerian"
 			],
 			"familiarity": 30,
-			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches. Nothing uses it yet.",
+			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1488,7 +1488,7 @@
 				"Fly agaric"
 			],
 			"familiarity": 20,
-			"description": "Shiny silver-grey mushroom caps. Not for eating until identified. Nothing uses it yet.",
+			"description": "Shiny silver-grey mushroom caps. Not for eating until identified.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -1533,7 +1533,7 @@
 				"Comfrey"
 			],
 			"familiarity": 25,
-			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned. Nothing uses it yet.",
+			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1630,7 +1630,7 @@
 				"Water mint"
 			],
 			"familiarity": 20,
-			"description": "Clear rainwater held in a pilgrim's cup leaf. Nothing uses it yet."
+			"description": "Clear rainwater held in a pilgrim's cup leaf."
 		},
 		"pine_tar": {
 			"number": 1104,
@@ -1752,7 +1752,7 @@
 				"Dewlantern"
 			],
 			"familiarity": 40,
-			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water. Nothing uses it yet.",
+			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1790,7 +1790,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 96,
-			"description": "Toothed leaves of the raspberry cane. Nothing uses it yet.",
+			"description": "Toothed leaves of the raspberry cane.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -1807,7 +1807,7 @@
 				"Wispbloom"
 			],
 			"familiarity": 100,
-			"description": "Long hollow stems of reed. Woven or bundled. Nothing uses it yet.",
+			"description": "Long hollow stems of reed. Woven or bundled.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -1836,7 +1836,7 @@
 				"Fly agaric"
 			],
 			"familiarity": 40,
-			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified. Nothing uses it yet.",
+			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified.",
 			"value": 1,
 			"sell_lot": 5
 		},
@@ -1853,7 +1853,7 @@
 				"Wispbloom"
 			],
 			"familiarity": 70,
-			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets. Nothing uses it yet.",
+			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -1871,7 +1871,7 @@
 				"Wild strawberry"
 			],
 			"familiarity": 93,
-			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup. Nothing uses it yet.",
+			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup.",
 			"value": 5,
 			"sell_lot": 250,
 			"lot_name": "bowl",
@@ -1894,7 +1894,7 @@
 				"Wild strawberry"
 			],
 			"familiarity": 93,
-			"description": "Soft pink wild rose petals. Scent a room or steep in water. Nothing uses it yet.",
+			"description": "Soft pink wild rose petals. Scent a room or steep in water.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -2040,7 +2040,7 @@
 				"Stillwater lotus"
 			],
 			"familiarity": 8,
-			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season. Nothing uses it yet.",
+			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season.",
 			"value": 3
 		},
 		"sleetberries": {
@@ -2143,7 +2143,7 @@
 				"Marrowroot"
 			],
 			"familiarity": 30,
-			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy. Nothing uses it yet.",
+			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy.",
 			"value": 1,
 			"sell_lot": 3
 		},
@@ -2205,7 +2205,7 @@
 				"Wispbloom"
 			],
 			"familiarity": 40,
-			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible. Nothing uses it yet.",
+			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -2311,7 +2311,7 @@
 				"Sunsilver vine"
 			],
 			"familiarity": 40,
-			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted. Nothing uses it yet.",
+			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -2358,7 +2358,7 @@
 				"Tanglewort"
 			],
 			"familiarity": 97,
-			"description": "Long thorny bramble canes. Nothing uses it yet.",
+			"description": "Long thorny bramble canes.",
 			"value": 1,
 			"sell_lot": 6
 		},
@@ -2376,7 +2376,7 @@
 				"Drakethorn"
 			],
 			"familiarity": 60,
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Nothing uses it yet.",
+			"description": "Hard dark wood of the blackthorn, covered in thorns.",
 			"value": 1
 		},
 		"thyme": {
@@ -2424,7 +2424,7 @@
 				"Samphire"
 			],
 			"familiarity": 40,
-			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust. Nothing uses it yet.",
+			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust.",
 			"value": 1
 		},
 		"timber": {
@@ -2486,7 +2486,7 @@
 				"Wild thyme"
 			],
 			"familiarity": 20,
-			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue. Nothing uses it yet.",
+			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue.",
 			"value": 1
 		},
 		"valerian_roots": {
@@ -2501,7 +2501,7 @@
 				"Meadowsweet"
 			],
 			"familiarity": 20,
-			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep. Nothing uses it yet.",
+			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep.",
 			"value": 3
 		},
 		"walnut_husks": {
@@ -2637,7 +2637,7 @@
 				"Wild marjoram"
 			],
 			"familiarity": 78,
-			"description": "Small white bulbs with a sharp smell. Flavour any dish. Nothing uses it yet.",
+			"description": "Small white bulbs with a sharp smell. Flavour any dish.",
 			"value": 2
 		},
 		"wild_garlic_leaves": {
@@ -2707,7 +2707,7 @@
 				"Hag willow"
 			],
 			"familiarity": 92,
-			"description": "Long thin willow shoots. Nothing uses it yet.",
+			"description": "Long thin willow shoots.",
 			"value": 1,
 			"sell_lot": 10
 		},
@@ -2792,7 +2792,7 @@
 				"Feverfew"
 			],
 			"familiarity": 40,
-			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding. Nothing uses it yet.",
+			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding.",
 			"value": 1,
 			"sell_lot": 3
 		}

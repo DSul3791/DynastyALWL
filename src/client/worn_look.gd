@@ -15,7 +15,7 @@ const LAYER_M := 0.015
 # Builders worn on the torso, under a pack's straps (attach `under`).
 const TORSO_BUILDERS := ["tunic", "padded", "mailshirt", "jerkin", "cuirass"]
 const NO_COVER := ["cloak", "hood", "cap", "furhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
-const BUILDERS := ["cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
+const BUILDERS := ["ghillie", "cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
 const HUMANOID_NAMES := {
 	"hips": "Hips", "chest": "Chest", "head": "Head",
 	"hand_r": "RightHand", "hand_l": "LeftHand", "forearm_r": "RightLowerArm", "forearm_l": "LeftLowerArm", "arm_r": "RightUpperArm", "arm_l": "LeftUpperArm",
@@ -99,6 +99,9 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 
 		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under, on_pack)
 
+		if bool(row.get("studs", false)):
+			parts += studs_of(parts)      # studded leather (R-CLOTH-STEALTH-GEAR): metal rivet heads, so it reads apart from plain leather
+
 		if rig.has_meta("worn_shell"):
 			parts = WornShell.fit_parts(str(row["builder"]), parts, not far)      # fitted to Dave's body, over the layer (worn_shell.gd CHEST_TURN)
 
@@ -146,7 +149,7 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 
 			var node: MeshInstance3D = MeshInstance3D.new()
 			node.mesh = _mesh(str(part["shape"]))
-			node.material_override = _material(Color.html(str(row["color"])).darkened(float(part.get("dark", 0.0))), stuff_of(str(item_id)))
+			node.material_override = _material(STUD_COLOR, "metal") if bool(part.get("stud", false)) else _material(Color.html(str(row["color"])).darkened(float(part.get("dark", 0.0))), stuff_of(str(item_id)))
 			# A generated body carries a per-bone fit (widths and lengths of its own proportions); the old body has none, so nothing changes for it.
 			# A part with "fitted": true was already built from the body's own measures (rig meta "worn_measures"), so it is not scaled again.
 			var fit: Vector3 = Vector3.ONE if bool(part.get("fitted", false)) else (rig.get_meta("worn_fit", {}) as Dictionary).get(bone, Vector3.ONE)
@@ -258,7 +261,7 @@ static func _dome() -> ArrayMesh:
 
 # What each worn item is made of, from its id: hide and leather show a soft grain and a little sheen, wool and padded cloth a woven nap, linen a fine weave, fur strands,
 # grass and fibre plaited stems, bronze and steel are shiny metal, iron and mail a drab matt grey. The look follows Art_Direction.md: real stuff, no plastic (Kathreen, 3 Nov 2026).
-const STUFF_PREFIXES := [["hide", "hide"], ["leather", "hide"], ["quiver", "hide"], ["simple_backpack", "hide"], ["improved_backpack", "hide"], ["quality_backpack", "hide"],
+const STUFF_PREFIXES := [["hide", "hide"], ["leather", "hide"], ["stealthy_leather", "hide"], ["studded_leather", "hide"], ["soft_boots", "hide"], ["ghillie", "fibre"], ["quiver", "hide"], ["simple_backpack", "hide"], ["improved_backpack", "hide"], ["quality_backpack", "hide"],
 	["advanced_backpack", "hide"], ["wool", "wool"], ["gambeson", "quilted"], ["linen", "linen"],
 	["fur", "fur"], ["grass", "fibre"], ["fibre", "fibre"], ["bronze", "metal"], ["iron", "iron"], ["steel", "metal"], ["mail", "iron"], ["plate", "metal"]]
 # stuff -> [weave scale (per metre), weave strength, roughness, specular, metallic, woven share, quilting channel width in metres (0 none)]
@@ -362,6 +365,46 @@ static func _material(color: Color, stuff: String = "wool", fitted: bool = false
 	return _materials[key]
 
 
+const MOTTLE := [0.0, 0.25, -0.15, 0.12, 0.35]      # how much darker (below 0 lighter) each ghillie tuft is than the suit: mottled grass and dead leaves
+const STUD_COLOR := Color(0.74, 0.71, 0.64)      # a rivet head: bright worn metal, so studded leather tells from plain at a glance
+const STUD_M := Vector3(0.026, 0.026, 0.014)
+const STUD_MIN_H := 0.06      # six-sided tubes lower than this (ring bands, cuffs of seams) get no studs; a round cap rim does
+
+
+# Rivet heads for a studded garment (Studded leather, R-CLOTH-STEALTH-GEAR; Lane A worn pictures 6 Dec 2026: it drew exactly as plain leather): small metal squares on
+# the flat faces of each of its six-sided tubes (the cylinder's corners are front and back, so its faces' middles are at 30, 90 and 150 degrees from the front),
+# in rows about 13 cm apart; the body's front and back faces, a limb's front ones; the 16-sided cap rim gets a band across the brow. Details: far bodies leave them out.
+static func studs_of(parts: Array) -> Array:
+	var out: Array = []
+
+	for part in parts:
+		var shape: String = str(part["shape"])
+		var at: Vector3 = part["at"]
+		var size: Vector3 = part["size"]
+		var bone: String = str(part["bone"])
+
+		if not (shape == "cyl" or shape == "cyls") or (shape == "cyl" and size.y < STUD_MIN_H) or part.has("basis") or (part.get("rot", Vector3.ZERO) as Vector3) != Vector3.ZERO:
+			continue
+
+		var body: bool = bone == "chest" or bone == "hips"
+		var angles: Array = [-1.05, -0.52, 0.0, 0.52, 1.05] if shape == "cyls" else ([-PI / 6.0, PI / 6.0, PI - PI / 6.0, PI + PI / 6.0] if body else [-PI / 6.0, PI / 6.0])
+		var face: float = 1.0 if shape == "cyls" else cos(PI / 6.0)      # a flat face's middle stands cos 30 of the corner radius out
+		var rows: int = 1 if shape == "cyls" else maxi(1, int(size.y / 0.13))
+
+		for r in rows:
+			var y: float = at.y - size.y * 0.5 + size.y * (float(r) + 0.5) / float(rows)
+
+			for a in angles:
+				var normal: Vector3 = Vector3(sin(float(a)), 0.0, -cos(float(a)))
+				var spot: Vector3 = Vector3(normal.x * size.x * 0.5 * face, y, normal.z * size.z * 0.5 * face) + normal * 0.004
+				var stud: Dictionary = _p(bone, "box", at * Vector3(1.0, 0.0, 1.0) + spot, STUD_M, Vector3.ZERO, true)
+				stud["basis"] = Basis(Vector3.UP, -float(a)) * Basis.from_scale(STUD_M)      # turned flat to the face, sized in its own axes (as _strap)
+				stud["stud"] = true
+				out.append(stud)
+
+	return out
+
+
 static func _p(bone: String, shape: String, at: Vector3, size: Vector3, rot: Vector3 = Vector3.ZERO, detail: bool = false, dark: float = 0.0) -> Dictionary:
 	return {"bone": bone, "shape": shape, "at": at, "size": size, "rot": rot, "detail": detail, "dark": dark}
 
@@ -373,6 +416,42 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 	var out: Array = []
 
 	match builder:
+		"ghillie":
+			# A ghillie suit (R-CLOTH-STEALTH-GEAR; Lane A worn pictures 6 Dec 2026: on the cloak builder it read as a board strapped to the back): a broad shaggy cape over
+			# both shoulders and the upper arms, a closed front over the chest and belly, a back to the knees, all hung with grass and leaf tufts (cones pointing down,
+			# mottled light and dark), tufts on the thighs too. The main panels cover; the tufts are details far bodies leave out.
+			out.append(_p("chest", "sphl", Vector3(0.0, 0.25, 0.01), Vector3(0.6 + o * 2.0, 0.22, 0.44 + o * 2.0)))
+			out.append(_p("chest", "box", Vector3(0.0, -0.02, -0.165 - o), Vector3(0.44, 0.52, 0.03)))
+			out.append(_p("chest", "box", Vector3(0.0, -0.33, -0.175 - o), Vector3(0.48, 0.16, 0.03), Vector3(-0.08, 0.0, 0.0), false, 0.06))
+			out.append(_p("chest", "box", Vector3(0.0, 0.05, 0.16 + o), Vector3(0.5, 0.42, 0.03)))
+			out.append(_p("chest", "box", Vector3(0.0, -0.3, 0.18 + o), Vector3(0.58, 0.36, 0.03), Vector3(0.1, 0.0, 0.0), false, 0.05))
+			out.append(_p("chest", "box", Vector3(0.0, -0.62, 0.21 + o), Vector3(0.64, 0.34, 0.03), Vector3(0.14, 0.0, 0.0), false, 0.1))
+
+			for side in [-1.0, 1.0]:
+				out.append(_p("chest", "box", Vector3(0.225 * side, -0.02, 0.0), Vector3(0.03, 0.48, 0.3 + o * 2.0), Vector3.ZERO, false, 0.04))
+				out.append(_p("arm_" + ("r" if side > 0.0 else "l"), "cyl", Vector3(0.0, -0.1, 0.0), Vector3(0.16 + o * 2.0, 0.22, 0.16 + o * 2.0), Vector3.ZERO, false, 0.03))
+
+			for band in range(4):
+				for k in range(5):
+					var mottle: float = float(MOTTLE[(k + band * 2) % MOTTLE.size()])
+					var x: float = -0.18 + 0.09 * float(k) + (0.045 if band % 2 == 1 and k < 4 else 0.0)
+
+					if band < 3:
+						out.append(_p("chest", "cone", Vector3(x, 0.14 - 0.17 * float(band), -0.19 - o), Vector3(0.07, 0.2, 0.025), Vector3(PI, 0.0, 0.0), true, mottle))
+
+					out.append(_p("chest", "cone", Vector3(x * 1.2, 0.12 - 0.2 * float(band), 0.19 + o + 0.02 * float(band)), Vector3(0.08, 0.22, 0.025), Vector3(PI, 0.0, 0.0), true, mottle))
+
+			for k in range(10):
+				var round_a: float = TAU * float(k) / 10.0
+				out.append(_p("chest", "cone", Vector3(sin(round_a) * (0.29 + o), 0.2, -cos(round_a) * (0.22 + o)), Vector3(0.07, 0.16, 0.025), Vector3(PI, -round_a, 0.0), true, float(MOTTLE[k % MOTTLE.size()])))
+
+			for k in range(7):
+				out.append(_p("chest", "cone", Vector3(-0.3 + 0.1 * float(k), -0.86, 0.24 + o), Vector3(0.08, 0.22, 0.025), Vector3(PI, 0.0, 0.0), true, float(MOTTLE[(k + 2) % MOTTLE.size()])))
+
+			for side in ["r", "l"]:
+				for k in range(3):
+					out.append(_p("thigh_" + side, "cone", Vector3(-0.05 + 0.05 * float(k), -0.1 - 0.1 * float(k % 2), -0.11 - o), Vector3(0.06, 0.18, 0.02), Vector3(PI, 0.0, 0.0), true, float(MOTTLE[(k + 1) % MOTTLE.size()])))
+					out.append(_p("arm_" + side, "cone", Vector3(sin(TAU * float(k) / 3.0) * 0.09, -0.16, -cos(TAU * float(k) / 3.0) * 0.09), Vector3(0.06, 0.16, 0.02), Vector3(PI, -TAU * float(k) / 3.0, 0.0), true, float(MOTTLE[(k + 3) % MOTTLE.size()])))
 		"cloak":
 			# Shoulder cape, a back panel in three flaring steps down to the knees, and a clasp at the throat.
 			out.append(_p("chest", "sphl", Vector3(0.0, 0.26, 0.01), Vector3(0.5 + o * 2.0, 0.16, 0.34 + o * 2.0)))

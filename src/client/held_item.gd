@@ -8,6 +8,7 @@ extends Node
 # the normal stance. The weapon is drawn as a simple first-person model until real art exists.
 
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # mine shaft ghosts snap by the shared rule
+const BridgeRules := preload("res://src/shared/bridge_rules.gd")   # bridge ghosts: the deck and ramps the server will lay
 const MINE_PITCH_OFFSET := 0    # server_mines.PITCH_OFFSET
 const NpcCampRules := preload("res://src/shared/npc_camp.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")   # the hammer's reach to a blueprint (site_hit_m)
@@ -210,6 +211,7 @@ var _ghost_material: StandardMaterial3D
 var _blueprint_at: Vector3 = Vector3.ZERO
 var _mine_ghost_on: bool = false   # the ghost is a mine shaft section: placed with its tilt (_mine_code) in the action's b
 var _mine_code: int = 0            # its tilt in whole signed degrees (+ server_mines.PITCH_OFFSET)
+var _bridge_drawn: Array = []   # the ramp lengths and support heights the bridge ghost is drawn with (rebuilt when they change)
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
@@ -585,7 +587,7 @@ func _boulder_aimed() -> bool:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and _inv.boulder_near(hit["position"]) != 0
+	return not hit.is_empty() and int(_inv.rock_struck(hit)[0]) != 0   # a rock, or a chunk of the broken rock round one (R-RES-ALL-ROCKS-BREAK)
 
 
 # Save building plan (hammer menu, then left click): keeps the building you aim at, every blueprint piece joined to it, as a plan in the menu.
@@ -1278,6 +1280,11 @@ func wheel(down: bool) -> bool:
 	if _blueprinting():
 		var picked_def: Dictionary = PlacementRules.structure_of_kit(_placement, blueprints.kit_of(blueprints.picked))
 
+		if BridgeRules.is_bridge(picked_def):
+			lift_steps = clampi(lift_steps + (-1 if down else 1), 0, BridgeRules.lift_max(BridgeRules.cfg_of(picked_def)))
+			_inv._on_notice("Bridge deck raised %.2f m over the higher bank" % (float(lift_steps) * BridgeRules.lift_step_m(BridgeRules.cfg_of(picked_def))))
+			return true
+
 		if bool(picked_def.get("foundation", false)):
 			if _ghost_on_base:
 				_inv._on_notice("This foundation matches the one beside it: the wheel only lifts a foundation with no neighbour")
@@ -1516,10 +1523,9 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			_arm_play("use", 0.6)
 
 			if str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
-				if raise_mode:
-					_fill_here()
-				else:
-					_dig_here()
+				_shovel_stroke()
+				_shovel_t = 0.0
+				_shovel_down = true   # holding the button from here keeps shoveling (_shovel_repeat)
 			elif str(_inv.table.entry(held_id()).get("tool_class", "")) == "rod":
 				_net.inventory_action.rpc_id(1, Net.ACT_FISH, held_slot, 0, 0, _camera.global_position - _camera.global_transform.basis.z * 4.0)
 				_cast_at = _camera.global_position - _camera.global_transform.basis.z * 4.0   # where the line went in (the server's cast point)
@@ -1787,6 +1793,7 @@ func _process_body(delta: float) -> void:
 	_survey_line()
 	_pipe_mode()
 	_hoe_repeat(delta)
+	_shovel_repeat(delta)
 
 	if _sound != null:
 		var flame_kind: String = "" if _slot_out(held_slot) else str(_inv.table.entry(held_id()).get("tool_class", ""))   # a torch that went out is silent
@@ -2303,7 +2310,7 @@ func _update_blueprint() -> void:
 			_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_ghost_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-		if _is_roof_panel(_blueprint_kit) or _is_roof_panel(kit) or _is_roof_hip(_blueprint_kit) or _is_roof_hip(kit):
+		if _is_roof_panel(_blueprint_kit) or _is_roof_panel(kit) or _is_roof_hip(_blueprint_kit) or _is_roof_hip(kit) or _is_bridge(_blueprint_kit) or _is_bridge(kit):
 			lift_steps = 0   # a roof panel's mode (rise or fall) and a foundation's lift share the number: neither carries over to the other piece
 
 		var group: String = str(PlacementRules.structure_of_kit(_placement, kit).get("variant_group", ""))
@@ -2323,6 +2330,7 @@ func _update_blueprint() -> void:
 		_ghost_clean(model)
 		_blueprint.add_child(model)
 		_blueprint_shape = footprint
+		_bridge_drawn = []
 
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
@@ -2340,6 +2348,10 @@ func _update_blueprint() -> void:
 		_mine_ghost(mine_cfg, hit["position"])
 		return
 
+	if _is_bridge(kit):
+		_bridge_ghost(PlacementRules.structure_of_kit(_placement, kit), hit["position"])
+		return
+
 	_blueprint.rotation.z = 0.0   # only a mine shaft's ghost tilts
 	var attach: String = str(PlacementRules.structure_of_kit(_placement, kit).get("attach_to", ""))
 	var snap_rows: Array = _inv.placement_rows() if attach == "fire" else (_inv.surface_rows(PlacementRules.attach_states(_placement, kit)) if attach == "table" else _inv.foundation_rows())
@@ -2348,7 +2360,15 @@ func _update_blueprint() -> void:
 	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
 		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
+	var aim_at: Vector3 = hit["position"]
+	var flush: Vector3 = PlacementRules.off_wall(_placement, kit, aim_at, hit.get("normal", Vector3.UP))
+
+	if flush != aim_at:   # a chest aimed at a wall: set down flush against it, on the floor under that spot
+		var drop: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(flush + Vector3(0.0, 0.05, 0.0), flush - Vector3(0.0, 3.0, 0.0))
+		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
+		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
+
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -2470,6 +2490,65 @@ func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blueprint_state != "open" else Color(0.3, 0.9, 0.3, 0.35)
 
 
+func _is_bridge(kit: String) -> bool:
+	return kit != "" and BridgeRules.is_bridge(PlacementRules.structure_of_kit(_placement, kit))
+
+
+# A bridge's ghost (Dave 5 Dec 2026, R-BUILD-BRIDGES): aimed at the near end of its deck, running the way the player looks (15 degree steps), the
+# deck on the higher bank and raised by the wheel; its ramps drawn as long as the shared rule (BridgeRules.shape) finds them on this player's
+# ground, which the server works out again on its own and keeps, and its supports likewise. Red where the server refuses: an end with no ground,
+# a bank in the deck's way, a ramp dropping or a support reaching more than 5 m, Edda and Hob's camp, too far, or a piece standing in its room.
+func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
+	var c: Dictionary = BridgeRules.cfg_of(def)
+	var look: Vector3 = -_camera.global_transform.basis.z
+	_blueprint_yaw = BridgeRules.yaw_of_look(rad_to_deg(atan2(-look.x, -look.z)), c)
+	_blueprint_at = aim
+	_blueprint.rotation = Vector3(0.0, deg_to_rad(float(_blueprint_yaw)), 0.0)
+	_ghost_on_base = false
+	_door_shape = ""
+	var probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, aim.y + 3.0, 14.0)
+	var s: Dictionary = BridgeRules.shape(c, aim, float(_blueprint_yaw), lift_steps, probe, water_depth_at)   # no flow here: fast water under a support is the server's word alone
+	blueprint_state = str(s["why"])
+
+	if blueprint_state == "":
+		var drawn: Array = [snappedf(float(s["ra"]), 0.25), snappedf(float(s["rb"]), 0.25), (s["sup"] as Array).map(func(h): return snappedf(float(h), 0.25))]
+
+		if drawn != _bridge_drawn:   # drawn again only when a ramp's length or a support's height changes
+			_bridge_drawn = drawn
+
+			for child in _blueprint.get_children():
+				child.queue_free()
+
+			var model: Node3D = _inv.ghost_model(_ghost_state, {"ra": drawn[0], "rb": drawn[1], "sup": drawn[2]})
+			_ghost_clean(model)
+			_blueprint.add_child(model)
+
+		_blueprint.global_position = s["pos"]
+		var room: Array = BridgeRules.room(c, aim, float(_blueprint_yaw), s)
+
+		for row in _inv.placement_rows():
+			var other: Dictionary = {"footprint_x": 1.2, "footprint_z": 1.2, "height_m": 0.6} if StructureLookScript.CAMPFIRE_STATES.has(int(row["state"])) else PlacementRules.structure_of_state(_placement, int(row["state"]))
+
+			if not other.is_empty() and not other.has("attach_to") and str(other.get("kind", "")) != "carcass" and PlacementRules._boxes_meet(room, PlacementRules._box(other, row["pos"], float(row.get("yaw", 0.0)))):
+				blueprint_state = "overlap"   # the server's own room check (server_bridges._in_the_way)
+				break
+	else:
+		_blueprint.global_position = aim
+
+	var far_end: Vector3 = aim + BridgeRules.forward(float(_blueprint_yaw)) * BridgeRules.deck_m(c)
+
+	if blueprint_state == "" and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(aim) > PLACE_REACH_M:
+		blueprint_state = "far"
+	elif blueprint_state == "" and (NpcCampRules.within_keep(aim) or NpcCampRules.within_keep(far_end)):
+		blueprint_state = "camp"
+
+	if blueprint_state == "":
+		blueprint_state = "open"
+
+	_blueprint_ok = _blueprint_ok and blueprint_state == "open"
+	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blueprint_state != "open" else Color(0.3, 0.9, 0.3, 0.5)
+
+
 # The terrain height under (x, z) as the placement rules read it: the first ground below `near_y` + 3 m and no deeper than `depth` m under `near_y`,
 # not what stands on it (a player, a tree or bush, a placed piece), because the server checks the terrain alone. NAN with no ground there (unknown never blocks).
 func _terrain_y(x: float, z: float, near_y: float, depth: float) -> float:
@@ -2583,7 +2662,8 @@ func _strike() -> void:
 	struck.emit(1.0, 1.2 if _tool_class() == "pick" else 1.0)
 	var tree: Array = _tree_near.call(hit["position"]) if _tree_near.is_valid() else []
 	var stump_id: int = _inv.stump_near(hit["position"])
-	var boulder_id: int = _inv.boulder_near(hit["position"])
+	var rock: Array = _inv.rock_struck(hit)   # [world id, chunk of its broken rock or -1]
+	var boulder_id: int = int(rock[0])
 	var log_id: int = _inv.loose_log_near(hit["position"])
 	FeelKicks.chips(_root, hit["position"], hit["normal"], log_id != 0 or stump_id != 0 or not tree.is_empty())
 	var shrub: Array = shrub_near.call(from, hit["position"]) if shrub_near.is_valid() and tree.is_empty() else []   # an axe chops a bush up, a pickaxe digs it up whole (Dave 2 Nov 2026)
@@ -2593,7 +2673,7 @@ func _strike() -> void:
 		_net.inventory_action.rpc_id(1, Net.ACT_PROCESS, log_id, 0, 0, Vector3(float(held_slot + 1), 0.0, 0.0))   # wood work: the tool in hand, an axe or (slowly) a pick (protocol 115)
 	elif boulder_id != 0:
 		_sound.hits.hit(_hit_tool(), "stone", hit["position"], 1.0)   # a boulder is stone whatever the ground under it
-		_net.inventory_action.rpc_id(1, Net.ACT_HIT, boulder_id, Net.HIT_BOULDER, held_slot + 1, Vector3.ZERO)   # the tool in hand does the work (TEST-013)
+		_net.inventory_action.rpc_id(1, Net.ACT_HIT, boulder_id, Net.HIT_BOULDER, held_slot + 1, Vector3(float(int(rock[1]) + 1), 0.0, 0.0))   # the tool in hand does the work (TEST-013); at.x: the chunk of its broken rock + 1, 0 the rock itself
 	elif stump_id != 0:
 		_sound.hits.hit(_hit_tool(), "wood", hit["position"], 1.0)
 		_net.inventory_action.rpc_id(1, Net.ACT_PROCESS, stump_id, 0, 0, Vector3(float(held_slot + 1), 0.0, 0.0))
@@ -2633,6 +2713,52 @@ func _dig_here() -> void:
 		return
 
 	_net.inventory_action.rpc_id(1, Net.ACT_DIG, held_slot, 0, 0, hit["position"])
+
+
+# Holding the left button with a shovel keeps shoveling (Dave 6 Dec 2026: "using a shovel should be able to hold down the mouse button and keep shoveling"),
+# Dig or Raise, one stroke each time the server would take the next one (server_items DIG_COOLDOWN_MS times the cube root of the shovel's pieces),
+# so a hold is never faster than clicking. It also digs a mine shaft's guide: the server sends a dig there by where the player stands.
+const DIG_STROKE_S := 0.7          # server_items DIG_COOLDOWN_MS (test_shovel_hold checks they agree)
+const DIG_REPEAT_SLACK_S := 0.08   # a little after the server's pace, so network jitter does not drop a stroke and leave a double gap
+var _shovel_t: float = 0.0
+var _shovel_down: bool = false     # the button went down on a shovel stroke (not on an animal or a menu) and has not come up since
+var _shovel_sizes: Dictionary = {}
+
+
+static func shovel_repeat_s(pieces: int) -> float:
+	return DIG_STROKE_S * pow(float(maxi(pieces, 1)), 1.0 / 3.0) + DIG_REPEAT_SLACK_S
+
+
+func _shovel_pieces() -> int:
+	if _shovel_sizes.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/digging.json"))
+		_shovel_sizes = (parsed.get("shovel_sizes", {}) as Dictionary) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+	var size: String = str(_inv.table.entry(held_id()).get("shovel_size", "small"))
+	return int((_shovel_sizes.get(size, {"pieces": 1}) as Dictionary).get("pieces", 1))
+
+
+func _shovel_stroke() -> void:
+	if raise_mode:
+		_fill_here()
+	else:
+		_dig_here()
+
+
+func _shovel_repeat(delta: float) -> void:
+	if not _shovel_down:
+		return
+
+	if _inv == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or held_number() == 0 or _tool_class() != "shovel" or _body_out():
+		_shovel_down = false   # let go, put away or passed out (QA #19): the next stroke needs a new click
+		return
+
+	_shovel_t += delta
+
+	if _shovel_t >= shovel_repeat_s(_shovel_pieces()):
+		_shovel_t = 0.0
+		_arm_play("use", 0.6)
+		_shovel_stroke()
 
 
 # Holding the left button with the hoe in Level repeats the stroke every HOE_REPEAT_S (the server paces it at 0.5 s too, and keeps the height it started
@@ -2946,7 +3072,7 @@ func _hoe_menu_line(n: int) -> String:
 		return "%d. %s" % [n + 1, str(HOE_MODES[n]["name"])]
 
 	var number: int = _inv.table.number_of(str(_garden_rows[n]["id"]))
-	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   not now"]
+	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   Wrong season"]
 
 
 func _season_now() -> String:

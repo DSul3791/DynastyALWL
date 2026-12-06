@@ -87,6 +87,7 @@ CLIENTS = [
     ("chest", ["--chest"], 40000, [   # frames, not seconds: 3500 ended the run at ~33 s on the PC (~110 fps), before a cold-cache join had ground (W-27); the test waits up to 300 s to land and ends itself when done
         ("chest screen opens", r"screen open (true)", None, None),
         ("stones taken out", r"after taking out, stones in chest \d+, in pack " + NUM, 10, 10),
+        ("T on a hotbar box moves the stack in (Dave 5 Dec 2026)", r"hotbar key [0-9] T, stones in chest \d+, in pack " + NUM, 0, 0),
     ]),
     ("gather", ["--gather"], 12000, [
         ("harvest prompt shown", r"prompt \"(Press E to gather)\"", None, None),

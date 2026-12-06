@@ -23,13 +23,16 @@ extends VoxelStreamScript
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 
 const TIMEOUT_MSEC := 30000
+const ASK_AGAIN_MSEC := 10000         # a block not answered in this long is asked for once more before it times out (QA #47)
 const MAX_SPARE := 8192
 
 var cache                             # ClientBlockCache
 var timeout_msec: int = TIMEOUT_MSEC  # a block not answered in this long fails (tests shorten it)
+var ask_again_msec: int = ASK_AGAIN_MSEC
 var blocks_received: int = 0
 var bytes_received: int = 0
 var timeouts: int = 0
+var last_fail_msec: int = -1          # when a block last failed for good (the engine keeps it empty): terrain_client's ground repair waits after it
 var bad_blocks: int = 0               # blocks that arrived damaged or would not unpack (dropped, not cached)
 var prefetch_used: int = 0
 var loads: int = 0                    # blocks Voxel Tools asked for
@@ -151,6 +154,10 @@ func _load(out_buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 
 	if found == RESULT_BLOCK_FOUND:
 		_note_column(block, lod)
+	elif found == RESULT_ERROR:
+		_mutex.lock()
+		last_fail_msec = Time.get_ticks_msec()
+		_mutex.unlock()
 
 	return found
 
@@ -226,6 +233,7 @@ func _load_inner(out_buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 
 	var started: int = Time.get_ticks_msec()
 	var bytes: PackedByteArray = PackedByteArray()
+	var again: bool = false   # asked for once more (QA #47)
 
 	while Time.get_ticks_msec() - started < timeout_msec:
 		_mutex.lock()
@@ -243,7 +251,23 @@ func _load_inner(out_buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 		if paused and _unsent.has(key):
 			started = Time.get_ticks_msec()
 
+		# Sent and not answered for ask_again_msec: asked for once more (QA #47, TINY, build 12155: a request the server never answered left the
+		# loader to give up after 30 s with "Error loading voxel block", and the engine kept that block empty, a hole in the ground).
+		var ask: bool = bytes.is_empty() and not closing and not again and not paused and not _unsent.has(key) and Time.get_ticks_msec() - started >= ask_again_msec
+		var resend: Array = []
+
+		if ask:
+			again = true
+			_flying.erase(key)
+			_ask_again_locked(key)
+
+			if link != null and link.ready():
+				resend = _take_locked()
+
 		_mutex.unlock()
+
+		if not resend.is_empty() and not link.send_request(resend[0], resend[1]):
+			_put_back(resend)
 
 		if not bytes.is_empty() or closing:
 			break

@@ -5,7 +5,7 @@ extends Control
 # puts this control in its Map panel and sets `knowledge` (map_knowledge.gd) and `where` (the body's position, for the small cross).
 # The snares and Bird traps this character has set are marked on it (protocol 150, map_knowledge.traps). Mouse wheel zooms, dragging
 # pans. The player's own marks (tester idea QA #36, protocol 173, map_knowledge.pins): a double-click on the paper places one, a click
-# on one opens its box (name, point to it, remove), a right click on one removes it; the pointed one also shows on the HUD (map_pointer.gd). Block sketches are cached and only changed blocks (and their neighbours,
+# on one opens its box (name, remove), a right click on one removes it. They are on the map only: no HUD pointer (R-MAP-NO-GPS). Block sketches are cached and only changed blocks (and their neighbours,
 # whose edges read them) are drawn again, one at a time on a worker thread (a block is about 55 ms of work, David4 14 Nov 2026: on the
 # main thread every opening of a big map would stutter); the main thread only copies a block's cells out and makes the texture.
 
@@ -47,7 +47,6 @@ var _want_new: bool = false         # a mark was asked for: the next new id the 
 var _known_ids: Array = []          # the mark ids held before the last change (to tell which one is new)
 var _box: PanelContainer = null     # the open mark's box, top right of the page
 var _box_name: LineEdit = null
-var _box_point: Button = null
 var _box_title: Label = null
 var _job: int = -1                  # the WorkerThreadPool task drawing _job_block, -1 none
 var _job_block: Vector2i = Vector2i.ZERO
@@ -248,12 +247,12 @@ func _draw() -> void:
 	# Landmarks this character has seen: a small inked picture each, with its name written under it once the page is close enough to read.
 	var taken: Array = []   # label rects already written: a label that would sit on another is left off
 
-	# The player's own marks first, so their names win a crowded spot: an inked flag, the pointed one ringed, the open one bold.
+	# The player's own marks first, so their names win a crowded spot: an inked flag, the open one bold.
 	for pin in knowledge.pins:
 		var foot: Vector2 = _pin_spot(pin)
 
 		if Rect2(Vector2.ZERO, size).grow(30.0).has_point(foot):
-			_draw_pin(foot, int(pin[0]) == knowledge.pointed, int(pin[0]) == _selected)
+			_draw_pin(foot, int(pin[0]) == _selected)
 			_write_label(str(pin[2]), foot + Vector2(0.0, 17.0), taken)
 
 	for block in knowledge.marks:
@@ -338,7 +337,7 @@ func _draw_legend() -> void:
 			"you":
 				_draw_person(mark + Vector2(0, 1), 0.75)
 			"pin":
-				_draw_pin(mark + Vector2(-2, 6), false, false)
+				_draw_pin(mark + Vector2(-2, 6), false)
 			"trail":
 				draw_dashed_line(mark + Vector2(-8, 0), mark + Vector2(8, 0), Color(Sketch.INK, 0.55), 1.2, 4.0)
 			_:
@@ -387,8 +386,8 @@ func _pin_spot(pin: Array) -> Vector2:
 	return size * 0.5 + (_world_to_sketch(Vector3(at.x, 0.0, at.y)) - centre) * zoom
 
 
-# The flag of a hand-placed mark, its foot at `foot`: a pole and a filled pennant, with a ring round the foot when the HUD points to it.
-func _draw_pin(foot: Vector2, pointed: bool, open: bool) -> void:
+# The flag of a hand-placed mark, its foot at `foot`: a pole and a filled pennant, bolder while its box is open.
+func _draw_pin(foot: Vector2, open: bool) -> void:
 	var ink: Color = Color(Sketch.INK, 0.95)
 	var wide: float = 2.4 if open else 1.6
 	var flag: PackedVector2Array = PackedVector2Array([foot + Vector2(0, -14), foot + Vector2(9, -10.5), foot + Vector2(0, -7)])
@@ -396,9 +395,6 @@ func _draw_pin(foot: Vector2, pointed: bool, open: bool) -> void:
 	draw_colored_polygon(flag, ink)
 	draw_polyline(PackedVector2Array([flag[0], flag[1], flag[2]]), Color(PAPER, 0.9), 1.0, true)
 	draw_line(foot, foot + Vector2(0, -14), ink, wide)
-
-	if pointed:
-		draw_arc(foot, 5.0, 0.0, TAU, 16, ink, 1.4)
 
 
 # The id of the mark under a page point, or -1.
@@ -502,12 +498,6 @@ func _make_box() -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	rows.add_child(buttons)
-	_box_point = Button.new()
-	_box_point.focus_mode = Control.FOCUS_NONE
-	_box_point.pressed.connect(func() -> void:
-		if _selected >= 0:
-			_act(Net.PIN_POINT, -1 if knowledge.pointed == _selected else _selected))
-	buttons.add_child(_box_point)
 	var remove: Button = Button.new()
 	remove.text = "Remove"
 	remove.focus_mode = Control.FOCUS_NONE
@@ -544,7 +534,6 @@ func _fill_box() -> void:
 		_box_name.text = str(pin[2])
 
 	_box_name.max_length = knowledge.pin_name_max
-	_box_point.text = "Stop pointing" if knowledge.pointed == _selected else "Point to it"
 
 
 # The name typed in the open box, sent when it changed.
