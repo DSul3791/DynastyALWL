@@ -20,6 +20,7 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Medicines](MEDICINES.md) | Poultices, bandages, salves, splints, antidotes; sickness and healing. |
 | [Potions](POTIONS.md) | Potions. Nothing built yet; named as a category by Dave 5 Dec 2026. |
 | [Magic](MAGIC.md) | Magic and magic skills. Nothing built yet; magic is the only area where a skill is locked behind training. |
+| [Ghosts](GHOSTS.md) | Ghosts: their look, night appearances, and the mysteries they lead players to solve. |
 | [Construction](CONSTRUCTION.md) | Building pieces, walls, roofs, doors, foundations, tents and mine shafts. |
 | [Furniture and stations](FURNITURE_AND_STATIONS.md) | Placeable furniture, beds and work stations: workbench, kilns, smelters, smithy, cooking stations. |
 | [Storage](STORAGE.md) | Chests, barrels, crates, warehouses and autoload. |
