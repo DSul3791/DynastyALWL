@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
+    "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
@@ -63,6 +64,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
     "R-RES-LEAF-LITTER": ["test_server_items"],
     "R-RES-ROCK-PILES": ["test_pile_cost"],
+    "R-RES-ALL-ROCKS-BREAK": ["test_rock_chunks"],
+    "R-RES-BOULDER-ORE": ["test_rock_chunks"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
     "R-CRAFT-STATION-SMOKE": ["test_forge_models", "test_fire_smoke"],
     "R-FOOD-COOKED-FRESH": ["test_server_items", "test_cooking_route"],
@@ -100,9 +103,12 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CLOTH-WET-WARMTH": ["test_clothes_warmth_loop", "test_clothing_layers"],
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
+    "R-TRADE-SHELF-MIN": ["test_trade"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
+    "R-BUILD-FURNITURE-FLUSH": ["test_placement_rules"],
     "R-BUILD-HAMMER-MENU": ["test_key_bindings", "test_roof_panels"],
     "R-BUILD-BLUEPRINT-AIM": ["test_hammer_aim_site", "test_e_priority", "test_build_stock"],
+    "R-INV-E-EATS-ANYWHERE": ["test_pack_click_eat"],
     "R-ITEM-COPPER-TOOLS": ["test_copper_tools", "test_tier_better", "test_tool_ladder"],
 }
 
@@ -131,6 +137,9 @@ def bears(run):
         check("R-ANIMAL-BEAR", flee > run, f"{sid} flees at {flee} m/s, faster than the player's {run} m/s run")
         check("R-ANIMAL-BEAR", lope > run, f"{sid} lopes at {lope:.1f} m/s after its burst, still faster than {run} m/s (\"out run me\")")
         check("R-ANIMAL-BEAR", b.get("defend", {}).get("trapped_fights") is True, f"{sid} fights when trapped or chased down")
+        charge = float(b.get("defend", {})["charge_mps"])
+        for what, mps in (("flees", flee), ("lopes", lope), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
+            check("R-ANIMAL-BEAR-SPEED", run < mps <= run * 1.10 + 1e-6, f"{sid} {what} at {mps:.1f} m/s: above the player's {run} m/s run by no more than 10 percent")
 
 
 def status_strip():
@@ -455,6 +464,32 @@ def no_gps():
     check("R-MAP-NO-GPS", "PIN_POINT" not in net and "pointed" not in net[net.find("func map_pins"):net.find("func map_pins") + 200], "the server sends no pick to point to")
 
 
+def all_rocks_break():
+    """R-RES-ALL-ROCKS-BREAK: every rock a player can strike breaks: a blow on a chunk of a mountain rock's broken rock names its rock and
+    chunk (held_item -> rock_struck), the server breaks that chunk like a boulder and keeps what is left of it in the save, and a worked-out
+    bare rock patch says why it gave nothing."""
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    srv = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    skirt = (ROOT / "src/shared/rock_skirt.gd").read_text(encoding="utf-8")
+    check("R-RES-ALL-ROCKS-BREAK", "_inv.rock_struck(hit)" in held and "Vector3(float(int(rock[1]) + 1), 0.0, 0.0)" in held, "a blow on a rock sends the chunk it struck (held_item._strike)")
+    check("R-RES-ALL-ROCKS-BREAK", 'chunk.set_meta("chunk", n)' in view and 'body.set_meta("rock_id", id)' in view and "RockSkirt.layout(" in view, "every chunk of a skirt is solid and names its rock and chunk, laid out by the shared RockSkirt")
+    check("R-RES-ALL-ROCKS-BREAK", "func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1)" in srv and "_chunk_worked(it, chunk" in srv, "the server breaks a struck chunk (server_items._hit_boulder)")
+    check("R-RES-ALL-ROCKS-BREAK", '"skirts": _skirt_left.duplicate(true)' in srv and 'parsed.get("skirts", {})' in srv, "what is left of worked chunks is saved and loaded")
+    check("R-RES-ALL-ROCKS-BREAK", "func layout(variant: int)" in skirt and 'row["sv"] = RockSkirt.variant_for_key(key)' in srv, "a skirt's layout comes from its rock's key, the same after a restart")
+    check("R-RES-ALL-ROCKS-BREAK", "worked out for now" in srv, "a worked-out bare rock patch says why it gave nothing (server_items._mine)")
+
+
+def boulder_ore():
+    """R-RES-BOULDER-ORE: plain rocks hold iron, copper and some tin (boulders.json trace_ore), tin least; copper and tin rocks richer than before."""
+    cfg = data("data/items/boulders.json")
+    share = cfg["trace_ore"]["share"]
+    check("R-RES-BOULDER-ORE", float(share["iron"]) > 0.0 and float(share["copper"]) > 0.0 and 0.0 < float(share["tin"]) < min(float(share["iron"]), float(share["copper"])), f"plain rocks give iron, copper and some tin, tin least ({share})")
+    check("R-RES-BOULDER-ORE", float(cfg["trace_ore"].get("field_x", 1.0)) >= 1.0, "the boulder fields are at least as rich as other rocks")
+    check("R-RES-BOULDER-ORE", float(cfg["copper_rocks"]["grade_min"]) >= 0.35 and float(cfg["tin_rocks"]["grade_min"]) >= 0.2, "copper and tin rocks hold more ore than before 5 Dec 2026 (grade_min 0.2 and 0.15)")
+    check("R-RES-BOULDER-ORE", "func _trace_ore(" in (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8"), "the server reads trace_ore (server_items._trace_ore)")
+
+
 def lane_on_c():
     """R-TEAM-LANE-C-DRIVE: test tools default to C:\\DynastyLane and its own Godot, never to E: or the shared editor in GodotInstaller
     (Dave 26 Nov 2026: "only test from there"). Scans tools/ (top level) and art/playthrough/ (.sh .ps1 .py .gd .cmd, no extension).
@@ -501,6 +536,18 @@ def name_hide():
     body = code[code.index("func _show_name("):code.index("\nfunc ", code.index("func _show_name(") + 1)]
     ok = "_show_name(b)" in code and all(t in body for t in ("StanceScript.CROUCH", "StanceScript.LIE", "ASLEEP", "label.visible"))
     check("R-PLAYER-NAME-HIDE", ok, "the name over a crouching or crawling player is hidden every frame, an asleep one's shown")
+
+
+def hotbar_transfer():
+    """R-CTRL-TRANSFER-HOTBAR: the Transfer key on a hotbar box moves its stack into the open container or station, by the player's binding."""
+    code = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    start = code.index('KeyBindings.matches(event, "transfer_item")')
+    branch = code[start:code.index("return true", start)]
+    check("R-CTRL-TRANSFER-HOTBAR", "hotbar_hover" in branch and "put_from_pack(key_slot(hotbar_hover))" in branch,
+          "the Transfer key acts on the hovered hotbar box while a container is open")
+    tip = code[code.index("func hotbar_tip("):code.index("\nfunc ", code.index("func hotbar_tip(") + 1)]
+    check("R-CTRL-TRANSFER-HOTBAR", 'KeyBindings.label("transfer_item")' in tip,
+          "a hotbar box's tip names the Transfer key from the player's bindings")
 
 
 def inventory_worn():
@@ -690,6 +737,18 @@ def cooking_and_archery():
     check("R-SKILLS", "archery" in types["weapons"]["skills"] and "cooking" in types["chef"]["skills"], "Archery is taught by the weapons trainers, Cooking by the chefs")
 
 
+def athletics_physical():
+    """R-SKILLS-ATHLETICS: Athleticism gains xp from anything physical (running, working, building, jumping, swimming, carrying)."""
+    sk = data("data/items/skills.json")
+    acts, athl = sk["actions"], sk["system"].get("athletics", {})
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-SKILLS-ATHLETICS", acts.get("exert", {}).get("skill") == "athletics" and acts.get("build", {}).get("skill") == "athletics"
+          and acts.get("jump", {}).get("skill") == "jumping" and float(athl.get("every_s", 0)) > 0,
+          "physical effort, a finished building piece and a jump all practise Athleticism (skills.json actions exert, build, jump)")
+    check("R-SKILLS-ATHLETICS", "_train_athletics(peer, physical_effort_of(peer)" in src and 'practice(peer, "build")' in src and 'practice(peer, "jump")' in src,
+          "the server feeds walking, running, swimming, tool work and carrying, building and jumping to Athleticism")
+
+
 def skill_trainers():
     """R-SKILLS-TRAINERS: every skill falls under a trainer type with ranks Trainer, Expert, Master; Edda is the Weapons Trainer, Hob the Craftsman."""
     t = data("data/npcs/trainers.json")
@@ -708,6 +767,23 @@ def skill_trainers():
     npcs = t["npcs"]
     check("R-SKILLS-TRAINERS", npcs.get("edda", {}).get("type") == "weapons" and npcs.get("hob", {}).get("type") == "craftsman"
           and all(v.get("rank") == "trainer" for v in npcs.values()), "Edda is the Weapons Trainer and Hob the Craftsman (Dave 5 Dec 2026)")
+    # Dave 5 Dec 2026: "Create a new character background with a name and stats/attributes for each Trainer ... they are all in the same Caravan
+    # with Hobb and Edda ... Make a wagon of some sort for each one ... they are all also vendors"
+    roster = {r["id"]: r for r in data("data/npcs/npcs.json")["npcs"]}
+    shops = data("data/npcs/shops.json")
+    voices = data("data/npcs/voices.json")["voices"]
+    wagons = data("data/npcs/camp.json").get("caravan", {}).get("wagons", [])
+    housed = {o for w in wagons for o in w["owners"]} | {"hob"}
+    untyped = sorted(set(types) - {v["type"] for v in npcs.values()})
+    check("R-SKILLS-TRAINERS", not untyped, f"every trainer type has a trainer ({untyped or 'all'})")
+    bad = sorted(n for n in npcs if n not in roster or n not in shops or n not in housed or (n not in ("hob", "edda") and not roster[n].get("sheet", {}).get("attributes")))
+    check("R-SKILLS-TRAINERS", not bad, f"each trainer is in the caravan with a wagon, sells from a shop and has a character sheet ({bad or 'all'})")
+    used = {}
+    for vid, v in voices.items():
+        for base in [v["voice"]] + [b[0] for b in v.get("blend", [])]:
+            used.setdefault(base, set()).add(vid)
+    shared = sorted(f"{base}: {sorted(ids)}" for base, ids in used.items() if len(ids) > 1 and ids & set(npcs) - {"hob", "edda"})
+    check("R-SKILLS-TRAINERS", not shared, f"each new trainer's voice is its own ({shared or 'none shared'})")
 
 
 def ancestors(skills, skill):
@@ -955,6 +1031,17 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
+def trade_shelf_min():
+    """R-TRADE-SHELF-MIN: every item a trader stocks holds at least 4 and refills at least 2 a game day (server_trade.gd _rule floors every row)."""
+    stock = data("data/items/coins.json")["trade"]["stock"]
+    check("R-TRADE-SHELF-MIN", int(stock.get("shelf_min", 0)) >= 4 and float(stock.get("shelf_min_per_day", 0)) >= 2, f"shelf floor 4, refill floor 2 a game day ({stock.get('shelf_min')}, {stock.get('shelf_min_per_day')})")
+    hob = data("data/npcs/shops.json")["hob"]
+    low = sorted(i for i, r in hob.get("stock_rules", {}).items() if int(r[0]) < 4)
+    check("R-TRADE-SHELF-MIN", not low and "simple_backpack" in hob["stock"], f"Hob's own rows hold at least 4 and he sells the Simple backpack (below 4: {low})")
+    trade = data("data/items/coins.json")["trade"]
+    check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "the floor changes no price: his asking floor stays above his paying cap (min_sell > max_buy)")
+
+
 def pit_kits():
     """R-HUNT-PIT-KITS: a pit trap is made at the workbench from a wooden shovel (used up), sticks, a lot of twine and thousands of leaves; set
     down it digs its own square pit; Small, Large and Huge, each also spiked (the spiked ones kill what falls in)."""
@@ -1163,6 +1250,15 @@ def fish_trap_water():
     check("R-BUILD-FISH-TRAP-WATER", 'not structure_of_kit(cfg, kit_id).has("min_water_m")' in src, "low wet ground never refuses a piece set in water")
 
 
+def furniture_flush():
+    """R-BUILD-FURNITURE-FLUSH: a chest (and every other storage piece) goes right up to a wall: only boxes that meet keep it off, not the gap."""
+    rows = data("data/items/structures.json")["structures"]
+    stores = [k for k, v in rows.items() if "chest" in k and int(v.get("slots", 0)) > 0 and k != "remains"]
+    check("R-BUILD-FURNITURE-FLUSH", stores and all(rows[k].get("snug") for k in stores), f"every chest is snug: {[k for k in stores if not rows[k].get('snug')]}")
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FURNITURE-FLUSH", 'bool(def.get("snug", false)) or bool(other.get("snug", false))' in src, "a snug piece is kept off only by boxes that meet (keeps_off)")
+
+
 def hammer_menu():
     """R-BUILD-HAMMER-MENU: the build screen opens on right click only; R turns the piece being placed."""
     keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
@@ -1180,6 +1276,13 @@ def blueprint_aim():
     check("R-BUILD-BLUEPRINT-AIM", '"site_aimed"' in view and "Interact.site_hit_m(), true)" not in held and "Interact.site_hit_m()" in held and "3.5, true)" in held, "the crosshair's blueprint wins E, and the hammer never builds the blueprint nearest its hit")
     check("R-BUILD-BLUEPRINT-AIM", '"always_lines": true' in view, "a blueprint's name and green/red list show whenever it is aimed at")
     check("R-BUILD-BLUEPRINT-AIM", "Press Enter to tear down" in view and "func(): ask_tear_down(id, tear)" in view, "hold E take-down asks \"Press Enter to tear this down\" first")
+
+
+def e_eats_anywhere():
+    """R-INV-E-EATS-ANYWHERE: Use (E) on food eats it in every inventory screen, a chest or station open too, and on a hotbar box."""
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    check("R-INV-E-EATS-ANYWHERE", "(not chest_mode or e_eats(slot)) and eat_slot(slot)" in view and "not chest_mode and eat_slot(slot)" not in view, "with a chest or station open, E on pack food still eats it")
+    check("R-INV-E-EATS-ANYWHERE", "_hover < 0 and not e_eats(key_slot(hotbar_hover))" in view, "E on a hotbar box of food eats it instead of moving it to the pack")
 
 
 def saw_metal():
@@ -1268,12 +1371,13 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear, "R-MAP-NO-GPS": no_gps}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps}
     for key, step in steps.items():
         try:
             step()

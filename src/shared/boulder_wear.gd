@@ -20,6 +20,12 @@ static func radius_now(radius: float, left: int, total: int) -> float:
 	return radius * lerpf(SMALLEST_SHARE, 1.0, share_left(left, total))
 
 
+# The size of what is left of a rock for what stands on it, blocks or falls (server_items): radius_now, or 0 once its last stone is gone (a
+# rock broken up whose broken rock is still laid round it keeps its row with no stones; RockSkirt, R-RES-ALL-ROCKS-BREAK).
+static func size_left(radius: float, left: int, total: int) -> float:
+	return radius_now(radius, left, total) if left > 0 else 0.0
+
+
 # The crack amount for the look (inventory_view CRACK_SHADER "crack"): 0 on a whole rock, FIRST_CRACK once anything is taken, 1.0 at the last stone.
 static func crack(left: int, total: int) -> float:
 	var share: float = share_left(left, total)

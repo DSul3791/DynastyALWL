@@ -648,11 +648,11 @@ func landmark_checks() -> void:
 	# A blow the rock never took (out of reach, or inside the blow cooldown) makes no look: the rock's id comes from the client.
 	var looks: Array = []
 	items.map_look = func(peer, at): looks.append([peer, at])
-	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), 0)
+	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), -1)
 	items._peer_pos[9] = Vector3(10.0, 0.0, 2.0)
 	items._last_hit[9] = Time.get_ticks_msec()
-	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), 0)
-	items._hit(9, null, 5, Vector2i(Net.HIT_BOULDER, 1), 0)
+	items._hit(9, null, 3, Vector2i(Net.HIT_BOULDER, 1), -1)
+	items._hit(9, null, 5, Vector2i(Net.HIT_BOULDER, 1), -1)
 	check(looks.is_empty(), "a refused blow on a rock (no position, inside the cooldown) looks at nothing (%d)" % looks.size())
 
 

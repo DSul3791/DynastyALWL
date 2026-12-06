@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Every large runner outruns a running player (docs/design/ANIMAL_SCENARIOS.md gap 1, Dave 25 Nov 2026: "the bear really should be able
-# to out run me"): put to flight by a player 6 m off who then chases it at a run (terrain_client RUN_SPEED 9 m/s) for 20 s, a shy one of
+# to out run me"): put to flight by a player 6 m off (a bear 11 m, R-ANIMAL-BEAR-SPEED) who then chases it at a run (terrain_client RUN_SPEED 9 m/s) for 20 s, a shy one of
 # each species gets away and is never caught within a spear's reach after its first two seconds; after its burst it lopes at lope_mps or
 # faster, never below the player's run.
 #   godot --headless --path . --script res://src/worldgen/tools/test_flee_lope.gd
@@ -41,7 +41,10 @@ func _initialize() -> void:
 		var trot: float = float(def["flee_mps"]) * float(def.get("trot_share", 0.5))
 		check(maxf(trot, float(def.get("lope_mps", 0.0))) > RUN_MPS, "%s lopes faster than a running player after its burst (%.1f m/s)" % [kind, maxf(trot, float(def.get("lope_mps", 0.0)))])
 
-		players = [{"peer": 1, "pos": Vector3(-6.0, 10.0, 0.0), "stance": 0, "hp": 1.0}]
+		# A bear is only 10 percent faster than the player's run (R-ANIMAL-BEAR-SPEED, Dave 5 Dec 2026: "just slightly faster than me"):
+		# from 6 m he stays within run_down.corner_m for its corner_s and it turns at bay (test_run_down), so its chase starts 11 m back.
+		var start_m: float = 11.0 if kind in ["bear", "black_bear"] else 6.0
+		players = [{"peer": 1, "pos": Vector3(-start_m, 10.0, 0.0), "stance": 0, "hp": 1.0}]
 		var id: int = a.spawn(kind, 0.0, 0.0)
 		var f: Dictionary = a.animals[id]
 		f["temper"] = "passive"
