@@ -2,7 +2,7 @@ extends RefCounted
 
 # The player's stance (owner, 2026-10-20): standing, crouching (C), sitting (X) and lying
 # down (Z), each key a toggle. Any movement key stands the player up from sitting; crouching is
-# kept while moving, slowly. Lying off a bed is a low stealthy crawl (Dave, QA #10, 25 Nov 2026:
+# kept while moving, at a little under the walk (R-MOVE-CROUCH-PACE). Lying off a bed is a low stealthy crawl (Dave, QA #10, 25 Nov 2026:
 # "otherwise you should first drop like you are being stealthy and crawling"): the movement keys
 # crawl at CRAWL_MPS. Lying on a bed, asleep or fainted the movement keys still stand the player
 # up (terrain_client.gd _move_player decides which). Sitting or lying drops exertion to 0 (the server's
