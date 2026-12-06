@@ -263,6 +263,10 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 
 	check(seen.has(npcs.WORK) and seen.has(npcs.SIT) and seen.has(npcs.WALK), "Hob walks, works and sits by the fire (%s)" % str(seen.keys()))
 	check(kept, "and stays round his camp")
+	life["seat_share"] = 1.0
+	var seat: Dictionary = npcs._pick_task(npcs.npcs["tobin"], "post_tobin", 3.0, false)
+	var kitchen: Dictionary = NpcCamp.caravan_wagons().filter(func(w): return (w["owners"] as Array).has("tobin"))[0]
+	check(str(seat["kind"]) == "seat" and Vector2(seat["pos"].x, seat["pos"].z).distance_to(Vector2(float(kitchen["fire"]["x"]), float(kitchen["fire"]["z"]))) < float(life["seat_m"]) + 0.1, "Tobin sits by his own household's fire")
 	check((NpcViewScript.look_of("hob").get("busy", []) as Array).size() >= 2 and (NpcViewScript.look_of("ithren").get("busy", []) as Array).has("chop"), "each has their own work clips (Ithren chops)")
 
 	# Another NPC never takes a camp spot.
