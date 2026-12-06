@@ -66,7 +66,6 @@ const MODELS := {
 }
 
 
-# The bodies a player can pick (the creator's cards): not the NPCs' own.
 # The culture this body belongs to (cultures.gd id).
 static func culture(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT]).get("culture", "humans"))
@@ -82,6 +81,7 @@ static func grey_skin(id: String) -> bool:
 	return MODELS.get(id, MODELS[DEFAULT]).has("painted_skin")
 
 
+# The bodies a player can pick (the creator's cards): not the NPCs' own.
 static func ids() -> Array:
 	return MODELS.keys().filter(func(id: Variant) -> bool: return not bool(MODELS[id].get("npc", false)))
 

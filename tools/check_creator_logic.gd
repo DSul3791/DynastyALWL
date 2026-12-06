@@ -296,6 +296,13 @@ func _check_cultures() -> void:
 		c.dice_section("Skin")
 		_ok(Cultures.is_preset("goblins", c.genome["skin"]), "a goblin's skin dice draws a goblin colour")
 
+	c.culture = "humans"
+	c.set_lock("skin", true)
+	var kept: Color = c.genome["skin"]
+	c.dice_section("Skin")
+	_ok(c.genome["skin"] == kept, "a locked skin stays when the skin dice is rolled")
+	c.set_lock("skin", false)
+
 	for key in Logic.WIDE:
 		c.set_slider(key, 5.0)
 		_ok(is_equal_approx(float(c.genome[key]), 1.0), "%s reaches +1" % key)

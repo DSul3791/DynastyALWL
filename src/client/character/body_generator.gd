@@ -109,7 +109,7 @@ static func make_genome(preset: String = "average", skin: Color = Color(0.82, 0.
 	g["hair_model"] = ""       # the hair style the Dynasty bodies wear (hair_models.gd id; "" no hair); hair_style is this generated body's own
 
 	for key in PRESETS.get(preset, {}):
-		g[key] = float(PRESETS[preset][key])
+		g[key] = float(PRESETS[preset][key]) * (float(RESCALED_V6[key][0 if float(PRESETS[preset][key]) < 0.0 else 1]) if RESCALED_V6.has(key) else 1.0)     # the presets' lengths as before (R-CHAR-STYLES)
 
 	g["skin"] = skin
 	g["hair"] = hair
@@ -1006,6 +1006,9 @@ static func genome_from_seed(seed_value: int) -> Dictionary:
 	for key in SLIDERS:
 		g[key] = clampf(rng.randfn(0.0, 0.4), -0.9, 0.9)
 
+	for key in RESCALED_V6:      # the same NPC lengths as before arms, legs and torso reached 20 percent (R-CHAR-STYLES)
+		g[key] = float(g[key]) * float(RESCALED_V6[key][0 if float(g[key]) < 0.0 else 1])
+
 	g["hair_style"] = 0 if rng.randi() % 2 == 0 else 3      # NPCs wear one of two styles (long and loose, or a short crop), so the hair costs nothing extra
 	return g
 
@@ -1018,9 +1021,9 @@ static func worn_fit(g: Dictionary) -> Dictionary:
 	var mu: float = m(float(g["muscle"]), 0.9, 1.22)
 	var wide: float = chest_k(g)
 	var hip_w: float = m(float(g["hips"]), 0.85, 1.25)
-	var torso: float = h * m(float(g["torso"]), 0.9, 1.12)
-	var legs: float = h * m(float(g["legs"]), 0.9, 1.12)
-	var arm: float = h * m(float(g["arms"]), 0.88, 1.15)
+	var torso: float = h * m(float(g["torso"]), 0.8, 1.2)     # as rig (R-CHAR-STYLES)
+	var legs: float = h * m(float(g["legs"]), 0.8, 1.2)
+	var arm: float = h * m(float(g["arms"]), 0.8, 1.2)
 	var hs: float = m(float(g["head"]), 0.85, 1.4)
 	var hk: float = m(float(g["hands"]), 0.8, 1.5)
 	var fk: float = m(float(g["feet"]), 0.85, 1.3)

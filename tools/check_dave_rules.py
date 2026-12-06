@@ -103,7 +103,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-INVENTORY-WORN": ["test_you_column"],
     "R-CHAR-CREATOR-PAGES": ["test_creator_preview", "test_dynasty_body_3"],
     "R-CHAR-HAIR-FIT": ["test_hair_styles"],
-    "R-CHAR-UPGRADE-OLD": ["check_character_store"],
+    "R-CHAR-UPGRADE-OLD": ["check_character_store", "check_creator_logic"],
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-CLOTH-WET-WARMTH": ["test_clothes_warmth_loop", "test_clothing_layers"],

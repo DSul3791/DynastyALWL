@@ -1268,9 +1268,9 @@ var _skin_material: BaseMaterial3D
 
 
 # The tint for a skin colour on a body ("" = Dave's painted bodies, and the first-person arms, which are Body A's parts).
-static func skin_tint(skin: Color, model: String = "") -> Color:
-	var painted: Color = BodyModels.painted_skin(model) if model != "" else DEFAULT_SKIN
-	var most: float = GREY_TINT_MAX if model != "" and BodyModels.grey_skin(model) else TINT_MAX
+static func skin_tint(skin: Color, model_id: String = "") -> Color:
+	var painted: Color = BodyModels.painted_skin(model_id) if model_id != "" else DEFAULT_SKIN
+	var most: float = GREY_TINT_MAX if model_id != "" and BodyModels.grey_skin(model_id) else TINT_MAX
 	return Color(clampf(skin.r / painted.r, 0.05, most), clampf(skin.g / painted.g, 0.05, most), clampf(skin.b / painted.b, 0.05, most))
 
 

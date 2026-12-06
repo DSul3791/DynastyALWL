@@ -29,7 +29,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - Culture names (proposals below).
 - Cultures as looks only, or with small traits (none may lock a skill, R-SKILLS-OPEN)? Until Dave says, looks only.
 - How many base bodies per sex (plan: two new each, three per sex with today's).
-- Archetype cards with or without male, female or culture names (R-CHAR-CREATOR-PAGES: no names today; 17 Nov 2026: no gender selection, only bodies to pick).
+- Male or female labels on the Archetype cards (R-CHAR-CREATOR-PAGES: no names on the cards; 17 Nov 2026: no gender selection, only bodies to pick). The culture headings over the groups are the coordinator's call (6 Dec 2026).
 - Does a short or tall culture play differently (smaller target, reach, carry), or looks only?
 - Meshy credits for the new bodies (spending stopped 4 Dec; one rigged character each).
 

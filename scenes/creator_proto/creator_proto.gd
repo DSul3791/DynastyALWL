@@ -728,6 +728,7 @@ func _archetype_card(id: String) -> Control:
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.custom_minimum_size = Vector2(0, 420)
 	holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS      # the wheel over a card still scrolls the page of cultures
 	holder.gui_input.connect(func(event: InputEvent) -> void:      # a click on the body picks it
 		var click: InputEventMouseButton = event as InputEventMouseButton
 
@@ -770,9 +771,10 @@ func pick_archetype(id: String) -> void:
 
 		# A card of another culture starts in that culture's first skin colour unless the skin is already one of its presets (R-CHAR-STYLES). Only on a
 		# click here, so a saved character opened for editing keeps its own colour.
-		if logic.culture != culture_before and not Cultures.is_preset(logic.culture, logic.genome.get("skin", Color.BLACK)):
+		if logic.culture != culture_before and not logic.is_locked("skin") and not Cultures.is_preset(logic.culture, logic.genome.get("skin", Color.BLACK)):
 			logic.set_color("skin", Cultures.skins(logic.culture)[0])
-			_changed("Skin set for the " + Cultures.label(logic.culture))
+			_refresh_controls()
+			_schedule_rebuild()
 
 	show_archetypes(false)
 	_status.text = "Open a section and drag a slider, or press Randomise everything."
