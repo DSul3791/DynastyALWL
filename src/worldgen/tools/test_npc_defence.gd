@@ -63,6 +63,16 @@ func _init() -> void:
 		npcs.tick(0.1)
 
 	check(not edda.has("raid") and int(edda["state"]) != NpcsScript.GUARD, "the goblin gone, she goes back to her day")
+
+	# A called raid (on_raid, the roving goblin bands' hook): the camp takes up its defence before the band is seen, and strikes nothing.
+	var struck: int = blows.size()
+	npcs.on_raid(Vector3(tree.x - 50.0, 10.0, tree.y), 1)
+
+	for i in 100:
+		npcs.tick(0.1)
+
+	check(bool(edda.get("raid", false)) and _gap(edda["pos"], tree) < 12.0, "a called raid: Edda stands in the line by the camp tree (%.1f m)" % _gap(edda["pos"], tree))
+	check(blows.size() == struck, "and strikes at nothing yet")
 	print("npc defence: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -299,8 +299,12 @@ func _camp_fight(node: Node3D, ragdoll: Node3D, body: Dictionary, guarding: bool
 	if node.has_meta("club"):
 		club = node.get_meta("club") as Node3D
 
-	if guarding and club == null and ragdoll.get("hand_mount_r") != null:
+	if not guarding and club == null and not node.has_node("Shout"):
+		return   # never in a fight: nothing to do
+
+	if guarding and club == null and not node.has_meta("no_club") and ragdoll.get("hand_mount_r") != null:
 		club = HeldItem.look_tool_node(CAMP_WEAPON)
+		node.set_meta("no_club", club == null)   # no look: it fights bare-handed, and is not asked again
 
 		if club != null:
 			(ragdoll.get("hand_mount_r") as Node3D).add_child(club)
@@ -345,6 +349,9 @@ func _camp_fight(node: Node3D, ragdoll: Node3D, body: Dictionary, guarding: bool
 # its walk sways side to side in a limp, and dark red stains show on its body. shortcut: the stains are blotches on the body, not a decal on the clothes.
 func _hurt_look(node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
 	var stains: Node3D = node.get_node_or_null("Blood") as Node3D
+
+	if not hurt and stains == null and ragdoll.rotation.z == 0.0:
+		return   # never hurt: nothing to do
 
 	if hurt and stains == null:
 		stains = Node3D.new()

@@ -36,6 +36,8 @@ var turn_dps: float = 160.0     # the fastest a tribe member turns, degrees a se
 var threats: Callable           # (point Vector3, radius m) -> Array of {id, sp, pos}: what is near the camp NPCs (terrain_server: animals.list_near). THE hook for
                                 # anything that threatens them (R-NPC-CAMP-LIFE): a kind listed in npcs.json camp_defence.hostile is fought off or fled from.
 var strike: Callable            # (id, damage) -> a camp fighter's blow lands on that threat (terrain_server: animals.damage)
+var _alarm: Vector3 = Vector3.INF   # on_raid: where a raid was called, until _alarm_until (seconds of _t)
+var _alarm_until: float = 0.0
 var cfg: Dictionary = {}
 static var test_hold_off: bool = false   # unit tests read the real day schedules
 var unwell: bool = false         # set by the dialogue router while the AI is down: everybody rests in a chair by day, in bed by night
@@ -402,6 +404,15 @@ func hit_npc(id: String, amount: float) -> void:
 		npcs[id]["hp"] = maxf(float(npcs[id].get("hp", 100.0)) - amount, 1.0)
 
 
+# THE raid entry point (R-NPC-CAMP-LIFE): something that means harm to the camp is coming from `centre` (the roving goblin bands'
+# raiders.on_raid passes its band's centre and the peer it hunts). For alarm_s every camp NPC within alarm_m of it takes up the defence:
+# the fighters form their line alarm_out_m out from the camp tree toward it and the others go to the tree, until a real foe comes in reach
+# (threats) or the alarm runs out.
+func on_raid(centre: Vector3, _peer: int = -1) -> void:
+	_alarm = centre
+	_alarm_until = _t + float(cfg.get("camp_defence", {}).get("alarm_s", 60.0))
+
+
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
@@ -427,6 +438,9 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 		for t in threats.call(npc["pos"], float(d.get("raid_m", 25.0))):
 			if (d.get("hostile", []) as Array).has(str(t["sp"])) and (npc["foe"].is_empty() or _flat(t["pos"], npc["pos"]) < _flat(npc["foe"]["pos"], npc["pos"])):
 				npc["foe"] = t
+
+		if npc["foe"].is_empty() and _t < _alarm_until and _flat(_alarm, npc["pos"]) <= float(d.get("alarm_m", 80.0)):
+			npc["foe"] = {"id": -1, "sp": "raid", "pos": _alarm}   # called, not yet seen
 
 	var foe: Dictionary = npc.get("foe", {})
 	var foe_d: float = _flat(foe["pos"], npc["pos"]) if not foe.is_empty() else INF
@@ -454,17 +468,22 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 
 	team.sort()
 	var tree2: Vector2 = NpcCamp.tree_spot()
-	var back: Vector3 = Vector3(tree2.x - foe["pos"].x, 0.0, tree2.y - foe["pos"].z)
+	var centre: Vector3 = foe["pos"]
+	var back: Vector3 = Vector3(tree2.x - centre.x, 0.0, tree2.y - centre.z)
 	back = back.normalized() if back.length() > 0.1 else Vector3(1.0, 0.0, 0.0)
+
+	if int(foe["id"]) == -1:   # a called raid: the line stands out from the tree toward it, and waits there
+		centre = Vector3(tree2.x, centre.y, tree2.y) - back * (float(d.get("alarm_out_m", 4.0)) + float(d.get("stand_m", 1.6)))
+
 	var side: Vector3 = Vector3(-back.z, 0.0, back.x)
 	var k: float = float(team.find(str(npc["id"]))) - float(team.size() - 1) * 0.5
-	var spot: Vector3 = foe["pos"] + back * float(d.get("stand_m", 1.6)) + side * k * float(d.get("gap_m", 1.2))
+	var spot: Vector3 = centre + back * float(d.get("stand_m", 1.6)) + side * k * float(d.get("gap_m", 1.2))
 	var step: Dictionary = Steering.step(npc["pos"], spot, _walk_mps(npc) * 1.5, dt, ground_height, blocked, 0.5, npc["heading"])
 	npc["pos"] = step["pos"]
 	npc["heading"] = _facing(npc["pos"], foe["pos"], npc["heading"])
 	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
 
-	if foe_d <= float(d.get("reach_m", 2.2)):
+	if int(foe["id"]) != -1 and foe_d <= float(d.get("reach_m", 3.0)):
 		hit_npc(str(npc["id"]), float(d.get("foe_dps", 4.0)) * dt)
 		npc["blow_t"] = float(npc.get("blow_t", 0.0)) + dt
 
