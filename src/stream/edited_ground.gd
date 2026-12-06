@@ -100,6 +100,18 @@ func _ops_near(x: float, z: float, s: float) -> Array:
 
 # The top of a column at (x, z) whose generated ground ends at `s`, after `list` ([kind 0 dig / 1 fill, centre, radius], oldest first).
 static func column_top(s: float, list: Array, x: float, z: float) -> float:
+	var top: float = NAN
+
+	for sp: Vector2 in column_spans(s, list, x, z):
+		if is_nan(top) or sp.y > top:
+			top = sp.y
+
+	return top
+
+
+# The solid spans (low, high) of that column, not overlapping; the one whose low is -INF is the generated ground under every edit, so it is
+# held up (ground_collapse.gd).
+static func column_spans(s: float, list: Array, x: float, z: float) -> Array:
 	var spans: Array = [Vector2(-INF, s)]   # solid spans (low, high), not overlapping
 
 	for op in list:
@@ -138,10 +150,4 @@ static func column_top(s: float, list: Array, x: float, z: float) -> float:
 
 		spans = out
 
-	var top: float = NAN
-
-	for sp: Vector2 in spans:
-		if is_nan(top) or sp.y > top:
-			top = sp.y
-
-	return top
+	return spans

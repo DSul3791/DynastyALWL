@@ -601,7 +601,7 @@ func blocks_of(key: String) -> Dictionary:
 
 
 # A change to this character's own map marks from the Map page (tester idea QA #36, protocol 173; Net.PIN_* kinds): add one at x, z
-# named `text`, rename `id`, remove `id`, or point to `id` (-1: point to none). Everything is checked here; false when refused.
+# named `text`, rename `id` or remove `id`. Marks are on the map only, never a HUD pointer (R-MAP-NO-GPS). Everything is checked here; false when refused.
 func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) -> bool:
 	var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
 
@@ -625,7 +625,6 @@ func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) ->
 	if not rec.has("pins"):
 		rec["pins"] = []
 		rec["pin_next"] = 1
-		rec["pin_on"] = -1
 
 	var pins: Array = rec["pins"]
 	var at: int = _pin_index(pins, id)
@@ -648,14 +647,6 @@ func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) ->
 				return false
 
 			pins.remove_at(at)
-
-			if int(rec["pin_on"]) == id:
-				rec["pin_on"] = -1
-		Net.PIN_POINT:
-			if id != -1 and at < 0:
-				return false
-
-			rec["pin_on"] = id
 		_:
 			return false
 
@@ -664,10 +655,10 @@ func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) ->
 	return true
 
 
-# This peer's character's marks for its Map page: [[[id, x, z, name], ...], the id pointed to or -1].
+# This peer's character's marks for its Map page: [[id, x, z, name], ...].
 func pins_of(peer: int) -> Array:
 	var rec: Dictionary = _record(str(key_of.call(peer)) if key_of.is_valid() else "")
-	return [rec.get("pins", []), int(rec.get("pin_on", -1))]
+	return rec.get("pins", [])
 
 
 # A number that changes when this peer's marks do (the send loop compares it): -1 while not in the game.
@@ -796,7 +787,7 @@ func _save_one(key: String) -> void:
 
 	file.store_string(JSON.stringify({"version": int(cfg.get("version", 1)), "tally": int(rec.get("tally", 0)), "blocks": rows, "trails": trail_rows,
 		"marks": mark_rows, "paths": path_rows, "fish": rec.get("fish", {}), "water_ok": water_ok, "water_seen": water_seen,
-		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1)), "pin_on": int(rec.get("pin_on", -1))}))
+		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1))}))
 	file.close()
 
 	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
@@ -900,9 +891,7 @@ func _load(key: String) -> Dictionary:
 				next_id = maxi(next_id, int(row[0]) + 1)
 
 	rec["pins"] = pins
-	rec["pin_next"] = next_id
-	var on: int = int(parsed["pin_on"]) if typeof(parsed.get("pin_on")) in numbers else -1
-	rec["pin_on"] = on if _pin_index(pins, on) >= 0 else -1
+	rec["pin_next"] = next_id   # a "pin_on" saved by dev builds before R-MAP-NO-GPS is ignored
 	return rec
 
 
