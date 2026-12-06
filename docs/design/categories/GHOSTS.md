@@ -12,6 +12,7 @@ Category design document (Dave, 6 Dec 2026: "put this in our ghosts document"; R
 ## Decisions
 - 6 Dec 2026 (coordinator picks, open to Dave's change): ghosts are seen only at night and are harmless; their cloth and hair ripple by a cheap shader, not by simulated cloth.
 - The ghost look (models, blue see-through, pointing hands) is built by the thread "Put fantasy creatures in the world", which follows this document.
+- 6 Dec 2026, built (not yet played): four ghost bodies (two female, two male) chosen by the ruin story, each its own height and width; cold blue, see-through, fading toward the feet, the hem rippling; a ruin ghost leading you stops 3 m from its cache, points at it for 6 s, then fades. The pointing arm is posed in code (any rig with the game's arm bones); a pointing finger comes from the model. R-WORLD-GHOSTS.
 
 ## What ghosts do (as designed)
 - **Often silent.** Many ghosts do not talk. They show you instead.
@@ -23,6 +24,7 @@ Category design document (Dave, 6 Dec 2026: "put this in our ghosts document"; R
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
+- R-WORLD-GHOSTS
 - R-CORE-NIGHT
 - R-CORE-NO-DEATH
 
