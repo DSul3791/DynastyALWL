@@ -10,7 +10,7 @@ Dynasty: A Life Well Lived is a multiplayer medieval fantasy survival game. In D
 - [now] First, a world to play in and characters to play in it: the ground, water, weather and the living wild.
 - [now] Being built now: a full crafting and survival play-through: clothing, food, tools, weapons and jobs to do.
 - [coming] Then people living and working in the world: townsfolk with their own jobs and lives.
-- [coming] Then the Dynasty layer: family, children, inheritance and settlements.
+- [coming] Then the Dynasty layer: family, children and inheritance. See [Family and the dynasty](family-and-dynasty).
 - [coming] And the world filled with fantasy adventures.
 
 ## Promises to players

@@ -6,6 +6,7 @@ clans-and-chat.html
 clothing.html
 construction.html
 crafting.html
+family-and-dynasty.html
 farming.html
 fishing.html
 folk-you-meet.html
@@ -41,6 +42,7 @@ skills.html
 storage.html
 the-game.html
 tools.html
+towns-and-magic.html
 trade-and-coins.html
 weather-and-seasons.html
 wiki.css
