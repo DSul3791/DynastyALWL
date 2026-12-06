@@ -61,6 +61,7 @@ const CompassScript := preload("res://src/client/admin_compass.gd")
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
 const HobWagonScript := preload("res://src/client/hob_wagon.gd")
+const CaravanWagonsScript := preload("res://src/client/caravan_wagons.gd")
 const HEAP_BARE_OFFSETS: Array[Vector2] = [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8)]   # the grass pressed round a stone heap (QA #28): centre and four 0.8 m out
 const PlayerViewScript := preload("res://src/client/player_view.gd")
 const GroundDebugScript := preload("res://src/client/ground_debug.gd")
@@ -138,6 +139,7 @@ var BUILD: int = BuildStamp.number()   # the release stamp's build number, or bu
 var rig_flora_hold: Dictionary = {}   # look rig (--shot-flora): chunks whose plants the rig drew itself; incoming server flora for them is dropped
 var _npc_view: Node3D = null            # NPC bodies, for the Ctrl+Shift+N shortcut
 var hob_wagon = null                     # HobWagon: Hob's wagon by the camp tree, drawn near (hob_wagon.gd)
+var caravan_wagons = null                # the trainers' caravan wagons round the camp, drawn near (caravan_wagons.gd)
 var _player_view: Node3D = null         # the other players (protocol 151, player_view.gd)
 var _npc_voice: Node = null             # NPC speech (npc_voice.gd), switched in Settings
 const AirBandsCheck := preload("res://src/client/air_bands.gd")
@@ -1844,6 +1846,10 @@ func _welcome_body(info: Dictionary) -> void:
 	hob_wagon.name = "HobWagon"
 	hob_wagon.ground_below = func(p: Vector3) -> float: return _ground_below(Vector3(p.x, body.global_position.y + 60.0, p.z)) if body != null else NAN
 	add_child(hob_wagon)
+	caravan_wagons = CaravanWagonsScript.new()   # the trainers' caravan round the camp (Dave 5 Dec 2026, data/npcs/camp.json "caravan")
+	caravan_wagons.name = "CaravanWagons"
+	caravan_wagons.ground_below = func(p: Vector3) -> float: return _ground_below(Vector3(p.x, body.global_position.y + 60.0, p.z)) if body != null else NAN
+	add_child(caravan_wagons)
 	animal_view.water_level = func(x: float, z: float) -> float: return flora.water_level_at(x, z) if flora != null else NAN      # swimmers play their swim clip in water
 	animal_view.player_at = func() -> Vector3: return body.global_position if body != null and body.is_inside_tree() else Vector3.INF   # the capsule's middle, about 1 m above the feet the server uses: only its xz matters (stop_toward's 2 m height gate is that much looser): a charge is never drawn inside the player
 	animal_view.look_points = func() -> Array: return _look_points()      # head tracking: an animal watches the nearest player (head_look.gd)
@@ -2618,6 +2624,10 @@ func _sync_cleared() -> void:
 			spots.append(spot)
 			key = key ^ hash(Vector2(spot.x, spot.z))
 
+		for spot in CaravanWagonsScript.clear_spots():   # nor round the trainers' caravan wagons (camp.json caravan clear_m)
+			spots.append(spot)
+			key = key ^ hash(Vector2(spot.x, spot.z))
+
 	var segs_now: Dictionary = {}
 
 	for id in items._world:
@@ -3038,6 +3048,7 @@ func _setup_chat() -> void:
 			if channel == 1 and from_name == "":   # the Clan channel with no speaker: the clan's own notices (server_clans.gd CLAN)
 				items.journal.on_clan_note(text))
 		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+		items.journal.notice = items.show_notice   # a new clan invite is said on screen (Dave 6 Dec 2026)
 		items.journal.map_pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void: net.map_pin_act.rpc_id(1, kind, id, x, z, text)
 
 	if robot != null or DisplayServer.get_name() == "headless":
@@ -4636,7 +4647,7 @@ func _cut_nearest_tree() -> void:
 
 
 # The player body's collision margin. Godot's 1 mm default stopped a crouched player dead on flat forest ground (Dave 23 Nov 2026: "like I was
-# against an invisible wall but if I stood up I could walk"): at the crouch pace (0.64 m/s, about 1 cm a physics step) move_and_slide on the
+# against an invisible wall but if I stood up I could walk"): at the old crouch pace (0.64 m/s, about 1 cm a physics step; 2.8 m/s since R-MOVE-CROUCH-PACE) move_and_slide on the
 # terrain made no headway at about one walk in seven past trees near the town, touching only the floor; standing at that pace stuck as often,
 # so it is the pace, not the crouched shape. The 1 cm margin cleared the crouch pace but not slower ones; _carry_slide covers those
 # (the crouchwalk and crouchslow checks, tools/items_check.py).
@@ -6265,6 +6276,9 @@ func _step_player(delta: float) -> void:
 		sound.breath.set_exertion(items.strain)   # the server's real strain replaces the stand-in
 		if hob_wagon != null and body != null:
 			hob_wagon.update(body.global_position)   # Hob's wagon drawn within its draw_m, ten times a second (its lamp's slow flicker too)
+
+		if caravan_wagons != null and body != null:
+			caravan_wagons.update(body.global_position)   # the caravan's wagons, built near and freed far
 
 		var cleared_t0: int = Time.get_ticks_usec()
 		_sync_cleared()
