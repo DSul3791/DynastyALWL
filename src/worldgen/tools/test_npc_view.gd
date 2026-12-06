@@ -123,10 +123,19 @@ func _check_ghost() -> void:
 	if node.get_meta("ghost_point", null) is Node:
 		var point: Node = node.get_meta("ghost_point")
 		check(float(point.weight) > 0.5, "pointing, its arm is raised (weight %.2f)" % float(point.weight))
+		# The modifiers' pose is only there in skeleton_updated (Skeleton3D puts the clip's pose back after), as test_dynasty_body_2.gd reads it.
 		var s: Skeleton3D = rig.skeleton
-		var arm: Vector3 = s.global_transform * s.get_bone_global_pose(s.find_bone("mixamorig_RightArm")).origin
-		var hand: Vector3 = s.global_transform * s.get_bone_global_pose(s.find_bone("mixamorig_RightHand")).origin
-		check((hand - arm).normalized().dot(point.dir_world.normalized()) > 0.9, "the arm lies along its heading toward the ground ahead")
+		var seen: Array = []
+		var grab: Callable = func() -> void:
+			seen.append((s.get_bone_global_pose(s.find_bone("mixamorig_RightHand")).origin - s.get_bone_global_pose(s.find_bone("mixamorig_RightArm")).origin))
+		s.skeleton_updated.connect(grab)
+
+		for i in range(5):
+			await process_frame
+
+		s.skeleton_updated.disconnect(grab)
+		var along: Vector3 = s.global_transform.basis.orthonormalized() * (seen[seen.size() - 1] as Vector3) if not seen.is_empty() else Vector3.ZERO
+		check(along.length() > 0.0 and along.normalized().dot(point.dir_world.normalized()) > 0.9, "the arm lies along its heading toward the ground ahead (%.2f)" % (along.normalized().dot(point.dir_world.normalized()) if along.length() > 0.0 else -9.0))
 	else:
 		print("test_npc_view: no Mixamo arm on this body here, the point check is skipped")
 
