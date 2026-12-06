@@ -1359,7 +1359,11 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 func _spare_untinted(material: BaseMaterial3D) -> void:
 	var path: String = BodyModels.untinted_mask(model)
 
-	if path == "" or material.albedo_texture == null or not ResourceLoader.exists(path):
+	if path == "":
+		return
+
+	if material.albedo_texture == null or not ResourceLoader.exists(path):
+		FreezeWatchScript.printer.line("dynasty body: %s has no untinted mask (%s), undergarments take the skin tint" % [model, path.get_file()])
 		return
 
 	material.detail_enabled = true
