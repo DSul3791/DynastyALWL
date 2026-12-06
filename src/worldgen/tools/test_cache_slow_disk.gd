@@ -97,8 +97,6 @@ func _init() -> void:
 	cache.save_block(_block(50.0), Vector3i(2, 3, 2), 0)
 	cache._held.erase("0,0")
 	check(is_nan(_read(cache, Vector3i(2, 3, 2))), "a block saved while its tile was held is not kept")
-	cache._held["0,0"] = true
-	cache._held.erase("0,0")
 
 	# 6. Clearing the cache (ground reload) drops the waiting blocks.
 	cache.save_block(_block(60.0), Vector3i(7, 1, 7), 0)

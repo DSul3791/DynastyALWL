@@ -7485,17 +7485,16 @@ func _process(delta: float) -> void:
 	# A backlog of saved blocks is written at once, without the size check (Dave 6 Dec 2026, a hard drive: the ground workers no longer
 	# write to disk, client_block_cache.save_block, so this keeps up with them).
 	var cache_idle: bool = _cache_task < 0 or WorkerThreadPool.is_task_completed(_cache_task)
-	var drain_only: bool = now < _budget_check_msec and cache_idle and cache.needs_drain()
+	var drain_only: bool = now < _budget_check_msec and cache_idle and cache.needs_drain()   # once the size check is due, the next task does both
 
 	if now >= _budget_check_msec or drain_only:
 		# Writing the pending blocks and counting the cache folder's size are disk work (on a
 		# slow disk, tens to hundreds of ms): a worker thread does it, one run at a time.
-		if not drain_only:
-			_budget_check_msec = now + 15000
+		# Due while a task runs: it stays due (no early flush starts meanwhile) and runs the moment that task is done.
+		if cache_idle:
+			if not drain_only:
+				_budget_check_msec = now + 15000
 
-		if not cache_idle:
-			_budget_check_msec = now + 2000
-		else:
 			if _cache_task >= 0:
 				WorkerThreadPool.wait_for_task_completion(_cache_task)
 
@@ -9387,6 +9386,10 @@ func _exit_tree() -> void:
 		crash_report.mark_clean()
 
 	_finish_cache_task()
+
+	if cache != null:
+		cache.flush()   # the saved blocks still waiting in memory (client_block_cache.save_block) reach their files on every way out
+
 	_finish_ice_task()
 	_drain_incoming()
 	if stream != null:
