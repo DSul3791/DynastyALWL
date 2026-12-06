@@ -28,6 +28,7 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Materials](MATERIALS.md) | Raw and processed materials: wood, stone, ore, metal, leather, fibre, cloth, clay. |
 | [Crafting](CRAFTING.md) | How things are made: by hand, at stations, part chains, sizes, progression. |
 | [Animals](ANIMALS.md) | Wild and tame animals, how they behave, cages, coops and breeding. |
+| [Fantasy creatures](FANTASY_CREATURES.md) | Dragons, giants, fantasy birds, beasts and sea creatures, and the ocean fish that feed them. |
 | [Hunting and trapping](HUNTING_AND_TRAPPING.md) | Tracking signs, trails, snares, pit traps, stick traps, stealth while hunting. |
 | [Fishing](FISHING.md) | Fishing spots, rods, spears and fish traps. |
 | [Seafaring](SEAFARING.md) | Boats and ships, fishing at sea, pirates, sea battles, diving and the sea itself. |
