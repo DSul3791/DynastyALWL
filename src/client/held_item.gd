@@ -4480,7 +4480,8 @@ static func look_tool_node(item_id: String) -> Node3D:
 	var node: Node3D = Node3D.new()
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	mesh.mesh = held
-	mesh.basis = (HELD_LOOK_TURN.get(shape, PLAIN_HELD_TURN) as Basis) * Basis.from_scale(Vector3(1.0, 2.0, 2.0) * held_scale if shape == "arrow" else Vector3.ONE * held_scale)   # an arrow's shaft is drawn twice as thick in hand, or it is a hairline on screen
+	var thicken: bool = shape == "arrow" and not def.has("model")   # the built arrow's shaft is drawn twice as thick in hand, or it is a hairline on screen; an arrow model is drawn as made (#2298 Lane A: twice as thick read as a club)
+	mesh.basis = (HELD_LOOK_TURN.get(shape, PLAIN_HELD_TURN) as Basis) * Basis.from_scale(Vector3(1.0, 2.0, 2.0) * held_scale if thicken else Vector3.ONE * held_scale)
 	node.add_child(mesh)
 	node.set_meta("grip_y", look_grip_y(held, def, held_scale))
 	node.set_meta("head_m", maxf(held.get_aabb().end.x, 0.0) * held_scale)   # model origin to the head's far end along the hand (third_hold: how low a hanging head comes)
