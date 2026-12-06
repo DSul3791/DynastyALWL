@@ -13,6 +13,8 @@ const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what 
 const WaterFlowScript := preload("res://src/stream/water_flow.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const GroundCollapse := preload("res://src/stream/ground_collapse.gd")   # dug-out ground joined to nothing falls (R-WORLD-FLOATING-GROUND)
+const EditedGroundScript := preload("res://src/stream/edited_ground.gd")
 const RockSkirt := preload("res://src/shared/rock_skirt.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # a dug-under boulder's drop and who it lands on (boulders step 2)   # a worked rock's size now (Dave 21 Nov 2026: shrinks from the first blow)
 const SnowWalk := preload("res://src/shared/snow_walk.gd")   # walking on snow and snowshoes (Part C plan 7)
@@ -5773,11 +5775,76 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	if ground_height.is_valid() and float(ground_height.call(at.x, at.z)) - at.y > 2.5:
 		_goal_event(peer, "dug_under")
 
+	_collapse_floating(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), dig_r)
 	_fell_undermined(peer, at)
 	_break_undermined_stumps(at)
 	settle_loose_near(at, DIG_RADIUS_M * reach + DIG_DEPTH_M)
 	_mines.recount_near(peer, at - Vector3(0.0, DIG_DEPTH_M, 0.0), dig_r)   # dug from outside into a guide's ground: its number follows
 	_dirty = true
+
+
+# Ground a dig left joined to nothing falls (Dave 5 Dec 2026, QA #46: "yes it needs to collapse if its not attached to the ground somewhere";
+# GroundCollapse): each piece hanging free near the dig at `centre` is dug away, and what it held comes down as loose spoil, one pile a kind (soil,
+# stones, clay ...) on the ground under where it hung, as the pit trap lays its spoil; worms go to the digger. Nobody is hurt: dirt falling in is
+# no boulder (R-CORE-NO-DEATH). A piece with a fire, station or building on it, with a mine vein's ore in it (left for a pick, as a shovel leaves
+# it), or too big for the ground log (GroundCollapse.MAX_SPHERES), stays.
+func _collapse_floating(peer: int, centre: Vector3, radius: float) -> void:
+	if not edits_near.is_valid() or not ground_height.is_valid() or not dig_ground.is_valid():
+		return
+
+	var ops: Array = edits_near.call(centre, GroundCollapse.REACH_M * 1.5 + radius)
+
+	for piece: Dictionary in GroundCollapse.floating(centre, radius, ground_height, ops):
+		var spheres: Array = GroundCollapse.cover(piece)
+
+		if spheres.size() > GroundCollapse.MAX_SPHERES or spheres.any(func(sp): return _edit_blocker(sp[0], float(sp[1]), false) != "" or _mines.ore_in(sp[0], float(sp[1]))):
+			continue
+
+		var fell: bool = false
+
+		for sp in spheres:
+			var dug: Variant = dig_ground.call(sp[0], float(sp[1]))
+			fell = fell or not (typeof(dug) == TYPE_BOOL and not bool(dug))
+			ops.append([0, sp[0], float(sp[1])])   # the ground under it is read through these too (one scan of the edit log a dig)
+
+		if not fell:
+			continue
+
+		var mid: Vector3 = piece["centre"]
+		var wide: float = 0.0
+
+		for c in piece["columns"]:
+			wide = maxf(wide, Vector2(float(c[0]) - mid.x, float(c[1]) - mid.z).length())
+
+		_pit_digging = true
+		_dig_spoil = {}
+
+		for stroke in GroundCollapse.strokes(piece):
+			_give_dig_yield(peer, mid, 1, 1)
+
+		_pit_digging = false
+		var kinds: Array = _dig_spoil.keys()
+
+		for i in kinds.size():
+			var at: Vector3 = Vector3(mid.x + (float(i) - float(kinds.size() - 1) * 0.5), mid.y, mid.z)   # side by side, a metre apart
+			var base: float = float(ground_height.call(at.x, at.z))
+
+			if not is_nan(base):
+				var y: float = -INF
+
+				for span: Vector2 in EditedGroundScript.column_spans(base, ops, at.x, at.z):
+					if span.y <= mid.y and span.y > y:
+						y = span.y   # the ground under where it hung, not a roof over it
+
+				at.y = at.y if is_inf(y) else y
+
+			drop_in_world(int(kinds[i]), int(_dig_spoil[kinds[i]]), at)
+
+		_dig_spoil = {}
+		_fell_undermined(peer, mid)
+		_break_undermined_stumps(mid)
+		settle_loose_near(mid, wide + 1.0)
+		_say(peer, "The undercut ground falls in.")
 
 
 # A pit trap set down digs its own hole (Dave 3 Dec 2026: "its really hard to dig a proper hole with a shovel in this game so in order to make a

@@ -416,6 +416,11 @@ func _vein_near(centre: Vector3) -> Array:
 	return MineShaft.vein_gap(host.resource_context.call("metal_veins_near", centre.x, centre.z, 6.0), centre, _vein_start)
 
 
+# True when a mine vein's ore reaches into the sphere at `centre` (ground that falls in leaves a vein standing for a pick: _collapse_floating).
+func ore_in(centre: Vector3, r: float) -> bool:
+	return float(_vein_near(centre)[0]) < r
+
+
 # The radius a dig at `centre` may take (Dave 4 Dec 2026: "Dirt and normal rock should break and excavate faster than metals and ores. By a
 # small margin say 20% so it's possible to break dirt without breaking the ore leaving an ore structure that needs a pickaxe"): a tool that
 # cannot take a vein's ore digs only up to its surface, so the ore is left standing; too close to dig at all, 0 with a word. The server's
