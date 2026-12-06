@@ -300,6 +300,10 @@ var _ground_watchdog = GroundWatchdogScript.new()  # restarts the stream when th
 var _ground_giving_up: bool = false
 var _ground_log_msec: int = 0
 var _ground_logged: bool = false
+var _repair_msec: int = -1              # the last in-play ground repair (_repair_ground)
+var _play_wait_msec: int = -1           # in play: since when the player has waited for ground, or since the last new stream while waiting
+var _play_idle_msec: int = -1           # in play, waiting: since when nothing has been outstanding
+const PLAY_WAIT_RESTREAM_S := 60.0      # in play, waiting this long with nothing retried: a new stream all the same (the watchdog's rules found no cause)
 var _was_waiting: bool = false
 var arrival_protect_until_msec: int = 0   # no fall damage report until then (Dave 2026-10-21: arriving must not hurt)
 const ARRIVAL_PROTECT_MS := 6000
@@ -3128,6 +3132,10 @@ func _welcome():
 # The body glides high above the spawn until the ground under it has collision. When it does, set it down just above the
 # surface and protect it for a few seconds, so arriving is not a fall (Dave 2026-10-21: damage and a faint every landing).
 func _arrive_on_ground() -> void:
+	if _ground_logged and _ground_watchdog.tries > 0:
+		_ground_watchdog = GroundWatchdogScript.new()   # back on the ground in play: the next loss gets its own tries
+		_ground_giving_up = false
+
 	if connected_msec > 0 and not _ground_logged:
 		_ground_logged = true
 		_join_log("JOIN: ground ready after %d retries, test drops %d, player %s, viewer y %s" % [_ground_watchdog.tries, stream.drops_made if stream != null else 0, str(body.global_position), _viewer_y_text()])
@@ -5246,12 +5254,33 @@ func _run_ground_watchdog() -> void:
 		return
 
 	var now: int = Time.get_ticks_msec()
-	var action: String = _ground_watchdog.step(now, waiting_for_ground, stream.pending(), _ground_received(), _ground_failed())
+	var in_play: bool = _connect_window == null and _ground_logged
+	var pending: int = stream.pending()
+	var action: String = _ground_watchdog.step(now, waiting_for_ground, pending, _ground_received(), _ground_failed(), in_play)
 
 	# While the ground is missing, one line every 5 s (with the wall-clock time), so a hang is visible in the log before any retry.
 	if waiting_for_ground and now - _ground_log_msec >= 5000:
 		_ground_log_msec = now
 		_join_log("JOIN: waiting for ground %d s after the welcome: loads %d, received %d (total %d), failed total %d, pending %d, test drops %d, retries %d (stall %d), ray down hits: %s, player y %.1f, viewer y %s" % [int(float(now - connected_msec) * 0.001), stream.loads, stream.blocks_received, _ground_received(), _ground_failed(), stream.pending(), stream.drops_made, _ground_watchdog.tries, _ground_watchdog.stall_tries, str(_ground_ray_hits()), body.global_position.y, _viewer_y_text()])
+
+	# In play, waiting for ground must always end (Dave 6 Dec 2026): when the watchdog's rules see no cause to retry (no new failure, no stall left)
+	# for PLAY_WAIT_RESTREAM_S, a new stream all the same.
+	if pending > 0 or not waiting_for_ground:
+		_play_idle_msec = -1
+	elif _play_idle_msec < 0:
+		_play_idle_msec = now
+
+	if not (waiting_for_ground and in_play):
+		_play_wait_msec = -1
+	elif _play_wait_msec < 0 or action != "":
+		_play_wait_msec = now
+	elif _play_idle_msec >= 0 and float(now - _play_idle_msec) * 0.001 >= GroundWatchdogScript.IDLE_S and float(now - _play_wait_msec) * 0.001 >= PLAY_WAIT_RESTREAM_S:   # nothing outstanding for a while: a restart with loaders waiting leaves their blocks empty
+		_join_log("JOIN: waited %d s for ground in play with nothing asked again; a new stream (pending %d, failed total %d)" % [int(PLAY_WAIT_RESTREAM_S), stream.pending(), _ground_failed()])
+		_play_wait_msec = now
+		_ground_watchdog = GroundWatchdogScript.new()
+		_restream_ground()
+		_ground_watchdog.note_restart(now, _ground_failed())
+		return
 
 	if action == "":
 		return
@@ -5263,10 +5292,39 @@ func _run_ground_watchdog() -> void:
 		_restream_ground()
 		return
 
+	# In play there is no join window to fail in and no quitting for the player: never give up for good (Dave 6 Dec 2026, TINY on 12155: the
+	# ground went and never came back). A fresh watchdog goes on asking again, at most every GroundWatchdog.EVERY_S.
+	if in_play:
+		_ground_watchdog = GroundWatchdogScript.new()
+		_restream_ground()
+		_ground_watchdog.note_restart(now, _ground_failed())
+		_play_wait_msec = now
+		return
+
 	_ground_giving_up = true
 
 	if _connect_window != null:
 		_connect_window.fail("The ground did not arrive", "The server welcomed this game, but the ground under you did not load after %d tries.\n\nPlease quit, press Play again, and send these files from the game's user folder: telemetry_client.log and ground_mismatch.log." % _ground_watchdog.tries, func(): _finish(1))
+
+
+# In play, ground that failed to load (a block the server did not answer in time: the engine keeps it as empty air, no ground drawn and no
+# collision) is asked for again in the same session (Dave 6 Dec 2026, TINY on 12155: "his ground disappeared ... its not coming back. even when we
+# run back to our camp"): a new stream once it is quiet (GroundWatchdog.repair_due), and the engine asks for what it lacks. Waiting for ground
+# is the watchdog's (_run_ground_watchdog).
+func _repair_ground() -> void:
+	if connected_msec <= 0 or stream == null or waiting_for_ground or _connect_window != null or not _ground_logged:
+		return
+
+	var now: int = Time.get_ticks_msec()
+
+	if stream.last_fail_msec < 0 or not GroundWatchdogScript.repair_due(now, stream.pending(), stream.last_fail_msec, _repair_msec):
+		return
+
+	_join_log("GROUND REPAIR: blocks failed to load on this stream (timeouts %d, bad %d, zeroed %d); asking for them again" % [stream.timeouts, stream.bad_blocks, stream.zeroed_blocks])
+	_repair_msec = now
+	_restream_ground()
+	_ground_watchdog.note_restart(now, _ground_failed())   # the rebuild after it is not a failure of its own
+	_play_wait_msec = now
 
 
 # One join line to the telemetry log and to the console, with the wall-clock time and the seconds since the welcome (the logs had neither).
@@ -7262,6 +7320,7 @@ func _process(delta: float) -> void:
 	_update_spring_heads(delta)
 
 	_run_ground_watchdog()
+	_repair_ground()
 
 	if _connect_window != null:
 		_update_connect_window()

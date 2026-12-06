@@ -32,6 +32,7 @@ var ask_again_msec: int = ASK_AGAIN_MSEC
 var blocks_received: int = 0
 var bytes_received: int = 0
 var timeouts: int = 0
+var last_fail_msec: int = -1          # when a block last failed for good (the engine keeps it empty): terrain_client's ground repair waits after it
 var bad_blocks: int = 0               # blocks that arrived damaged or would not unpack (dropped, not cached)
 var prefetch_used: int = 0
 var loads: int = 0                    # blocks Voxel Tools asked for
@@ -153,6 +154,10 @@ func _load(out_buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 
 	if found == RESULT_BLOCK_FOUND:
 		_note_column(block, lod)
+	elif found == RESULT_ERROR:
+		_mutex.lock()
+		last_fail_msec = Time.get_ticks_msec()
+		_mutex.unlock()
 
 	return found
 
