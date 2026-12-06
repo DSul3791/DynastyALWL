@@ -545,6 +545,14 @@
 				"roots",
 				"fruit"
 			]
+		},
+		"megaparrot": {
+			"days": 10,
+			"eats": [
+				"fruit",
+				"nuts",
+				"seed"
+			]
 		}
 	}
 }

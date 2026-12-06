@@ -2837,6 +2837,13 @@
 			],
 			"months": "all year",
 			"note": "year round"
+		},
+		"megaparrot": {
+			"seasons": [
+				"all"
+			],
+			"months": "all year",
+			"note": "year round"
 		}
 	},
 	"season_hints": {

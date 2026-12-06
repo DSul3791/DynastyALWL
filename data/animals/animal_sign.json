@@ -957,6 +957,20 @@
 					"hint": "Deep gouges in the rock. A dragon sharpened its claws here."
 				}
 			]
+		},
+		"megaparrot": {
+			"group": "bird",
+			"track": "big four-toed prints, two forward and two back",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A long red and green feather. A MegaParrot perched above."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Cracked nut shells under a branch. A MegaParrot fed here."
+				}
+			]
 		}
 	}
 }

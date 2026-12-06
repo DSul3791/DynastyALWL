@@ -2501,6 +2501,28 @@
 			],
 			"hunt_difficulty": 10.0,
 			"blows": 60
+		},
+		"megaparrot": {
+			"size_kg": 6.0,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					2
+				],
+				[
+					"feather",
+					8,
+					14
+				],
+				[
+					"bone",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
 		}
 	},
 	"species_note": "Per-species `blows` (Sal, 2026-10-31) = knife blows to dress the body, by size: under 2 kg 1, under 15 kg 2, under 60 kg 3, under 150 kg 4, under 300 kg 6, larger 8. The server reads the species row's `blows`, and the top-level `blows` (4) only for a species without one (server_items.gd _process_carcass). All species use tool_class knife.",

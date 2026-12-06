@@ -3129,6 +3129,24 @@
 				"die": "Dead"
 			},
 			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Check the clip names against the file when it lands."
+		},
+		"megaparrot": {
+			"scene": "res://assets/creatures/megaparrot/megaparrot.glb",
+			"air_scene": "res://assets/creatures/megaparrot/megaparrot_spread.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.4,
+			"air_length_m": 3.0,
+			"bounds": "mesh",
+			"clips": {
+				"0": "Idle",
+				"15": "Idle",
+				"17": "Idle"
+			},
+			"note": "MegaParrot: still perched model on the ground, still wings-spread model in the air (air_scene); the clip names are placeholders for a file with no clips."
 		}
 	}
 }

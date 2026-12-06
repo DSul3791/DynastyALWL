@@ -721,6 +721,18 @@
    "status": "filled",
    "note": "borrowed from moose"
   },
+  "megaparrot_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -18,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
   "ladder_rung": {
    "group": "ladder",
    "files": [
