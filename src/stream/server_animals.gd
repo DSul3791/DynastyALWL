@@ -2824,16 +2824,6 @@ func _born_starving(def: Dictionary) -> bool:
 	return rng.randf() < chance   # luck-exempt: whether it is starving
 
 
-# How many animals of a species are alive on the whole server (world_max: a few kinds are one of a kind).
-func _count_of(sp: String) -> int:
-	var n: int = 0
-
-	for id in animals:
-		n += 1 if animals[id]["sp"] == sp else 0
-
-	return n
-
-
 # Keep each player's share topped up: new animals out of sight (spawn_min_m..spawn_max_m away), never near any player.
 func _top_up(players: Array, only: int) -> void:
 	for hid in _herds.keys():
@@ -2857,10 +2847,12 @@ func _top_up(players: Array, only: int) -> void:
 		# animals each top-up once species 17 to 22 came in, Tyler 7 Nov 2026: tick 1.89 -> 2.14 ms).
 		var spawn_max_sq: float = pow(float(cfg.get("spawn_max_m", 250.0)), 2.0)
 		var near_by_sp: Dictionary = {}
+		var all_by_sp: Dictionary = {}   # on the whole server, for world_max (counted in this one pass, not a pass per one-of-a-kind species)
 		var all_near: int = 0
 
 		for id in animals:
 			var at: Vector3 = animals[id]["pos"]
+			all_by_sp[animals[id]["sp"]] = int(all_by_sp.get(animals[id]["sp"], 0)) + 1
 
 			if (at.x - p.x) * (at.x - p.x) + (at.z - p.z) * (at.z - p.z) <= spawn_max_sq:
 				all_near += 1
@@ -2876,7 +2868,7 @@ func _top_up(players: Array, only: int) -> void:
 			if not bool(def.get("model", true)):
 				continue   # waiting for a model: never spawned, so nothing invisible (or a stand-in rabbit) appears
 
-			if def.has("world_max") and _count_of(sp) >= int(def["world_max"]):
+			if def.has("world_max") and int(all_by_sp.get(sp, 0)) >= int(def["world_max"]):
 				continue   # one of a kind (the Gold and the Silver dragon, Dave 6 Dec 2026): never more than this many on the whole server
 
 			if def.has("lair"):
