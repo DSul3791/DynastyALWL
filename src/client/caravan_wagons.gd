@@ -3,7 +3,7 @@ extends Node3D
 # The trainers' caravan wagons round Edda and Hob's camp (Dave 5 Dec 2026: "lets pretend they are all in the same Caravan with Hobb and Edda. So
 # you need to Make a wagon of some sort for each one"). data/npcs/camp.json "caravan". Scenery drawn by the client only, like Hob's wagon
 # (hob_wagon.gd): within draw_m each is built, set on its wheels' ground and given one solid box; past it, freed. Its Meshy model (the row's "model",
-# loaded on a worker, turned model_turn_deg) is drawn when the file is there; without it (a clone without the model files) a stand-in of plain shapes:
+# loaded one a tenth of a second on the main thread, turned model_turn_deg) is drawn when the file is there; without it (a clone without the model files) a stand-in of plain shapes:
 # a plank box on four wheels with its roof (canvas hoops, plank roof, tarp, a small cabin or an awning), its colours and size from the row.
 # Its draught animals (draft, draft_n) stand unhitched past the tongue, the game's own horse and cow models (animal_maker, animal_view.gd
 # standing_model), their idle playing only within animate_m. The grass within clear_m is left out (clear_spots, terrain_client _sync_cleared); trees and
@@ -11,6 +11,7 @@ extends Node3D
 # shortcut: the draught animals are scenery standing in place (no walking, no server animal); no Low copy of the wagon models yet.
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const WHEEL_R := 0.5
 
 var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
@@ -19,7 +20,7 @@ var animal_maker: Callable   # (kind: String, id: int) -> Node3D or null while i
 var _built: Dictionary = {}   # wagon id -> its Node3D
 var _paints: Dictionary = {}   # colour -> its material, shared by every wagon
 var _animals: Dictionary = {}   # wagon id -> its draught animals still to stand (count), or the AnimationPlayers of those standing
-var _asked: Dictionary = {}   # model path -> true once its worker load was asked
+var _loaded_this_update: bool = false   # a model was loaded in this update: the next waits for the next update
 var _scenes: Dictionary = {}   # model path -> its PackedScene, or null when it failed, once its load is done
 var _players: Dictionary = {}   # wagon id -> the idle players of the animals stood so far
 static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
@@ -53,6 +54,7 @@ static func clear_spots() -> Array:
 func update(player: Vector3) -> void:
 	var draw_m: float = float(cfg().get("draw_m", 200.0))
 	var animate_m: float = float(cfg().get("animate_m", 60.0))
+	_loaded_this_update = false
 
 	for w in NpcCamp.caravan_wagons():
 		var id: String = str(w["id"])
@@ -80,7 +82,9 @@ func update(player: Vector3) -> void:
 				_animals[id] = int(w.get("draft_n", 0))
 
 
-# The wagon's model once its worker load is done: the PackedScene, false with no file (the stand-in is drawn), null while it loads.
+# The wagon's model: the PackedScene, false with no file (the stand-in is drawn), null while it waits its turn. Loaded on the main thread, one
+# model per update (a tenth of a second apart): the five wagons' worker loads (load_threaded_request) at the join locked the game's main
+# thread for good on Lane A (6 Dec 2026, dev 57443e74: no frame after the welcome; the same rig with the caravan models moved away joined).
 func _model_scene(path: String) -> Variant:
 	if path == "" or DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
 		return false   # headless runs draw the stand-in: the dummy renderer's stores are not thread safe (hob_wagon.gd)
@@ -88,19 +92,13 @@ func _model_scene(path: String) -> Variant:
 	if _scenes.has(path):
 		return _scenes[path] if _scenes[path] != null else false   # tried and failed: the stand-in, never loaded again
 
-	if not _asked.has(path):
-		_asked[path] = true
+	if _loaded_this_update:
+		return null   # one model per update
 
-		if ResourceLoader.load_threaded_request(path) != OK:
-			return false
-
-	var status: int = ResourceLoader.load_threaded_get_status(path)
-
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		return null
-
-	var got: Resource = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
-	_scenes[path] = got as PackedScene   # null when it failed
+	_loaded_this_update = true
+	var t0: int = Time.get_ticks_msec()
+	_scenes[path] = load(path) as PackedScene   # null when it failed
+	FreezeWatchScript.printer.line("caravan wagons: model %s loaded in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
 	return _scenes[path] if _scenes[path] != null else false
 
 
