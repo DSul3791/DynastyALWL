@@ -91,8 +91,7 @@ static func _material(color: Color, fur: bool = true) -> Material:
 
 	if not _materials.has(key):
 		if _coat_shader == null:
-			_coat_shader = Shader.new()
-			_coat_shader.code = AnimalView.COAT_SHADER
+			_coat_shader = preload("res://src/client/shader_pool.gd").shared(AnimalView.COAT_SHADER)
 
 		var m: ShaderMaterial = ShaderMaterial.new()
 		m.shader = _coat_shader

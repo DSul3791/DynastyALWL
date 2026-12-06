@@ -27,6 +27,7 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")   # whose camp fire it 
 const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_TAKEN_M: a doorway frame and its door share one spot
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
+const BridgeLook := preload("res://src/client/bridge_look.gd")   # bridges (Dave 5 Dec 2026): deck and ramps at the server's lengths
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
@@ -1815,7 +1816,12 @@ func _process_body(_delta: float) -> void:
 		_recipe_part.step()
 		FrameProbe.stop("inventory: recipe list", t_list)
 
-	if not _warm_queue.is_empty():
+	if not _warm_stages.is_empty():
+		var stage: Array = _warm_stages.pop_front()
+		var ts: int = FrameProbe.start()
+		(stage[1] as Callable).call()
+		FrameProbe.stop("loose prewarm: " + str(stage[0]), ts)
+	elif not _warm_queue.is_empty():
 		var tw: int = FrameProbe.start()
 		_warm_step()
 		FrameProbe.stop("inventory: loose mesh prewarm", tw)
@@ -2231,8 +2237,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	var builder_script: GDScript = load("res://src/flora/tree_builder.gd")
 
 	if _felled_bark_shader == null:
-		_felled_bark_shader = Shader.new()
-		_felled_bark_shader.code = flora_script.BARK_SHADER
+		_felled_bark_shader = preload("res://src/client/shader_pool.gd").shared(flora_script.BARK_SHADER)
 
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = _felled_bark_shader
@@ -4360,6 +4365,16 @@ func _show_boulder(id: int, row: Array) -> void:
 			known["variant"] = maxi(RockSkirt.variant_of(extra), 0)
 			_rock_unbody(id)   # its body's chunk shapes are made again from the new talus (never changed in the tree)
 
+		# Chunks of its broken rock came down onto dug or levelled ground (server _settle_skirt): their shapes are made again lower.
+		var drops_now: Dictionary = extra.get("drops", {})
+		var redrop: bool = drops_now != (known["drops"] as Dictionary)
+
+		if redrop:
+			known["drops"] = drops_now.duplicate(true)
+
+			if not reskirt:
+				_rock_unbody(id)
+
 		# A chunk of its broken rock worked (R-RES-ALL-ROCKS-BREAK): that chunk shrinks or goes, in its body and in its block's drawing.
 		var chunks_now: Dictionary = extra.get("chunks", {})
 		var rechunk: bool = chunks_now != (known["chunks"] as Dictionary)
@@ -4368,7 +4383,7 @@ func _show_boulder(id: int, row: Array) -> void:
 			var before: Dictionary = known["chunks"]
 			known["chunks"] = chunks_now.duplicate(true)
 
-			if not reskirt and known["node"] != null:
+			if not reskirt and not redrop and known["node"] != null:
 				_rock_rechunk(id, before)
 
 		# Dug under (boulders step 2, Dave 27 Nov 2026 "if you dig out under them they should fall on your head or in the hole"): it drops into the
@@ -4377,7 +4392,7 @@ func _show_boulder(id: int, row: Array) -> void:
 		var drop: float = from.y - to.y
 		var falls: bool = moved and drop > 0.05 and Vector2(from.x - to.x, from.z - to.z).length() < 0.3
 
-		if known["node"] == null and (left < int(known["total"]) or falls or (reskirt and had_body)):
+		if known["node"] == null and (left < int(known["total"]) or falls or ((reskirt or redrop) and had_body)):
 			_rock_body(id)   # first blow on a rock that was only drawn (a blow is struck from near, so this is rare), a rock that falls, a new talus
 		elif known["node"] != null:
 			(known["node"] as Node3D).position = row[3]
@@ -4387,7 +4402,9 @@ func _show_boulder(id: int, row: Array) -> void:
 		if falls and known["node"] != null:
 			_rock_fall(id, from, drop)
 
-		if moved or reskirt or rechunk or was_worked != (left < int(known["total"])):
+		if redrop and not (moved or reskirt or rechunk or was_worked != (left < int(known["total"]))):
+			_rock_cell_dirty(id)   # come down onto dug ground: its block draws again in turn (a hoe stroke over a field moves many in one sync)
+		elif moved or reskirt or redrop or rechunk or was_worked != (left < int(known["total"])):
 			_rock_cell_dirty(id)
 			_rock_dirty.erase(_rock_block_of(_rock_cell_of(known)))
 			_rock_refill(_rock_block_of(_rock_cell_of(known)))   # at once: the whole rock of the MultiMesh must not hide the worked one under it
@@ -4401,8 +4418,7 @@ func _show_boulder(id: int, row: Array) -> void:
 		# Granite with moss (Kathleen, white-sphere fix): the plain mid-grey material drew server boulders near white in full sun, big smooth pale eggs. The scenery
 		# boulder shader of grass_view.gd (stone mottle, moss on the tops and north side) is used instead, with its per-instance custom data turned into
 		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m).
-		var shader: Shader = Shader.new()
-		shader.code = String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
 uniform float mossiness = 0.65;
 uniform vec3 ore_tint = vec3(0.30, 0.29, 0.27);
 uniform float tint_share = 0.0;
@@ -4412,7 +4428,7 @@ uniform float vein_width = 0.1;
 uniform float vein_flat = 0.0;
 uniform float halo_share = 0.0;
 uniform float fleck_share = 0.0;
-uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle), moss_color * (0.8 + 0.4 * mottle), moss);", OUTCROP_GLSL)
+uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle), moss_color * (0.8 + 0.4 * mottle), moss);", OUTCROP_GLSL))
 		_boulder_rock = ShaderMaterial.new()
 		_boulder_rock.shader = shader
 		_boulder_rock.set_shader_parameter("fade_start", 100000.0)
@@ -4428,7 +4444,8 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
-		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true)}   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
+		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
+		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
 	_rock_cell_dirty(id)
 
@@ -4583,9 +4600,10 @@ func _rock_body(id: int) -> void:
 
 			var chunk: CollisionShape3D = CollisionShape3D.new()
 			chunk.shape = hulls[n] if share >= 1.0 else _chunk_hull(entry, n, share)
-			chunk.transform = local
+			var down: Vector3 = Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0)   # come down onto dug ground (server _settle_skirt)
+			chunk.transform = local if down.y == 0.0 else body.transform.affine_inverse() * skirt_xf.translated(down)
 			chunk.set_meta("chunk", n)
-			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r)
+			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r) + down
 
 			if _rock_round_player(middle, float(spheres[n][1]) * r, player):
 				chunk.disabled = true
@@ -4806,13 +4824,14 @@ func _rock_refill(block: Vector2i) -> void:
 					var foot: bool = int(entry["variant"]) >= SKIRT_VARIANTS   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
 					var near_m: float = (ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M) if foot else (ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M)
 
-					if (entry["chunks"] as Dictionary).is_empty():
+					if (entry["chunks"] as Dictionary).is_empty() and (entry["drops"] as Dictionary).is_empty():
 						_rock_group(groups, skirt[0], _field_rock_material(), foot and not _rock_low, near_m).append(skirt_place)
 
 						if foot:
 							_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, near_m).append(skirt_place)
 					else:
-						# A worked skirt (R-RES-ALL-ROCKS-BREAK): its small stones, then each chunk still there at its own size.
+						# A worked skirt (R-RES-ALL-ROCKS-BREAK) or one with chunks come down onto dug ground: its small stones, then each chunk still
+						# there at its own size and height.
 						_rock_group(groups, skirt[4], _field_rock_material(), false, near_m).append(skirt_place)
 						var near_looks: Array = _skirt_chunk_looks(1)
 						var far_looks: Array = _skirt_chunk_looks(0)
@@ -4823,7 +4842,7 @@ func _rock_refill(block: Vector2i) -> void:
 							if share <= 0.0:
 								continue
 
-							var chunk_place: Transform3D = skirt_place * _chunk_xf(skirt[5][n], share)
+							var chunk_place: Transform3D = (skirt_place * _chunk_xf(skirt[5][n], share)).translated(Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0))
 							_rock_group(groups, near_looks[int(skirt[6][n])], _field_rock_material(), foot and not _rock_low, near_m).append(chunk_place)
 
 							if foot:
@@ -5166,8 +5185,7 @@ void fragment() {
 
 func _crack_material() -> ShaderMaterial:
 	if _boulder_cracks == null:
-		var shader: Shader = Shader.new()
-		shader.code = CRACK_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(CRACK_SHADER)
 		_boulder_cracks = ShaderMaterial.new()
 		_boulder_cracks.shader = shader
 
@@ -6506,6 +6524,11 @@ static func _has_solid(node: Node) -> bool:
 	return false
 
 
+# A bridge of any tier (bridge_look.gd draws the tier from the structure's bridge row), with the ramps and supports the server sent.
+func _bridge_model(state: int, extra: Dictionary) -> Node3D:
+	return BridgeLook.build(_structure_by_state(state).get("bridge", {}), float(extra.get("ra", 0.0)), float(extra.get("rb", 0.0)), extra.get("sup", []))
+
+
 func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
 		return _make_brick_kiln(bool(extra.get("lit", false)))
@@ -6524,6 +6547,14 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"log_bridge":
+			return _bridge_model(state, extra)
+		"pinned_log_bridge":
+			return _bridge_model(state, extra)
+		"board_bridge":
+			return _bridge_model(state, extra)
+		"stone_bridge":
+			return _bridge_model(state, extra)
 		"mine_shaft":
 			return MineShaftLook.build(_structure_by_state(state).get("mine", {}), bool(extra.get("done", false)) and not extra.has("ghost"))
 		"campfire":
@@ -6623,8 +6654,8 @@ func _forge_fire(model: Node3D, state: int, extra: Dictionary) -> Node3D:
 
 
 # The ghost's model: a lit campfire is shown cold, a forge with no fire.
-func ghost_model(state: int) -> Node3D:
-	return _model_for_state(state, {"ghost": true})
+func ghost_model(state: int, more: Dictionary = {}) -> Node3D:   # more: a bridge's ramp lengths (ra, rb) for its ghost
+	return _model_for_state(state, more.merged({"ghost": true}))
 
 
 # A burning or laid fire takes the campfire's model for its stone ring when the file is here (its log teepee is the laid and burning wood); a
@@ -6849,6 +6880,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 const WARM_BUDGET_USEC := 6000
 const SLOW_WARM_MS := 50.0         # a single loose mesh slower than this is named in the log
 var _warm_queue: Array = []        # item numbers still to build
+var _warm_stages: Array = []       # [name, Callable] prewarm pieces still to run, one a frame before the queue
 var _warm_usec: int = 0            # time spent building them so far
 var _warm_frames: int = 0
 
@@ -6896,13 +6928,6 @@ func _start_loose_prewarm() -> void:
 	_queue_rock_hulls()
 	FrameProbe.stop("loose prewarm start: rock shapes", tq_rocks)
 	var t0: int = Time.get_ticks_usec()
-
-	var tq_pick: int = FrameProbe.start()
-
-	for group in PICKUP_FILES:
-		_pickup_group(group)
-
-	FrameProbe.stop("loose prewarm start: pickup models", tq_pick)
 	var tq_nums: int = FrameProbe.start()
 	_warm_queue = _loose_prewarm_numbers()
 	FrameProbe.stop("loose prewarm start: item list", tq_nums)
@@ -6911,15 +6936,18 @@ func _start_loose_prewarm() -> void:
 	FrameProbe.stop("loose prewarm start: model loads asked", tq_models)
 	_warm_usec = Time.get_ticks_usec() - t0
 	_warm_frames = 0
-	var tq_piece: int = FrameProbe.start()
-	PieceLook.prewarm()
-	FrameProbe.stop("loose prewarm start: piece pictures", tq_piece)
-	var tq_felled: int = FrameProbe.start()
-	_prewarm_felled()
-	FrameProbe.stop("loose prewarm start: stump", tq_felled)
-	var tq_fires: int = FrameProbe.start()
-	_prewarm_fires()
-	FrameProbe.stop("loose prewarm start: fires", tq_fires)
+	# The rest, one a frame after the welcome (QA #48, R-CORE-FIRST-TIME: the welcome's frame held 0.6 s warm and 2.1 s cold of these, Lane A 6 Dec 2026).
+	_warm_stages = [
+		["pickup models", _pickup_groups],
+		["piece pictures", func(): PieceLook.prewarm()],
+		["stump", _prewarm_felled],
+		["fires", _prewarm_fires],
+	]
+
+
+func _pickup_groups() -> void:
+	for group in PICKUP_FILES:
+		_pickup_group(group)
 
 
 func _warm_step() -> void:

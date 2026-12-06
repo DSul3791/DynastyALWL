@@ -1,0 +1,33 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode cull_disabled, blend_mix, specular_disabled;
+uniform vec4 streak : source_color = vec4(0.78, 0.84, 0.95, 0.42);
+uniform vec2 size_scale = vec2(1.0, 1.0);
+uniform sampler2D canopy : filter_linear, hint_default_black;
+uniform vec3 canopy_box = vec3(0.0, 0.0, 128.0);
+
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	vec2 uv = (o.xz - canopy_box.xy) / canopy_box.z;
+	if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+		VERTEX *= 1.0 - smoothstep(0.2, 0.8, textureLod(canopy, uv, 0.0).r);
+	}
+	VERTEX *= vec3(size_scale.x, size_scale.y, size_scale.x);
+}
+
+void fragment() {
+	ALBEDO = streak.rgb;
+	ALPHA = streak.a;
+	NORMAL = VIEW;          // a drop has no face: it takes the light the same from any side
+	ROUGHNESS = 1.0;
+}
+
+void light() {
+	// Forward scatter: light from behind the drop, toward the eye, comes through brightest.
+	float scatter = pow(max(dot(LIGHT, -VIEW), 0.0), 6.0);
+	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR / PI * (0.35 + 2.5 * scatter);
+}
+"

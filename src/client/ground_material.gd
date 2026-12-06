@@ -871,8 +871,7 @@ static func detail_array(quality: int) -> Texture2DArray:
 
 
 static func make(tables, quality: int = 2) -> ShaderMaterial:
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	start_live(material)

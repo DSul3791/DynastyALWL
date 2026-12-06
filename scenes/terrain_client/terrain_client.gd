@@ -113,6 +113,7 @@ const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const ICE_POND_DEPTH_M := 3.0           # a typical pond's depth for its freezing speed
 const CoverScript := preload("res://src/shared/cover.gd")
 const StanceScript := preload("res://src/client/stance.gd")
+const ArrivalScript := preload("res://src/client/arrival.gd")   # where the body is set down on the ground (QA #44)
 const StatusIconsScript := preload("res://src/client/status_icons.gd")
 const CarryRulesScript := preload("res://src/shared/carry_rules.gd")   # the status strip's heavy-load symbol
 const DebugHudScript := preload("res://src/client/debug_hud.gd")
@@ -129,6 +130,10 @@ const FaintEffectScript := preload("res://src/client/faint_effect.gd")
 const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
+const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
+const FeatureWarmScript := preload("res://src/client/feature_warm.gd")
+var _feature_warm: Node3D = null   # the renderer's features and last join's materials drawn while waiting for the welcome (QA #48)
+var _first_draw_hold = FirstDrawHoldScript.new()   # the world's 3D pieces shown a few new materials a frame behind the Joining window (QA #48)
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
 const FallGrowthScript := preload("res://src/client/fall_growth.gd")
 # Shown on the HUD. Owner (2026-10-19): raise it by one with every push.
@@ -179,7 +184,6 @@ const HealthBarScript := preload("res://src/client/health_bar.gd")
 const HudFadeScript := preload("res://src/client/hud_fade.gd")
 const PickupFeedScript := preload("res://src/client/pickup_feed.gd")
 const SkillNoticeScript := preload("res://src/client/skill_notice.gd")
-const MapPointerScript := preload("res://src/client/map_pointer.gd")
 const NetSettings := preload("res://src/shared/net_settings.gd")
 const StepUpScript := preload("res://src/client/step_up.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
@@ -299,10 +303,15 @@ var _ground_watchdog = GroundWatchdogScript.new()  # restarts the stream when th
 var _ground_giving_up: bool = false
 var _ground_log_msec: int = 0
 var _ground_logged: bool = false
+var _repair_msec: int = -1              # the last in-play ground repair (_repair_ground)
+var _play_wait_msec: int = -1           # in play: since when the player has waited for ground, or since the last new stream while waiting
+var _play_idle_msec: int = -1           # in play, waiting: since when nothing has been outstanding
+const PLAY_WAIT_RESTREAM_S := 60.0      # in play, waiting this long with nothing retried: a new stream all the same (the watchdog's rules found no cause)
 var _was_waiting: bool = false
 var arrival_protect_until_msec: int = 0   # no fall damage report until then (Dave 2026-10-21: arriving must not hurt)
-const ARRIVAL_HEIGHT_M := 0.5             # the body is set this far above the ground when the ground first appears
 const ARRIVAL_PROTECT_MS := 6000
+var _respawn_spot_y: float = NAN         # after a respawn or rescue: the server's spot, until the body is set down (a floor far under it is not the ground yet)
+var _respawn_msec: int = 0
 const WAGON_WAIT_S := 30          # the connect window waits at most this long (from the welcome) for Hob's wagon to stand (hob_wagon.gd settled)
 const LOAD_QUIET_MS := 3000      # placed-thing sounds stay quiet this long after landing and after the join window closes (_world_loading)
 var _load_quiet_until_msec: int = 0
@@ -541,7 +550,6 @@ var items                             # InventoryView: inventory panel (I), pick
 var harvest                           # Harvest: E prompt, tap to pick, hold to sweep
 var pickup_feed                       # PickupFeed: "+3 Firewood" notices on the left of the screen
 var skill_notice                      # SkillNotice: "Stealth +1" when a skill rises, just above the middle left (R-HUD-SKILL-UP)
-var map_pointer                       # MapPointer: the small arrow right of the hotbar to the map mark the player picked (protocol 173)
 var hotbar_strip                      # HotbarStrip: keys 1 to 0 on screen, drag items onto a key (the keys are pack slots 0 to 9)
 var heart_pulse                       # HeartPulse: the line of light over the hotbar that pulses with the heartbeat (heartbeat_design.md)
 var health_bar                        # HealthBar: the red health line just under the pulse line, the hotbar's width (R-HUD-HEALTH-BAR)
@@ -673,6 +681,12 @@ func _ready() -> void:
 			shot_lock = true   # a picture run: the mouse must not turn the player between the pose and the shot (tech/CAMERA_TURN_RECIPE.md)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			break
+
+	if DisplayServer.get_name() != "headless" and not shot_lock:   # QA #48 EXP-48D: the renderer's features switched on before any world material exists
+		_feature_warm = FeatureWarmScript.new()
+		add_child(_feature_warm)
+		_feature_warm.setup(quality)
+
 	var host: String = "127.0.0.1"
 	var port: int = 24600
 	_remote = JoinAddress.client_only()
@@ -1050,7 +1064,7 @@ func _update_connect_window() -> void:
 
 		var wagon_ok: bool = hob_wagon == null or body == null or hob_wagon.settled(body.global_position) or since >= WAGON_WAIT_S   # a player starting at the camp sees Hob's wagon there at once
 
-		if landed and since >= 3 and wagon_ok:   # never before the ground is there: a window closed at 120 s left a player looking at an empty world, and the ground watchdog's give-up (up to 180 s and more) then had no window to say it on
+		if landed and since >= 3 and wagon_ok and not _first_draw_hold.busy:   # never before the ground is there: a window closed at 120 s left a player looking at an empty world, and the ground watchdog's give-up (up to 180 s and more) then had no window to say it on
 			_telemetry.event("connect window closed after %d s in the world" % since)
 
 			if landed:
@@ -2180,8 +2194,6 @@ func _welcome_body(info: Dictionary) -> void:
 	pickup_feed.setup(items, layer)
 	skill_notice = SkillNoticeScript.new()
 	skill_notice.setup(items, layer)
-	map_pointer = MapPointerScript.new()
-	map_pointer.setup(map_knowledge, items._player_position, layer)
 	items.skill_gain_event = func(skill_name: String, gain: int) -> void: skill_notice.push(skill_name, gain)
 
 	# The server's one "received" event for every gain (pickup, quest reward, craft, harvest); Items adds the RPC.
@@ -2280,6 +2292,12 @@ func _welcome_body(info: Dictionary) -> void:
 	_join_log("JOIN: at the welcome: player y %s, viewer y %s" % ["?" if body == null else "%.1f" % body.global_position.y, _viewer_y_text()])
 	Probe.stop("welcome: join line logged", tq_join)
 	_after_welcome = []   # the next frames are timed too (_note_after_welcome)
+
+	if is_instance_valid(_feature_warm):
+		_feature_warm.stop()
+
+	if _connect_window != null and not shot_lock:   # a window run behind the Joining window; picture runs draw at once
+		_first_draw_hold.start(self)
 
 
 
@@ -3047,6 +3065,7 @@ func _setup_chat() -> void:
 			if channel == 1 and from_name == "":   # the Clan channel with no speaker: the clan's own notices (server_clans.gd CLAN)
 				items.journal.on_clan_note(text))
 		items.journal.clan_act = func(kind: int, who: String, text: String) -> void: net.clan_act.rpc_id(1, kind, who, text)
+		items.journal.notice = items.show_notice   # a new clan invite is said on screen (Dave 6 Dec 2026)
 		items.journal.map_pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void: net.map_pin_act.rpc_id(1, kind, id, x, z, text)
 
 	if robot != null or DisplayServer.get_name() == "headless":
@@ -3126,6 +3145,10 @@ func _welcome():
 # The body glides high above the spawn until the ground under it has collision. When it does, set it down just above the
 # surface and protect it for a few seconds, so arriving is not a fall (Dave 2026-10-21: damage and a faint every landing).
 func _arrive_on_ground() -> void:
+	if _ground_logged and _ground_watchdog.tries > 0:
+		_ground_watchdog = GroundWatchdogScript.new()   # back on the ground in play: the next loss gets its own tries
+		_ground_giving_up = false
+
 	if connected_msec > 0 and not _ground_logged:
 		_ground_logged = true
 		_join_log("JOIN: ground ready after %d retries, test drops %d, player %s, viewer y %s" % [_ground_watchdog.tries, stream.drops_made if stream != null else 0, str(body.global_position), _viewer_y_text()])
@@ -3133,15 +3156,17 @@ func _arrive_on_ground() -> void:
 		if _connect_window == null:
 			_offer_welcome()   # no join window up (it offers the card when it closes, so the card is never under it)
 
-	var ground: float = _ground_below(body.global_position)
+	# The feet just over the floor, never in it (QA #44: the old 0.5 m was the capsule's middle, so the feet were 0.4 m in the ground and a
+	# rescued player, lying, sank through it). Over water: at its surface, swimming, never on the bed (water has no collider).
+	var ground: float = ArrivalScript.floor_below(body)
 	var water: Dictionary = _water_here()
+	var to_y: float = ArrivalScript.set_down_y(body.global_position.y, ground, float(water["surface"]) if not water.is_empty() else NAN)
 
-	if not is_nan(ground) and not water.is_empty():
-		ground = maxf(ground, float(water["surface"]) - ARRIVAL_HEIGHT_M)   # water has no collider: arriving over it is at its surface, swimming, never on the bed
-
-	if not is_nan(ground) and body.global_position.y - ground > ARRIVAL_HEIGHT_M + 0.2:
-		body.global_position.y = ground + ARRIVAL_HEIGHT_M
+	if not is_nan(to_y):
+		body.global_position.y = to_y
 		body.velocity = Vector3.ZERO
+
+	_respawn_spot_y = NAN
 
 	arrival_protect_until_msec = Time.get_ticks_msec() + ARRIVAL_PROTECT_MS
 	_load_quiet_until_msec = Time.get_ticks_msec() + LOAD_QUIET_MS
@@ -3217,7 +3242,7 @@ func go_to_spawn() -> void:
 	body.global_position = Vector3(world["spawn"]) + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0)
 	body.velocity = Vector3.ZERO
 	_face_from_spawn(Vector3(world["spawn"]))
-	_was_waiting = true
+	_await_respawn_ground(Vector3(world["spawn"]).y)
 	arrival_protect_until_msec = Time.get_ticks_msec() + 10000
 
 
@@ -3265,7 +3290,7 @@ func _on_died(cause: String, spawn_point: Vector3) -> void:
 	body.global_position = spawn_point + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0)
 	body.velocity = Vector3.ZERO
 	_face_if_starter_spawn(spawn_point)
-	_was_waiting = true
+	_await_respawn_ground(spawn_point.y)
 	arrival_protect_until_msec = Time.get_ticks_msec() + 10000
 	_respawn_gasp()
 
@@ -3275,6 +3300,15 @@ func _on_died(cause: String, spawn_point: Vector3) -> void:
 func _respawn_gasp() -> void:
 	if sound != null:
 		sound.slots.play("respawn_gasp", body.global_position + Vector3(0.0, 1.5, 0.0))
+
+
+# Moved by the server (a death, a rescue, Go to spawn): the body waits in the air at the spot until the ground there has collision and is set
+# down on it like a first arrival (_arrive_on_ground). A floor found far under the spot (a block still loading, a cave under the camp) is not
+# taken for the ground for up to ArrivalScript.RESPAWN_WAIT_MS (QA #44: wake on the ground, never under it).
+func _await_respawn_ground(spot_y: float) -> void:
+	_was_waiting = true
+	_respawn_spot_y = spot_y
+	_respawn_msec = Time.get_ticks_msec()
 
 
 func _on_nests_sound(points: PackedVector3Array, kinds: PackedByteArray) -> void:
@@ -3313,7 +3347,7 @@ func finish_cavein_death(spawn_point: Vector3) -> void:
 	body.global_position = spawn_point + Vector3(0.0, SPAWN_LIFT_M + _spawn_y_offset, 0.0)
 	body.velocity = Vector3.ZERO
 	_face_if_starter_spawn(spawn_point)
-	_was_waiting = true
+	_await_respawn_ground(spawn_point.y)
 	arrival_protect_until_msec = Time.get_ticks_msec() + 10000
 	_respawn_gasp()
 
@@ -4634,7 +4668,7 @@ func _cut_nearest_tree() -> void:
 
 
 # The player body's collision margin. Godot's 1 mm default stopped a crouched player dead on flat forest ground (Dave 23 Nov 2026: "like I was
-# against an invisible wall but if I stood up I could walk"): at the crouch pace (0.64 m/s, about 1 cm a physics step) move_and_slide on the
+# against an invisible wall but if I stood up I could walk"): at the old crouch pace (0.64 m/s, about 1 cm a physics step; 2.8 m/s since R-MOVE-CROUCH-PACE) move_and_slide on the
 # terrain made no headway at about one walk in seven past trees near the town, touching only the floor; standing at that pace stuck as often,
 # so it is the pace, not the crouched shape. The 1 cm margin cleared the crouch pace but not slower ones; _carry_slide covers those
 # (the crouchwalk and crouchslow checks, tools/items_check.py).
@@ -5233,12 +5267,33 @@ func _run_ground_watchdog() -> void:
 		return
 
 	var now: int = Time.get_ticks_msec()
-	var action: String = _ground_watchdog.step(now, waiting_for_ground, stream.pending(), _ground_received(), _ground_failed())
+	var in_play: bool = _connect_window == null and _ground_logged
+	var pending: int = stream.pending()
+	var action: String = _ground_watchdog.step(now, waiting_for_ground, pending, _ground_received(), _ground_failed(), in_play)
 
 	# While the ground is missing, one line every 5 s (with the wall-clock time), so a hang is visible in the log before any retry.
 	if waiting_for_ground and now - _ground_log_msec >= 5000:
 		_ground_log_msec = now
 		_join_log("JOIN: waiting for ground %d s after the welcome: loads %d, received %d (total %d), failed total %d, pending %d, test drops %d, retries %d (stall %d), ray down hits: %s, player y %.1f, viewer y %s" % [int(float(now - connected_msec) * 0.001), stream.loads, stream.blocks_received, _ground_received(), _ground_failed(), stream.pending(), stream.drops_made, _ground_watchdog.tries, _ground_watchdog.stall_tries, str(_ground_ray_hits()), body.global_position.y, _viewer_y_text()])
+
+	# In play, waiting for ground must always end (Dave 6 Dec 2026): when the watchdog's rules see no cause to retry (no new failure, no stall left)
+	# for PLAY_WAIT_RESTREAM_S, a new stream all the same.
+	if pending > 0 or not waiting_for_ground:
+		_play_idle_msec = -1
+	elif _play_idle_msec < 0:
+		_play_idle_msec = now
+
+	if not (waiting_for_ground and in_play):
+		_play_wait_msec = -1
+	elif _play_wait_msec < 0 or action != "":
+		_play_wait_msec = now
+	elif _play_idle_msec >= 0 and float(now - _play_idle_msec) * 0.001 >= GroundWatchdogScript.IDLE_S and float(now - _play_wait_msec) * 0.001 >= PLAY_WAIT_RESTREAM_S:   # nothing outstanding for a while: a restart with loaders waiting leaves their blocks empty
+		_join_log("JOIN: waited %d s for ground in play with nothing asked again; a new stream (pending %d, failed total %d)" % [int(PLAY_WAIT_RESTREAM_S), stream.pending(), _ground_failed()])
+		_play_wait_msec = now
+		_ground_watchdog = GroundWatchdogScript.new()
+		_restream_ground()
+		_ground_watchdog.note_restart(now, _ground_failed())
+		return
 
 	if action == "":
 		return
@@ -5250,10 +5305,39 @@ func _run_ground_watchdog() -> void:
 		_restream_ground()
 		return
 
+	# In play there is no join window to fail in and no quitting for the player: never give up for good (Dave 6 Dec 2026, TINY on 12155: the
+	# ground went and never came back). A fresh watchdog goes on asking again, at most every GroundWatchdog.EVERY_S.
+	if in_play:
+		_ground_watchdog = GroundWatchdogScript.new()
+		_restream_ground()
+		_ground_watchdog.note_restart(now, _ground_failed())
+		_play_wait_msec = now
+		return
+
 	_ground_giving_up = true
 
 	if _connect_window != null:
 		_connect_window.fail("The ground did not arrive", "The server welcomed this game, but the ground under you did not load after %d tries.\n\nPlease quit, press Play again, and send these files from the game's user folder: telemetry_client.log and ground_mismatch.log." % _ground_watchdog.tries, func(): _finish(1))
+
+
+# In play, ground that failed to load (a block the server did not answer in time: the engine keeps it as empty air, no ground drawn and no
+# collision) is asked for again in the same session (Dave 6 Dec 2026, TINY on 12155: "his ground disappeared ... its not coming back. even when we
+# run back to our camp"): a new stream once it is quiet (GroundWatchdog.repair_due), and the engine asks for what it lacks. Waiting for ground
+# is the watchdog's (_run_ground_watchdog).
+func _repair_ground() -> void:
+	if connected_msec <= 0 or stream == null or waiting_for_ground or _connect_window != null or not _ground_logged:
+		return
+
+	var now: int = Time.get_ticks_msec()
+
+	if stream.last_fail_msec < 0 or not GroundWatchdogScript.repair_due(now, stream.pending(), stream.last_fail_msec, _repair_msec):
+		return
+
+	_join_log("GROUND REPAIR: blocks failed to load on this stream (timeouts %d, bad %d, zeroed %d); asking for them again" % [stream.timeouts, stream.bad_blocks, stream.zeroed_blocks])
+	_repair_msec = now
+	_restream_ground()
+	_ground_watchdog.note_restart(now, _ground_failed())   # the rebuild after it is not a failure of its own
+	_play_wait_msec = now
 
 
 # One join line to the telemetry log and to the console, with the wall-clock time and the seconds since the welcome (the logs had neither).
@@ -6192,6 +6276,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "fly") and is_admin_here:
 			flying = not flying
 			body.velocity = Vector3.ZERO
+			_respawn_spot_y = NAN   # a spot waited on before the flight no longer judges where it lands
 
 			if not flying:
 				arrival_protect_until_msec = Time.get_ticks_msec() + FLY_LAND_PROTECT_MS
@@ -7194,6 +7279,13 @@ func _process(delta: float) -> void:
 	Probe.frame(delta)
 	_note_after_welcome(delta)
 	_tick_hint_card()
+
+	if _first_draw_hold.busy and _first_draw_hold.step():
+		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))
+		FeatureWarmScript.record(self)
+
+		if is_instance_valid(_feature_warm):
+			_feature_warm.queue_free()   # its materials may go now: the world's own hold the shared shaders
 	_log_frame(delta)
 	if _water_spam_per_s > 0.0 and flora != null and Time.get_ticks_msec() >= _dig_spam_next_msec and Time.get_ticks_msec() - connected_msec > 8000:
 		_dig_spam_next_msec = Time.get_ticks_msec() + int(1000.0 / _water_spam_per_s)
@@ -7248,6 +7340,7 @@ func _process(delta: float) -> void:
 	_update_spring_heads(delta)
 
 	_run_ground_watchdog()
+	_repair_ground()
 
 	if _connect_window != null:
 		_update_connect_window()
@@ -7409,14 +7502,19 @@ func _process(delta: float) -> void:
 	if now - _aim_msec >= 200:
 		send_position_now()
 
-	if now >= _budget_check_msec:
+	# A backlog of saved blocks is written at once, without the size check (Dave 6 Dec 2026, a hard drive: the ground workers no longer
+	# write to disk, client_block_cache.save_block, so this keeps up with them).
+	var cache_idle: bool = _cache_task < 0 or WorkerThreadPool.is_task_completed(_cache_task)
+	var drain_only: bool = now < _budget_check_msec and cache_idle and cache.needs_drain()   # once the size check is due, the next task does both
+
+	if now >= _budget_check_msec or drain_only:
 		# Writing the pending blocks and counting the cache folder's size are disk work (on a
 		# slow disk, tens to hundreds of ms): a worker thread does it, one run at a time.
-		_budget_check_msec = now + 15000
+		# Due while a task runs: it stays due (no early flush starts meanwhile) and runs the moment that task is done.
+		if cache_idle:
+			if not drain_only:
+				_budget_check_msec = now + 15000
 
-		if _cache_task >= 0 and not WorkerThreadPool.is_task_completed(_cache_task):
-			_budget_check_msec = now + 2000
-		else:
 			if _cache_task >= 0:
 				WorkerThreadPool.wait_for_task_completion(_cache_task)
 
@@ -7426,7 +7524,7 @@ func _process(delta: float) -> void:
 			var p: Vector3 = body.global_position
 			_cache_tile = cache.tile_of_block(Vector3i(int(floor(p.x / 16.0)), 0, int(floor(p.z / 16.0))), 0)
 			_cache_removed = 0
-			_cache_task = WorkerThreadPool.add_task(_cache_upkeep)
+			_cache_task = WorkerThreadPool.add_task(_cache_upkeep.bind(not drain_only))
 
 	settled_msec = stream.last_load_msec - connected_msec
 
@@ -8762,7 +8860,14 @@ func _ground_ready() -> bool:
 	var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(here + Vector3(0.0, 1.0, 0.0), here + Vector3(0.0, -3000.0, 0.0))   # 3000 m: a start high in the air finds the collider once the column below is built
 	down.exclude = [body.get_rid()]
 
-	if not space.intersect_ray(down).is_empty():
+	var below: Dictionary = space.intersect_ray(down)
+
+	if not below.is_empty():
+		# Just moved to a respawn or rescue spot: a floor far under the spot is a hole still loading or a cave under the camp, not the ground
+		# there; the body waits at the spot for the ground (QA #44), for at most ArrivalScript.RESPAWN_WAIT_MS.
+		if not is_nan(_respawn_spot_y) and Time.get_ticks_msec() - _respawn_msec < ArrivalScript.RESPAWN_WAIT_MS and not ArrivalScript.respawn_floor_ok(float(below["position"].y), _respawn_spot_y):
+			return false
+
 		return true
 
 	var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(here + Vector3(0.0, 800.0, 0.0), here + Vector3(0.0, -1.0, 0.0))
@@ -9274,10 +9379,12 @@ func _close_line() -> void:
 		multiplayer.multiplayer_peer.close()
 
 
-# Worker thread: writes pending blocks and keeps the cache folder inside its size limit.
-func _cache_upkeep() -> void:
+# Worker thread: writes pending blocks and keeps the cache folder inside its size limit (size_check false: the blocks only).
+func _cache_upkeep(size_check: bool = true) -> void:
 	cache.flush()
-	_cache_removed = cache.enforce_budget(_cache_tile)
+
+	if size_check:
+		_cache_removed = cache.enforce_budget(_cache_tile)
 
 
 func _finish_cache_task() -> void:
@@ -9288,6 +9395,7 @@ func _finish_cache_task() -> void:
 
 func _exit_tree() -> void:
 	_telemetry.event("EXIT: game closed (exit_tree)")
+	_first_draw_hold.finish("exit")
 	_freeze_watch.stop()
 	OceanMesh.finish()   # a sea grid worker still running at a quit before the welcome
 	DynastyBodyScript.finish_clips()   # the body's clip worker still running at a quick quit (dynasty_body.gd), before the drain so its line is logged
@@ -9299,6 +9407,10 @@ func _exit_tree() -> void:
 		crash_report.mark_clean()
 
 	_finish_cache_task()
+
+	if cache != null:
+		cache.flush()   # the saved blocks still waiting in memory (client_block_cache.save_block) reach their files on every way out
+
 	_finish_ice_task()
 	_drain_incoming()
 	if stream != null:

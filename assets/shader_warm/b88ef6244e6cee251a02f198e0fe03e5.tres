@@ -1,0 +1,25 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Image" id="Image_go4dr"]
+data = {
+"data": PackedByteArray(0, 0, 0, 0),
+"format": "RGBA8",
+"height": 1,
+"mipmaps": false,
+"width": 1
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_530x3"]
+image = SubResource("Image_go4dr")
+
+[resource]
+emission_shape = 3
+emission_box_extents = Vector3(0.5, 4.5, 22)
+direction = Vector3(0.99995005, -0.009999501, 0)
+spread = 20.0
+initial_velocity_min = 2.8125095
+initial_velocity_max = 5.625019
+gravity = Vector3(0, 0, 0)
+scale_min = 0.18
+scale_max = 0.32
+color_initial_ramp = SubResource("ImageTexture_530x3")

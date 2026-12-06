@@ -350,8 +350,7 @@ func setup(client) -> void:
 	FrameProbe.stop("weather setup: splash", tq_sub1_splash)
 	var tq_sub2_drips: int = FrameProbe.start()
 	var drip_material: ShaderMaterial = ShaderMaterial.new()
-	var drip_shader: Shader = Shader.new()
-	drip_shader.code = RAIN_SHADER_LIT      # lit like the streaks; no canopy map, so nothing hides them under the crowns they fall from
+	var drip_shader: Shader = preload("res://src/client/shader_pool.gd").shared(RAIN_SHADER_LIT)      # lit like the streaks; no canopy map, so nothing hides them under the crowns they fall from
 	drip_material.shader = drip_shader
 	drip_material.set_shader_parameter("streak", Color(0.78, 0.84, 0.95, 0.32))
 	drips = RainDripsScript.new()
@@ -465,8 +464,7 @@ func _make_rain() -> GPUParticles3D:
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var shader: Shader = Shader.new()
-	shader.code = RAIN_SHADER_LIT
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(RAIN_SHADER_LIT)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("canopy", canopy.texture)

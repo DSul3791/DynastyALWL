@@ -36,6 +36,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 ## Open questions
 1. Models for the Ghillie suit and Leather - Soft boots (now recoloured looks and icons).
 2. Crowd stealth waits for towns with crowds; plain undyed wool and linen are ready for it.
+3. Dye (from the plant purpose review (R-ITEM-PURPOSE)): Plant dye and the dye plants (sunsilver leaves, and dye uses on St John's wort, elder, blackthorn and others) have no use. Proposal: dyed cloth and clothing colours (Black dye for stealth gear is made from iron and tannin, not from plant dye). Needs a dye step at the loom or tailor's table: Dave's call.
 
 ## Material values (built 5 Dec 2026)
 Every fabric gets a noise value per way of moving and a look value for animals and for people by day and night; the loudest piece is what is heard, the outer layer is what is seen; capped so stance, cover and the Stealth skill still matter most. Full table and steps: [Stealth gear proposal](../STEALTH_GEAR.md). In short: grass and fibre are loud walking, quiet crawling and hard for animals to see; fur and wool are quiet; linen and undyed wool are plain but pale at night; oilcloth rustles; metal jingles and shines by day.

@@ -503,6 +503,31 @@ func _variants(slot: String) -> Array:
 	return []
 
 
+# A positional bed's (unit size, reach) in metres from its slot's "positional" row (max_distance_m and the table_m distance where it is at half):
+# Godot's inverse distance is at half at twice the unit size. Never farther or louder than the old fixed 10 m unit and 90 m reach (QA #40,
+# 6 Dec 2026: the pond bed, meant to be gone at 40 m, played at 0 dB with a 90 m reach and was heard -18 dB 64 m from a brook).
+const POSITIONAL_UNIT_M := 10.0
+const POSITIONAL_REACH_M := 90.0
+
+
+static func positional_reach(slot_def: Dictionary) -> Vector2:
+	var row: Dictionary = slot_def.get("positional", {})
+	var reach: float = minf(float(row.get("max_distance_m", POSITIONAL_REACH_M)), POSITIONAL_REACH_M)
+	var unit: float = POSITIONAL_UNIT_M
+	var table: Array = row.get("table_m", [])
+
+	for i in range(1, table.size()):
+		var a: Array = table[i - 1]
+		var b: Array = table[i]
+
+		if float(a[1]) >= 0.5 and float(b[1]) <= 0.5 and float(a[1]) > float(b[1]):
+			var half_m: float = lerpf(float(a[0]), float(b[0]), (float(a[1]) - 0.5) / (float(a[1]) - float(b[1])))
+			unit = minf(half_m * 0.5, POSITIONAL_UNIT_M)
+			break
+
+	return Vector2(unit, reach)
+
+
 func _looped(stream: AudioStream) -> AudioStream:
 	if stream is AudioStreamOggVorbis:
 		var copy: AudioStream = stream.duplicate()
@@ -578,7 +603,8 @@ func _set_positional(body: Node3D) -> void:
 		if stream == null or not _stage.has_room():
 			continue
 
-		var player: AudioStreamPlayer3D = Sound3D.make(self, "Nature", 10.0, 90.0)
+		var reach: Vector2 = positional_reach(_slots[slot])
+		var player: AudioStreamPlayer3D = Sound3D.make(self, "Nature", reach.x, reach.y)
 		player.name = slot
 		player.stream = _looped(stream)
 		player.volume_db = SILENT_DB

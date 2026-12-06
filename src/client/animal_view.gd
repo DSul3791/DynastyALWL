@@ -1122,8 +1122,7 @@ func on_blood(points: PackedVector3Array) -> void:
 	if _blood_mat == null:
 		# A blood trail spot as a ragged splash, not a perfect red disc (Kathreen, 3 Nov 2026): the edge is cut by noise into drips and a few flung drops,
 		# wet and dark red in the middle, drying brown at the rim. Each spot is turned at random, so no two look the same.
-		var shader: Shader = Shader.new()
-		shader.code = BLOOD_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(BLOOD_SHADER)
 		_blood_mat = ShaderMaterial.new()
 		_blood_mat.shader = shader
 
@@ -2124,8 +2123,7 @@ func _eye_glow(meshes: Array, row: Dictionary) -> void:
 		return
 
 	if _eye_shader == null:
-		_eye_shader = Shader.new()
-		_eye_shader.code = EYE_GLOW_SHADER
+		_eye_shader = preload("res://src/client/shader_pool.gd").shared(EYE_GLOW_SHADER)
 
 	for m in meshes:
 		var mi: MeshInstance3D = m
@@ -3385,8 +3383,7 @@ func _material(color: Color) -> Material:
 
 	if not _mats.has(key):
 		if _coat_shader == null:
-			_coat_shader = Shader.new()
-			_coat_shader.code = COAT_SHADER
+			_coat_shader = preload("res://src/client/shader_pool.gd").shared(COAT_SHADER)
 
 		var m: ShaderMaterial = ShaderMaterial.new()
 		m.shader = _coat_shader

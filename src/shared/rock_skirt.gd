@@ -105,7 +105,14 @@ static func chunk_spot(pos: Vector3, row: Dictionary, n: int) -> Vector3:
 	var up: Vector3 = Vector3(-float(skirt[0]), 1.0, -float(skirt[1])).normalized()
 	var r: float = scale_of(float(row.get("radius", 0.5)))
 	var local: Vector3 = Vector3(float(chunks[n][0]) * r, 0.0, float(chunks[n][1]) * r)
-	return pos + Vector3(0.0, float(skirt[2]), 0.0) + Basis(Quaternion(Vector3.UP, up)) * local
+	return pos + Vector3(0.0, float(skirt[2]) - drop_of(row, n), 0.0) + Basis(Quaternion(Vector3.UP, up)) * local
+
+
+# How far chunk `n` has come down from the skirt's plane since the ground under it was dug or levelled away (a row's "drops", keys int or strings
+# from a JSON save; 0 when it lies where it was laid). Dave 6 Dec 2026: "boulders are not falling when I level the ground out from under them".
+static func drop_of(row: Dictionary, n: int) -> float:
+	var drops: Dictionary = row.get("drops", {})
+	return float(drops.get(n, drops.get(str(n), 0.0)))
 
 
 # The full radius of chunk `n` of a rock of `radius` with variant `v` (0 when there is none).

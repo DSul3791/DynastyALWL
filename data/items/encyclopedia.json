@@ -16,7 +16,7 @@
 		"aloe_gel": {
 			"name": "Aloe gel",
 			"kind": "material",
-			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin. Nothing uses it yet.",
+			"description": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin.",
 			"how_to_get": [
 				"Picked from aloe (all)"
 			],
@@ -34,7 +34,7 @@
 		"angelica_roots": {
 			"name": "Angelica roots",
 			"kind": "material",
-			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy. Nothing uses it yet.",
+			"description": "A thick aromatic root of angelica. Chewed or steeped as a warming remedy.",
 			"how_to_get": [
 				"Harvested from angelica"
 			],
@@ -52,7 +52,7 @@
 		"arnica_flowers": {
 			"name": "Arnica flowers",
 			"kind": "material",
-			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them. Nothing uses it yet.",
+			"description": "Bright yellow mountain daisies. Their salve eases bruises; never eat them.",
 			"how_to_get": [
 				"Harvested from arnica"
 			],
@@ -62,7 +62,7 @@
 		"banana_leaves": {
 			"name": "Banana leaves",
 			"kind": "material",
-			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs. Nothing uses it yet.",
+			"description": "Broad glossy leaves of the wild banana. Good for wrapping food and shelter roofs.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -165,7 +165,7 @@
 		"brinebells": {
 			"name": "Brinebells",
 			"kind": "material",
-			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste. Nothing uses it yet.",
+			"description": "Salt-loving shore flowers that ring like little bells, salty to the taste.",
 			"how_to_get": [
 				"Picked from brinebell (summer)"
 			],
@@ -275,7 +275,7 @@
 		"cinderfoot_caps": {
 			"name": "Cinderfoot caps",
 			"kind": "material",
-			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified. Nothing uses it yet.",
+			"description": "Rust-orange mushroom caps with dark gills, found where old fires burned. Not for eating until identified.",
 			"how_to_get": [
 				"Picked from cinderfoot (all)"
 			],
@@ -379,7 +379,7 @@
 		"dandelion_flowers": {
 			"name": "Dandelion flowers",
 			"kind": "material",
-			"description": "Bright yellow flower heads. Fried or steeped for tea. Nothing uses it yet.",
+			"description": "Bright yellow flower heads. Fried or steeped for tea.",
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
@@ -399,7 +399,7 @@
 		"dandelion_roots": {
 			"name": "Dandelion roots",
 			"kind": "material",
-			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled. Nothing uses it yet.",
+			"description": "A long pale taproot, bitter. Roasted and ground as a coffee, or boiled.",
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
@@ -420,7 +420,7 @@
 		"drakethorn_berries": {
 			"name": "Drakethorn berries",
 			"kind": "material",
-			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified. Nothing uses it yet.",
+			"description": "Dark red berries on a thorny shrub said to grow where drakes have lain. Handle with care until identified.",
 			"how_to_get": [
 				"Harvested from drakethorn"
 			],
@@ -430,7 +430,7 @@
 		"duskmallow_flowers": {
 			"name": "Duskmallow flowers",
 			"kind": "material",
-			"description": "Soft violet blooms that open at dusk. Their scent is calming. Nothing uses it yet.",
+			"description": "Soft violet blooms that open at dusk. Their scent is calming.",
 			"how_to_get": [
 				"Picked from duskmallow (summer/autumn)"
 			],
@@ -440,7 +440,7 @@
 		"duskmallow_roots": {
 			"name": "Duskmallow roots",
 			"kind": "material",
-			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat. Nothing uses it yet.",
+			"description": "Pale roots of duskmallow, slimy when boiled. Soothes a sore throat.",
 			"how_to_get": [
 				"Picked from duskmallow (summer/autumn)"
 			],
@@ -480,7 +480,7 @@
 		"elderflowers": {
 			"name": "Elderflowers",
 			"kind": "material",
-			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial. Nothing uses it yet.",
+			"description": "Creamy lacy flower sprays with a sweet musky smell. Steeped as a cordial.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -488,7 +488,7 @@
 		"emberroots": {
 			"name": "Emberroots",
 			"kind": "material",
-			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice. Nothing uses it yet.",
+			"description": "Red-brown roots that stay warm to the touch. Said to be good fuel and a hot spice.",
 			"how_to_get": [
 				"Picked from emberroot (autumn/winter)"
 			],
@@ -525,7 +525,7 @@
 		"feverfew": {
 			"name": "Feverfew",
 			"kind": "material",
-			"description": "Small daisy-like flowers with bitter leaves. A headache remedy. Nothing uses it yet.",
+			"description": "Small daisy-like flowers with bitter leaves. A headache remedy.",
 			"how_to_get": [
 				"Harvested from feverfew"
 			],
@@ -666,7 +666,7 @@
 		"hagwillow_bark": {
 			"name": "Hagwillow bark",
 			"kind": "material",
-			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches. Nothing uses it yet.",
+			"description": "Grey twisted bark of the hag willow, bitter. Steeped it eases aches.",
 			"how_to_get": [
 				"Picked from hagwillow (all)"
 			],
@@ -676,7 +676,7 @@
 		"hagwillow_withies": {
 			"name": "Hagwillow withies",
 			"kind": "material",
-			"description": "Springy shoots of the hag willow. Woven into baskets and fences. Nothing uses it yet.",
+			"description": "Springy shoots of the hag willow. Woven into baskets and fences.",
 			"how_to_get": [
 				"Picked from hagwillow (all)"
 			],
@@ -714,7 +714,7 @@
 		"hawthorn_blossom": {
 			"name": "Hawthorn blossom",
 			"kind": "material",
-			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic. Nothing uses it yet.",
+			"description": "White spring blossom of the hawthorn, sweet and faintly rank. A mild heart tonic.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -747,7 +747,7 @@
 		"heartroots": {
 			"name": "Heartroots",
 			"kind": "material",
-			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy. Nothing uses it yet.",
+			"description": "Red knotted roots shaped like fists. A hardy food and a warming remedy.",
 			"how_to_get": [
 				"Harvested from heartroot"
 			],
@@ -819,7 +819,7 @@
 		"honeyspindle_pods": {
 			"name": "Honeyspindle pods",
 			"kind": "material",
-			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew. Nothing uses it yet.",
+			"description": "Slim pods of the honeyspindle, full of sweet seed. Good to chew.",
 			"how_to_get": [
 				"Picked from honeyspindle (summer)"
 			],
@@ -937,7 +937,7 @@
 		"marrowroots": {
 			"name": "Marrowroots",
 			"kind": "material",
-			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling. Nothing uses it yet.",
+			"description": "Fat pale roots as thick as a wrist. Cooked, they are soft and filling.",
 			"how_to_get": [
 				"Harvested from marrowroot"
 			],
@@ -947,7 +947,7 @@
 		"meadowsweet_flowers": {
 			"name": "Meadowsweet flowers",
 			"kind": "material",
-			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches. Nothing uses it yet.",
+			"description": "Frothy cream flowers smelling of honey and almonds. A mild remedy for aches.",
 			"how_to_get": [
 				"Harvested from meadowsweet"
 			],
@@ -991,7 +991,7 @@
 		"mirrorcap_caps": {
 			"name": "Mirrorcap caps",
 			"kind": "material",
-			"description": "Shiny silver-grey mushroom caps. Not for eating until identified. Nothing uses it yet.",
+			"description": "Shiny silver-grey mushroom caps. Not for eating until identified.",
 			"how_to_get": [
 				"Picked from mirrorcap (autumn)"
 			],
@@ -1023,7 +1023,7 @@
 		"mugwort": {
 			"name": "Mugwort",
 			"kind": "material",
-			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned. Nothing uses it yet.",
+			"description": "Grey-green leaves with a bitter smell. A hardy herb, steeped or burned.",
 			"how_to_get": [
 				"Harvested from mugwort"
 			],
@@ -1195,7 +1195,7 @@
 		"quenchbell_heads": {
 			"name": "Quenchbell heads",
 			"kind": "material",
-			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water. Nothing uses it yet.",
+			"description": "Blue bell-shaped flower heads holding a mouthful of sweet water.",
 			"how_to_get": [
 				"Picked from quenchbell (summer)"
 			],
@@ -1219,7 +1219,7 @@
 		"raspberry_leaves": {
 			"name": "Raspberry leaves",
 			"kind": "material",
-			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea. Nothing uses it yet.",
+			"description": "Toothed leaves of the raspberry cane. Steeped as a soothing tea.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1227,7 +1227,7 @@
 		"reed_stems": {
 			"name": "Reed stems",
 			"kind": "material",
-			"description": "Long hollow stems of reed. Woven or bundled. Nothing uses it yet.",
+			"description": "Long hollow stems of reed. Woven or bundled.",
 			"how_to_get": [
 				"Picked from common reed (all)"
 			],
@@ -1251,7 +1251,7 @@
 		"rimecap_caps": {
 			"name": "Rimecap caps",
 			"kind": "material",
-			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified. Nothing uses it yet.",
+			"description": "Frost-pale mushroom caps that grow on cold north slopes. Not for eating until identified.",
 			"how_to_get": [
 				"Picked from rimecap (autumn/winter)"
 			],
@@ -1261,7 +1261,7 @@
 		"riverbraid_stems": {
 			"name": "Riverbraid stems",
 			"kind": "material",
-			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets. Nothing uses it yet.",
+			"description": "Long flexible stems of a river plant, easily plaited into rope and baskets.",
 			"how_to_get": [
 				"Picked from riverbraid (summer/autumn)"
 			],
@@ -1271,7 +1271,7 @@
 		"rose_hips": {
 			"name": "Rose hips",
 			"kind": "material",
-			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup. Nothing uses it yet.",
+			"description": "Bright red seed pods of the wild rose. Tart and full of seeds; boiled into syrup.",
 			"how_to_get": [
 				"Picked from wild rose in autumn"
 			],
@@ -1281,7 +1281,7 @@
 		"rose_petals": {
 			"name": "Rose petals",
 			"kind": "material",
-			"description": "Soft pink wild rose petals. Scent a room or steep in water. Nothing uses it yet.",
+			"description": "Soft pink wild rose petals. Scent a room or steep in water.",
 			"how_to_get": [
 				"Picked from wild rose in summer"
 			],
@@ -1379,7 +1379,7 @@
 		"sevenyear_bulbs": {
 			"name": "Sevenyear bulbs",
 			"kind": "material",
-			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season. Nothing uses it yet.",
+			"description": "A pale bulb of the sevenyear lily. Said to wait years for its season.",
 			"how_to_get": [
 				"Picked from sevenyear lily (summer)"
 			],
@@ -1440,7 +1440,7 @@
 		"st_johns_wort": {
 			"name": "St John's wort",
 			"kind": "material",
-			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy. Nothing uses it yet.",
+			"description": "Yellow star flowers with dotted leaves. Steeped for a gentle remedy.",
 			"how_to_get": [
 				"Harvested from St John's wort"
 			],
@@ -1483,7 +1483,7 @@
 		"stormreed_stalks": {
 			"name": "Stormreed stalks",
 			"kind": "material",
-			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible. Nothing uses it yet.",
+			"description": "Tough hollow stalks of a reed that sings in a gale. Strong and flexible.",
 			"how_to_get": [
 				"Picked from stormreed (summer/autumn)"
 			],
@@ -1551,7 +1551,7 @@
 		"tanglewort_vines": {
 			"name": "Tanglewort vines",
 			"kind": "material",
-			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted. Nothing uses it yet.",
+			"description": "Long wiry vines that snare ankles. Strong cord when stripped and twisted.",
 			"how_to_get": [
 				"Picked from tanglewort (all)"
 			],
@@ -1607,7 +1607,7 @@
 		"thorny_canes": {
 			"name": "Thorny canes",
 			"kind": "material",
-			"description": "Long thorny bramble canes. Used for fencing and snares. Nothing uses it yet.",
+			"description": "Long thorny bramble canes. Used for fencing and snares.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1615,7 +1615,7 @@
 		"thorny_wood": {
 			"name": "Thorny wood",
 			"kind": "material",
-			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles. Nothing uses it yet.",
+			"description": "Hard dark wood of the blackthorn, covered in thorns. Makes tough tool handles.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -1649,7 +1649,7 @@
 		"tideglass_fronds": {
 			"name": "Tideglass fronds",
 			"kind": "material",
-			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust. Nothing uses it yet.",
+			"description": "Clear glassy sea fronds found at the tide line. Brittle; dry to a salt crust.",
 			"how_to_get": [
 				"Picked from tideglass weed (summer)"
 			],
@@ -1690,7 +1690,7 @@
 		"truthsage_leaves": {
 			"name": "Truthsage leaves",
 			"kind": "material",
-			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue. Nothing uses it yet.",
+			"description": "Silver-grey leaves with a clean sharp smell. Said to loosen the tongue.",
 			"how_to_get": [
 				"Harvested from truthsage"
 			],
@@ -1700,7 +1700,7 @@
 		"valerian_roots": {
 			"name": "Valerian roots",
 			"kind": "material",
-			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep. Nothing uses it yet.",
+			"description": "Strong-smelling pale roots. Steeped to calm the nerves and help sleep.",
 			"how_to_get": [
 				"Harvested from valerian"
 			],
@@ -1817,7 +1817,7 @@
 		"wild_garlic_bulbs": {
 			"name": "Wild garlic bulbs",
 			"kind": "material",
-			"description": "Small white bulbs with a sharp smell. Flavour any dish. Nothing uses it yet.",
+			"description": "Small white bulbs with a sharp smell. Flavour any dish.",
 			"how_to_get": [
 				"Picked from wild garlic (spring)"
 			],
@@ -1881,7 +1881,7 @@
 		"withies": {
 			"name": "Withies",
 			"kind": "material",
-			"description": "Long thin willow shoots. Woven into baskets and hurdles. Nothing uses it yet.",
+			"description": "Long thin willow shoots. Woven into baskets and hurdles.",
 			"how_to_get": [
 				"From a felled willow"
 			],
@@ -1928,7 +1928,7 @@
 		"yarrow": {
 			"name": "Yarrow",
 			"kind": "material",
-			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding. Nothing uses it yet.",
+			"description": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding.",
 			"how_to_get": [
 				"Harvested from yarrow",
 				"Picked from yarrow"
@@ -6915,7 +6915,7 @@
 		"lettuce": {
 			"name": "Lettuce",
 			"kind": "material",
-			"description": "Soft green leaves that grow fast and spoil fast. Nothing uses it yet.",
+			"description": "Soft green leaves that grow fast and spoil fast.",
 			"how_to_get": [
 				"Not yet obtainable"
 			],

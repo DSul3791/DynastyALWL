@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
+    "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
@@ -25,6 +26,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
+    "R-BUILD-BRIDGES": ["test_bridges"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
@@ -33,6 +35,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
+    "R-WORLD-FLOATING-GROUND": ["test_ground_collapse"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
@@ -136,6 +139,9 @@ def bears(run):
         check("R-ANIMAL-BEAR", flee > run, f"{sid} flees at {flee} m/s, faster than the player's {run} m/s run")
         check("R-ANIMAL-BEAR", lope > run, f"{sid} lopes at {lope:.1f} m/s after its burst, still faster than {run} m/s (\"out run me\")")
         check("R-ANIMAL-BEAR", b.get("defend", {}).get("trapped_fights") is True, f"{sid} fights when trapped or chased down")
+        charge = float(b.get("defend", {})["charge_mps"])
+        for what, mps in (("flees", flee), ("lopes", lope), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
+            check("R-ANIMAL-BEAR-SPEED", run < mps <= run * 1.10 + 1e-6, f"{sid} {what} at {mps:.1f} m/s: above the player's {run} m/s run by no more than 10 percent")
 
 
 def status_strip():
@@ -452,6 +458,14 @@ def rocks_at_rest():
     check("R-RES-BOULDER-PHYSICS", float(fields["steepest"]) <= 0.71 and float(fields["scree_flat_max"]) <= 0.71, f"loose rock only on ground of rise 0.7 or less (steepest {fields['steepest']}, scree_flat_max {fields['scree_flat_max']})")
 
 
+def no_gps():
+    # the gone file's path is built from parts: merge_check reads a whole path as a use
+    net = (ROOT / "src/stream/terrain_net.gd").read_text(encoding="utf-8")
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
+    check("R-MAP-NO-GPS", not (ROOT / "src/client" / ("map_" + "pointer.gd")).exists() and "map_pointer" not in client, "no HUD pointer to a map mark")
+    check("R-MAP-NO-GPS", "PIN_POINT" not in net and "pointed" not in net[net.find("func map_pins"):net.find("func map_pins") + 200], "the server sends no pick to point to")
+
+
 def all_rocks_break():
     """R-RES-ALL-ROCKS-BREAK: every rock a player can strike breaks: a blow on a chunk of a mountain rock's broken rock names its rock and
     chunk (held_item -> rock_struck), the server breaks that chunk like a boulder and keeps what is left of it in the save, and a worked-out
@@ -725,6 +739,18 @@ def cooking_and_archery():
     check("R-SKILLS", "archery" in types["weapons"]["skills"] and "cooking" in types["chef"]["skills"], "Archery is taught by the weapons trainers, Cooking by the chefs")
 
 
+def athletics_physical():
+    """R-SKILLS-ATHLETICS: Athleticism gains xp from anything physical (running, working, building, jumping, swimming, carrying)."""
+    sk = data("data/items/skills.json")
+    acts, athl = sk["actions"], sk["system"].get("athletics", {})
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-SKILLS-ATHLETICS", acts.get("exert", {}).get("skill") == "athletics" and acts.get("build", {}).get("skill") == "athletics"
+          and acts.get("jump", {}).get("skill") == "jumping" and float(athl.get("every_s", 0)) > 0,
+          "physical effort, a finished building piece and a jump all practise Athleticism (skills.json actions exert, build, jump)")
+    check("R-SKILLS-ATHLETICS", "_train_athletics(peer, physical_effort_of(peer)" in src and 'practice(peer, "build")' in src and 'practice(peer, "jump")' in src,
+          "the server feeds walking, running, swimming, tool work and carrying, building and jumping to Athleticism")
+
+
 def skill_trainers():
     """R-SKILLS-TRAINERS: every skill falls under a trainer type with ranks Trainer, Expert, Master; Edda is the Weapons Trainer, Hob the Craftsman."""
     t = data("data/npcs/trainers.json")
@@ -869,13 +895,17 @@ def chicken_coop():
 
 
 def cages():
-    """R-ANIMAL-CAGES: a Rabbit cage fed on berries, vegetables or leaves; bird cages in more than one size fed on seed; live birds also go
-    in chicken coops."""
+    """R-ANIMAL-CAGES: an Animal cage (the old Rabbit cage) takes any live small animal, rabbits fed on berries, vegetables or leaves and birds
+    on seed; bird cages in more than one size fed on seed; live birds also go in chicken coops."""
     coops = data("data/animals/coops.json")
+    items = data("data/items/items.json")["items"]
     rows = {k: v["cage"] for k, v in data("data/items/structures.json")["structures"].items() if "cage" in v}
-    rabbit = [r for r in rows.values() if r.get("takes") == "rabbits"]
+    small = coops["live"].get("small", [])
+    rabbit = [r for r in rows.values() if r.get("takes") == "small"]
     birds = sorted({int(r.get("room", 0)) for r in rows.values() if r.get("takes") == "birds"})
-    check("R-ANIMAL-CAGES", rabbit and all(int(r["room"]) > 1 and r.get("feed") == "greens" for r in rabbit), "a large rabbit cage holds a few rabbits, fed on greens (\"a large rabbit cage you can put a few rabbits in\")")
+    check("R-ANIMAL-CAGES", rabbit and all(int(r["room"]) > 1 and r.get("feed") == "greens" for r in rabbit), "a large cage holds a few animals, its rabbits fed on greens (\"a large rabbit cage you can put a few rabbits in\")")
+    check("R-ANIMAL-CAGES", all(k in small for k in coops["live"]["rabbits"] + coops["live"]["birds"]) and items["rabbit_cage"]["name"] == "Animal cage", "the Animal cage takes any live small animal (\"the rabbit cages should just be animal cages you can put any live small animal in it\")")
+    check("R-ANIMAL-CAGES", coops["cage_feed"].get("rabbit") == "greens" and all(coops["cage_feed"].get(items[k]["live_of"]) == "seed" for k in coops["live"]["birds"]), "in an Animal cage rabbits eat greens and birds seed, each kind its own food")
     greens = coops["feeds"]["greens"]
     check("R-ANIMAL-CAGES", all(any(g == x or g.endswith(x) for x in greens["ids"] + greens["suffix"]) for g in ("berries", "carrot", "leaves")), "berries, vegetables and leaves feed them")
     check("R-ANIMAL-CAGES", len(birds) >= 2 and all(r.get("feed") == "seed" for r in rows.values() if r.get("takes") == "birds"), f"bird cages in different sizes ({birds}), fed on seed")
@@ -922,6 +952,26 @@ def tent():
     check("R-BUILD-TENT", row.get("shelter") and all(float(row.get(k, 0)) > 0 for k in ("half_x", "half_z", "height")), "the Tent is a shelter with a roof box (rain cover, bed spot)")
     check("R-BUILD-TENT", float(row.get("eave_m", 0)) >= 0.45 + 1.8 + 0.1 and float(row.get("height", 0)) >= float(row.get("eave_m", 0)), "a 1.8 m player standing on a bed (top 0.45 m) inside clears the eaves, the lowest of the roof (\"stand on top of the bed without hitting the your head on the roof\")")
     check("R-BUILD-TENT", len(bp) == 1 and bp[0].get("known") and not bp[0].get("retired") and any(c[0] == "hide" for c in bp[0]["cost"]), "a known hammer blueprint builds it from hides")
+
+
+def bridges():
+    """R-BUILD-BRIDGES: bridges as the design docs describe (building tiers plan s7, Dave 22 Oct 2026; his 24 Oct answer): a hammer blueprint
+    that is a whole bridge, a deck 2 m wide and a 1 in 6 ramp at each end down to the ground, a ramp falling at most 5 m, cost by the metre."""
+    rows = data("data/items/structures.json")["structures"]
+    bridges = {k: r for k, r in rows.items() if isinstance(r, dict) and "bridge" in r}
+    bps = [b for b in data("data/items/blueprints.json")["blueprints"].values() if isinstance(b, dict) and b.get("structure") in bridges]
+    check("R-BUILD-BRIDGES", len(bridges) >= 1 and len(bps) == len(bridges) and all(b.get("known") and not b.get("retired") and b.get("per_m") for b in bps), "every bridge is a known hammer blueprint costed by the metre")
+    check("R-BUILD-BRIDGES", all(float(r["bridge"]["width_m"]) == 2.0 and float(r["bridge"]["slope"]) == 6.0 and float(r["bridge"]["bury_m"]) == 1.0 for r in bridges.values()), "2 m wide, ramps 1 in 6 that run 1 m into the ground")
+    check("R-BUILD-BRIDGES", all(float(r["bridge"]["max_drop_m"]) == 5.0 for r in bridges.values()), "\"make the poles 5 m long from the bottom of the bridge floor and make the ramps go down to whatever that same height is\"")
+    sizes = {}
+    for r in bridges.values():
+        sizes.setdefault(r["bridge"]["tier"], set()).add(float(r["bridge"]["deck_m"]))
+    check("R-BUILD-BRIDGES", all(sizes.get(t) == {5.0, 10.0, 20.0} for t in ("rustic", "refined", "sturdy")), "bridge blueprints in 5 m, 10 m and 20 m for each tier past Crude (the plan's sizes)")
+    check("R-BUILD-BRIDGES", all(b.get("support_per_m") for b in bps if float(rows[b["structure"]]["bridge"]["deck_m"]) > float(rows[b["structure"]]["bridge"].get("max_free_m", 99.0))), "a bridge longer than its free span has supports, costed by the metre of their height")
+    shared = (ROOT / "src/shared/bridge_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-BRIDGES", "under - g > float(c.get(\"max_drop_m\", 5.0))" in shared, "a support reaches at most 5 m below the deck (\"make the poles 5 m long from the bottom of the bridge floor\")")
+    src = (ROOT / "src/stream/server_bridges.gd").read_text(encoding="utf-8")
+    check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at," in src, "the server works the ramps out from its own ground, never the client's")
 
 
 def coop_tiers():
@@ -1289,6 +1339,9 @@ def item_purpose():
     given = [k for k in gone if k in yields or f'"{k}"' in trunk]
     check("R-ITEM-PURPOSE", not given, f"no plant or felled tree gives one ({given})")
     check("R-ITEM-PURPOSE", data("data/items/recipes.json")["recipes"]["fine_leather"].get("retired") is True, "the Fine leather recipe is retired")
+    live_recipes = [v for v in data("data/items/recipes.json")["recipes"].values() if isinstance(v, dict) and not v.get("retired")]
+    fibre = sorted({n[0] for v in live_recipes if v.get("gives", [""])[0] == "plant_fibre" for n in v["needs"]})
+    check("R-ITEM-PURPOSE", len(fibre) >= 8, f"plant fibre comes from many plants, not flax alone ({fibre})")
     models = [k for k in gone if k in data("data/look/model_files.json")["items"]]
     check("R-ITEM-PURPOSE", not models, f"no model row for a retired material ({models})")
 
@@ -1347,13 +1400,13 @@ def main():
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
-             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
+             "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps}
     for key, step in steps.items():
         try:
             step()

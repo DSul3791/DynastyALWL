@@ -40,8 +40,7 @@ func setup(terrain: Node3D, flora, quality: int) -> void:
 	_terrain = terrain
 	_flora = flora
 	_quality = clampi(quality, 0, CARDS.size() - 1)
-	var shader: Shader = Shader.new()
-	shader.code = GrassViewScript.SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(GrassViewScript.SHADER)
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	_material.set_shader_parameter("blades", GrassViewScript._load_texture("fern"))

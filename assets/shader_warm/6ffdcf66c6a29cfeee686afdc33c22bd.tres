@@ -1,0 +1,28 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Image" id="Image_jf4to"]
+data = {
+"data": PackedByteArray(0, 0, 0, 0),
+"format": "RGBA8",
+"height": 1,
+"mipmaps": false,
+"width": 1
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_e76xp"]
+image = SubResource("Image_jf4to")
+
+[resource]
+emission_shape = 1
+emission_sphere_radius = 0.15
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0.93415993, 0.34231618, -0.10082109)
+spread = 6.0
+initial_velocity_min = 0.78874457
+initial_velocity_max = 0.9640211
+gravity = Vector3(0.12280226, -0.009000001, -0.013253681)
+scale_min = 0.24
+scale_max = 0.36
+scale_curve = SubResource("ImageTexture_e76xp")
+color_ramp = SubResource("ImageTexture_e76xp")
