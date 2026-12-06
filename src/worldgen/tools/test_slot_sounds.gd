@@ -181,11 +181,14 @@ func _check_sites(names: Array) -> void:
 
 	var no_clips_yet: Array = ["bandit"]   # kinds mapped without a step slot yet (a camp bandit, drawn as the human ragdoll: its steps come with stage 3)
 
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json"))
+	var species: Dictionary = (rows as Dictionary).get("species", {}) if rows is Dictionary else {}
+
 	for kind in AnimalView.KIND_OF_SPECIES.values():
 		var slot: String = "rabbit_hop" if kind == "rabbit" else "%s_step" % kind
 
-		if no_clips_yet.has(kind):
-			continue
+		if no_clips_yet.has(kind) or (species.get(kind, {}).get("soar", {}) as Dictionary).has("depth_m"):
+			continue   # sea life (soar depth_m, 6 Dec 2026) only swims: no footsteps
 
 		check(names.has(slot), "animal kind %s maps to slot %s" % [kind, slot])
 

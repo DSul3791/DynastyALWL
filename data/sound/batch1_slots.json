@@ -637,6 +637,162 @@
    "status": "filled",
    "note": "borrowed from deer"
   },
+  "lumicervus_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/deer_step_0.ogg",
+    "res://assets/audio/batch1/deer_step_1.ogg",
+    "res://assets/audio/batch1/deer_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -12,
+   "status": "filled",
+   "note": "borrowed from deer"
+  },
+  "testudo_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/horse_step_0.ogg",
+    "res://assets/audio/batch1/horse_step_1.ogg",
+    "res://assets/audio/batch1/horse_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -18,
+   "status": "filled",
+   "note": "borrowed from horse"
+  },
+  "caligofelis_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/fox_step_0.ogg",
+    "res://assets/audio/batch1/fox_step_1.ogg",
+    "res://assets/audio/batch1/fox_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -16,
+   "status": "filled",
+   "note": "borrowed from fox"
+  },
+  "monoceros_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/horse_step_0.ogg",
+    "res://assets/audio/batch1/horse_step_1.ogg",
+    "res://assets/audio/batch1/horse_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -12,
+   "status": "filled",
+   "note": "borrowed from horse"
+  },
+  "lapidivorax_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/fox_step_0.ogg",
+    "res://assets/audio/batch1/fox_step_1.ogg",
+    "res://assets/audio/batch1/fox_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -16,
+   "status": "filled",
+   "note": "borrowed from fox"
+  },
+  "gold_dragon_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/moose_step_0.ogg",
+    "res://assets/audio/batch1/moose_step_1.ogg",
+    "res://assets/audio/batch1/moose_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -4,
+   "status": "filled",
+   "note": "borrowed from moose"
+  },
+  "silver_dragon_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/moose_step_0.ogg",
+    "res://assets/audio/batch1/moose_step_1.ogg",
+    "res://assets/audio/batch1/moose_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -4,
+   "status": "filled",
+   "note": "borrowed from moose"
+  },
+  "megaparrot_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -18,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
+  "missilis_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -20,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
+  "cygnus_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -20,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
+  "aquila_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -20,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
+  "parvidraco_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -20,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
+  "vespertilio_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/duck_step_0.ogg",
+    "res://assets/audio/batch1/duck_step_1.ogg",
+    "res://assets/audio/batch1/duck_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -20,
+   "status": "filled",
+   "note": "borrowed from duck"
+  },
   "ladder_rung": {
    "group": "ladder",
    "files": [

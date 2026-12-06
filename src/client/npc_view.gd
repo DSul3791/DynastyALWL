@@ -110,7 +110,8 @@ func _ready() -> void:
 			if str(story.get("body", "")) != "" and not models.has(str(story["body"])):
 				models.append(str(story["body"]))
 
-		DynastyBodyScript.warm(models, hairs)   # an NPC's own body and hair too (npcs.json), so the first sight of her does not wait for the file
+		DynastyBodyScript.warm(models.filter(func(m: Variant) -> bool: return BodyModels.pickable(str(m))), hairs)   # the bodies NPCs share and their hair now
+		DynastyBodyScript.warm_later(models.filter(func(m: Variant) -> bool: return not BodyModels.pickable(str(m))))   # their own bodies one at a time after the first draw (dynasty_body.gd)
 	# The generated body (only when the glb is not there): start building the body types on worker threads now, so no NPC waits for its mesh when it first appears.
 	else:
 		for variant in range(VARIANTS):
@@ -143,8 +144,8 @@ func on_rows(rows: Array) -> void:
 			_fading.erase(id)
 
 		if not _bodies.has(id):
-			if _bodies.size() >= MAX_DRAWN:
-				continue
+			if _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
+				continue   # its own body still loading: it is drawn once its file is read, never by the main thread waiting for it
 
 			var node: Node3D = _make_body(id)
 			node.position = row[1]
@@ -223,6 +224,7 @@ func drawn_count() -> int:
 
 func _process(delta: float) -> void:
 	var t: int = FrameProbe.start()
+	DynastyBodyScript.pump()
 	_process_body(delta)
 	FrameProbe.stop("npcs", t)
 
@@ -589,6 +591,16 @@ static func make_rig(id: String, model: String = "") -> Node3D:
 		return body
 
 	return GeneratedBodyScript.new(BodyGenerator.genome_from_seed(id.hash() % VARIANTS), 0.045, false, true)
+
+
+# The body model an NPC wears (make_rig): a ghost's from its story, else its own (npcs.json), "" for the default.
+func _body_model(id: String) -> String:
+	var outfit: String = str(roster.get(id, {}).get("outfit", ""))
+
+	if outfit.begins_with("ghost") and str(ghost_of(outfit).get("body", "")) != "":
+		return str(ghost_of(outfit)["body"])
+
+	return str(look_of(id).get("body", BodyModels.DEFAULT))
 
 
 func _make_body(id: String) -> Node3D:

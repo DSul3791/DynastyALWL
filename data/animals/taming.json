@@ -30,7 +30,46 @@
 	"never": {
 		"goblin": "people, not animals",
 		"bandit": "people, not animals",
-		"hill_giant": "a people of their own, not animals"
+		"hill_giant": "a people of their own, not animals",
+		"gold_dragon": "a dragon is nobody's pet",
+		"silver_dragon": "a dragon is nobody's pet",
+		"missilis": "a wild flier that never lands",
+		"cygnus": "a wild flier that never lands",
+		"aquila": "a wild flier that never lands",
+		"parvidraco": "a wild flier that never lands",
+		"vespertilio": "a wild flier that never lands",
+		"loligo": "sea life: never tamed (it lives under the sea)",
+		"chelonia": "sea life: never tamed (it lives under the sea)",
+		"hippocampus": "sea life: never tamed (it lives under the sea)",
+		"anguilla": "sea life: never tamed (it lives under the sea)",
+		"sardine": "sea life: never tamed (it lives under the sea)",
+		"anchovy": "sea life: never tamed (it lives under the sea)",
+		"whiting": "sea life: never tamed (it lives under the sea)",
+		"mullet": "sea life: never tamed (it lives under the sea)",
+		"garfish": "sea life: never tamed (it lives under the sea)",
+		"flounder": "sea life: never tamed (it lives under the sea)",
+		"sea_bream": "sea life: never tamed (it lives under the sea)",
+		"sea_bass": "sea life: never tamed (it lives under the sea)",
+		"haddock": "sea life: never tamed (it lives under the sea)",
+		"pollock": "sea life: never tamed (it lives under the sea)",
+		"red_snapper": "sea life: never tamed (it lives under the sea)",
+		"bonito": "sea life: never tamed (it lives under the sea)",
+		"skate": "sea life: never tamed (it lives under the sea)",
+		"conger_eel": "sea life: never tamed (it lives under the sea)",
+		"lobster": "sea life: never tamed (it lives under the sea)",
+		"crab": "sea life: never tamed (it lives under the sea)",
+		"halibut": "sea life: never tamed (it lives under the sea)",
+		"sturgeon": "sea life: never tamed (it lives under the sea)",
+		"mahi_mahi": "sea life: never tamed (it lives under the sea)",
+		"blue_shark": "sea life: never tamed (it lives under the sea)",
+		"bluefin_tuna": "sea life: never tamed (it lives under the sea)",
+		"swordfish": "sea life: never tamed (it lives under the sea)",
+		"marlin": "sea life: never tamed (it lives under the sea)",
+		"great_white_shark": "sea life: never tamed (it lives under the sea)",
+		"hammerhead_shark": "sea life: never tamed (it lives under the sea)",
+		"ocean_sunfish": "sea life: never tamed (it lives under the sea)",
+		"minke_whale": "sea life: never tamed (it lives under the sea)",
+		"humpback_whale": "sea life: never tamed (it lives under the sea)"
 	},
 	"foods": {
 		"seed": [
@@ -504,6 +543,52 @@
 				"grain",
 				"roots",
 				"fruit"
+			]
+		},
+		"lumicervus": {
+			"days": 12,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"testudo": {
+			"days": 10,
+			"eats": [
+				"roots",
+				"fruit",
+				"grain"
+			]
+		},
+		"caligofelis": {
+			"days": 16,
+			"eats": [
+				"meat",
+				"fish"
+			]
+		},
+		"monoceros": {
+			"days": 20,
+			"eats": [
+				"grain",
+				"roots",
+				"fruit"
+			]
+		},
+		"lapidivorax": {
+			"days": 8,
+			"eats": [
+				"roots",
+				"fruit"
+			]
+		},
+		"megaparrot": {
+			"days": 10,
+			"eats": [
+				"fruit",
+				"nuts",
+				"seed"
 			]
 		}
 	}
