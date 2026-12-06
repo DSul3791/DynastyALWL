@@ -131,6 +131,7 @@ const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
+const FeatureWarmScript := preload("res://src/client/feature_warm.gd")
 var _first_draw_hold = FirstDrawHoldScript.new()   # the world's 3D pieces shown a few new materials a frame behind the Joining window (QA #48)
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
 const FallGrowthScript := preload("res://src/client/fall_growth.gd")
@@ -679,6 +680,12 @@ func _ready() -> void:
 			shot_lock = true   # a picture run: the mouse must not turn the player between the pose and the shot (tech/CAMERA_TURN_RECIPE.md)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			break
+
+	if DisplayServer.get_name() != "headless" and not shot_lock:   # QA #48 EXP-48D: the renderer's features switched on before any world material exists
+		var feature_warm: Node3D = FeatureWarmScript.new()
+		add_child(feature_warm)
+		feature_warm.setup(quality)
+
 	var host: String = "127.0.0.1"
 	var port: int = 24600
 	_remote = JoinAddress.client_only()
