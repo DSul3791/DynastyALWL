@@ -191,7 +191,7 @@ func _init() -> void:
 			peak_storm = maxf(peak_storm, float(w["storm"]))
 			peak_rain = maxf(peak_rain, float(w["rain"]))
 
-	check(storm_runs >= 20 and storm_runs <= 120 and storm_hours >= 24 * 365 / 100 and storm_hours <= 24 * 365 / 10, "thunderstorms now and then: %d a game year, %d game hours" % [storm_runs, storm_hours])
+	check(storm_runs >= 20 and storm_runs <= 120 and storm_hours >= 87 and storm_hours <= 876, "thunderstorms now and then: %d a game year, %d game hours" % [storm_runs, storm_hours])
 	check(peak_storm >= 0.8 and peak_rain >= 0.95, "a thunderstorm pours (storm %.2f, rain %.2f at the peak)" % [peak_storm, peak_rain])
 	var desert_storm: bool = false
 
@@ -199,6 +199,7 @@ func _init() -> void:
 		desert_storm = desert_storm or Weather.thunderstorm_on(Weather.state(777, float(h) * 3600.0, "desert", 0.0, 0.0))
 
 	check(not desert_storm, "no thunderstorms in the desert")
+	check(Weather.wave_size({"storm": 0.0, "wind": 0.2}) == 0.0 and Weather.wave_size({"storm": 1.0, "wind": 0.9}) == 1.0 and Weather.wave_size({"storm": 0.0, "wind": 1.0}) <= 0.5, "waves: calm 0, storm 1, wind alone at most half")
 	# Rivers: dry weather is the start flow, steady rain x1.6, a big storm the whole x2.
 	check(is_equal_approx(Weather.river_push({"rain": 0.0, "storm": 0.0}), 0.0) and is_equal_approx(Weather.river_push({"rain": 1.0, "storm": 0.0}), 0.6) and is_equal_approx(Weather.river_push({"rain": 1.0, "storm": 1.0}), 1.0), "river push: dry 0, heavy rain 0.6, storm 1")
 	# Land fog (Dave's fog instruction, 14 Nov 2026; docs/design/FOG_PLAN.md): mist 0..1 with a depth only when present; a dry afternoon

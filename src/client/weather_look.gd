@@ -716,6 +716,8 @@ func _update_water_murk(delta: float, storm: float, rain: float) -> void:
 
 		if material != null:
 			material.set_shader_parameter("storm", sea)
+			# Storm waves (Dave 6 Dec 2026): the swell grows with the same lagged sea storm, so the waves build and settle with it.
+			material.set_shader_parameter("sea_waves", 1.0 + WeatherRules.WAVE_STORM_X * WeatherRules.wave_size({"storm": sea, "wind": float(_s["wind"])}))
 
 	land_murk = land
 	sea_murk = sea
