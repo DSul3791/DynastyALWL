@@ -1,0 +1,81 @@
+extends SceneTree
+
+# Camp defence (Dave 6 Dec 2026, R-NPC-CAMP-LIFE; server_npcs.gd _defend): a goblin near the camp sends the fighters into a line facing it,
+# striking it through the strike hook, while the others go to the camp tree; a hurt NPC walks slower and its row carries the hurt bit; no
+# blow ever takes an NPC below 1 health.
+#   godot --headless --path . --script res://src/worldgen/tools/test_npc_defence.gd
+
+const NpcsScript := preload("res://src/stream/server_npcs.gd")
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _init() -> void:
+	var npcs = NpcsScript.new()
+	NpcsScript.test_hold_off = true
+	var tree: Vector2 = NpcCamp.tree_spot()
+	var player: Vector3 = Vector3(tree.x + 10.0, 10.0, tree.y + 10.0)
+	npcs.hour_now = func(): return 12.0
+	npcs.ground_height = func(_x, _z): return 10.0
+	npcs.player_positions = func(): return [player]
+	npcs.setup("")
+	var d: Dictionary = npcs.cfg["camp_defence"]
+	check(not d.is_empty() and (d["fighters"] as Array).has("edda") and (d["hostile"] as Array).has("goblin"), "npcs.json camp_defence lists Edda as a fighter and goblins as hostile")
+
+	for i in 20:
+		npcs.tick(0.1)   # all placed at their noon spots
+
+	var foe: Array = [{"id": 7, "sp": "goblin", "pos": Vector3(tree.x - 12.0, 10.0, tree.y)}]
+	var blows: Array = []
+	npcs.threats = func(_point, _radius): return foe
+	npcs.strike = func(id, amount): blows.append([id, amount])
+	var marga_from: float = _gap(npcs.npcs["marga"]["pos"], tree)
+
+	for i in 300:
+		npcs.tick(0.1)
+
+	var edda: Dictionary = npcs.npcs["edda"]
+	var hob: Dictionary = npcs.npcs["hob"]
+	check(int(edda["state"]) == NpcsScript.GUARD and int(hob["state"]) == NpcsScript.GUARD, "Edda and Hob stand their ground (%d, %d)" % [edda["state"], hob["state"]])
+	check(_gap(edda["pos"], Vector2(foe[0]["pos"].x, foe[0]["pos"].z)) < 3.0, "Edda is up at the goblin")
+	check(absf(_gap(edda["pos"], Vector2(hob["pos"].x, hob["pos"].z)) - float(d["gap_m"])) < 0.6 or _gap(edda["pos"], Vector2(hob["pos"].x, hob["pos"].z)) < 3.0, "side by side with Hob")
+	check(blows.size() > 3 and int(blows[0][0]) == 7, "their blows land on the goblin (%d)" % blows.size())
+	check(float(edda["hp"]) >= 1.0 and float(edda["hp"]) < float(d["hp"]), "Edda is wounded but alive (%.1f)" % float(edda["hp"]))
+	check(_gap(npcs.npcs["marga"]["pos"], tree) < marga_from or _gap(npcs.npcs["marga"]["pos"], tree) < 3.0, "Marga falls back to the camp tree")
+
+	npcs.hit_npc("edda", 1000.0)
+	check(is_equal_approx(float(edda["hp"]), 1.0), "no blow takes her below 1 health")
+	check(npcs.hurt(edda), "and she is hurt")
+	var row: Array = npcs.rows_near(player).filter(func(r): return str(r[0]) == "edda")
+	check(row.size() == 1 and (int(row[0][3]) & NpcsScript.HURT_BIT) != 0, "her row carries the hurt bit")
+	check(is_equal_approx(npcs._walk_mps(edda), float(npcs.cfg["walk_mps"]) * float(d["hurt_speed"])), "she walks at half speed")
+
+	foe.clear()
+
+	for i in 30:
+		npcs.tick(0.1)
+
+	check(not edda.has("raid") and int(edda["state"]) != NpcsScript.GUARD, "the goblin gone, she goes back to her day")
+
+	# A called raid (on_raid, the roving goblin bands' hook): the camp takes up its defence before the band is seen, and strikes nothing.
+	var struck: int = blows.size()
+	npcs.on_raid(Vector3(tree.x - 50.0, 10.0, tree.y), 1)
+
+	for i in 100:
+		npcs.tick(0.1)
+
+	check(bool(edda.get("raid", false)) and _gap(edda["pos"], tree) < 12.0, "a called raid: Edda stands in the line by the camp tree (%.1f m)" % _gap(edda["pos"], tree))
+	check(blows.size() == struck, "and strikes at nothing yet")
+	print("npc defence: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func _gap(pos: Vector3, to: Vector2) -> float:
+	return Vector2(pos.x - to.x, pos.z - to.y).length()
