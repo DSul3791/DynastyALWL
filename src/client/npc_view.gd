@@ -34,7 +34,36 @@ const HeldItem := preload("res://src/client/held_item.gd")   # look_tool_node: t
 const GOBLIN_SPEAR := "wooden_spear"
 const SPEAR_STAFF_DEG := 90.0     # a goblin at rest or at work holds its spear upright, butt down, like a staff
 const SPEAR_HOLD_M := 0.3         # the hand holds it this far below the spear's middle (toward the butt)
-const GHOST_ALPHA := 0.35          # a ruin's ghost (outfit "ghost", docs/design/RUIN_GHOSTS.md): pale and see-through at its fullest
+const GHOST_ALPHA := 0.5           # a ruin's ghost (outfit "ghost" or "ghost:<story>", docs/design/RUIN_GHOSTS.md): its edges at their fullest; its middle about half that
+const GHOST_STORIES := "res://data/npcs/ruins.json"   # each story's ghost body, height and width (server_ruins.gd story_index)
+const GhostPoint := preload("res://src/client/ghost_point.gd")
+const POINT := 6                   # a ghost pointing where its thing lies (server_npcs.gd POINT): it raises its right arm along its heading
+const POINT_DOWN_DEG := 25.0       # at the ground over its cache, point_m (3 m) ahead of it
+# Cold blue and see-through, like a film ghost (Dave 6 Dec 2026: "I expect them to be a cold ghostly blue translucent. Like a normal movie ghost"):
+# a pale rim, fading out toward the feet, its hem rippling (a cheap sway by height, strongest low down: no cloth simulation, works on Low).
+# `feet_y` is the ghost's feet (set each frame), `tall_m` its height; `fade` its alpha. Unshaded: its own faint light, seen in the dark.
+const GHOST_SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, world_vertex_coords;
+uniform float fade = 0.0;
+uniform float feet_y = 0.0;
+uniform float tall_m = 1.8;
+uniform vec3 cold : source_color = vec3(0.42, 0.66, 1.0);
+uniform vec3 rim : source_color = vec3(0.82, 0.93, 1.0);
+varying float up;
+void vertex() {
+	up = clamp((VERTEX.y - feet_y) / tall_m, 0.0, 1.0);
+	float low = 1.0 - smoothstep(0.0, 0.55, up);
+	float t = TIME * 1.6 + VERTEX.y * 4.0;
+	VERTEX.x += sin(t + VERTEX.z * 3.0) * 0.04 * low;
+	VERTEX.z += cos(t * 0.8 + VERTEX.x * 3.0) * 0.04 * low;
+}
+void fragment() {
+	float edge = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.0);
+	ALBEDO = mix(cold, rim, edge);
+	ALPHA = fade * (0.92 + 0.08 * sin(TIME * 3.1 + up * 9.0)) * smoothstep(0.02, 0.45, up) * (0.5 + 0.5 * edge);
+}
+"""
+const ShaderPool := preload("res://src/client/shader_pool.gd")
 const GHOST_IN_S := 3.0            # it fades in over this when it is first sent (dusk, or back in its ruin)
 const GHOST_OUT_S := 10.0          # and out over this when it stops being sent (dawn, or where it led a player)
 const FULL_M := 15.0
@@ -187,18 +216,18 @@ func _process(delta: float) -> void:
 	FrameProbe.stop("npcs", t)
 
 
-# A ghost's look: every mesh of its body drawn with its one pale see-through material, no shadow; `fade` 0..1 of GHOST_ALPHA.
+# A ghost's look: every mesh of its body drawn with its one cold blue see-through material (GHOST_SHADER), no shadow; `fade` 0..1 of GHOST_ALPHA.
 static func ghost_look(root: Node3D, fade: float) -> void:
-	var mat: StandardMaterial3D = root.get_meta("ghost_mat") if root.has_meta("ghost_mat") else null
+	var mat: ShaderMaterial = root.get_meta("ghost_mat") if root.has_meta("ghost_mat") else null
 
 	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # its own faint light: seen in the dark, as a ghost is
-		mat.albedo_color = Color(0.82, 0.88, 1.0, 0.0)
+		mat = ShaderMaterial.new()
+		mat.shader = ShaderPool.shared(GHOST_SHADER)
+		mat.set_shader_parameter("tall_m", 1.8 * float(root.get_meta("ghost_tall", 1.0)))
 		root.set_meta("ghost_mat", mat)
 
-	mat.albedo_color.a = GHOST_ALPHA * clampf(fade, 0.0, 1.0)
+	mat.set_shader_parameter("fade", GHOST_ALPHA * clampf(fade, 0.0, 1.0))
+	mat.set_shader_parameter("feet_y", root.global_position.y if root.is_inside_tree() else root.position.y)
 
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		if (mesh as MeshInstance3D).material_override != mat:
@@ -229,9 +258,12 @@ func _process_body(delta: float) -> void:
 			_process_goblin(node, body, delta)
 			continue
 
-		if node.has_meta("ghost") and float(body.get("fade", 1.0)) < 1.0:
-			body["fade"] = minf(float(body.get("fade", 0.0)) + delta / GHOST_IN_S, 1.0)
-			ghost_look(node, float(body["fade"]))
+		if node.has_meta("ghost"):
+			if float(body.get("fade", 1.0)) < 1.0:
+				body["fade"] = minf(float(body.get("fade", 0.0)) + delta / GHOST_IN_S, 1.0)
+
+			ghost_look(node, float(body["fade"]))   # its feet move with it: the fade toward them follows
+			_ghost_point(node, body, delta)
 
 		var before: Vector3 = node.position
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
@@ -242,7 +274,7 @@ func _process_body(delta: float) -> void:
 		var pace: float = lerpf(float(body.get("pace", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), clampf(delta * 5.0, 0.0, 1.0))
 		body["pace"] = pace
 		# On the chair, not on the ground inside it (Dave 10 Nov 2026: "Edda is still sitting on the ground"): the chair clip, hips on the seat.
-		var clip: String = "lie" if state == SLEEP else (_sit_clip(ragdoll) if state == SIT else "idle")
+		var clip: String = "lie" if state == SLEEP else (_sit_clip(ragdoll) if state == SIT else "idle")   # a pointing ghost (POINT) stands in its idle, its arm raised over it
 
 		if state == WALK or (state == STAND and pace > 0.5):
 			clip = "run" if pace > 5.0 else ("jog" if pace > 2.2 else ("walk" if pace > 0.4 else "idle"))
@@ -424,9 +456,9 @@ static func look_of(id: String) -> Dictionary:
 	return _looks.get(id, {})
 
 
-static func make_rig(id: String) -> Node3D:
+static func make_rig(id: String, model: String = "") -> Node3D:
 	if DynastyBodyScript.available():
-		var body: Node3D = DynastyBodyScript.new(str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears its stand-in or Body A
+		var body: Node3D = DynastyBodyScript.new(model if model != "" else str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears its stand-in or Body A
 
 		if not BodyModels.own_clothes(str(body.get("model"))):   # a trainer's own body keeps the shape it was made with
 			body.set_proportions(genome_of(id))
@@ -444,11 +476,19 @@ func _make_body(id: String) -> Node3D:
 		return goblin
 
 	var root: Node3D = Node3D.new()
-	var ragdoll: Node3D = make_rig(id)
+	var outfit: String = str(info.get("outfit", ""))
+	var ghost: Dictionary = ghost_of(outfit) if outfit.begins_with("ghost") else {}
+	var ragdoll: Node3D = make_rig(id, str(ghost.get("body", "")))
 	ragdoll.name = "Rig"
 	ragdoll.rotation.y = 0.0
 	root.add_child(ragdoll)
-	var outfit: String = str(info.get("outfit", ""))
+
+	if outfit.begins_with("ghost"):
+		outfit = "ghost"   # a stand-in body wears the ghost outfit (outfits.json)
+		var tall: float = float(ghost.get("height", 1.0))
+		var wide: float = float(ghost.get("width", 1.0))
+		ragdoll.scale = Vector3(wide, tall, wide)   # each story's ghost its own height and build (ruins.json)
+		root.set_meta("ghost_tall", tall)
 	var coat: Color = Color(0.36, 0.3, 0.22) if outfit == "merchant" else (Color(0.3, 0.32, 0.38) if outfit == "guard" else Color(0.4, 0.34, 0.28))
 	var trousers: Color = Color(0.22, 0.2, 0.19) if outfit == "guard" else Color(0.27, 0.22, 0.17)
 	var h: int = id.hash()
@@ -477,7 +517,7 @@ func _make_body(id: String) -> Node3D:
 	label.pixel_size = 0.008
 	label.no_depth_test = false           # Dave, build 612: names showed through the walls of a hole
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, 2.05, 0.0)
+	label.position = Vector3(0.0, 2.05 * float(root.get_meta("ghost_tall", 1.0)), 0.0)
 	label.modulate = Color(1.0, 0.95, 0.8)
 	label.outline_size = 8
 	root.add_child(label)
@@ -488,6 +528,49 @@ func _make_body(id: String) -> Node3D:
 		ghost_look(root, 0.0)
 
 	return root
+
+
+# A ghost's story row (ruins.json "stories"): {"body", "height", "width"}; {} for a plain "ghost" outfit or an unknown story.
+static var _ghost_rows: Array = []
+
+
+static func ghost_of(outfit: String) -> Dictionary:
+	if _ghost_rows.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GHOST_STORIES))
+		_ghost_rows = (parsed as Dictionary).get("stories", []) if parsed is Dictionary else []
+
+	var n: int = int(outfit.substr(6)) if outfit.begins_with("ghost:") else -1
+	return _ghost_rows[n] if n >= 0 and n < _ghost_rows.size() else {}
+
+
+# A ghost's pointing arm (ghost_point.gd): added to its skeleton the first time, raised while the server says it points, lowered after.
+func _ghost_point(node: Node3D, body: Dictionary, delta: float) -> void:
+	var point: Variant = node.get_meta("ghost_point") if node.has_meta("ghost_point") else null
+
+	if point == null:
+		var sk: Skeleton3D = node.get_node("Rig").get("skeleton") as Skeleton3D if node.has_node("Rig") else null
+
+		if sk == null:
+			return
+
+		point = GhostPoint.new()
+
+		if not (point as GhostPoint).setup(sk):   # no Mixamo arm (the --generated-body stand-in): it stands, never points
+			(point as GhostPoint).free()
+			node.set_meta("ghost_point", false)
+			return
+
+		sk.add_child(point)
+		node.set_meta("ghost_point", point)
+
+	if not (point is GhostPoint):
+		return
+
+	var h: float = float(body["heading"])
+	var down: float = deg_to_rad(POINT_DOWN_DEG)
+	(point as GhostPoint).dir_world = Vector3(cos(h) * cos(down), -sin(down), sin(h) * cos(down))
+	(point as GhostPoint).want = 1.0 if int(body["state"]) == POINT else 0.0
+	(point as GhostPoint).steer(delta)
 
 
 # A goblin tribe member's body (data/creatures/goblin_tribes.json "body" sent as outfit "goblin:<variant>"), the wild goblin's model, with the

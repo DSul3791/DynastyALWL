@@ -13,6 +13,7 @@ const SIT := 2
 const SLEEP := 3
 const WORK := 4                 # protocol 146: a goblin tribe member at a chore (gathering, feeding the fire, at the chest or a rack)
 const GUARD := 5                # protocol 146: a goblin tribe member standing its ground, spear forward, at a player with a weapon in hand
+const POINT := 6                # a ruin's ghost pointing where its thing lies (server_ruins.gd; the client raises its arm along its heading)
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # goblin tribe members (server_tribes.gd): NPCs at their own camp spots
 const OWN := "own"              # a tribe member's one package and marker kind: it stands at its own spot all day (data/creatures/goblin_tribes.json)
 const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
@@ -525,8 +526,8 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 
 # A ruin's ghost (server_ruins.gd, docs/design/RUIN_GHOSTS.md): an NPC with no schedule standing at `home`, drawn pale and see-through
 # (outfit "ghost", npc_view.gd), hidden by day. Never saved here: the ruin adds it again each run when a player comes near.
-func add_ghost(id: String, name: String, home: Vector3) -> void:
-	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost"}, home)
+func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
+	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost" if look < 0 else "ghost:%d" % look}, home)
 	npcs[id]["ghost"] = true
 
 
