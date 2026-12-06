@@ -946,7 +946,7 @@ def bridges():
     shared = (ROOT / "src/shared/bridge_rules.gd").read_text(encoding="utf-8")
     check("R-BUILD-BRIDGES", "under - g > float(c.get(\"max_drop_m\", 5.0))" in shared, "a support reaches at most 5 m below the deck (\"make the poles 5 m long from the bottom of the bridge floor\")")
     src = (ROOT / "src/stream/server_bridges.gd").read_text(encoding="utf-8")
-    check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at)" in src, "the server works the ramps out from its own ground, never the client's")
+    check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at," in src, "the server works the ramps out from its own ground, never the client's")
 
 
 def coop_tiers():

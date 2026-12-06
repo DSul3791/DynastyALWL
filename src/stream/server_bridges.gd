@@ -34,9 +34,10 @@ func cost_of(row: Dictionary, it: Dictionary) -> Array:
 	return row.get("cost", [])
 
 
-# The ground under a spot as the placing checks read it: the generated surface with the saved digs and fills (server_items._place).
-func _surface(at: Vector3) -> Callable:
-	var edits: Array = (host.edits_near.call(at, host.PLACE_EDITS_REACH_M + 30.0) if host.edits_near.is_valid() else []) as Array
+# The ground under a spot as the placing checks read it: the generated surface with the saved digs and fills (server_items._place), read out
+# past the far end of a deck `deck` m long and its ramp (up to 31 m more, a 5 m fall at 1 in 6 and 1 m into the ground).
+func _surface(at: Vector3, deck: float) -> Callable:
+	var edits: Array = (host.edits_near.call(at, host.PLACE_EDITS_REACH_M + 30.0 + deck) if host.edits_near.is_valid() else []) as Array
 	return func(x: float, z: float) -> float: return float(host._edited_height(x, z, edits))
 
 
@@ -56,7 +57,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 		return _refuse(peer, "The ground there is not ready yet. Try again in a moment.")
 
 	yaw_deg = BridgeRules.yaw_of_look(float(yaw_deg), c)
-	var s: Dictionary = BridgeRules.shape(c, at, float(yaw_deg), lift, _surface(at))
+	var s: Dictionary = BridgeRules.shape(c, at, float(yaw_deg), lift, _surface(at, BridgeRules.deck_m(c)))
 
 	if str(s["why"]) != "":
 		return _refuse(peer, _sentence(PlacementRules.reason_text(str(s["why"]))))
@@ -150,7 +151,7 @@ static func _sentence(why: String) -> String:
 func extra_of(it: Dictionary, extra: Dictionary) -> void:
 	extra["ra"] = float(it["struct"]["bridge"]["ra"])
 	extra["rb"] = float(it["struct"]["bridge"]["rb"])
-	extra["sup"] = it["struct"]["bridge"].get("sup", [])
+	extra["sup"] = (it["struct"]["bridge"].get("sup", []) as Array).duplicate()
 
 
 # What a restart keeps of a bridge (server_items._save_copy writes it as row 24).
@@ -163,4 +164,4 @@ func restore_state(st: Dictionary, text: String) -> void:
 	var kept: Variant = JSON.parse_string(text)
 
 	if typeof(kept) == TYPE_DICTIONARY:
-		st["bridge"] = {"ra": float(kept.get("ra", 0.0)), "rb": float(kept.get("rb", 0.0)), "sup": (kept.get("sup", []) as Array).map(func(h): return float(h))}
+		st["bridge"] = {"ra": float(kept.get("ra", 0.0)), "rb": float(kept.get("rb", 0.0)), "sup": (kept["sup"] as Array).map(func(h): return float(h)) if kept.get("sup") is Array else []}

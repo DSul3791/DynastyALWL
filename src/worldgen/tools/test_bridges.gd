@@ -122,9 +122,9 @@ func _tiers() -> void:
 	var metres: float = BridgeRules.metres(rustic, float(r["ra"]), float(r["rb"]))
 	check(b == [["log", int(ceil(2.0 * metres - 0.001)) + 18], ["wooden_pin", int(ceil(4.0 * metres - 0.001))]], "Rustic 20 m: 2 logs and 4 pins a metre over %.2f m, and 6 logs a metre of 3 m of cribs (%s)" % [metres, str(b)])
 	var refined: Dictionary = _bp_row("refined_board_bridge_10")
-	check(refined.get("per_m", []) == [["lumber", 2], ["nails", 6]] and refined.get("support_per_m", []) == [["lumber", 4], ["nails", 12]], "Refined: 2 lumber and 6 nails a metre, trestles 4 lumber and 12 nails a metre of height (the plan's Fine wood row)")
+	check(_ints(refined.get("per_m", [])) == [["lumber", 2], ["nails", 6]] and _ints(refined.get("support_per_m", [])) == [["lumber", 4], ["nails", 12]], "Refined: 2 lumber and 6 nails a metre, trestles 4 lumber and 12 nails a metre of height (the plan's Fine wood row)")
 	var stone: Dictionary = _bp_row("sturdy_stone_bridge_5")
-	check(stone.get("per_m", []) == [["cut_stone_block", 3], ["mortar", 1]] and stone.get("support_per_m", []) == [["cut_stone_block", 6], ["mortar", 4]] and stone.get("cost", []) == [["cut_stone_block", 15], ["mortar", 5]], "Sturdy: 3 cut stone blocks and 1 mortar a metre, piers 6 blocks and 4 mortar a metre of height; the list shows the 5 m deck (the plan's Mason row)")
+	check(_ints(stone.get("per_m", [])) == [["cut_stone_block", 3], ["mortar", 1]] and _ints(stone.get("support_per_m", [])) == [["cut_stone_block", 6], ["mortar", 4]] and _ints(stone.get("cost", [])) == [["cut_stone_block", 15], ["mortar", 5]], "Sturdy: 3 cut stone blocks and 1 mortar a metre, piers 6 blocks and 4 mortar a metre of height; the list shows the 5 m deck (the plan's Mason row)")
 
 
 func _server() -> void:
@@ -256,6 +256,11 @@ func _server() -> void:
 	said.clear()
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 90, Vector3(4.0, 10.0, 0.0))
 	check(_bridges(items).size() == 1 and str(said[-1]).contains("Too many"), "past the cap for the chunk, refused (%s)" % str(said))
+
+
+# A cost list as names and whole numbers (JSON reads its numbers as floats).
+func _ints(lines: Array) -> Array:
+	return lines.map(func(line): return [str(line[0]), int(line[1])])
 
 
 func _bridges(items, kind: String = "crude_log_bridge") -> Array:
