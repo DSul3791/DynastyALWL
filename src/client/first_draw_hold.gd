@@ -11,7 +11,7 @@ extends RefCounted
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const MAX_MSEC := 90000                # whatever is still hidden then is shown at once, as before
 const DONE_QUIET_MSEC := 500           # nothing new to show for this long: done
-const EMPTY_FRAMES := 3                # EXP-48C: first a few frames with no world piece at all (sky, light, shadow pass alone)
+const EMPTY_FRAMES := 1                # first one frame with no world piece at all (sky, light, shadow pass alone)
 const PIPELINE_MONITORS := [["surface", Performance.PIPELINE_COMPILATIONS_SURFACE], ["mesh", Performance.PIPELINE_COMPILATIONS_MESH],
 	["specialization", Performance.PIPELINE_COMPILATIONS_SPECIALIZATION], ["draw", Performance.PIPELINE_COMPILATIONS_DRAW],
 	["canvas", Performance.PIPELINE_COMPILATIONS_CANVAS]]
@@ -31,7 +31,6 @@ var _quiet_since_msec: int = 0
 var _frames: int = 0
 var _last_shown: String = ""           # what the previous frame showed, printed with the time that frame then took
 var _pipelines_seen: Array[int] = []
-var _at_welcome: bool = false          # EXP-48C: each piece hidden at the welcome is its own group, to name the one that costs
 
 
 func start(root: Node) -> void:
@@ -44,9 +43,7 @@ func start(root: Node) -> void:
 	_last_msec = _started_msec
 	_quiet_since_msec = _started_msec
 	_pipelines_text()
-	_at_welcome = true
 	_hide_under(root)
-	_at_welcome = false
 	root.get_tree().node_added.connect(_on_node_added)
 	FreezeWatchScript.printer.line("Terrain client: first draw: %d 3D pieces hidden at the welcome in %d material groups (%d ms)" % [hidden_count, _order.size(), Time.get_ticks_msec() - _started_msec])
 
@@ -63,7 +60,7 @@ func step() -> bool:
 
 	var built: String = _pipelines_text()
 
-	if _last_shown != "" or frame_ms >= 200:
+	if frame_ms >= 200:
 		FreezeWatchScript.printer.line("Terrain client: first draw frame %d took %d ms after showing %s, pipelines built: %s" % [_frames - 1, frame_ms, _last_shown if _last_shown != "" else "nothing", built])
 
 	_last_shown = ""
@@ -77,7 +74,7 @@ func step() -> bool:
 		finish("cap reached")
 		return true
 
-	var count: int = 1   # EXP-48C: one group a frame, to pin the cost on one piece
+	var count: int = 8 if frame_ms < 100 else (2 if frame_ms < 300 else 1)
 	var names: PackedStringArray = PackedStringArray()
 
 	while count > 0 and not _order.is_empty():
@@ -141,9 +138,7 @@ func _consider(node: Node) -> void:
 
 	var key: String = _key(node)
 
-	if _at_welcome:
-		key += "#%d" % node.get_instance_id()
-	elif _shown.has(key):
+	if _shown.has(key):
 		return   # its materials are built already
 
 	(node as Node3D).visible = false
@@ -166,7 +161,7 @@ func _on_game_changed(node: Node) -> void:
 
 
 func _show_group(key: String) -> int:
-	_shown[key.get_slice("#", 0)] = true   # a welcome piece's own group stands for its materials too
+	_shown[key] = true
 	var shown_nodes: int = 0
 
 	for node in _groups.get(key, []):

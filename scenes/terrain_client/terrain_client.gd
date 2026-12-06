@@ -132,6 +132,7 @@ const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
 const FeatureWarmScript := preload("res://src/client/feature_warm.gd")
+var _feature_warm: Node3D = null   # the renderer's features and last join's materials drawn while waiting for the welcome (QA #48)
 var _first_draw_hold = FirstDrawHoldScript.new()   # the world's 3D pieces shown a few new materials a frame behind the Joining window (QA #48)
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
 const FallGrowthScript := preload("res://src/client/fall_growth.gd")
@@ -682,9 +683,9 @@ func _ready() -> void:
 			break
 
 	if DisplayServer.get_name() != "headless" and not shot_lock:   # QA #48 EXP-48D: the renderer's features switched on before any world material exists
-		var feature_warm: Node3D = FeatureWarmScript.new()
-		add_child(feature_warm)
-		feature_warm.setup(quality)
+		_feature_warm = FeatureWarmScript.new()
+		add_child(_feature_warm)
+		_feature_warm.setup(quality)
 
 	var host: String = "127.0.0.1"
 	var port: int = 24600
@@ -2290,6 +2291,9 @@ func _welcome_body(info: Dictionary) -> void:
 	_join_log("JOIN: at the welcome: player y %s, viewer y %s" % ["?" if body == null else "%.1f" % body.global_position.y, _viewer_y_text()])
 	Probe.stop("welcome: join line logged", tq_join)
 	_after_welcome = []   # the next frames are timed too (_note_after_welcome)
+
+	if is_instance_valid(_feature_warm):
+		_feature_warm.stop()
 
 	if _connect_window != null and not shot_lock:   # a window run behind the Joining window; picture runs draw at once
 		_first_draw_hold.start(self)
@@ -7277,6 +7281,10 @@ func _process(delta: float) -> void:
 
 	if _first_draw_hold.busy and _first_draw_hold.step():
 		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))
+		FeatureWarmScript.record(self)
+
+		if is_instance_valid(_feature_warm):
+			_feature_warm.queue_free()   # its materials may go now: the world's own hold the shared shaders
 	_log_frame(delta)
 	if _water_spam_per_s > 0.0 and flora != null and Time.get_ticks_msec() >= _dig_spam_next_msec and Time.get_ticks_msec() - connected_msec > 8000:
 		_dig_spam_next_msec = Time.get_ticks_msec() + int(1000.0 / _water_spam_per_s)
