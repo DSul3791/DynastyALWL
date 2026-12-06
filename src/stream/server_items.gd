@@ -417,6 +417,7 @@ var _boulder_cfg: Dictionary = {}    # data/items/boulders.json
 var _boulder_left: Dictionary = {}   # boulder key -> rough stones still in it (absent = untouched), saved in world_items.json
 var _rest_said: Dictionary = {}      # peer -> msec it was last told a bare rock patch is worked out (_mine)
 var _skirt_left: Dictionary = {}     # rock key -> {chunk: [left, total]} of its worked broken rock (RockSkirt; absent chunk = whole), saved as "skirts"; a key with a mined-out rock keeps its broken rock laid
+var _skirt_drops: Dictionary = {}    # rock key -> {chunk: metres} its broken rock came down since the ground under it was dug or levelled (RockSkirt.drop_of), saved as "skirt_drops"
 var _boulder_pending: Dictionary = {}   # boulder key -> [left, plain stones per kg then, ore stones per kg then]: saved at other rates, scaled when the rock is laid out (_boulder_left_of)
 var _boulder_drops: Dictionary = {}  # [peer, boulder key] -> where that miner's overflow lands (_boulder_drop_spot; not saved)
 var _bog_left: Dictionary = {}       # bog iron deposit key "gi,gj" -> [ore left, game seconds it is counted to] (absent = untouched, full), saved in world_items.json "bog_iron"
@@ -2445,7 +2446,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -3699,6 +3700,7 @@ func reset_world() -> int:
 	_scatter_cells.clear()
 	_boulder_left.clear()
 	_skirt_left.clear()
+	_skirt_drops.clear()
 	_boulder_pending.clear()
 	_bog_left.clear()
 	_bog_holes.clear()
@@ -3869,11 +3871,14 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	var loose: Array = []
 	var logs_over: Array = []
 
-	for id in _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M):   # the records round the edit (a boulder's own radius is at most 3 m), never a walk of every record
+	for id in _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M * FOOT_SKIRT_REACH):   # the records round the edit (a boulder's own radius is at most 3 m, its foot field that many radii), never a walk of every record
 		if not _items.has(id):
 			continue
 
 		var it: Dictionary = _items[id]
+
+		if it.has("boulder") and (int(it["scatter"]) & CAVE_KEY) == 0:
+			_settle_skirt(int(id), centre, radius)   # its broken rock round it comes down too, chunk by chunk (also round a rock already broken up)
 
 		if it.has("boulder") and (int(it["scatter"]) & CAVE_KEY) == 0 and int(it["count"]) > 0:   # a rock broken up has nothing left to fall (its broken rock lies where it is)
 			var info: Dictionary = it["boulder"]
@@ -3932,6 +3937,54 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
 		_refile(id)
 		_wake_log(id, true)   # a log on ground that was dug or filled under it may roll, or fall
+		_dirty = true
+
+
+# The chunks of a rock's broken rock (its talus skirt or foot band boulder field, RockSkirt) whose ground a dig or the hoe took away from under their
+# middle come down onto the ground left (Dave 6 Dec 2026, levelling under a foot field: "boulders are not falling when I level the ground out from
+# under them"), as the rock itself does: straight down, by rule, judged once for who is under them (_boulder_fell, R-RES-BOULDER-HARM). Each
+# chunk's drop rides on the row ("drops", sent with it; "dsunk" moves its sync signature) and in the save (_skirt_drops). Only down: a fill does
+# not lift them. Only the chunks within reach of the edit at `centre` are read.
+func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
+	var it: Dictionary = _items[id]
+	var info: Dictionary = it["boulder"]
+	var v: int = RockSkirt.variant_of(info)
+
+	if v < 0 or not floor_below.is_valid():
+		return
+
+	var reach: float = float(info["radius"]) * (FOOT_SKIRT_REACH if (info["skirt"] as Array).size() >= 4 else SKIRT_REACH)
+
+	if Vector2(float(it["pos"].x) - centre.x, float(it["pos"].z) - centre.z).length() > reach + radius:
+		return
+
+	var drops: Dictionary = (info.get("drops", {}) as Dictionary).duplicate()
+	var moved: bool = false
+
+	for n in RockSkirt.chunk_count(v):
+		var w: Array = RockSkirt.worked(info, n)
+
+		if not w.is_empty() and int(w[0]) <= 0:
+			continue   # broken up and gone
+
+		var size: float = RockSkirt.chunk_radius(v, float(info["radius"]), n)
+		var foot: Vector3 = RockSkirt.chunk_spot(it["pos"], info, n)
+
+		if Vector2(foot.x - centre.x, foot.z - centre.z).length() > radius + size:
+			continue
+
+		var rest: Vector3 = _settled(foot)
+
+		if rest.y < foot.y - 0.05:
+			drops.erase(str(n))
+			drops[n] = snappedf(RockSkirt.drop_of(info, n) + foot.y - rest.y, 0.01)
+			moved = true
+			_boulder_fell(foot, rest, size)
+
+	if moved:
+		info["drops"] = drops
+		info["dsunk"] = int(info.get("dsunk", 0)) + 1
+		_skirt_drops[int(it["scatter"])] = drops.duplicate()
 		_dirty = true
 
 
@@ -9902,7 +9955,7 @@ func _cell_info(ids: Array, rec_memo: Dictionary) -> Array:
 # _sync_record's signature for a record with no struct, fire or tree (a rock, a boulder, a stone, anything loose), worked out without it:
 # the full sync looks at thousands of these each second (sync by change step 3, 26 Nov 2026). test_sync_by_change holds them equal.
 func _plain_sig(it: Dictionary) -> int:
-	return int(it["count"]) + 1000 * (BOULDER_STATE if it.has("boulder") else 0) + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0)) + ((1 << 60) if it.has("boulder") and (it["boulder"] as Dictionary).has("bare") else 0) + (((int((it["boulder"] as Dictionary).get("ctaken", 0)) & 0xffff) << 44) if it.has("boulder") else 0)   # bare: its talus taken off under a building, sent again; ctaken: a chunk of its broken rock worked
+	return int(it["count"]) + 1000 * (BOULDER_STATE if it.has("boulder") else 0) + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0)) + ((1 << 60) if it.has("boulder") and (it["boulder"] as Dictionary).has("bare") else 0) + (((int((it["boulder"] as Dictionary).get("ctaken", 0)) + int((it["boulder"] as Dictionary).get("dsunk", 0)) & 0xffff) << 44) if it.has("boulder") else 0)   # bare: its talus taken off under a building, sent again; ctaken: a chunk of its broken rock worked; dsunk: one came down
 
 
 # A record's row for send_world_items: [id, number, count, position, state, extras]. `rec` is its _sync_record, `site_view` this player's
@@ -11518,6 +11571,16 @@ func _load_boulders_left(parsed: Dictionary) -> void:
 
 		_skirt_left[int(key)] = chunks
 
+	for key in parsed.get("skirt_drops", {}):   # added 6 Dec 2026: an older save has none (its broken rock lies where it was laid)
+		var drops: Dictionary = {}
+		var saved_drops: Variant = parsed["skirt_drops"][key]
+
+		if typeof(saved_drops) == TYPE_DICTIONARY:
+			for n in saved_drops:
+				drops[int(n)] = float(saved_drops[n])
+
+		_skirt_drops[int(key)] = drops
+
 	var plain_then: float = float(parsed.get("boulder_per_kg", 0.04))
 	var ore_then: float = float(parsed.get("ore_per_kg", plain_then))   # a save from before 21 Nov 2026 had one rate for every rock
 	var same: bool = is_equal_approx(plain_then, _boulder_per_kg()) and is_equal_approx(ore_then, _boulder_per_kg(true))
@@ -12078,6 +12141,9 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 
 		if row.has("skirt") and _skirt_left.has(key):
 			row["chunks"] = (_skirt_left[key] as Dictionary).duplicate(true)   # its broken rock as it was worked (R-RES-ALL-ROCKS-BREAK)
+
+		if row.has("skirt") and _skirt_drops.has(key):
+			row["drops"] = (_skirt_drops[key] as Dictionary).duplicate(true)   # its broken rock that came down onto dug ground stays down
 
 		# A rock broken up keeps its row while any of its broken rock is left (noted in _skirt_left when it went; a rock mined out before that
 		# took its talus with it, as it did then).
