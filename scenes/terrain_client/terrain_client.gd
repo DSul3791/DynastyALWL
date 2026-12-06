@@ -7478,14 +7478,19 @@ func _process(delta: float) -> void:
 	if now - _aim_msec >= 200:
 		send_position_now()
 
-	if now >= _budget_check_msec:
+	# A backlog of saved blocks is written at once, without the size check (Dave 6 Dec 2026, a hard drive: the ground workers no longer
+	# write to disk, client_block_cache.save_block, so this keeps up with them).
+	var cache_idle: bool = _cache_task < 0 or WorkerThreadPool.is_task_completed(_cache_task)
+	var drain_only: bool = now < _budget_check_msec and cache_idle and cache.needs_drain()   # once the size check is due, the next task does both
+
+	if now >= _budget_check_msec or drain_only:
 		# Writing the pending blocks and counting the cache folder's size are disk work (on a
 		# slow disk, tens to hundreds of ms): a worker thread does it, one run at a time.
-		_budget_check_msec = now + 15000
+		# Due while a task runs: it stays due (no early flush starts meanwhile) and runs the moment that task is done.
+		if cache_idle:
+			if not drain_only:
+				_budget_check_msec = now + 15000
 
-		if _cache_task >= 0 and not WorkerThreadPool.is_task_completed(_cache_task):
-			_budget_check_msec = now + 2000
-		else:
 			if _cache_task >= 0:
 				WorkerThreadPool.wait_for_task_completion(_cache_task)
 
@@ -7495,7 +7500,7 @@ func _process(delta: float) -> void:
 			var p: Vector3 = body.global_position
 			_cache_tile = cache.tile_of_block(Vector3i(int(floor(p.x / 16.0)), 0, int(floor(p.z / 16.0))), 0)
 			_cache_removed = 0
-			_cache_task = WorkerThreadPool.add_task(_cache_upkeep)
+			_cache_task = WorkerThreadPool.add_task(_cache_upkeep.bind(not drain_only))
 
 	settled_msec = stream.last_load_msec - connected_msec
 
@@ -9350,10 +9355,12 @@ func _close_line() -> void:
 		multiplayer.multiplayer_peer.close()
 
 
-# Worker thread: writes pending blocks and keeps the cache folder inside its size limit.
-func _cache_upkeep() -> void:
+# Worker thread: writes pending blocks and keeps the cache folder inside its size limit (size_check false: the blocks only).
+func _cache_upkeep(size_check: bool = true) -> void:
 	cache.flush()
-	_cache_removed = cache.enforce_budget(_cache_tile)
+
+	if size_check:
+		_cache_removed = cache.enforce_budget(_cache_tile)
 
 
 func _finish_cache_task() -> void:
@@ -9375,6 +9382,10 @@ func _exit_tree() -> void:
 		crash_report.mark_clean()
 
 	_finish_cache_task()
+
+	if cache != null:
+		cache.flush()   # the saved blocks still waiting in memory (client_block_cache.save_block) reach their files on every way out
+
 	_finish_ice_task()
 	_drain_incoming()
 	if stream != null:
