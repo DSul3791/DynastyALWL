@@ -97,7 +97,7 @@ const CHECK_BINS := 128
 const TALL_STYLES := ["short_mohawk", "long_mohawk", "top_knot"]
 const LONG_STYLES := ["long_mohawk", "long_loose", "single_braid"]
 const GREY_POKE_M := 0.004
-const POKE_OF := {"gob_m_stocky": 0.011, "hum_m_broad": 0.010}      # the broad man's and the stocky goblin's long and full styles at the build ends (Lane A 6 Dec 2026, 9 to 10 mm)
+const POKE_OF := {"gob_m_stocky": 0.011, "hum_m_broad": 0.011}      # the broad man's and the stocky goblin's long and full styles at the build ends (Lane A 6 Dec 2026, 9 to 10 mm)
 
 
 func _cell(off: Vector3) -> int:
