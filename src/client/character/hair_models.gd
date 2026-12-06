@@ -20,6 +20,14 @@ const STYLES := {
 	"medium_bob": {"label": "Medium bob", "glb": "res://assets/character/Hair/Hair_MediumBob.glb"},
 	"medium_shag": {"label": "Medium shag", "glb": "res://assets/character/Hair/Hair_MediumShag.glb"},
 	"medium_swept_back": {"label": "Medium swept back", "glb": "res://assets/character/Hair/Hair_MediumSweptBack.glb"},
+	# Meshy, Dave 6 Dec 2026 (R-CHAR-HAIR-STYLES: "a short and long Mohawk and a few other hairstyles people love ... anyone can use any hairstyle"); made as men's,
+	# women's and unisex cuts, shown in the one lineup with no label for either. Through prepare_hair.py like the others (the long ones with --nape 1.0).
+	"short_mohawk": {"label": "Short mohawk", "glb": "res://assets/character/Hair/Hair_ShortMohawk.glb"},
+	"long_mohawk": {"label": "Long mohawk", "glb": "res://assets/character/Hair/Hair_LongMohawk.glb"},
+	"long_loose": {"label": "Long loose", "glb": "res://assets/character/Hair/Hair_LongLoose.glb"},
+	"single_braid": {"label": "Single braid", "glb": "res://assets/character/Hair/Hair_SingleBraid.glb"},
+	"top_knot": {"label": "Top knot", "glb": "res://assets/character/Hair/Hair_TopKnot.glb"},
+	"undercut": {"label": "Undercut", "glb": "res://assets/character/Hair/Hair_Undercut.glb"},
 }
 
 
