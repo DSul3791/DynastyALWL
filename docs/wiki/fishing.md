@@ -13,7 +13,7 @@ Fish swim in schools you can see as shadows in the water, in rivers, lakes and t
 
 ## Ways to fish
 - [now] The goals teach you to make a fish trap, then a spear, then a fishing rod, before they ask you to catch a fish.
-- [now] Throw a spear into a school, at any depth, for a chance to hit one.
+- [now] A fishing spear stabs fish in shallow water.
 - [now] A rod catches fish on a hooked line; a net thrown over a school fills more the bigger the school.
-- [now] A fish trap goes into river, pond, lake or sea water at least 30 cm deep and fills by itself, eels at night included. Empty it with E.
-- [next] Rods and fish traps come in three tiers: primitive, good and quality. Better gear gets more bites and bigger fish, holds more of the big ones, and works better at sea. A primitive trap does for a few river fish; for bigger fish or lobsters at sea you want a better one.
+- [now] A fish trap goes into river, pond, lake or sea water at least 30 cm deep and fills by itself. River traps can also take eels at night in summer and autumn. Empty it with E.
+- [next] Rods and fish traps come in three tiers: primitive, good and quality. Better gear gets more bites and bigger fish, holds more of the big ones, and works better at sea. A primitive trap does for a few river fish; for bigger fish or sea fishing you want a better one. The plain rod and fish trap in game today become the primitive tier.
