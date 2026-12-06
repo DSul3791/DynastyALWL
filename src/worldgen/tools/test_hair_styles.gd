@@ -92,6 +92,11 @@ func _measure(body: Node3D) -> Dictionary:
 # now: the head's points with the blend shapes' weights against the worn hair's points, direction by direction from the head's middle, on a grid finer than
 # hair_fit.gd's own (CHECK_BINS), so the check does not just repeat the fit's sums. -INF when nothing was compared.
 const CHECK_BINS := 128
+# Styles meant to rise above the crown or hang down the back (Dave 6 Dec 2026, R-CHAR-HAIR-STYLES: short and long mohawk and other new cuts), and the poke the
+# new culture bodies are allowed (coordinator 6 Dec 2026, good enough: up to 4 mm, out of sight under hair that moves).
+const TALL_STYLES := ["short_mohawk", "long_mohawk", "top_knot"]
+const LONG_STYLES := ["long_mohawk", "long_loose", "single_braid"]
+const GREY_POKE_M := 0.004
 
 
 func _cell(off: Vector3) -> int:
@@ -268,8 +273,8 @@ func _init() -> void:
 
 			var box: AABB = m["box"]
 			var top: Vector3 = m["top"]
-			_check(box.end.y > top.y - 0.03 and box.end.y < top.y + 0.06, "%s %s: the hair's top is at the crown (%.3f m, crown %.3f m)" % [model, id, box.end.y, top.y])
-			_check(box.position.y > m["head"].y - 0.12, "%s %s: nothing hangs far below the head joint (bottom %.3f m, joint %.3f m)" % [model, id, box.position.y, m["head"].y])
+			_check(box.end.y > top.y - 0.03 and box.end.y < top.y + (0.14 if id in TALL_STYLES else 0.06), "%s %s: the hair's top is at the crown (%.3f m, crown %.3f m)" % [model, id, box.end.y, top.y])
+			_check(id in LONG_STYLES or box.position.y > m["head"].y - 0.12, "%s %s: nothing hangs far below the head joint (bottom %.3f m, joint %.3f m)" % [model, id, box.position.y, m["head"].y])
 			var crown_mid: Vector3 = m["crown_mid"]
 			var skull: Vector3 = m["skull"]
 			var off: float = Vector2(crown_mid.x - skull.x, crown_mid.z - skull.z).length()
@@ -277,7 +282,7 @@ func _init() -> void:
 			# And the skull the hair is fitted to sits on this body's head: the top bone's tip stands about 4 cm in front of the skull's middle.
 			var placed: float = Vector2(skull.x - top.x, skull.z - top.z).length()
 			_check(placed < 0.08, "%s %s: the hair sits on this body's head (skull middle %.3f m from the top bone)" % [model, id, placed])
-			_check(box.size.x > 0.13 and box.size.x < 0.26 and box.size.z > 0.15 and box.size.z < 0.28, "%s %s: the hair is head sized (%.3f x %.3f m)" % [model, id, box.size.x, box.size.z])
+			_check(box.size.x > 0.13 and box.size.x < 0.26 and box.size.z > 0.15 and box.size.z < (0.40 if id in LONG_STYLES else 0.28), "%s %s: the hair is head sized (%.3f x %.3f m)" % [model, id, box.size.x, box.size.z])
 
 		# The Head slider grows the hair with the head.
 		g["hair_model"] = "crew_cut"
@@ -346,7 +351,7 @@ func _init() -> void:
 				if setting.is_empty() and id == "crew_cut":
 					_check(_skull_on_neck(body) < 0.001, "%s: the skull under the hair moves with the head bone alone, so it cannot slide through the hair when the head turns (%.3f on other bones)" % [model, _skull_on_neck(body)])
 				_check(worst > -INF, "%s %s %s: the head and the hair were both measured" % [model, id, setting])
-				_check(worst < 0.0, "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
+				_check(worst < (GREY_POKE_M if BodyModels.grey_skin(model) else 0.0), "%s %s %s: the head stays under the hair (it comes %.1f mm through)" % [model, id, setting, worst * 1000.0])
 
 		body.queue_free()
 

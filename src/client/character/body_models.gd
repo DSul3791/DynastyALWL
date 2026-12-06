@@ -51,9 +51,11 @@ const MODELS := {
 	# tools/character/untint_mask.py), their undergarments and eyes left untinted ("untinted_mask"). Each was re-rested onto Body A's skeleton, so Body A's clips play on it:
 	# it plays every clip from body_1 ("borrow", "borrow_all": the Idle and Walking in its file were only a rig check, their hips at Body A's height). The goblins'
 	# hair fit is measured above their tall ears (tools/hair/body_fit.py --ears). Not yet played.
-	"hum_m_broad": {"label": "Body D", "note": "broad, muscular man, 1.81 m", "glb": PLAYERS + "hum_m_broad.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
-		"painted_skin": Color(0.698, 0.698, 0.698), "untinted_mask": PLAYERS + "masks/hum_m_broad_untinted.png",
-		"hair_fit": {"scale": Vector3(1.0664, 1.0819, 1.0973), "offset": Vector3(0.0004, -0.0323, 0.0247)}},
+	# hum_m_broad (Body D, broad man; its glb and mask are in Players/) is left out until its shaped mesh loads every time: Lane A 6 Dec 2026 test_hair_styles found it
+	# without its hair room on most slider sets. Its row was:
+	# "hum_m_broad": {"label": "Body D", "note": "broad, muscular man, 1.81 m", "glb": PLAYERS + "hum_m_broad.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
+	# "painted_skin": Color(0.698, 0.698, 0.698), "untinted_mask": PLAYERS + "masks/hum_m_broad_untinted.png",
+	# "hair_fit": {"scale": Vector3(1.0664, 1.0819, 1.0973), "offset": Vector3(0.0004, -0.0323, 0.0247)}},
 	"hum_m_lean": {"label": "Body E", "note": "tall, lean man, 1.88 m", "glb": PLAYERS + "hum_m_lean.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
 		"painted_skin": Color(0.682, 0.678, 0.663), "untinted_mask": PLAYERS + "masks/hum_m_lean_untinted.png",
 		"hair_fit": {"scale": Vector3(1.0325, 1.0234, 1.0144), "offset": Vector3(-0.0002, 0.1376, 0.0169)}},
@@ -68,7 +70,7 @@ const MODELS := {
 		"hair_fit": {"scale": Vector3(0.9726, 0.9507, 0.9288), "offset": Vector3(0.0027, -0.5168, -0.0032)}},
 	"gob_m_stocky": {"label": "Body I", "note": "stocky goblin man, 1.05 m", "glb": PLAYERS + "gob_m_stocky.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
 		"painted_skin": Color(0.635, 0.627, 0.600), "untinted_mask": PLAYERS + "masks/gob_m_stocky_untinted.png",
-		"hair_fit": {"scale": Vector3(1.1349, 1.1132, 1.0915), "offset": Vector3(0.0015, -0.8326, 0.0371)}},
+		"hair_fit": {"scale": Vector3(1.2030, 1.1800, 1.1570), "offset": Vector3(0.0015, -0.8326, 0.0371)}},
 	"gob_f_slight": {"label": "Body J", "note": "slight goblin woman, 1.05 m", "glb": PLAYERS + "gob_f_slight.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
 		"painted_skin": Color(0.647, 0.647, 0.635), "untinted_mask": PLAYERS + "masks/gob_f_slight_untinted.png",
 		"hair_fit": {"scale": Vector3(0.8915, 0.8706, 0.8496), "offset": Vector3(0.0015, -0.4342, 0.0139)}},
