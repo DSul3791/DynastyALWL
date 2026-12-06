@@ -124,14 +124,14 @@ func _tiers() -> void:
 	check(is_equal_approx(BridgeRules.flood_m(crude), 1.5), "the deck stands 1.5 m over the water: the flood height 1 m over it and 0.5 m of room")
 	check(str(BridgeRules.shape(crude, Vector3.ZERO, 0.0, 0, brook_bed)["why"]) == "", "with no water known, a brook bed is only a gully")
 	check(str(BridgeRules.shape(crude, Vector3.ZERO, 0.0, 5, brook_bed, brook)["why"]) == "bridge_low", "over 0.8 m of water in a 1 m bed, a deck 1.25 m up is too low")
-	check(str(BridgeRules.shape(crude, Vector3.ZERO, 0.0, 6, brook_bed, brook)["why"]) == "", "raised 1.5 m with the wheel it clears the water by 1.5 m")
+	check(str(BridgeRules.shape(crude, Vector3.ZERO, 0.0, 6, brook_bed, brook)["why"]) == "", "raised 1.5 m with the wheel its underside stands 1.7 m over the water")
 	var river: Callable = func(_x: float, z: float) -> float: return 3.0 if z < -1.0 and z > -19.0 else 0.0
 	var fast: Callable = func(_x: float, _z: float) -> float: return 6.0
 	var slow: Callable = func(_x: float, _z: float) -> float: return 4.0
 	check(str(BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 1, bed, river, slow)["why"]) == "bridge_low", "a stone deck 0.25 m up over a 3 m river in a 4 m bed is too low")
-	check(str(BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 2, bed, river, fast)["why"]) == "bridge_current", "raised 0.5 m it clears the water, but its pier would stand in water running 6 m/s, over the 5 m/s stone holds")
-	var calm: Dictionary = BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 2, bed, river, slow)
-	check(str(calm["why"]) == "" and is_equal_approx(float(calm["sup"][0]), 5.5), "in water running 4 m/s its pier stands, 4.5 m down to the bed and 1 m in (%s)" % str(calm.get("sup")))
+	check(str(BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 3, bed, river, fast)["why"]) == "bridge_current", "raised 0.75 m it clears the water, but its pier would stand in water running 6 m/s, over the 5 m/s stone holds")
+	var calm: Dictionary = BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 3, bed, river, slow)
+	check(str(calm["why"]) == "" and is_equal_approx(float(calm["sup"][0]), 5.75), "in water running 4 m/s its pier stands, 4.75 m down to the bed and 1 m in (%s)" % str(calm.get("sup")))
 	check(str(BridgeRules.shape(rustic, Vector3.ZERO, 0.0, 10, flat, brook, fast)["why"]) == "", "fast water where no support stands does not matter")
 
 	# The bill: the deck and ramps by the metre, every support by the metre of its height, one line an item.

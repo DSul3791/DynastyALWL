@@ -34,12 +34,16 @@ func cost_of(row: Dictionary, it: Dictionary) -> Array:
 	return row.get("cost", [])
 
 
-# The water over the ground at (x, z), in metres (server_items.water_depth_at); unset in tests: none.
+# The water over the ground at (x, z), in metres, measured from `ground` (dug and filled), the same ground the rule reads: water_depth_at gives
+# the surface over the generated bed, so a dug bed holds more and a filled one less (none once filled over the surface). Unset in tests: none.
 func _water(ground: Callable) -> Callable:
-	if not host.water_depth_at.is_valid():
+	if not host.water_depth_at.is_valid() or not host.ground_height.is_valid():
 		return Callable()
 
-	return func(x: float, z: float) -> float: return float(host.water_depth_at.call(Vector3(x, float(ground.call(x, z)), z)))
+	return func(x: float, z: float) -> float:
+		var bed: float = float(host.ground_height.call(x, z))
+		var depth: float = float(host.water_depth_at.call(Vector3(x, bed, z)))
+		return 0.0 if is_nan(bed) or depth <= 0.0 else maxf(bed + depth - float(ground.call(x, z)), 0.0)
 
 
 # How fast the water runs at (x, z), m/s, below 0 none (server_items.water_flow_at, WaterFlow.speed_at); unset in tests: not checked.
