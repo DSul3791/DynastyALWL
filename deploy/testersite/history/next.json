@@ -108,7 +108,7 @@
     {
       "by": "DungeonMaster",
       "what": "Mark the map by hand.",
-      "how": "Double-click the map (M) to place a named mark; the mark you point to shows as a small arrow with its distance by the hotbar."
+      "how": "Double-click the map (M) to place a named mark; marks stay on the map only, with no arrow or distance on the screen."
     },
     {
       "by": "TINY",

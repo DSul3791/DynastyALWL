@@ -8,6 +8,7 @@ crafting.html
 farming.html
 food.html
 furniture-and-stations.html
+ground-and-water.html
 img/animals.png
 img/armor.png
 img/bags-and-carrying.png
@@ -23,12 +24,15 @@ img/riding-and-hauling.png
 img/storage.png
 img/tools.png
 index.html
+map.html
 materials.html
 medicines.html
 resources-and-mining.html
 riding-and-hauling.html
 search.json
 storage.html
+the-game.html
 tools.html
+weather-and-seasons.html
 wiki.css
 wiki.js
