@@ -7,6 +7,6 @@
     {"key": "work", "name": "Work and making", "blurb": "Tools, crafting, materials, mining, farming and building."},
     {"key": "wild", "name": "The wild", "blurb": "Animals, hunting, trapping and fishing."},
     {"key": "people", "name": "People", "blurb": "Skills, trade, the folk you meet, clans and goals."},
-    {"key": "later", "name": "Coming later", "blurb": "The Dynasty layer: family, heirs, towns and magic."}
+    {"key": "later", "name": "Coming later", "blurb": "Family, heirs, towns and magic."}
   ]
 }
