@@ -1,6 +1,6 @@
 # Construction designs
 
-Building pieces, walls, roofs, doors, foundations, tents and mine shafts.
+Building pieces, walls, roofs, doors, foundations, tents, bridges and mine shafts.
 
 Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
@@ -11,7 +11,11 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026, 1:42 PM: "Wear for Refined, Crude, Engineered and Fortified pieces - the idea is the lower the tier the less HP and durability it has. each tier up gives more HP and better Durability. Hp is the damage it withstands from attacks, Durability is the damage over time from wear and tear by the elements. all things degrade over time but the top tier could take years to fall apart because of the quality and the materials used to make it. the lowest tier primative should be designed to probably be ok for a week. after a week it will need some upkeep. because the twine and leaves fall apart easy compared to concrete. so if you understand the idea you can build a layered tiered system that works for each tier. upkeep is done using a hammer in repair mode or by hiring NPC character in the future to do the hammer work for you."
 - 5 Dec 2026, the same, more: "it should be a game week. thats when it starts to show wear. this is just an example of how it could work. I expect you to improve on this. all items degrade every day, after a week primative stuff has degraded to start showing signs of degradation maybe they are at 75% durability. they keep degrading and when they hit zero they collapse into a rubble that is 50% of the materials it took to make them. if building components like walls, windows, doors, foundations or any furniture or work stations etc are not under a roof they degrade faster. so putting stuff inside a building under some sort of a roof slows down their degradation significantly. things inside under a roof can last multiples of times longer than they can out in the weather and elements. Roofs are the exceptions they don't take any different degradation because they are made to be outside. a primative roof last for a week before showing any degradation and then it just needs a little upkeep."
 
+- 5 Dec 2026 (play-testing): "in our design docs we have discussed how to make bridges we need to do that now" (R-BUILD-BRIDGES; the design: [Bridges](../BRIDGES.md)).
+
 ## Decisions
+- 22 and 24 Oct 2026 (Dave): bridges are hammer blueprints, each a whole bridge (deck, 1 in 6 ramps at both ends into the ground, supports), 2 m wide, cost by the metre; "make the poles 5 m long from the bottom of the bridge floor and make the ramps go down to whatever that same height is". Low wooden bridges wash out in floods, high stone ones with piers survive. Detail: [Bridges](../BRIDGES.md).
+- 6 Dec 2026 (thread's pick, open to Dave's change): the plan's old tier rows read as today's tiers: Crude = Basic log and rope, Rustic = Log, Refined = Fine wood, Sturdy = Mason. The Crude - Log bridge (5 m) is built first.
 - 5 Dec 2026 (Dave): unstuck first checks that the player is truly stuck, and never becomes a way into other people's buildings.
 - 5 Dec 2026 (Dave, way 1): the server refuses a wall or door that would leave another player, not in the builder's clan, with no way to walk out.
 - 5 Dec 2026 (Dave, way 2): a player shut in by someone else's pieces passes the stuck check, and unstuck sets them down outward on open ground, never into a building.
@@ -30,6 +34,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-BUILD-TENT
+- R-BUILD-BRIDGES
 - R-BUILD-ROOF-65
 - R-BUILD-ROOF-INSIDE-CORNER
 - R-BUILD-WALL-COSTS

@@ -26,6 +26,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
+    "R-BUILD-BRIDGES": ["test_bridges"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
@@ -928,6 +929,19 @@ def tent():
     check("R-BUILD-TENT", len(bp) == 1 and bp[0].get("known") and not bp[0].get("retired") and any(c[0] == "hide" for c in bp[0]["cost"]), "a known hammer blueprint builds it from hides")
 
 
+def bridges():
+    """R-BUILD-BRIDGES: bridges as the design docs describe (building tiers plan s7, Dave 22 Oct 2026; his 24 Oct answer): a hammer blueprint
+    that is a whole bridge, a deck 2 m wide and a 1 in 6 ramp at each end down to the ground, a ramp falling at most 5 m, cost by the metre."""
+    rows = data("data/items/structures.json")["structures"]
+    bridges = {k: r for k, r in rows.items() if isinstance(r, dict) and "bridge" in r}
+    bps = [b for b in data("data/items/blueprints.json")["blueprints"].values() if isinstance(b, dict) and b.get("structure") in bridges]
+    check("R-BUILD-BRIDGES", len(bridges) >= 1 and len(bps) == len(bridges) and all(b.get("known") and not b.get("retired") and b.get("per_m") for b in bps), "every bridge is a known hammer blueprint costed by the metre")
+    check("R-BUILD-BRIDGES", all(float(r["bridge"]["width_m"]) == 2.0 and float(r["bridge"]["slope"]) == 6.0 and float(r["bridge"]["bury_m"]) == 1.0 for r in bridges.values()), "2 m wide, ramps 1 in 6 that run 1 m into the ground")
+    check("R-BUILD-BRIDGES", all(float(r["bridge"]["max_drop_m"]) == 5.0 for r in bridges.values()), "\"make the poles 5 m long from the bottom of the bridge floor and make the ramps go down to whatever that same height is\"")
+    src = (ROOT / "src/stream/server_bridges.gd").read_text(encoding="utf-8")
+    check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at)" in src, "the server works the ramps out from its own ground, never the client's")
+
+
 def coop_tiers():
     """R-ANIMAL-COOP-TIERS: 30 slots and 5 more birds each of the seven tiers, the floor by the bird count; starving after 3 game days, one a day;
     pheasants and grouse lay; any plant food or worms feed a coop. R-ANIMAL-COOP-FORGIVING: a low-food warning."""
@@ -1352,7 +1366,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BRIDGES": bridges, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,

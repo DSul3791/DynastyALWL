@@ -489,6 +489,7 @@ const BowScript := preload("res://src/stream/server_bow.gd")
 const BowAim := preload("res://src/shared/bow_aim.gd")
 const TrapsScript := preload("res://src/stream/server_traps.gd")
 const MinesScript := preload("res://src/stream/server_mines.gd")   # mine shafts (Dave 4 Dec 2026, docs/design/MINE_SHAFTS.md)
+const BridgesScript := preload("res://src/stream/server_bridges.gd")   # bridges (Dave 5 Dec 2026, docs/design/BRIDGES.md)
 const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
@@ -518,6 +519,7 @@ var _swath_ms: Dictionary = {}        # peer -> msec of the last sickle or scyth
 var _arrows: Array = []             # arrows in the air: {peer, number, tip, damage, pos, vel, age, flown}
 var _traps = null                   # server_traps.gd (snares), made in setup
 var _mines = MinesScript.new()      # server_mines.gd (mine shafts); host set in setup
+var _bridges = BridgesScript.new()  # server_bridges.gd (bridges); host set in setup
 const KnockScript := preload("res://src/stream/server_knock.gd")
 var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
@@ -602,6 +604,7 @@ func setup(item_table, store_dir: String) -> void:
 	_traps = TrapsScript.new()
 	_traps.host = self
 	_mines.host = self
+	_bridges.host = self
 	coops = CoopsScript.new()
 	coops.host = self
 	taming = TamingScript.new()
@@ -2575,6 +2578,8 @@ func _save_copy(id: int) -> Dictionary:
 		out["struct"]["state_json"] = _traps.saved_state(_items[id])
 	elif out.has("struct") and _mines.is_mine(str(out["struct"].get("kind", ""))):
 		out["struct"]["state_json"] = _mines.saved_state(out["struct"])   # a mine shaft: its tilt, share left to dig and done (server_mines.gd)
+	elif out.has("struct") and _bridges.is_bridge(out):
+		out["struct"]["state_json"] = _bridges.saved_state(out["struct"])   # a bridge: its two ramp lengths (server_bridges.gd)
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
@@ -4397,6 +4402,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _mines.is_mine(str(it["struct"].get("kind", ""))):
 		_mines.extra_of(it, extra)   # a mine shaft: its tilt, the share left to dig, done
+
+	if _bridges.is_bridge(it):
+		_bridges.extra_of(it, extra)   # a bridge: its two ramp lengths
 
 	return extra
 
@@ -7741,6 +7749,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_mines.place(peer, at, yaw_deg, lift_steps, blueprint)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
 		return
 
+	if _bridges.is_bridge_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
+		_bridges.place(peer, at, yaw_deg, lift_steps, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a bridge: its ramps worked out from the ground here (server_bridges.gd)
+		return
+
 	if kit_id != "campfire_kit" and (_structure_of_kit(kit_id).is_empty() or bool(_structure_of_kit(kit_id).get("hand_placed", false))):
 		if _structure_of_kit(kit_id).is_empty():
 			_say(peer, "That cannot be placed.")
@@ -10419,6 +10431,9 @@ func _load_world_items() -> void:
 
 			if _mines.is_mine(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				_mines.restore_state(entry["struct"], str(row[24]))   # a mine shaft's tilt, share left and done (server_mines.saved_state)
+
+			if _bridges.is_bridge_kind(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+				_bridges.restore_state(entry["struct"], str(row[24]))   # a bridge's two ramp lengths (server_bridges.saved_state)
 
 			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
 
@@ -16604,7 +16619,7 @@ func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
 	_remove_struct(id, it, def)
 	var at: Vector3 = _floor_under(it["pos"])   # after it is gone: a foundation's rubble lies on what is under it, not at its own top
 
-	for need in blueprint.get("cost", []):
+	for need in _bridges.cost_of(blueprint, it):   # a bridge's by its length
 		var left: int = int(floor(float(need[1]) * float(cfg.get("rubble_share", 0.5))))
 
 		for pair in _kinds_back(str(need[0]), left, it["struct"].get("kinds", {})):
@@ -16721,7 +16736,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		_say(peer, "The %s is in good repair (%d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
 		return
 
-	var needs: Array = BuildingWear.repair_needs(_smithies.repair_cost(blueprint["cost"]) if smithy else blueprint["cost"], cond, float(_wear_cfg.get("repair_share", 0.5)))
+	var needs: Array = BuildingWear.repair_needs(_smithies.repair_cost(blueprint["cost"]) if smithy else _bridges.cost_of(blueprint, it), cond, float(_wear_cfg.get("repair_share", 0.5)))
 	var short: PackedStringArray = _spend_near(peer, inv, it, id, needs, hammer)
 
 	if not short.is_empty():
@@ -16940,11 +16955,11 @@ func _site_of(it: Dictionary) -> Dictionary:
 
 
 # [[item id, still needed, total needed], ...] for a site's blueprint.
-func _site_needs(site: Dictionary) -> Array:
+func _site_needs(site: Dictionary, it: Dictionary = {}) -> Array:   # it: the site's own entry, so a bridge is costed by its length
 	var out: Array = []
 	var have: Dictionary = site.get("have", {})
 
-	for need in _blueprints.get(int(site.get("bp", 0)), {}).get("cost", []):
+	for need in _bridges.cost_of(_blueprints.get(int(site.get("bp", 0)), {}), it):
 		out.append([str(need[0]), maxi(int(need[1]) - int(have.get(str(need[0]), 0)), 0), int(need[1])])
 
 	return out
@@ -17028,7 +17043,7 @@ func _site_view(peer: int, it: Dictionary) -> Array:
 	var reach_x: float = float(memo["reach"]) if not memo.is_empty() else _hammer_x(peer)
 	var boxes: Array = memo["boxes"] if not memo.is_empty() else _craft_boxes(peer, reach_x)
 
-	for need in _site_needs(_site_of(it)):
+	for need in _site_needs(_site_of(it), it):
 		var number: int = table.number_of(str(need[0]))
 
 		if not memo.is_empty() and memo["hand"].has(number):
@@ -17093,7 +17108,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 	var have: Dictionary = site["have"]
 	var pulled: PackedStringArray = []
 
-	for need in _site_needs(site):
+	for need in _site_needs(site, it):
 		var left: int = int(need[1])
 
 		if left <= 0:
@@ -17140,7 +17155,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			_note_kinds(site, str(need[0]), taken)
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
-	var done: bool = _site_needs(site).all(func(n): return int(n[1]) <= 0)
+	var done: bool = _site_needs(site, it).all(func(n): return int(n[1]) <= 0)
 
 	# What is still needed shows as the blueprint's green and red list while the crosshair is on it (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "I
 	# don't like the sentence style when it needs one item"), so these notices say only what happened.
@@ -17641,7 +17656,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 	if bool(it["struct"].get("dug", false)):
 		_say(peer, str(_traps.of(str(it["struct"]["kind"])).get("say_taken_up", "")))   # a pit trap that dug its pit (Dave 3 Dec 2026: the shovel is used up): one kit, one pit
 	elif _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
-		if not _refund_blueprint(peer, into, _blueprints[int(_blueprint_of_kit[str(def["kit"])])], true, it["struct"].get("kinds", {})):
+		var bp_row: Dictionary = _blueprints[int(_blueprint_of_kit[str(def["kit"])])]
+
+		if not _refund_blueprint(peer, into, bp_row.merged({"cost": _bridges.cost_of(bp_row, it)}, true), true, it["struct"].get("kinds", {})):   # a bridge gives back what its length cost
 			return
 	elif into.add(table.number_of(str(def["kit"])), 1, int(it.get("wear", 0))) > 0:
 		_say(peer, "Make room in your pack first.")

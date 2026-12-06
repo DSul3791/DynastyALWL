@@ -8,6 +8,7 @@ extends Node
 # the normal stance. The weapon is drawn as a simple first-person model until real art exists.
 
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # mine shaft ghosts snap by the shared rule
+const BridgeRules := preload("res://src/shared/bridge_rules.gd")   # bridge ghosts: the deck and ramps the server will lay
 const MINE_PITCH_OFFSET := 0    # server_mines.PITCH_OFFSET
 const NpcCampRules := preload("res://src/shared/npc_camp.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")   # the hammer's reach to a blueprint (site_hit_m)
@@ -210,6 +211,7 @@ var _ghost_material: StandardMaterial3D
 var _blueprint_at: Vector3 = Vector3.ZERO
 var _mine_ghost_on: bool = false   # the ghost is a mine shaft section: placed with its tilt (_mine_code) in the action's b
 var _mine_code: int = 0            # its tilt in whole signed degrees (+ server_mines.PITCH_OFFSET)
+var _bridge_ramps: Vector2 = -Vector2.ONE   # the ramp lengths the bridge ghost is drawn with (rebuilt when they change)
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
@@ -1278,6 +1280,11 @@ func wheel(down: bool) -> bool:
 	if _blueprinting():
 		var picked_def: Dictionary = PlacementRules.structure_of_kit(_placement, blueprints.kit_of(blueprints.picked))
 
+		if BridgeRules.is_bridge(picked_def):
+			lift_steps = clampi(lift_steps + (-1 if down else 1), 0, BridgeRules.lift_max(BridgeRules.cfg_of(picked_def)))
+			_inv._on_notice("Bridge deck raised %.2f m over the higher bank" % (float(lift_steps) * BridgeRules.lift_step_m(BridgeRules.cfg_of(picked_def))))
+			return true
+
 		if bool(picked_def.get("foundation", false)):
 			if _ghost_on_base:
 				_inv._on_notice("This foundation matches the one beside it: the wheel only lifts a foundation with no neighbour")
@@ -2303,7 +2310,7 @@ func _update_blueprint() -> void:
 			_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_ghost_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-		if _is_roof_panel(_blueprint_kit) or _is_roof_panel(kit) or _is_roof_hip(_blueprint_kit) or _is_roof_hip(kit):
+		if _is_roof_panel(_blueprint_kit) or _is_roof_panel(kit) or _is_roof_hip(_blueprint_kit) or _is_roof_hip(kit) or _is_bridge(_blueprint_kit) or _is_bridge(kit):
 			lift_steps = 0   # a roof panel's mode (rise or fall) and a foundation's lift share the number: neither carries over to the other piece
 
 		var group: String = str(PlacementRules.structure_of_kit(_placement, kit).get("variant_group", ""))
@@ -2323,6 +2330,7 @@ func _update_blueprint() -> void:
 		_ghost_clean(model)
 		_blueprint.add_child(model)
 		_blueprint_shape = footprint
+		_bridge_ramps = -Vector2.ONE
 
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
@@ -2338,6 +2346,10 @@ func _update_blueprint() -> void:
 
 	if _mine_ghost_on:
 		_mine_ghost(mine_cfg, hit["position"])
+		return
+
+	if _is_bridge(kit):
+		_bridge_ghost(PlacementRules.structure_of_kit(_placement, kit), hit["position"])
 		return
 
 	_blueprint.rotation.z = 0.0   # only a mine shaft's ghost tilts
@@ -2476,6 +2488,65 @@ func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
 
 	_blueprint_ok = _blueprint_ok and blueprint_state == "open"
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blueprint_state != "open" else Color(0.3, 0.9, 0.3, 0.35)
+
+
+func _is_bridge(kit: String) -> bool:
+	return kit != "" and BridgeRules.is_bridge(PlacementRules.structure_of_kit(_placement, kit))
+
+
+# A bridge's ghost (Dave 5 Dec 2026, R-BUILD-BRIDGES): aimed at the near end of its deck, running the way the player looks (15 degree steps), the
+# deck on the higher bank and raised by the wheel; its ramps drawn as long as the shared rule (BridgeRules.shape) finds them on this player's
+# ground, which the server works out again on its own and keeps. Red where the server refuses: an end with no ground, a bank in the deck's way,
+# a ramp dropping more than 5 m, Edda and Hob's camp, too far, or a piece standing in its room.
+func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
+	var c: Dictionary = BridgeRules.cfg_of(def)
+	var look: Vector3 = -_camera.global_transform.basis.z
+	_blueprint_yaw = BridgeRules.yaw_of_look(rad_to_deg(atan2(-look.x, -look.z)), c)
+	_blueprint_at = aim
+	_blueprint.rotation = Vector3(0.0, deg_to_rad(float(_blueprint_yaw)), 0.0)
+	_ghost_on_base = false
+	_door_shape = ""
+	var probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, aim.y + 3.0, 14.0)
+	var s: Dictionary = BridgeRules.shape(c, aim, float(_blueprint_yaw), lift_steps, probe)
+	blueprint_state = str(s["why"])
+
+	if blueprint_state == "":
+		var ramps: Vector2 = Vector2(snappedf(float(s["ra"]), 0.25), snappedf(float(s["rb"]), 0.25))
+
+		if ramps != _bridge_ramps:   # drawn again only when a ramp's length changes
+			_bridge_ramps = ramps
+
+			for child in _blueprint.get_children():
+				child.queue_free()
+
+			var model: Node3D = _inv.ghost_model(_ghost_state, {"ra": ramps.x, "rb": ramps.y})
+			_ghost_clean(model)
+			_blueprint.add_child(model)
+
+		_blueprint.global_position = s["pos"]
+		var room: Array = BridgeRules.room(c, aim, float(_blueprint_yaw), s)
+
+		for row in _inv.placement_rows():
+			var other: Dictionary = {"footprint_x": 1.2, "footprint_z": 1.2, "height_m": 0.6} if StructureLookScript.CAMPFIRE_STATES.has(int(row["state"])) else PlacementRules.structure_of_state(_placement, int(row["state"]))
+
+			if not other.is_empty() and not other.has("attach_to") and str(other.get("kind", "")) != "carcass" and PlacementRules._boxes_meet(room, PlacementRules._box(other, row["pos"], float(row.get("yaw", 0.0)))):
+				blueprint_state = "overlap"   # the server's own room check (server_bridges._in_the_way)
+				break
+	else:
+		_blueprint.global_position = aim
+
+	var far_end: Vector3 = aim + BridgeRules.forward(float(_blueprint_yaw)) * BridgeRules.deck_m(c)
+
+	if blueprint_state == "" and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(aim) > PLACE_REACH_M:
+		blueprint_state = "far"
+	elif blueprint_state == "" and (NpcCampRules.within_keep(aim) or NpcCampRules.within_keep(far_end)):
+		blueprint_state = "camp"
+
+	if blueprint_state == "":
+		blueprint_state = "open"
+
+	_blueprint_ok = _blueprint_ok and blueprint_state == "open"
+	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blueprint_state != "open" else Color(0.3, 0.9, 0.3, 0.5)
 
 
 # The terrain height under (x, z) as the placement rules read it: the first ground below `near_y` + 3 m and no deeper than `depth` m under `near_y`,

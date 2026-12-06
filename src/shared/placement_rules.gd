@@ -1658,6 +1658,12 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "that doorway has a door already" if opening != "" else "that fire already has a pot"
 		"far":
 			return "too far away: step closer"
+		"bridge_ends":
+			return "a bridge needs ground under both ends of its deck: aim at the near bank and look across"
+		"bridge_bank":
+			return "the ground rises into the deck: lift it with the wheel or aim across lower ground"
+		"bridge_drop":
+			return "a ramp would fall more than 5 m before it meets the ground"
 		"nopanel":
 			return "a roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it"
 		"nocorner":

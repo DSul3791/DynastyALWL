@@ -124,3 +124,6 @@ Item 1612 `young_rabbit` (coordinator gave 1612; 1611 is the sleighs thread's lo
 
 ## Gable ends (5 Dec 2026, coordinator under Dave's overnight order; ideas triage line 4)
 Items 1627 to 1640 and blueprints 397 to 410, in this order: `thatch_gable`, `thatch_gable_65`, `log_gable`, `log_gable_65`, `wooden_gable`, `wooden_gable_65`, `stone_gable`, `stone_gable_65`, `brick_gable`, `brick_gable_65`, `engineered_gable`, `engineered_gable_65`, `fortified_gable`, `fortified_gable_65` (items.json and gathered.json next_number 1641, blueprints next_number 411). Structure states 502 to 529: each of those followed by its second-row shape (`<id>_2`). No recipes, actions or protocol. Next free: item 1641, blueprint 411, structure state 530.
+
+## Bridges (Dave 5 Dec 2026, R-BUILD-BRIDGES)
+Coordinator gave items 1661 to 1670, blueprints 411 to 420 and structure states 532 to 541 for the bridges thread (Crude 5 m, then Rustic, Refined and Sturdy at 5, 10 and 20 m). Taken so far: item 1661 `crude_log_bridge` (items.json and gathered.json next_number 1662), blueprint 411 (next_number 412), structure state 532. No recipes, actions or protocol.
