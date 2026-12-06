@@ -13,6 +13,7 @@ const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what 
 const WaterFlowScript := preload("res://src/stream/water_flow.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const RockSkirt := preload("res://src/shared/rock_skirt.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # a dug-under boulder's drop and who it lands on (boulders step 2)   # a worked rock's size now (Dave 21 Nov 2026: shrinks from the first blow)
 const SnowWalk := preload("res://src/shared/snow_walk.gd")   # walking on snow and snowshoes (Part C plan 7)
 const FellPose := preload("res://src/flora/fell_pose.gd")
@@ -414,6 +415,8 @@ var _asleep: Dictionary = {}        # peer -> true while asleep (a lying player 
 var _dig_cfg: Dictionary = {}       # data/items/digging.json
 var _boulder_cfg: Dictionary = {}    # data/items/boulders.json
 var _boulder_left: Dictionary = {}   # boulder key -> rough stones still in it (absent = untouched), saved in world_items.json
+var _rest_said: Dictionary = {}      # peer -> msec it was last told a bare rock patch is worked out (_mine)
+var _skirt_left: Dictionary = {}     # rock key -> {chunk: [left, total]} of its worked broken rock (RockSkirt; absent chunk = whole), saved as "skirts"; a key with a mined-out rock keeps its broken rock laid
 var _boulder_pending: Dictionary = {}   # boulder key -> [left, plain stones per kg then, ore stones per kg then]: saved at other rates, scaled when the rock is laid out (_boulder_left_of)
 var _boulder_drops: Dictionary = {}  # [peer, boulder key] -> where that miner's overflow lands (_boulder_drop_spot; not saved)
 var _bog_left: Dictionary = {}       # bog iron deposit key "gi,gj" -> [ore left, game seconds it is counted to] (absent = untouched, full), saved in world_items.json "bog_iron"
@@ -956,6 +959,8 @@ func peer_left(peer: int) -> void:
 	for key in _boulder_drops.keys():
 		if int(key[0]) == peer:
 			_boulder_drops.erase(key)   # a miner who leaves: the next one starts their own pile
+
+	_rest_said.erase(peer)
 
 	_stock_sig.erase(peer)
 	_stock_poll_ms.erase(peer)
@@ -1509,7 +1514,7 @@ func _pile_blocked(centre: Vector3, radius: float, self_id: int) -> bool:
 			if flat.length() >= radius + float(info["radius"]):
 				continue   # beyond the rock's whole size: no need to work out what is left of it
 
-			var size_now: float = BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))
+			var size_now: float = BoulderWear.size_left(float(info["radius"]), int(it["count"]), int(info["total"]))
 
 			if flat.length() < radius + size_now:
 				return true
@@ -2440,7 +2445,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -3693,6 +3698,7 @@ func reset_world() -> int:
 	_cells_done.clear()
 	_scatter_cells.clear()
 	_boulder_left.clear()
+	_skirt_left.clear()
 	_boulder_pending.clear()
 	_bog_left.clear()
 	_bog_holes.clear()
@@ -3806,7 +3812,7 @@ func _floor_top_below(at: Vector3, near: Array = [], rocks: bool = true) -> floa
 
 		if it.has("boulder"):   # a boulder's drawn top (inventory_view _size_boulder: its hull rises BOULDER_TOP_SHARE x its radius over its spot), rounded off to its edge
 			# shortcut: a crag (rock_fields, "tilt") is taken upright here though the client leans it with its steep face; a stack dropped on one may rest a little off its drawn top
-			var r: float = BoulderWear.radius_now(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
+			var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 			var d: float = Vector2(at.x - it["pos"].x, at.z - it["pos"].z).length()
 
 			if r > 0.0 and d < r:
@@ -3869,9 +3875,9 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 
 		var it: Dictionary = _items[id]
 
-		if it.has("boulder") and (int(it["scatter"]) & CAVE_KEY) == 0:
+		if it.has("boulder") and (int(it["scatter"]) & CAVE_KEY) == 0 and int(it["count"]) > 0:   # a rock broken up has nothing left to fall (its broken rock lies where it is)
 			var info: Dictionary = it["boulder"]
-			var size_now: float = BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))
+			var size_now: float = BoulderWear.size_left(float(info["radius"]), int(it["count"]), int(info["total"]))
 
 			# A boulder dug under comes down into the hole (Dave 19 Nov 2026, boulders PLAN.md stage 1: boulders floated when dug under):
 			# it rests on what is left under its middle, like a loose item. Nothing is saved: laid out again it is settled on the saved digs the same way.
@@ -5252,7 +5258,11 @@ func _log_surround() -> void:
 
 				if other.has("boulder"):
 					var rock: Dictionary = other["boulder"]
-					var rock_r: float = BoulderWear.radius_now(float(rock.get("radius", 0.5)), int(other["count"]), int(rock.get("total", 1)))
+					var rock_r: float = BoulderWear.size_left(float(rock.get("radius", 0.5)), int(other["count"]), int(rock.get("total", 1)))
+
+					if rock_r <= 0.0:
+						continue   # broken up: only its broken rock is left (client-drawn, not in the log space)
+
 					var ball: SphereShape3D = SphereShape3D.new()
 					ball.radius = rock_r
 					_log_static(static_key, ball, Transform3D(Basis(), other["pos"] + Vector3(0.0, rock_r * 0.4, 0.0)))   # a boulder sits part in the soil
@@ -6020,6 +6030,9 @@ func _trample_saplings(spot: Vector3) -> void:
 func _path_blocked_by_boulder(other: Dictionary, spot: Vector3) -> bool:
 	if not other.has("boulder"):
 		return false
+
+	if int(other["count"]) <= 0:
+		return false   # broken up: only its broken rock is left, round it
 
 	return Vector2(other["pos"].x - spot.x, other["pos"].z - spot.z).length() < float((other["boulder"] as Dictionary).get("radius", 0.5)) + PATH_BOULDER_MARGIN_M
 
@@ -7524,6 +7537,12 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 	if int(state["taken"]) >= MINE_STONES_PER_CELL:
 		_mined[patch] = state
 		_note_work(peer, str(table.entry(table.id_of(inv.numbers[tool])).get("tool_class", "")))   # a resting patch: the swing tires, and wears nothing (it broke nothing)
+
+		# The blow rang on rock and broke nothing: say why (R-RES-ALL-ROCKS-BREAK, the hit sound never without a yield or a reason), once in a while.
+		if now - int(_rest_said.get(peer, -100000)) >= HANDS_FULL_SAY_GAP_MS:
+			_rest_said[peer] = now
+			_say(peer, "This bit of rock face is worked out for now. Try another spot, or a boulder.")
+
 		return
 
 	# A better tool breaks more off a blow (coordinator's gathering walk, 23 Nov 2026: every pick and axe gave one stone a blow on bare rock):
@@ -9883,7 +9902,7 @@ func _cell_info(ids: Array, rec_memo: Dictionary) -> Array:
 # _sync_record's signature for a record with no struct, fire or tree (a rock, a boulder, a stone, anything loose), worked out without it:
 # the full sync looks at thousands of these each second (sync by change step 3, 26 Nov 2026). test_sync_by_change holds them equal.
 func _plain_sig(it: Dictionary) -> int:
-	return int(it["count"]) + 1000 * (BOULDER_STATE if it.has("boulder") else 0) + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0)) + ((1 << 60) if it.has("boulder") and (it["boulder"] as Dictionary).has("bare") else 0)   # bare: its talus taken off under a building, sent again
+	return int(it["count"]) + 1000 * (BOULDER_STATE if it.has("boulder") else 0) + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0)) + ((1 << 60) if it.has("boulder") and (it["boulder"] as Dictionary).has("bare") else 0) + (((int((it["boulder"] as Dictionary).get("ctaken", 0)) & 0xffff) << 44) if it.has("boulder") else 0)   # bare: its talus taken off under a building, sent again; ctaken: a chunk of its broken rock worked
 
 
 # A record's row for send_world_items: [id, number, count, position, state, extras]. `rec` is its _sync_record, `site_view` this player's
@@ -11488,6 +11507,17 @@ func _cell_part(part: String, since_usec: int) -> int:
 # 19 Nov 2026 0.5 kg stones with 30% lost). Saved at other rates they wait in _boulder_pending and are scaled once when the rock is laid out and its
 # kind is known (_boulder_left_of), so a half-mined rock stays half mined; layout still caps them at the rock's total.
 func _load_boulders_left(parsed: Dictionary) -> void:
+	for key in parsed.get("skirts", {}):   # the worked broken rock round mountain rocks (R-RES-ALL-ROCKS-BREAK), counted when it was worked: kept as saved
+		var chunks: Dictionary = {}
+		var saved: Variant = parsed["skirts"][key]
+
+		if typeof(saved) == TYPE_DICTIONARY:
+			for n in saved:
+				if typeof(saved[n]) == TYPE_ARRAY and (saved[n] as Array).size() >= 2:
+					chunks[int(n)] = [int(saved[n][0]), int(saved[n][1])]
+
+		_skirt_left[int(key)] = chunks
+
 	var plain_then: float = float(parsed.get("boulder_per_kg", 0.04))
 	var ore_then: float = float(parsed.get("ore_per_kg", plain_then))   # a save from before 21 Nov 2026 had one rate for every rock
 	var same: bool = is_equal_approx(plain_then, _boulder_per_kg()) and is_equal_approx(ore_then, _boulder_per_kg(true))
@@ -12028,23 +12058,31 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 			row["tilt"] = [snappedf((float(ground.call(x + 1.0, z)) - float(ground.call(x - 1.0, z))) * 0.5, 0.01), snappedf((float(ground.call(x, z + 1.0)) - float(ground.call(x, z - 1.0))) * 0.5, 0.01)]
 			sink = radius * float(crag.get("sink_share", 0.3))
 		elif kind in ["scree", "high", "top"] and radius >= float(cfg.get("apron_from_m", 0.8)) and _skirt_clear(spot, radius * (FOOT_SKIRT_REACH if foot_field else SKIRT_REACH), pieces):
-			# The client lays an apron of broken stones round a big mountain rock (look only, inventory_view _skirt_mesh): the ground's fall per
+			# The client lays an apron of broken rock round a big mountain rock (inventory_view _skirt_mesh, laid out by RockSkirt; every chunk is a rock
+			# to break, its stones left on this row's "chunks", R-RES-ALL-ROCKS-BREAK; its small stones are scenery): the ground's fall per
 			# metre along x and z, and how deep the rock is set (the apron lies on the ground, not at the rock's sunk middle).
 			row["skirt"] = [snappedf((float(ground.call(x + 1.0, z)) - float(ground.call(x - 1.0, z))) * 0.5, 0.01), snappedf((float(ground.call(x, z + 1.0)) - float(ground.call(x, z - 1.0))) * 0.5, 0.01), snappedf(sink, 0.01)]
 
 			if foot_field:
 				# Dave 27 Nov 2026 on rocks13: "multiply the boulders numbers by like 30 and make them bigger the lower they go". Thirty times the
 				# rows would cost the world sync thirty times (rocks5: 38 ms at 154 rocks a player), so the boulders between are the client's: a
-				# field of big broken chunks round this rock (inventory_view _skirt_mesh foot variants: look and collision, no rows).
+				# field of big broken chunks round this rock (inventory_view _skirt_mesh foot variants: no rows of their own; each breaks like a boulder, RockSkirt).
 				row["skirt"].append(1)
+
+			row["sv"] = RockSkirt.variant_for_key(key)   # which talus layout: from the key, so a skirt and its worked chunks are the same after a restart
 
 		row["ang"] = _rock_shape(journey_mid if journey_mid >= 0.0 else 1.0, kind == "water", key) if kind not in ["scree", "crag"] else _rock_shape(1.0, false, key)   # scree and crags are freshly broken
 		_set_boulder_ore(row, _boulder_ore(spot, key, reads["ore_near"]), key)   # an outcrop where the geology has an ore near, limestone over limestone
 		var left: int = _boulder_left_of(key, row)
 		taken.append([x, z, radius])   # a mined-out rock keeps its ground too, so no other try takes its place when the cell is laid again
 
-		if left > 0:
-			_items[_next_id] = {"number": 0, "count": left, "pos": _settled(spot) - Vector3(0.0, sink, 0.0), "left": 1.0e9, "scatter": key, "boulder": row}
+		if row.has("skirt") and _skirt_left.has(key):
+			row["chunks"] = (_skirt_left[key] as Dictionary).duplicate(true)   # its broken rock as it was worked (R-RES-ALL-ROCKS-BREAK)
+
+		# A rock broken up keeps its row while any of its broken rock is left (noted in _skirt_left when it went; a rock mined out before that
+		# took its talus with it, as it did then).
+		if left > 0 or (row.has("skirt") and _skirt_left.has(key) and not RockSkirt.all_spent(row)):
+			_items[_next_id] = {"number": 0, "count": maxi(left, 0), "pos": _settled(spot) - Vector3(0.0, sink, 0.0), "left": 1.0e9, "scatter": key, "boulder": row}
 			_next_id += 1
 
 		return true
@@ -12293,6 +12331,9 @@ func _bare_skirts_near(at: Vector3, half: float) -> void:
 			info.erase("skirt")
 			info["bare"] = 1
 			_dirty = true
+
+			if int(it["count"]) <= 0:
+				_items.erase(id)   # a rock already broken up that was only its broken rock: nothing is left of it
 
 
 # Whether a rock of `radius` at (x, z) keeps `keep_m` from everything built and does not overlap a rock in `taken`.
@@ -12854,11 +12895,30 @@ func _boulder_tool(inv, slot: int) -> Array:
 # tool_wear "rock": an axe 5, a pick 1) and takes its stones per blow (boulders.json tools: a better pick more, an axe half; a fraction carries
 # over in the boulder's "progress") into the pack, and what does not fit into one pile behind the miner (_boulder_drop_spot). The boulder shrinks and is gone with
 # its last stone. Its stones are fixed by its size, so a better tool empties it in fewer blows and wears less doing it (TEST-013).
-func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
+func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> void:
 	var it: Dictionary = _items.get(id, {})
 
 	if it.is_empty() or not it.has("boulder") or not _peer_pos.has(peer):
 		return
+
+	# A chunk of the broken rock round a mountain rock (RockSkirt; Dave 5 Dec 2026, R-RES-ALL-ROCKS-BREAK: "all boulders and rocks should be
+	# destructible"): a rock of its own size, broken like the rock itself, its stones and ore of the same kind; what is left of it rides on the row.
+	var v: int = RockSkirt.variant_of(it["boulder"])
+	var piece: Dictionary = {}   # the chunk struck: {"n", "left", "total", "pos", "radius"}; empty for the rock itself
+
+	if chunk >= 0:
+		if chunk >= RockSkirt.chunk_count(v):
+			return
+
+		var worked: Array = RockSkirt.worked(it["boulder"], chunk)
+		var chunk_r: float = RockSkirt.chunk_radius(v, float(it["boulder"]["radius"]), chunk)
+		var chunk_total: int = int(worked[1]) if not worked.is_empty() else _boulder_stones(chunk_r, _holds_ore(it["boulder"]))
+		piece = {"n": chunk, "left": int(worked[0]) if not worked.is_empty() else chunk_total, "total": chunk_total, "pos": RockSkirt.chunk_spot(it["pos"], it["boulder"], chunk), "radius": chunk_r}
+
+		if int(piece["left"]) <= 0:
+			return   # already broken up (a blow sent before the row came back)
+	elif int(it["count"]) <= 0:
+		return   # the rock itself is broken up; only its broken rock is left
 
 	var now: int = Time.get_ticks_msec()
 
@@ -12873,8 +12933,11 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 		return
 
 	var info: Dictionary = it["boulder"]
-	var size_now: float = BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))
-	var flat: Vector2 = Vector2(_peer_pos[peer].x - it["pos"].x, _peer_pos[peer].z - it["pos"].z)
+	var count_now: int = int(piece["left"]) if not piece.is_empty() else int(it["count"])   # the stones left in what was struck
+	var struck_at: Vector3 = piece["pos"] if not piece.is_empty() else it["pos"]
+	var target: Dictionary = it if piece.is_empty() else {"pos": struck_at, "scatter": [it["scatter"], chunk]}   # where the pile behind the miner is reckoned from (_boulder_drop_spot)
+	var size_now: float = BoulderWear.radius_now(float(piece["radius"]), count_now, int(piece["total"])) if not piece.is_empty() else BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))
+	var flat: Vector2 = Vector2(_peer_pos[peer].x - struck_at.x, _peer_pos[peer].z - struck_at.z)
 
 	if flat.length() > HIT_REACH_M + size_now:
 		_reject_far(peer)
@@ -12882,7 +12945,7 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 
 	var rate: float = float(tool[1])
 	var progress: float = float(info.get("progress", 0.0)) + rate
-	var pieces: int = mini(int(floor(progress + 0.001)), int(it["count"]))
+	var pieces: int = mini(int(floor(progress + 0.001)), count_now)
 	var stone: int = table.number_of("stone")
 
 	# Dave 19 Nov 2026 (boulders PLAN.md 5): never refused for weight. What fits goes in the pack; the rest drops behind the miner, away from
@@ -12902,7 +12965,7 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 
 	_last_hit[peer] = now
 	_wear_slot(peer, inv, int(tool[0]), "rock")
-	hit_number(peer, it["pos"] + Vector3(0.0, size_now, 0.0), HIT_POINTS * minf(rate, 1.0))
+	hit_number(peer, struck_at + Vector3(0.0, size_now, 0.0), HIT_POINTS * minf(rate, 1.0))
 	info["progress"] = progress - float(pieces)
 
 	if pieces == 0:
@@ -12921,6 +12984,8 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 	elif info.has("ore") and not ore_cfg.is_empty() and a_pick and not material_ok:
 		_say(peer, "This pick is too soft for that ore.")   # said once per blow that breaks stone off
 
+	var trace: Array = _trace_ore(info, struck_at, held, stone_kg_of())   # [[ore item number, its cost in stones, chance a piece], ...] for a plain rock
+
 	var flint_cfg: Dictionary = _boulder_cfg.get("flint", {})
 	var flint_n: int = table.number_of(str(flint_cfg.get("item", "flint"))) if not flint_cfg.is_empty() else 0
 	var flint_p: float = float(flint_cfg.get("chance", 0.0))
@@ -12932,7 +12997,7 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 	var stone_kg: float = maxf(CarryRules.weight_of("stone", _carry_cfg) if not _carry_cfg.is_empty() else 1.0, 0.05)
 
 	for n in range(pieces):
-		var left: int = int(it["count"]) - taken
+		var left: int = count_now - taken
 
 		if left <= 0:
 			break
@@ -12963,15 +13028,21 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 				if ore_item > 0 and not rock_piece:
 					_goal_event_act(peer, "ore_mined")   # ADD-26: once per blow, however many pieces; a pick took ore from an outcrop (the piece goes into the pack just below); limestone is a rock piece, not ore
 
+		# Ore in plain rock (Dave 5 Dec 2026, R-RES-BOULDER-ORE): iron, copper and some tin come away from any stone rock where that metal's area is.
+		for t in trace:
+			if ore_item == 0 and left >= int(t[1]) and fate(peer, "boulder_ore", float(t[2])):
+				ore_item = int(t[0])
+				_goal_event_act(peer, "ore_mined")
+
 		# Flint (F-02): now and then the piece that comes away is a flint nodule (more near water). A nodule or an ore is one piece, never a double.
 		if ore_item > 0:
-			_take_in(peer, inv, ore_item, 1, 0, _overflow_spot(peer, inv, ore_item, 1, it, size_now, 1.5))   # ore and flint make their own piles beside the stone one
+			_take_in(peer, inv, ore_item, 1, 0, _overflow_spot(peer, inv, ore_item, 1, target, size_now, 1.5))   # ore and flint make their own piles beside the stone one
 			out = _ore_cost(table.id_of(ore_item), stone_kg)   # the rock gives up the ore's own weight in stones
 		elif flint_n > 0 and flint_p > 0.0 and fate(peer, "boulder_flint", flint_p):
-			_take_in(peer, inv, flint_n, 1, 0, _overflow_spot(peer, inv, flint_n, 1, it, size_now, -1.5))
+			_take_in(peer, inv, flint_n, 1, 0, _overflow_spot(peer, inv, flint_n, 1, target, size_now, -1.5))
 			out = 1
 		else:
-			_take_in(peer, inv, stone, out, 0, _overflow_spot(peer, inv, stone, out, it, size_now, 0.0))   # past the carry limit the stones lie in the pile behind the miner
+			_take_in(peer, inv, stone, out, 0, _overflow_spot(peer, inv, stone, out, target, size_now, 0.0))   # past the carry limit the stones lie in the pile behind the miner
 
 		taken += out
 
@@ -12980,16 +13051,91 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int) -> void:
 	if taken > 0:
 		_goal_event(peer, "tool_work", held_class + "_rock", true)   # the first-hour tool goals (R-GOALS-ORDER): an axe, hammer or pick on a rock
 
-	it["count"] = maxi(int(it["count"]) - taken, 0)
-	_boulder_left[it["scatter"]] = int(it["count"])
+	if not piece.is_empty():
+		_chunk_worked(it, chunk, maxi(count_now - taken, 0), int(piece["total"]))
+
+		if count_now - taken <= 0:
+			_boulder_drops.erase([peer, target["scatter"]])
+	else:
+		it["count"] = maxi(int(it["count"]) - taken, 0)
+		_boulder_left[it["scatter"]] = int(it["count"])
+
+		if int(it["count"]) <= 0:
+			_boulder_drops.erase([peer, it["scatter"]])
+
+			if RockSkirt.variant_of(info) >= 0 and not RockSkirt.all_spent(info):
+				_skirt_left[int(it["scatter"])] = _skirt_left.get(int(it["scatter"]), {})   # its broken rock outlives it: the row stays (count 0) and so does the save's note of it
+
 	_dirty = true
 
-	if int(it["count"]) <= 0:
-		_boulder_drops.erase([peer, it["scatter"]])
-		_items.erase(id)
+	if int(it["count"]) <= 0 and (RockSkirt.variant_of(info) < 0 or RockSkirt.all_spent(info)):
+		_items.erase(id)   # the rock and all its broken rock are gone (never laid again: _boulder_left 0, and its chunks spent in _skirt_left)
 
 	if taken > 0:
-		_resettle_on(it["pos"], size_now)   # a stack on the rock comes down as it shrinks or goes
+		_resettle_on(struck_at, size_now)   # a stack on the rock comes down as it shrinks or goes
+
+
+# One stone's weight in kg (weights.json, 0.5 kg).
+func stone_kg_of() -> float:
+	return maxf(CarryRules.weight_of("stone", _carry_cfg) if not _carry_cfg.is_empty() else 1.0, 0.05)
+
+
+# The ore a plain stone rock (no "ore" of its own) gives up now and then (boulders.json trace_ore; Dave 5 Dec 2026, R-RES-BOULDER-ORE: "the
+# boulders should have alot more Iron and copper content and some tin. the boulder fields should be a rich resource until they are gone"):
+# each ore's share of the rock's weight is share x that metal's area at the spot (ResourceContext field_at, 0..1: tin only in tin country,
+# R-RES-COPPER-TIN), x field_x on the rocky ground's rocks. A piece is that ore with the chance that takes its share by weight (as an ore rock's,
+# _hit_boulder), and only with a tool that may take it (ore tool_classes, pick_only, needs_material: iron wants a bronze or better pick; a tool
+# that cannot gets stone, as from any rock). [[item number, cost in stones, chance], ...], iron first.
+func _trace_ore(info: Dictionary, at: Vector3, held: Dictionary, stone_kg: float) -> Array:
+	var cfg: Dictionary = _boulder_cfg.get("trace_ore", {})
+	var ore_cfg: Dictionary = _boulder_cfg.get("ore", {})
+
+	if cfg.is_empty() or info.has("ore") or resource_context == null:
+		return []
+
+	var cls: String = str(held.get("tool_class", ""))
+
+	if not (ore_cfg.get("tool_classes", [ore_cfg.get("tool_class", "pick")]) as Array).has(cls):
+		return []
+
+	var out: Array = []
+	var shares: Dictionary = cfg.get("share", {})
+	var boost: float = float(cfg.get("field_x", 1.0)) if int(info.get("field", 0)) == 1 else 1.0
+
+	for ore in ["iron", "copper", "tin"]:
+		if not shares.has(ore) or not ORE_METALS.has(ore):
+			continue
+
+		var mats: Array = (ore_cfg.get("needs_material", {}) as Dictionary).get(ore, [])
+
+		if ((ore_cfg.get("pick_only", []) as Array).has(ore) and cls != "pick") or (not mats.is_empty() and not mats.has(str(held.get("material", "")))):
+			continue
+
+		var share: float = clampf(float(shares[ore]) * boost * clampf(float(resource_context.call("field_at", int(ORE_METALS[ore]), at.x, at.z)), 0.0, 1.0), 0.0, 0.9)
+		var piece_id: String = _ore_item_of(ore)
+
+		if share <= 0.0 or piece_id == "" or table.number_of(piece_id) <= 0:
+			continue
+
+		var cost: int = _ore_cost(piece_id, stone_kg)
+		out.append([table.number_of(piece_id), cost, share / maxf(float(cost) * (1.0 - share) + share, 0.0001)])
+
+	return out
+
+
+# Chunk `n` of a rock's broken rock has `left` of its `total` stones (R-RES-ALL-ROCKS-BREAK): on its row (sent with it, "ctaken" moves its
+# sync signature) and in the save (_skirt_left, kept for good: a broken rock never comes back).
+func _chunk_worked(it: Dictionary, n: int, left: int, total: int) -> void:
+	var info: Dictionary = it["boulder"]
+	var chunks: Dictionary = info.get("chunks", {})
+	var before: Array = RockSkirt.worked(info, n)
+	chunks[n] = [left, total]
+	info["chunks"] = chunks
+	info["ctaken"] = int(info.get("ctaken", 0)) + ((int(before[0]) if not before.is_empty() else total) - left)
+	var key: int = int(it["scatter"])
+	var saved: Dictionary = _skirt_left.get(key, {})
+	saved[n] = [left, total]
+	_skirt_left[key] = saved
 
 
 # How many stones of rock one ore piece `id` takes out of a boulder: its own weight in stones of `stone_kg`, at least one (ore by weight, PLAN.md 3c).
@@ -13210,7 +13356,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 		var rock_spot: Variant = rock.get("pos", null)
 		var ore_rock: bool = (rock.get("boulder", {}) as Dictionary).has("ore")
 		var hit_before: int = int(_last_hit.get(peer, -100000))
-		_hit_boulder(peer, inv, tree_id, chunk.y - 1)   # a boulder blow's count is the held pack slot plus one
+		_hit_boulder(peer, inv, tree_id, chunk.y - 1, held_slot)   # a boulder blow's count is the held pack slot plus one; its at.x the chunk of the rock's broken rock + 1 (0: the rock itself)
 
 		# Only a blow the rock took (past the cooldown, reach and tool checks, which set _last_hit) on a rock with ore: a rock started is marked
 		# on the Map, and the mark goes with its last stone. A refused or spammed blow costs nothing here and shows nothing the player cannot see.
@@ -19864,7 +20010,7 @@ func boulders_near(at: Vector3, reach: float) -> Array:
 			continue
 
 		var it: Dictionary = _items[id]
-		var r: float = BoulderWear.radius_now(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
+		var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 
 		if r > 0.0 and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach + r:
 			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + BOULDER_TOP_SHARE * r])
@@ -27183,7 +27329,7 @@ func _till_obstacles(centre: Vector3, reach: float) -> Dictionary:
 
 		if it.has("boulder"):
 			var info: Dictionary = it["boulder"]
-			seen["boulders"].append([flat, BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))])
+			seen["boulders"].append([flat, BoulderWear.size_left(float(info["radius"]), int(it["count"]), int(info["total"]))])
 		elif it.has("struct"):
 			var kind: String = str(it["struct"]["kind"])
 			var def: Dictionary = _structures.get(kind, {})

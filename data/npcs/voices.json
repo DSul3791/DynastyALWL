@@ -60,6 +60,65 @@
 			"lang": "en-us",
 			"speed": 1.1,
 			"pitch": 1.25
+		},
+		"cadoc": {
+			"note": "Cadoc, hunter trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "am_onyx",
+			"lang": "en-us",
+			"speed": 0.95,
+			"pitch": 0.92
+		},
+		"tobin": {
+			"note": "Tobin, fishing trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "am_eric",
+			"lang": "en-us",
+			"speed": 1.0,
+			"pitch": 0.95,
+			"blend": [
+				[
+					"am_eric",
+					0.7
+				],
+				[
+					"am_santa",
+					0.3
+				]
+			]
+		},
+		"marga": {
+			"note": "Marga, chef trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "af_kore",
+			"lang": "en-us",
+			"speed": 0.92,
+			"pitch": 0.82
+		},
+		"durgrim": {
+			"note": "Durgrim, miner trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "am_adam",
+			"lang": "en-us",
+			"speed": 0.9,
+			"pitch": 0.78
+		},
+		"kesska": {
+			"note": "Kesska, forager trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "af_aoede",
+			"lang": "en-us",
+			"speed": 0.94,
+			"pitch": 0.9
+		},
+		"ithren": {
+			"note": "Ithren, woodsman trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "am_echo",
+			"lang": "en-us",
+			"speed": 0.96,
+			"pitch": 1.05
+		},
+		"wren": {
+			"note": "Wren, athletics trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
+			"voice": "af_nova",
+			"lang": "en-us",
+			"speed": 1.12,
+			"pitch": 1.06
 		}
 	},
 	"model": "k2",

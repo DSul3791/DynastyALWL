@@ -15,6 +15,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave, R-SKILLS): a Cooking skill and an Archery skill are added; Archery falls under weapons (Fighting family, weapons trainers). Built 5 Dec 2026 (section below): Archery in the Weapons row, Cooking in the Chef row.
 - 5 Dec 2026 (Dave): digging falls under mining: one Mining trainer covers digging and mining.
 - 5 Dec 2026 (Dave, R-SKILLS-TRAINERS): the types and ranks below; Edda is the first Weapons Trainer and Hob the first Craftsman. Built: [Skill training](../SKILL_TRAINING.md), "Trainer types".
+- 5 Dec 2026 (Dave, R-SKILLS-TRAINERS): "Create a new character background with a name and stats/attributes for each Trainer. For now lets pretend they are all in the same Caravan with Hobb and Edda." Every type now has a Trainer-rank trainer in the caravan: Cadoc (Hunter), Tobin (Fishing), Marga (Chef), Durgrim (Miner), Kesska (Forager), Ithren (Woodsman), Wren (Athletics), with Edda (Weapons) and Hob (Craftsman). Who they are: [Characters](CHARACTERS.md).
 - 5 Dec 2026 (Dave, R-SKILLS-ATHLETICS): Athleticism gains from anything physical. Built: effort seconds of walking, running, swimming, crawling, tool work, carrying and pulling, plus picking, crafting by hand, dressing a carcass, each finished building piece and each jump (`skills.json` system `athletics`); a jump also practises Jumping. Rates are the thread's picks, open to his change.
 
 ## Standing rulings
@@ -29,7 +30,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 
 ## Open questions
 1. General skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) have no trainer and rise by use, opening as the skills under them are trained (thread's pick, 5 Dec 2026): training a skill lifts its whole family, so one Gathering lesson would otherwise skip the Fishing and Hunter trainers.
-2. Who the Expert and Master trainers and the other types' trainers are, and where they live: the town proposal (`data/npcs/town_proposal.json`) already has a hunter (Tam) and a fisher (Bran); make them the first Hunter and Fishing trainers when the town is built?
+2. Who the Expert and Master trainers are, and where they live (the caravan's trainers could rise to them, or new masters come with the town).
 
 ## Trainer types (Dave yes 5 Dec 2026; first step built)
 How it fits the standing rules (R-SKILLS, [Skill training](../SKILL_TRAINING.md)): skills run 1 to 100 in four classes, Basic 1-24, Advanced 25-49, Expert 50-74, Master 75-100. Use alone reaches 24; you must reach 24, 49 or 74 before a trainer will train you, and a training sets you at 25, 50 or 75. A teacher must be at least 10 over the level they teach (`teacher_margin`), a skill trains at most every 3 game days, and training a skill lifts its family. No skill is locked except magic (R-SKILLS-OPEN). Built so far: Edda the Weapons Trainer and Hob the Craftsman, both Trainer rank (`data/npcs/trainers.json`).

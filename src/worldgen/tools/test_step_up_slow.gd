@@ -41,7 +41,7 @@ func _initialize() -> void:
 		_box(rn, Vector3(n * 0.6 + 0.3, h * 0.5, 0), Vector3(0.05, h, 200))
 
 	for crouch in [false, true]:
-		for speed in ([0.63] if crouch else [1.4, 3.2]):
+		for speed in ([0.63, 2.8] if crouch else [1.4, 3.2]):   # crouched: slowed by a load, and the 2.8 m/s crouch (R-MOVE-CROUCH-PACE)
 			for ang in [0.0, 180.0, 90.0, 270.0, 30.0]:
 				var body: CharacterBody3D = CharacterBody3D.new()
 				body.wall_min_slide_angle = 0.0

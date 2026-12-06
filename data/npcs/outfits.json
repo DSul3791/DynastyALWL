@@ -3,5 +3,12 @@
 	"merchant": ["hide_boots", "simple_backpack"],
 	"guard": ["hide_boots", "hide_trousers", "hide_tunic"],
 	"bandit": ["hide_boots", "hide_trousers", "hide_tunic", "hide_hood"],
-	"ghost": ["linen_shirt", "hide_trousers"]
+	"ghost": ["linen_shirt", "hide_trousers"],
+	"hunter": ["hide_hood", "hide_cloak", "leather_jerkin", "hide_trousers", "hide_boots", "quiver"],
+	"fisher": ["wool_cap", "oilcloth_cloak", "linen_shirt", "wool_trousers", "leather_boots"],
+	"cook": ["linen_apron", "wool_dress", "leather_shoes"],
+	"miner": ["leather_cap", "leather_apron", "mail_shirt", "leather_trousers", "leather_boots"],
+	"forager": ["wool_cloak", "linen_shirt", "linen_trousers", "leather_gloves", "fibre_sandals", "belt_pouch"],
+	"woodsman": ["leather_jerkin", "linen_shirt", "leather_trousers", "leather_boots", "leather_gloves"],
+	"runner": ["wool_tunic", "linen_trousers", "leather_shoes", "leather_belt"]
 }
