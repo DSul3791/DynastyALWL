@@ -103,7 +103,8 @@ func _horses() -> void:
 	var fire: Vector3 = Vector3(fire2.x, 10.0, fire2.y)
 	var keep_m: float = float(HobHorsesScript.cfg().get("keep_m", 20.0))
 	var avoid: Array = HobHorsesScript.avoid_spots()
-	check(keep_m <= 20.0 and avoid.size() == 2, "a 20 m circle with the fire and the wagon kept clear (%.0f m, %d spots)" % [keep_m, avoid.size()])
+	var caravan: int = NpcCamp.caravan_wagons().size()
+	check(keep_m <= 20.0 and avoid.size() == 2 + caravan, "a 20 m circle with the fire, the wagon and the %d caravan wagons kept clear (%.0f m, %d spots)" % [caravan, keep_m, avoid.size()])
 	check(centre.x != INF, "camp.json has Hob's horses")
 	var players: Array = [Vector3(centre.x + 6.0, 10.0, centre.y)]   # a player by the fire, as at the spawn
 	var animals = make(players, fire)

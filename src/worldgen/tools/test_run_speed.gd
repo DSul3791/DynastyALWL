@@ -21,7 +21,10 @@ func _init() -> void:
 	var run: float = float(consts["RUN_SPEED"])
 	_check(is_equal_approx(run, 9.0), "RUN_SPEED is 9 m/s (%.1f)" % run)
 	_check(is_equal_approx(float(consts["WALK_SPEED"]), 3.2) and not consts.has("JOG_SPEED"), "two gaits (Dave 10 Nov 2026): the walk is the old 3.2 m/s jog, no jog")
-	_check(is_equal_approx(float(consts["WALK_SPEED"]) * float(load("res://src/client/stance.gd").get_script_constant_map()["SPEED"][1]), 0.64), "crouching stays about 0.64 m/s")
+	_check(is_equal_approx(float(consts["WALK_SPEED"]) * float(load("res://src/client/stance.gd").get_script_constant_map()["SPEED"][1]), 2.8), "crouching is 2.8 m/s, just under the walk (R-MOVE-CROUCH-PACE)")
+	# The crouched walks keep their feet on the ground at that pace (no sliding): the clip plays at pace / 0.9, not held at the old 1.6x cap.
+	for crouch_clip in ["crouch_walk", "crouch_walk_back", "crouch_walk_left", "crouch_walk_right", "crouch_walk_torch"]:
+		_check(is_equal_approx(AvatarDriver.speed_scale(crouch_clip, 2.8), 2.8 / AvatarDriver.CROUCH_CLIP_PACE), "%s plays at %.2fx at 2.8 m/s" % [crouch_clip, AvatarDriver.speed_scale(crouch_clip, 2.8)])
 
 	# R-MOVE-RUN-STRIDE (Dave 4 Dec 2026, "the running cadence is still way to fast like I have little short legs"): a run lands on the ball of the foot, whose
 	# toes move back under the body at about 8.6 m/s as the clip is retimed (8.9 Body A, 8.0 Body B, offline from the glbs); the clip plays at pace / 8.6, not / 6.
