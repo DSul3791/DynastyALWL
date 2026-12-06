@@ -15,9 +15,14 @@ const GHOSTS := "res://assets/character/Ghosts/"
 # (Dave's Dynasty_Female_Complete_Rigged_99_Actions_v2, 20 Nov 2026) holds 99 clips: her own 4 and body_1's set retargeted to her rig. Her first-person arms are still body_1's parts (no parts file for her yet).
 # "hair_fit": how this body wears the hair styles (hair_models.gd), which are fitted to body_1's head: a hair point here = body_1 point * scale + offset, model space,
 # metres, the skull above the ears box-fitted by tools/hair/body_fit.py. A body without one wears the hair as body_1 does.
+# Player cultures (Dave 6 Dec 2026, R-CHAR-STYLES; cultures.gd): every player body names its "culture" (Humans when it names none). A body drawn from grey for the game
+# to tint (Dave: "make them all gray so we can set their colors") names the grey its skin is painted in ("painted_skin"); the creator's skin colour then tints it by
+# colour / that grey (dynasty_body.gd skin_tint). A body without one is painted in PAINTED_SKIN, Dave's warm skin, as Bodies A, B and C are.
+const PAINTED_SKIN := Color(0.82, 0.62, 0.48)      # body_generator.gd make_genome's default skin = Dave's painted skin
+
 const MODELS := {
-	"body_1": {"label": "Body A", "note": "sturdy build", "glb": DEFAULT_GLB, "parts_glb": DEFAULT_PARTS_GLB},
-	"body_2": {"label": "Body B", "note": "slender build", "glb": "res://assets/character/Humanoid/Playercharacter_Female_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
+	"body_1": {"label": "Body A", "note": "sturdy build", "glb": DEFAULT_GLB, "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans"},
+	"body_2": {"label": "Body B", "note": "slender build", "glb": "res://assets/character/Humanoid/Playercharacter_Female_01.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans",
 		"hair_fit": {"scale": Vector3(0.9541, 0.9872, 1.0203), "offset": Vector3(-0.0002, 0.0217, -0.0303)},
 		# Her spine sits 5 to 6 cm further back in her body than body_1's (her glb: Spine1 z -0.046 m, chest and waist depth centred near +0.01 m; body_1's
 		# bones are at its middle), so a tunic hung on her bones stood inside her front and bared her midriff (Edda, 1 Dec 2026). Torso garments move forward this much.
@@ -26,7 +31,7 @@ const MODELS := {
 	# "he has his own custom picked moves" and "or you can try to transplant the moves into him. they should be the same hooks". So he plays his own clips where the game
 	# has a use for one ("clips": game name -> his clip, besides the ones named as in CLIP_MAP) and every other game clip is body_1's, carried onto his rig ("borrow",
 	# dynasty_body.gd _transplant). Not yet played.
-	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
+	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans",
 		# His own moves, cut where his file shows them (read offline from his glb, 29 Nov 2026): Regular_Jump's feet leave the ground at 0.45 to 0.55 s
 		# (hips still near standing, so the game's own rise is not doubled) and come back down into the squat and up at 1.05 to 1.65 s; Fall2 is his air pose;
 		# Crawl_Backward_inplace is his own backward crawl (not reversed); Right_Hand_Sword_Slash's blade is fastest at 0.55 s (the impact).
@@ -59,6 +64,21 @@ const MODELS := {
 	"ghost_m_monk": {"label": "Ghost", "glb": GHOSTS + "ghost_m_monk.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 	"ghost_m_gaunt": {"label": "Ghost", "glb": GHOSTS + "ghost_m_gaunt.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 }
+
+
+# The culture this body belongs to (cultures.gd id).
+static func culture(id: String) -> String:
+	return str(MODELS.get(id, MODELS[DEFAULT]).get("culture", "humans"))
+
+
+# The colour this body's skin is painted in: the creator's skin colour tints the texture by colour / this.
+static func painted_skin(id: String) -> Color:
+	return MODELS.get(id, MODELS[DEFAULT]).get("painted_skin", PAINTED_SKIN)
+
+
+# True for a body drawn from grey for the game to tint (it names its "painted_skin").
+static func grey_skin(id: String) -> bool:
+	return MODELS.get(id, MODELS[DEFAULT]).has("painted_skin")
 
 
 # The bodies a player can pick (the creator's cards): not the NPCs' own.
