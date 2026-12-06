@@ -73,7 +73,7 @@ func _init() -> void:
 	var ms: Array = members(a, bid)
 	check(ms.size() == 5, "a band of 5 (%d)" % ms.size())
 	check(ms.all(func(m): return m["sp"] == "goblin" and int(m["num"]) == RaidersScript.LOOK_NUM and bool(m.get("raider", false))), "each one a goblin record sent as the roving look")
-	check(AnimalView.KIND_OF_SPECIES.get(RaidersScript.LOOK_NUM, "") == "goblin_raider", "the client draws look 54 as goblin_raider")
+	check(AnimalView.KIND_OF_SPECIES.get(RaidersScript.LOOK_NUM, "") == "goblin_raider", "the client draws look 80 as goblin_raider")
 	var models: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
 	check(float(models["goblin_raider"]["height_m"]) < float(models["goblin"]["height_m"]), "roving goblins are drawn shorter than the den goblins")
 	run(a, 3.0)
@@ -134,6 +134,36 @@ func _init() -> void:
 	run(d, 2.0)
 	check(not d.raiders.bands.has(bid4) or str(d.raiders.bands[bid4]["phase"]) == "leave", "by day they leave")
 	hour = 0.0
+
+	# 6. A thief: one goblin creeps to a small unlit thing near the player and takes one piece; killed, it drops it.
+	var e = make()
+	player(0.0, 0.0)
+	var taken: Array = []
+	var dropped: Array = []
+	e.goblins.stealable = func(_c, _r): return [] if not taken.is_empty() else [[7, Vector3(6.0, GROUND, 6.0)]]
+	e.goblins.take_one = func(id):
+		taken.append(id)
+		return [99, 1]
+	e.drop_loot = func(number, count, _pos): dropped.append([number, count])
+	var bid5: int = e.raiders.spawn_band(40.0, 0.0, 1, 4)
+	var thief: Dictionary = {}
+
+	for _k in 400:
+		e.raiders.tick(0.25)
+
+		for m in members(e, bid5):
+			if m.has("loot"):
+				thief = m
+
+		if not thief.is_empty():
+			break
+
+	check(taken == [7], "one piece taken (%s)" % str(taken))
+	check(not thief.is_empty() and flat(thief["pos"], Vector3(6.0, GROUND, 6.0)) < 3.0, "by a goblin that walked to it")
+
+	if not thief.is_empty():
+		e.damage(int(thief["id"]), 100.0, 1)
+		check(dropped == [[99, 1]], "killed, it drops what it stole (%s)" % str(dropped))
 
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

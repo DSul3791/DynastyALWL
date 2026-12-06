@@ -2447,9 +2447,7 @@ func bleed(a: Dictionary, dt: float) -> bool:
 	if a.has("loot") and drop_loot.is_valid():
 		drop_loot.call(int(a["loot"][0]), int(a["loot"][1]), a["pos"])   # what it carried falls where it died
 
-	if a.has("raider") and raiders != null:
-		raiders.on_death(int(a["id"]), a)
-	elif a.has("pack") and wolves != null:
+	if a.has("pack") and wolves != null:
 		wolves.on_death(int(a["id"]), a["pack"])
 
 	if died.is_valid():

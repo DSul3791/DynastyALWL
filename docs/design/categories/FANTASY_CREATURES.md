@@ -48,6 +48,7 @@ How they shape this list: creatures move and act like real animals of their size
 Each entry: name (plain meaning), look and size, where it lives, its day, how it treats players, what players can do.
 
 ### The two good dragons
+All of Dave's dragon notes are kept in their own document: [Dragons](DRAGONS.md). Short entries:
 Both are hundreds if not thousands of years old, good and kind, and a main source of lore and quests for players (Dave 6 Dec).
 **Aurelius, the Gold Dragon** (Draco aureus, "golden dragon")
 - Look: classic gold dragon, scales like hammered gold, swept-back horns, whisker frills. About 30 m nose to tail, 40 m wings. Massive.

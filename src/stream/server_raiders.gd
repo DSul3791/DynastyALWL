@@ -22,7 +22,7 @@ const STALK := 6
 const ATTACK := 7
 const WARN := 10   # the warn pose: voiced, so a jumping, jabbing goblin chatters (creature_sounds goblin_raider)
 const SNEAK := 13
-const LOOK_NUM := 54   # animal_view.gd KIND_OF_SPECIES 54: goblin_raider
+const LOOK_NUM := 80   # animal_view.gd KIND_OF_SPECIES 80: goblin_raider (54-79 are the fantasy creatures' numbers, PR #2337)
 
 var host                          # ServerAnimals
 var on_raid: Callable             # (band centre Vector3, target peer) when a band breaks cover and raids: how NPCs react (the skill trainers' thread wires it; may be unset)
@@ -43,6 +43,9 @@ func _infos() -> Array:
 
 # Night as the goblins keep it (their "active" row: 1 at night, 0.5 at dusk, 0 by day).
 func night() -> bool:
+	if not host.hour_now.is_valid():
+		return false   # no game clock (tests and tools): never night, so no band comes uninvited
+
 	return host.activity_chance(host.species_def("goblin")) >= float(cfgr().get("night_from", 0.9))
 
 
@@ -89,7 +92,6 @@ func _maybe_band(infos: Array) -> void:
 		if host.rng.randf() >= float(r.get("raid_chance", 0.15)):   # luck-exempt: whether a band comes tonight, not a player outcome
 			continue
 
-		_last_raid[peer] = _clock
 		var span: Array = r.get("spawn_m", [110.0, 160.0])
 		var d: float = host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: where a band comes from
 
@@ -101,6 +103,7 @@ func _maybe_band(infos: Array) -> void:
 				continue
 
 			if spawn_band(at.x, at.z, peer) != 0:
+				_last_raid[peer] = _clock
 				return
 
 
@@ -286,9 +289,6 @@ func _set_phase(band: Dictionary, phase: String, s: float) -> void:
 	if phase == "raid":
 		var ms: Array = _members(band)
 
-		for m in ms:
-			m["state"] = ALERT   # the burst of noise as they break cover (animal_view plays the alarm call once)
-
 		if on_raid.is_valid() and not ms.is_empty():
 			on_raid.call(_centre(ms), int(band["target"]))
 
@@ -425,11 +425,39 @@ func _light_edge(p: Vector3) -> float:
 	return edge
 
 
+# The middle of the light a goblin stands in (a fire, or a torch bearer), Vector3.INF when it stands in none.
+func _light_source(p: Vector3, infos: Array) -> Vector3:
+	if not lit(p, infos):
+		return Vector3.INF
+
+	var w = host.wolves
+	var f: Vector3 = w.fire_near(p, 80.0)
+
+	if f != Vector3.INF and Vector2(f.x - p.x, f.z - p.z).length() < w._fire_m(f):
+		return f
+
+	for info in infos:
+		if bool(info.get("torch", false)):
+			return info["pos"]
+
+	return p
+
+
 # A step that never enters a light (fires and torches: the wolves' keep-out) and keeps off the players' bodies.
 func _walk(m: Dictionary, goal: Vector3, speed: float, dt: float, infos: Array) -> bool:
 	var me = self
 	var blocked: Callable = host.blocked
 	var shy: Callable = func(x, z): return (blocked.is_valid() and bool(blocked.call(x, z))) or me.lit(Vector3(x, 0.0, z), infos)
+
+	# Caught in a light (a torch bearer walked up to it, a fire was lit by it): it heads straight out, away from the light's middle, at a run.
+	var source: Vector3 = _light_source(m["pos"], infos)
+
+	if source != Vector3.INF:
+		var out: Vector2 = Vector2(m["pos"].x - source.x, m["pos"].z - source.z)
+		out = out.normalized() if out.length() > 0.1 else Vector2.RIGHT
+		goal = m["pos"] + Vector3(out.x, 0.0, out.y) * 15.0
+		speed = maxf(speed, float(cfgr().get("run_mps", 4.5)))
+		shy = func(x, z): return blocked.is_valid() and bool(blocked.call(x, z))
 	host.plan(m, goal)
 	var res: Dictionary = host.walk_step(m["pos"], goal, speed, dt, host.ground_height, shy, 0.5, m["heading"], host.crossing)
 	m["moving"] = bool(res["moved"])
