@@ -1174,7 +1174,7 @@ func _no_overstep(a: Dictionary, was: Vector3, dt: float) -> void:
 
 	var def: Dictionary = species_def(str(a["sp"]))
 
-	if def.has("flock") or (companions != null and companions.handles(a)):
+	if def.has("flock") or def.has("soar") or (companions != null and companions.handles(a)):
 		return
 
 	var sp: String = str(a["sp"])
