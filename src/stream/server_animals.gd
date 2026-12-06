@@ -2232,7 +2232,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if a["state"] == FLEE and near_d < float(def.get("safe_m", 35.0)):
 			# Pinned: it could not step and is not at its leg's end. Steering reports the step after arriving as not moved too, so `arrived`
 			# must be ruled out: a flight read every leg's end as a wall, broke off up to 69 degrees at random and, with the player within
-			# corner_m, turned at bay (Dave 25 Nov 2026: he chased a bear down on foot; the test's black bear ran 10 m/s where it runs 13).
+			# corner_m, turned at bay (Dave 25 Nov 2026: he chased a bear down on foot; the test's black bear ran 10 m/s where its row then said 13).
 			var pinned: bool = not r["moved"] and not r["arrived"]
 
 			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always.
