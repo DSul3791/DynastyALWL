@@ -10,7 +10,7 @@
 #   4. starts the service (container dynasty-reports, no port of its own on the server)
 #   4b. sign-in (Dave 5 Dec 2026, R-SITE-OWN-PASSWORD): asks for a starting password for each tester who has none in the service yet;
 #      each tester chooses their own at their first sign-in. Enter alone skips a name (add it later: reports.py setpass <login>)
-#   5. copies the pages into the site folder (index, bug, idea, history, login, password, account pages, css/, js/), keeping a copy of the old index.html
+#   5. copies the pages into the site folder (index, bug, idea, history, login, password, account pages, css/, js/, wiki/), keeping a copy of the old index.html
 #   6. changes the Caddyfile (once, with a backup): the /api/ reverse_proxy block, `templates` for the pages that show the login name,
 #      and the sign-in: Caddy's basic_auth block is taken out and every page and call but the sign-in page is checked by the service
 #      (forward_auth). Checks it and reloads Caddy; if Caddy does not accept it, the old Caddyfile is put back and nothing else changes
@@ -47,6 +47,13 @@ fetch service/reports.py reports.py
 fetch service/compose.yaml compose.yaml
 mkdir -p pages
 for f in index.html bug.html idea.html history.html login.html password.html account.html css/dynasty.css js/tester.js js/contest.js js/account.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
+# The Game Wiki (tools/make_wiki.py): its page list names every file in site/wiki/.
+rm -rf pages/wiki
+fetch site/wiki/files.txt pages/wiki/files.txt
+while read -r f; do
+  case "$f" in "") continue ;; /*|*..*) die "bad name in wiki/files.txt: $f" ;; esac
+  fetch "site/wiki/$f" "pages/wiki/$f"
+done < pages/wiki/files.txt
 if command -v python3 >/dev/null; then
   python3 -c 'import ast; ast.parse(open("reports.py").read())' 2>/dev/null || die "reports.py did not download properly"
 else
@@ -105,8 +112,9 @@ if [ -f "$SITE/index.html" ] && ! grep -q 'id="scores"' "$SITE/index.html"; then
   cp -p "$SITE/index.html" "$SITE/index.before-reports.html"
   echo "The old front page is kept as index.before-reports.html"
 fi
+rm -rf "$SITE/wiki"   # a page taken out of the wiki leaves the site too
 cp -r pages/. "$SITE/"
-PAGES=("$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/login.html" "$SITE/password.html" "$SITE/account.html" "$SITE/css" "$SITE/js" "$SITE/art")
+PAGES=("$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/login.html" "$SITE/password.html" "$SITE/account.html" "$SITE/css" "$SITE/js" "$SITE/art" "$SITE/wiki")
 chown -R "$OWNER" "${PAGES[@]}"
 chmod -R a+rX "${PAGES[@]}"
 echo "ok"
