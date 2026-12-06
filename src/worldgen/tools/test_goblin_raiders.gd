@@ -81,7 +81,7 @@ func _init() -> void:
 	run(a, 60.0)
 	check(str(a.raiders.bands[bid]["phase"]) == "raid", "close in, it raids (phase %s)" % str(a.raiders.bands[bid]["phase"]))
 	check(blows.size() > 0, "blows land (%d)" % blows.size())
-	check(blows.all(func(b): return not bool(b[2])), "never a lethal blow (R-CORE-NO-DEATH)")
+	check(blows.all(func(blow): return not bool(blow[2])), "never a lethal blow (R-CORE-NO-DEATH)")
 	var sounds = CreatureSounds.new()
 	check(sounds.mood_for("goblin_raider", RaidersScript.WARN) == "threat" and sounds.mood_for("goblin_raider", 2) == "flee", "they chatter in the raid and their flight is heard")
 	sounds.free()
