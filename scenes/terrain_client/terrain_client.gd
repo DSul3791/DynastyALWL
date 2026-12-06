@@ -131,7 +131,7 @@ const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
-var _first_draw_hold = FirstDrawHoldScript.new()   # no 3D drawn from the welcome until the world's pipelines are built (QA #48)
+var _first_draw_hold = FirstDrawHoldScript.new()   # the world's 3D pieces shown a few new materials a frame behind the Joining window (QA #48)
 const ShotRunnerScript := preload("res://src/debug/shot_runner.gd")
 const FallGrowthScript := preload("res://src/client/fall_growth.gd")
 # Shown on the HUD. Owner (2026-10-19): raise it by one with every push.
@@ -2285,7 +2285,7 @@ func _welcome_body(info: Dictionary) -> void:
 	_after_welcome = []   # the next frames are timed too (_note_after_welcome)
 
 	if _connect_window != null and not shot_lock:   # a window run behind the Joining window; picture runs draw at once
-		_first_draw_hold.start(get_viewport())
+		_first_draw_hold.start(self)
 
 
 
@@ -9379,7 +9379,7 @@ func _finish_cache_task() -> void:
 
 func _exit_tree() -> void:
 	_telemetry.event("EXIT: game closed (exit_tree)")
-	_first_draw_hold.finish("exit")   # the root viewport outlives a Retry's scene reload: never leave its 3D off
+	_first_draw_hold.finish("exit")
 	_freeze_watch.stop()
 	OceanMesh.finish()   # a sea grid worker still running at a quit before the welcome
 	DynastyBodyScript.finish_clips()   # the body's clip worker still running at a quick quit (dynasty_body.gd), before the drain so its line is logged

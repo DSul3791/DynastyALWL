@@ -1,58 +1,82 @@
 extends RefCounted
 
-# QA #48 (R-CORE-FIRST-TIME, 1 Dec 2026: a first-time cost is judged against 1 s). At the welcome the world's meshes and materials go into
-# the scene, Godot queues their render pipelines (and, cold, their shaders) on its worker threads, and the first frame that draws the 3D
-# world waits for all of them: Lane A 6 Dec 2026, a draw of 10.6 s cold and 4.1 s warm (pipelines built: surface 79, mesh 16).
-# From the welcome the main viewport draws no 3D (the Joining window covers the screen anyway); frames keep running while the workers build,
-# and the world is drawn again once no pipeline has been built for QUIET_MSEC. MAX_MSEC caps the hold: whatever is left is built at the draw,
-# as before. Each change of the build counts is printed, so the lane log says when the work happens and whether the first 3D frame was quick.
+# QA #48 (R-CORE-FIRST-TIME, 1 Dec 2026: a first-time cost is judged against 1 s). The first frame that drew the 3D world built the render
+# pipelines of every material in it at once: Lane A 6 Dec 2026, a draw of 10.6 s cold and 4.1 s warm. Holding all 3D back until the
+# workers were idle did not help (EXP-48A: about 50 to 60 pipelines are only built when something is really drawn, shadows included), and
+# hiding the world from the camera only did not either (#1393: the sun's shadow pass still drew it). So from the welcome every 3D piece of
+# the world is hidden itself, and behind the Joining window the pieces come back a few new materials a frame (fewer after a slow frame),
+# each frame building only what it shows. Pieces added while this runs (plants streaming in) wait their turn the same way. A piece whose
+# visibility the game changes meanwhile is left to the game. Each reveal is printed with the time of the frame that drew it.
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
-const QUIET_MSEC := 1000
-const MIN_MSEC := 1500                  # the welcome's own queueing spreads over its next frames
-const MAX_MSEC := 60000
-const COUNTS := [Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION,
-	Performance.PIPELINE_COMPILATIONS_DRAW]
+const MAX_MSEC := 90000                # whatever is still hidden then is shown at once, as before
+const DONE_QUIET_MSEC := 500           # nothing new to show for this long: done
 
 var busy: bool = false
+var hidden_count: int = 0
 
-var _viewport: Viewport
+var _root: Node
+var _groups: Dictionary = {}           # material key -> Array of nodes hidden for it
+var _order: Array[String] = []         # keys in the order they were met
+var _shown: Dictionary = {}            # material key -> true once shown
+var _labels: Dictionary = {}           # material key -> the first piece's name, for the log
+var _hidden: Dictionary = {}           # node instance id -> node, while hidden by this
 var _started_msec: int = 0
-var _changed_msec: int = 0
-var _last: String = ""
+var _last_msec: int = 0
+var _quiet_since_msec: int = 0
 var _frames: int = 0
+var _last_shown: String = ""           # what the previous frame showed, printed with the time that frame then took
 
 
-func start(viewport: Viewport) -> void:
-	if busy or viewport == null:
+func start(root: Node) -> void:
+	if busy or root == null or not root.is_inside_tree():
 		return
 
-	_viewport = viewport
-	_viewport.disable_3d = true
-	_started_msec = Time.get_ticks_msec()
-	_changed_msec = _started_msec
-	_last = counts_text()
-	_frames = 0
 	busy = true
-	FreezeWatchScript.printer.line("Terrain client: first draw held: 3D off at the welcome; pipelines built so far %s" % _last)
+	_root = root
+	_started_msec = Time.get_ticks_msec()
+	_last_msec = _started_msec
+	_quiet_since_msec = _started_msec
+	_hide_under(root)
+	root.get_tree().node_added.connect(_on_node_added)
+	FreezeWatchScript.printer.line("Terrain client: first draw: %d 3D pieces hidden at the welcome in %d material groups (%d ms)" % [hidden_count, _order.size(), Time.get_ticks_msec() - _started_msec])
 
 
-# Every frame while busy; true on the frame the world is drawn again.
+# Every frame while busy: shows the next groups; true on the frame everything is shown.
 func step() -> bool:
 	if not busy:
 		return false
 
 	_frames += 1
 	var now: int = Time.get_ticks_msec()
-	var text: String = counts_text()
+	var frame_ms: int = now - _last_msec
+	_last_msec = now
 
-	if text != _last:
-		FreezeWatchScript.printer.line("Terrain client: first draw held %d ms, frame %d: pipelines built %s" % [now - _started_msec, _frames, text])
-		_last = text
-		_changed_msec = now
+	if _last_shown != "" and frame_ms >= 200:
+		FreezeWatchScript.printer.line("Terrain client: first draw frame %d took %d ms after showing %s" % [_frames - 1, frame_ms, _last_shown])
 
-	if (now - _started_msec >= MIN_MSEC and now - _changed_msec >= QUIET_MSEC) or now - _started_msec >= MAX_MSEC:
-		finish("quiet for %d ms" % (now - _changed_msec) if now - _started_msec < MAX_MSEC else "cap reached")
+	_last_shown = ""
+
+	if now - _started_msec >= MAX_MSEC:
+		finish("cap reached")
+		return true
+
+	var count: int = 8 if frame_ms < 100 else (2 if frame_ms < 300 else 1)
+	var names: PackedStringArray = PackedStringArray()
+
+	while count > 0 and not _order.is_empty():
+		var key: String = _order.pop_front()
+		var shown_nodes: int = _show_group(key)
+
+		if shown_nodes > 0:
+			count -= 1
+			names.append("%s x%d" % [_labels.get(key, key), shown_nodes])
+
+	if not names.is_empty():
+		_last_shown = ", ".join(names)
+		_quiet_since_msec = now
+	elif now - _quiet_since_msec >= DONE_QUIET_MSEC:
+		finish("all shown")
 		return true
 
 	return false
@@ -64,16 +88,119 @@ func finish(why: String) -> void:
 
 	busy = false
 
-	if is_instance_valid(_viewport):
-		_viewport.disable_3d = false
+	if is_instance_valid(_root) and _root.is_inside_tree() and _root.get_tree().node_added.is_connected(_on_node_added):
+		_root.get_tree().node_added.disconnect(_on_node_added)
 
-	FreezeWatchScript.printer.line("Terrain client: first draw released after %d ms and %d frames (%s); pipelines built %s" % [Time.get_ticks_msec() - _started_msec, _frames, why, counts_text()])
+	var left: int = 0
+
+	for key in _order:
+		left += _show_group(key)
+
+	_order.clear()
+	_groups.clear()
+	_labels.clear()
+	FreezeWatchScript.printer.line("Terrain client: first draw done after %d ms and %d frames (%s): %d pieces hidden in all, %d shown at the end" % [Time.get_ticks_msec() - _started_msec, _frames, why, hidden_count, left])
 
 
-static func counts_text() -> String:
-	var parts: PackedStringArray = PackedStringArray()
+func _hide_under(node: Node) -> void:
+	for child in node.get_children():
+		if child is SubViewport or child is CanvasLayer:
+			continue   # previews and the HUD: their own views
 
-	for monitor in COUNTS:
-		parts.append(str(int(Performance.get_monitor(monitor))))
+		_consider(child)
+		_hide_under(child)
 
-	return "surface %s, mesh %s, specialization %s, draw %s" % [parts[0], parts[1], parts[2], parts[3]]
+
+func _on_node_added(node: Node) -> void:
+	if busy and is_instance_valid(_root) and _root.is_ancestor_of(node):
+		_consider.call_deferred(node)   # once its mesh and materials are set; deferred calls run before this frame's draw
+
+
+func _consider(node: Node) -> void:
+	if not busy or not is_instance_valid(node) or not node.is_inside_tree() or _hidden.has(node.get_instance_id()):
+		return
+
+	if not (node is GeometryInstance3D or node is VoxelLodTerrain) or not (node as Node3D).visible:
+		return
+
+	var key: String = _key(node)
+
+	if _shown.has(key):
+		return   # its materials are built already
+
+	(node as Node3D).visible = false
+	_hidden[node.get_instance_id()] = node
+	(node as Node3D).visibility_changed.connect(_on_game_changed.bind(node), CONNECT_ONE_SHOT)
+	hidden_count += 1
+
+	if not _groups.has(key):
+		_groups[key] = []
+		_labels[key] = "%s %s" % [node.get_class(), node.name]
+		_order.append(key)
+
+	(_groups[key] as Array).append(node)
+
+
+# The game showed or hid a piece itself while it waited: it is the game's again.
+func _on_game_changed(node: Node) -> void:
+	if is_instance_valid(node):
+		_hidden.erase(node.get_instance_id())
+
+
+func _show_group(key: String) -> int:
+	_shown[key] = true
+	var shown_nodes: int = 0
+
+	for node in _groups.get(key, []):
+		if not is_instance_valid(node) or not _hidden.has(node.get_instance_id()):
+			continue
+
+		_hidden.erase(node.get_instance_id())
+		var callback: Callable = _on_game_changed.bind(node)
+
+		if (node as Node3D).visibility_changed.is_connected(callback):
+			(node as Node3D).visibility_changed.disconnect(callback)
+
+		(node as Node3D).visible = true
+		shown_nodes += 1
+
+	_groups.erase(key)
+	return shown_nodes
+
+
+# The piece's kind and the materials it draws with: pieces with the same key need the same pipelines.
+static func _key(node: Node) -> String:
+	var ids: PackedStringArray = PackedStringArray()
+
+	if node is VoxelLodTerrain:
+		_add_material(ids, (node as VoxelLodTerrain).material)
+	else:
+		var geometry: GeometryInstance3D = node as GeometryInstance3D
+		_add_material(ids, geometry.material_override)
+		_add_material(ids, geometry.material_overlay)
+
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			for s in range((node as MeshInstance3D).mesh.get_surface_count()):
+				_add_material(ids, (node as MeshInstance3D).get_active_material(s))
+		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh != null:
+			_add_mesh(ids, (node as MultiMeshInstance3D).multimesh.mesh)
+		elif node is GPUParticles3D:
+			for p in range((node as GPUParticles3D).draw_passes):
+				_add_mesh(ids, (node as GPUParticles3D).get_draw_pass_mesh(p))
+
+	ids.sort()
+	return "%s|%s" % [node.get_class(), ",".join(ids)]   # no node name: streamed pieces get made-up names
+
+
+static func _add_mesh(ids: PackedStringArray, mesh: Mesh) -> void:
+	if mesh == null:
+		return
+
+	for s in range(mesh.get_surface_count()):
+		_add_material(ids, mesh.surface_get_material(s))
+
+
+static func _add_material(ids: PackedStringArray, material: Material) -> void:
+	while material != null:
+		ids.append(str(material.get_instance_id()))
+		material = material.next_pass
