@@ -203,4 +203,4 @@ static func effort(speed: float, skill: float = 1.0, waves: float = 0.0) -> floa
 		stroke = normal_effort * minf(speed / normal, 1.0) if speed <= normal else lerpf(normal_effort, float(c.get("fast_effort", 0.9)), clampf((speed - normal) / (fast - normal), 0.0, 1.0))
 
 	var rough: float = clampf((waves - float(c.get("calm_waves", 0.2))) * float(c.get("wave_effort_per_unit", 0.8)), 0.0, float(c.get("wave_effort_max", 0.7)))
-	return stroke + rough
+	return minf(stroke + rough, 1.1)   # hard in a storm is no more than a sprint (fitness max_effort)

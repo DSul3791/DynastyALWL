@@ -21533,7 +21533,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		target *= SnowWalk.effort_mult(_on_snow(peer, position), SnowWalk.shod(worn_of(peer), table))   # snow is heavy going, snowshoes ease it (Part C plan 7)
 
 		if bool(_swimming.get(peer, false)):
-			target = SwimRules.effort(speed, float(_swim_skill.get(peer, 1.0)), _waves_here(position))   # calm water floats at rest; strokes tire like walking; storm waves add a little (R-PLAYER-SWIM-REST)
+			target = SwimRules.effort(maxf(speed, float(_speed3.get(peer, 0.0))), float(_swim_skill.get(peer, 1.0)), _waves_here(position))   # calm water floats at rest; strokes tire like walking; storm waves add a little (R-PLAYER-SWIM-REST)
 
 		# Crawling (lying and moving, Dave QA #10, 25 Nov 2026) is work like walking (exertion.json crawl_effort), and not resting (crawling_of). A crawler's pace is
 		# read from the velocity its client sent with the position (_peer_move), not from the arrival times: two reports bunched by the network would read a 0.4 m/s
