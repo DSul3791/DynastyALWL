@@ -1584,6 +1584,12 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 			var wild: Array = looks.filter(func(look: Variant) -> bool: return bool((look as Dictionary).get("wild", true)))
 			looks = wild if not wild.is_empty() else looks
 
+		# A look marked "needs_file" (the roving goblins' own four bodies, 6 Dec 2026) is drawn once its file is in the build, and then the looks
+		# without it are not; until then only the others are (the old goblin bodies, tinted).
+		var own: Array = looks.filter(func(look: Variant) -> bool: return bool((look as Dictionary).get("needs_file", false)) and ResourceLoader.exists(str((look as Dictionary).get("scene", ""))))
+		var stand_ins: Array = looks.filter(func(look: Variant) -> bool: return not bool((look as Dictionary).get("needs_file", false)))
+		looks = own if not own.is_empty() else (stand_ins if not stand_ins.is_empty() else looks)
+
 		# A young one is never drawn from a look with antlers (Dave 29 Nov 2026: the baby deer had antlers): a fawn is one of the hinds.
 		if young:
 			var bare: Array = looks.filter(func(look: Variant) -> bool: return not bool((look as Dictionary).get("antlers", false)))

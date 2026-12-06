@@ -247,7 +247,11 @@
 						"7": "Attack",
 						"13": "Sneaky_Walk"
 					}
-				}
+				},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_scrawny_f.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_scrawny_m.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_stocky_f.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_stocky_m.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}}
 			]
 		},
 		"deer": {

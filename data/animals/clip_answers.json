@@ -49,7 +49,11 @@
 		"hammerhead_shark|res://assets/creatures/hammerhead_shark/hammerhead_shark.glb",
 		"ocean_sunfish|res://assets/creatures/ocean_sunfish/ocean_sunfish.glb",
 		"minke_whale|res://assets/creatures/minke_whale/minke_whale.glb",
-		"humpback_whale|res://assets/creatures/humpback_whale/humpback_whale.glb"
+		"humpback_whale|res://assets/creatures/humpback_whale/humpback_whale.glb",
+		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_scrawny_f.glb",
+		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_scrawny_m.glb",
+		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_stocky_f.glb",
+		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_stocky_m.glb"
 	],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {
