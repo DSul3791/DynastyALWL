@@ -4450,7 +4450,7 @@
 				"charge_mps": 8.0,
 				"charge_m": 8.0,
 				"turn_rad_s": 0.4,
-				"hit_m": 1.4,
+				"hit_m": 2.0,
 				"damage": 10.0,
 				"recover_s": 3.0,
 				"calm_m": 8.75,

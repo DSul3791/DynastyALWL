@@ -22,7 +22,7 @@ Run it again on a fresh copy of main to rebuild a branch after main moved (a mer
 main's side of every conflicted file, then run this for each species the branch adds).
 Each file is rewritten in its own style (tab JSON, or text insertion where the file is hand-formatted); run it once per species.
 """
-import copy, json, re, sys
+import copy, json, os, re, sys
 
 spec = json.load(open(sys.argv[1], encoding="utf8"))
 kind, number = spec["kind"], int(spec["number"])
@@ -172,6 +172,7 @@ if "step" in spec:
     t = open(P, encoding="utf8").read()
     if '"%s_step"' % kind not in t:
         src, db = spec["step"]
+        assert os.path.exists("assets/audio/batch1/%s_step_0.ogg" % src), "no recorded steps for %s: borrow deer, duck, fox, horse, moose or wolf" % src
         slot = ('  "%s_step": {\n   "group": "creature step",\n   "files": [\n    "res://assets/audio/batch1/%s_step_0.ogg",\n    "res://assets/audio/batch1/%s_step_1.ogg",\n    "res://assets/audio/batch1/%s_step_2.ogg"\n   ],\n   "loop": false,\n   "peak_db": %d,\n   "status": "filled",\n   "note": "borrowed from %s"\n  },\n' % (kind, src, src, src, db, src))
         t = t.replace('  "ladder_rung": {', slot + '  "ladder_rung": {', 1)
         json.loads(t)
