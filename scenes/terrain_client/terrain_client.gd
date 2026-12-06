@@ -4623,7 +4623,7 @@ func _cut_nearest_tree() -> void:
 
 
 # The player body's collision margin. Godot's 1 mm default stopped a crouched player dead on flat forest ground (Dave 23 Nov 2026: "like I was
-# against an invisible wall but if I stood up I could walk"): at the crouch pace (0.64 m/s, about 1 cm a physics step) move_and_slide on the
+# against an invisible wall but if I stood up I could walk"): at the old crouch pace (0.64 m/s, about 1 cm a physics step; 2.8 m/s since R-MOVE-CROUCH-PACE) move_and_slide on the
 # terrain made no headway at about one walk in seven past trees near the town, touching only the floor; standing at that pace stuck as often,
 # so it is the pace, not the crouched shape. The 1 cm margin cleared the crouch pace but not slower ones; _carry_slide covers those
 # (the crouchwalk and crouchslow checks, tools/items_check.py).

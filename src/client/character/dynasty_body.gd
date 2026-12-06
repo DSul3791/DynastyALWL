@@ -34,7 +34,8 @@ const CLIP_MAP := {
 	"jog": ["Running", 0.0, -1.0, true, 1.22],           # 3.9 m/s in place, 3.2 wanted
 	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # the toes 10.9 m/s in place, 8.9 as retimed (avatar_driver RUN_CLIP_PACE); the ankles 7.3
 	"crouch": ["CrouchLookAroundBow", 0.0, -1.0, true, 1.0],     # Dave's own crouch (hips 0.46 m), a slow look around
-	# Crouched movement: the stride is retimed to the game's crouch pace of 0.9 m/s (avatar_driver.gd speed_scale); in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
+	# Crouched movement: the stride is retimed to 0.9 m/s (avatar_driver.gd CROUCH_CLIP_PACE) and speed_scale plays it at pace / 0.9, about 3.1x at the 2.8 m/s crouch (R-MOVE-CROUCH-PACE): one
+	# loop of 1.38 m (two steps of 0.69 m) in 0.5 s, about 4 steps a second; in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
 	"crouch_walk": ["Cautious_Crouch_Walk_Forward", 0.0, -1.0, true, 1.36],
 	"crouch_walk_back": ["Cautious_Crouch_Walk_Backward", 0.0, -1.0, true, 0.97],
 	"crouch_walk_left": ["Cautious_Crouch_Walk_Left", 0.0, -1.0, true, 1.1],

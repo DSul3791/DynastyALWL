@@ -18,7 +18,7 @@ const NAMES := ["standing", "crouching", "sitting", "lying down"]
 const EYE_Y := [0.7, 0.2, -0.05, -0.55]          # camera height above the body's centre
 const SHAPE_HEIGHT := [1.8, 1.2, 1.0, 0.7]       # collision capsule height (feet stay on the ground)
 const CRAWL_MPS := 0.4                           # the crawl's pace (coordinator's pick for Dave, 25 Nov 2026); dynasty_body.gd retimes the crawl stride so a planted hand moves at this
-const SPEED := [1.0, 0.2, 0.0, CRAWL_MPS / 3.2]   # share of walking pace (3.2 m/s): crouching 0.64 m/s, as it was before the walk went to 3.2; crawling CRAWL_MPS
+const SPEED := [1.0, 0.875, 0.0, CRAWL_MPS / 3.2]   # share of walking pace (3.2 m/s): crouching 2.8 m/s (R-MOVE-CROUCH-PACE, Dave 5 Dec 2026: "just slightly slower than walking"; was 0.64); crawling CRAWL_MPS
 const EYE_RATE := 5.0                            # per second, how fast the eye height follows
 const SEAT_EYE_Y := 0.23                         # sitting ON a seat (E on a chair): eyes about 1.13 m up, the chair clip's head at 1.22 m
 
