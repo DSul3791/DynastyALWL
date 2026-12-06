@@ -15,6 +15,8 @@ spec.json (one species):
   "step": ["deer", -13],                  a <kind>_step slot borrowing that animal's step clips at that level
   "stand_in": ["_make_deer(id)", 0.6],    the code-built body drawn until the model files are there, and its scale
   "progress": "| Kind | n | done | ... |"  its row for design/CREATURE_PROGRESS.md (added before the notes under the table)
+  "taming": {"days": 8, "eats": [...]} or "why never",  data/animals/taming.json kinds row, or a never row with its reason
+  "eyes": "big_herbivore",                its eyesight kind (animals.json senses.eyes.species); the copy's when left out
 }
 Run it again on a fresh copy of main to rebuild a branch after main moved (a merge that conflicts on these files: take
 main's side of every conflicted file, then run this for each species the branch adds).
@@ -34,6 +36,53 @@ def save(p, d):
     open(p, "w", encoding="utf8", newline="\n").write(json.dumps(d, indent="\t", ensure_ascii=False) + "\n")
 
 
+# Text insertion (6 Dec 2026): animals.json and models.json are hand-formatted (inline defend rows, one-line tables), so a whole-file
+# json.dumps rewrote some 1,500 lines for one species. A new member is put in as text at the end of the object at `path` instead.
+def _span(t, path):
+    """(start, end) of the object at key path `path` in JSON text t: t[start] == '{', t[end] == its closing '}'."""
+    i, depth, keys, stack = 0, 0, [], []
+    pending = None
+    while i < len(t):
+        ch = t[i]
+        if ch == '"':
+            j = i + 1
+            while t[j] != '"':
+                j += 2 if t[j] == "\\" else 1
+            s = json.loads(t[i:j + 1])
+            k = j + 1
+            while t[k] in " \t\r\n":
+                k += 1
+            if t[k] == ":":
+                pending = s
+            i = j + 1
+            continue
+        if ch in "{[":
+            stack.append((pending if ch == "{" else None, i))
+            pending = None
+        elif ch in "}]":
+            key, start = stack.pop()
+            names = [k for k, _ in stack] + [key]
+            if ch == "}" and names[1:] == list(path):
+                return start, i
+        elif ch == ",":
+            pending = None
+        i += 1
+    raise KeyError(path)
+
+
+def insert_member(p, path, key, value, inline=False):
+    """Add "key": value as the last member of the object at `path` in file p, as text, in the file's tab style."""
+    t = open(p, encoding="utf8").read()
+    start, end = _span(t, path)
+    indent = "\t" * (len(path) + 1)
+    body = json.dumps(value, ensure_ascii=False) if inline else json.dumps(value, indent="\t", ensure_ascii=False).replace("\n", "\n" + indent)
+    head = t[:end].rstrip()
+    sep = "" if head.endswith("{") else ","
+    t = head + sep + "\n" + indent + json.dumps(key) + ": " + body + "\n" + "\t" * len(path) + t[end:]
+    json.loads(t)
+    open(p, "w", encoding="utf8", newline="\n").write(t)
+
+
 # Server row
 A = "data/animals/animals.json"
 a = load(A)
@@ -51,28 +100,32 @@ for k, v in ({} if already else spec.get("row", {})).items():
         row.pop(k, None)
     elif isinstance(v, dict) and isinstance(row.get(k), dict) and k not in ("biomes", "active", "temperament"):
         row[k].update(v)
+        for kk in [kk for kk, vv in v.items() if vv is None]:
+            row[k].pop(kk)   # null inside a nested row removes that key (a sheep's strike: no attack clip yet)
     else:
         row[k] = v
 # Reaction distances live in one table (reactions.notice_flee_safe_m, Dave 19 Nov 2026): the new species starts from its copy's row, and
 # alert_m / spook_m / safe_m given in the spec's row go there, not into the species row.
 table = a["reactions"]["notice_flee_safe_m"]
-if kind not in table:
-    distances = list(table[spec["copy"]])
-    for i, k in enumerate(("alert_m", "spook_m", "safe_m")):
-        if k in row:
-            distances[i] = float(row.pop(k))
-    table[kind] = distances
+distances = list(table[spec["copy"]])
+for i, k in enumerate(("alert_m", "spook_m", "safe_m")):
+    if k in row:
+        distances[i] = float(row.pop(k))
 for k in ("alert_m", "spook_m", "safe_m"):
     row.pop(k, None)
-sp[kind] = row
-save(A, a)
+if not already:
+    insert_member(A, ["species"], kind, row)
+if kind not in table:
+    insert_member(A, ["reactions", "notice_flee_safe_m"], kind, distances, inline=True)
+eyes = a["senses"]["eyes"]["species"]
+if kind not in eyes and (spec.get("eyes") or spec["copy"] in eyes):
+    insert_member(A, ["senses", "eyes", "species"], kind, spec.get("eyes") or eyes[spec["copy"]], inline=True)
 
 # Model row
 if "model" in spec:
     M = "data/animals/models.json"
-    m = load(M)
-    m["species"][kind] = spec["model"]
-    save(M, m)
+    if kind not in load(M)["species"]:
+        insert_member(M, ["species"], kind, spec["model"])
 
 # Carcass look (hand-formatted: one line per species)
 if "carcass_look" in spec:
@@ -89,13 +142,21 @@ C = "data/items/carcass.json"
 c = load(C)
 if kind not in c["species"] and "carcass_items" in spec:
     src = spec["carcass_items"]
-    c["species"][kind] = copy.deepcopy(c["species"][src]) if isinstance(src, str) else src
-    save(C, c)
+    insert_member(C, ["species"], kind, copy.deepcopy(c["species"][src]) if isinstance(src, str) else src)
 S = "data/items/seasons.json"
 s = load(S)
 if kind not in s["game"]:
     s["game"][kind] = {"seasons": ["all"], "months": "all year", "note": spec.get("season", "year round")}
     save(S, s)
+
+# Taming (R-ANIMAL-TAME-FEEDING: every kind is tamed by feeding, or listed under never with why)
+T = "data/animals/taming.json"
+tm = load(T)
+if "taming" in spec and kind not in tm["kinds"] and kind not in tm["never"]:
+    if isinstance(spec["taming"], str):
+        insert_member(T, ["never"], kind, spec["taming"], inline=True)
+    else:
+        insert_member(T, ["kinds"], kind, spec["taming"])
 
 # Sign
 G = "data/animals/animal_sign.json"

@@ -4214,6 +4214,380 @@
 			"flee_mps": 4.5,
 			"defend": {"strike_min_s": 0.35, "fair_dodge": true, "give_way": "player", "warn_m": 0.0, "warn_s": 0.8, "charge_mps": 5.0, "charge_m": 10.0, "turn_rad_s": 2.0, "hit_m": 1.6, "damage": 10.0, "recover_s": 2.0, "calm_m": 20.0, "cool_s": 4.0, "corner_m": 0.0, "corner_warn_s": 0.8, "provoked_m": 15.0, "provoked_warn_s": 0.6, "threat_m": 0.0, "threat_warn_s": 0.8},
 			"model": false
+		},
+		"hill_giant": {
+			"number": 54,
+			"weather": "deer",
+			"name": "Hill giant",
+			"target_per_player": 1,
+			"spawn_share": 0.15,
+			"health": 900.0,
+			"walk_mps": 1.1,
+			"step_sound_min_mps": 3.0,
+			"note_step_sound": "Dave 2 Dec 2026: \"moose should be the same. silent when walking. moose and deer\" Its steps are heard only at step_sound_min_mps or faster (a trot or a run; its walk is walk_mps); the prints are left at every pace (client animal_view.gd step_heard).",
+			"flee_mps": 4.0,
+			"graze_s": [
+				20.0,
+				60.0
+			],
+			"wander_m": 60.0,
+			"flee_run_m": 30.0,
+			"alarm_s": [
+				0.3,
+				1.0
+			],
+			"alert_s": [
+				2.0,
+				4.0
+			],
+			"burst_s": 8.0,
+			"trot_share": 0.45,
+			"zig_deg": 10.0,
+			"zig_leg_m": 20.0,
+			"herd_pull_m": 0.0,
+			"eye_m": 4.2,
+			"protective_share": 0.0,
+			"habitat": {
+				"slope_max": 0.25,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 10.0,
+				"forest": false
+			},
+			"defend": {
+				"fair_dodge": true,
+				"warn_m": 0.0,
+				"warn_s": 2.2,
+				"charge_mps": 5.0,
+				"charge_m": 10.0,
+				"turn_rad_s": 0.25,
+				"hit_m": 3.0,
+				"damage": 40.0,
+				"recover_s": 5.0,
+				"calm_m": 24.0,
+				"cool_s": 30.0,
+				"corner_m": 0.0,
+				"corner_warn_s": 1.2,
+				"provoked_m": 10.0,
+				"provoked_warn_s": 0.8,
+				"threat_m": 0.0,
+				"threat_warn_s": 0.8
+			},
+			"biomes": {
+				"alpine_meadow": 1.0,
+				"tundra": 0.6,
+				"heath": 0.4,
+				"bare_rock": 0.3
+			},
+			"active": {
+				"day": 1.0,
+				"dusk": 0.6,
+				"night": 0.1
+			},
+			"temperament": {
+				"passive": 1.0
+			},
+			"needs_model": true,
+			"tries": 12,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). A 4.9 m Hill Giant: lives on the highest flat ground (alpine meadow and tundra, slope_max 0.25), alone, by day; it watches a player and walks off from one who comes within a few metres, and fights back only when hit (temperament passive, no threat or corner range; very hard to kill, health 900). Farming, throwing and talk come later."
+		},
+		"giant_goat": {
+			"number": 55,
+			"weather": "stock",
+			"name": "Giant goat",
+			"target_per_player": 1,
+			"health": 140.0,
+			"walk_mps": 1.3,
+			"flee_mps": 8.0,
+			"graze_s": [
+				5.0,
+				20.0
+			],
+			"wander_m": 10.0,
+			"flee_run_m": 60.0,
+			"herd": [
+				1,
+				3
+			],
+			"alarm_s": [
+				0.2,
+				0.9
+			],
+			"alert_s": [
+				1.5,
+				3.0
+			],
+			"burst_s": 6.0,
+			"trot_share": 0.5,
+			"zig_deg": 15.0,
+			"zig_leg_m": 15.0,
+			"herd_pull_m": 8.0,
+			"eye_m": 2.0,
+			"habitat": {
+				"slope_max": 1.6,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": false
+			},
+			"biomes": {
+				"alpine_meadow": 1.0,
+				"bare_rock": 0.8,
+				"tundra": 0.4
+			},
+			"active": {
+				"midday": 0.3,
+				"day": 1.0,
+				"dusk": 0.5,
+				"night": 0.05
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a deer (a stag's antlers, a hind's hooves) runs from a player at spook_m but turns and strikes one who gets within threat_m or corners it. protective_share 0: no standing its ground.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 8.0,
+				"charge_m": 8.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 2.2,
+				"damage": 20.0,
+				"recover_s": 3.0,
+				"calm_m": 8.75,
+				"cool_s": 30.0,
+				"corner_m": 3.0,
+				"corner_warn_s": 0.6,
+				"provoked_m": 5.25,
+				"provoked_warn_s": 0.5,
+				"threat_m": 3.0,
+				"threat_warn_s": 0.5
+			},
+			"temperament": {
+				"passive": 0.8,
+				"defensive": 0.2
+			},
+			"seasons": {
+				"autumn": {
+					"threat_x": 1.5
+				}
+			},
+			"young": {
+				"share": 0.25,
+				"count": [
+					1,
+					2
+				],
+				"seasons": [
+					"spring",
+					"summer"
+				],
+				"follow_m": 3.0,
+				"spook_x": 1.4,
+				"between_m": 5.0,
+				"warn_s": 0.6,
+				"hp_x": 0.3
+			},
+			"spawn_share": 0.3,
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Capra gigantea, the hill giants' horse-sized goat (2 m at the shoulder): mountain goat ways, in ones to threes on alpine meadow and bare rock, climbs steep slopes."
+		},
+		"giant_sheep": {
+			"number": 56,
+			"weather": "stock",
+			"name": "Giant sheep",
+			"target_per_player": 1,
+			"health": 160.0,
+			"walk_mps": 1.1,
+			"flee_mps": 7.0,
+			"graze_s": [
+				5.0,
+				20.0
+			],
+			"wander_m": 10.0,
+			"flee_run_m": 60.0,
+			"herd": [
+				2,
+				4
+			],
+			"alarm_s": [
+				0.2,
+				0.9
+			],
+			"alert_s": [
+				1.5,
+				3.0
+			],
+			"burst_s": 6.0,
+			"trot_share": 0.5,
+			"zig_deg": 15.0,
+			"zig_leg_m": 15.0,
+			"herd_pull_m": 12.0,
+			"eye_m": 1.8,
+			"habitat": {
+				"slope_max": 0.8,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": false
+			},
+			"biomes": {
+				"alpine_meadow": 1.0,
+				"heath": 0.5,
+				"tundra": 0.4
+			},
+			"active": {
+				"midday": 0.3,
+				"day": 1.0,
+				"dusk": 0.5,
+				"night": 0.05
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a deer (a stag's antlers, a hind's hooves) runs from a player at spook_m but turns and strikes one who gets within threat_m or corners it. protective_share 0: no standing its ground.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 8.0,
+				"charge_m": 8.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 1.4,
+				"damage": 10.0,
+				"recover_s": 3.0,
+				"calm_m": 8.75,
+				"cool_s": 30.0,
+				"corner_m": 1.5,
+				"corner_warn_s": 0.6,
+				"provoked_m": 5.25,
+				"provoked_warn_s": 0.5,
+				"threat_m": 0.0,
+				"threat_warn_s": 0.5
+			},
+			"temperament": {
+				"passive": 1.0
+			},
+			"seasons": {
+				"autumn": {
+					"threat_x": 1.6
+				}
+			},
+			"young": {
+				"share": 0.25,
+				"count": [
+					1,
+					2
+				],
+				"seasons": [
+					"spring",
+					"summer"
+				],
+				"follow_m": 3.0,
+				"spook_x": 1.4,
+				"between_m": 5.0,
+				"warn_s": 0.6,
+				"hp_x": 0.3
+			},
+			"spawn_share": 0.3,
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). Ovis gigantea, the hill giants' cow-sized sheep (1.8 m at the shoulder, wool almost to the ground): grazes in twos to fours on alpine meadow and heath, runs from a player."
+		},
+		"sheep": {
+			"number": 57,
+			"weather": "stock",
+			"name": "Sheep",
+			"target_per_player": 2,
+			"health": 22.0,
+			"walk_mps": 1.0,
+			"flee_mps": 7.0,
+			"graze_s": [
+				5.0,
+				20.0
+			],
+			"wander_m": 10.0,
+			"flee_run_m": 60.0,
+			"herd": [
+				3,
+				7
+			],
+			"alarm_s": [
+				0.2,
+				0.9
+			],
+			"alert_s": [
+				1.5,
+				3.0
+			],
+			"burst_s": 6.0,
+			"trot_share": 0.5,
+			"zig_deg": 15.0,
+			"zig_leg_m": 15.0,
+			"herd_pull_m": 12.0,
+			"eye_m": 0.8,
+			"habitat": {
+				"slope_max": 0.8,
+				"slope_run_m": 6.0,
+				"above_player_m": 250.0,
+				"water_edge_m": 3.0,
+				"forest": false
+			},
+			"biomes": {
+				"temperate_grassland": 1.0,
+				"heath": 1.0,
+				"alpine_meadow": 0.6
+			},
+			"active": {
+				"midday": 0.3,
+				"day": 1.0,
+				"dusk": 0.5,
+				"night": 0.05
+			},
+			"protective_share": 0.0,
+			"defend": {
+				"fair_dodge": true,
+				"note": "Dave 6 Nov 2026 threat range: a deer (a stag's antlers, a hind's hooves) runs from a player at spook_m but turns and strikes one who gets within threat_m or corners it. protective_share 0: no standing its ground.",
+				"warn_m": 0.0,
+				"warn_s": 1.0,
+				"charge_mps": 8.0,
+				"charge_m": 8.0,
+				"turn_rad_s": 0.4,
+				"hit_m": 1.4,
+				"damage": 10.0,
+				"recover_s": 3.0,
+				"calm_m": 8.75,
+				"cool_s": 30.0,
+				"corner_m": 1.5,
+				"corner_warn_s": 0.6,
+				"provoked_m": 5.25,
+				"provoked_warn_s": 0.5,
+				"threat_m": 0.0,
+				"threat_warn_s": 0.5
+			},
+			"temperament": {
+				"passive": 1.0
+			},
+			"seasons": {
+				"autumn": {
+					"threat_x": 1.6
+				}
+			},
+			"young": {
+				"share": 0.25,
+				"count": [
+					1,
+					2
+				],
+				"seasons": [
+					"spring",
+					"summer"
+				],
+				"follow_m": 3.0,
+				"spook_x": 1.4,
+				"between_m": 5.0,
+				"warn_s": 0.6,
+				"hp_x": 0.3
+			},
+			"spawn_share": 0.5,
+			"needs_model": true,
+			"note": "Fantasy creature (Dave 6 Dec 2026: \"get the models made, animated and in the world. we can work on how they behave over time\"; docs/design/categories/FANTASY_CREATURES.md). needs_model: spawned in the wild only once its model file is in the build (server_animals._gate_on_models). An ordinary woolly sheep (0.8 m at the shoulder; the game had none): flocks of three to seven on grassland and heath, runs from a player."
 		}
 	},
 	"flight": {
@@ -4323,7 +4697,11 @@
 			"mammoth": [60.0, 25.0, 70.0],
 			"tiger": [50.0, 25.0, 70.0],
 			"alligator": [30.0, 6.0, 25.0],
-			"bandit": [0.0, 0.0, 0.0]
+			"bandit": [0.0, 0.0, 0.0],
+			"hill_giant": [45.0, 8.0, 25.0],
+			"giant_goat": [50.0, 28.0, 60.0],
+			"giant_sheep": [50.0, 35.0, 65.0],
+			"sheep": [50.0, 35.0, 65.0]
 		}
 	},
 	"senses": {
@@ -4412,7 +4790,11 @@
 				"buffalo": "big_herbivore",
 				"alligator": "water_night",
 				"seal": "seal_frog",
-				"frog": "seal_frog"
+				"frog": "seal_frog",
+				"hill_giant": "human",
+				"giant_goat": "day_grazer",
+				"giant_sheep": "day_grazer",
+				"sheep": "day_grazer"
 			}
 		},
 		"stealth_skill_note": "Stealth (Dave 3 Dec 2026, docs/design/STEALTH.md, R-SKILL-STEALTH): \"animals and villans etc don't just automatically detect you at a certain range. they have to be look toward you and you need to be visible ... if you are behind a big rock or a tree or anything that hides you there is no way they can see you.\" A calm animal sees only within view_deg round the way it faces, a bird (a flock or flight row) within bird_view_deg, its eyes on the sides of its head (a species row's view_deg wins; a staring one turned to the player when it noticed them; a bandit on watch faces the road; a wolf pack watches all round as one; an animal that has just fled looks all round for wary_s after; animals sense dogs as before, facing and cover are for players). A tree trunk (trunk_m round the tree), a boulder taller than the sight line or a wall within hide_reach_m of the player hides them from eyes; crouched in undergrowth a player is brush_hide_crouch as visible, crawling or lying brush_hide_lie. Hidden or unseen, only ears and nose are left (blind_factor). The player's Stealth 1 to 100 runs the crouch and lie factors from crouch_factor and lie_factor at 1 to stealth_crouch_factor and stealth_lie_factor at 100, the ears-and-nose range and the undergrowth rustle down to stealth_quiet of it at 100 (quieter in general, standing too), and always_notice_m for a crouching or crawling player down to stealth_close_share of it. A deer (notice 60, flee 35) seeing a crouched beginner notices at 24 m and runs at 14 m (as before); at Stealth 100 it notices at 9 m and runs at about 5 m, and from behind or hidden a master gets to about 3 m. Stealth practice (skills.json actions.sneak): a calm animal or bandit within its notice range that would have noticed the player standing but has not because they crouch or crawl, at most once every sneak_xp_s per player. Judged numbers, to be tuned in play.",

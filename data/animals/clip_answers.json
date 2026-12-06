@@ -1,6 +1,11 @@
 {
 	"about": "Each animal model's clip height shares and skin answers, measured by tools/clip_answers.gd. absent: kind|scene drawn with the code-built body (no file or no mesh here).",
-	"absent": [],
+	"absent": [
+		"hill_giant|res://assets/creatures/hill_giant/hill_giant.glb",
+		"giant_goat|res://assets/creatures/giant_goat/giant_goat.glb",
+		"giant_sheep|res://assets/creatures/giant_sheep/giant_sheep.glb",
+		"sheep|res://assets/creatures/sheep/sheep.glb"
+	],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {
 			"shares": {
