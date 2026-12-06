@@ -265,7 +265,7 @@ func _check_hair_style() -> void:
 	var seen: Dictionary = {}
 	var lineup: Array = HairModels.lineup()
 
-	for i in range(60):
+	for i in range(200):
 		a.dice_section("Hair")
 		seen[str(a.genome["hair_model"])] = true
 
