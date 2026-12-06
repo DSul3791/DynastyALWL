@@ -743,6 +743,23 @@ def skill_trainers():
     npcs = t["npcs"]
     check("R-SKILLS-TRAINERS", npcs.get("edda", {}).get("type") == "weapons" and npcs.get("hob", {}).get("type") == "craftsman"
           and all(v.get("rank") == "trainer" for v in npcs.values()), "Edda is the Weapons Trainer and Hob the Craftsman (Dave 5 Dec 2026)")
+    # Dave 5 Dec 2026: "Create a new character background with a name and stats/attributes for each Trainer ... they are all in the same Caravan
+    # with Hobb and Edda ... Make a wagon of some sort for each one ... they are all also vendors"
+    roster = {r["id"]: r for r in data("data/npcs/npcs.json")["npcs"]}
+    shops = data("data/npcs/shops.json")
+    voices = data("data/npcs/voices.json")["voices"]
+    wagons = data("data/npcs/camp.json").get("caravan", {}).get("wagons", [])
+    housed = {o for w in wagons for o in w["owners"]} | {"hob"}
+    untyped = sorted(set(types) - {v["type"] for v in npcs.values()})
+    check("R-SKILLS-TRAINERS", not untyped, f"every trainer type has a trainer ({untyped or 'all'})")
+    bad = sorted(n for n in npcs if n not in roster or n not in shops or n not in housed or (n not in ("hob", "edda") and not roster[n].get("sheet", {}).get("attributes")))
+    check("R-SKILLS-TRAINERS", not bad, f"each trainer is in the caravan with a wagon, sells from a shop and has a character sheet ({bad or 'all'})")
+    used = {}
+    for vid, v in voices.items():
+        for base in [v["voice"]] + [b[0] for b in v.get("blend", [])]:
+            used.setdefault(base, set()).add(vid)
+    shared = sorted(f"{base}: {sorted(ids)}" for base, ids in used.items() if len(ids) > 1 and ids & set(npcs) - {"hob", "edda"})
+    check("R-SKILLS-TRAINERS", not shared, f"each new trainer's voice is its own ({shared or 'none shared'})")
 
 
 def ancestors(skills, skill):
