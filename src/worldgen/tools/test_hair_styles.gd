@@ -337,16 +337,30 @@ func _init() -> void:
 		var body: Node3D = Body.new(model)
 		root.add_child(body)
 		var plain_g: Dictionary = Generator.make_genome()
+		plain_g["hair_model"] = "crew_cut"      # worn hair asks for the shaped mesh (_set_widths); a plain genome with no hair keeps the plain mesh
 
-		# A body whose mesh was never prewarmed takes its shapes in a later frame (dynasty_body.gd _set_widths): let it, or the first new body checked has none.
-		for i in range(300):
+		# A body whose mesh was never prewarmed takes its shapes in a later frame (dynasty_body.gd _set_widths): let it, then make them at once if still missing,
+		# and say why (Lane A 6 Dec 2026: the first grey body checked had none).
+		for i in range(120):
 			Body.Shapes.wait()
 			body.set_proportions(plain_g)
+			var on: Mesh = body.body_mesh.mesh if body.body_mesh != null else null
 
-			if body.body_mesh != null and body.body_mesh.mesh != null and body.body_mesh.mesh.has_meta(Body.Shapes.SHAPED_KEY):
+			if on != null and on.has_meta(HairFit.META):
 				break
 
+			if i == 0 or i == 119:
+				print("hair test: %s frame %d mesh %s shaped %s hair room %s shapes ready %s made %s widths later %s hair %s" % [model, i, on, on != null and on.has_meta(Body.Shapes.SHAPED_KEY), on != null and on.has_meta(HairFit.META), Body.Shapes.ready(), on != null and Body.Shapes.has_made(on), body.get("_widths_later"), body.hair])
+
 			await process_frame
+
+		if body.body_mesh != null and body.body_mesh.mesh != null and not body.body_mesh.mesh.has_meta(HairFit.META):
+			var direct: ArrayMesh = Body.Shapes.shaped(body.body_mesh.mesh, body.body_mesh.skin, body.skeleton)
+			print("hair test: %s made at once: %s, hair room %s" % [model, direct, direct != null and direct.has_meta(HairFit.META)])
+
+			if direct != null:
+				body.body_mesh.mesh = direct
+				body.set_proportions(plain_g)
 
 		for id in HairModels.STYLES:
 			for setting in slider_sets:
