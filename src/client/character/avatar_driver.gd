@@ -290,6 +290,9 @@ static func gait_of(clip: String) -> String:
 	return clip
 
 
+const CROUCH_CLIP_PACE := 0.9   # m/s the crouched walking clips cover at speed_scale 1 (dynasty_body.gd CLIP_MAP retimes them to it)
+
+
 static func speed_scale(clip: String, pace: float) -> float:
 	clip = gait_of(clip)
 
@@ -302,8 +305,8 @@ static func speed_scale(clip: String, pace: float) -> float:
 	if clip == "strafe_left" or clip == "strafe_right":
 		return clampf(pace / 1.3, 0.5, 2.6)
 
-	if clip.begins_with("crouch_walk"):   # includes the _torch variants
-		return clampf(pace / 0.9, 0.5, 1.6)
+	if clip.begins_with("crouch_walk"):   # includes the _torch variants; up to 3.6x so the feet keep up with the 2.8 m/s crouch (R-MOVE-CROUCH-PACE) and a little over
+		return clampf(pace / CROUCH_CLIP_PACE, 0.5, 3.6)
 
 	if clip == "crawl" or clip == "crawl_back":   # retimed to the crawl's pace (dynasty_body.gd CLIP_MAP), so the hands and knees stay put
 		return clampf(pace / StanceScript.CRAWL_MPS, 0.5, 1.6)

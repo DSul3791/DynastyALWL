@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-BEAR": ["test_bear_threat"],
+    "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
     "R-ANIMAL-CHICKEN-COOP": ["test_chicken_coop", "test_trap_catch_up"],
@@ -136,6 +137,9 @@ def bears(run):
         check("R-ANIMAL-BEAR", flee > run, f"{sid} flees at {flee} m/s, faster than the player's {run} m/s run")
         check("R-ANIMAL-BEAR", lope > run, f"{sid} lopes at {lope:.1f} m/s after its burst, still faster than {run} m/s (\"out run me\")")
         check("R-ANIMAL-BEAR", b.get("defend", {}).get("trapped_fights") is True, f"{sid} fights when trapped or chased down")
+        charge = float(b.get("defend", {})["charge_mps"])
+        for what, mps in (("flees", flee), ("lopes", lope), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
+            check("R-ANIMAL-BEAR-SPEED", run < mps <= run * 1.10 + 1e-6, f"{sid} {what} at {mps:.1f} m/s: above the player's {run} m/s run by no more than 10 percent")
 
 
 def status_strip():
@@ -743,6 +747,23 @@ def skill_trainers():
     npcs = t["npcs"]
     check("R-SKILLS-TRAINERS", npcs.get("edda", {}).get("type") == "weapons" and npcs.get("hob", {}).get("type") == "craftsman"
           and all(v.get("rank") == "trainer" for v in npcs.values()), "Edda is the Weapons Trainer and Hob the Craftsman (Dave 5 Dec 2026)")
+    # Dave 5 Dec 2026: "Create a new character background with a name and stats/attributes for each Trainer ... they are all in the same Caravan
+    # with Hobb and Edda ... Make a wagon of some sort for each one ... they are all also vendors"
+    roster = {r["id"]: r for r in data("data/npcs/npcs.json")["npcs"]}
+    shops = data("data/npcs/shops.json")
+    voices = data("data/npcs/voices.json")["voices"]
+    wagons = data("data/npcs/camp.json").get("caravan", {}).get("wagons", [])
+    housed = {o for w in wagons for o in w["owners"]} | {"hob"}
+    untyped = sorted(set(types) - {v["type"] for v in npcs.values()})
+    check("R-SKILLS-TRAINERS", not untyped, f"every trainer type has a trainer ({untyped or 'all'})")
+    bad = sorted(n for n in npcs if n not in roster or n not in shops or n not in housed or (n not in ("hob", "edda") and not roster[n].get("sheet", {}).get("attributes")))
+    check("R-SKILLS-TRAINERS", not bad, f"each trainer is in the caravan with a wagon, sells from a shop and has a character sheet ({bad or 'all'})")
+    used = {}
+    for vid, v in voices.items():
+        for base in [v["voice"]] + [b[0] for b in v.get("blend", [])]:
+            used.setdefault(base, set()).add(vid)
+    shared = sorted(f"{base}: {sorted(ids)}" for base, ids in used.items() if len(ids) > 1 and ids & set(npcs) - {"hob", "edda"})
+    check("R-SKILLS-TRAINERS", not shared, f"each new trainer's voice is its own ({shared or 'none shared'})")
 
 
 def ancestors(skills, skill):

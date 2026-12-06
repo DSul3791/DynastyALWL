@@ -109,12 +109,18 @@ func make_hob(id: int, at: Vector2) -> void:
 
 
 # The camp's no-go spots for the horses, [Vector2 centre, radius m] (camp.json horses avoid: "fire" is the camp fire, Hob and Edda round it;
-# "wagon" Hob's wagon).
+# "wagon" Hob's wagon; "caravan" every trainers' caravan wagon).
 static func avoid_spots() -> Array:
 	var out: Array = []
 
 	for row in cfg().get("avoid", []):
 		var at: Vector2 = NpcCamp.fire_spot()
+
+		if str(row.get("of", "")) == "caravan":   # each of the trainers' caravan wagons (camp.json caravan)
+			for w in NpcCamp.caravan_wagons():
+				out.append([Vector2(float(w["x"]), float(w["z"])), float(row.get("m", 0.0))])
+
+			continue
 
 		if str(row.get("of", "")) == "wagon":
 			var w: Dictionary = NpcCamp.cfg().get("wagon", {})
