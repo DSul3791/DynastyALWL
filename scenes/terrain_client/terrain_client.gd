@@ -299,9 +299,9 @@ var _ground_watchdog = GroundWatchdogScript.new()  # restarts the stream when th
 var _ground_giving_up: bool = false
 var _ground_log_msec: int = 0
 var _ground_logged: bool = false
-var _repair_failed_at: int = 0          # failed blocks counted at the last in-play ground repair (_repair_ground)
-var _repair_msec: int = -1
+var _repair_msec: int = -1              # the last in-play ground repair (_repair_ground)
 var _play_wait_msec: int = -1           # in play: since when the player has waited for ground, or since the last new stream while waiting
+var _play_idle_msec: int = -1           # in play, waiting: since when nothing has been outstanding
 const PLAY_WAIT_RESTREAM_S := 60.0      # in play, waiting this long with nothing retried: a new stream all the same (the watchdog's rules found no cause)
 var _was_waiting: bool = false
 var arrival_protect_until_msec: int = 0   # no fall damage report until then (Dave 2026-10-21: arriving must not hurt)
@@ -5240,7 +5240,9 @@ func _run_ground_watchdog() -> void:
 		return
 
 	var now: int = Time.get_ticks_msec()
-	var action: String = _ground_watchdog.step(now, waiting_for_ground, stream.pending(), _ground_received(), _ground_failed())
+	var in_play: bool = _connect_window == null and _ground_logged
+	var pending: int = stream.pending()
+	var action: String = _ground_watchdog.step(now, waiting_for_ground, pending, _ground_received(), _ground_failed(), in_play)
 
 	# While the ground is missing, one line every 5 s (with the wall-clock time), so a hang is visible in the log before any retry.
 	if waiting_for_ground and now - _ground_log_msec >= 5000:
@@ -5249,17 +5251,21 @@ func _run_ground_watchdog() -> void:
 
 	# In play, waiting for ground must always end (Dave 6 Dec 2026): when the watchdog's rules see no cause to retry (no new failure, no stall left)
 	# for PLAY_WAIT_RESTREAM_S, a new stream all the same.
-	var in_play: bool = _connect_window == null and _ground_logged
+	if pending > 0 or not waiting_for_ground:
+		_play_idle_msec = -1
+	elif _play_idle_msec < 0:
+		_play_idle_msec = now
 
 	if not (waiting_for_ground and in_play):
 		_play_wait_msec = -1
-	elif _play_wait_msec < 0 or action == "retry":
+	elif _play_wait_msec < 0 or action != "":
 		_play_wait_msec = now
-	elif action == "" and stream.pending() == 0 and float(now - _play_wait_msec) * 0.001 >= PLAY_WAIT_RESTREAM_S:   # nothing outstanding: a restart with loaders waiting leaves their blocks empty
+	elif _play_idle_msec >= 0 and float(now - _play_idle_msec) * 0.001 >= GroundWatchdogScript.IDLE_S and float(now - _play_wait_msec) * 0.001 >= PLAY_WAIT_RESTREAM_S:   # nothing outstanding for a while: a restart with loaders waiting leaves their blocks empty
 		_join_log("JOIN: waited %d s for ground in play with nothing asked again; a new stream (pending %d, failed total %d)" % [int(PLAY_WAIT_RESTREAM_S), stream.pending(), _ground_failed()])
 		_play_wait_msec = now
 		_ground_watchdog = GroundWatchdogScript.new()
 		_restream_ground()
+		_ground_watchdog.note_restart(now, _ground_failed())
 		return
 
 	if action == "":
@@ -5277,6 +5283,8 @@ func _run_ground_watchdog() -> void:
 	if in_play:
 		_ground_watchdog = GroundWatchdogScript.new()
 		_restream_ground()
+		_ground_watchdog.note_restart(now, _ground_failed())
+		_play_wait_msec = now
 		return
 
 	_ground_giving_up = true
@@ -5294,15 +5302,15 @@ func _repair_ground() -> void:
 		return
 
 	var now: int = Time.get_ticks_msec()
-	var failed: int = _ground_failed()
 
-	if not GroundWatchdogScript.repair_due(now, stream.pending(), failed, _repair_failed_at, stream.last_fail_msec, _repair_msec):
+	if stream.last_fail_msec < 0 or not GroundWatchdogScript.repair_due(now, stream.pending(), stream.last_fail_msec, _repair_msec):
 		return
 
-	_join_log("GROUND REPAIR: %d blocks failed to load since the last repair (timeouts %d, bad %d, zeroed %d); asking for them again" % [failed - _repair_failed_at, stream.timeouts, stream.bad_blocks, stream.zeroed_blocks])
-	_repair_failed_at = failed
+	_join_log("GROUND REPAIR: blocks failed to load on this stream (timeouts %d, bad %d, zeroed %d); asking for them again" % [stream.timeouts, stream.bad_blocks, stream.zeroed_blocks])
 	_repair_msec = now
 	_restream_ground()
+	_ground_watchdog.note_restart(now, _ground_failed())   # the rebuild after it is not a failure of its own
+	_play_wait_msec = now
 
 
 # One join line to the telemetry log and to the console, with the wall-clock time and the seconds since the welcome (the logs had neither).

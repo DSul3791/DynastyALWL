@@ -41,13 +41,39 @@ func _initialize() -> void:
 	var quiet: int = int(Watchdog.REPAIR_QUIET_S * 1000.0)
 	var every: int = int(Watchdog.REPAIR_EVERY_S * 1000.0)
 	var fail_at: int = 100000
-	check(not Watchdog.repair_due(fail_at + quiet - 1, 0, 1, 0, fail_at, -1), "not before the stream has been quiet REPAIR_QUIET_S after the failure")
-	check(Watchdog.repair_due(fail_at + quiet, 0, 1, 0, fail_at, -1), "after it: a repair (a new stream, the engine asks again for the empty block)")
-	check(not Watchdog.repair_due(fail_at + quiet, 3, 1, 0, fail_at, -1), "not while blocks are outstanding (a restart would leave them empty too)")
-	check(not Watchdog.repair_due(fail_at + quiet, 0, 1, 1, fail_at, -1), "not when nothing failed since the last repair")
-	check(not Watchdog.repair_due(fail_at + quiet, 0, 2, 1, fail_at, fail_at + quiet - 1000), "not again within REPAIR_EVERY_S of the last repair")
-	check(Watchdog.repair_due(fail_at + quiet + every, 0, 2, 1, fail_at, fail_at), "a new failure after that: repaired again")
-	check(not Watchdog.repair_due(fail_at, 0, 1, 0, -1, -1), "counted failures with no failure for good noted (a damaged block that came right on a retry): nothing")
+	check(not Watchdog.repair_due(fail_at + quiet - 1, 0, fail_at, -1), "not before the stream has been quiet REPAIR_QUIET_S after the failure")
+	check(Watchdog.repair_due(fail_at + quiet, 0, fail_at, -1), "after it: a repair (a new stream, the engine asks again for the empty block)")
+	check(not Watchdog.repair_due(fail_at + quiet, 3, fail_at, -1), "not while blocks are outstanding (a restart would leave them empty too)")
+	check(not Watchdog.repair_due(fail_at + quiet, 0, -1, -1), "no block of this stream failed for good (every new stream starts with none): nothing")
+	check(not Watchdog.repair_due(fail_at + quiet, 0, fail_at, fail_at + quiet - 1000), "not again within REPAIR_EVERY_S of the last repair")
+	check(Watchdog.repair_due(fail_at + quiet + every, 0, fail_at, fail_at), "a failure on the new stream after that: repaired again")
+
+	# 3. In play the watchdog never restarts with blocks outstanding, and a repair counts as its try.
+	var dog = Watchdog.new()
+	var failed_now: int = 3
+	var t: int = 1000
+	dog.step(t, true, 2, 10, failed_now, true)
+	var acted: String = ""
+
+	for _k in 200:   # 20 s waiting, blocks outstanding, no block arriving
+		t += 100
+		acted = dog.step(t, true, 2, 10, failed_now, true)
+
+		if acted != "":
+			break
+
+	check(acted == "", "in play with blocks outstanding: no retry (it would leave them empty), got '%s'" % acted)
+	var dog2 = Watchdog.new()
+	dog2.note_restart(50000, failed_now)
+	var early: String = ""
+
+	for k in 150:   # 15 s after a repair, waiting while the view is rebuilt, nothing outstanding
+		early = dog2.step(50000 + 100 * (k + 1), true, 0, 0, failed_now, true)
+
+		if early != "":
+			break
+
+	check(early == "", "15 s after a repair the rebuild is not taken for a new failure (got '%s')" % early)
 
 	print("test_ground_repair: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
