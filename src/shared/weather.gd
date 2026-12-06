@@ -78,7 +78,8 @@ const STORM_PEAK := 0.85                   # the storm level at neutral spirit
 # Sea waves (Dave 6 Dec 2026: "During storms there should be bigger waves"): 0 for the everyday swell, 1 for storm waves; the wind
 # alone gives up to WAVE_WIND_SHARE. The sea plane's swell grows to 1 + WAVE_STORM_X times (water_material.gd sea_waves).
 const WAVE_WIND_SHARE := 0.4
-const WAVE_STORM_X := 2.0                  # the long swell 0.30 m becomes 0.9 m in a full storm
+const WAVE_STORM_X := 1.0                  # the long swell 0.30 m becomes 0.6 m in a full storm
+# shortcut: swimmers float at the still sea level (0 m), not on the drawn swell; bigger storm waves wait until they ride it.
 const STORM_ON := 0.4                      # a thunderstorm is ON from this storm level with rain Thunder.RAIN_FROM (weather_sounds' "storm" kind)
 const WIND_SPELL_STREAM := 11              # noise streams: 8 and 9 are the sea fog's, 10 the blocked spell's
 const WIND_REVERSAL_STREAM := 10
@@ -719,8 +720,12 @@ static func thunderstorm_on(weather_state: Dictionary) -> bool:
 # How big the sea's waves are in this weather state (Weather.state, the spot's own): 0 the everyday swell, 1 storm waves. For other code
 # (how hard treading water is); the same on server and client.
 static func wave_size(weather_state: Dictionary) -> float:
-	var windy: float = WAVE_WIND_SHARE * smoothstep(0.4, 1.0, float(weather_state.get("wind", 0.0)))
-	return clampf(maxf(float(weather_state.get("storm", 0.0)), windy), 0.0, 1.0)
+	return waves_of(float(weather_state.get("storm", 0.0)), float(weather_state.get("wind", 0.0)))
+
+
+# wave_size from the storm and wind levels themselves (the client's per-frame call, no dictionary).
+static func waves_of(storm: float, wind: float) -> float:
+	return clampf(maxf(storm, WAVE_WIND_SHARE * smoothstep(0.4, 1.0, wind)), 0.0, 1.0)
 
 
 # Smooth value noise in 0..1 along one axis, per (seed, stream).
