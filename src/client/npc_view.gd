@@ -40,6 +40,10 @@ const GHOST_OUT_S := 10.0          # and out over this when it stops being sent 
 const FULL_M := 15.0
 const HALF_M := 40.0
 const QUARTER_M := 70.0
+const HURT_BIT := 16                  # protocol 175: on a row's state while the NPC is hurt (server_npcs.gd): it limps, slower, with blood on it
+const CAMP_WEAPON := "wooden_club"    # what a camp fighter grabs when the camp is attacked (R-NPC-CAMP-LIFE); held only while it stands its ground
+const SHOUTS := ["To arms!", "Hold the line!", "Shoulder to shoulder!", "Drive them off!", "Get back, you brutes!"]
+const SHOUT_S := [3.0, 6.0]           # seconds between a camp fighter's shouts
 
 var roster: Dictionary = {}      # id -> {name, role, outfit}
 var _outfits: Dictionary = {}    # outfit name -> item ids worn on top of the ragdoll (data/npcs/outfits.json)
@@ -100,7 +104,7 @@ func on_rows(rows: Array) -> void:
 		seen[id] = true
 
 		if not _bodies.has(id) and _fading.has(id):   # a ghost sent again while it faded: it fades back in from where it was
-			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": [], "fade": float(_fading[id]["fade"])}
+			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": float(_fading[id]["fade"])}
 			_fading.erase(id)
 
 		if not _bodies.has(id):
@@ -110,11 +114,12 @@ func on_rows(rows: Array) -> void:
 			var node: Node3D = _make_body(id)
 			node.position = row[1]
 			add_child(node)
-			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": [], "fade": 0.0}
+			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
 
 		_bodies[id]["target"] = row[1]
 		_bodies[id]["heading"] = float(row[2])
-		_bodies[id]["state"] = int(row[3])
+		_bodies[id]["state"] = int(row[3]) & ~HURT_BIT
+		_bodies[id]["hurt"] = (int(row[3]) & HURT_BIT) != 0
 		MotionBuffer.push(_bodies[id]["samples"], row[1], float(row[2]), now_s, _gap)
 
 	for id in _bodies.keys():
@@ -250,10 +255,13 @@ func _process_body(delta: float) -> void:
 		if ragdoll.current() != clip and not ragdoll.is_one_shot_playing():
 			ragdoll.play(clip, 1.0, 0.25)
 
+		_camp_fight(node, ragdoll, body, state == GUARD, delta)
+		_hurt_look(node, ragdoll, bool(body.get("hurt", false)), clip, delta)
+
 		var lift: float = 0.25 if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0)   # lying on the bed, sitting on the chair
 		ragdoll.position.y = lerpf(ragdoll.position.y, lift, clampf(delta * 4.0, 0.0, 1.0))
 		var player: AnimationPlayer = ragdoll.animation_player
-		player.speed_scale = clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 2.0) if clip == "run" else 1.0))   # run: the clip at its toes' own 8.6 m/s, as the player (avatar_driver RUN_CLIP_PACE, R-MOVE-RUN-STRIDE)
+		player.speed_scale = (clampf(pace / 1.4, 0.5, 1.7) * (0.7 if bool(body.get("hurt", false)) else 1.0)) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 2.0) if clip == "run" else 1.0))   # run: the clip at its toes' own 8.6 m/s, as the player (avatar_driver RUN_CLIP_PACE, R-MOVE-RUN-STRIDE)
 		var distance: float = eye.distance_to(node.global_position)
 		body["far_t"] = float(body.get("far_t", randf())) - delta
 
@@ -280,6 +288,88 @@ func _process_body(delta: float) -> void:
 			body["owed"] = 0.0
 		elif every == 0:
 			body["owed"] = 0.0
+
+
+# A camp NPC standing its ground at a raid (state GUARD from a human, server_npcs.gd _defend; Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "grab weapons and
+# fight off the Goblins, shouting at them and attacking them"): a club in the right hand, a swing now and then, and a shout over its head.
+# shortcut: words only, no shout sound yet; the swing is the hammer swing clip.
+func _camp_fight(node: Node3D, ragdoll: Node3D, body: Dictionary, guarding: bool, delta: float) -> void:
+	var club: Node3D = null
+
+	if node.has_meta("club"):
+		club = node.get_meta("club") as Node3D
+
+	if guarding and club == null and ragdoll.get("hand_mount_r") != null:
+		club = HeldItem.look_tool_node(CAMP_WEAPON)
+
+		if club != null:
+			(ragdoll.get("hand_mount_r") as Node3D).add_child(club)
+			HeldItem.third_hold(club, "other", HeldItem.third_carry(CAMP_WEAPON, ""))
+			node.set_meta("club", club)
+
+	if club != null:
+		club.visible = guarding
+
+	var shout: Label3D = node.get_node_or_null("Shout") as Label3D
+
+	if not guarding:
+		if shout != null:
+			shout.visible = false
+		return
+
+	if shout == null:
+		shout = Label3D.new()
+		shout.name = "Shout"
+		shout.font_size = 56
+		shout.pixel_size = 0.008
+		shout.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		shout.position = Vector3(0.0, 2.4, 0.0)
+		shout.modulate = Color(1.0, 0.55, 0.4)
+		shout.outline_size = 10
+		node.add_child(shout)
+
+	body["shout_t"] = float(body.get("shout_t", 0.0)) - delta
+
+	if float(body["shout_t"]) <= 0.0:
+		body["shout_t"] = randf_range(SHOUT_S[0], SHOUT_S[1])
+		shout.text = str(SHOUTS[randi() % SHOUTS.size()])
+		shout.visible = true
+
+		if not ragdoll.is_one_shot_playing():
+			ragdoll.play("swing", 1.0, 0.1)
+	elif float(body["shout_t"]) < 1.0:
+		shout.visible = false
+
+
+# A hurt NPC (HURT_BIT; Dave: "If they get hurt they should limp, move slow and have blood stains on them"): the server walks it at half speed,
+# its walk sways side to side in a limp, and dark red stains show on its body. shortcut: the stains are blotches on the body, not a decal on the clothes.
+func _hurt_look(node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
+	var stains: Node3D = node.get_node_or_null("Blood") as Node3D
+
+	if hurt and stains == null:
+		stains = Node3D.new()
+		stains.name = "Blood"
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.38, 0.03, 0.03)
+		mat.roughness = 0.6
+
+		for spot in [Vector3(0.12, 1.15, -0.13), Vector3(-0.1, 0.95, -0.14), Vector3(0.09, 0.55, -0.09), Vector3(-0.15, 1.3, 0.1)]:
+			var blot: MeshInstance3D = MeshInstance3D.new()
+			var shape: SphereMesh = SphereMesh.new()
+			shape.radius = 0.06
+			shape.height = 0.05
+			blot.mesh = shape
+			blot.material_override = mat
+			blot.position = spot
+			stains.add_child(blot)
+
+		ragdoll.add_child(stains)
+
+	if stains != null:
+		stains.visible = hurt
+
+	var sway: float = sin(float(Time.get_ticks_msec()) / 1000.0 * 4.5) * 0.09 if hurt and clip == "walk" else 0.0
+	ragdoll.rotation.z = lerpf(ragdoll.rotation.z, sway, clampf(delta * 8.0, 0.0, 1.0))
 
 
 # A goblin tribe member (outfit "goblin:<variant>"): drawn a little in the past on the line between its sent points (MotionBuffer, as the

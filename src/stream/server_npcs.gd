@@ -16,6 +16,8 @@ const GUARD := 5                # protocol 146: a goblin tribe member standing i
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # goblin tribe members (server_tribes.gd): NPCs at their own camp spots
 const OWN := "own"              # a tribe member's one package and marker kind: it stands at its own spot all day (data/creatures/goblin_tribes.json)
 const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
+const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
 
 var hour_now: Callable          # () -> hour of the game day, 0..24
 var ground_height: Callable     # (x, z) -> height
@@ -31,6 +33,9 @@ var calm_s: float = 30.0        # how long members wait in the mouth after the a
 var accel_mps2: float = 1.5     # how quickly a tribe member speeds up and slows down (accel_mps2): no stop or start in one step
 var turn_dps: float = 160.0     # the fastest a tribe member turns, degrees a second (turn_dps): no spin on the spot
 
+var threats: Callable           # (point Vector3, radius m) -> Array of {id, sp, pos}: what is near the camp NPCs (terrain_server: animals.list_near). THE hook for
+                                # anything that threatens them (R-NPC-CAMP-LIFE): a kind listed in npcs.json camp_defence.hostile is fought off or fled from.
+var strike: Callable            # (id, damage) -> a camp fighter's blow lands on that threat (terrain_server: animals.damage)
 var cfg: Dictionary = {}
 static var test_hold_off: bool = false   # unit tests read the real day schedules
 var unwell: bool = false         # set by the dialogue router while the AI is down: everybody rests in a chair by day, in bed by night
@@ -124,7 +129,7 @@ func _add_npc(row: Dictionary, home: Vector3) -> void:
 	var jitter: float = float(posmod(hash(id), 2001) - 1000) / 1000.0 * float(cfg.get("jitter_min", 10))   # stable per NPC: -jitter..+jitter minutes
 	npcs[id] = {"id": id, "name": str(row.get("name", id)), "role": str(row.get("role", "")), "voice": str(row.get("voice", id)), "outfit": str(row.get("outfit", "")),
 		"schedule": row.get("schedule", []), "jitter_h": jitter / 60.0, "pos": Vector3.ZERO, "heading": 0.0, "state": STAND, "package": "", "claims": {},
-		"dormant": true, "placed": false, "home": home, "acc": 0.0, "stuck": 0}
+		"dormant": true, "placed": false, "home": home, "acc": 0.0, "stuck": 0, "hp": float(cfg.get("camp_defence", {}).get("hp", 100.0))}
 
 
 # The goblin tribes' members (data/creatures/goblin_tribes.json, Dave 19 Nov 2026): each an NPC with its own spot (a marker of kind OWN only it
@@ -335,6 +340,9 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
+	if not tribe and not npc.has("ghost") and _defend(npc, dt):
+		return
+
 	if tribe and not bool(npc.get("away", false)) and wary.is_valid() and _step_wary(npc, wary.call(npc), dt):   # out hunting, it is not there to see anyone
 		return
 
@@ -350,7 +358,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	var marker: Dictionary = markers[id]
 	var target: Vector3 = Vector3(marker["x"], 0.0, marker["z"])
-	var r: Dictionary = Steering.step(npc["pos"], target, float(cfg.get("walk_mps", 1.4)), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = Steering.step(npc["pos"], target, _walk_mps(npc), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
 
 	if r["arrived"]:
 		npc["pos"] = _marker_pos(marker)
@@ -370,6 +378,103 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		if npc["stuck"] >= 20:   # boxed in for a while: put it on its marker rather than leave it standing in a wall
 			npc["pos"] = _marker_pos(marker)
 			npc["stuck"] = 0
+
+
+# --- Camp defence (Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "those with fighting skills will grab weapons and fight off the Goblins", "like a militarily
+# trained unit standing back to back or side by side", "can be hurt but they can never be killed", "If they get hurt they should limp, move slow") ---
+# npcs.json camp_defence: a hostile kind within raid_m of an NPC starts the fight. The fighters line up side by side (gap_m apart, stand_m off the foe,
+# facing it) and strike every strike_s; a foe within reach_m wounds them foe_dps a second, never below 1 hp. The others go to the camp tree. Health
+# comes back heal_per_s; under hurt_share an NPC is hurt: hurt_speed of its walk and HURT_BIT on its row.
+# shortcut: no shout sound yet (npc_view shows the shout as words); fighters strike the nearest foe only.
+
+func _walk_mps(npc: Dictionary) -> float:
+	return float(cfg.get("walk_mps", 1.4)) * (float(cfg.get("camp_defence", {}).get("hurt_speed", 0.5)) if hurt(npc) else 1.0)
+
+
+func hurt(npc: Dictionary) -> bool:
+	var d: Dictionary = cfg.get("camp_defence", {})
+	return float(npc.get("hp", 100.0)) < float(d.get("hp", 100.0)) * float(d.get("hurt_share", 0.5))
+
+
+# A blow on an NPC (the same hook for whatever hits one): health drops but never below 1.
+func hit_npc(id: String, amount: float) -> void:
+	if npcs.has(id):
+		npcs[id]["hp"] = maxf(float(npcs[id].get("hp", 100.0)) - amount, 1.0)
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# True when the camp's fight decided this NPC's step.
+func _defend(npc: Dictionary, dt: float) -> bool:
+	var d: Dictionary = cfg.get("camp_defence", {})
+
+	if d.is_empty():
+		return false
+
+	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
+
+	if not threats.is_valid():
+		return false
+
+	npc["look_t"] = float(npc.get("look_t", 0.0)) - dt
+
+	if float(npc["look_t"]) <= 0.0:   # it looks about twice a second (the animal list is the whole wild near the players)
+		npc["look_t"] = float(d.get("look_s", 0.5))
+		npc["foe"] = {}
+
+		for t in threats.call(npc["pos"], float(d.get("raid_m", 25.0))):
+			if (d.get("hostile", []) as Array).has(str(t["sp"])) and (npc["foe"].is_empty() or _flat(t["pos"], npc["pos"]) < _flat(npc["foe"]["pos"], npc["pos"])):
+				npc["foe"] = t
+
+	var foe: Dictionary = npc.get("foe", {})
+	var foe_d: float = _flat(foe["pos"], npc["pos"]) if not foe.is_empty() else INF
+
+	if foe.is_empty():
+		npc.erase("raid")
+		return false
+
+	npc["raid"] = true
+
+	if not (d.get("fighters", []) as Array).has(str(npc["id"])):
+		var tree: Vector2 = NpcCamp.tree_spot()
+		var r: Dictionary = Steering.step(npc["pos"], Vector3(tree.x, 0.0, tree.y), _walk_mps(npc) * 1.5, dt, ground_height, blocked, 2.0, npc["heading"])
+		npc["pos"] = r["pos"]
+		npc["heading"] = r["heading"] if r["moved"] else _facing(npc["pos"], foe["pos"], npc["heading"])
+		npc["state"] = WALK if r["moved"] else STAND
+		return true
+
+	# The fighters near this foe, in a fixed order, share one line across its path: side by side, facing it.
+	var team: Array = []
+
+	for other in npcs.values():
+		if bool(other.get("raid", false)) and (d.get("fighters", []) as Array).has(str(other["id"])) and Vector2(other["pos"].x - foe["pos"].x, other["pos"].z - foe["pos"].z).length() <= float(d.get("raid_m", 25.0)):
+			team.append(str(other["id"]))
+
+	team.sort()
+	var tree2: Vector2 = NpcCamp.tree_spot()
+	var back: Vector3 = Vector3(tree2.x - foe["pos"].x, 0.0, tree2.y - foe["pos"].z)
+	back = back.normalized() if back.length() > 0.1 else Vector3(1.0, 0.0, 0.0)
+	var side: Vector3 = Vector3(-back.z, 0.0, back.x)
+	var k: float = float(team.find(str(npc["id"]))) - float(team.size() - 1) * 0.5
+	var spot: Vector3 = foe["pos"] + back * float(d.get("stand_m", 1.6)) + side * k * float(d.get("gap_m", 1.2))
+	var step: Dictionary = Steering.step(npc["pos"], spot, _walk_mps(npc) * 1.5, dt, ground_height, blocked, 0.5, npc["heading"])
+	npc["pos"] = step["pos"]
+	npc["heading"] = _facing(npc["pos"], foe["pos"], npc["heading"])
+	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
+
+	if foe_d <= float(d.get("reach_m", 2.2)):
+		hit_npc(str(npc["id"]), float(d.get("foe_dps", 4.0)) * dt)
+		npc["blow_t"] = float(npc.get("blow_t", 0.0)) + dt
+
+		if float(npc["blow_t"]) >= float(d.get("strike_s", 1.6)):
+			npc["blow_t"] = 0.0
+
+			if strike.is_valid():
+				strike.call(foe["id"], float(d.get("damage", 15.0)))
+
+	return true
 
 
 # A tribe member near players (ServerTribes.avoid): true when that decided this step. From a character who struck one it runs into the cave
@@ -518,7 +623,7 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 			continue
 
 		if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
-			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"])])
+			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0)])
 
 	return rows
 
