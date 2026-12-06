@@ -8,6 +8,7 @@ const DEFAULT := "body_1"
 const DEFAULT_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male.glb"
 const DEFAULT_PARTS_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male_Parts_Split.glb"
 const TRAINERS := "res://assets/character/Trainers/"
+const GHOSTS := "res://assets/character/Ghosts/"
 
 # id -> label (shown under a saved character's name; the creator's Archetype cards show no name, R-CHAR-CREATOR-PAGES), a short look note ("note", not shown), the body glb and the first-person arm parts glb. Each model's file holds every clip CLIP_MAP plays (dynasty_body.gd), on the same 24 Mixamo bones.
 # body_2: Dave's female player character (Playercharacter_Female_01.glb, 20 Nov 2026: "she should be the female selection now and be fully adjustable"). Her file
@@ -50,6 +51,13 @@ const MODELS := {
 	"trainer_kesska": {"label": "Kesska", "glb": TRAINERS + "kesska.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 	"trainer_ithren": {"label": "Ithren", "glb": TRAINERS + "ithren.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 	"trainer_wren": {"label": "Wren", "glb": TRAINERS + "wren.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	# The ruin ghosts' own bodies (Dave 6 Dec 2026: "Make at least two female and two male ghosts models"), worn by a ghost by its story
+	# (data/npcs/ruins.json "body", sized there by "height" and "width"), drawn cold blue and see-through (npc_view.gd ghost_look). Until a file is imported
+	# the ghost wears its stand-in body in the ghost outfit, as before.
+	"ghost_f_young": {"label": "Ghost", "glb": GHOSTS + "ghost_f_young.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"ghost_f_noble": {"label": "Ghost", "glb": GHOSTS + "ghost_f_noble.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"ghost_m_monk": {"label": "Ghost", "glb": GHOSTS + "ghost_m_monk.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"ghost_m_gaunt": {"label": "Ghost", "glb": GHOSTS + "ghost_m_gaunt.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 }
 
 

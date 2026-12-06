@@ -91,6 +91,48 @@ func _check_chair_sit() -> void:
 	node.queue_free()
 
 
+# Dave 6 Dec 2026, the ghosts: each story's ghost wears its own body at its own height and build (ruins.json), cold blue and see-through,
+# fading toward the feet (npc_view.gd GHOST_SHADER), and raises its right arm along its heading while the server says it points.
+func _check_ghost() -> void:
+	var view: Node3D = NpcViewScript.new()
+	get_root().add_child(view)
+	var story: Dictionary = NpcViewScript.ghost_of("ghost:5")
+	check(str(story.get("body", "")).begins_with("ghost_") and BodyModelsScript.has(str(story["body"])), "a story names a ghost body in body_models.gd (%s)" % str(story.get("body", "")))
+	check(NpcViewScript.ghost_of("ghost").is_empty() and NpcViewScript.ghost_of("ghost:99").is_empty(), "a plain or unknown ghost outfit has no story look")
+	view.on_roster([["ghost_1_2", "Pale figure", "ghost", "ghost:5"]])
+	var at: Vector3 = Vector3(53301.0, 29.9, 68427.0)
+	view.on_rows([["ghost_1_2", at, 0.0, NpcViewScript.STAND]])
+	var node: Node3D = view._bodies["ghost_1_2"]["node"]
+	var rig: Node3D = node.get_node("Rig")
+	check(node.has_meta("ghost") and node.get_meta("ghost_mat") is ShaderMaterial, "the ghost is drawn with the ghost shader")
+	check(rig.scale.is_equal_approx(Vector3(float(story["width"]), float(story["height"]), float(story["width"]))), "the ghost has its story's height and width (%s)" % str(rig.scale))
+	check(not DynastyBodyScript.available() or rig.model == str(story["body"]) or not DynastyBodyScript.available(str(story["body"])), "the ghost wears its story's body when imported (%s)" % str(rig.get("model")))
+
+	for i in range(5):
+		await process_frame
+
+	view.on_rows([["ghost_1_2", at, 0.0, NpcViewScript.POINT]])
+
+	var since: int = Time.get_ticks_msec()
+
+	while Time.get_ticks_msec() - since < 5000 and not (node.get_meta("ghost_point", null) is Node and float(node.get_meta("ghost_point").weight) > 0.95):
+		await process_frame
+
+	await process_frame
+
+	if node.get_meta("ghost_point", null) is Node:
+		var point: Node = node.get_meta("ghost_point")
+		check(float(point.weight) > 0.5, "pointing, its arm is raised (weight %.2f)" % float(point.weight))
+		var s: Skeleton3D = rig.skeleton
+		var arm: Vector3 = s.global_transform * s.get_bone_global_pose(s.find_bone("mixamorig_RightArm")).origin
+		var hand: Vector3 = s.global_transform * s.get_bone_global_pose(s.find_bone("mixamorig_RightHand")).origin
+		check((hand - arm).normalized().dot(point.dir_world.normalized()) > 0.9, "the arm lies along its heading toward the ground ahead")
+	else:
+		print("test_npc_view: no Mixamo arm on this body here, the point check is skipped")
+
+	view.queue_free()
+
+
 func _init() -> void:
 	var view: Node3D = NpcViewScript.new()
 	get_root().add_child(view)
@@ -148,5 +190,6 @@ func _init() -> void:
 	check(fresh.drawn_count() == mini(rows.size(), fresh.MAX_DRAWN), "rows before the roster still draw: %d" % fresh.drawn_count())
 
 	await _check_chair_sit()
+	await _check_ghost()
 	print("test_npc_view: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)
