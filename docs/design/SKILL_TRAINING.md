@@ -50,7 +50,7 @@ Every skill falls under a trainer type, each with three ranks: a **Trainer** ope
 | miner | Miner / Expert Miner / Master Miner | Mining, Digging (Dave: "wouldnt digger fall under mining") |
 | forager | Forager / Expert Forager / Master Forager | Foraging |
 | woodsman | Woodsman / Expert Woodsman / Master Woodsman | Woodcutting |
-| athletics | Athletics Trainer / Expert Athlete / Master Athlete | Jumping |
+| athletics | Athletics Trainer / Expert Athlete / Master Athlete | Jumping, Swimming |
 | craftsman | Craftsman / Expert Craftsman / Master Craftsman | Crafting |
 
 - **Who trains today:** Edda is the Weapons Trainer (free), Hob the Craftsman (3 stones a lesson). Both are Trainer rank, so both open Advanced only. Asked ("Teach me to fight." / "Teach me a craft.") before any of their skills reaches 24 they say "You are not ready yet. Come back when you have some experience."; at 24 they ask "What shall I teach you?" and list only the skills ready now.

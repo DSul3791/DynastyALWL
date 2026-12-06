@@ -37,6 +37,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-GHOSTS": ["test_ruin_ghosts", "test_npc_view"],
     "R-WORLD-FLOATING-GROUND": ["test_ground_collapse"],
+    "R-WORLD-STORMS": ["test_weather"],
     "R-WORLD-ON-GROUND": ["test_on_the_ground", "test_ground_landing", "test_animals_dug_ground", "test_animal_spawn_wiring", "test_log_dug_ground"],
     "R-BANDIT-TOLL-ON": ["test_bandit_sites"],
     "R-CORE-NO-DEATH": ["test_death"],
@@ -56,6 +57,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
+    "R-HUD-ANGLE-INSPECT": ["test_inspect_reticle"],
+    "R-PLAYER-SWIM-REST": ["test_swim", "test_skills"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
     "R-HUD-HINT-BOX": ["test_hint_card"],
     "R-HUD-GOAL-NOTICES-OFF": ["test_hint_card"],
@@ -752,6 +755,27 @@ def athletics_physical():
           "the server feeds walking, running, swimming, tool work and carrying, building and jumping to Athleticism")
 
 
+def swim_rest():
+    """R-PLAYER-SWIM-REST: calm water floats at rest, a normal stroke is walking work, Swimming sets the pace and rises in the water."""
+    sw = data("data/movement.json")["swim"]
+    rest = float(data("data/items/exertion.json")["rest_effort"]) if (ROOT / "data/items/exertion.json").exists() else 0.52
+    check("R-PLAYER-SWIM-REST", float(sw["normal_effort"]) < rest and float(sw["fast_effort"]) > rest,
+          f"a normal stroke ({sw['normal_effort']}) is under the rest line ({rest}), swimming hard ({sw['fast_effort']}) over it")
+    check("R-PLAYER-SWIM-REST", sw["pace_mps"][1] > sw["pace_mps"][0] and sw["fast_mps"][1] > sw["fast_mps"][0], "the Swimming skill raises the swim pace")
+    sk = data("data/items/skills.json")
+    check("R-PLAYER-SWIM-REST", sk["actions"].get("swim", {}).get("skill") == "swimming" and "athletics" in sk["skills"]["swimming"]["parents"],
+          "a Swimming skill under Athleticism, practised by actions.swim")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-PLAYER-SWIM-REST", "_train_swimming(peer, state < 2" in src and 'practice(peer, "swim")' in src, "the server practises Swimming for time in the water")
+
+
+def angle_inspect():
+    """R-HUD-ANGLE-INSPECT: the look-angle ruler shows only in Inspect mode."""
+    src = (ROOT / "src/client/horizon_indicator.gd").read_text(encoding="utf-8")
+    check("R-HUD-ANGLE-INSPECT", "return inspecting and (in_water or underground or flying)" in src and '"ruler"' not in (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8"),
+          "the ruler needs Inspect mode, and no key turns it on")
+
+
 def skill_trainers():
     """R-SKILLS-TRAINERS: every skill falls under a trainer type with ranks Trainer, Expert, Master; Edda is the Weapons Trainer, Hob the Craftsman."""
     t = data("data/npcs/trainers.json")
@@ -1407,7 +1431,7 @@ def main():
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect}
     for key, step in steps.items():
         try:
             step()

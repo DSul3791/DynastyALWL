@@ -5,14 +5,14 @@
 	"wagon": {"x": 58152.3, "z": 71364.44, "yaw": -90.0, "scale": 2.7, "foot_y": -0.559, "wheels": [0.72, 0.45], "solid": [[-0.95, -0.56, -0.55], [0.95, 0.56, 0.55]], "clear_m": 10.0, "draw_m": 250.0, "settle_m": 40.0, "model": "res://assets/props/hobs_wagon/Hobbs_Wagon.glb", "model_low": "res://assets/props/hobs_wagon/Hobbs_Wagon_low.glb", "lamp": {"at": [-0.69, 0.33, 0.046], "light_at": [-0.8, 0.3, 0.046], "glow_m": 0.05, "halo_m": 0.16, "range_m": 10.0, "energy": 2.2},
 		"note": "Hob's wagon (Dave 1 Dec 2026: \"placed right behind Hob's Tree just behind the twon NPCs there ... with the vendors baskets facing the tree. make it look like its there home ... the wagon should remove any grass in a 10m circle around it. there is a lamp on that back that should glow and cast light appropriately\"). Dave's Meshy model (Git LFS), drawn by the client only (src/client/hob_wagon.gd). x, z: the wagon's centre, west of the tree (behind Hob and Edda, who face the fire on the east); its body side is 3.4 m from the trunk, outside the crown (shelter_m 2.98). In the model's own units (1.90 x 1.12 x 1.66, read from the glb): -x is its back, the door with its steps (Dave 2 Dec 2026: the lamp is \"on the back of the wagon over the door\"; lamp.at: that lantern on its bracket over the door; lamp.light_at: its light, a little out from the wall, so the door, the steps and the ground behind are lit), -z the side with the baskets; yaw -90 turns that side east to the tree and its back north. scale 2.7: wheels about 1 m across, the wagon 5.1 m long with its steps and 3 m tall. foot_y: the model's lowest point. wheels: x and z of its four ground points (set on their ground, tilted to it). solid: one box round body and wheels (walked round). clear_m: no grass or small plant within it. draw_m: drawn within it; settle_m: a player joining within it sees the connect window wait (at most 30 s) until the wagon stands. PROVISIONAL (WAGON-1..3: spot, size, lamp). model_low: the light copy drawn on Low (Dave 2 Dec 2026: \"can we make a cheaper model for the low settings fo hobs wagon?\"): the same mesh with 1k textures, made by tools/slim_glb.py; Medium and High draw the full model."},
 	"horses": {"x": 58158.07, "z": 71366.44, "count": 2, "keep_m": 20.0, "spawn_m": 13.0, "wake_m": 300.0, "back_s": [90.0, 180.0], "graze_s": [40.0, 120.0], "step_m": [1.0, 3.0],
-		"avoid": [{"of": "fire", "m": 7.0}, {"of": "wagon", "m": 5.0}, {"of": "caravan", "m": 4.0}],
+		"avoid": [{"of": "fire", "m": 7.0}, {"of": "wagon", "m": 5.0}, {"of": "caravan", "m": 4.0}, {"of": "caravan_fire", "m": 3.5}],
 		"note": "Hob's two horses (Dave 1 Dec 2026: \"two tamed horses that stay within 40m of Hobb at all times unless something attacks them then they will run away and return later. that will be Hobbs horse. I want them to wander in their assigned circle and eat grass\"; Dave 2 Dec 2026, after seeing them walk a ring on the 40 m line: \"they should be grazing and lets shrink that circle to 20m\", \"change their ai to graze and eat grass. very little movement. they should seem relaxed and tame\"). src/stream/server_hob_horses.gd, server_animals.gd _hob_graze_spot. x, z: Hob's post (markers.json camp_hob), the centre of their circle; keep_m its radius. They graze graze_s seconds head down on a spot, then step step_m metres to the next, inside the circle and off the avoid spots (the camp fire with Hob and Edda round it, the wagon). Used to Hob's fire: its 20 m keep-off (cooking.json protect_m) does not apply to them. Tame and friendly: they never kick or run from a player. A blow or an arrow hurts nothing: the horse bolts, keeps off back_s seconds, then walks home. Made while a player is within wake_m, never despawned, not saved (made again at start). PROVISIONAL (HORSE-1..3: circle, spawn, back time)."},
 	"keep_m": 8.0,
 	"trodden": {"radius_m": 12.0, "soft_m": 2.0, "max_height_m": 0.5, "note": "Trodden camp ground (coordinator 22 Nov 2026, Lane A spawn pictures: a new player stood inside tall grass and reeds by the camp): no plant or shrub taller than max_height_m (knee height) within radius_m of the fire, thinning back over soft_m more; trees stay. Keyed on the camp, not the spawn (Dave 9 Nov 2026). The spawn is 8 m from the fire, so its ring is about 4 m. src/worldgen/runtime/flora_placer.gd _trodden_camp. PROVISIONAL."},
 	"caravan": {
-		"note": "The trainers' caravan (Dave 5 Dec 2026: \"lets pretend they are all in the same Caravan with Hobb and Edda. So you need to Make a wagon of some sort for each one. some of them have horses for their wagons and some use oxen\"). One wagon per household, parked in a loose ring round the camp tree, its long side to the tree (yaw turns its own +x, the length, along the ring). Drawn by the client (src/client/caravan_wagons.gd) from its Meshy model (model), or a stand-in while the file is not there: size [length, width, height] m, body and roof colours, roof_kind. keep_m: nothing is put down this near one (npc_camp.gd); clear_m: no grass or small plants (client) and no tree or shrub (flora_placer.gd) this near. draft: what pulls it (horse, ox, pony), from the cast sheet; draft_n of them stand unhitched by the tongue, drawn from the game's own animal models (draught: horse = Hob's horse, pony = the horse at 1.9 m, ox = the cow; draft_tint darkens Durgrim's pair), their idle playing within animate_m. model: the Meshy wagon (front at -x, tongue on the ground), turned model_turn_deg to the stand-in's front (+x); the stand-in is drawn while the file is not there. The owners' posts and bedrolls are markers.json rows post_<id> and bed_<id>; Edda keeps her own spots. PROVISIONAL spots (a Lane check that no tree or steep ground is under them).",
+		"note": "The trainers' caravan (Dave 5 Dec 2026: \"lets pretend they are all in the same Caravan with Hobb and Edda. So you need to Make a wagon of some sort for each one. some of them have horses for their wagons and some use oxen\"). One wagon per household (R-WORLD-VENDOR-SHELTER, Dave 6 Dec 2026: vendors under a sheltering canopy tree, wagon parked near, each their own campfire facing Edda and Hob's tree): tree is the household's real placer tree (Lane B list, shelter circle 2.5 m or more; never cut, like the camp tree), the wagon parked 6.5 m behind it, its long side to the tree (yaw turns its own +x, the length); fire is the household's own camp fire 3.8 m out toward the camp tree (laid by the server like the camp's, nobody tends it; fire_owner names it); the owners' posts stand 2 m out under the canopy facing that fire and their bedrolls behind the trunk. Drawn by the client (src/client/caravan_wagons.gd) from its Meshy model (model), or a stand-in while the file is not there: size [length, width, height] m, body and roof colours, roof_kind. keep_m: nothing is put down this near one (npc_camp.gd); clear_m: no grass or small plants (client) and no tree or shrub (flora_placer.gd) this near. draft: what pulls it (horse, ox, pony), from the cast sheet; draft_n of them stand unhitched by the tongue, drawn from the game's own animal models (draught: horse = Hob's horse, pony = the horse at 1.9 m, ox = the cow; draft_tint darkens Durgrim's pair), their idle playing within animate_m. model: the Meshy wagon (front at -x, tongue on the ground), turned model_turn_deg to the stand-in's front (+x); the stand-in is drawn while the file is not there. The owners' posts and bedrolls are markers.json rows post_<id> and bed_<id>; Edda keeps her own spots. The spots are the thread's pick from the tree list; tools/npc_camp_spot.gd and test_npc_camp check them on the real placer.",
 		"keep_m": 4.5,
-		"clear_m": 6.0,
+		"clear_m": 4.2,
 		"draw_m": 200.0,
 		"model_turn_deg": 180.0,
 		"draught": {
@@ -38,9 +38,12 @@
 					"cadoc",
 					"edda"
 				],
-				"x": 58152.0,
-				"z": 71342.0,
-				"yaw": 12.7,
+				"x": 58154.15,
+				"z": 71381.25,
+				"yaw": -9.9,
+				"tree": {"species": "sour_cherry", "x": 58155.26, "z": 71374.85, "shelter_m": 4.2},
+				"fire": {"x": 58155.91, "z": 71371.11},
+				"fire_owner": "Cadoc's",
 				"size": [
 					5.6,
 					2.38,
@@ -69,9 +72,12 @@
 					"tobin",
 					"marga"
 				],
-				"x": 58168.0,
-				"z": 71344.0,
-				"yaw": -28.1,
+				"x": 58133.14,
+				"z": 71378.14,
+				"yaw": -60.2,
+				"tree": {"species": "apple_summer", "x": 58138.78, "z": 71374.91, "shelter_m": 3.6},
+				"fire": {"x": 58142.08, "z": 71373.02},
+				"fire_owner": "Tobin and Marga's",
 				"size": [
 					5.6,
 					2.44,
@@ -100,9 +106,12 @@
 					"durgrim",
 					"kesska"
 				],
-				"x": 58180.0,
-				"z": 71356.0,
-				"yaw": -69.8,
+				"x": 58187.22,
+				"z": 71376.2,
+				"yaw": 68.7,
+				"tree": {"species": "wild_apple_sweet", "x": 58181.16, "z": 71373.84, "shelter_m": 3.6},
+				"fire": {"x": 58177.62, "z": 71372.46},
+				"fire_owner": "Durgrim and Kesska's",
 				"size": [
 					4.8,
 					2.63,
@@ -135,9 +144,12 @@
 				"owners": [
 					"ithren"
 				],
-				"x": 58148.0,
-				"z": 71385.0,
-				"yaw": 156.2,
+				"x": 58167.98,
+				"z": 71407.77,
+				"yaw": 14.1,
+				"tree": {"species": "balsam_fir", "x": 58166.39, "z": 71401.47, "shelter_m": 2.56},
+				"fire": {"x": 58165.46, "z": 71397.78},
+				"fire_owner": "Ithren's",
 				"size": [
 					6.0,
 					2.73,
@@ -165,9 +177,12 @@
 				"owners": [
 					"wren"
 				],
-				"x": 58168.0,
-				"z": 71384.0,
-				"yaw": -150.8,
+				"x": 58183.45,
+				"z": 71389.55,
+				"yaw": 46.4,
+				"tree": {"species": "wild_apple", "x": 58178.74, "z": 71385.07, "shelter_m": 3.6},
+				"fire": {"x": 58175.99, "z": 71382.45},
+				"fire_owner": "Wren's",
 				"size": [
 					3.2,
 					1.95,

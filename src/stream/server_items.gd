@@ -33,6 +33,7 @@ const MeleeRules := preload("res://src/shared/melee_rules.gd")   # anything in h
 const BogIron := preload("res://src/shared/bog_iron.gd")   # bog iron under fens and marshes (digging.json bog_iron)
 const ResourceContextScript := preload("res://src/stream/resource_context.gd")   # the island resource landscape (boulders.json distribution, Dave 21 Nov 2026)
 const SwimRules := preload("res://src/shared/swim.gd")
+const WeatherRules := preload("res://src/shared/weather.gd")
 const GearStealth := preload("res://src/shared/gear_stealth.gd")   # clothing noise and stealth (clothing.json stealth)
 const CpuBudget := preload("res://src/shared/cpu_budget.gd")   # the container's CPU quota pauses (the slow-cell line)
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
@@ -1030,6 +1031,8 @@ func peer_left(peer: int) -> void:
 	_skills_send_in.erase(peer)
 	_last_practice.erase(peer)
 	_athletic_s.erase(peer)
+	_swim_s.erase(peer)
+	_swim_skill.erase(peer)
 	_jump_up.erase(peer)
 	_head_under.erase(peer)
 	_breath.erase(peer)
@@ -21530,7 +21533,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		target *= SnowWalk.effort_mult(_on_snow(peer, position), SnowWalk.shod(worn_of(peer), table))   # snow is heavy going, snowshoes ease it (Part C plan 7)
 
 		if bool(_swimming.get(peer, false)):
-			target = SwimRules.effort(speed)                              # strokes and treading water are work
+			target = SwimRules.effort(maxf(speed, float(_speed3.get(peer, 0.0))), float(_swim_skill.get(peer, 1.0)), _waves_here(position))   # calm water floats at rest; strokes tire like walking; storm waves add a little (R-PLAYER-SWIM-REST)
 
 		# Crawling (lying and moving, Dave QA #10, 25 Nov 2026) is work like walking (exertion.json crawl_effort), and not resting (crawling_of). A crawler's pace is
 		# read from the velocity its client sent with the position (_peer_move), not from the arrival times: two reports bunched by the network would read a 0.4 m/s
@@ -23813,7 +23816,7 @@ func campfires() -> Array:
 		if typeof(camp) == TYPE_STRING:
 			kind = "bandit"
 		elif typeof(camp) == TYPE_INT:
-			kind = "town" if int(camp) == 0 and town_first else "goblin"
+			kind = "town" if int(camp) < NpcCamp.town_fires() and town_first else "goblin"   # Edda and Hob's, or a caravan household's (R-WORLD-VENDOR-SHELTER)
 
 		out.append([_items[id]["pos"], kind])
 
@@ -32657,6 +32660,7 @@ func _strain_tick(peer: int, spent: float) -> void:
 	st["state"] = state
 	_train_fitness(peer, effort_of(peer) if state < 2 else 0.0, spent)
 	_train_athletics(peer, physical_effort_of(peer) if state < 2 and not _asleep.has(peer) else 0.0, spent)
+	_train_swimming(peer, state < 2 and not _asleep.has(peer), spent)
 	var fade: float = 0.0
 
 	if state <= 1:
@@ -33245,6 +33249,37 @@ func _add_athletic_s(peer: int, effort_s: float) -> void:
 		practice(peer, "exert")
 
 	_athletic_s[peer] = banked
+
+
+# Swimming (Dave 6 Dec 2026, R-PLAYER-SWIM-REST: "swimming speed should be effected by swimming skill which increases as you swim. Even just
+# treading water is swimming and counts"). Every skills.json system swimming.every_s seconds in the water, floating and treading included, is
+# one practice of the "swim" action. The skill's value is kept here for the swim effort (_note_motion), read at most once a vitals look.
+var _swim_s: Dictionary = {}         # peer -> seconds in the water toward the next Swimming practice
+var _swim_skill: Dictionary = {}     # peer -> Swimming working level (1 until first read)
+
+
+# Wave size at `pos`, 0 (everyday swell) to 1 (storm waves): weather.gd wave_size of the weather there (R-WORLD-STORMS).
+func _waves_here(pos: Vector3) -> float:
+	return WeatherRules.wave_size(_weather_here(pos))
+
+
+func _train_swimming(peer: int, awake: bool, spent: float) -> void:
+	if not bool(_swimming.get(peer, false)):
+		return
+
+	_swim_skill[peer] = maxf(working_level(peer, "swimming"), 1.0)
+
+	if not awake:
+		return
+
+	var every: float = maxf(float(_skills_cfg.get("system", {}).get("swimming", {}).get("every_s", 12.0)), 1.0)
+	var banked: float = float(_swim_s.get(peer, 0.0)) + spent
+
+	if banked >= every:
+		banked = minf(banked - every, every)
+		practice(peer, "swim")
+
+	_swim_s[peer] = banked
 
 
 # The shared multiplier on the exertion rise: below 1 for the fit, above 1 for the unfit (fitness.json). From 50 up it falls in a straight
