@@ -353,6 +353,820 @@
   "0ebea2d8": {
    "text": "Watch the road.",
    "bytes": 10148
+  },
+  "d9d1909b": {
+   "text": "A few, out in the wilds. Nobody goes near them after dark. They say the dead walk there at night and talk to the living.",
+   "bytes": 47419
+  },
+  "aeea9b8a": {
+   "text": "Bandits camp out in the wilds. Beat one till he yields. Strike with rope in hand to tie him. I pay for each brought here.",
+   "bytes": 49237
+  },
+  "21322c67": {
+   "text": "Bandits, goblins and worse. Which?",
+   "bytes": 20670
+  },
+  "c077aba1": {
+   "text": "By day they fight together. At night most sleep, one or two on watch toward the road. Creep in low from the far side and rope a sleeper.",
+   "bytes": 50844
+  },
+  "10101cc7": {
+   "text": "Good wood and stone. They will see you through.",
+   "bytes": 21083
+  },
+  "143cb5db": {
+   "text": "Let me see what is wanted.",
+   "bytes": 14570
+  },
+  "6cc25421": {
+   "text": "Let me see.",
+   "bytes": 10076
+  },
+  "bce85c46": {
+   "text": "Plenty. Ask, and I will tell you.",
+   "bytes": 20650
+  },
+  "4e9dbfa5": {
+   "text": "Spears, clubs and shields. Metal comes from the smith.",
+   "bytes": 26642
+  },
+  "e4af5d00": {
+   "text": "The Ragtooth trade if you come slow, blade away. Wild ones creep out at night. Leave them food in the dark and they warm to you.",
+   "bytes": 48590
+  },
+  "a5f38e85": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 24373
+  }
+ },
+ "cadoc": {
+  "dbb229e3": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 17201
+  },
+  "e00146a4": {
+   "text": "A rabbit runs in circles. Wait for it.",
+   "bytes": 21667
+  },
+  "c1523619": {
+   "text": "Bows, arrows and snares. All honest work.",
+   "bytes": 25691
+  },
+  "f5f8d77e": {
+   "text": "Deer came to the water at dawn.",
+   "bytes": 16337
+  },
+  "a6726c8a": {
+   "text": "Downwind, always.",
+   "bytes": 14816
+  },
+  "1ceeef77": {
+   "text": "Edda caught me poaching on her road. I talked her into supper instead of a fine.",
+   "bytes": 31562
+  },
+  "bb5cdc05": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 19477
+  },
+  "881d72fd": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 18214
+  },
+  "222e72c7": {
+   "text": "Fox prints by the wagon again.",
+   "bytes": 16444
+  },
+  "9ef83e7d": {
+   "text": "Give me a moment.",
+   "bytes": 10947
+  },
+  "62df4a04": {
+   "text": "Good gear. It will not fail you in the brush.",
+   "bytes": 21727
+  },
+  "7fdff208": {
+   "text": "Good hunting.",
+   "bytes": 9509
+  },
+  "0df41b48": {
+   "text": "Hm. Walk softer next time.",
+   "bytes": 20253
+  },
+  "1cb65efe": {
+   "text": "Hunt with the wind in your face.",
+   "bytes": 16584
+  },
+  "03b03628": {
+   "text": "I am not myself today.",
+   "bytes": 15530
+  },
+  "e3122e7a": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 17794
+  },
+  "3734aed5": {
+   "text": "I tracked deer for a lord once. His son shot at me for sport. I left that hall and never went back.",
+   "bytes": 43094
+  },
+  "cb636c19": {
+   "text": "Later, friend.",
+   "bytes": 10765
+  },
+  "c72da4c4": {
+   "text": "My back is sore from the road.",
+   "bytes": 15244
+  },
+  "d1d2299c": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 16576
+  },
+  "facfdf61": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 16167
+  },
+  "fdd9d024": {
+   "text": "Quiet now. You will scare the birds.",
+   "bytes": 18714
+  },
+  "cded8d28": {
+   "text": "Read the ground before you move.",
+   "bytes": 15079
+  },
+  "f42b638f": {
+   "text": "Watch the ground as you go.",
+   "bytes": 14588
+  },
+  "5ffcd2fd": {
+   "text": "Well met. Mind the snares.",
+   "bytes": 16959
+  },
+  "4fe0a782": {
+   "text": "Wind is turning west.",
+   "bytes": 13055
+  },
+  "92852838": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 25919
+  }
+ },
+ "tobin": {
+  "24f6750f": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 16389
+  },
+  "f25254e5": {
+   "text": "A good trap catches while you sleep.",
+   "bytes": 16540
+  },
+  "55e284ce": {
+   "text": "Ahoy there. Fish are biting somewhere.",
+   "bytes": 19792
+  },
+  "bfb18cbf": {
+   "text": "Best tackle on the road, and that is no fish story.",
+   "bytes": 22407
+  },
+  "775c8fae": {
+   "text": "Come in out of the wind, friend.",
+   "bytes": 16289
+  },
+  "3a5513f1": {
+   "text": "Deep pools hold the big ones.",
+   "bytes": 14842
+  },
+  "9aef0a3d": {
+   "text": "Fish bite at dawn and dusk.",
+   "bytes": 14505
+  },
+  "8f304133": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 18611
+  },
+  "6254bd47": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 17713
+  },
+  "25be68d8": {
+   "text": "Give me a moment.",
+   "bytes": 9973
+  },
+  "96d1cbf5": {
+   "text": "I am not myself today.",
+   "bytes": 13854
+  },
+  "cb5dcd3f": {
+   "text": "I crewed herring boats for thirty years. A storm took my boat and two of my fingers.",
+   "bytes": 35637
+  },
+  "a6d7255f": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 18876
+  },
+  "86ea07b2": {
+   "text": "I sold Marga a basket of eels once. She sent me back for better ones. I married her.",
+   "bytes": 36914
+  },
+  "06629b97": {
+   "text": "Later, friend.",
+   "bytes": 11813
+  },
+  "cc31887f": {
+   "text": "Marga burned the onions again. Do not tell her.",
+   "bytes": 23039
+  },
+  "4e7cd168": {
+   "text": "Mind the tide.",
+   "bytes": 10561
+  },
+  "141194f9": {
+   "text": "My back is sore from the road.",
+   "bytes": 14682
+  },
+  "d1a10af9": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 17110
+  },
+  "70378108": {
+   "text": "Off you go. Catch a big one.",
+   "bytes": 16956
+  },
+  "fb5ce6bd": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 16349
+  },
+  "2b293c1b": {
+   "text": "Rods, hooks, traps and fresh fish.",
+   "bytes": 20759
+  },
+  "88bdc5dd": {
+   "text": "Smell that rain coming.",
+   "bytes": 12556
+  },
+  "00841cb0": {
+   "text": "The next one is always bigger.",
+   "bytes": 13793
+  },
+  "effcef0d": {
+   "text": "Tight lines to you.",
+   "bytes": 11355
+  },
+  "c2aa8013": {
+   "text": "Well now, a new face. Sit a while.",
+   "bytes": 21045
+  },
+  "d2bb0240": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 25717
+  }
+ },
+ "marga": {
+  "b6bbf0e7": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 17070
+  },
+  "055aaffd": {
+   "text": "A full belly walks further.",
+   "bytes": 13453
+  },
+  "0484a6f5": {
+   "text": "Bread, stew, cheese and pie. All fresh.",
+   "bytes": 22170
+  },
+  "2f6a23cc": {
+   "text": "Come back for supper.",
+   "bytes": 11325
+  },
+  "e3dbb7f0": {
+   "text": "Eat something before you go.",
+   "bytes": 13884
+  },
+  "cf311ce1": {
+   "text": "Eat well, live long. Pick something.",
+   "bytes": 19476
+  },
+  "ce363113": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 17067
+  },
+  "9607d494": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 17371
+  },
+  "aacba0a8": {
+   "text": "Give me a moment.",
+   "bytes": 10481
+  },
+  "693416b8": {
+   "text": "Ha! Another skinny one. We will fix that.",
+   "bytes": 21654
+  },
+  "e2f20ea5": {
+   "text": "I am not myself today.",
+   "bytes": 13396
+  },
+  "ffd62f70": {
+   "text": "I cooked for an ogre war band when I was young. Whatever could not be eaten went in the stew anyway.",
+   "bytes": 41573
+  },
+  "2fca1f72": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 16208
+  },
+  "1960cdb5": {
+   "text": "Later, friend.",
+   "bytes": 11170
+  },
+  "9435491e": {
+   "text": "Low heat and patience.",
+   "bytes": 12368
+  },
+  "bdca57cc": {
+   "text": "My back is sore from the road.",
+   "bytes": 14128
+  },
+  "db54de22": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 16766
+  },
+  "4afb3464": {
+   "text": "Needs more salt.",
+   "bytes": 10642
+  },
+  "0de160bf": {
+   "text": "Never trust a skinny cook.",
+   "bytes": 13637
+  },
+  "025b1778": {
+   "text": "Now I cook for people who say thank you. You do say thank you, yes?",
+   "bytes": 30513
+  },
+  "8dc4d2d0": {
+   "text": "Off with you. Bring an appetite next time.",
+   "bytes": 19762
+  },
+  "25841d10": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 16119
+  },
+  "1c6c923d": {
+   "text": "Salt the meat before it dries.",
+   "bytes": 14790
+  },
+  "65cd29a8": {
+   "text": "Welcome, welcome. Mind the pot.",
+   "bytes": 18369
+  },
+  "5e127f96": {
+   "text": "Who touched my spoon?",
+   "bytes": 11877
+  },
+  "a2f1b27e": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 24338
+  },
+  "13d426ad": {
+   "text": "You look hungry. Sit down.",
+   "bytes": 14569
+  }
+ },
+ "durgrim": {
+  "8449d812": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 18391
+  },
+  "45ba76a0": {
+   "text": "Copper shows green on the stone.",
+   "bytes": 15957
+  },
+  "8326de54": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 19101
+  },
+  "38f4b357": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 19105
+  },
+  "160cadad": {
+   "text": "Give me a moment.",
+   "bytes": 10756
+  },
+  "e189fcb4": {
+   "text": "Good copper in these hills.",
+   "bytes": 14252
+  },
+  "ea590430": {
+   "text": "Honest iron and honest prices.",
+   "bytes": 17072
+  },
+  "60a7295f": {
+   "text": "Hrm. Mind my picks.",
+   "bytes": 17597
+  },
+  "d7c0ebeb": {
+   "text": "I am not myself today.",
+   "bytes": 15059
+  },
+  "d464e73f": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 17889
+  },
+  "c29cde61": {
+   "text": "I went down to throw her out. I came back up promised to marry her.",
+   "bytes": 29569
+  },
+  "cf823f45": {
+   "text": "Keep your lamp lit.",
+   "bytes": 11388
+  },
+  "4e642a4e": {
+   "text": "Kesska ate the mushrooms I picked.",
+   "bytes": 17158
+  },
+  "b1415e23": {
+   "text": "Knock on rock before you swing.",
+   "bytes": 15277
+  },
+  "4cbaafc5": {
+   "text": "Knock on the wall first.",
+   "bytes": 13130
+  },
+  "8bb4f0bd": {
+   "text": "Later, friend.",
+   "bytes": 13438
+  },
+  "991b6ce1": {
+   "text": "My back is sore from the road.",
+   "bytes": 15700
+  },
+  "a6200117": {
+   "text": "My beard has soot in it again.",
+   "bytes": 15611
+  },
+  "4aca3dee": {
+   "text": "My clan dug the deep copper halls. Then a fire drake moved into the lowest seam.",
+   "bytes": 38465
+  },
+  "c7b730f0": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 18228
+  },
+  "1b93dbc6": {
+   "text": "Never dig straight down.",
+   "bytes": 13411
+  },
+  "907a7b37": {
+   "text": "Off you go. Mind the roof.",
+   "bytes": 16243
+  },
+  "9ff6f587": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 17840
+  },
+  "d9c31c19": {
+   "text": "Picks, shovels, lamps and ore.",
+   "bytes": 19286
+  },
+  "1fd67aff": {
+   "text": "Stone and steel, friend.",
+   "bytes": 16059
+  },
+  "fc617b43": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 28649
+  },
+  "6587cf44": {
+   "text": "You have the look of a digger.",
+   "bytes": 15782
+  }
+ },
+ "kesska": {
+  "21488ed5": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 15460
+  },
+  "609ac278": {
+   "text": "Ah. You smell of pine.",
+   "bytes": 13878
+  },
+  "44000fe1": {
+   "text": "All tasted by me. I am still alive.",
+   "bytes": 19377
+  },
+  "94989cef": {
+   "text": "Bring me a new leaf next time.",
+   "bytes": 13747
+  },
+  "8ebadd80": {
+   "text": "Durgrim snores like a landslide.",
+   "bytes": 15875
+  },
+  "38b63388": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 17286
+  },
+  "6893fe4d": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 16536
+  },
+  "86e50933": {
+   "text": "Give me a moment.",
+   "bytes": 9789
+  },
+  "2e05fa19": {
+   "text": "Go gently.",
+   "bytes": 9227
+  },
+  "21c6832b": {
+   "text": "He said sorry. Nobody had ever said sorry to me. So I came up with him.",
+   "bytes": 32164
+  },
+  "d9832662": {
+   "text": "Herbs, mushrooms, teas and seeds.",
+   "bytes": 19457
+  },
+  "4f54b3a1": {
+   "text": "I am not myself today.",
+   "bytes": 12784
+  },
+  "f3bc27d6": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 16379
+  },
+  "24aeb28f": {
+   "text": "I slept a hundred years in a warm seam. A dwarf woke me with a pickaxe.",
+   "bytes": 29377
+  },
+  "53167d64": {
+   "text": "Later, friend.",
+   "bytes": 11182
+  },
+  "d8eeac37": {
+   "text": "Mushrooms under oak are safest.",
+   "bytes": 15540
+  },
+  "01d7e17f": {
+   "text": "My back is sore from the road.",
+   "bytes": 14210
+  },
+  "9f7b707d": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 15528
+  },
+  "ddc0e1c2": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 15520
+  },
+  "63283db9": {
+   "text": "Red berries are not all friends.",
+   "bytes": 14671
+  },
+  "19cad71f": {
+   "text": "Sssit, if you like. I am sorting leaves.",
+   "bytes": 21351
+  },
+  "43ab59cc": {
+   "text": "Taste nothing you cannot name.",
+   "bytes": 14119
+  },
+  "eb6e3b5c": {
+   "text": "The moss is thick this year.",
+   "bytes": 13401
+  },
+  "3129b79a": {
+   "text": "This one is bitter. Good for fever.",
+   "bytes": 17289
+  },
+  "e5265e96": {
+   "text": "Welcome, little one.",
+   "bytes": 12905
+  },
+  "16de4d78": {
+   "text": "Willow bark eases pain.",
+   "bytes": 13326
+  },
+  "54b5e85d": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 23827
+  }
+ },
+ "ithren": {
+  "e5886db2": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 20730
+  },
+  "25766d77": {
+   "text": "Axes, saws, wedges and timber.",
+   "bytes": 23708
+  },
+  "81aee3ee": {
+   "text": "Cut the notch first.",
+   "bytes": 13475
+  },
+  "27f50dc7": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 23026
+  },
+  "12d622d2": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 22826
+  },
+  "29374e4d": {
+   "text": "Give me a moment.",
+   "bytes": 11426
+  },
+  "d6d1c703": {
+   "text": "Go well.",
+   "bytes": 8560
+  },
+  "631feeb8": {
+   "text": "Good day. The trees are listening.",
+   "bytes": 21525
+  },
+  "a9459a60": {
+   "text": "I am not myself today.",
+   "bytes": 16646
+  },
+  "9005a11e": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 20538
+  },
+  "5544a00b": {
+   "text": "I was a warden once. I let no tree be cut. Then a crowded forest burned to the ground.",
+   "bytes": 45889
+  },
+  "2fcbafbe": {
+   "text": "Later, friend.",
+   "bytes": 11971
+  },
+  "753ada2d": {
+   "text": "Leave the old and the strong.",
+   "bytes": 16429
+  },
+  "e69ffd8f": {
+   "text": "Mind the falling side.",
+   "bytes": 14458
+  },
+  "4c9102e9": {
+   "text": "My back is sore from the road.",
+   "bytes": 15886
+  },
+  "0f014153": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 19106
+  },
+  "cddc3f37": {
+   "text": "Now I teach cutting done right. Thin the weak, keep the strong, plant two for one.",
+   "bytes": 40439
+  },
+  "5c9a61b0": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 19187
+  },
+  "e9418846": {
+   "text": "Peace to you.",
+   "bytes": 10933
+  },
+  "417bee8b": {
+   "text": "Plant two for every one.",
+   "bytes": 14693
+  },
+  "b1ba5a75": {
+   "text": "Take the crowded and the sick.",
+   "bytes": 16849
+  },
+  "55ca39a3": {
+   "text": "The sap is running.",
+   "bytes": 13060
+  },
+  "ab37b959": {
+   "text": "This oak is older than me. Almost.",
+   "bytes": 24072
+  },
+  "b7e554e5": {
+   "text": "Too many young firs here. They need thinning.",
+   "bytes": 24884
+  },
+  "b9ff6b0d": {
+   "text": "Welcome. Step around the logs.",
+   "bytes": 19546
+  },
+  "d33229d1": {
+   "text": "Wood for fire and wood for building.",
+   "bytes": 19028
+  },
+  "6fe1b00c": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 28388
+  }
+ },
+ "wren": {
+  "232c4f20": {
+   "text": "A fever has me. Be brief.",
+   "bytes": 17011
+  },
+  "01b6bf92": {
+   "text": "Bend your knees when you land.",
+   "bytes": 13328
+  },
+  "312b08dd": {
+   "text": "Drink before you are thirsty.",
+   "bytes": 14997
+  },
+  "b239fd52": {
+   "text": "Everything a runner needs.",
+   "bytes": 13710
+  },
+  "b1944e70": {
+   "text": "Forgive me, I feel poorly today.",
+   "bytes": 17484
+  },
+  "fe45b952": {
+   "text": "Forgive my temper, I am unwell.",
+   "bytes": 18638
+  },
+  "e809c974": {
+   "text": "Give me a moment.",
+   "bytes": 10264
+  },
+  "a0ea10b8": {
+   "text": "Hey! You run here?",
+   "bytes": 13138
+  },
+  "83504684": {
+   "text": "Hi there. Want a race?",
+   "bytes": 15192
+  },
+  "9493fa31": {
+   "text": "Hills are faster than roads.",
+   "bytes": 14723
+  },
+  "48b3561c": {
+   "text": "I am not myself today.",
+   "bytes": 13220
+  },
+  "04984694": {
+   "text": "I beat a horse once. Ask anyone.",
+   "bytes": 19963
+  },
+  "0204b894": {
+   "text": "I carried letters between towns. I ran over the hills while riders took the road.",
+   "bytes": 33845
+  },
+  "7c5bc2e9": {
+   "text": "I need a rest. Come back soon.",
+   "bytes": 17333
+  },
+  "123b8ddf": {
+   "text": "I raced a horse once and won. Now I teach the young ones in every town we stop at.",
+   "bytes": 35648
+  },
+  "b1aa6c7c": {
+   "text": "Keep your knees soft.",
+   "bytes": 12496
+  },
+  "b9ae9508": {
+   "text": "Later, friend.",
+   "bytes": 10521
+  },
+  "a719ee84": {
+   "text": "My back is sore from the road.",
+   "bytes": 14732
+  },
+  "e96e5a16": {
+   "text": "My head aches. Speak quickly.",
+   "bytes": 16717
+  },
+  "8832aa6d": {
+   "text": "My legs want to go.",
+   "bytes": 12495
+  },
+  "874d51e6": {
+   "text": "Pardon me, I did not sleep.",
+   "bytes": 17201
+  },
+  "4b9c0849": {
+   "text": "Run well!",
+   "bytes": 7772
+  },
+  "1bc199f9": {
+   "text": "See you at the finish.",
+   "bytes": 11696
+  },
+  "acda5437": {
+   "text": "Shoes, water, bandages and nut cakes.",
+   "bytes": 20946
+  },
+  "0c762603": {
+   "text": "Short steps uphill.",
+   "bytes": 12228
+  },
+  "74e9b9aa": {
+   "text": "Welcome! Stretch first.",
+   "bytes": 14888
+  },
+  "ebc2c944": {
+   "text": "You are not ready yet. Come back when you have some experience.",
+   "bytes": 25162
   }
  }
 }

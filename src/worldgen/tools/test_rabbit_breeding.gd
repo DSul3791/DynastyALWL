@@ -78,7 +78,7 @@ func _init() -> void:
 	var week: int = int(row["every_h"])
 
 	# The data: no sex, a Young rabbit, a cage for 4.
-	check(young > 0 and str(items.table.entry("young_rabbit").get("live_of", "")) == "rabbit" and int(coops.pen("rabbit_cage")["room"]) == 4 and (coops.pen("rabbit_cage")["brood"] as Array) == ["young_rabbit"], "a Rabbit cage holds 4 and takes Young rabbits")
+	check(young > 0 and str(items.table.entry("young_rabbit").get("live_of", "")) == "rabbit" and int(coops.pen("rabbit_cage")["room"]) == 4 and str((coops.pen("rabbit_cage")["brood"] as Array)[0]) == "young_rabbit", "an Animal cage holds 4 and takes Young rabbits")
 	check(not coops.cfg.get("broods", {}).has("rabbit"), "rabbits have no sex: any two make a litter")
 	coops.cfg["litters"]["live_rabbit"]["size"] = [1, 1]   # one young a litter here, so the counts are sure
 
@@ -101,6 +101,7 @@ func _init() -> void:
 	hours(coops, cage, 1.0)
 	check(box.count_of(young) == 1 and (st["brood"]["young_rabbit"] as Array).size() == 1 and said.any(func(t): return "young rabbit" in str(t)), "two fed rabbits have young after a game week, and the owner is told")
 	check(int(items._goal_state_of(1).get("goal_counts", {}).get(items._goal_count_key("cage_litter", ""), 0)) >= 1, "it counts for the goal \"Breed rabbits\"")
+	check(coops._wanted(items._items[cage], coops.held(cage)).has(["young_rabbit", true]), "the young rabbit is shown sitting in the cage (drawn smaller)")
 
 	# The young eat half of an adult.
 	var p: Dictionary = coops.pen("rabbit_cage")

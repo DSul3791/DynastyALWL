@@ -372,6 +372,9 @@ func pick_vein(peer: int, inv, at: Vector3, slot: int, radius: float) -> bool:
 # takes it (boulders.json ore tool_classes, pick_only and needs_material: copper and tin a pick, iron a bronze or better pick), stone in rock
 # deeper than soil_m, else the ground's own shovel yield. A tool that cannot take the ore never reaches it (spare_ore).
 func give_yield(peer: int, centre: Vector3, r: float, held: Dictionary, tier: int) -> void:
+	if host._dig_back_fill(peer, centre, 1) > 0:
+		return   # ground a shovel raised in the shaft gives back what went into it, not stone or ore (QA #45)
+
 	var vc: Dictionary = (host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {})
 	var near: Array = _vein_near(centre)
 	var metal: String = str((near[1] as Dictionary).get("metal", "")) if float(near[0]) < 0.5 * r and _takes(str((near[1] as Dictionary).get("metal", "")), held) else ""

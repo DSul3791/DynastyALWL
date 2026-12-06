@@ -34,4 +34,5 @@ Design content only: the operating rulebooks (`CLAUDE.md`, `docs/START_HERE.md`,
 | [Farming](FARMING.md) | Gardens, hoe work, seeds, crops, irrigation. |
 | [Resources and mining](RESOURCES_AND_MINING.md) | Rocks, boulders, ore, copper and tin, digging, piles, mine shafts. |
 | [Skills](SKILLS.md) | Skills, training, attributes and fitness. |
+| [Characters](CHARACTERS.md) | The people of the world: trainers, traders, guards, their stories, sheets, looks, voices and wagons. |
 | [Trade and coins](TRADE_AND_COINS.md) | Coins, Hob and Edda, goblin trading, bandit tolls. |

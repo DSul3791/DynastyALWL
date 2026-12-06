@@ -115,6 +115,11 @@ Also removed inside live files: the three clay_pipe rows of look_table.gd (their
 |---|---|---|---|---|
 | assets/ui/item_icons/thatch_garden_plot.png, stone_garden_plot.png, brick_garden_plot.png | Claude (gardening) | 14 Nov | Dave: "it would just be called gardening plot there would not be any Tiers": Thatch, Stone and Brick - Garden plot are retired (their .import files deleted) | none: a saved one loads as the Gardening plot (wooden_garden_plot, whose icon stays) |
 
+## No GPS, 5 Dec 2026 (Claude, map marks thread, PR #2310)
+| path (under proposed_removals/) | who | date | why | replaced by |
+|---|---|---|---|---|
+| src/client/map_pointer.gd | Claude (map marks) | 5 Dec | Kept as map_pointer.gd.removed; its .uid deleted. Dave: "we do not have gps in this game. you should be able to put markers on the map for stuff but no gps like hud markers." (R-MAP-NO-GPS) The HUD arrow and distance to a picked map mark are removed | none: marks stay on the Map page only |
+
 ## Replaced code (deleted outright, Decision 61 as clarified by Dave, 12 Nov 2026)
 Code that new code replaced is deleted, not moved here. Add one row per deleted file in the same PR; `tools/merge_check.py` checks that the replacement exists and that nothing still uses the old file. Code with no replacement is an ordinary unused file: move it aside as above.
 | deleted path | replaced by (path at HEAD) | who | date | why |

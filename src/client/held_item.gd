@@ -585,7 +585,7 @@ func _boulder_aimed() -> bool:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and _inv.boulder_near(hit["position"]) != 0
+	return not hit.is_empty() and int(_inv.rock_struck(hit)[0]) != 0   # a rock, or a chunk of the broken rock round one (R-RES-ALL-ROCKS-BREAK)
 
 
 # Save building plan (hammer menu, then left click): keeps the building you aim at, every blueprint piece joined to it, as a plan in the menu.
@@ -1516,10 +1516,9 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			_arm_play("use", 0.6)
 
 			if str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
-				if raise_mode:
-					_fill_here()
-				else:
-					_dig_here()
+				_shovel_stroke()
+				_shovel_t = 0.0
+				_shovel_down = true   # holding the button from here keeps shoveling (_shovel_repeat)
 			elif str(_inv.table.entry(held_id()).get("tool_class", "")) == "rod":
 				_net.inventory_action.rpc_id(1, Net.ACT_FISH, held_slot, 0, 0, _camera.global_position - _camera.global_transform.basis.z * 4.0)
 				_cast_at = _camera.global_position - _camera.global_transform.basis.z * 4.0   # where the line went in (the server's cast point)
@@ -1787,6 +1786,7 @@ func _process_body(delta: float) -> void:
 	_survey_line()
 	_pipe_mode()
 	_hoe_repeat(delta)
+	_shovel_repeat(delta)
 
 	if _sound != null:
 		var flame_kind: String = "" if _slot_out(held_slot) else str(_inv.table.entry(held_id()).get("tool_class", ""))   # a torch that went out is silent
@@ -2348,7 +2348,15 @@ func _update_blueprint() -> void:
 	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
 		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, hit["position"], posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
+	var aim_at: Vector3 = hit["position"]
+	var flush: Vector3 = PlacementRules.off_wall(_placement, kit, aim_at, hit.get("normal", Vector3.UP))
+
+	if flush != aim_at:   # a chest aimed at a wall: set down flush against it, on the floor under that spot
+		var drop: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(flush + Vector3(0.0, 0.05, 0.0), flush - Vector3(0.0, 3.0, 0.0))
+		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
+		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
+
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -2583,7 +2591,8 @@ func _strike() -> void:
 	struck.emit(1.0, 1.2 if _tool_class() == "pick" else 1.0)
 	var tree: Array = _tree_near.call(hit["position"]) if _tree_near.is_valid() else []
 	var stump_id: int = _inv.stump_near(hit["position"])
-	var boulder_id: int = _inv.boulder_near(hit["position"])
+	var rock: Array = _inv.rock_struck(hit)   # [world id, chunk of its broken rock or -1]
+	var boulder_id: int = int(rock[0])
 	var log_id: int = _inv.loose_log_near(hit["position"])
 	FeelKicks.chips(_root, hit["position"], hit["normal"], log_id != 0 or stump_id != 0 or not tree.is_empty())
 	var shrub: Array = shrub_near.call(from, hit["position"]) if shrub_near.is_valid() and tree.is_empty() else []   # an axe chops a bush up, a pickaxe digs it up whole (Dave 2 Nov 2026)
@@ -2593,7 +2602,7 @@ func _strike() -> void:
 		_net.inventory_action.rpc_id(1, Net.ACT_PROCESS, log_id, 0, 0, Vector3(float(held_slot + 1), 0.0, 0.0))   # wood work: the tool in hand, an axe or (slowly) a pick (protocol 115)
 	elif boulder_id != 0:
 		_sound.hits.hit(_hit_tool(), "stone", hit["position"], 1.0)   # a boulder is stone whatever the ground under it
-		_net.inventory_action.rpc_id(1, Net.ACT_HIT, boulder_id, Net.HIT_BOULDER, held_slot + 1, Vector3.ZERO)   # the tool in hand does the work (TEST-013)
+		_net.inventory_action.rpc_id(1, Net.ACT_HIT, boulder_id, Net.HIT_BOULDER, held_slot + 1, Vector3(float(int(rock[1]) + 1), 0.0, 0.0))   # the tool in hand does the work (TEST-013); at.x: the chunk of its broken rock + 1, 0 the rock itself
 	elif stump_id != 0:
 		_sound.hits.hit(_hit_tool(), "wood", hit["position"], 1.0)
 		_net.inventory_action.rpc_id(1, Net.ACT_PROCESS, stump_id, 0, 0, Vector3(float(held_slot + 1), 0.0, 0.0))
@@ -2633,6 +2642,52 @@ func _dig_here() -> void:
 		return
 
 	_net.inventory_action.rpc_id(1, Net.ACT_DIG, held_slot, 0, 0, hit["position"])
+
+
+# Holding the left button with a shovel keeps shoveling (Dave 6 Dec 2026: "using a shovel should be able to hold down the mouse button and keep shoveling"),
+# Dig or Raise, one stroke each time the server would take the next one (server_items DIG_COOLDOWN_MS times the cube root of the shovel's pieces),
+# so a hold is never faster than clicking. It also digs a mine shaft's guide: the server sends a dig there by where the player stands.
+const DIG_STROKE_S := 0.7          # server_items DIG_COOLDOWN_MS (test_shovel_hold checks they agree)
+const DIG_REPEAT_SLACK_S := 0.08   # a little after the server's pace, so network jitter does not drop a stroke and leave a double gap
+var _shovel_t: float = 0.0
+var _shovel_down: bool = false     # the button went down on a shovel stroke (not on an animal or a menu) and has not come up since
+var _shovel_sizes: Dictionary = {}
+
+
+static func shovel_repeat_s(pieces: int) -> float:
+	return DIG_STROKE_S * pow(float(maxi(pieces, 1)), 1.0 / 3.0) + DIG_REPEAT_SLACK_S
+
+
+func _shovel_pieces() -> int:
+	if _shovel_sizes.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/digging.json"))
+		_shovel_sizes = (parsed.get("shovel_sizes", {}) as Dictionary) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+	var size: String = str(_inv.table.entry(held_id()).get("shovel_size", "small"))
+	return int((_shovel_sizes.get(size, {"pieces": 1}) as Dictionary).get("pieces", 1))
+
+
+func _shovel_stroke() -> void:
+	if raise_mode:
+		_fill_here()
+	else:
+		_dig_here()
+
+
+func _shovel_repeat(delta: float) -> void:
+	if not _shovel_down:
+		return
+
+	if _inv == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or held_number() == 0 or _tool_class() != "shovel" or _body_out():
+		_shovel_down = false   # let go, put away or passed out (QA #19): the next stroke needs a new click
+		return
+
+	_shovel_t += delta
+
+	if _shovel_t >= shovel_repeat_s(_shovel_pieces()):
+		_shovel_t = 0.0
+		_arm_play("use", 0.6)
+		_shovel_stroke()
 
 
 # Holding the left button with the hoe in Level repeats the stroke every HOE_REPEAT_S (the server paces it at 0.5 s too, and keeps the height it started
@@ -2946,7 +3001,7 @@ func _hoe_menu_line(n: int) -> String:
 		return "%d. %s" % [n + 1, str(HOE_MODES[n]["name"])]
 
 	var number: int = _inv.table.number_of(str(_garden_rows[n]["id"]))
-	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   not now"]
+	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   Wrong season"]
 
 
 func _season_now() -> String:
