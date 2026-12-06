@@ -33256,16 +33256,11 @@ func _add_athletic_s(peer: int, effort_s: float) -> void:
 # one practice of the "swim" action. The skill's value is kept here for the swim effort (_note_motion), read at most once a vitals look.
 var _swim_s: Dictionary = {}         # peer -> seconds in the water toward the next Swimming practice
 var _swim_skill: Dictionary = {}     # peer -> Swimming working level (1 until first read)
-var _wave_fn: int = -1               # 1 when weather.gd has wave_size (storm PR #2338), 0 when not: calm water everywhere until then
 
 
-# Wave size at `pos`, 0 (everyday swell) to 1 (storm waves): weather.gd wave_size of the weather there. shortcut: called by name so this stands
-# before PR #2338 adds it; whichever merges second can call WeatherRules.wave_size directly.
+# Wave size at `pos`, 0 (everyday swell) to 1 (storm waves): weather.gd wave_size of the weather there (R-WORLD-STORMS).
 func _waves_here(pos: Vector3) -> float:
-	if _wave_fn < 0:
-		_wave_fn = 1 if WeatherRules.get_script_method_list().any(func(m: Dictionary) -> bool: return str(m.get("name", "")) == "wave_size") else 0
-
-	return float(WeatherRules.call("wave_size", _weather_here(pos))) if _wave_fn == 1 else 0.0
+	return WeatherRules.wave_size(_weather_here(pos))
 
 
 func _train_swimming(peer: int, awake: bool, spent: float) -> void:
