@@ -182,6 +182,7 @@ func _init() -> void:
 	pages.erase(1)
 	e.joined(1)
 	check(not pages.has(1), "a player with no invite gets no extra page on joining")
+	goals.clear()
 	act(e, 2, Net.CLAN_ACCEPT, fort)
 	check(e._member_of.get("kb", "") == fort and str(pages[2]["clan"]) == "Hill Fort" and (pages[2]["invites"] as Array).is_empty(), "Bob presses Join and is in Hill Fort")
 	check(goals.has([2, "clan_joined"]), "joining counts Bob's clan goal")

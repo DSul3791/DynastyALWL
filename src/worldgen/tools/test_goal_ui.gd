@@ -246,7 +246,8 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	check(notices.size() == 1 and str(notices[0]).contains("Hannibal invites you to the clan Hill Fort"), "a new invite is said on screen once (%s)" % str(notices))
 	await process_frame
 	var joins: Array = layer.find_children("", "Button", true, false).filter(func(b): return str(b.text) == "Join" and b.is_visible_in_tree())
-	check(joins.size() == 1 and joins[0].size.x > 20.0, "the Join button has room to be seen and pressed (%s)" % (str(joins[0].size) if joins.size() == 1 else "none"))
+	var word_w: float = joins[0].get_theme_font("font").get_string_size("Join", HORIZONTAL_ALIGNMENT_LEFT, -1, joins[0].get_theme_font_size("font_size")).x if joins.size() == 1 else 0.0
+	check(joins.size() == 1 and word_w > 0.0 and joins[0].size.x >= word_w, "the Join button is as wide as its word, to be seen and pressed (%s, word %.0f)" % [str(joins[0].size) if joins.size() == 1 else "none", word_w])
 
 	if joins.size() == 1:
 		joins[0].pressed.emit()
