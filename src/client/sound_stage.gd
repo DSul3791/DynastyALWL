@@ -615,7 +615,8 @@ static func collect_players(node: Node, listener: Vector3, t_seconds: int, lines
 			if (child.playing or assume_playing) and not child.stream_paused and child.stream != null and child.volume_db > -70.0:
 				var file: String = String(child.stream.resource_path).get_file()
 				var dist: float = listener.distance_to(child.global_position) if child is AudioStreamPlayer3D else 0.0
-				lines.append("SOUND LOG t=%d name=%s dist=%.1f db=%.1f bus=%s node=%s" % [t_seconds, file if file != "" else str(child.stream.get_class()), dist, child.volume_db, str(child.bus), str(child.get_path()).get_slice("/", 3) if str(child.get_path()).count("/") >= 3 else str(child.name)])
+				# a copied stream has no path: the player's name says what it is (QA #40)
+				lines.append("SOUND LOG t=%d name=%s dist=%.1f db=%.1f bus=%s node=%s" % [t_seconds, file if file != "" else "%s (%s)" % [str(child.name), str(child.stream.get_class())], dist, child.volume_db, str(child.bus), str(child.get_path()).get_slice("/", 3) if str(child.get_path()).count("/") >= 3 else str(child.name)])
 
 		collect_players(child, listener, t_seconds, lines)
 
@@ -964,7 +965,8 @@ func ambient_dump(body: CharacterBody3D, limit: int = 14) -> String:
 			heard -= 20.0 * log(maxf(distance / maxf(player.unit_size, 0.1), 1.0)) / log(10.0)
 
 		var bus_db: float = AudioServer.get_bus_volume_db(AudioServer.get_bus_index(player.bus)) if AudioServer.get_bus_index(player.bus) >= 0 else 0.0
-		rows.append([player.stream.resource_path.get_file().get_basename(), str(player.bus), player.volume_db, distance, heard + bus_db])
+		var sound_name: String = player.stream.resource_path.get_file().get_basename()
+		rows.append([sound_name if sound_name != "" else str(player.name), str(player.bus), player.volume_db, distance, heard + bus_db])   # a copied stream has no path: name the player
 
 	rows.sort_custom(func(a, b): return a[4] > b[4])
 
