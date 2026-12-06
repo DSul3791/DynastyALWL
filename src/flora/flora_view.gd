@@ -940,10 +940,13 @@ func set_snow_kinds(conifer: float, broadleaf: float) -> void:
 
 
 func _apply_snow(conifer: float, broadleaf: float) -> void:
+	var foliage: Shader = ShaderPool.shared(FOLIAGE_SHADER)
+	var bark: Shader = ShaderPool.shared(BARK_SHADER)
+
 	for key in _tree_materials:
 		var material: ShaderMaterial = _tree_materials[key] as ShaderMaterial
 
-		if material != null and (material.shader == ShaderPool.shared(FOLIAGE_SHADER) or material.shader == ShaderPool.shared(BARK_SHADER)):
+		if material != null and (material.shader == foliage or material.shader == bark):
 			material.set_shader_parameter("snow", conifer if key == "conifer" else broadleaf)
 
 	for id in _impostors:
@@ -956,10 +959,12 @@ func _apply_snow(conifer: float, broadleaf: float) -> void:
 
 # How wet the bark is (0 dry .. 1 soaked) and where the wind blows toward, for every bark material (rain_look_design.md 3.4 item 5).
 func set_wet(level: float, wind_toward: Vector2) -> void:
+	var bark: Shader = ShaderPool.shared(BARK_SHADER)   # the pool's one bark shader (its code has no carriage returns)
+
 	for key in _tree_materials:
 		var material: ShaderMaterial = _tree_materials[key] as ShaderMaterial
 
-		if material != null and material.shader == ShaderPool.shared(BARK_SHADER):   # the pool's one bark shader (its code has no carriage returns)
+		if material != null and material.shader == bark:
 			material.set_shader_parameter("wet", clampf(level, 0.0, 1.0))
 			material.set_shader_parameter("wet_wind", wind_toward)
 

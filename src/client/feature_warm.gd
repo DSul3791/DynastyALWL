@@ -231,6 +231,7 @@ static func record(root: Node) -> int:
 		have[path.get_file()] = true
 
 	var found: Dictionary = {}   # file name -> material
+	var signed: Dictionary = {}  # material instance id -> true
 	var stack: Array[Node] = [root]
 	var look_warm: Node = root.get_tree().root.get_node_or_null("LookWarm")
 
@@ -244,6 +245,10 @@ static func record(root: Node) -> int:
 			stack.append(child)
 
 		for material in _materials_of(node):
+			if signed.has(material.get_instance_id()):
+				continue   # most pieces share a few materials: each is signed once
+
+			signed[material.get_instance_id()] = true
 			var key: String = _signature(material)
 
 			if key != "":

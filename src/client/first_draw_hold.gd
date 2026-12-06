@@ -125,8 +125,21 @@ func _hide_under(node: Node) -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if busy and is_instance_valid(_root) and _root.is_ancestor_of(node):
+	if busy and (node is GeometryInstance3D or node is VoxelLodTerrain) and is_instance_valid(_root) and _root.is_ancestor_of(node) and not _in_own_view(node):
 		_consider.call_deferred(node)   # once its mesh and materials are set; deferred calls run before this frame's draw
+
+
+# Under a SubViewport or CanvasLayer (previews, the HUD): their own views, never held, as at the welcome (_hide_under).
+func _in_own_view(node: Node) -> bool:
+	var up: Node = node.get_parent()
+
+	while up != null and up != _root:
+		if up is SubViewport or up is CanvasLayer:
+			return true
+
+		up = up.get_parent()
+
+	return false
 
 
 func _consider(node: Node) -> void:
