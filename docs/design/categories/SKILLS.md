@@ -17,6 +17,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026 (Dave, R-SKILLS-TRAINERS): the types and ranks below; Edda is the first Weapons Trainer and Hob the first Craftsman. Built: [Skill training](../SKILL_TRAINING.md), "Trainer types".
 - 5 Dec 2026 (Dave, R-SKILLS-TRAINERS): "Create a new character background with a name and stats/attributes for each Trainer. For now lets pretend they are all in the same Caravan with Hobb and Edda." Every type now has a Trainer-rank trainer in the caravan: Cadoc (Hunter), Tobin (Fishing), Marga (Chef), Durgrim (Miner), Kesska (Forager), Ithren (Woodsman), Wren (Athletics), with Edda (Weapons) and Hob (Craftsman). Who they are: [Characters](CHARACTERS.md).
 - 5 Dec 2026 (Dave, R-SKILLS-ATHLETICS): Athleticism gains from anything physical. Built: effort seconds of walking, running, swimming, crawling, tool work, carrying and pulling, plus picking, crafting by hand, dressing a carcass, each finished building piece and each jump (`skills.json` system `athletics`); a jump also practises Jumping. Rates are the thread's picks, open to his change.
+- 6 Dec 2026 (Dave, R-PLAYER-SWIM-REST): a Swimming skill under Athleticism, raised by time in deep water (swimming, floating and treading all count, `skills.json` system `swimming`); it sets the swim pace (`movement.json` swim). Wren's Athletics row teaches it. Rates and paces are the thread's picks, open to his change.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -46,7 +47,7 @@ How it fits the standing rules (R-SKILLS, [Skill training](../SKILL_TRAINING.md)
 | Miner to Master Miner (Dave: "wouldnt digger fall under mining") | Mining, Digging |
 | Forager to Master Forager | Foraging |
 | Woodsman to Master Woodsman | Woodcutting |
-| Athletics Trainer to Master Athlete | Jumping |
+| Athletics Trainer to Master Athlete | Jumping, Swimming |
 | Craftsman to Master Craftsman | Crafting |
 
 No Mason: Stonework is only the general rock skill that Mining raises, with no stone-building skill of its own, so the Miner covers rock work. The general skills (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades) rise by use (question 1).
