@@ -231,7 +231,7 @@ func _init() -> void:
 		var gold = make([Vector3(0.0, 10.0, 0.0), Vector3(2000.0, 10.0, 0.0)], "gold_dragon")
 		gold.cfg["species"]["gold_dragon"]["model"] = true
 		gold.cfg["species"]["gold_dragon"]["tries"] = 40
-		gold.biome_at = func(x, z): return "bare_rock"
+		gold.biome_at = func(_x, _z): return "bare_rock"
 		gold.hour_now = func(): return 12.0
 		gold.town = Vector2(20000.0, 0.0) if far else Vector2(0.0, 0.0)
 		run(gold, 40.0)
@@ -247,9 +247,9 @@ func _init() -> void:
 		sea.cfg["species"]["sardine"]["model"] = true
 		sea.cfg["species"]["sardine"]["tries"] = 40
 		sea.hour_now = func(): return 12.0
-		sea.biome_at = func(x, z): return "ocean" if (not shore or x > -150.0) else "beach"
-		sea.ground_height = func(x, z): return -20.0 if (not shore or x > -150.0) else 2.0
-		sea.water_level = func(x, z): return 0.0 if (not shore or x > -150.0) else NAN
+		sea.biome_at = func(x, _z): return "ocean" if (not shore or x > -150.0) else "beach"
+		sea.ground_height = func(x, _z): return -20.0 if (not shore or x > -150.0) else 2.0
+		sea.water_level = func(x, _z): return 0.0 if (not shore or x > -150.0) else NAN
 		run(sea, 30.0)
 		var fish: int = 0
 		var ok: bool = true
@@ -267,7 +267,7 @@ func _init() -> void:
 
 	var land = make(players, "sardine")
 	land.cfg["species"]["sardine"]["model"] = true
-	land.biome_at = func(x, z): return "temperate_grassland"
+	land.biome_at = func(_x, _z): return "temperate_grassland"
 	run(land, 20.0)
 	check(count(land, "sardine") == 0, "no sea life on land (%d)" % count(land, "sardine"))
 	var unknown: int = int(AnimalViewScript.KIND_OF_SPECIES.keys().max()) + 1      # one past the highest known species, so a new species never collides
