@@ -33,14 +33,15 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - Meshy credits for the new bodies (spending stopped 4 Dec; one rigged character each).
 
 ### Culture name proposals (thread's, for Dave to pick or replace)
-| Culture | First pick | Other ideas |
+Dave 6 Dec 2026: "Make sure none of these match or are too similar to any other games out there. we do not want to plegerize." The first list (Hearthfolk, Sylvaren, Stonekin, Tuskborn, Skrattlings and the others) was dropped: each was used or too close to something (Hearthfolk in a tabletop game, Sylvaren next to Guild Wars 2's Sylvari, Tuskborn and Skrattlings already in use). The names below are made-up words that a web search (6 Dec 2026) found in no game, book or setting; it was not a trademark search.
+| Culture | Pick | Spare |
 |---|---|---|
-| Humans | Hearthfolk | Freeholders, Ashmen |
-| Elves | Sylvaren | Leafborn, Eldwyn |
-| Dwarves | Stonekin | Karrak, Deepholders |
-| Half-Orcs | Tuskborn | Grakhar, Ironblood |
-| Goblins | Skrattlings | Muckfolk, Nettlekin |
-Ragtooth stays a goblin clan name (the NPC camp), not the culture.
+| Humans | Corrowen | |
+| Elves | Ysmeren | |
+| Dwarves | Kelderim | Durhalm |
+| Half-Orcs | Brakkhen | |
+| Goblins | Snaglets | Pikkerin |
+Also dropped as too close: Quellari (Warcraft's Quel'dorei), Velunari (Elvenari), Gharrun (Fharun clan, Elder Scrolls), Gnarrets (Gnoblars, Warhammer), Skivvin (Skoblins, RuneScape), Othrask, Vorrhak, Lethrae, Aldmark. Ragtooth stays a goblin clan name (the NPC camp), not the culture.
 
 ## To pull in
 - Survey of other games and the cost table: `/mnt/project-files/characters/CHARACTER_STYLES_PLAN.md` (project files).

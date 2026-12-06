@@ -1409,18 +1409,24 @@ def tier_wear():
 
 
 def player_styles():
-    """R-CHAR-STYLES: no dragon people among the player bodies (Dave 6 Dec 2026: "drop the dragon people")."""
+    """R-CHAR-STYLES: no dragon people among the player bodies (Dave 6 Dec 2026: "drop the dragon people"); NPC rows ("npc": true) are not player bodies."""
     src = (ROOT / "src/client/character/body_models.gd").read_text(encoding="utf-8")
     rows = src[src.index("const MODELS"):].split("\n}\n")[0]
-    bad = [w for w in ("dragon", "draconic") if w in "\n".join(l for l in rows.lower().splitlines() if not l.strip().startswith("#"))]
+    lines = [l.lower() for l in rows.splitlines() if not l.strip().startswith("#") and '"npc": true' not in l]
+    bad = [w for w in ("dragon", "draconic") if any(w in l for l in lines)]
     check("R-CHAR-STYLES", not bad, f"no dragon-people body among the player bodies ({bad or 'none'})")
 
 
 def hair_any_body():
-    """R-CHAR-HAIR-STYLES: one lineup, no style tied to a body or labelled for men or women."""
+    """R-CHAR-HAIR-STYLES: one lineup, no style tied to a body or a sex, no men's or women's label."""
     src = (ROOT / "src/client/character/hair_models.gd").read_text(encoding="utf-8")
     rows = [l for l in src[src.index("const STYLES"):].split("\n}\n")[0].splitlines()[1:] if l.strip().startswith('"')]
-    tied = [l.split(":")[0].strip() for l in rows if any(w in l.lower() for w in ('"body', '"male', '"female', '"gender', "men's", "women's"))]
+    tied = []
+    for l in rows:
+        fields = re.findall(r'"([a-z_]+)":', l.split(":", 1)[1])
+        label = (re.search(r'"label": "([^"]*)"', l) or [None, ""])[1].lower()
+        if set(fields) & {"body", "bodies", "sex", "gender", "male", "female"} or re.search(r"\b(men|mens|men's|women|womens|women's|male|female)\b", label):
+            tied.append(l.split(":")[0].strip())
     check("R-CHAR-HAIR-STYLES", rows and not tied, f"{len(rows)} hair styles, none tied to a body or a sex ({tied or 'all open'})")
 
 
