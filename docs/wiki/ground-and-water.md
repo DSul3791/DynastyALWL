@@ -2,7 +2,7 @@
 title: Ground, water and the island
 group: world
 order: 10
-blurb: The island you live on: ground you can dig anywhere, rivers, springs and the sea, ice, caves and tunnels.
+blurb: The island you live on: ground you can dig almost anywhere, rivers, springs and the sea, ice and caves.
 ---
 The world is an island in a southern sea, with mountains, forests, grassland, marsh and shore, and rivers running down to the coast. Almost all of it can be dug, filled and built on, and every player sees the same ground.
 
