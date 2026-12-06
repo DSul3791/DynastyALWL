@@ -1,0 +1,56 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+
+uniform vec3 tint : source_color = vec3(0.45, 0.32, 0.2);
+uniform float weave = 260.0;
+uniform float depth = 0.2;
+uniform float rough = 0.95;
+uniform float spec = 0.15;
+uniform float metal = 0.0;
+uniform float woven = 0.7;      // 1 all threads, 0 all grain (hide, metal)
+uniform float quilt = 0.0;     // quilting channel width in metres (0 none): channels across x, puffed in the middle and dark at the stitched seams
+uniform bool rest_custom = false;   // a fitted layer (worn_shell.gd): the weave from the skin's rest place in CUSTOM0, so it stays on the cloth as the body bends
+
+varying vec3 lp;
+
+float h3(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+void vertex() {
+	vec3 s = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	lp = rest_custom ? CUSTOM0.rgb : VERTEX * s;          // metres, so a glove and a cloak share one weave size
+}
+
+void fragment() {
+	vec3 q = lp * weave;
+	float threads = 0.5 + 0.5 * sin(q.x + 2.0 * vnoise(q * 0.2)) * sin(q.y + 2.0 * vnoise(q.yzx * 0.2));   // warp and weft (stems, for fibre)
+	float blotch = vnoise(lp * 9.0 + 3.0);                                                                  // wear, grease and sun fade
+	float grain = vnoise(q * 0.35);
+	float v = mix(1.0, 0.82 + 0.36 * mix(grain, threads, woven), depth) * (0.9 + 0.2 * blotch);
+
+	if (quilt > 0.0) {
+		float c = fract(lp.x / quilt);
+		float stitch = step(0.5, fract(lp.y / 0.012));                                     // running stitches down each seam
+		v *= mix(0.62 + 0.12 * stitch, 1.0, pow(sin(c * 3.14159), 0.45));
+	}
+	ALBEDO = tint * v;
+	ROUGHNESS = clamp(rough - 0.12 * blotch, 0.05, 1.0);
+	SPECULAR = spec;
+	METALLIC = metal;
+}
+"

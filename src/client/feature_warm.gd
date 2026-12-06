@@ -14,6 +14,8 @@ extends Node3D
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const LookSettings := preload("res://src/client/look_settings.gd")
 const ShaderPool := preload("res://src/client/shader_pool.gd")
+const SkyClouds := preload("res://src/client/sky_clouds.gd")
+const WindCueScript := preload("res://src/client/wind_cue.gd")
 const DIR := "user://shader_warm/"
 const SHIPPED_DIR := "res://assets/shader_warm/"   # a starting list made from a recorded join, so a first start replays too
 const MAX_FILES := 600
@@ -32,7 +34,7 @@ var _target: Environment               # the game's look; the stand-in's environ
 var _sun: DirectionalLight3D
 var _lamp: OmniLight3D
 var _quality: int = 0
-var _feature_steps: Array[String] = ["sun shadows", "lamp shadows", "ssao", "glow", "taa", "look"]
+var _feature_steps: Array[String] = ["sun shadows", "lamp shadows", "ssao", "glow", "taa", "look", "sky", "wind cue"]
 var _last_what: String = "the first 3D frame"
 
 
@@ -159,6 +161,17 @@ func _switch_on(feature: String) -> void:
 			get_viewport().use_taa = _quality >= LookSettings.TAA_FROM
 		"look":
 			LookSettings.apply(_environment, _sun, get_viewport(), _quality)
+		"sky":   # the welcome's sky takes the same shader (sky_clouds.gd shader_for): 0.8 s of the cold welcome (Lane A 48F)
+			_environment.sky = SkyClouds.make_sky(_quality)
+			_environment.background_mode = Environment.BG_SKY
+		"wind cue":   # a real one, drawn: 3.7 s of the cold welcome and 1 s with only the shader cache emptied, not covered by the replay (48F)
+			var cue: Node3D = WindCueScript.new()
+			add_child(cue)
+			cue.setup()
+
+			for child in cue.get_children():
+				if child is GPUParticles3D:
+					(child as GPUParticles3D).emitting = true
 
 
 func _counts() -> String:

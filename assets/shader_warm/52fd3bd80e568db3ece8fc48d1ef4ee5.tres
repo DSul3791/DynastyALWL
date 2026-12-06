@@ -1,0 +1,38 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, shadows_disabled, cull_disabled, diffuse_lambert_wrap, specular_disabled;
+
+uniform float near_grey = 0.3;
+uniform float far_grey = 0.74;
+uniform float alpha = 0.2;
+uniform float waver_m = 0.6;
+uniform float light_grey = 0.7;   // how much of a light's colour the smoke drops: grey smoke, not orange puffs over the fire
+uniform float fire_light = 0.45;  // share of a lamp's or fire's own light the smoke takes (the sun and moon light it fully)
+varying float age;
+
+void vertex() {
+	age = INSTANCE_CUSTOM.y;
+	vec3 centre = MODEL_MATRIX[3].xyz;
+	vec3 sway = vec3(sin(TIME * 0.83 + centre.y * 0.9), 0.0, cos(TIME * 0.61 + centre.y * 0.7)) * waver_m * age;
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(centre + sway, 1.0));
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+void fragment() {
+	float d = length(UV - vec2(0.5)) * 2.0;
+	float puff = smoothstep(1.0, 0.0, d);   // soft to the rim, so neighbours blend into one column rather than showing as round puffs
+	ALBEDO = vec3(mix(near_grey, far_grey, smoothstep(0.0, 0.6, age)));   // lit by the scene: dark at night but for the fire's own light under it
+	ALPHA = puff * COLOR.a * alpha;
+}
+
+void light() {
+	// Smoke scatters light softly from any side; a lamp's or fire's light is greyed and cut to fire_light, so the column over a fire reads as
+	// grey smoke lit from below, not orange embers.
+	float wrap = 0.5 + 0.5 * dot(NORMAL, LIGHT);
+	vec3 tint = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.299, 0.587, 0.114))), LIGHT_IS_DIRECTIONAL ? 0.0 : light_grey);
+	DIFFUSE_LIGHT += ATTENUATION * tint / PI * wrap * (LIGHT_IS_DIRECTIONAL ? 1.0 : fire_light);
+}
+"

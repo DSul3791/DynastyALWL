@@ -19,6 +19,7 @@ extends Node3D
 
 const WaterGridScript := preload("res://src/worldgen/runtime/water_grid.gd")
 const TreeBuilder := preload("res://src/flora/tree_builder.gd")
+const ShaderPool := preload("res://src/client/shader_pool.gd")
 const TreeImpostor := preload("res://src/flora/tree_impostor.gd")
 const WaterFallsScript := preload("res://src/worldgen/runtime/water_falls.gd")
 const WaterMaterial := preload("res://src/client/water_material.gd")
@@ -942,7 +943,7 @@ func _apply_snow(conifer: float, broadleaf: float) -> void:
 	for key in _tree_materials:
 		var material: ShaderMaterial = _tree_materials[key] as ShaderMaterial
 
-		if material != null and (material.shader.code == FOLIAGE_SHADER or material.shader.code == BARK_SHADER):
+		if material != null and (material.shader == ShaderPool.shared(FOLIAGE_SHADER) or material.shader == ShaderPool.shared(BARK_SHADER)):
 			material.set_shader_parameter("snow", conifer if key == "conifer" else broadleaf)
 
 	for id in _impostors:
@@ -958,7 +959,7 @@ func set_wet(level: float, wind_toward: Vector2) -> void:
 	for key in _tree_materials:
 		var material: ShaderMaterial = _tree_materials[key] as ShaderMaterial
 
-		if material != null and material.shader.code == BARK_SHADER:
+		if material != null and material.shader == ShaderPool.shared(BARK_SHADER):   # the pool's one bark shader (its code has no carriage returns)
 			material.set_shader_parameter("wet", clampf(level, 0.0, 1.0))
 			material.set_shader_parameter("wet_wind", wind_toward)
 

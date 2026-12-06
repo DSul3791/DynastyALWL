@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float strength = 0.45;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;   // x along the fish, head at -1
+	float body = 1.0 - smoothstep(0.8, 1.0, length(vec2((p.x + 0.15) * 1.05, p.y * 2.8)));
+	float tail = step(0.55, p.x) * step(p.x, 0.98) * (1.0 - smoothstep(0.0, 0.08, abs(p.y) - (p.x - 0.55) * 1.1));
+	ALBEDO = vec3(0.04, 0.06, 0.05);
+	ALPHA = max(body, tail) * strength;
+}
+"
