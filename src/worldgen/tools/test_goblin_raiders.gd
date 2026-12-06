@@ -1,0 +1,169 @@
+extends SceneTree
+
+# Roving goblin bands (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS; src/stream/server_raiders.gd): a band creeps up silently, raids a player
+# out of the light (blows never lethal), never steps into a fire's light and jeers at its edge, skulks without closing in when too few,
+# a hurt goblin flees, two killed and the rest run, and at dawn they leave. The client draws them from the goblin_raider row.
+#   godot --headless --path . --script res://src/worldgen/tools/test_goblin_raiders.gd
+
+const AnimalsScript := preload("res://src/stream/server_animals.gd")
+const RaidersScript := preload("res://src/stream/server_raiders.gd")
+const AnimalView := preload("res://src/client/animal_view.gd")
+const CreatureSounds := preload("res://src/client/creature_sounds.gd")
+
+const GROUND := 10.0
+
+var failures: int = 0
+var players: Array = []
+var blows: Array = []
+var hour: float = 0.0
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func make():
+	var a = AnimalsScript.new()
+	a.ground_height = func(_x, _z): return GROUND
+	a.blocked = func(_x, _z): return false
+	a.player_positions = func(): return players.map(func(p): return p["pos"])
+	a.player_stances = func(): return players.map(func(p): return int(p["stance"]))
+	a.hour_now = func(): return hour
+	a.setup()
+	a.traits = false
+	a.rng.seed = 11
+	a.cfg["wolves"]["cell_share"] = 0.0
+	a.cfg["raiders"]["raid_chance"] = 0.0   # no band of its own: each check makes its own
+	a.big_game.player_info = func(): return players
+	a.wolves.player_info = func(): return players
+	a.wolves.fires = func(): return []
+	a.wolves.notice = func(_p, _t): pass
+	a.wolves.hurt_player = func(peer, dmg, lethal, _cause, _from):
+		blows.append([peer, dmg, lethal])
+		return "hurt"
+	a.wolves.game_seconds = func(): return 200.0 * 86400.0
+	return a
+
+
+func player(x: float, z: float) -> void:
+	players = [{"peer": 1, "pos": Vector3(x, GROUND, z), "stance": 0, "hp": 1.0, "meat": false, "meat_cooked": false, "spear": false, "torch": false}]
+
+
+func run(a, seconds: float, dt: float = 0.25) -> void:
+	for _k in int(seconds / dt):
+		a.raiders.tick(dt)
+
+
+func members(a, bid: int) -> Array:
+	return a.raiders._members(a.raiders.bands[bid]) if a.raiders.bands.has(bid) else []
+
+
+func flat(p: Vector3, q: Vector3) -> float:
+	return Vector2(p.x - q.x, p.z - q.z).length()
+
+
+func _init() -> void:
+	# 1. A band is goblins drawn as roving goblins, moved by the band brain; it creeps up silently, then raids.
+	var a = make()
+	player(0.0, 0.0)
+	var bid: int = a.raiders.spawn_band(60.0, 0.0, 1, 5)
+	check(bid < 0, "a band id is negative, never a wolf pack's (%d)" % bid)
+	var ms: Array = members(a, bid)
+	check(ms.size() == 5, "a band of 5 (%d)" % ms.size())
+	check(ms.all(func(m): return m["sp"] == "goblin" and int(m["num"]) == RaidersScript.LOOK_NUM and bool(m.get("raider", false))), "each one a goblin record sent as the roving look")
+	check(AnimalView.KIND_OF_SPECIES.get(RaidersScript.LOOK_NUM, "") == "goblin_raider", "the client draws look 80 as goblin_raider")
+	var models: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
+	check(float(models["goblin_raider"]["height_m"]) < float(models["goblin"]["height_m"]), "roving goblins are drawn shorter than the den goblins")
+	run(a, 3.0)
+	check(members(a, bid).all(func(m): return int(m["state"]) == RaidersScript.SNEAK), "creeping, silent (state 13)")
+	run(a, 60.0)
+	check(str(a.raiders.bands[bid]["phase"]) == "raid", "close in, it raids (phase %s)" % str(a.raiders.bands[bid]["phase"]))
+	check(blows.size() > 0, "blows land (%d)" % blows.size())
+	check(blows.all(func(b): return not bool(b[2])), "never a lethal blow (R-CORE-NO-DEATH)")
+	var sounds = CreatureSounds.new()
+	check(sounds.mood_for("goblin_raider", RaidersScript.WARN) == "threat" and sounds.mood_for("goblin_raider", 2) == "flee", "they chatter in the raid and their flight is heard")
+	sounds.free()
+
+	# 2. A hurt one flees; two killed and the rest run; out of sight they are gone.
+	var one: Dictionary = members(a, bid)[0]
+	a.damage(int(one["id"]), 3.0, 1)
+	check(bool(one.get("fleeing", false)), "a hurt goblin flees")
+	var left: Array = members(a, bid)
+	a.damage(int(left[1]["id"]), 100.0, 1)
+	check(str(a.raiders.bands[bid]["phase"]) != "rout", "one killed: they fight on")
+	a.damage(int(left[2]["id"]), 100.0, 1)
+	check(str(a.raiders.bands[bid]["phase"]) == "rout", "two killed: the rest lose heart and run")
+	run(a, 40.0)
+	check(not a.raiders.bands.has(bid) or members(a, bid).all(func(m): return flat(m["pos"], players[0]["pos"]) > 20.0), "they run off into the night")
+
+	# 3. A fire at the player: they never step into its light; they jeer at its edge.
+	blows.clear()
+	var b = make()
+	player(0.0, 0.0)
+	b.wolves._fire_cache = [Vector3(0.0, GROUND, 0.0)]
+	var fire_m: float = b.wolves._fire_m(Vector3(0.0, GROUND, 0.0))
+	var bid2: int = b.raiders.spawn_band(50.0, 0.0, 1, 5)
+	var closest: float = INF
+
+	for _k in 320:
+		b.raiders.tick(0.25)
+
+		for m in members(b, bid2):
+			closest = minf(closest, flat(m["pos"], Vector3.ZERO))
+
+	check(closest >= fire_m - 0.6, "never into the fire's light (closest %.1f m, light %.1f m)" % [closest, fire_m])
+	check(blows.is_empty(), "no blow on a player in the light")
+	check(b.raiders.bands.has(bid2) and str(b.raiders.bands[bid2]["phase"]) in ["jeer", "leave"], "they jeer at the light's edge")
+
+	# 4. Too few to be brave: two goblins skulk and never close in.
+	blows.clear()
+	var c = make()
+	player(0.0, 0.0)
+	var bid3: int = c.raiders.spawn_band(40.0, 0.0, 1, 2)
+	run(c, 60.0)
+	check(str(c.raiders.bands[bid3]["phase"]) in ["skulk", "leave"], "two goblins skulk (phase %s)" % str(c.raiders.bands[bid3]["phase"]))
+	check(blows.is_empty(), "cowards one on one: no blows")
+
+	# 5. Dawn: a band leaves.
+	var d = make()
+	player(0.0, 0.0)
+	var bid4: int = d.raiders.spawn_band(60.0, 0.0, 1, 4)
+	hour = 12.0
+	run(d, 2.0)
+	check(not d.raiders.bands.has(bid4) or str(d.raiders.bands[bid4]["phase"]) == "leave", "by day they leave")
+	hour = 0.0
+
+	# 6. A thief: one goblin creeps to a small unlit thing near the player and takes one piece; killed, it drops it.
+	var e = make()
+	player(0.0, 0.0)
+	var taken: Array = []
+	var dropped: Array = []
+	e.goblins.stealable = func(_c, _r): return [] if not taken.is_empty() else [[7, Vector3(6.0, GROUND, 6.0)]]
+	e.goblins.take_one = func(id):
+		taken.append(id)
+		return [99, 1]
+	e.drop_loot = func(number, count, _pos): dropped.append([number, count])
+	var bid5: int = e.raiders.spawn_band(40.0, 0.0, 1, 4)
+	var thief: Dictionary = {}
+
+	for _k in 400:
+		e.raiders.tick(0.25)
+
+		for m in members(e, bid5):
+			if m.has("loot"):
+				thief = m
+
+		if not thief.is_empty():
+			break
+
+	check(taken == [7], "one piece taken (%s)" % str(taken))
+	check(not thief.is_empty() and flat(thief["pos"], Vector3(6.0, GROUND, 6.0)) < 3.0, "by a goblin that walked to it")
+
+	if not thief.is_empty():
+		e.damage(int(thief["id"]), 100.0, 1)
+		check(dropped == [[99, 1]], "killed, it drops what it stole (%s)" % str(dropped))
+
+	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
+	quit(1 if failures > 0 else 0)

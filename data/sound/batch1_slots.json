@@ -699,6 +699,18 @@
    "status": "filled",
    "note": "light footstep, borrowed from wolf paws (a goblin is small; level -14 below). Jason may replace it with a bare-foot step"
   },
+  "goblin_raider_step": {
+   "group": "creature step",
+   "files": [
+    "res://assets/audio/batch1/wolf_step_0.ogg",
+    "res://assets/audio/batch1/wolf_step_1.ogg",
+    "res://assets/audio/batch1/wolf_step_2.ogg"
+   ],
+   "loop": false,
+   "peak_db": -15,
+   "status": "filled",
+   "note": "a roving goblin's light footstep: the goblin's own (borrowed wolf paws), a touch quieter for a smaller goblin"
+  },
   "songbird_step": {
    "group": "creature step",
    "files": [
