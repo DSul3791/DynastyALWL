@@ -10,7 +10,8 @@ table = open("src/client/look_table.gd", encoding="utf-8").read()
 view = open("src/client/inventory_view.gd", encoding="utf-8").read()
 known = set(re.findall(r'^\t"(\w+)": \{"builder"', table, re.M))
 start = view.index("func _model_for_state")
-known |= set(re.findall(r'^\t\t"(\w+)":\s*$', view[start:start + 6000], re.M))
+end = view.index("\nfunc ", view.index("func _model_for_look"))   # the whole dispatcher match, however long it grows
+known |= set(re.findall(r'^\t\t"(\w+)":\s*$', view[start:max(end, start + 6000)], re.M))
 DRAWN_AS_BLOCK = {"chopping_block"}   # the dispatcher falls through to a plain block for these on purpose
 problems = []
 

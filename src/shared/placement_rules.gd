@@ -1345,6 +1345,11 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 
 	var other_yaw: float = float(row.get("yaw", 0.0))
 
+	if def.has("bridge") or other.has("bridge"):
+		# A bridge (R-BUILD-BRIDGES): nothing is built or lit on its deck, but anything may stand right beside it or under it (its box: the deck's
+		# top up). A new bridge's own room check, ramps included, is server_bridges._in_the_way.
+		return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _box(other, row["pos"], other_yaw)) else ""
+
 	if bool(def.get("gap_exempt", false)) or bool(other.get("gap_exempt", false)):
 		# Furniture and garden things stand close to anything, but never in a wall, doorway or fence line (23 Nov 2026: a scarecrow or trellis in a doorway).
 		if not fire and (_stands_in(def, spot, other, row["pos"], other_yaw) or _stands_in(other, row["pos"], def, spot, yaw_deg)):
@@ -1658,6 +1663,14 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "that doorway has a door already" if opening != "" else "that fire already has a pot"
 		"far":
 			return "too far away: step closer"
+		"bridge_ends":
+			return "a bridge needs ground under both ends of its deck: aim at the near bank and look across"
+		"bridge_bank":
+			return "the ground rises into the deck: lift it with the wheel or aim across lower ground"
+		"bridge_drop":
+			return "a ramp would fall more than 5 m before it meets the ground"
+		"bridge_deep":
+			return "a support would reach more than 5 m down: a shorter bridge, or across shallower ground"
 		"nopanel":
 			return "a roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it"
 		"nocorner":

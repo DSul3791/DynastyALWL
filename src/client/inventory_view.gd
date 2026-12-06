@@ -27,6 +27,7 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")   # whose camp fire it 
 const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_TAKEN_M: a doorway frame and its door share one spot
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
+const BridgeLook := preload("res://src/client/bridge_look.gd")   # bridges (Dave 5 Dec 2026): deck and ramps at the server's lengths
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
@@ -6521,6 +6522,11 @@ static func _has_solid(node: Node) -> bool:
 	return false
 
 
+# A bridge of any tier (bridge_look.gd draws the tier from the structure's bridge row), with the ramps and supports the server sent.
+func _bridge_model(state: int, extra: Dictionary) -> Node3D:
+	return BridgeLook.build(_structure_by_state(state).get("bridge", {}), float(extra.get("ra", 0.0)), float(extra.get("rb", 0.0)), extra.get("sup", []))
+
+
 func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
 		return _make_brick_kiln(bool(extra.get("lit", false)))
@@ -6539,6 +6545,14 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"log_bridge":
+			return _bridge_model(state, extra)
+		"pinned_log_bridge":
+			return _bridge_model(state, extra)
+		"board_bridge":
+			return _bridge_model(state, extra)
+		"stone_bridge":
+			return _bridge_model(state, extra)
 		"mine_shaft":
 			return MineShaftLook.build(_structure_by_state(state).get("mine", {}), bool(extra.get("done", false)) and not extra.has("ghost"))
 		"campfire":
@@ -6638,8 +6652,8 @@ func _forge_fire(model: Node3D, state: int, extra: Dictionary) -> Node3D:
 
 
 # The ghost's model: a lit campfire is shown cold, a forge with no fire.
-func ghost_model(state: int) -> Node3D:
-	return _model_for_state(state, {"ghost": true})
+func ghost_model(state: int, more: Dictionary = {}) -> Node3D:   # more: a bridge's ramp lengths (ra, rb) for its ghost
+	return _model_for_state(state, more.merged({"ghost": true}))
 
 
 # A burning or laid fire takes the campfire's model for its stone ring when the file is here (its log teepee is the laid and burning wood); a
