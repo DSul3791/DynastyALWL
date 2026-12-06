@@ -803,6 +803,62 @@
 					"hint": "Splayed clawed prints and a tail drag. An alligator crossed."
 				}
 			]
+		},
+		"hill_giant": {
+			"group": "hoofed",
+			"track": "huge bare footprints, a stride of two metres",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Bare footprints as long as your arm. A hill giant walked here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Rocks turned over for roots. A hill giant fed here."
+				}
+			]
+		},
+		"giant_goat": {
+			"group": "hoofed",
+			"track": "big two-toed prints on stony ground",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Two-toed prints as wide as a hand. A giant goat crossed here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Big dark pellets on a ledge. A giant goat bedded here."
+				}
+			]
+		},
+		"giant_sheep": {
+			"group": "hoofed",
+			"track": "big cloven prints in the turf",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Cloven prints the size of a cow's. A giant sheep grazed here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Tufts of cream wool caught on the rocks. Giant sheep passed here."
+				}
+			]
+		},
+		"sheep": {
+			"group": "hoofed",
+			"track": "small cloven prints in the turf",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Small cloven prints in a bunch. A flock of sheep grazed here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Tufts of wool caught on a bush. Sheep passed here."
+				}
+			]
 		}
 	}
 }

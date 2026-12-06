@@ -65,6 +65,10 @@ What the animal view already does for every model (do not rebuild): size from th
 | Mammoth | 49 | done | waiting | Tundra herds (tundra islands come later) |
 | Tiger | 50 | done | waiting | Deep forest and marsh edge, dusk and night |
 | Alligator | 51 | done in code, check pending | waiting | Swims (water row key); attacks swimmers and at the bank |
+| Hill giant | 54 | done in code, model pending | waiting | Highest flat ground (alpine meadow, tundra), alone, by day; fights back only when hit |
+| Giant goat | 55 | done in code, model pending | waiting | Alpine meadow and bare rock, ones to threes |
+| Giant sheep | 56 | done in code, model pending | waiting | Alpine meadow and heath, twos to fours |
+| Sheep | 57 | done in code, model pending | waiting | Grassland and heath, flocks of three to seven |
 
 New species are added with `python tools/add_species.py <spec.json>` (specs for batch 2 in E:/Software/godotDev/specs on the PC); `--clips` on the creature check lists a file's clips.
 
