@@ -29276,8 +29276,8 @@ func _hint_trigger_true(peer: int, st: Dictionary, trigger: String) -> bool:
 			return inv.count_of(table.number_of("plant_fibre")) >= 12
 		"2_twine_1_stone_1_stick":
 			return inv.count_of(table.number_of("twine")) >= 2 and inv.count_of(table.number_of("stone")) >= 1 and inv.count_of(table.number_of("stick")) >= 1
-		"axe_made":
-			return _hint_count(st, "made:stone_axe") >= 1
+		"axe_made":   # not when the axe is already on the hotbar: a new tool goes up by itself (QA #60, 7 Dec 2026)
+			return _hint_count(st, "made:stone_axe") >= 1 and range(inv.hotbar_slots).all(func(i: int) -> bool: return not table.id_of(inv.numbers[i]).ends_with("_axe"))
 		"tree_down":
 			return _hint_count(st, "event:tree_felled") >= 1
 		"6_sticks_16_stones":
@@ -29872,6 +29872,7 @@ func _goals_check(peer: int, only: Array = []) -> void:
 
 	var changed: bool = true
 	var counts: Dictionary = {}   # unfinished goal with an amount -> its count, from the last pass (nothing completes in it)
+	var done_lines: Array[String] = []
 
 	while changed:
 		changed = false
@@ -29915,11 +29916,17 @@ func _goals_check(peer: int, only: Array = []) -> void:
 			if paid > 0:
 				line += " You earn %s." % _coin_words(paid)
 
-			var next: Dictionary = _goal_next(st)
+			done_lines.append(line)
 
-			if not next.is_empty():
-				line += " Next: %s. %s" % [str(next.get("title", "")), str(next.get("hint", ""))]
+	# "Next:" goes on the last line only, once every goal this look completes is done: named per goal, it could name one the same look
+	# then completed, a goal already made and paid for (QA #60, 7 Dec 2026).
+	if not done_lines.is_empty():
+		var next: Dictionary = _goal_next(st)
 
+		if not next.is_empty():
+			done_lines[-1] += " Next: %s. %s" % [str(next.get("title", "")), str(next.get("hint", ""))]
+
+		for line in done_lines:
 			_say(peer, line)
 
 	_goal_pack_on = false
