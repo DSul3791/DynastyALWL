@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/puffball_Image_1.jpg-db345895b59aa2a96dfbcc08
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/fish_soup_Image_2.jpg-995698e94786518a7c0470d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

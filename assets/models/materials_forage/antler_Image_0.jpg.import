@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/antler_Image_0.jpg-99c5e0272dbf04ae847e88c33b
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

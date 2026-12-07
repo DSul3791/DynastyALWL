@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/lobster_Image_1.jpg-6f6482ca49d85064e2d2cba10
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

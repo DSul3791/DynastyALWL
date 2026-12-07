@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/barley_broth_Image_2.jpg-e0c963c289af6fa6d301
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

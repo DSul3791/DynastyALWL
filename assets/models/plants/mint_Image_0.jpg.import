@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/mint_Image_0.jpg-cc2d21e727c1eb9f22f580c09905
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

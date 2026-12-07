@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bronze_shovel_Image_0.jpg-8e9941d307cbc830744
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

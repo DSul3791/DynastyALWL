@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/egg_shell.jpg-d0b0f66beb26ec82a3b56a8066ea4be
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

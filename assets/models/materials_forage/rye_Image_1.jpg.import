@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rye_Image_1.jpg-2353d298cbb9351c31810d7df4093
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

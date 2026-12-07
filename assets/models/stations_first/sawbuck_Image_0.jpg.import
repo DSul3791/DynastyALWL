@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/sawbuck_Image_0.jpg-bde2b6219bdfbe25b7fca3de1
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

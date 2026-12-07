@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_shovel_Image_2.jpg-c20817e3c7b38b0b1cc62
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

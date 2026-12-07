@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/brick_floor_brick_floor_normal.jpg-c6d09b0c3c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

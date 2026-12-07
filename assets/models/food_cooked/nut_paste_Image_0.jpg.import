@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/nut_paste_Image_0.jpg-f66acfa9f2cad2201822b1c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

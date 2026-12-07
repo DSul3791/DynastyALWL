@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/cloudberry_seed_Image_0.jpg-456d2f24a4b6c2b26
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

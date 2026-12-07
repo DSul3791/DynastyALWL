@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/clay_griddle_Image_2.jpg-8825a1c9e43c24deac39
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

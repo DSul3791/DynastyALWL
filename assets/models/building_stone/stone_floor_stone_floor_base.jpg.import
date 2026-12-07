@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_floor_stone_floor_base.jpg-38e0c9a7ddb1
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

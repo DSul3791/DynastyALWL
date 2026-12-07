@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_hoe_Image_0.jpg-6e6900429a0e2ce1cd86d56
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

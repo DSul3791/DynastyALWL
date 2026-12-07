@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/ghost_m_gaunt_Image_0.jpg-b7be8ef9ea9a3b6ea6e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

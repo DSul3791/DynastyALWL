@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/tinder_fungus_Image_1.jpg-a4bd0cf9da742b47f43
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

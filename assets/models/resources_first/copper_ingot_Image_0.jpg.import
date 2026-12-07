@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/copper_ingot_Image_0.jpg-c9cb43e67df7c4ff5691
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

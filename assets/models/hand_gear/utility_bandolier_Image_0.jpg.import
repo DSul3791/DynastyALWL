@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/utility_bandolier_Image_0.jpg-0cf57e1a286ba5a
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

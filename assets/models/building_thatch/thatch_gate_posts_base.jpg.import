@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/thatch_gate_posts_base.jpg-e3c96cfd4afe6026aa
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

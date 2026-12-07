@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/onion_Image_0.jpg-a48d8e331c9e2e711c5e8310634
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

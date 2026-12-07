@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/emberroot_seed_Image_0.jpg-d1d2aed33d2ca727e1
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

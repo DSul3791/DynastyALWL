@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_balsam_fir_Image_1.jpg-2099784406678b26d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

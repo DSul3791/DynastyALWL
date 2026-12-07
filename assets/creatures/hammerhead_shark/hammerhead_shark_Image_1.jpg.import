@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hammerhead_shark_Image_1.jpg-f7263ee13e4a8c3f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

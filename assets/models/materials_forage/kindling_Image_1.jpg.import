@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/kindling_Image_1.jpg-3f8fef0d1e25a536d09b891a
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/thatch_window_thatch_window_base.jpg-0b83b428
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

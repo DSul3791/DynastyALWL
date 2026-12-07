@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/small_chest_Image_1.jpg-5c51c44a0c5f2a8d2efb7
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

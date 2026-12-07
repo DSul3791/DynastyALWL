@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_everember_Image_1.jpg-1a9fd5c6927917bb47
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

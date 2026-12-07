@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/silver_dragon_rest_Image_0.jpg-6f6df2d289b267
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

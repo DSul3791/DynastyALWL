@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/angelica_seed_Image_0.jpg-6ee0ea6eb1ba9fa0038
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

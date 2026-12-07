@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/oranges_Image_0.jpg-bce501b5e44b48ac3742e8cde
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

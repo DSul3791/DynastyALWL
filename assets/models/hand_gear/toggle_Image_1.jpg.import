@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/toggle_Image_1.jpg-e5e5540926f4366b1a9bb0062c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/apple_cooking_Image_0.jpg-e46f0b6a0575acaf0b9
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/eel_Image_2.jpg-e1c7f74cac8aae1a68d1f8c3d4467
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

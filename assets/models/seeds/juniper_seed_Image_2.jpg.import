@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/juniper_seed_Image_2.jpg-4dd2874ece75d5f1d056
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

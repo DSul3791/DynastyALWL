@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_trident_Image_0.jpg-f577c9392c6d8bc4e5ed
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

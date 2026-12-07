@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hook_Image_2.jpg-fc0529d56b2e45d2d5c692ed41fe
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

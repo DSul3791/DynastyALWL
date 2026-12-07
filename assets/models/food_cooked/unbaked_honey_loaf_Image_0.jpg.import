@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/unbaked_honey_loaf_Image_0.jpg-4c1a64f5bf9160
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

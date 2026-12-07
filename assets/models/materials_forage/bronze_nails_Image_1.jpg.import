@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bronze_nails_Image_1.jpg-acab38ac5ed10fa1f209
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

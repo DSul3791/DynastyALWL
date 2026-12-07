@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/foxglove_seed_Image_0.jpg-d401cedfff750870ccc
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

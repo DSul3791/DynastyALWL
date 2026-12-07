@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/horn_pane_Image_1.jpg-620e0705dab1a68d858e734
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

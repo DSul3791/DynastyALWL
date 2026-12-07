@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/log_gable_65_2_log_gable_65_2_base.jpg-a45ce8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

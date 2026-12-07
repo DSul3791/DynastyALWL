@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/mangoes_Image_2.jpg-d06077d0f420996ab06f4c02d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

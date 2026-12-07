@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/cygnus_Image_2.jpg-218fd22d3716331772af41aa95
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

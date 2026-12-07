@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_roof_stone_roof_normal.jpg-973fd41ad4ce
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

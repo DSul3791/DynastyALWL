@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/clay_pot_Image_0.jpg-2b03a6bbae5b7d76c0ed71d7
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

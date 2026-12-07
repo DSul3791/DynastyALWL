@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/mortar_Image_0.jpg-06326e874ebf09e9698c024328
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

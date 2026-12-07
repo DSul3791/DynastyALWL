@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/blackthorn_seed_Image_1.jpg-7e09dc2e45fd87f2e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

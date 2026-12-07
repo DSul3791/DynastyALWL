@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/steel_scythe_Image_2.jpg-bd73f21d5bcee3cf4d44
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

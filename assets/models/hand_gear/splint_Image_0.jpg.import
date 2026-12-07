@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/splint_Image_0.jpg-5781eb5f393176e7f7b978be12
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

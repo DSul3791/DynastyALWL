@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bronze_arrow_Image_0.jpg-dd1c1a97855982ae191f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bronze_sword_Image_2.jpg-ae54388a1b740e3a4bc2
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rivets_Image_0.jpg-039c3937dae9d5652688279afe
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/tidecrown_seed_Image_0.jpg-de5643b5cf1be813e5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

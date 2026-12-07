@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/sea_bream_Image_1.jpg-8bc6b87cb2b15d50db1daa5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_torch_pillar_Image_1.jpg-8c6df921fe7c01
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/water_Image_2.jpg-0820fa97b50635ef289d814b9dc
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

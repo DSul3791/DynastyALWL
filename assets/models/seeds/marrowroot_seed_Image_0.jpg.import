@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/marrowroot_seed_Image_0.jpg-eb28a6202e45c6829
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

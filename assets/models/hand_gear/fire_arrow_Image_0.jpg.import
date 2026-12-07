@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/fire_arrow_Image_0.jpg-465b8ba109f7c5233864ae
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

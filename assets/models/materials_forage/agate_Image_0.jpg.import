@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/agate_Image_0.jpg-6b0223dd548aee6e74ca472ec45
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

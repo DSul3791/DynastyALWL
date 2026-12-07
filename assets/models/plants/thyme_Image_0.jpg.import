@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/thyme_Image_0.jpg-7c95975c007f704e7c953aaed44
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

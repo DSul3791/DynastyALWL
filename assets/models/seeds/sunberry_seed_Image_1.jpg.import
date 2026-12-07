@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/sunberry_seed_Image_1.jpg-b69418b48f44308bc48
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

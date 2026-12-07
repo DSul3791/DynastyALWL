@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/coal_t0.jpg-6f2dbed470074c0f7ef7344158fece57.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

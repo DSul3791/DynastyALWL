@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/marjoram_Image_1.jpg-7c4201dfa5d1a761e8472c2e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

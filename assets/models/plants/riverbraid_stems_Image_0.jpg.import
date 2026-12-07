@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/riverbraid_stems_Image_0.jpg-e837068293eb88bc
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

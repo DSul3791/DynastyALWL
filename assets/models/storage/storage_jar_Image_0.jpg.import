@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/storage_jar_Image_0.jpg-16af68c676e2b28e339d8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

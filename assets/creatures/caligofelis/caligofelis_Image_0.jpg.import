@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/caligofelis_Image_0.jpg-bc55022fb8f1f8f3465fc
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/walnut_seed_Image_1.jpg-bd19d8d1b8b6ce78b4a20
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

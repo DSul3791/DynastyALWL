@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stewed_berries_Image_0.jpg-383f2e50e72f56fa79
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

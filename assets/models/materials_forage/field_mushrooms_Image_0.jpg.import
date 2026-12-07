@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/field_mushrooms_Image_0.jpg-d9d996d1e4206e6ed
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

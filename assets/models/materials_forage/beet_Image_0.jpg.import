@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beet_Image_0.jpg-1570e4aa5aa90e5afb8609ec5313
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

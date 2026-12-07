@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/aloe_gel_Image_0.jpg-d023b5621648d7cec44d1176
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

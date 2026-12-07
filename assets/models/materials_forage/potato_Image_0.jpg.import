@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/potato_Image_0.jpg-880ed6e56dd4e1474484342ffe
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

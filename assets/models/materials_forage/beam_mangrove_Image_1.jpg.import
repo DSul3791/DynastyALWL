@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_mangrove_Image_1.jpg-e48a3be701f7acc3794
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

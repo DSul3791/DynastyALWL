@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rose_hips_Image_0.jpg-9b1eb28a5c97855b053b3d5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

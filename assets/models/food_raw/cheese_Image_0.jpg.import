@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/cheese_Image_0.jpg-302cf8fc5ba8ba27fa9ae915cb
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

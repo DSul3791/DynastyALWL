@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/dates_Image_2.jpg-99f16f6e9d8dfd719b17dab45a4
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

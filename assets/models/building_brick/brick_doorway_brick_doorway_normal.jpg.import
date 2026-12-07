@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/brick_doorway_brick_doorway_normal.jpg-10f6bc
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/copper_ore_Image_0.jpg-d7f94d674d5ae7b4fd5248
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_ingot_Image_0.jpg-bb252fe8477468847af41e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

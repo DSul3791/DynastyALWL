@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/dye_Image_2.jpg-f0ccb685271865d2f44c109c22422
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

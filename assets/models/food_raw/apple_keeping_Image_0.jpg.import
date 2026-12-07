@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/apple_keeping_Image_0.jpg-4d7f4bd5f8bb35ea464
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

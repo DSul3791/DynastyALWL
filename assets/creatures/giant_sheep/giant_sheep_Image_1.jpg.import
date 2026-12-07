@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/giant_sheep_Image_1.jpg-414175c1986d84af33da2
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

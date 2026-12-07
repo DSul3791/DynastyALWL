@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/wooden_lamp_post_Image_2.jpg-40854d5e0626c57b
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

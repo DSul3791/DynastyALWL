@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/haws_Image_1.jpg-499779d6b9833601d169fd363caa
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

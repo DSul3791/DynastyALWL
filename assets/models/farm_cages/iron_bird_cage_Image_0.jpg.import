@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_bird_cage_Image_0.jpg-e435cfc5bf13ca4706
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

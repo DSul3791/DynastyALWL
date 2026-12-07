@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_brazier_Image_0.jpg-b6c0b65b866c0a5a8de
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

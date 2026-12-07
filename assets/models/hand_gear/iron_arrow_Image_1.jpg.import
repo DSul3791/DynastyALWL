@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_arrow_Image_1.jpg-ed45f5702d20d7c9a5c03a
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

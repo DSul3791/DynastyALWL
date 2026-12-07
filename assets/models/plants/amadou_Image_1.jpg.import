@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/amadou_Image_1.jpg-4b07e702f948f4d89921056c19
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

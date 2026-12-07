@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_axe_Image_0.jpg-e74cbc1527db787d4fb80ef3
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

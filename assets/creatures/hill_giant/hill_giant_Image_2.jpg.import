@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hill_giant_Image_2.jpg-07a52d59ab688d68fca31d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

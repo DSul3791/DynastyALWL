@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/blue_shark_Image_0.jpg-aa5a5f5a831097b6be34b0
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

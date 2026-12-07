@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/roving_gob_stocky_f_Image_2.jpg-d2b6a2b65d58d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/coin_copper_Image_1.jpg-8e832dc8b79c4485a0551
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

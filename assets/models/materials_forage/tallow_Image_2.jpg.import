@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/tallow_Image_2.jpg-f24dd709e5a0ec90798e4de989
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

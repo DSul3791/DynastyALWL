@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/loligo_Image_0.jpg-3a60b9f082093efd5cb15ca12e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

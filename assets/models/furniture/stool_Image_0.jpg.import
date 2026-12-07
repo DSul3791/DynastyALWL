@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stool_Image_0.jpg-1ab5e1a23c32ab190ceff7956b5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

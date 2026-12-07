@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/crude_single_Image_1.jpg-a468fe4342f4d86f1769
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

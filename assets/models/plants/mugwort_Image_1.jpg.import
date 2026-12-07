@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/mugwort_Image_1.jpg-05fc4844117c9b0c63951bb64
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

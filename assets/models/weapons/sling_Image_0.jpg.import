@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/sling_Image_0.jpg-1bfd68ea2d6ca60be79205551a5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
