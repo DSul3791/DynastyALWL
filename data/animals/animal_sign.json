@@ -803,6 +803,224 @@
 					"hint": "Splayed clawed prints and a tail drag. An alligator crossed."
 				}
 			]
+		},
+		"hill_giant": {
+			"group": "hoofed",
+			"track": "huge bare footprints, a stride of two metres",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Bare footprints as long as your arm. A hill giant walked here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Rocks turned over for roots. A hill giant fed here."
+				}
+			]
+		},
+		"giant_goat": {
+			"group": "hoofed",
+			"track": "big two-toed prints on stony ground",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Two-toed prints as wide as a hand. A giant goat crossed here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Big dark pellets on a ledge. A giant goat bedded here."
+				}
+			]
+		},
+		"giant_sheep": {
+			"group": "hoofed",
+			"track": "big cloven prints in the turf",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Cloven prints the size of a cow's. A giant sheep grazed here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Tufts of cream wool caught on the rocks. Giant sheep passed here."
+				}
+			]
+		},
+		"sheep": {
+			"group": "hoofed",
+			"track": "small cloven prints in the turf",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Small cloven prints in a bunch. A flock of sheep grazed here."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Tufts of wool caught on a bush. Sheep passed here."
+				}
+			]
+		},
+		"lumicervus": {
+			"group": "hoofed",
+			"track": "large heart-shaped prints",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Big hoof prints, faint blue dust in them. A lumicervus passed."
+				},
+				{
+					"kind": "rubbing",
+					"hint": "Bark rubbed bare, glowing flecks on it. A lumicervus marked it."
+				}
+			]
+		},
+		"testudo": {
+			"group": "hoofed",
+			"track": "wide round prints and a dragging shell",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Round prints and a shell drag. A garden tortoise passed."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Cropped flowers and a trail of petals. A garden tortoise grazed here."
+				}
+			]
+		},
+		"caligofelis": {
+			"group": "clawed",
+			"track": "round soft prints with no claws",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Soft round prints fading into the mist. A fog cat passed."
+				},
+				{
+					"kind": "scratch",
+					"hint": "Thin claw lines on a dewy log. A fog cat marked it."
+				}
+			]
+		},
+		"monoceros": {
+			"group": "hoofed",
+			"track": "neat unshod hoof prints",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Small neat hoof prints, the grass hardly bent. A unicorn passed."
+				},
+				{
+					"kind": "hair",
+					"hint": "Long white hairs caught on a thorn. A unicorn passed."
+				}
+			]
+		},
+		"lapidivorax": {
+			"group": "clawed",
+			"track": "short wide prints with long claws",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Short clawed prints on bare rock. A rock licker passed."
+				},
+				{
+					"kind": "browse",
+					"hint": "A stone licked smooth and shiny. A rock licker fed here."
+				}
+			]
+		},
+		"gold_dragon": {
+			"group": "clawed",
+			"track": "huge three-toed prints, talons deep in the ground",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Three-toed prints as long as a man. A dragon landed here."
+				},
+				{
+					"kind": "scratch",
+					"hint": "Deep gouges in the rock. A dragon sharpened its claws here."
+				}
+			]
+		},
+		"silver_dragon": {
+			"group": "clawed",
+			"track": "huge three-toed prints, talons deep in the ground",
+			"signs": [
+				{
+					"kind": "tracks",
+					"hint": "Three-toed prints as long as a man. A dragon landed here."
+				},
+				{
+					"kind": "scratch",
+					"hint": "Deep gouges in the rock. A dragon sharpened its claws here."
+				}
+			]
+		},
+		"megaparrot": {
+			"group": "bird",
+			"track": "big four-toed prints, two forward and two back",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A long red and green feather. A MegaParrot perched above."
+				},
+				{
+					"kind": "droppings",
+					"hint": "Cracked nut shells under a branch. A MegaParrot fed here."
+				}
+			]
+		},
+		"missilis": {
+			"group": "bird",
+			"track": "tiny four-toed prints",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A small feather of every colour. Missilis flew over here."
+				}
+			]
+		},
+		"cygnus": {
+			"group": "bird",
+			"track": "broad webbed prints",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A huge white feather tipped storm grey. A storm swan flew over."
+				}
+			]
+		},
+		"aquila": {
+			"group": "bird",
+			"track": "huge taloned prints",
+			"signs": [
+				{
+					"kind": "feathers",
+					"hint": "A brown feather as long as an arm. A giant eagle passed."
+				}
+			]
+		},
+		"parvidraco": {
+			"group": "bird",
+			"track": "small clawed prints and a tail line",
+			"signs": [
+				{
+					"kind": "scratch",
+					"hint": "Tiny scorch marks on a stump. A little dragon rested here."
+				}
+			]
+		},
+		"vespertilio": {
+			"group": "bird",
+			"track": "no prints, only fruit dropped below",
+			"signs": [
+				{
+					"kind": "droppings",
+					"hint": "Half-eaten fruit under a tree. A fox bat fed above."
+				}
+			]
 		}
 	}
 }

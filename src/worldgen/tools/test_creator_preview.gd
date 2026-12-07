@@ -8,6 +8,7 @@ const CreatorScene := preload("res://scenes/creator_proto/creator_proto.tscn")
 const Store := preload("res://src/client/character/character_store.gd")
 const DynastyBody := preload("res://src/client/character/dynasty_body.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
+const Cultures := preload("res://src/client/character/cultures.gd")
 const TEST_DIR := "user://characters_creator_preview_test"
 const STEP_S := 1.0 / 60.0
 
@@ -43,6 +44,11 @@ func _run() -> void:
 
 	_check(_count_text(screen._archetypes, "Choose") == BodyModels.ids().size(), "one Choose button per body model")
 
+	# R-CHAR-STYLES: the cards are grouped under their culture's name; a culture with no player body yet is not shown.
+	for culture in Cultures.ids():
+		var has_body: bool = BodyModels.ids().any(func(id: Variant) -> bool: return BodyModels.culture(str(id)) == culture)
+		_check(_count_text(screen._archetypes, Cultures.label(culture)) == (1 if has_body else 0), "the %s heading shows only with a body of that culture" % culture)
+
 	_check(_count_class(screen._editor, "OptionButton") == 0, "the editor has no drop-down (the body is the archetype)")
 
 	for preset in ["Body type:", "Average", "Broad", "Lean", "Stocky", "Frame", "Curved", "Even"]:      # no presets and no Frame buttons (Dave 28 Nov 2026)
@@ -55,6 +61,8 @@ func _run() -> void:
 	_check(not screen._archetypes.visible and screen._editor.visible and screen._body_model == last, "picking an archetype opens the editor on that body")
 	var height: HSlider = screen._sliders["height"]
 	_check(is_equal_approx(height.min_value, -0.75) and is_equal_approx(height.max_value, 0.75), "a size slider reaches 3/4 as far as before")
+	var arms: HSlider = screen._sliders["arms"]
+	_check(is_equal_approx(arms.min_value, -1.0) and is_equal_approx(arms.max_value, 1.0), "the arms slider reaches its whole range, 20 percent either way (R-CHAR-STYLES)")
 	height.value = 0.6
 	screen.press_reset()
 	_check(is_zero_approx(height.value) and screen._body_model == last, "Reset puts the sliders back and keeps the archetype")

@@ -33,6 +33,8 @@ CORNER_VIEW = rot_y(math.radians(-45.0))
 # item: (look, view). Doorways are empty frames since BUGLIST-002 (the gap reads at slot size), gates show their shut look.
 ITEMS = {
     # B1a: foundations, doorways, windows
+    # the Rustic and Refined walls drawn from their looks: cedar logs, smooth boards with skirting (R-BUILD-TIER-LOOKS, 5 Dec 2026)
+    "log_wall": ("log_wall", WALL_VIEW), "wall_section": ("wall", WALL_VIEW), "doorway_section": ("doorway_section", WALL_VIEW),
     "log_foundation": ("log_foundation", SLAB_VIEW), "brick_foundation": ("brick_foundation", SLAB_VIEW),
     "log_doorway": ("log_doorway", WALL_VIEW), "stone_doorway": ("stone_doorway", WALL_VIEW), "brick_doorway": ("brick_doorway", WALL_VIEW),
     "thatch_window": ("thatch_window", WALL_VIEW), "log_window": ("log_window", WALL_VIEW), "stone_window": ("stone_window", WALL_VIEW),
@@ -142,6 +144,25 @@ def bird_trap_kit():
 ITEMS["fish_trap_set"] = ("fish_trap_set", STATION_VIEW)   # traps (#941, #944): the set pieces, and the carried kits named fish_trap and bird_trap
 ITEMS["bird_trap_set"] = ("bird_trap_set", STATION_VIEW)
 ITEMS["fish_trap"] = (fish_trap_kit, STATION_VIEW)
+
+
+def tier_trap_kit(look):
+    """The Good and Quality fish traps (R-FISH-GEAR-TIERS) carried: their own bigger, darker cone, as fish_trap_kit; the look's size is one level down."""
+    def build():
+        rt = look_runtime
+        root = rt.build(look)
+        inner = root.children[0]
+        cone = inner.children[0]
+        inner.children = [cone]
+        cone.position = rt.Vector3(0.0, 0.2, 0.0)
+        cone.rotation = rt.Vector3(0.0, 0.0, 0.0)
+        return root
+    return build
+
+
+for _tier in ("good", "quality"):
+    ITEMS[_tier + "_fish_trap_set"] = (_tier + "_fish_trap_set", STATION_VIEW)
+    ITEMS[_tier + "_fish_trap"] = (tier_trap_kit(_tier + "_fish_trap_set"), STATION_VIEW)
 ITEMS["bird_trap"] = (bird_trap_kit, rot_y(math.radians(-20.0)) @ rot_x(math.radians(20.0)))
 ITEMS["iron_anvil"] = ("iron_anvil", STATION_VIEW)   # the forge add-on (#950), and its kit
 ITEMS["iron_anvil_kit"] = ("iron_anvil", STATION_VIEW)
@@ -244,6 +265,7 @@ for _item, _view in (
         ("rustic_double_door", WALL_VIEW),
         ("sawbuck", STATION_VIEW),
         ("small_log_sled", FURNITURE_VIEW),
+        ("log_sleigh", FURNITURE_VIEW),
         ("small_wagon", FURNITURE_VIEW),
         ("stone_arched_doorway", WALL_VIEW),
         ("stone_double_arched_doorway", WALL_VIEW),
@@ -285,6 +307,11 @@ ITEMS["steel_anvil_part"] = ("iron_anvil", STATION_VIEW)
 for _item, _look in (("improved_kiln", "kiln"), ("advanced_kiln", "kiln"), ("storage_barrel", "wooden_barrel"), ("quenching_trough", "log_trough")):
     ITEMS[_item] = (_look, STATION_VIEW)   # pieces built with another piece's look (structures.json "look"): the icon shows what stands in the world
 ITEMS["roof_section_65"] = ("roof_65", ROOF_VIEW)
+for _tier in ("thatch", "log", "wooden", "stone", "brick", "engineered", "fortified"):   # the inside corners (Dave 5 Dec 2026): seen from the low corner
+    for _item in (_tier + "_roof_valley", _tier + "_roof_valley_65"):
+        ITEMS[_item] = (_item, rot_y(math.radians(-30.0)) @ rot_x(math.radians(25.0)))
+    for _item in (_tier + "_gable", _tier + "_gable_65"):   # the gable ends (5 Dec 2026): face on, like a wall
+        ITEMS[_item] = (_item, WALL_VIEW)
 for _item, _look, _view in (("bellows", "bellows", STATION_VIEW), ("grindstone", "grindstone", STATION_VIEW), ("fireplace_cooking_crane", "cooking_crane", STATION_VIEW),
                             ("tailors_table", "tailors_table", FURNITURE_VIEW), ("food_preparation_table", "food_preparation_table", FURNITURE_VIEW),
                             ("leatherworking_table", "leatherworking_table", FURNITURE_VIEW)):

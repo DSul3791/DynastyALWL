@@ -350,8 +350,7 @@ func setup(client) -> void:
 	FrameProbe.stop("weather setup: splash", tq_sub1_splash)
 	var tq_sub2_drips: int = FrameProbe.start()
 	var drip_material: ShaderMaterial = ShaderMaterial.new()
-	var drip_shader: Shader = Shader.new()
-	drip_shader.code = RAIN_SHADER_LIT      # lit like the streaks; no canopy map, so nothing hides them under the crowns they fall from
+	var drip_shader: Shader = preload("res://src/client/shader_pool.gd").shared(RAIN_SHADER_LIT)      # lit like the streaks; no canopy map, so nothing hides them under the crowns they fall from
 	drip_material.shader = drip_shader
 	drip_material.set_shader_parameter("streak", Color(0.78, 0.84, 0.95, 0.32))
 	drips = RainDripsScript.new()
@@ -465,8 +464,7 @@ func _make_rain() -> GPUParticles3D:
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var shader: Shader = Shader.new()
-	shader.code = RAIN_SHADER_LIT
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(RAIN_SHADER_LIT)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("canopy", canopy.texture)
@@ -663,6 +661,7 @@ const SEA_MURK_RISE_S := 120.0
 const SEA_MURK_CLEAR_S := 360.0
 var land_murk: float = 0.0
 var sea_murk: float = 0.0
+var _sea_waves_sent: float = 1.0        # the sea shader's sea_waves last sent
 var _liquid_rain: float = 0.0   # what the liquid water sheets were last told (liquid_surface.gd, rain rings)
 
 
@@ -718,6 +717,13 @@ func _update_water_murk(delta: float, storm: float, rain: float) -> void:
 
 		if material != null:
 			material.set_shader_parameter("storm", sea)
+
+	# Storm waves (Dave 6 Dec 2026): the swell grows with the lagged sea storm and the wind, sent only when it moves.
+	var waves: float = 1.0 + WeatherRules.WAVE_STORM_X * WeatherRules.waves_of(sea, float(_s["wind"]))
+
+	if absf(waves - _sea_waves_sent) > 0.01 and _client.sea != null and _client.sea.material_override is ShaderMaterial:
+		_sea_waves_sent = waves
+		(_client.sea.material_override as ShaderMaterial).set_shader_parameter("sea_waves", waves)
 
 	land_murk = land
 	sea_murk = sea

@@ -3,7 +3,7 @@ extends SceneTree
 # Edda and Hob's camp under its tree (Dave 17 Nov 2026, moved to the starter town 20 Nov 2026; data/npcs/camp.json, src/shared/npc_camp.gd). Checks, on the real code and data:
 # - the flora placer still stands a sheltering tree at the camp tree's foot, the fire spot is under its rain shelter (Cover index, as the server
 #   fills it) and the two NPC spots are clear of trees and shrubs (the camp markers clear no wood);
-# - Hob takes his own post and Edda her own chair there, facing the fire, and the town's middle does not move;
+# - Hob takes his own post and Edda her own chair there, facing the fire, and the town's middle does not move; then they keep busy round the camp;
 # - the server lays the large camp fire, keeps it lit in rain, never saves it, lays it again when it goes, and refuses every use of it;
 # - a world saved before the camp (admin markers and NPC homes at the old town, a saved fire) loads with Hob and Edda at the camp tree and the camp fire laid;
 # - nothing is put down within keep_m of the tree (the ghost and the server), and the server's tree hit refuses the camp tree;
@@ -24,6 +24,8 @@ const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
 const TableSetScript := preload("res://src/worldgen/tables/table_set.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const SpawnPoint := preload("res://src/shared/spawn_point.gd")
+const BodyModels := preload("res://src/client/character/body_models.gd")
+const NpcViewScript := preload("res://src/client/npc_view.gd")
 
 var failures: int = 0
 
@@ -38,15 +40,17 @@ func _init() -> void:
 	var tree: Vector2 = NpcCamp.tree_spot()
 	var fire: Vector2 = NpcCamp.fire_spot()
 	var markers: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/markers.json")) as Dictionary)["markers"]
-	var own: Dictionary = {}   # npc id -> marker row
+	var own: Dictionary = {}   # npc id -> marker row (the last one; Hob and Edda have one each)
+	var owned: Array = []   # every row with an owner (a trainer has a post and a bed)
 
 	for m in markers:
 		if m.has("npc"):
 			own[str(m["npc"])] = m
+			owned.append(m)
 
 	check(tree.x != INF and fire.x != INF, "camp.json gives the tree and the fire")
 	check(own.has("hob") and own.has("edda"), "Hob and Edda each have their own camp marker")
-	_flora(tree, fire, own)
+	_flora(tree, fire, owned)
 	_npcs(fire, own)
 	_server(tree, fire)
 	_old_world(fire, own)
@@ -55,7 +59,7 @@ func _init() -> void:
 
 
 # The real placer: the camp tree stands where camp.json says, shelters the fire, and the camp spots stand clear.
-func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
+func _flora(tree: Vector2, fire: Vector2, owned: Array) -> void:
 	var world: String = "res://worlds/base_world"
 	var errors: Array = []
 	var settings = WorldSettingsScript.load_from_file(world + "/world.json", errors)
@@ -69,8 +73,9 @@ func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
 	var index = CoverScript.Index.new()
 	var blockers: Array = []   # [Vector2 foot, name]
 	var camp_tree: Array = []
-	var lo: Vector2i = placer.chunk_of(tree.x - 20.0, tree.y - 20.0)
-	var hi: Vector2i = placer.chunk_of(tree.x + 20.0, tree.y + 20.0)
+	var households: Array = []   # [foot, height, ground y] of every tree is_camp_tree keeps: the camp's and each caravan household's
+	var lo: Vector2i = placer.chunk_of(tree.x - 55.0, tree.y - 55.0)   # out past the caravan households' trees and wagons
+	var hi: Vector2i = placer.chunk_of(tree.x + 55.0, tree.y + 55.0)
 
 	for ci in range(lo.x, hi.x + 1):
 		for cj in range(lo.y, hi.y + 1):
@@ -88,8 +93,11 @@ func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
 
 				blockers.append([Vector2(p.x, p.z), str(row["name"])])
 
-				if int(row["kind"]) == PlacerScript.KIND_TREE and NpcCamp.is_camp_tree(p):
+				if int(row["kind"]) == PlacerScript.KIND_TREE and Vector2(p.x, p.z).distance_to(tree) <= NpcCamp.TREE_MATCH_M:
 					camp_tree = [str(row["name"]), p, float(made["heights"][n])]
+
+				if int(row["kind"]) == PlacerScript.KIND_TREE and NpcCamp.is_camp_tree(p):
+					households.append([Vector2(p.x, p.z), float(made["heights"][n]), p.y])
 
 	check(not camp_tree.is_empty(), "a placer tree stands at the camp tree's foot %s" % str(tree))
 
@@ -102,11 +110,39 @@ func _flora(tree: Vector2, fire: Vector2, own: Dictionary) -> void:
 	var shelter_m: float = float(NpcCamp.cfg()["tree"].get("shelter_m", 0.0))
 	check(absf(fire.distance_to(tree) - (shelter_m - inside)) < 0.1, "the fire is %.1f m inside the shelter line (%.2f m from the trunk)" % [inside, fire.distance_to(tree)])
 
-	for id in own:
-		var at: Vector2 = Vector2(float(own[id]["x"]), float(own[id]["z"]))
+	for m in owned:
+		var at: Vector2 = Vector2(float(m["x"]), float(m["z"]))
 
 		for b in blockers:
-			check((b[0] as Vector2).distance_to(at) >= 1.5, "%s's spot is 1.5 m clear of the %s at %s" % [id, b[1], str(b[0])])
+			check((b[0] as Vector2).distance_to(at) >= 1.5, "%s's %s is 1.5 m clear of the %s at %s" % [m["npc"], m.get("id", "spot"), b[1], str(b[0])])
+
+	# The trainers' caravan (Dave 5 Dec 2026, camp.json caravan): no tree or shrub stands under a wagon, and each is clear of the camp tree and the others.
+	var wagons: Array = NpcCamp.caravan_wagons()
+	check(wagons.size() >= 5, "the caravan has its wagons (%d)" % wagons.size())
+
+	for w in wagons:
+		var at: Vector2 = Vector2(float(w["x"]), float(w["z"]))
+		var reach: float = float(w["size"][0]) * 0.5 + 0.5
+
+		for b in blockers:
+			check((b[0] as Vector2).distance_to(at) >= reach, "%s stands clear of the %s at %s" % [w["id"], b[1], str(b[0])])
+
+		check(at.distance_to(tree) > float(NpcCamp.cfg()["tree"].get("shelter_m", 3.0)) + 8.0 and at.distance_to(SpawnPoint.OVERRIDE) > 8.0, "%s is off the camp tree and the spawn" % w["id"])
+
+		# Its household under its own tree (R-WORLD-VENDOR-SHELTER): the tree stands, shelters the owners' posts, and their fire faces the camp tree.
+		var own: Vector2 = Vector2(float(w["tree"]["x"]), float(w["tree"]["z"]))
+		var found: Array = households.filter(func(h): return (h[0] as Vector2).distance_to(own) <= NpcCamp.TREE_MATCH_M)
+		check(found.size() == 1 and float(found[0][1]) >= CoverScript.SHELTER_MIN_HEIGHT_M, "%s's tree stands at %s" % [w["id"], str(own)])
+		check(at.distance_to(own) <= 8.0, "%s is parked near its tree (%.1f m)" % [w["id"], at.distance_to(own)])
+		var hearth: Vector2 = Vector2(float(w["fire"]["x"]), float(w["fire"]["z"]))
+		check(hearth.distance_to(tree) < own.distance_to(tree), "%s's fire is on the camp tree's side of its tree" % w["id"])
+
+		for m in owned:
+			if str(m.get("id", "")).begins_with("post_") and (w["owners"] as Array).has(str(m["npc"])) and not found.is_empty():
+				check(index.covers(Vector3(float(m["x"]), float(found[0][2]) + 0.3, float(m["z"]))), "%s's post is under the %s tree's shelter" % [m["npc"], w["id"]])
+
+		for o in wagons:
+			check(o == w or at.distance_to(Vector2(float(o["x"]), float(o["z"]))) > 8.0, "%s is apart from %s" % [w["id"], o["id"]])
 
 	print("camp tree: %s at %.2f, %.2f, %.1f m tall" % [camp_tree[0], camp_tree[1].x, camp_tree[1].z, float(camp_tree[2])])
 	_trodden(placer, fire)
@@ -172,8 +208,8 @@ func _trodden(placer, fire: Vector2) -> void:
 # Hob takes his post and Edda her chair at the camp, turned to the fire; the town's middle is the old markers' middle.
 func _npcs(fire: Vector2, own: Dictionary) -> void:
 	var npcs = NpcsScript.new()
-	NpcsScript.test_hold_off = false   # the shipped hold: Hob at work, Edda sitting, all day
-	npcs.hour_now = func(): return 12.0
+	NpcsScript.test_hold_off = false   # the shipped hold: Hob trades and Edda keeps watch, busy round the camp (camp life, 6 Dec 2026)
+	npcs.hour_now = func(): return 10.0
 	npcs.ground_height = func(_x, _z): return 10.0
 	npcs.rain_now = func(): return 1.0   # rain does not send them off: they are under the camp tree
 	npcs.player_positions = func(): return [Vector3(fire.x, 10.0, fire.y)]
@@ -188,6 +224,50 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 		check(facing.dot((fire - spot).normalized()) > 0.99, "%s faces the fire" % id)
 
 	check(int(npcs.npcs["hob"]["state"]) == npcs.STAND and int(npcs.npcs["edda"]["state"]) == npcs.SIT, "Hob stands, Edda sits")
+
+	# The caravan's trainers each stand at their own post by their wagon at noon (markers.json post_<id>).
+	for w in NpcCamp.caravan_wagons():
+		for id in w["owners"]:
+			if str(id) == "edda":
+				continue
+
+			var post: Vector2 = Vector2.INF
+
+			for m in (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/markers.json")) as Dictionary)["markers"]:
+				if str(m["id"]) == "post_" + str(id):
+					post = Vector2(float(m["x"]), float(m["z"]))
+
+			check(npcs.npcs.has(id) and Vector2(npcs.npcs[id]["pos"].x, npcs.npcs[id]["pos"].z).distance_to(post) < 0.01, "%s stands at their post by %s" % [id, w["id"]])
+			var body: String = str(NpcViewScript.look_of(str(id)).get("body", ""))
+			check(BodyModels.has(body) and not BodyModels.pickable(body) and not BodyModels.ids().has(body) and BodyModels.has(BodyModels.stand_in(body)) and BodyModels.own_clothes(body), "%s wears their own body (%s), kept out of the creator, with a stand-in until it is imported" % [id, body])
+
+		# Its model and its draught animals: the game's own animal models.
+		var draught: Dictionary = NpcCamp.cfg()["caravan"].get("draught", {}).get(str(w.get("draft", "")), {})
+		var species: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
+		check(str(w.get("model", "")).begins_with("res://assets/props/caravan/") and species.has(str(draught.get("kind", ""))) and int(w.get("draft_n", 0)) >= 1, "%s has its model and %d %s of the game's own animals" % [w["id"], int(w.get("draft_n", 0)), str(draught.get("kind", "?"))])
+
+	# Camp life (R-NPC-CAMP-LIFE): with busy picks quickly made, Hob works round his post and sits by the fire now and then.
+	check((npcs.cfg["test_hold"] as Dictionary).values().all(func(pkg): return float(npcs.cfg["packages"][str(pkg)].get("roam_m", 0.0)) > 0.0), "the hold keeps Hob and Edda busy, not still")
+	var life: Dictionary = npcs.cfg["camp_life"]
+	life["busy_s"] = [3.0, 3.0]
+	life["post_share"] = 0.0
+	npcs.npcs["hob"].erase("task")   # its first pick (the post) is made again with these spans
+	var seen: Dictionary = {}
+	var hob_post: Vector2 = Vector2(float(own["hob"]["x"]), float(own["hob"]["z"]))
+	var kept: bool = true
+
+	for i in 600:
+		npcs.tick(0.1)
+		seen[int(npcs.npcs["hob"]["state"])] = true
+		kept = kept and Vector2(npcs.npcs["hob"]["pos"].x, npcs.npcs["hob"]["pos"].z).distance_to(hob_post) <= float(npcs.cfg["packages"]["trade"]["roam_m"]) + fire.distance_to(hob_post) + float(life["seat_m"]) + 0.5
+
+	check(seen.has(npcs.WORK) and seen.has(npcs.SIT) and seen.has(npcs.WALK), "Hob walks, works and sits by the fire (%s)" % str(seen.keys()))
+	check(kept, "and stays round his camp")
+	life["seat_share"] = 1.0
+	var seat: Dictionary = npcs._pick_task(npcs.npcs["tobin"], "post_tobin", 3.0, false)
+	var kitchen: Dictionary = NpcCamp.caravan_wagons().filter(func(w): return (w["owners"] as Array).has("tobin"))[0]
+	check(str(seat["kind"]) == "seat" and Vector2(seat["pos"].x, seat["pos"].z).distance_to(Vector2(float(kitchen["fire"]["x"]), float(kitchen["fire"]["z"]))) < float(life["seat_m"]) + 0.1, "Tobin sits by his own household's fire")
+	check((NpcViewScript.look_of("hob").get("busy", []) as Array).size() >= 2 and (NpcViewScript.look_of("ithren").get("busy", []) as Array).has("chop"), "each has their own work clips (Ithren chops)")
 
 	# Another NPC never takes a camp spot.
 	npcs._add_npc({"id": "stranger", "name": "S", "schedule": []}, Vector3(fire.x, 0.0, fire.y))
@@ -275,7 +355,13 @@ func _server(tree: Vector2, fire: Vector2) -> void:
 	var cfg: Dictionary = PlacementRules.load_config()
 	check(PlacementRules.blocked(cfg, "campfire_kit", Vector3(fire.x + 1.0, 10.0, fire.y + 1.0), []) == "camp", "the ghost is red by the camp")
 	check(PlacementRules.blocked(cfg, "campfire_kit", Vector3(tree.x + 20.0, 10.0, tree.y), []) == "", "and free 20 m off")
-	check(NpcCamp.within_keep(Vector3(tree.x, 0.0, tree.y + float(NpcCamp.cfg()["keep_m"]) - 0.1)) and not NpcCamp.within_keep(Vector3(tree.x, 0.0, tree.y + float(NpcCamp.cfg()["keep_m"]) + 0.1)), "keep_m is the edge")
+	check(NpcCamp.within_keep(Vector3(tree.x, 0.0, tree.y - float(NpcCamp.cfg()["keep_m"]) + 0.1)) and not NpcCamp.within_keep(Vector3(tree.x, 0.0, tree.y - float(NpcCamp.cfg()["keep_m"]) - 0.1)), "keep_m is the edge (south, away from the caravan households' own keeps)")
+	var keep_w: float = float(NpcCamp.cfg()["caravan"].get("keep_m", 0.0))
+
+	for w in NpcCamp.caravan_wagons():
+		var at: Vector2 = Vector2(float(w["x"]), float(w["z"]))
+		var out: Vector2 = at + (at - tree).normalized() * (keep_w + 0.1)   # just past the edge, on the side away from the tree
+		check(NpcCamp.within_keep(Vector3(at.x, 0.0, at.y)) and not NpcCamp.within_keep(Vector3(out.x, 0.0, out.y)), "nothing is put down on the %s; its keep ends %.1f m out" % [w["id"], keep_w])
 	inv.add(items.table.number_of("campfire_kit"), 1)
 	var fires_before: int = items._items.size()
 	said.clear()
@@ -316,7 +402,7 @@ func _old_world(fire: Vector2, own: Dictionary) -> void:
 	admin.close()
 	var npcs = NpcsScript.new()
 	NpcsScript.test_hold_off = false
-	npcs.hour_now = func(): return 12.0
+	npcs.hour_now = func(): return 10.0
 	npcs.ground_height = func(_x, _z): return 10.0
 	npcs.player_positions = func(): return [Vector3(fire.x, 10.0, fire.y)]
 	npcs.setup(dir)

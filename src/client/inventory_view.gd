@@ -4,7 +4,9 @@ const BuildStamp := preload("res://src/shared/build_stamp.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const CraftStock := preload("res://src/shared/craft_stock.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const RockSkirt := preload("res://src/shared/rock_skirt.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # how long a dug-under rock takes to drop (boulders step 2)
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
 const CraftPlanner := preload("res://src/shared/craft_planner.gd")
@@ -25,6 +27,7 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")   # whose camp fire it 
 const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_TAKEN_M: a doorway frame and its door share one spot
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
+const BridgeLook := preload("res://src/client/bridge_look.gd")   # bridges (Dave 5 Dec 2026): deck and ramps at the server's lengths
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
@@ -45,6 +48,7 @@ const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")   # sharpness, Tempered and craftsmanship (catalog Phase 2c)
 const CharacterScreenScript := preload("res://src/client/character_screen.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const GearStealth := preload("res://src/shared/gear_stealth.gd")   # quiet, noisy or easy-to-see clothes (clothing.json stealth)
 const FlameRules := preload("res://src/shared/flame_rules.gd")   # a torch that went out (is_out)
 const BagRules := preload("res://src/shared/bag_rules.gd")
 const CoverScript := preload("res://src/shared/cover.gd")
@@ -146,6 +150,7 @@ var _boulders: Dictionary = {}            # boulder world id -> {node, shape, lu
 var crown_landed: Callable = Callable()   # (centre Vector3, radius m): a felled crown hit the ground there; the client flattens the grass (Dave 10 Nov 2026)
 var _boulder_mesh: ArrayMesh
 var _skirt_meshes: Array = []        # the rocky ground's talus skirts (_skirt_mesh), SKIRT_VARIANTS of them, made once
+var _skirt_looks: Dictionary = {}     # detail -> the chunk shapes a skirt picks from (_skirt_chunk_looks)
 var _skirt_hulls_made: Dictionary = {}   # their chunks' convex hulls by variant and size (_skirt_hulls)
 var _rock_cells: Dictionary = {}    # 32 m cell -> {id: true}: the server rocks lying there
 var _rock_draws: Dictionary = {}    # drawing block (ROCK_BLOCK cells a side) -> its MultiMeshInstance3D nodes (_rock_refill)
@@ -217,6 +222,7 @@ var eat_event: Callable                # (item id) when something eaten or appli
 var bellows_event: Callable            # (where) each stroke of a smelter's worked bellows (sounds)
 var worn_event: Callable               # (changed item ids Array, all worn item ids Array) when what is worn changes; changed is empty for the first list after joining (sounds)
 var skill_up_event: Callable           # () when a skills message shows a skill's level higher than the last one (sounds; not on the first list after joining)
+var skill_gain_event: Callable         # (skill name String, whole levels gained int) for each skill that rose, same rule: the "Stealth +1" notice (R-HUD-SKILL-UP)
 var hurt_event: Callable               # (health lost int) when a vitals update drops health by HURT_MIN or more (a bite, a fall): sounds
 var _vitals_seen: bool = false          # the first vitals after joining sets health; it is not a hurt
 const HURT_MIN := 4                     # a smaller drop is a slow drain (hunger, cold, bleeding), not a blow
@@ -230,6 +236,7 @@ var breath_ds: int = -1                 # air left under water in tenths of a se
 var weight_kg: float = 75.0
 var _vitals_cfg: Dictionary = {}
 var _carry_cfg: Dictionary = {}
+var _stealth_cfg: Dictionary = {}   # clothing.json stealth, for the tooltip
 var _exertion_cfg: Dictionary = {}
 var _path_cfg: Dictionary = {}          # data/path_speed.json: pace factors on a trodden path
 var _path_cells: Dictionary = {}        # Vector2i (1 m ground cell) -> how many path patches have their centre in it
@@ -257,6 +264,8 @@ var strength: int = 50                      # attributes the server sends with t
 var memory: int = 50
 var bow_arrow: int = 0                     # the arrow item the bow is loaded with (dragged onto the bow on the hotbar, Dave 10 Nov 2026); 0 = the first one in the pack
 var _skill_order: Array = []                # data/items/skills.json "skills" names, in the order the skill rows number them
+var _skill_defs: Dictionary = {}            # data/items/skills.json "skills", read with _skill_order
+var _skills_seen: bool = false               # the first skills list after joining has come (it sets the levels; no notice for it)
 var skill_rows: Array = []                  # [[skill index, working level, rusty], ...] in skills.json order
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
@@ -668,6 +677,7 @@ func current_interaction() -> Dictionary:
 	var first: Dictionary = {}
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
+	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
 
 	for entry in _interactables:
 		var found: Dictionary = entry["probe"].call()
@@ -678,14 +688,29 @@ func current_interaction() -> Dictionary:
 		if first.is_empty():
 			first = found
 
+		if bool(found.get("site_aimed", false)):   # the crosshair is on a blueprint: it is the only target (R-BUILD-BLUEPRINT-AIM)
+			found["aimed"] = true
+			return found
+
 		if not found.has("point") or not view_direction.is_valid() or not in_aim(found["point"]):
 			continue
 
+		in_cone.append(found)
 		var aim_cos: float = aim_cos_of(found["point"])
 
 		if aim_cos > best_cos + 0.0001:
 			best_cos = aim_cos
 			best = found
+
+	if best.has("door_m"):   # a door's point is on the aim ray itself, so it always looks best centred: a fire, item or plant aimed at in front of it wins
+		var eye: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
+		var front_cos: float = -2.0
+		var door_m: float = float(best["door_m"])
+
+		for found in in_cone:
+			if not found.has("door_m") and eye.distance_to(found["point"]) < door_m - DOOR_FRONT_M and aim_cos_of(found["point"]) > front_cos:
+				front_cos = aim_cos_of(found["point"])
+				best = found
 
 	if not best.is_empty():
 		best["aimed"] = true
@@ -975,7 +1000,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if entry.get("log", false) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M:
+			if (entry.get("log", false) or entry.get("log_pile", false)) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
 
 	var out: Vector3 = Vector3.ZERO
@@ -989,6 +1014,18 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 		var node: Node3D = entry["node"]
 		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+
+		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
+			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
+
+			for i in range(mini(int(entry["count"]), LogPile.ROW)):
+				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
+
+				if not pile_touch.is_empty():
+					out += pile_touch["out"]
+
+			continue
+
 		var touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position, (node.quaternion * Vector3.RIGHT).normalized(), LyingLogs.LOG_HALF_M, r)
 
 		if touch.is_empty():
@@ -1105,9 +1142,44 @@ func wheel_note(id: int) -> String:
 
 
 func _probe_structure() -> Dictionary:
+	# A door or gate the aim ray passes through comes first, anywhere on it (Dave 5 Dec 2026, see door_on_ray): its point is where the ray meets
+	# it, so it wins the reticle contest the way the thing under the cursor should.
+	# A chest, bench or station the reticle is on that stands in front of the door still comes first; a building piece (floor, wall) never does.
+	var here: Vector3 = _player_position.call()
+	var eye: Vector3 = here + Vector3(0.0, 1.6, 0.0)
+	var look: Vector3 = view_direction.call() if view_direction.is_valid() else Vector3.ZERO
+
+	# A blueprint the crosshair is on is the only thing aimed at, near or far within the hammer's reach (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026:
+	# "if your crosshairs are on a blueprint it should be the only thing targetable. you should not be able to target through the blueprint").
+	var site: int = site_on_ray(eye, look.normalized(), Interact.site_hit_m()) if look.length() > 0.01 else 0
+
+	if site != 0:   # one on the crosshair: now check nothing solid stands in front of it (the physics ray only when it matters)
+		site = site_on_ray(eye, look.normalized(), Interact.site_hit_m(), solid_ahead_m(eye, look, Interact.site_hit_m()))
+
+	if site != 0:
+		var aimed_site: Dictionary = _probe_structure_for(site)
+		aimed_site["kind"] = "structure"
+		aimed_site["point"] = eye + look.normalized() * site_meet_m   # on the crosshair itself
+		aimed_site["site_aimed"] = true   # current_interaction: nothing else is aimed at past or round it
+		return aimed_site
+
+	var door_hit: Array = door_on_ray(eye, look, DOOR_AIM_REACH_M)
+	var near: int = _nearest_struct(true)
+
+	if not door_hit.is_empty():
+		var near_at: Vector3 = aim_point(near, here) if near != 0 else Vector3.ZERO
+		var in_front: bool = near != 0 and near != int(door_hit[0]) and not bool(_structure_by_state(int(_world[near]["state"])).get("piece", false)) \
+				and in_aim(near_at) and eye.distance_to(near_at) < eye.distance_to(door_hit[1]) - DOOR_FRONT_M
+
+		if not in_front:
+			var door: Dictionary = _probe_structure_for(int(door_hit[0]))
+			door["kind"] = "structure"
+			door["point"] = door_hit[1]
+			door["door_m"] = eye.distance_to(door_hit[1])   # current_interaction: something aimed at nearer than this stands in front of it
+			return door
+
 	# A fire has its own probe (_probe_fire), so it is left out here. Before, this probe found it too, aimed a little higher, and its "Hold E to take down"
 	# line hid "Press E to light" and "Press F to add wood" (Dave 5 Nov, a campfire with no fuel).
-	var near: int = _nearest_struct(true)
 	var found: Dictionary = _probe_structure_for(near)
 
 	if not found.is_empty():
@@ -1122,12 +1194,13 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {}
 
 	var state: int = _world[id]["state"]
-	var take_down: Callable = func():
+	var tear: Callable = func():
 		clear_prompt()
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
+	var take_down: Callable = func(): ask_tear_down(id, tear)   # hold E asks first; Enter tears it down (R-BUILD-BLUEPRINT-AIM)
 
 	if _world[id].get("site") != null:   # a blueprint site: only a hammer hit adds the materials (Dave 18 Nov 2026); hold E takes it down and gives back what was put in
-		return {"prompt": "Hit it with a hammer to add materials (hold E to take the blueprint down)", "lines": _site_lines(_world[id]["site"]), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+		return {"prompt": "Hit it with a hammer to add materials (hold E to take the blueprint down)", "lines": _site_lines(_world[id]["site"], site_name(id)), "always_lines": true, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	if state == 11 or state == 12:
 		return {"prompt": "Press E to search the remains", "tap": func(): _ask_open(id)}
@@ -1193,8 +1266,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if state == 33:
 		return {"prompt": "Press E to take the stones back (hold E to pick up the pile)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
-	if str(_structure_by_state(state).get("piece_kind", "")) == "door":   # a door in a doorway (BUGLIST-002): a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
-		return {"prompt": "Press E to close the door" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the door", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
+	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
+		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
+		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	var station_def: Dictionary = _structure_by_state(state)
 
@@ -1524,6 +1598,44 @@ func press_e() -> bool:
 	return true
 
 
+# Hold E to take something down asks first (Dave 5 Dec 2026: "anytime you press and hold E to tear something down. before tearing it down it
+# should ask for confirmation. Press Enter to tear this down"). The question stands TEAR_CONFIRM_MS (as long as a notice shows); Enter tears it
+# down, Esc or waiting keeps it. Thread's picks: the time, Esc, and the wording naming the piece.
+const TEAR_CONFIRM_MS := 4000
+var _tear_pending: Callable = Callable()
+var _tear_until_msec: int = 0
+
+
+func ask_tear_down(id: int, tear: Callable) -> void:
+	var what: String = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
+	_tear_pending = tear
+	_on_notice("Press Enter to tear down %s (Esc keeps it)" % what)
+	_tear_until_msec = Time.get_ticks_msec() + TEAR_CONFIRM_MS
+
+
+# Enter or Esc while a take-down is being asked (terrain_client asks this before its other keys). True when the key was the question's.
+func take_tear_key(event: InputEventKey) -> bool:
+	if not _tear_pending.is_valid() or not event.pressed or event.echo:
+		return false
+
+	if Time.get_ticks_msec() > _tear_until_msec:
+		_tear_pending = Callable()
+		return false
+
+	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+		var tear: Callable = _tear_pending
+		_tear_pending = Callable()
+		tear.call()
+		return true
+
+	if event.keycode == KEY_ESCAPE:
+		_tear_pending = Callable()
+		clear_prompt()
+		return true
+
+	return false
+
+
 func release_e() -> void:
 	if _e_active.is_empty():
 		return
@@ -1704,7 +1816,12 @@ func _process_body(_delta: float) -> void:
 		_recipe_part.step()
 		FrameProbe.stop("inventory: recipe list", t_list)
 
-	if not _warm_queue.is_empty():
+	if not _warm_stages.is_empty():
+		var stage: Array = _warm_stages.pop_front()
+		var ts: int = FrameProbe.start()
+		(stage[1] as Callable).call()
+		FrameProbe.stop("loose prewarm: " + str(stage[0]), ts)
+	elif not _warm_queue.is_empty():
 		var tw: int = FrameProbe.start()
 		_warm_step()
 		FrameProbe.stop("inventory: loose mesh prewarm", tw)
@@ -1756,14 +1873,18 @@ func _process_body(_delta: float) -> void:
 	_update_trunk_colliders()
 	FrameProbe.stop("inventory: trunk colliders", t)
 
-	if now < _notice_until_msec:
-		return
 	t = FrameProbe.start()
 	var interaction: Dictionary = current_interaction()
-	_prompt.text = prompt_text(interaction)
-	if _site_list != null:
-		_site_list.text = str(interaction.get("lines", "")) if _prompt.text != "" else ""
+
+	if _site_list != null:   # a blueprint's list shows whenever the crosshair is on it, under a notice too (R-BUILD-BLUEPRINT-AIM)
+		_site_list.text = str(interaction.get("lines", "")) if bool(interaction.get("always_lines", false)) or prompt_text(interaction) != "" else ""
 		_site_list.visible = _site_list.text != ""
+
+	if now < _notice_until_msec:
+		FrameProbe.stop("inventory: prompt", t)
+		return
+
+	_prompt.text = prompt_text(interaction)
 	FrameProbe.stop("inventory: prompt", t)
 
 	if _prompt.text == "" and stance_confirmed == 3 and not asleep and not body_out():
@@ -1817,7 +1938,10 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 		if (skip_fires and int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES) or _world[id].get("camp", false):
 			continue   # Edda and Hob's fire is never offered
 
-		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and here.distance_to(reach_pos(id, here)) <= PIECE_REACH_M:
+		if _world[id].get("site") != null:
+			continue   # a blueprint is offered only when the crosshair is on it (_probe_structure, site_on_ray): never the one beside it
+
+		if _world[id]["state"] >= 5 and _world[id]["state"] != 32 and Interact.body_distance(here, reach_pos(id, here)) <= PIECE_REACH_M:   # from the feet up to the eyes, as the server
 			ids.append(id)
 
 	return _aimed_or_nearest(_untrapped(_unframed(ids)), here)
@@ -2113,8 +2237,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	var builder_script: GDScript = load("res://src/flora/tree_builder.gd")
 
 	if _felled_bark_shader == null:
-		_felled_bark_shader = Shader.new()
-		_felled_bark_shader.code = flora_script.BARK_SHADER
+		_felled_bark_shader = preload("res://src/client/shader_pool.gd").shared(flora_script.BARK_SHADER)
 
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = _felled_bark_shader
@@ -2921,9 +3044,17 @@ func move_slot(from_slot: int, to_slot: int) -> void:
 	_selected = -1
 
 
-# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot.
+# E over a hotbar key (inventory open) moves its stack into the first empty backpack slot; food there is eaten instead (quick_key).
 var hotbar_hover: int = -1
 var held_key_now: Callable = Callable()      # () -> the hotbar key the right hand holds (0 to 9), -1 for empty hands; set by the client
+
+
+# True when E on this pack slot eats or drinks it (food, medicine, a water container holding water): eating wins over E's other meanings.
+func e_eats(slot: int) -> bool:
+	if slot < 0 or slot >= inventory.slot_count or inventory.numbers[slot] == 0:
+		return false
+
+	return edible_slot(slot) or (container_cap(slot) > 0 and inventory.wear[slot] > 0)
 
 
 func hotbar_to_pack(key: int) -> void:
@@ -2959,7 +3090,7 @@ func hotbar_tip(key: int) -> String:
 	var key_name: String = "0" if key == 9 else str(key + 1)
 
 	if slot >= 0:
-		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) moves it to the inventory" % KeyBindings.label("use_item") if open else "")
+		return _tooltip(inventory.numbers[slot], inventory.counts[slot], inventory.wear[slot], inventory.inst_of(slot)) + ("\nKeys: Use (%s) %s" % [KeyBindings.label("use_item"), ("drinks from it" if container_cap(slot) > 0 else "eats it") if e_eats(slot) else "moves it to the inventory"] if open else "") + ("\nKeys: Transfer (%s) moves it into the open container or station" % KeyBindings.label("transfer_item") if open and chest_mode else "")
 
 	return "Drag an item here from the inventory. Key %s holds it." % key_name
 
@@ -3095,7 +3226,7 @@ func _eat_sign(slot: int) -> Array:
 
 
 # Each frame while E is held on a slot: the next bite once the last one landed and the pace allows; stop on release, an empty or changed slot,
-# the pointer leaving it, the screen closing or a container opening, or a bite the server refused.
+# the pointer leaving it (or its hotbar box), the screen closing, or a bite the server refused.
 func _eat_hold_tick(now: int) -> void:
 	if _eat_hold_slot < 0:
 		return
@@ -3347,6 +3478,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_vein(id, row)
 			continue
 
+		if _world.has(id) and state == 0 and _is_log(int(row[1])) and (int(row[2]) >= 2) != bool(_world[id].get("log_pile", false)):
+			_gliding.erase(id)
+			_forget(id)   # a log became a pile, or a pile is down to its last log (R-RES-LOG-PILES): drawn again as that
+
 		if _world.has(id):
 			_world[id]["count"] = row[2]
 			var t_a: int = Time.get_ticks_usec()
@@ -3399,6 +3534,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_store(id, row)
 				_note_crop(id, row)
 				_note_bin(id, row, state)
+				_note_load(id, state)
 				var site_now: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 				var site_was: Variant = _world[id].get("site")
 
@@ -3486,6 +3622,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_platter(id, row, state)
 			_note_crop(id, row)
 			_note_bin(id, row, state)
+			_note_load(id, state)
 
 			if site_extra != null:
 				pass   # a site is walked through and climbed by nobody until it is finished
@@ -3534,7 +3671,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				node.rotation = Vector3(0.0, float(row[5].get("rot_y", 0.0)), float(row[5]["tilt"]))
 				node.position = row[3] - Basis.from_euler(node.rotation).x * STUCK_ARROW_BACK_M * node.scale.x   # the model lies along x, its point at +x
 
-			if _is_log(int(row[1])):   # a loose log lies as the server's physics left it (lying_logs.gd): its centre a radius over its point, its whole turn
+			if _is_log(int(row[1])) and int(row[2]) < 2:   # a loose log lies as the server's physics left it (lying_logs.gd): its centre a radius over its point, its whole turn
 				var log_entry: Dictionary = {"pos": row[3], "pose": _row_pose(row), "girth": float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0}
 				var aim: Transform3D = _log_target(log_entry)
 				node.position = aim.origin
@@ -3563,7 +3700,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
-		if state == 0 and _is_log(int(row[1])):
+		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
+			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
+			_world[id]["pile_yaw"] = _row_pose(row).x
+			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
+		elif state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
 			_world[id]["pose"] = _row_pose(row)
 			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
@@ -3707,6 +3848,10 @@ func _refresh_pile(id: int) -> void:
 	if box == null or int(entry.get("state", 0)) != 0:
 		return
 
+	if entry.get("log_pile", false):
+		_dress_log_pile(entry)
+		return
+
 	var unit_kg: float = CarryRules.weight_of(item_id, _carry_cfg) if not _carry_cfg.is_empty() else 0.0
 
 	if PileLookScript.is_pile(table.entry(item_id), int(entry["count"])):
@@ -3722,13 +3867,47 @@ func _refresh_pile(id: int) -> void:
 		_snap_loose(id)
 
 
+# A log pile (R-RES-LOG-PILES): the loose log's own mesh once per log, each in its LogPile slot, the pile turned as its first log lies.
+# Drawn again only when its count changes. The node itself draws nothing; it stands on the pile's ground point (_snap_loose, snap_dy 0).
+func _dress_log_pile(entry: Dictionary) -> void:
+	var box: MeshInstance3D = entry["node"] as MeshInstance3D
+	var count: int = mini(int(entry["count"]), LogPile.CAP)
+	entry["pile"] = true
+	entry["snap_dy"] = 0.0
+
+	if int(entry.get("pile_drawn", 0)) == count:
+		return
+
+	entry["pile_drawn"] = count
+	var girth: float = float(entry.get("girth", 1.0))
+	var r: float = LyingLogs.LOG_R * girth
+	var mesh: Mesh = _mesh_for(int(entry["number"]))
+	box.mesh = null
+	box.scale = Vector3.ONE
+	box.rotation = Vector3(0.0, float(entry.get("pile_yaw", 0.0)), 0.0)
+
+	for child in box.get_children():
+		if str(child.name).begins_with("PileLog"):
+			box.remove_child(child)
+			child.queue_free()
+
+	for i in range(count):
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "PileLog%d" % i
+		piece.mesh = mesh
+		piece.position = LogPile.slot(i, r) + Vector3(float((i * 7) % 5 - 2) * 0.04, 0.0, 0.0)   # the ends a little uneven, as a hand-laid pile
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
+		piece.scale = Vector3(1.0, girth, girth)
+		box.add_child(piece)
+
+
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
-func structure_id_near(point: Vector3, reach: float = 3.5) -> int:
+func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = false) -> int:   # skip_sites: a blueprint only by the crosshair (site_on_ray)
 	var best: int = 0
 	var best_d: float = reach
 
 	for id in _world:
-		if _world[id].has("yaw") and int(_world[id]["state"]) >= 5:
+		if _world[id].has("yaw") and int(_world[id]["state"]) >= 5 and not (skip_sites and _world[id].get("site") != null):
 			var d: float = (_world[id]["pos"] as Vector3).distance_to(point)
 
 			if d <= best_d:
@@ -3736,6 +3915,210 @@ func structure_id_near(point: Vector3, reach: float = 3.5) -> int:
 				best = int(id)
 
 	return best
+
+
+# The blueprint site the aim ray from `from` along `dir` (unit) passes through within `reach`, 0 for none (Dave 5 Dec 2026: a hammer hit on the
+# middle or top of a blueprint said the piece beside it needs no repair; only its legs or side worked). A site has no collider, so the
+# physics ray went through it to whatever stood behind and the nearest piece there was repaired. Each site's drawn parts are tested here first.
+# Dave 5 Dec 2026 (R-BUILD-BLUEPRINT-AIM): "if your crosshairs are on a blueprint it should be the only thing targetable", near or far, and "the
+# reticle to be looking at my exact target": each drawn part is tested as its own turned box (site_shapes), not one box squared to the world
+# round the whole ghost, which reached over a turned neighbour and, standing inside it up close, won wherever the crosshair was.
+# `solid_m`: how far the physics ray hit something solid (INF for nothing): a site behind a wall is not aimed at.
+func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
+	var rows: Array = []
+
+	for id in _world:
+		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+			rows.append([int(id), site_shapes(int(id))])
+
+	var met: Array = pick_site_meet(rows, from, dir, reach, solid_m)
+	site_meet_m = float(met[1])
+	return int(met[0])
+
+
+var site_meet_m: float = INF   # how far along the ray the last site_on_ray met its blueprint (INF for none)
+
+
+# How far along the ray from `from` the first solid thing stands (a finished wall, the ground), within `reach`; INF with nothing hit or no world.
+func solid_ahead_m(from: Vector3, dir: Vector3, reach: float) -> float:
+	if _root == null or not _root.is_inside_tree() or dir.length() < 0.01:
+		return INF
+
+	var hit: Dictionary = _root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * reach))
+	return INF if hit.is_empty() else from.distance_to(hit["position"])
+
+
+# Of `rows` ([id, [[Transform3D, AABB], ...]] each: a site and its turned boxes, the AABB in the transform's own space), the one the ray meets first
+# within `reach` and no more than SITE_BEHIND_M behind `solid_m`; 0 for none. Seen from inside a box (the eyes in a big blueprint) it counts where
+# the ray leaves it: the far side you look at, so a blueprint the crosshair is on in front of that side still wins.
+const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
+
+# Returns the site and how far along the ray it is met: [id, metres], [0, INF] for none.
+static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> Array:
+	var best: int = 0
+	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+
+	for row in rows:
+		for shape in row[1]:
+			var xform: Transform3D = shape[0]
+			var box: AABB = shape[1]
+			var back: Transform3D = xform.affine_inverse()
+			var local_from: Vector3 = back * from
+			var local_dir: Vector3 = back.basis * dir
+			var hit: Variant = null
+
+			if box.has_point(local_from):
+				hit = box.intersects_ray(local_from + local_dir * 1000.0, -local_dir)   # where the ray leaves the box
+			else:
+				hit = box.intersects_ray(local_from, local_dir)
+
+			if hit == null:
+				continue
+
+			var meet_m: float = from.distance_to(xform * (hit as Vector3))
+
+			if meet_m <= best_m:
+				best_m = meet_m
+				best = int(row[0])
+
+	return [best, best_m if best != 0 else INF]
+
+
+# Dave 5 Dec 2026: "when looking at a door it only wants to give me the hold E to take it down and rarely it will say press E to open or close. it
+# should be the opposite and it should work anytime I am looking at it anywhere from any angle. it should be super easy to open and close a door".
+# A door was chosen like any piece, by one aim point 40 cm above its foot; looking at the middle of it that point lay outside the aim cone, so the
+# nearest piece won (the floor, a wall) and offered only "take down". Now the aim ray is tested against the door's own solid boxes (its look's
+# colliders: the shut leaves across the opening, or the swung leaves), and a doorway frame that holds a door counts as that door (its jambs and
+# lintel), from either side and at any angle, shut or open. Fence gates the same. A wall or empty doorway the ray meets first hides the door. [door id, the point the ray meets it] of the nearest such hit
+# within `reach` of `from`, or [] for none.
+const DOOR_AIM_REACH_M := 3.5   # along the ray from the eyes: a door whose foot is within PIECE_REACH_M of the player, aimed at its top or far edge
+const DOOR_AIM_GROW_M := 0.08   # each solid box a little larger, so the edge of a thin leaf is not missed
+const DOOR_FRONT_M := 0.25      # a chest or station aimed at this much nearer than the door stands in front of it
+var _door_shapes: Dictionary = {}   # state -> Array of [Transform3D in the piece's own space, half size]: built once from its look
+
+
+func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
+	if dir.length() < 0.01:
+		return []
+
+	dir = dir.normalized()
+	var here: Vector3 = _player_position.call()
+	var doors: Array = []
+	var frames: Array = []
+	var walls: Array = []   # a plain wall (or an empty doorway's frame) between the eyes and a door hides it: no door through a wall
+
+	for id in _world:
+		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null or here.distance_to(_world[id]["pos"]) > PIECE_REACH_M + 2.0:
+			continue
+
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+
+		if str(def.get("use", "")) == "door":
+			doors.append(id)
+		elif str(def.get("opening", "")) != "":
+			frames.append(id)
+		elif str(def.get("piece_kind", "")) == "wall":
+			walls.append(id)
+
+	var best: Array = []
+	var best_m: float = reach
+
+	for id in doors + frames + walls:
+		var door: int = id
+
+		if walls.has(id):
+			door = -1   # a wall: a hit on it stops the ray
+		elif not doors.has(id):   # a frame: aimed at only on behalf of the door hanging in it
+			door = 0
+
+			for d in doors:
+				if (_world[d]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M:
+					door = d
+
+			if door == 0:
+				door = -1   # an empty doorway frame stops the ray like a wall
+
+		if door > 0 and here.distance_to(_world[door]["pos"]) > PIECE_REACH_M:
+			continue
+
+		var piece: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"]))), _world[id]["pos"])
+
+		for shape in _door_shapes_of(int(_world[id]["state"])):
+			var to_local: Transform3D = (piece * (shape[0] as Transform3D)).affine_inverse()
+			var half: Vector3 = shape[1]
+			var box: AABB = AABB(-half, half * 2.0)
+			var local_from: Vector3 = to_local * from
+			var enter_m: float = 0.0
+
+			if not box.has_point(local_from):
+				var hit: Variant = box.intersects_ray(local_from, to_local.basis * dir)
+
+				if hit == null:
+					continue
+
+				enter_m = from.distance_to(to_local.affine_inverse() * (hit as Vector3))
+
+			if enter_m < best_m - (0.001 if door < 0 else 0.0):   # a door's own frame beats a wall it touches at the same spot
+				best_m = enter_m
+				best = [door, from + dir * enter_m]
+
+	return best if not best.is_empty() and int(best[0]) > 0 else []
+
+
+# The solid boxes of a door, gate or doorway frame's look, in the piece's own space and grown by DOOR_AIM_GROW_M (cached per state). A look with no
+# solids gets its footprint, 2 m tall.
+func _door_shapes_of(state: int) -> Array:
+	if _door_shapes.has(state):
+		return _door_shapes[state]
+
+	var def: Dictionary = _structure_by_state(state)
+	var look: String = str(def.get("look", ""))
+	var out: Array = []
+
+	if LookTable.has_look(look):
+		var root: Node3D = LookTable.build(look)
+
+		for node in root.find_children("*", "CollisionShape3D", true, false):
+			if not ((node as CollisionShape3D).shape is BoxShape3D):
+				continue
+
+			var xf: Transform3D = Transform3D.IDENTITY
+			var walk: Node = node
+
+			while walk != null and walk != root:
+				xf = (walk as Node3D).transform * xf
+				walk = walk.get_parent()
+
+			out.append([xf, ((node as CollisionShape3D).shape as BoxShape3D).size * 0.5 + Vector3.ONE * DOOR_AIM_GROW_M])
+
+		root.free()
+
+	if out.is_empty():
+		out.append([Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 0.0)), Vector3(float(def.get("footprint_x", 1.0)) * 0.5, 1.0, maxf(float(def.get("footprint_z", 0.1)) * 0.5, 0.1))])
+
+	_door_shapes[state] = out
+	return out
+
+
+# The boxes a blueprint site is drawn in, each [its transform in the world, its box in that transform's own space]: every drawn part's mesh box
+# turned with the part, or for one not drawn yet its footprint 2 m tall, turned with the piece.
+func site_shapes(id: int) -> Array:
+	var node: Variant = _world[id].get("node")
+	var out: Array = []
+
+	if node != null and is_instance_valid(node) and (node as Node).is_inside_tree():
+		for mesh in (node as Node).find_children("*", "GeometryInstance3D", true, false):
+			var part: AABB = (mesh as GeometryInstance3D).get_aabb()
+
+			if part.size.length() > 0.001:
+				out.append([(mesh as GeometryInstance3D).global_transform, part.grow(0.05)])
+
+	if out.is_empty():
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+		var half: Vector3 = Vector3(float(def.get("footprint_x", 1.0)), 2.0, float(def.get("footprint_z", def.get("footprint_x", 1.0)))) * 0.5
+		out.append([Transform3D(Basis(Vector3.UP, deg_to_rad(float(_world[id].get("yaw", 0.0)))), _world[id]["pos"]), AABB(Vector3(-half.x, 0.0, -half.z), Vector3(half.x * 2.0, 2.0, half.z * 2.0)).grow(0.05)])
+
+	return out
 
 
 # Every structure standing as {"pos", "state", "yaw" (degrees), "piece"}, for the hammer's "Save building plan".
@@ -3778,6 +4161,14 @@ func _note_platter(id: int, row: Array, state: int) -> void:
 	var extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 	_world[id]["board"] = int(extra.get("board", 0))
 	_world[id]["portions"] = int(extra.get("portions", 0))
+
+
+# The Log sleigh's load (structures.json max_units, Dave 4 Dec 2026, R-HAUL-SLEIGHS): as many of its logs shown as the server's fill says it holds.
+func _note_load(id: int, state: int) -> void:
+	var node: Variant = _world.get(id, {}).get("node")
+
+	if node is Node3D and int(_structure_by_state(state).get("max_units", 0)) > 0:
+		PieceLook.show_load(node, int(_world[id].get("fill", 0)))
 
 
 # A resource bin's row (GOALS-REPAIR R6; row extras "res": the item it holds, -1 mixed from before R6, and "fill_pm": its fill in per mille):
@@ -3971,8 +4362,29 @@ func _show_boulder(id: int, row: Array) -> void:
 
 		if reskirt:
 			known["skirt"] = skirt_now
-			known["variant"] = int(absi(id)) % SKIRT_VARIANTS + (SKIRT_VARIANTS if skirt_now.size() >= 4 else 0)
+			known["variant"] = maxi(RockSkirt.variant_of(extra), 0)
 			_rock_unbody(id)   # its body's chunk shapes are made again from the new talus (never changed in the tree)
+
+		# Chunks of its broken rock came down onto dug or levelled ground (server _settle_skirt): their shapes are made again lower.
+		var drops_now: Dictionary = extra.get("drops", {})
+		var redrop: bool = drops_now != (known["drops"] as Dictionary)
+
+		if redrop:
+			known["drops"] = drops_now.duplicate(true)
+
+			if not reskirt:
+				_rock_unbody(id)
+
+		# A chunk of its broken rock worked (R-RES-ALL-ROCKS-BREAK): that chunk shrinks or goes, in its body and in its block's drawing.
+		var chunks_now: Dictionary = extra.get("chunks", {})
+		var rechunk: bool = chunks_now != (known["chunks"] as Dictionary)
+
+		if rechunk:
+			var before: Dictionary = known["chunks"]
+			known["chunks"] = chunks_now.duplicate(true)
+
+			if not reskirt and not redrop and known["node"] != null:
+				_rock_rechunk(id, before)
 
 		# Dug under (boulders step 2, Dave 27 Nov 2026 "if you dig out under them they should fall on your head or in the hole"): it drops into the
 		# hole as a falling rock, never a jump (no teleporting); out of its block's MultiMesh while it falls.
@@ -3980,17 +4392,19 @@ func _show_boulder(id: int, row: Array) -> void:
 		var drop: float = from.y - to.y
 		var falls: bool = moved and drop > 0.05 and Vector2(from.x - to.x, from.z - to.z).length() < 0.3
 
-		if known["node"] == null and (left < int(known["total"]) or falls or (reskirt and had_body)):
+		if known["node"] == null and (left < int(known["total"]) or falls or ((reskirt or redrop) and had_body)):
 			_rock_body(id)   # first blow on a rock that was only drawn (a blow is struck from near, so this is rare), a rock that falls, a new talus
 		elif known["node"] != null:
 			(known["node"] as Node3D).position = row[3]
-			(known["lump"] as MeshInstance3D).visible = left < int(known["total"])   # a worked rock draws itself, cracks and all
+			(known["lump"] as MeshInstance3D).visible = left > 0 and left < int(known["total"])   # a worked rock draws itself, cracks and all; broken up, only its broken rock is left
 			_size_boulder(known)
 
 		if falls and known["node"] != null:
 			_rock_fall(id, from, drop)
 
-		if moved or reskirt or was_worked != (left < int(known["total"])):
+		if redrop and not (moved or reskirt or rechunk or was_worked != (left < int(known["total"]))):
+			_rock_cell_dirty(id)   # come down onto dug ground: its block draws again in turn (a hoe stroke over a field moves many in one sync)
+		elif moved or reskirt or redrop or rechunk or was_worked != (left < int(known["total"])):
 			_rock_cell_dirty(id)
 			_rock_dirty.erase(_rock_block_of(_rock_cell_of(known)))
 			_rock_refill(_rock_block_of(_rock_cell_of(known)))   # at once: the whole rock of the MultiMesh must not hide the worked one under it
@@ -4004,8 +4418,7 @@ func _show_boulder(id: int, row: Array) -> void:
 		# Granite with moss (Kathleen, white-sphere fix): the plain mid-grey material drew server boulders near white in full sun, big smooth pale eggs. The scenery
 		# boulder shader of grass_view.gd (stone mottle, moss on the tops and north side) is used instead, with its per-instance custom data turned into
 		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m).
-		var shader: Shader = Shader.new()
-		shader.code = String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
 uniform float mossiness = 0.65;
 uniform vec3 ore_tint = vec3(0.30, 0.29, 0.27);
 uniform float tint_share = 0.0;
@@ -4015,7 +4428,7 @@ uniform float vein_width = 0.1;
 uniform float vein_flat = 0.0;
 uniform float halo_share = 0.0;
 uniform float fleck_share = 0.0;
-uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle), moss_color * (0.8 + 0.4 * mottle), moss);", OUTCROP_GLSL)
+uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle), moss_color * (0.8 + 0.4 * mottle), moss);", OUTCROP_GLSL))
 		_boulder_rock = ShaderMaterial.new()
 		_boulder_rock.shader = shader
 		_boulder_rock.set_shader_parameter("fade_start", 100000.0)
@@ -4030,13 +4443,15 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field else _boulder_material(str(extra.get("ore", "")))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
-		"variant": int(absi(id)) % SKIRT_VARIANTS + (SKIRT_VARIANTS if (extra.get("skirt", []) as Array).size() >= 4 else 0)}   # 4 values: the foot band's boulder field
+		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
+		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
+		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
 	_rock_cell_dirty(id)
 
 	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
 	# scene) every rock gets its body at once, as before.
-	if not _player_position.is_valid() or left < int(entry["total"]) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
+	if not _player_position.is_valid() or (left > 0 and left < int(entry["total"])) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
 		_rock_body(id)
 
 
@@ -4150,7 +4565,7 @@ func _rock_body(id: int) -> void:
 	var lump: MeshInstance3D = MeshInstance3D.new()
 	lump.mesh = entry["mesh"]
 	lump.material_override = entry["material"]
-	lump.visible = int(entry["left"]) < int(entry["total"])   # a whole rock is drawn by its cell; a worked one draws itself
+	lump.visible = int(entry["left"]) > 0 and int(entry["left"]) < int(entry["total"])   # a whole rock is drawn by its cell; a worked one draws itself
 	body.add_child(lump)   # the crack overlay comes with the first blow (_size_boulder)
 	body.transform = Transform3D(_rock_basis(entry), entry["pos"])
 	# A shape that would come into being round the player (a rock that turns solid where the player already stands: a join, a teleport, a
@@ -4160,9 +4575,15 @@ func _rock_body(id: int) -> void:
 	var left_open: Array = []
 	var radius: float = float(entry["radius"])
 
-	if _rock_round_player((entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1, player):
+	body.set_meta("rock_id", id)   # a blow names the rock it struck (rock_struck), and a chunk of its broken rock by the shape's "chunk"
+
+	if int(entry["left"]) <= 0:
+		shape.disabled = true   # the rock itself is broken up; its broken rock round it is still there to break (R-RES-ALL-ROCKS-BREAK)
+	elif _rock_round_player((entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1, player):
 		shape.disabled = true
 		left_open.append([shape, (entry["pos"] as Vector3) + Vector3(0.0, radius * 0.3, 0.0), radius * 1.1])
+
+	entry["chunk_shapes"] = {}
 
 	if (entry["skirt"] as Array).size() >= 3:
 		var skirt_xf: Transform3D = _rock_skirt_xf(entry)
@@ -4172,16 +4593,24 @@ func _rock_body(id: int) -> void:
 		var hulls: Array = _skirt_hulls(int(entry["variant"]), radius)
 
 		for n in hulls.size():
+			var share: float = _chunk_share(entry, n)
+
+			if share <= 0.0:
+				continue   # broken up and gone
+
 			var chunk: CollisionShape3D = CollisionShape3D.new()
-			chunk.shape = hulls[n]
-			chunk.transform = local
-			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r)
+			chunk.shape = hulls[n] if share >= 1.0 else _chunk_hull(entry, n, share)
+			var down: Vector3 = Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0)   # come down onto dug ground (server _settle_skirt)
+			chunk.transform = local if down.y == 0.0 else body.transform.affine_inverse() * skirt_xf.translated(down)
+			chunk.set_meta("chunk", n)
+			var middle: Vector3 = skirt_xf * ((spheres[n][0] as Vector3) * r) + down
 
 			if _rock_round_player(middle, float(spheres[n][1]) * r, player):
 				chunk.disabled = true
 				left_open.append([chunk, middle, float(spheres[n][1]) * r])
 
 			body.add_child(chunk)
+			entry["chunk_shapes"][n] = chunk
 
 	if not left_open.is_empty():
 		entry["open"] = left_open
@@ -4195,6 +4624,47 @@ func _rock_body(id: int) -> void:
 	_rock_near[id] = true
 
 
+# Chunk `n`'s hull at `share` of its full size, shrunk round its own foot (_chunk_xf), at the rock's skirt scale: made for a worked chunk only.
+func _chunk_hull(entry: Dictionary, n: int, share: float) -> ConvexPolygonShape3D:
+	var skirt: Array = _skirt_mesh(int(entry["variant"]))
+	var origin: Vector3 = (skirt[5][n] as Transform3D).origin
+	var foot: Vector3 = Vector3(origin.x, origin.y * share, origin.z)
+	var r: float = snappedf(float(entry["radius"]), 0.1)
+	var points: PackedVector3Array = PackedVector3Array()
+
+	for v in skirt[1][n]:
+		points.append(((v - origin) * share + foot) * r)
+
+	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	hull.points = points
+	return hull
+
+
+# A rock's broken-rock chunks changed (the server's "chunks", `before` what it was): each changed chunk's shape is made at its new size, or
+# taken away once it is gone. The block draws it again (_show_boulder marks it).
+func _rock_rechunk(id: int, before: Dictionary) -> void:
+	var entry: Dictionary = _boulders[id]
+	var shapes: Dictionary = entry.get("chunk_shapes", {})
+
+	for n in RockSkirt.chunk_count(int(entry["variant"])):
+		var was: Array = RockSkirt.worked({"chunks": before}, n)
+
+		if was == RockSkirt.worked(entry, n):
+			continue
+
+		var share: float = _chunk_share(entry, n)
+		var node: CollisionShape3D = shapes.get(n, null)
+
+		if node == null or not is_instance_valid(node):
+			continue
+
+		if share <= 0.0:
+			shapes.erase(n)
+			node.queue_free()
+		else:
+			node.shape = _chunk_hull(entry, n, share)
+
+
 # A dug-under rock drops from `from` onto its new spot (its node is already there) as a falling body does, in BoulderFall.fall_s.
 func _rock_fall(id: int, from: Vector3, drop: float) -> void:
 	var entry: Dictionary = _boulders[id]
@@ -4204,7 +4674,7 @@ func _rock_fall(id: int, from: Vector3, drop: float) -> void:
 	if entry.get("fall") is Tween and (entry["fall"] as Tween).is_valid():
 		(entry["fall"] as Tween).kill()   # a second dig while it still falls: it drops on from the last spot
 
-	(entry["lump"] as MeshInstance3D).visible = true   # it draws itself while it falls
+	(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) > 0   # it draws itself while it falls
 	body.position = from
 
 	if not body.is_inside_tree():
@@ -4227,7 +4697,7 @@ func _rock_landed(id: int) -> void:
 	entry.erase("fall")
 
 	if entry["lump"] != null:
-		(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) < int(entry["total"])
+		(entry["lump"] as MeshInstance3D).visible = int(entry["left"]) > 0 and int(entry["left"]) < int(entry["total"])
 
 	_rock_cell_dirty(id)
 
@@ -4250,6 +4720,7 @@ func _rock_unbody(id: int) -> void:
 	entry["lump"] = null
 	entry.erase("now")
 	entry.erase("open")
+	entry.erase("chunk_shapes")
 
 	if entry.has("fall"):   # freed while it fell (its tween goes with it): drawn by its block again
 		entry.erase("fall")
@@ -4288,7 +4759,7 @@ func _rock_tick() -> void:
 
 		if entry.is_empty():
 			_rock_near.erase(id)
-		elif int(entry["left"]) >= int(entry["total"]) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:
+		elif (int(entry["left"]) >= int(entry["total"]) or int(entry["left"]) <= 0) and not entry.has("fall") and (entry["pos"] as Vector3).distance_to(at) > ROCK_FAR_M:   # a rock broken up is only its broken rock: a body near only
 			_rock_unbody(id)
 		elif entry.has("open"):
 			var still: Array = []
@@ -4296,7 +4767,7 @@ func _rock_tick() -> void:
 			for gap in entry["open"]:   # a shape left open round the player turns solid once the player is clear of it
 				if _rock_round_player(gap[1], float(gap[2]), at):
 					still.append(gap)
-				elif is_instance_valid(gap[0]):
+				elif is_instance_valid(gap[0]) and not (gap[0] == entry["shape"] and int(entry["left"]) <= 0):   # a rock broken up meanwhile stays open
 					(gap[0] as CollisionShape3D).disabled = false
 
 			if still.is_empty():
@@ -4350,11 +4821,32 @@ func _rock_refill(block: Vector2i) -> void:
 					var skirt: Array = _skirt_mesh(int(entry["variant"]))
 					var skirt_place: Transform3D = _rock_skirt_xf(entry) * Transform3D(Basis.from_scale(Vector3.ONE * snappedf(float(entry["radius"]), 0.1)), Vector3.ZERO)   # the size its collision has
 
-					if int(entry["variant"]) >= SKIRT_VARIANTS:   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
-						_rock_group(groups, skirt[0], _field_rock_material(), not _rock_low, ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M).append(skirt_place)
-						_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M).append(skirt_place)
+					var foot: bool = int(entry["variant"]) >= SKIRT_VARIANTS   # a foot band's boulder field: seen as far as the rocks, light past the near blocks
+					var near_m: float = (ROCK_SKIRT_LOW_M if _rock_low else ROCK_FULL_M) if foot else (ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M)
+
+					if (entry["chunks"] as Dictionary).is_empty() and (entry["drops"] as Dictionary).is_empty():
+						_rock_group(groups, skirt[0], _field_rock_material(), foot and not _rock_low, near_m).append(skirt_place)
+
+						if foot:
+							_rock_group(groups, skirt[2], _field_rock_material(), false, ROCK_DRAW_M, near_m).append(skirt_place)
 					else:
-						_rock_group(groups, skirt[0], _field_rock_material(), false, ROCK_SKIRT_LOW_M if _rock_low else ROCK_SKIRT_DRAW_M).append(skirt_place)
+						# A worked skirt (R-RES-ALL-ROCKS-BREAK) or one with chunks come down onto dug ground: its small stones, then each chunk still
+						# there at its own size and height.
+						_rock_group(groups, skirt[4], _field_rock_material(), false, near_m).append(skirt_place)
+						var near_looks: Array = _skirt_chunk_looks(1)
+						var far_looks: Array = _skirt_chunk_looks(0)
+
+						for n in (skirt[5] as Array).size():
+							var share: float = _chunk_share(entry, n)
+
+							if share <= 0.0:
+								continue
+
+							var chunk_place: Transform3D = (skirt_place * _chunk_xf(skirt[5][n], share)).translated(Vector3(0.0, -RockSkirt.drop_of(entry, n), 0.0))
+							_rock_group(groups, near_looks[int(skirt[6][n])], _field_rock_material(), foot and not _rock_low, near_m).append(chunk_place)
+
+							if foot:
+								_rock_group(groups, far_looks[int(skirt[6][n])], _field_rock_material(), false, ROCK_DRAW_M, near_m).append(chunk_place)
 
 				if int(entry["left"]) >= int(entry["total"]) and not entry.has("fall"):   # a worked or falling rock draws itself
 					var place: Transform3D = Transform3D(_rock_basis(entry), entry["pos"]) * _rock_lump_xf(entry)
@@ -4409,10 +4901,10 @@ func _rock_group(groups: Dictionary, mesh: Mesh, material: Material, shadows: bo
 
 
 
-const SKIRT_VARIANTS := 4   # talus variants; the next SKIRT_VARIANTS are the foot band's boulder fields
-const FOOT_CHUNKS := 36     # big broken boulders in a foot field round a rock (Dave 27 Nov 2026: "multiply the boulders numbers by like 30 and make them bigger the lower they go")
-const SKIRT_STONES := 16   # small broken stones in a skirt, SKIRT_NEAR to SKIRT_FAR radii out
-const SKIRT_CHUNKS := 14   # broken chunks round the rock (Dave 27 Nov 2026: "broken rocks and smaller 1-3m chunks in between and on the ground around them")
+const SKIRT_VARIANTS := RockSkirt.VARIANTS   # talus variants; the next SKIRT_VARIANTS are the foot band's boulder fields (src/shared/rock_skirt.gd lays them out)
+const FOOT_CHUNKS := RockSkirt.FOOT_CHUNKS
+const SKIRT_STONES := RockSkirt.SKIRT_STONES
+const SKIRT_CHUNKS := RockSkirt.SKIRT_CHUNKS
 
 
 # The talus round a big mountain rock of radius 1 (PR #1988): SKIRT_CHUNKS angular chunks 0.25 to 0.7 radii in size, 1.1 to 2.6 radii out, packed
@@ -4424,56 +4916,33 @@ const SKIRT_CHUNKS := 14   # broken chunks round the rock (Dave 27 Nov 2026: "br
 # off (server_items _bare_skirts_near), and the client draws and builds it again without.
 func _skirt_mesh(variant: int) -> Array:
 	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
-		var foot: bool = _skirt_meshes.size() >= SKIRT_VARIANTS   # a foot field: FOOT_CHUNKS chunks 0.35 to 0.95 radii, out to 4.5 radii
-		var chunks: int = FOOT_CHUNKS if foot else SKIRT_CHUNKS
+		var plan: Dictionary = RockSkirt.layout(_skirt_meshes.size())   # the server reads the same layout: every chunk is a rock to break (R-RES-ALL-ROCKS-BREAK)
 		var pebble: ArrayMesh = load("res://src/client/grass_view.gd")._make_pebble()
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.seed = 9100 + _skirt_meshes.size()
 		var tool: SurfaceTool = SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var far: SurfaceTool = SurfaceTool.new()   # the same chunks of 20 faces, drawn past the near blocks
 		far.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var bare: SurfaceTool = SurfaceTool.new()   # the small stones alone: a skirt with a worked chunk draws its chunks one by one over these
+		bare.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var hulls: Array = []
 		var spheres: Array = []
-		var low: Array = []   # three small-chunk shapes of 80 faces (rocks8: 9 chunks of 320 faces a skirt drew over a million triangles in range)
+		var places: Array = []
+		var looks: Array = []
+		var low: Array = _skirt_chunk_looks(1)   # three small-chunk shapes of 80 faces (rocks8: 9 chunks of 320 faces a skirt drew over a million triangles in range)
+		var lowest: Array = _skirt_chunk_looks(0)
 
-		var lowest: Array = []
-
-		for k in 3:
-			low.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, 1))
-			lowest.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, 0))
-
-		var placed: Array = [[0.0, 0.0, 1.0]]   # [x, z, size]: the rock itself, then each chunk
-
-		for n in range(chunks * 8):   # tries: a chunk that would overlap another is left out
-			if placed.size() > chunks:
-				break
-
-			var angle: float = rng.randf() * TAU
-			var size: float = lerpf(0.35, 0.95, pow(rng.randf(), 1.2)) if foot else lerpf(0.25, 0.7, pow(rng.randf(), 1.4))
-			var out: float = (lerpf(1.1, 4.5, sqrt(rng.randf())) if foot else lerpf(1.1, 2.6, rng.randf())) + size * 0.5
-			var at: Vector2 = Vector2(cos(angle), sin(angle)) * out
-			var clear: bool = true
-
-			for q in placed:
-				var gap: float = at.distance_to(Vector2(float(q[0]), float(q[1]))) - size - float(q[2])
-				if foot:   # a field hard to cross: packed, touching or a gap of at least 0.2 radii (0.4 m at the smallest foot rock)
-					clear = clear and gap > -(size + float(q[2])) * 0.25 and (gap < 0.0 or gap >= 0.2)
-				else:
-					clear = clear and gap > -(size + float(q[2])) * 0.15 and (gap < 0.0 or gap >= 0.5)   # a little into each other, or well apart
-
-			if not clear:
-				continue
-
-			placed.append([at.x, at.y, size])
-			var pick: int = rng.randi() % low.size()
+		for c in plan["chunks"]:
+			var pick: int = int(c[3])
 			var chunk: ArrayMesh = low[pick]   # fresh, angular
+			var size: float = float(c[2])
 			var box: AABB = chunk.get_aabb()
 			var unit: float = maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
-			var place: Transform3D = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3(1.0, 0.0, 0.0), rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * (size / unit)),
-				Vector3(at.x, -(box.position.y + box.size.y * 0.35) * (size / unit), at.y))   # a third set into the ground
+			var place: Transform3D = Transform3D(Basis(Vector3.UP, float(c[4])).rotated(Vector3(1.0, 0.0, 0.0), float(c[5])).scaled(Vector3.ONE * (size / unit)),
+				Vector3(float(c[0]), -(box.position.y + box.size.y * 0.35) * (size / unit), float(c[1])))   # a third set into the ground
 			tool.append_from(chunk, 0, place)
 			far.append_from(lowest[pick], 0, place)
+			places.append(place)
+			looks.append(pick)
 			var points: PackedVector3Array = PackedVector3Array()
 
 			for v in chunk.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -4487,15 +4956,48 @@ func _skirt_mesh(variant: int) -> Array:
 
 			spheres.append([bounds.get_center(), bounds.size.length() * 0.5])   # a sphere round the chunk (the open-round-the-player test)
 
-		for n in range(SKIRT_STONES):
-			var angle: float = rng.randf() * TAU
-			var out: float = lerpf(1.05, 3.0, pow(rng.randf(), 1.3))
-			var size: float = lerpf(0.06, 0.18, rng.randf())
-			tool.append_from(pebble, 0, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(cos(angle) * out, -0.25 * size, sin(angle) * out)))
+		for st in plan["stones"]:
+			var angle: float = float(st[0])
+			var out: float = float(st[1])
+			var size: float = float(st[2])
+			var stone_xf: Transform3D = Transform3D(Basis(Vector3.UP, float(st[3])).scaled(Vector3.ONE * size), Vector3(cos(angle) * out, -0.25 * size, sin(angle) * out))
+			tool.append_from(pebble, 0, stone_xf)
+			bare.append_from(pebble, 0, stone_xf)
 
-		_skirt_meshes.append([tool.commit(), hulls, far.commit(), spheres])
+		_skirt_meshes.append([tool.commit(), hulls, far.commit(), spheres, bare.commit(), places, looks])
 
 	return _skirt_meshes[variant]
+
+
+# The chunk shapes a skirt picks from (RockSkirt.LOOKS), at OreRockLook detail `detail` (1: 80 faces, 0: 20), made once.
+func _skirt_chunk_looks(detail: int) -> Array:
+	if not _skirt_looks.has(detail):
+		var made: Array = []
+
+		for k in RockSkirt.LOOKS:
+			made.append(OreRockLook.make_mesh(201 + k * 17, 8, 0.3, 0.4, 1.25, detail))
+
+		_skirt_looks[detail] = made
+
+	return _skirt_looks[detail]
+
+
+# How big chunk `n` of a rock is drawn and built now, as a share of its full size: 1 untouched, BoulderWear's line as it is broken, 0 gone.
+func _chunk_share(entry: Dictionary, n: int) -> float:
+	var w: Array = RockSkirt.worked(entry, n)
+
+	if w.is_empty():
+		return 1.0
+
+	if int(w[0]) <= 0:
+		return 0.0
+
+	return BoulderWear.radius_now(1.0, int(w[0]), int(w[1]))
+
+
+# Chunk `n`'s place in its skirt (`place`, at radius 1) scaled by `share` round its own foot, so a worked chunk shrinks where it lies.
+static func _chunk_xf(place: Transform3D, share: float) -> Transform3D:
+	return Transform3D(place.basis.scaled(Vector3.ONE * share), Vector3(place.origin.x, place.origin.y * share, place.origin.z))
 
 
 # The collision of a skirt's chunks at `radius` (a talus field to climb over, not walk through): a convex hull a chunk (cheaper than one concave
@@ -4637,6 +5139,10 @@ func _size_boulder(entry: Dictionary) -> void:
 				entry["shape"].position = Vector3.ZERO
 
 			convex.points = points
+	if int(entry["left"]) <= 0:
+		(entry["shape"] as CollisionShape3D).disabled = true   # broken up: nothing of the rock itself to stand on or strike (its broken rock round it stays)
+		lump_node.visible = false
+
 	var crack: float = BoulderWear.crack(int(entry["left"]), int(entry["total"]))
 	lump_node.material_overlay = _crack_material() if crack >= 0.01 else null   # the overlay draws nothing under 0.01 (CRACK_SHADER discards): a whole rock skips that second pass
 	lump_node.set_instance_shader_parameter("crack", crack)   # cracks from the first blow, more and wider as the rock is used up
@@ -4679,8 +5185,7 @@ void fragment() {
 
 func _crack_material() -> ShaderMaterial:
 	if _boulder_cracks == null:
-		var shader: Shader = Shader.new()
-		shader.code = CRACK_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(CRACK_SHADER)
 		_boulder_cracks = ShaderMaterial.new()
 		_boulder_cracks.shader = shader
 
@@ -4713,12 +5218,32 @@ func _crumble_boulder(entry: Dictionary) -> void:
 
 # The boulder a strike at this point landed on (0 when none): within its radius and a little; of rocks lying together (scree, rocky ground)
 # the one whose edge is nearest the point, so a blow lands on the rock struck, not on a neighbour listed first.
+# What rock a ray `hit` (intersect_ray's answer) struck: [world id, chunk], the chunk of its broken rock (RockSkirt) or -1 for the rock itself;
+# [0, -1] for none. A rock's own body names it (Dave 5 Dec 2026, R-RES-ALL-ROCKS-BREAK: the broken rock round a mountain rock gave the stone
+# sound and nothing, its blows fell through to the ground under it); else the nearest rock to the point (boulder_near).
+func rock_struck(hit: Dictionary) -> Array:
+	var body: Object = hit.get("collider")
+
+	if body is CollisionObject3D and body.has_meta("rock_id") and _boulders.has(int(body.get_meta("rock_id"))):
+		var shape_node: Object = (body as CollisionObject3D).shape_owner_get_owner((body as CollisionObject3D).shape_find_owner(int(hit.get("shape", 0))))
+		var chunk: int = int(shape_node.get_meta("chunk", -1)) if shape_node != null else -1
+
+		if chunk >= 0 or int(_boulders[int(body.get_meta("rock_id"))]["left"]) > 0:
+			return [int(body.get_meta("rock_id")), chunk]
+
+	return [boulder_near(hit["position"]) if hit.has("position") else 0, -1]
+
+
 func boulder_near(point: Vector3) -> int:
 	var best: int = 0
 	var best_gap: float = INF
 
 	for id in _boulders:
 		var entry: Dictionary = _boulders[id]
+
+		if int(entry["left"]) <= 0:
+			continue   # broken up: only its broken rock is left, struck by its own shapes (rock_struck)
+
 		var flat: float = Vector2(point.x - entry["pos"].x, point.z - entry["pos"].z).length()
 
 		var now: float = float(entry.get("now", entry["radius"]))
@@ -4807,7 +5332,7 @@ func _forget(id: int) -> void:
 	if _boulders.has(id):
 		var gone: Dictionary = _boulders[id]
 
-		if int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
+		if int(gone["left"]) > 0 and int(gone["left"]) <= maxi(3, int(float(gone["total"]) * 0.03)) and _player_position.is_valid() and (gone["pos"] as Vector3).distance_to(_player_position.call()) < 30.0:
 			_crumble_boulder(gone)   # mined out, not just out of range
 
 		_rock_cell_dirty(id)   # its cell draws again without it
@@ -5999,6 +6524,11 @@ static func _has_solid(node: Node) -> bool:
 	return false
 
 
+# A bridge of any tier (bridge_look.gd draws the tier from the structure's bridge row), with the ramps and supports the server sent.
+func _bridge_model(state: int, extra: Dictionary) -> Node3D:
+	return BridgeLook.build(_structure_by_state(state).get("bridge", {}), float(extra.get("ra", 0.0)), float(extra.get("rb", 0.0)), extra.get("sup", []))
+
+
 func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	if look == "kiln":   # the brick kiln smokes while lit (its look-table mesh alone has no fire)
 		return _make_brick_kiln(bool(extra.get("lit", false)))
@@ -6017,6 +6547,14 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"log_bridge":
+			return _bridge_model(state, extra)
+		"pinned_log_bridge":
+			return _bridge_model(state, extra)
+		"board_bridge":
+			return _bridge_model(state, extra)
+		"stone_bridge":
+			return _bridge_model(state, extra)
 		"mine_shaft":
 			return MineShaftLook.build(_structure_by_state(state).get("mine", {}), bool(extra.get("done", false)) and not extra.has("ghost"))
 		"campfire":
@@ -6051,9 +6589,14 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	return _make_block()   # the chopping block (and any name nobody drew yet) is a plain block
 
 
-# The materials a blueprint site still needs, one line each: green when the pack, the ground beside you and containers within 30 m hold enough, red when not.
-func _site_lines(site: Array) -> String:
+# The blueprint list (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "when targeting a blue print it should show its name and what materials it still needs
+# in a list format. I like the current green and red list"): its name, then one line per material still needed, green when what is to hand covers
+# it, red when not; a list even for one material, shown whenever the crosshair is on the blueprint (inspection mode or not).
+func _site_lines(site: Array, title: String = "") -> String:
 	var lines: PackedStringArray = []
+
+	if title != "":
+		lines.append("[b]%s[/b]" % title)
 
 	for line in site:
 		var need: int = int(line[1])
@@ -6065,6 +6608,16 @@ func _site_lines(site: Array) -> String:
 		lines.append("[color=%s]%d %s  (%d to hand)[/color]" % [colour, need, table.cost_sentence(table.number_of(str(line[0]))), int(line[2])])
 
 	return "[center]%s[/center]" % "\n".join(lines)
+
+
+# A blueprint's name for its list: the piece it builds, "Wall - Crude (blueprint)".
+func site_name(id: int) -> String:
+	var number: int = int(_world[id].get("number", 0))
+	if number <= 0:
+		number = table.number_of(str(_structure_by_state(int(_world[id]["state"])).get("item", "")))
+
+	var piece: String = table.name_of(number) if number > 0 else ""
+	return ("%s (blueprint)" % piece) if piece != "" else "Blueprint"
 
 
 # A blueprint site is the real model drawn blue and 60 percent see-through, with nothing solid about it: you walk through it.
@@ -6101,8 +6654,8 @@ func _forge_fire(model: Node3D, state: int, extra: Dictionary) -> Node3D:
 
 
 # The ghost's model: a lit campfire is shown cold, a forge with no fire.
-func ghost_model(state: int) -> Node3D:
-	return _model_for_state(state, {"ghost": true})
+func ghost_model(state: int, more: Dictionary = {}) -> Node3D:   # more: a bridge's ramp lengths (ra, rb) for its ghost
+	return _model_for_state(state, more.merged({"ghost": true}))
 
 
 # A burning or laid fire takes the campfire's model for its stone ring when the file is here (its log teepee is the laid and burning wood); a
@@ -6327,6 +6880,7 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 const WARM_BUDGET_USEC := 6000
 const SLOW_WARM_MS := 50.0         # a single loose mesh slower than this is named in the log
 var _warm_queue: Array = []        # item numbers still to build
+var _warm_stages: Array = []       # [name, Callable] prewarm pieces still to run, one a frame before the queue
 var _warm_usec: int = 0            # time spent building them so far
 var _warm_frames: int = 0
 
@@ -6374,37 +6928,41 @@ func _start_loose_prewarm() -> void:
 	_queue_rock_hulls()
 	FrameProbe.stop("loose prewarm start: rock shapes", tq_rocks)
 	var t0: int = Time.get_ticks_usec()
-
-	var tq_pick: int = FrameProbe.start()
-
-	for group in PICKUP_FILES:
-		_pickup_group(group)
-
-	FrameProbe.stop("loose prewarm start: pickup models", tq_pick)
 	var tq_nums: int = FrameProbe.start()
 	_warm_queue = _loose_prewarm_numbers()
 	FrameProbe.stop("loose prewarm start: item list", tq_nums)
 	var tq_models: int = FrameProbe.start()
-	BasicLook.warm_models()   # the handsaw models' files, on a loader thread
+	BasicLook.warm_models(_warm_queue.map(func(n: int) -> String: return table.id_of(n)))   # the handsaw models' files and these loose things' models, on a loader thread
 	FrameProbe.stop("loose prewarm start: model loads asked", tq_models)
 	_warm_usec = Time.get_ticks_usec() - t0
 	_warm_frames = 0
-	var tq_piece: int = FrameProbe.start()
-	PieceLook.prewarm()
-	FrameProbe.stop("loose prewarm start: piece pictures", tq_piece)
-	var tq_felled: int = FrameProbe.start()
-	_prewarm_felled()
-	FrameProbe.stop("loose prewarm start: stump", tq_felled)
-	var tq_fires: int = FrameProbe.start()
-	_prewarm_fires()
-	FrameProbe.stop("loose prewarm start: fires", tq_fires)
+	# The rest, one a frame after the welcome (QA #48, R-CORE-FIRST-TIME: the welcome's frame held 0.6 s warm and 2.1 s cold of these, Lane A 6 Dec 2026).
+	_warm_stages = [
+		["pickup models", _pickup_groups],
+		["piece pictures", func(): PieceLook.prewarm()],
+		["stump", _prewarm_felled],
+		["fires", _prewarm_fires],
+	]
+
+
+func _pickup_groups() -> void:
+	for group in PICKUP_FILES:
+		_pickup_group(group)
 
 
 func _warm_step() -> void:
 	var t0: int = Time.get_ticks_usec()
 
-	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC:
+	var waiting: int = 0   # models still on the loader thread this frame: put back, built a later frame (never read again on the main thread)
+
+	while not _warm_queue.is_empty() and Time.get_ticks_usec() - t0 < WARM_BUDGET_USEC and waiting < _warm_queue.size():
 		var number: int = int(_warm_queue.pop_front())
+
+		if BasicLook.model_waiting(table.id_of(number)):
+			_warm_queue.append(number)
+			waiting += 1
+			continue
+
 		var t_one: int = Time.get_ticks_usec()
 		_mesh_for(number)
 		var one_ms: float = float(Time.get_ticks_usec() - t_one) / 1000.0
@@ -6426,7 +6984,7 @@ func _prewarm_loose_meshes() -> void:
 	for group in PICKUP_FILES:
 		_pickup_group(group)
 
-	BasicLook.warm_models()   # the handsaw models' files, read before anyone takes one in hand
+	BasicLook.warm_models(_loose_prewarm_numbers().map(func(n: int) -> String: return table.id_of(n)))   # the handsaw models' files and the loose things' models, read before anyone sees one
 	var t_pick: int = Time.get_ticks_usec()
 
 	for id in table.ids():
@@ -6851,12 +7409,20 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 	strength = attributes[0] if attributes.size() > 0 else 50
 	memory = attributes[1] if attributes.size() > 1 else 50
-	var rose: bool = not skill_rows.is_empty() and skill_rose(skill_rows, rows)
+	# The first list after joining sets the levels; after it, a skill with no row yet stands at 1 (R-SKILLS-OPEN), so one that first shows
+	# above 1 (an admin set, a training, a parent fed past 1) is a rise too. Hello sends no rows for a new character, so an empty
+	# skill_rows cannot mean "not joined yet".
+	var rises: Array = skill_rises(skill_rows, rows, 1) if _skills_seen else []
+	_skills_seen = true
 	skill_rows = rows
 	_update_trail_mult()
 
-	if rose and skill_up_event.is_valid():
+	if not rises.is_empty() and skill_up_event.is_valid():
 		skill_up_event.call()
+
+	if skill_gain_event.is_valid():
+		for rise in rises:
+			skill_gain_event.call(skill_name_at(int(rise[0])), int(rise[1]))
 
 	if _character != null:
 		_character.refresh()
@@ -6867,16 +7433,44 @@ func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 
 # True when some skill's whole working level (row[1]) is higher in `new_rows` than in `old_rows`. Rust (a drop) and new rows do not count.
 static func skill_rose(old_rows: Array, new_rows: Array) -> bool:
+	return not skill_rises(old_rows, new_rows).is_empty()
+
+
+# Each skill whose whole working level (row[1]) is higher in `new_rows` than in `old_rows`: [skill index, whole levels gained], in row order.
+# Rust (a drop) does not count; progress inside a level is not a rise. A skill with no old row counts from `new_from` (the level every skill
+# starts at), or not at all when `new_from` is negative.
+static func skill_rises(old_rows: Array, new_rows: Array, new_from: int = -1) -> Array:
 	var before: Dictionary = {}
+	var out: Array = []
 
 	for row in old_rows:
 		before[int(row[0])] = int(row[1])
 
 	for row in new_rows:
-		if before.has(int(row[0])) and int(row[1]) > int(before[int(row[0])]):
-			return true
+		var was: int = int(before.get(int(row[0]), new_from))
 
-	return false
+		if (before.has(int(row[0])) or new_from >= 0) and int(row[1]) > was:
+			out.append([int(row[0]), int(row[1]) - was])
+
+	return out
+
+
+# The shown name of the skill a skills row numbers (skills.json "skills" in order: 0 Gathering ...); the id when it has no name.
+func skill_name_at(index: int) -> String:
+	if _skill_order.is_empty():
+		_read_skill_order()
+
+	if index < 0 or index >= _skill_order.size():
+		return "Skill"
+
+	return str(_skill_defs.get(_skill_order[index], {}).get("name", _skill_order[index]))
+
+
+func _read_skill_order() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
+	var defs: Variant = (parsed as Dictionary).get("skills", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+	_skill_defs = defs if typeof(defs) == TYPE_DICTIONARY else {}
+	_skill_order = _skill_defs.keys() if not _skill_defs.is_empty() else ["-"]
 
 
 # The inner voice (protocol 38): the text as a subtitle for a few seconds; Sounds plays the line's recording when there is one.
@@ -6894,8 +7488,7 @@ func _on_thought(line_id: String, text: String, kind: String) -> void:
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
 func skill_level_of(skill: String) -> float:
 	if _skill_order.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
-		_skill_order = (parsed.get("skills", {}) as Dictionary).keys() if typeof(parsed) == TYPE_DICTIONARY else ["-"]
+		_read_skill_order()
 
 	var index: int = _skill_order.find(skill)
 
@@ -7415,15 +8008,19 @@ func quick_key(event: InputEventKey) -> bool:
 
 	var slot: int = _hover if _hover >= 0 else (key_slot(hotbar_hover) if hotbar_hover >= 0 else _selected)   # a hotbar box is a pack slot too (TEST-008)
 
+	# E eats food anywhere: the pack alone, with a chest or station open, on a pack slot or a hotbar box, hovered or selected (Dave 5 Dec 2026,
+	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
+	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
-		if hotbar_hover >= 0 and _hover < 0:
+		if hotbar_hover >= 0 and _hover < 0 and not e_eats(key_slot(hotbar_hover)):
 			hotbar_to_pack(hotbar_hover)
 			return true
 
-		if slot >= 0 and not chest_mode and eat_slot(slot):
+		if slot >= 0 and (not chest_mode or e_eats(slot)) and eat_slot(slot):
 			var hover: int = _hover   # the pointer moving to another slot (or off) stops it
+			var box: int = hotbar_hover
 			var e_key: Key = int(KeyBindings.binding("use_item")["key"]) as Key
-			_start_eat_hold(slot, func() -> bool: return Input.is_key_pressed(e_key) and open and not chest_mode and _hover == hover)
+			_start_eat_hold(slot, func() -> bool: return Input.is_key_pressed(e_key) and open and _hover == hover and hotbar_hover == box)
 
 		return true
 
@@ -7455,6 +8052,8 @@ func quick_key(event: InputEventKey) -> bool:
 	if KeyBindings.matches(event, "transfer_item"):
 		if chest_mode and _chest_hover.size() == 2:
 			_container_part.on_slot(bool(_chest_hover[0]), int(_chest_hover[1]))
+		elif chest_mode and hotbar_hover >= 0:
+			_container_part.put_from_pack(key_slot(hotbar_hover))   # a hotbar box is a pack slot too (Dave's play test 5 Dec 2026)
 
 		return true
 
@@ -7600,6 +8199,15 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 		if float(entry.get("warmth", 0.0)) > 0.0:
 			text += " Keeps %d%% of your body heat in." % int(round(float(entry["warmth"]) * 100.0))
 
+		if _stealth_cfg.is_empty():
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))
+			_stealth_cfg = (parsed as Dictionary).get("stealth", {"none": true}) if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
+
+		var quiet: String = GearStealth.hint(table.id_of(number), entry, _stealth_cfg)
+
+		if quiet != "":
+			text += " " + quiet
+
 		if float(entry.get("carry_bonus_kg", 0.0)) > 0.0:
 			text += " Spreads the weight: you can carry %.0f kg more." % float(entry["carry_bonus_kg"])
 
@@ -7635,7 +8243,7 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	if int(entry.get("value", 0)) > 0 and str(entry.get("kind", "")) != "coin":
 		text += "\nWorth about %s" % coin_text(int(entry["value"]) * count) + (" (%s each)" % coin_text(int(entry["value"])) if count > 1 else "")
 
-	text += "\nKeys: Split (%s), Drop (%s), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]
+	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 
 	if int(entry.get("durability", 0)) > 0:
 		text += "\nlasts %d uses; " % SmithingRules.max_of(entry, item_inst)
@@ -8749,6 +9357,31 @@ func run_chest_test(client) -> void:
 	quick_key(press)
 	await get_tree().create_timer(1.0).timeout
 	FreezeWatchScript.printer.line("Chest test: quick key T, stones in chest %d, in pack %d" % [chest_inv.count_of(stone) if chest_inv != null else -1, inventory.count_of(stone)])
+
+	# T on a hotbar box moves its stack in too (Dave's play test 5 Dec 2026): take the stones back, put them on a hotbar key, hover that box.
+	if chest_inv == null or chest_inv.numbers.find(stone) < 0:
+		_finish_early(client)
+		return
+
+	net.inventory_action.rpc_id(1, Net.ACT_CHEST_TAKE, chest_inv.numbers.find(stone), id, chest_inv.count_of(stone), Vector3.ZERO)
+	await get_tree().create_timer(1.0).timeout
+	stone_slot = inventory.numbers.find(stone)
+
+	if stone_slot >= inventory.hotbar_slots:
+		var free_key: int = inventory.numbers.slice(0, inventory.hotbar_slots).find(0)
+
+		if free_key >= 0:
+			net.inventory_action.rpc_id(1, Net.ACT_MOVE, stone_slot, free_key, 0, Vector3.ZERO)
+			await get_tree().create_timer(1.0).timeout
+			stone_slot = inventory.numbers.find(stone)
+
+	var on_key: int = stone_slot if stone_slot >= 0 and stone_slot < inventory.hotbar_slots else -1
+	_chest_hover = []
+	hotbar_hover = on_key
+	quick_key(press)
+	hotbar_hover = -1
+	await get_tree().create_timer(1.0).timeout
+	FreezeWatchScript.printer.line("Chest test: hotbar key %d T, stones in chest %d, in pack %d" % [on_key, chest_inv.count_of(stone) if chest_inv != null else -1, inventory.count_of(stone)])
 	_finish_early(client)
 
 

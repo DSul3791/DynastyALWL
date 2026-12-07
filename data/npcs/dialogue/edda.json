@@ -73,6 +73,44 @@
 					"goto": "bounty"
 				},
 				{
+					"text": "Any dangers out there?",
+					"goto": "dangers"
+				},
+				{
+					"text": "Can I keep watch tonight?",
+					"goto": "watch"
+				},
+				{
+					"text": "Teach me to fight.",
+					"goto": "lessons",
+					"if": {
+						"trainer": "ready"
+					}
+				},
+				{
+					"text": "Teach me to fight.",
+					"goto": "not_ready",
+					"if": {
+						"trainer": "not_ready"
+					}
+				},
+				{
+					"text": "What weapons do you sell?",
+					"goto": "wares"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"dangers": {
+			"text": [
+				"Plenty. Ask, and I will tell you.",
+				"Bandits, goblins and worse. Which?"
+			],
+			"choices": [
+				{
 					"text": "What about bandits?",
 					"goto": "bandits"
 				},
@@ -81,32 +119,29 @@
 					"goto": "goblins"
 				},
 				{
-					"text": "Can I keep watch tonight?",
-					"goto": "watch"
-				},
-				{
 					"text": "Any old ruins about?",
 					"goto": "ruins"
 				},
 				{
-					"text": "Teach me the sword.",
-					"goto": "teach",
-					"if": {
-						"can_train": [
-							"swordplay",
-							1
-						]
-					}
-				},
+					"text": "Anything else?",
+					"goto": "post"
+				}
+			]
+		},
+		"wares": {
+			"text": [
+				"Spears, clubs and shields. Metal comes from the smith.",
+				"Good wood and stone. They will see you through."
+			],
+			"effects": [
 				{
-					"text": "Teach me the sword.",
-					"goto": "not_ready",
-					"if": {
-						"not_ready": [
-							"swordplay",
-							1
-						]
-					}
+					"open_shop": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
 				},
 				{
 					"text": "Goodbye.",
@@ -262,23 +297,6 @@
 			"choices": [
 				{
 					"text": "I will.",
-					"goto": "bye"
-				}
-			]
-		},
-		"teach": {
-			"text": "Hold the blade loose. Again, and again. There.",
-			"effects": [
-				{
-					"train_skill": [
-						"swordplay",
-						1
-					]
-				}
-			],
-			"choices": [
-				{
-					"text": "Thank you.",
 					"goto": "bye"
 				}
 			]

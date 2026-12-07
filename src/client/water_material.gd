@@ -40,6 +40,7 @@ uniform vec3 sun_toward = vec3(0.3, 0.8, 0.5);   // the direction to the sun (we
 uniform vec2 sea_origin = vec2(0.0);   // M5 (ocean_waves.gd): the swell is drawn relative to this phase origin near the camera, so it stays exact far out
 uniform vec2 sea_phase[4];           // per wave: its phase and its crest phase at sea_origin, mod 2 pi, worked out in 64-bit floats on the CPU
 uniform float sea_clock = 0.0;       // 1: the client folds the time into sea_phase too (ocean_waves.gd), so TIME (which rolls over) is not used for the swell
+uniform float sea_waves = 1.0;       // storm waves: the swell's heights and slopes times this (1 + Weather.WAVE_STORM_X x Weather.wave_size, weather_look.gd)
 uniform float sea_lift_from_m = 80.0;    // the swell's heights lift the sea plane out to here, then fade to flat by sea_lift_to_m (the far mesh is coarse)
 uniform float sea_lift_to_m = 240.0;
 uniform float sea = 0.0;             // 1 on the sea plane (terrain_client.gd): swell, depth colours from the beach out, surf foam at the shore, a darker line at the horizon
@@ -104,7 +105,7 @@ float sea_height(vec2 p, float time) {
 		float k = 6.2831853 / SEA_WAVES[i].z;
 		float phase = dot(d, q) * k + sea_phase[i].x - time * sqrt(9.81 * k) * 0.6;
 		float crest = 0.65 + 0.35 * sin(dot(vec2(-d.y, d.x), q) * k * 0.21 + sea_phase[i].y + float(i) * 1.7);
-		h += SEA_HEIGHTS_M[i] * crest * sin(phase);
+		h += SEA_HEIGHTS_M[i] * sea_waves * crest * sin(phase);
 	}
 	return h;
 }
@@ -223,7 +224,7 @@ vec2 sea_slope(vec2 p, float time, float dist) {
 		float phase = dot(d, q) * k + sea_phase[i].x - time * speed;
 		// Kathreen 1 Nov: sea pictures showed a regular lattice (four pure sine waves). A slow cross-crest modulation breaks the grid; UNTESTED, check by picture and revert if worse.
 		float crest = 0.65 + 0.35 * sin(dot(vec2(-d.y, d.x), q) * k * 0.21 + sea_phase[i].y + float(i) * 1.7);
-		slope += d * k * SEA_WAVES[i].w * crest * cos(phase) / (1.0 + dist / (SEA_WAVES[i].z * 25.0));      // a wave fades out at 25 of its own lengths, so far water has only the long swell (no moire)
+		slope += d * k * SEA_WAVES[i].w * sea_waves * crest * cos(phase) / (1.0 + dist / (SEA_WAVES[i].z * 25.0));      // a wave fades out at 25 of its own lengths, so far water has only the long swell (no moire)
 	}
 	return slope;
 }
@@ -518,10 +519,8 @@ static var _shader_low: Shader = null    # Low: no screen or depth copy
 
 static func make() -> ShaderMaterial:
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = "#define SCENE_READS\n" + SHADER
-		_shader_low = Shader.new()
-		_shader_low.code = SHADER
+		_shader = preload("res://src/client/shader_pool.gd").shared("#define SCENE_READS\n" + SHADER)
+		_shader_low = preload("res://src/client/shader_pool.gd").shared(SHADER)
 
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = _shader

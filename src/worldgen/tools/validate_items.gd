@@ -3,6 +3,7 @@ extends SceneTree
 const SkillWebCheck := preload("res://src/shared/skill_web.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const InventoryCheck := preload("res://src/shared/inventory.gd")
+const GearStealthRules := preload("res://src/shared/gear_stealth.gd")   # which stealth row an item has (clothing.json stealth)
 
 # Item data validator: items.json, gathered.json, recipes.json, drops.json, cooking.json.
 # Checks numbers, unknown ids, orphan core items and recipes that can never be made.
@@ -315,8 +316,8 @@ func _init() -> void:
 				if not ["pyramid", "mound", "cone"].has(String(pile.get("shape", ""))) or int(pile.get("handful", 0)) < 1 or tint.size() != 3 or float(pile.get("rock", 0.0)) <= 0.0 or float(pile.get("squash", 0.0)) <= 0.0:
 					fail("items.json: '%s' pile row needs shape pyramid, mound, cone, logs or boards, handful 1 or more, color [r, g, b], rock and squash above 0 (logs: len and radius)" % id)
 
-				if String(pile.get("shape", "")) == "cone" and float(pile.get("density_kg_m3", 0.0)) <= 0.0:   # a solid cone of the stones' own volume (PileLook._cone_mesh)
-					fail("items.json: '%s' cone pile row needs density_kg_m3 above 0" % id)
+				if String(pile.get("shape", "")) == "cone" and float(pile.get("density_kg_m3", 0.0)) <= 0.0:   # a rock pile of the stones' own volume (PileRules, PileLook._cone_mesh)
+					fail("items.json: '%s' rock pile (cone) row needs density_kg_m3 above 0" % id)
 
 			if (pile.has("color2") and (typeof(pile["color2"]) != TYPE_ARRAY or (pile["color2"] as Array).size() != 3)) or float(pile.get("mix", 0.0)) < 0.0 or float(pile.get("mix", 0.0)) > 1.0 or float(pile.get("lumps", 0.0)) < 0.0 or float(pile.get("lumps", 0.0)) > 0.5 or float(pile.get("rough", 1.0)) <= 0.0 or float(pile.get("rough", 1.0)) > 1.0:
 				fail("items.json: '%s' pile row needs color2 [r, g, b], mix 0 to 1, lumps 0 to 0.5 and rough above 0 to 1 when it sets them (PileLook._cone_mesh)" % id)
@@ -351,6 +352,10 @@ func _init() -> void:
 		if String(item.get("kind", "")) == "tool" and ["copper", "bronze", "iron", "steel"].has(String(item.get("material", ""))) and item.has("durability") and not bool(item.get("retired", false)) and (item.get("repair", []).is_empty() or String(item.get("repair_station", "")) == ""):
 			fail("items.json: metal tool '%s' needs repair materials and a repair_station" % id)
 
+		# Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS): "stone tools should not be fixable they just need to break and you make new tools".
+		if String(item.get("material", "")) == "stone" and (not item.get("repair", []).is_empty() or String(item.get("repair_station", "")) != ""):
+			fail("items.json: stone tool '%s' must not be mendable (no repair, no repair_station)" % id)
+
 		# Catalog Phase 2c code (src/shared/smithing_rules.gd): a row with durability and no repair is disposable, gone when it breaks; any
 		# other is mended at its repair_station; an edge dulls against the row's durability and is sharpened, so it needs a repairable row (s2.2 rule 8).
 		if String(item.get("repair_station", "")) != "" and not served.has(String(item["repair_station"])):
@@ -373,6 +378,10 @@ func _init() -> void:
 	# The showroom (data/items/showroom.json) fills the world with REAL items: every row entry must be an existing item with a description to inspect.
 	for row in _read("showroom.json").get("rows", []):
 		for entry in row.get("items", []):
+			if typeof(entry) != TYPE_ARRAY or (entry as Array).is_empty() or typeof(entry[0]) != TYPE_STRING:
+				fail("showroom.json row %s: an entry is not [item id, count] (%s)" % [String(row.get("label", "")), str(entry)])
+				continue
+
 			var show_id: String = String(entry[0])
 			var show_item: Dictionary = items_file.get("items", {}).get(show_id, gathered_file.get("items", {}).get(show_id, {}))
 
@@ -592,7 +601,8 @@ func _init() -> void:
 
 	for id in gathered_file.get("items", {}):
 		if not yields.has(id):
-			warn("gathered.json: '%s' is no longer a flora yield" % id)
+			if not bool(gathered_file["items"][id].get("retired", false)):   # a retired material is no flora yield on purpose (R-ITEM-PURPOSE)
+				warn("gathered.json: '%s' is no longer a flora yield" % id)
 		else:
 			gatherable[id] = true
 			obtainable[id] = true
@@ -769,6 +779,36 @@ func _init() -> void:
 		for species_id in live_items:
 			want_item.call(String(live_items[species_id]), "traps.json live_items")
 			obtainable[String(live_items[species_id])] = true
+
+	# Chicken coops (R-ANIMAL-COOP-TIERS, server_coops.gd): the birds lay their own eggs (coops.json lay), and a bird that starves is left as the item
+	# its live item names in kill_to (the Live chicken's Whole chicken).
+	var coops_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/coops.json"))
+	var lays: Dictionary = (coops_parsed as Dictionary).get("lay", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
+
+	for live_id in lays:
+		var laid: String = String(lays[live_id][0])
+		want_item.call(String(live_id), "coops.json lay")
+		want_item.call(laid, "coops.json lay")
+		obtainable[laid] = true
+
+	# Breeding (R-ANIMAL-COOP-BREEDING): a trap's bird is a hen or a male of its kind; chicks hatch in a coop and grow to young birds and adults.
+	var broods: Dictionary = (coops_parsed as Dictionary).get("broods", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
+
+	for sp in broods:
+		for r in ["hen", "male", "chick", "young_hen", "young_male", "egg"]:
+			want_item.call(String(broods[sp].get(r, "")), "coops.json broods %s" % sp)
+			obtainable[String(broods[sp].get(r, ""))] = true
+
+	var litters: Dictionary = (coops_parsed as Dictionary).get("litters", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
+
+	for adult in litters:   # a cage's rabbits have young (R-ANIMAL-RABBIT-BREEDING)
+		want_item.call(String(litters[adult].get("young", "")), "coops.json litters %s" % adult)
+		obtainable[String(litters[adult].get("young", ""))] = true
+
+	for id in all:
+		if String(all[id].get("kill_to", "")) != "":
+			want_item.call(String(all[id]["kill_to"]), "%s kill_to" % id)
+			obtainable[String(all[id]["kill_to"])] = true
 
 		# Cooking.
 	want_item.call(String(cooking.get("gives", "")), "cooking.json gives")
@@ -1416,6 +1456,31 @@ func _init() -> void:
 		for hung in clothing_cfg.get("belt_hangs", []):
 			if not places.has(hung):
 				fail("clothing.json: belt_hangs %s is not a worn position" % hung)
+
+		# Clothing noise and stealth (R-CLOTH-STEALTH-GEAR, src/shared/gear_stealth.gd): every row is six numbers inside the cap; anything
+		# named stealth is plain and quiet (Dave 5 Dec 2026: "anything labeled as stealth should be plain and quiet"): no metal, no noise or look
+		# to animals or at night above 1.0 (by day dark gear shows, as he said, so that one may be higher).
+		var stealth: Dictionary = clothing_cfg.get("stealth", {})
+		var stealth_rows: Array = Dictionary(stealth.get("fabrics", {})).values() + Dictionary(stealth.get("items", {})).values()
+
+		for row in stealth_rows:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 6 or (row as Array).any(func(v): return typeof(v) not in [TYPE_INT, TYPE_FLOAT] or float(v) < 0.3 or float(v) > 2.0):
+				fail("clothing.json: stealth row %s must be six numbers from 0.3 to 2.0" % str(row))
+
+		for id in stealth.get("items", {}):
+			if not items_file.get("items", {}).has(id):
+				fail("clothing.json: stealth item '%s' is not in items.json" % id)
+
+		for id in items_file.get("items", {}):
+			var row: Dictionary = items_file["items"][id]
+
+			if String(row.get("slot", "")) == "" or String(row.get("name", "")).to_lower().find("stealth") < 0:
+				continue
+
+			var values: Array = GearStealthRules.row_of(id, row, stealth)
+
+			if String(row.get("fabric", "")) == "metal" or values.size() != 6 or float(values.slice(0, 4).max()) > 1.0 or float(values[5]) > 1.0:
+				fail("items.json: '%s' is labelled stealth, so it must be plain and quiet (no metal; noise, look to animals and at night 1.0 or less)" % id)
 	# Armour and damage modes (catalog Phase 4b, data/items/protection.json): every protect names known modes with shares 0..1 and a cover 0..1 on
 	# a worn slot; every live row that does damage (a weapon or its ammunition) names its damage mode; the attack modes and slot shares are sane.
 	var protection: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/protection.json"))

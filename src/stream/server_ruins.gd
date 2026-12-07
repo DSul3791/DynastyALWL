@@ -218,6 +218,7 @@ func tick(delta: float, players: Array) -> void:
 			_leads.erase(id)
 			npc["placed"] = false
 			npc["dormant"] = true
+			npc["state"] = npcs.STAND   # not still pointing when it shows again at dusk
 
 		npc["hidden"] = not shown
 
@@ -330,7 +331,12 @@ static func ghost_id(cell: Vector2i) -> String:
 
 func story_of(cell: Vector2i) -> Dictionary:
 	var stories: Array = cfg.get("stories", [])
-	return stories[_seed_of(cell, "story") % stories.size()] if not stories.is_empty() else {}
+	return stories[story_index(cell)] if not stories.is_empty() else {}
+
+
+# Which story (ruins.json "stories") a ruin's ghost tells; the client draws the ghost by the same row's body, height and width (outfit "ghost:<n>").
+func story_index(cell: Vector2i) -> int:
+	return _seed_of(cell, "story") % maxi((cfg.get("stories", []) as Array).size(), 1)
 
 
 func _add_ghost(cell: Vector2i, spot: Vector2) -> void:
@@ -340,7 +346,7 @@ func _add_ghost(cell: Vector2i, spot: Vector2) -> void:
 	if npcs == null or npcs.npcs.has(id):
 		return
 
-	npcs.add_ghost(id, str(cfg.get("ghost_name", "Pale figure")), Vector3(spot.x, 0.0, spot.y))
+	npcs.add_ghost(id, str(cfg.get("ghost_name", "Pale figure")), Vector3(spot.x, 0.0, spot.y), story_index(cell))
 	npcs.npcs[id]["hidden"] = not is_night()
 
 	if dialogue != null:
@@ -358,7 +364,7 @@ static func tree_of(story: Dictionary) -> Dictionary:
 			"who": {"text": str(story.get("who", "")), "effects": [{"ghost_met": true}], "choices": [{"text": "What keeps you here?", "goto": "want"}] + bye},
 			"want": {"text": str(story.get("want", "")) + " Follow me and I will show you where.", "choices": [{"text": "Show me.", "goto": "lead"}, {"text": "Not tonight.", "goto": "bye"}]},
 			"lead": {"text": "Come. Keep close.", "effects": [{"ghost_lead": true}], "end": true},
-			"waiting": {"text": "It lies where I faded. Dig there with a shovel.", "choices": [{"text": "Show me again.", "goto": "lead"}] + bye},
+			"waiting": {"text": "It lies where I pointed. Dig there with a shovel.", "choices": [{"text": "Show me again.", "goto": "lead"}] + bye},
 			"thanks": {"text": str(story.get("thanks", "")), "effects": [{"set_flag": "rest"}], "end": true},
 			"bye": {"text": "...", "end": true}}}
 
@@ -406,14 +412,23 @@ func _step_leads(delta: float) -> void:
 		var at: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
 		var them: Vector2 = Vector2((by as Vector3).x, (by as Vector3).z)
 
-		if at.distance_to(to) <= 0.5:
+		# Near its cache it stops, turns and points at the ground over it for point_s (Dave 6 Dec 2026: "its always spooky but effective when a
+		# ghost just points at something it wants you to investigate"; the client raises its arm, ghost_point.gd), then fades where it stood.
+		if at.distance_to(to) <= float(cfg.get("point_m", 3.0)) + 0.05:
+			npc["state"] = npcs.POINT
+			npc["heading"] = (to - at).angle()
+			_leads[id]["point_s"] = float(_leads[id].get("point_s", 0.0)) + delta
+
+			if float(_leads[id]["point_s"]) < float(cfg.get("point_s", 6.0)):
+				continue
+
 			_leads.erase(id)
 			_gone[id] = Time.get_ticks_msec() + int(float(cfg.get("gone_s", 60.0)) * 1000.0)
 			npc["hidden"] = true   # it fades where it stood (the client fades a ghost out)
 			npc["state"] = npcs.STAND
 
 			if tell.is_valid():
-				tell.call(peer, "The pale figure fades where it stood. Dig there with a shovel.")
+				tell.call(peer, "The pale figure points at the ground and fades. Dig there with a shovel.")
 
 			continue
 
@@ -422,7 +437,7 @@ func _step_leads(delta: float) -> void:
 			npc["heading"] = (them - at).angle()
 			continue
 
-		var step: Vector2 = at.move_toward(to, float(cfg.get("glide_mps", 1.0)) * delta)
+		var step: Vector2 = at.move_toward(to, minf(float(cfg.get("glide_mps", 1.0)) * delta, at.distance_to(to) - float(cfg.get("point_m", 3.0))))
 		var h: float = float(ground_height.call(step.x, step.y)) if ground_height.is_valid() and (not ground_ready.is_valid() or bool(ground_ready.call(step.x, step.y))) else npc["pos"].y
 		npc["pos"] = Vector3(step.x, npc["pos"].y if is_nan(h) else h, step.y)
 		npc["heading"] = (to - at).angle()

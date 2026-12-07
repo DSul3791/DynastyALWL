@@ -31,8 +31,7 @@ static var _last: Vector2 = Vector2(-1.0, 0.0)   # (strength, surface) last told
 
 static func make() -> ColorRect:
 	if _overlay_shader == null:
-		_overlay_shader = Shader.new()
-		_overlay_shader.code = OVERLAY
+		_overlay_shader = preload("res://src/client/shader_pool.gd").shared(OVERLAY)
 
 	var rect: ColorRect = ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)

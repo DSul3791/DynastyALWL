@@ -1,9 +1,10 @@
 extends Control
 
-# A look-angle ruler at the crosshair (Dave 2026-10-22): shown only underground or in water, where there is no sky to tell whether
-# you are looking level, up or down. A vertical line beside the centre of the screen with a tick every 5 degrees from -45 to +45
-# (up is the top), a longer tick and a number every 15, and a marker that rides the line at the angle you are looking. An exception
-# to "no bars on the main screen", like the server link bars.
+# A look-angle ruler at the crosshair (Dave 2026-10-22): where there is no sky to tell whether you are looking level, up or down (in water,
+# underground, and in flight). Shown only while Inspect mode is on (Dave 6 Dec 2026, R-HUD-ANGLE-INSPECT: "hide the angle indicator unless
+# someone has Inspect mode on. this goes for in the water, in caves or in the future when we have flying"). A vertical line beside the centre
+# of the screen with a tick every 10 degrees from -40 to +40 and one at 45, a number on 0, 20 and 40, and a marker that rides the line at the
+# angle you are looking.
 
 const DEGREES := 45                       # the ruler runs from -DEGREES to +DEGREES
 const PX_PER_DEGREE := 3.0
@@ -17,20 +18,23 @@ const MARK := Color(1.0, 0.85, 0.2, 0.95)
 
 var pitch_rad: float = 0.0                # set every frame by the game: the camera's up/down angle
 var _camera: Camera3D
-var _in_water: Callable                   # () -> bool
+var _in_water: Callable                   # () -> bool: swimming or the head under water
+var _inspecting: Callable                 # () -> bool: Inspect mode on
+var _flying: Callable                     # () -> bool: in flight
 var _shown_since_check: float = 0.0
 var _active: bool = false
-var enabled: bool = false                 # underground the ruler is off until the player turns it on with H (Dave 4 Nov 2026); in water it shows by itself
-var _was_underground: bool = false
-var _hint_until_msec: int = 0
-const HINT_MSEC := 8000
-const KeyBindings := preload("res://src/client/key_bindings.gd")
-const HINT_TEXT := "Press H to show inclination"
 
 
-func setup(camera: Camera3D, in_water: Callable) -> void:
+# Whether the ruler shows: Inspect mode on, and somewhere with no sky to read the angle by.
+static func shown(inspecting: bool, in_water: bool, underground: bool, flying: bool) -> bool:
+	return inspecting and (in_water or underground or flying)
+
+
+func setup(camera: Camera3D, in_water: Callable, inspecting: Callable, flying: Callable) -> void:
 	_camera = camera
 	_in_water = in_water
+	_inspecting = inspecting
+	_flying = flying
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(110.0, float(DEGREES) * 2.0 * PX_PER_DEGREE + 28.0)
 	set_anchors_preset(Control.PRESET_CENTER)
@@ -46,27 +50,14 @@ func _process(delta: float) -> void:
 
 	if _shown_since_check >= CHECK_SEC:
 		_shown_since_check = 0.0
-		var below: bool = _underground()
-		_active = (below and enabled) or (_in_water.is_valid() and bool(_in_water.call()))
+		var inspecting: bool = _inspecting.is_valid() and bool(_inspecting.call())
+		var water: bool = inspecting and _in_water.is_valid() and bool(_in_water.call())
+		var flying: bool = inspecting and _flying.is_valid() and bool(_flying.call())
+		_active = shown(inspecting, water, inspecting and not water and not flying and _underground(), flying)   # no ray work with Inspect off
+		visible = _active
 
-		if below and not _was_underground and not enabled:
-			_hint_until_msec = Time.get_ticks_msec() + HINT_MSEC   # entering a cave: remind the player the ruler is there
-
-		_was_underground = below
-		visible = _active or _hint_showing()
-
-	if _active or _hint_showing():
+	if _active:
 		queue_redraw()
-
-
-func _hint_showing() -> bool:
-	return Time.get_ticks_msec() < _hint_until_msec and not enabled
-
-
-# H: show or hide the ruler underground.
-func toggle() -> void:
-	enabled = not enabled
-	_hint_until_msec = 0
 
 
 # True when solid ground (not a tree or plant) lies over the head, or the player is down in a pit or shaft that is open to the sky:
@@ -116,9 +107,6 @@ func _draw() -> void:
 	var middle: Vector2 = Vector2(SIDE, size.y * 0.5)
 	var font: Font = ThemeDB.fallback_font
 
-	if not _active:   # only the reminder is up
-		draw_string(font, Vector2(0.0, middle.y), KeyBindings.localize(HINT_TEXT), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, MARK)
-		return
 	# Dave (build 619): a mark every 10 degrees and one more at the 45 end; no line down the middle.
 	for degrees in [-45, -40, -30, -20, -10, 0, 10, 20, 30, 40, 45]:
 		var y: float = middle.y - float(degrees) * PX_PER_DEGREE

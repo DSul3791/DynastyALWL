@@ -1,5 +1,5 @@
 {
-	"note": "Shops (Dave 2026-10-21). An NPC with an entry here can trade: a dialogue effect {\"open_shop\": true} opens the trade window. stock: items the trader sells (unlimited for now); buys: item kinds the trader will buy from the player, or \"all\"; title: the window title. Prices come from items.json value (copper) and data/items/coins.json trade. stock_rules: item id -> [most on the shelf, restock per game day]; purse_cap and purse_regen_per_day: the coin the trader can pay out (copper) and how fast it refills (data/items/coins.json trade.stock has the defaults).",
+	"note": "Shops (Dave 2026-10-21). An NPC with an entry here can trade: a dialogue effect {\"open_shop\": true} opens the trade window. stock: items the trader sells (unlimited for now); buys: item kinds the trader will buy from the player, or \"all\"; title: the window title. Prices come from items.json value (copper) and data/items/coins.json trade. stock_rules: item id -> [most on the shelf, restock per game day]; purse_cap and purse_regen_per_day: the coin the trader can pay out (copper) and how fast it refills (data/items/coins.json trade.stock has the defaults). Every shelf holds at least trade.stock shelf_min (4) and refills at least shelf_min_per_day (2) a game day, whatever its rule says (Dave 5 Dec 2026, R-TRADE-SHELF-MIN: \"just give him like 4 of each item for now and he can replenish as he needs\").",
 	"hob": {
 		"title": "Hob's stall",
 		"stock": [
@@ -65,16 +65,16 @@
 				10
 			],
 			"stone_axe": [
-				3,
-				1
+				4,
+				2
 			],
 			"stone_knife": [
-				3,
-				1
+				4,
+				2
 			],
 			"wooden_shovel": [
-				2,
-				1
+				4,
+				2
 			],
 			"torch": [
 				6,
@@ -101,8 +101,8 @@
 				2
 			],
 			"simple_backpack": [
-				1,
-				1
+				4,
+				2
 			],
 			"roast_forage": [
 				10,
@@ -163,5 +163,537 @@
 		},
 		"purse_cap": 120,
 		"purse_regen_per_day": 40
+	},
+	"cadoc": {
+		"note": "Cadoc of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Cadoc's hunting gear",
+		"stock": [
+			"wooden_bow",
+			"wooden_arrow",
+			"stone_arrow",
+			"quiver",
+			"snare",
+			"bird_trap",
+			"sling",
+			"sling_stone",
+			"sinew",
+			"hide",
+			"fur",
+			"jerky",
+			"hide_cloak"
+		],
+		"buys": [
+			"material",
+			"food",
+			"weapon",
+			"gear"
+		],
+		"stock_rules": {
+			"wooden_bow": [
+				2,
+				1
+			],
+			"wooden_arrow": [
+				60,
+				30
+			],
+			"stone_arrow": [
+				40,
+				20
+			],
+			"quiver": [
+				2,
+				1
+			],
+			"snare": [
+				6,
+				3
+			],
+			"bird_trap": [
+				6,
+				3
+			],
+			"sling": [
+				3,
+				1
+			],
+			"sling_stone": [
+				60,
+				30
+			],
+			"sinew": [
+				20,
+				10
+			],
+			"hide": [
+				10,
+				5
+			],
+			"fur": [
+				6,
+				3
+			],
+			"jerky": [
+				10,
+				5
+			],
+			"hide_cloak": [
+				2,
+				1
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"tobin": {
+		"note": "Tobin of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Tobin's tackle",
+		"stock": [
+			"fishing_rod",
+			"good_fishing_rod",
+			"hook",
+			"fishing_bait",
+			"fish_trap",
+			"good_fish_trap",
+			"shore_net",
+			"fishing_spear",
+			"trout",
+			"perch",
+			"smoked_fish",
+			"salted_fish"
+		],
+		"buys": [
+			"material",
+			"food",
+			"tool"
+		],
+		"stock_rules": {
+			"fishing_rod": [
+				3,
+				1
+			],
+			"good_fishing_rod": [
+				1,
+				1
+			],
+			"hook": [
+				30,
+				15
+			],
+			"fishing_bait": [
+				60,
+				30
+			],
+			"fish_trap": [
+				3,
+				1
+			],
+			"good_fish_trap": [
+				1,
+				1
+			],
+			"shore_net": [
+				1,
+				1
+			],
+			"fishing_spear": [
+				3,
+				1
+			],
+			"trout": [
+				10,
+				5
+			],
+			"perch": [
+				10,
+				5
+			],
+			"smoked_fish": [
+				8,
+				4
+			],
+			"salted_fish": [
+				8,
+				4
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"marga": {
+		"note": "Marga of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Marga's kitchen",
+		"stock": [
+			"flour",
+			"salt",
+			"trail_bread",
+			"oat_cakes",
+			"honey_loaf",
+			"cheese",
+			"hunters_stew",
+			"fish_stew",
+			"hearty_pottage",
+			"roast_meat",
+			"meat_skewer",
+			"apple_pie"
+		],
+		"buys": [
+			"food",
+			"material"
+		],
+		"stock_rules": {
+			"flour": [
+				20,
+				10
+			],
+			"salt": [
+				20,
+				10
+			],
+			"trail_bread": [
+				10,
+				5
+			],
+			"oat_cakes": [
+				10,
+				5
+			],
+			"honey_loaf": [
+				6,
+				3
+			],
+			"cheese": [
+				6,
+				3
+			],
+			"hunters_stew": [
+				6,
+				3
+			],
+			"fish_stew": [
+				6,
+				3
+			],
+			"hearty_pottage": [
+				6,
+				3
+			],
+			"roast_meat": [
+				6,
+				3
+			],
+			"meat_skewer": [
+				6,
+				3
+			],
+			"apple_pie": [
+				4,
+				2
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"durgrim": {
+		"note": "Durgrim of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Durgrim's ore cart",
+		"stock": [
+			"stone_pickaxe",
+			"copper_pickaxe",
+			"stone_shovel",
+			"candle",
+			"wooden_lantern",
+			"coal",
+			"charcoal",
+			"copper_ore",
+			"tin_ore",
+			"copper_ingot",
+			"tin_ingot"
+		],
+		"buys": [
+			"material",
+			"tool"
+		],
+		"stock_rules": {
+			"stone_pickaxe": [
+				3,
+				1
+			],
+			"copper_pickaxe": [
+				1,
+				1
+			],
+			"stone_shovel": [
+				3,
+				1
+			],
+			"candle": [
+				20,
+				10
+			],
+			"wooden_lantern": [
+				3,
+				1
+			],
+			"coal": [
+				30,
+				15
+			],
+			"charcoal": [
+				40,
+				20
+			],
+			"copper_ore": [
+				20,
+				10
+			],
+			"tin_ore": [
+				20,
+				10
+			],
+			"copper_ingot": [
+				6,
+				3
+			],
+			"tin_ingot": [
+				6,
+				3
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"kesska": {
+		"note": "Kesska of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Kesska's herb baskets",
+		"stock": [
+			"mushrooms",
+			"dried_mushrooms",
+			"nuts",
+			"berries",
+			"herbal_tea",
+			"chamomile_tea",
+			"willow_bark_tea",
+			"herb_salve",
+			"carrot_seeds",
+			"turnip_seeds"
+		],
+		"buys": [
+			"material",
+			"food",
+			"medicine"
+		],
+		"stock_rules": {
+			"mushrooms": [
+				40,
+				20
+			],
+			"dried_mushrooms": [
+				10,
+				5
+			],
+			"nuts": [
+				40,
+				20
+			],
+			"berries": [
+				40,
+				20
+			],
+			"herbal_tea": [
+				8,
+				4
+			],
+			"chamomile_tea": [
+				8,
+				4
+			],
+			"willow_bark_tea": [
+				8,
+				4
+			],
+			"herb_salve": [
+				6,
+				3
+			],
+			"carrot_seeds": [
+				30,
+				15
+			],
+			"turnip_seeds": [
+				30,
+				15
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"ithren": {
+		"note": "Ithren of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Ithren's timber",
+		"stock": [
+			"copper_axe",
+			"copper_saw",
+			"stone_wedge",
+			"firewood",
+			"log",
+			"rough_plank",
+			"bark_shingle"
+		],
+		"buys": [
+			"material",
+			"tool"
+		],
+		"stock_rules": {
+			"copper_axe": [
+				1,
+				1
+			],
+			"copper_saw": [
+				1,
+				1
+			],
+			"stone_wedge": [
+				4,
+				2
+			],
+			"firewood": [
+				40,
+				20
+			],
+			"log": [
+				10,
+				5
+			],
+			"rough_plank": [
+				20,
+				10
+			],
+			"bark_shingle": [
+				40,
+				20
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"wren": {
+		"note": "Wren of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
+		"title": "Wren's cart",
+		"stock": [
+			"fibre_sandals",
+			"leather_shoes",
+			"hide_boots",
+			"wooden_snowshoes",
+			"waterskin",
+			"bandage",
+			"energy_bar",
+			"rope",
+			"nettle_tea"
+		],
+		"buys": [
+			"clothing",
+			"food",
+			"medicine"
+		],
+		"stock_rules": {
+			"fibre_sandals": [
+				4,
+				2
+			],
+			"leather_shoes": [
+				2,
+				1
+			],
+			"hide_boots": [
+				2,
+				1
+			],
+			"wooden_snowshoes": [
+				2,
+				1
+			],
+			"waterskin": [
+				4,
+				2
+			],
+			"bandage": [
+				8,
+				4
+			],
+			"energy_bar": [
+				12,
+				6
+			],
+			"rope": [
+				6,
+				3
+			],
+			"nettle_tea": [
+				8,
+				4
+			]
+		},
+		"purse_cap": 200,
+		"purse_regen_per_day": 70
+	},
+	"edda": {
+		"note": "Edda, the Weapons Trainer (coordinator for Dave 5 Dec 2026: every trainer is a vendor; starter and low weapons only, nothing that skips the smithing progression). PROVISIONAL.",
+		"title": "Edda's weapons",
+		"stock": [
+			"wooden_spear",
+			"spear",
+			"javelin",
+			"wooden_club",
+			"quarterstaff",
+			"plank_shield",
+			"wicker_shield",
+			"sling",
+			"sling_stone"
+		],
+		"buys": [
+			"weapon",
+			"material"
+		],
+		"stock_rules": {
+			"wooden_spear": [
+				3,
+				1
+			],
+			"spear": [
+				2,
+				1
+			],
+			"javelin": [
+				4,
+				2
+			],
+			"wooden_club": [
+				3,
+				1
+			],
+			"quarterstaff": [
+				2,
+				1
+			],
+			"plank_shield": [
+				2,
+				1
+			],
+			"wicker_shield": [
+				2,
+				1
+			],
+			"sling": [
+				3,
+				1
+			],
+			"sling_stone": [
+				60,
+				30
+			]
+		},
+		"purse_cap": 150,
+		"purse_regen_per_day": 50
 	}
 }

@@ -15,9 +15,9 @@ const P := "mixamorig_"
 # Slider -> [low, high] at -1 and +1 (0 is 1.0).
 const RANGES := {
 	"height": [0.9, 1.12],
-	"legs": [0.9, 1.12],
-	"torso": [0.9, 1.12],
-	"arms": [0.88, 1.15],
+	"legs": [0.8, 1.2],      # legs, torso and arms 20 percent either way (Dave 6 Dec 2026, R-CHAR-STYLES); were [0.9, 1.12], [0.9, 1.12] and [0.88, 1.15]:
+	"torso": [0.8, 1.2],     # a share code older than version 6 is carried onto these by body_generator.gd decode (RESCALED_V6), so a saved body looks as it did
+	"arms": [0.8, 1.2],
 	"shoulders": [0.85, 1.25],
 	"neck": [0.85, 1.2],
 	"head": [0.9, 1.1],

@@ -133,6 +133,7 @@ func _init() -> void:
 
 	# 2. The table: each full set, dry and still, and soaked in a 0.6 wind; against the coldest hour of each climate.
 	var dry_ins: Dictionary = {}
+	var wet_cold: Dictionary = {}   # set -> the air it keeps you out of the cold in, soaked in a 0.6 wind
 	print("set      pieces  dry ins  dry: cold below / hurt below   soaked, wind 0.6: cold below / hurt below")
 
 	for set_name in SETS:
@@ -147,14 +148,21 @@ func _init() -> void:
 		items._soak[1] = 1.0
 		var wc: float = coldest(items, 1, cold)
 		var wh: float = coldest(items, 1, hurt)
+		wet_cold[set_name] = wc
 		print("%-8s %d       %.2f     %7.1f C / %7.1f C           %5.1f C / %5.1f C" % [set_name, SETS[set_name].size(), float(dry_ins[set_name]), dc, dh, wc, wh])
 		check(float(dry_ins[set_name]) <= cap + 0.001, "the %s set's insulation is within max_insulation" % set_name)
 		check(wc >= dc and wh >= dh, "soaked in wind the %s set keeps you warm in less cold than dry (wet and wind are what kill)" % set_name)
 
 	weather["wind"] = 0.0
 	items._soak[1] = 0.0
-	check(float(dry_ins["plant"]) > float(dry_ins["none"]) and float(dry_ins["leather"]) > float(dry_ins["linen"]) and float(dry_ins["hide"]) >= float(dry_ins["leather"]) and float(dry_ins["wool"]) >= float(dry_ins["hide"]) and float(dry_ins["fur"]) >= float(dry_ins["leather"]),
-		"dry, the sets rank none < plant, linen < leather <= hide <= wool, leather <= fur (%s)" % str(dry_ins))
+	# Dave 5 Dec 2026 ("clothes yes aggreed", R-CLOTH-WET-WARMTH): each tier past hide adds warmth (fabric warmth_cap), and soaked wool keeps you warm.
+	check(float(dry_ins["plant"]) > float(dry_ins["none"]) and float(dry_ins["hide"]) > float(dry_ins["linen"]) and float(dry_ins["leather"]) > float(dry_ins["hide"]) + 0.03 and float(dry_ins["wool"]) > float(dry_ins["leather"]) + 0.03 and float(dry_ins["fur"]) > float(dry_ins["wool"]),
+		"dry, the sets rank none < plant, linen < hide < leather < wool < fur (%s)" % str(dry_ins))
+	check(float(wet_cold["wool"]) < float(wet_cold["hide"]) - 10.0 and float(wet_cold["wool"]) < 0.0, "soaked in a 0.6 wind wool still keeps you out of the cold below freezing (%.1f C), hide only down to %.1f C" % [float(wet_cold["wool"]), float(wet_cold["hide"])])
+	dress(items, 1, "hide")
+	var hide_shed: float = items.rain_shed(1)
+	dress(items, 1, "leather")
+	check(hide_shed >= 0.5 and items.rain_shed(1) == 0.0, "the hide set's cloak sheds most of the rain (%.2f); a leather jerkin is no rain gear (%.2f)" % [hide_shed, items.rain_shed(1)])
 
 	var arctic_low: float = 0.0
 
@@ -186,7 +194,7 @@ func _init() -> void:
 	items._soak[2] = 0.6
 	items.vitals_of(1)["warmth"] = 70.0
 	items.vitals_of(2)["warmth"] = 30.0
-	dress(items, 2, "wool")
+	dress(items, 2, "hide")   # soaked hide in wind gets cold (wool would keep her warm, R-CLOTH-WET-WARMTH)
 
 	# 4. A restart: both come back in what they wore, Anna still wet, each with their own warmth.
 	var dave_worn: Array = worn_ids(items, 1)

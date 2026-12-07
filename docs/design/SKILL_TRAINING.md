@@ -34,6 +34,27 @@ Dave, 23 Nov 2026: "All skills have a range from 1-100 so Basic 1-24, Advanced 2
 ## Where it lives
 
 - Numbers: `data/items/skills.json` system: `step` 25, `floor_over_cap` 0, `train_near_cap` 1 (training only at cap minus 1: 24, 49, 74), `train_cooldown_days` 3, `teacher_margin` 10, `train_speed` 1.2.
-- Code: `src/shared/skill_web.gd` (`cap_of`, `floor_of`, `train_problem`, `train`); the server's `train_skill` and `npc_train` in `src/stream/server_items.gd`.
-- Kept from before: a 3 game day cooldown per skill between trainings, and a teacher at least 10 over the target and trained to that level. Two trainer NPCs exist (level 1 only): Hob teaches Trades for 3 stones (data/npcs/dialogue/hob.json), Edda teaches Swordplay (edda.json). Each offers its lesson only at 24 (both teach level 1 only); before that it says the player is not ready yet.
+- Code: `src/shared/skill_web.gd` (`cap_of`, `floor_of`, `train_problem`, `train`); the server's `train_skill` and `npc_train` in `src/stream/server_items.gd`; trainer lessons in `src/stream/server_dialogue.gd` (`trainer_state`) and `static_provider.gd`.
+- Kept from before: a 3 game day cooldown per skill between trainings, and a teacher at least 10 over the target and trained to that level.
+
+## Trainer types (Dave 5 Dec 2026, R-SKILLS-TRAINERS)
+
+Every skill falls under a trainer type, each with three ranks: a **Trainer** opens Advanced (at 24, to 25), an **Expert** opens Expert (at 49, to 50), a **Master** opens Master (at 74, to 75). A trainer teaches every skill of its type up to its rank.
+
+| Type | Trainer / Expert / Master | Skills |
+|---|---|---|
+| weapons | Weapons Trainer / Expert at Arms / Weapons Master | Hand to hand, Spear, Swordplay, Knives, Daggers, Rapier, Broadswords, Archery (Fighting left the list when Archery joined, 5 Dec 2026: it is the weapons' general skill and the lesson list holds 9 answers) |
+| hunter | Hunter Trainer / Expert Hunter / Master Hunter | Hunting, Tracking, Stealth, Mapping |
+| fishing | Fishing Trainer / Expert Fisherman / Master Fisherman | Fishing |
+| chef | Chef Trainer / Expert Chef / Master Chef | Cooking |
+| miner | Miner / Expert Miner / Master Miner | Mining, Digging (Dave: "wouldnt digger fall under mining") |
+| forager | Forager / Expert Forager / Master Forager | Foraging |
+| woodsman | Woodsman / Expert Woodsman / Master Woodsman | Woodcutting |
+| athletics | Athletics Trainer / Expert Athlete / Master Athlete | Jumping, Swimming |
+| craftsman | Craftsman / Expert Craftsman / Master Craftsman | Crafting |
+
+- **Who trains today:** Edda is the Weapons Trainer (free), Hob the Craftsman (3 stones a lesson). Both are Trainer rank, so both open Advanced only. Asked ("Teach me to fight." / "Teach me a craft.") before any of their skills reaches 24 they say "You are not ready yet. Come back when you have some experience."; at 24 they ask "What shall I teach you?" and list only the skills ready now.
+- **General skills** (Gathering, Woodwork, Stonework, Earthwork, Athleticism, Trades, and Fighting over the weapon skills) have no trainer and rise by use: a lesson in one would lift its whole family and skip the other types' trainers. A general skill's cap opens with the furthest trained skill under it (`skill_web.gd` `cap_of`), so Athleticism can rise past 24 once Jumping is trained, and Fighting (marked `general` in `skills.json`) once a weapon skill is. Thread's pick, open to Dave.
+- **Data:** `data/npcs/trainers.json` (ranks, types with names, skills and lesson line, and which NPC is which trainer with its price). Adding a trainer is a row there plus two choices in the NPC's dialogue file (condition `trainer` "ready" to `lessons`, "not_ready" to a `not_ready` node); `static_provider.gd` makes the `lessons` and `teach_<skill>` nodes. `src/shared/trainers.gd` reads and checks the file (each taught skill in one type, no general skill taught, no lesson lifting another type's skill); the Journal and character screen name the trainers from it.
+- **Not built:** Expert and Master trainers and any new trainer NPC (who and where are Dave's choice; the town proposal has a hunter, Tam, and a fisher, Bran). Hob also teaching Tracking (Dave 23 Nov 2026) is not built: Tracking now sits with the Hunter.
 - Tests: `src/worldgen/tools/test_skills.gd`.

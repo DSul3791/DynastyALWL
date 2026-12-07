@@ -82,8 +82,7 @@ func setup(quality: int) -> void:
 	_ring_mesh = PlaneMesh.new()
 	_ring_mesh.size = Vector2(2.0, 2.0)
 	_ring_material = ShaderMaterial.new()
-	var ring_shader: Shader = Shader.new()
-	ring_shader.code = RING_SHADER
+	var ring_shader: Shader = preload("res://src/client/shader_pool.gd").shared(RING_SHADER)
 	_ring_material.shader = ring_shader
 	_ring_mesh.material = _ring_material
 	_fish_mesh = BoxMesh.new()
@@ -123,8 +122,7 @@ func setup(quality: int) -> void:
 	var shadow_mesh: PlaneMesh = PlaneMesh.new()
 	shadow_mesh.size = Vector2(1.0, 1.0)
 	var shadow_material: ShaderMaterial = ShaderMaterial.new()
-	var shadow_shader: Shader = Shader.new()
-	shadow_shader.code = SHADOW_SHADER
+	var shadow_shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADOW_SHADER)
 	shadow_material.shader = shadow_shader
 	shadow_mesh.material = shadow_material
 	var multi: MultiMesh = MultiMesh.new()

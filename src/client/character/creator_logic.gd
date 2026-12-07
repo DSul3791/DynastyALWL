@@ -9,6 +9,7 @@ extends RefCounted
 
 const Generator := preload("res://src/client/character/body_generator.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
+const Cultures := preload("res://src/client/character/cultures.gd")
 
 const SECTIONS := {
 	"Body": ["height", "build", "muscle", "belly", "chest", "bust", "shoulders", "hips", "torso", "legs", "arms", "neck"],
@@ -17,7 +18,6 @@ const SECTIONS := {
 	"Hair": [],        # the hair style (set_hair_model) and the hair colour; the generated body's Hair Length slider is not offered, the Dynasty bodies do not use it
 }
 const COLOR_SECTIONS := {"Hair": ["hair"], "Skin": ["skin"], "Tunic": ["tunic"], "Trousers": ["trousers"], "Boots": ["boots"]}   # colours have their own dice in the Skin and Hair sections
-const SKINS := [Color(0.93, 0.78, 0.66), Color(0.85, 0.66, 0.52), Color(0.72, 0.52, 0.38), Color(0.55, 0.38, 0.27), Color(0.42, 0.28, 0.2), Color(0.32, 0.21, 0.15)]
 const HAIRS := [Color(0.08, 0.06, 0.05), Color(0.25, 0.16, 0.09), Color(0.45, 0.28, 0.12), Color(0.7, 0.55, 0.25), Color(0.55, 0.2, 0.1), Color(0.6, 0.58, 0.55), Color(0.85, 0.82, 0.75)]
 const CLOTHS := [Color(0.36, 0.45, 0.3), Color(0.52, 0.34, 0.42), Color(0.35, 0.4, 0.5), Color(0.55, 0.42, 0.22), Color(0.5, 0.25, 0.2), Color(0.28, 0.25, 0.22), Color(0.62, 0.58, 0.5), Color(0.2, 0.2, 0.26)]
 const COLOR_NAMES := ["skin", "hair", "tunic", "trousers", "boots"]       # the colours a person can set
@@ -27,10 +27,14 @@ const WILD_SIGMA := 0.75
 # Dave 28 Nov 2026 (R-CHAR-CREATOR-PAGES): "limit the size sliders to 3/4 of how far they adjust now". Every slider goes from -LIMIT to +LIMIT around its unchanged centre 0;
 # the bust keeps its -1 floor, which is "no bust" (Generator.BUST_NONE), not a size. Only the creator holds to this: a saved character or an old share code is drawn as it is.
 const LIMIT := 0.75
+# Dave 6 Dec 2026 (R-CHAR-STYLES): "allow people to be able to modify arms, legs, torso, builds by about 20% just to allow variance". These four run the whole
+# -1 to +1: arms, legs and torso are 20 percent shorter to 20 percent longer (dynasty_proportions.gd RANGES), build is its full thinner-to-fuller shape. The rest keep LIMIT.
+const WIDE := ["arms", "legs", "torso", "build"]
 
 var genome: Dictionary = {}
 var locks: Dictionary = {}          # slider or colour name -> true
 var wild: bool = false
+var culture: String = Cultures.DEFAULT     # the picked body's culture (cultures.gd): the skin dice draws from its presets
 var _undo: Array = []
 var _redo: Array = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -61,13 +65,18 @@ func begin_edit() -> void:
 	_remember()
 
 
-# The lowest value a slider can take: -LIMIT, or the bust's "no bust".
+# The highest value a slider can take: 1 for the WIDE ones, else LIMIT.
+static func high(name: String) -> float:
+	return 1.0 if name in WIDE else LIMIT
+
+
+# The lowest value a slider can take: -high, or the bust's "no bust".
 static func low(name: String) -> float:
-	return Generator.BUST_NONE if name == "bust" else -LIMIT
+	return Generator.BUST_NONE if name == "bust" else -high(name)
 
 
 static func limited(name: String, value: float) -> float:
-	return clampf(value, low(name), LIMIT)
+	return clampf(value, low(name), high(name))
 
 
 func set_slider_live(name: String, value: float) -> void:
@@ -173,7 +182,7 @@ func dice_section(section: String) -> Array:
 	if COLOR_SECTIONS.has(section):
 		for key in COLOR_SECTIONS[section]:
 			if not locks.has(key):
-				var palette: Array = SKINS if key == "skin" else (HAIRS if key == "hair" else CLOTHS)
+				var palette: Array = Cultures.skins(culture) if key == "skin" else (HAIRS if key == "hair" else CLOTHS)
 				genome[key] = palette[_rng.randi() % palette.size()]
 				changed.append(key)
 

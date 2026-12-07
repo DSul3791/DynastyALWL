@@ -45,6 +45,11 @@ static func face_fire_yaw(at: Vector2) -> float:
 	return atan2(-to_fire.x, -to_fire.y)
 
 
+# The trainers' caravan wagons parked round the camp (camp.json caravan, Dave 5 Dec 2026): [{id, name, owners, x, z, yaw, size, ...}].
+static func caravan_wagons() -> Array:
+	return cfg().get("caravan", {}).get("wagons", [])
+
+
 # The wood class the camp fire burns as (cooking.json fire_tiers: "log" is the large fire).
 static func fire_wood() -> String:
 	return str(cfg().get("fire", {}).get("wood", "log"))
@@ -52,7 +57,16 @@ static func fire_wood() -> String:
 
 # True for the camp tree: no axe, dig or road may bring it down.
 static func is_camp_tree(foot: Vector3) -> bool:
-	return Vector2(foot.x, foot.z).distance_to(tree_spot()) <= TREE_MATCH_M
+	if Vector2(foot.x, foot.z).distance_to(tree_spot()) <= TREE_MATCH_M:
+		return true
+
+	for w in caravan_wagons():   # a caravan household's shelter tree too (R-WORLD-VENDOR-SHELTER)
+		var tree: Dictionary = w.get("tree", {})
+
+		if tree.has("x") and Vector2(foot.x, foot.z).distance_to(Vector2(float(tree["x"]), float(tree["z"]))) <= TREE_MATCH_M:
+			return true
+
+	return false
 
 
 # True when nothing is put down here (a building piece, station, fire or torch): within keep_m of the camp tree, or of a goblin tribe's camp fire.
@@ -64,6 +78,13 @@ static func within_keep(spot: Vector3) -> bool:
 static func keep_reason(spot: Vector3) -> String:
 	if Vector2(spot.x, spot.z).distance_to(tree_spot()) <= float(cfg().get("keep_m", 0.0)):
 		return "camp"
+
+	var wagon_keep: float = float(cfg().get("caravan", {}).get("keep_m", 0.0))
+
+	for w in caravan_wagons():   # the trainers' caravan wagons round the camp keep their ground too, and so do their households' trees and fires
+		for at in [w, w.get("tree", {}), w.get("fire", {})]:
+			if (at as Dictionary).has("x") and Vector2(spot.x, spot.z).distance_to(Vector2(float(at["x"]), float(at["z"]))) <= wagon_keep:
+				return "camp"
 
 	for camp in tribe_camps():
 		var fire: Dictionary = camp["fire"]
@@ -100,12 +121,21 @@ static func tribe_camps() -> Array:
 	return _tribe_camps
 
 
-# Every camp fire the server keeps lit, in a steady order (Edda and Hob's first): [{"x", "z", "wood", "owner"}], owner as in "<owner> fire".
+# How many of fires() are the town's (Edda and Hob's and the caravan households'); the goblin tribes' come after them.
+static func town_fires() -> int:
+	return fires().size() - tribe_camps().size()
+
+
+# Every camp fire the server keeps lit, in a steady order (Edda and Hob's first, then each caravan household's, then the goblin tribes'): [{"x", "z", "wood", "owner"}], owner as in "<owner> fire".
 static func fires() -> Array:
 	var out: Array = []
 
 	if fire_spot().x != INF:
 		out.append({"x": fire_spot().x, "z": fire_spot().y, "wood": fire_wood(), "owner": "Edda and Hob's"})
+
+	for w in caravan_wagons():   # each caravan household's own fire by its tree, facing the camp tree (R-WORLD-VENDOR-SHELTER)
+		if (w.get("fire", {}) as Dictionary).has("x"):
+			out.append({"x": float(w["fire"]["x"]), "z": float(w["fire"]["z"]), "wood": fire_wood(), "owner": str(w.get("fire_owner", "the caravan's"))})
 
 	for camp in tribe_camps():
 		var fire: Dictionary = camp["fire"]

@@ -655,6 +655,13 @@ func _fields() -> void:
 			for k in list:
 				field[k * 3 + m] = _smooth(cut - edge, cut + edge, score[k])
 
+	# Copper lies wherever tin does (Dave 4 Dec 2026, R-RES-COPPER-TIN: "once I get to the area where I can find tin there should be lots of
+	# bigger copper boulders"): the layered cake's tin layer sits on top of the copper layer, so the copper area holds the tin area. The two
+	# noises are their own, so without this about 7% of the tin area had no copper (offline mirror of the shipped tiles, 5 Dec 2026).
+	if bool(_cfg.get("copper_under_tin", false)):
+		for k in range(nx * nz):
+			field[k * 3 + 1] = maxf(field[k * 3 + 1], field[k * 3 + 2])
+
 
 # Whole-number division without the integer_division warning (exact: every value here is far under 2^52).
 static func _div(a: int, b: int) -> int:
@@ -918,6 +925,9 @@ func _deposits(spawn: Vector3) -> void:
 					continue
 
 				var p: float = float(bases.get(METALS[m], 0.0)) * f * (1.0 - farther + farther * rich[k])
+
+				if m == 1:
+					p *= lerpf(1.0, float(_cfg.get("copper_tin_layer_sources", 1.0)), field[k * 3 + 2])   # more copper sources in the tin layer (Dave 4 Dec 2026); the same draws, so every older source stays
 
 				if unit(_seed ^ 0x5eed, gx, gz, m * 8 + 3) >= p:
 					continue

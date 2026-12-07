@@ -5,7 +5,7 @@ const CreatureSounds := preload("res://src/client/creature_sounds.gd")
 # The bear threat ladder (docs/design/bear_threat_design.md, Dave 8 Nov 2026): the warning runs huff (10) then jaw-pop (16) then a charge
 # (11); backing off during either rung ends it calmly; running away during the warning skips to a real charge; with bluff_share 1 the
 # charge stops bluff_stop_m short with no hit; a mother's charge for her young is never a bluff; a row without the new keys (the moose)
-# warns and charges as before; a shy bear outruns a player chasing it at a run, and one chased down and stabbed stands and fights
+# warns and charges as before; a shy bear outruns a player chasing it at a run, but only just (R-ANIMAL-BEAR-SPEED), and one chased down and stabbed stands and fights
 # (trapped_fights, Dave 25 Nov 2026).
 #   godot --headless --path . --script res://src/worldgen/tools/test_bear_threat.gd
 
@@ -144,10 +144,12 @@ func _init() -> void:
 	check(not seen.has(a.big_game.WARN_POP) and hurt_log.size() == 1, "the moose warns once and its charge hits (%s, %d hits)" % [str(seen), hurt_log.size()])
 
 	# 8. Dave 25 Nov 2026 play test: a bear kept running, he chased it on foot and stabbed it ("the bear really should be able to out run me";
-	# "it should have run away unless it was starving or trapped"; "a threatened bear should turn and fight back"). A shy (passive) bear of
-	# each kind, put to flight by a player 6 m off who then chases it at a run (terrain_client RUN_SPEED 9 m/s) for 20 s, gets away: the gap
-	# grows and never closes to within a spear's reach. Its short startle stare as the player runs in is not a surprise up close (Dave 26 Nov
-	# 2026, "that close it should turn rear on its hind legs growl and fight", is for a bear that had not seen them coming): it bolts.
+	# "it should have run away unless it was starving or trapped"). Dave 5 Dec 2026 (R-ANIMAL-BEAR-SPEED): "Bears are running way to fast.
+	# they should be just slightly faster than me". (a) A shy (passive) bear of each kind, with a player running in from 6 m: its short
+	# startle stare is not a surprise up close (Dave 26 Nov 2026, "that close it should turn rear on its hind legs growl and fight", is for
+	# a bear that had not seen them coming): it bolts, no warning. (b) Put to flight with the player 11 m back (outside run_down.corner_m:
+	# nearer, a bear only a little faster is run down and turns, test_run_down) who chases it at a run (terrain_client RUN_SPEED 9 m/s)
+	# for 20 s: the gap grows and never closes, but only just: it gains no more than its 0.9 m/s edge on him.
 	for kind in ["black_bear", "bear"]:
 		a = make()
 		players = [at(-6.0)]
@@ -155,6 +157,26 @@ func _init() -> void:
 		var f: Dictionary = a.animals[fid]
 		f["temper"] = "passive"
 		a.damage(fid, 0.0, -1, "noise")   # no effect (damage of 0 is refused): the player running in from 6 m is the scare; it stares, then bolts
+		var bolted: bool = false
+		var warned: bool = false
+
+		for _n in int(2.0 / 0.05):
+			var p: Vector3 = players[0]["pos"]
+			var to: Vector3 = f["pos"] - p
+			to.y = 0.0
+			players[0]["pos"] = p + to.normalized() * minf(9.0 * 0.05, maxf(to.length() - 1.0, 0.0))
+			a.tick(0.05)
+			bolted = bolted or int(f["state"]) == a.FLEE
+			warned = warned or int(f["state"]) == a.big_game.WARN
+
+		check(bolted and not warned, "a shy %s with a player running in from 6 m bolts, no warning (state %d)" % [kind, int(f["state"])])
+
+		a = make()
+		players = [at(-11.0)]
+		fid = a.spawn(kind, 0.0, 0.0)
+		f = a.animals[fid]
+		f["temper"] = "passive"
+		a._bolt(f, players[0]["pos"], a.species_def(kind))   # put to flight by the player
 		var closest: float = INF
 		var gap: float = 0.0
 
@@ -167,7 +189,8 @@ func _init() -> void:
 			gap = Vector2(f["pos"].x - players[0]["pos"].x, f["pos"].z - players[0]["pos"].z).length()
 			closest = minf(closest, gap)
 
-		check(gap > 40.0 and closest > 3.0, "a shy %s outruns a player chasing it at 9 m/s (%.0f m ahead after 20 s, closest %.1f m)" % [kind, gap, closest])
+		check(gap > 18.0 and closest > 8.0, "a shy %s outruns a player chasing it at 9 m/s (%.0f m ahead after 20 s from 11, closest %.1f m)" % [kind, gap, closest])
+		check(gap < 11.0 + 20.0 * 0.9 + 2.0, "but only just: a %s gains no more than 0.9 m/s on him (%.0f m ahead after 20 s from 11)" % [kind, gap])
 
 	# 9. Chased down and hurt close by, even a shy bear turns and fights (trapped_fights): it warns, standing up, and its charge is real.
 	for kind in ["black_bear", "bear"]:

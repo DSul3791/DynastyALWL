@@ -53,7 +53,7 @@ The soak level stays the game's only wetness, from 0 to 1. Until clothing exists
 | 1 | 1.5 | 1.95 | 2.4 | soaked wool 1.2, 1.7, 2.5 |
 
 - Still air keeps Dave's 1.5 rather than Jamie's 1.2.
-- **Insulation:** the wind also strips the clothes. `insulation *= 1 − 0.9 × soak × min(wind / 0.6, 1)`, so soaked in a gale the clothes keep a tenth of their insulation. This is Pugh's "nearly nothing". Today insulation is 0 (no clothes yet), so this line only matters once clothes exist. The code and its test go in now so that clothing cannot forget it.
+- **Insulation:** the wind also strips the clothes, each piece by how much its fabric loses wet: `warmth × (1 − 0.9 × soak × min(wind / 0.6, 1) × (1 − wet_keep))`. Soaked in a gale, hide keeps under a fifth of its warmth (Pugh's "nearly nothing") and wool over half (Dave 5 Dec 2026: "wool is better at retaining heat when wet", R-CLOTH-WET-WARMTH). A value of no known fabric (the `insulation_of` test hook) is stripped in full, to a tenth.
 
 ## 4. Cold stages (warmth.json, flag `body_703.enabled`)
 

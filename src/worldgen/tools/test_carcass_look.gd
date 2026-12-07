@@ -60,7 +60,7 @@ func _init() -> void:
 	var kinds: Array = (server["species"] as Dictionary).keys()
 
 	for kind in AnimalView.KIND_OF_SPECIES.values():
-		if not (str(kind) in ["goblin", "bandit"]) and not kinds.has(kind):   # people leave remains, not a carcass
+		if not (str(kind) in ["goblin", "goblin_raider", "bandit"]) and not kinds.has(kind):   # people leave remains, not a carcass
 			kinds.append(kind)
 
 	for kind in kinds:

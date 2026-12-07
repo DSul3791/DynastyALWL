@@ -60,8 +60,7 @@ func show_tile(tile: Vector2i, streams: PackedFloat32Array) -> void:
 
 	if _material == null:
 		_material = ShaderMaterial.new()
-		var shader: Shader = Shader.new()
-		shader.code = SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 		_material.shader = shader
 
 	var mesh: ArrayMesh = build_mesh(streams)

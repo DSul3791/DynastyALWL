@@ -87,7 +87,9 @@ func _rule(npc_id: String, item_id: String) -> Array:
 	var rules: Dictionary = _shops.get(npc_id, {}).get("stock_rules", {})
 	var rule: Array = rules.get(item_id, [])
 	var c: Dictionary = _stock_cfg()
-	return [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
+	var r: Array = [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
+	# Dave 5 Dec 2026 (R-TRADE-SHELF-MIN): "just give him like 4 of each item for now and he can replenish as he needs".
+	return [maxf(r[0], float(c.get("shelf_min", 0))), maxf(r[1], float(c.get("shelf_min_per_day", 0)))]
 
 
 func _purse_cap(npc_id: String) -> float:
@@ -552,7 +554,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if not has_shop(npc_id):
 		return ""
 
-	if not _near(peer, npc_id):   # out of talk range with the window still open: say so rather than nothing (TEST-003). Usually the player's distance: Hob is held at his post by npcs.json test_hold unless the NPC AI is down (unwell: he sits)
+	if not _near(peer, npc_id):   # out of talk range with the window still open: say so rather than nothing (TEST-003). Usually the player's distance: Hob is held near his post (npcs.json test_hold, busy round it) unless the NPC AI is down (unwell: he sits)
 		return "You are too far from %s to trade. Close this window and go closer." % str(npcs.npcs.get(npc_id, {}).get("name", "the trader"))
 
 	var no: String = str(refuse.call(peer, npc_id, false)) if refuse.is_valid() else ""

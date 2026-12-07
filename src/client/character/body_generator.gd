@@ -109,7 +109,7 @@ static func make_genome(preset: String = "average", skin: Color = Color(0.82, 0.
 	g["hair_model"] = ""       # the hair style the Dynasty bodies wear (hair_models.gd id; "" no hair); hair_style is this generated body's own
 
 	for key in PRESETS.get(preset, {}):
-		g[key] = float(PRESETS[preset][key])
+		g[key] = float(PRESETS[preset][key]) * (float(RESCALED_V6[key][0 if float(PRESETS[preset][key]) < 0.0 else 1]) if RESCALED_V6.has(key) else 1.0)     # the presets' lengths as before (R-CHAR-STYLES)
 
 	g["skin"] = skin
 	g["hair"] = hair
@@ -125,9 +125,9 @@ static func make_genome(preset: String = "average", skin: Color = Color(0.82, 0.
 # Returns {names, parents, global (Vector3 per bone, rest positions), local (Vector3 per bone), dims}.
 static func rig(g: Dictionary) -> Dictionary:
 	var h: float = m(float(g["height"]), 0.9, 1.12)
-	var legs: float = h * m(float(g["legs"]), 0.9, 1.12)
-	var torso: float = h * m(float(g["torso"]), 0.9, 1.12)
-	var arm: float = h * m(float(g["arms"]), 0.88, 1.15)
+	var legs: float = h * m(float(g["legs"]), 0.8, 1.2)       # 20 percent either way, as dynasty_proportions.gd RANGES (R-CHAR-STYLES)
+	var torso: float = h * m(float(g["torso"]), 0.8, 1.2)
+	var arm: float = h * m(float(g["arms"]), 0.8, 1.2)
 	var sw: float = shoulder_k(g)
 	var hip_w: float = m(float(g["hips"]), 0.85, 1.25)
 	var foot_k: float = m(float(g["feet"]), 0.85, 1.3)
@@ -1006,6 +1006,9 @@ static func genome_from_seed(seed_value: int) -> Dictionary:
 	for key in SLIDERS:
 		g[key] = clampf(rng.randfn(0.0, 0.4), -0.9, 0.9)
 
+	for key in RESCALED_V6:      # the same NPC lengths as before arms, legs and torso reached 20 percent (R-CHAR-STYLES)
+		g[key] = float(g[key]) * float(RESCALED_V6[key][0 if float(g[key]) < 0.0 else 1])
+
 	g["hair_style"] = 0 if rng.randi() % 2 == 0 else 3      # NPCs wear one of two styles (long and loose, or a short crop), so the hair costs nothing extra
 	return g
 
@@ -1018,9 +1021,9 @@ static func worn_fit(g: Dictionary) -> Dictionary:
 	var mu: float = m(float(g["muscle"]), 0.9, 1.22)
 	var wide: float = chest_k(g)
 	var hip_w: float = m(float(g["hips"]), 0.85, 1.25)
-	var torso: float = h * m(float(g["torso"]), 0.9, 1.12)
-	var legs: float = h * m(float(g["legs"]), 0.9, 1.12)
-	var arm: float = h * m(float(g["arms"]), 0.88, 1.15)
+	var torso: float = h * m(float(g["torso"]), 0.8, 1.2)     # as rig (R-CHAR-STYLES)
+	var legs: float = h * m(float(g["legs"]), 0.8, 1.2)
+	var arm: float = h * m(float(g["arms"]), 0.8, 1.2)
 	var hs: float = m(float(g["head"]), 0.85, 1.4)
 	var hk: float = m(float(g["hands"]), 0.8, 1.5)
 	var fk: float = m(float(g["feet"]), 0.85, 1.3)
@@ -1114,8 +1117,11 @@ static func set_expression(face: Node3D, open: float, brow_raise: float) -> void
 
 # ---------------------------------------------------------------- share code and detail levels
 
-const CODE_VERSION := 5         # 5 adds the Dynasty bodies' hair style (hair_models.gd id: a length byte and its letters, after the hair style byte); 4 adds the hair style (one byte after the colours); 3 split chest (the rib cage) from bust (the soft bump, "chest" in version 2); older codes still decode, with the first hair style
+const CODE_VERSION := 6         # 6: arms, legs and torso reach 20 percent either way (R-CHAR-STYLES), older codes are carried onto that (RESCALED_V6); 5 adds the Dynasty bodies' hair style (hair_models.gd id: a length byte and its letters, after the hair style byte); 4 adds the hair style (one byte after the colours); 3 split chest (the rib cage) from bust (the soft bump, "chest" in version 2); older codes still decode, with the first hair style
 const COLOR_KEYS := ["skin", "hair", "tunic", "trousers", "boots"]
+# Before version 6 these sliders meant a smaller change (arms 0.88 to 1.15, legs and torso 0.9 to 1.12 at -1 and +1); now each is 0.8 to 1.2. An older code's value is
+# multiplied by [below 0, above 0] so it gives the same length as before (R-CHAR-UPGRADE-OLD: a saved character looks as it did).
+const RESCALED_V6 := {"arms": [0.6, 0.75], "legs": [0.5, 0.6], "torso": [0.5, 0.6]}
 
 
 static func _crc8(bytes: PackedByteArray) -> int:
@@ -1205,6 +1211,11 @@ static func decode(code: String) -> Dictionary:
 			plain = plain and b > 0 and b < 128      # no NUL or high bytes before the text is made
 
 		g["hair_model"] = _clean_hair_id(id_bytes.get_string_from_ascii()) if plain else ""
+
+	if version < 6:
+		for key in RESCALED_V6:
+			var v: float = float(g[key])
+			g[key] = v * float(RESCALED_V6[key][0 if v < 0.0 else 1])
 
 	g["lips"] = (g["skin"] as Color).lerp(Color(0.7, 0.25, 0.25), 0.5)
 	return g

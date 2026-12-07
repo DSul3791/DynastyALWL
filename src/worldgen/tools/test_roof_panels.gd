@@ -13,6 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Rules := preload("res://src/shared/placement_rules.gd")
 const Cover := preload("res://src/shared/cover.gd")
 const LookTable := preload("res://src/client/look_table.gd")
+const HeldItem := preload("res://src/client/held_item.gd")
 
 const KITS := {45: "thatch_roof_kit", 65: "thatch_roof_65"}
 # The tier roofs: id -> [tier, item number, blueprint number, state] of the 45 (kept from the old gable on posts; Fortified's new, Dave 14 Nov 2026: every
@@ -111,7 +112,7 @@ func _data_checks(cfg: Dictionary) -> void:
 		check(str(def["piece_kind"]) == Rules.ROOF_PANEL_KIND and float(def["footprint_x"]) == 2.0, "%s is a roof panel 2 m wide" % str(def["item"]))
 		check(float(def["cover_below_m"]) >= Rules.roof_panel_rise(def) * 0.5 + Rules.WALL_HEIGHT_M, "%s: its cover box reaches down to the floor under a wall-top panel" % str(def["item"]))
 
-	check(is_equal_approx(Rules.roof_panel_rise(s45), 2.0) and absf(Rules.roof_panel_rise(s65) - 4.2891) < 0.001, "the rise over the 2 m run is 2 m at 45 degrees and 4.29 m at 65")
+	check(is_equal_approx(Rules.roof_panel_rise(s45), 2.0) and absf(Rules.roof_panel_rise(s65) - 0.9326) < 0.001, "the rise over the 2 m run is 2 m for a Roof 45 and 0.93 m for a Roof 65, the lower slope (R-BUILD-ROOF-65: 25 degrees up from flat)")
 
 
 func _snap_checks(cfg: Dictionary) -> void:
@@ -160,7 +161,7 @@ func _snap_checks(cfg: Dictionary) -> void:
 	var high_end: Vector3 = Vector3(300.0, top.y + 2.0, 298.0)
 	var def65: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_65")
 	var steeper: Array = Rules.snap(cfg, "thatch_roof_65", Vector3(300.0, 14.5, 298.2), 0, panel_rows, 0)
-	check(bool(steeper[2]) and _near(_anchored_end(def65, steeper, 0), high_end) and (steeper[0] as Vector3).z < 298.0, "a 65 degree panel goes on up from the 45's high end (%s)" % str(steeper))
+	check(bool(steeper[2]) and _near(_anchored_end(def65, steeper, 0), high_end) and (steeper[0] as Vector3).z < 298.0, "a Roof 65 panel goes on up from the 45's high end (%s)" % str(steeper))
 	var ridge: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 14.5, 298.2), 180, panel_rows, 1)
 	check(bool(ridge[2]) and _near(_anchored_end(def45, ridge, 1), high_end) and (ridge[0] as Vector3).z < 298.0 and (ridge[0] as Vector3).y < high_end.y, "facing back and falling, a panel on the high end is the ridge's other side (%s)" % str(ridge))
 	var under: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 12.0, 300.3), 0, panel_rows, 0)
@@ -169,10 +170,11 @@ func _snap_checks(cfg: Dictionary) -> void:
 
 	# Into the ground.
 	var flat: Callable = func(_x, _z): return 10.0
+	var raised: Callable = func(_x, _z): return 11.7   # ground 1 m under the wall top
 	var falls_65: Array = Rules.snap(cfg, "thatch_roof_65", cursor, 0, wall, 1)
 	var falls_45: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, 0, wall, 1)
-	check(Rules.roof_panel_buried(cfg, "thatch_roof_65", falls_65[0], int(falls_65[1]), flat), "a 65 degree panel falling from a 2.4 m wall runs into flat ground")
-	check(not Rules.roof_panel_buried(cfg, "thatch_roof_kit", falls_45[0], int(falls_45[1]), flat), "a 45 degree one falling from it clears the ground")
+	check(not Rules.roof_panel_buried(cfg, "thatch_roof_65", falls_65[0], int(falls_65[1]), flat) and not Rules.roof_panel_buried(cfg, "thatch_roof_kit", falls_45[0], int(falls_45[1]), flat), "falling from a 2.4 m wall, both slopes clear flat ground")
+	check(Rules.roof_panel_buried(cfg, "thatch_roof_kit", falls_45[0], int(falls_45[1]), raised) and not Rules.roof_panel_buried(cfg, "thatch_roof_65", falls_65[0], int(falls_65[1]), raised), "with the ground 1 m under the wall top a falling Roof 45 (2 m drop) runs into it and a Roof 65 (0.93 m) clears it")
 	var rises_65: Array = Rules.snap(cfg, "thatch_roof_65", cursor, 0, wall, 0)
 	check(not Rules.roof_panel_buried(cfg, "thatch_roof_65", rises_65[0], int(rises_65[1]), flat), "rising from the wall top nothing is buried")
 	check(Rules.reason_text("nopanel") != "" and Rules.reason_text("buried") != "", "both red states say why in words")
@@ -199,7 +201,9 @@ func _server_checks() -> void:
 	check(rising.size() == 1 and _near(rising[0], Vector3(200.0, 13.4, 199.0)), "a 45 panel rises from the wall top (%s)" % str(rising))
 	items.place_piece(1, "thatch_roof_kit", Vector3(200.0, 12.0, 200.1), 0, 0)
 	check(_count(items, "thatch_roof") == 1, "a second on the same spot is refused")
+	items.ground_height = func(_x, _z): return 11.8   # ground just under the wall top (12.4): a falling Roof 65's low end (11.47) is under it
 	items.place_piece(1, "thatch_roof_65", Vector3(200.0, 12.0, 200.1), 0, 1)
+	items.ground_height = func(_x, _z): return 10.0
 	check(_count(items, "thatch_roof_65") == 0 and str(said[-1]).contains("sink"), "a 65 panel falling from the wall top into the ground is refused (%s)" % str(said[-1]))
 	items.place_piece(1, "thatch_roof_kit", Vector3(200.0, 12.0, 200.1), 0, 1)
 	check(_count(items, "thatch_roof") == 2, "a 45 panel falling from the wall top stands")
@@ -310,7 +314,7 @@ func _tier_checks(cfg: Dictionary) -> void:
 		check(int(s45["state"]) == int(TIERS[id][3]) and int(states[int(s45["state"])]) == 1 and int(states[int(s65["state"])]) == 1, "%s: the 45 keeps state %d and the 65 has a state of its own" % [tier, int(TIERS[id][3])])
 		check(str(s65["material"]) == str(s45["material"]) and str(s65["sound"]) == str(s45["sound"]), "%s: both slopes are the same material and sound" % tier)
 
-		for pair in [[s45, 45.0, "thatch_roof"], [s65, 65.0, "thatch_roof_65"]]:
+		for pair in [[s45, 45.0, "thatch_roof"], [s65, 25.0, "thatch_roof_65"]]:
 			var def: Dictionary = pair[0]
 			check(str(def["piece_kind"]) == Rules.ROOF_PANEL_KIND and float(def["footprint_x"]) == 2.0 and float(def["height"]) == 0.0, "%s is a roof panel 2 m wide" % str(def["item"]))
 			check(float(def["slope_deg"]) == float(pair[1]) and float(def["cover_below_m"]) == float(cfg["structures"][str(pair[2])]["cover_below_m"]), "%s: the Crude panel's slope and cover box" % str(def["item"]))
@@ -389,7 +393,7 @@ func _hip_checks(cfg: Dictionary) -> void:
 		var twin: Dictionary = cfg["structures"].get(twin_id, {})
 		var kit: String = str(base["kit"])
 		check(str(base["piece_kind"]) == Rules.ROOF_HIP_KIND and float(base["slope_deg"]) == 45.0 and str(base["slope_twin"]) == twin_id and int(base["state"]) == int(CORNERS[id][1]), "%s: a roof corner at 45 degrees, its 65 shape %s, state kept" % [id, twin_id])
-		check(str(twin.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and float(twin.get("slope_deg", 0.0)) == 65.0 and str(twin.get("kit", "")) == kit and str(twin.get("item", "")) == str(base["item"]) and int(twin.get("state", 0)) == int(CORNERS[id][2]), "%s: the 65 shape is the same kit and item, state %d" % [twin_id, int(CORNERS[id][2])])
+		check(str(twin.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and float(twin.get("slope_deg", 0.0)) == 25.0 and str(twin.get("kit", "")) == kit and str(twin.get("item", "")) == str(base["item"]) and int(twin.get("state", 0)) == int(CORNERS[id][2]), "%s: the 65 shape is the same kit and item, state %d" % [twin_id, int(CORNERS[id][2])])
 		check(str(blueprints[id]["name"]) == str(CORNERS[id][0]) and str(Rules.structure_of_kit(cfg, kit)["kind"]) == id and not blueprints.has(twin_id), "%s: one blueprint (%s), no second one for the 65" % [id, str(CORNERS[id][0])])
 		var def: Dictionary = Rules.structure_of_kit(cfg, kit)
 		var r45: float = Rules.roof_panel_rise(base) * 0.5
@@ -484,6 +488,241 @@ func _hip_checks(cfg: Dictionary) -> void:
 			node.queue_free()
 
 
+# Dave 5 Dec 2026: every tier has a Roof 45 inside corner and a Roof 65 inside corner, the valley square inside an L where two runs meet. Data, the
+# shared rule (the same two wall tops as the outside corner, the square diagonally in from where they meet), the next row going on up from its high
+# edges, a real server placing, refusing a second and reloading, and the look (two faces, low only at the corner where the walls meet).
+func _valley_checks(cfg: Dictionary) -> void:
+	var blueprints: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+	var items: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json")) as Dictionary)["items"]
+	var enc: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/encyclopedia.json")) as Dictionary)["items"]
+	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
+	var walls: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}, {"pos": Vector3(299.0, 10.3, 301.0), "state": wall_state, "yaw": 90.0}]
+	var middle: Vector2 = Vector2(298.0, 299.0)   # the walls meet at (299, 300); the rows rise from them toward -Z and -X, and this square is where they meet
+	var top: float = 12.7
+	var states: Dictionary = {}
+
+	for kind in cfg["structures"]:
+		if typeof(cfg["structures"][kind]) == TYPE_DICTIONARY and (cfg["structures"][kind] as Dictionary).has("state"):
+			states[int(cfg["structures"][kind]["state"])] = int(states.get(int(cfg["structures"][kind]["state"]), 0)) + 1
+
+	for corner in CORNERS:
+		var tier: String = str(CORNERS[corner][0]).get_slice(" - ", 0)
+		var pre: String = corner.trim_suffix("_roof_corner")
+
+		for slope in [45, 65]:
+			var id: String = pre + "_roof_valley" + ("" if slope == 45 else "_65")
+			var name: String = "%s - Roof %d inside-corner" % [tier, slope]
+			var def: Dictionary = Rules.structure_of_kit(cfg, id) if cfg["structures"].has(id) else {}   # its kit is its id; structure_of_kit adds "kind", as the server reads it
+			check(str(def.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and bool(def.get("valley", false)) and float(def.get("slope_deg", 0.0)) == (45.0 if slope == 45 else 25.0) and not def.has("slope_twin") and int(states.get(int(def.get("state", -1)), 0)) == 1, "%s: an inside corner at its own slope, a state of its own" % id)
+			check(blueprints.has(id) and str(blueprints[id]["name"]) == name and str(blueprints[id]["structure"]) == id and str(blueprints[id]["cost"]) == str(blueprints[corner]["cost"]) and str(blueprints[id]["category"]) == str(blueprints[corner]["category"]), "%s: blueprint %s on the Roof corner's materials" % [id, name])
+			check(items.has(id) and str(items[id]["name"]) == name and enc.has(id) and str(enc[id]["name"]) == name and str(def.get("material", "")) == str(cfg["structures"][corner]["material"]), "%s: item and encyclopedia named, the corner's material" % id)
+			check(LookTable.has_look(str(def.get("look", ""))), "%s is in the look table" % id)
+
+			if def.is_empty():
+				continue
+
+			var r: float = Rules.roof_panel_rise(def) * 0.5
+			var picked: Array = Rules.roof_hip_pick(cfg, def, Vector3(298.2, 13.0, 299.2), 0, walls)
+			check(picked.size() == 3 and str(picked[2]) == id and _near(picked[0], Vector3(middle.x, top + r, middle.y)) and int(picked[1]) == 0, "%s: inside the corner of two wall tops, its low corner where they meet (%s)" % [id, str(picked)])
+			check(picked.size() == 3 and _near(Rules.roof_hip_pick(cfg, def, picked[0], 1, walls)[0], picked[0]), "%s: the answer snaps to itself, whatever the wheel" % id)
+			check(Rules.roof_hip_pick(cfg, def, Vector3(298.2, 13.0, 299.2), 0, [walls[0]]).is_empty(), "%s: one wall top alone is no inside corner" % id)
+			check(Rules.roof_hip_pick(cfg, def, Vector3(300.2, 13.0, 300.8), 0, walls).is_empty() or Vector2((Rules.roof_hip_pick(cfg, def, Vector3(300.2, 13.0, 300.8), 0, walls)[0] as Vector3).x, (Rules.roof_hip_pick(cfg, def, Vector3(300.2, 13.0, 300.8), 0, walls)[0] as Vector3).z) == middle, "%s: never on the outside corner's square" % id)
+
+	# The next row: a Roof 45 rises from the inside corner's high edge, as from a panel's high end.
+	var v45: Dictionary = cfg["structures"]["thatch_roof_valley"]
+	var rows: Array = walls + [{"pos": Vector3(middle.x, top + 1.0, middle.y), "state": int(v45["state"]), "yaw": 0.0}]
+	var up: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(298.0, 15.5, 296.8), 0, rows, 0)
+	check(bool(up[2]) and _near(up[0], Vector3(298.0, top + 2.0 + 1.0, 297.0)), "a panel goes on up from an inside corner's high edge (%s)" % str(up))
+	check(Rules.blocked(cfg, "thatch_roof_valley", Vector3(middle.x, top + 1.0, middle.y), rows) == "close", "a second inside corner on the same square shows red, as the server refuses it")
+	check(Rules.blocked(cfg, "thatch_roof_kit", Vector3(298.0, top + 1.0, 299.0), rows) == "close", "and so does a panel over it")
+
+	# A real server: each tier's two inside corners on their own pair of walls; a second on the same square is refused; all reload.
+	var dir: String = "user://test_roof_panels_valleys"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var server = _server(dir)
+	server.peer_connected_hello(1, "roofpanelkey4")
+	var x: float = 600.0
+
+	for corner in CORNERS:
+		for suffix in ["", "_65"]:
+			var id: String = corner.trim_suffix("_roof_corner") + "_roof_valley" + suffix
+			server.report_position(1, Vector3(x - 2.0, 10.0, 497.0))
+			server.place_piece(1, "wall_section_kit", Vector3(x, 10.0, 500.0), 0)
+			server.place_piece(1, "wall_section_kit", Vector3(x - 1.0, 10.0, 501.0), 90)
+			server.place_piece(1, id, Vector3(x - 1.8, 13.0, 499.2), 0)
+			var r: float = Rules.roof_panel_rise(cfg["structures"][id]) * 0.5
+			var placed: Array = _rows(server, id)
+			check(placed.size() == 1 and _near(placed[0], Vector3(x - 2.0, 12.4 + r, 499.0)), "%s: placed inside the corner of two walls (%s)" % [id, str(placed)])
+			server.place_piece(1, id, Vector3(x - 1.8, 13.0, 499.2), 0)
+			check(_count(server, id) == 1, "%s: a second on the same square is refused" % id)
+			x += 10.0
+
+	var before: Array = _all_rows(server)
+	server._dirty = true
+	server.save()
+	var again = _server(dir)
+	again.peer_connected_hello(1, "roofpanelkey4")
+	check(_all_rows(again) == before and before.size() == CORNERS.size() * 6, "every inside corner stands again after a save and a reload (%d rows)" % before.size())
+
+	# The looks: two convex faces, solid on each, low only at the outer corner, open air over the faces and under the square.
+	for corner in CORNERS:
+		for suffix in ["", "_65"]:
+			var def: Dictionary = cfg["structures"][corner.trim_suffix("_roof_corner") + "_roof_valley" + suffix]
+			var node: Node3D = LookTable.build(str(def["look"]))
+			get_root().add_child(node)
+			var h: float = Rules.roof_panel_rise(def) * 0.5
+			var box: AABB = _mesh_box(node)
+			check(box.position.x >= -1.2 and box.end.x <= 1.2 and box.position.z >= -1.2 and box.end.z <= 1.2 and box.position.y >= -h - 0.3 and box.end.y <= h + 0.3, "%s: the mesh is the square and nothing else (%s)" % [str(def["look"]), box])
+			check(node.find_children("*", "CollisionShape3D", true, false).size() == 2, "%s: two colliders, one per face" % str(def["look"]))
+			check(_hull_at(node, Vector3(1.0 / 3.0, h / 3.0, -1.0 / 3.0)) and _hull_at(node, Vector3(-1.0 / 3.0, h / 3.0, 1.0 / 3.0)), "%s: solid on both faces" % str(def["look"]))
+			check(_hull_at(node, Vector3(-0.9, h * 0.9, 0.9)) and _hull_at(node, Vector3(0.9, h * 0.9, -0.9)), "%s: the two side corners are high (a valley, not a hip)" % str(def["look"]))
+			check(not _hull_at(node, Vector3(1.0 / 3.0, h / 3.0 + 0.5, -1.0 / 3.0)) and not _hull_at(node, Vector3(0.0, -h - 0.5, 0.0)) and not _hull_at(node, Vector3(-0.9, -h * 0.9, 0.9)), "%s: open air over a face, under the square and under a high side corner" % str(def["look"]))
+			node.queue_free()
+
+
+# Dave 5 Dec 2026 (R-BUILD-ROOF-65): a world saved with the old steep Roof 65 keeps its roofs, each piece moved up or down so it keeps the end it rests
+# on, a chain of panels coming down together and anything on them with them; a panel falling from a wall top keeps its high end there.
+func _reshape_checks(cfg: Dictionary) -> void:
+	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
+	var s65: int = int(cfg["structures"]["thatch_roof_65"]["state"])
+	var o: float = 2.0 * tan(deg_to_rad(65.0)) * 0.5   # the old half rise
+	var n: float = Rules.roof_panel_rise(cfg["structures"]["thatch_roof_65"]) * 0.5
+	var d: float = o - n
+	var top: float = 12.7
+	var rows: Array = [
+		{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0},
+		{"pos": Vector3(299.0, 10.3, 301.0), "state": wall_state, "yaw": 90.0},
+		{"pos": Vector3(300.0, top + o, 299.0), "state": s65, "yaw": 0.0},                     # rises from the wall top
+		{"pos": Vector3(300.0, top + 3.0 * o, 297.0), "state": s65, "yaw": 0.0},               # on its high end
+		{"pos": Vector3(300.0, top + 4.0 * o + 1.0, 295.0), "state": int(cfg["structures"]["thatch_roof"]["state"]), "yaw": 0.0},   # a Roof 45 on that one's high end
+		{"pos": Vector3(300.0, top - o, 301.0), "state": s65, "yaw": 0.0},                     # falls from the wall top toward +Z
+		{"pos": Vector3(300.0, top + o, 301.0), "state": int(cfg["structures"]["thatch_roof_corner_65"]["state"]), "yaw": 180.0},   # an old 65 corner on the two walls
+		{"pos": Vector3(320.0, 30.0, 320.0), "state": s65, "yaw": 0.0}]                         # resting on nothing
+	var shifts: Array = Rules.reshaped_roof_shifts(cfg, rows)
+	var want: Array = [0.0, 0.0, -d, -3.0 * d, -4.0 * d, d, -d, -d]
+
+	for i in want.size():
+		check(absf(float(shifts[i]) - float(want[i])) < 0.001, "old Roof 65 roofs: row %d moves %.3f m (%.3f)" % [i, float(want[i]), float(shifts[i])])
+
+	check(absf(rows[2]["pos"].y + float(shifts[2]) - (top + n)) < 0.001, "the first panel's low end stays on the wall top")
+	check(Rules.reshaped_roof_shifts(cfg, [rows[0], {"pos": Vector3(300.0, top + 1.0, 299.0), "state": int(cfg["structures"]["thatch_roof"]["state"]), "yaw": 0.0}]) == [0.0, 0.0], "a world with no old Roof 65 is not touched")
+
+	# A real server: an old Roof 65 panel loaded at its steep height comes down onto its wall top; saved, it is not moved again.
+	var dir: String = "user://test_roof_panels_reshape"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var server = _server(dir)
+	server.peer_connected_hello(1, "roofpanelkey5")
+	server.report_position(1, Vector3(700.0, 10.0, 702.0))
+	server.place_piece(1, "wall_section_kit", Vector3(700.0, 10.0, 700.0), 0)
+	server.place_piece(1, "thatch_roof_65", Vector3(700.0, 12.0, 700.1), 0, 0)
+	var now: Array = _rows(server, "thatch_roof_65")
+	check(now.size() == 1 and _near(now[0], Vector3(700.0, 12.4 + n, 699.0)), "a Roof 65 rises from the wall top at the lower slope (%s)" % str(now))
+
+	for id in server._items:
+		if server._items[id].has("struct") and str(server._items[id]["struct"]["kind"]) == "thatch_roof_65":
+			server._items[id]["pos"] += Vector3(0.0, d, 0.0)   # where the old steep shape had its middle
+
+	server._reshape_old_roofs()
+	check(_near(_rows(server, "thatch_roof_65")[0], Vector3(700.0, 12.4 + n, 699.0)), "loaded at the old height, it comes down onto the wall top (%s)" % str(_rows(server, "thatch_roof_65")))
+	server._dirty = true
+	server.save()
+	var again = _server(dir)
+	again.peer_connected_hello(1, "roofpanelkey5")
+	check(_rows(again, "thatch_roof_65").size() == 1 and _near(_rows(again, "thatch_roof_65")[0], Vector3(700.0, 12.4 + n, 699.0)), "saved and loaded again it stays put (the save marks the world reshaped)")
+
+
+# 5 Dec 2026 (gable ends, 5 Dec 2026): every tier has a Gable 45 and a Gable 65, upright on a wall top under a roof's open end. Data, the shared pick (the wall
+# cell, its row and rising way from the panel over it, the player's left with none), a real server placing, refusing a second and reloading, and the look.
+func _gable_checks(cfg: Dictionary) -> void:
+	var blueprints: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+	var items: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json")) as Dictionary)["items"]
+	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
+	var wall: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}]
+	var top: Vector3 = Vector3(300.0, 12.7, 300.0)
+	var tiers: Dictionary = {"thatch": "Crude", "log": "Rustic", "wooden": "Refined", "stone": "Sturdy", "brick": "Superior", "engineered": "Engineered", "fortified": "Fortified"}
+
+	for pre in tiers:
+		for slope in [45, 65]:
+			var id: String = pre + "_gable" + ("" if slope == 45 else "_65")
+			check(cfg["structures"].has(id) and cfg["structures"].has(id + "_2") and blueprints.has(id) and items.has(id), "%s: two shapes, a blueprint and an item" % id)
+
+			if not cfg["structures"].has(id):
+				continue
+
+			var def: Dictionary = Rules.structure_of_kit(cfg, id)
+			check(str(def["piece_kind"]) == Rules.ROOF_GABLE_KIND and str(def["slope_twin"]) == id + "_2" and float(def["slope_deg"]) == (45.0 if slope == 45 else 25.0) and str(blueprints[id]["name"]) == "%s - Gable %d" % [tiers[pre], slope] and str(items[id]["name"]) == str(blueprints[id]["name"]), "%s: %s - Gable %d at its slope" % [id, tiers[pre], slope])
+			check(LookTable.has_look(str(def["look"])) and LookTable.has_look(str(cfg["structures"][id + "_2"]["look"])), "%s: both shapes are in the look table" % id)
+
+	var def45: Dictionary = Rules.structure_of_kit(cfg, "wooden_gable")
+	var r: float = Rules.roof_panel_rise(def45)
+	var alone: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 12.5, 300.2), 0, wall, 0)
+	check(alone.size() == 3 and _near(alone[0], top) and int(alone[1]) == 0 and str(alone[2]) == "wooden_gable", "no roof over it: on the wall top, the first row, rising to the player's left (%s)" % str(alone))
+	check(_near(Rules.roof_hip_pick(cfg, def45, alone[0], 0, wall, int(alone[1]))[0], top) and int(Rules.roof_hip_pick(cfg, def45, alone[0], 0, wall, int(alone[1]))[1]) == int(alone[1]), "the answer picks itself again at its own turn")
+	var panel_state: int = int(cfg["structures"]["roof_section"]["state"])
+	var under1: Array = wall + [{"pos": Vector3(300.0, 12.7 + r * 0.5, 301.0), "state": panel_state, "yaw": 270.0}]   # a Roof 45 rising toward +X, its side over the wall
+	var one: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 12.5, 300.2), 0, under1, 0)
+	check(one.size() == 3 and str(one[2]) == "wooden_gable" and int(one[1]) == 180, "under the first roof row it is the triangle rising with the roof (%s)" % str(one))
+	var under2: Array = wall + [{"pos": Vector3(300.0, 12.7 + r * 1.5, 299.0), "state": panel_state, "yaw": 90.0}]   # the second row up, rising toward -X, on the other side
+	var two: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 12.5, 300.2), 0, under2, 0)
+	check(two.size() == 3 and str(two[2]) == "wooden_gable_2" and int(two[1]) == 0, "under the second row it is the second-row shape (%s)" % str(two))
+	check(str(Rules.roof_hip_pick(cfg, Rules.structure_of_kit(cfg, "wooden_gable_65"), Vector3(300.3, 12.5, 300.2), 0, under2, 0)[2]) == "wooden_gable_65", "a Gable 65 does not take its shape from a Roof 45 over it")
+	check(Rules.roof_hip_pick(cfg, def45, Vector3(305.0, 12.5, 305.0), 0, wall, 0).is_empty(), "with no wall top near there is no gable")
+	var taken: Array = wall + [{"pos": top, "state": int(cfg["structures"]["wooden_gable_2"]["state"]), "yaw": 0.0}]
+	check(Rules.blocked(cfg, "wooden_gable", top, taken, 0.0) == "close", "one gable to a wall cell, whatever its shape")
+
+	# A real server: each gable on its own wall; a second on the same wall is refused; all reload.
+	var dir: String = "user://test_roof_panels_gables"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var server = _server(dir)
+	server.peer_connected_hello(1, "roofpanelkey6")
+	var x: float = 800.0
+
+	for pre in tiers:
+		for suffix in ["", "_65"]:
+			var id: String = pre + "_gable" + suffix
+			server.report_position(1, Vector3(x, 10.0, 503.0))
+			server.place_piece(1, "wall_section_kit", Vector3(x, 10.0, 500.0), 0)
+			server.place_piece(1, id, Vector3(x + 0.2, 12.2, 500.1), 0)
+			check(_rows(server, id).size() == 1 and _near(_rows(server, id)[0], Vector3(x, 12.4, 500.0)), "%s: placed on the wall top (%s)" % [id, str(_rows(server, id))])
+			server.place_piece(1, id, Vector3(x + 0.2, 12.2, 500.1), 0)
+			check(_count(server, id) == 1, "%s: a second on the same wall is refused" % id)
+			x += 10.0
+
+	var before: Array = _all_rows(server)
+	server._dirty = true
+	server.save()
+	var again = _server(dir)
+	again.peer_connected_hello(1, "roofpanelkey6")
+	check(_all_rows(again) == before and before.size() == tiers.size() * 4, "every gable stands again after a save and a reload (%d rows)" % before.size())
+
+	for pre in tiers:
+		for suffix in ["", "_65"]:
+			for shape in ["", "_2"]:
+				var kind: String = pre + "_gable" + suffix + shape
+				var d: Dictionary = cfg["structures"][kind]
+				var node: Node3D = LookTable.build(str(d["look"]))
+				get_root().add_child(node)
+				var rise: float = Rules.roof_panel_rise(d)
+				var high: float = rise * (2.0 if shape == "_2" else 1.0)
+				var box: AABB = _mesh_box(node)
+				check(box.position.x >= -1.05 and box.end.x <= 1.05 and box.position.y >= -0.05 and box.end.y <= high + 0.1 and absf(box.end.y - high) < 0.1, "%s: on the wall top, 2 m wide, up to %.2f m (%s)" % [kind, high, box])
+				check(node.find_children("*", "CollisionShape3D", true, false).size() == 1, "%s: one collider" % kind)
+				check(_hull_at(node, Vector3(-0.5, 0.2, 0.0)) and not _hull_at(node, Vector3(0.9, high * 0.9, 0.0)) and not _hull_at(node, Vector3(0.0, 0.2, 0.5)), "%s: solid under the slope, open air over its low end and beside it" % kind)
+				node.queue_free()
+
+
 # Whether `point` (in `node`'s space) is inside any convex collider of `node`: inside every plane of its hull (the planes through three of its points
 # with all the others on one side).
 func _hull_at(node: Node3D, point: Vector3) -> bool:
@@ -552,6 +791,58 @@ func _look_checks(cfg: Dictionary) -> void:
 		node.queue_free()
 
 
+# R turns the piece being placed (R-BUILD-HAMMER-MENU, Dave 5 Dec 2026: "the hammer menu should only be right click. not R"), and a roof panel aimed at
+# a wall top from inside a room is first offered leaning in over the room. The client adds R's turn (HeldItem.turn_step) to the way the player faces
+# and snaps; the server snaps the answer again, so each answer must snap to itself.
+func _turn_checks(cfg: Dictionary) -> void:
+	var held = HeldItem.new()
+	held._placement = cfg
+	check(held.turn_step("thatch_roof_kit") == 180 and held.turn_step("thatch_roof_65") == 180, "R turns a roof panel half round")
+	check(held.turn_step("thatch_fence_kit") == Rules.FENCE_TURN_DEG, "R turns a fence an eighth")
+	check(held.turn_step("foundation_section_kit") == 90 and held.turn_step("wall_section_kit") == 90 and held.turn_step("chest_kit") == 90, "R turns a foundation, a wall or a chest a quarter")
+
+	# Each kind with nothing to snap to: facing 10 degrees, then R once.
+	var spot: Vector3 = Vector3(500.3, 10.0, 500.2)
+
+	for kit in ["foundation_section_kit", "wall_section_kit", "thatch_fence_kit", "chest_kit"]:
+		var plain: Array = Rules.snap(cfg, kit, spot, 10, [], 0)
+		var turned: Array = Rules.snap(cfg, kit, spot, 10 + held.turn_step(kit), [], 0)
+		check(posmod(int(turned[1]) - int(plain[1]), 360) == held.turn_step(kit), "%s: R turns it by its step (%s to %s)" % [kit, str(plain[1]), str(turned[1])])
+		check(int(Rules.snap(cfg, kit, turned[0], int(turned[1]), [], 0)[1]) == int(turned[1]), "%s: the server snaps the turned answer to itself" % kit)
+
+	# A foundation with a wall on its north edge (local z -2), the wall top 2.4 m over the foundation's top.
+	var found_def: Dictionary = cfg["structures"]["foundation_section"]
+	var foot: float = 10.0 + Rules.anchor_top(found_def)
+	var rows: Array = [{"pos": Vector3(400.0, 10.0, 400.0), "state": int(found_def["state"]), "yaw": 0.0}, {"pos": Vector3(399.0, foot, 398.0), "state": int(cfg["structures"]["wall_section"]["state"]), "yaw": 0.0}]
+	var anchored: Array = Rules.snap(cfg, "wall_section_kit", Vector3(399.1, foot, 398.1), 0, rows, 0)
+	check(bool(anchored[2]) and int(Rules.snap(cfg, "wall_section_kit", Vector3(399.1, foot, 398.1), 90, rows, 0)[1]) == int(anchored[1]), "a wall on a foundation anchor keeps the anchor's turn (R does not turn it there)")
+	var top: Vector3 = Vector3(399.0, foot + Rules.WALL_HEIGHT_M, 398.0)
+	var cursor: Vector3 = Vector3(399.1, top.y - 0.4, 398.1)
+	var def: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_kit")
+
+	# Inside, facing the wall (north, yaw 0): the first offer turns half round and rises from the wall top in over the room.
+	var turn_in: int = Rules.roof_panel_room_turn(cfg, def, cursor, 0, 0, rows)
+	check(turn_in == 180, "from inside facing the wall top, the panel is first offered turned to the room (%d)" % turn_in)
+	var inside: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, posmod(turn_in, 360), rows, 0)
+	check(bool(inside[2]) and _near(_anchored_end(def, inside, 0), top) and (inside[0] as Vector3).z > 398.0 and (inside[0] as Vector3).y > top.y, "it rests on the wall top and rises in over the room (%s)" % str(inside))
+	check(Rules.snap(cfg, "thatch_roof_kit", inside[0], int(inside[1]), rows, 0)[0] == inside[0], "the server snaps the inward panel to the same spot")
+	var out: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, posmod(turn_in + 180, 360), rows, 0)
+	check(bool(out[2]) and _near(_anchored_end(def, out, 0), top) and (out[0] as Vector3).z < 398.0, "R turns it to rise outward from the same wall top (%s)" % str(out))
+	var eave: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, posmod(turn_in + 180 + Rules.roof_panel_room_turn(cfg, def, cursor, 0, 1, rows), 360), rows, 1)
+	check(bool(eave[2]) and _near(_anchored_end(def, eave, 1), top), "with the wheel and R it also rests by its high end on the same edge (%s)" % str(eave))
+	check(Rules.roof_panel_room_turn(cfg, def, cursor, 0, 1, rows) == 0, "falling from the wall top from inside already lies over the room: no turn")
+
+	# Outside, facing the wall (south, yaw 180): as before, it rises in over the room with no turn.
+	var outside_cursor: Vector3 = Vector3(399.1, top.y - 0.4, 397.9)
+	check(Rules.roof_panel_room_turn(cfg, def, outside_cursor, 180, 0, rows) == 0, "from outside the first offer is unchanged")
+	var from_out: Array = Rules.snap(cfg, "thatch_roof_kit", outside_cursor, 180, rows, 0)
+	check(bool(from_out[2]) and (from_out[0] as Vector3).z > 398.0, "and it rises in over the room (%s)" % str(from_out))
+
+	# With nothing under either way (a wall on its own) the panel follows the facing.
+	check(Rules.roof_panel_room_turn(cfg, def, cursor, 0, 0, rows.slice(1)) == 0, "a wall with no foundation under it: no turn")
+	held.free()
+
+
 func _run() -> void:
 	await process_frame
 	var cfg: Dictionary = Rules.load_config()
@@ -560,6 +851,10 @@ func _run() -> void:
 	_server_checks()
 	_tier_checks(cfg)
 	_hip_checks(cfg)
+	_valley_checks(cfg)
+	_reshape_checks(cfg)
+	_gable_checks(cfg)
 	_look_checks(cfg)
+	_turn_checks(cfg)
 	print("test_roof_panels: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

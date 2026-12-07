@@ -1,0 +1,33 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Image" id="Image_1fi2e"]
+data = {
+"data": PackedByteArray(0, 0, 0, 0),
+"format": "RGBA8",
+"height": 1,
+"mipmaps": false,
+"width": 1
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_ubboi"]
+image = SubResource("Image_1fi2e")
+
+[resource]
+emission_shape = 3
+emission_box_extents = Vector3(3, 3, 3)
+direction = Vector3(0, 1, 0)
+spread = 55.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.8
+gravity = Vector3(0, 0.1, 0)
+damping_min = 0.3
+damping_max = 0.6
+scale_min = 2.0
+scale_max = 4.5
+color_ramp = SubResource("ImageTexture_ubboi")
+turbulence_enabled = true
+turbulence_noise_strength = 1.6
+turbulence_noise_scale = 6.0
+turbulence_noise_speed_random = 0.4
+turbulence_influence_min = 0.2
+turbulence_influence_max = 0.6

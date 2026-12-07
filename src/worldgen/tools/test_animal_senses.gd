@@ -25,7 +25,7 @@ func make(players: Array, stances: Array, weather: Dictionary, ridge: bool):
 	a.setup()
 	a.traits = false   # seeded checks from before temperaments and young (test_big_game covers those)
 
-	for sp in ["boar", "songbirds", "frog", "grouse", "seal", "seabird", "bear", "donkey", "goblin", "lynx", "black_bear", "elk", "bighorn", "mountain_goat", "beaver", "chamois", "mink", "raccoon", "rat", "crow", "pheasant", "goose", "cow", "goat", "chicken", "cat", "dog", "buffalo", "puma", "pronghorn", "warthog", "hyena", "wildebeest", "lion", "leopard", "rhino", "elephant", "camel", "guineafowl", "honey_badger", "kangaroo", "mammoth", "tiger", "alligator", "tawny_owl"]:
+	for sp in ["boar", "songbirds", "frog", "grouse", "seal", "seabird", "bear", "donkey", "goblin", "lynx", "black_bear", "elk", "bighorn", "mountain_goat", "beaver", "chamois", "mink", "raccoon", "rat", "crow", "pheasant", "goose", "cow", "goat", "chicken", "cat", "dog", "buffalo", "puma", "pronghorn", "warthog", "hyena", "wildebeest", "lion", "leopard", "rhino", "elephant", "camel", "guineafowl", "honey_badger", "kangaroo", "mammoth", "tiger", "alligator", "tawny_owl", "hill_giant", "giant_goat", "giant_sheep", "sheep", "lumicervus", "testudo", "caligofelis", "monoceros", "lapidivorax", "gold_dragon", "silver_dragon", "megaparrot", "missilis", "cygnus", "aquila", "parvidraco", "vespertilio", "loligo", "chelonia", "hippocampus", "anguilla", "sardine", "anchovy", "whiting", "mullet", "garfish", "flounder", "sea_bream", "sea_bass", "haddock", "pollock", "red_snapper", "bonito", "skate", "conger_eel", "lobster", "crab", "halibut", "sturgeon", "mahi_mahi", "blue_shark", "bluefin_tuna", "swordfish", "marlin", "great_white_shark", "hammerhead_shark", "ocean_sunfish", "minke_whale", "humpback_whale"]:
 		a.cfg["species"][sp]["target_per_player"] = 0   # newer species have their own checks (test_animal_spawn_wiring)
 
 	a.cfg["species"]["rabbit"]["target_per_player"] = 0
@@ -276,6 +276,40 @@ func _init() -> void:
 	zoo6._stealth = [0.0]
 	var heard_novice: float = zoo6._sense_factor(rab6, def6, Vector3(30.0, 10.0, 0.0), 30.0, 0, 1.0, 0.0, 0)
 	check(absf(heard_master - heard_novice * float(zoo6.cfg["senses"]["stealth_quiet"])) < 0.001, "a master is quieter by ear even standing (%.3f against %.3f)" % [heard_master, heard_novice])
+
+	# Day and night eyes (Dave 5 Dec 2026, R-ANIMAL-EYES-LIGHT; senses.eyes, docs/design/ANIMAL_EYESIGHT.md): a calm animal's sight goes by its kind's
+	# eyes in the light now; no clock, the same as before.
+	var eyes: Dictionary = zoo6.cfg["senses"]["eyes"]
+	var kind_at = func(sp: String, period: String) -> float: return float(eyes["kinds"][eyes["species"][sp]][period])
+	check(zoo6.eyes_in_light("songbirds") == 1.0, "without a clock every animal's eyes are as before")
+	var clock: Array = [12.0]
+	zoo6.hour_now = func(): return clock[0]
+	rab6["heading"] = 0.0
+	var day_share: float = zoo6._seen_share(rab6, def6, Vector3(20.0, 10.0, 0.0), 20.0, 0, 1.6, 0)
+	check(absf(zoo6.eyes_in_light("songbirds") - kind_at.call("songbirds", "day")) < 0.001 and zoo6.eyes_in_light("tawny_owl") < 1.0, "by day a songbird sees at its best, an owl a little less")
+	clock[0] = 0.0
+	check(zoo6.eyes_in_light("songbirds") < 0.2 and zoo6.eyes_in_light("tawny_owl") == 1.0, "at midnight a songbird sees little, an owl at its best")
+	check(zoo6.eyes_in_light("bandit") < zoo6.eyes_in_light("wolf"), "at night a bandit sees less than a wolf")
+	check(zoo6.eyes_in_light("goblin") == 1.0, "a kind not in the table sees the same at every hour")
+	var night_share: float = zoo6._seen_share(rab6, def6, Vector3(20.0, 10.0, 0.0), 20.0, 0, 1.6, 0)
+	check(day_share > 0.0 and absf(night_share - day_share * kind_at.call("rabbit", "night")) < 0.001, "a calm rabbit sees a player less at night (%.2f against %.2f by day)" % [night_share, day_share])
+	clock[0] = 6.5
+	check(absf(zoo6.eyes_in_light("rabbit") - kind_at.call("rabbit", "dusk")) < 0.001, "at dawn its dusk eyes")
+	clock[0] = 0.0
+	zoo6._lit = [true]   # carrying a burning torch (Dave 5 Dec 2026: "using a torch makes you very visible")
+	check(zoo6.eyes_in_light("songbirds", 0) == float(eyes["carried_light"]["night"]) and zoo6.eyes_in_light("songbirds", 0) > 1.0, "at night a torch bearer is seen from farther than by day, even by a day bird")
+	var torch_f: float = zoo6._sense_factor(rab6, def6, Vector3(20.0, 10.0, 0.0), 20.0, 0, 1.0, 0.0, 0)
+	zoo6._lit = [false]
+	var dark_f: float = zoo6._sense_factor(rab6, def6, Vector3(20.0, 10.0, 0.0), 20.0, 0, 1.0, 0.0, 0)
+	check(torch_f > dark_f * 1.2, "a rabbit notices a torch bearer at night from farther than a player in the dark (%.2f against %.2f)" % [torch_f, dark_f])
+	clock[0] = 12.0
+	zoo6._lit = [true]
+	check(zoo6.eyes_in_light("songbirds", 0) == kind_at.call("songbirds", "day"), "by day a torch changes nothing")
+	zoo6._lit = []
+	clock[0] = 0.0
+	rab6["state"] = AnimalsScript.FLEE
+	check(zoo6._seen_share(rab6, def6, Vector3(12.0, 10.0, 3.0), 12.4, 3, lie_eye, 0) == 1.0, "a fleeing animal's eyes are not changed by the dark (chases unchanged)")
+	zoo6.hour_now = Callable()
 
 	# Stealth practice: a crouching player inside the rabbit's notice range (alert_m 24) that it would have seen standing but does not.
 	var sneak_xp = func(dist: float, stance: int) -> int:

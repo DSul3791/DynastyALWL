@@ -40,7 +40,7 @@ signal fell(kind: String, at: Vector3, small: bool)            # an animal went 
 
 # Species numbers 8 to 13 were missing, so their voices and footsteps never fired (Kathreen, 2 Nov 2026). The sound side (creature_sounds.gd KINDS, the `<kind>_step` slots in
 # data/sound/batch1_slots.json) skips a kind it has no clip for, so these stay silent until Jason adds the clips; the names here are the ones to use.
-const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl"}
+const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl", 54: "hill_giant", 55: "giant_goat", 56: "giant_sheep", 57: "sheep", 58: "lumicervus", 59: "testudo", 60: "caligofelis", 61: "monoceros", 62: "lapidivorax", 63: "gold_dragon", 64: "silver_dragon", 65: "megaparrot", 66: "missilis", 67: "cygnus", 68: "aquila", 69: "parvidraco", 70: "vespertilio", 71: "loligo", 72: "chelonia", 73: "hippocampus", 74: "anguilla", 75: "sardine", 76: "anchovy", 77: "whiting", 78: "mullet", 79: "garfish", 81: "flounder", 82: "sea_bream", 83: "sea_bass", 84: "haddock", 85: "pollock", 86: "red_snapper", 87: "bonito", 88: "skate", 89: "conger_eel", 90: "lobster", 91: "crab", 92: "halibut", 93: "sturgeon", 94: "mahi_mahi", 95: "blue_shark", 96: "bluefin_tuna", 97: "swordfish", 98: "marlin", 99: "great_white_shark", 100: "hammerhead_shark", 101: "ocean_sunfish", 102: "minke_whale", 103: "humpback_whale", 80: "goblin_raider"}
 const FELL_WINDOW_MS := 1500             # a body gone this soon after a hit near it fell from that hit
 const FELL_M := 3.0                      # how near the hit (the hit is placed at the chest; rows move up to a few metres between updates)
 const CODE_BODY_DEAD := [9, 10, 11, 12, 13]   # songbird, frog, grouse, seal, gull (one of the flock): no model file, their code-built body lies dead (the gulls are a flock, drawn by carcass_look)
@@ -147,6 +147,8 @@ void fragment() {
 # on the generic Rig path like the rabbit; the boar is a four-legged body and animates like the deer. A species number with no model is not drawn.
 const SMALL_SPECIES := [9, 10, 11, 13]
 const GOBLIN_SPECIES := 16   # KIND_OF_SPECIES: the goblin
+# 80 goblin_raider: a roving band goblin (server_raiders.gd LOOK_NUM; Dave 6 Dec 2026 "shorter, meaner, dirtier and greener"): a goblin
+# record drawn from its own models.json row (the goblin models, smaller and tinted green and grimy) until its own bodies are made.
 const YOUNG_NUM := 100       # a young animal's species number + 100 (server_animals.gd)
 const YOUNG_SCALE := 0.5     # how big the young are drawn
 
@@ -741,6 +743,30 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 	return root
 
 
+# A standing animal that is scenery, not a server animal (the caravan's draught horses and oxen, caravan_wagons.gd): the species' model, its
+# idle playing, or null while its files load on a worker (ask again later) or when it has no model file. `id` picks its look and size.
+func standing_model(kind: String, id: int) -> Node3D:
+	var number: int = -1
+
+	for n in KIND_OF_SPECIES:
+		if str(KIND_OF_SPECIES[n]) == kind:
+			number = int(n)
+
+	if number < 0 or not _scenes_ready(number):
+		return null
+
+	var model: Node3D = _make_model(number, id)
+
+	if model != null and model.has_meta("player"):
+		var player: AnimationPlayer = model.get_meta("player")
+		var idle: String = str((player.get_meta("roles", {}) as Dictionary).get("0", ""))
+
+		if idle != "" and player.has_animation(idle):
+			player.play(idle)   # looping, as _make_model set it
+
+	return model
+
+
 # A fresh model put under its dead body's root, out of the tree: one with no death clip is tipped now (Lane A at 840c6068: tipping it in its
 # ready failed, "Parent node is busy adding/removing children", and it stood grazing); its pose is set once it is in the tree (_lie_dead).
 func _lay_dead(root: Node3D, model: Node3D) -> void:
@@ -1098,8 +1124,7 @@ func on_blood(points: PackedVector3Array) -> void:
 	if _blood_mat == null:
 		# A blood trail spot as a ragged splash, not a perfect red disc (Kathreen, 3 Nov 2026): the edge is cut by noise into drips and a few flung drops,
 		# wet and dark red in the middle, drying brown at the rim. Each spot is turned at random, so no two look the same.
-		var shader: Shader = Shader.new()
-		shader.code = BLOOD_SHADER
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(BLOOD_SHADER)
 		_blood_mat = ShaderMaterial.new()
 		_blood_mat.shader = shader
 
@@ -1405,7 +1430,7 @@ func _scenes_ready(number: int) -> bool:
 				all_in = false
 			elif status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.has_cached(path):
 				_scene_held[path] = load(path)      # already in memory (another view loaded it): no file read
-			elif status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", true) == OK:
+			elif status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:   # one loader task per file (dynasty_body.gd warm: the join hang)
 				all_in = false
 			else:
 				_scene_held[path] = null      # it failed: _make_model's own load() says so and draws the code-built body
@@ -1559,6 +1584,12 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 			var wild: Array = looks.filter(func(look: Variant) -> bool: return bool((look as Dictionary).get("wild", true)))
 			looks = wild if not wild.is_empty() else looks
 
+		# A look marked "needs_file" (the roving goblins' own four bodies, 6 Dec 2026) is drawn once its file is in the build, and then the looks
+		# without it are not; until then only the others are (the old goblin bodies, tinted).
+		var own: Array = looks.filter(func(look: Variant) -> bool: return bool((look as Dictionary).get("needs_file", false)) and ResourceLoader.exists(str((look as Dictionary).get("scene", ""))))
+		var stand_ins: Array = looks.filter(func(look: Variant) -> bool: return not bool((look as Dictionary).get("needs_file", false)))
+		looks = own if not own.is_empty() else (stand_ins if not stand_ins.is_empty() else looks)
+
 		# A young one is never drawn from a look with antlers (Dave 29 Nov 2026: the baby deer had antlers): a fawn is one of the hinds.
 		if young:
 			var bare: Array = looks.filter(func(look: Variant) -> bool: return not bool((look as Dictionary).get("antlers", false)))
@@ -1680,6 +1711,7 @@ func _make_model(number: int, id: int = 0, young: bool = false, every_look: bool
 	t_part = FrameProbe.start()
 	_model_materials(meshes, row)
 	_eye_glow(meshes, row)
+	_add_air_look(root, row, kind)
 	FrameProbe.stop("animal body: materials", t_part)
 	t_part = FrameProbe.start()
 
@@ -1973,6 +2005,66 @@ func _to_ancestor(node: Node, ancestor: Node) -> Transform3D:
 
 # The pack's FBX files name normal maps that are not in the pack, so the materials are set here: each surface whose material or
 # mesh name contains a row.materials "match" gets that colour texture (the first entry with match "" covers the rest).
+# A creature with a still flight pose of its own (models.json "air_scene", the dragons, Dave 6 Dec 2026: Meshy rigs no wings): that model is
+# hung under the body as "Air", sized so its longest side is air_length_m (else length_m), hidden; _animate_model shows it and hides the
+# rigged "Rig" while the animal is in the air (AIR_STATES), so a dragon glides with its wings spread and walks on its own legs.
+func _add_air_look(root: Node3D, row: Dictionary, kind: String) -> void:
+	var path: String = str(row.get("air_scene", ""))
+
+	if path == "" or not ResourceLoader.exists(path):
+		return
+
+	var packed: PackedScene = load(path) as PackedScene
+	var inst: Node = packed.instantiate() if packed != null else null
+
+	if not (inst is Node3D):
+		_model_note(kind, "air_scene %s did not load as a 3D scene: it flies in its standing look" % path)
+
+		if inst != null:
+			inst.free()
+
+		return
+
+	var air: Node3D = Node3D.new()
+	air.name = "Air"
+	air.visible = false
+	root.add_child(air)
+	air.add_child(inst)
+	var body: Node3D = inst as Node3D
+	body.rotation.y += deg_to_rad(float(row.get("air_yaw_deg", row.get("yaw_deg", 0.0))))
+	var box: AABB = AABB()
+	var first: bool = true
+
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		var piece: AABB = _local_box(m as MeshInstance3D, air)
+		box = piece if first else box.merge(piece)
+		first = false
+
+	var longest: float = maxf(box.size.x, maxf(box.size.y, box.size.z))
+
+	if first or longest <= 0.0001:
+		air.free()
+		return
+
+	var k: float = float(row.get("air_length_m", row.get("length_m", longest))) / longest
+	body.scale *= k
+	body.position -= box.get_center() * k      # hung by its middle: in the air there is no ground to stand on
+
+
+# A mesh's box in `top`'s space, by its node transforms (the node is not in the tree yet when a body is built).
+static func _local_box(mi: MeshInstance3D, top: Node3D) -> AABB:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var n: Node = mi
+
+	while n != null and n != top:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+
+		n = n.get_parent()
+
+	return xf * mi.get_aabb()
+
+
 func _model_materials(meshes: Array, row: Dictionary) -> void:
 	var sets: Array = row.get("materials", [])
 
@@ -2012,6 +2104,20 @@ func _model_materials(meshes: Array, row: Dictionary) -> void:
 					var t_tex: int = FrameProbe.start()
 					var tex: Texture2D = load(str(entry.get("albedo", ""))) as Texture2D if ResourceLoader.exists(str(entry.get("albedo", ""))) else null
 					FrameProbe.stop("animal body: materials: load texture", t_tex)
+
+					# A tint with no albedo file (the roving goblins, Dave 6 Dec 2026: a model's own embedded texture, recoloured): the imported
+					# material, copied once per material and tint and kept for every body of the kind, with its colour multiplied.
+					if not entry.has("albedo") and (entry.get("tint", []) as Array).size() == 3 and old is BaseMaterial3D:
+						var tint_key: String = "tint|%d|%s" % [old.get_instance_id(), str(entry["tint"])]
+
+						if not _body_mats.has(tint_key):
+							var tinted: BaseMaterial3D = (old as BaseMaterial3D).duplicate() as BaseMaterial3D
+							var c: Array = entry["tint"]
+							tinted.albedo_color = (old as BaseMaterial3D).albedo_color * Color(float(c[0]), float(c[1]), float(c[2]))
+							_body_mats[tint_key] = tinted
+
+						mi.set_surface_override_material(surface, _body_mats[tint_key])
+						break
 
 					# One material per texture and settings, kept for every body of the kind (Dave's play logs 3 Dec 2026: "animal body:
 					# materials" held the frame 90-310 ms each time a kind came back into view, 14 times in one session; a fresh material per
@@ -2100,8 +2206,7 @@ func _eye_glow(meshes: Array, row: Dictionary) -> void:
 		return
 
 	if _eye_shader == null:
-		_eye_shader = Shader.new()
-		_eye_shader.code = EYE_GLOW_SHADER
+		_eye_shader = preload("res://src/client/shader_pool.gd").shared(EYE_GLOW_SHADER)
 
 	for m in meshes:
 		var mi: MeshInstance3D = m
@@ -3104,6 +3209,13 @@ func _animate_model(node: Node3D, b: Dictionary, state: int, speed: float, delta
 	if count_gait:
 		b["gait"] = float(b.get("gait", 0.0)) + speed * delta / maxf(float(row.get("stride_m", 1.2)), 0.1)
 
+	if node.has_node("Air"):      # a still flight pose of its own (_add_air_look): shown in the air, the rigged body on the ground
+		var up: bool = state in AIR_STATES
+		(node.get_node("Air") as Node3D).visible = up
+
+		if node.has_node("Rig"):
+			(node.get_node("Rig") as Node3D).visible = not up
+
 	if not node.has_meta("player"):
 		return
 
@@ -3361,8 +3473,7 @@ func _material(color: Color) -> Material:
 
 	if not _mats.has(key):
 		if _coat_shader == null:
-			_coat_shader = Shader.new()
-			_coat_shader.code = COAT_SHADER
+			_coat_shader = preload("res://src/client/shader_pool.gd").shared(COAT_SHADER)
 
 		var m: ShaderMaterial = ShaderMaterial.new()
 		m.shader = _coat_shader

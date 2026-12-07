@@ -59,6 +59,7 @@ func _init() -> void:
 	items._fishing[1]["at"] = Time.get_ticks_msec() - 1
 	items._fish_tick()
 	check(str(items._fishing[1]["phase"]) == "bite" and said.has(items._fishing_data()["say_bite"]), "something bites")
+	items._fishing[1]["species"] = "trout"   # a small fish: a Primitive rod may lose a big one (R-FISH-GEAR-TIERS, checked below)
 	var bob: Vector3 = items.fishing_float(1)
 	check(bob.is_finite() and Vector2(bob.x - 5.0, bob.z - 5.0).length() <= float(items._fishing_data().get("reach_m", 8.0)) + 0.01, "the float stays in the water for the others to see while it bites (%s, 162)" % str(bob))
 	items.action(1, Net.ACT_FISH, slot, 0, 0, Vector3.ZERO)
@@ -182,5 +183,58 @@ func _init() -> void:
 	bait_inv.add(items.table.number_of("blueberries"), 2)
 	var bait_at: int = items._fish_bait_slot(bait_inv, bait_cfg)
 	check(bait_at >= 0 and items.table.id_of(bait_inv.numbers[bait_at]) == "blueberries", "raw blueberries are bait")
+
+	# Tiered rods and fish traps (Dave 5 Dec 2026, R-FISH-GEAR-TIERS; fishing.json gear): Primitive, Good and Quality.
+	var gear: Dictionary = items._fishing_data()["gear"]
+	var here: Vector3 = Vector3(5.0, 10.0, 5.0)
+
+	for id in ["fishing_rod", "good_fishing_rod", "quality_fishing_rod", "fish_trap", "good_fish_trap", "quality_fish_trap", "good_fish_trap_set", "quality_fish_trap_set"]:
+		check(items.table.number_of(id) != 0, "gear tiers: %s is an item" % id)
+
+	check(items._gear_loses({"big": 0.0}, "cod") and not items._gear_loses({"big": 0.0}, "trout") and not items._gear_loses({}, "cod") and not items._gear_loses({"big": 1.0}, "salmon"), "gear tiers: only a big fish is lost, and only by gear too weak for it")
+	items.water_kind_at = func(_x, _z): return {"kind": "sea_shallow", "depth": 1.0}
+	var prim: Dictionary = items._fish_gear("traps", "fish_trap_set")
+	check(float(prim["sea"]) < 1.0 and is_equal_approx(items._gear_mult(prim, here, 0.0), float(prim["chance"]) * float(prim["sea"])), "gear tiers: a Primitive fish trap does worse at sea")
+	check(is_equal_approx(items._gear_mult(items._fish_gear("traps", "quality_fish_trap_set"), here, 0.0), float(gear["traps"]["quality_fish_trap_set"]["chance"])), "gear tiers: a Quality fish trap does as well at sea")
+	items.water_kind_at = func(_x, _z): return {"kind": "river", "depth": 1.0}
+	items._schools = null   # made again with this water
+	check(is_equal_approx(items._gear_mult(prim, here, 0.0), float(prim["chance"])) and is_equal_approx(items._gear_mult({}, here, 0.0), 1.0), "gear tiers: in a river only the tier's chance counts")
+	items._fishing_data()["weight"]["size"] = [1.0, 1.0]   # no size roll: the weights compare straight
+	var g_plain: int = int(items._fish_inst("trout", here).get("g", 0))
+	var g_quality: int = int(items._fish_inst("trout", here, float(gear["rods"]["quality_fishing_rod"]["size"])).get("g", 0))
+	check(g_plain > 0 and absi(g_quality - int(round(float(g_plain) * float(gear["rods"]["quality_fishing_rod"]["size"])))) <= 1, "gear tiers: a Quality rod's fish is heavier (%d g against %d g)" % [g_quality, g_plain])
+
+	for id in ["fishing_rod", "quality_fishing_rod"]:
+		items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of(id), 0, 1, Vector3.ZERO)
+
+	var cod: int = items.table.number_of("cod")
+	var big_was: float = float(gear["rods"]["fishing_rod"]["big"])
+	gear["rods"]["fishing_rod"]["big"] = 0.0   # never holds a big fish, so the check does not hang on a roll
+
+	for id in ["fishing_rod", "quality_fishing_rod"]:
+		var rod_at: int = items.inventory_of(1).numbers.find(items.table.number_of(id))
+		items._fish_stock["%d,%d" % [cell.x, cell.y]] = [5, clock[0]]
+		items._last_fish.clear()
+		said.clear()
+		items.action(1, Net.ACT_FISH, rod_at, 0, 0, Vector3.ZERO)
+
+		if not items._fishing.has(1):
+			check(false, "gear tiers: the %s casts (%s)" % [id, str(said)])
+			continue
+
+		items._fishing[1]["bites"] = true
+		items._fishing[1]["species"] = "cod"
+		items._fishing[1]["at"] = Time.get_ticks_msec() - 1
+		items._fish_tick()
+		var cod_before: int = items.inventory_of(1).count_of(cod)
+		items.action(1, Net.ACT_FISH, rod_at, 0, 0, Vector3.ZERO)
+		var lost: bool = said.any(func(t: Variant) -> bool: return str(t).contains("snaps the line"))
+
+		if id == "fishing_rod":
+			check(lost and items.inventory_of(1).count_of(cod) == cod_before and items.fish_stock(cell) == 5, "gear tiers: a big cod snaps a Primitive rod's line and stays in the water (%s)" % str(said))
+		else:
+			check(not lost and items.inventory_of(1).count_of(cod) == cod_before + 1 and items.fish_stock(cell) == 4, "gear tiers: a Quality rod lands the big cod (%s)" % str(said))
+
+	gear["rods"]["fishing_rod"]["big"] = big_was
 	print("fishing tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

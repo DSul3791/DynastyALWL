@@ -8,6 +8,13 @@
 # Run from the repository root with `godot` on PATH (GODOT overrides). Same protocol on both sides is not a mismatch: it exits 0 at once.
 set -u
 GODOT=${GODOT:-godot}
+# Its own ports, well away from the live server's 24600 (game) and 24601 (blocks) on David4, which shares the machine with Lane B: 27000 to
+# 29999 by default (XVER_PORT_BASE and XVER_PORT_SPAN override; a range holding 24600 or 24601 is refused, never used).
+XVER_PORT_BASE=${XVER_PORT_BASE:-27000}
+XVER_PORT_SPAN=${XVER_PORT_SPAN:-3000}
+if [ "$XVER_PORT_BASE" -le 24601 ] && [ $((XVER_PORT_BASE + XVER_PORT_SPAN)) -ge 24600 ]; then
+	echo "cross version: ports $XVER_PORT_BASE to $((XVER_PORT_BASE + XVER_PORT_SPAN)) hold the live server's 24600/24601: refused"; exit 2
+fi
 OLD_REF=${1:-origin/main}
 NEW=$(pwd)
 OLD_SHA=$(git rev-parse --short "$OLD_REF") || exit 2
@@ -25,7 +32,8 @@ if [ "$(proto "$OLD")" = "$(proto "$NEW")" ]; then echo "cross version: $OLD_REF
 bad=0
 run() {   # server dir, client dir, tag
 	local D; D=$(mktemp -d /tmp/xver_$3_XXXX); mkdir -p "$D/store" "$D/data" "$D/cache"
-	local PORT=$((24000 + RANDOM % 3000))
+	local PORT=$((XVER_PORT_BASE + (RANDOM % (XVER_PORT_SPAN / 2)) * 2))   # an even port and the next one, the block port
+	case " $PORT $((PORT + 1)) " in *" 24600 "*|*" 24601 "*) echo "cross version: port $PORT would hit the live server's 24600/24601: refused"; exit 2;; esac
 	( cd "$1" && exec timeout 200 $GODOT --headless --rendering-driver dummy --path . res://scenes/terrain_server/terrain_server.tscn -- --port=$PORT --store="$D/store" --quit-after=150 > "$D/server.log" 2>&1 ) &
 	local SP=$!
 	for i in $(seq 1 150); do grep -q "^Terrain server listening" "$D/server.log" 2>/dev/null && break; sleep 1; done

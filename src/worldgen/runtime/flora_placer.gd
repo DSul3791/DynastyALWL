@@ -349,6 +349,13 @@ func _starter_clearings() -> Array:
 
 			list.append([Vector2(float(marker["x"]), float(marker["z"])), CLEAR_MARKER_M, CLEAR_SOFT_M])
 
+	# The trainers' caravan wagons by the camp (data/npcs/camp.json caravan, Dave 5 Dec 2026): no tree or shrub under or round one.
+	var camp: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/camp.json")) if FileAccess.file_exists("res://data/npcs/camp.json") else null
+	var caravan: Dictionary = (camp as Dictionary).get("caravan", {}) if typeof(camp) == TYPE_DICTIONARY else {}
+
+	for w in caravan.get("wagons", []):
+		list.append([Vector2(float(w["x"]), float(w["z"])), float(caravan.get("clear_m", 5.0)), 0.0])   # its footprint only, no thinning edge: the household's own tree stands 6.5 m off (R-WORLD-VENDOR-SHELTER)
+
 	return list
 
 

@@ -27,14 +27,15 @@ const HairFit := preload("res://src/client/character/hair_fit.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # The game's clip name -> [Dave's clip, from s, to s (-1 = the end), loop, retime]. `retime` multiplies the clip's time: the gait clips are in place, so they are slowed or sped until the
-# planted foot moves at the game's natural walk, jog and run speeds (1.4, 3.2, 6.0 m/s, avatar_driver.gd `speed_scale`); tools/dynasty_gait.gd measures the clips' real speeds.
+# planted foot moves at the game's natural walk, jog and run speeds (1.4, 3.2 m/s; the run is set by its toes, 8.6 m/s: avatar_driver.gd `speed_scale`); tools/dynasty_gait.gd measures the clips' real speeds.
 const CLIP_MAP := {
 	"idle": ["Idle", 0.0, -1.0, true, 1.0],   # QA #15 (25 Nov 2026, "character still looking around too much"): Dave's Idle looks back over each shoulder in turn every 4 s (the head turns 56 degrees on the neck, the hips 55); it is now held on its first frame, still, and breathes (dynasty_breath.gd). Its hands are the pose every held tool was fitted to; Idle_02 (upright, calm) hangs a bow 38 cm lower, Idle_10 is a low wide stance. Coordinator's call, Dave may ask for the old idle back
 	"walk": ["Walking", 0.0, -1.0, true, 0.82],         # 1.15 m/s in place, 1.4 wanted
 	"jog": ["Running", 0.0, -1.0, true, 1.22],           # 3.9 m/s in place, 3.2 wanted
-	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # 7.3 m/s in place, 6.0 wanted
+	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # the toes 10.9 m/s in place, 8.9 as retimed (avatar_driver RUN_CLIP_PACE); the ankles 7.3
 	"crouch": ["CrouchLookAroundBow", 0.0, -1.0, true, 1.0],     # Dave's own crouch (hips 0.46 m), a slow look around
-	# Crouched movement: the stride is retimed to the game's crouch pace of 0.9 m/s (avatar_driver.gd speed_scale); in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
+	# Crouched movement: the stride is retimed to 0.9 m/s (avatar_driver.gd CROUCH_CLIP_PACE) and speed_scale plays it at pace / 0.9, about 3.1x at the 2.8 m/s crouch (R-MOVE-CROUCH-PACE): one
+	# loop of 1.38 m (two steps of 0.69 m) in 0.5 s, about 4 steps a second; in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
 	"crouch_walk": ["Cautious_Crouch_Walk_Forward", 0.0, -1.0, true, 1.36],
 	"crouch_walk_back": ["Cautious_Crouch_Walk_Backward", 0.0, -1.0, true, 0.97],
 	"crouch_walk_left": ["Cautious_Crouch_Walk_Left", 0.0, -1.0, true, 1.1],
@@ -161,7 +162,66 @@ static func warm(models: Array = [], hairs: Array = []) -> void:
 				_loaded_here[path] = load(path)
 				FreezeWatchScript.printer.line("dynasty body: %s read on the main thread (headless) in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
 		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+			ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (sub-threads: the join hang below)
+
+
+# The NPCs' own bodies (the trainers', the ghosts') are not warmed with the rest: every one of them read at once on loader threads, with
+# sub-threads, right at the welcome froze every windowed join after an import (Lane A, 6 Dec 2026, dev 57443e74: the whole game stopped for
+# 20 minutes, the watch thread too, amid those loads and the first shader compiles). They are queued here instead and read one at a time once
+# queue_open (the world's first draw done, terrain_client.gd), the one an NPC in sight waits for first (ready_to_make).
+static var queue_open: bool = false
+static var _queue: Array[String] = []
+static var _queue_loading: String = ""
+
+
+static func warm_later(models: Array) -> void:
+	for id in models:
+		var path: String = BodyModels.glb(str(id))
+
+		if BodyModels.has(str(id)) and ResourceLoader.exists(path) and not _queue.has(path) and path != _queue_loading:
+			_queue.append(path)
+
+
+# True when the body `model_id` can be made now without the main thread waiting for its file (load_warm); otherwise false, and its file is
+# put first in the queue.
+static func ready_to_make(model_id: String) -> bool:
+	if force_unavailable or headless() or not BodyModels.has(model_id) or _checked.has(model_id):
+		return true
+
+	var path: String = BodyModels.glb(model_id)
+
+	if not ResourceLoader.exists(path) or _loaded_here.get(path) != null:
+		return true
+
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+		return true
+
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and path != _queue_loading:
+		_queue.erase(path)
+		_queue.push_front(path)
+
+	return false
+
+
+# Every frame (npc_view.gd): the next queued body file starts once the last one is read.
+static func pump() -> void:
+	if not queue_open or headless():
+		return
+
+	if _queue_loading != "" and ResourceLoader.load_threaded_get_status(_queue_loading) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+
+	_queue_loading = ""
+
+	while not _queue.is_empty():
+		var path: String = _queue.pop_front()
+
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:
+			_queue_loading = path
+			FreezeWatchScript.printer.line("dynasty body: reading %s (%d more queued)" % [path.get_file(), _queue.size()])
+			return
 
 
 # The same test ground_material.start_early uses: no window, the dummy renderer.
@@ -207,7 +267,9 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 
 			if packed != null:
 				var probe: Node = packed.instantiate()
-				var ok: bool = not probe.find_children("*", "Skeleton3D", true, false).is_empty() and not probe.find_children("*", "MeshInstance3D", true, false).is_empty() and not probe.find_children("*", "AnimationPlayer", true, false).is_empty()
+				var clips_in: bool = not probe.find_children("*", "AnimationPlayer", true, false).is_empty() or BodyModels.borrow(model_id) != ""   # a body with no clips of its own plays its donor's (the trainers' bodies)
+				var skeletons: Array = probe.find_children("*", "Skeleton3D", true, false)
+				var ok: bool = not skeletons.is_empty() and (skeletons[0] as Skeleton3D).find_bone(P + "Hips") >= 0 and not probe.find_children("*", "MeshInstance3D", true, false).is_empty() and clips_in   # the game's bone names, or the mounts and clips find nothing
 				probe.free()
 
 				if ok:
@@ -215,7 +277,7 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 					_checked[model_id] = true
 
 		if not _checked[model_id]:
-			FreezeWatchScript.printer.line("dynasty body: %s is not imported or has no skeleton, mesh or animations: %s this run (run godot --import once)" % [path, "using the previous body" if model_id == BodyModels.DEFAULT else "wearing the default body instead"])
+			FreezeWatchScript.printer.line("dynasty body: %s is not imported or has no skeleton, mesh or animations: %s this run (run godot --import once)" % [path, "using the previous body" if model_id == BodyModels.DEFAULT else "wearing %s instead" % (BodyModels.stand_in(model_id) if BodyModels.stand_in(model_id) != "" else "the default body")])
 
 	return bool(_checked[model_id])
 
@@ -223,7 +285,8 @@ static func available(model_id: String = BodyModels.DEFAULT) -> bool:
 # `model_id`: the body model to wear (body_models.gd); one that is unknown or not imported wears the default.
 func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	name = "DynastyBody"
-	model = model_id if available(model_id) else BodyModels.DEFAULT
+	var stand_in: String = BodyModels.stand_in(model_id)
+	model = model_id if available(model_id) else (stand_in if stand_in != "" and available(stand_in) else BodyModels.DEFAULT)   # an NPC's own body not imported yet wears its stand-in
 
 	if not available(model):
 		_make_empty()
@@ -240,7 +303,15 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	body_mesh = inst.find_children("*", "MeshInstance3D", true, false)[0]
 	body_mesh.layers |= 1 << 19   # no ground decals on the body (piece_look.gd NO_DECAL_LAYER)
 	_wear_albedo()
-	animation_player = inst.find_children("*", "AnimationPlayer", true, false)[0]
+	var players: Array = inst.find_children("*", "AnimationPlayer", true, false)
+
+	if players.is_empty():   # a body with no clips of its own (available() let it in for its donor's): a player for them
+		var made: AnimationPlayer = AnimationPlayer.new()
+		made.name = "AnimationPlayer"
+		inst.add_child(made)
+		players = [made]
+
+	animation_player = players[0]
 	Shapes.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)      # the width and face shapes, on a worker thread, ready before an NPC or a slider needs them (dynasty_shapes.gd)
 	WornShell.prewarm(body_mesh.mesh, body_mesh.skin, skeleton)   # and the sleeved garments' fitted layers, ready before the first one is worn (worn_shell.gd)
 	_build_mounts()
@@ -430,13 +501,21 @@ func _rest_origin(bone: String) -> Vector3:
 # and the menus (clips_on_worker off) make them here, as before.
 func _build_animations() -> void:
 	if not _libraries.has(model) and not _library_jobs.has(model) and not (clips_on_worker and _failed.has(model)):
-		var own_library: AnimationLibrary = animation_player.get_animation_library(animation_player.get_animation_library_list()[0])
+		var lists: Array = animation_player.get_animation_library_list()
 		var own: Dictionary = {}       # clip name -> its source Animation, on this rig
 
-		for clip in own_library.get_animation_list():
-			own[String(clip)] = own_library.get_animation(clip)
+		if not lists.is_empty():
+			var own_library: AnimationLibrary = animation_player.get_animation_library(lists[0])
 
-		_borrow_clips(own, model, skeleton)
+			for clip in own_library.get_animation_list():
+				own[String(clip)] = own_library.get_animation(clip)
+
+		var root: Node = animation_player.get_node_or_null(animation_player.root_node)
+
+		if BodyModels.borrow_all(model):
+			own.clear()      # its file's clips were only a rig check (body_models.gd "borrow_all"): every clip comes from the donor
+
+		_borrow_clips(own, model, skeleton, String(root.get_path_to(skeleton)) if root != null else "")
 
 		if not clips_on_worker:
 			var t0: int = Time.get_ticks_msec()
@@ -597,10 +676,11 @@ static func _row(game_name: String, swap: Dictionary) -> Array:
 
 # A model with a "borrow" row (body_models.gd; Dave 28 Nov 2026 of Slayer Steve: "transplant the moves into him. they should be the same hooks"): every source clip
 # the game plays that its own file lacks is taken from the other model's file and carried onto this rig (_transplant), added to `own` under its own name. Main thread.
-static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -> void:
+# `skel_path`: the skeleton's path from the player's root, for a body with no clips of its own to read it from.
+static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D, skel_path: String = "") -> void:
 	var donor: String = BodyModels.borrow(model_id)
 
-	if donor == "" or donor == model_id or not available(donor) or own.is_empty():
+	if donor == "" or donor == model_id or not available(donor) or (own.is_empty() and skel_path == ""):
 		return
 
 	var swap: Dictionary = BodyModels.clips(model_id)
@@ -615,9 +695,9 @@ static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D) -
 	if not own.has("Idle"):
 		wanted.append("Idle")      # the ground sit is shaped from Idle (_ground_sit)
 
-	var prefix: String = ""      # this file's skeleton path, as its own clips name it
+	var prefix: String = skel_path      # this file's skeleton path, as its own clips name it (or as its player reaches it, with none)
 
-	for t in range((own.values()[0] as Animation).get_track_count()):
+	for t in range((own.values()[0] as Animation).get_track_count() if not own.is_empty() else 0):
 		var path: String = String((own.values()[0] as Animation).track_get_path(t))
 
 		if path.contains(":" + P):
@@ -1244,13 +1324,17 @@ func _set_widths(g: Dictionary) -> void:
 # tints the whole albedo by skin / DEFAULT_SKIN. The default creator skin leaves Dave's look exactly as painted; a darker or paler skin keeps every painted crease and the loincloth
 # stays a darker shade of it. The skin comes from the genome (set_proportions), not from the argument, so a body without a genome is never tinted by the old bodies' fixed SKIN.
 # Clothes colours are baked in and not painted yet (worn clothing is gap 1 of docs/DYNASTY_BODY.md).
-const DEFAULT_SKIN := Color(0.82, 0.62, 0.48)      # body_generator.gd make_genome's default skin = Dave's painted skin
+const DEFAULT_SKIN := BodyModels.PAINTED_SKIN     # body_generator.gd make_genome's default skin = Dave's painted skin
 const TINT_MAX := 1.3                              # a much paler skin than Dave's brightens the texture at most this much per channel
+const GREY_TINT_MAX := 2.5                         # a body drawn from grey (body_models.gd "painted_skin", R-CHAR-STYLES) is brightened up to this, so a pale skin reaches it
 var _skin_material: BaseMaterial3D
 
 
-static func skin_tint(skin: Color) -> Color:
-	return Color(clampf(skin.r / DEFAULT_SKIN.r, 0.05, TINT_MAX), clampf(skin.g / DEFAULT_SKIN.g, 0.05, TINT_MAX), clampf(skin.b / DEFAULT_SKIN.b, 0.05, TINT_MAX))
+# The tint for a skin colour on a body ("" = Dave's painted bodies, and the first-person arms, which are Body A's parts).
+static func skin_tint(skin: Color, model_id: String = "") -> Color:
+	var painted: Color = BodyModels.painted_skin(model_id) if model_id != "" else DEFAULT_SKIN
+	var most: float = GREY_TINT_MAX if model_id != "" and BodyModels.grey_skin(model_id) else TINT_MAX
+	return Color(clampf(skin.r / painted.r, 0.05, most), clampf(skin.g / painted.g, 0.05, most), clampf(skin.b / painted.b, 0.05, most))
 
 
 func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = Color(0.14, 0.11, 0.09)) -> void:
@@ -1264,9 +1348,30 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 			return
 
 		_skin_material = painted.duplicate() as BaseMaterial3D       # each body its own copy: the glb's material is shared by every body
+		_spare_untinted(_skin_material)
 		body_mesh.set_surface_override_material(0, _skin_material)
 
-	_skin_material.albedo_color = skin_tint(genome["skin"])
+	_skin_material.albedo_color = skin_tint(genome["skin"], model)
+
+
+# A grey body's undergarments and eyes keep their paint (R-CHAR-STYLES; body_models.gd "untinted_mask", tools/character/untint_mask.py): the material's detail
+# layer draws the untinted texture over the tinted one where the mask is white (detail blend Mix, its alpha 1), so the skin colour (albedo_color) tints only the skin.
+func _spare_untinted(material: BaseMaterial3D) -> void:
+	var path: String = BodyModels.untinted_mask(model)
+
+	if path == "":
+		return
+
+	if material.albedo_texture == null or not ResourceLoader.exists(path):
+		FreezeWatchScript.printer.line("dynasty body: %s has no untinted mask (%s), undergarments take the skin tint" % [model, path.get_file()])
+		return
+
+	material.detail_enabled = true
+	material.detail_mask = load(path) as Texture2D
+	material.detail_albedo = material.albedo_texture
+	material.detail_normal = material.normal_texture
+	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it
@@ -1460,8 +1565,7 @@ static var _log_shader: Shader
 
 func _log_bark() -> ShaderMaterial:
 	if _log_shader == null:
-		_log_shader = Shader.new()
-		_log_shader.code = (load("res://src/flora/flora_view.gd") as GDScript).get_script_constant_map()["BARK_SHADER"]
+		_log_shader = preload("res://src/client/shader_pool.gd").shared((load("res://src/flora/flora_view.gd") as GDScript).get_script_constant_map()["BARK_SHADER"])
 
 	var bark: ShaderMaterial = ShaderMaterial.new()
 	bark.shader = _log_shader

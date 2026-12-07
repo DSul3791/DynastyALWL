@@ -3,5 +3,7 @@
 	"prompt_reach_m": 2.0,
 	"aim_cos": 0.9,
 	"reach_m": 2.5,
-	"inspect_reach_m": 2.0
+	"inspect_reach_m": 2.0,
+	"site_hit_m": 4.0,
+	"site_hit_note": "R-BUILD-BLUEPRINT-AIM (Dave 5 Dec 2026): the hammer and the blueprint list reach a blueprint the crosshair is on out to this many metres from the eyes to its drawn face, from right up against it. One number, to be tuned in play ('we can adjust the hammer to blueprint range over time'). The server allows 1 m more for lag, measured to the piece's middle plus half its footprint."
 }

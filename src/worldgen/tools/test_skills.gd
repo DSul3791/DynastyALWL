@@ -128,6 +128,11 @@ func _init() -> void:
 	check(Web.train_problem(cfg, "jumping", fresh, day0) == Web.NOT_READY, "nor at 23")
 	fresh["jumping"] = {"p": Web.units_for(cfg, "jumping", 24.0)}
 	check(Web.train(cfg, "jumping", fresh, day0) == "" and absf(Web.raw_value(cfg, "jumping", fresh["jumping"]) - 25.0) < 0.01 and Web.cap_of(cfg, "jumping", fresh) == 50, "at 24 the training jumps to 25, cap 50")
+	# Dave 5 Dec 2026 trainer types: no trainer teaches a general skill, so it opens with the furthest trained skill under it (skill_web cap_of).
+	check(Web.cap_of(cfg, "athletics", fresh) == 50 and Web.cap_of(cfg, "fighting", fresh) == 25 and Web.cap_of(cfg, "gathering", fresh) == 25, "training Jumping opens Athleticism to 49, not Fighting or Gathering")
+	# Fighting has no trainer since Archery joined the weapons list (skills.json "general", Dave 5 Dec 2026): a trained weapon skill opens it.
+	var armed: Dictionary = {"spear": {"p": Web.units_for(cfg, "spear", 25.0), "t": 1}}
+	check(Web.cap_of(cfg, "fighting", armed) == 50 and Web.cap_of(cfg, "athletics", armed) == 50, "a trained Spear opens Fighting (and Athleticism) to 49")
 	var now: float = day0 + 500.0 * 86400.0
 	check(Web.train_problem(cfg, "jumping", records, now, 20.0, 1) != "", "a teacher at 20 is not skilled enough (needs 35)")
 	check(Web.train_problem(cfg, "jumping", records, now, 45.0, 0) == "the teacher is not trained that far", "and must be trained to the level taught")
@@ -328,6 +333,76 @@ func _init() -> void:
 		care._wear_slot(1, inv, slot, "tree")
 
 	check(inv.wear[slot] == 3, "factor 2 halves the wear (%d)" % inv.wear[slot])
+
+	# Athleticism from anything physical (Dave 5 Dec 2026, R-SKILLS-ATHLETICS): effort seconds, short physical jobs, building and jumps.
+	for athl_dir in [dir + "_athletics", dir + "_athletics_run"]:   # fresh characters every run: no save left from an earlier one
+		DirAccess.make_dir_recursive_absolute(athl_dir)
+
+		for file in DirAccess.get_files_at(athl_dir):
+			DirAccess.remove_absolute(athl_dir + "/" + file)
+
+	var fit = make(dir + "_athletics", clock)
+	fit.peer_connected_hello(1, "skill-key-0003")
+	var athl: Callable = func() -> float: return float(fit._skill_records(1).get("athletics", {}).get("p", 0.0))
+	fit._train_athletics(1, 0.05, 600.0)
+	check(athl.call() == 0.0, "standing about (effort under min_effort) gives Athleticism nothing")
+	fit._train_athletics(1, 1.0, 16.0)
+	var after_run: float = athl.call()
+	check(after_run > 0.0, "16 s of running is one Athleticism practice (%.2f)" % after_run)
+	fit._last_practice.clear()
+	fit._train_athletics(1, 0.4, 10.0)
+	check(athl.call() == after_run, "10 s of walking (4 effort seconds) is not yet a practice")
+	fit._athletic_s[1] = 14.0
+	fit._last_practice.clear()
+	fit.practice(1, "gather_plant")
+	check(athl.call() > after_run, "picking a plant adds its body_s and completes a practice")
+	var before_build: float = athl.call()
+	fit._last_practice.clear()
+	fit.practice(1, "build")
+	check(athl.call() > before_build, "finishing a building piece practises Athleticism")
+	var jumping: Callable = func() -> float: return float(fit._skill_records(1).get("jumping", {}).get("p", 0.0))
+	fit._last_practice.clear()
+	fit._note_jump(1, Vector3(1.0, 3.0, 0.0))
+	var one_jump: float = jumping.call()
+	check(one_jump > 0.0, "a jump practises Jumping")
+	fit._last_practice.clear()
+	fit._note_jump(1, Vector3(1.0, 2.6, 0.0))
+	check(jumping.call() == one_jump, "the same jump's next report is not a second jump")
+	fit._note_jump(1, Vector3(1.0, -4.0, 0.0))
+	fit._last_practice.clear()
+	fit._note_jump(1, Vector3(1.0, 1.1, 0.0))
+	check(jumping.call() == one_jump, "a ladder's climb (1.1 m/s) is no jump")
+	fit._note_jump(1, Vector3(300.0, 40.0, 0.0))
+	check(jumping.call() == one_jump, "a teleport is no jump")
+	fit._note_jump(1, Vector3.ZERO)
+	fit._last_practice.clear()
+	fit._note_jump(1, Vector3(0.0, 3.2, 0.0))
+	check(jumping.call() > one_jump, "a second jump practises again")
+	# Not trivially fast: an hour (one game day) of running all the way lifts Athleticism only a few levels, under the day cap.
+	var run = make(dir + "_athletics_run", clock)
+	run.peer_connected_hello(1, "skill-key-0004")
+
+	for n in 3600:
+		run._last_practice.clear()
+		run._train_athletics(1, 1.0, 1.0)
+
+	var hour_level: float = Web.raw_value(run._skills_cfg, "athletics", run._skill_records(1).get("athletics", {}))
+	check(hour_level > 3.0 and hour_level < 7.0, "an hour of running lifts Athleticism to %.1f (3 to 7)" % hour_level)
+
+	# Swimming (Dave 6 Dec 2026, R-PLAYER-SWIM-REST): time in deep water, treading included, practises Swimming; out of the water nothing.
+	var swim: Callable = func() -> float: return float(fit._skill_records(1).get("swimming", {}).get("p", 0.0))
+	fit._last_practice.clear()
+	fit._train_swimming(1, true, 60.0)
+	check(swim.call() == 0.0, "a minute on land gives Swimming nothing")
+	fit.set_swimming(1, true)
+	fit._train_swimming(1, true, 13.0)
+	var one_swim: float = swim.call()
+	check(one_swim > 0.0, "13 s treading water is one Swimming practice (%.2f)" % one_swim)
+	fit._last_practice.clear()
+	fit._train_swimming(1, false, 30.0)
+	check(swim.call() == one_swim, "asleep or fainted in the water is no practice")
+	check(float(fit._swim_skill.get(1, 0.0)) >= 1.0, "the swimmer's skill is kept for the swim pace's effort")
+	fit.set_swimming(1, false)
 
 	print("skills tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

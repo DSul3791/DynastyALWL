@@ -30,9 +30,9 @@ var next_peer: int = 100
 
 # Refusals that are the piece's own placing rule, not a break: it needs a frame this bare yard has not got (a door its doorway, a roof panel
 # its wall tops, a mill its tall foundation). Printed as SKIP with the rule, never counted.
-const FRAME_RULES := ["A door goes in a doorway", "A roof panel rests", "A roof corner goes", "It needs a tall foundation"]
+const FRAME_RULES := ["A door goes in a doorway", "A roof panel rests", "A roof corner goes", "A gable end stands", "It needs a tall foundation"]
 var skipped: int = 0
-const SKIP_MOST := 53   # the skips at b1ad56f0 (52 frame pieces, the one jar): more is a new refusal hiding behind a rule, so it fails (gate review S2)
+const SKIP_MOST := 81   # the skips at b1ad56f0 (52 frame pieces, the one jar), the 14 Roof inside corners and the 14 Gables (5 Dec 2026), frame pieces like the outside corners: more is a new refusal hiding behind a rule, so it fails (gate review S2)
 
 
 func check(ok: bool, what: String, peer: int = 0) -> void:
@@ -263,6 +263,12 @@ func build_one(number: int, bp: Dictionary) -> void:
 	for c in bp.get("cost", []):
 		give_any(peer, items.table.number_of(str(c[0])), int(c[1]))
 
+	for c in bp.get("per_m", []):   # a bridge costs by the metre of deck and ramp (server_bridges.cost_of): its ramps on this flat yard add some
+		give_any(peer, items.table.number_of(str(c[0])), int(c[1]) * 8)
+
+	for c in bp.get("support_per_m", []):   # and by the metre of support height (BridgeRules.bill): about 1 m a support on flat ground
+		give_any(peer, items.table.number_of(str(c[0])), int(c[1]) * 8)
+
 	var at: Vector3 = yard(peer) + Vector3(-3.0, 0.0, 2.0)
 
 	if kind == "campfire_pot":   # it hangs over a small fire
@@ -270,6 +276,9 @@ func build_one(number: int, bp: Dictionary) -> void:
 	elif kind == "mine_shaft":   # a mine shaft goes into the ground (server_mines.place refuses one wholly in the air over this flat yard)
 		at.y -= 1.0
 	items.action(peer, Net.ACT_PLACE_BLUEPRINT, number, 0, 0, at)
+
+	if items._structures.get(kind, {}).has("bridge"):
+		at += Vector3(0.0, 0.0, -0.5 * float(items._structures[kind]["bridge"].get("deck_m", 5.0)))   # a bridge is aimed at its near end; it stands at its deck's middle, facing north
 	var site: int = HeldTool.site_of(items, kind)
 
 	if site >= 0 and items._items[site]["pos"].distance_to(at) > 1.5:

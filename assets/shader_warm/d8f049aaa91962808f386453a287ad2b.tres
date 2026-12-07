@@ -1,0 +1,42 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled, cull_disabled;
+uniform float sway = 0.004;
+// Sway by wind (FloraView.set_wind): until its first call the old two sines.
+uniform bool wind_on = false;
+uniform float wind_k = 1.0;        // sway scale from the wind speed, k(u) = smoothstep(1.5, 3, u) * (u / 12)^2
+uniform float wind_flutter = 1.0;  // leaf flutter scale, 0.1 + 0.9 * smoothstep(2, 8, u)
+uniform vec2 wind_to = vec2(0.0);  // where the wind blows toward (x, z), unit length
+// Night flowers (tree_builder _night_look: petal alpha 0) are shut by day: set_day_sky sets shut 1 in daylight, 0 after dark.
+uniform float shut = 0.0;
+uniform float night_sheen = 0.0;   // a night flower's petals (alpha 0) catch a faint pale moonlit sheen after dark, so the dark Nightcrown and Mournbloom can be found
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bend = max(VERTEX.y, 0.0) * sway;
+	if (wind_on) {
+		// Sway by wind (docs/design/trees_weather_design.md part A): one 0.26 Hz sway under a slow gust swell, about a crown bent downwind by half the sway.
+		float swell = 0.6 + 0.4 * sin(TIME * 0.38 + wp.x * 0.013 + wp.z * 0.017);
+		float swing = swell * sin(TIME * 1.63 + wp.x * 0.05 + wp.z * 0.04);
+		vec2 push = wind_to * (0.5 + swing) + vec2(-wind_to.y, wind_to.x) * 0.25 * swing;
+		VERTEX.xz += push * bend * wind_k;
+	} else {
+		float gust = sin(TIME * 0.9 + wp.x * 0.05 + wp.z * 0.04) + 0.4 * sin(TIME * 1.9 + wp.x * 0.11 + wp.z * 0.09);
+		VERTEX.x += gust * bend;
+		VERTEX.z += gust * bend * 0.6;
+	}
+}
+
+void fragment() {
+	if (COLOR.a < 0.5 && shut > 0.5) {
+		discard;
+	}
+	ALBEDO = COLOR.rgb;
+	BACKLIGHT = COLOR.rgb * 0.35;
+	ROUGHNESS = 0.75;
+	EMISSION = mix(COLOR.rgb, vec3(0.78, 0.8, 0.95), 0.6) * (1.0 - step(0.5, COLOR.a)) * night_sheen;
+}
+"

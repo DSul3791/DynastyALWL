@@ -47,6 +47,11 @@ const KINDS := {
 		"zones": {"water": 1.0}, "hours": [5.0, 21.0], "every": [300.0, 700.0], "cutoff": 7000.0},
 	"goblin": {"calls": {"idle": "goblin_chitter", "alert": "goblin_chitter", "threat": "goblin_hiss"}, "db": -9.0, "dist": [10.0, 40.0], "reach": 90.0, "unit": 6.0,
 		"zones": {}, "hours": [0.0, 24.0], "every": [600.0, 1200.0], "cutoff": 7000.0},   # camp goblins at a weapon in hand (npc_view.gd goblin_called, Dave 20 Nov 2026): never a natural call
+	# Roving goblins (Dave 6 Dec 2026, server_raiders.gd): "really quiet until they attack then they will be noisy and disruptive"; a hurt one
+	# "will probably hiss and flee screaming into the night". Silent creeping (state 13 is not voiced), chattering as they jump about and
+	# lunge (threat), and the hiss as they flee (flee: the one kind whose flight is heard).
+	"goblin_raider": {"calls": {"idle": "goblin_chitter", "alert": "goblin_chitter", "threat": "goblin_chitter", "flee": "goblin_hiss"}, "db": -8.0, "dist": [10.0, 45.0], "reach": 100.0, "unit": 6.0,
+		"zones": {}, "hours": [0.0, 24.0], "every": [600.0, 1200.0], "cutoff": 7000.0},
 	# Bears are near silent (Dave 25 Nov 2026: "the bear roaring constantly in the woods is unrealistic"; NPS, bear.org "Harmless Bluster",
 	# NH Fish and Game "Bear talk": a bear that is not bothered makes no calls, a nervous one huffs, blows and pops its jaws, a roar is a fight):
 	# no natural calls in the woods (zones empty, as the camp goblins), and mood_for below.
@@ -77,18 +82,20 @@ const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger":
 # - warnings by kind ("warn": never dropped by a full voice budget, Dave 23 Nov 2026 "growl before attacking"): the bears and the cats
 #   growl low (the stand-in for a huff or a hiss), the boar and warthog snort, not bellow;
 # - the black bear, lynx and puma never roar: their charge and blow are the low growl ("warn") too. The rest keep "threat".
-const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "tawny_owl"]   # the owl: its sharp ke-wick when it first sees you
+const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "goblin_raider", "tawny_owl"]   # the owl: its sharp ke-wick when it first sees you
 const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog", "alligator"]
 const NEVER_ROARS := ["black_bear", "lynx", "puma", "alligator"]   # the alligator: the low growl stands in for its hiss (Dave 29 Nov 2026) until a recording
 # A struck animal's cry (mood "hurt", R-COMBAT-HIT-FELT, 3 Dec 2026): the closest sound its own voice set has to pain; a kind not listed
 # (or speaking with another's voice, CALL_AS) stays silent rather than borrow a cry that is not its own.
+# Kinds whose flight is heard (every other flight is silent): the roving goblin flees screaming (Dave 6 Dec 2026).
+const FLEE_HEARD := ["goblin_raider"]
 const PAIN := {"deer": "deer_grunt", "rabbit": "rabbit_squeak", "fox": "fox_scream", "moose": "moose_grunt", "wolf": "wolf_growl", "bear": "bear_growl",
-	"horse": "horse_whinny", "goblin": "goblin_hiss"}
+	"horse": "horse_whinny", "goblin": "goblin_hiss", "goblin_raider": "goblin_hiss"}
 
 
 func mood_for(kind: String, state: int) -> String:
 	if state == 2:
-		return ""
+		return "flee" if FLEE_HEARD.has(kind) else ""
 
 	if state == 3:
 		return "alert" if kind in ALARM_KINDS else ""
@@ -173,7 +180,7 @@ func call_at(kind: String, at: Vector3, mood: String = "idle", follow: Node3D = 
 
 	_prune()
 
-	var danger: bool = mood == "threat" or mood == "warn" or mood == "hurt"   # a danger cue (or a struck animal's cry): never lost to a full budget
+	var danger: bool = mood == "threat" or mood == "warn" or mood == "hurt" or mood == "flee"   # a danger cue (a roving goblin's flight scream too) (or a struck animal's cry): never lost to a full budget
 
 	if not danger and (_voices.size() >= int(_stage.preset["creature_voices"]) or not _stage.has_room()):
 		return false
@@ -345,7 +352,7 @@ func _main_zone() -> String:
 # (ambient_life.flush, medium wings; the big slow flaps only after a crow's alarm, Dave 3 Nov 2026), a crow caws its alarm and flaps off.
 # Birds with no flight of their own (ducks, geese, gulls, hens run) and every other animal: nothing. False when nothing played.
 # Heard within TAKE_OFF_REACH_M, while the voice budget has room, one kind at most every TAKE_OFF_EVERY_MS (a covey flushing together is one whirr).
-const TAKE_OFF := {"grouse": "medium", "pheasant": "medium", "guineafowl": "medium", "goose": "medium", "crow": "crow", "tawny_owl": ""}   # goose: its wings as it rises (25 Nov 2026, geese fly); the tawny owl: "" (its soft feathers make no sound in flight)
+const TAKE_OFF := {"grouse": "medium", "pheasant": "medium", "guineafowl": "medium", "goose": "medium", "crow": "crow", "tawny_owl": "", "gold_dragon": "medium", "silver_dragon": "medium", "megaparrot": "medium"}   # goose: its wings as it rises (25 Nov 2026, geese fly); the tawny owl: "" (its soft feathers make no sound in flight)
 const TAKE_OFF_REACH_M := 80.0
 const TAKE_OFF_EVERY_MS := 1500
 var _take_off_until: Dictionary = {}     # kind -> msec before which its next take-off is not heard

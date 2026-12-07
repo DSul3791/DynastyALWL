@@ -257,8 +257,7 @@ static func has_look(ore: String) -> bool:
 # The material for an ore's rocks (has_look first), made once.
 static func material(ore: String) -> ShaderMaterial:
 	if not _materials.has(ore):
-		var shader: Shader = Shader.new()
-		shader.code = COMMON + str(FRAGMENT[ore])
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(COMMON + str(FRAGMENT[ore]))
 		var m: ShaderMaterial = ShaderMaterial.new()
 		m.shader = shader
 		_materials[ore] = m

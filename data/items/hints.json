@@ -92,7 +92,7 @@
 		{
 			"id": "leanto",
 			"trigger": "fire_burning_cold",
-			"text": "Hold your hammer, press R and pick Lean-to: 20 sticks, 60 leaves, 6 twine.",
+			"text": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves, 6 twine.",
 			"goal": "shelter"
 		},
 		{
@@ -104,7 +104,7 @@
 		{
 			"id": "bed",
 			"trigger": "leanto_placed",
-			"text": "Make a bed: a Thatch - Bed from your pack (10 thatch, 4 sticks, 2 twine) or a Straw - Bed from the hammer's build list (hold the hammer, press R and type straw in the search box). Place it inside your lean-to.",
+			"text": "Make a bed: a Thatch - Bed from your pack (10 thatch, 4 sticks, 2 twine) or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box). Place it inside your lean-to.",
 			"goal": "bed"
 		},
 		{
@@ -115,13 +115,13 @@
 		{
 			"id": "workbench",
 			"trigger": "bed_placed",
-			"text": "A Wooden - Workbench: hold your hammer, press R and pick it. 16 sticks, 6 twine, 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame.",
+			"text": "A Wooden - Workbench: hold your hammer, right click and pick it. 16 sticks, 6 twine, 8 stones. At it you make cobblestones, stone blocks, wooden pins, the Scraper and more, and all your traps: fish traps, and snares, stick traps, pit traps and rope nets for hunting food or catching animals to tame.",
 			"goal": "workbench"
 		},
 		{
 			"id": "roof_panel",
 			"trigger": "wall_placed",
-			"text": "Hammer (press R): Crude - Roof 45 or 65. A roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it. The mouse wheel flips it to rise or fall."
+			"text": "Hammer (right click): Crude - Roof 45 or 65. A roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it. The mouse wheel flips it to rise or fall; R turns it to rise the other way. From inside it first leans in over the room."
 		},
 		{
 			"id": "spear",
@@ -138,7 +138,7 @@
 		{
 			"id": "fish",
 			"trigger": "workbench_placed",
-			"text": "Catch a fish: jab a Fishing spear into shallow water, or make a Fishing rod (its Hook is carved from a bone).",
+			"text": "Catch a fish: jab a Fishing spear into shallow water, or make a Primitive fishing rod (its Hook is carved from a bone).",
 			"goal": "fish"
 		},
 		{
@@ -220,7 +220,7 @@
 		{
 			"id": "plant_food_pot",
 			"trigger": "has_plant_food_at_fire",
-			"text": "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants cook in a pot: fire 6 clay into a Clay - Pot at this campfire, then hold the hammer, press R, pick Campfire pot and click on the fire (3 sticks, 3 twine, 1 Clay - Pot)."
+			"text": "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants cook in a pot: fire 6 clay into a Clay - Pot at this campfire, then hold the hammer, right click, pick Campfire pot and click on the fire (3 sticks, 3 twine, 1 Clay - Pot)."
 		},
 		{
 			"id": "pot_first_dish",

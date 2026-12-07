@@ -475,24 +475,21 @@ void fragment() {
 "
 
 static func make_foam_material() -> ShaderMaterial:
-	var shader: Shader = Shader.new()
-	shader.code = FOAM_SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(FOAM_SHADER)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	return material
 
 
 static func make_fall_material() -> ShaderMaterial:
-	var shader: Shader = Shader.new()
-	shader.code = FALL_SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(FALL_SHADER)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	return material
 
 
 static func make_splash_material() -> ShaderMaterial:
-	var shader: Shader = Shader.new()
-	shader.code = SPLASH_SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SPLASH_SHADER)
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
 	return material

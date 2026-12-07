@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[resource]
+metadata/code = "
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled;
+uniform float fade_start = 12.0;
+uniform float fade_end = 18.0;
+varying vec3 wood;
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float fade = 1.0 - smoothstep(fade_start, fade_end, length(wp - CAMERA_POSITION_WORLD));
+	VERTEX *= fade;
+	wood = INSTANCE_CUSTOM.rgb;
+}
+
+void fragment() {
+	ALBEDO = wood;
+	ROUGHNESS = 1.0;
+}
+"

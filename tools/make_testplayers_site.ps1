@@ -73,7 +73,7 @@ Get-ChildItem -LiteralPath $tester | Copy-Item -Destination $site -Recurse -Forc
 $utf8 = New-Object System.Text.UTF8Encoding($false)   # UTF-8 without a byte order mark
 $html = [IO.File]::ReadAllText((Join-Path $pages "download.html")).Replace('<div class="who">{{USER}}</div>', '<div class="who">@@USER@@</div>')
 if (-not $html.Contains('@@USER@@')) { throw "make_testplayers_site: download.html has no login name field" }
-$html = (Fill $html).Replace("@@USER@@", '{{placeholder `http.auth.user.id` | html}}')
+$html = (Fill $html).Replace("@@USER@@", '{{.Req.Header.Get "X-Dynasty-User" | html}}')   # the sign-in's login name (deploy/testersite/INSTALL.md)
 New-Item -ItemType Directory -Force -Path (Join-Path $site "download") | Out-Null
 [IO.File]::WriteAllText((Join-Path $site "download\index.html"), $html, $utf8)
 Copy-Item -LiteralPath (Join-Path $pages "hero.jpg") -Destination (Join-Path $site "images")

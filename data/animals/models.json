@@ -176,6 +176,84 @@
 				}
 			]
 		},
+		"goblin_raider": {
+			"scene": "res://assets/creatures/goblin_skritch/Goblin_Skritch_Ragtooth.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.4,
+			"run_mps": 5.0,
+			"stride_m": 0.6,
+			"height_m": 0.9,
+			"height_variation_m": 0.15,
+			"clips": {
+				"0": "Idle_02",
+				"1": "Walking",
+				"2": "Running",
+				"3": "Alert",
+				"10": "Combat_Stance",
+				"11": "Running",
+				"12": "Idle_02",
+				"walk": "Walking",
+				"run": "Running",
+				"work": "Collect_Object",
+				"6": "Combat_Stance",
+				"7": "Right_Hand_Sword_Slash",
+				"13": "Sneaky_Walk"
+			},
+			"materials": [
+				{
+					"match": "",
+					"tint": [
+						0.55,
+						0.85,
+						0.4
+					]
+				}
+			],
+			"note": "Roving goblins (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS: \"make the roving Goblins, shorter, meaner, dirtier and greener\"): a band goblin (server_raiders.gd LOOK_NUM 80) is drawn from the wild goblin models at 0.9 m (+-0.15) with every surface tinted green and dark (tint with no albedo: the model's own texture, recoloured). Stand-in until its own four bodies are made (/mnt/project-files/creatures/MODEL_BRIEF.md). States: 13 creep, 6 circling, 10 jabbing and chattering, 7 the lunge, 2 the flight.",
+			"variants": [
+				{
+					"scene": "res://assets/creatures/goblin_skritch/Goblin_Skritch_Ragtooth.glb",
+					"clips": {
+						"0": "Idle_02",
+						"1": "Walking",
+						"2": "Running",
+						"3": "Alert",
+						"10": "Combat_Stance",
+						"11": "Running",
+						"12": "Idle_02",
+						"walk": "Walking",
+						"run": "Running",
+						"work": "Collect_Object",
+						"6": "Combat_Stance",
+						"7": "Right_Hand_Sword_Slash",
+						"13": "Sneaky_Walk"
+					}
+				},
+				{
+					"scene": "res://assets/creatures/goblin_rukz/Goblin_Rukz_The_Scavenger.glb",
+					"clips": {
+						"0": "Idle_02",
+						"1": "Walking",
+						"2": "Running",
+						"3": "Alert",
+						"10": "Alert",
+						"11": "Running",
+						"12": "Idle_02",
+						"walk": "Walking",
+						"run": "Running",
+						"work": "Collect_Object",
+						"6": "Alert",
+						"7": "Attack",
+						"13": "Sneaky_Walk"
+					}
+				},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_scrawny_f.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_scrawny_m.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_stocky_f.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}},
+				{"scene": "res://assets/creatures/roving_goblin/roving_gob_stocky_m.glb", "needs_file": true, "materials": [], "ground_m": 0.0, "clips": {"0": "Idle_02", "1": "Walking", "2": "Running", "3": "Alert", "10": "Combat_Stance", "11": "Running", "12": "Idle_02", "walk": "Walking", "run": "Running", "work": "Collect_Object", "6": "Combat_Stance", "7": "Right_Hand_Sword_Slash", "13": "Sneaky_Walk"}}
+			]
+		},
 		"deer": {
 			"scene": "res://assets/animals/deer/SK_Deer.fbx",
 			"scale": 1.0,
@@ -2374,6 +2452,124 @@
 			"size_clip": "Idle",
 			"ground_m": -0.138
 		},
+		"grouse": {
+			"scene": "res://assets/animals/guineafowl/SK_Guineafowl.fbx",
+			"pack": "WildMesh3D/Realistic Animals/Guineafowl",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.0,
+			"run_mps": 6.0,
+			"stride_m": 0.6,
+			"clips": {
+				"0": "StandGrazingA_1",
+				"3": "Idle_Breathing",
+				"12": "Idle",
+				"walk": "WalkMedium",
+				"run": "RunFast",
+				"15": "FlyFlapping",
+				"17": "FlyGliding",
+				"21": "StandGrazingA_1"
+			},
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The grouse is the WildMesh Guineafowl (its rig, clips and texture) at red grouse size (0.40 m, the guineafowl 0.5 m) with its grey speckled feathers tinted red-brown. It walks, pecks, bursts up on its flush (15 flapping, 17 gliding) as the guineafowl does. ground_m is the guineafowl's scaled to this size; Lane A pictures and tools/ground_check.gd confirm it once seen.",
+			"length_m": 0.4,
+			"materials": [
+				{
+					"match": "",
+					"albedo": "res://assets/animals/guineafowl/Textures/T_Guineafowl.png",
+					"tint": [
+						0.85,
+						0.55,
+						0.38
+					]
+				}
+			],
+			"size_clip": "Idle",
+			"idle_variants": {
+				"0": [
+					"StandGrazingB_1",
+					"Idle_Breathing"
+				]
+			},
+			"ground_m": -0.076
+		},
+		"seabird": {
+			"scene": "res://assets/animals/goose/SK_Goose.fbx",
+			"pack": "WildMesh3D/Realistic Animals/Goose",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.6,
+			"run_mps": 4.0,
+			"stride_m": 0.2,
+			"clips": {
+				"0": "StandGrazingA",
+				"3": "Idle_Breathing",
+				"12": "Idle",
+				"walk": "WalkMedium",
+				"run": "RunFast",
+				"15": "FlyFlapping",
+				"17": "FlyGliding"
+			},
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The seabird is the WildMesh Goose (its rig, clips and texture) at herring gull size (0.6 m, the goose 0.9 m), its white belly kept and its brown-grey back cooled to gull grey by the tint. One wire record is the standing flock (server flock birds 5 to 12): flock_of draws that many on the beach, spread_m apart, standing (sink_m 0); they peck, stand and fly together on their own flight clips (15, 17). The code-built gulls stay for clones without the model files. ground_m is the goose's scaled to this size.",
+			"length_m": 0.6,
+			"materials": [
+				{
+					"match": "",
+					"albedo": "res://assets/animals/goose/Textures/T_Goose.png",
+					"tint": [
+						0.86,
+						0.92,
+						1.0
+					]
+				}
+			],
+			"idle_variants": {
+				"0": [
+					"StandGrazingB",
+					"Idle_Breathing"
+				]
+			},
+			"ground_m": -0.021,
+			"flock_of": [
+				5,
+				12
+			],
+			"spread_m": 2.5,
+			"sink_m": 0.0
+		},
+		"songbird": {
+			"scene": "res://assets/animals/crow/SK_Crow.fbx",
+			"pack": "WildMesh3D/Realistic Animals/Crow",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.6,
+			"run_mps": 4.0,
+			"stride_m": 0.2,
+			"clips": {
+				"0": "Look",
+				"3": "Look",
+				"12": "Look",
+				"walk": "Walk",
+				"run": "WalkSpeed",
+				"15": "Fly",
+				"17": "Float"
+			},
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The songbird is the WildMesh Crow (its rig, clips and texture; Look for idle, as the crow row) at songbird size: length_m 0.09 by its bones draws a bird about 0.16 m long (the crow's feathers reach about 1.8 times past its bones), its dark grey feathers warmed to a blackbird or thrush brown by the tint. ground_m is the crow's scaled to this size.",
+			"length_m": 0.09,
+			"materials": [
+				{
+					"match": "",
+					"albedo": "res://assets/animals/crow/Textures/T_Crow.png",
+					"tint": [
+						1.0,
+						0.8,
+						0.62
+					]
+				}
+			],
+			"size_clip": "Walk",
+			"flat_share": 0.3,
+			"ground_m": 0.002
+		},
 		"guineafowl": {
 			"scene": "res://assets/animals/guineafowl/SK_Guineafowl.fbx",
 			"pack": "WildMesh3D/Realistic Animals/Guineafowl",
@@ -2704,6 +2900,745 @@
 					"head"
 				]
 			}
+		},
+		"hill_giant": {
+			"scene": "res://assets/creatures/hill_giant/hill_giant.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.1,
+			"run_mps": 4.0,
+			"stride_m": 1.8,
+			"height_m": 4.9,
+			"height_variation_m": 0.4,
+			"clips": {
+				"0": "Idle",
+				"1": "Walking",
+				"2": "Running",
+				"3": "Idle_02",
+				"10": "Combat_Stance",
+				"11": "Running",
+				"12": "Idle",
+				"19": "Sleep_Normally",
+				"walk": "Walking",
+				"run": "Running",
+				"hit": "Hit_Reaction",
+				"die": "Dead",
+				"work": "Pull_Radish"
+			},
+			"note": "Hill giant (Meshy humanoid on the body_1 skeleton; READY.md 6 Dec 2026: rest height 4.97 m). Smash Heavy_Hammer_Swing, throw Crouch_Pull_and_Throw, sit Stand_to_Sit_Transition_M + Sit_and_Drink are in the file for later."
+		},
+		"giant_goat": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/giant_goat/giant_goat.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.3,
+			"trot_mps": 3.5,
+			"run_mps": 8.0,
+			"stride_m": 1.6,
+			"length_m": 3.0,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Giant goat (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"giant_sheep": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/giant_sheep/giant_sheep.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.1,
+			"trot_mps": 3.0,
+			"run_mps": 7.0,
+			"stride_m": 1.4,
+			"length_m": 2.8,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Giant sheep (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"sheep": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/sheep/sheep.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.0,
+			"trot_mps": 2.5,
+			"run_mps": 7.0,
+			"stride_m": 0.7,
+			"length_m": 1.3,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Sheep (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"lumicervus": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/lumicervus/lumicervus.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.3,
+			"run_mps": 11.0,
+			"stride_m": 1.4,
+			"length_m": 2.4,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "lumicervus (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"testudo": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/testudo/testudo.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.25,
+			"run_mps": 0.4,
+			"stride_m": 0.3,
+			"length_m": 3.0,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "testudo (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"caligofelis": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/caligofelis/caligofelis.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.0,
+			"run_mps": 9.0,
+			"stride_m": 0.6,
+			"length_m": 1.1,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "caligofelis (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"monoceros": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/monoceros/monoceros.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.6,
+			"run_mps": 12.0,
+			"stride_m": 1.6,
+			"length_m": 2.4,
+			"clips": {
+				"0": "Eat",
+				"3": "Alert",
+				"10": "Alert",
+				"12": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "monoceros (Meshy quadruped rig). Clip names are the Meshy thread's animation names (rig_tasks.txt): check them against the file when it lands."
+		},
+		"lapidivorax": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/lapidivorax/lapidivorax.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.6,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.0,
+			"clips": {},
+			"note": "Rock licker: a still model (no rig), drawn standing; it never moves.",
+			"bounds": "mesh"
+		},
+		"gold_dragon": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/gold_dragon/gold_dragon.glb",
+			"air_scene": "res://assets/creatures/gold_dragon/gold_dragon_glide.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.5,
+			"run_mps": 6.0,
+			"stride_m": 3.0,
+			"length_m": 30.0,
+			"air_length_m": 40.0,
+			"clips": {
+				"0": "Idle",
+				"3": "Alert",
+				"10": "Roar",
+				"12": "Idle",
+				"15": "Idle",
+				"17": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Gold dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
+		},
+		"silver_dragon": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/silver_dragon/silver_dragon.glb",
+			"air_scene": "res://assets/creatures/silver_dragon/silver_dragon_glide.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 1.5,
+			"run_mps": 6.0,
+			"stride_m": 3.0,
+			"length_m": 25.0,
+			"air_length_m": 33.0,
+			"clips": {
+				"0": "Idle",
+				"3": "Alert",
+				"10": "Roar",
+				"12": "Idle",
+				"15": "Idle",
+				"17": "Idle",
+				"19": "Lie_Down",
+				"walk": "Walking",
+				"run": "Running",
+				"die": "Dead"
+			},
+			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
+		},
+		"megaparrot": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/megaparrot/megaparrot_perched.glb",
+			"air_scene": "res://assets/creatures/megaparrot/megaparrot.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.8,
+			"air_length_m": 3.0,
+			"bounds": "mesh",
+			"clips": {
+				"0": "Idle",
+				"15": "Idle",
+				"17": "Idle"
+			},
+			"note": "MegaParrot: still perched model (with its driftwood perch) on the ground, still wings-spread model in the air (air_scene); no clips (no rig), the names are placeholders the bird-flight test asks for."
+		},
+		"missilis": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/missilis/missilis.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.6,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Missilis: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"cygnus": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/cygnus/cygnus.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 3.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Storm swan: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"aquila": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/aquila/aquila.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 6.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Giant eagle: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"parvidraco": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/parvidraco/parvidraco.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Little dragon: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"vespertilio": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/vespertilio/vespertilio.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Fox bat: a still flying pose (no rig, no clips); it is only ever drawn in the air."
+		},
+		"loligo": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/loligo/loligo.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 12.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Blue squid: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"chelonia": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/chelonia/chelonia.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 40.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Island turtle: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"hippocampus": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/hippocampus/hippocampus.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 4.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Sea horse: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"anguilla": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/anguilla/anguilla.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 2.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Lightning eel: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"sardine": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/sardine/sardine.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.2,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Sardine: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"anchovy": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/anchovy/anchovy.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.15,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Anchovy: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"whiting": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/whiting/whiting.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.35,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Whiting: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"mullet": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/mullet/mullet.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.45,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Mullet: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"garfish": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/garfish/garfish.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.6,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Garfish: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"flounder": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/flounder/flounder.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.4,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Flounder: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"sea_bream": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/sea_bream/sea_bream.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.4,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Sea bream: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"sea_bass": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/sea_bass/sea_bass.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.7,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Sea bass: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"haddock": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/haddock/haddock.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.6,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Haddock: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"pollock": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/pollock/pollock.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.8,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Pollock: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"red_snapper": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/red_snapper/red_snapper.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.7,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Red snapper: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"bonito": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/bonito/bonito.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.6,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Bonito: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"skate": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/skate/skate.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.2,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Skate: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"conger_eel": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/conger_eel/conger_eel.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Conger eel: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"lobster": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/lobster/lobster.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Lobster: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"crab": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/crab/crab.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 0.25,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Crab: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"halibut": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/halibut/halibut.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 2.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Halibut: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"sturgeon": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/sturgeon/sturgeon.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 2.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Sturgeon: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"mahi_mahi": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/mahi_mahi/mahi_mahi.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 1.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Mahi-mahi: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"blue_shark": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/blue_shark/blue_shark.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 3.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Blue shark: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"bluefin_tuna": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/bluefin_tuna/bluefin_tuna.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 2.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Giant bluefin tuna: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"swordfish": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/swordfish/swordfish.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 3.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Swordfish: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"marlin": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/marlin/marlin.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 3.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Marlin: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"great_white_shark": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/great_white_shark/great_white_shark.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 5.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Great white shark: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"hammerhead_shark": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/hammerhead_shark/hammerhead_shark.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 4.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Hammerhead shark: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"ocean_sunfish": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/ocean_sunfish/ocean_sunfish.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 2.5,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Ocean sunfish: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"minke_whale": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/minke_whale/minke_whale.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 8.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Minke whale: one still swim pose (no rig, no clips); it is only ever drawn swimming."
+		},
+		"humpback_whale": {
+			"ground_m": 0.0,
+			"scene": "res://assets/creatures/humpback_whale/humpback_whale.glb",
+			"scale": 1.0,
+			"yaw_deg": 180,
+			"walk_mps": 0.5,
+			"run_mps": 3.0,
+			"stride_m": 0.3,
+			"length_m": 14.0,
+			"bounds": "mesh",
+			"clips": {},
+			"note": "Humpback whale: one still swim pose (no rig, no clips); it is only ever drawn swimming."
 		}
 	}
 }

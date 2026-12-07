@@ -456,8 +456,7 @@ static func tooltip_theme() -> Theme:
 
 static func _grey_material() -> ShaderMaterial:
 	if _grey_shader == null:
-		_grey_shader = Shader.new()
-		_grey_shader.code = "shader_type canvas_item;\nuniform float desat = %.2f;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV) * COLOR;\n\tfloat g = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n\tCOLOR = vec4(mix(c.rgb, vec3(g), desat), c.a);\n}\n" % GREY_DESAT
+		_grey_shader = preload("res://src/client/shader_pool.gd").shared("shader_type canvas_item;\nuniform float desat = %.2f;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV) * COLOR;\n\tfloat g = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n\tCOLOR = vec4(mix(c.rgb, vec3(g), desat), c.a);\n}\n" % GREY_DESAT)
 
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = _grey_shader

@@ -34,12 +34,45 @@ const HeldItem := preload("res://src/client/held_item.gd")   # look_tool_node: t
 const GOBLIN_SPEAR := "wooden_spear"
 const SPEAR_STAFF_DEG := 90.0     # a goblin at rest or at work holds its spear upright, butt down, like a staff
 const SPEAR_HOLD_M := 0.3         # the hand holds it this far below the spear's middle (toward the butt)
-const GHOST_ALPHA := 0.35          # a ruin's ghost (outfit "ghost", docs/design/RUIN_GHOSTS.md): pale and see-through at its fullest
+const GHOST_ALPHA := 0.5           # a ruin's ghost (outfit "ghost" or "ghost:<story>", docs/design/RUIN_GHOSTS.md): its edges at their fullest; its middle about half that
+const GHOST_STORIES := "res://data/npcs/ruins.json"   # each story's ghost body, height and width (server_ruins.gd story_index)
+const GhostPoint := preload("res://src/client/ghost_point.gd")
+const POINT := 6                   # a ghost pointing where its thing lies (server_npcs.gd POINT): it raises its right arm along its heading
+const POINT_DOWN_DEG := 25.0       # at the ground over its cache, point_m (3 m) ahead of it
+# Cold blue and see-through, like a film ghost (Dave 6 Dec 2026: "I expect them to be a cold ghostly blue translucent. Like a normal movie ghost"):
+# a pale rim, fading out toward the feet, its hem rippling (a cheap sway by height, strongest low down: no cloth simulation, works on Low).
+# `feet_y` is the ghost's feet (set each frame), `tall_m` its height; `fade` its alpha. Unshaded: its own faint light, seen in the dark.
+const GHOST_SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, world_vertex_coords;
+uniform float fade = 0.0;
+uniform float feet_y = 0.0;
+uniform float tall_m = 1.8;
+uniform vec3 cold : source_color = vec3(0.42, 0.66, 1.0);
+uniform vec3 rim : source_color = vec3(0.82, 0.93, 1.0);
+varying float up;
+void vertex() {
+	up = clamp((VERTEX.y - feet_y) / tall_m, 0.0, 1.0);
+	float low = 1.0 - smoothstep(0.0, 0.55, up);
+	float t = TIME * 1.6 + VERTEX.y * 4.0;
+	VERTEX.x += sin(t + VERTEX.z * 3.0) * 0.04 * low;
+	VERTEX.z += cos(t * 0.8 + VERTEX.x * 3.0) * 0.04 * low;
+}
+void fragment() {
+	float edge = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.0);
+	ALBEDO = mix(cold, rim, edge);
+	ALPHA = fade * (0.92 + 0.08 * sin(TIME * 3.1 + up * 9.0)) * smoothstep(0.02, 0.45, up) * (0.5 + 0.5 * edge);
+}
+"""
+const ShaderPool := preload("res://src/client/shader_pool.gd")
 const GHOST_IN_S := 3.0            # it fades in over this when it is first sent (dusk, or back in its ruin)
 const GHOST_OUT_S := 10.0          # and out over this when it stops being sent (dawn, or where it led a player)
 const FULL_M := 15.0
 const HALF_M := 40.0
 const QUARTER_M := 70.0
+const HURT_BIT := 16                  # protocol 175: on a row's state while the NPC is hurt (server_npcs.gd): it limps, slower, with blood on it
+const CAMP_WEAPON := "wooden_club"    # what a camp fighter grabs when the camp is attacked (R-NPC-CAMP-LIFE); held only while it stands its ground
+const SHOUTS := ["To arms!", "Hold the line!", "Shoulder to shoulder!", "Drive them off!", "Get back, you brutes!"]
+const SHOUT_S := [3.0, 6.0]           # seconds between a camp fighter's shouts
 
 var roster: Dictionary = {}      # id -> {name, role, outfit}
 var _outfits: Dictionary = {}    # outfit name -> item ids worn on top of the ragdoll (data/npcs/outfits.json)
@@ -65,12 +98,20 @@ func _ready() -> void:
 		look_of("")   # reads the table
 
 		for look in _looks.values():
-			if not models.has(look.get("body", BodyModels.DEFAULT)):
-				models.append(look.get("body", BodyModels.DEFAULT))
+			for wears in [look.get("body", BodyModels.DEFAULT), BodyModels.stand_in(str(look.get("body", "")))]:   # an NPC's own body and the one it wears until that is imported
+				if wears != "" and not models.has(wears):
+					models.append(wears)
 
 			hairs.append(look.get("hair", ""))
 
-		DynastyBodyScript.warm(models, hairs)   # an NPC's own body and hair too (npcs.json), so the first sight of her does not wait for the file
+		ghost_of("")   # reads the ruin stories
+
+		for story in _ghost_rows:   # the ghosts' own bodies, so the first ghost seen does not wait for its file
+			if str(story.get("body", "")) != "" and not models.has(str(story["body"])):
+				models.append(str(story["body"]))
+
+		DynastyBodyScript.warm(models.filter(func(m: Variant) -> bool: return BodyModels.pickable(str(m))), hairs)   # the bodies NPCs share and their hair now
+		DynastyBodyScript.warm_later(models.filter(func(m: Variant) -> bool: return not BodyModels.pickable(str(m))))   # their own bodies one at a time after the first draw (dynasty_body.gd)
 	# The generated body (only when the glb is not there): start building the body types on worker threads now, so no NPC waits for its mesh when it first appears.
 	else:
 		for variant in range(VARIANTS):
@@ -99,21 +140,22 @@ func on_rows(rows: Array) -> void:
 		seen[id] = true
 
 		if not _bodies.has(id) and _fading.has(id):   # a ghost sent again while it faded: it fades back in from where it was
-			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": [], "fade": float(_fading[id]["fade"])}
+			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": float(_fading[id]["fade"])}
 			_fading.erase(id)
 
 		if not _bodies.has(id):
-			if _bodies.size() >= MAX_DRAWN:
-				continue
+			if _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
+				continue   # its own body still loading: it is drawn once its file is read, never by the main thread waiting for it
 
 			var node: Node3D = _make_body(id)
 			node.position = row[1]
 			add_child(node)
-			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]), "samples": [], "fade": 0.0}
+			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
 
 		_bodies[id]["target"] = row[1]
 		_bodies[id]["heading"] = float(row[2])
-		_bodies[id]["state"] = int(row[3])
+		_bodies[id]["state"] = int(row[3]) & ~HURT_BIT
+		_bodies[id]["hurt"] = (int(row[3]) & HURT_BIT) != 0
 		MotionBuffer.push(_bodies[id]["samples"], row[1], float(row[2]), now_s, _gap)
 
 	for id in _bodies.keys():
@@ -182,22 +224,23 @@ func drawn_count() -> int:
 
 func _process(delta: float) -> void:
 	var t: int = FrameProbe.start()
+	DynastyBodyScript.pump()
 	_process_body(delta)
 	FrameProbe.stop("npcs", t)
 
 
-# A ghost's look: every mesh of its body drawn with its one pale see-through material, no shadow; `fade` 0..1 of GHOST_ALPHA.
+# A ghost's look: every mesh of its body drawn with its one cold blue see-through material (GHOST_SHADER), no shadow; `fade` 0..1 of GHOST_ALPHA.
 static func ghost_look(root: Node3D, fade: float) -> void:
-	var mat: StandardMaterial3D = root.get_meta("ghost_mat") if root.has_meta("ghost_mat") else null
+	var mat: ShaderMaterial = root.get_meta("ghost_mat") if root.has_meta("ghost_mat") else null
 
 	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # its own faint light: seen in the dark, as a ghost is
-		mat.albedo_color = Color(0.82, 0.88, 1.0, 0.0)
+		mat = ShaderMaterial.new()
+		mat.shader = ShaderPool.shared(GHOST_SHADER)
+		mat.set_shader_parameter("tall_m", 1.8 * float(root.get_meta("ghost_tall", 1.0)))
 		root.set_meta("ghost_mat", mat)
 
-	mat.albedo_color.a = GHOST_ALPHA * clampf(fade, 0.0, 1.0)
+	mat.set_shader_parameter("fade", GHOST_ALPHA * clampf(fade, 0.0, 1.0))
+	mat.set_shader_parameter("feet_y", root.global_position.y if root.is_inside_tree() else root.position.y)
 
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		if (mesh as MeshInstance3D).material_override != mat:
@@ -228,31 +271,40 @@ func _process_body(delta: float) -> void:
 			_process_goblin(node, body, delta)
 			continue
 
-		if node.has_meta("ghost") and float(body.get("fade", 1.0)) < 1.0:
-			body["fade"] = minf(float(body.get("fade", 0.0)) + delta / GHOST_IN_S, 1.0)
-			ghost_look(node, float(body["fade"]))
+		if node.has_meta("ghost"):
+			if float(body.get("fade", 1.0)) < 1.0:
+				body["fade"] = minf(float(body.get("fade", 0.0)) + delta / GHOST_IN_S, 1.0)
+
+			ghost_look(node, float(body["fade"]))   # its feet move with it: the fade toward them follows
+			_ghost_point(node, body, delta)
 
 		var before: Vector3 = node.position
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
 		node.rotation.y = lerp_angle(node.rotation.y, -float(body["heading"]) - PI * 0.5, clampf(delta * 8.0, 0.0, 1.0))
 		var ragdoll: Node3D = node.get_node("Rig")
-		node.get_node("Chair").visible = state == SIT
+		node.get_node("Chair").visible = state == SIT   # on a chair marker or a seat by the camp fire (server_npcs.gd _step_busy)
 		node.get_node("Bed").visible = state == SLEEP
 		var pace: float = lerpf(float(body.get("pace", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), clampf(delta * 5.0, 0.0, 1.0))
 		body["pace"] = pace
 		# On the chair, not on the ground inside it (Dave 10 Nov 2026: "Edda is still sitting on the ground"): the chair clip, hips on the seat.
-		var clip: String = "lie" if state == SLEEP else (_sit_clip(ragdoll) if state == SIT else "idle")
+		var clip: String = "lie" if state == SLEEP else (_sit_clip(ragdoll) if state == SIT else "idle")   # a pointing ghost (POINT) stands in its idle, its arm raised over it
 
-		if state == WALK or (state == STAND and pace > 0.5):
+		if state == WORK:
+			clip = _busy_clip(id, body, delta)
+
+		if state == WALK or ((state == STAND or state == WORK) and pace > 0.5):
 			clip = "run" if pace > 5.0 else ("jog" if pace > 2.2 else ("walk" if pace > 0.4 else "idle"))
 
 		if ragdoll.current() != clip and not ragdoll.is_one_shot_playing():
 			ragdoll.play(clip, 1.0, 0.25)
 
+		_camp_fight(node, ragdoll, body, state == GUARD, delta)
+		_hurt_look(node, ragdoll, bool(body.get("hurt", false)), clip, delta)
+
 		var lift: float = 0.25 if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0)   # lying on the bed, sitting on the chair
 		ragdoll.position.y = lerpf(ragdoll.position.y, lift, clampf(delta * 4.0, 0.0, 1.0))
 		var player: AnimationPlayer = ragdoll.animation_player
-		player.speed_scale = clampf(pace / 1.4, 0.5, 1.7) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 6.0, 0.8, 2.0) if clip == "run" else 1.0))
+		player.speed_scale = (clampf(pace / 1.4, 0.5, 1.7) * (0.7 if bool(body.get("hurt", false)) else 1.0)) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 2.0) if clip == "run" else 1.0))   # run: the clip at its toes' own 8.6 m/s, as the player (avatar_driver RUN_CLIP_PACE, R-MOVE-RUN-STRIDE)
 		var distance: float = eye.distance_to(node.global_position)
 		body["far_t"] = float(body.get("far_t", randf())) - delta
 
@@ -265,7 +317,8 @@ func _process_body(delta: float) -> void:
 			if ragdoll.has_method("set_far"):
 				ragdoll.set_far(far)
 
-			WornSync.apply(ragdoll, _worn_of(str(roster.get(id, {}).get("outfit", ""))), far)
+			if not BodyModels.own_clothes(str(ragdoll.get("model"))):   # a trainer's own body is clothed in its mesh
+				WornSync.apply(ragdoll, _worn_of(str(roster.get(id, {}).get("outfit", ""))), far)
 
 			if node.has_meta("ghost"):
 				ghost_look(node, float(body.get("fade", 1.0)))   # a far or near swap may have made new meshes
@@ -278,6 +331,109 @@ func _process_body(delta: float) -> void:
 			body["owed"] = 0.0
 		elif every == 0:
 			body["owed"] = 0.0
+
+
+# A camp NPC at work (state WORK, Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "Look like they are working on stuff"): one of its own npcs.json busy
+# clips (DynastyBody CLIP_MAP names: use, crouch, chop, pick_overhead, drink, jab, swing, idle), a new one every few seconds. A one-shot clip
+# plays again each time it ends, so the work goes on.
+func _busy_clip(id: String, body: Dictionary, delta: float) -> String:
+	body["busy_t"] = float(body.get("busy_t", 0.0)) - delta
+
+	if float(body["busy_t"]) <= 0.0 or not body.has("busy_clip"):
+		var clips: Array = look_of(id).get("busy", ["idle"])
+		body["busy_t"] = randf_range(5.0, 10.0)
+		body["busy_clip"] = str(clips[randi() % clips.size()]) if not clips.is_empty() else "idle"
+
+	return str(body["busy_clip"])
+
+
+# A camp NPC standing its ground at a raid (state GUARD from a human, server_npcs.gd _defend; Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "grab weapons and
+# fight off the Goblins, shouting at them and attacking them"): a club in the right hand, a swing now and then, and a shout over its head.
+# shortcut: words only, no shout sound yet; the swing is the hammer swing clip.
+func _camp_fight(node: Node3D, ragdoll: Node3D, body: Dictionary, guarding: bool, delta: float) -> void:
+	var club: Node3D = null
+
+	if node.has_meta("club"):
+		club = node.get_meta("club") as Node3D
+
+	if not guarding and club == null and not node.has_node("Shout"):
+		return   # never in a fight: nothing to do
+
+	if guarding and club == null and not node.has_meta("no_club") and ragdoll.get("hand_mount_r") != null:
+		club = HeldItem.look_tool_node(CAMP_WEAPON)
+		node.set_meta("no_club", club == null)   # no look: it fights bare-handed, and is not asked again
+
+		if club != null:
+			(ragdoll.get("hand_mount_r") as Node3D).add_child(club)
+			HeldItem.third_hold(club, "other", HeldItem.third_carry(CAMP_WEAPON, ""))
+			node.set_meta("club", club)
+
+	if club != null:
+		club.visible = guarding
+
+	var shout: Label3D = node.get_node_or_null("Shout") as Label3D
+
+	if not guarding:
+		if shout != null:
+			shout.visible = false
+		return
+
+	if shout == null:
+		shout = Label3D.new()
+		shout.name = "Shout"
+		shout.font_size = 56
+		shout.pixel_size = 0.008
+		shout.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		shout.position = Vector3(0.0, 2.4, 0.0)
+		shout.modulate = Color(1.0, 0.55, 0.4)
+		shout.outline_size = 10
+		node.add_child(shout)
+
+	body["shout_t"] = float(body.get("shout_t", 0.0)) - delta
+
+	if float(body["shout_t"]) <= 0.0:
+		body["shout_t"] = randf_range(SHOUT_S[0], SHOUT_S[1])
+		shout.text = str(SHOUTS[randi() % SHOUTS.size()])
+		shout.visible = true
+
+		if not ragdoll.is_one_shot_playing():
+			ragdoll.play("swing", 1.0, 0.1)
+	elif float(body["shout_t"]) < 1.0:
+		shout.visible = false
+
+
+# A hurt NPC (HURT_BIT; Dave: "If they get hurt they should limp, move slow and have blood stains on them"): the server walks it at half speed,
+# its walk sways side to side in a limp, and dark red stains show on its body. shortcut: the stains are blotches on the body, not a decal on the clothes.
+func _hurt_look(node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
+	var stains: Node3D = node.get_node_or_null("Blood") as Node3D
+
+	if not hurt and stains == null and ragdoll.rotation.z == 0.0:
+		return   # never hurt: nothing to do
+
+	if hurt and stains == null:
+		stains = Node3D.new()
+		stains.name = "Blood"
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.38, 0.03, 0.03)
+		mat.roughness = 0.6
+
+		for spot in [Vector3(0.12, 1.15, -0.13), Vector3(-0.1, 0.95, -0.14), Vector3(0.09, 0.55, -0.09), Vector3(-0.15, 1.3, 0.1)]:
+			var blot: MeshInstance3D = MeshInstance3D.new()
+			var shape: SphereMesh = SphereMesh.new()
+			shape.radius = 0.06
+			shape.height = 0.05
+			blot.mesh = shape
+			blot.material_override = mat
+			blot.position = spot
+			stains.add_child(blot)
+
+		ragdoll.add_child(stains)
+
+	if stains != null:
+		stains.visible = hurt
+
+	var sway: float = sin(float(Time.get_ticks_msec()) / 1000.0 * 4.5) * 0.09 if hurt and clip == "walk" else 0.0
+	ragdoll.rotation.z = lerpf(ragdoll.rotation.z, sway, clampf(delta * 8.0, 0.0, 1.0))
 
 
 # A goblin tribe member (outfit "goblin:<variant>"): drawn a little in the past on the line between its sent points (MotionBuffer, as the
@@ -387,6 +543,9 @@ static func seat_lift(node: Node3D, ragdoll: Node3D) -> float:
 
 # The worn items of an outfit name (data/npcs/outfits.json), read once.
 func _worn_of(outfit: String) -> Array:
+	if outfit.begins_with("ghost"):
+		outfit = "ghost"   # a story's ghost ("ghost:<n>") on a stand-in body wears the ghost outfit
+
 	if _outfits.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUTFITS_PATH))
 		_outfits = parsed if typeof(parsed) == TYPE_DICTIONARY else {"": []}
@@ -417,18 +576,31 @@ static func look_of(id: String) -> Dictionary:
 		_looks[""] = {}
 
 		for row in (parsed as Dictionary).get("npcs", []) if parsed is Dictionary else []:
-			_looks[str(row.get("id", ""))] = {"body": str(row.get("body", BodyModels.DEFAULT)), "hair": str(row.get("hair", ""))}
+			_looks[str(row.get("id", ""))] = {"body": str(row.get("body", BodyModels.DEFAULT)), "hair": str(row.get("hair", "")), "busy": row.get("busy", ["idle"])}
 
 	return _looks.get(id, {})
 
 
-static func make_rig(id: String) -> Node3D:
+static func make_rig(id: String, model: String = "") -> Node3D:
 	if DynastyBodyScript.available():
-		var body: Node3D = DynastyBodyScript.new(str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears Body A
-		body.set_proportions(genome_of(id))
+		var body: Node3D = DynastyBodyScript.new(model if model != "" else str(look_of(id).get("body", BodyModels.DEFAULT)))   # an unknown or unimported model wears its stand-in or Body A
+
+		if not BodyModels.own_clothes(str(body.get("model"))):   # a trainer's own body keeps the shape it was made with
+			body.set_proportions(genome_of(id))
+
 		return body
 
 	return GeneratedBodyScript.new(BodyGenerator.genome_from_seed(id.hash() % VARIANTS), 0.045, false, true)
+
+
+# The body model an NPC wears (make_rig): a ghost's from its story, else its own (npcs.json), "" for the default.
+func _body_model(id: String) -> String:
+	var outfit: String = str(roster.get(id, {}).get("outfit", ""))
+
+	if outfit.begins_with("ghost") and str(ghost_of(outfit).get("body", "")) != "":
+		return str(ghost_of(outfit)["body"])
+
+	return str(look_of(id).get("body", BodyModels.DEFAULT))
 
 
 func _make_body(id: String) -> Node3D:
@@ -439,18 +611,29 @@ func _make_body(id: String) -> Node3D:
 		return goblin
 
 	var root: Node3D = Node3D.new()
-	var ragdoll: Node3D = make_rig(id)
+	var outfit: String = str(info.get("outfit", ""))
+	var ghost: Dictionary = ghost_of(outfit) if outfit.begins_with("ghost") else {}
+	var ragdoll: Node3D = make_rig(id, str(ghost.get("body", "")))
 	ragdoll.name = "Rig"
 	ragdoll.rotation.y = 0.0
 	root.add_child(ragdoll)
-	var outfit: String = str(info.get("outfit", ""))
+
+	if outfit.begins_with("ghost"):
+		outfit = "ghost"   # a stand-in body wears the ghost outfit (outfits.json)
+		var tall: float = float(ghost.get("height", 1.0))
+		var wide: float = float(ghost.get("width", 1.0))
+		ragdoll.scale = Vector3(wide, tall, wide)   # each story's ghost its own height and build (ruins.json)
+		root.set_meta("ghost_tall", tall)
 	var coat: Color = Color(0.36, 0.3, 0.22) if outfit == "merchant" else (Color(0.3, 0.32, 0.38) if outfit == "guard" else Color(0.4, 0.34, 0.28))
 	var trousers: Color = Color(0.22, 0.2, 0.19) if outfit == "guard" else Color(0.27, 0.22, 0.17)
 	var h: int = id.hash()
 	var shade: float = 1.0 + (float(h & 255) / 255.0 - 0.5) * 0.35
 	var skin: Color = Color(0.78, 0.62, 0.5).lerp(Color(0.5, 0.36, 0.28), float((h >> 8) & 255) / 255.0 * 0.6)
-	ragdoll.dress(skin, Color(coat.r * shade, coat.g * shade, coat.b * shade), Color(trousers.r * shade, trousers.g * shade, trousers.b * shade))
-	WornSync.apply(ragdoll, _worn_of(outfit), false)
+
+	if not BodyModels.own_clothes(str(ragdoll.get("model"))):   # a trainer's own body is clothed and coloured in its mesh
+		ragdoll.dress(skin, Color(coat.r * shade, coat.g * shade, coat.b * shade), Color(trousers.r * shade, trousers.g * shade, trousers.b * shade))
+		WornSync.apply(ragdoll, _worn_of(outfit), false)
+
 	ragdoll.animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	ragdoll.play("idle")
 	# The furniture they use goes with them (shown by state): a chair under a sitter, a bed under a sleeper. The markers are on the
@@ -469,7 +652,7 @@ func _make_body(id: String) -> Node3D:
 	label.pixel_size = 0.008
 	label.no_depth_test = false           # Dave, build 612: names showed through the walls of a hole
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, 2.05, 0.0)
+	label.position = Vector3(0.0, 2.05 * float(root.get_meta("ghost_tall", 1.0)), 0.0)
 	label.modulate = Color(1.0, 0.95, 0.8)
 	label.outline_size = 8
 	root.add_child(label)
@@ -480,6 +663,49 @@ func _make_body(id: String) -> Node3D:
 		ghost_look(root, 0.0)
 
 	return root
+
+
+# A ghost's story row (ruins.json "stories"): {"body", "height", "width"}; {} for a plain "ghost" outfit or an unknown story.
+static var _ghost_rows: Array = []
+
+
+static func ghost_of(outfit: String) -> Dictionary:
+	if _ghost_rows.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GHOST_STORIES))
+		_ghost_rows = (parsed as Dictionary).get("stories", []) if parsed is Dictionary else []
+
+	var n: int = int(outfit.substr(6)) if outfit.begins_with("ghost:") else -1
+	return _ghost_rows[n] if n >= 0 and n < _ghost_rows.size() else {}
+
+
+# A ghost's pointing arm (ghost_point.gd): added to its skeleton the first time, raised while the server says it points, lowered after.
+func _ghost_point(node: Node3D, body: Dictionary, delta: float) -> void:
+	var point: Variant = node.get_meta("ghost_point") if node.has_meta("ghost_point") else null
+
+	if point == null:
+		var sk: Skeleton3D = node.get_node("Rig").get("skeleton") as Skeleton3D if node.has_node("Rig") else null
+
+		if sk == null:
+			return
+
+		point = GhostPoint.new()
+
+		if not (point as GhostPoint).setup(sk):   # no Mixamo arm (the --generated-body stand-in): it stands, never points
+			(point as GhostPoint).free()
+			node.set_meta("ghost_point", false)
+			return
+
+		sk.add_child(point)
+		node.set_meta("ghost_point", point)
+
+	if not (point is GhostPoint):
+		return
+
+	var h: float = float(body["heading"])
+	var down: float = deg_to_rad(POINT_DOWN_DEG)
+	(point as GhostPoint).dir_world = Vector3(cos(h) * cos(down), -sin(down), sin(h) * cos(down))
+	(point as GhostPoint).want = 1.0 if int(body["state"]) == POINT else 0.0
+	(point as GhostPoint).steer(delta)
 
 
 # A goblin tribe member's body (data/creatures/goblin_tribes.json "body" sent as outfit "goblin:<variant>"), the wild goblin's model, with the

@@ -55,8 +55,7 @@ var _strength: float = 0.0
 
 
 func setup(layer: CanvasLayer) -> void:
-	var shader: Shader = Shader.new()
-	shader.code = SHADER
+	var shader: Shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	_rect = ColorRect.new()

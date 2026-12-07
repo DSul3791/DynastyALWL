@@ -1,8 +1,8 @@
 {
 	"note": "Carcass loot (Items refill 11, hunting prerequisites). When an animal dies it leaves a carcass; working it with a knife (class knife) gives one blow's worth at a time, like a trunk. Each species lists parts [item, min, max] rolled through roll_amount, so luck and the Foraging-style skill apply; size_kg is the body weight (a carcass is never picked up whole, except a trap's uncut catch: Dave 25 Nov 2026, items.json carcass_of, traps.json collect_note). Read by server_items (make_carcass, _process_carcass); the carcass is a struct (state 19), kept over a restart with its blows and the parts still in it (23 Nov 2026, the coordinator: a kill was lost at every restart), rots in 2 game days; admin_place kind carcass with a species makes a test one. Build 508 (hunting step B): the first knife blow rolls each part and then scales it by the Hunting skill (action dress_carcass, factor 0.25 to 4, so a novice gets the rolled amount and a master up to 1.5 times it, at least 1); a kill practises Hunting (action hunt, difficulty hunt_difficulty of the species).",
 	"tool_class": "knife",
-	"knife_speed_note": "PROVISIONAL (coordinator tuning, 23 Nov 2026). Tier consistency (coordinator 23 Nov 2026: a better tool is always better at its job; Dave 12 Nov TEST-013, faster and the same yield): a knife's blows to work a carcass are the species' blows divided by this, by the knife's material, at least one. The parts are the same with every knife. The axe's wood_tools pattern. Blows are whole, so a 1-blow carcass takes one blow with any knife and small ones share a count between neighbouring knives (2 blows: 2, 2, 2, 1, 1); there the better knife is better only in wear (its durability).",
-	"knife_speed": {"stone": 1.0, "copper": 1.25, "bronze": 1.5, "iron": 2.0, "steel": 2.5},
+	"knife_speed_note": "PROVISIONAL (coordinator tuning, 23 Nov 2026). Tier consistency (coordinator 23 Nov 2026: a better tool is always better at its job; Dave 12 Nov TEST-013, faster and the same yield): a knife's blows to work a carcass are the species' blows divided by this, by the knife's material, at least one. The parts are the same with every knife. Copper the same as stone (Dave 5 Dec 2026 (R-ITEM-COPPER-TOOLS)). The axe's wood_tools pattern. Blows are whole, so a 1-blow carcass takes one blow with any knife and small ones share a count between neighbouring knives (2 blows: 2, 2, 2, 1, 1); there the better knife is better only in wear (its durability).",
+	"knife_speed": {"stone": 1.0, "copper": 1.0, "bronze": 1.5, "iron": 2.0, "steel": 2.5},
 	"blows": 4,
 	"species": {
 		"rabbit": {
@@ -2129,6 +2129,939 @@
 			],
 			"hunt_difficulty": 3.4,
 			"blows": 6
+		},
+		"hill_giant": {
+			"size_kg": 2000.0,
+			"parts": [
+				[
+					"hide",
+					3,
+					5
+				],
+				[
+					"bone",
+					12,
+					20
+				],
+				[
+					"sinew",
+					8,
+					12
+				],
+				[
+					"animal_fat",
+					6,
+					10
+				]
+			],
+			"hunt_difficulty": 5.0,
+			"blows": 20
+		},
+		"giant_goat": {
+			"size_kg": 450.0,
+			"parts": [
+				[
+					"raw_meat",
+					20,
+					30
+				],
+				[
+					"hide",
+					2,
+					3
+				],
+				[
+					"bone",
+					10,
+					15
+				],
+				[
+					"sinew",
+					6,
+					10
+				],
+				[
+					"animal_fat",
+					4,
+					7
+				],
+				[
+					"horn",
+					2,
+					2
+				],
+				[
+					"gut",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 2.5,
+			"blows": 10
+		},
+		"giant_sheep": {
+			"size_kg": 600.0,
+			"parts": [
+				[
+					"raw_meat",
+					25,
+					40
+				],
+				[
+					"hide",
+					2,
+					4
+				],
+				[
+					"bone",
+					10,
+					16
+				],
+				[
+					"sinew",
+					6,
+					10
+				],
+				[
+					"animal_fat",
+					6,
+					10
+				],
+				[
+					"wool",
+					40,
+					60
+				],
+				[
+					"gut",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 2.0,
+			"blows": 12
+		},
+		"sheep": {
+			"size_kg": 50.0,
+			"parts": [
+				[
+					"raw_meat",
+					6,
+					9
+				],
+				[
+					"hide",
+					1,
+					2
+				],
+				[
+					"bone",
+					3,
+					5
+				],
+				[
+					"sinew",
+					4,
+					6
+				],
+				[
+					"animal_fat",
+					1,
+					3
+				],
+				[
+					"wool",
+					8,
+					12
+				],
+				[
+					"horn",
+					1,
+					2
+				],
+				[
+					"gut",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.8,
+			"blows": 3
+		},
+		"lumicervus": {
+			"size_kg": 300.0,
+			"parts": [
+				[
+					"raw_meat",
+					14,
+					20
+				],
+				[
+					"hide",
+					2,
+					3
+				],
+				[
+					"bone",
+					8,
+					12
+				],
+				[
+					"sinew",
+					5,
+					8
+				],
+				[
+					"animal_fat",
+					3,
+					6
+				],
+				[
+					"antler",
+					1,
+					2
+				],
+				[
+					"gut",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 2.0,
+			"blows": 8
+		},
+		"testudo": {
+			"size_kg": 900.0,
+			"parts": [
+				[
+					"raw_meat",
+					20,
+					30
+				],
+				[
+					"bone",
+					8,
+					12
+				],
+				[
+					"animal_fat",
+					4,
+					6
+				]
+			],
+			"hunt_difficulty": 0.5,
+			"blows": 20
+		},
+		"caligofelis": {
+			"size_kg": 20.0,
+			"parts": [
+				[
+					"raw_meat",
+					3,
+					5
+				],
+				[
+					"hide",
+					1,
+					2
+				],
+				[
+					"bone",
+					3,
+					4
+				],
+				[
+					"sinew",
+					2,
+					4
+				],
+				[
+					"claw",
+					1,
+					2
+				],
+				[
+					"fur",
+					1,
+					2
+				],
+				[
+					"gut",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 2.4,
+			"blows": 3
+		},
+		"monoceros": {
+			"size_kg": 450.0,
+			"parts": [
+				[
+					"raw_meat",
+					16,
+					22
+				],
+				[
+					"hide",
+					2,
+					3
+				],
+				[
+					"bone",
+					8,
+					12
+				],
+				[
+					"sinew",
+					5,
+					8
+				],
+				[
+					"animal_fat",
+					3,
+					5
+				],
+				[
+					"gut",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 2.0,
+			"blows": 8
+		},
+		"lapidivorax": {
+			"size_kg": 20.0,
+			"parts": [
+				[
+					"raw_meat",
+					2,
+					4
+				],
+				[
+					"hide",
+					1,
+					1
+				],
+				[
+					"bone",
+					2,
+					3
+				],
+				[
+					"animal_fat",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.0,
+			"blows": 4
+		},
+		"gold_dragon": {
+			"size_kg": 20000.0,
+			"parts": [
+				[
+					"hide",
+					10,
+					20
+				],
+				[
+					"bone",
+					40,
+					60
+				],
+				[
+					"sinew",
+					20,
+					30
+				]
+			],
+			"hunt_difficulty": 10.0,
+			"blows": 60
+		},
+		"silver_dragon": {
+			"size_kg": 20000.0,
+			"parts": [
+				[
+					"hide",
+					10,
+					20
+				],
+				[
+					"bone",
+					40,
+					60
+				],
+				[
+					"sinew",
+					20,
+					30
+				]
+			],
+			"hunt_difficulty": 10.0,
+			"blows": 60
+		},
+		"megaparrot": {
+			"size_kg": 6.0,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					2
+				],
+				[
+					"feather",
+					8,
+					14
+				],
+				[
+					"bone",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"missilis": {
+			"size_kg": 0.54,
+			"parts": [
+				[
+					"feather",
+					3,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"cygnus": {
+			"size_kg": 18.375,
+			"parts": [
+				[
+					"raw_meat",
+					3,
+					5
+				],
+				[
+					"feather",
+					15,
+					25
+				],
+				[
+					"bone",
+					2,
+					3
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"aquila": {
+			"size_kg": 54.0,
+			"parts": [
+				[
+					"raw_meat",
+					4,
+					6
+				],
+				[
+					"feather",
+					20,
+					30
+				],
+				[
+					"bone",
+					2,
+					4
+				],
+				[
+					"claw",
+					2,
+					4
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"parvidraco": {
+			"size_kg": 1.5,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					1
+				],
+				[
+					"hide",
+					1,
+					1
+				],
+				[
+					"bone",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"vespertilio": {
+			"size_kg": 3.375,
+			"parts": [
+				[
+					"raw_meat",
+					1,
+					1
+				],
+				[
+					"hide",
+					1,
+					1
+				],
+				[
+					"bone",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"loligo": {
+			"size_kg": 25920.0,
+			"parts": [
+				[
+					"raw_meat",
+					48,
+					96
+				],
+				[
+					"bone",
+					2,
+					24
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"chelonia": {
+			"size_kg": 960000.0,
+			"parts": [
+				[
+					"raw_meat",
+					160,
+					320
+				],
+				[
+					"bone",
+					2,
+					80
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"hippocampus": {
+			"size_kg": 960.0,
+			"parts": [
+				[
+					"raw_meat",
+					16,
+					32
+				],
+				[
+					"bone",
+					2,
+					8
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"anguilla": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sardine": {
+			"size_kg": 0.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"anchovy": {
+			"size_kg": 0.0,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"whiting": {
+			"size_kg": 0.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"mullet": {
+			"size_kg": 1.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"garfish": {
+			"size_kg": 2.6,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"flounder": {
+			"size_kg": 0.8,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sea_bream": {
+			"size_kg": 0.8,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sea_bass": {
+			"size_kg": 4.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"haddock": {
+			"size_kg": 2.6,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"pollock": {
+			"size_kg": 6.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"red_snapper": {
+			"size_kg": 4.1,
+			"parts": [
+				[
+					"fish",
+					1,
+					2
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"bonito": {
+			"size_kg": 2.6,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"skate": {
+			"size_kg": 20.7,
+			"parts": [
+				[
+					"fish",
+					1,
+					3
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"conger_eel": {
+			"size_kg": 40.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					4
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"lobster": {
+			"size_kg": 1.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"crab": {
+			"size_kg": 0.2,
+			"parts": [
+				[
+					"fish",
+					1,
+					1
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"halibut": {
+			"size_kg": 96.0,
+			"parts": [
+				[
+					"fish",
+					1,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"sturgeon": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"mahi_mahi": {
+			"size_kg": 40.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					4
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"blue_shark": {
+			"size_kg": 405.0,
+			"parts": [
+				[
+					"raw_meat",
+					12,
+					24
+				],
+				[
+					"bone",
+					2,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"bluefin_tuna": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"swordfish": {
+			"size_kg": 405.0,
+			"parts": [
+				[
+					"raw_meat",
+					12,
+					24
+				],
+				[
+					"bone",
+					2,
+					6
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"marlin": {
+			"size_kg": 643.0,
+			"parts": [
+				[
+					"raw_meat",
+					14,
+					28
+				],
+				[
+					"bone",
+					2,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"great_white_shark": {
+			"size_kg": 2496.0,
+			"parts": [
+				[
+					"raw_meat",
+					22,
+					44
+				],
+				[
+					"bone",
+					2,
+					11
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"hammerhead_shark": {
+			"size_kg": 1367.0,
+			"parts": [
+				[
+					"raw_meat",
+					18,
+					36
+				],
+				[
+					"bone",
+					2,
+					9
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"ocean_sunfish": {
+			"size_kg": 187.5,
+			"parts": [
+				[
+					"fish",
+					1,
+					7
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"minke_whale": {
+			"size_kg": 7680.0,
+			"parts": [
+				[
+					"raw_meat",
+					32,
+					64
+				],
+				[
+					"bone",
+					2,
+					16
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
+		},
+		"humpback_whale": {
+			"size_kg": 41160.0,
+			"parts": [
+				[
+					"raw_meat",
+					56,
+					112
+				],
+				[
+					"bone",
+					2,
+					28
+				]
+			],
+			"hunt_difficulty": 1.5,
+			"blows": 2
 		}
 	},
 	"species_note": "Per-species `blows` (Sal, 2026-10-31) = knife blows to dress the body, by size: under 2 kg 1, under 15 kg 2, under 60 kg 3, under 150 kg 4, under 300 kg 6, larger 8. The server reads the species row's `blows`, and the top-level `blows` (4) only for a species without one (server_items.gd _process_carcass). All species use tool_class knife.",

@@ -223,6 +223,45 @@ func _init() -> void:
 	items._update_soak(1, 3600.0)
 	var oil_soak: float = float(items._soak[1])
 	check(bare_soak > 0.9 and oil_soak < bare_soak * 0.5, "an hour of rain soaks a bare body to %.2f, under oilcloth to %.2f" % [bare_soak, oil_soak])
+	strip(items)
+	wear(items, "hide_cloak")
+	items._soak[1] = 0.0
+	items._update_soak(1, 3600.0)
+	var hide_soak: float = float(items._soak[1])
+	check(hide_soak < bare_soak * 0.5 and hide_soak > oil_soak, "a hide cloak keeps most rain off too (%.2f), oilcloth more" % hide_soak)
+	items._swimming[1] = true
+	items._soak[1] = 0.0
+	items._update_soak(1, 60.0)
+	check(float(items._soak[1]) == 1.0, "in the water the cloak keeps nothing off: soaked through")
+	items._swimming.erase(1)
+	# Wading wets you by depth, cloak or not (Dave 5 Dec 2026: "walking in the water is still going to soak you"); a puddle does not.
+	weather = {"temp_c": 12.0, "wind": 0.0, "rain": 0.0}
+	var wade: Dictionary = items._warmth_cfg["wade"]
+	items._soak[1] = 0.0
+	items.set_wade(1, float(wade["dry_m"]) * 0.5)
+	items._update_soak(1, 600.0)
+	var puddle: float = float(items._soak[1])
+	var knee_m: float = lerpf(float(wade["dry_m"]), float(wade["full_m"]), 0.5)
+	items.set_wade(1, knee_m)
+	items._update_soak(1, 600.0)
+	var knee: float = float(items._soak[1])
+	items.set_wade(1, float(wade["full_m"]) + 0.05)
+	items._update_soak(1, 600.0)
+	var thigh: float = float(items._soak[1])
+	items.set_wade(1, 0.0)
+	items._update_soak(1, 60.0)
+	check(puddle == 0.0 and absf(knee - 0.5) < 0.01 and thigh == 1.0 and float(items._soak[1]) == 1.0, "wading in a hide cloak: a puddle %.2f, knee-deep %.2f, thigh-deep %.2f, and out of the water still wet" % [puddle, knee, thigh])
+	items._soak[1] = 0.0
+	# Soaked in a gale (body_703): wool keeps over half its warmth, hide under a fifth (Dave 5 Dec 2026: "wool is better at retaining heat when wet").
+	weather = {"temp_c": 5.0, "wind": 0.6, "rain": 0.0}
+	items._soak[1] = 1.0
+	strip(items)
+	wear(items, "wool_tunic")
+	var wool_gale: float = items.insulation_worn(1, 0.6) / float(items.table.entry("wool_tunic")["warmth"])
+	strip(items)
+	wear(items, "hide_tunic")
+	var hide_gale: float = items.insulation_worn(1, 0.6) / float(items.table.entry("hide_tunic")["warmth"])
+	check(wool_gale > 0.5 and hide_gale < 0.2, "soaked in a gale wool keeps %.0f%% of its warmth, hide %.0f%%" % [100.0 * wool_gale, 100.0 * hide_gale])
 	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0}
 	items._soak[1] = 0.0
 

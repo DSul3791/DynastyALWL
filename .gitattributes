@@ -13,10 +13,24 @@ assets/animals/**/*.fbx filter=lfs diff=lfs merge=lfs -text
 assets/animals/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/animals/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/animals/**/*.png filter=lfs diff=lfs merge=lfs -text
+# The fantasy creatures and sea life made with Meshy (Dave 6 Dec 2026: "get the models made, animated and in the world"), through LFS; .import notes plain text.
+assets/creatures/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/creatures/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets/creatures/**/*.png filter=lfs diff=lfs merge=lfs -text
 # Dave's player character models from 28 Nov 2026 on (R-REPO-PUBLIC: models through Git LFS); the older Humanoid glbs stay plain files.
 assets/character/Humanoid/Mesh_PlayerCharacter_*.glb filter=lfs diff=lfs merge=lfs -text
 # Dave's prop models (Hob's wagon, 1 Dec 2026; R-REPO-PUBLIC: models through Git LFS)
 assets/props/**/*.glb filter=lfs diff=lfs merge=lfs -text
+# The trainers' caravan (Meshy, Dave 5 Dec 2026, R-SKILLS-TRAINERS): wagon textures Godot extracts and the trainers' own bodies, through LFS; .import notes plain text.
+assets/props/caravan/*.png filter=lfs diff=lfs merge=lfs -text
+assets/props/caravan/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets/character/Trainers/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Trainers/*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Trainers/*.jpg filter=lfs diff=lfs merge=lfs -text
+# The ruin ghosts' own bodies (Meshy, Dave 6 Dec 2026, R-WORLD-GHOSTS), through LFS; .import notes plain text.
+assets/character/Ghosts/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Ghosts/*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Ghosts/*.jpg filter=lfs diff=lfs merge=lfs -text
 # The starter tool models made with Meshy (Dave approved 4 Dec 2026: "they all look great. put them in"; R-REPO-PUBLIC: models through Git LFS); textures Godot
 # extracts beside them go through LFS too, their .import notes stay plain text.
 assets/tools/starter/*.glb filter=lfs diff=lfs merge=lfs -text
@@ -27,3 +41,20 @@ assets/tools/starter/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/models/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/models/**/*.png filter=lfs diff=lfs merge=lfs -text
 assets/models/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+# The culture bodies (Meshy, Dave 6 Dec 2026, R-CHAR-STYLES) and the textures Godot extracts beside them, through LFS; their untinted masks (masks/) and .import notes
+# stay plain. The six new hair styles of R-CHAR-HAIR-STYLES likewise (the older styles in that folder stay plain files).
+assets/character/Players/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Players/*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Players/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_ShortMohawk*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_ShortMohawk*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongMohawk*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongMohawk*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongLoose*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_LongLoose*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_SingleBraid*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_SingleBraid*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_TopKnot*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_TopKnot*.png filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_Undercut*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/Hair_Undercut*.png filter=lfs diff=lfs merge=lfs -text

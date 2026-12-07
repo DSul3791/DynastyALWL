@@ -58,6 +58,8 @@ func _init() -> void:
 	npcs.player_positions = func(): return [Vector3(58150.0, 10.0, 71310.0)]   # near the town (moved with Edda and Hob's camp to the starter town, 20 Nov 2026)
 	npcs.setup("")
 	var hob: Dictionary = npcs.npcs["hob"]
+	hob["schedule"] = (hob["schedule"] as Array).map(func(p): return "work" if str(p) == "trade" else p)   # a townsperson at outdoor work (Hob himself trades under the camp tree)
+	check(not (npcs.cfg["shelter_from"] as Array).has("trade") and not (npcs.cfg["shelter_from"] as Array).has("watch"), "the camp's trade and watch are under the camp tree: rain does not move them")
 	check(npcs.package_of(hob, 10.0) == "work", "dry: Hob works at ten")
 	rain[0] = 0.8
 	check(npcs.package_of(hob, 10.0) == "shelter", "wet: Hob goes under cover")

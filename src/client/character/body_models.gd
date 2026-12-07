@@ -7,15 +7,23 @@ extends RefCounted
 const DEFAULT := "body_1"
 const DEFAULT_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male.glb"
 const DEFAULT_PARTS_GLB := "res://assets/character/Humanoid/Dynasty_Base_Male_Parts_Split.glb"
+const TRAINERS := "res://assets/character/Trainers/"
+const GHOSTS := "res://assets/character/Ghosts/"
+const PLAYERS := "res://assets/character/Players/"
 
-# id -> label (shown under a saved character's name; the creator's Archetype cards show no name, R-CHAR-CREATOR-PAGES), a short look note ("note", not shown), the body glb and the first-person arm parts glb. Each model's file holds every clip CLIP_MAP plays (dynasty_body.gd), on the same 24 Mixamo bones.
+# id -> label (shown under a saved character's name; the creator's Archetype cards show no name, R-CHAR-CREATOR-PAGES), a short look note ("note", not shown), the body glb and the first-person arm parts glb. Each model's file holds every clip CLIP_MAP plays (or borrows them: "borrow", "borrow_all") (dynasty_body.gd), on the same 24 Mixamo bones.
 # body_2: Dave's female player character (Playercharacter_Female_01.glb, 20 Nov 2026: "she should be the female selection now and be fully adjustable"). Her file
 # (Dave's Dynasty_Female_Complete_Rigged_99_Actions_v2, 20 Nov 2026) holds 99 clips: her own 4 and body_1's set retargeted to her rig. Her first-person arms are still body_1's parts (no parts file for her yet).
 # "hair_fit": how this body wears the hair styles (hair_models.gd), which are fitted to body_1's head: a hair point here = body_1 point * scale + offset, model space,
 # metres, the skull above the ears box-fitted by tools/hair/body_fit.py. A body without one wears the hair as body_1 does.
+# Player cultures (Dave 6 Dec 2026, R-CHAR-STYLES; cultures.gd): every player body names its "culture" (Humans when it names none). A body drawn from grey for the game
+# to tint (Dave: "make them all gray so we can set their colors") names the grey its skin is painted in ("painted_skin"); the creator's skin colour then tints it by
+# colour / that grey (dynasty_body.gd skin_tint). A body without one is painted in PAINTED_SKIN, Dave's warm skin, as Bodies A, B and C are.
+const PAINTED_SKIN := Color(0.82, 0.62, 0.48)      # body_generator.gd make_genome's default skin = Dave's painted skin
+
 const MODELS := {
-	"body_1": {"label": "Body A", "note": "sturdy build", "glb": DEFAULT_GLB, "parts_glb": DEFAULT_PARTS_GLB},
-	"body_2": {"label": "Body B", "note": "slender build", "glb": "res://assets/character/Humanoid/Playercharacter_Female_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
+	"body_1": {"label": "Body A", "note": "sturdy build", "glb": DEFAULT_GLB, "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans"},
+	"body_2": {"label": "Body B", "note": "slender build", "glb": "res://assets/character/Humanoid/Playercharacter_Female_01.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans",
 		"hair_fit": {"scale": Vector3(0.9541, 0.9872, 1.0203), "offset": Vector3(-0.0002, 0.0217, -0.0303)},
 		# Her spine sits 5 to 6 cm further back in her body than body_1's (her glb: Spine1 z -0.046 m, chest and waist depth centred near +0.01 m; body_1's
 		# bones are at its middle), so a tunic hung on her bones stood inside her front and bared her midriff (Edda, 1 Dec 2026). Torso garments move forward this much.
@@ -24,7 +32,7 @@ const MODELS := {
 	# "he has his own custom picked moves" and "or you can try to transplant the moves into him. they should be the same hooks". So he plays his own clips where the game
 	# has a use for one ("clips": game name -> his clip, besides the ones named as in CLIP_MAP) and every other game clip is body_1's, carried onto his rig ("borrow",
 	# dynasty_body.gd _transplant). Not yet played.
-	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB,
+	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans",
 		# His own moves, cut where his file shows them (read offline from his glb, 29 Nov 2026): Regular_Jump's feet leave the ground at 0.45 to 0.55 s
 		# (hips still near standing, so the game's own rise is not doubled) and come back down into the squat and up at 1.05 to 1.65 s; Fall2 is his air pose;
 		# Crawl_Backward_inplace is his own backward crawl (not reversed); Right_Hand_Sword_Slash's blade is fastest at 0.55 s (the impact).
@@ -39,15 +47,91 @@ const MODELS := {
 		# hair and wears no style (coordinator's call). A saved style on him still loads and is kept in the code; it just does not show on him.
 		"own_hair": true,
 		"hair_fit": {"scale": Vector3(1.1498, 1.1539, 1.1580), "offset": Vector3(0.0008, -0.5117, -0.0338)}},
+	# The culture bodies (Meshy, Dave 6 Dec 2026, R-CHAR-STYLES; /mnt/project-files/characters/MODEL_BRIEF.md): drawn from grey for the game to tint ("painted_skin",
+	# tools/character/untint_mask.py), their undergarments and eyes left untinted ("untinted_mask"). Each was re-rested onto Body A's skeleton, so Body A's clips play on it:
+	# it plays every clip from body_1 ("borrow", "borrow_all": the Idle and Walking in its file were only a rig check, their hips at Body A's height). The goblins'
+	# hair fit is measured above their tall ears (tools/hair/body_fit.py --ears). Not yet played.
+	"hum_m_broad": {"label": "Body D", "note": "broad, muscular man, 1.81 m", "glb": PLAYERS + "hum_m_broad.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.698, 0.698, 0.698), "untinted_mask": PLAYERS + "masks/hum_m_broad_untinted.png",
+		"hair_fit": {"scale": Vector3(1.0664, 1.0819, 1.0973), "offset": Vector3(0.0004, -0.0323, 0.0247)}},
+	"hum_m_lean": {"label": "Body E", "note": "tall, lean man, 1.88 m", "glb": PLAYERS + "hum_m_lean.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.682, 0.678, 0.663), "untinted_mask": PLAYERS + "masks/hum_m_lean_untinted.png",
+		"hair_fit": {"scale": Vector3(1.0325, 1.0234, 1.0144), "offset": Vector3(-0.0002, 0.1376, 0.0169)}},
+	"hum_f_strong": {"label": "Body F", "note": "strong, athletic woman, 1.69 m", "glb": PLAYERS + "hum_f_strong.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.702, 0.702, 0.694), "untinted_mask": PLAYERS + "masks/hum_f_strong_untinted.png",
+		"hair_fit": {"scale": Vector3(0.9824, 0.9969, 1.0113), "offset": Vector3(-0.0045, -0.0004, 0.0288)}},
+	"hum_f_slender": {"label": "Body G", "note": "tall, slender woman, 1.75 m", "glb": PLAYERS + "hum_f_slender.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.706, 0.706, 0.698), "untinted_mask": PLAYERS + "masks/hum_f_slender_untinted.png",
+		"hair_fit": {"scale": Vector3(0.9863, 0.9935, 1.0006), "offset": Vector3(-0.0005, 0.0643, 0.0292)}},
+	"gob_m_wiry": {"label": "Body H", "note": "wiry goblin man, 1.10 m", "glb": PLAYERS + "gob_m_wiry.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.671, 0.671, 0.655), "untinted_mask": PLAYERS + "masks/gob_m_wiry_untinted.png",
+		"hair_fit": {"scale": Vector3(0.9726, 0.9507, 0.9288), "offset": Vector3(0.0027, -0.5168, -0.0032)}},
+	"gob_m_stocky": {"label": "Body I", "note": "stocky goblin man, 1.05 m", "glb": PLAYERS + "gob_m_stocky.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.635, 0.627, 0.600), "untinted_mask": PLAYERS + "masks/gob_m_stocky_untinted.png",
+		"hair_fit": {"scale": Vector3(1.1349, 1.1132, 1.0915), "offset": Vector3(0.0015, -0.8326, 0.0371)}},
+	"gob_f_slight": {"label": "Body J", "note": "slight goblin woman, 1.05 m", "glb": PLAYERS + "gob_f_slight.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.647, 0.647, 0.635), "untinted_mask": PLAYERS + "masks/gob_f_slight_untinted.png",
+		"hair_fit": {"scale": Vector3(0.8915, 0.8706, 0.8496), "offset": Vector3(0.0015, -0.4342, 0.0139)}},
+	"gob_f_sturdy": {"label": "Body K", "note": "sturdy goblin woman, 1.08 m", "glb": PLAYERS + "gob_f_sturdy.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.647, 0.643, 0.627), "untinted_mask": PLAYERS + "masks/gob_f_sturdy_untinted.png",
+		"hair_fit": {"scale": Vector3(0.9587, 0.9446, 0.9305), "offset": Vector3(0.0016, -0.5189, 0.0199)}},
+	# The trainers' own bodies (Dave 5 Dec 2026: "use Meshy to create models for Their bodies as well"; /mnt/project-files/trainers/CAST.md), worn only by
+	# that NPC (npcs.json "body"), never offered in the creator ("npc"). Each is clothed and haired in its own mesh ("own_clothes", "own_hair": no outfit,
+	# no hair style, no body sliders) and plays body_1's clips ("borrow"). Until its file is imported it wears its "stand_in" body, dressed as before.
+	"trainer_cadoc": {"label": "Cadoc", "glb": TRAINERS + "cadoc.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_tobin": {"label": "Tobin", "glb": TRAINERS + "tobin.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_marga": {"label": "Marga", "glb": TRAINERS + "marga.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_durgrim": {"label": "Durgrim", "glb": TRAINERS + "durgrim.glb", "stand_in": "body_3", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_kesska": {"label": "Kesska", "glb": TRAINERS + "kesska.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_ithren": {"label": "Ithren", "glb": TRAINERS + "ithren.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"trainer_wren": {"label": "Wren", "glb": TRAINERS + "wren.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	# The ruin ghosts' own bodies (Dave 6 Dec 2026: "Make at least two female and two male ghosts models"), worn by a ghost by its story
+	# (data/npcs/ruins.json "body", sized there by "height" and "width"), drawn cold blue and see-through (npc_view.gd ghost_look). Until a file is imported
+	# the ghost wears its stand-in body in the ghost outfit, as before.
+	"ghost_f_young": {"label": "Ghost", "glb": GHOSTS + "ghost_f_young.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"ghost_f_noble": {"label": "Ghost", "glb": GHOSTS + "ghost_f_noble.glb", "stand_in": "body_2", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"ghost_m_monk": {"label": "Ghost", "glb": GHOSTS + "ghost_m_monk.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
+	"ghost_m_gaunt": {"label": "Ghost", "glb": GHOSTS + "ghost_m_gaunt.glb", "stand_in": "body_1", "npc": true, "borrow": "body_1", "own_hair": true, "own_clothes": true},
 }
 
 
+# The culture this body belongs to (cultures.gd id).
+static func culture(id: String) -> String:
+	return str(MODELS.get(id, MODELS[DEFAULT]).get("culture", "humans"))
+
+
+# The colour this body's skin is painted in: the creator's skin colour tints the texture by colour / this.
+static func painted_skin(id: String) -> Color:
+	return MODELS.get(id, MODELS[DEFAULT]).get("painted_skin", PAINTED_SKIN)
+
+
+# True for a body drawn from grey for the game to tint (it names its "painted_skin").
+static func grey_skin(id: String) -> bool:
+	return MODELS.get(id, MODELS[DEFAULT]).has("painted_skin")
+
+
+# The bodies a player can pick (the creator's cards): not the NPCs' own.
 static func ids() -> Array:
-	return MODELS.keys()
+	return MODELS.keys().filter(func(id: Variant) -> bool: return not bool(MODELS[id].get("npc", false)))
 
 
 static func has(id: String) -> bool:
 	return MODELS.has(id)
+
+
+# A body a player may wear (a saved character's): known and not an NPC's own.
+static func pickable(id: String) -> bool:
+	return MODELS.has(id) and not bool(MODELS[id].get("npc", false))
+
+
+# The body worn while this one's file is not imported (an NPC's own body: its look before its model came), "" = the default.
+static func stand_in(id: String) -> String:
+	return str(MODELS.get(id, {}).get("stand_in", ""))
+
+
+# True for a body clothed in its own mesh: no outfit is hung on it and no body sliders reshape it (the trainers' own bodies).
+static func own_clothes(id: String) -> bool:
+	return bool(MODELS.get(id, {}).get("own_clothes", false))
 
 
 static func label(id: String) -> String:
@@ -57,6 +141,16 @@ static func label(id: String) -> String:
 # The game clip -> this model's own clip, where it differs from CLIP_MAP's (dynasty_body.gd): a clip name (CLIP_MAP's cut and timing kept) or a whole CLIP_MAP row.
 static func clips(id: String) -> Dictionary:
 	return MODELS.get(id, MODELS[DEFAULT]).get("clips", {})
+
+
+# True for a body that plays only the borrowed model's clips, never its file's own (body_models row "borrow_all").
+static func borrow_all(id: String) -> bool:
+	return bool(MODELS.get(id, MODELS[DEFAULT]).get("borrow_all", false))
+
+
+# The mask of what the skin colour leaves untinted on a grey body (white = as painted), "" = none.
+static func untinted_mask(id: String) -> String:
+	return str(MODELS.get(id, MODELS[DEFAULT]).get("untinted_mask", ""))
 
 
 # The model whose clips fill in the game clips this model's file lacks ("" = none: a missing one is left out).

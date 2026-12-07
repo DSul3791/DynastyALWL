@@ -22,6 +22,12 @@ const MAX_STALL := 2
 # 2 Nov 2026 (rig join hang, "1 blocks still arriving" for ever): after the stall retries, blocks still outstanding and none arriving for this long is a
 # failure the window shows (with the logs to send), not an endless wait. Only with blocks outstanding: a join whose blocks all arrived keeps waiting.
 const HARD_STALL_S := 180.0
+# In play (Dave 6 Dec 2026, TINY on 12155: his ground went and never came back, not even back at camp): a block that failed for good stays empty air
+# (no ground drawn, no collision) until it leaves the view and comes back. Once the stream has been quiet REPAIR_QUIET_S after a new failure, the client
+# starts a new stream (repair_due), at most every REPAIR_EVERY_S, and the engine asks again for what it lacks. Nothing outstanding: a restart with loaders
+# still waiting would leave their blocks empty too.
+const REPAIR_QUIET_S := 10.0
+const REPAIR_EVERY_S := 30.0
 
 var tries: int = 0
 var stall_tries: int = 0
@@ -33,8 +39,9 @@ var _progress_msec: int = -1
 var _failed_at_try: int = 0
 
 
-# One call per frame. Returns "retry" (start a new stream), "give_up" (the sixth retry did not help) or "".
-func step(now_msec: int, waiting: bool, pending: int, received: int = 0, failed: int = 0) -> String:
+# One call per frame. Returns "retry" (start a new stream), "give_up" (the sixth retry did not help) or "". `in_play` (the join is over): a retry or
+# give-up only with nothing outstanding, since a new stream ends the waiting loaders' blocks empty.
+func step(now_msec: int, waiting: bool, pending: int, received: int = 0, failed: int = 0, in_play: bool = false) -> String:
 	if not waiting:
 		_wait_start_msec = -1
 		_idle_since_msec = -1
@@ -61,6 +68,9 @@ func step(now_msec: int, waiting: bool, pending: int, received: int = 0, failed:
 	var stalled: bool = float(now_msec - _progress_msec) * 0.001 >= STALL_S and float(now_msec - _wait_start_msec) * 0.001 >= STALL_WAIT_S
 	var stall_due: bool = stalled and not failed_new and stall_tries < MAX_STALL and since_try >= EVERY_S
 
+	if in_play and pending > 0 and (failure_due or stall_due):
+		return ""   # not now: once the loaders are answered or time out
+
 	if not failure_due and not stall_due:
 		if pending > 0 and stall_tries >= MAX_STALL and float(now_msec - _progress_msec) * 0.001 >= HARD_STALL_S:
 			return "give_up"
@@ -80,6 +90,27 @@ func step(now_msec: int, waiting: bool, pending: int, received: int = 0, failed:
 	_progress_msec = now_msec
 	_failed_at_try = failed
 	return "retry"
+
+
+# In play, not waiting for ground: true when a block of this stream failed for good (`last_fail_msec`, -1 on every new stream), that was
+# REPAIR_QUIET_S ago, the stream has nothing outstanding and the last repair was REPAIR_EVERY_S ago (`repaired_msec` < 0: none yet).
+static func repair_due(now_msec: int, pending: int, last_fail_msec: int, repaired_msec: int) -> bool:
+	if pending > 0 or last_fail_msec < 0:
+		return false
+
+	if float(now_msec - last_fail_msec) * 0.001 < REPAIR_QUIET_S:
+		return false
+
+	return repaired_msec < 0 or float(now_msec - repaired_msec) * 0.001 >= REPAIR_EVERY_S
+
+
+# The client started a new stream for its own reason (an in-play repair): counted as this watchdog's try, so the failures before it and the
+# rebuild after it do not set off a retry of their own straight away.
+func note_restart(now_msec: int, failed: int) -> void:
+	_last_try_msec = now_msec
+	_idle_since_msec = -1
+	_progress_msec = now_msec
+	_failed_at_try = failed
 
 
 # The line the join window shows after the first retry.

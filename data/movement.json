@@ -3,5 +3,7 @@
 	"step_up_m": 0.5,
 	"wading_note": "QA #32 (2 Dec 2026, a tester ran along a river bottom; coordinator: progressive wading, swim from about 1 m): swim_depth_m is the water over the bed that floats a player (src/shared/swim.gd). wade_cap is the most a wader moves, m/s, by water depth over the bed, straight lines between the rows: a run in a puddle, a walk past the knee (0.5 m), a slow push at the waist (0.9 m). Walk 3.2 m/s, run 9.0 (terrain_client.gd).",
 	"swim_depth_m": 1.0,
-	"wade_cap": [[0.25, 9.0], [0.5, 3.2], [0.9, 1.4], [1.0, 1.2]]
+	"wade_cap": [[0.25, 9.0], [0.5, 3.2], [0.9, 1.4], [1.0, 1.2]],
+	"swim": {"pace_mps": [1.5, 2.5], "fast_mps": [2.3, 3.5], "float_mps": 0.3, "normal_effort": 0.4, "fast_effort": 0.9, "calm_waves": 0.2, "wave_effort_per_unit": 0.8, "wave_effort_max": 0.7,
+		"_note": "Dave 6 Dec 2026 (R-PLAYER-SWIM-REST): in calm water a player floats and rests like standing on land; a normal stroke tires like walking; speed rises with the Swimming skill; stormy water makes treading a little work by wave size. src/shared/swim.gd pace() and effort(). pace_mps / fast_mps: [Swimming 1, Swimming 100], straight between (normal, Shift). Below float_mps a swimmer is floating or treading: no stroke effort. normal_effort: the stroke at normal pace (walking is 0.4, rest line 0.52, exertion.json), up to fast_effort at the Shift pace. Waves (weather.gd wave_size, 0 everyday swell to 1 storm waves, wind alone up to 0.4) above calm_waves add wave_effort_per_unit times the excess, at most wave_effort_max: a windy 0.4 adds 0.16 (still rests, slower), a full storm 0.64 (treading climbs very slowly). Every number is the thread's pick, open to Dave's change."}
 }

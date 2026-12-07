@@ -6,6 +6,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_inspect_reticle.gd
 
 const InspectReticle := preload("res://src/client/inspect_reticle.gd")
+const Horizon := preload("res://src/client/horizon_indicator.gd")
 
 var failures: int = 0
 
@@ -34,5 +35,10 @@ func _init() -> void:
 	check(client.contains("layer.add_child(_inspect_plus)"), "the client puts the + on its HUD layer")
 	var held: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	check(held.contains("func aim_cross_shown() -> bool:"), "the held item says when its cross is up")
+	# The look-angle ruler (Dave 6 Dec 2026, R-HUD-ANGLE-INSPECT): only with Inspect mode on, in water, underground or flying.
+	check(not Horizon.shown(false, true, false, false) and not Horizon.shown(false, false, true, false) and not Horizon.shown(false, false, false, true), "Inspect off: no angle ruler in water, in a cave or flying")
+	check(Horizon.shown(true, true, false, false) and Horizon.shown(true, false, true, false) and Horizon.shown(true, false, false, true), "Inspect on: the ruler in water, in a cave and flying")
+	check(not Horizon.shown(true, false, false, false), "Inspect on out in the open: no ruler")
+	check(client.contains("func() -> bool: return inspecting, func() -> bool: return flying)"), "the client gives the ruler Inspect mode and flight")
 	print("Test done: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

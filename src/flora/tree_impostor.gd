@@ -139,8 +139,7 @@ func _make(info: Dictionary, tile: Vector2i) -> Dictionary:
 	var texture: ImageTexture = ImageTexture.create_from_image(atlas)
 
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = SHADER
+		_shader = preload("res://src/client/shader_pool.gd").shared(SHADER)
 
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = _shader

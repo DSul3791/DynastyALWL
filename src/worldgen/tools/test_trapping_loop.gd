@@ -337,6 +337,7 @@ func _init() -> void:
 		var cell: Vector2i = items._fish_cell(POND)
 		items._fish_stock["%d,%d" % [cell.x, cell.y]] = [12, Time.get_unix_time_from_system()]
 		items._fishing_data()["trap"]["hour_chance"] = 1.0
+		items._fishing_data()["gear"]["traps"]["fish_trap_set"]["big"] = 1.0   # a Primitive trap lets some big fish out (R-FISH-GEAR-TIERS)
 
 		clock[0] += 4.0 * 3600.0
 		items.report_position(1, POND + Vector3(1.0, 0.0, 0.0))
