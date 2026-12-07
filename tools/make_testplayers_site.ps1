@@ -51,9 +51,13 @@ if (Test-Path -LiteralPath $made) {
 }
 else {
 	Write-Host "== zip: $zip"
-	# Compress-Archive (Windows PowerShell 5.1) takes files under 2 GB; the installer is about 0.8 GB and already compressed, so Fastest.
-	if ((Get-Item -LiteralPath $setup).Length -ge 2GB) { throw "make_testplayers_site: the installer is over 2 GB; Compress-Archive in Windows PowerShell 5.1 cannot zip it" }
-	Compress-Archive -LiteralPath $setup -DestinationPath $zip -CompressionLevel Fastest
+	# .NET's ZipFile streams the file and writes Zip64 when needed, so any size works (Compress-Archive in Windows PowerShell 5.1 stops at 2 GB;
+	# Dave 7 Dec 2026: "yes lift the limit"). Built into Windows, nothing installed. The installer is already compressed, so Fastest.
+	Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+	if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
+	$archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+	try { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $setup, (Split-Path -Leaf $setup), [IO.Compression.CompressionLevel]::Fastest) }
+	finally { $archive.Dispose() }
 }
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $sizeMb = [int][Math]::Round((Get-Item -LiteralPath $zip).Length / 1MB)
