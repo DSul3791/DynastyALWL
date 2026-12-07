@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hearty_pottage_Image_0.jpg-66af2a32286a73ef53
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

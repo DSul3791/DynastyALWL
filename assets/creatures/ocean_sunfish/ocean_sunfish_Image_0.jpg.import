@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/ocean_sunfish_Image_0.jpg-30f79ed5d6c6b8a57de
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

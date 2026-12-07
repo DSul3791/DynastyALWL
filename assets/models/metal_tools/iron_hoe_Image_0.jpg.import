@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_hoe_Image_0.jpg-eb56d80db5b31347aa8b3075
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

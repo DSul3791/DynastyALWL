@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hum_m_lean_Image_1.jpg-22db4d0d3206fc33a6a0ba
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

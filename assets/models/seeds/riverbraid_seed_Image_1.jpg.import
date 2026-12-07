@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/riverbraid_seed_Image_1.jpg-f2f16c53e5b5d4dff
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

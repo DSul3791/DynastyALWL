@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/venison_pie_Image_0.jpg-2b89a6df6f5d4e6aa4898
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

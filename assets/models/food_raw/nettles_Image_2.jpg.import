@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/nettles_Image_2.jpg-de4cb757149bd7ea5e3b3aa75
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

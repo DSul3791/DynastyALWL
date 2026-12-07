@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/turnip_mash_Image_1.jpg-b12e613d512dd2e6d94b1
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

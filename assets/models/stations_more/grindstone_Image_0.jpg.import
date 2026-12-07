@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/grindstone_Image_0.jpg-c74ecbd3e6c804f06b1e86
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

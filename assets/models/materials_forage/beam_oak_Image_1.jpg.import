@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_oak_Image_1.jpg-1065071323cbd91383d03ea6
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

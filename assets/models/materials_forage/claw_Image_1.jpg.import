@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/claw_Image_1.jpg-b514a3bad3e68012cdf83814ae44
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rabbit_cage_Image_2.jpg-1ad8f32cf16e0554fdc23
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

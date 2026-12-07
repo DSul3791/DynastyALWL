@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/seal_meat_Image_0.jpg-5683d2c0a22b59c26ed70a7
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

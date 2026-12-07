@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/hum_m_broad_untinted.png-7540e56938d8cf2d4add
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

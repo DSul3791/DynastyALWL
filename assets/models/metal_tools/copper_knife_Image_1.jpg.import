@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/copper_knife_Image_1.jpg-94baa703a852bbad484b
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

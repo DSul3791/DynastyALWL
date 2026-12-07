@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_mace_Image_1.jpg-d9835f0687c41fb95c9e65
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

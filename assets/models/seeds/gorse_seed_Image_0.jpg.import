@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/gorse_seed_Image_0.jpg-f4aaa0ca592f827487d2ef
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

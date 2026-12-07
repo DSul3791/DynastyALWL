@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rustic_double_left_Image_2.jpg-8b8a6b92bfd878
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

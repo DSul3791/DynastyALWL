@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/animal_fat_Image_2.jpg-79e17431874af9cd037a8c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

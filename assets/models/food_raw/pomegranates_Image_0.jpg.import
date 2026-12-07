@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/pomegranates_Image_0.jpg-52715a12a1fdc8d9bcfe
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/cranberry_seed_Image_1.jpg-d9f5cf7fc5837744e3
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/flax_Image_1.jpg-b4b6370feefaa8416dca1d9a0d59
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

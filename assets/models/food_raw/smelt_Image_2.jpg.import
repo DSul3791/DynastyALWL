@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/smelt_Image_2.jpg-35a634174b69f94a8c1fe14a0a7
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

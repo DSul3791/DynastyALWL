@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/steel_chisel_Image_1.jpg-f69fab6c0f8d3966a69d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

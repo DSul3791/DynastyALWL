@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/morels_roasted_Image_1.jpg-def6d6f00186b5ffc6
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

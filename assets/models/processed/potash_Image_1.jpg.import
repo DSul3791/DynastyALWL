@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/potash_Image_1.jpg-b0baee2d35278d90d878d55607
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

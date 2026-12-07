@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/sea_holly_seed_Image_1.jpg-e1a96fd5dc7a6b4517
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

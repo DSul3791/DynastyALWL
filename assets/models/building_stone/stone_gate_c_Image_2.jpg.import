@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_gate_c_Image_2.jpg-1a11c78f1e17b46abdc6
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/chair_Image_0.jpg-c216dc0e308777b6374a2a13e7f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

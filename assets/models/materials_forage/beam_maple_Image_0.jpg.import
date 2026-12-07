@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_maple_Image_0.jpg-113889c9533c2d8d3c2f97
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

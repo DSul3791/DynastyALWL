@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/thatch_Image_1.jpg-d77b809e497f9ab5b4ab886fa8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

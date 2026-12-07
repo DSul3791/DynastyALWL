@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/log_fence_log_fence_base.jpg-89bed882a3ee1095
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

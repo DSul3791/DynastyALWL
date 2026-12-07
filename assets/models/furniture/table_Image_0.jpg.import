@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/table_Image_0.jpg-e88edbfab719489a2ac10c11c51
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

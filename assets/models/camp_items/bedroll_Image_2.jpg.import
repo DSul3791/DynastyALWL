@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bedroll_Image_2.jpg-b25260a5dc4691a67ee894541
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

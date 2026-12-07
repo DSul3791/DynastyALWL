@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/oven_Image_0.jpg-afbf083e414f14defa0f3b3c2404
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/herring_Image_2.jpg-657613670c3c3a8dd1c1305d5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

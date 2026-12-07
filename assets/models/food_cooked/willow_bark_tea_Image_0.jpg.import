@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/willow_bark_tea_Image_0.jpg-4c74616da10260f5c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

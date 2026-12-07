@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/damsons_Image_1.jpg-a27351a34c47d66c62b365dbe
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

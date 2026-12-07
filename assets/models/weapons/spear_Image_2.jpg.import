@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/spear_Image_2.jpg-8d11ae3ff20ec059b8b4b2d44ff
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

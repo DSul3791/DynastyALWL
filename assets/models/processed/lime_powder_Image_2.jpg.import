@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/lime_powder_Image_2.jpg-61f666d3b7ee60c9b8ee9
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

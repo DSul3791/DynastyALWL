@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/firewood_Image_2.jpg-1e4bedae37c81ca6644b2df2
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

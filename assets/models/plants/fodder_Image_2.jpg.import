@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/fodder_Image_2.jpg-e80c9f2e2b211e6301bbc19029
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

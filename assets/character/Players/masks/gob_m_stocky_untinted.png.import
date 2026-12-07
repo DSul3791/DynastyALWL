@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/gob_m_stocky_untinted.png-c83ef4be36b7a2d5921
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

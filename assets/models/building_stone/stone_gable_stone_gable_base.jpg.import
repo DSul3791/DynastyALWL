@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/stone_gable_stone_gable_base.jpg-9a1e60dca869
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

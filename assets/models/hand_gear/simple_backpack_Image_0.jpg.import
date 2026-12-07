@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/simple_backpack_Image_0.jpg-785ca2835f71fa7bb
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/sour_night_plums_Image_0.jpg-d5921b37754e9f09
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

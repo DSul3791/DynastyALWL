@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/egg_nettle_fry_Image_0.jpg-531a3da0654bcaeb20
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

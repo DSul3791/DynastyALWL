@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/wooden_gable_Image_1.png-4b79ae56a8b33e8f15be
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

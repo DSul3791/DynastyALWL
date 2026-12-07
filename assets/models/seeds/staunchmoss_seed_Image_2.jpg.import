@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/staunchmoss_seed_Image_2.jpg-f3455f9cb362a995
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

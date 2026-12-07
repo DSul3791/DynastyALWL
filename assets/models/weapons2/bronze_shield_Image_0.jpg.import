@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/bronze_shield_Image_0.jpg-e9a5b6d442661fa5b81
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

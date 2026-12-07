@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/pear_winter_Image_2.jpg-6aebf263a0487a541fdc8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

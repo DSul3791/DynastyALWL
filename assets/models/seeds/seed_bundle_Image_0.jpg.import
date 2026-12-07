@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/seed_bundle_Image_0.jpg-add2971f4f566706e408e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

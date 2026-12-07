@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/herb_fish_Image_2.jpg-efd4fea61f1b3045f5796d0
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

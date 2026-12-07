@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/worm_Image_1.jpg-74a2c7e1ff3454ba3fd78f6c753d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

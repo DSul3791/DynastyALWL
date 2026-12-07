@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/iron_ore_Image_1.jpg-1ace0ce1c48d4b7afbd23ef6
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

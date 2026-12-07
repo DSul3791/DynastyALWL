@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/lumicervus_Image_0.jpg-e40b3a5841bf3b60ee0d4f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

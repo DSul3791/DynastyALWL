@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/chamomile_tea_Image_0.jpg-93370e85a0490f5cc02
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/owlpetal_seed_Image_0.jpg-63c608e9f7d2bb4b212
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

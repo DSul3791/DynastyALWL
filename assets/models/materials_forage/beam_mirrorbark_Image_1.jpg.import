@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_mirrorbark_Image_1.jpg-6980a40c7e1f17df5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

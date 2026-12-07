@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/mussel_stew_Image_1.jpg-eac7016fd22218fa00503
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

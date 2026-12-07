@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/cranberries_Image_1.jpg-5fa4932a666809f46178e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

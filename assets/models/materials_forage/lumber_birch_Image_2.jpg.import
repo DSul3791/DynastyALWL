@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/lumber_birch_Image_2.jpg-4970c34a2c7429a9f1ab
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

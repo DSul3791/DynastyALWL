@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/canopy_bed_Image_1.jpg-62c51cee7a7455d114bbaf
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

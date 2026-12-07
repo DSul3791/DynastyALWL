@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/concrete_Image_1.jpg-5ebf96b8eb2609e551a4a356
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

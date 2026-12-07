@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/roast_roots_Image_1.jpg-92b0d9c2a67c81b4d9fc7
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

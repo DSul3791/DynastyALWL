@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/weapon_scabbard_Image_2.jpg-c1ba0ec33a3edb9b6
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

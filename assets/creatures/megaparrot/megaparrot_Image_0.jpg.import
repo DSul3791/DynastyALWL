@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/megaparrot_Image_0.jpg-f4c0bf8d9e0ed17d5cec09
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

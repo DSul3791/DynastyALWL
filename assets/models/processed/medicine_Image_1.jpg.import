@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/medicine_Image_1.jpg-8c44326e402906c2b3d200f5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

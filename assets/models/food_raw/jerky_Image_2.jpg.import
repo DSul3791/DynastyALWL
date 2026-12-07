@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/jerky_Image_2.jpg-76cb1e40c5c804343fb7050eb5f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/chelonia_Image_0.jpg-9211cc96ff430bf5b2a48df5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

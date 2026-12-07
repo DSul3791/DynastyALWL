@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beam_wild_pear_Image_1.jpg-8b4f074d4c5272ad8e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

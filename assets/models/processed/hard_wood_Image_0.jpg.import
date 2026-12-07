@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hard_wood_Image_0.jpg-e1e8df7282d4e79600346dd
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

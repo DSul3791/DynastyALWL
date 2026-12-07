@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/brick_gate_c_Image_0.jpg-066e9d05e19d8d803fa2
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

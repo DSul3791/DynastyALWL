@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/pear_summer_seed_Image_0.jpg-ed1f3a6d45e25605
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

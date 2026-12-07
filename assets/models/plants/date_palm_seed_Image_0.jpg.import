@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/date_palm_seed_Image_0.jpg-128f1e56cc46a6bc1a
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

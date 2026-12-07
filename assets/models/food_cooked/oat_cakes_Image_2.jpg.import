@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/oat_cakes_Image_2.jpg-030ac2281d7192cfb225bb5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

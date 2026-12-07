@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/aquila_Image_1.jpg-27f42749b5f53a98822fbbd7c5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

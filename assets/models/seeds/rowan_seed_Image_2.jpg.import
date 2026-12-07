@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/rowan_seed_Image_2.jpg-e4a9e78b0749252969cd93
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/yeast_Image_0.jpg-c0e722860a38b908297f570e5db
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

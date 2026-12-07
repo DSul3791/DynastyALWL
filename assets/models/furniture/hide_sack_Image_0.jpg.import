@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hide_sack_Image_0.jpg-c3faca7e4bc678b3618fd15
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

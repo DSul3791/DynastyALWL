@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/milk_Image_0.jpg-3c0450354788a2d9de7ed71f1487
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

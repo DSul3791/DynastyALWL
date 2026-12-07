@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/tobin_Image_1.jpg-c8b19041525f38c5a796bc82e96
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
