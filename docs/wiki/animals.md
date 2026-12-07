@@ -26,7 +26,7 @@ Animals behave like the real animal. A deer is shy, a moose stands its ground, a
 
 ## Taming
 - [now] Animals are tamed only by feeding, never by force. Leave food in a **food bowl** and step away; a wild one comes to eat. Each game day of feeding earns its trust, and its kind decides how many days it takes.
-- [now] Any animal that comes to a bowl can be tamed. A chicken or a dog is easy; a bear or a moose takes a very long time. Ducks and gulls on the water and wolves in a pack never come to a bowl; a wolf pup with no pack is fed at its den instead.
+- [now] Any animal that comes to a bowl can be tamed. A chicken or a dog is easy; a bear or a moose takes a very long time.
 - [now] A tame animal stays near its bowl and never runs from or attacks you. Keep feeding it, or it slowly goes wild again.
 
 ## Coops and cages

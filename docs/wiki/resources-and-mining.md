@@ -8,10 +8,10 @@ table: Stone, ore, gems and metal | items kind=material match=stone,ore,coal,ing
 The land holds everything you need, and it is generous: there is no holding back resources to slow you down. The ground can be dug almost anywhere, rocks break, and what you dig or drop lies where it falls.
 
 ## Where ore is found
-- [now] Copper and tin lie along and near rivers. They are more common and bigger towards the mountains, and smaller and rarer towards the sea. Right over a vein of their own kind they are very common.
+- [now] Copper and tin are found near rivers.
 - [next] Copper is plentiful in tin country too.
 - [now] Bog iron colours the ground rust-red in wet fields, and is dug with a shovel.
-- [now] Gold and silver lie in veins in and under the mountains, beside the deeper iron and tin, and gem stones turn up deeper down. They are spread out to tempt people to travel, build roads and run mines.
+- [now] Gold, silver and gems are out there for those who go looking.
 
 ## Rocks and boulders
 - [now] Mountains have rocky ground, with the most rocks at the bottom where they fell as the mountain wore away. Boulders get bigger lower down, and the biggest lie where hill meets flat ground.

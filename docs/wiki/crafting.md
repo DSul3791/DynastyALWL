@@ -21,4 +21,3 @@ Everything in the world is made from what you gather. Small things are made by h
 ## What exists, and why
 - [now] Most things are sized to fit neatly into half or three quarters of a foundation, so they arrange easily.
 - [next] Every material has a purpose. Materials nobody could use were taken out. Every wild plant is kept, and plants without a use yet are being given one as fibre, medicine, herb or food.
-- [now] New items are added only to fill a real hole in play, never just to have more things.

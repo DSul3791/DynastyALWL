@@ -9,7 +9,6 @@ Beyond the survival game, your character lives a whole life, raises a family, an
 ## Growing old
 - [coming] Characters start at age 20 and grow older on one clock that runs for everyone, players, families and the folk of the world, whether you are online or not.
 - [coming] Each character's lifespan is set at birth, around 62 years give or take, never below 45 or above 85. A typical life runs about 21 months of real time. You retire when you choose; about 50 is the usual pace.
-- [coming] The game does not want you dead. Near-death adventures, yes; but a life is meant to run to old age while you watch your family grow.
 
 ## Marriage and children
 - [coming] Characters can woo a partner, marry from age 18 and have children. The game does not restrict who can marry: same-gender couples and couples who cannot have children are fully supported.
@@ -29,5 +28,5 @@ Beyond the survival game, your character lives a whole life, raises a family, an
 
 ## If a character dies
 - [coming] A character who dies leaves their body, with their pack and gear still on it, where they fell. For the first real day only you or your heir can take the gear; after that anyone can, and goblins, bandits or dragons may carry it off to their hoards.
-- [coming] The body looks fresh on the first day, decays to a skeleton over about a week, and is then gone, with any gear still on it. A mark on your map counts the days left, and the body is never lost under the ground.
+- [coming] The body looks fresh on the first day, decays to a skeleton over about a week, and is then gone, with any gear still on it. A mark on your map counts the days left.
 - [coming] For a fee, the wizard of any wizard tower will fetch your gear from every body you still have out in the world.

@@ -22,4 +22,4 @@ Money in this world is real metal coin, and the traders who camp by Hob's tree w
 - [now] Edda pays for keeping night watch with her, and pays more for each wolf, bear, boar, lynx, fox or goblin thief you deal with near the town.
 
 ## Bandits
-- [now] Bandits camp near busy roads. They ask a toll. Refuse and they attack; if they beat you down they take your two most valuable stacks, never your coins, and say what they took. They leave you alive, and clearing the camp gets your things back.
+- [now] Bandits camp near busy roads and ask a toll. Refuse and they attack.

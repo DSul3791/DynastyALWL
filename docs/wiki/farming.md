@@ -15,6 +15,6 @@ Anything that grows can be grown again. Till a garden with the hoe, plant what y
 - [now] Soil has moisture. Dig an irrigation trench to bring water to a garden.
 
 ## Seeds
-- [now] A picked wild plant has about a 30% chance of seeds. Plants growing together are usually alike, so if the first in a patch has none, the others probably don't either. Grains always have seed.
+- [now] Picked wild plants sometimes give seed, and grains always do.
 - [now] A second-year garden carrot or turnip gives a lot of seed.
 - [now] Wild carrots grow in patches in meadows and grassland. Some are second-year plants, full of seed.
