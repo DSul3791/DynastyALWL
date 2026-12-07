@@ -283,6 +283,9 @@ func _check_hair_style() -> void:
 
 # Dave 6 Dec 2026 (R-CHAR-STYLES): cultures with their own skin presets, grey bodies tinted by the skin colour, and arms, legs, torso and build about 20 percent either way.
 func _check_cultures() -> void:
+	# Dave 7 Dec 2026: "We should also remove SlayerSteve": not offered, but a character saved on him still loads on him.
+	_ok(not BodyModels.ids().has("body_3") and BodyModels.pickable("body_3"), "Slayer Steve is not offered in the creator, and a saved character still wears him")
+
 	for id in BodyModels.ids():
 		_ok(Cultures.has(BodyModels.culture(str(id))), "player body %s belongs to a known culture (%s)" % [id, BodyModels.culture(str(id))])
 

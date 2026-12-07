@@ -32,7 +32,7 @@ const MODELS := {
 	# "he has his own custom picked moves" and "or you can try to transplant the moves into him. they should be the same hooks". So he plays his own clips where the game
 	# has a use for one ("clips": game name -> his clip, besides the ones named as in CLIP_MAP) and every other game clip is body_1's, carried onto his rig ("borrow",
 	# dynasty_body.gd _transplant). Not yet played.
-	"body_3": {"label": "Body C", "note": "short build", "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans",
+	"body_3": {"label": "Body C", "note": "short build", "retired": true, "glb": "res://assets/character/Humanoid/Mesh_PlayerCharacter_SlayerSteve_01.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "humans",
 		# His own moves, cut where his file shows them (read offline from his glb, 29 Nov 2026): Regular_Jump's feet leave the ground at 0.45 to 0.55 s
 		# (hips still near standing, so the game's own rise is not doubled) and come back down into the squat and up at 1.05 to 1.65 s; Fall2 is his air pose;
 		# Crawl_Backward_inplace is his own backward crawl (not reversed); Right_Hand_Sword_Slash's blade is fastest at 0.55 s (the impact).
@@ -111,8 +111,9 @@ static func grey_skin(id: String) -> bool:
 
 
 # The bodies a player can pick (the creator's cards): not the NPCs' own.
+# A "retired" body (Slayer Steve, Dave 7 Dec 2026: "We should also remove SlayerSteve") is no longer offered, but a saved character still wears it (pickable).
 static func ids() -> Array:
-	return MODELS.keys().filter(func(id: Variant) -> bool: return not bool(MODELS[id].get("npc", false)))
+	return MODELS.keys().filter(func(id: Variant) -> bool: return not bool(MODELS[id].get("npc", false)) and not bool(MODELS[id].get("retired", false)))
 
 
 static func has(id: String) -> bool:
