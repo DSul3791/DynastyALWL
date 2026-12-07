@@ -730,6 +730,24 @@ def command(args):
         set_password(name, first, True)
         query("DELETE FROM sessions WHERE user = ?", (name,), commit=True)
         print(f"{name} can sign in with it once, then chooses their own password.")
+    elif args[0] == "setshared" and len(args) == 2:
+        # One starting password for every listed login that has no account yet (Dave 7 Dec 2026: every tester starts on the password they
+        # use today, "then they can change them if they want"): kept as their own (must_change off), so nobody is made to change it; they
+        # can from the account page. Logins that already have an account are left alone. Asked once, never shown or logged.
+        names = [n.strip() for n in args[1].split(",") if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", n.strip())]
+        names = [n for n in names if not account(n)]
+        if not names:
+            print("Every tester already has a login; nothing to set.")
+            return
+        first = getpass.getpass(f"One starting password for {', '.join(names)} (not shown; Enter alone asks for each instead): ")
+        if not first:
+            sys.exit(3)
+        if len(first) < MIN_PASSWORD or getpass.getpass("Type it again: ") != first:
+            print(f"Not set: the two did not match, or it is under {MIN_PASSWORD} characters.")
+            sys.exit(3)
+        for n in names:
+            set_password(n, first, False)
+        print(f"{len(names)} testers can sign in with it and keep it; each can change it on their account page.")
     elif args[0] == "users":
         rows, _ = query("SELECT user, must_change, changed FROM accounts ORDER BY user COLLATE NOCASE")
         for r in rows:
