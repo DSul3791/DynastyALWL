@@ -687,13 +687,15 @@ func _build_archetypes() -> void:
 	_add_back(row)
 	# The bodies grouped by culture (Dave 6 Dec 2026, R-CHAR-STYLES), each group under its culture's name, in cultures.gd order; a culture with no body is not shown.
 	# The cards themselves still carry no name (R-CHAR-CREATOR-PAGES).
+	# Dave 7 Dec 2026: "the archetypes dont fit on the screen and dont scroll": the cards wrap to the width (HFlowContainer) at a fixed size and the page scrolls
+	# down by the wheel, the bar, or keyboard focus (follow_focus); the cards and their Choose buttons pass the wheel to the page.
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	page.add_child(scroll)
 	var groups: VBoxContainer = VBoxContainer.new()
 	groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	groups.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	groups.add_theme_constant_override("separation", 12)
 	scroll.add_child(groups)
 
@@ -708,10 +710,10 @@ func _build_archetypes() -> void:
 		heading.add_theme_font_size_override("font_size", Style.FONT_BUTTON)
 		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		groups.add_child(heading)
-		var cards: HBoxContainer = HBoxContainer.new()
-		cards.alignment = BoxContainer.ALIGNMENT_CENTER
-		cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cards.add_theme_constant_override("separation", 16)
+		var cards: HFlowContainer = HFlowContainer.new()
+		cards.alignment = FlowContainer.ALIGNMENT_CENTER
+		cards.add_theme_constant_override("h_separation", 16)
+		cards.add_theme_constant_override("v_separation", 12)
 		groups.add_child(cards)
 
 		for id in members:
@@ -720,13 +722,10 @@ func _build_archetypes() -> void:
 
 func _archetype_card(id: String) -> Control:
 	var card: VBoxContainer = VBoxContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(300, 0)
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(240, 0)
 	var holder: SubViewportContainer = SubViewportContainer.new()
 	holder.stretch = true
-	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	holder.custom_minimum_size = Vector2(0, 420)
+	holder.custom_minimum_size = Vector2(240, 400)
 	holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS      # the wheel over a card still scrolls the page of cultures
 	holder.gui_input.connect(func(event: InputEvent) -> void:      # a click on the body picks it
@@ -760,6 +759,7 @@ func _archetype_card(id: String) -> Control:
 
 	var pick: Button = Style.big_button("Choose", Style.FONT_BUTTON, Style.PRIMARY)      # no body name on the card (Dave 28 Nov 2026: "dont put names on them")
 	pick.pressed.connect(func() -> void: pick_archetype(id))
+	pick.mouse_filter = Control.MOUSE_FILTER_PASS      # the wheel over the button still scrolls the page
 	card.add_child(pick)
 	return card
 
