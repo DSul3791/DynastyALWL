@@ -136,6 +136,17 @@ func _init() -> void:
 	var satellites: int = 0
 	var skirt_ok: bool = true
 	var biggest: float = 0.0
+	var foot_cores: Dictionary = {}   # a foot-band rock has its boulder field (rows of its own, QA #77) and no apron
+	var foot_rocks: int = 0
+
+	for id in at_cliff._items:
+		var k: int = int(at_cliff._items[id].get("scatter", 0))
+
+		if ((k >> at_cliff.FOOT_ROCK_SHIFT) & 63) != 0 and (k & at_cliff.FIELD_KEY) != 0:
+			foot_cores[k & ~(63 << at_cliff.FOOT_ROCK_SHIFT)] = true
+			foot_rocks += 1
+
+	check(foot_rocks > 0, "the foot band's boulder field is rocks of their own, on the server (%d)" % foot_rocks)
 
 	for id in at_cliff._items:
 		var it: Dictionary = at_cliff._items[id]
@@ -147,7 +158,8 @@ func _init() -> void:
 		var rock_r: float = float(it["boulder"]["radius"])
 		biggest = maxf(biggest, rock_r)
 		satellites += 1 if slot < at_cliff.FIELD_WATER_FIRST and slot % at_cliff.FIELD_CLUSTER_SLOTS != 0 else 0
-		var wants_skirt: bool = slot < at_cliff.FIELD_WATER_FIRST and rock_r >= 0.8 and not (it["boulder"] as Dictionary).has("tilt")
+		var foot_row: bool = foot_cores.has(int(it["scatter"])) or ((int(it["scatter"]) >> at_cliff.FOOT_ROCK_SHIFT) & 63) != 0
+		var wants_skirt: bool = slot < at_cliff.FIELD_WATER_FIRST and rock_r >= 0.8 and not (it["boulder"] as Dictionary).has("tilt") and not foot_row
 		skirt_ok = skirt_ok and ((it["boulder"] as Dictionary).has("skirt") == wants_skirt)
 
 	check(satellites > 0, "the cliff foot's rocks come in clusters: smaller rocks round a core (%d)" % satellites)
