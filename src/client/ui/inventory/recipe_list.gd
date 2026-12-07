@@ -848,12 +848,14 @@ func _hint_button(text: String) -> Button:
 
 
 # What a recipe still needs, for its dim row: "needs twine 2 / 5" (the first short ingredient, and how many more are short).
+# A kept tool is named first (QA #68, 7 Dec 2026): a missing part can be made for you, a missing tool cannot, so the Wooden hoe with no Stone
+# said "twine 0 / 1" and read as if the Twine would not be made first.
 func missing_text(r: Dictionary) -> String:
 	var short: Array = []
 
 	var hand_tool: String = view.hand_tool_short(int(r.get("number", 0)))
 
-	for need in r["needs"] + r["keeps"]:
+	for need in r["keeps"] + r["needs"]:
 		var have: int = view.stock_fill(int(need[0]))
 
 		if have < int(need[1]) and view.table.cost_sentence(int(need[0])) != hand_tool:   # a tool named as wanted in hand is said once
