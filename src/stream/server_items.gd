@@ -466,6 +466,7 @@ const FIELD_KEY := 1 << 48      # rocky ground (_lay_out_rock_fields): rocks FIE
 const FIELD_CLUSTER_TRIES := 8  # a cell's mountain cluster tries (foot of steep ground, above the treeline, hilltops)
 const FIELD_SATELLITE_REACH_M := 9.0  # how far past its core's cell a cluster's satellite can lie (core + satellite + spread x core: 8.7 m at 2.8 m)
 const FIELD_CLUSTER_SLOTS := 12 # each try's slots: its core rock, then up to 11 smaller ones round it (slots 0..95)
+const FOOT_ROCK_SHIFT := 53     # a foot-band boulder (_lay_foot_boulders): its core's key | (chunk + 1) << 53 (bits 53..58, in no other key)
 const FIELD_WATER_FIRST := 96   # slots 96..119: rounded rocks in river and lake beds and on their banks
 const FIELD_WATER_TRIES := 24
 const FIELD_ERRATIC_SLOT := 127 # a lone giant boulder on an open valley floor (one try a cell)
@@ -12277,24 +12278,20 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 			# crag.sink_share of its radius; it has no apron (nothing loose stays on a face that steep).
 			row["tilt"] = [snappedf((float(ground.call(x + 1.0, z)) - float(ground.call(x - 1.0, z))) * 0.5, 0.01), snappedf((float(ground.call(x, z + 1.0)) - float(ground.call(x, z - 1.0))) * 0.5, 0.01)]
 			sink = radius * float(crag.get("sink_share", 0.3))
-		elif kind in ["scree", "high", "top"] and radius >= float(cfg.get("apron_from_m", 0.8)) and _skirt_clear(spot, radius * (FOOT_SKIRT_REACH if foot_field else SKIRT_REACH), pieces):
+		elif kind in ["scree", "high", "top"] and not foot_field and radius >= float(cfg.get("apron_from_m", 0.8)) and _skirt_clear(spot, radius * SKIRT_REACH, pieces):
 			# The client lays an apron of broken rock round a big mountain rock (inventory_view _skirt_mesh, laid out by RockSkirt; every chunk is a rock
 			# to break, its stones left on this row's "chunks", R-RES-ALL-ROCKS-BREAK; its small stones are scenery): the ground's fall per
 			# metre along x and z, and how deep the rock is set (the apron lies on the ground, not at the rock's sunk middle).
 			row["skirt"] = [snappedf((float(ground.call(x + 1.0, z)) - float(ground.call(x - 1.0, z))) * 0.5, 0.01), snappedf((float(ground.call(x, z + 1.0)) - float(ground.call(x, z - 1.0))) * 0.5, 0.01), snappedf(sink, 0.01)]
-
-			if foot_field:
-				# Dave 27 Nov 2026 on rocks13: "multiply the boulders numbers by like 30 and make them bigger the lower they go". Thirty times the
-				# rows would cost the world sync thirty times (rocks5: 38 ms at 154 rocks a player), so the boulders between are the client's: a
-				# field of big broken chunks round this rock (inventory_view _skirt_mesh foot variants: no rows of their own; each breaks like a boulder, RockSkirt).
-				row["skirt"].append(1)
-
 			row["sv"] = RockSkirt.variant_for_key(key)   # which talus layout: from the key, so a skirt and its worked chunks are the same after a restart
 
 		row["ang"] = _rock_shape(journey_mid if journey_mid >= 0.0 else 1.0, kind == "water", key) if kind not in ["scree", "crag"] else _rock_shape(1.0, false, key)   # scree and crags are freshly broken
 		_set_boulder_ore(row, _boulder_ore(spot, key, reads["ore_near"]), key)   # an outcrop where the geology has an ore near, limestone over limestone
 		var left: int = _boulder_left_of(key, row)
 		taken.append([x, z, radius])   # a mined-out rock keeps its ground too, so no other try takes its place when the cell is laid again
+
+		if foot_field and radius >= float(cfg.get("apron_from_m", 0.8)) and _skirt_clear(spot, radius * FOOT_SKIRT_REACH, pieces):
+			_lay_foot_boulders(key, spot, radius, ground, depth_at, float(cfg.get("water_bed_m", 0.6)), built, taken, reads)
 
 		if row.has("skirt") and _skirt_left.has(key):
 			row["chunks"] = (_skirt_left[key] as Dictionary).duplicate(true)   # its broken rock as it was worked (R-RES-ALL-ROCKS-BREAK)
@@ -12565,6 +12562,38 @@ func _bare_skirts_near(at: Vector3, half: float) -> void:
 
 
 # Whether a rock of `radius` at (x, z) keeps `keep_m` from everything built and does not overlap a rock in `taken`.
+# The boulder field round a foot-band rock (Dave 27 Nov 2026 on rocks13: "multiply the boulders numbers by like 30 and make them bigger the
+# lower they go"): RockSkirt's foot layout, each boulder a rock of its own (QA #77, Dave 7 Dec 2026: "the same item literally as normal rocks
+# just bigger"), so it cracks, shrinks and stays the same for every player and after a restart. Key: the core's key | (chunk + 1) << FOOT_ROCK_SHIFT.
+func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable, depth_at: Callable, water_bed: float, built: Array, taken: Array, reads: Dictionary) -> void:
+	var plan: Dictionary = {"radius": radius, "skirt": [0.0, 0.0, 0.0, 1], "sv": RockSkirt.variant_for_key(key)}
+	var v: int = RockSkirt.variant_of(plan)
+	var chunks: Array = RockSkirt.layout(v)["chunks"]
+
+	for n in chunks.size():
+		var at: Vector3 = RockSkirt.chunk_spot(spot, plan, n)
+		var r: float = snappedf(RockSkirt.chunk_radius(v, radius, n), 0.01)
+		var y: float = float(ground.call(at.x, at.z))
+
+		if is_nan(y) or y < 1.0 or r < 0.2:
+			continue
+
+		var on: Vector3 = Vector3(at.x, y, at.z)
+
+		if (depth_at.is_valid() and float(depth_at.call(on)) > water_bed) or NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, 0.0, built, []):
+			continue
+
+		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
+		var row: Dictionary = {"radius": r, "yaw": snappedf(rad_to_deg(float(chunks[n][4])), 0.1), "field": 1, "ang": _rock_shape(1.0, false, ckey)}   # freshly broken, like scree
+		_set_boulder_ore(row, _boulder_ore(on, ckey, reads["ore_near"]), ckey)
+		var left: int = _boulder_left_of(ckey, row)
+		taken.append([at.x, at.z, r])
+
+		if left > 0:
+			_items[_next_id] = {"number": 0, "count": left, "pos": _settled(on) - Vector3(0.0, r * 0.3, 0.0), "left": 1.0e9, "scatter": ckey, "boulder": row}
+			_next_id += 1
+
+
 func _rock_field_clear(x: float, z: float, radius: float, keep_m: float, built: Array, taken: Array) -> bool:
 	for at in built:
 		if Vector2((at as Vector3).x - x, (at as Vector3).z - z).length() < radius + keep_m:
