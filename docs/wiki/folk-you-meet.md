@@ -19,15 +19,12 @@ You are not alone on the island. A small camp of traders sits near the start, go
 ## Goblins
 - [now] The Ragtooth goblins live in a cave in the hill south of the start. They are friendly but nervous: they keep their distance, back away if you rush them or hold a weapon, and warm to you as you trade with them.
 - [now] Skritch is their trader.
-- [next] If goblins attack the camp, the folk who can fight take up weapons, shout, and fight side by side. Camp folk can be hurt, and limp and bleed, but are never killed.
-- [next] Roving bands of three to seven wild goblins come out at night. They keep out of firelight, creep up quietly, steal small loose things that are not lit, and never deal a killing blow. Hurt one and it flees screaming; kill a couple and the rest run. They are gone by day.
+- [next] If goblins attack the camp, the folk who can fight take up weapons and fight side by side.
+- [next] Roving bands of wild goblins come out at night.
 - [coming] Other goblin tribes, from friendly to hostile.
 
 ## Bandits
-- [now] Bandit camps wake near roads that see a lot of traffic. Bandits ask a toll, and attack if you refuse. See [Trade and coins](trade-and-coins).
+- [now] Bandits camp near busy roads and ask a toll, and attack if you refuse. See [Trade and coins](trade-and-coins).
 
 ## Ghosts
-- [now] Ruins of old stone houses stand around the island. At night a ghost stands in each one; it tells you its story and leads you to what it buried. Edda can tell you which way the nearest ruin lies.
-- [now] Ghosts are pale and see-through.
-- [next] Each ghost has its own shape, and it points at what it wants you to find.
-- [coming] Ghosts that walk old paths, point to where their body is buried or hidden because they were murdered, or lead you to what keeps them trapped.
+- [now] Ruins of old stone houses stand around the island, and they are said to be haunted at night. Edda can tell you which way the nearest ruin lies.
