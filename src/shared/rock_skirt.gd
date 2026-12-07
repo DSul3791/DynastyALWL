@@ -6,6 +6,8 @@ extends RefCounted
 # 2026, R-RES-ALL-ROCKS-BREAK: "many of the boulders are making noise when I hit them but not giving any rock. all boulders and rocks should be
 # destructible"). Thirty times the rows would cost the world sync thirty times (rocks5), so the chunks are not rows of their own: what is left of
 # a worked chunk rides on its rock's row ("chunks": {n: [left, total]}) and in the save (server_items _skirt_left).
+# The foot band's big boulders are rows of their own since QA #77 (Dave 7 Dec 2026: "the same item literally as normal rocks just bigger"):
+# server_items _lay_foot_boulders lays them from the foot layout here; only the small talus skirt (variants 0..3) is still chunks.
 #
 # The variant is the rock's row "sv" (from its layout key, so the same after a restart), plus VARIANTS for a foot field.
 

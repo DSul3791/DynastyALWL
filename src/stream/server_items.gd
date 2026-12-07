@@ -466,7 +466,7 @@ const FIELD_KEY := 1 << 48      # rocky ground (_lay_out_rock_fields): rocks FIE
 const FIELD_CLUSTER_TRIES := 8  # a cell's mountain cluster tries (foot of steep ground, above the treeline, hilltops)
 const FIELD_SATELLITE_REACH_M := 9.0  # how far past its core's cell a cluster's satellite can lie (core + satellite + spread x core: 8.7 m at 2.8 m)
 const FIELD_CLUSTER_SLOTS := 12 # each try's slots: its core rock, then up to 11 smaller ones round it (slots 0..95)
-const FOOT_ROCK_SHIFT := 53     # a foot-band boulder (_lay_foot_boulders): its core's key | (chunk + 1) << 53 (bits 53..58, in no other key)
+const FOOT_ROCK_SHIFT := 53     # a foot-band boulder (_lay_foot_boulders): its core's key | (chunk + 1) << 53 (bits 53..58, in no other key). Past 2^53, so keys are saved as strings ("taken"; a JSON number would round)
 const FIELD_WATER_FIRST := 96   # slots 96..119: rounded rocks in river and lake beds and on their banks
 const FIELD_WATER_TRIES := 24
 const FIELD_ERRATIC_SLOT := 127 # a lone giant boulder on an open valley floor (one try a cell)
@@ -2461,7 +2461,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys(), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
