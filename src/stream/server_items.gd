@@ -12291,7 +12291,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 		taken.append([x, z, radius])   # a mined-out rock keeps its ground too, so no other try takes its place when the cell is laid again
 
 		if foot_field and radius >= float(cfg.get("apron_from_m", 0.8)) and _skirt_clear(spot, radius * FOOT_SKIRT_REACH, pieces):
-			_lay_foot_boulders(key, spot, radius, ground, depth_at, float(cfg.get("water_bed_m", 0.6)), built, taken, reads)
+			_lay_foot_boulders(key, spot, radius, ground, depth_at, cfg, built, taken, reads)
 
 		if row.has("skirt") and _skirt_left.has(key):
 			row["chunks"] = (_skirt_left[key] as Dictionary).duplicate(true)   # its broken rock as it was worked (R-RES-ALL-ROCKS-BREAK)
@@ -12565,7 +12565,7 @@ func _bare_skirts_near(at: Vector3, half: float) -> void:
 # The boulder field round a foot-band rock (Dave 27 Nov 2026 on rocks13: "multiply the boulders numbers by like 30 and make them bigger the
 # lower they go"): RockSkirt's foot layout, each boulder a rock of its own (QA #77, Dave 7 Dec 2026: "the same item literally as normal rocks
 # just bigger"), so it cracks, shrinks and stays the same for every player and after a restart. Key: the core's key | (chunk + 1) << FOOT_ROCK_SHIFT.
-func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable, depth_at: Callable, water_bed: float, built: Array, taken: Array, reads: Dictionary) -> void:
+func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable, depth_at: Callable, cfg: Dictionary, built: Array, taken: Array, reads: Dictionary) -> void:
 	var plan: Dictionary = {"radius": radius, "skirt": [0.0, 0.0, 0.0, 1], "sv": RockSkirt.variant_for_key(key)}
 	var v: int = RockSkirt.variant_of(plan)
 	var chunks: Array = RockSkirt.layout(v)["chunks"]
@@ -12580,7 +12580,11 @@ func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable
 
 		var on: Vector3 = Vector3(at.x, y, at.z)
 
-		if (depth_at.is_valid() and float(depth_at.call(on)) > water_bed) or NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, 0.0, built, []):
+		# The same checks as any rock (lay_rock): no steeper than a loose rock lies, out of deep water, off anything built, overlapping no other rock.
+		if not (_ground_fall(ground, at.x, at.z, 1.0) <= float(cfg.get("steepest", 1.0))) or (depth_at.is_valid() and float(depth_at.call(on)) > float(cfg.get("water_bed_m", 0.6))):
+			continue
+
+		if NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, float(cfg.get("keep_clear_m", 4.0)), built, taken):
 			continue
 
 		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
