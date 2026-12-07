@@ -166,6 +166,8 @@ func _init() -> void:
 	var small_points: PackedVector3Array = ((entry["chunk_shapes"][2] as CollisionShape3D).shape as ConvexPolygonShape3D).points
 	check(span(small_points) < span(full_points) * 0.6, "a worked chunk's shape shrinks with it (%.2f of %.2f)" % [span(small_points), span(full_points)])
 	check(not (entry["chunk_shapes"] as Dictionary).has(4), "a broken-up chunk has no shape")
+	var cracks: Dictionary = entry.get("chunk_cracks", {})
+	check(cracks.has(2) and not cracks.has(4) and float((cracks[2] as MeshInstance3D).get_instance_shader_parameter("crack")) >= 0.2, "a worked chunk shows cracks from its first blow, a gone one none (Dave 7 Dec 2026: no cracks seen) (%s)" % str(cracks.keys()))
 	check((entry["shape"] as CollisionShape3D).disabled and not (entry["lump"] as MeshInstance3D).visible, "a rock broken up has no shape or look of its own")
 	var owners: Array = (entry["node"] as CollisionObject3D).get_shape_owners()
 	var chunk_shape_index: int = -1
