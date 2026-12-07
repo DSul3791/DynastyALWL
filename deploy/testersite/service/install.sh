@@ -98,7 +98,14 @@ echo "ok"
 say "4b. Sign-in: each tester's own password"
 for _ in 1 2 3 4 5 6 7 8 9 10; do docker exec dynasty-reports python /app/reports.py users >/dev/null 2>&1 && break; sleep 1; done
 HAVE="$(docker exec dynasty-reports python /app/reports.py users 2>/dev/null | awk '{print tolower($1)}')"
+MISSING=""
 for name in ${TESTERS//,/ }; do
+  printf '%s\n' "$HAVE" | grep -qxF "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" || MISSING="${MISSING:+$MISSING,}$name"
+done
+# One password for them all, kept as theirs (Dave 7 Dec 2026: the one they use today, "then they can change them if they want");
+# Enter alone falls back to one starting password each, which they change at their first sign-in.
+if [ -n "$MISSING" ] && docker exec -it dynasty-reports python /app/reports.py setshared "$MISSING" </dev/tty; then MISSING=""; fi
+for name in ${MISSING//,/ }; do
   if printf '%s\n' "$HAVE" | grep -qxF "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"; then continue; fi
   echo "Starting password for $name (they choose their own at their first sign-in; their current one is fine). Enter alone skips."
   docker exec -it dynasty-reports python /app/reports.py setpass "$name" </dev/tty || true
