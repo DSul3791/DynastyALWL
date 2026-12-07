@@ -1282,12 +1282,13 @@ func _probe_structure_for(id: int) -> Dictionary:
 		if on_bed.is_valid() and bool(on_bed.call()):   # lying on it already: E gets up (Dave 18 Nov 2026, "lay on it"; Z and the movement keys still get up too)
 			return {"prompt": "Press E to get up", "tap": func(): lie_on_bed.call(Vector3.ZERO, 0.0, {})}
 
-		var bed: Dictionary = {"prompt": "Press E to lie down (hold E to take it down)", "hold": take_down}
+		var bed: Dictionary = {"prompt": "Press E to sleep (hold E to take it down)", "hold": take_down}
 		bed["tap"] = func():
 			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO)
 
 			if lie_on_bed.is_valid() and _world.has(id):
 				lie_on_bed.call(_world[id]["pos"], float(_world[id].get("yaw", 0.0)), station_def)
+				request_sleep(1)   # E on a bed lies down and sleeps, no Z hold (Dave 7 Dec 2026, QA #64); the server's own checks (rain, wet, rested) still say no
 
 		return bed
 
