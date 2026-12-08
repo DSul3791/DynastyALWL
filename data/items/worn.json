@@ -33,6 +33,7 @@
 		"hide_mittens": {"builder": "mittens", "color": "#5b3f28", "layer": 1},
 		"grass_skirt": {"builder": "skirt", "color": "#8aa04a", "layer": 1},
 		"fibre_pants": {"builder": "trousers", "color": "#8aa04a", "layer": 1},
+		"fibre_tunic": {"builder": "tunic", "color": "#8aa04a", "layer": 2},
 		"fibre_sandals": {"builder": "sandals", "color": "#b8a468", "layer": 1},
 		"simple_backpack": {"builder": "pack", "color": "#7a5a3a", "layer": 3, "placeholder": true},
 		"improved_backpack": {"builder": "pack", "color": "#6a4024", "layer": 3, "placeholder": true},
