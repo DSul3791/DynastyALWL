@@ -24189,7 +24189,7 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 		if d > maxf(float(def.get("reach_m", 3.0)) + 1.0, far_m) or d >= best_d:
 			continue
 
-		if _station_serves(int(id), station, level):
+		if _station_working(int(id), station, level):
 			best = int(id)
 			best_d = d
 
@@ -24197,7 +24197,7 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 
 
 # Whether this standing station (not a fire) can work a craft of this station and level now, wherever the crafter is.
-func _station_serves(id: int, station: String, level: int) -> bool:
+func _station_working(id: int, station: String, level: int) -> bool:
 	if not _items.has(id) or not _items[id].has("struct") or _items[id]["struct"].has("site") or _items[id]["struct"].has("tribe"):
 		return false
 
@@ -24235,7 +24235,7 @@ func _craft_station(peer: int, queue: Dictionary, recipe: Dictionary) -> int:
 		return near
 
 	var at: int = int(queue.get("at", -1))
-	return at if at >= 0 and _station_serves(at, station, level) else -1
+	return at if at >= 0 and _station_working(at, station, level) else -1
 
 
 var _step_cfg: Dictionary = {}   # data/items/station_step.json, read on the first step
@@ -32466,7 +32466,7 @@ func _craft_tick(spent: float) -> void:
 			_gain_source = SRC_PICKUP
 			# The smithy the craft was worked at wears with use, iron on bronze faster (master s2.7 item 5): its own store's station, or the one that
 			# served a craft whose product went to the pack (a player at someone else's smithy). An admin-mode craft wears nothing.
-			var worked_at: int = store_id if store_id >= 0 else (serving_station(peer, str(recipe.get("station", "")), int(recipe.get("station_level", 1))) if not free_entry and not sealed and str(recipe.get("station", "")) != "" else -1)
+			var worked_at: int = store_id if store_id >= 0 else (at_station if not free_entry and not sealed else -1)
 
 			if worked_at >= 0:
 				_smithies.crafted(worked_at, recipe, peer)
