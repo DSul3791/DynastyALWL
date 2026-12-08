@@ -260,7 +260,7 @@ func collect() -> void:
 	for id in items._items.keys():
 		var it: Dictionary = items._items.get(id, {})
 
-		if it.has("struct") and items._is_station_store(it) and str(it["struct"].get("owner", "")) == items.key_of(1) and (it["pos"] as Vector3).distance_to(items.position_of(1)) <= 4.0:
+		if it.has("struct") and items._is_station_store(it) and str(it["struct"].get("owner", "")) == items.key_of(1) and (it["pos"] as Vector3).distance_to(items.position_of(1)) <= 4.5:   # 4.5: the 3b workbench stands 4.24 m off
 			items.action(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 			items.action(1, Net.ACT_BULK, ItemsScript.BULK_TAKE_ALL, 0, 0, Vector3.ZERO)
 			items.action(1, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
