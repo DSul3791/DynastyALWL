@@ -946,6 +946,7 @@ func note_spots_on_close() -> void:
 
 func peer_left(peer: int) -> void:
 	_site_after_craft.erase(peer)
+	_in_fire_s.erase(peer)
 	if _parked.has(peer):
 		_peer_pos[peer] = _parked[peer]   # its spot as it went quiet: the resume spot is written from it below
 
@@ -21818,6 +21819,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 		v["wet"] = maxf(float(v["wet"]) - dry_per_day * game_s / 86400.0 * drain_mult, 0.0)
 
 		_warmth_tick(peer, v, spent, game_s)
+		_fire_burn_tick(peer, v, spent)
 		_carry_notice(peer)
 		_sick_due_tick(peer, v, game_s)
 		_sick_tick(peer, v, spent, game_s)
@@ -24336,6 +24338,52 @@ func _lit_structure_within(pos: Vector3, kind: String, r: float) -> bool:
 			return true
 
 	return false
+
+
+# Standing in a fire burns (Dave 8 Dec 2026, QA #93 approved: "it should be like real fire"): feet within BURN_R_M of a lit campfire's middle
+# for BURN_AFTER_S seconds, and from then health goes at BURN_HP_S a second, told once. Out of the fire it stops at once. Health stops at 1
+# under death.json stop_at_1, as drowning does; otherwise it can kill.
+const BURN_R_M := 0.8
+const BURN_AFTER_S := 2.0
+const BURN_HP_S := 8.0
+var _in_fire_s: Dictionary = {}   # peer -> seconds standing in a fire
+
+
+func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
+	var in_fire: bool = false
+
+	if _peer_pos.has(peer):
+		var feet: Vector3 = _peer_pos[peer]
+
+		for row in _lit_rows():
+			var at: Vector3 = row[0]
+
+			if Vector2(at.x - feet.x, at.z - feet.z).length() <= BURN_R_M and absf(feet.y - at.y) <= 1.5:
+				in_fire = true
+				break
+
+	if not in_fire:
+		if _in_fire_s.has(peer) and str(_death_cause.get(peer, "")) == "burned":
+			_death_cause.erase(peer)
+
+		_in_fire_s.erase(peer)
+		return
+
+	var was: float = float(_in_fire_s.get(peer, 0.0))
+	var now: float = was + spent
+	_in_fire_s[peer] = now
+
+	if now < BURN_AFTER_S:
+		return
+
+	if was < BURN_AFTER_S:
+		_say(peer, "You are burning! Get out of the fire.")
+
+	v["health"] = float(v["health"]) - BURN_HP_S * (now - maxf(was, BURN_AFTER_S))
+	_death_cause[peer] = "burned"
+
+	if bool(_death_cfg.get("stop_at_1", false)):
+		v["health"] = maxf(float(v["health"]), 1.0)
 
 
 func _lit_fire_within(pos: Vector3, r: float) -> bool:
