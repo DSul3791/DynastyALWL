@@ -5270,7 +5270,8 @@ func _crumble_boulder(entry: Dictionary) -> void:
 # What rock a ray `hit` (intersect_ray's answer) struck: [world id, chunk], the chunk of its broken rock (RockSkirt) or -1 for the rock itself;
 # [0, -1] for none. A rock's own body names it (Dave 5 Dec 2026, R-RES-ALL-ROCKS-BREAK: the broken rock round a mountain rock gave the stone
 # sound and nothing, its blows fell through to the ground under it); else the nearest rock to the point (boulder_near).
-func rock_struck(hit: Dictionary) -> Array:
+# `near_ok` false (a tree is at the point, QA #83): only a blow on the rock's own shape counts, never one that only lands near it.
+func rock_struck(hit: Dictionary, near_ok: bool = true) -> Array:
 	var body: Object = hit.get("collider")
 
 	if body is CollisionObject3D and body.has_meta("rock_id") and _boulders.has(int(body.get_meta("rock_id"))):
@@ -5280,7 +5281,7 @@ func rock_struck(hit: Dictionary) -> Array:
 		if chunk >= 0 or int(_boulders[int(body.get_meta("rock_id"))]["left"]) > 0:
 			return [int(body.get_meta("rock_id")), chunk]
 
-	return [boulder_near(hit["position"]) if hit.has("position") else 0, -1]
+	return [boulder_near(hit["position"]) if hit.has("position") and near_ok else 0, -1]
 
 
 func boulder_near(point: Vector3) -> int:

@@ -2662,7 +2662,7 @@ func _strike() -> void:
 	struck.emit(1.0, 1.2 if _tool_class() == "pick" else 1.0)
 	var tree: Array = _tree_near.call(hit["position"]) if _tree_near.is_valid() else []
 	var stump_id: int = _inv.stump_near(hit["position"])
-	var rock: Array = _inv.rock_struck(hit)   # [world id, chunk of its broken rock or -1]
+	var rock: Array = _inv.rock_struck(hit, tree.is_empty())   # [world id, chunk of its broken rock or -1]; a blow at a trunk beside a rock hits the tree (QA #83)
 	var boulder_id: int = int(rock[0])
 	var log_id: int = _inv.loose_log_near(hit["position"])
 	FeelKicks.chips(_root, hit["position"], hit["normal"], log_id != 0 or stump_id != 0 or not tree.is_empty())
