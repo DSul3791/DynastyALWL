@@ -17,7 +17,7 @@ const SECTIONS := {
 	"Hands and feet": ["hands", "feet"],
 	"Hair": [],        # the hair style (set_hair_model) and the hair colour; the generated body's Hair Length slider is not offered, the Dynasty bodies do not use it
 }
-const COLOR_SECTIONS := {"Hair": ["hair"], "Skin": ["skin"], "Tunic": ["tunic"], "Trousers": ["trousers"], "Boots": ["boots"]}   # colours have their own dice in the Skin and Hair sections
+const COLOR_SECTIONS := {"Hair": ["hair"], "Skin": ["skin"], "Tunic": ["tunic"], "Loincloth": ["trousers"], "Boots": ["boots"]}   # colours have their own dice in the Skin and Hair sections; Loincloth is the genome's "trousers" colour (QA #55, dynasty_body.gd tints the grey bodies' cloth by it)
 const HAIRS := [Color(0.08, 0.06, 0.05), Color(0.25, 0.16, 0.09), Color(0.45, 0.28, 0.12), Color(0.7, 0.55, 0.25), Color(0.55, 0.2, 0.1), Color(0.6, 0.58, 0.55), Color(0.85, 0.82, 0.75)]
 const CLOTHS := [Color(0.36, 0.45, 0.3), Color(0.52, 0.34, 0.42), Color(0.35, 0.4, 0.5), Color(0.55, 0.42, 0.22), Color(0.5, 0.25, 0.2), Color(0.28, 0.25, 0.22), Color(0.62, 0.58, 0.5), Color(0.2, 0.2, 0.26)]
 const COLOR_NAMES := ["skin", "hair", "tunic", "trousers", "boots"]       # the colours a person can set
