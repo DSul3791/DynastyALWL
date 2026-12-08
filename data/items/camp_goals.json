@@ -21,7 +21,7 @@
 		{
 			"id": "candle",
 			"title": "Make a candle",
-			"hint": "Render 2 animal fat into Tallow at the Campfire pot, then open the inventory (I) and craft a Candle from 1 tallow and 1 plant fibre to light your shelter. Rabbits give no fat: hunt a deer, boar or badger for it.",
+			"hint": "Render 2 animal fat into Tallow at the Campfire pot, then open the inventory (I) and craft a Candle from 1 tallow and 1 plant fiber to light your shelter. Rabbits give no fat: hunt a deer, boar or badger for it.",
 			"after": [
 				"shelter",
 				"campfire_pot",
@@ -237,7 +237,7 @@
 		{
 			"id": "sewing_needle",
 			"title": "Make a Bone - Needle",
-			"hint": "Open the inventory (I) and craft a Bone - Needle from 1 bone. With it and Thread (2 plant fibre) you sew hides into clothes.",
+			"hint": "Open the inventory (I) and craft a Bone - Needle from 1 bone. With it and Thread (2 plant fiber) you sew hides into clothes.",
 			"after": [
 				"hunt"
 			],

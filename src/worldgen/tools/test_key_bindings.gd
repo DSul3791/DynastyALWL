@@ -238,7 +238,7 @@ func _init() -> void:
 	check(Bindings.localize("Press E to light (hold E to pick it up, F for wood)") == "Press Q to light (hold Q to pick it up, F for wood)", "every E in a prompt follows the key, F stays while unchanged")
 	check(Bindings.localize("Press Z to lie down") == "Press U to lie down", "the lie-down prompt follows its key")
 	check(Bindings.localize("Enter the Fire pit") == "Enter the Fire pit", "words that only contain a key letter are left alone")
-	check(Bindings.localize("Press E on nettles or tall grass to get plant fibre.") == "Press Q on nettles or tall grass to get plant fibre.", "a server hint with 'press E on' shows the bound key")
+	check(Bindings.localize("Press E on nettles or tall grass to get plant fiber.") == "Press Q on nettles or tall grass to get plant fiber.", "a server hint with 'press E on' shows the bound key")
 	check(Bindings.localize("Stand at the water's edge and press E to drink.") == "Stand at the water's edge and press Q to drink.", "a hint in mid-sentence shows the bound key")
 	check(Bindings.localize("Press E at a fruit tree to pick.") == "Press Q at a fruit tree to pick.", "'press E at' shows the bound key")
 	check(Bindings.localize("Hold E.") == "Hold Q.", "a key at the end of a sentence shows the bound key")

@@ -32,7 +32,7 @@ func _init() -> void:
 			view.inventory.add(t.number_of(id), 2)
 
 	check(view.fire_takes("stick") and view.fire_takes("firewood") and view.fire_takes("raw_meat"), "the fire takes stick, firewood and raw meat")
-	check(not view.fire_takes("stone") and not view.fire_takes("plant_fibre"), "the fire refuses stone and plant fibre")
+	check(not view.fire_takes("stone") and not view.fire_takes("plant_fibre"), "the fire refuses stone and plant fiber")
 	check(not view.fire_takes("roast_forage"), "the fire refuses already cooked food (cooking.json gives)")
 
 	var slots: Array = view._pack_view_slots(true)

@@ -185,7 +185,7 @@ func _init() -> void:
 
 	print("bot plan: raw materials for axe + fire + lean-to: %s" % str(raw))
 
-	step("gather: sticks, stones and fibre lie around and are picked up")
+	step("gather: sticks, stones and fiber lie around and are picked up")
 	var wanted: Dictionary = {"stick": int(raw.get("stick", 0)) + 2, "stone": int(raw.get("stone", 0)) + 2, "plant_fibre": int(raw.get("plant_fibre", 0)) + 3, "leaves": int(raw.get("leaves", 0))}
 	var spot: int = 0
 
@@ -224,7 +224,7 @@ func _init() -> void:
 		if halted:
 			return
 
-	step("twine: twist fibre into twine by hand")
+	step("twine: twist fiber into twine by hand")
 	var twine_total: int = int(raw_twine())
 	var why: String = craft("twine", twine_total)
 	need(why == "", why)

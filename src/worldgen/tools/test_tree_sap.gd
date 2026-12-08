@@ -92,7 +92,7 @@ func _init() -> void:
 
 	# The items and recipes as Dave named them.
 	check(items.table.name_of(n_of("resin")) == "Tree sap" and str(sap.get("item", "")) == "resin", "Tree sap is the resin item (%s)" % items.table.name_of(n_of("resin")))
-	check(needs_of("torch") == [["stick", 1], ["twine", 1], ["plant_fibre", 1]] and items.table.name_of(n_of("torch")) == "Simple - Torch", "Simple - Torch: stick, twine, plant fibre (%s)" % str(needs_of("torch")))
+	check(needs_of("torch") == [["stick", 1], ["twine", 1], ["plant_fibre", 1]] and items.table.name_of(n_of("torch")) == "Simple - Torch", "Simple - Torch: stick, twine, plant fiber (%s)" % str(needs_of("torch")))
 	check(needs_of("improved_torch") == [["stick", 1], ["twine", 1], ["plant_fibre", 1], ["resin", 1]] and items.table.name_of(n_of("improved_torch")) == "Improved - Torch", "Improved - Torch: the same plus Tree sap (%s)" % str(needs_of("improved_torch")))
 	var simple: Dictionary = items.table.entry("torch")
 	var better: Dictionary = items.table.entry("improved_torch")

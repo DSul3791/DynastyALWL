@@ -248,8 +248,8 @@
 		{
 			"id": "fibre_for_hob",
 			"giver": "hob",
-			"title": "Fibre for the stall",
-			"text": "Bring me 20 plant fibre and I will pay you.",
+			"title": "Fiber for the stall",
+			"text": "Bring me 20 plant fiber and I will pay you.",
 			"take": [
 				"plant_fibre",
 				20

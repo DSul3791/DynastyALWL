@@ -1429,7 +1429,7 @@ func _quit_mid_craft() -> void:
 
 	client.net.inventory_action.rpc_id(1, NetScript.ACT_CRAFT_QUEUE, int(_recipes["twine"]["number"]), 0, 6, Vector3(float(client.held.held_slot + 1), 0.0, 0.0))
 	await _wait(3.5)   # one or two of six twines made: the rest still queued
-	FreezeWatchScript.printer.line("ROBOT %s step quit mid-craft: queue %d left, fibre and twine worth %d fibre" % [robot_name, _queue_left, worth])
+	FreezeWatchScript.printer.line("ROBOT %s step quit mid-craft: queue %d left, fiber and twine worth %d fiber" % [robot_name, _queue_left, worth])
 
 
 func _rejoin_mid_check() -> void:
@@ -1448,9 +1448,9 @@ func _rejoin_mid_check() -> void:
 	var worth: int = _count("plant_fibre") + 3 * _count("twine")
 
 	if worth != int(saved):
-		_fail("rejoin", "mid-craft", "quit with 6 twine queued: fibre + 3 x twine was %s, after rejoining %d (fibre %d, twine %d)" % [saved, worth, _count("plant_fibre"), _count("twine")])
+		_fail("rejoin", "mid-craft", "quit with 6 twine queued: fiber + 3 x twine was %s, after rejoining %d (fiber %d, twine %d)" % [saved, worth, _count("plant_fibre"), _count("twine")])
 	else:
-		FreezeWatchScript.printer.line("ROBOT %s step rejoin mid-craft: nothing lost (worth %d fibre)" % [robot_name, worth])
+		FreezeWatchScript.printer.line("ROBOT %s step rejoin mid-craft: nothing lost (worth %d fiber)" % [robot_name, worth])
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MID_FILE))
 
@@ -1990,7 +1990,7 @@ func _screens() -> void:
 			after += 1 if client.items.inventory.numbers[k] == _num("plant_fibre") else 0
 
 		if _count("plant_fibre") != total or after != stacks + 1:
-			_fail("pack", "split", "split: %d fibre in %d stacks became %d in %d" % [total, stacks, _count("plant_fibre"), after])
+			_fail("pack", "split", "split: %d fiber in %d stacks became %d in %d" % [total, stacks, _count("plant_fibre"), after])
 
 		_step = "drop one"
 		total = _count("plant_fibre")
@@ -1999,9 +1999,9 @@ func _screens() -> void:
 		await _check_pack("drop one")
 
 		if _count("plant_fibre") != total - 1:
-			_fail("pack", "drop_one", "dropping one fibre left %d of %d" % [_count("plant_fibre"), total])
+			_fail("pack", "drop_one", "dropping one fiber left %d of %d" % [_count("plant_fibre"), total])
 		else:
-			FreezeWatchScript.printer.line("ROBOT %s step split and drop: one stack became two, one fibre dropped" % robot_name)
+			FreezeWatchScript.printer.line("ROBOT %s step split and drop: one stack became two, one fiber dropped" % robot_name)
 
 	# A container the first hours give (the knife's Wicker basket): placed, opened, Store all, Take all, Sort, closed on Esc.
 	if admin:
@@ -2286,11 +2286,11 @@ func _worn_round(view) -> void:
 		await _check_pack("drag")
 
 		if int(inv.numbers[to]) != _num("plant_fibre") or int(inv.counts[to]) != moved_n or _count("plant_fibre") != total:
-			_fail("drag", "move", "fibre dragged from slot %d to empty slot %d: slot %d now holds %d x %d, fibre in the pack %d (was %d)" % [from, to, to, int(inv.counts[to]), int(inv.numbers[to]), _count("plant_fibre"), total])
+			_fail("drag", "move", "fibre dragged from slot %d to empty slot %d: slot %d now holds %d x %d, fiber in the pack %d (was %d)" % [from, to, to, int(inv.counts[to]), int(inv.numbers[to]), _count("plant_fibre"), total])
 		else:
-			FreezeWatchScript.printer.line("ROBOT %s step drag: %d fibre moved from slot %d to %d" % [robot_name, moved_n, from, to])
+			FreezeWatchScript.printer.line("ROBOT %s step drag: %d fiber moved from slot %d to %d" % [robot_name, moved_n, from, to])
 	else:
-		_note("drag", "not tried: fibre in slot %d, first empty slot past the hotbar %d" % [from, to])
+		_note("drag", "not tried: fiber in slot %d, first empty slot past the hotbar %d" % [from, to])
 
 	if bag_at >= 0 and BagRules.slots_of(client.items.table, _num("fibre_shoulder_bag")) > 0:   # a backpack has no slots (Dave 1 Dec 2026): nothing to open
 		_step = "worn bag"
@@ -2310,24 +2310,24 @@ func _worn_round(view) -> void:
 			await get_tree().process_frame
 
 		if not view.chest_mode:
-			_fail("worn", "bag_open", "the worn Fibre - Backpack did not open")
+			_fail("worn", "bag_open", "the worn Fiber - Backpack did not open")
 		else:
 			view.bulk(1)   # Store all
 			await _check_pack("bag store all")
 			var stored: int = view.chest_inv.count_of(_num("plant_fibre")) if view.chest_inv != null else 0
 
 			if _count("plant_fibre") + stored != fibre:
-				_fail("worn", "bag_store", "Store all into the worn bag: %d fibre became %d in the pack and %d in the bag" % [fibre, _count("plant_fibre"), stored])
+				_fail("worn", "bag_store", "Store all into the worn bag: %d fiber became %d in the pack and %d in the bag" % [fibre, _count("plant_fibre"), stored])
 			elif outside > 0 and stored == 0 and ahead < BagRules.slots_of(client.items.table, _num("fibre_shoulder_bag")):
-				_fail("worn", "bag_store", "Store all into the worn bag stored nothing, with %d fibre past the hotbar" % outside)
+				_fail("worn", "bag_store", "Store all into the worn bag stored nothing, with %d fiber past the hotbar" % outside)
 
 			view.bulk(0)   # Take all
 			await _check_pack("bag take all")
 
 			if _count("plant_fibre") != fibre:
-				_fail("worn", "bag_take", "Take all from the worn bag: the pack has %d fibre, had %d" % [_count("plant_fibre"), fibre])
+				_fail("worn", "bag_take", "Take all from the worn bag: the pack has %d fiber, had %d" % [_count("plant_fibre"), fibre])
 
-			FreezeWatchScript.printer.line("ROBOT %s step worn bag: opened, stored %d fibre, took all back" % [robot_name, stored])
+			FreezeWatchScript.printer.line("ROBOT %s step worn bag: opened, stored %d fiber, took all back" % [robot_name, stored])
 			await _esc()
 			await _wait(0.6)
 
@@ -2479,19 +2479,19 @@ func _container_round(view) -> void:
 	var stored: int = view.chest_inv.count_of(_num("plant_fibre")) if view.chest_inv != null else 0
 
 	if _count("plant_fibre") + stored != fibre:
-		_fail("container", "store_all", "Store all: %d fibre became %d in the pack and %d in the basket" % [fibre, _count("plant_fibre"), stored])
+		_fail("container", "store_all", "Store all: %d fiber became %d in the pack and %d in the basket" % [fibre, _count("plant_fibre"), stored])
 
 	view.bulk(0)   # Take all
 	await _check_pack("basket take all")
 
 	if _count("plant_fibre") != fibre:
-		_fail("container", "take_all", "Take all: the pack has %d fibre, had %d" % [_count("plant_fibre"), fibre])
+		_fail("container", "take_all", "Take all: the pack has %d fiber, had %d" % [_count("plant_fibre"), fibre])
 
 	view.bulk(3)   # Sort
 	await _check_pack("basket sort")
 
 	if _count("plant_fibre") != fibre:
-		_fail("container", "sort", "Sort changed the fibre: %d, had %d" % [_count("plant_fibre"), fibre])
+		_fail("container", "sort", "Sort changed the fiber: %d, had %d" % [_count("plant_fibre"), fibre])
 
 	await _esc()
 	await _wait(0.6)
@@ -2876,9 +2876,9 @@ func _drop_back() -> void:
 		var worth: int = _count("plant_fibre") + 3 * _count("twine")
 
 		if worth != int(saved.get("worth", -1)):
-			_fail("drop", "twine", "the link died with 6 twine queued: fibre + 3 x twine was %d, after rejoining %d (fibre %d, twine %d)" % [int(saved.get("worth", -1)), worth, _count("plant_fibre"), _count("twine")])
+			_fail("drop", "twine", "the link died with 6 twine queued: fiber + 3 x twine was %d, after rejoining %d (fiber %d, twine %d)" % [int(saved.get("worth", -1)), worth, _count("plant_fibre"), _count("twine")])
 		else:
-			FreezeWatchScript.printer.line("ROBOT %s BACK twine: nothing lost (worth %d fibre, %d queued at the cut, %d now)" % [robot_name, worth, int(saved.get("queue_left", -1)), _queue_left])
+			FreezeWatchScript.printer.line("ROBOT %s BACK twine: nothing lost (worth %d fiber, %d queued at the cut, %d now)" % [robot_name, worth, int(saved.get("queue_left", -1)), _queue_left])
 	else:
 		await _check_pack("back " + case)
 
@@ -4632,10 +4632,10 @@ func _tg_stock() -> void:
 	await _tg_go("stock_after")
 	var after: Array = await _tg_stock_now(stick, fibre)
 	var got: Array = [int(after[0]) - int(before[0]), int(after[1]) - int(before[1])]
-	FreezeWatchScript.printer.line("ROBOT %s step together: stock before %s, after %s: %d more sticks, %d more fibre" % [robot_name, str(before), str(after), got[0], got[1]])
+	FreezeWatchScript.printer.line("ROBOT %s step together: stock before %s, after %s: %d more sticks, %d more fiber" % [robot_name, str(before), str(after), got[0], got[1]])
 
 	if got[0] != TG_STOCK_STICKS or got[1] != TG_STOCK_FIBRE:
-		_fail("together", "stock", "Robot 1 dropped %d sticks and %d plant fibre a metre away: this robot's craft stock gained %d and %d" % [TG_STOCK_STICKS, TG_STOCK_FIBRE, got[0], got[1]])
+		_fail("together", "stock", "Robot 1 dropped %d sticks and %d plant fiber a metre away: this robot's craft stock gained %d and %d" % [TG_STOCK_STICKS, TG_STOCK_FIBRE, got[0], got[1]])
 
 
 const TG_LATE_AWAY_M := 180.0   # _tg_late: Robot 2 waits this far off, well past the 100 m a player is sent things within (server_items NEAR_M)

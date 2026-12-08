@@ -190,7 +190,7 @@ func recipe_data() -> void:
 # --- 3. The Primitive bow ---
 func primitive_bow() -> void:
 	var r: Dictionary = recipe_of("primitive_bow")
-	check(not r.is_empty() and pairs_of(r["needs"]) == [["stick", 2], ["plant_fibre", 2]] and str(r.get("station", "")) == "" and r.get("keeps", []).is_empty() and bool(r.get("known", false)), "the Primitive bow is 2 Stick and 2 Plant fibre by hand, known from the start")
+	check(not r.is_empty() and pairs_of(r["needs"]) == [["stick", 2], ["plant_fibre", 2]] and str(r.get("station", "")) == "" and r.get("keeps", []).is_empty() and bool(r.get("known", false)), "the Primitive bow is 2 Stick and 2 Plant fiber by hand, known from the start")
 	var entry: Dictionary = items.table.entry("primitive_bow")
 	var short: Dictionary = items.table.entry("wooden_bow")
 	check(BowAim.shoots(entry) and str(entry.get("weapon_class", "")) == "bow" and int(entry["durability"]) < int(short["durability"]), "it is a bow that wears out faster than the Shortbow (%d against %d)" % [int(entry["durability"]), int(short["durability"])])

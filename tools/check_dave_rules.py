@@ -254,7 +254,7 @@ def seeds():
 
 def names_and_storage():
     items = data("data/items/items.json")["items"]
-    check("R-NAME-FIBRE-BACKPACK", any(it["name"] == "Fibre - Backpack" for it in items.values()), "an item is named Fibre - Backpack")
+    check("R-NAME-FIBRE-BACKPACK", any(it["name"] == "Fiber - Backpack" for it in items.values()), "an item is named Fiber - Backpack")
     pieces = data("data/items/structures.json")
     chests = {}
 

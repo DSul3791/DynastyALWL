@@ -28924,7 +28924,7 @@ func comfort_points(peer: int) -> Array:
 	out.append(["Water above 50%", int(pts.get("water_over_50", 1)), water > 0.5])
 	out.append(["Lying on a bed", int(pts.get("on_bed", 1)), on_good_bed(peer)])
 	out.append(["Dressed (body, legs and feet)", int(pts.get("dressed", 1)), dressed])
-	out.append(["Dressed in better than fibre", int(pts.get("dressed_fine", 1)), dressed and fine])
+	out.append(["Dressed in better than fiber", int(pts.get("dressed_fine", 1)), dressed and fine])
 	var most: int = int(pts.get("furniture_max", 2))
 	out.append(["Furniture nearby, sheltered" + (": " + ", ".join(names) if not names.is_empty() else " (a seat, a table, a rug, a lit torch)"), mini(furniture, most) if furniture > 0 else most, furniture > 0])
 	out.append(["Wet clothes, until dry", int(pts.get("wet", -2)), _is_wet(peer)])   # Dave 30 Nov 2026 (R-COMFORT): wet takes 2 points off

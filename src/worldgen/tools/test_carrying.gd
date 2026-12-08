@@ -163,8 +163,8 @@ func _init() -> void:
 
 	check(no_slots.is_empty(), "no back pack has slots, bag_takes or loaded_effort (Dave 13 Nov 2026: they only give carry weight) (%s)" % str(no_slots))
 	var real = ItemTableScript.load_default()
-	check(BagRules.slots_of(real, real.number_of("fibre_shoulder_bag")) == 0 and not real.entry("fibre_shoulder_bag").has("bag_takes") and float(real.entry("fibre_shoulder_bag").get("carry_bonus_kg", 0.0)) == 3.0 and str(real.entry("fibre_shoulder_bag").get("slot", "")) == "back", "the real Fibre - Backpack has no slots, is worn on the back and lets you carry 3 kg more (Dave 1 Dec 2026)")
-	check(BagRules.slots_of(table, n.call("fibre_shoulder_bag")) == 4 and BagRules.slots_of(table, n.call("quiver")) == 2 and int(table.entry("quiver").get("ammo_capacity", 0)) == 40, "volume: Fibre - Backpack 4 slots, Hide - Quiver 40 arrows")
+	check(BagRules.slots_of(real, real.number_of("fibre_shoulder_bag")) == 0 and not real.entry("fibre_shoulder_bag").has("bag_takes") and float(real.entry("fibre_shoulder_bag").get("carry_bonus_kg", 0.0)) == 3.0 and str(real.entry("fibre_shoulder_bag").get("slot", "")) == "back", "the real Fiber - Backpack has no slots, is worn on the back and lets you carry 3 kg more (Dave 1 Dec 2026)")
+	check(BagRules.slots_of(table, n.call("fibre_shoulder_bag")) == 4 and BagRules.slots_of(table, n.call("quiver")) == 2 and int(table.entry("quiver").get("ammo_capacity", 0)) == 40, "volume: Fiber - Backpack 4 slots, Hide - Quiver 40 arrows")
 
 	# 2. A backpack and a quiver are worn together; the pack spreads the load (its carry_bonus_kg raises the limit, test_backpack_carry measures it).
 	var body_before: float = items._carry_body(1)
@@ -190,7 +190,7 @@ func _init() -> void:
 	inv.clear_slot(inv.numbers.find(n.call("simple_backpack")))
 	give(items, 1, "fibre_shoulder_bag")
 	wear(items, 1, "fibre_shoulder_bag")
-	check(items.worn_of(1)[place(items, "shoulder:base")] == n.call("fibre_shoulder_bag"), "a Fibre - Backpack worn (a bag with 4 slots)")
+	check(items.worn_of(1)[place(items, "shoulder:base")] == n.call("fibre_shoulder_bag"), "a Fiber - Backpack worn (a bag with 4 slots)")
 
 	# 3. Fill the shoulder bag through its window (a worn bag is container -1 - its worn position).
 	var pack_id: int = -1 - place(items, "shoulder:base")

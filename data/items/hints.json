@@ -25,13 +25,13 @@
 		{
 			"id": "fibre",
 			"trigger": "8_sticks",
-			"text": "Press E on nettles or tall grass to get plant fibre.",
+			"text": "Press E on nettles or tall grass to get plant fiber.",
 			"goal": "fibre"
 		},
 		{
 			"id": "twine",
 			"trigger": "12_fibre",
-			"text": "Press I, pick Twine, and craft it from 3 fibre.",
+			"text": "Press I, pick Twine, and craft it from 3 fiber.",
 			"goal": "twine"
 		},
 		{
@@ -160,7 +160,7 @@
 		{
 			"id": "night",
 			"trigger": "dusk",
-			"text": "Night is dark. Craft a Simple - Torch: a stick, a twine and a plant fibre."
+			"text": "Night is dark. Craft a Simple - Torch: a stick, a twine and a plant fiber."
 		},
 		{
 			"id": "fruit_pick",
@@ -230,7 +230,7 @@
 		{
 			"id": "nettles",
 			"trigger": "near_nettle",
-			"text": "Nettles give plant fibre and their leaves (Nettles). Steep 3 with water in the campfire pot for tea."
+			"text": "Nettles give plant fiber and their leaves (Nettles). Steep 3 with water in the campfire pot for tea."
 		}
 	]
 }

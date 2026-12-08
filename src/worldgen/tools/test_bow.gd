@@ -264,7 +264,7 @@ func loaded_checks() -> void:
 	check(items._arrows.size() == 1 and arrows(items, "fibre_arrow") == 1 and not said.has(items._bow.cfg["say_no_ammo"]), "fibre arrows shoot (they were missing from the ammo list: the bow 'did not work at all')")
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_arrow"), 0, 3, Vector3.ZERO)
 	shoot(items, slot, 1200, Vector3(0.0, 0.2, -1.0), items.table.number_of("fibre_arrow"))
-	check(arrows(items, "fibre_arrow") == 0 and arrows(items, "stone_arrow") == 3, "the bow loaded with fibre arrows shoots a fibre arrow, though stone comes first in the list")
+	check(arrows(items, "fibre_arrow") == 0 and arrows(items, "stone_arrow") == 3, "the bow loaded with fiber arrows shoots a fiber arrow, though stone comes first in the list")
 	shoot(items, slot, 1200, Vector3(0.0, 0.2, -1.0), items.table.number_of("fibre_arrow"))
 	check(arrows(items, "stone_arrow") == 2, "loaded arrows run out: the next ammo in the pack is shot")
 	shoot(items, slot, 1200, Vector3(0.0, 0.2, -1.0), items.table.number_of("wooden_bow"))

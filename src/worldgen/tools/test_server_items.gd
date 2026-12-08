@@ -325,7 +325,7 @@ func _init() -> void:
 	g.set_fitness(1, 50)   # an average adult (50): on the game server a new player rolls fitness 40 to 60 (attributes.json), and fitness nudges fitness-weighted factors (tool care, jumping, crafting)
 	g.report_position(1, Vector3(500.0, 70.0, 500.0))
 	check(g.gather(1, "flax", "plant", "0,0,77", 77, Vector3(501.0, 70.0, 500.0)), "flax can be gathered")
-	check(g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) >= 2, "flax gives fibre")
+	check(g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) >= 2, "flax gives fiber")
 	check(g.gather(1, "gorse", "shrub", "0,0,78", 78, Vector3(501.0, 70.0, 500.0)), "a shrub with no harvest row still gives sticks")
 	check(g.inventory_of(1).count_of(g.table.number_of("stick")) >= 1, "got sticks")
 	check(g.gather(1, "dandelion", "plant", "0,0,79", 79, Vector3(501.0, 70.0, 500.0)), "dandelion gives its leaves, roots or flowers in season")
@@ -603,7 +603,7 @@ func _init() -> void:
 	f.action(1, Net.ACT_LIGHT, open_id, 0, 0, Vector3.ZERO)
 	f.report_position(1, Vector3(121.0, 10.0, 0.0))
 	f.action(1, Net.ACT_LIGHT, covered_id, 0, 0, Vector3.ZERO)
-	check(f._items[open_id]["fire"]["state"] == 40 and f._items[covered_id]["fire"]["state"] == 40, "lit by hand with fibre: four sticks make a survival fire")
+	check(f._items[open_id]["fire"]["state"] == 40 and f._items[covered_id]["fire"]["state"] == 40, "lit by hand with fiber: four sticks make a survival fire")
 	f.tick(10.0)
 	check(ItemsScript.fire_is_lit(int(f._items[open_id]["fire"]["state"])) and ItemsScript.fire_is_lit(int(f._items[covered_id]["fire"]["state"])), "dry weather: both burn")
 	rain[0] = 0.6
@@ -2965,7 +2965,7 @@ func _init() -> void:
 	cq.give(1, fibre, 30)
 	cq._last_queue_act.clear()
 	cq.action(1, Net.ACT_CRAFT_QUEUE, 1, 0, 4, CraftHand.at(cq, 1, 1))
-	check(cq.inventory_of(1).count_of(fibre) == 18, "queueing 4 twine takes 12 fibre now (%d left)" % cq.inventory_of(1).count_of(fibre))
+	check(cq.inventory_of(1).count_of(fibre) == 18, "queueing 4 twine takes 12 fiber now (%d left)" % cq.inventory_of(1).count_of(fibre))
 	check(cq.craft_queue_of(1) == [[1, 4]], "queue holds one entry of 4")
 	cq._last_queue_act.clear()
 	cq.action(1, Net.ACT_CRAFT_QUEUE, 1, 0, 2, CraftHand.at(cq, 1, 1))
@@ -2990,7 +2990,7 @@ func _init() -> void:
 	check(cq.craft_queue_of(1).size() == 1, "cancelling a bad index does nothing")
 	cq._last_queue_act.clear()
 	cq.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
-	check(cq.craft_queue_of(1).is_empty() and cq.inventory_of(1).count_of(fibre) == 27, "cancel refunds the whole unfinished entry (%d fibre)" % cq.inventory_of(1).count_of(fibre))
+	check(cq.craft_queue_of(1).is_empty() and cq.inventory_of(1).count_of(fibre) == 27, "cancel refunds the whole unfinished entry (%d fiber)" % cq.inventory_of(1).count_of(fibre))
 	check(not queue_seen.is_empty(), "the queue is sent to the player")
 	cq.give(1, fibre, 100)
 
@@ -3071,7 +3071,7 @@ func _init() -> void:
 		if rq2._items[item_id]["number"] == fibre:
 			on_ground += int(rq2._items[item_id]["count"])
 
-	check(rq2.craft_queue_of(1).is_empty() and on_ground == 6, "a refund into a pack at its carry limit lands at the player's feet (%d fibre)" % on_ground)
+	check(rq2.craft_queue_of(1).is_empty() and on_ground == 6, "a refund into a pack at its carry limit lands at the player's feet (%d fiber)" % on_ground)
 	# An entry refunds from its own saved ingredient list even if its recipe has gone.
 	rq2._craft_queues["queuekey0002"]["entries"] = [[9999, 2, [[fibre, 3]]]]
 	rq2._craft_tick(0.25)
