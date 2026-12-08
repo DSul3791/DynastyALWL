@@ -23493,6 +23493,9 @@ func respawn_safe(peer: int) -> bool:
 
 func _safe_tick(spent: float) -> void:
 	for peer in _safe_left.keys():
+		if _cold_out.has(peer) or bool(_strain.get(peer, {}).get("rescued", false)):
+			continue   # still lying after a pass-out (wake_s): the 20 s start once they can stand
+
 		_safe_left[peer] = float(_safe_left[peer]) - spent
 
 		if float(_safe_left[peer]) <= 0.0:
