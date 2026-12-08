@@ -40,8 +40,10 @@ const CLIP_MAP := {
 	"walk_left": ["Walk_Left", 0.0, -1.0, true, 0.43],
 	"walk_right": ["Walk_Right", 0.0, -1.0, true, 0.43],
 	"run_back": ["Run_Back", 0.0, -1.0, true, 1.0],
-	"run_left": ["Run_Left", 0.0, -1.0, true, 1.0],
-	"run_right": ["Run_Right", 0.0, -1.0, true, 1.0],
+	# Run_Left / Run_Right (a mirror) cross the feet in a sideways shuffle, 1.04 m a 1 s cycle: at 7.2 m/s that would be 7 cycles a second, so they play about 3.3 (retime 0.3)
+	# and the feet slide some; the thread's pick, Dave judges it in play.
+	"run_left": ["Run_Left", 0.0, -1.0, true, 0.3],
+	"run_right": ["Run_Right", 0.0, -1.0, true, 0.3],
 	"crouch": ["CrouchLookAroundBow", 0.0, -1.0, true, 1.0],     # Dave's own crouch (hips 0.46 m), a slow look around
 	# Crouched movement: the stride is retimed to 0.9 m/s (avatar_driver.gd CROUCH_CLIP_PACE) and speed_scale plays it at pace / 0.9, about 3.1x at the 2.8 m/s crouch (R-MOVE-CROUCH-PACE): one
 	# loop of 1.38 m (two steps of 0.69 m) in 0.5 s, about 4 steps a second; in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
