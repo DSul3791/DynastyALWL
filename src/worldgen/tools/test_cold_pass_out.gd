@@ -83,6 +83,16 @@ func _init() -> void:
 
 	check(int(items._strain[1]["state"]) == 0, "awake once the sight is back (wake_s)")
 	check(not items.fainted_of(1), "and free to stand again for the others")
+	# QA #51 (Dave 8 Dec 2026): for 20 s after the rescue nothing hurts them, then blows land again.
+	var safe_hp: float = float(v["health"])
+	items.hurt_player(1, 2.0, true, "wolf")
+	items._fall(1, 3000)
+	check(items.respawn_safe(1) and float(v["health"]) == safe_hp, "up, but inside the 20 s after the rescue: no blow or fall hurts (%.1f)" % float(v["health"]))
+
+	for t in int(ceil(ItemsScript.RESPAWN_SAFE_S)):
+		items.tick(1.0)
+
+	check(not items.respawn_safe(1), "the 20 s run out")
 	var up_hp: float = float(v["health"])
 	items.hurt_player(1, 2.0, true, "wolf")
 	check(float(v["health"]) < up_hp, "once up, blows land again (%.1f from %.1f)" % [float(v["health"]), up_hp])
