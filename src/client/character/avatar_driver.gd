@@ -134,6 +134,14 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 	if dynasty and (on_floor or stance != StanceScript.STAND):
 		var plain: String = choose_clip(stance, pace, current, carrying)
 		var mine: Vector3 = basis.inverse() * velocity
+
+		# Its own backward and sideways gaits when the body has them (QA #58: never a reversed forward run); without them the old way below.
+		var directional: String = gait_dir_clip(player, plain, Vector2(mine.x, mine.z)) if plain in ["walk", "jog", "run"] else ""
+
+		if directional != "":
+			avatar.set_meta("backward", false)
+			return directional
+
 		avatar.set_meta("backward", stance == StanceScript.STAND and not carrying and pace > WALK_MIN_PACE and mine.z > 0.5 * pace)
 
 		# A torch in the left hand (Dave's torch carry infographic, 6 Nov 2026): standing still, walking, jogging or running, the same gait with the left arm up in
@@ -210,7 +218,8 @@ static func hook_clip(avatar, ctx: Dictionary, pace: float, delta: float) -> Str
 # (`velocity_local`, as crouch_walk_clip), at most LEG_TURN_MAX standing and LEG_TURN_CROUCH_MAX crouched. 0 standing still and in every other clip.
 const LEG_TURN_MAX := deg_to_rad(80.0)          # sideways: further would twist the waist past 80 degrees (offline: 17 cm of slide left a step at 80, 62 at none)
 const LEG_TURN_CROUCH_MAX := deg_to_rad(60.0)   # a crouched walk is never more than 60 degrees off its clip (crouch_walk_clip)
-const LEG_CLIP_WAY := {"crouch_walk": 0.0, "crouch_walk_left": PI * 0.5, "crouch_walk_right": -PI * 0.5, "crouch_walk_back": PI}
+const LEG_CLIP_WAY := {"crouch_walk": 0.0, "crouch_walk_left": PI * 0.5, "crouch_walk_right": -PI * 0.5, "crouch_walk_back": PI,
+	"walk_back": PI, "walk_left": PI * 0.5, "walk_right": -PI * 0.5, "run_back": PI, "run_left": PI * 0.5, "run_right": -PI * 0.5}   # QA #58: the standing directional gaits
 
 
 static func leg_turn(clip: String, velocity_local: Vector2, backward: bool) -> float:
@@ -241,6 +250,38 @@ static func crouch_walk_clip(velocity_local: Vector2) -> String:
 		return "crouch_walk_right" if velocity_local.x > 0.0 else "crouch_walk_left"
 
 	return "crouch_walk"
+
+
+# Directional running (QA #58, Dave 8 Dec 2026): the run's speed by the travel's angle to the facing. Forward is the fastest, sideways RUN_SIDE of it, backwards RUN_BACK;
+# a diagonal lies on the ellipse between them, so it is never faster than straight ahead. `input_local` is the move keys in the body's frame (x right, z back).
+const RUN_SIDE := 0.8        # 9.0 -> 7.2 m/s
+const RUN_BACK := 0.6        # 9.0 -> 5.4 m/s
+
+
+static func run_pace_factor(input_local: Vector3) -> float:
+	var flat: Vector2 = Vector2(input_local.x, input_local.z)
+
+	if flat.length() < 0.001:
+		return 1.0
+
+	flat = flat.normalized()
+	var ahead: float = 1.0 if flat.y <= 0.0 else RUN_BACK
+	return 1.0 / sqrt(pow(flat.y / ahead, 2.0) + pow(flat.x / RUN_SIDE, 2.0))
+
+
+# The standing gait's clip for the travel's direction (QA #58), like crouch_walk_clip: `gait` is "walk", "jog" or "run"; more back than sideways is its "_back" clip,
+# mostly sideways its "_left" / "_right" clip (walk and jog share the walk's), else the forward one. A body without the directional clip gets "" (the caller falls back).
+static func gait_dir_clip(player: AnimationPlayer, gait: String, velocity_local: Vector2) -> String:
+	var pace: float = velocity_local.length()
+	var base: String = "run" if gait == "run" else "walk"
+	var name: String = ""
+
+	if -velocity_local.y < -0.5 * pace:
+		name = base + "_back"
+	elif absf(velocity_local.x) > 0.8 * pace:
+		name = base + ("_right" if velocity_local.x > 0.0 else "_left")
+
+	return name if name != "" and player != null and player.has_animation(name) else ""
 
 
 # The crawl for a velocity in the body's own frame (x right, y the world z, so forward is -y): still ("prone", flat on the belly: dynasty_body.gd CLIP_MAP), backward
@@ -290,6 +331,7 @@ static func gait_of(clip: String) -> String:
 	return clip
 
 
+const RUN_DIR_CLIP_PACE := {"run_back": 5.4, "run_left": 7.2, "run_right": 7.2}   # the full run's pace that way (run_pace_factor), so the clip plays at 1 there
 const CROUCH_CLIP_PACE := 0.9   # m/s the crouched walking clips cover at speed_scale 1 (dynasty_body.gd CLIP_MAP retimes them to it)
 
 
@@ -298,6 +340,12 @@ static func speed_scale(clip: String, pace: float) -> float:
 
 	if clip == "panic_run":
 		return 1.0
+
+	if RUN_DIR_CLIP_PACE.has(clip):   # QA #58: the Dynasty body's directional runs, retimed in dynasty_body.gd CLIP_MAP to these paces
+		return clampf(pace / float(RUN_DIR_CLIP_PACE[clip]), 0.55, 1.6)
+
+	if clip == "walk_left" or clip == "walk_right":
+		return clampf(pace / 1.4, 0.5, 2.6)
 
 	if clip == "walk_back":
 		return clampf(pace / 1.1, 0.5, 3.0)      # up to the 3.2 m/s walk (10 Nov 2026), so the feet keep up
