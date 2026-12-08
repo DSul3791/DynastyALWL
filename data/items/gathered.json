@@ -805,7 +805,7 @@
 			"number": 1050,
 			"retired": true,
 			"future": true,
-			"name": "Fibre",
+			"name": "Fiber",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [

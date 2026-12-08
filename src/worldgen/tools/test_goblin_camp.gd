@@ -419,7 +419,7 @@ func _chores() -> void:
 		for row in (chores.get("points", {}) as Dictionary).get(kind, []):
 			points.append(Vector3(float(row[0]), 10.0, float(row[1])))
 
-	check(not points.is_empty(), "the camp has wood and fibre points")
+	check(not points.is_empty(), "the camp has wood and fiber points")
 	var ids: Array = []
 
 	for m in tribe["members"]:
@@ -470,7 +470,7 @@ func _chores() -> void:
 	for id in ids:
 		check(worked.has(id), "%s does a chore (WORK) in 15 minutes" % id)
 
-	check(went_out.has("rukz") and went_out.has("snag"), "the gatherers walk out to the wood and fibre points (%s)" % str(went_out.keys()))
+	check(went_out.has("rukz") and went_out.has("snag"), "the gatherers walk out to the wood and fiber points (%s)" % str(went_out.keys()))
 	check(away_seen.has("rukz"), "a hunter goes out through the cave (%s)" % str(away_seen.keys()))
 	check(most_away <= 1, "one hunts at a time (%d)" % most_away)
 	check(trader_far <= float(tribes.cfg.get("leash_m", 8.0)) + 1.0, "the trader stays by the fire (%.1f m at most)" % trader_far)

@@ -257,11 +257,11 @@ func _init() -> void:
 	inv.add(fibre, 1, 6, {"craft": 2})
 	items.action(1, Net.ACT_CRAFT_QUEUE, 1, 0, 1, CraftHand.at(items, 1, 1))
 	var queue: Array = items._queue_of(1).get("entries", [])
-	check(inv.count_of(fibre) == 0 and queue.size() == 1, "a queued Twine takes the three fibres, the instance one too")
+	check(inv.count_of(fibre) == 0 and queue.size() == 1, "a queued Twine takes the three fibers, the instance one too")
 	items._last_queue_act.erase(1)   # queue actions are paced
 	items.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
 	var back_fibre: int = slot_with(inv, fibre, {"craft": 2})
-	check(inv.count_of(fibre) == 3 and back_fibre >= 0 and inv.wear[back_fibre] == 6, "a cancel gives the instance fibre back as it was, wear included (%s)" % str(queue))
+	check(inv.count_of(fibre) == 3 and back_fibre >= 0 and inv.wear[back_fibre] == 6, "a cancel gives the instance fiber back as it was, wear included (%s)" % str(queue))
 
 	var undo = InventoryScript.new(table)
 	undo.add(fibre, 2)
@@ -346,7 +346,7 @@ func _init() -> void:
 	inv.add(fibre, 3, 7)
 	items._last_queue_act.erase(1)
 	items.action(1, Net.ACT_CRAFT_QUEUE, 1, 0, 1, CraftHand.at(items, 1, 1))
-	check(inv.count_of(fibre) == 0, "the Twine takes the three worn fibres")
+	check(inv.count_of(fibre) == 0, "the Twine takes the three worn fibers")
 	items._last_queue_act.erase(1)
 	items.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
 	var aged: int = inv.numbers.find(fibre)
@@ -493,7 +493,7 @@ func _init() -> void:
 		if third_inv.numbers[slot] == fibre and third_inv.inst_of(slot).is_empty() and third_inv.wear[slot] == 8:
 			worn8 = slot
 
-	check(third_inv.count_of(fibre) == 6 and c1 >= 0 and third_inv.wear[c1] == 0 and c2 >= 0 and third_inv.wear[c2] == 5 and worn8 >= 0, "the cancel gives each row back as it was, the rest plain (fibre does not age, so the plain ones join the worn stack) (%s)" % str(third_inv.to_json_array().filter(func(r): return int(r[0]) != 0)))
+	check(third_inv.count_of(fibre) == 6 and c1 >= 0 and third_inv.wear[c1] == 0 and c2 >= 0 and third_inv.wear[c2] == 5 and worn8 >= 0, "the cancel gives each row back as it was, the rest plain (fiber does not age, so the plain ones join the worn stack) (%s)" % str(third_inv.to_json_array().filter(func(r): return int(r[0]) != 0)))
 	for slot in third_inv.slot_count:
 		if third_inv.numbers[slot] == fibre:
 			third_inv.clear_slot(slot)

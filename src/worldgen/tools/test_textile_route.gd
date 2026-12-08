@@ -231,7 +231,7 @@ func _init() -> void:
 			if items._items.has(id) and not items._items[id].has("scatter") and not items._items[id].has("struct"):
 				items.action(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
 
-	check(have("plant_fibre") >= fibre_n and have("stone") > 0 and have("stick") > 0, "1a. gathering by hand gives %d plant fibre (%d needed), stones and sticks" % [have("plant_fibre"), fibre_n])
+	check(have("plant_fibre") >= fibre_n and have("stone") > 0 and have("stick") > 0, "1a. gathering by hand gives %d plant fiber (%d needed), stones and sticks" % [have("plant_fibre"), fibre_n])
 	craft("stone_knife", 1, 20)
 	check(have("stone_knife") == 1, "1b. a stone knife by hand")
 
@@ -249,7 +249,7 @@ func _init() -> void:
 	# 2. Thread by hand.
 	var fibre_before: int = have("plant_fibre")
 	craft("thread", crafts_for("thread", thread_n), 20)
-	check(have("thread") >= thread_n and have("plant_fibre") == fibre_before - crafts_for("thread", thread_n) * need_of("thread", "plant_fibre"), "2. plant fibre twists into %d Thread by hand" % have("thread"))
+	check(have("thread") >= thread_n and have("plant_fibre") == fibre_before - crafts_for("thread", thread_n) * need_of("thread", "plant_fibre"), "2. plant fiber twists into %d Thread by hand" % have("thread"))
 
 	# 3. A hide hood sewn by hand: no building near, no Twine in the pack.
 	var hides: int = have("hide")
@@ -282,17 +282,17 @@ func _init() -> void:
 	# 5. The Loom and Fibre cloth.
 	fibre_before = have("plant_fibre")
 	craft("fibre_cloth", 1, 60)
-	check(have("fibre_cloth") == 0 and have("plant_fibre") == fibre_before, "5a. no Fibre cloth by hand")
+	check(have("fibre_cloth") == 0 and have("plant_fibre") == fibre_before, "5a. no Fiber cloth by hand")
 	var loom: int = build("loom", HERE + Vector3(0.0, 0.0, 3.0))
 	craft("fibre_cloth", crafts_for("fibre_cloth", cloth_n), 60 * crafts_for("fibre_cloth", cloth_n))
-	check(have("fibre_cloth") >= cloth_n, "5b. the Loom weaves %d Fibre cloth" % have("fibre_cloth"))
+	check(have("fibre_cloth") >= cloth_n, "5b. the Loom weaves %d Fiber cloth" % have("fibre_cloth"))
 
 	# 6. The Tailor's table and a gambeson.
 	craft("gambeson", 1, 60)
 	check(have("gambeson") == 0 and have("fibre_cloth") >= cloth_n, "6a. no gambeson at the Loom alone")
 	var tailor: int = build("tailors_table", HERE + Vector3(-3.0, 0.0, 0.0))
 	craft("gambeson", 1, 60)
-	check(have("gambeson") == 1 and have("fibre_cloth") == crafts_for("fibre_cloth", cloth_n) * gives_of("fibre_cloth") - cloth_n, "6b. the Tailor's table makes a Fibre - Gambeson")
+	check(have("gambeson") == 1 and have("fibre_cloth") == crafts_for("fibre_cloth", cloth_n) * gives_of("fibre_cloth") - cloth_n, "6b. the Tailor's table makes a Fiber - Gambeson")
 	check(standing("leatherworking_table") == bench and standing("loom") == loom and standing("tailors_table") == tailor, "6c. all three stations still stand in the world")
 
 	print("textile route: %d failures" % failures)

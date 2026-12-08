@@ -102,8 +102,8 @@ func _init() -> void:
 	give(items, "plant_fibre", 6)
 	queue(items, 2, 1)
 	var rows: Array = entries(items)
-	check(rows.size() == 2 and int(rows[0][0]) == 1 and int(rows[0][1]) == 2 and int(rows[1][0]) == 2, "6 fibre, no twine: the queue is twine x2 then the stone axe (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
-	check(count(items, "plant_fibre") == 0 and count(items, "stone") == 4 and count(items, "stick") == 4, "the fibre, stone and stick are taken when it is queued")
+	check(rows.size() == 2 and int(rows[0][0]) == 1 and int(rows[0][1]) == 2 and int(rows[1][0]) == 2, "6 fiber, no twine: the queue is twine x2 then the stone axe (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
+	check(count(items, "plant_fibre") == 0 and count(items, "stone") == 4 and count(items, "stick") == 4, "the fiber, stone and stick are taken when it is queued")
 	run(items, 40.0)
 	check(count(items, "stone_axe") == 1 and count(items, "twine") == 0 and count(items, "plant_fibre") == 0 and entries(items).is_empty(), "the axe is made and no twine is left over (%s)" % str(pack_totals(items)))
 
@@ -162,9 +162,9 @@ func _init() -> void:
 	give(items, "bark", 4)
 	queue(items, 3, 1)
 	rows = entries(items)
-	check(rows.size() == 3 and rows.map(func(e): return int(e[0])).has(1) and not rows.map(func(e): return int(e[0])).has(24) and int(rows[rows.size() - 1][0]) == 3, "fibre and bark both near: fibre twine, the wooden spear, then the spear (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
+	check(rows.size() == 3 and rows.map(func(e): return int(e[0])).has(1) and not rows.map(func(e): return int(e[0])).has(24) and int(rows[rows.size() - 1][0]) == 3, "fibre and bark both near: fiber twine, the wooden spear, then the spear (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
 	run(items, 40.0)
-	check(count(items, "spear") == 1 and count(items, "bark") == 4 and count(items, "plant_fibre") == 0, "the spear is made and the bark is kept (spear %d, bark %d, fibre %d)" % [count(items, "spear"), count(items, "bark"), count(items, "plant_fibre")])
+	check(count(items, "spear") == 1 and count(items, "bark") == 4 and count(items, "plant_fibre") == 0, "the spear is made and the bark is kept (spear %d, bark %d, fiber %d)" % [count(items, "spear"), count(items, "bark"), count(items, "plant_fibre")])
 
 	# 5 fibre is not enough for 2 twine
 	items = fresh("user://test_auto_craft")
@@ -172,7 +172,7 @@ func _init() -> void:
 	give(items, "stick", 2)
 	give(items, "plant_fibre", 5)
 	queue(items, 2, 1)
-	check(entries(items).is_empty() and count(items, "plant_fibre") == 5, "5 fibre: nothing is queued and nothing is taken")
+	check(entries(items).is_empty() and count(items, "plant_fibre") == 5, "5 fiber: nothing is queued and nothing is taken")
 
 	# the parts you hold count: 1 twine held, 3 fibre makes the other 1
 	items = fresh("user://test_auto_craft")

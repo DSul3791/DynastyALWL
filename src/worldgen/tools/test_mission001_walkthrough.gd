@@ -645,9 +645,9 @@ func step1_early_survival() -> void:
 	items.drop_in_world(n("stone"), stone_n, CAMP + Vector3(0.0, 0.0, 0.6))
 	items.drop_in_world(n("wooden_block"), 4, CAMP + Vector3(-0.6, 0.0, 0.0))
 	pick_up_all()
-	check(have("plant_fibre") >= fibre_n and have("stick") >= stick_n and have("stone") >= stone_n and have("wooden_block") == 4, "1b. gathering by hand gives %d plant fibre, %d sticks, %d stones and 4 wooden blocks" % [have("plant_fibre"), have("stick"), have("stone")])
+	check(have("plant_fibre") >= fibre_n and have("stick") >= stick_n and have("stone") >= stone_n and have("wooden_block") == 4, "1b. gathering by hand gives %d plant fiber, %d sticks, %d stones and 4 wooden blocks" % [have("plant_fibre"), have("stick"), have("stone")])
 	craft("twine", twine_n)
-	check(have("twine") >= twine_n, "1c. plant fibre is twisted into %d twine by hand" % have("twine"))
+	check(have("twine") >= twine_n, "1c. plant fiber is twisted into %d twine by hand" % have("twine"))
 	craft("stone_axe", 1)
 	craft("stone_knife", 1)
 	check(have("stone_axe") == 1 and have("stone_knife") == 1, "1d. a Stone - Axe and a Stone - Knife are made by hand")
@@ -800,7 +800,7 @@ func step3_construction_and_equipment() -> void:
 	var cloth_n: int = need_of("gambeson", "fibre_cloth")
 	items.give(1, n("plant_fibre"), need_of("thread", "plant_fibre") + crafts_for("fibre_cloth", cloth_n) * need_of("fibre_cloth", "plant_fibre") + need_of("gambeson", "plant_fibre"))   # gathered by hand (test_first_hour)
 	craft("thread", 1)
-	check(have("thread") == gives_of("thread"), "3e. Thread is twisted by hand from plant fibre")
+	check(have("thread") == gives_of("thread"), "3e. Thread is twisted by hand from plant fiber")
 	# The Loom is first set down as a blueprint site, its materials still to come: an unbuilt site weaves nothing (docs/BLUEPRINT_SITES.md: a site
 	# counts as nothing built; M001-T19 found sites serving as stations). E on it only says to use the hammer; a hammer hit puts the materials in and it stands.
 	var loom_at: Vector3 = WORKSHOP + Vector3(0.0, 0.0, 3.0)
@@ -821,11 +821,11 @@ func step3_construction_and_equipment() -> void:
 	HeldTool.hit_site(items, loom_site)
 	check(standing_at("loom", loom_at) >= 0 and cost_of("loom", "log") > 0 and have("log") == 0 and have("clay") == 0, "3f. a hammer hit puts the materials in, the Loom stands")
 	craft("fibre_cloth", crafts_for("fibre_cloth", cloth_n))
-	check(have("fibre_cloth") >= cloth_n, "3f. the Loom weaves %d Fibre cloth" % have("fibre_cloth"))
+	check(have("fibre_cloth") >= cloth_n, "3f. the Loom weaves %d Fiber cloth" % have("fibre_cloth"))
 	give_cost("tailors_table", ["log", "stick"])
 	build("tailors_table", WORKSHOP + Vector3(-3.5, 0.0, 3.5), "3g")
 	craft("gambeson", 1)
-	check(have("gambeson") == 1, "3g. the Tailor's table makes a Fibre - Gambeson")
+	check(have("gambeson") == 1, "3g. the Tailor's table makes a Fiber - Gambeson")
 
 	# A Bone - Needle and a Simple - Backpack by hand (Dave 15 Nov 2026: 5 Hide, 20 Twine, 4 Stick).
 	craft("sewing_needle", 1)

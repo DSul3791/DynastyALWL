@@ -55,19 +55,19 @@ func _init() -> void:
 
 	# Noise by stance; still is silent but a quiet outfit stays quiet.
 	var grass: Array = GearStealth.of(pieces.call(["grass_cloak"]), cfg, layers)
-	check(near(GearStealth.noise(grass, 0, true), 1.3) and near(GearStealth.noise(grass, 3, true), 0.7), "a fibre cloak: loud walking, quiet crawling")
+	check(near(GearStealth.noise(grass, 0, true), 1.3) and near(GearStealth.noise(grass, 3, true), 0.7), "a fiber cloak: loud walking, quiet crawling")
 	check(near(GearStealth.noise(mail_bare, 0, false), 1.0), "standing still, mail makes no noise")
 	check(near(GearStealth.noise(GearStealth.of(pieces.call(["wool_tunic"]), cfg, layers), 1, false), 0.9), "standing still, wool stays quiet")
 
 	# Eyes or ears: hidden only the noise counts; seen, whichever reaches farther; capped.
-	check(near(GearStealth.factor(grass, 3, true, false, "day", 0.0, cfg), 0.7), "crawling hidden in a fibre cloak: only its noise")
-	check(near(GearStealth.factor(grass, 0, true, false, "day", 1.0, cfg), 1.3), "walking seen in a fibre cloak: the rustle carries farther than the look")
-	check(near(GearStealth.factor(grass, 3, false, false, "day", 1.0, cfg), float(grass[GearStealth.LOOK_ANIMALS])), "lying still, seen in a fibre cloak: only its look counts")
+	check(near(GearStealth.factor(grass, 3, true, false, "day", 0.0, cfg), 0.7), "crawling hidden in a fiber cloak: only its noise")
+	check(near(GearStealth.factor(grass, 0, true, false, "day", 1.0, cfg), 1.3), "walking seen in a fiber cloak: the rustle carries farther than the look")
+	check(near(GearStealth.factor(grass, 3, false, false, "day", 1.0, cfg), float(grass[GearStealth.LOOK_ANIMALS])), "lying still, seen in a fiber cloak: only its look counts")
 	check(near(GearStealth.factor([2.0, 2.0, 2.0, 2.0, 2.0, 2.0], 0, true, false, "day", 1.0, cfg), float(cfg["cap"][1])), "capped above")
 	check(near(GearStealth.factor([0.3, 0.3, 0.3, 0.3, 0.3, 0.3], 0, true, false, "day", 1.0, cfg), float(cfg["cap"][0])), "capped below")
 	var dark: Array = [0.8, 0.8, 0.8, 0.9, 1.3, 0.6]
 	check(GearStealth.factor(dark, 1, true, true, "night", 1.0, cfg) < GearStealth.factor(dark, 1, true, true, "day", 1.0, cfg), "dark gear is harder for people to see at night than by day")
-	check(GearStealth.hint("grass_cloak", items["grass_cloak"], cfg).begins_with("Noisy when you walk"), "the tooltip names a fibre cloak's rustle")
+	check(GearStealth.hint("grass_cloak", items["grass_cloak"], cfg).begins_with("Noisy when you walk"), "the tooltip names a fiber cloak's rustle")
 
 	# The server: a rabbit senses a player in mail from farther and in a fibre cloak, crawling, from nearer; a bandit reads the hour.
 	var a = AnimalsScript.new()
@@ -100,7 +100,7 @@ func _init() -> void:
 	a._gear = [GearStealth.PLAIN]
 	var crawl_bare: float = a._sense_factor(r, def, p, 12.0, 3, 1.0, 0.0, 0)
 	check(in_mail > plain * 1.25, "crouching in mail toward a rabbit is sensed from farther (%.3f vs %.3f)" % [in_mail, plain])
-	check(crawl_grass < crawl_bare * 0.8, "crawling in a fibre cloak is sensed from nearer (%.3f vs %.3f)" % [crawl_grass, crawl_bare])
+	check(crawl_grass < crawl_bare * 0.8, "crawling in a fiber cloak is sensed from nearer (%.3f vs %.3f)" % [crawl_grass, crawl_bare])
 	check(near(a._gear_factor(r, 1, 1.0, -1), 1.0), "a dog (no player) has no gear")
 	a._gear = [dark]
 	var hour: Array = [12.0]

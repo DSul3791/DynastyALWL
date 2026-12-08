@@ -8421,7 +8421,7 @@ func run_test() -> void:
 	_recipe_search.text = ""
 	_refresh()
 	toggle()
-	FreezeWatchScript.printer.line("Items test: crafted, twine %d, stone axe %d, fibre %d" % [inventory.count_of(table.number_of("twine")), inventory.count_of(table.number_of("stone_axe")), inventory.count_of(table.number_of("plant_fibre"))])
+	FreezeWatchScript.printer.line("Items test: crafted, twine %d, stone axe %d, fiber %d" % [inventory.count_of(table.number_of("twine")), inventory.count_of(table.number_of("stone_axe")), inventory.count_of(table.number_of("plant_fibre"))])
 
 
 # Headless check (--gather): stand next to the nearest shrub or plant that drops something and gather it.
@@ -9224,10 +9224,10 @@ func run_eat_test(client) -> void:
 	_recipe_part.craft_selected()
 	await get_tree().create_timer(1.0).timeout
 	var shown: int = _queue_box.get_child_count() - 1 if _queue_box.visible else 0
-	FreezeWatchScript.printer.line("Queue test: entries %d, fibre %d -> %d, buttons shown %d, head \"%s\"" % [craft_entries.size(), fibre_before, inventory.count_of(fibre), shown, _queue_head_button.text if _queue_head_button != null else ""])
+	FreezeWatchScript.printer.line("Queue test: entries %d, fiber %d -> %d, buttons shown %d, head \"%s\"" % [craft_entries.size(), fibre_before, inventory.count_of(fibre), shown, _queue_head_button.text if _queue_head_button != null else ""])
 	_queue_head_button.pressed.emit()
 	await get_tree().create_timer(1.0).timeout
-	FreezeWatchScript.printer.line("Queue test: after cancel entries %d, fibre %d, queue strip hidden %s" % [craft_entries.size(), inventory.count_of(fibre), str(not _queue_box.visible)])
+	FreezeWatchScript.printer.line("Queue test: after cancel entries %d, fiber %d, queue strip hidden %s" % [craft_entries.size(), inventory.count_of(fibre), str(not _queue_box.visible)])
 
 	# Boulders: a server row draws a solid boulder that shrinks as stones come out, and a strike ray finds it.
 	var spot: Vector3 = _player_position.call() + Vector3(6.0, 0.0, 0.0)

@@ -107,13 +107,13 @@ func _init() -> void:
 	pass_time(120.0, 0.3)
 	var heaps: int = pick_up_everything_near()
 	pick_up_everything_near()   # a heap gives a handful at a time: the fibre heaps (8 each) need a second pass
-	check(heaps == 24 and count("stone") == 24 and count("stick") == 36 and count("plant_fibre") == 48, "gathering by hand fills the pack (%d stones, %d sticks, %d fibre)" % [count("stone"), count("stick"), count("plant_fibre")])
+	check(heaps == 24 and count("stone") == 24 and count("stick") == 36 and count("plant_fibre") == 48, "gathering by hand fills the pack (%d stones, %d sticks, %d fiber)" % [count("stone"), count("stick"), count("plant_fibre")])
 	note("gathering")
 
 	# 2. Twist two twine from fibre by hand, then craft a stone axe (a stone, a stick and 2 twine).
 	queue(1, 2)
 	pass_time(20.0, 0.2)
-	check(count("twine") == 2, "two twine are twisted by hand from fibre")
+	check(count("twine") == 2, "two twine are twisted by hand from fiber")
 	queue(2, 1)
 	pass_time(10.0, 0.2)
 	check(count("stone_axe") == 1, "the stone axe is made by hand")

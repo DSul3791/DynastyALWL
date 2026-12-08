@@ -171,8 +171,8 @@ CLIENTS = [
     ("eat", ["--eat"], 7000, [
         ("food is edible", r"edible slot 0 (true)", None, None),
         ("roast eaten", r"roasts eaten " + NUM, 1, 1),
-        ("craft queue shows the entry", r"Queue test: entries 1, fibre \d+ -> \d+, buttons shown " + NUM, 1, 1),
-        ("cancel empties the queue and refunds", r"after cancel entries " + NUM + r", fibre", 0, 0),
+        ("craft queue shows the entry", r"Queue test: entries 1, fiber \d+ -> \d+, buttons shown " + NUM, 1, 1),
+        ("cancel empties the queue and refunds", r"after cancel entries " + NUM + r", fiber", 0, 0),
         ("queue strip hides again", r"queue strip hidden (true)", None, None),
         ("Use holds a tool", r"matches (true)\), strip boxes 10", None, None),
         ("the axe is drawn in the arms' hand", r"Arms test: axe model in the right hand (true), arms shown true", None, None),

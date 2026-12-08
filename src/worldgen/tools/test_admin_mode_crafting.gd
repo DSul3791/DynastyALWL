@@ -95,18 +95,18 @@ func _init() -> void:
 	check(items.craft_queue_of(1).is_empty() and heard("You do not have what that needs"), "an empty pack cannot make twine")
 	items.inventory_of(1).add(n("plant_fibre"), 2)
 	queue(TWINE, 1)
-	check(items.craft_queue_of(1).is_empty() and have("plant_fibre") == 2, "2 of the 3 fibre is refused and nothing is taken")
+	check(items.craft_queue_of(1).is_empty() and have("plant_fibre") == 2, "2 of the 3 fiber is refused and nothing is taken")
 
 	# --- Normal mode: exact consumption and quantities ---
 	items.inventory_of(1).add(n("plant_fibre"), 8)   # 10 fibre
 	queue(TWINE, 3)
-	check(items.craft_queue_of(1) == [[TWINE, 3]] and have("plant_fibre") == 1, "3 twine take exactly 9 of the 10 fibre (%d left)" % have("plant_fibre"))
+	check(items.craft_queue_of(1) == [[TWINE, 3]] and have("plant_fibre") == 1, "3 twine take exactly 9 of the 10 fiber (%d left)" % have("plant_fibre"))
 	run_ticks(20.0)
 	check(have("twine") == 3 and items.craft_queue_of(1).is_empty(), "3 twine are made (%d)" % have("twine"))
 	items.inventory_of(1).add(n("plant_fibre"), 5)   # 6 fibre: enough for 2
 	said.clear()
 	queue(TWINE, 5)
-	check(items.craft_queue_of(1) == [[TWINE, 2]] and have("plant_fibre") == 0 and heard("You only have enough for 2"), "asking 5 with fibre for 2 queues 2 and takes 6")
+	check(items.craft_queue_of(1) == [[TWINE, 2]] and have("plant_fibre") == 0 and heard("You only have enough for 2"), "asking 5 with fiber for 2 queues 2 and takes 6")
 	run_ticks(20.0)
 	check(have("twine") == 5, "5 twine in all (%d)" % have("twine"))
 
