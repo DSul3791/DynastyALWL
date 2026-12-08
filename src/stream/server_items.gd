@@ -688,6 +688,7 @@ func setup(item_table, store_dir: String) -> void:
 	_load_changed = {}
 	_split_old_barrels()   # after the reset: the barrels it turns are written to their area files at the first save
 	_lift_out_of_slabs()   # stacks dropped on a foundation before 23 Nov 2026 lay inside it: onto its top, written at the first save
+	_give_stations_stores()
 	_carts.after_load()
 	_traps.after_load()   # each trap's held catch laid again by it
 	_traps.load_marks(_read_json_version("tracking_marks.json", 1))
@@ -18188,6 +18189,19 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	drop_in_world(table.number_of("firewood"), int(_structures.get("chopping_block", {}).get("firewood_per_block", 4)), it["pos"] + Vector3(0.0, 0.1, 0.0))
 	_goal_made(peer, table.number_of("firewood"))   # splitting by hand counts like one craft of the firewood (GOALS-REPAIR F3); the pick's kindling counts nothing
 	practice(peer, "split_log")
+
+
+# A station placed before its row had a store (QA #75, 7 Dec 2026: every crafting station keeps what it makes, as the smithy does) gets
+# an empty one at load, so benches already standing keep their products too. Written at the first save.
+func _give_stations_stores() -> void:
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and not it["struct"].has("uid") and not it["struct"].has("site") and _one_store(str(it["struct"]["kind"])):
+			it["struct"]["uid"] = _next_uid
+			_chests[_next_uid] = _new_store(str(it["struct"]["kind"]))
+			_next_uid += 1
+			_load_changed[id] = true
 
 
 # --- Station stores (master s2.5 [D1][R]; Mission 001 T18) ---
