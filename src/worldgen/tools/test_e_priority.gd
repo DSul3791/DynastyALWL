@@ -265,8 +265,15 @@ func _init() -> void:
 	view._world[41]["state"] = 13
 	check(view._nearest_struct(true) == 41, "of two workbenches E works the one looked at")
 	check(view._container_near() == 41, "F opens the same one E works, not the nearer")
-	facing[0] = Vector3(-1.0, 0.0, 0.0)   # looking away from both: F and E fall back to the nearest
-	check(view._container_near() == 40 and view._nearest_struct(true) == 40, "looking away: the nearest station")
+	facing[0] = Vector3(0.0, 0.0, 1.0)   # the reticle off both but neither behind: F and E fall back to the nearest
+	check(view._container_near() == 40 and view._nearest_struct(true) == 40, "the reticle off both: the nearest station in front")
+	facing[0] = Vector3(-1.0, 0.0, 0.0)   # QA #91 (Dave 8 Dec 2026): looking away from both, nothing behind is ever taken
+	check(view._container_near() == 0 and view._nearest_struct(true) == 0, "looking away: no station behind the player")
+	facing[0] = Vector3(1.0, 0.0, 0.0)
+	view._world[42] = {"node": null, "number": 8, "count": 1, "pos": Vector3(2.4, 0.0, -0.3), "state": 50, "light": null}   # a log wall just behind the bench looked at
+	aim_at.call(view.aim_point(42, Vector3.ZERO))
+	check(view._nearest_struct(true) == 41, "a wall in the cone gives way to the workbench beside it (QA #91)")
+	view._world.erase(42)
 
 	# reticle_index: the best centred inside the cone; none in the cone is -1.
 	facing[0] = Vector3(1.0, 0.0, 0.0)

@@ -2030,12 +2030,27 @@ func _unframed(ids: Array) -> Array:
 	return out
 
 
-# Of some world ids: the one nearest the reticle (reticle_index on their aim points) when any is in the aim cone, otherwise the nearest; 0 for none.
+# Of some world ids: the one nearest the reticle (reticle_index on their aim points) when any is in the aim cone, otherwise the nearest in front
+# of the eyes; 0 for none. A plain building piece (a wall, floor or roof, nothing to use) in the cone gives way to anything else there, and
+# nothing behind the player is ever taken (QA #91, Dave 8 Dec 2026: E lit the wall behind the fireplace, or the smelter behind him: "It should
+# only target what my crosshairs are on").
 func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 	var points: Array = []
+	var used_ids: Array = []
+	var used_points: Array = []
 
 	for id in ids:
 		points.append(aim_point(id, here))
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"])) if _world.has(id) else {}
+
+		if not bool(def.get("piece", false)) or def.has("use") or str(def.get("opening", "")) != "":
+			used_ids.append(id)
+			used_points.append(points[-1])
+
+	var aimed_used: int = reticle_index(used_points)
+
+	if aimed_used >= 0:
+		return used_ids[aimed_used]
 
 	var aimed: int = reticle_index(points)
 
@@ -2046,6 +2061,9 @@ func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 	var best_d: float = 1.0e9
 
 	for id in ids:
+		if view_direction.is_valid() and aim_cos_of(aim_point(id, here)) < -0.2:
+			continue   # behind the player
+
 		var d: float = here.distance_to(reach_pos(id, here))
 
 		if d < best_d:
