@@ -322,6 +322,8 @@ var send_body: Callable             # (peer, bpm, seconds until awake, phase 0 a
 var _body_sent: Dictionary = {}
 var _waking: Dictionary = {}        # peer -> {t seconds into the wake fade}, after any sleep ended
 var _last_fall: Dictionary = {}       # peer -> msec of its last accepted fall report
+var _safe_left: Dictionary = {}       # peer -> seconds: back from a death, a pass-out or a rescue, nothing hurts them until it runs out (respawn_safe)
+const RESPAWN_SAFE_S := 20.0          # Dave 8 Dec 2026 (QA #51): "give it a 20 second protect protection without a countdown"
 var _craft_queues: Dictionary = {}    # player key -> {entries: [[recipe, crafts left], ...], elapsed: seconds on the first}
 const QUEUE_ACT_GAP_MS := 100          # queue and cancel requests closer together than this from one player are ignored
 var _last_queue_act: Dictionary = {}   # peer -> msec of its last accepted queue or cancel request
@@ -1042,6 +1044,7 @@ func peer_left(peer: int) -> void:
 	_breath.erase(peer)
 	_suffocate.erase(peer)
 	_breath_sent.erase(peer)
+	_safe_left.erase(peer)
 	_speed3.erase(peer)
 	_peer_key.erase(peer)
 	_dress.erase(peer)
@@ -2068,6 +2071,7 @@ func tick(delta: float) -> void:
 	_showroom_retry(delta)
 	_road_tick(delta)
 	_slow_mark("fly-showroom-roads", t0)
+	_safe_tick(delta)   # real seconds (a night skip's fast game time does not use it up)
 	_slow_in += delta
 
 	# Fires and item lifetimes only need about 4 looks a second (TD note 2026-10-20: 1.5 ms a frame at 1300 records).
@@ -4029,6 +4033,9 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 
 	for peer in _peer_pos.keys():
 		var what: int = BoulderFall.hit(r, from, to, BOULDER_TOP_SHARE, _peer_pos[peer])
+
+		if respawn_safe(peer):
+			continue   # just back from a death or a rescue (RESPAWN_SAFE_S)
 
 		if what == BoulderFall.CRUSHED and kill(peer, "crushed by a boulder"):
 			continue
@@ -13971,7 +13978,7 @@ static func _seg_t(a0: Vector2, a1: Vector2, p: Vector2) -> float:
 func _crushed(peer: int, amount: float) -> void:
 	var v: Dictionary = vitals_of(peer)
 
-	if v.is_empty():
+	if v.is_empty() or respawn_safe(peer):
 		return
 
 	v["health"] = maxf(float(v["health"]) - amount * comfort_bonus(peer, "damage_taken_mult"), 1.0)
@@ -20622,8 +20629,8 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 	if v.is_empty() or _parked.has(peer):
 		return "hurt"   # an absent player (a dropped line, ABSENT_MS): a blow from an attacker that still held it as its target lands on nothing
 
-	if _cold_out.has(peer) or bool(_strain.get(peer, {}).get("rescued", false)):
-		return "hurt"   # passed out from cold or water: nothing hurts them until they are up again, the wake after the rescue included (coordinator 27 Nov 2026)
+	if _cold_out.has(peer) or bool(_strain.get(peer, {}).get("rescued", false)) or respawn_safe(peer):
+		return "hurt"   # just back (respawn_safe), or passed out from cold or water: nothing hurts them until they are up again, the wake after the rescue included (coordinator 27 Nov 2026)
 
 	var guard: float = shield_share(peer, from)   # a raised shield takes its share of a blow from the front first, and wears by it
 
@@ -22885,7 +22892,7 @@ func _cold_out_tick(peer: int, v: Dictionary, spent: float, hurt_at: float) -> v
 	_dirty = true
 
 	if send_died.is_valid() and not to.is_equal_approx(here):
-		send_died.call(peer, "passed out", to)   # the client moves the body there and waits for the ground, as after a death (no death screen)
+		_send_died(peer, "passed out", to)   # the client moves the body there and waits for the ground, as after a death (no death screen)
 
 	if water:
 		_say(peer, str((cfg.get("say_wake_water", {}) as Dictionary).get(kind, "You wake up coughing water. Someone pulled you from the water and brought you here.")))
@@ -22990,7 +22997,7 @@ func _warmth_tick(peer: int, v: Dictionary, spent: float, game_s: float) -> void
 		_cold_out_tick(peer, v, spent, hurt_at)
 		return
 
-	if w < hurt_at:
+	if w < hurt_at and not respawn_safe(peer):
 		# Cold costs health, slowly, more the colder; like hunger it stops at 1.
 		var severe_mult: float = float(_body_cfg().get("severe_hurt_mult", 2.0)) if cold_stage(peer) == 3 else 1.0   # severe cold (docs/design/body_in_weather_design.md 4)
 		v["health"] = maxf(float(v["health"]) - float(cfg.get("hurt_per_s", 0.15)) * spent * (hurt_at - w) / maxf(hurt_at, 1.0) * 2.0 * severe_mult * comfort_bonus(peer, "damage_taken_mult"), 1.0)
@@ -23473,6 +23480,28 @@ func novice_grace(peer: int) -> bool:
 
 
 # The character dies. Returns false when there is nobody to kill (no such player, no position yet, death switched off).
+# Every move back after a death, a pass-out or a rescue: the client sets the body down at `to`, and for RESPAWN_SAFE_S nothing hurts the
+# player (Dave 8 Dec 2026, QA #51: 20 s, no countdown, nothing on screen). Counted down by tick (_safe_tick), so tests run it in ticks.
+func _send_died(peer: int, cause: String, to: Vector3) -> void:
+	_safe_left[peer] = RESPAWN_SAFE_S
+	send_died.call(peer, cause, to)
+
+
+func respawn_safe(peer: int) -> bool:
+	return _safe_left.has(peer)
+
+
+func _safe_tick(spent: float) -> void:
+	for peer in _safe_left.keys():
+		if _cold_out.has(peer) or bool(_strain.get(peer, {}).get("rescued", false)):
+			continue   # still lying after a pass-out (wake_s): the 20 s start once they can stand
+
+		_safe_left[peer] = float(_safe_left[peer]) - spent
+
+		if float(_safe_left[peer]) <= 0.0:
+			_safe_left.erase(peer)
+
+
 func kill(peer: int, cause: String) -> bool:
 	var key: String = str(_peer_key.get(peer, ""))
 	var inv = inventory_of(peer)
@@ -23565,7 +23594,7 @@ func kill(peer: int, cause: String) -> bool:
 	_dirty = true
 
 	if send_died.is_valid():
-		send_died.call(peer, cause, back)
+		_send_died(peer, cause, back)
 
 	if back != respawn_point:
 		_say(peer, "You come back at your shelter")
@@ -23606,7 +23635,7 @@ func survive_cave_in(peer: int, to: Vector3, to_fire: bool = false) -> bool:
 	_dirty = true
 
 	if send_died.is_valid():
-		send_died.call(peer, "cave-in survived", to)
+		_send_died(peer, "cave-in survived", to)
 
 	_say(peer, "The tunnel came down on you. Someone heard you under the rock, dug you out and carried you to the nearest campfire, barely alive." if to_fire else "The tunnel came down on you. Someone heard you under the rock and dug you out, barely alive.")
 	return true
@@ -23677,7 +23706,7 @@ func _stuck_rescue(peer: int, at: Vector3) -> void:
 	_resume_to.erase(peer)
 	_motion.erase(peer)
 	_dirty = true
-	send_died.call(peer, "rescued", to)   # the client moves the body there and waits for the ground, as after a pass-out (no death screen)
+	_send_died(peer, "rescued", to)   # the client moves the body there and waits for the ground, as after a pass-out (no death screen)
 	_say(peer, "You were stuck fast in the rock. Someone dug you out and brought you to the nearest campfire.")
 	print("Stuck: peer %d stuck in rock at %s, carried to the %s at %s" % [peer, str(at), str(spots[0][1]), str(to)])
 
@@ -23845,7 +23874,7 @@ func _unstuck_move(peer: int, to: Vector3, line: String) -> void:
 	_resume_to.erase(peer)
 	_motion.erase(peer)
 	_dirty = true
-	send_died.call(peer, "rescued", to)   # the client fades and moves the body there, waiting for the ground (as _stuck_rescue)
+	_send_died(peer, "rescued", to)   # the client fades and moves the body there, waiting for the ground (as _stuck_rescue)
 	_say(peer, line)
 	print("Unstuck: peer %d moved from %s to %s" % [peer, str(from.round()), str(to.round())])
 
@@ -24112,7 +24141,7 @@ func _fall(peer: int, centimetres: int) -> void:
 	var v: Dictionary = vitals_of(peer)
 	var now: int = Time.get_ticks_msec()
 
-	if cfg.is_empty() or v.is_empty() or now - int(_last_fall.get(peer, -100000)) < 2000:
+	if cfg.is_empty() or v.is_empty() or now - int(_last_fall.get(peer, -100000)) < 2000 or respawn_safe(peer):
 		return
 
 	var drop: float = clampf(float(centimetres) / 100.0, 0.0, 60.0)
@@ -24368,6 +24397,9 @@ func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
 
 		_in_fire_s.erase(peer)
 		return
+
+	if respawn_safe(peer):
+		return   # just back: set down beside a camp fire, it does not burn them yet
 
 	var was: float = float(_in_fire_s.get(peer, 0.0))
 	var now: float = was + spent
