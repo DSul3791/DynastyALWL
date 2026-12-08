@@ -221,7 +221,15 @@ func _init() -> void:
 	items.water_depth_at = Callable()
 	items.rescue_spots = func(_pos): return [[Vector3(150.0, 5.0, 0.0), "goblin"]]
 
-	# Leaving while out clears the state.
+	# Leaving while out clears the state. First the 20 s after the shore rescue run out (QA #51): inside them the cold takes nothing, and in
+	# this 20 C weather the warmth would be back before they ended.
+	ticks = 0
+
+	while items.respawn_safe(1) and ticks < 120:
+		items.tick(1.0)
+		ticks += 1
+
+	check(not items.respawn_safe(1), "the 20 s after the shore rescue run out (%d s, with the wake lie)" % ticks)
 	v = items.vitals_of(1)
 	v["warmth"] = 0.0
 	v["health"] = 1.0
