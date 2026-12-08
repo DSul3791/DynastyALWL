@@ -16877,8 +16877,8 @@ func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
 	var cfg: Dictionary = _wear_cfg.get("tiers", {})
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
-	if (cfg.get("fuel_keys", []) as Array).any(func(k): return def.has(k)) or (coops != null and coops.is_coop(str(it["struct"]["kind"]))):
-		return false
+	if (cfg.get("fuel_keys", []) as Array).any(func(k): return def.has(k)) or def.has("station") or (coops != null and coops.is_coop(str(it["struct"]["kind"]))):
+		return false   # a crafting station is never lost to wear (QA #87): it stands at 0 and warns its user (_warn_worn_station)
 
 	if not _struct_empty(id) or it["struct"].has("on") or not _carts.vehicle_of(it).is_empty() or _platter_on(it) or _smithies.broken(id):
 		return false
@@ -18353,6 +18353,24 @@ func _store_fill(it: Dictionary) -> int:
 			used += 1
 
 	return 0 if used == 0 or total <= 0 else clampi(ceili(4.0 * float(used) / float(total)), 1, 4)
+
+
+# A craft finished at station `id` worn below half tells the crafter once (QA #87, Dave 8 Dec 2026: "when you use them they should warn you to
+# repair them if they are below 50%"); mended back above half, it warns again the next time it wears down.
+var _worn_warned: Dictionary = {}   # station id -> true once its user was told
+
+
+func _warn_worn_station(peer: int, id: int) -> void:
+	if id < 0 or not _items.has(id):
+		return
+
+	if piece_condition(id) >= 0.5:
+		_worn_warned.erase(id)
+		return
+
+	if not _worn_warned.has(id):
+		_worn_warned[id] = true
+		_say(peer, "The %s is worn below half. Mend it with a hammer in Repair mode." % table.sentence_name(int(_items[id]["number"])))
 
 
 # The station that keeps a finished craft: the one serving the recipe beside the player, when it has a store and the crafter owns it (a guest's
@@ -32277,6 +32295,7 @@ func _craft_tick(spent: float) -> void:
 			continue
 
 		_restart_head(queue)
+		_warn_worn_station(peer, at_station)
 		var inv = inventory_of(peer)
 
 		# A kept tool that is no longer there stops the craft: the entry is refunded and the player is told which one. The rule is the one the
