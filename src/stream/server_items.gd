@@ -6327,8 +6327,10 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	var worked: int = _level_ground(at, spots, target, edits, [], [], pay, LEVEL_MAX_OPS, can_pay, gain)
 	_send_changes(peer, inv, before)
 
-	if int(cut_soil[0]) > 0 and soil > 0:
-		give(peer, soil, int(cut_soil[0]))   # the pack first, the rest at the feet (LV-4)
+	var cut_item: int = _level_cut_item(at, soil)
+
+	if int(cut_soil[0]) > 0 and cut_item > 0:
+		give(peer, cut_item, int(cut_soil[0]))   # the pack first, the rest at the feet (LV-4)
 
 	if worked < 0:
 		return   # the ground there is not loaded
@@ -6351,6 +6353,17 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_wear_slot(peer, inv, hoe, "dig")
 	_remove_paths_near(at, SMOOTH_REACH_M + 1.0)
 	_dirty = true
+
+
+# What a Level cut gives: the ground's own main dig material there when it is a fill material (sand on sand, gravel, clay), else Soil (QA #89,
+# Dave 8 Dec 2026: "the hoe should give me the same material I would get if I used a shovel on the same area").
+func _level_cut_item(at: Vector3, soil: int) -> int:
+	if not ground_material.is_valid():
+		return soil
+
+	var rows: Array = _dig_cfg.get("yield", {}).get(str(ground_material.call(at.x, at.z)), [])
+	var main: String = str(rows[0][0]) if not rows.is_empty() else "soil"
+	return table.number_of(main) if FILL_SOIL.has(main) and table.number_of(main) > 0 else soil
 
 
 # The Soil a Level edit of `depth` with a sphere of radius `sphere` moves: the cap of the sphere above the ground (a fill) or below it (a cut) is the same
