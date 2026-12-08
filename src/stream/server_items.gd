@@ -945,6 +945,7 @@ func note_spots_on_close() -> void:
 
 
 func peer_left(peer: int) -> void:
+	_site_after_craft.erase(peer)
 	if _parked.has(peer):
 		_peer_pos[peer] = _parked[peer]   # its spot as it went quiet: the resume spot is written from it below
 
@@ -32099,6 +32100,7 @@ func _hold_insts(rows: Array, held: Array) -> void:
 
 
 func _cancel_craft(peer: int, index: int) -> void:
+	_site_after_craft.erase(peer)   # a cancelled craft never fills a blueprint later (QA #78)
 	var queue: Dictionary = _queue_of(peer)
 
 	if queue.is_empty() or index < 0 or index >= queue["entries"].size():
@@ -32463,8 +32465,8 @@ func _craft_tick(spent: float) -> void:
 					var after: Array = _site_after_craft[peer]
 					_site_after_craft.erase(peer)
 
-					if _peer_pos.has(peer) and _items.has(int(after[0])) and _items[int(after[0])].has("struct") and _items[int(after[0])]["struct"].has("site"):
-						_gather_site(peer, inv, int(after[0]), int(after[1]))   # the parts made for a blueprint go in (QA #78)
+					if _items.has(int(after[0])) and _items[int(after[0])].has("struct") and _items[int(after[0])]["struct"].has("site"):
+						_repair_struct(peer, inv, int(after[0]), int(after[1]))   # the parts made for a blueprint go in (QA #78), as a hammer hit: in reach, hammer in hand
 
 		_dirty = true
 		_sync_craft_queue(peer)
