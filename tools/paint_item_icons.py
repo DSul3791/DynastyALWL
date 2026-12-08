@@ -1096,6 +1096,17 @@ def wooden_shingle():
     return _shingles((206, 160, 102), one, 430)
 
 
+def stone_shingle():
+    """Stone shingle (QA #86: the bake drew a blob): three thin split slabs of stone, uneven edges, a warmer grey than
+    the carved shingle and no nail hole, fanned like the rest of the set."""
+    def one(k, colour):
+        faces = box((0.0, 0.0, 0.0), (0.85, 0.08, 1.3), colour)
+        faces += box((0.3 - 0.2 * k, 0.0, 0.62), (0.35, 0.08, 0.16), shade(colour, 0.96))    # a corner left uneven by the split
+        faces += box((-0.2 + 0.15 * k, 0.045, 0.1), (0.4, 0.01, 0.03), shade(colour, 0.78))  # a split line on the face
+        return faces
+    return _shingles((140, 136, 128), one, 440)
+
+
 def clay_roof_tile():
     """Clay roof tile (Superior and Engineered roofs): three curved fired-clay tiles nested in a row, each a half round channel, orange-red."""
     tile = (190, 96, 58)
@@ -1220,6 +1231,7 @@ def _pieces():
         "fish_soup": (fish_soup, rot_x(math.radians(18.0))),
         "meatballs": (meatballs, rot_x(math.radians(26.0))),
         "claw_necklace": (claw_necklace, rot_x(math.radians(50.0))),
+        "stone_shingle": (stone_shingle, rot_x(math.radians(35.0))),
         "bark_shingle": (bark_shingle, rot_x(math.radians(35.0))),
         "wooden_shingle": (wooden_shingle, rot_x(math.radians(35.0))),
         "clay_roof_tile": (clay_roof_tile, rot_x(math.radians(32.0)) @ rot_y(math.radians(-18.0))),
