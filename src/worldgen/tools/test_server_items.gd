@@ -764,7 +764,7 @@ func _init() -> void:
 		if f._items[k].has("fire"):
 			fires_left += 1
 
-	check(fires_left == 0, "a dead fire is cleared away")
+	check(f._items.has(covered_id) and fires_left >= 1, "a dead campfire stays where it was laid (QA #94)")
 
 	# Fire tiers (Dave 24 Oct): the biggest wood burns first, 3 pieces of a class set the tier and hold it until that wood is gone.
 	var rate: float = ItemsScript.GAME_RATE

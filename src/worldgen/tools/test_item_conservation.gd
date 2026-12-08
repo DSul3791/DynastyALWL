@@ -676,14 +676,14 @@ func campfire_round() -> void:
 	items.action(1, Net.ACT_CHEST_TAKE, store.numbers.find(n("firewood")), laid, 1, Vector3.ZERO)
 	items.action(1, Net.ACT_PICKUP, laid, 0, 0, Vector3.ZERO)
 	check(not items._items.has(laid) and inv.count_of(n("campfire_kit")) == 1 and inv.count_of(n("firewood")) == 1 and totals() == start, "with the Firewood out it comes back as a whole kit")
-	# Laid and left: when it goes (FIRE_LAID_S unlit), its sticks and the kit's parts lie where it stood (the kit used to vanish with it).
+	# Laid and left: it never goes (QA #94, campfires do not wear out); nothing is made or lost.
 	items.action(1, Net.ACT_PLACE, inv.numbers.find(n("campfire_kit")), 0, 0, HERE + Vector3(0.0, 0.0, -1.5))
 	start = totals()
 
 	for k in range(int(ItemsScript.FIRE_LAID_S / 60.0) + 2):
 		items.tick(60.0)
 
-	check(box_ids().is_empty() and totals() == start, "a laid fire left unlit goes and leaves its parts and sticks (%s)" % diff(start, totals()))
+	check(not box_ids().is_empty() and totals() == start, "a laid fire left unlit stays, its store kept (%s)" % diff(start, totals()))
 	items._finish_writer()
 
 
