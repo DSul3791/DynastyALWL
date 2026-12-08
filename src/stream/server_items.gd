@@ -17438,11 +17438,18 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
 	var done: bool = _site_needs(site, it).all(func(n): return int(n[1]) <= 0)
+	var making: PackedStringArray = [] if done else _make_site_parts(peer, inv, site, it)
+
+	if not making.is_empty():
+		_site_after_craft[peer] = [id, hammer]   # the parts go in when the queue is done (_craft_tick)
+		_say(peer, "Making %s for it first: it goes in when made." % ", ".join(making))
 
 	# What is still needed shows as the blueprint's green and red list while the crosshair is on it (R-BUILD-BLUEPRINT-AIM, Dave 5 Dec 2026: "I
 	# don't like the sentence style when it needs one item"), so these notices say only what happened.
 	if pulled.is_empty():
-		_say(peer, "Nothing within %d m that it needs (its list shows what is still needed)." % int(round(reach)))
+		if making.is_empty():
+			_say(peer, "Nothing within %d m that it needs (its list shows what is still needed)." % int(round(reach)))
+
 		return
 
 	_dirty = true
@@ -17455,6 +17462,54 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 		_mines.try_finish(peer, id)   # a mine shaft dug out already is finished now its timbers are in
 	else:
 		_say(peer, "Pulled %s." % ", ".join(pulled))
+
+
+# A blueprint's missing materials that the builder can make by hand from what is around (QA #78, Dave 8 Dec 2026: "I have plant fibers in my
+# inventory and Im trying to finish a table using the hammer that needs twine. it should just make the twine then apply it"): for each missing
+# line, the first known recipe that makes it with no station (or one in reach) whose parts the craft stock covers (CraftPlanner, as a craft
+# from the menu) is queued for what is missing. Returns what was queued ("2 twine", ...).
+var _site_after_craft: Dictionary = {}   # peer -> [site world id, hammer pack slot]: filled again when that peer's craft queue empties
+
+
+func _make_site_parts(peer: int, inv, site: Dictionary, it: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var queue: Dictionary = _queue_of(peer)
+
+	if queue.is_empty():
+		return out
+
+	var stock: Dictionary = _stock_of(peer)
+	var ctx: Dictionary = {
+		"have": func(item: int) -> int: return _stock_have(inv, item, stock),
+		"station_ok": func(r: Dictionary) -> bool: return str(r.get("station", "")) == "" or station_near(peer, str(r["station"]), int(r.get("station_level", 1))),
+		"known": func(r: Dictionary) -> bool: return recipe_known_for(peer, r),
+		"free": false,
+	}
+
+	for need in _site_needs(site, it):
+		if int(need[1]) <= 0:
+			continue
+
+		for maker in recipes.makers_of(table.number_of(str(need[0]))):
+			var r: Dictionary = recipes.recipe(maker)
+
+			if r.is_empty() or not recipe_known_for(peer, r) or not bool((ctx["station_ok"] as Callable).call(r)):
+				continue
+
+			var times: int = clampi(ceili(float(need[1]) / maxf(float(r["gives"][1]), 1.0)), 1, CRAFT_QUEUE_MAX_COUNT)
+
+			if not bool(CraftPlanner.plan(recipes, table, maker, times, ctx)["ok"]):
+				continue
+
+			var before: int = (queue["entries"] as Array).size()
+			_queue_craft(peer, inv, maker, times)
+
+			if (queue["entries"] as Array).size() > before:
+				out.append("%d %s" % [times * int(r["gives"][1]), _item_name_lower(str(need[0]))])
+
+			break
+
+	return out
 
 
 # A cost line's name in a sentence: a group reads under its label ("bronze nails or better"), so the player sees which items fill it.
@@ -32403,6 +32458,13 @@ func _craft_tick(spent: float) -> void:
 
 			if int(head[1]) <= 0:
 				queue["entries"].remove_at(0)
+
+				if (queue["entries"] as Array).is_empty() and _site_after_craft.has(peer):
+					var after: Array = _site_after_craft[peer]
+					_site_after_craft.erase(peer)
+
+					if _peer_pos.has(peer) and _items.has(int(after[0])) and _items[int(after[0])].has("struct") and _items[int(after[0])]["struct"].has("site"):
+						_gather_site(peer, inv, int(after[0]), int(after[1]))   # the parts made for a blueprint go in (QA #78)
 
 		_dirty = true
 		_sync_craft_queue(peer)
