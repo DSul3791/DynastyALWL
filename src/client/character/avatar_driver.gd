@@ -105,6 +105,7 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 		return choose_clip(stance, pace, current, carrying)
 
 	current = gait_of(current.trim_suffix("_torch"))   # the gait thresholds read the plain names
+	current = "run" if current.begins_with("run_") else ("walk" if current in ["walk_back", "walk_left", "walk_right"] else current)   # and the directional gaits' (QA #58)
 
 	var panic_t: float = maxf(float(avatar.get_meta("panic_t", 0.0)) - delta, 0.0)
 	avatar.set_meta("panic_t", panic_t)
@@ -138,11 +139,10 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 		# Its own backward and sideways gaits when the body has them (QA #58: never a reversed forward run); without them the old way below.
 		var directional: String = gait_dir_clip(player, plain, Vector2(mine.x, mine.z)) if plain in ["walk", "jog", "run"] else ""
 
-		if directional != "":
-			avatar.set_meta("backward", false)
-			return directional
+		avatar.set_meta("backward", directional == "" and stance == StanceScript.STAND and not carrying and pace > WALK_MIN_PACE and mine.z > 0.5 * pace)
 
-		avatar.set_meta("backward", stance == StanceScript.STAND and not carrying and pace > WALK_MIN_PACE and mine.z > 0.5 * pace)
+		if directional != "":
+			plain = directional      # its torch, bow and shield copies below as for the forward gaits
 
 		# A torch in the left hand (Dave's torch carry infographic, 6 Nov 2026): standing still, walking, jogging or running, the same gait with the left arm up in
 		# the carry pose (dynasty_body.gd _torch_carry). The client sets the meta `torch_left` each frame.
@@ -255,6 +255,7 @@ static func crouch_walk_clip(velocity_local: Vector2) -> String:
 # Directional running (QA #58, Dave 8 Dec 2026): the run's speed by the travel's angle to the facing. Forward is the fastest, sideways RUN_SIDE of it, backwards RUN_BACK;
 # a diagonal lies on the ellipse between them, so it is never faster than straight ahead. `input_local` is the move keys in the body's frame (x right, z back).
 const RUN_SIDE := 0.8        # 9.0 -> 7.2 m/s
+const BACK_RUN_FROM := 4.3   # going back, above this the back run plays: between the 3.2 m/s walk and the 5.4 m/s back run
 const RUN_BACK := 0.6        # 9.0 -> 5.4 m/s
 
 
@@ -277,7 +278,7 @@ static func gait_dir_clip(player: AnimationPlayer, gait: String, velocity_local:
 	var name: String = ""
 
 	if -velocity_local.y < -0.5 * pace:
-		name = base + "_back"
+		name = ("run" if pace > BACK_RUN_FROM else "walk") + "_back"     # the back run (5.4 m/s) is under the forward run's RUN_FROM: its own limit
 	elif absf(velocity_local.x) > 0.8 * pace:
 		name = base + ("_right" if velocity_local.x > 0.0 else "_left")
 
