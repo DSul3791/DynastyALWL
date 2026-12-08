@@ -1133,7 +1133,11 @@ def mine_shafts():
     check("R-RES-MINE-SHAFTS", float(mine["turn_max_deg"]) == 5.0 and bool(mine["sides"]) and float(mine["done_left"]) == 0.1, "up to 5 degrees a section, side tunnels, done at 10% left")
     check("R-RES-MINE-SHAFTS", 0.0 < float(mine["pitch_max_deg"]) <= 35.0, "every tunnel is walkable: tilt capped well under the 45 degree slide slope")
     check("R-RES-MINE-SHAFTS", not any("ladder" in str(k).lower() or "vertical" in str(k).lower() for k in mine), "no straight-down ladder shafts (Dave 4 Dec 2026: no)")
-    check("R-RES-MINE-SHAFTS", row.get("support") == beam, "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2)")
+    sup = dict(row.get("support", {}))
+    check("R-RES-MINE-SHAFTS", {k: v for k, v in sup.items() if k != "reach_m"} == {k: v for k, v in beam.items() if k != "reach_m"} and float(sup.get("reach_m", 0)) >= float(mine["len_m"]),
+          "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2), over its whole length (QA #92: 20 m sections)")
+    check("R-RES-MINE-SHAFTS", float(mine["len_m"]) >= 20.0 and float(mine["w_m"]) >= 6.0 and all(c[0] in ("lumber", "log") for c in bp[0]["cost"]),
+          "a section at least 20 m long and 6 m wide, built from planks or logs only (Dave 8 Dec 2026, QA #92)")
     src = (ROOT / "src/stream/server_mines.gd").read_text(encoding="utf-8")
     check("R-RES-MINE-SHAFTS", "MineShaft.clamp_dig(" in src and "_rebuild_supports()" in src, "a dig in the guide is kept to the box; supports are filed at placing")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
