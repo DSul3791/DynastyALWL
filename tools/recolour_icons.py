@@ -66,6 +66,7 @@ RECOLOURS = {
 	"studded_leather_gloves": ("hide_gloves", STUDDED),
 	"ghillie_suit": ("grass_cloak", GHILLIE),
 	"fibre_pants": ("hide_trousers", FIBRE_GREEN),
+	"fibre_tunic": ("hide_tunic", FIBRE_GREEN),
 	"soft_boots": ("hide_boots", SOFT),
 	"black_dye": ("dye", INK),
 	"bronze_buckles": ("bronze_hinges", BRONZE),

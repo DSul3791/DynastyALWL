@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1672,
+	"next_number": 1673,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -691,6 +691,21 @@
 			"value": 8,
 			"look_alikes": [],
 			"note_provisional": "Tester idea QA #66 (slayervegeta: \"we need Pants\"), approved by Dave 8 Dec 2026 (\"we need pants\"). Warmth and cost are the thread's pick, a step over the Fiber - Skirt."
+		},
+		"fibre_tunic": {
+			"number": 1672,
+			"name": "Fiber - Tunic",
+			"description": "Woven grass tied into a short tunic. Better than nothing on a cold night, and it rots quickly.",
+			"kind": "clothing",
+			"slot": "body",
+			"wear_layer": "base",
+			"fabric": "plant",
+			"warmth": 0.1,
+			"stack": 1,
+			"unstackable": true,
+			"value": 10,
+			"look_alikes": [],
+			"note_provisional": "Tester idea QA #67 (slayervegeta: \"We should be able to craft a fiber tunic\"), approved by Dave 8 Dec 2026 (\"I approve 67\"). Warmth and cost are the thread's pick, below the Hide - Tunic."
 		},
 		"grass_cloak": {
 			"number": 61,
