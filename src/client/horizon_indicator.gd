@@ -15,12 +15,15 @@ const PIT_RING_M := 3.0
 const ROOF_M := 1.2                       # ground this far above the head counts as underground
 const LINE := Color(1.0, 1.0, 1.0, 0.8)
 const MARK := Color(1.0, 0.85, 0.2, 0.95)
+const LIMIT := Color(1.0, 0.3, 0.25, 0.95)   # the steepest walkable tilt, while placing a mine shaft
 
 var pitch_rad: float = 0.0                # set every frame by the game: the camera's up/down angle
 var _camera: Camera3D
 var _in_water: Callable                   # () -> bool: swimming or the head under water
 var _inspecting: Callable                 # () -> bool: Inspect mode on
 var _flying: Callable                     # () -> bool: in flight
+var placing: Callable                     # () -> [tilt degrees, limit degrees] of a mine shaft being placed, or [] (QA #92): the ruler shows it, Inspect or not
+var _placing_now: Array = []
 var _shown_since_check: float = 0.0
 var _active: bool = false
 
@@ -47,6 +50,19 @@ func setup(camera: Camera3D, in_water: Callable, inspecting: Callable, flying: C
 
 func _process(delta: float) -> void:
 	_shown_since_check += delta
+
+	_placing_now = []
+
+	if placing.is_valid():
+		_placing_now = placing.call()
+
+	if not _placing_now.is_empty():
+		visible = true
+		queue_redraw()
+		return
+
+	if visible and not _active:
+		visible = false   # a mine shaft was being placed: back to the Inspect rule
 
 	if _shown_since_check >= CHECK_SEC:
 		_shown_since_check = 0.0
@@ -116,7 +132,13 @@ func _draw() -> void:
 		if long:
 			draw_string(font, Vector2(middle.x + 24.0, y + 7.0), ("%+d" % degrees) if degrees != 0 else "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, LINE)
 
-	# The marker: a triangle pointing at the ruler at the angle the camera looks.
-	var at: float = clampf(rad_to_deg(pitch_rad), -float(DEGREES), float(DEGREES))
+	# Placing a mine shaft: the walkable limit marked red at both ends, and the marker at the section's tilt.
+	if not _placing_now.is_empty():
+		for end in [-1.0, 1.0]:
+			var y_limit: float = middle.y - end * float(_placing_now[1]) * PX_PER_DEGREE
+			draw_line(Vector2(middle.x - 6.0, y_limit), Vector2(middle.x + 24.0, y_limit), LIMIT, 3.0)
+
+	# The marker: a triangle pointing at the ruler at the angle the camera looks (the section's tilt while placing a mine shaft).
+	var at: float = clampf(float(_placing_now[0]) if not _placing_now.is_empty() else rad_to_deg(pitch_rad), -float(DEGREES), float(DEGREES))
 	var y_mark: float = middle.y - at * PX_PER_DEGREE
 	draw_colored_polygon(PackedVector2Array([Vector2(middle.x - 4.0, y_mark), Vector2(middle.x - 22.0, y_mark - 9.0), Vector2(middle.x - 22.0, y_mark + 9.0)]), MARK)

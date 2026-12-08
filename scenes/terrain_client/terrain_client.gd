@@ -1766,6 +1766,9 @@ func _welcome_body(info: Dictionary) -> void:
 	layer.add_child(link_bars)
 	_horizon = HorizonScript.new()
 	_horizon.setup(camera, func() -> bool: return swimming or (items != null and items.breath_ds >= 0), func() -> bool: return inspecting, func() -> bool: return flying)   # only in Inspect mode (R-HUD-ANGLE-INSPECT)
+	_horizon.placing = func() -> Array:
+		var tilt: float = held.mine_pitch_shown() if held != null else NAN
+		return [] if is_nan(tilt) else [tilt, held.mine_limit_deg]   # the mine shaft's tilt while placing one (QA #92)
 	layer.add_child(_horizon)
 	debug_hud.add_line("server link", func() -> String: return link_bars.text())
 	# Under water: a gentle wobble and a darker rim over the 3D picture (no flat blue sheet; the water's colour is the fog,
