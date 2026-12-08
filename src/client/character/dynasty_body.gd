@@ -24,6 +24,7 @@ const LegTurn := preload("res://src/client/character/dynasty_leg_turn.gd")
 const Grip := preload("res://src/client/character/dynasty_grip.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const HairFit := preload("res://src/client/character/hair_fit.gd")
+const LoinclothShader := preload("res://src/client/character/loincloth_tint.gdshader")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # The game's clip name -> [Dave's clip, from s, to s (-1 = the end), loop, retime]. `retime` multiplies the clip's time: the gait clips are in place, so they are slowed or sped until the
@@ -1327,6 +1328,7 @@ func _set_widths(g: Dictionary) -> void:
 const DEFAULT_SKIN := BodyModels.PAINTED_SKIN     # body_generator.gd make_genome's default skin = Dave's painted skin
 const TINT_MAX := 1.3                              # a much paler skin than Dave's brightens the texture at most this much per channel
 const GREY_TINT_MAX := 2.5                         # a body drawn from grey (body_models.gd "painted_skin", R-CHAR-STYLES) is brightened up to this, so a pale skin reaches it
+const PAINTED_CLOTH := Color(0.8, 0.75, 0.68)      # a genome without the loincloth colour keeps the cloth about as painted
 var _skin_material: BaseMaterial3D
 
 
@@ -1353,6 +1355,9 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 
 	_skin_material.albedo_color = skin_tint(genome["skin"], model)
 
+	if _skin_material.next_pass is ShaderMaterial:
+		(_skin_material.next_pass as ShaderMaterial).set_shader_parameter("tint", genome.get("trousers", PAINTED_CLOTH))
+
 
 # A grey body's undergarments and eyes keep their paint (R-CHAR-STYLES; body_models.gd "untinted_mask", tools/character/untint_mask.py): the material's detail
 # layer draws the untinted texture over the tinted one where the mask is white (detail blend Mix, its alpha 1), so the skin colour (albedo_color) tints only the skin.
@@ -1372,6 +1377,17 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 	material.detail_normal = material.normal_texture
 	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+
+	# The loincloth in the creator's colour (QA #55; the genome's "trousers" colour, which the creator calls Loincloth): the painted cloth redrawn over it, tinted.
+	var cloth: String = BodyModels.cloth_mask(model)
+
+	if ResourceLoader.exists(cloth):
+		var pass_material: ShaderMaterial = ShaderMaterial.new()
+		pass_material.shader = LoinclothShader
+		pass_material.set_shader_parameter("painted", material.albedo_texture)
+		pass_material.set_shader_parameter("cloth_mask", load(cloth) as Texture2D)
+		pass_material.set_shader_parameter("roughness", material.roughness)
+		material.next_pass = pass_material
 
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it

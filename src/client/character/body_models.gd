@@ -154,6 +154,12 @@ static func untinted_mask(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT]).get("untinted_mask", ""))
 
 
+# The loincloth's own mask (QA #55): the untinted mask's cloth only, without the eyes (tools/character/untint_mask.py writes both). "" for a body without one.
+static func cloth_mask(id: String) -> String:
+	var path: String = untinted_mask(id)
+	return path.replace("_untinted.png", "_cloth.png") if path != "" else ""
+
+
 # The model whose clips fill in the game clips this model's file lacks ("" = none: a missing one is left out).
 static func borrow(id: String) -> String:
 	return str(MODELS.get(id, MODELS[DEFAULT]).get("borrow", ""))

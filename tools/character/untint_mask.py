@@ -6,7 +6,9 @@ in the same base-colour texture. The game tints the body by skin colour / painte
 else not painted in the skin's grey are marked here (white in the mask) and drawn untinted (dynasty_body.gd dress, the material's detail layer).
 The skin is the texture's median colour (most of a body is skin); a pixel more than DIST from it is not skin. A 5 px median filter drops JPEG specks.
 
-Usage: python3 -I tools/character/untint_mask.py <body.glb> <out_mask.png>
+It also writes <out_mask>'s "_cloth" twin (QA #55, the loincloth colour): the mask opened by OPEN px, which drops the small eyes and keeps the cloth patches.
+
+Usage: python3 -I tools/character/untint_mask.py <body.glb> <out_mask_untinted.png>
 Prints the body_models.gd "painted_skin" line.
 """
 import io
@@ -18,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 DIST = 0.07
+OPEN = 15
 
 
 def base_colour(path):
@@ -38,7 +41,10 @@ def main():
     used = img.max(2) > 0.05
     skin = np.median(img[used], 0)
     mask = ((np.linalg.norm(img - skin, axis=2) > DIST) & used).astype(np.uint8) * 255
-    Image.fromarray(mask).filter(ImageFilter.MedianFilter(5)).save(sys.argv[2])
+    untinted = Image.fromarray(mask).filter(ImageFilter.MedianFilter(5))
+    untinted.save(sys.argv[2])
+    opened = untinted.filter(ImageFilter.MinFilter(OPEN)).filter(ImageFilter.MaxFilter(OPEN + 2))
+    Image.fromarray(np.minimum(np.asarray(untinted), np.asarray(opened))).save(sys.argv[2].replace("_untinted.png", "_cloth.png"))
     print('"painted_skin": Color(%.3f, %.3f, %.3f)' % tuple(skin))
 
 
