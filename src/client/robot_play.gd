@@ -2286,7 +2286,7 @@ func _worn_round(view) -> void:
 		await _check_pack("drag")
 
 		if int(inv.numbers[to]) != _num("plant_fibre") or int(inv.counts[to]) != moved_n or _count("plant_fibre") != total:
-			_fail("drag", "move", "fibre dragged from slot %d to empty slot %d: slot %d now holds %d x %d, fiber in the pack %d (was %d)" % [from, to, to, int(inv.counts[to]), int(inv.numbers[to]), _count("plant_fibre"), total])
+			_fail("drag", "move", "fiber dragged from slot %d to empty slot %d: slot %d now holds %d x %d, fiber in the pack %d (was %d)" % [from, to, to, int(inv.counts[to]), int(inv.numbers[to]), _count("plant_fibre"), total])
 		else:
 			FreezeWatchScript.printer.line("ROBOT %s step drag: %d fiber moved from slot %d to %d" % [robot_name, moved_n, from, to])
 	else:
