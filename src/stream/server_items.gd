@@ -18438,13 +18438,11 @@ func _warn_worn_station(peer: int, id: int) -> void:
 		_say(peer, "The %s is worn below half. Mend it with a hammer in Repair mode." % table.sentence_name(int(_items[id]["number"])))
 
 
-# The station that keeps a finished craft: the one serving the recipe beside the player, when it has a store and the crafter owns it (a guest's
+# The station that keeps a finished craft: the one the craft is worked at (_craft_station), when it has a store and the crafter owns it (a guest's
 # product goes to their pack, as before, so it never lands in someone else's station). -1 for any other craft.
-func _craft_store(peer: int, recipe: Dictionary, free_entry: bool) -> int:
-	if free_entry or str(recipe.get("station", "")) == "":
+func _craft_store(peer: int, id: int, free_entry: bool) -> int:
+	if free_entry:
 		return -1
-
-	var id: int = serving_station(peer, str(recipe["station"]), int(recipe.get("station_level", 1)))
 
 	if id < 0 or not _is_station_store(_items[id]) or not CraftStock.owner_ok(str(_items[id]["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
 		return -1
@@ -24191,25 +24189,53 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 		if d > maxf(float(def.get("reach_m", 3.0)) + 1.0, far_m) or d >= best_d:
 			continue
 
-		if station_level_of(it, def, station) >= level:
-			if _smithies.broken(int(id)):
-				continue   # a worn-out smithy serves nothing until it is repaired (master s2.2 item 9): the craft says Needs repair (_broken_station_near)
-
-			if str(def.get("attach_to", "")) == "fire" and not _lit_fire_within(it["pos"], POT_ON_FIRE_M):
-				continue   # the pot hangs over its fire: with that fire out nothing cooks, the craft waits where it is and nothing is lost
-
-			if str(def.get("attach_to", "")) == "fireplace" and not _lit_structure_within(it["pos"], "fireplace", float(def.get("attach_m", 2.5))):
-				continue   # the Fireplace cooking crane (master s3.12) hangs its pot over a fireplace: only while that fireplace burns
-
-			# A smithy works only with fuel in its fuel slot (Dave 21 Nov 2026: "smithys should just take coal in a fuel slot ... dont need to be
-			# lit"): without it the craft waits and nothing is lost.
-			if _fuel_slot_kind(def) and not _smithy_fuelled(it, def):
-				continue
-
+		if _station_serves(int(id), station, level):
 			best = int(id)
 			best_d = d
 
 	return best
+
+
+# Whether this standing station (not a fire) can work a craft of this station and level now, wherever the crafter is.
+func _station_serves(id: int, station: String, level: int) -> bool:
+	if not _items.has(id) or not _items[id].has("struct") or _items[id]["struct"].has("site") or _items[id]["struct"].has("tribe"):
+		return false
+
+	var it: Dictionary = _items[id]
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if station_level_of(it, def, station) < level:
+		return false
+
+	if _smithies.broken(id):
+		return false   # a worn-out smithy serves nothing until it is repaired (master s2.2 item 9): the craft says Needs repair (_broken_station_near)
+
+	if str(def.get("attach_to", "")) == "fire" and not _lit_fire_within(it["pos"], POT_ON_FIRE_M):
+		return false   # the pot hangs over its fire: with that fire out nothing cooks, the craft waits where it is and nothing is lost
+
+	if str(def.get("attach_to", "")) == "fireplace" and not _lit_structure_within(it["pos"], "fireplace", float(def.get("attach_m", 2.5))):
+		return false   # the Fireplace cooking crane (master s3.12) hangs its pot over a fireplace: only while that fireplace burns
+
+	# A smithy works only with fuel in its fuel slot (Dave 21 Nov 2026: "smithys should just take coal in a fuel slot ... dont need to be
+	# lit"): without it the craft waits and nothing is lost.
+	return not (_fuel_slot_kind(def) and not _smithy_fuelled(it, def))
+
+
+# The station a queued craft is worked at (QA #85, Dave 8 Dec 2026: stations "should work independent of me being there after assigned a
+# task"): the one beside the crafter, remembered in the queue; once the craft has started there it goes on at that station while its owner
+# is away, as long as the station still serves it (standing, mended, fuelled). A fire is not remembered: cooking at a campfire needs you there.
+func _craft_station(peer: int, queue: Dictionary, recipe: Dictionary) -> int:
+	var station: String = str(recipe["station"])
+	var level: int = int(recipe.get("station_level", 1))
+	var near: int = serving_station(peer, station, level)
+
+	if near >= 0:
+		if _items[near].has("struct"):
+			queue["at"] = near
+		return near
+
+	var at: int = int(queue.get("at", -1))
+	return at if at >= 0 and _station_serves(at, station, level) else -1
 
 
 var _step_cfg: Dictionary = {}   # data/items/station_step.json, read on the first step
@@ -32274,7 +32300,8 @@ func _craft_tick(spent: float) -> void:
 			_sync_craft_queue(peer)
 			continue
 
-		# A station recipe only runs while you are near its station; step away and it waits (nothing is lost, cancel refunds).
+		# A station recipe starts only near its station; once started there it goes on while you are away (QA #85, _craft_station). Not yet
+		# started and away, it waits (nothing is lost, cancel refunds).
 		var free_entry: bool = (head[2] as Array).is_empty() and (head.size() < 4 or (head[3] as Array).is_empty())   # an admin-mode craft: no station, no kept tool
 
 		# Admin mode is off now (switched off, a new session, a new player): a free craft still queued is dropped, never made free.
@@ -32286,7 +32313,7 @@ func _craft_tick(spent: float) -> void:
 			_sync_craft_queue(peer)
 			continue
 
-		var at_station: int = serving_station(peer, str(recipe["station"]), int(recipe.get("station_level", 1))) if not free_entry and str(recipe.get("station", "")) != "" else -1
+		var at_station: int = _craft_station(peer, queue, recipe) if not free_entry and str(recipe.get("station", "")) != "" else -1
 
 		if not free_entry and str(recipe.get("station", "")) != "" and at_station < 0:
 			if _run_one_behind(peer, queue):
@@ -32354,7 +32381,7 @@ func _craft_tick(spent: float) -> void:
 		var made_inst: Dictionary = SmithingRules.made_inst(table.entry(table.id_of(made_n)), variant)
 		var made_age: int = _made_age(made_n, head)
 		var made_count: int = int(recipe["gives"][1])
-		var store_id: int = -1 if float(recipe.get("ready_age", 0.0)) > 0.0 else _craft_store(peer, recipe, free_entry)
+		var store_id: int = -1 if float(recipe.get("ready_age", 0.0)) > 0.0 else _craft_store(peer, at_station, free_entry)
 
 		if store_id >= 0 and _out_room(_items[store_id], made_n, made_inst, made_age) < made_count:
 			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
