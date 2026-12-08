@@ -17439,7 +17439,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
 	var done: bool = _site_needs(site, it).all(func(n): return int(n[1]) <= 0)
-	var making: PackedStringArray = [] if done else _make_site_parts(peer, inv, site, it)
+	var making: PackedStringArray = PackedStringArray() if done else _make_site_parts(peer, inv, site, it)
 
 	if not making.is_empty():
 		_site_after_craft[peer] = [id, hammer]   # the parts go in when the queue is done (_craft_tick)
