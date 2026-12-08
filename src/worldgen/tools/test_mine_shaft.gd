@@ -174,7 +174,7 @@ func _server() -> void:
 	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == id, "standing in it, its walls hold a dig")
 	check(mines.guide_at(Vector3(3.0, 10.0, 0.0)) == -1, "standing on the ground over its roof is outside it: the surface digs as normal")
 	var pair: Array = [{"pos": Vector3(2.0, 8.0, 0.0), "yaw": 0.0, "pitch": 0.0}, {"pos": Vector3(4.0, 8.0, 0.0), "yaw": 0.0, "pitch": 0.0}]
-	check(MineShaft.stand_pick(c_real(), pair, Vector3(4.1, 8.0, 0.0)) == 1, "at the step between two sections, the one you are squarely in is picked (server and strip alike)")
+	check(MineShaft.stand_pick(mines.cfg(), pair, Vector3(4.1, 8.0, 0.0)) == 1, "at the step between two sections, the one you are squarely in is picked (server and strip alike)")
 	check(mines.guide_at(Vector3(1.0, 8.0, 0.0)) == -1 and mines.guide_at(Vector3(9.0, 9.0, 0.0)) == -1, "standing outside it, a dig is ordinary digging, even into its ground (Dave 4 Dec 2026)")
 	var outside_n: int = ops.size()
 	ops.append([0, Vector3(2.6, 8.8, 0.0), 0.9])   # an ordinary dig from outside reaches into its back end
@@ -390,10 +390,6 @@ func _server() -> void:
 	shader.code = GroundMaterial.SHADER
 	check(not shader.code.contains("uniform vec4 vein_from") and shader.code.contains("uniform sampler2D vein_tex"), "no vein uniform the chunk copies would miss: the veins come in the shared texture")
 	items.resource_context = null
-
-
-func c_real() -> Dictionary:
-	return (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]["mine_shaft"]["mine"] as Dictionary)
 
 
 func _shaft(items) -> int:
