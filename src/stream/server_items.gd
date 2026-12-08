@@ -1515,8 +1515,8 @@ const PILE_BLOCK_REACH_M := 30.0   # the widest thing that can stop a pile reach
 
 
 # True when a rock pile of `radius` round `centre` would reach into a building or solid object (Dave 19 Nov 2026, PLAN.md 5b: "if it hits a
-# building or solid object it has to stop ... it cant go into a building through the wall"): a placed structure's footprint, a boulder or a
-# fire. Trees and bushes are not checked (the pile is shaped round them), nor road and path patches or garden plots ("roads shouldnt effect
+# building or solid object it has to stop ... it cant go into a building through the wall"): a placed structure's footprint or a fire. A
+# boulder no longer stops one (QA #82, Dave 8 Dec 2026). Trees and bushes are not checked (the pile is shaped round them), nor road and path patches or garden plots ("roads shouldnt effect
 # them at all"). `self_id` is the pile itself.
 func _pile_blocked(centre: Vector3, radius: float, self_id: int) -> bool:
 	for id in _ids_near(centre, radius + PILE_BLOCK_REACH_M):   # the sync grid's cells, not every record (gate review PR #1322: the cost per dropped stone)
@@ -1527,15 +1527,7 @@ func _pile_blocked(centre: Vector3, radius: float, self_id: int) -> bool:
 		var flat: Vector2 = Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z)
 
 		if it.has("boulder"):
-			var info: Dictionary = it["boulder"]
-
-			if flat.length() >= radius + float(info["radius"]):
-				continue   # beyond the rock's whole size: no need to work out what is left of it
-
-			var size_now: float = BoulderWear.size_left(float(info["radius"]), int(it["count"]), int(info["total"]))
-
-			if flat.length() < radius + size_now:
-				return true
+			continue   # a rock never stops a pile: the pile behind a miner keeps growing against the rock being broken (QA #82, Dave 8 Dec 2026: "Its perfectly ok to have an industrial pile of rocks")
 		elif it.has("fire"):
 			if flat.length() < radius + 0.5:
 				return true
