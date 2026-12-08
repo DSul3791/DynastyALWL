@@ -58,6 +58,8 @@ func _init() -> void:
 	var run_back_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(0, 0, 5.4), Basis.IDENTITY, true, 5.4, "run", false, 0.5)
 	var side_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(-3.2, 0, 0), Basis.IDENTITY, true, 3.2, "walk", false, 0.5)
 	_check(run_back_clip == "run_back" and side_clip == "walk_left" and body.animation_player.has_animation("walk_right"), "running back: %s; walking left: %s; walk_right there too" % [run_back_clip, side_clip])
+	var side_run: String = AvatarDriverScript.clip_for(body, 0, Vector3(7.2, 0, 0), Basis.IDENTITY, true, 7.2, "run", false, 0.5)
+	_check(side_run == "run_right" and body.animation_player.has_animation("run_left"), "running right: %s; run_left there too" % side_run)
 	var ahead_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(0, 0, -3.2), Basis.IDENTITY, true, 3.2, back_clip, false, 0.5)
 	_check(AvatarDriverScript.backward_sign(body, ahead_clip) > 0.0, "walking forwards: the %s clip plays forwards" % ahead_clip)
 	_check(AvatarDriverScript.choose_clip_moving(0, Vector2(0.0, 3.2), 0.0, false, "jog", false) == "walk_back" and AvatarDriverScript.choose_clip_moving(0, Vector2(3.2, 0.0), 0.0, false, "jog", false) == "strafe_right", "a generated body walking back or sideways at 3.2 m/s gets walk_back and strafe_right")
