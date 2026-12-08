@@ -75,6 +75,26 @@ const MODELS := {
 	"gob_f_sturdy": {"label": "Body K", "note": "sturdy goblin woman, 1.08 m", "glb": PLAYERS + "gob_f_sturdy.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "goblins", "borrow": "body_1", "borrow_all": true,
 		"painted_skin": Color(0.647, 0.643, 0.627), "untinted_mask": PLAYERS + "masks/gob_f_sturdy_untinted.png",
 		"hair_fit": {"scale": Vector3(0.9587, 0.9446, 0.9305), "offset": Vector3(0.0016, -0.5189, 0.0199)}},
+	# Stage 2 culture bodies (Dave 8 Dec 2026: "dwarfs elves and half orcs... put into the player selection screen"; /mnt/project-files/characters/stage2/), made
+	# and re-rested as the stage 1 bodies above; hair fit measured with --ears for the elves and half-orcs. Not yet played.
+	"elf_m_lithe": {"label": "Body L", "note": "lithe elf man, 1.84 m", "glb": PLAYERS + "elf_m_lithe.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "elves", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.604, 0.588, 0.573), "untinted_mask": PLAYERS + "masks/elf_m_lithe_untinted.png",
+		"hair_fit": {"scale": Vector3(0.9598, 0.9494, 0.9390), "offset": Vector3(-0.0010, 0.2278, 0.0117)}},
+	"elf_f_lithe": {"label": "Body M", "note": "lithe elf woman, 1.76 m", "glb": PLAYERS + "elf_f_lithe.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "elves", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.667, 0.667, 0.667), "untinted_mask": PLAYERS + "masks/elf_f_lithe_untinted.png",
+		"hair_fit": {"scale": Vector3(0.9806, 0.9835, 0.9864), "offset": Vector3(0.0113, 0.0924, 0.0240)}},
+	"dwa_m_stout": {"label": "Body N", "note": "stout dwarf man, 1.37 m", "glb": PLAYERS + "dwa_m_stout.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "dwarves", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.635, 0.631, 0.620), "untinted_mask": PLAYERS + "masks/dwa_m_stout_untinted.png",
+		"hair_fit": {"scale": Vector3(1.1728, 1.1460, 1.1192), "offset": Vector3(0.0026, -0.5798, 0.0256)}},
+	"dwa_f_stout": {"label": "Body O", "note": "stout dwarf woman, 1.32 m", "glb": PLAYERS + "dwa_f_stout.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "dwarves", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.627, 0.627, 0.627), "untinted_mask": PLAYERS + "masks/dwa_f_stout_untinted.png",
+		"hair_fit": {"scale": Vector3(1.0446, 0.9944, 0.9441), "offset": Vector3(0.0002, -0.3753, 0.0192)}},
+	"orc_m_brute": {"label": "Body P", "note": "big half-orc man, 1.97 m", "glb": PLAYERS + "orc_m_brute.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "half_orcs", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.616, 0.612, 0.604), "untinted_mask": PLAYERS + "masks/orc_m_brute_untinted.png",
+		"hair_fit": {"scale": Vector3(1.1429, 1.1342, 1.1255), "offset": Vector3(-0.0072, 0.0436, 0.0677)}},
+	"orc_f_strong": {"label": "Body Q", "note": "strong half-orc woman, 1.82 m", "glb": PLAYERS + "orc_f_strong.glb", "parts_glb": DEFAULT_PARTS_GLB, "culture": "half_orcs", "borrow": "body_1", "borrow_all": true,
+		"painted_skin": Color(0.675, 0.678, 0.659), "untinted_mask": PLAYERS + "masks/orc_f_strong_untinted.png",
+		"hair_fit": {"scale": Vector3(1.0283, 0.9796, 0.9310), "offset": Vector3(-0.0035, 0.1578, 0.0389)}},
 	# The trainers' own bodies (Dave 5 Dec 2026: "use Meshy to create models for Their bodies as well"; /mnt/project-files/trainers/CAST.md), worn only by
 	# that NPC (npcs.json "body"), never offered in the creator ("npc"). Each is clothed and haired in its own mesh ("own_clothes", "own_hair": no outfit,
 	# no hair style, no body sliders) and plays body_1's clips ("borrow"). Until its file is imported it wears its "stand_in" body, dressed as before.
