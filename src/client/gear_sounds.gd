@@ -28,6 +28,10 @@ const SURFACE_DB := {"stone": 3.0, "gravel": 2.0, "sand": -2.0, "dirt": -3.0, "l
 const MAX_BODY_LAYERS := 2
 # Worn items to layers by a word in the item id (data/items/items.json clothing): the first word found wins, in this order.
 # Anything else worn (grass, fibre, wool, linen, fur, gambeson) is "cloth". Footwear has no hobnail or iron-shod item yet.
+# Soft footwear (Dave 7 Dec 2026, QA #76: hide boots sounded "like a squeaky toy"; "it should sound like normal foot steps just softer. say 20%
+# Quieter"): plain boots and shoes add no creak of their own (their leather is not a body layer) and take SOFT_SOLE_DB off every own step.
+const SOFT_SOLE_WORDS := ["boots", "shoes", "sandals", "moccasin"]
+const SOFT_SOLE_DB := -2.0                                # about 20% quieter
 const ITEM_LAYER_WORDS := [["plate", "plate"], ["helm", "plate"], ["mail", "chain"], ["hobnail", "hobnail"], ["iron_shod", "iron"],
 	["leather", "leather"], ["hide", "leather"]]
 const DRESS_DB := 14.0                                    # putting a piece on or off is louder than a step's layer
@@ -38,6 +42,7 @@ var last: String = ""                   # layers and files of the last step (HUD
 
 var _stage                              # SoundStage (voice budget)
 var _streams: Dictionary = {}
+var soft_soles: bool = false   # soft footwear worn: own steps SOFT_SOLE_DB quieter (sound_stage.footstep)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -47,6 +52,7 @@ func setup(stage) -> void:
 
 
 func set_worn(layers: Array) -> void:
+	soft_soles = "soft" in layers
 	worn = layers.filter(func(l): return LAYER_DB.has(l))
 
 
@@ -56,10 +62,14 @@ static func layer_of(item_id: String) -> String:
 		return ""
 
 	for pair in ITEM_LAYER_WORDS:
-		if item_id.contains(pair[0]):
+		if item_id.contains(pair[0]) and (pair[1] in ["hobnail", "iron", "plate"] or not soft_sole(item_id)):
 			return pair[1]
 
-	return "cloth"
+	return "soft" if soft_sole(item_id) else "cloth"
+
+
+static func soft_sole(item_id: String) -> bool:
+	return SOFT_SOLE_WORDS.any(func(w: String) -> bool: return item_id.contains(w))
 
 
 # The layers a set of worn item ids gives, each once (for set_worn).
