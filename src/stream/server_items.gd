@@ -8979,7 +8979,7 @@ func _fire_cold(it: Dictionary, fire: Dictionary) -> void:
 	_dirty = true
 
 
-# The item expiry loop found a fire's time run out: coals go on to warm ash, warm ash to cold, a fire holding charcoal stays. False for anything else (it is then removed).
+# The item expiry loop found a fire's time run out: coals go on to warm ash, warm ash to cold, a player's campfire stays cold for good, a fire holding charcoal stays. False for anything else (it is then removed).
 func _fire_expire(it: Dictionary) -> bool:
 	if not it.has("fire"):
 		return false
@@ -8992,6 +8992,10 @@ func _fire_expire(it: Dictionary) -> bool:
 
 	if state == FIRE_STATE_ASH:
 		_fire_cold(it, it["fire"])
+		return true
+
+	if not it["fire"].has("camp") and int(it.get("number", 0)) == table.number_of("campfire_kit"):
+		it["left"] = 1.0e9   # a player's campfire never wears out or goes (QA #94, Dave 8 Dec 2026: "Camp fires shouldnt have durability"); it stays until picked up
 		return true
 
 	if _fire_keeps_charcoal(it["fire"]):
