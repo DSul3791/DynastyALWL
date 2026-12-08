@@ -32,6 +32,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
   - A piece wears only while its owner is on the server, so nobody loses a home to time away. Wear runs on the world clock, so nothing wears while the server is down.
   - A world kept from before this starts every piece's clock at the update. HP is shown when the hammer checks a piece; nothing attacks buildings yet.
 - 8 Dec 2026 (QA #84): Rustic and Refined pieces no longer take twine; each twine became 8 Copper nails. Their other materials are unchanged for now (Rustic still logs and bark shingles); the rest of his tier list (planks and boards for Rustic, stone shingles and clay for the tier above) is open.
+- 8 Dec 2026 (QA #84, his full list): Rustic pieces are planks, Hardwood boards and Copper nails (logs split half planks, half boards; bark shingle roofs become boards); Refined pieces planks, boards, Copper nails and Wooden shingles on the roofs; Sturdy roofs add Copper nails and Clay to their Stone shingles; Superior roofs are Hardwood boards, Carved stone shingles, Wooden pins and Steel nails (the "better" planks and shingles). Walls, doorways and gables keep R-BUILD-WALL-COSTS; doors, Engineered and Fortified unchanged ("not sure for fortified").
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
