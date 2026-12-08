@@ -624,12 +624,16 @@ func _refresh_detail() -> void:
 	names.add_child(_text(str(r.get("category", "")), 18, ArtKit.DIM))
 	names.add_child(_text("%s  ·  %.0f s" % [where, float(r["craft_s"])], 18, ArtKit.DIM))
 
-	if str(entry.get("description", "")) != "":
+	# A station's own store sits over the card (container_panel.set_compact), so the card is short: the description and stats are left off and
+	# Needs, with its have / need wells and Short line, shows straight under the name as in the pack (QA #75, 7 Dec 2026).
+	var short_card: bool = store_holder != null and store_holder.visible
+
+	if str(entry.get("description", "")) != "" and not short_card:
 		var about: Label = _text(str(entry["description"]), 18, ArtKit.CREAM)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail.add_child(about)
 
-	for stat in _stats_of(entry, variant):
+	for stat in ([] if short_card else _stats_of(entry, variant)):
 		_detail.add_child(_stat_row(str(stat[0]), str(stat[1])))
 
 	_detail.add_child(_section("Needs"))

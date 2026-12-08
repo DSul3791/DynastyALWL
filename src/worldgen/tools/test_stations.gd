@@ -69,7 +69,13 @@ func _init() -> void:
 	check(not items.craft_queue_of(1).is_empty() and items.inventory_of(1).count_of(items.table.number_of("hide_scraper")) == 0, "away from the bench the craft waits")
 	items.report_position(1, Vector3(1.0, 10.0, 0.0))
 	items._craft_tick(60.0)
-	check(items.inventory_of(1).count_of(items.table.number_of("hide_scraper")) == 1, "back at the bench it finishes")
+	var bench_box = null
+
+	for id in items._items:
+		if items._items[id].has("struct") and str(items._items[id]["struct"]["kind"]) == "workbench":
+			bench_box = items._chests.get(int(items._items[id]["struct"].get("uid", -1)))
+
+	check(bench_box != null and bench_box.count_of(items.table.number_of("hide_scraper")) == 1, "back at the bench it finishes, into the bench's own store (QA #75)")
 
 	# Add-ons raise the bench's level: a tool rack beside it.
 	check(not items.station_near(1, "workbench", 2), "a bare bench is level 1")
