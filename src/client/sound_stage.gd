@@ -1054,6 +1054,7 @@ func footstep(body: CharacterBody3D, gait: int, boost_db: float = 0.0, foot: Str
 	var pitch: float = float(gait_pitch[gait]) * _rng.randf_range(0.96, 1.04) * tune[1]
 	last_step = "%s (soil %d, water %.2f m, %s)" % [surface, soil, depth, sound_name + "_" + foot if recorded else sound_name + " generated"]
 	var step_db: float = step_level_db(surface, gait) + float(tune[0]) + boost_db + SNOW_HUSH_STEP_DB * _hush_applied + _rng.randf_range(-1.5, 1.0)
+	step_db += gear.SOFT_SOLE_DB if gear != null and gear.soft_soles else 0.0   # boots or shoes: softer steps (QA #76)
 	_play(sound_name, step_db, pitch, foot)
 	steps_played[surface] = int(steps_played.get(surface, 0)) + 1
 	gear.step(gait, boost_db, surface)
