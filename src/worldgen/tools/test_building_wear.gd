@@ -47,6 +47,7 @@ func _init() -> void:
 	check(tiers.get("thatch_gate_open", "") == "crude", "an open gate wears as its shut twin")
 	check(tiers.get("stone_forge", "") == "crude" and tiers.has("chest") and not tiers.has("tilled_bed") and not tiers.has("handcart"), "stations and furniture wear too (a Primitive smithy as crude); plots and carts keep their own rules")
 	check(not Wear.rule_for(cfg, "wooden_pipe", tiers).has("tier"), "a wooden pipe wears by its material, off the ladder")
+	check(not tiers.has("thatch_roof") and Wear.rule_for(cfg, "thatch_roof", tiers).is_empty(), "a roof never wears (QA #88)")
 
 	# R-BUILD-TIER-WEAR: every tier up lasts longer and is stronger; the bottom shows wear after a game week, the top lasts game years.
 	var tier_names: Array = (cfg["tiers"]["ladder"] as Dictionary).keys()
@@ -64,7 +65,7 @@ func _init() -> void:
 	var crude: Dictionary = Wear.rule_for(cfg, "thatch_wall", tiers)
 	var week_s: float = float(cfg["tiers"]["week_game_days"]) * Wear.GAME_DAY_S
 	check(int(cfg["tiers"]["week_game_days"]) == 7, "the time base is a game week (Dave 5 Dec 2026)")
-	check(is_equal_approx(Wear.condition(crude, 0.0, week_s), float(cfg["tiers"]["shows_wear_at"])) and Wear.stage(crude, Wear.condition(crude, 0.0, week_s)) == 1, "a crude piece shows wear (75 percent) after one game week")
+	check(is_equal_approx(Wear.condition(crude, 0.0, week_s), float(cfg["tiers"]["shows_wear_at"])) and Wear.stage(crude, Wear.condition(crude, 0.0, week_s)) == 1, "a crude piece shows wear after one game week")
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, week_s * 0.5)) == 0, "half a game week: sound")
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]) * 0.8)) == 2, "near its end: failing")
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]))) == 3, "at the end of its life: collapsed")
@@ -119,7 +120,7 @@ func _init() -> void:
 	clock += upkeep_s * 1.5
 	items._wear_sweep(1.0e9)
 	var worn: float = items.piece_condition(wall)
-	check(worn < 0.75 and worn > 0.5, "half again past its upkeep time out in the weather the wall has worn (%f)" % worn)
+	check(worn < float(rule["shows_wear_at"]) and worn > 0.5, "half again past its upkeep time out in the weather the wall has worn (%f)" % worn)
 	check(notices.any(func(n): return str(n).contains("show wear")), "its owner is told it shows wear (%s)" % str(notices))
 
 	# Under a built roof it wears shelter_x times slower; with its owner off the server it does not wear at all.
@@ -127,7 +128,7 @@ func _init() -> void:
 	clock += upkeep_s
 	items._wear_sweep(1.0e9)
 	var sheltered: float = items.piece_condition(wall)
-	check(is_equal_approx(worn - sheltered, 0.25 / float(items._wear_cfg["tiers"]["shelter_x"])), "under a roof an upkeep time takes a quarter of the wear (%f -> %f)" % [worn, sheltered])
+	check(is_equal_approx(worn - sheltered, (1.0 - float(rule["shows_wear_at"])) / float(items._wear_cfg["tiers"]["shelter_x"])), "under a roof an upkeep time takes a quarter of the wear (%f -> %f)" % [worn, sheltered])
 	items.cover_at = Callable()
 	items._peer_key.erase(1)
 	clock += upkeep_s
