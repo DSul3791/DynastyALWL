@@ -77,6 +77,15 @@ func _init() -> void:
 
 	check(bench_box != null and bench_box.count_of(items.table.number_of("hide_scraper")) == 1, "back at the bench it finishes, into the bench's own store (QA #75)")
 
+	# Started at the bench, a craft goes on while its owner is away (QA #85) and lands in the bench's store.
+	items._last_queue_act.clear()
+	items.action(1, Net.ACT_CRAFT_QUEUE, shovel, 0, 1, CraftHand.at(items, 1, shovel))
+	items._craft_tick(0.1)
+	items.report_position(1, Vector3(30.0, 10.0, 0.0))
+	items._craft_tick(60.0)
+	check(items.craft_queue_of(1).is_empty() and bench_box.count_of(items.table.number_of("hide_scraper")) == 2, "started at the bench, it finishes while the crafter is away (QA #85)")
+	items.report_position(1, Vector3(1.0, 10.0, 0.0))
+
 	# Add-ons raise the bench's level: a tool rack beside it.
 	check(not items.station_near(1, "workbench", 2), "a bare bench is level 1")
 	var rack: int = items.table.number_of("tool_rack_kit")
