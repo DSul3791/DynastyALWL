@@ -103,7 +103,7 @@ The single complete list of every input (keyboard, mouse, held versus tap, conte
 | Ctrl+Shift+] | Admin test tool (only while Esc > Admin > Admin mode is on): give 10 each of stone, stick, plant fibre, log and clay, and 4 hide |
 
 Gait rules:
-- Two speeds (Dave 10 Nov 2026: "lets get rid of jogging"): W walks at 3.2 m/s, Shift held with W runs at 9 m/s.
+- Two speeds (Dave 10 Nov 2026: "lets get rid of jogging"): W walks at 3.2 m/s, Shift held with W runs at 9 m/s. Shift runs in every direction (QA #58, Dave 8 Dec 2026): 9 m/s forward, 7.2 sideways, 5.4 backwards, a diagonal in between (never faster than straight ahead).
 - Letting go of Shift drops back to walking.
 - No movement label shows for either.
 - Other status words (underwater, waiting for ground) still show.

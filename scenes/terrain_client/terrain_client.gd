@@ -294,7 +294,7 @@ var shot_lock: bool = false              # true while the shot runner takes pict
 var shot_sway: bool = false              # the shot runner's --shot-sway: the drawn bow's sway still turns the camera under shot_lock (the rig's pitch stays the base)
 var stance = StanceScript.new()       # standing, crouching (C), sitting (X), lying (Z); client.stance.stance and its `changed` signal
 var _shape: CollisionShape3D          # the player's collision capsule (resized by stance)
-var running: bool = false             # Shift held with W
+var running: bool = false             # Shift held with any move key (QA #58)
 var _bob_phase: float = 0.0           # walking head bob
 var _bob_amount: float = 0.0
 var waiting_for_ground: bool = false
@@ -6676,12 +6676,12 @@ func _move_player(delta: float) -> void:
 	elif (lag_run != null or shot_run) and _walk_dir != Vector3.ZERO:
 		direction = _walk_dir
 	var fast: float = FAST if KeyBindings.held("run") else 1.0
-	var forward: bool = KeyBindings.held("move_forward")
 	var strain_cap: float = items.move_cap() if items != null and not flying else 0.0
 
-	# Gaits (CONTROLS.md): walk is plain WASD, run is Shift with W.
-	running = forward and KeyBindings.held("run") and strain_cap == 0.0 and not (held != null and held.blocking)   # a raised shield walks (protection.json note_shield)
-	var pace: float = RUN_SPEED if running else WALK_SPEED
+	# Gaits (CONTROLS.md): walk is plain WASD, run is Shift with any of them (QA #58, Dave 8 Dec 2026: running in every direction, forward the fastest, sideways
+	# slower, backwards slower still, never faster on a diagonal: avatar_driver.gd run_pace_factor).
+	running = input != Vector3.ZERO and KeyBindings.held("run") and strain_cap == 0.0 and not (held != null and held.blocking)   # a raised shield walks (protection.json note_shield)
+	var pace: float = RUN_SPEED * AvatarDriver.run_pace_factor(input) if running else WALK_SPEED
 
 	if not flying and stance.stance != StanceScript.STAND:
 		running = false
