@@ -52,9 +52,12 @@ func _init() -> void:
 	_check(_still(body.animation_player.get_animation("fall")), "the fall holds one air pose (no legs running in the air)")
 	# QA #15 ("character still looking around too much"): the standing idle is Idle's first frame held still (it breathes by dynasty_breath.gd), head included.
 	_check(_still(body.animation_player.get_animation("idle")) and _still(body.animation_player.get_animation("carry_idle")), "the idle and the carry idle hold still (no looking around)")
-	# No jog since 10 Nov 2026 (the walk is 3.2 m/s): walking backwards on this body plays the gait in reverse; forwards it plays as is.
+	# Walking backwards (QA #58, Dave 8 Dec 2026: never a reversed forward clip): its own walk_back clip, played forwards; running back its run_back, sideways the side walks.
 	var back_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(0, 0, 3.2), Basis.IDENTITY, true, 3.2, "walk", false, 0.5)
-	_check(AvatarDriverScript.backward_sign(body, back_clip) < 0.0, "walking backwards at 3.2 m/s: the %s clip plays in reverse" % back_clip)
+	_check(back_clip == "walk_back" and AvatarDriverScript.backward_sign(body, back_clip) > 0.0, "walking backwards at 3.2 m/s: the %s clip, played forwards" % back_clip)
+	var run_back_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(0, 0, 5.4), Basis.IDENTITY, true, 5.4, "run", false, 0.5)
+	var side_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(-3.2, 0, 0), Basis.IDENTITY, true, 3.2, "walk", false, 0.5)
+	_check(run_back_clip == "run_back" and side_clip == "walk_left" and body.animation_player.has_animation("walk_right"), "running back: %s; walking left: %s; walk_right there too" % [run_back_clip, side_clip])
 	var ahead_clip: String = AvatarDriverScript.clip_for(body, 0, Vector3(0, 0, -3.2), Basis.IDENTITY, true, 3.2, back_clip, false, 0.5)
 	_check(AvatarDriverScript.backward_sign(body, ahead_clip) > 0.0, "walking forwards: the %s clip plays forwards" % ahead_clip)
 	_check(AvatarDriverScript.choose_clip_moving(0, Vector2(0.0, 3.2), 0.0, false, "jog", false) == "walk_back" and AvatarDriverScript.choose_clip_moving(0, Vector2(3.2, 0.0), 0.0, false, "jog", false) == "strafe_right", "a generated body walking back or sideways at 3.2 m/s gets walk_back and strafe_right")
@@ -226,6 +229,28 @@ func _init() -> void:
 	var c: Vector2 = Vector2(-sin(PI / 3.0), -cos(PI / 3.0)) * 0.64
 	_check(AvatarDriverScript.crouch_walk_clip(c) == "crouch_walk_left" and absf(AvatarDriverScript.leg_turn("crouch_walk_left", c, false) + PI / 6.0) < 0.01, "crouched 60 degrees left: the left crouch walk, its legs turned 30 degrees back toward ahead")
 	_check(absf(AvatarDriverScript.leg_turn("crouch_walk_torch", d * 0.2, false) - PI * 0.25) < 0.01, "crouched forward and left: the forward crouch walk, its legs turned 45 degrees left")
+
+	# Directional running (QA #58, Dave 8 Dec 2026): the eight directions' speeds, forward the fastest, never faster on a diagonal; each picks its own clip when the
+	# body has it (none yet in Dave's set: the old way stays), and the legs turn from that clip's own direction.
+	var paces: Array = []
+
+	for i in 8:
+		var a: float = TAU * float(i) / 8.0
+		paces.append(9.0 * AvatarDriverScript.run_pace_factor(Vector3(sin(a), 0.0, -cos(a))))
+
+	_check(is_equal_approx(paces[0], 9.0) and is_equal_approx(paces[2], 7.2) and is_equal_approx(paces[6], 7.2) and is_equal_approx(paces[4], 5.4), "running: 9 m/s forward, 7.2 sideways, 5.4 back (%s)" % str(paces))
+	_check(paces[1] < 9.0 and paces[1] > 7.2 and paces[3] < 7.2 and paces[3] > 5.4 and is_equal_approx(paces[1], paces[7]) and is_equal_approx(paces[3], paces[5]), "running on a diagonal: between its two sides, never faster than straight")
+	var gaits: AnimationPlayer = AnimationPlayer.new()
+	var library: AnimationLibrary = AnimationLibrary.new()
+
+	for clip_name in ["run_back", "run_left", "run_right", "walk_back"]:
+		library.add_animation(clip_name, Animation.new())
+
+	gaits.add_animation_library("", library)
+	_check(AvatarDriverScript.gait_dir_clip(gaits, "run", Vector2(0.0, 5.4)) == "run_back" and AvatarDriverScript.gait_dir_clip(gaits, "run", Vector2(-7.2, 0.0)) == "run_left" and AvatarDriverScript.gait_dir_clip(gaits, "run", Vector2(7.2, 0.0)) == "run_right", "running back, left or right: its own clip")
+	_check(AvatarDriverScript.gait_dir_clip(gaits, "run", Vector2(-1.0, -1.0).normalized() * 8.0) == "" and AvatarDriverScript.gait_dir_clip(gaits, "walk", Vector2(3.2, 0.0)) == "" and AvatarDriverScript.gait_dir_clip(gaits, "jog", Vector2(0.0, 3.2)) == "walk_back" and AvatarDriverScript.gait_dir_clip(gaits, "jog", Vector2(0.0, 4.8)) == "run_back", "forward diagonal: the forward run; a missing clip: none (the old way); back at 4.8 m/s (a loaded back run): the back run")
+	_check(absf(AvatarDriverScript.leg_turn("run_back", Vector2(-1.0, 1.0).normalized() * 6.0, false) + PI * 0.25) < 0.01 and absf(AvatarDriverScript.speed_scale("run_left", 7.2) - 1.0) < 0.001, "running back and left on the back run: the legs turn 45 degrees from it; the side run plays at 1 at its 7.2 m/s")
+	gaits.free()
 
 	# The drawn pose, as the game draws it (Lane A pr1961: the modifier passed a direct call while the drawn legs did not turn): the jog playing, the skeleton's final
 	# pose read when it is handed to the skin (skeleton_updated, after every modifier), the hip line against the shoulder line seen from above.
