@@ -5823,6 +5823,9 @@ func _station_label(r: Dictionary) -> String:
 func _station_label_now(r: Dictionary) -> String:
 	var level: int = int(r.get("station_level", 1))
 
+	if str(r.get("station", "")) == "campfire":
+		return "campfire"   # a fire is not a station structure: a Brick made at a campfire said "Clay hearth, you are near one" (QA #90)
+
 	for kind in _structure_kinds():
 		if str(_structures_cfg[kind].get("station", "")) == str(r.get("station", "")) and int(_structures_cfg[kind].get("station_level", 1)) >= level and not bool(_structures_cfg[kind].get("retired", false)):
 			return table.sentence_name(table.number_of(str(_structures_cfg[kind].get("item", ""))))

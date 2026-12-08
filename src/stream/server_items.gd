@@ -25288,6 +25288,9 @@ func _fish_tick() -> void:
 
 
 func _station_name(station: String) -> String:
+	if station == "campfire":
+		return "campfire"   # a fire is not a station structure: the Clay hearth that also serves as one is not what the craft names (QA #90)
+
 	for kind in _structures:
 		if str(_structures[kind].get("station", "")) == station:
 			return table.sentence_name(table.number_of(str(_structures[kind].get("item", ""))))
