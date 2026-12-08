@@ -117,7 +117,7 @@ func _init() -> void:
 	check(omni(fire_range - 1.0, fire_energy, fire_range, fire_atten) < 0.05 * omni(2.0, fire_energy, fire_range, fire_atten), "a natural falloff: 1 m inside its range is under 5 % of the light at 2 m")
 
 	# Medium and small fires are as they were; the tiers still step up in output.
-	check(BuildingLook.FIRE_LIGHT[2] == [7.0, 2.0, 2.0] and BuildingLook.FIRE_LIGHT[1] == [3.5, 1.0, 2.0], "the small and medium fires are unchanged")
+	check(BuildingLook.FIRE_LIGHT[2] == [20.0, 4.0, 1.5] and BuildingLook.FIRE_LIGHT[1] == [10.0, 2.0, 1.5], "the small fire matches the torch and the campfire doubles it (QA #62)")
 	check(sphere_flux(fire_energy, fire_range, fire_atten) > sphere_flux(2.0, 7.0, 2.0) and sphere_flux(2.0, 7.0, 2.0) > sphere_flux(1.0, 3.5, 2.0), "the tiers step up in output")
 
 	# The built light carries the values and has no shadows (a shadow-casting omni is too dear at three fires on a GTX 1050).
