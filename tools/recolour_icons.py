@@ -26,6 +26,7 @@ GARNET = ((36, 4, 8), (120, 20, 32), (214, 96, 104))   # Garnet: the crystal len
 AGATE = ((52, 22, 10), (176, 104, 60), (238, 206, 168))   # Agate: the crystal lens in banded orange-brown
 BLACK_LEATHER = ((10, 9, 9), (40, 37, 35), (98, 92, 86))   # Stealthy leather (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR): black-dyed leather, flat, no shine
 STUDDED = ((30, 16, 9), (100, 60, 34), (176, 118, 72))   # Studded leather: leather with rivet studs added (STUDS)
+FIBRE_GREEN = ((26, 32, 12), (110, 134, 58), (186, 200, 120))   # Fiber - Pants (QA #66): the hide trousers in the woven grass green of the Fiber - Skirt
 GHILLIE = ((14, 20, 8), (70, 92, 42), (150, 168, 92))   # Ghillie suit: the fibre cloak in darker, mottled field greens
 SOFT = ((26, 20, 16), (94, 76, 60), (178, 160, 140))   # Leather - Soft boots: wool-lined, a soft grey-brown
 INK = ((6, 6, 8), (28, 26, 30), (92, 90, 100))   # Black dye: the dye pot in inky black
@@ -64,6 +65,7 @@ RECOLOURS = {
 	"studded_leather_boots": ("hide_boots", STUDDED),
 	"studded_leather_gloves": ("hide_gloves", STUDDED),
 	"ghillie_suit": ("grass_cloak", GHILLIE),
+	"fibre_pants": ("hide_trousers", FIBRE_GREEN),
 	"soft_boots": ("hide_boots", SOFT),
 	"black_dye": ("dye", INK),
 	"bronze_buckles": ("bronze_hinges", BRONZE),

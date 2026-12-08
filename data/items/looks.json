@@ -5363,6 +5363,7 @@
   "iron_sabatons": {"shape": "garment", "color": "#6c6f75", "size": 0.9, "bits": ["sabatons", "iron"]},
   "steel_sabatons": {"shape": "garment", "color": "#9aa3ad", "size": 0.9, "bits": ["sabatons", "steel"]},
   "linen_trousers": {"shape": "garment", "color": "#e6dcc2", "size": 1.0, "bits": ["trousers"]},
+  "fibre_pants": {"shape": "garment", "color": "#8aa04a", "size": 1.0, "bits": ["trousers"]},
   "linen_skirt": {"shape": "garment", "color": "#e6dcc2", "size": 1.0, "bits": ["skirt"]},
   "linen_dress": {"shape": "garment", "color": "#e6dcc2", "size": 1.1, "bits": ["dress"]},
   "wool_dress": {"shape": "garment", "color": "#c9b99a", "size": 1.1, "bits": ["dress"]},
