@@ -756,8 +756,8 @@ const FLAME_TONGUES := {
 # The large fire is 20 m, energy 18, attenuation 1.5: a softer core and a longer tail than the inverse square, still dark past its reach. test_fire_light_vs_torch.gd holds it to 4x by source, emitted flux and light on the ground, against the torch's mean and its flicker peak (ledger BUGLIST-001 BUG-002).
 # Smoke, sparks and flames are unchanged (TEST-011). No shadows on any fire light: a shadow-casting omni is six shadow passes, too dear at three fires on a GTX 1050.
 # QA #62 (7 Dec 2026): a held torch (18 m, energy 2, falloff 1) lit more ground than a campfire (7 m, energy 2, falloff 2). The doubling now starts
-# at the torch: the small fire matches it, the campfire doubles it; the large fire keeps BUG-002.
-const FIRE_LIGHT := {1: [10.0, 2.0, 1.5], 2: [20.0, 4.0, 1.5], 3: [20.0, 36.0, 1.5]}   # large fire energy 18 -> 36 (18 Nov 2026, provisional TS-15) so it stays 4x the longer-reaching held torch (BUG-002 rule)
+# at the torch: the small fire matches it, the campfire doubles it and the large fire doubles that reach (40 m), energy kept for BUG-002.
+const FIRE_LIGHT := {1: [10.0, 2.0, 1.5], 2: [20.0, 4.0, 1.5], 3: [40.0, 36.0, 1.5]}   # large fire energy 18 -> 36 (18 Nov 2026, provisional TS-15) so it stays 4x the longer-reaching held torch (BUG-002 rule)
 const FIRE_LIGHT_COLOR := {1: Color(1.0, 0.64, 0.34), 2: Color(1.0, 0.62, 0.3), 3: Color(1.0, 0.54, 0.2)}
 const LIGHT_FALLOFF := 2.0
 const FIRE_HALO_SCALE := {1: 1.0, 2: 1.2, 3: 1.5}   # the fog halo round a fire, as a share of a torch's (firelight_weather_design.md)
