@@ -183,8 +183,8 @@
 			"walk_mps": 1.4,
 			"run_mps": 5.0,
 			"stride_m": 0.6,
-			"height_m": 0.9,
-			"height_variation_m": 0.15,
+			"height_m": 0.88,
+			"height_variation_m": 0.4,
 			"clips": {
 				"0": "Idle_02",
 				"1": "Walking",
@@ -210,7 +210,7 @@
 					]
 				}
 			],
-			"note": "Roving goblins (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS: \"make the roving Goblins, shorter, meaner, dirtier and greener\"): a band goblin (server_raiders.gd LOOK_NUM 80) is drawn from the wild goblin models at 0.9 m (+-0.15) with every surface tinted green and dark (tint with no albedo: the model's own texture, recoloured). Stand-in until its own four bodies are made (/mnt/project-files/creatures/MODEL_BRIEF.md). States: 13 creep, 6 circling, 10 jabbing and chattering, 7 the lunge, 2 the flight.",
+			"note": "Roving goblins (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS: \"make the roving Goblins, shorter, meaner, dirtier and greener\"): a band goblin (server_raiders.gd LOOK_NUM 80) is drawn from the wild goblin models at 0.88 m (+-0.4), 80 percent of the wild goblin 1.1 m (+-0.5) (Dave 7 Dec 2026, QA #81: \"80% of the height of the normal Goblins\") with every surface tinted green and dark (tint with no albedo: the model's own texture, recoloured). Stand-in until its own four bodies are made (/mnt/project-files/creatures/MODEL_BRIEF.md). States: 13 creep, 6 circling, 10 jabbing and chattering, 7 the lunge, 2 the flight.",
 			"variants": [
 				{
 					"scene": "res://assets/creatures/goblin_skritch/Goblin_Skritch_Ragtooth.glb",

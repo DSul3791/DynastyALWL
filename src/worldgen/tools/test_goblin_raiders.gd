@@ -75,7 +75,7 @@ func _init() -> void:
 	check(ms.all(func(m): return m["sp"] == "goblin" and int(m["num"]) == RaidersScript.LOOK_NUM and bool(m.get("raider", false))), "each one a goblin record sent as the roving look")
 	check(AnimalView.KIND_OF_SPECIES.get(RaidersScript.LOOK_NUM, "") == "goblin_raider", "the client draws look 80 as goblin_raider")
 	var models: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
-	check(float(models["goblin_raider"]["height_m"]) < float(models["goblin"]["height_m"]), "roving goblins are drawn shorter than the den goblins")
+	check(absf(float(models["goblin_raider"]["height_m"]) - 0.8 * float(models["goblin"]["height_m"])) < 0.01, "roving goblins are drawn 80 percent of the den goblins' height (QA #81)")
 	run(a, 3.0)
 	check(members(a, bid).all(func(m): return int(m["state"]) == RaidersScript.SNEAK), "creeping, silent (state 13)")
 	run(a, 60.0)
