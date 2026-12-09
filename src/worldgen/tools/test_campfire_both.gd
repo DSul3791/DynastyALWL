@@ -98,8 +98,8 @@ func _init() -> void:
 	f.give(1, n("campfire_kit"), 1)
 	f.action(1, Net.ACT_PLACE, f.inventory_of(1).numbers.find(n("campfire_kit")), 0, 0, spot + Vector3(0.5, 0.0, 0.0))
 	check(fires_near(spot + Vector3(0.5, 0.0, 0.0)).is_empty() and have(1, "campfire_kit") == 1, "a Campfire from the pack is refused 0.5 m from a campfire site (the gap is 1 m, Dave 9 Dec), and stays in the pack")
-	f.action(1, Net.ACT_PLACE_BLUEPRINT, 366, 0, 0, spot + Vector3(0.0, 0.0, 1.0))
-	check(HeldTool.site_of(f, "campfire") == site, "a second campfire blueprint is refused 1 m from the first")
+	f.action(1, Net.ACT_PLACE_BLUEPRINT, 366, 0, 0, spot + Vector3(0.0, 0.0, 0.9))
+	check(HeldTool.site_of(f, "campfire") == site, "a second campfire blueprint is refused 0.9 m from the first")
 
 	# Two players fill it: the builder's hit puts in their 6 sticks and 8 stones, a second player's hit puts in the last 8 stones and finishes it.
 	f.report_position(1, spot + Vector3(0.0, 0.0, 1.5))
