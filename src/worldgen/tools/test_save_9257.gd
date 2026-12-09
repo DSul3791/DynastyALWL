@@ -4,7 +4,8 @@ extends SceneTree
 # a27c98df). save_fixtures/build_9257 holds the item files of a store a real 9257 server and bots wrote, with 9257 code then adding
 # three characters (packs, worn pieces, every skill, one trained), every placeable structure, blueprint sites part filled and built, every
 # one of its 1,507 items in a store or on the ground, crops in planters and fires (build_9257.gd.txt made it, snapshot.gd.txt read it).
-# expected_snapshot.json is what 9257 code read from it after every character joined and left. Today's code must read the same: every
+# expected_snapshot.json is what 9257 code read from it after every character joined and left (one edit, 9 Dec 2026: fixture9257a01's straw hat,
+# on the head's base layer since #2376, fits no free head place at load and is read into the pack, so it is listed there, not worn). Today's code must read the same: every
 # item by id in every pack, worn place, store and on the ground, every structure and site, every crop, and every skill's value and cap.
 #   godot --headless --path . --script res://src/worldgen/tools/test_save_9257.gd
 
@@ -231,6 +232,12 @@ func _init() -> void:
 	for k in SCATTER_NOW:
 		expected["ground"][k] = SCATTER_NOW[k]
 	var got: Dictionary = snapshot(items)
+
+	# A station standing in the 9257 store gets an empty store of its own at load (#2371, QA #75: every crafting station keeps what it makes).
+	for k in got["stores"]:
+		if not expected["stores"].has(k) and (got["stores"][k] as Array).is_empty() and items._one_store(str(k).get_slice("@", 0)):
+			expected["stores"][k] = []
+
 	var out: Array = []
 	differences(expected, got, "", out)
 	# What may differ: the raw practice in a trained character's records (lifted once so they read as before, checked by value below), and
