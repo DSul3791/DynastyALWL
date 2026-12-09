@@ -134,6 +134,10 @@ func _initialize() -> void:
 	await physics_frame
 	var roof_floor: float = Arrival.floor_below(under_roof)
 	check(absf(roof_floor - FLOOR_Y) < 0.01, "under a low roof the floor is the ground under it, not the roof's top (found %.2f)" % roof_floor)
+	under_roof.global_position.y += 1.0   # a resume waits 1 m over the spot left: the feet are the spot's
+	await physics_frame
+	var lifted: float = Arrival.floor_below(under_roof, 200.0, FLOOR_Y + Arrival.FEET_CLEAR_M)
+	check(absf(lifted - FLOOR_Y) < 0.01, "waiting 1 m over the spot under the roof, the floor is still the ground (found %.2f)" % lifted)
 	under_roof.global_position.y = FLOOR_Y + 1.3 + Arrival.BODY_HALF_M + Arrival.FEET_CLEAR_M
 	await physics_frame
 	check(absf(Arrival.floor_below(under_roof) - (FLOOR_Y + 1.3)) < 0.01, "standing on the roof, the roof is the floor")

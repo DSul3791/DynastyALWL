@@ -47,7 +47,7 @@ static func respawn_floor_ok(floor_y: float, spot_y: float, hole_m: float = RESP
 
 # The first floor under the middle of `body` (it is left out), looked for from RAY_UP_M over it: only faces turned up are floors (a tunnel's
 # roof seen from inside the rock is not), NAN when there is none within `depth_m`.
-static func floor_below(body: CollisionObject3D, depth_m: float = 200.0) -> float:
+static func floor_below(body: CollisionObject3D, depth_m: float = 200.0, feet_y: float = NAN) -> float:
 	var p: Vector3 = body.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + Vector3(0.0, RAY_UP_M, 0.0), p + Vector3(0.0, -depth_m, 0.0))
 	query.exclude = [body.get_rid()]
@@ -62,7 +62,7 @@ static func floor_below(body: CollisionObject3D, depth_m: float = 200.0) -> floa
 	# QA #95 (TINY, 12708: logged out under a lean-to, came back on top of it): a roof lower than RAY_UP_M over the body's middle (a lean-to's
 	# low side, a bed's canopy) was taken for the floor. Something well over the feet with a floor just under them is a roof: the floor is that.
 	var first: float = float(hit["position"].y)
-	var feet: float = p.y - BODY_HALF_M
+	var feet: float = feet_y if not is_nan(feet_y) else p.y - BODY_HALF_M   # a resume waits 1 m over its spot: its feet are the spot's (terrain_client _on_start_at)
 
 	if first > feet + ROOF_OVER_FEET_M:
 		query.from = Vector3(p.x, first - 0.05, p.z)
