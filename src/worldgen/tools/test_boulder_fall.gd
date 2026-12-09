@@ -85,6 +85,9 @@ func _init() -> void:
 	dug_y[0] = 9.8
 	items.settle_loose_near(Vector3(30.0, 9.5, 30.0), 1.0)
 	check(is_equal_approx(float(items._items[900001]["pos"].y), 9.8) and died.is_empty() and crushed.is_empty() and is_equal_approx(float(items.vitals_of(2)["health"]), health_2), "a rock settling 20 cm moves but hurts nobody")
+	items.floor_below = func(p: Vector3) -> float: return 11.5 if p.y > 11.4 else 9.0   # ground left round its middle, the hole under its underside (QA #101)
+	check(is_equal_approx(items._rock_settled(Vector3(60.0, 11.5, 60.0), 1.0).y, 9.18), "a rock whose underside is dug away drops though ground is left round its middle")
+	check(is_equal_approx(items._rock_settled(Vector3(60.0, 11.5, 60.0), 0.2).y, 11.5), "a small rock still on its ground stays")
 	items.floor_below = Callable()
 
 	# A building put up inside a foot boulder field: that rock's talus comes off (look and collision); a rock far off keeps its own.
