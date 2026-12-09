@@ -1145,6 +1145,7 @@ static func _fixture_flame_material() -> ShaderMaterial:
 static var _fixture_flame: ShaderMaterial
 
 
+const FIREPLACE_CONE_DEG := 85.0   # half angle: everything in front of the fireplace, nothing behind (Dave 9 Dec 2026)
 const TORCH_FIXTURES := ["wall_torch", "torch_sconce", "standing_torch", "wooden_torch_post", "stone_torch_pillar", "iron_torch_stand"]   # torches light no fog (R-LOOK-TORCH-NO-HAZE)
 
 
@@ -1203,32 +1204,25 @@ static func lit_fixture(kind: String) -> Node3D:
 		root.add_child(flame)
 
 	if kind == "fireplace":
-		# Light cannot pass the bricks: a spot cone out of the opening (toward +z, 110 degrees across, soft edge), shadows on so the jambs and breast shade the sides; a small dim glow inside only.
+		# Light cannot pass the bricks: a spot cone out of the opening (toward +z), shadows on so the jambs and breast shade the sides. Dave 9 Dec 2026:
+		# "the same light with the same light settings as the campfire but only forward. it should not glow back through the fireplace": the campfire's
+		# (medium fire, FIRE_LIGHT[2]) colour, reach, strength and falloff, in a near half-sphere cone facing the room, and no glow light behind it.
+		var camp: Array = FIRE_LIGHT[2]
 		var cone: SpotLight3D = SpotLight3D.new()
 		cone.name = "Light"
-		cone.light_color = Color(1.0, 0.62, 0.3)
-		cone.spot_range = range_m
-		cone.spot_angle = 55.0
+		cone.light_color = FIRE_LIGHT_COLOR[2]
+		cone.spot_range = float(camp[0])
+		cone.spot_angle = FIREPLACE_CONE_DEG
 		cone.spot_angle_attenuation = 0.6
-		cone.spot_attenuation = LIGHT_FALLOFF
-		cone.light_energy = energy
-		cone.set_meta("base_energy", energy)
+		cone.spot_attenuation = float(camp[2])
+		cone.light_energy = float(camp[1])
+		cone.set_meta("base_energy", cone.light_energy)
 		cone.shadow_enabled = true
 		cone.position = Vector3(0.0, 0.5, 0.3)
 		cone.rotation = Vector3(0.0, PI, 0.0)   # a spot shines along -z; turn it to face +z
 		cone.visible = false
 		FireWeather.fog_light(cone)
 		root.add_child(cone)
-		var glow: OmniLight3D = OmniLight3D.new()
-		glow.name = "Glow"
-		glow.light_color = Color(1.0, 0.5, 0.2)
-		glow.omni_range = 1.7
-		glow.light_energy = 0.45
-		glow.omni_attenuation = LIGHT_FALLOFF
-		glow.shadow_enabled = true      # the bricks keep it from reaching the back
-		glow.position = Vector3(0.0, -0.1, 0.0)
-		FireWeather.fog_light(glow)
-		cone.add_child(glow)   # follows the cone's visibility, so it goes with the nearest-lights limit
 		return root
 
 	var light: OmniLight3D = OmniLight3D.new()

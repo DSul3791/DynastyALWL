@@ -52,7 +52,7 @@
   "griddle": {"file": "stations_more/griddle.glb"},
   "grill": {"file": "stations_more/grill.glb"},
   "clay_hearth": {"file": "stations_more/clay_hearth.glb"},
-  "fireplace": {"file": "stations_more/fireplace.glb"},
+  "fireplace": {"file": "stations_more/fireplace.glb", "fixture_shift": [0, 0.1, -0.35]},
   "mortar_pestle": {"file": "stations_more/mortar_pestle.glb"},
   "fireplace_cooking_crane": {"file": "stations_more/cooking_crane.glb"},
   "campfire_pot": {"file": "stations_more/tripod_pot.glb"},
