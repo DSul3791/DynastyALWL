@@ -8474,7 +8474,9 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 
 	if int(entry.get("durability", 0)) > 0:
-		text += "\nlasts %d uses; " % SmithingRules.max_of(entry, item_inst)
+		var most_uses: int = SmithingRules.max_of(entry, item_inst)
+		text += "\nCondition %d%% (%d of %d uses left)" % [int(round(clampf(1.0 - float(fill_ml) / float(maxi(most_uses, 1)), 0.0, 1.0) * 100.0)), maxi(most_uses - fill_ml, 0), most_uses]   # QA #119: the exact share on hover; fill_ml is the slot's wear here
+		text += "\nlasts %d uses; " % most_uses
 
 		if SmithingRules.disposable(entry):
 			text += "cannot be mended: it is gone when it breaks"

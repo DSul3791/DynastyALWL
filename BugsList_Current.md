@@ -12,7 +12,7 @@ Where the rest lives, so nothing is listed twice:
 
 - **Fixed stays open two weeks** (7 Dec): when we think a QA bug is fixed, a note on its issue says so and in which build, and the issue STAYS OPEN. Close it as resolved only after about two weeks with no new report of the same problem on a newer build.
 - **10 bugs, then 2 ideas** (9 Dec: "for every 10 bugs we fix we implement 2 ideas. this keeps it to 80/20 split for dev and improvement"). Approved ideas waiting (9 Dec): QA #106, #107, #108, #109, #114, #115, #116, #117, #118, #119, #123.
-- **Count since 9 Dec 15:37Z:** bugs fixed 0 of 10 (next: 2 ideas when it reaches 10). Ranked list: /mnt/project-files/triage/OPEN_BUGS_9DEC.md.
+- **Count since 9 Dec 15:37Z:** 9 bugs fixed (rustic costs #2420, Dave's five play-test fixes #2421, QA #102, #110, #111), then the first 2 ideas started 9 Dec 20:03Z on the coordinator's word: QA #119 (hotbar durability) first. Count restarts at 0 after the 2 ideas. Ranked list: /mnt/project-files/triage/OPEN_BUGS_9DEC.md.
 
 ## Priority order (Dave 2 Dec 2026: "the older the wish or the bug the higher the priority")
 
