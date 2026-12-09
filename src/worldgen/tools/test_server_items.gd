@@ -1740,8 +1740,8 @@ func _init() -> void:
 	check(lt.world_item_count() == 1 and roofs.size() == 1 and lt.inventory_of(1).count_of(lean_kit) == 13, "a lean-to is placed and registers its roof")
 	var roof: Array = roofs[1]
 	check(absf(roof[5] - PI * 0.5) < 0.01 and roof[6] < 10.0 and roof[7] > 11.0, "the roof is a yawed box from just under the ground to 2 m up")
-	lt.place_item(1, lean_kit, Vector3(4.0, 10.0, 0.0), 0)
-	check(lt.world_item_count() == 1, "not within 2.5 m of another structure")
+	lt.place_item(1, lean_kit, Vector3(3.5, 10.0, 0.0), 0)
+	check(lt.world_item_count() == 1, "not within 1 m of another structure (Dave 9 Dec)")
 
 	for n in range(13):
 		lt.report_position(1, Vector3(10.0 + float(n) * 4.0, 10.0, 0.0))
