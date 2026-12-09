@@ -96,6 +96,7 @@ func _initialize() -> void:
 	check(Arrival.respawn_floor_ok(FLOOR_Y, spot_y) and Arrival.respawn_floor_ok(FLOOR_Y - 3.0, spot_y), "a floor at the ground under the rescue spot (or a few metres under it) is the ground")
 	check(not Arrival.respawn_floor_ok(FLOOR_Y - 12.0, spot_y) and not Arrival.respawn_floor_ok(NAN, spot_y), "a floor 12 m under the spot (a hole still loading, a cave) is waited past")
 	check(Arrival.respawn_floor_ok(-50.0, NAN), "with no spot to judge by, any floor will do (a first join)")
+	check(Arrival.respawn_floor_ok(FLOOR_Y, FLOOR_Y + 1.0, Arrival.RESUME_HOLE_M) and not Arrival.respawn_floor_ok(FLOOR_Y - 3.0, FLOOR_Y + 1.0, Arrival.RESUME_HOLE_M), "QA #95, back at the spot left: the ground under it is taken, a slope 3 m under it is waited past")
 
 	# 2. Physics: a one-sided floor, a rescued player set down on it in every stance.
 	var rn: Node3D = Node3D.new()

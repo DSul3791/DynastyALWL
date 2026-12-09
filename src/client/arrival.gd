@@ -17,6 +17,8 @@ const ROOF_OVER_FEET_M := 0.4  # a first floor this far over the feet may be a l
 const FLOOR_UNDER_FEET_M := 1.0 # ... at most this far under the feet
 const RAY_UP_M := 0.5           # the floor is looked for from this far over the body's middle (still under its head: not the roof of a tunnel)
 const RESPAWN_HOLE_M := 6.0     # after a respawn or rescue, a first floor more than this under the server's spot is not the ground yet
+const RESUME_HOLE_M := 2.0      # QA #95: at a join back at the spot left, a first floor more than this under it is ground still loading (a trail's
+                                # fill on a mountainside: set down on the bare slope under it, TINY slid off and died)
 const RESPAWN_WAIT_MS := 20000  # ... waited for at most this long (then the floor there is taken, as before)
 
 
@@ -39,8 +41,8 @@ static func set_down_y(body_y: float, floor_y: float, water_surface: float = NAN
 
 # True when a floor found under a respawn or rescue spot can be the ground there: not a cave's floor or a block still loading far under the
 # spot (the server sets the spot about 2 m over the ground, server_items.dug_out_height). `spot_y` NAN: no spot to judge by, any floor will do.
-static func respawn_floor_ok(floor_y: float, spot_y: float) -> bool:
-	return is_nan(spot_y) or (not is_nan(floor_y) and floor_y >= spot_y - RESPAWN_HOLE_M)
+static func respawn_floor_ok(floor_y: float, spot_y: float, hole_m: float = RESPAWN_HOLE_M) -> bool:
+	return is_nan(spot_y) or (not is_nan(floor_y) and floor_y >= spot_y - hole_m)
 
 
 # The first floor under the middle of `body` (it is left out), looked for from RAY_UP_M over it: only faces turned up are floors (a tunnel's
