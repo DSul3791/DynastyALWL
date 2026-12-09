@@ -103,6 +103,25 @@
     $("#alltime-panel").hidden = !list.length;
   }
 
+  // Contest Winners (Dave 8 Dec): Date, Name, Winnings, Total All-Time Winnings; newest week on top, most to least.
+  // The service sends each amount already in the player's own currency (USD for the American testers, else CAD).
+  function drawWinners(list) {
+    var tbody = $("#winners tbody");
+    if (!tbody || !list) return;
+    tbody.textContent = "";
+    list.forEach(function (w) {
+      var tr = el("tr", w.user === me ? "me" : ""), when;
+      try { when = new Date(w.date).toLocaleDateString("en-CA", { timeZone: "America/Halifax", year: "numeric", month: "short", day: "numeric" }); }
+      catch (e) { when = String(w.date).slice(0, 10); }
+      tr.appendChild(el("td", "", when));
+      tr.appendChild(el("td", "player", w.user));
+      tr.appendChild(el("td", "", w.winnings));
+      tr.appendChild(el("td", "total", w.total));
+      tbody.appendChild(tr);
+    });
+    $("#winners-panel").hidden = !list.length;
+  }
+
   function showScores() {
     var table = $("#scores");
     if (!table) return;
@@ -125,6 +144,7 @@
         catch (e) { when = end.toLocaleString(); }
         wk.textContent = "Week ends " + when + " Halifax time · " + j.week.total + " entries so far";
       }
+      drawWinners(j.winners);
       drawAllTime(j.alltime);
       var list = $("#recent");
       if (list && j.recent && j.recent.length) {
