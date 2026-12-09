@@ -3801,6 +3801,26 @@ func _settled(position: Vector3) -> Vector3:
 	return Vector3(position.x, rest, position.z) if not is_nan(rest) and rest < position.y - 0.05 else position
 
 
+# Where a rock of radius `r` whose spot (its middle, as laid) is `pos` rests: as _settled, and lower still when the ground under its drawn underside is dug
+# away (QA #96 TINY 8 Dec 2026, #101: "boulders remain suspended in mid-air after all supporting soil has been removed"). A shovel never digs inside the
+# rock, so the ground left round its middle held it up over a dug hole; the look below starts at its underside (BOULDER_FOOT_SHARE x r under the spot).
+const BOULDER_FOOT_SHARE := 0.18   # the drawn rock's underside below its spot (inventory_view _size_boulder: a fifth of the lump's height under it; its top BOULDER_TOP_SHARE over)
+
+func _rock_settled(pos: Vector3, r: float) -> Vector3:
+	var rest: Vector3 = _settled(pos)
+
+	if not floor_below.is_valid() or r <= 0.0:
+		return rest
+
+	var foot: float = pos.y - BOULDER_FOOT_SHARE * r
+	var under: float = float(floor_below.call(Vector3(pos.x, foot, pos.z)))
+
+	if not is_nan(under) and under < foot - 0.05 and pos.y - (foot - under) < rest.y:
+		return Vector3(pos.x, pos.y - (foot - under), pos.z)
+
+	return rest
+
+
 # A loose stack let go at `position` comes down onto what is under it: the ground (_settled), a building floor or a boulder, whichever is higher (physical world
 # audit 23 Nov 2026: a stack dropped on a foundation came down to the ground under it, 0.3 m inside the slab where nobody saw it, and one dropped
 # upstairs fell through the ceiling to the ground floor). Only lowers it, as _settled. `near`: the ids to look through (_ids_near round it), else looked up.
@@ -3904,7 +3924,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 			# A boulder dug under comes down into the hole (Dave 19 Nov 2026, boulders PLAN.md stage 1: boulders floated when dug under):
 			# it rests on what is left under its middle, like a loose item. Nothing is saved: laid out again it is settled on the saved digs the same way.
 			if Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() <= radius + size_now + 0.5:
-				var rest: Vector3 = _settled(it["pos"])
+				var rest: Vector3 = _rock_settled(it["pos"], size_now)
 
 				if rest != it["pos"]:
 					var from: Vector3 = it["pos"]
@@ -11882,7 +11902,7 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 		if left <= 0:
 			continue
 
-		_items[_next_id] = {"number": 0, "count": left, "pos": _settled(spot), "left": 1.0e9, "scatter": key, "boulder": row}   # on the saved digs: a boulder dug under stays down
+		_items[_next_id] = {"number": 0, "count": left, "pos": _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"]))), "left": 1.0e9, "scatter": key, "boulder": row}   # on the saved digs: a boulder dug under stays down
 		_next_id += 1
 
 
@@ -12161,7 +12181,7 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 			continue
 
 		var settle_usec: int = Time.get_ticks_usec()
-		var rest: Vector3 = _settled(spot)   # on the saved digs: a boulder dug under stays down
+		var rest: Vector3 = _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])))   # on the saved digs: a boulder dug under stays down
 		_ore_usec[3] += Time.get_ticks_usec() - settle_usec
 		_items[_next_id] = {"number": 0, "count": left, "pos": rest, "left": 1.0e9, "scatter": key, "boulder": row}
 		_next_id += 1
@@ -12321,7 +12341,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 		# A rock broken up keeps its row while any of its broken rock is left (noted in _skirt_left when it went; a rock mined out before that
 		# took its talus with it, as it did then).
 		if left > 0 or (row.has("skirt") and _skirt_left.has(key) and not RockSkirt.all_spent(row)):
-			var rest: Vector3 = _settled(spot)
+			var rest: Vector3 = _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])))
 
 			if row.has("skirt") and rest.y < spot.y:
 				row["skirt"][2] = snappedf(sink + spot.y - rest.y, 0.01)   # a rock dug under lies lower, its broken rock where it lay, as when it fell (settle_loose_near); chunks that came down too ride their drops
