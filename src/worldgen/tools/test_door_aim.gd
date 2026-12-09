@@ -241,7 +241,8 @@ func _special_cases(view, _net, table, structures: Dictionary, feet: Array, faci
 	check(view.door_on_ray(eye, facing[0], ViewScript.DOOR_AIM_REACH_M).is_empty(), "a wall in front of the door hides it")
 	check(not view.wall_hit.is_empty() and int(view.wall_hit[0]) == 7, "the wall itself is what the crosshair is on (%s)" % str(view.wall_hit))
 	# QA #122 (Dave 9 Dec 2026): a stick lying in front of the wall, off to the side of the crosshair: E aims at the wall, not the stick.
-	view._world[6] = {"node": null, "number": stick, "count": 1, "pos": _world_at(Vector3(0.25, 1.2, -1.6), 0.0), "state": 0, "light": null}
+	view._world[6] = {"node": null, "number": stick, "count": 1, "pos": _world_at(Vector3(0.3, 1.6, -1.6), 0.0), "state": 0, "light": null}   # in view (in_view, from the feet) and 21 degrees off the crosshair
+	facing[0] = (_world_at(Vector3(0.0, 1.4, 0.0), 0.0) - eye).normalized()
 	check(str(view.current_interaction().get("kind", "")) == "structure", "a wall on the crosshair beats a stick beside the aim (%s)" % str(view.current_interaction().get("prompt", "")))
 	facing[0] = (view._world[6]["pos"] - eye).normalized()
 	check(str(view.current_interaction().get("kind", "")) == "pickup", "the stick itself on the crosshair, in front of the wall: the stick (%s)" % str(view.current_interaction().get("prompt", "")))
