@@ -1784,7 +1784,15 @@ static func _campfire_smoke(tier: int) -> GPUParticles3D:
 	plume.draw_pass_1 = _camp_smoke_mesh
 	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plume.visibility_aabb = AABB(Vector3(-40.0, -2.0, -40.0), Vector3(80.0, 24.0, 80.0))   # a long life downwind
+	keep_upright(plume)
 	return plume
+
+
+# A plume keeps the world's way round, whatever the piece it hangs on is turned or scaled to (QA #111, 9 Dec 2026: a primitive smelter's smoke blew
+# against the wind). The particles start with a share of the wind in their direction, which Godot turns with the emitter, while the wind's pull
+# (gravity) is the world's: on a piece turned half round the smoke left the chimney upwind. Set once as it enters the tree (pieces are turned before).
+static func keep_upright(plume: GPUParticles3D) -> void:
+	plume.tree_entered.connect(func() -> void: plume.global_basis = Basis.IDENTITY)
 
 
 # A fire within world_items' 100 m (server_items.gd NEAR_M) gets this with its flames; one 100 m to 2 km off gets it alone (far_smoke_plume).
@@ -1829,6 +1837,7 @@ static func _tall_smoke_plume(tier: int, register: bool = true) -> GPUParticles3
 		_tall_smoke_mesh.material = look
 
 	var plume: GPUParticles3D = GPUParticles3D.new()
+	keep_upright(plume)   # QA #111: the kiln's column over a turned piece
 	plume.name = "TallSmoke"
 	plume.amount = int(tall_tier("amount", tier))
 	plume.lifetime = tall_tier("life_s", tier)
