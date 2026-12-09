@@ -5,7 +5,6 @@ extends RefCounted
 # asked to count it (ACT_STARS: it checks the night, the sky and that the player is out under it). Client only but for that one action.
 # Cost: one dot product a second (weather_look.gd's day step).
 
-const NetScript := preload("res://src/stream/terrain_net.gd")
 const READ_S := 2.0              # how long the Cross must be looked at
 const LOOK_DEG := 10.0           # how near the middle of the view it must be
 const MIN_UP := 0.08             # and how high above the horizon (sin of its height)
