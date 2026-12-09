@@ -295,7 +295,9 @@ func _init() -> void:
 		if int(items._items[id].get("number", 0)) == wheel and not items._items[id].has("struct"):
 			wheels_ground += int(items._items[id]["count"])
 
-	check(items.inventory_of(1).count_of(wheel) + wheels_ground - wheels_before == 2, "at the bench the queue finishes both cart wheels (%d in the pack, %d at the feet)" % [items.inventory_of(1).count_of(wheel) - wheels_before, wheels_ground])
+	var bench_store = box(items, struct_of(items, "log_workbench"))   # a station keeps what it makes in its own store (#2371, QA #75)
+	var wheels_store: int = bench_store.count_of(wheel) if bench_store != null else 0
+	check(items.inventory_of(1).count_of(wheel) + wheels_ground + wheels_store - wheels_before == 2, "at the bench the queue finishes both cart wheels (%d in the pack, %d at the feet, %d in the bench's store)" % [items.inventory_of(1).count_of(wheel) - wheels_before, wheels_ground, wheels_store])
 
 	# B comes back and pulls the cart on; the crate rides with it.
 	items.peer_connected_hello(2, B)

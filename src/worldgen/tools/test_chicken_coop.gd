@@ -189,7 +189,7 @@ func _init() -> void:
 	items._items[second]["struct"]["pen_trust"] = {"live_pheasant": 5}   # untamed pheasants on their way to tame
 	inv.add(items.table.number_of("lumber"), 12)
 	inv.add(items.table.number_of("thatch"), 6)
-	inv.add(items.table.number_of("twine"), 2)
+	inv.add(items.table.number_of("copper_nails"), 16)
 	items._upgrade_coop(1, inv, second, hammer)
 	check(str(items._items[second]["struct"]["kind"]) == "chicken_coop" and coops.pen("chicken_coop")["room"] == 15 and box_of(items, second) == nest and nest.count_of(items.table.number_of("live_pheasant")) == 2, "with them it is a Refined coop for 15 birds, its store and birds kept")
 	check(int(items._items[second]["struct"]["pen_trust"].get("live_pheasant", 0)) == 5, "building it up does not start the taming again")
