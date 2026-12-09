@@ -13763,8 +13763,6 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 	practice(peer, "fell_tree", clampf(float(info["trunk"]) * 3.0, 0.4, 2.0))   # a thick trunk teaches more than a sapling
 
 
-# Cuts a standing tree and brings it down in its logs beside its stump (the last axe blow and a dug-out tree both end here). `away` is the
-# direction it falls in.
 # Where the feller's aim sends the tree (QA #105, FellPose.aim): off by their woodcutting skill, pushed by the wind here.
 func _fell_aim(peer: int, spot: Vector3, away: Vector2) -> Vector2:
 	var skill: float = (working_level(peer, "woodcutting") - 1.0) / 99.0   # SkillWeb.working: 1 a new hand to max_value 100
@@ -13774,6 +13772,8 @@ func _fell_aim(peer: int, spot: Vector3, away: Vector2) -> Vector2:
 	return FellPose.aim(away, skill, float(weather.get("wind", 0.0)), float(weather.get("wind_dir", 0.0)), (_drops.get("felling", {}) as Dictionary).get("aim", {}), rng)
 
 
+# Cuts a standing tree and brings it down in its logs beside its stump (the last axe blow and a dug-out tree both end here). `away` is the
+# direction it falls in.
 func _fell(chunk: Vector2i, tree_id: int, info: Dictionary, away: Vector2) -> int:   # the stump's world id, -1 when the tree was not cut
 	if NpcCamp.is_camp_tree(info.get("position", Vector3.INF)) or not bool(cut_tree.call(chunk, tree_id)):   # the tree over Edda and Hob's camp never comes down (undermined, on a road)
 		return -1
