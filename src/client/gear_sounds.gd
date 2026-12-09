@@ -30,8 +30,11 @@ const MAX_BODY_LAYERS := 2
 # Anything else worn (grass, fibre, wool, linen, fur, gambeson) is "cloth". Footwear has no hobnail or iron-shod item yet.
 # Soft footwear (Dave 7 Dec 2026, QA #76: hide boots sounded "like a squeaky toy"; "it should sound like normal foot steps just softer. say 20%
 # Quieter"): plain boots and shoes add no creak of their own (their leather is not a body layer) and take SOFT_SOLE_DB off every own step.
+# Dave 9 Dec 2026: "bare feet, leather boot and hide boots should be very quiet with definitely not squeaking": bare feet are soft soles too
+# (only hobnail or iron-shod footwear is not), and leather or hide worn no longer creaks on every step (it still creaks putting it on or shifting).
 const SOFT_SOLE_WORDS := ["boots", "shoes", "sandals", "moccasin"]
-const SOFT_SOLE_DB := -2.0                                # about 20% quieter
+const SOFT_SOLE_DB := -6.0                                # very quiet
+const NO_STEP_LAYERS := ["leather"]                       # body layers silent on footsteps
 const ITEM_LAYER_WORDS := [["plate", "plate"], ["helm", "plate"], ["mail", "chain"], ["hobnail", "hobnail"], ["iron_shod", "iron"],
 	["leather", "leather"], ["hide", "leather"]]
 const DRESS_DB := 14.0                                    # putting a piece on or off is louder than a step's layer
@@ -42,7 +45,7 @@ var last: String = ""                   # layers and files of the last step (HUD
 
 var _stage                              # SoundStage (voice budget)
 var _streams: Dictionary = {}
-var soft_soles: bool = false   # soft footwear worn: own steps SOFT_SOLE_DB quieter (sound_stage.footstep)
+var soft_soles: bool = true   # bare feet or soft footwear: own steps SOFT_SOLE_DB quieter (sound_stage.footstep)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -52,7 +55,7 @@ func setup(stage) -> void:
 
 
 func set_worn(layers: Array) -> void:
-	soft_soles = "soft" in layers
+	soft_soles = not ("hobnail" in layers or "iron" in layers)
 	worn = layers.filter(func(l): return LAYER_DB.has(l))
 
 
@@ -104,7 +107,7 @@ func step(gait: int, boost_db: float, surface: String) -> void:
 	var body_layers: int = 0
 
 	for layer in BODY:
-		if layer in worn and body_layers < MAX_BODY_LAYERS:
+		if layer in worn and layer not in NO_STEP_LAYERS and body_layers < MAX_BODY_LAYERS:
 			body_layers += 1
 			played.append(layer)
 
@@ -137,7 +140,7 @@ func step_at(layers: Array, at: Vector3, gait: int = 0, surface: String = "dirt"
 	var body_layers: int = 0
 
 	for layer in BODY + FOOTWEAR:
-		if not layer in layers or not LAYER_DB.has(layer):
+		if not layer in layers or not LAYER_DB.has(layer) or layer in NO_STEP_LAYERS:
 			continue
 
 		if layer in BODY:
