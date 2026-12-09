@@ -209,8 +209,15 @@ func _init() -> void:
 		graded = graded and float(r[3]) >= 0.2 and float(r[3]) <= 0.6
 
 	check(graded, "copper outcrop boulders of the geology carry a grade (%d)" % outcrops.size())
-	# Iron outcrops stay as they were (Dave 21 Nov 2026: the river iron stones are small and picked by hand; iron_rocks outcrops_unchanged): no grade,
-	# their own size, mined at ore piece_share.
+	# Ore by how near the vein (Dave 9 Dec 2026, QA #96): on the body the first vein_grades step (50-60%), a body only 20 m off a lower grade.
+	var on_vein: float = float(g._boulder_cfg["ore"]["vein_grades"][0][1])
+	var near_grade: float = float(g._boulder_cfg["ore"]["vein_grades"][2][1])
+	check(outcrops.all(func(r): return is_equal_approx(float(r[3]), on_vein)), "a rock on the vein is %.2f ore" % on_vein)
+	g.ore_near = func(_pos, reach, _names, _depth): return "copper" if reach >= 20.0 else ""
+	var further: Array = lay(g, 6, 1)
+	check(not further.is_empty() and further.all(func(r): return is_equal_approx(float(r[3]), near_grade)), "a rock 20 m from the vein is %.2f ore, less than on it" % near_grade)
+	# Iron outcrops keep their own size (Dave 21 Nov 2026: the river iron stones are small and picked by hand; iron_rocks outcrops_unchanged) and
+	# take the vein grade like any ore (Dave 9 Dec 2026).
 	g._boulder_cfg["iron_rocks"]["chance"] = 0.0
 	g._boulder_cfg["iron_rocks"]["water_chance_coast"] = 0.0
 	g._boulder_cfg["iron_rocks"]["water_chance_mountain"] = 0.0
@@ -219,9 +226,9 @@ func _init() -> void:
 	var iron_plain: bool = not iron_out.is_empty()
 
 	for r in iron_out:
-		iron_plain = iron_plain and not bool(r[4]) and float(r[3]) < 0.0
+		iron_plain = iron_plain and not bool(r[4]) and is_equal_approx(float(r[3]), on_vein)
 
-	check(iron_plain, "iron outcrop boulders of the geology keep no grade (mined at piece_share), as before (%d)" % iron_out.size())
+	check(iron_plain, "iron outcrop boulders of the geology take the vein grade (%d)" % iron_out.size())
 
 	# 4. Mining: the copper that comes out follows the rock's grade.
 	var got: Array = []
