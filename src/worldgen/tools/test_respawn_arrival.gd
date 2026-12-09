@@ -96,6 +96,7 @@ func _initialize() -> void:
 	check(Arrival.respawn_floor_ok(FLOOR_Y, spot_y) and Arrival.respawn_floor_ok(FLOOR_Y - 3.0, spot_y), "a floor at the ground under the rescue spot (or a few metres under it) is the ground")
 	check(not Arrival.respawn_floor_ok(FLOOR_Y - 12.0, spot_y) and not Arrival.respawn_floor_ok(NAN, spot_y), "a floor 12 m under the spot (a hole still loading, a cave) is waited past")
 	check(Arrival.respawn_floor_ok(-50.0, NAN), "with no spot to judge by, any floor will do (a first join)")
+	check(Arrival.respawn_floor_ok(FLOOR_Y, FLOOR_Y + 1.0, Arrival.RESUME_HOLE_M) and not Arrival.respawn_floor_ok(FLOOR_Y - 3.0, FLOOR_Y + 1.0, Arrival.RESUME_HOLE_M), "QA #95, back at the spot left: the ground under it is taken, a slope 3 m under it is waited past")
 
 	# 2. Physics: a one-sided floor, a rescued player set down on it in every stance.
 	var rn: Node3D = Node3D.new()
@@ -116,6 +117,32 @@ func _initialize() -> void:
 	var found: float = Arrival.floor_below(probe)
 	check(absf(found - FLOOR_Y) < 0.01, "the floor is found from above (at %.2f)" % found)
 	probe.queue_free()
+	await physics_frame
+
+	# QA #95: logged out standing under a lean-to's low side (its roof 1.2 to 1.3 m over the ground, under RAY_UP_M over the body's middle):
+	# the floor is the ground under it, not the roof's top.
+	var roof: StaticBody3D = StaticBody3D.new()
+	var slab: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(3.0, 0.1, 3.0)
+	slab.shape = box
+	roof.add_child(slab)
+	rn.add_child(roof)
+	roof.global_position = Vector3(12.0, FLOOR_Y + 1.25, 0.0)
+	var under_roof: CharacterBody3D = _player(rn, StanceScript.STAND, Vector3(12.0, FLOOR_Y + Arrival.BODY_HALF_M + Arrival.FEET_CLEAR_M, 0.0))
+	await physics_frame
+	await physics_frame
+	var roof_floor: float = Arrival.floor_below(under_roof)
+	check(absf(roof_floor - FLOOR_Y) < 0.01, "under a low roof the floor is the ground under it, not the roof's top (found %.2f)" % roof_floor)
+	under_roof.global_position.y += 1.0   # a resume waits 1 m over the spot left: the feet are the spot's
+	await physics_frame
+	var lifted: float = Arrival.floor_below(under_roof, 200.0, FLOOR_Y + Arrival.FEET_CLEAR_M)
+	check(absf(lifted - FLOOR_Y) < 0.01, "waiting 1 m over the spot under the roof, the floor is still the ground (found %.2f)" % lifted)
+	under_roof.global_position.y = FLOOR_Y + 1.3 + Arrival.BODY_HALF_M + Arrival.FEET_CLEAR_M
+	await physics_frame
+	check(absf(Arrival.floor_below(under_roof) - (FLOOR_Y + 1.3)) < 0.01, "standing on the roof, the roof is the floor")
+	under_roof.queue_free()
+	roof.queue_free()
 	await physics_frame
 
 	for stance_id in [StanceScript.LIE, StanceScript.STAND, StanceScript.CROUCH, StanceScript.SIT]:

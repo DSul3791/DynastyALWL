@@ -312,6 +312,8 @@ var arrival_protect_until_msec: int = 0   # no fall damage report until then (Da
 const ARRIVAL_PROTECT_MS := 6000
 var _respawn_spot_y: float = NAN         # after a respawn or rescue: the server's spot, until the body is set down (a floor far under it is not the ground yet)
 var _respawn_msec: int = 0
+var _resume_feet_y: float = NAN          # at a join's resume: where the feet were at the spot left, until the body is set down
+var _respawn_hole_m: float = ArrivalScript.RESPAWN_HOLE_M   # how far under that spot a floor may be (ArrivalScript.RESUME_HOLE_M at a join's resume)
 const WAGON_WAIT_S := 30          # the connect window waits at most this long (from the welcome) for Hob's wagon to stand (hob_wagon.gd settled)
 const LOAD_QUIET_MS := 3000      # placed-thing sounds stay quiet this long after landing and after the join window closes (_world_loading)
 var _load_quiet_until_msec: int = 0
@@ -3163,7 +3165,8 @@ func _arrive_on_ground() -> void:
 
 	# The feet just over the floor, never in it (QA #44: the old 0.5 m was the capsule's middle, so the feet were 0.4 m in the ground and a
 	# rescued player, lying, sank through it). Over water: at its surface, swimming, never on the bed (water has no collider).
-	var ground: float = ArrivalScript.floor_below(body)
+	var ground: float = ArrivalScript.floor_below(body, 200.0, _resume_feet_y)
+	_resume_feet_y = NAN
 	var water: Dictionary = _water_here()
 	var to_y: float = ArrivalScript.set_down_y(body.global_position.y, ground, float(water["surface"]) if not water.is_empty() else NAN)
 
@@ -3219,6 +3222,12 @@ func _on_start_at(spot: Vector3) -> void:
 	body.global_position = spot + Vector3(0.0, 1.0, 0.0)
 	body.velocity = Vector3.ZERO
 	_was_waiting = true   # set down like a first arrival once there is ground (_arrive_on_ground): a spot left in mid-air is not a fall
+	_resume_feet_y = spot.y - ArrivalScript.BODY_HALF_M   # QA #95: a low roof over the spot left is not its floor (ArrivalScript.floor_below)
+
+	if _water_here().is_empty():   # water has no collider: a swimmer's first floor is the bed, far under
+		_respawn_spot_y = spot.y   # QA #95: not on a floor well under the spot left (the ground there still loading), for up to RESPAWN_WAIT_MS
+		_respawn_msec = Time.get_ticks_msec()
+		_respawn_hole_m = ArrivalScript.RESUME_HOLE_M
 
 
 # The server moved this player to a station to craft there (protocol 103, server_items._step_to_station): stand there facing it.
@@ -3314,6 +3323,7 @@ func _await_respawn_ground(spot_y: float) -> void:
 	_was_waiting = true
 	_respawn_spot_y = spot_y
 	_respawn_msec = Time.get_ticks_msec()
+	_respawn_hole_m = ArrivalScript.RESPAWN_HOLE_M
 
 
 func _on_nests_sound(points: PackedVector3Array, kinds: PackedByteArray) -> void:
@@ -8869,7 +8879,7 @@ func _ground_ready() -> bool:
 	if not below.is_empty():
 		# Just moved to a respawn or rescue spot: a floor far under the spot is a hole still loading or a cave under the camp, not the ground
 		# there; the body waits at the spot for the ground (QA #44), for at most ArrivalScript.RESPAWN_WAIT_MS.
-		if not is_nan(_respawn_spot_y) and Time.get_ticks_msec() - _respawn_msec < ArrivalScript.RESPAWN_WAIT_MS and not ArrivalScript.respawn_floor_ok(float(below["position"].y), _respawn_spot_y):
+		if not is_nan(_respawn_spot_y) and Time.get_ticks_msec() - _respawn_msec < ArrivalScript.RESPAWN_WAIT_MS and not ArrivalScript.respawn_floor_ok(float(below["position"].y), _respawn_spot_y, _respawn_hole_m):
 			return false
 
 		return true
