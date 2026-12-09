@@ -277,7 +277,7 @@
 		},
 		"log_workbench": {"category": "Workshops and stations", "number": 15, "name": "Carpenter's bench", "structure": "log_workbench", "cost": [["lumber", 8], ["twine", 4], ["wooden_pin", 6]], "station": "", "hammer": 1, "known": true, "recipe": "log_workbench_kit"},
 		"log_wall": {"category": "Walls and doors", "number": 16, "name": "Rustic - Wall", "structure": "log_wall", "cost": [["copper_nails", 48], ["lumber", 12]], "station": "", "hammer": 1, "known": true, "recipe": "log_wall_kit"},
-		"log_floor": {"category": "Roofs and ceilings", "number": 17, "name": "Rustic - Ceiling", "structure": "log_floor", "cost": [["lumber", 8], ["copper_nails", 16]], "station": "", "hammer": 1, "known": true, "recipe": "log_floor_kit"},
+		"log_floor": {"category": "Roofs and ceilings", "number": 17, "name": "Rustic - Ceiling", "structure": "log_floor", "cost": [["lumber", 12], ["copper_nails", 16]], "station": "", "hammer": 1, "known": true, "recipe": "log_floor_kit"},
 		"log_roof": {"category": "Roofs and ceilings", "number": 18, "name": "Rustic - Roof 45", "structure": "log_roof", "cost": [["lumber", 11], ["copper_nails", 16]], "station": "", "hammer": 1, "known": true, "recipe": "log_roof_kit"},
 		"log_roof_65": {"category": "Roofs and ceilings", "number": 310, "name": "Rustic - Roof 65", "structure": "log_roof_65", "cost": [["lumber", 11], ["copper_nails", 16]], "station": "", "hammer": 1, "known": true},
 		"stone_wall": {"category": "Walls and doors", "number": 19, "name": "Sturdy - Wall", "structure": "stone_wall", "cost": [["cut_stone_block", 12], ["mortar", 4]], "station": "", "hammer": 1, "known": true, "recipe": "stone_wall_kit"},

@@ -208,6 +208,7 @@ func _init() -> void:
 	_door_data_checks(live)
 	# QA #121 (Dave 9 Dec 2026, R-BUILD-TIER-MATERIALS): each tier keeps to its own materials; the Rustic (log cabin) pieces take planks and nails, no hardwood boards.
 	check(live.keys().filter(func(k): return str(k).begins_with("log_") and str(live[k].get("name", "")).begins_with("Rustic - ") and JSON.stringify(live[k]["cost"]).contains("hardwood_board")).is_empty(), "no Rustic piece needs hardwood boards")
+	check(JSON.stringify(live["log_floor"]["cost"]) == JSON.stringify([["lumber", 12], ["copper_nails", 16]]), "the Rustic ceiling takes two logs' worth of boards, 12 Planks (Dave 9 Dec 2026)")
 	check(live.values().all(func(r): return str(r.get("station", "")) != "workbench"), "no hammer blueprint needs a workbench")
 
 	# Place: a hammer, the station near at its level, every material; a short pack takes nothing. No row names a station any more, so

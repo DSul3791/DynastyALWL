@@ -7402,9 +7402,9 @@
 		"log_floor_kit": {
 			"name": "Rustic - Ceiling",
 			"kind": "placeable",
-			"description": "Logs laid side by side on a frame. A rough, strong ceiling.",
+			"description": "Planks laid side by side on a frame. A rough, strong ceiling.",
 			"how_to_get": [
-				"Build with a hammer (right click): 8 Log, 2 Twine"
+				"Build with a hammer (right click): 12 Plank, 16 Copper nails or better"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -7426,7 +7426,7 @@
 			"kind": "placeable",
 			"description": "A log frame covered in thatch. Keeps the rain off a cabin.",
 			"how_to_get": [
-				"Build with a hammer (right click): 4 Log, 14 Bark shingle, 2 Twine"
+				"Build with a hammer (right click): 11 Plank, 16 Copper nails or better"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -8937,7 +8937,7 @@
 			"kind": "placeable",
 			"description": "A flight of hewn log steps up to the next ceiling.",
 			"how_to_get": [
-				"Build with a hammer (right click): 8 Log, 2 Twine"
+				"Build with a hammer (right click): 8 Plank, 16 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
