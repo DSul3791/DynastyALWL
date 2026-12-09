@@ -9,7 +9,7 @@ extends SceneTree
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const RUN_MPS := 9.0
 const RUNNERS := ["deer", "elk", "moose", "fox", "horse", "donkey", "camel", "pronghorn", "wildebeest", "kangaroo", "puma", "leopard",
-	"tiger", "lion", "lynx", "hyena", "boar", "buffalo", "bear", "black_bear"]
+	"tiger", "lion", "lynx", "hyena", "boar", "buffalo"]   # not the bears (QA #102, Dave 9 Dec 2026): they bolt, then lumber off where a runner catches them
 
 var failures: int = 0
 var players: Array = []
@@ -35,6 +35,12 @@ func make():
 
 
 func _initialize() -> void:
+	# QA #102 (Dave 9 Dec 2026, R-ANIMAL-BEAR-SPEED): a scared bear bolts at its 9.9 m/s for burst_s (3 s), then lumbers off slower than a running player.
+	for kind in ["bear", "black_bear"]:
+		var bear_def: Dictionary = make().species_def(kind)
+		var lumber: float = maxf(float(bear_def["flee_mps"]) * float(bear_def.get("trot_share", 0.5)), float(bear_def.get("lope_mps", 0.0)))
+		check(float(bear_def.get("burst_s", 0.0)) <= 3.0 and lumber < RUN_MPS and lumber > 5.0, "%s bolts for %.0f s, then lumbers at %.1f m/s, under a running player" % [kind, float(bear_def.get("burst_s", 0.0)), lumber])
+
 	for kind in RUNNERS:
 		var a = make()
 		var def: Dictionary = a.species_def(kind)

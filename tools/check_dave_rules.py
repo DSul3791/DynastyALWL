@@ -145,10 +145,10 @@ def bears(run):
         flee = float(b["flee_mps"])
         lope = max(flee * float(b.get("trot_share", 0.5)), float(b.get("lope_mps", 0.0)))   # as server_animals.gd after the burst
         check("R-ANIMAL-BEAR", flee > run, f"{sid} flees at {flee} m/s, faster than the player's {run} m/s run")
-        check("R-ANIMAL-BEAR", lope > run, f"{sid} lopes at {lope:.1f} m/s after its burst, still faster than {run} m/s (\"out run me\")")
+        check("R-ANIMAL-BEAR-SPEED", lope < run and float(b.get("burst_s", 0.0)) <= 3.0, f"{sid} bolts for at most 3 s, then lumbers at {lope:.1f} m/s, under the player's {run} m/s (Dave 9 Dec 2026: runs away \"like hes a greyhound\")")
         check("R-ANIMAL-BEAR", b.get("defend", {}).get("trapped_fights") is True, f"{sid} fights when trapped or chased down")
         charge = float(b.get("defend", {})["charge_mps"])
-        for what, mps in (("flees", flee), ("lopes", lope), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
+        for what, mps in (("flees", flee), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
             check("R-ANIMAL-BEAR-SPEED", run < mps <= run * 1.10 + 1e-6, f"{sid} {what} at {mps:.1f} m/s: above the player's {run} m/s run by no more than 10 percent")
 
 

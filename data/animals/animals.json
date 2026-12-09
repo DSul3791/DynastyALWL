@@ -137,7 +137,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -292,7 +292,7 @@
 				2.0,
 				4.0
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.45,
 			"zig_deg": 10.0,
 			"zig_leg_m": 20.0,
@@ -395,7 +395,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -541,7 +541,7 @@
 				1.5,
 				3.5
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 12.0,
 			"zig_leg_m": 20.0,
@@ -656,7 +656,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 20.0,
 			"zig_leg_m": 15.0,
@@ -878,7 +878,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -1022,8 +1022,8 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 10.0,
-			"trot_share": 1.0,
+			"burst_s": 3.0,
+			"trot_share": 0.66,
 			"zig_deg": 10.0,
 			"zig_leg_m": 40.0,
 			"eye_m": 1.1,
@@ -1252,7 +1252,7 @@
 				1.5,
 				3.5
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 12.0,
 			"zig_leg_m": 20.0,
@@ -1345,7 +1345,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -1444,8 +1444,8 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 10.0,
-			"trot_share": 1.0,
+			"burst_s": 3.0,
+			"trot_share": 0.66,
 			"zig_deg": 10.0,
 			"zig_leg_m": 40.0,
 			"eye_m": 1.1,
@@ -1541,7 +1541,7 @@
 				2.0,
 				4.0
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.45,
 			"zig_deg": 10.0,
 			"zig_leg_m": 20.0,
@@ -1641,7 +1641,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -1739,7 +1739,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -1887,7 +1887,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -2700,7 +2700,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -2777,7 +2777,7 @@
 				2.0,
 				4.0
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.45,
 			"zig_deg": 10.0,
 			"zig_leg_m": 20.0,
@@ -2872,7 +2872,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -2958,7 +2958,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -3140,7 +3140,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -3219,7 +3219,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -3310,7 +3310,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -3383,7 +3383,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -3460,7 +3460,7 @@
 				2.0,
 				4.0
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.45,
 			"zig_deg": 10.0,
 			"zig_leg_m": 20.0,
@@ -3653,7 +3653,7 @@
 				1.5,
 				3.5
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 12.0,
 			"zig_leg_m": 20.0,
@@ -3867,7 +3867,7 @@
 				1.5,
 				3.0
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 15.0,
 			"zig_leg_m": 15.0,
@@ -4053,7 +4053,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -4620,7 +4620,7 @@
 				2.0,
 				4.0
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.45,
 			"zig_deg": 10.0,
 			"zig_leg_m": 20.0,
@@ -4800,7 +4800,7 @@
 				1.0,
 				2.5
 			],
-			"burst_s": 6.0,
+			"burst_s": 3.0,
 			"trot_share": 0.55,
 			"zig_deg": 20.0,
 			"zig_leg_m": 12.0,
@@ -4883,7 +4883,7 @@
 				1.5,
 				3.5
 			],
-			"burst_s": 8.0,
+			"burst_s": 3.0,
 			"trot_share": 0.5,
 			"zig_deg": 12.0,
 			"zig_leg_m": 20.0,
