@@ -271,7 +271,9 @@ func _init() -> void:
 	var iron_src: String = str(OreRockLook.FRAGMENT["iron"])
 	check(iron_src.find("drip") >= 0 and iron_src.find("world_normal.y") >= 0 and iron_src.find("line_col") >= 0, "iron rocks carry lines all over and rust streaks down their steep sides")
 	var view_src: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
-	check(view_src.find("\t\"iron\": [Color(") < 0, "the old outcrop tint for iron is gone (decision 61)")
+	# Decision 61 took iron's outcrop tint out when every iron outcrop wore OreRockLook; since Dave 9 Dec 2026 (R-RES-ORE-BY-VEIN) a rock by a vein
+	# (row "vein") is stone with lines of its ore, iron's red-brown included, and only a whole ore rock wears OreRockLook.
+	check(view_src.find("\t\"iron\": [Color(") >= 0 and view_src.find("not extra.has(\"vein\")") >= 0, "a rock by an iron vein is stone with red-brown lines; a whole iron rock keeps its own look")
 
 	# 6. One rule for both (Dave 21 Nov 2026): a river along x 2000..2040 (shallow), no ore body near it. On the coastal plain (ground at 10 m)
 	# both copper and tin lie there, fewer and smaller than by the same river under the mountains (ground at 310 m).
