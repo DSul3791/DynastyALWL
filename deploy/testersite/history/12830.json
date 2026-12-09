@@ -1,5 +1,5 @@
 {
-  "build": 12826,
+  "build": 12830,
   "date": "2026-12-09",
   "fixes": [
     {
@@ -136,6 +136,11 @@
       "by": "TINY",
       "what": "After logging back in you were in the wrong spot.",
       "how": "You rejoin where you were, under a roof too, and the ground loads first."
+    },
+    {
+      "by": "*Dev",
+      "what": "Stations and fires had to stand 2.5 m apart.",
+      "how": "They can stand 1 m apart."
     }
   ],
   "ideas": [
