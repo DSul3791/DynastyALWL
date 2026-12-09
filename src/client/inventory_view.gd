@@ -163,18 +163,23 @@ var _rock_look_msec: int = 0
 var _rock_look_more: bool = false   # the last look ran out of its frame budget
 var _boulder_rock: ShaderMaterial
 var _boulder_cracks: ShaderMaterial   # the cracks drawn over a worked boulder (BugsList entry 3), one material, its depth per boulder (instance uniforms)
-var _outcrop_rock: Dictionary = {}       # the boulder row's "ore" -> its own ShaderMaterial (OUTCROP_LOOK)
+var _outcrop_rock: Dictionary = {}       # "ore@grade" -> its own ShaderMaterial (OUTCROP_LOOK)
 const OreRockLook := preload("res://src/client/ore_rock_look.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 # Outcrop boulders (Kathleen, 10 Nov 2026; Dave could not tell an ore boulder from a plain one). The server sends a boulder's "ore" (boulders.json ore:
 # an ore body within reach, or the boulder's own limestone, chalk or marble); the client draws it in the same granite-and-moss shader with the stone tinted
 # toward the ore's rock and mineral streaks through it, and the streaks keep the moss off. Subtle on purpose: read from about 10 m, not a neon tell.
-# Copper, tin and iron are not here: they are their own rocks (OreRockLook, Dave's photos and words 16, 17 and 19 Nov 2026).
+# Copper, tin and iron here are for a rock by a vein (row "vein"); their river rocks are their own (OreRockLook, Dave's photos 16, 17 and 19 Nov 2026).
 # ore: [stone tint, tint share, streak colour, streak width (0..0.5 of the band), flat (0 steep veins, 1 flat seams), halo share, fleck share]
 const OUTCROP_LOOK := {
 	"coal": [Color(0.07, 0.07, 0.07), 0.85, Color(0.015, 0.015, 0.015), 0.25, 1.0, 0.3, 0.0],    # near-black, flat black bands: a seam reads as coal (coordinator for Dave 22 Nov 2026: resources read as what they are)
 	"salt": [Color(0.42, 0.4, 0.37), 0.4, Color(0.8, 0.78, 0.72), 0.16, 1.0, 0.2, 0.05],           # pale crusted beds
-	"limestone": [Color(0.58, 0.55, 0.47), 0.7, Color(0.66, 0.63, 0.56), 0.04, 0.6, 0.0, 0.05],     # pale cream bedding
+	"limestone": [Color(0.58, 0.55, 0.47), 0.7, Color(0.86, 0.85, 0.8), 0.05, 0.6, 0.0, 0.05],      # pale cream bedding with white lines and wash (Dave 9 Dec 2026)
+	# Ores of the geology in an ordinary rock (row "vein", Dave 9 Dec 2026, QA #96): stone with lines of the ore and their rain wash down the sides;
+	# a whole ore rock of the rivers keeps its photo look (OreRockLook).
+	"copper": [Color(0.32, 0.31, 0.28), 0.2, Color(0.1, 0.46, 0.3), 0.06, 0.35, 0.25, 0.04],       # green malachite lines
+	"iron": [Color(0.36, 0.3, 0.26), 0.3, Color(0.45, 0.17, 0.07), 0.06, 0.35, 0.3, 0.04],         # red-brown rust lines
+	"tin": [Color(0.48, 0.47, 0.45), 0.3, Color(0.14, 0.14, 0.15), 0.05, 0.4, 0.1, 0.08],          # darker grey lines in pale granite
 	"chalk": [Color(0.72, 0.71, 0.66), 0.75, Color(0.3, 0.3, 0.3), 0.03, 0.9, 0.0, 0.04],          # white, with dark flint bands
 	"marble": [Color(0.64, 0.64, 0.62), 0.7, Color(0.42, 0.43, 0.45), 0.05, 0.3, 0.1, 0.0],         # grey veining
 	# Pocket rocks a dig opens (resource distribution stage 2, boulders.json distribution pockets): small, freshly dug, so a clear tell.
@@ -197,6 +202,12 @@ const OUTCROP_GLSL := """	vec3 rock = mix(stone, ore_tint, tint_share) * (0.85 +
 		float fleck = step(1.0 - fleck_share, fract(sin(dot(floor(lp * 22.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453));
 		rock = mix(rock, vein_color, clamp(max(max(streak, halo), fleck * (1.0 - v)), 0.0, 1.0));
 		moss *= 1.0 - streak;
+		// Rain wash (Dave 9 Dec 2026): thin streaks of the ore's colour running down the steep sides, more with more ore.
+		float steep = 1.0 - clamp(abs(world_normal.y) * 1.6, 0.0, 1.0);
+		float lane = abs(sin((lp.x + lp.z) * 17.0 + 2.0 * sin(lp.x * 3.1 - lp.z * 2.3)));
+		float wash = (1.0 - smoothstep(0.15, 0.45, lane)) * steep * wash_share * (0.6 + 0.4 * sin(lp.y * 3.0 + lp.x * 5.0));
+		rock = mix(rock, vein_color, clamp(wash, 0.0, 0.7));
+		moss *= 1.0 - clamp(wash, 0.0, 1.0);
 	}
 	ALBEDO = mix(rock, moss_color * (0.8 + 0.4 * mottle), moss);"""
 var _chest_buttons: Array = []
@@ -1197,7 +1208,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 	var tear: Callable = func():
 		clear_prompt()
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
-	var take_down: Callable = func(): ask_tear_down(id, tear)   # hold E asks first; Enter tears it down (R-BUILD-BLUEPRINT-AIM)
+	var take_down: Callable = func(): ask_tear_down(id, tear)   # hold E 5 s (pie), let go, E again within 2 s (R-CTRL-TEAR-PIE)
 
 	if _world[id].get("site") != null:   # a blueprint site: only a hammer hit adds the materials (Dave 18 Nov 2026); hold E takes it down and gives back what was put in
 		return {"prompt": "Hit it with a hammer to add materials (hold E to take the blueprint down)", "lines": _site_lines(_world[id]["site"], site_name(id)), "always_lines": true, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
@@ -1585,6 +1596,9 @@ func press_e() -> bool:
 
 		return true
 
+	if _tear_second_press():
+		return true
+
 	var found: Dictionary = current_interaction()
 
 	if found.is_empty():
@@ -1599,42 +1613,144 @@ func press_e() -> bool:
 	return true
 
 
-# Hold E to take something down asks first (Dave 5 Dec 2026: "anytime you press and hold E to tear something down. before tearing it down it
-# should ask for confirmation. Press Enter to tear this down"). The question stands TEAR_CONFIRM_MS (as long as a notice shows); Enter tears it
-# down, Esc or waiting keeps it. Thread's picks: the time, Esc, and the wording naming the piece.
-const TEAR_CONFIRM_MS := 4000
+# Hold E to take something down (Dave 9 Dec 2026, R-CTRL-TEAR-PIE, replaces the 5 Dec Enter question): the short hold starts it, then E is
+# held TEAR_HOLD_MS while a pie under the crosshair counts down; at the end "Release and press E again to remove" shows, and a fresh E press
+# within TEAR_AGAIN_MS of letting go takes it down or picks it up. Letting go early, waiting, Esc or passing out keeps it.
+const TEAR_HOLD_MS := 5000
+const TEAR_AGAIN_MS := 2000
+enum { TEAR_NONE, TEAR_HOLDING, TEAR_READY, TEAR_ARMED }
 var _tear_pending: Callable = Callable()
+var _tear_phase: int = TEAR_NONE
+var _tear_start_msec: int = 0
 var _tear_until_msec: int = 0
+var _tear_what: String = ""
+var _tear_pie: TearPie
+
+
+class TearPie extends Control:
+	var left: float = 1.0   # share of the hold still to go, 1 down to 0
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.5
+		draw_circle(c, r, Color(0.0, 0.0, 0.0, 0.55))
+
+		if left > 0.0:
+			var pts := PackedVector2Array([c])
+			var steps: int = maxi(2, int(48.0 * left))
+
+			for i in steps + 1:
+				var a: float = -PI * 0.5 + TAU * left * float(i) / float(steps)
+				pts.append(c + Vector2(cos(a), sin(a)) * (r - 3.0))
+
+			draw_colored_polygon(pts, Color(1.0, 0.85, 0.35, 0.9))
 
 
 func ask_tear_down(id: int, tear: Callable) -> void:
-	var what: String = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
+	_tear_what = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
 	_tear_pending = tear
-	_on_notice("Press Enter to tear down %s (Esc keeps it)" % what)
-	_tear_until_msec = Time.get_ticks_msec() + TEAR_CONFIRM_MS
+	_tear_phase = TEAR_HOLDING
+	_tear_start_msec = _e_start_msec
+	_tear_tick(Time.get_ticks_msec(), true)
 
 
-# Enter or Esc while a take-down is being asked (terrain_client asks this before its other keys). True when the key was the question's.
-func take_tear_key(event: InputEventKey) -> bool:
-	if not _tear_pending.is_valid() or not event.pressed or event.echo:
+func _tear_say(text: String) -> void:
+	_prompt.text = KeyBindings.localize(text)
+	_prompt.move_to_front()
+
+	if _site_list != null:
+		_site_list.visible = false
+	_notice_until_msec = Time.get_ticks_msec() + 300   # the prompt refresh leaves it while the take-down runs
+
+
+func _tear_cancel() -> void:
+	_tear_pending = Callable()
+	_tear_phase = TEAR_NONE
+
+	if _tear_pie != null:
+		_tear_pie.visible = false
+	clear_prompt()
+
+
+# Each frame: the pie while E is held, the ready line, and the 2 s wait for the second press. held = E is down now.
+func _tear_tick(now: int, held: bool) -> void:
+	if _tear_phase == TEAR_NONE:
+		return
+
+	if body_out():
+		_tear_cancel()
+		return
+
+	if _tear_phase == TEAR_HOLDING:
+		if not held:
+			_tear_cancel()   # let go too soon: it stays
+			return
+
+		var gone: int = now - _tear_start_msec
+
+		if gone < TEAR_HOLD_MS:
+			if _tear_pie == null and _layer != null:
+				_tear_pie = TearPie.new()
+				_tear_pie.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_tear_pie.anchor_left = 0.5
+				_tear_pie.anchor_right = 0.5
+				_tear_pie.anchor_top = 0.5
+				_tear_pie.anchor_bottom = 0.5
+				_tear_pie.offset_left = -28.0
+				_tear_pie.offset_right = 28.0
+				_tear_pie.offset_top = -100.0
+				_tear_pie.offset_bottom = -44.0
+				_layer.add_child(_tear_pie)
+
+			if _tear_pie != null:
+				_tear_pie.left = 1.0 - float(gone) / float(TEAR_HOLD_MS)
+				_tear_pie.visible = true
+				_tear_pie.queue_redraw()
+			_tear_say("Keep holding E to remove %s" % _tear_what)
+			return
+
+		_tear_phase = TEAR_READY
+
+		if _tear_pie != null:
+			_tear_pie.visible = false
+
+	if _tear_phase == TEAR_READY:
+		_tear_say("Release and press E again to remove")
+
+		if not held:
+			_tear_phase = TEAR_ARMED
+			_tear_until_msec = now + TEAR_AGAIN_MS
+		return
+
+	if now > _tear_until_msec:
+		_tear_cancel()   # no second press in time: it stays
+	else:
+		_tear_say("Press E again to remove")
+
+
+# The second E press: true when it was the take-down's (removed now).
+func _tear_second_press() -> bool:
+	if _tear_phase == TEAR_NONE:
 		return false
 
-	if Time.get_ticks_msec() > _tear_until_msec:
-		_tear_pending = Callable()
-		return false
-
-	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+	if _tear_phase == TEAR_ARMED and Time.get_ticks_msec() <= _tear_until_msec and _tear_pending.is_valid():
 		var tear: Callable = _tear_pending
 		_tear_pending = Callable()
+		_tear_phase = TEAR_NONE
 		tear.call()
 		return true
 
-	if event.keycode == KEY_ESCAPE:
-		_tear_pending = Callable()
-		clear_prompt()
-		return true
-
+	_tear_cancel()
 	return false
+
+
+# Esc while a take-down runs keeps the thing (terrain_client asks this before its other keys). True when the key was the take-down's.
+func take_tear_key(event: InputEventKey) -> bool:
+	if _tear_phase == TEAR_NONE or not event.pressed or event.echo or event.keycode != KEY_ESCAPE:
+		return false
+
+	_tear_cancel()
+	return true
 
 
 func release_e() -> void:
@@ -1849,6 +1965,7 @@ func _process_body(_delta: float) -> void:
 	_glide_tick(_delta)
 	_snap_tick(now)
 	_hold_e_check()
+	_tear_tick(now, KeyBindings.held("interact"))
 	_auto_pickup_tick(now)
 	FrameProbe.stop("inventory: roll, snap, hold E, pickup", t)
 
@@ -4447,19 +4564,20 @@ uniform float vein_width = 0.1;
 uniform float vein_flat = 0.0;
 uniform float halo_share = 0.0;
 uniform float fleck_share = 0.0;
+uniform float wash_share = 0.0;
 uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle), moss_color * (0.8 + 0.4 * mottle), moss);", OUTCROP_GLSL))
 		_boulder_rock = ShaderMaterial.new()
 		_boulder_rock.shader = shader
 		_boulder_rock.set_shader_parameter("fade_start", 100000.0)
 		_boulder_rock.set_shader_parameter("fade_end", 100001.0)
 
-	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", "")))   # copper, tin and iron: Dave's photos
+	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", ""))) and not extra.has("vein")   # copper, tin and iron rocks: Dave's photos; a rock by a vein is stone with lines (Dave 9 Dec 2026)
 	var ang: float = float(extra.get("ang", -1.0))   # how broken the rock is (the resource landscape, Dave 21 Nov 2026): round by the shore, jagged inland
 	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
 	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
 		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
 		"mesh": OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or field or OreRockLook.shape_of(ang) == 2 else _boulder_mesh,
-		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field else _boulder_material(str(extra.get("ore", "")))),
+		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
@@ -5089,12 +5207,19 @@ func _skirt_hulls(variant: int, radius: float) -> Array:
 	return _skirt_hulls_made[key]
 
 
-# The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once.
-func _boulder_material(ore: String) -> ShaderMaterial:
+const VEIN_GRADE_PLAIN := 0.3   # the grade the OUTCROP_LOOK line widths are drawn at; a row without a grade looks as before
+
+
+# The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
+# grade step. More ore, thicker lines and more wash (Dave 9 Dec 2026: "the more ore content the thicker the lines").
+func _boulder_material(ore: String, grade: float = VEIN_GRADE_PLAIN) -> ShaderMaterial:
 	if not OUTCROP_LOOK.has(ore):
 		return _boulder_rock
 
-	if not _outcrop_rock.has(ore):
+	grade = snappedf(clampf(grade, 0.05, 0.7), 0.05)
+	var cache: String = "%s@%.2f" % [ore, grade]
+
+	if not _outcrop_rock.has(cache):
 		var look: Array = OUTCROP_LOOK[ore]
 		var m: ShaderMaterial = _boulder_rock.duplicate() as ShaderMaterial
 		var tint: Color = look[0]
@@ -5103,14 +5228,15 @@ func _boulder_material(ore: String) -> ShaderMaterial:
 		m.set_shader_parameter("tint_share", look[1])
 		m.set_shader_parameter("vein_color", Vector3(vein.r, vein.g, vein.b))
 		m.set_shader_parameter("vein_amount", 1.0)
-		m.set_shader_parameter("vein_width", look[3])
+		m.set_shader_parameter("vein_width", minf(float(look[3]) * clampf(grade / VEIN_GRADE_PLAIN, 0.4, 2.5), 0.45))
+		m.set_shader_parameter("wash_share", clampf(grade, 0.0, 0.6))
 		m.set_shader_parameter("vein_flat", look[4])
 		m.set_shader_parameter("halo_share", look[5])
 		m.set_shader_parameter("fleck_share", look[6])
 		m.set_shader_parameter("mossiness", OUTCROP_MOSS)
-		_outcrop_rock[ore] = m
+		_outcrop_rock[cache] = m
 
-	return _outcrop_rock[ore]
+	return _outcrop_rock[cache]
 
 
 const SHRINK_EASE_S := 0.15   # how long a blow takes to ease a boulder down to its new size (look only; PROVISIONAL BW-3)

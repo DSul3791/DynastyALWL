@@ -187,6 +187,12 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 					if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(here.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
 						best = [here, anchor_turn, d]
 
+		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
+			var hung: Array = ceiling_beside(cfg, spot, rows)
+
+			if not hung.is_empty() and (best.is_empty() or float(hung[2]) < float(best[2]) - ANCHOR_TIE_M):
+				best = hung
+
 		if best.is_empty():
 			best = held
 
@@ -200,6 +206,58 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 	var grid: float = maxf(float(def.get("snap_m", cfg.get("piece_snap_m", 1.0))), 0.1)
 	return [Vector3(round(spot.x / grid) * grid, spot.y, round(spot.z / grid) * grid), turned, false]
+
+
+# A ceiling laid edge to edge beside a standing ceiling, at its height and turn, with no wall under it (Dave 9 Dec 2026, R-BUILD-CEILING-REACH:
+# "ceilings need to be able to snap to other ceilings as long as there is a foundation withing 3 ceilings of space from it"): the free cell
+# (2 m) beside a ceiling row nearest the cursor within JOIN_REACH_M, whose middle lies within CEILING_REACH_CELLS cells of a foundation's edge.
+# [spot, yaw, ground distance], or [] when none is near. It stands on the building (on_base), so the ground's reach does not refuse it.
+const CEILING_REACH_CELLS := 3
+const CEILING_CELL_M := 2.0
+
+static func ceiling_beside(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var best: Array = []
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(base.get("piece_kind", "")) != "floor" or bool(base.get("foundation", false)) or Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).length() > CEILING_CELL_M + JOIN_REACH_M:
+			continue
+
+		for step in [Vector2(CEILING_CELL_M, 0.0), Vector2(-CEILING_CELL_M, 0.0), Vector2(0.0, CEILING_CELL_M), Vector2(0.0, -CEILING_CELL_M)]:
+			var flat: Vector2 = world_of(row, step)
+			var at: Vector3 = Vector3(flat.x, float(row["pos"].y), flat.y)
+			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
+
+			if d >= JOIN_REACH_M or (not best.is_empty() and d >= float(best[2])) or _floor_at(cfg, at, rows) or not _foundation_within(cfg, at, rows, CEILING_REACH_CELLS * CEILING_CELL_M):
+				continue
+
+			best = [at, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d]
+
+	return best
+
+
+# Whether a ceiling cell already lies at `at` (its middle within a few cm, at its height).
+static func _floor_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
+	for row in rows:
+		if str(structure_of_state(cfg, int(row["state"])).get("piece_kind", "")) == "floor" and (row["pos"] as Vector3).distance_to(at) < 0.1:
+			return true
+
+	return false
+
+
+# Whether a foundation's footprint lies within `reach` metres of `at` across the ground (by its own sides).
+static func _foundation_within(cfg: Dictionary, at: Vector3, rows: Array, reach: float) -> bool:
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if bool(base.get("foundation", false)):
+			var local: Vector2 = local_of(row, at)
+
+			if absf(local.x) <= float(base.get("footprint_x", 4.0)) * 0.5 + reach and absf(local.y) <= float(base.get("footprint_z", 4.0)) * 0.5 + reach:
+				return true
+
+	return false
 
 
 # The tops of the walls standing round a ceiling cell whose middle is `cell` (a foundation's floor anchor): each wall (piece_kind "wall", any opening or tier)

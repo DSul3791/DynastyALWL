@@ -11876,7 +11876,7 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 			var sized: Array = (cfg.get("distribution", {}) as Dictionary).get("boulder_journey_size", [1.0, 1.0])
 			row["radius"] = radius * lerpf(float(sized[0]), float(sized[1]), journey)
 			row["ang"] = _rock_shape(journey, false, key)
-		_set_boulder_ore(row, _boulder_ore(spot, key, reads["ore_near"]), key)   # an outcrop: a pick takes this ore out of it (boulders.json ore); copper and tin resized; sets its total
+		_set_outcrop(row, spot, key, reads["ore_near"])   # an outcrop: a pick takes this ore out of it (boulders.json ore); copper and tin resized; sets its total
 		var left: int = _boulder_left_of(key, row)
 
 		if left <= 0:
@@ -12305,7 +12305,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 			row["sv"] = RockSkirt.variant_for_key(key)   # which talus layout: from the key, so a skirt and its worked chunks are the same after a restart
 
 		row["ang"] = _rock_shape(journey_mid if journey_mid >= 0.0 else 1.0, kind == "water", key) if kind not in ["scree", "crag"] else _rock_shape(1.0, false, key)   # scree and crags are freshly broken
-		_set_boulder_ore(row, _boulder_ore(spot, key, reads["ore_near"]), key)   # an outcrop where the geology has an ore near, limestone over limestone
+		_set_outcrop(row, spot, key, reads["ore_near"])   # an outcrop where the geology has an ore near, limestone over limestone
 		var left: int = _boulder_left_of(key, row)
 		taken.append([x, z, radius])   # a mined-out rock keeps its ground too, so no other try takes its place when the cell is laid again
 
@@ -12608,7 +12608,7 @@ func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable
 
 		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
 		var row: Dictionary = {"radius": r, "yaw": snappedf(rad_to_deg(float(chunks[n][4])), 0.1), "field": 1, "ang": _rock_shape(1.0, false, ckey)}   # freshly broken, like scree
-		_set_boulder_ore(row, _boulder_ore(on, ckey, reads["ore_near"]), ckey)
+		_set_outcrop(row, on, ckey, reads["ore_near"])
 		var left: int = _boulder_left_of(ckey, row)
 		taken.append([at.x, at.z, r])
 
@@ -13131,6 +13131,32 @@ func _at_mountain_foot(spot: Vector3, foot: Dictionary, ground: Callable) -> boo
 	return _relief(spot, float(foot.get("reach_m", 24.0)), ground) > float(foot.get("rise_m", 20.0))
 
 
+# A boulder's ore (_boulder_ore) set on its row, and for an ore of the geology its grade by how near the vein it lies (Dave 9 Dec 2026, QA #96,
+# R-RES-ORE-BY-VEIN: "if it's right against a vein or on top of it, the boulder should have like 50-60% ore and the rest stone. but the further
+# away from the veins they are they should lower the precentage of ore"; boulders are rocks, only bigger, so every rock row of the geology takes
+# it). boulders.json ore vein_grades [[reach_m, grade], ...], nearest first: the first reach with a body of that ore in it gives the grade.
+# "vein" tells the client to draw it as stone with lines of the ore, thicker with more ore, not as a whole ore rock.
+func _set_outcrop(row: Dictionary, spot: Vector3, key: int, body_at: Callable) -> void:
+	var ore: String = _boulder_ore(spot, key, body_at)
+	_set_boulder_ore(row, ore, key)
+	var cfg: Dictionary = _boulder_cfg.get("ore", {})
+	var items: Dictionary = cfg.get("items", {})
+
+	if ore == "" or not items.has(ore) or not body_at.is_valid():
+		return
+
+	var one: Dictionary = {ore: items[ore]}
+	var grade: float = float((cfg.get("vein_grades", []) as Array).back()[1]) if not (cfg.get("vein_grades", []) as Array).is_empty() else float(cfg.get("piece_share", 0.45))
+
+	for step in cfg.get("vein_grades", []):
+		if str(body_at.call(spot, float(step[0]), one, float(cfg.get("layer_depth_m", 10.0)))) == ore:
+			grade = float(step[1])
+			break
+
+	row["grade"] = grade
+	row["vein"] = 1
+
+
 # The ore a boulder is an outcrop of ("" for a plain boulder): the terrain's ore body within reach of it, for a share of the boulders chosen from the key.
 func _boulder_ore(spot: Vector3, key: int, body_at: Callable) -> String:
 	var cfg: Dictionary = _boulder_cfg.get("ore", {})
@@ -13481,7 +13507,7 @@ func _lay_out_cave_items(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void
 		if int(spots[n * 5 + 3]) == 1 and not _boulder_cfg.is_empty():
 			var radius: float = spots[n * 5 + 4]
 			var cave_row: Dictionary = {"radius": radius, "yaw": float(hash(key) % 360)}
-			_set_boulder_ore(cave_row, _boulder_ore(spot, key, ore_near), key)   # a cave boulder is an outcrop like one on the surface (Kathleen 10 Nov 2026: caves never rolled ore); sets its total
+			_set_outcrop(cave_row, spot, key, ore_near)   # a cave boulder is an outcrop like one on the surface (Kathleen 10 Nov 2026: caves never rolled ore); sets its total
 			var left: int = _boulder_left_of(key, cave_row)
 
 			if left > 0:
@@ -17703,7 +17729,7 @@ func _stands_on(base: Dictionary, def: Dictionary) -> bool:
 # still rests on something else (a panel on two walls, a ceiling on its other walls) does not hold `base` up. Rows within HOLDS_UP_ROWS_M only, so a
 # take-down reads the pieces round it, never the whole world.
 const HOLDS_UP_NEAR_M := 4.5    # a piece resting on `base` stands this close to it across the ground (a 65 panel's middle is a run off its wall top)
-const HOLDS_UP_SNAP_M := 7.0    # the rows one piece's snap reads round it (a foundation's anchors, a panel's edges, ROOF_ROW_REACH_M)
+const HOLDS_UP_SNAP_M := 12.0   # the rows one piece's snap reads round it (a foundation's anchors, a panel's edges, ROOF_ROW_REACH_M; a ceiling hung 3 cells off a foundation reads it: R-BUILD-CEILING-REACH)
 const HOLDS_UP_ROWS_M := HOLDS_UP_NEAR_M + HOLDS_UP_SNAP_M   # the rows read at all
 
 

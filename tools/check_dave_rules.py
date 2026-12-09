@@ -34,6 +34,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-PLAYER-UNSTUCK": ["test_unstuck"],
     "R-BUILD-NO-WALL-IN": ["test_unstuck"],
     "R-CTRL-DOOR-EASY": ["test_door_aim"],
+    "R-CTRL-TEAR-PIE": ["test_e_priority"],
     "R-WORLD-HOB-WAGON": ["test_hob_wagon"],
     "R-WORLD-GHOSTS": ["test_ruin_ghosts", "test_npc_view"],
     "R-WORLD-FLOATING-GROUND": ["test_ground_collapse"],
@@ -1324,14 +1325,14 @@ def hammer_menu():
 
 
 def blueprint_aim():
-    """R-BUILD-BLUEPRINT-AIM: the blueprint under the crosshair is the only target, near or far; its list shows; hold E take-down asks for Enter."""
+    """R-BUILD-BLUEPRINT-AIM: the blueprint under the crosshair is the only target, near or far; its list shows; hold E take-down is R-CTRL-TEAR-PIE."""
     reach = data("data/items/interact.json")
     view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
     held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
     check("R-BUILD-BLUEPRINT-AIM", float(reach["site_hit_m"]) >= 2.5, f"the hammer reaches a blueprint out to one tunable number (site_hit_m {reach['site_hit_m']})")
     check("R-BUILD-BLUEPRINT-AIM", '"site_aimed"' in view and "Interact.site_hit_m(), true)" not in held and "Interact.site_hit_m()" in held and "3.5, true)" in held, "the crosshair's blueprint wins E, and the hammer never builds the blueprint nearest its hit")
     check("R-BUILD-BLUEPRINT-AIM", '"always_lines": true' in view, "a blueprint's name and green/red list show whenever it is aimed at")
-    check("R-BUILD-BLUEPRINT-AIM", "Press Enter to tear down" in view and "func(): ask_tear_down(id, tear)" in view, "hold E take-down asks \"Press Enter to tear this down\" first")
+    check("R-CTRL-TEAR-PIE", "TEAR_HOLD_MS := 5000" in view and "TEAR_AGAIN_MS := 2000" in view and "Release and press E again to remove" in view and "func(): ask_tear_down(id, tear)" in view, "hold E take-down: 5 s pie, then let go and E again within 2 s")
 
 
 def e_eats_anywhere():

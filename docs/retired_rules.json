@@ -1,6 +1,7 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "press enter to tear down", "replaced_by": "R-CTRL-TEAR-PIE", "since": "2026-12-09"},
 		{"phrase": "in water the ruler shows by itself", "replaced_by": "R-HUD-ANGLE-INSPECT", "since": "2026-12-06"},
 		{"phrase": "treading water: still work", "replaced_by": "R-PLAYER-SWIM-REST", "since": "2026-12-06"},
 		{"phrase": "two stations, and a fire and anything, keep the 2.5 m gap", "replaced_by": "R-BUILD-FURNITURE-FLUSH", "since": "2026-12-05"},

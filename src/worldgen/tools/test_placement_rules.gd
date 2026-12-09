@@ -23,10 +23,10 @@ func _init() -> void:
 	check(Rules.footprint(cfg, "lean_to_kit") == Vector2(4.16, 5.44) and Rules.footprint(cfg, "campfire_kit") == Vector2.ZERO, "footprints come from structures.json (lean-to 4.16 x 5.44, fire none)")
 	check(Rules.blocked(cfg, "chest_kit", Vector3(0, 10, 0), []) == "", "an empty world blocks nothing")
 	var rows: Array = [{"pos": Vector3(0, 10, 0), "state": 1}]
-	check(Rules.blocked(cfg, "chest_kit", Vector3(1.0, 10, 0), rows) == "close", "a chest too near a fire is blocked")
+	check(Rules.blocked(cfg, "chest_kit", Vector3(0.8, 10, 0), rows) == "close", "a chest too near a fire is blocked (the 1 m gap, R-BUILD-NO-STATION-GAP)")
 	check(Rules.blocked(cfg, "bench_kit", Vector3(1.0, 10, 0), rows) == "", "furniture may stand beside a fire")
 	check(Rules.blocked(cfg, "campfire_kit", Vector3(1.5, 10, 0), rows) == "close" and Rules.blocked(cfg, "campfire_kit", Vector3(2.5, 10, 0), rows) == "", "a fire needs 2 m from another fire")
-	check(Rules.blocked(cfg, "campfire_kit", Vector3(2.2, 10, 0), [{"pos": Vector3(0, 10, 0), "state": 6}]) == "close", "a fire too near a structure is blocked")
+	check(Rules.blocked(cfg, "campfire_kit", Vector3(0.8, 10, 0), [{"pos": Vector3(0, 10, 0), "state": 6}]) == "close", "a fire too near a structure is blocked (the 1 m gap)")
 	# A fire on a foundation (Dave 10 Nov 2026): the foundation does not block it, a wall does, as on the server; the fire sits on its top.
 	var fire_base_state: int = int(cfg["structures"]["foundation_section"]["state"])
 	var fire_base_rows: Array = [{"pos": Vector3(0, 10, 0), "state": fire_base_state, "yaw": 0.0}]
@@ -40,12 +40,12 @@ func _init() -> void:
 			wall_kind = kind
 			break
 
-	check(wall_kind != "" and Rules.blocked(cfg, "campfire_kit", Vector3(0.5, 10.3, 0.5), fire_base_rows + [{"pos": Vector3(0, 10.3, 2.0), "state": int(cfg["structures"][wall_kind]["state"])}]) == "close", "a wall 1.6 m away still blocks the fire, as the server says (%s)" % wall_kind)
+	check(wall_kind != "" and Rules.blocked(cfg, "campfire_kit", Vector3(0.5, 10.3, 0.5), fire_base_rows + [{"pos": Vector3(0, 10.3, 1.2), "state": int(cfg["structures"][wall_kind]["state"])}]) == "close", "a wall 0.9 m away still blocks the fire, as the server says (%s)" % wall_kind)
 
-	# A rough bed inside a lean-to is free (the server allows it); outside the box but within the gap it is red.
+	# A rough bed inside a lean-to is free (the server allows it); outside the box it is free too (the 1 m gap is inside the box, R-BUILD-NO-STATION-GAP).
 	var lean_row: Array = [{"pos": Vector3(0, 10, 0), "state": 5, "yaw": 0.0}]
 	check(Rules.blocked(cfg, "rough_bed_kit", Vector3(0.3, 10, 0.2), lean_row) == "", "the ghost of a rough bed inside a lean-to is free")
-	check(Rules.blocked(cfg, "rough_bed_kit", Vector3(2.3, 10, 0.0), lean_row) == "close", "and red 2.3 m to the side, beyond the lean-to's box (half 2.08) but within the 2.5 m gap")
+	check(Rules.blocked(cfg, "rough_bed_kit", Vector3(2.3, 10, 0.0), lean_row) == "", "and free 2.3 m to the side, beyond the lean-to's box (half 2.08): no 2.5 m gap since 9 Dec 2026")
 	check(Rules.blocked(cfg, "chest_kit", Vector3(0.3, 10, 0.2), lean_row) == "overlap", "a chest through the lean-to's box is still refused")
 	# Storage furniture goes right up to a wall and beside a workbench or another chest (Dave 5 Dec 2026, R-BUILD-FURNITURE-FLUSH): boxes, not the 2.5 m gap.
 	var wall_state: int = int(cfg["structures"]["log_wall"]["state"])
@@ -58,7 +58,7 @@ func _init() -> void:
 	check(Rules.blocked(cfg, "plank_chest_kit", Vector3(0.38 + 0.45, 10, 0), chest_row, 0.0) == "" and Rules.blocked(cfg, "wooden_cupboard_kit", Vector3(0, 10, 0.25 + 0.25), chest_row, 0.0) == "", "chests and cupboards stand side by side")
 	check(Rules.blocked(cfg, "plank_chest_kit", Vector3(0.5, 10, 0), chest_row, 0.0) == "overlap", "but not one inside another")
 	check(Rules.blocked(cfg, "chest_kit", Vector3(0, 12.0, 0), chest_row, 0.0) == "", "a chest on the floor above another stands (boxes, not distance)")
-	check(Rules.blocked(cfg, "workbench_kit", Vector3(2.0, 10, 0), [{"pos": Vector3(0, 10, 0), "state": int(cfg["structures"]["stone_forge"]["state"]), "yaw": 0.0}], 0.0) == "close", "two workstations still keep the 2.5 m gap")
+	check(Rules.blocked(cfg, "workbench_kit", Vector3(2.0, 10, 0), [{"pos": Vector3(0, 10, 0), "state": int(cfg["structures"]["stone_forge"]["state"]), "yaw": 0.0}], 0.0) == "" and Rules.blocked(cfg, "workbench_kit", Vector3(0.8, 10, 0), [{"pos": Vector3(0, 10, 0), "state": int(cfg["structures"]["stone_forge"]["state"]), "yaw": 0.0}], 0.0) == "close", "two workstations stand 2 m apart, not 0.8 m (gap 1 m, R-BUILD-NO-STATION-GAP)")
 	var pushed: Vector3 = Rules.off_wall(cfg, "chest_kit", Vector3(0.5, 10.8, 0.125), Vector3(0, 0, 1))
 	check(is_equal_approx(pushed.z, 0.125 + 0.25 + Rules.FLUSH_GAP_M) and Rules.blocked(cfg, "chest_kit", Vector3(pushed.x, 10, pushed.z), against, 0.0) == "", "a chest aimed at a wall's face is set out flush against it, not red inside it")
 	check(Rules.off_wall(cfg, "chest_kit", Vector3(0.5, 10, 1.0), Vector3.UP) == Vector3(0.5, 10, 1.0) and Rules.off_wall(cfg, "workbench_kit", Vector3(0.5, 10.8, 0.125), Vector3(0, 0, 1)) == Vector3(0.5, 10.8, 0.125), "a floor aim, or a piece that is not snug, keeps its spot")
@@ -189,6 +189,12 @@ func _init() -> void:
 	check(is_equal_approx(beside[0].x, 32.0) and is_equal_approx(beside[0].z, 30.0) and int(beside[1]) == 0, "a floor meets a floor edge to edge (%s)" % str(beside))
 	var on_edge: Array = Rules.snap(cfg, "wall_section_kit", Vector3(31.2, 10.0, 30.1), 0, floor_rows)
 	check(is_equal_approx(on_edge[0].x, 31.0) and int(on_edge[1]) == 90, "a wall stands on a floor edge (%s)" % str(on_edge))
+	# A ceiling hangs beside a ceiling, at its height, while a foundation is within 3 cells (Dave 9 Dec 2026, R-BUILD-CEILING-REACH).
+	var hall: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(51.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(57.0, 12.7, 49.0), "state": 23, "yaw": 0.0}]
+	var hung: Array = Rules.snap(cfg, "floor_section_kit", Vector3(53.2, 12.0, 49.3), 0, hall)
+	check(bool(hung[2]) and hung[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "a ceiling snaps beside a ceiling near a foundation, at its height (%s)" % str(hung))
+	var too_far: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
+	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
 	items.report_position(1, Vector3(200.0, 10.0, 200.0))
 	var walls_before: int = items.world_item_count()
 

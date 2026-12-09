@@ -74,6 +74,10 @@ func _init() -> void:
 
 	for clip in Body.CLIP_MAP:
 		var source: String = str(Body.CLIP_MAP[clip][0])
+
+		if Body.EXTRA_CLIPS.has(source):
+			continue   # the directional walks and runs come from assets/character/Clips (_extra_clips, #2399/#2401), not her file; checked above on her player
+
 		_check(her_player.has_animation(source), "her file holds %s (the game's %s)" % [source, clip])
 
 	her_file.free()

@@ -3,7 +3,7 @@ extends SceneTree
 # The slow tick's lists (audit 18 Nov 2026 finding 3): each part walks its own list of items instead of every world item. An item is on a list
 # by what it is, never by a state that changes in place. This test runs two copies of the same world side by side, one on the lists and one on
 # the old walk over every item (_tick_lists_off), through every state a fire, a light, a kiln, a smelter, a pot and an item's lifetime pass
-# (a lit fire burns down to coals, warm ash, cold and is cleared; a torch is lit in place and burns out; a kept pile stays kept when more is dropped on it;
+# (a lit fire burns down to coals, warm ash and cold, and stays (QA #94); a torch is lit in place and burns out; a kept pile stays kept when more is dropped on it;
 # rain comes and goes), and compares every item after each slow tick. Then the small cases: a fire lit since the last full
 # sort burns on the next tick, an item gone from the world is skipped.
 #   godot --headless --path . --script res://src/worldgen/tools/test_tick_lists.gd      Prints "Test done: N pass, N fail".
@@ -126,7 +126,7 @@ func _init() -> void:
 
 	check(differ_at < 0, "the lists and the old walk leave every item the same after every slow tick (first difference at tick %d)" % differ_at)
 	check(states.has(ItemsScript.FIRE_STATE_COALS) and states.has(ItemsScript.FIRE_STATE_ASH), "the fires went through coals and warm ash (states seen %s)" % str(states.keys()))
-	check(not lists._items.has(int(ids_a["coals"])) and not lists._items.has(int(ids_a["ash"])), "fires left as coals and warm ash are cleared away in time")
+	check(lists._items.has(int(ids_a["coals"])) and lists._items.has(int(ids_a["ash"])), "fires left as coals and warm ash stay: a campfire never goes (QA #94, #2378)")
 	check(not lists._items.has(int(ids_a["standing_torch"])) or not bool(lists._items[int(ids_a["standing_torch"])]["struct"].get("lit", false)), "the torch lit in place burned out")
 	var pile_left: bool = false
 

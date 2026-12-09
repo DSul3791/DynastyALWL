@@ -1437,6 +1437,7 @@
    "stone_forge x1 w0",
    "stone_knife x1 w0",
    "stone_shovel x1 w0",
+   "straw_hat x1 w0",
    "tool_rack x1 w0",
    "torch x1 w0",
    "tree_roots x1 w4800",
@@ -5368,7 +5369,6 @@
    "hide_boots w0 []",
    "hide_gloves w0 []",
    "hide_cloak w0 []",
-   "straw_hat w0 []",
    "quiver w0 []"
   ],
   "fixture9257b02": [],
