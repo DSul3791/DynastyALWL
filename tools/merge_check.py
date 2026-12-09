@@ -321,6 +321,10 @@ master = subprocess.run([sys.executable, "tools/item_master.py", "--check"], cap
 if master.returncode != 0:   # a warning only: the master list lives outside the repo (tech/ITEM_MASTER.md)
     print("WARNING:", master.stdout.strip())
 
+parse = subprocess.run([sys.executable, "tools/parse_scan.py"], capture_output=True, text=True)
+if parse.returncode != 0:   # warn-only for now (a new check starts warn-only): a clashing or twice-defined name stops Godot loading the file (#2302, #2389)
+    print("WARNING: parse_scan (fix before a lane run):\n" + parse.stdout.strip()[-1500:])
+
 if problems:
     print("MERGE CHECK FAILED:")
     for p in problems:
