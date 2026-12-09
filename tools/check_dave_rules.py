@@ -960,16 +960,16 @@ def tier_looks():
 
 
 def wall_costs():
-    """R-BUILD-WALL-COSTS: Refined wall 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; Rustic wall 48 Copper nails or better, 12 Planks; each tier's empty doorway frames cost one wall (double two)."""
+    """R-BUILD-WALL-COSTS: Refined wall 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; Rustic wall 42 Copper nails or better, 12 Planks; each tier's empty doorway frames cost one wall (double two)."""
     bps = data("data/items/blueprints.json")["blueprints"]
     want = {"bronze_nails": 48, "lumber": 2, "hardwood_board": 10}
     for kind, mult in (("wall_section", 1), ("doorway_section", 1), ("wood_arched_doorway", 1), ("double_doorway", 2), ("wood_double_arched_doorway", 2)):
         got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in want.items()}, f"{kind} costs {mult}x the Refined wall (48 Bronze nails or better, 2 Planks, 10 Hardwood boards): {got}")
-    rustic = {"copper_nails": 48, "lumber": 12}
+    rustic = {"copper_nails": 42, "lumber": 12}
     for kind, mult in (("log_wall", 1), ("log_doorway", 1), ("log_arched_doorway", 1), ("log_double_doorway", 2), ("log_double_arched_doorway", 2)):
         got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
-        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (48 Copper nails or better, 12 Planks): {got}")
+        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (42 Copper nails or better, 12 Planks): {got}")
 
 
 def tent():

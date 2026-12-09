@@ -7382,7 +7382,7 @@
 			"kind": "placeable",
 			"description": "Round logs lashed in a wall, two metres wide. Warm and sturdy.",
 			"how_to_get": [
-				"Build with a hammer (right click): 48 Copper nails or better, 12 Plank"
+				"Build with a hammer (right click): 42 Copper nails or better, 12 Plank"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -7402,9 +7402,9 @@
 		"log_floor_kit": {
 			"name": "Rustic - Ceiling",
 			"kind": "placeable",
-			"description": "Logs laid side by side on a frame. A rough, strong ceiling.",
+			"description": "Planks laid side by side on a frame. A rough, strong ceiling.",
 			"how_to_get": [
-				"Build with a hammer (right click): 8 Log, 2 Twine"
+				"Build with a hammer (right click): 12 Plank, 42 Copper nails or better"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -7426,7 +7426,7 @@
 			"kind": "placeable",
 			"description": "A log frame covered in thatch. Keeps the rain off a cabin.",
 			"how_to_get": [
-				"Build with a hammer (right click): 4 Log, 14 Bark shingle, 2 Twine"
+				"Build with a hammer (right click): 11 Plank, 16 Copper nails or better"
 			],
 			"used_for": [
 				"Used in Log cabin set"
@@ -8151,7 +8151,7 @@
 			"kind": "placeable",
 			"description": "A log wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 48 Copper nails or better, 12 Plank"
+				"Build with a hammer (right click): 42 Copper nails or better, 12 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8937,7 +8937,7 @@
 			"kind": "placeable",
 			"description": "A flight of hewn log steps up to the next ceiling.",
 			"how_to_get": [
-				"Build with a hammer (right click): 8 Log, 2 Twine"
+				"Build with a hammer (right click): 8 Plank, 16 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13681,7 +13681,7 @@
 			"kind": "structure",
 			"description": "A log wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 96 Copper nails or better, 24 Plank"
+				"Build with a hammer (right click): 84 Copper nails or better, 24 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13691,7 +13691,7 @@
 			"kind": "structure",
 			"description": "A log wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 48 Copper nails or better, 12 Plank"
+				"Build with a hammer (right click): 42 Copper nails or better, 12 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13701,7 +13701,7 @@
 			"kind": "structure",
 			"description": "A log wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 96 Copper nails or better, 24 Plank"
+				"Build with a hammer (right click): 84 Copper nails or better, 24 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true
