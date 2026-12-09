@@ -803,7 +803,7 @@ func _process_body(delta: float) -> void:
 				_client.items.show_notice(StarReadingScript.TEXT)
 
 			if _client.get("net") != null:
-				_client.net.inventory_action.rpc_id(1, StarReadingScript.NetScript.ACT_STARS, 0, 0, 0, Vector3.ZERO)   # the server checks and counts it (goal stars_south)
+				_client.net.inventory_action.rpc_id(1, StarReadingScript.ACT_STARS, 0, 0, 0, Vector3.ZERO)   # the server checks and counts it (goal stars_south)
 
 	if now_msec >= _fire_next_msec and _client.get("game_clock") != null:
 		_fire_next_msec = now_msec + 1000

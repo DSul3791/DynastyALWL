@@ -14,6 +14,9 @@ import json, math, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
+    "R-RES-LOGS-STAY": ["test_server_items"],
+    "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
+    "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
@@ -1454,6 +1457,12 @@ def no_remake():
         check("R-ART-STYLE", "photorealistic fantasy exaggerated" in txt, f"{rel} asks for Dave's style, photorealistic fantasy exaggerated (R-ART-STYLE)")
 
 
+def install_folder():
+    """R-PACK-INSTALL-FOLDER: the installer always shows the folder page (Dave 9 Dec 2026)."""
+    iss = (ROOT / "deploy/client/dynasty.iss").read_text(encoding="utf-8")
+    check("R-PACK-INSTALL-FOLDER", re.search(r"^DisableDirPage=no\s*$", iss, re.M) is not None, "the installer lets the player choose the install folder every time (DisableDirPage=no)")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -1467,7 +1476,7 @@ def main():
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder}
     for key, step in steps.items():
         try:
             step()

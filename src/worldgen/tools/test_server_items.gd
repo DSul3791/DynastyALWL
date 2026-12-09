@@ -235,6 +235,10 @@ func _init() -> void:
 	check(items.world_item_count() == 1, "a pile outlives the loose 20 minutes")
 	items.tick(ItemsScript.PILE_LIFETIME_S + 1.0)
 	check(items.world_item_count() == 0, "and goes after its 2 hours")
+	items.drop_in_world(items.table.number_of("log_oak"), 1, pile_at)
+	items.tick(ItemsScript.SPLIT_LIFETIME_S + 1.0)
+	check(items.world_item_count() == 1, "a log never despawns (Dave 9 Dec: log piles gone after a relog)")
+	items.clear_dropped(Vector3.ZERO, 1.0e7)
 	# Rock piles (Dave 19 Nov 2026, boulders PLAN.md 5b; rounded mounds since 4 Dec 2026, R-RES-ROCK-PILES): a big pile takes in what lands beside it, however wide it grew, but stops at a building.
 	items.drop_in_world(stone, 20000, pile_at)
 	var cone_r: float = items._cone_radius_of(stone, 20000)
@@ -3391,10 +3395,10 @@ func _init() -> void:
 	check(lz.rot_scanned == 0 and lz.rot_removed == 0, "a second pass has nothing left to do")
 	lz._saplings.clear()
 	lz._saplings.append({"slot": 0, "chunk": [0, 0], "species": int(lz._flora_by_name[tree_name]["id"]), "pos": Vector3(1.0, 10.0, 1.0), "planted_at": 0.0})
-	lazy_clock[0] = 7.0 * day_s
+	lazy_clock[0] = 3.5 * day_s   # between young (1.5 days) and grown (6 days), R-RES-TREE-GROWTH
 	var young: float = lz._sapling_height(lz._saplings[0], lazy_clock[0])
 	var full_h: float = float(lz._flora_by_name[tree_name]["height_m"][0])
-	check(young > full_h * 0.4 and young < full_h * 0.9, "a sapling 7 game days offline is a young tree by the next look (%.1f of %.1f m)" % [young, full_h])
+	check(young > full_h * 0.4 and young < full_h * 0.9, "a sapling 3.5 game days offline is a young tree by the next look (%.1f of %.1f m)" % [young, full_h])
 	check(lz.dynamic_tree_info(Vector2i(0, 0), (int(lz._flora_by_name[tree_name]["id"]) << 16) | 0xFFFF).is_empty(), "and cannot be felled yet")
 	lazy_clock[0] = 13.0 * day_s
 	check(not lz.dynamic_tree_info(Vector2i(0, 0), (int(lz._flora_by_name[tree_name]["id"]) << 16) | 0xFFFF).is_empty(), "after 12 game days it is a full tree that can be felled")

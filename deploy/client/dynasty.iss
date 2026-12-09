@@ -13,8 +13,9 @@ AppVersion=build {#Build}
 AppPublisher=Dynasty
 DefaultDirName={localappdata}\Programs\Dynasty
 ; The player picks the folder (tester idea QA #49, Dave 8 Dec 2026: "the installer should allow you to choose the install folder"). The page shows the
-; space needed and free; an update reuses the folder chosen before (UsePreviousAppDir, on by default) and skips the page.
-DisableDirPage=auto
+; space needed and free. Dave 9 Dec 2026: "from now on the installer should let you choose where to install the game": the page shows on every
+; install, an update too (filled in with the folder chosen before, UsePreviousAppDir); a silent install (/VERYSILENT) still skips it.
+DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=.
