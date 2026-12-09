@@ -55,6 +55,7 @@ func _sphere() -> void:
 
 
 func _reading() -> void:
+	check(StarReading.ACT_STARS == Net.ACT_STARS, "the star reading sends the server's ACT_STARS")
 	var r = StarReading.new()
 	var cross: Vector3 = Vector3(0.0, 0.6, 0.8).normalized()
 	var away: Vector3 = Vector3(0.0, 0.6, -0.8).normalized()

@@ -3395,10 +3395,10 @@ func _init() -> void:
 	check(lz.rot_scanned == 0 and lz.rot_removed == 0, "a second pass has nothing left to do")
 	lz._saplings.clear()
 	lz._saplings.append({"slot": 0, "chunk": [0, 0], "species": int(lz._flora_by_name[tree_name]["id"]), "pos": Vector3(1.0, 10.0, 1.0), "planted_at": 0.0})
-	lazy_clock[0] = 7.0 * day_s
+	lazy_clock[0] = 3.5 * day_s   # between young (1.5 days) and grown (6 days), R-RES-TREE-GROWTH
 	var young: float = lz._sapling_height(lz._saplings[0], lazy_clock[0])
 	var full_h: float = float(lz._flora_by_name[tree_name]["height_m"][0])
-	check(young > full_h * 0.4 and young < full_h * 0.9, "a sapling 7 game days offline is a young tree by the next look (%.1f of %.1f m)" % [young, full_h])
+	check(young > full_h * 0.4 and young < full_h * 0.9, "a sapling 3.5 game days offline is a young tree by the next look (%.1f of %.1f m)" % [young, full_h])
 	check(lz.dynamic_tree_info(Vector2i(0, 0), (int(lz._flora_by_name[tree_name]["id"]) << 16) | 0xFFFF).is_empty(), "and cannot be felled yet")
 	lazy_clock[0] = 13.0 * day_s
 	check(not lz.dynamic_tree_info(Vector2i(0, 0), (int(lz._flora_by_name[tree_name]["id"]) << 16) | 0xFFFF).is_empty(), "after 12 game days it is a full tree that can be felled")
