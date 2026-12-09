@@ -189,6 +189,12 @@ func _init() -> void:
 	check(is_equal_approx(beside[0].x, 32.0) and is_equal_approx(beside[0].z, 30.0) and int(beside[1]) == 0, "a floor meets a floor edge to edge (%s)" % str(beside))
 	var on_edge: Array = Rules.snap(cfg, "wall_section_kit", Vector3(31.2, 10.0, 30.1), 0, floor_rows)
 	check(is_equal_approx(on_edge[0].x, 31.0) and int(on_edge[1]) == 90, "a wall stands on a floor edge (%s)" % str(on_edge))
+	# A ceiling hangs beside a ceiling, at its height, while a foundation is within 3 cells (Dave 9 Dec 2026, R-BUILD-CEILING-REACH).
+	var hall: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(51.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(57.0, 12.7, 49.0), "state": 23, "yaw": 0.0}]
+	var hung: Array = Rules.snap(cfg, "floor_section_kit", Vector3(53.2, 12.0, 49.3), 0, hall)
+	check(bool(hung[2]) and hung[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "a ceiling snaps beside a ceiling near a foundation, at its height (%s)" % str(hung))
+	var too_far: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
+	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
 	items.report_position(1, Vector3(200.0, 10.0, 200.0))
 	var walls_before: int = items.world_item_count()
 
