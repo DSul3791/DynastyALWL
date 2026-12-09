@@ -77,7 +77,7 @@ func _check_colours() -> void:
 		check(ArtKit.STAT_FILL.has(stat) and ArtKit.STAT_GLYPH.has(stat), "%s has a fill and a glyph" % stat)
 
 	check(ArtKit.STAT_FILL["Exertion"] == Color("#C08F3E"), "Exertion fill is #C08F3E")
-	check(ArtKit.wear_colour(0.9) == ArtKit.WEAR_GOOD and ArtKit.wear_colour(0.5) == ArtKit.WEAR_WORN and ArtKit.wear_colour(0.1) == ArtKit.BAD, "durability colours: good, worn, nearly broken")
+	check(ArtKit.wear_colour(0.9) == ArtKit.WEAR_GOOD and ArtKit.wear_colour(0.5) == ArtKit.WEAR_WORN and ArtKit.wear_colour(0.1) == ArtKit.BAD and ArtKit.wear_colour(0.3) == ArtKit.WEAR_LOW, "durability colours: good, worn, well worn, nearly broken (QA #119)")
 
 	for which in ["cinzel", "cinzel_bold", "garamond", "garamond_semibold"]:
 		check(ArtKit.font(which) != null, "font %s loads" % which)

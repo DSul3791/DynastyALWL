@@ -60,6 +60,7 @@ const BAD := Color("#BF2E24")
 const OUTLINE := Color("#0A0604")
 const WEAR_GOOD := Color("#8FA35A")
 const WEAR_WORN := Color("#C9A054")
+const WEAR_LOW := Color("#D9752B")   # orange: well worn (QA #119: green, yellow, orange, red)
 const HATCH := Color("#3A2C1F")
 const CRAFT_GLOW := Color(1.0, 0.784, 0.392, 0.35)  # #FFC864 at 35 %
 
@@ -171,7 +172,10 @@ static func wear_colour(share: float) -> Color:
 	if share > 0.6:
 		return WEAR_GOOD
 
-	return WEAR_WORN if share > 0.3 else BAD
+	if share > 0.4:
+		return WEAR_WORN
+
+	return WEAR_LOW if share > 0.2 else BAD   # QA #119 (9 Dec 2026): green, yellow, orange, then red close to breaking
 
 
 static func lighter(c: Color, by: float) -> Color:
