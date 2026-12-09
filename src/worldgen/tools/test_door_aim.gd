@@ -246,6 +246,10 @@ func _special_cases(view, _net, table, structures: Dictionary, feet: Array, faci
 	facing[0] = (view._world[6]["pos"] - eye).normalized()
 	check(str(view.current_interaction().get("kind", "")) == "pickup", "the stick itself on the crosshair, in front of the wall: the stick (%s)" % str(view.current_interaction().get("prompt", "")))
 	view._world.erase(6)
+	view._world[5] = _row(table, structures["chest"], _world_at(Vector3(0.0, 0.0, -1.5), 0.0), 0.0)   # a chest pushed against the wall
+	facing[0] = (view.aim_point(5, feet[0]) - eye).normalized()
+	check(str(view.current_interaction().get("prompt", "")).begins_with("Press E to open (hold E"), "a chest against the wall, aimed at: the chest (%s)" % str(view.current_interaction().get("prompt", "")))
+	view._world.erase(5)
 	facing[0] = (_world_at(Vector3(0.0, 1.0, 0.0), 0.0) - eye).normalized()
 	view._world.erase(7)
 	check(not view.door_on_ray(eye, facing[0], ViewScript.DOOR_AIM_REACH_M).is_empty(), "with the wall gone, the door is aimed at again")

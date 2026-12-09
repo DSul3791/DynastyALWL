@@ -728,7 +728,7 @@ func current_interaction() -> Dictionary:
 		var wall_best: Dictionary = best
 
 		for found in in_cone:
-			if not found.has("wall_m") and eye_w.distance_to(found["point"]) < float(wall_best["wall_m"]) - DOOR_FRONT_M and aim_cos_of(found["point"]) >= WALL_FRONT_COS \
+			if not found.has("wall_m") and eye_w.distance_to(found["point"]) < float(wall_best["wall_m"]) + WALL_BEHIND_M and aim_cos_of(found["point"]) >= WALL_FRONT_COS \
 					and (best == wall_best or aim_cos_of(found["point"]) > aim_cos_of(best["point"])):
 				best = found
 
@@ -1198,7 +1198,13 @@ func _probe_structure() -> Dictionary:
 			door["door_m"] = eye.distance_to(door_hit[1])   # current_interaction: something aimed at nearer than this stands in front of it
 			return door
 
-	if door_hit.is_empty() and not wall_hit.is_empty():   # the crosshair is on a wall (QA #122, Dave 9 Dec 2026: "the cross hairs should be main target first")
+	var near_on_wall: bool = false   # a station, chest or wall torch at the wall, right on the crosshair: it, not the wall
+
+	if near != 0 and not wall_hit.is_empty() and near != int(wall_hit[0]) and not bool(_structure_by_state(int(_world[near]["state"])).get("piece", false)):
+		var near_point: Vector3 = aim_point(near, here)
+		near_on_wall = aim_cos_of(near_point) >= WALL_FRONT_COS and eye.distance_to(near_point) < eye.distance_to(wall_hit[1]) + WALL_BEHIND_M
+
+	if door_hit.is_empty() and not wall_hit.is_empty() and not near_on_wall:   # the crosshair is on a wall (QA #122, Dave 9 Dec 2026: "the cross hairs should be main target first")
 		var wall: Dictionary = _probe_structure_for(int(wall_hit[0]))
 
 		if not wall.is_empty():
@@ -4149,7 +4155,8 @@ const DOOR_AIM_REACH_M := 3.5   # along the ray from the eyes: a door whose foot
 const DOOR_AIM_GROW_M := 0.08   # each solid box a little larger, so the edge of a thin leaf is not missed
 const DOOR_FRONT_M := 0.25      # a chest or station aimed at this much nearer than the door stands in front of it
 var wall_hit: Array = []   # door_on_ray: [wall or empty doorway id, where the aim ray meets it] when that is the first thing it meets, else []
-const WALL_FRONT_COS := 0.996   # cos 5 degrees: a thing in front of an aimed wall wins only when the crosshair is right on it (QA #122)
+const WALL_FRONT_COS := 0.996   # cos 5 degrees: a thing at or in front of an aimed wall wins only when the crosshair is right on it (QA #122)
+const WALL_BEHIND_M := 0.3      # its aim point may lie this far past where the ray meets the wall (a wall torch, a chest pushed against it)
 var _door_shapes: Dictionary = {}   # state -> Array of [Transform3D in the piece's own space, half size]: built once from its look
 
 
