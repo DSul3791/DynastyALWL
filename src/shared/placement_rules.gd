@@ -190,7 +190,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
 			var hung: Array = ceiling_beside(cfg, spot, rows)
 
-			if not hung.is_empty() and (best.is_empty() or float(hung[2]) < float(best[2])):
+			if not hung.is_empty() and (best.is_empty() or float(hung[2]) < float(best[2]) - ANCHOR_TIE_M):
 				best = hung
 
 		if best.is_empty():
