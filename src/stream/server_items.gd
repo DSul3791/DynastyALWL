@@ -8695,6 +8695,9 @@ func _expire_items(spent: float) -> void:
 		if _items[id].has("scatter") or float(_items[id]["left"]) > 1.0e8 or _items[id].get("inst", {}).has("bag"):
 			continue   # a dropped bag that holds anything never despawns, so its contents are never lost (master s3.9 rule 3); empty, it ages as any item
 
+		if _loose_log(_items[id]):
+			continue   # logs and log piles never despawn (Dave 9 Dec 2026: "large log piles around our campsite ... when I logged back in they were all gone")
+
 		_items[id]["left"] -= spent
 
 		if _items[id]["left"] <= 0.0:

@@ -235,6 +235,10 @@ func _init() -> void:
 	check(items.world_item_count() == 1, "a pile outlives the loose 20 minutes")
 	items.tick(ItemsScript.PILE_LIFETIME_S + 1.0)
 	check(items.world_item_count() == 0, "and goes after its 2 hours")
+	items.drop_in_world(items.table.number_of("log_oak"), 1, pile_at)
+	items.tick(ItemsScript.SPLIT_LIFETIME_S + 1.0)
+	check(items.world_item_count() == 1, "a log never despawns (Dave 9 Dec: log piles gone after a relog)")
+	items.clear_dropped(Vector3.ZERO, 1.0e7)
 	# Rock piles (Dave 19 Nov 2026, boulders PLAN.md 5b; rounded mounds since 4 Dec 2026, R-RES-ROCK-PILES): a big pile takes in what lands beside it, however wide it grew, but stops at a building.
 	items.drop_in_world(stone, 20000, pile_at)
 	var cone_r: float = items._cone_radius_of(stone, 20000)
