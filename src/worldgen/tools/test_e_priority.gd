@@ -99,23 +99,27 @@ func _init() -> void:
 	calls.clear()
 	view._hold_next_msec = 0
 	check(view.hold_e_step() and calls.is_empty(), "case 2 hold: aimed at the block, so no sweep, and the split does not repeat (%s)" % str(calls))
+	# Hold E take-down (R-CTRL-TEAR-PIE): 5 s held with a pie, let go, E again within 2 s.
+	var now: int = Time.get_ticks_msec()
+	view._e_start_msec = now
 	view.current_interaction()["hold"].call()
-	check(calls.is_empty() and view._prompt.text.begins_with("Press Enter to tear down"), "case 2 hold: hold E asks first, nothing taken yet (R-BUILD-BLUEPRINT-AIM: \"Press Enter to tear this down\") (%s, %s)" % [str(calls), view._prompt.text])
-	var esc := InputEventKey.new()
-	esc.keycode = KEY_ESCAPE
-	esc.pressed = true
-	check(view.take_tear_key(esc) and calls.is_empty(), "Esc keeps it")
-	var enter := InputEventKey.new()
-	enter.keycode = KEY_ENTER
-	enter.pressed = true
-	check(not view.take_tear_key(enter) and calls.is_empty(), "after Esc, Enter does nothing")
+	check(calls.is_empty() and view._tear_phase == 1, "case 2 hold: the 5 s pie starts, nothing taken yet (%s)" % str(calls))
+	view._tear_tick(now + 2000, false)
+	check(calls.is_empty() and view._tear_phase == 0, "let go before 5 s: it stays")
+	view._e_start_msec = now
 	view.current_interaction()["hold"].call()
-	check(view.take_tear_key(enter), "asked again, Enter is the answer")
-	check(calls == [[Net.ACT_PICKUP, 1]], "case 2 hold then Enter: the block itself is picked up, like every structure (Dave 2 Nov 2026) (%s)" % str(calls))
-	view.current_interaction()["hold"].call()
-	view._tear_until_msec = Time.get_ticks_msec() - 1
+	view._tear_tick(now + 5001, true)
+	check(view._prompt.text.begins_with("Release and press E again"), "after 5 s: the release line (%s)" % view._prompt.text)
+	view._tear_tick(now + 5100, false)
+	view._tear_until_msec = Time.get_ticks_msec() + 2000
+	check(view.press_e() and calls == [[Net.ACT_PICKUP, 1]], "let go and E again within 2 s: the block itself is picked up, like every structure (Dave 2 Nov 2026) (%s)" % str(calls))
 	calls.clear()
-	check(not view.take_tear_key(enter) and calls.is_empty(), "an Enter after the question has timed out tears nothing down")
+	view._e_start_msec = now
+	view.current_interaction()["hold"].call()
+	view._tear_tick(now + 5001, true)
+	view._tear_tick(now + 5100, false)
+	view._tear_tick(view._tear_until_msec + 1, false)
+	check(calls.is_empty() and view._tear_phase == 0, "no second press within 2 s: it stays")
 	calls.clear()
 	view._auto_pickup_tick(Time.get_ticks_msec() + 2000)
 	check(calls.is_empty(), "case 2 auto pickup: nothing is picked up beside the block (%s)" % str(calls))
