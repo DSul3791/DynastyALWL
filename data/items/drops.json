@@ -432,6 +432,8 @@
 		"tree_max": 22,
 		"size_scaled_note": "true: the felling blows use the tree's own drawn trunk radius (species trunk_m x height / reference height) instead of the species trunk_m, so small trees take fewer blows and big ones more. Off until Dave decides (QA card tree-hits-follow-size).",
 		"size_scaled": false,
+		"aim_note": "QA #105, Dave 9 Dec 2026 (R-RES-FELL-AIM): a tree falls the way the feller aims (away from where they stand), with a woodcutting skill share s = (level - 1) / 99. With chance any_way_chance x (1 - s) it goes any way at all; else it misses the aim by up to miss_deg x (1 - s). Then the wind turns it toward where it blows by wind (0..1) x wind_pull, half that for a master. PROVISIONAL FA-1: the thread's pick, Dave tunes.",
+		"aim": {"any_way_chance": 0.5, "miss_deg": 30.0, "wind_pull": 0.5},
 		"old_tree_base": 4.0,
 		"old_tree_per_trunk_m": 30.0,
 		"old_tree_min": 4,
