@@ -2570,14 +2570,17 @@ func _stamp_walkers(now: int) -> void:
 	var here: Vector3 = body.global_position
 	var spots: Array = []
 
-	for view in [_animal_view_node, _npc_view]:
-		if view != null:
-			spots.append_array(view.trail_points(here, grass.trail_reach_m()))
+	if _animal_view_node != null:
+		spots.append_array(_animal_view_node.trail_spots(here, grass.trail_reach_m()))   # [point, radius]: each animal as wide as it is (QA #110)
 
-	spots.sort_custom(func(a, b): return a.distance_squared_to(here) < b.distance_squared_to(here))
+	if _npc_view != null:
+		for point in _npc_view.trail_points(here, grass.trail_reach_m()):
+			spots.append([point, PlayerViewScript.TRAIL_RADIUS_M])
+
+	spots.sort_custom(func(a, b): return (a[0] as Vector3).distance_squared_to(here) < (b[0] as Vector3).distance_squared_to(here))
 
 	for n in range(mini(spots.size(), grass.trail_budget())):
-		grass.stamp(spots[n])
+		grass.flatten(spots[n][0], float(spots[n][1]))   # flatten, not stamp: stamp moves the trample map's window, which follows this player only
 
 	# The other players mat the grass as the player does (tester report #7, 23 Nov 2026), outside the walkers' budget so a herd nearby
 	# never leaves a friend without a trail. flatten, not stamp: stamp also moves the trample map's window, which follows this player only.
