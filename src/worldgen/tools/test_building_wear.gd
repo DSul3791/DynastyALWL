@@ -103,7 +103,7 @@ func _init() -> void:
 
 	_clear()
 	_give("stone_hammer", 1)
-	for c in bp["cost"]:   # its blueprint cost from the data (R-BUILD-WALL-COSTS, 5 Dec 2026: 48 Copper nails or better, 12 Planks)
+	for c in bp["cost"]:   # its blueprint cost from the data (R-BUILD-WALL-COSTS, 5 Dec 2026: 42 Copper nails or better, 12 Planks since 9 Dec)
 		_give(str(c[0]), int(c[1]))
 
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(200.0, 10.0, 202.0))
