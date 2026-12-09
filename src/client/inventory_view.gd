@@ -163,18 +163,23 @@ var _rock_look_msec: int = 0
 var _rock_look_more: bool = false   # the last look ran out of its frame budget
 var _boulder_rock: ShaderMaterial
 var _boulder_cracks: ShaderMaterial   # the cracks drawn over a worked boulder (BugsList entry 3), one material, its depth per boulder (instance uniforms)
-var _outcrop_rock: Dictionary = {}       # the boulder row's "ore" -> its own ShaderMaterial (OUTCROP_LOOK)
+var _outcrop_rock: Dictionary = {}       # "ore@grade" -> its own ShaderMaterial (OUTCROP_LOOK)
 const OreRockLook := preload("res://src/client/ore_rock_look.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 # Outcrop boulders (Kathleen, 10 Nov 2026; Dave could not tell an ore boulder from a plain one). The server sends a boulder's "ore" (boulders.json ore:
 # an ore body within reach, or the boulder's own limestone, chalk or marble); the client draws it in the same granite-and-moss shader with the stone tinted
 # toward the ore's rock and mineral streaks through it, and the streaks keep the moss off. Subtle on purpose: read from about 10 m, not a neon tell.
-# Copper, tin and iron are not here: they are their own rocks (OreRockLook, Dave's photos and words 16, 17 and 19 Nov 2026).
+# Copper, tin and iron here are for a rock by a vein (row "vein"); their river rocks are their own (OreRockLook, Dave's photos 16, 17 and 19 Nov 2026).
 # ore: [stone tint, tint share, streak colour, streak width (0..0.5 of the band), flat (0 steep veins, 1 flat seams), halo share, fleck share]
 const OUTCROP_LOOK := {
 	"coal": [Color(0.07, 0.07, 0.07), 0.85, Color(0.015, 0.015, 0.015), 0.25, 1.0, 0.3, 0.0],    # near-black, flat black bands: a seam reads as coal (coordinator for Dave 22 Nov 2026: resources read as what they are)
 	"salt": [Color(0.42, 0.4, 0.37), 0.4, Color(0.8, 0.78, 0.72), 0.16, 1.0, 0.2, 0.05],           # pale crusted beds
-	"limestone": [Color(0.58, 0.55, 0.47), 0.7, Color(0.66, 0.63, 0.56), 0.04, 0.6, 0.0, 0.05],     # pale cream bedding
+	"limestone": [Color(0.58, 0.55, 0.47), 0.7, Color(0.86, 0.85, 0.8), 0.05, 0.6, 0.0, 0.05],      # pale cream bedding with white lines and wash (Dave 9 Dec 2026)
+	# Ores of the geology in an ordinary rock (row "vein", Dave 9 Dec 2026, QA #96): stone with lines of the ore and their rain wash down the sides;
+	# a whole ore rock of the rivers keeps its photo look (OreRockLook).
+	"copper": [Color(0.32, 0.31, 0.28), 0.2, Color(0.1, 0.46, 0.3), 0.06, 0.35, 0.25, 0.04],       # green malachite lines
+	"iron": [Color(0.36, 0.3, 0.26), 0.3, Color(0.45, 0.17, 0.07), 0.06, 0.35, 0.3, 0.04],         # red-brown rust lines
+	"tin": [Color(0.48, 0.47, 0.45), 0.3, Color(0.14, 0.14, 0.15), 0.05, 0.4, 0.1, 0.08],          # darker grey lines in pale granite
 	"chalk": [Color(0.72, 0.71, 0.66), 0.75, Color(0.3, 0.3, 0.3), 0.03, 0.9, 0.0, 0.04],          # white, with dark flint bands
 	"marble": [Color(0.64, 0.64, 0.62), 0.7, Color(0.42, 0.43, 0.45), 0.05, 0.3, 0.1, 0.0],         # grey veining
 	# Pocket rocks a dig opens (resource distribution stage 2, boulders.json distribution pockets): small, freshly dug, so a clear tell.
@@ -197,6 +202,12 @@ const OUTCROP_GLSL := """	vec3 rock = mix(stone, ore_tint, tint_share) * (0.85 +
 		float fleck = step(1.0 - fleck_share, fract(sin(dot(floor(lp * 22.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453));
 		rock = mix(rock, vein_color, clamp(max(max(streak, halo), fleck * (1.0 - v)), 0.0, 1.0));
 		moss *= 1.0 - streak;
+		// Rain wash (Dave 9 Dec 2026): thin streaks of the ore's colour running down the steep sides, more with more ore.
+		float steep = 1.0 - clamp(abs(world_normal.y) * 1.6, 0.0, 1.0);
+		float lane = abs(sin((lp.x + lp.z) * 17.0 + 2.0 * sin(lp.x * 3.1 - lp.z * 2.3)));
+		float wash = (1.0 - smoothstep(0.15, 0.45, lane)) * steep * wash_share * (0.6 + 0.4 * sin(lp.y * 3.0 + lp.x * 5.0));
+		rock = mix(rock, vein_color, clamp(wash, 0.0, 0.7));
+		moss *= 1.0 - clamp(wash, 0.0, 1.0);
 	}
 	ALBEDO = mix(rock, moss_color * (0.8 + 0.4 * mottle), moss);"""
 var _chest_buttons: Array = []
@@ -4447,19 +4458,20 @@ uniform float vein_width = 0.1;
 uniform float vein_flat = 0.0;
 uniform float halo_share = 0.0;
 uniform float fleck_share = 0.0;
+uniform float wash_share = 0.0;
 uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle), moss_color * (0.8 + 0.4 * mottle), moss);", OUTCROP_GLSL))
 		_boulder_rock = ShaderMaterial.new()
 		_boulder_rock.shader = shader
 		_boulder_rock.set_shader_parameter("fade_start", 100000.0)
 		_boulder_rock.set_shader_parameter("fade_end", 100001.0)
 
-	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", "")))   # copper, tin and iron: Dave's photos
+	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", ""))) and not extra.has("vein")   # copper, tin and iron rocks: Dave's photos; a rock by a vein is stone with lines (Dave 9 Dec 2026)
 	var ang: float = float(extra.get("ang", -1.0))   # how broken the rock is (the resource landscape, Dave 21 Nov 2026): round by the shore, jagged inland
 	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
 	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
 		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
 		"mesh": OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or field or OreRockLook.shape_of(ang) == 2 else _boulder_mesh,
-		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field else _boulder_material(str(extra.get("ore", "")))),
+		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
@@ -5089,12 +5101,19 @@ func _skirt_hulls(variant: int, radius: float) -> Array:
 	return _skirt_hulls_made[key]
 
 
-# The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once.
-func _boulder_material(ore: String) -> ShaderMaterial:
+const VEIN_GRADE_PLAIN := 0.3   # the grade the OUTCROP_LOOK line widths are drawn at; a row without a grade looks as before
+
+
+# The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
+# grade step. More ore, thicker lines and more wash (Dave 9 Dec 2026: "the more ore content the thicker the lines").
+func _boulder_material(ore: String, grade: float = VEIN_GRADE_PLAIN) -> ShaderMaterial:
 	if not OUTCROP_LOOK.has(ore):
 		return _boulder_rock
 
-	if not _outcrop_rock.has(ore):
+	grade = snappedf(clampf(grade, 0.05, 0.7), 0.05)
+	var cache: String = "%s@%.2f" % [ore, grade]
+
+	if not _outcrop_rock.has(cache):
 		var look: Array = OUTCROP_LOOK[ore]
 		var m: ShaderMaterial = _boulder_rock.duplicate() as ShaderMaterial
 		var tint: Color = look[0]
@@ -5103,14 +5122,15 @@ func _boulder_material(ore: String) -> ShaderMaterial:
 		m.set_shader_parameter("tint_share", look[1])
 		m.set_shader_parameter("vein_color", Vector3(vein.r, vein.g, vein.b))
 		m.set_shader_parameter("vein_amount", 1.0)
-		m.set_shader_parameter("vein_width", look[3])
+		m.set_shader_parameter("vein_width", minf(float(look[3]) * clampf(grade / VEIN_GRADE_PLAIN, 0.4, 2.5), 0.45))
+		m.set_shader_parameter("wash_share", clampf(grade, 0.0, 0.6))
 		m.set_shader_parameter("vein_flat", look[4])
 		m.set_shader_parameter("halo_share", look[5])
 		m.set_shader_parameter("fleck_share", look[6])
 		m.set_shader_parameter("mossiness", OUTCROP_MOSS)
-		_outcrop_rock[ore] = m
+		_outcrop_rock[cache] = m
 
-	return _outcrop_rock[ore]
+	return _outcrop_rock[cache]
 
 
 const SHRINK_EASE_S := 0.15   # how long a blow takes to ease a boulder down to its new size (look only; PROVISIONAL BW-3)

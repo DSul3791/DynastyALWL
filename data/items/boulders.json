@@ -45,6 +45,8 @@
 		"reach_m": 40.0,
 		"layer_depth_m": 10.0,
 		"boulder_share": 0.4,
+		"vein_grades_note": "Dave 9 Dec 2026 (QA #96, R-RES-ORE-BY-VEIN): a rock's ore share by how near the vein it lies, 50-60% on or against it, less the further off (server_items._set_outcrop). [reach_m, grade] nearest first: inside or against the body, within 10 m, 20 m, 40 m (reach_m above). Replaces piece_share and the copper and tin grade range for the geology's outcrops; the river ore rocks keep their own grade. PROVISIONAL OV-1.",
+		"vein_grades": [[0.0, 0.55], [10.0, 0.4], [20.0, 0.25], [40.0, 0.12]],
 		"piece_share_note": "Dave 5 Dec 2026 (R-RES-BOULDER-ORE): the geology's outcrop boulders (iron, coal, salt and the rest without a grade) 0.3 raised to 0.45. PROVISIONAL BO-4.",
 		"piece_share": 0.45,
 		"tool_class": "pick",
