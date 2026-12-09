@@ -16779,6 +16779,9 @@ func _after_built(peer: int, entry: Dictionary, def: Dictionary) -> void:
 	if bool(def.get("shelter", false)):
 		_record_rest(str(_peer_key.get(peer, "")), _shelter_floor(spot, def), "shelter")   # a lean-to you built is a place to come back to
 
+	if float(def.get("pulls_logs_m", 0.0)) > 0.0 and entry["struct"].has("uid"):
+		_pull_logs_in(entry, float(def["pulls_logs_m"]))
+
 	_goal_event(peer, "placed", str(entry["struct"]["kind"]))   # the piece's own kind: a finished site passes the raw structures row, which has none (GOALS-REPAIR F1)
 	practice(peer, "build")   # putting a piece up is physical work: Athleticism (R-SKILLS-ATHLETICS)
 
@@ -30486,6 +30489,46 @@ func logs_near_count(peer: int, group_id: String = "log") -> int:
 		total += int(row[1])
 
 	return total
+
+
+# A log pile finished by the hammer (QA #123 idea, 9 Dec 2026: "it will pull the nearest logs into them. all logs of any type should be allowed")
+# takes in the loose logs and log piles lying within `reach_m` of it, nearest first, until its slots are full (one log a slot, any kind).
+func _pull_logs_in(entry: Dictionary, reach_m: float) -> int:
+	var box = _chests.get(int(entry["struct"]["uid"]))
+
+	if box == null:
+		return 0
+
+	var near: Array = []
+
+	for id in _ids_near(entry["pos"], reach_m):
+		var it: Dictionary = _items.get(id, {})
+
+		if _loose_log(it) and Vector2(it["pos"].x - entry["pos"].x, it["pos"].z - entry["pos"].z).length() <= reach_m:
+			near.append([Vector2(it["pos"].x - entry["pos"].x, it["pos"].z - entry["pos"].z).length(), id])
+
+	near.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var moved: int = 0
+
+	for row in near:
+		var it: Dictionary = _items[int(row[1])]
+		var count: int = int(it["count"])
+		var placed: int = count - int(box.add(int(it["number"]), count, int(it.get("wear", 0)), it.get("inst", {})))
+
+		if placed <= 0:
+			break   # full
+
+		moved += placed
+
+		if placed >= count:
+			_items.erase(int(row[1]))
+		else:
+			it["count"] = count - placed
+
+	if moved > 0:
+		_dirty = true
+
+	return moved
 
 
 # Moves up to `want` logs (shoulder first, then the ground) into the pack when the pack plus those logs can cover `want`; returns how many moved. Takes nothing when they cannot.
