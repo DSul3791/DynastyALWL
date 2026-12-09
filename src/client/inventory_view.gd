@@ -1208,7 +1208,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 	var tear: Callable = func():
 		clear_prompt()
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
-	var take_down: Callable = func(): ask_tear_down(id, tear)   # hold E asks first; Enter tears it down (R-BUILD-BLUEPRINT-AIM)
+	var take_down: Callable = func(): ask_tear_down(id, tear)   # hold E 5 s (pie), let go, E again within 2 s (R-CTRL-TEAR-PIE)
 
 	if _world[id].get("site") != null:   # a blueprint site: only a hammer hit adds the materials (Dave 18 Nov 2026); hold E takes it down and gives back what was put in
 		return {"prompt": "Hit it with a hammer to add materials (hold E to take the blueprint down)", "lines": _site_lines(_world[id]["site"], site_name(id)), "always_lines": true, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
@@ -1596,6 +1596,9 @@ func press_e() -> bool:
 
 		return true
 
+	if _tear_second_press():
+		return true
+
 	var found: Dictionary = current_interaction()
 
 	if found.is_empty():
@@ -1610,42 +1613,144 @@ func press_e() -> bool:
 	return true
 
 
-# Hold E to take something down asks first (Dave 5 Dec 2026: "anytime you press and hold E to tear something down. before tearing it down it
-# should ask for confirmation. Press Enter to tear this down"). The question stands TEAR_CONFIRM_MS (as long as a notice shows); Enter tears it
-# down, Esc or waiting keeps it. Thread's picks: the time, Esc, and the wording naming the piece.
-const TEAR_CONFIRM_MS := 4000
+# Hold E to take something down (Dave 9 Dec 2026, R-CTRL-TEAR-PIE, replaces the 5 Dec Enter question): the short hold starts it, then E is
+# held TEAR_HOLD_MS while a pie under the crosshair counts down; at the end "Release and press E again to remove" shows, and a fresh E press
+# within TEAR_AGAIN_MS of letting go takes it down or picks it up. Letting go early, waiting, Esc or passing out keeps it.
+const TEAR_HOLD_MS := 5000
+const TEAR_AGAIN_MS := 2000
+enum { TEAR_NONE, TEAR_HOLDING, TEAR_READY, TEAR_ARMED }
 var _tear_pending: Callable = Callable()
+var _tear_phase: int = TEAR_NONE
+var _tear_start_msec: int = 0
 var _tear_until_msec: int = 0
+var _tear_what: String = ""
+var _tear_pie: TearPie
+
+
+class TearPie extends Control:
+	var left: float = 1.0   # share of the hold still to go, 1 down to 0
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.5
+		draw_circle(c, r, Color(0.0, 0.0, 0.0, 0.55))
+
+		if left > 0.0:
+			var pts := PackedVector2Array([c])
+			var steps: int = maxi(2, int(48.0 * left))
+
+			for i in steps + 1:
+				var a: float = -PI * 0.5 + TAU * left * float(i) / float(steps)
+				pts.append(c + Vector2(cos(a), sin(a)) * (r - 3.0))
+
+			draw_colored_polygon(pts, Color(1.0, 0.85, 0.35, 0.9))
 
 
 func ask_tear_down(id: int, tear: Callable) -> void:
-	var what: String = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
+	_tear_what = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
 	_tear_pending = tear
-	_on_notice("Press Enter to tear down %s (Esc keeps it)" % what)
-	_tear_until_msec = Time.get_ticks_msec() + TEAR_CONFIRM_MS
+	_tear_phase = TEAR_HOLDING
+	_tear_start_msec = _e_start_msec
+	_tear_tick(Time.get_ticks_msec(), true)
 
 
-# Enter or Esc while a take-down is being asked (terrain_client asks this before its other keys). True when the key was the question's.
-func take_tear_key(event: InputEventKey) -> bool:
-	if not _tear_pending.is_valid() or not event.pressed or event.echo:
+func _tear_say(text: String) -> void:
+	_prompt.text = KeyBindings.localize(text)
+	_prompt.move_to_front()
+
+	if _site_list != null:
+		_site_list.visible = false
+	_notice_until_msec = Time.get_ticks_msec() + 300   # the prompt refresh leaves it while the take-down runs
+
+
+func _tear_cancel() -> void:
+	_tear_pending = Callable()
+	_tear_phase = TEAR_NONE
+
+	if _tear_pie != null:
+		_tear_pie.visible = false
+	clear_prompt()
+
+
+# Each frame: the pie while E is held, the ready line, and the 2 s wait for the second press. held = E is down now.
+func _tear_tick(now: int, held: bool) -> void:
+	if _tear_phase == TEAR_NONE:
+		return
+
+	if body_out():
+		_tear_cancel()
+		return
+
+	if _tear_phase == TEAR_HOLDING:
+		if not held:
+			_tear_cancel()   # let go too soon: it stays
+			return
+
+		var gone: int = now - _tear_start_msec
+
+		if gone < TEAR_HOLD_MS:
+			if _tear_pie == null and _layer != null:
+				_tear_pie = TearPie.new()
+				_tear_pie.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_tear_pie.anchor_left = 0.5
+				_tear_pie.anchor_right = 0.5
+				_tear_pie.anchor_top = 0.5
+				_tear_pie.anchor_bottom = 0.5
+				_tear_pie.offset_left = -28.0
+				_tear_pie.offset_right = 28.0
+				_tear_pie.offset_top = -100.0
+				_tear_pie.offset_bottom = -44.0
+				_layer.add_child(_tear_pie)
+
+			if _tear_pie != null:
+				_tear_pie.left = 1.0 - float(gone) / float(TEAR_HOLD_MS)
+				_tear_pie.visible = true
+				_tear_pie.queue_redraw()
+			_tear_say("Keep holding E to remove %s" % _tear_what)
+			return
+
+		_tear_phase = TEAR_READY
+
+		if _tear_pie != null:
+			_tear_pie.visible = false
+
+	if _tear_phase == TEAR_READY:
+		_tear_say("Release and press E again to remove")
+
+		if not held:
+			_tear_phase = TEAR_ARMED
+			_tear_until_msec = now + TEAR_AGAIN_MS
+		return
+
+	if now > _tear_until_msec:
+		_tear_cancel()   # no second press in time: it stays
+	else:
+		_tear_say("Press E again to remove")
+
+
+# The second E press: true when it was the take-down's (removed now).
+func _tear_second_press() -> bool:
+	if _tear_phase == TEAR_NONE:
 		return false
 
-	if Time.get_ticks_msec() > _tear_until_msec:
-		_tear_pending = Callable()
-		return false
-
-	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+	if _tear_phase == TEAR_ARMED and Time.get_ticks_msec() <= _tear_until_msec and _tear_pending.is_valid():
 		var tear: Callable = _tear_pending
 		_tear_pending = Callable()
+		_tear_phase = TEAR_NONE
 		tear.call()
 		return true
 
-	if event.keycode == KEY_ESCAPE:
-		_tear_pending = Callable()
-		clear_prompt()
-		return true
-
+	_tear_cancel()
 	return false
+
+
+# Esc while a take-down runs keeps the thing (terrain_client asks this before its other keys). True when the key was the take-down's.
+func take_tear_key(event: InputEventKey) -> bool:
+	if _tear_phase == TEAR_NONE or not event.pressed or event.echo or event.keycode != KEY_ESCAPE:
+		return false
+
+	_tear_cancel()
+	return true
 
 
 func release_e() -> void:
@@ -1860,6 +1965,7 @@ func _process_body(_delta: float) -> void:
 	_glide_tick(_delta)
 	_snap_tick(now)
 	_hold_e_check()
+	_tear_tick(now, KeyBindings.held("interact"))
 	_auto_pickup_tick(now)
 	FrameProbe.stop("inventory: roll, snap, hold E, pickup", t)
 
