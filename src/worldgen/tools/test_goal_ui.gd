@@ -60,29 +60,29 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	var changes: Array = [0]
 	book.achieved.connect(func(r, copper): heard.append([r["id"], copper]))
 	book.changed.connect(func(): changes[0] += 1)
-	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", false), row("twine", "Twist twine", false, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
+	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fiber", false), row("twine", "Twist twine", false, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
 	check(book.rows.size() == 4 and heard.is_empty() and changes[0] == 1, "the join's list fills the book silently, done goals included")
-	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "the box shows the first two unfinished goals in the authored order (%s)" % str(GoalsHud.titles(book)))
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber", "Twist twine"]), "the box shows the first two unfinished goals in the authored order (%s)" % str(GoalsHud.titles(book)))
 	# Dave 3 Dec 2026 (R-HUD-GOAL-TRACK): the first line stays the next goal not done; a tracked goal is the second line until it is done.
 	var before_track: int = changes[0]
-	check(book.track("axe") and changes[0] == before_track + 1 and GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Make a Stone - Axe"]), "a tracked goal is the second line, the next goal not done stays first (%s)" % str(GoalsHud.titles(book)))
+	check(book.track("axe") and changes[0] == before_track + 1 and GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber", "Make a Stone - Axe"]), "a tracked goal is the second line, the next goal not done stays first (%s)" % str(GoalsHud.titles(book)))
 	check(not book.track("axe") and not book.track("drink") and book.tracked == "axe", "tracking it again, or a done goal, changes nothing")
 	book.track("fibre")
-	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "tracking the first-line goal shows the next one second (%s)" % str(GoalsHud.titles(book)))
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber", "Twist twine"]), "tracking the first-line goal shows the next one second (%s)" % str(GoalsHud.titles(book)))
 	book.track("axe")
 	book.rows[3]["done"] = true   # the tracked goal finished: back to the original two lines
-	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "a finished tracked goal leaves the box as before (%s)" % str(GoalsHud.titles(book)))
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber", "Twist twine"]), "a finished tracked goal leaves the box as before (%s)" % str(GoalsHud.titles(book)))
 	book.rows[3]["done"] = false
-	check(book.track("") and book.tracked == "" and GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Twist twine"]), "stop tracking: back to the first two not done")
+	check(book.track("") and book.tracked == "" and GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber", "Twist twine"]), "stop tracking: back to the first two not done")
 	Bindings.use_path("user://test_goal_ui_keys.json")   # no saved file here: the defaults
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_goal_ui_keys.json"))
 	check(GoalsHud.howto_line(book) == "G: how to do these", "the box names the key for the how-to while few goals are done (%s)" % GoalsHud.howto_line(book))
 	book.on_done("twine", 0)
 	check(heard == [["twine", 0]] and bool(book.row("twine")["done"]), "a goal_done out of order marks it done and announces it")
-	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre", "Make a Stone - Axe"]), "and the box moves on to the next unfinished one (%s)" % str(GoalsHud.titles(book)))
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber", "Make a Stone - Axe"]), "and the box moves on to the next unfinished one (%s)" % str(GoalsHud.titles(book)))
 	book.on_done("twine", 0)
 	check(heard.size() == 1, "a repeated goal_done is not announced again")
-	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", true), row("twine", "Twist twine", true, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
+	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fiber", true), row("twine", "Twist twine", true, ["fibre"]), row("axe", "Make a Stone - Axe", false, ["twine"])])
 	check(heard.size() == 1 and GoalsHud.titles(book) == PackedStringArray(["Make a Stone - Axe"]), "a rejoin's list replays nothing; one goal left shows one title")
 	check(GoalsHud.howto_line(book) == "", "the how-to line goes once the first three goals are done")
 	book.on_done("axe", 5)
@@ -92,17 +92,17 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	check(book.row("twine")["after"] == PackedStringArray(["fibre"]) and str(book.row("twine")["howto"]) == "How to Twist twine", "a row keeps its how-to and the goals taught first (the Journal's links)")
 
 	# Counts (Dave 14 Nov 2026: "Gather plant fiber 0/50" ... "for everything except single items like "Make a stone axe"").
-	book.on_goals([row("fibre", "Gather plant fibre", false, [], 3, 12, 0), row("axe", "Make a Stone - Axe", false), row("twine", "Twist twine", false, [], 3, 2, 1)])
-	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fibre 0/12", "Make a Stone - Axe"]), "a goal with an amount shows its count from 0; a single item shows its plain title (%s)" % str(GoalsHud.titles(book)))
+	book.on_goals([row("fibre", "Gather plant fiber", false, [], 3, 12, 0), row("axe", "Make a Stone - Axe", false), row("twine", "Twist twine", false, [], 3, 2, 1)])
+	check(GoalsHud.titles(book) == PackedStringArray(["Gather plant fiber 0/12", "Make a Stone - Axe"]), "a goal with an amount shows its count from 0; a single item shows its plain title (%s)" % str(GoalsHud.titles(book)))
 	var moved: Array = [changes[0]]
 	book.on_progress({"fibre": 5})
-	check(GoalsHud.titles(book)[0] == "Gather plant fibre 5/12" and changes[0] == moved[0] + 1, "goal_progress moves the count and redraws (%s)" % GoalsHud.titles(book)[0])
+	check(GoalsHud.titles(book)[0] == "Gather plant fiber 5/12" and changes[0] == moved[0] + 1, "goal_progress moves the count and redraws (%s)" % GoalsHud.titles(book)[0])
 	book.on_progress({"fibre": 5, "not_listed": 2})
 	check(changes[0] == moved[0] + 1, "a count that did not move, or a goal not in the list, redraws nothing")
 	book.on_progress({"twine": 40})
 	check(GoalBook.label(book.row("twine")) == "Twist twine 2/2", "a count never shows past its amount (%s)" % GoalBook.label(book.row("twine")))
 	book.on_done("fibre", 3)
-	check(GoalBook.label(book.row("fibre")) == "Gather plant fibre", "a done goal shows its plain title")
+	check(GoalBook.label(book.row("fibre")) == "Gather plant fiber", "a done goal shows its plain title")
 
 	# The placard: in the tree, under a view that only lends its coin line and item table.
 	var view = ViewScript.new()
@@ -146,7 +146,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	view._layer = layer
 	var coins: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/coins.json"))
 	view._coins_cfg = coins
-	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fibre", false, [], 3, 12, 4), row("twine", "Twist twine", false, ["fibre"], 0),
+	book.on_goals([row("drink", "Drink fresh water", true), row("fibre", "Gather plant fiber", false, [], 3, 12, 4), row("twine", "Twist twine", false, ["fibre"], 0),
 		row("axe", "Make a Stone - Axe", false, ["twine"], 5)])
 	var journal = Journal.new()
 	journal.setup(view, layer, book)
@@ -181,8 +181,8 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	journal.select("fibre")
 	text.clear()
 	_collect(layer, text)
-	check(text.has("LEADS TO") and text.any(func(t): return str(t).contains("Twist twine")), "Gather plant fibre leads to Twist twine")
-	check(text.any(func(t): return str(t).contains("Gather plant fibre 4/12")) and text.any(func(t): return str(t).contains("4 of 12 so far")), "the Journal shows the count in the list and on the card")
+	check(text.has("LEADS TO") and text.any(func(t): return str(t).contains("Twist twine")), "Gather plant fiber leads to Twist twine")
+	check(text.any(func(t): return str(t).contains("Gather plant fiber 4/12")) and text.any(func(t): return str(t).contains("4 of 12 so far")), "the Journal shows the count in the list and on the card")
 	check(not text.any(func(t): return str(t).contains("Make a Stone - Axe ")), "a single-item goal has no count in the Journal")
 	journal.map_knowledge = MapKnowledge.new()
 	journal.map_knowledge.set_block(Vector2i(0, 0), {0: [50, 10.0, 0, 2], 1: [50, 14.0, 0, 0], 32: [50, 12.0, 1, 0]})

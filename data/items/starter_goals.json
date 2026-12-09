@@ -14,8 +14,8 @@
 		},
 		{
 			"id": "fibre",
-			"title": "Gather plant fibre",
-			"hint": "Nettles and tall grass give plant fibre. Press E on a plant.",
+			"title": "Gather plant fiber",
+			"hint": "Nettles and tall grass give plant fiber. Press E on a plant.",
 			"after": [],
 			"check": {
 				"got_item": "plant_fibre",
@@ -25,8 +25,8 @@
 		},
 		{
 			"id": "clothing",
-			"title": "Make fibre clothes",
-			"hint": "Clothes come first: every piece you wear keeps you warmer, and cold wears you down until you pass out. You can make them by hand from the fibre you gather, in the inventory (I): a Fibre - Skirt takes 8 plant fibre and nothing else. Once you have twine, Fibre - Sandals take 6 plant fibre and 1 twine, and a Fibre - Cloak, the warmest of the three, 16 plant fibre and 1 twine. Double-click a piece in the inventory to put it on.",
+			"title": "Make fiber clothes",
+			"hint": "Clothes come first: every piece you wear keeps you warmer, and cold wears you down until you pass out. You can make them by hand from the fiber you gather, in the inventory (I): a Fiber - Skirt takes 8 plant fiber and nothing else. Once you have twine, Fiber - Sandals take 6 plant fiber and 1 twine, and a Fiber - Cloak, the warmest of the three, 16 plant fiber and 1 twine. Double-click a piece in the inventory to put it on.",
 			"after": [
 				"fibre"
 			],
@@ -44,7 +44,7 @@
 		{
 			"id": "twine",
 			"title": "Twist twine",
-			"hint": "Open the inventory (I), pick Twine and craft it: 3 plant fibre make 1 twine.",
+			"hint": "Open the inventory (I), pick Twine and craft it: 3 plant fiber make 1 twine.",
 			"after": [
 				"fibre"
 			],
@@ -57,7 +57,7 @@
 		{
 			"id": "torch_night",
 			"title": "Make a torch",
-			"hint": "Before your first night, craft a Simple - Torch in the inventory (I) from a stick, a twine and a plant fibre. Nights are long and dark: carry it after dark to see your way.",
+			"hint": "Before your first night, craft a Simple - Torch in the inventory (I) from a stick, a twine and a plant fiber. Nights are long and dark: carry it after dark to see your way.",
 			"after": [
 				"twine"
 			],

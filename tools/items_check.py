@@ -171,18 +171,18 @@ CLIENTS = [
     ("eat", ["--eat"], 7000, [
         ("food is edible", r"edible slot 0 (true)", None, None),
         ("roast eaten", r"roasts eaten " + NUM, 1, 1),
-        ("craft queue shows the entry", r"Queue test: entries 1, fibre \d+ -> \d+, buttons shown " + NUM, 1, 1),
-        ("cancel empties the queue and refunds", r"after cancel entries " + NUM + r", fibre", 0, 0),
+        ("craft queue shows the entry", r"Queue test: entries 1, fiber \d+ -> \d+, buttons shown " + NUM, 1, 1),
+        ("cancel empties the queue and refunds", r"after cancel entries " + NUM + r", fiber", 0, 0),
         ("queue strip hides again", r"queue strip hidden (true)", None, None),
         ("Use holds a tool", r"matches (true)\), strip boxes 10", None, None),
         ("the axe is drawn in the arms' hand", r"Arms test: axe model in the right hand (true), arms shown true", None, None),
         ("every tool and weapon can be held and has a model", r"Tools test: (\d+) tools and weapons, held \1, with a model \1", None, None),
         ("a boulder is drawn full size", r"Boulder test: radius " + NUM + ",", 0.99, 1.01),
-        ("and shrinks to the cube root of what is left (an eighth: half)", r"at an eighth of the stones " + NUM + ",", 0.49, 0.51),
+        ("and shrinks in a straight line with the stones left (an eighth: 0.2 + 0.8/8 = 0.3, BoulderWear)", r"at an eighth of the stones " + NUM + ",", 0.29, 0.31),
         ("a strike finds it and a ray hits it", r"found by a strike true, solid to a ray true", None, None),
         ("and it goes when the server drops it", r"gone when the server drops it true", None, None),
         ("Use again puts it away", r"Use again, hand slot " + NUM, -1, -1),
-        ("a tool deep in the pack goes on a key, stays where it lies and is held", r"Use holds it where it lies, slot 20 \((true)\), on hotbar true", None, None),
+        ("a tool deep in the pack moves to the hotbar and is held", r"Use moves it to the hotbar and holds it, slot \d+ \((true)\), on hotbar true, slot 20 now empty true", None, None),
     ]),
 ]
 

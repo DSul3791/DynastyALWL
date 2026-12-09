@@ -24,6 +24,7 @@ const LegTurn := preload("res://src/client/character/dynasty_leg_turn.gd")
 const Grip := preload("res://src/client/character/dynasty_grip.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const HairFit := preload("res://src/client/character/hair_fit.gd")
+const LoinclothShader := preload("res://src/client/character/loincloth_tint.gdshader")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # The game's clip name -> [Dave's clip, from s, to s (-1 = the end), loop, retime]. `retime` multiplies the clip's time: the gait clips are in place, so they are slowed or sped until the
@@ -33,6 +34,16 @@ const CLIP_MAP := {
 	"walk": ["Walking", 0.0, -1.0, true, 0.82],         # 1.15 m/s in place, 1.4 wanted
 	"jog": ["Running", 0.0, -1.0, true, 1.22],           # 3.9 m/s in place, 3.2 wanted
 	"run": ["RunFast", 0.0, -1.0, true, 1.22],           # the toes 10.9 m/s in place, 8.9 as retimed (avatar_driver RUN_CLIP_PACE); the ankles 7.3
+	# The standing directional gaits (QA #58, Dave 8 Dec 2026: "never a reversed forward-running animation"), from their own files (EXTRA_CLIPS): Walk_Backward travels
+	# 1.3 m/s, retimed to avatar_driver speed_scale's 1.1; Walk_Left / Walk_Right 0.6 m/s, retimed to the walk's 1.4; Run_Back is in place, played at 1 at the 5.4 m/s back run.
+	"walk_back": ["Walk_Backward", 0.0, -1.0, true, 1.18],
+	"walk_left": ["Walk_Left", 0.0, -1.0, true, 0.43],
+	"walk_right": ["Walk_Right", 0.0, -1.0, true, 0.43],
+	"run_back": ["Run_Back", 0.0, -1.0, true, 1.0],
+	# Run_Left / Run_Right (a mirror) cross the feet in a sideways shuffle, 1.04 m a 1 s cycle: at 7.2 m/s that would be 7 cycles a second, so they play about 3.3 (retime 0.3)
+	# and the feet slide some; the thread's pick, Dave judges it in play.
+	"run_left": ["Run_Left", 0.0, -1.0, true, 0.3],
+	"run_right": ["Run_Right", 0.0, -1.0, true, 0.3],
 	"crouch": ["CrouchLookAroundBow", 0.0, -1.0, true, 1.0],     # Dave's own crouch (hips 0.46 m), a slow look around
 	# Crouched movement: the stride is retimed to 0.9 m/s (avatar_driver.gd CROUCH_CLIP_PACE) and speed_scale plays it at pace / 0.9, about 3.1x at the 2.8 m/s crouch (R-MOVE-CROUCH-PACE): one
 	# loop of 1.38 m (two steps of 0.69 m) in 0.5 s, about 4 steps a second; in place speeds 1.22, 0.87, 0.99 and 0.84 m/s.
@@ -516,6 +527,7 @@ func _build_animations() -> void:
 			own.clear()      # its file's clips were only a rig check (body_models.gd "borrow_all"): every clip comes from the donor
 
 		_borrow_clips(own, model, skeleton, String(root.get_path_to(skeleton)) if root != null else "")
+		_extra_clips(own, skeleton, String(root.get_path_to(skeleton)) if root != null else "")
 
 		if not clips_on_worker:
 			var t0: int = Time.get_ticks_msec()
@@ -715,6 +727,45 @@ static func _borrow_clips(own: Dictionary, model_id: String, skel: Skeleton3D, s
 			own[source] = _transplant(player.get_animation(source), from, skel, prefix)
 
 	inst.free()
+
+
+# Clips that come in their own files on Body A's rig (QA #58's directional gaits: one clip each, no mesh), for every body: carried onto its rig as a borrowed clip
+# is. A missing file is skipped (its game name is then left out and the old way plays: avatar_driver.gd gait_dir_clip).
+const EXTRA_CLIPS := {"Walk_Backward": "Walk_Back.glb", "Walk_Left": "Walk_Left.glb", "Walk_Right": "Walk_Right.glb", "Run_Back": "Run_Back.glb", "Run_Left": "Run_Left.glb", "Run_Right": "Run_Right.glb"}
+const EXTRA_CLIPS_DIR := "res://assets/character/Clips/"
+static var _extra_scenes: Dictionary = {}       # file -> PackedScene, loaded once per run
+
+
+static func _extra_clips(own: Dictionary, skel: Skeleton3D, skel_path: String = "") -> void:
+	var prefix: String = skel_path
+
+	for t in range((own.values()[0] as Animation).get_track_count() if not own.is_empty() else 0):
+		var path: String = String((own.values()[0] as Animation).track_get_path(t))
+
+		if path.contains(":" + P):
+			prefix = path.get_slice(":", 0)
+			break
+
+	if prefix == "":
+		return
+
+	for source in EXTRA_CLIPS:
+		var file: String = EXTRA_CLIPS_DIR + str(EXTRA_CLIPS[source])
+
+		if own.has(source) or not ResourceLoader.exists(file):
+			continue
+
+		if not _extra_scenes.has(file):
+			_extra_scenes[file] = load(file)
+
+		var inst: Node = (_extra_scenes[file] as PackedScene).instantiate()
+		var from: Array = inst.find_children("*", "Skeleton3D", true, false)
+		var player: Array = inst.find_children("*", "AnimationPlayer", true, false)
+
+		if not from.is_empty() and not player.is_empty() and (player[0] as AnimationPlayer).has_animation(source):
+			own[source] = _transplant((player[0] as AnimationPlayer).get_animation(source), from[0], skel, prefix)
+
+		inst.free()
 
 
 # `src` (on the `from` rig) carried onto the `to` rig, whose skeleton the clips name `prefix`. Each bone keeps its turn away from its own rest: to's rest * from's rest
@@ -1055,7 +1106,7 @@ static func _rot_track(anim: Animation, bone: String) -> int:
 # the shoulder and clear of the body, the wrist neutral (the clip's own first key), the shoulder left as the clip has it (relaxed, level). The torch itself is
 # stood upright in the world by held_item.gd, so the flame rides above head height a little forward and to the left, lighting the path without blocking the view.
 # Directions are skeleton space (left +X, up +Y, front +Z), on the clip's first key; the arm then rides the torso's own sway.
-const TORCH_CARRY_CLIPS := ["idle", "walk", "jog", "run"]
+const TORCH_CARRY_CLIPS := ["idle", "walk", "jog", "run", "walk_back", "walk_left", "walk_right", "run_back", "run_left", "run_right"]   # with the directional gaits (QA #58)
 const TORCH_UPPER_DIR := Vector3(0.45, -0.82, 0.35)      # shoulder to elbow
 const TORCH_FORE_DIR := Vector3(0.1, 0.38, 0.92)         # elbow to wrist
 
@@ -1090,7 +1141,7 @@ const BOW_RIGHT_FORE_DRAWN := Vector3(0.55, 0.2, 0.81)
 
 # The shield up: the LEFT upper arm forward and a little out, the elbow bent so the forearm lies across before the chest at shoulder height,
 # the fist to the right of the body's middle; the shield (player_view.gd) faces ahead from the fist. Skeleton space as _torch_carry; the wrist held still.
-const SHIELD_UP_CLIPS := ["idle", "walk", "jog", "run"]
+const SHIELD_UP_CLIPS := ["idle", "walk", "jog", "run", "walk_back", "walk_left", "walk_right", "run_back", "run_left", "run_right"]
 const SHIELD_UPPER := Vector3(0.35, -0.25, 0.9)
 const SHIELD_FORE := Vector3(-0.8, 0.35, 0.48)
 
@@ -1327,6 +1378,7 @@ func _set_widths(g: Dictionary) -> void:
 const DEFAULT_SKIN := BodyModels.PAINTED_SKIN     # body_generator.gd make_genome's default skin = Dave's painted skin
 const TINT_MAX := 1.3                              # a much paler skin than Dave's brightens the texture at most this much per channel
 const GREY_TINT_MAX := 2.5                         # a body drawn from grey (body_models.gd "painted_skin", R-CHAR-STYLES) is brightened up to this, so a pale skin reaches it
+const PAINTED_CLOTH := Color(0.8, 0.75, 0.68)      # a genome without the loincloth colour keeps the cloth about as painted
 var _skin_material: BaseMaterial3D
 
 
@@ -1353,6 +1405,9 @@ func dress(_skin_color: Color, _coat: Color, _trousers: Color, _shoes: Color = C
 
 	_skin_material.albedo_color = skin_tint(genome["skin"], model)
 
+	if _skin_material.next_pass is ShaderMaterial:
+		(_skin_material.next_pass as ShaderMaterial).set_shader_parameter("tint", genome.get("trousers", PAINTED_CLOTH))
+
 
 # A grey body's undergarments and eyes keep their paint (R-CHAR-STYLES; body_models.gd "untinted_mask", tools/character/untint_mask.py): the material's detail
 # layer draws the untinted texture over the tinted one where the mask is white (detail blend Mix, its alpha 1), so the skin colour (albedo_color) tints only the skin.
@@ -1372,6 +1427,17 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 	material.detail_normal = material.normal_texture
 	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+
+	# The loincloth in the creator's colour (QA #55; the genome's "trousers" colour, which the creator calls Loincloth): the painted cloth redrawn over it, tinted.
+	var cloth: String = BodyModels.cloth_mask(model)
+
+	if ResourceLoader.exists(cloth):
+		var pass_material: ShaderMaterial = ShaderMaterial.new()
+		pass_material.shader = LoinclothShader
+		pass_material.set_shader_parameter("painted", material.albedo_texture)
+		pass_material.set_shader_parameter("cloth_mask", load(cloth) as Texture2D)
+		pass_material.set_shader_parameter("roughness", material.roughness)
+		material.next_pass = pass_material
 
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it

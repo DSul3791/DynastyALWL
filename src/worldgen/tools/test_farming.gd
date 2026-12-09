@@ -293,7 +293,7 @@ func _route_checks(bed: int, crops: Dictionary) -> void:
 	var flax_before: int = count("flax")
 	var back_before: int = count("flax_seeds")
 	act(Net.ACT_HARVEST, bed)
-	check(not items._crops.has(key) and count("flax") - flax_before == int(crops["flax"]["yields"][0][1]) and count("plant_fibre") - fibre == int(crops["flax"]["yields"][1][1]) and count("flax_seeds") - back_before >= 2, "harvest with the sickle gives the full flax and plant fibre and seeds back (flax +%d, fibre +%d)" % [count("flax") - flax_before, count("plant_fibre") - fibre])
+	check(not items._crops.has(key) and count("flax") - flax_before == int(crops["flax"]["yields"][0][1]) and count("plant_fibre") - fibre == int(crops["flax"]["yields"][1][1]) and count("flax_seeds") - back_before >= 2, "harvest with the sickle gives the full flax and plant fiber and seeds back (flax +%d, fiber +%d)" % [count("flax") - flax_before, count("plant_fibre") - fibre])
 	check(row_extra(bed).get("crop", "") == "", "the bed's row loses its crop after the harvest")
 	var after: int = count("flax")
 	act(Net.ACT_HARVEST, bed)
@@ -493,7 +493,7 @@ func _herb_seed_checks(crops: Dictionary) -> void:
 	var holly: Dictionary = items._flora_by_name.get("sea_holly", {})
 	check(bool(Gather.check(holly, "plant", drops, "summer", no_tool, any_item)["ok"]) and not bool(Gather.check(holly, "plant", drops, "winter", no_tool, any_item)["ok"]), "sea holly, which bears nothing else, can be picked for its seed when it has gone to seed, not in winter")
 	var dune_rows: Array = (drops.get("by_species", {}) as Dictionary).get("dune_grass", [])
-	check(not dune_rows.is_empty() and str(dune_rows[0][0]) == "plant_fibre" and bool(Gather.check(dune, "plant", drops, "spring", no_tool, any_item)["ok"]) and not bool(Gather.check(dune, "plant", drops, "winter", no_tool, any_item)["ok"]), "dune grass is picked by hand like tall grass for plant fibre in its seasons (Dave 21 Nov 2026), not in winter")
+	check(not dune_rows.is_empty() and str(dune_rows[0][0]) == "plant_fibre" and bool(Gather.check(dune, "plant", drops, "spring", no_tool, any_item)["ok"]) and not bool(Gather.check(dune, "plant", drops, "winter", no_tool, any_item)["ok"]), "dune grass is picked by hand like tall grass for plant fiber in its seasons (Dave 21 Nov 2026), not in winter")
 	# One bed or planter to a spot (one crop record each, _bed_key): a second pot on the same spot is refused.
 	items._items[920006] = {"number": items.table.number_of("flower_pot"), "count": 1, "pos": Vector3(2.3, 10.0, 2.3), "left": 1.0e9, "struct": {"kind": "flower_pot", "yaw": 0.0}}
 	notes.clear()

@@ -1282,12 +1282,13 @@ func _probe_structure_for(id: int) -> Dictionary:
 		if on_bed.is_valid() and bool(on_bed.call()):   # lying on it already: E gets up (Dave 18 Nov 2026, "lay on it"; Z and the movement keys still get up too)
 			return {"prompt": "Press E to get up", "tap": func(): lie_on_bed.call(Vector3.ZERO, 0.0, {})}
 
-		var bed: Dictionary = {"prompt": "Press E to lie down (hold E to take it down)", "hold": take_down}
+		var bed: Dictionary = {"prompt": "Press E to sleep (hold E to take it down)", "hold": take_down}
 		bed["tap"] = func():
 			net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO)
 
 			if lie_on_bed.is_valid() and _world.has(id):
 				lie_on_bed.call(_world[id]["pos"], float(_world[id].get("yaw", 0.0)), station_def)
+				request_sleep(1)   # E on a bed lies down and sleeps, no Z hold (Dave 7 Dec 2026, QA #64); the server's own checks (rain, wet, rested) still say no
 
 		return bed
 
@@ -2029,12 +2030,27 @@ func _unframed(ids: Array) -> Array:
 	return out
 
 
-# Of some world ids: the one nearest the reticle (reticle_index on their aim points) when any is in the aim cone, otherwise the nearest; 0 for none.
+# Of some world ids: the one nearest the reticle (reticle_index on their aim points) when any is in the aim cone, otherwise the nearest in front
+# of the eyes; 0 for none. A plain building piece (a wall, floor or roof, nothing to use) in the cone gives way to anything else there, and
+# nothing behind the player is ever taken (QA #91, Dave 8 Dec 2026: E lit the wall behind the fireplace, or the smelter behind him: "It should
+# only target what my crosshairs are on").
 func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 	var points: Array = []
+	var used_ids: Array = []
+	var used_points: Array = []
 
 	for id in ids:
 		points.append(aim_point(id, here))
+		var def: Dictionary = _structure_by_state(int(_world[id]["state"])) if _world.has(id) else {}
+
+		if not bool(def.get("piece", false)) or def.has("use") or str(def.get("opening", "")) != "":
+			used_ids.append(id)
+			used_points.append(points[-1])
+
+	var aimed_used: int = reticle_index(used_points)
+
+	if aimed_used >= 0:
+		return used_ids[aimed_used]
 
 	var aimed: int = reticle_index(points)
 
@@ -2045,6 +2061,9 @@ func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 	var best_d: float = 1.0e9
 
 	for id in ids:
+		if view_direction.is_valid() and aim_cos_of(aim_point(id, here)) < -0.2:
+			continue   # behind the player
+
 		var d: float = here.distance_to(reach_pos(id, here))
 
 		if d < best_d:
@@ -4622,6 +4641,7 @@ func _rock_body(id: int) -> void:
 	_size_boulder(entry)
 	_root.add_child(body)
 	_rock_near[id] = true
+	_rock_chunk_cracks(id)
 
 
 # Chunk `n`'s hull at `share` of its full size, shrunk round its own foot (_chunk_xf), at the rock's skirt scale: made for a worked chunk only.
@@ -4663,6 +4683,50 @@ func _rock_rechunk(id: int, before: Dictionary) -> void:
 			node.queue_free()
 		else:
 			node.shape = _chunk_hull(entry, n, share)
+
+	_rock_chunk_cracks(id)
+
+
+# Cracks over each worked chunk of a rock's broken rock (R-RES-ROCKS-SHRINK for the chunks made real by R-RES-ALL-ROCKS-BREAK; Dave 7 Dec 2026:
+# "when hitting bolders I dont see cracks"): the block's MultiMesh cannot carry a crack amount per chunk, so while the rock has its body (the
+# player is near) a worked chunk gets the crack overlay of its own, drawn over its drawn copy at the same place and size. A gone chunk drops it.
+func _rock_chunk_cracks(id: int) -> void:
+	var entry: Dictionary = _boulders.get(id, {})
+
+	if entry.is_empty() or entry["node"] == null or (entry["skirt"] as Array).size() < 3:
+		return
+
+	var body: Node3D = entry["node"]
+	var cracks: Dictionary = entry.get("chunk_cracks", {})
+	entry["chunk_cracks"] = cracks
+	var skirt: Array = _skirt_mesh(int(entry["variant"]))
+	var looks: Array = _skirt_chunk_looks(1)
+	var local: Transform3D = body.transform.affine_inverse() * _rock_skirt_xf(entry) * Transform3D(Basis.from_scale(Vector3.ONE * snappedf(float(entry["radius"]), 0.1)), Vector3.ZERO)
+
+	for n in (skirt[5] as Array).size():
+		var w: Array = RockSkirt.worked(entry, n)
+		var share: float = _chunk_share(entry, n)
+		var node: MeshInstance3D = cracks.get(n, null)
+
+		if w.is_empty() or share <= 0.0:
+			if node != null:
+				cracks.erase(n)
+				node.queue_free()
+
+			continue
+
+		if node == null:
+			node = MeshInstance3D.new()
+			node.mesh = looks[int(skirt[6][n])]
+			node.material_override = _crack_material()
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			body.add_child(node)
+			cracks[n] = node
+
+		var box: AABB = (node.mesh as Mesh).get_aabb()
+		node.transform = local * _chunk_xf(skirt[5][n], share * 1.015)   # a hair over the drawn copy, so the two never fight for the same depth
+		node.set_instance_shader_parameter("crack", BoulderWear.crack(int(w[0]), int(w[1])))
+		node.set_instance_shader_parameter("crack_scale", 1.0 / maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01))
 
 
 # A dug-under rock drops from `from` onto its new spot (its node is already there) as a falling body does, in BoulderFall.fall_s.
@@ -4721,6 +4785,7 @@ func _rock_unbody(id: int) -> void:
 	entry.erase("now")
 	entry.erase("open")
 	entry.erase("chunk_shapes")
+	entry.erase("chunk_cracks")   # freed with the body
 
 	if entry.has("fall"):   # freed while it fell (its tween goes with it): drawn by its block again
 		entry.erase("fall")
@@ -5151,7 +5216,9 @@ func _size_boulder(entry: Dictionary) -> void:
 
 # Cracks over a worked boulder (BugsList entry 3, Dave 18 Nov 2026: a rock must visibly use up as it is mined). Drawn as an overlay on whatever rock
 # material the boulder has (granite, copper, tin): dark Voronoi cell edges in the rock's own space, none on a whole rock, a few fine ones once it is worked,
-# more and wider ones as it nears its end. PLACEHOLDER look: not visually checked.
+# more and wider ones as it nears its end. Dave 7 Dec 2026 ("when hitting bolders I dont see cracks"; "I think they might be the same color as the
+# rock"): the lines were about a centimetre wide on a 2 m rock (width 0.015 of a cell, and the cell-edge measure is twice the distance to the edge),
+# too thin to see past arm's length; now several centimetres from the first blow and near opaque black. PLACEHOLDER look: not visually checked.
 const CRACK_SHADER := """shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, unshaded, shadows_disabled;
 instance uniform float crack = 0.0;
@@ -5175,10 +5242,10 @@ void fragment() {
 		float d = dot(r, r);
 		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
 	} } }
-	float width = 0.015 + 0.06 * crack;
+	float width = 0.12 + 0.16 * crack;
 	float edge = sqrt(d2) - sqrt(d1);
-	ALBEDO = vec3(0.03, 0.025, 0.02);
-	ALPHA = (1.0 - smoothstep(width * 0.3, width, edge)) * clamp(crack * 4.0, 0.0, 0.9);
+	ALBEDO = vec3(0.015, 0.012, 0.01);
+	ALPHA = (1.0 - smoothstep(width * 0.45, width, edge)) * clamp(0.75 + crack * 0.5, 0.0, 0.95);
 }
 """
 
@@ -5221,7 +5288,8 @@ func _crumble_boulder(entry: Dictionary) -> void:
 # What rock a ray `hit` (intersect_ray's answer) struck: [world id, chunk], the chunk of its broken rock (RockSkirt) or -1 for the rock itself;
 # [0, -1] for none. A rock's own body names it (Dave 5 Dec 2026, R-RES-ALL-ROCKS-BREAK: the broken rock round a mountain rock gave the stone
 # sound and nothing, its blows fell through to the ground under it); else the nearest rock to the point (boulder_near).
-func rock_struck(hit: Dictionary) -> Array:
+# `near_ok` false (a tree is at the point, QA #83): only a blow on the rock's own shape counts, never one that only lands near it.
+func rock_struck(hit: Dictionary, near_ok: bool = true) -> Array:
 	var body: Object = hit.get("collider")
 
 	if body is CollisionObject3D and body.has_meta("rock_id") and _boulders.has(int(body.get_meta("rock_id"))):
@@ -5231,7 +5299,7 @@ func rock_struck(hit: Dictionary) -> Array:
 		if chunk >= 0 or int(_boulders[int(body.get_meta("rock_id"))]["left"]) > 0:
 			return [int(body.get_meta("rock_id")), chunk]
 
-	return [boulder_near(hit["position"]) if hit.has("position") else 0, -1]
+	return [boulder_near(hit["position"]) if hit.has("position") and near_ok else 0, -1]
 
 
 func boulder_near(point: Vector3) -> int:
@@ -5754,6 +5822,9 @@ func _station_label(r: Dictionary) -> String:
 
 func _station_label_now(r: Dictionary) -> String:
 	var level: int = int(r.get("station_level", 1))
+
+	if str(r.get("station", "")) == "campfire":
+		return "campfire"   # a fire is not a station structure: a Brick made at a campfire said "Clay hearth, you are near one" (QA #90)
 
 	for kind in _structure_kinds():
 		if str(_structures_cfg[kind].get("station", "")) == str(r.get("station", "")) and int(_structures_cfg[kind].get("station_level", 1)) >= level and not bool(_structures_cfg[kind].get("retired", false)):
@@ -8350,7 +8421,7 @@ func run_test() -> void:
 	_recipe_search.text = ""
 	_refresh()
 	toggle()
-	FreezeWatchScript.printer.line("Items test: crafted, twine %d, stone axe %d, fibre %d" % [inventory.count_of(table.number_of("twine")), inventory.count_of(table.number_of("stone_axe")), inventory.count_of(table.number_of("plant_fibre"))])
+	FreezeWatchScript.printer.line("Items test: crafted, twine %d, stone axe %d, fiber %d" % [inventory.count_of(table.number_of("twine")), inventory.count_of(table.number_of("stone_axe")), inventory.count_of(table.number_of("plant_fibre"))])
 
 
 # Headless check (--gather): stand next to the nearest shrub or plant that drops something and gather it.
@@ -9153,10 +9224,10 @@ func run_eat_test(client) -> void:
 	_recipe_part.craft_selected()
 	await get_tree().create_timer(1.0).timeout
 	var shown: int = _queue_box.get_child_count() - 1 if _queue_box.visible else 0
-	FreezeWatchScript.printer.line("Queue test: entries %d, fibre %d -> %d, buttons shown %d, head \"%s\"" % [craft_entries.size(), fibre_before, inventory.count_of(fibre), shown, _queue_head_button.text if _queue_head_button != null else ""])
+	FreezeWatchScript.printer.line("Queue test: entries %d, fiber %d -> %d, buttons shown %d, head \"%s\"" % [craft_entries.size(), fibre_before, inventory.count_of(fibre), shown, _queue_head_button.text if _queue_head_button != null else ""])
 	_queue_head_button.pressed.emit()
 	await get_tree().create_timer(1.0).timeout
-	FreezeWatchScript.printer.line("Queue test: after cancel entries %d, fibre %d, queue strip hidden %s" % [craft_entries.size(), inventory.count_of(fibre), str(not _queue_box.visible)])
+	FreezeWatchScript.printer.line("Queue test: after cancel entries %d, fiber %d, queue strip hidden %s" % [craft_entries.size(), inventory.count_of(fibre), str(not _queue_box.visible)])
 
 	# Boulders: a server row draws a solid boulder that shrinks as stones come out, and a strike ray finds it.
 	var spot: Vector3 = _player_position.call() + Vector3(6.0, 0.0, 0.0)

@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 810,
+	"next_number": 812,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -142,7 +142,7 @@
 			],
 			"craft_s": 2.0,
 			"known": true,
-			"note": "Dave 16 Nov 2026: Simple torch = stick, twine, plant fibre; Improved torch = the same plus tree sap. One of each (quantities PROVISIONAL, TORCH-SAP TS-4)."
+			"note": "Dave 16 Nov 2026: Simple torch = stick, twine, plant fiber; Improved torch = the same plus tree sap. One of each (quantities PROVISIONAL, TORCH-SAP TS-4)."
 		},
 		"improved_torch": {
 			"number": 735,
@@ -796,7 +796,7 @@
 		},
 		"grass_skirt": {
 			"number": 36,
-			"name": "Fibre - Skirt",
+			"name": "Fiber - Skirt",
 			"category": "Clothing",
 			"needs": [
 				[
@@ -811,9 +811,51 @@
 			"craft_s": 6.0,
 			"known": true
 		},
+		"fibre_pants": {
+			"number": 810,
+			"name": "Fiber - Pants",
+			"category": "Clothing",
+			"needs": [
+				[
+					"plant_fibre",
+					12
+				],
+				[
+					"twine",
+					1
+				]
+			],
+			"gives": [
+				"fibre_pants",
+				1
+			],
+			"craft_s": 8.0,
+			"known": true
+		},
+		"fibre_tunic": {
+			"number": 811,
+			"name": "Fiber - Tunic",
+			"category": "Clothing",
+			"needs": [
+				[
+					"plant_fibre",
+					16
+				],
+				[
+					"twine",
+					2
+				]
+			],
+			"gives": [
+				"fibre_tunic",
+				1
+			],
+			"craft_s": 10.0,
+			"known": true
+		},
 		"grass_cloak": {
 			"number": 37,
-			"name": "Fibre - Cloak",
+			"name": "Fiber - Cloak",
 			"category": "Clothing",
 			"needs": [
 				[
@@ -834,7 +876,7 @@
 		},
 		"fibre_sandals": {
 			"number": 38,
-			"name": "Fibre - Sandals",
+			"name": "Fiber - Sandals",
 			"category": "Clothing",
 			"needs": [
 				[
@@ -4096,7 +4138,7 @@
 		"bronze_helm": {"number": 215, "name": "Bronze - Helm", "category": "Armour", "needs": [["bronze_ingot", 3], ["leather", 1]], "gives": ["bronze_helm", 1], "craft_s": 16.0, "known": true, "station": "forge"},
 		"gambeson": {
 			"number": 216,
-			"name": "Fibre - Gambeson",
+			"name": "Fiber - Gambeson",
 			"category": "Armour",
 			"needs": [
 				[
@@ -4198,7 +4240,7 @@
 		},
 		"fibre_rope": {
 			"number": 338,
-			"name": "Rope from fibre",
+			"name": "Rope from fiber",
 			"category": "Materials",
 			"needs": [["plant_fibre", 12]],
 			"gives": ["rope", 1],
@@ -4290,7 +4332,7 @@
 		"stone_wedge": {"number": 227, "name": "Stone - Wedge", "category": "Tools", "needs": [["stone", 2], ["stick", 1]], "gives": ["stone_wedge", 1], "craft_s": 8.0, "known": true, "retired": true},
 		"fibre_arrow": {
 			"number": 228,
-			"name": "Wooden - Arrow (fibre)",
+			"name": "Wooden - Arrow (fiber)",
 			"category": "Tools",
 			"needs": [
 				[
@@ -4712,7 +4754,7 @@
 		},
 		"fibre_cloth": {
 			"number": 334,
-			"name": "Fibre cloth",
+			"name": "Fiber cloth",
 			"category": "Materials",
 			"needs": [
 				[
@@ -5432,10 +5474,6 @@
 				[
 					"stick",
 					1
-				],
-				[
-					"leather_strap",
-					1
 				]
 			],
 			"gives": [
@@ -5524,10 +5562,6 @@
 				],
 				[
 					"stick",
-					1
-				],
-				[
-					"leather_strap",
 					1
 				]
 			],
@@ -8089,10 +8123,6 @@
 				[
 					"stick",
 					1
-				],
-				[
-					"leather_strap",
-					1
 				]
 			],
 			"gives": [
@@ -8115,10 +8145,6 @@
 				],
 				[
 					"stick",
-					1
-				],
-				[
-					"leather_strap",
 					1
 				]
 			],
@@ -8417,7 +8443,7 @@
 		"leather_shoes": {"number": 558, "name": "Leather - Shoes", "category": "Clothing", "needs": [["leather", 1], ["leather_strap", 1]], "gives": ["leather_shoes", 1], "craft_s": 12.0, "known": true, "station": "leatherworking_table", "keeps": [["sewing_needle", 1]]},
 		"wool_socks": {"number": 559, "name": "Wool - Socks", "category": "Clothing", "needs": [["wool_cloth", 1]], "gives": ["wool_socks", 1], "craft_s": 8.0, "known": true, "station": "tailors_table", "keeps": [["sewing_needle", 1]]},
 		"wool_scarf": {"number": 560, "name": "Wool - Scarf", "category": "Clothing", "needs": [["wool_cloth", 1]], "gives": ["wool_scarf", 1], "craft_s": 8.0, "known": true, "station": "tailors_table", "keeps": [["sewing_needle", 1]]},
-		"fibre_shoulder_bag": {"number": 600, "name": "Fibre - Backpack", "category": "Containers and furniture", "needs": [["plant_fibre", 8], ["twine", 3]], "gives": ["fibre_shoulder_bag", 1], "craft_s": 10.0, "known": true},
+		"fibre_shoulder_bag": {"number": 600, "name": "Fiber - Backpack", "category": "Containers and furniture", "needs": [["plant_fibre", 8], ["twine", 3]], "gives": ["fibre_shoulder_bag", 1], "craft_s": 10.0, "known": true},
 		"wicker_pack_basket": {"number": 601, "name": "Wicker - Pack basket", "category": "Containers and furniture", "needs": [["stick", 12], ["twine", 4]], "gives": ["wicker_pack_basket", 1], "craft_s": 14.0, "known": true, "retired": true},
 		"leather_satchel": {"number": 602, "name": "Leather - Satchel", "category": "Containers and furniture", "needs": [["leather", 2], ["leather_strap", 1], ["thread", 1]], "gives": ["leather_satchel", 1], "craft_s": 14.0, "known": true, "keeps": [["sewing_needle", 1]], "station": "leatherworking_table"},
 		"belt_pouch": {"number": 603, "name": "Belt pouch", "category": "Containers and furniture", "needs": [["hide", 1], ["thread", 1]], "gives": ["belt_pouch", 1], "craft_s": 6.0, "known": true, "keeps": [["sewing_needle", 1]]},
@@ -8479,14 +8505,14 @@
 		"studded_leather_trousers": {"number": 786, "name": "Studded leather - Trousers", "category": "Clothing", "needs": [["leather", 3], ["leather_strap", 2], ["rivets", 20]], "gives": ["studded_leather_trousers", 1], "craft_s": 22.0, "known": true, "station": "leatherworking_table", "keeps": [["sewing_needle", 1]]},
 		"studded_leather_boots": {"number": 787, "name": "Studded leather - Boots", "category": "Clothing", "needs": [["leather", 2], ["leather_strap", 2], ["rivets", 10]], "gives": ["studded_leather_boots", 1], "craft_s": 18.0, "known": true, "station": "leatherworking_table", "keeps": [["sewing_needle", 1]]},
 		"studded_leather_gloves": {"number": 788, "name": "Studded leather - Gloves", "category": "Clothing", "needs": [["leather", 1], ["leather_strap", 2], ["rivets", 10]], "gives": ["studded_leather_gloves", 1], "craft_s": 14.0, "known": true, "station": "leatherworking_table", "keeps": [["sewing_needle", 1]]},
-		"plant_fibre_banana_leaves": {"number": 789, "name": "Plant fibre (banana leaf)", "category": "Materials", "needs": [["banana_leaves", 1]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_reed_stems": {"number": 790, "name": "Plant fibre (reed)", "category": "Materials", "needs": [["reed_stems", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_riverbraid_stems": {"number": 791, "name": "Plant fibre (riverbraid)", "category": "Materials", "needs": [["riverbraid_stems", 1]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_tanglewort_vines": {"number": 792, "name": "Plant fibre (tanglewort)", "category": "Materials", "needs": [["tanglewort_vines", 1]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_stormreed_stalks": {"number": 793, "name": "Plant fibre (stormreed)", "category": "Materials", "needs": [["stormreed_stalks", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_thorny_canes": {"number": 794, "name": "Plant fibre (bramble)", "category": "Materials", "needs": [["thorny_canes", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_withies": {"number": 795, "name": "Plant fibre (withy)", "category": "Materials", "needs": [["withies", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
-		"plant_fibre_hagwillow_withies": {"number": 796, "name": "Plant fibre (hag willow)", "category": "Materials", "needs": [["hagwillow_withies", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_banana_leaves": {"number": 789, "name": "Plant fiber (banana leaf)", "category": "Materials", "needs": [["banana_leaves", 1]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_reed_stems": {"number": 790, "name": "Plant fiber (reed)", "category": "Materials", "needs": [["reed_stems", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_riverbraid_stems": {"number": 791, "name": "Plant fiber (riverbraid)", "category": "Materials", "needs": [["riverbraid_stems", 1]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_tanglewort_vines": {"number": 792, "name": "Plant fiber (tanglewort)", "category": "Materials", "needs": [["tanglewort_vines", 1]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_stormreed_stalks": {"number": 793, "name": "Plant fiber (stormreed)", "category": "Materials", "needs": [["stormreed_stalks", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_thorny_canes": {"number": 794, "name": "Plant fiber (bramble)", "category": "Materials", "needs": [["thorny_canes", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_withies": {"number": 795, "name": "Plant fiber (withy)", "category": "Materials", "needs": [["withies", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
+		"plant_fibre_hagwillow_withies": {"number": 796, "name": "Plant fiber (hag willow)", "category": "Materials", "needs": [["hagwillow_withies", 2]], "gives": ["plant_fibre", 2], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
 		"stick_thorny_wood": {"number": 797, "name": "Stick (blackthorn)", "category": "Materials", "needs": [["thorny_wood", 1]], "gives": ["stick", 1], "craft_s": 3.0, "known": true, "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
 		"willow_bark_tea_hagwillow_bark": {"number": 798, "name": "Hag willow bark tea", "category": "Food and drink", "needs": [["hagwillow_bark", 2], ["water", 1]], "gives": ["willow_bark_tea", 1], "craft_s": 5.0, "known": true, "identify": ["hagwillow_bark"], "station": "campfire_pot", "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},
 		"willow_bark_tea_meadowsweet_flowers": {"number": 799, "name": "Willow bark tea (meadowsweet)", "category": "Food and drink", "needs": [["meadowsweet_flowers", 3], ["water", 1]], "gives": ["willow_bark_tea", 1], "craft_s": 5.0, "known": true, "identify": ["meadowsweet_flowers"], "station": "campfire_pot", "note_provisional": "Dave 5 Dec 2026 (R-ITEM-PURPOSE): \"keep all the plants ... there should be multiple ways to get plant fibers, some plants should be medicinal, some herbs, some edible.\" Amounts are Claude's picks, PROVISIONAL (PURPOSE-1)."},

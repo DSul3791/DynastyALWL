@@ -424,7 +424,7 @@ func _client() -> void:
 
 	if DynastyBodyScript.available():
 		var clip: String = str(body["rig"].current())
-		check(clip in ["walk", "jog", "walk_torch", "jog_torch"], "walking plays a gait clip (%s)" % clip)
+		check(clip.trim_suffix("_torch") in ["walk", "jog", "walk_back", "walk_left", "walk_right"], "walking plays a gait clip (%s)" % clip)
 
 	# Tester report #7 (23 Nov 2026): other players mat the grass. The first pass marks the start; after a walk the points run along the way,
 	# at the feet, no more than TRAIL_STEP_M apart (up to TRAIL_MOST), and none beyond the reach.
@@ -761,7 +761,7 @@ func _check_frame_clock() -> void:
 		var pace: float = Vector2((body["velocity"] as Vector3).x, (body["velocity"] as Vector3).z).length()
 		check(pace > 2.0 and pace < 4.0, "a 3 m/s walk on 2 ms frames given a 16.7 ms delta reads %.1f m/s, not standing" % pace)
 		var clip: String = str(body["rig"].current()) if DynastyBodyScript.available() else "walk"
-		check(clip in ["walk", "jog", "walk_torch", "jog_torch"], "and plays a gait clip (%s)" % clip)
+		check(clip.trim_suffix("_torch") in ["walk", "jog", "walk_back", "walk_left", "walk_right"], "and plays a gait clip (%s)" % clip)
 		var walked: float = last_x - first_x
 		check(walked > 2.5 and walked < 5.0, "the drawn body walked %.2f m in the last 1.4 s (4.2 m at 3 m/s)" % walked)
 		check(int(steps[0]) >= 4 and int(steps[0]) <= 9, "its footsteps follow the metres walked, 1.2 m a step (%d over the whole walk)" % int(steps[0]))

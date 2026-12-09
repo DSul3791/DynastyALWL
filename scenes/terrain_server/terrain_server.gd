@@ -2433,7 +2433,7 @@ func _cover_at(point: Vector3) -> float:
 				_cover_warming[chunk] = true
 				_start_cover_warm(chunk)
 
-	if flora.roofed(point) or _in_cave(point):
+	if flora.roofed(point) or _in_cave(point) or _under_dug_roof(point):
 		return 2.0   # under a built roof or in a cave: also shelter from the wind
 
 	return 1.0 if flora.covered(point) else 0.0
@@ -2456,6 +2456,13 @@ func _in_cave(point: Vector3) -> bool:
 		return false
 
 	return tile_data.in_cave(Vector3(generator.wrap_x(point.x), point.y, generator.wrap_x(point.z)), CAVE_ROOF_M)
+
+
+# A cave dug with the shovel (QA #73, 7 Dec 2026): ground left standing at least CAVE_ROOF_M over the point, the same as a natural cave's roof.
+# An open pit has no ground over it, so it stays out in the rain.
+func _under_dug_roof(point: Vector3) -> bool:
+	return edited_ground != null and generator != null and generator.tile_cached(point.x, point.z) and edited_ground.is_edited(point.x, point.z) \
+		and float(edited_ground.height(point.x, point.z)) - point.y >= CAVE_ROOF_M
 
 
 # Inside a cave: {"deep_c" (the year mean at the height), "depth_m" (straight distance to the nearest mouth), "kind" (CaveAir), "day_part_c"

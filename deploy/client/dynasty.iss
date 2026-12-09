@@ -12,7 +12,9 @@ AppName=Dynasty: A Life Well Lived
 AppVersion=build {#Build}
 AppPublisher=Dynasty
 DefaultDirName={localappdata}\Programs\Dynasty
-DisableDirPage=yes
+; The player picks the folder (tester idea QA #49, Dave 8 Dec 2026: "the installer should allow you to choose the install folder"). The page shows the
+; space needed and free; an update reuses the folder chosen before (UsePreviousAppDir, on by default) and skips the page.
+DisableDirPage=auto
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=.

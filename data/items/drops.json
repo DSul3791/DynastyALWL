@@ -619,7 +619,7 @@
 		"crops": ["wheat", "barley", "oats", "rye"]
 	},
 	"tool_rules": {
-		"note": "Natural yields of a picked plant need a tool when their item id ends with one of these words (Dave 2026-10-20: roots and bulbs need a shovel, bark, gum, sap and resin a stone knife, wood an axe; berries, leaves, flowers and herbs are by hand). The tool must be in the pack. Fixed drops above (fibre, sticks) are always by hand.",
+		"note": "Natural yields of a picked plant need a tool when their item id ends with one of these words (Dave 2026-10-20: roots and bulbs need a shovel, bark, gum, sap and resin a stone knife, wood an axe; berries, leaves, flowers and herbs are by hand). The tool must be in the pack. Fixed drops above (fiber, sticks) are always by hand.",
 		"suffixes": {
 			"axe": [
 				"wood",

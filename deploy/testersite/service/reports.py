@@ -22,7 +22,7 @@ Python standard library only (no pip installs). Settings come from environment v
 
 Commands (docker exec dynasty-reports python /app/reports.py <command>):
   list               the last 30 reports and whether each reached GitHub
-  remove <id>        take a report off the high-score table (the GitHub issue is not touched); a junk, fake or repeated entry
+  remove <id>|#<n>   take a report (site id, or #<GitHub issue number>) off the high-score table (the GitHub issue is not touched); a junk, fake or repeated entry
   week [YYYY-MM-DD]  the contest week holding that day (default: this week): each player's entries and share, for the Tuesday review
   tally YYYY-MM-DD   after that day's week has closed: split the prize by share and add it to each balance (once per week only)
   payout <login> <CAD>  record a payout (subtracted from that player's balance)
@@ -366,6 +366,23 @@ def shown_balance(user):
     return {"amount": f"{cad:.2f}", "currency": "CAD"}
 
 
+def shown_money(user, cad):
+    """A CAD amount as that player's pages show it: "$7.31 CAD", or "$5.15 USD" for the USD players."""
+    if user.lower().startswith(USD_PLAYERS):
+        return f"${cad / CAD_PER_USD:.2f} USD"
+    return f"${cad:.2f} CAD"
+
+
+def winners():
+    """Contest Winners table (Dave 8 Dec 2026): newest week first, most to least; total = every prize the player has won."""
+    rows, _ = query("SELECT user, week_end, cad FROM ledger WHERE kind='prize' AND user != '' AND cad > 0 ORDER BY week_end DESC, cad DESC")
+    ever = {}
+    for r in rows:
+        ever[r["user"].lower()] = ever.get(r["user"].lower(), 0) + r["cad"]
+    return [{"date": r["week_end"], "user": r["user"], "winnings": shown_money(r["user"], r["cad"]),
+             "total": shown_money(r["user"], round(ever[r["user"].lower()], 2))} for r in rows if r["user"].lower() not in ADMINS]
+
+
 def week_bounds(at=None):
     """(start, end) in UTC of the contest week holding `at` (default now)."""
     at = at or datetime.now(timezone.utc)
@@ -423,7 +440,7 @@ def scores():
     recent = [dict(r) for r in recent if r["user"].lower() not in ADMINS][:8]
     waiting, _ = query("SELECT user FROM reports WHERE status='waiting'")
     return {"players": players, "recent": recent, "waiting": sum(1 for r in waiting if r["user"].lower() not in ADMINS),
-            "week": {"start": iso(start), "end": iso(end), "total": week_total}, "alltime": alltime}
+            "week": {"start": iso(start), "end": iso(end), "total": week_total}, "alltime": alltime, "winners": winners()}
 
 
 # ---------------------------------------------------------------- sign-in (Dave 5 Dec 2026, R-SITE-OWN-PASSWORD)
@@ -664,8 +681,11 @@ def command(args):
             print(f"{r['id']:>5} {r['created']} {r['kind']:4} {r['user']:<24} {r['status']:<8} "
                   f"{r['issue_url'] or ''} {r['last_error'] or ''}")
     elif args[0] == "remove" and len(args) == 2:
-        query("UPDATE reports SET status='removed' WHERE id=?", (int(args[1]),), commit=True)
-        print(f"Report {args[1]} is off the high-score table.")
+        # remove 12 = the site's report id; remove #99 = the report that became GitHub issue 99.
+        col, val = ("issue_number", int(args[1][1:])) if args[1].startswith("#") else ("id", int(args[1]))
+        found, _ = query(f"SELECT id FROM reports WHERE {col}=?", (val,))
+        query(f"UPDATE reports SET status='removed' WHERE {col}=?", (val,), commit=True)
+        print(f"Report {args[1]} is off the high-score table." if found else f"No report {args[1]}.")
     elif args[0] == "tally" and len(args) == 2:
         start, end = week_bounds(datetime.strptime(args[1], "%Y-%m-%d").replace(hour=12, tzinfo=timezone.utc))
         if end > datetime.now(timezone.utc):

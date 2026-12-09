@@ -9,6 +9,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_mine_shaft.gd      Prints "Test done: N pass, N fail".
 
 const MineShaft := preload("res://src/shared/mine_shaft.gd")
+const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const GroundMaterial := preload("res://src/client/ground_material.gd")
@@ -149,6 +150,14 @@ func _server() -> void:
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	var inv = items.inventory_of(1)
 	var mines = items._mines
+	var real: Dictionary = items._structures["mine_shaft"]["mine"]
+	check(is_equal_approx(float(real["len_m"]), 20.0) and is_equal_approx(float(real["w_m"]), 6.0) and float(items._structures["mine_shaft"]["support"]["reach_m"]) >= 20.0,
+		"a section is 20 m long and 6 m wide, its support reaching its far end (Dave 8 Dec 2026, QA #92)")
+	var gaps: Array = MineShaftLook.set_xs(20.0)
+	check(gaps.size() >= 2 and range(gaps.size() - 1).all(func(k): return float(gaps[k + 1]) - float(gaps[k]) >= 5.0), "timber sets at least 5 m apart (%s)" % str(gaps))
+	# The digging rules below were written on 2 m sections: they are checked on that size (the rules read the size from the row).
+	for key in ["len_m", "w_m"]:
+		items._structures["mine_shaft"]["mine"][key] = 2.0
 	check(items.table.number_of("mine_shaft") > 0 and not str(items.table.entry("mine_shaft").get("name", "")).to_lower().contains("kit"), "the Mine shaft is an item, and the word kit is not shown")
 
 	# Placed (free build: its timbers come with it) at the foot of the ground, level: a guide 2 m under the ground and 0.4 m out of it.
@@ -165,7 +174,7 @@ func _server() -> void:
 	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == id, "standing in it, its walls hold a dig")
 	check(mines.guide_at(Vector3(3.0, 10.0, 0.0)) == -1, "standing on the ground over its roof is outside it: the surface digs as normal")
 	var pair: Array = [{"pos": Vector3(2.0, 8.0, 0.0), "yaw": 0.0, "pitch": 0.0}, {"pos": Vector3(4.0, 8.0, 0.0), "yaw": 0.0, "pitch": 0.0}]
-	check(MineShaft.stand_pick(c_real(), pair, Vector3(4.1, 8.0, 0.0)) == 1, "at the step between two sections, the one you are squarely in is picked (server and strip alike)")
+	check(MineShaft.stand_pick(mines.cfg(), pair, Vector3(4.1, 8.0, 0.0)) == 1, "at the step between two sections, the one you are squarely in is picked (server and strip alike)")
 	check(mines.guide_at(Vector3(1.0, 8.0, 0.0)) == -1 and mines.guide_at(Vector3(9.0, 9.0, 0.0)) == -1, "standing outside it, a dig is ordinary digging, even into its ground (Dave 4 Dec 2026)")
 	var outside_n: int = ops.size()
 	ops.append([0, Vector3(2.6, 8.8, 0.0), 0.9])   # an ordinary dig from outside reaches into its back end
@@ -381,10 +390,6 @@ func _server() -> void:
 	shader.code = GroundMaterial.SHADER
 	check(not shader.code.contains("uniform vec4 vein_from") and shader.code.contains("uniform sampler2D vein_tex"), "no vein uniform the chunk copies would miss: the veins come in the shared texture")
 	items.resource_context = null
-
-
-func c_real() -> Dictionary:
-	return (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]["mine_shaft"]["mine"] as Dictionary)
 
 
 func _shaft(items) -> int:

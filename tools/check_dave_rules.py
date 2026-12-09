@@ -254,7 +254,7 @@ def seeds():
 
 def names_and_storage():
     items = data("data/items/items.json")["items"]
-    check("R-NAME-FIBRE-BACKPACK", any(it["name"] == "Fibre - Backpack" for it in items.values()), "an item is named Fibre - Backpack")
+    check("R-NAME-FIBRE-BACKPACK", any(it["name"] == "Fiber - Backpack" for it in items.values()), "an item is named Fiber - Backpack")
     pieces = data("data/items/structures.json")
     chests = {}
 
@@ -482,6 +482,7 @@ def all_rocks_break():
     check("R-RES-ALL-ROCKS-BREAK", 'chunk.set_meta("chunk", n)' in view and 'body.set_meta("rock_id", id)' in view and "RockSkirt.layout(" in view, "every chunk of a skirt is solid and names its rock and chunk, laid out by the shared RockSkirt")
     check("R-RES-ALL-ROCKS-BREAK", "func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1)" in srv and "_chunk_worked(it, chunk" in srv, "the server breaks a struck chunk (server_items._hit_boulder)")
     check("R-RES-ALL-ROCKS-BREAK", '"skirts": _skirt_left.duplicate(true)' in srv and 'parsed.get("skirts", {})' in srv, "what is left of worked chunks is saved and loaded")
+    check("R-RES-ALL-ROCKS-BREAK", "_lay_foot_boulders(key, spot, radius" in srv and '"scatter": ckey, "boulder": row' in srv, "the foot band's boulder field is server rocks of their own (QA #77): they crack, shrink and stay put for every player")
     check("R-RES-ALL-ROCKS-BREAK", "func layout(variant: int)" in skirt and 'row["sv"] = RockSkirt.variant_for_key(key)' in srv, "a skirt's layout comes from its rock's key, the same after a restart")
     check("R-RES-ALL-ROCKS-BREAK", "worked out for now" in srv, "a worked-out bare rock patch says why it gave nothing (server_items._mine)")
 
@@ -1132,7 +1133,11 @@ def mine_shafts():
     check("R-RES-MINE-SHAFTS", float(mine["turn_max_deg"]) == 5.0 and bool(mine["sides"]) and float(mine["done_left"]) == 0.1, "up to 5 degrees a section, side tunnels, done at 10% left")
     check("R-RES-MINE-SHAFTS", 0.0 < float(mine["pitch_max_deg"]) <= 35.0, "every tunnel is walkable: tilt capped well under the 45 degree slide slope")
     check("R-RES-MINE-SHAFTS", not any("ladder" in str(k).lower() or "vertical" in str(k).lower() for k in mine), "no straight-down ladder shafts (Dave 4 Dec 2026: no)")
-    check("R-RES-MINE-SHAFTS", row.get("support") == beam, "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2)")
+    sup = dict(row.get("support", {}))
+    check("R-RES-MINE-SHAFTS", {k: v for k, v in sup.items() if k != "reach_m"} == {k: v for k, v in beam.items() if k != "reach_m"} and float(sup.get("reach_m", 0)) >= float(mine["len_m"]),
+          "its timbers hold the ground as a Beam does, from placing (DESIGN_IDEAS.md 11.2), over its whole length (QA #92: 20 m sections)")
+    check("R-RES-MINE-SHAFTS", float(mine["len_m"]) >= 20.0 and float(mine["w_m"]) >= 6.0 and all(c[0] in ("lumber", "log") for c in bp[0]["cost"]),
+          "a section at least 20 m long and 6 m wide, built from planks or logs only (Dave 8 Dec 2026, QA #92)")
     src = (ROOT / "src/stream/server_mines.gd").read_text(encoding="utf-8")
     check("R-RES-MINE-SHAFTS", "MineShaft.clamp_dig(" in src and "_rebuild_supports()" in src, "a dig in the guide is kept to the box; supports are filed at placing")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
@@ -1401,7 +1406,9 @@ def tier_wear():
     check("R-BUILD-TIER-WEAR", list(tiers["ladder"]) == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder is the seven building tiers in order")
     check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] > a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier up lasts longer and has more HP")
     check("R-BUILD-TIER-WEAR", tiers["week_game_days"] == 7 and ladder[0]["upkeep_weeks"] == 1, "the bottom tier shows wear after one game week (7 game days)")
-    check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.85, f"after that week it is at about 75 percent ({tiers['shows_wear_at']})")
+    check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.9, f"after that week it shows wear ({tiers['shows_wear_at']})")
+    check("R-BUILD-TIER-WEAR", (1 - tiers["shows_wear_at"]) / (ladder[0]["upkeep_weeks"] * tiers["week_game_days"]) <= 0.02, "walls lose at most 2 points a day (Dave 8 Dec 2026, QA #88)")
+    check("R-BUILD-TIER-WEAR", "roof" in tiers.get("skip_piece_kinds", []), "roofs never wear (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", tiers["rubble_share"] == 0.5, "a collapsed piece leaves half its materials as rubble")
     check("R-BUILD-TIER-WEAR", tiers["shelter_x"] > 1, "under a roof things wear slower")
     life_days = ladder[-1]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])

@@ -2,12 +2,11 @@
 title: Body and health
 group: alive
 order: 10
-blurb: Health, hunger and thirst, cold and wet, effort and fainting, comfort and sleep. The game does not want you dead.
+blurb: Health, hunger and thirst, cold and wet, effort and fainting, comfort and sleep.
 ---
 At its core this game does not want you to die. You can have many adventures and near misses and live on to old age, watching your family grow. What it asks is that you look after your body: eat, drink, keep warm and dry, and rest.
 
 ## Health
-- [now] Once you are down to 1 health, you take no more damage. The one exception is a boulder falling right on top of you.
 - [now] Your health shows as a red bar just under the beating-heart line above the hotbar.
 
 ## Food, water and sickness
@@ -15,8 +14,7 @@ At its core this game does not want you to die. You can have many adventures and
 - [now] Rotten food makes you sick for about a game day: you lose food and water and can't fully rest. Medicine and sleep make it pass sooner. See [Medicines](medicines).
 
 ## Cold and wet
-- [now] Cold wears your health down slowly, to 1, and then you pass out. You wake at the nearest camp or town with your pack kept.
-- [now] If you are rescued from a cave, you are carried to the nearest campfire.
+- [now] Cold wears your health down. Find shelter and a fire.
 - [now] Rain and swimming soak you, and being wet makes the cold worse. Under shelter beside a fire, kiln, smithy or fireplace you dry from soaked in at most two minutes, and you can watch the number fall.
 - [now] You can't lie down to sleep while you are wet. Stand by the fire first.
 - [next] Clothes keep you warm by material, and wool keeps the most warmth when wet. See [Clothing](clothing).

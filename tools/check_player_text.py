@@ -136,7 +136,8 @@ for k, v in ITEMS.items():
     if "name" in v:
         for f in forms(v["name"]):
             ingredient_words.append((f, k))
-ingredient_words.append(("fibre", "plant_fibre"))   # "3 fibre": plant fibre, the only fibre a starter has
+ingredient_words.append(("fiber", "plant_fibre"))   # "3 fiber": plant fiber, the only fiber a starter has
+ingredient_words.append(("fibre", "plant_fibre"))   # older or voiced text still spelt fibre
 ingredient_words.sort(key=lambda t: -len(t[0]))
 
 NUMBER = re.compile(r"(?<![\w.,])(\d+) ([a-z][\w' -]*)", re.I)

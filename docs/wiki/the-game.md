@@ -14,10 +14,9 @@ Dynasty: A Life Well Lived is a multiplayer medieval fantasy survival game. In D
 - [coming] And the world filled with fantasy adventures.
 
 ## Promises to players
-- [now] The game does not want you dead: damage stops at 1 health, so you will rarely die. See [Body and health](body-and-health).
 - [coming] Living to old age and watching your family grow.
 - [now] Resources are not rationed to slow you down.
 - [now] No skill is locked: anyone can try anything. Every skill rises by use up to 24; a trainer takes you past 24, 49 and 74.
 - [coming] Magic, the only thing that will need training before you can start.
-- [now] Animals are meant to behave like the real animal, and the night is long and dark on purpose.
+- [now] The night is long and dark on purpose.
 - [now] Bug reports are fixed; ideas go to the game director to decide.

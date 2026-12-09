@@ -13,8 +13,12 @@ extends RefCounted
 const BODY_HALF_M := 0.9        # the body's position is the middle of its 1.8 m capsule; the feet are this far under it in every stance
 const FEET_CLEAR_M := 0.05      # the feet are set this far over the floor (no fall, nothing in the ground)
 const HIGH_SLACK_M := 0.2       # a body this little over the set-down height is left where it is (it settles by itself, no visible move)
+const ROOF_OVER_FEET_M := 0.4  # a first floor this far over the feet may be a low roof (QA #95): a floor found under it, near the feet, wins
+const FLOOR_UNDER_FEET_M := 1.0 # ... at most this far under the feet
 const RAY_UP_M := 0.5           # the floor is looked for from this far over the body's middle (still under its head: not the roof of a tunnel)
 const RESPAWN_HOLE_M := 6.0     # after a respawn or rescue, a first floor more than this under the server's spot is not the ground yet
+const RESUME_HOLE_M := 2.0      # QA #95: at a join back at the spot left, a first floor more than this under it is ground still loading (a trail's
+                                # fill on a mountainside: set down on the bare slope under it, TINY slid off and died)
 const RESPAWN_WAIT_MS := 20000  # ... waited for at most this long (then the floor there is taken, as before)
 
 
@@ -37,17 +41,34 @@ static func set_down_y(body_y: float, floor_y: float, water_surface: float = NAN
 
 # True when a floor found under a respawn or rescue spot can be the ground there: not a cave's floor or a block still loading far under the
 # spot (the server sets the spot about 2 m over the ground, server_items.dug_out_height). `spot_y` NAN: no spot to judge by, any floor will do.
-static func respawn_floor_ok(floor_y: float, spot_y: float) -> bool:
-	return is_nan(spot_y) or (not is_nan(floor_y) and floor_y >= spot_y - RESPAWN_HOLE_M)
+static func respawn_floor_ok(floor_y: float, spot_y: float, hole_m: float = RESPAWN_HOLE_M) -> bool:
+	return is_nan(spot_y) or (not is_nan(floor_y) and floor_y >= spot_y - hole_m)
 
 
 # The first floor under the middle of `body` (it is left out), looked for from RAY_UP_M over it: only faces turned up are floors (a tunnel's
 # roof seen from inside the rock is not), NAN when there is none within `depth_m`.
-static func floor_below(body: CollisionObject3D, depth_m: float = 200.0) -> float:
+static func floor_below(body: CollisionObject3D, depth_m: float = 200.0, feet_y: float = NAN) -> float:
 	var p: Vector3 = body.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + Vector3(0.0, RAY_UP_M, 0.0), p + Vector3(0.0, -depth_m, 0.0))
 	query.exclude = [body.get_rid()]
 	query.collision_mask = body.collision_mask   # what the body stands on, nothing it passes through
 	query.hit_back_faces = false
-	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
-	return float(hit["position"].y) if not hit.is_empty() else NAN
+	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(query)
+
+	if hit.is_empty():
+		return NAN
+
+	# QA #95 (TINY, 12708: logged out under a lean-to, came back on top of it): a roof lower than RAY_UP_M over the body's middle (a lean-to's
+	# low side, a bed's canopy) was taken for the floor. Something well over the feet with a floor just under them is a roof: the floor is that.
+	var first: float = float(hit["position"].y)
+	var feet: float = feet_y if not is_nan(feet_y) else p.y - BODY_HALF_M   # a resume waits 1 m over its spot: its feet are the spot's (terrain_client _on_start_at)
+
+	if first > feet + ROOF_OVER_FEET_M:
+		query.from = Vector3(p.x, first - 0.05, p.z)
+		var under: Dictionary = space.intersect_ray(query)
+
+		if not under.is_empty() and float(under["position"].y) >= feet - FLOOR_UNDER_FEET_M:
+			return float(under["position"].y)
+
+	return first

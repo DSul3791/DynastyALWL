@@ -80,7 +80,7 @@ func _init() -> void:
 	f.action(2, Net.ACT_LIGHT, id, 0, 0, Vector3.ZERO)
 	check(int(f._items[id]["fire"]["state"]) == state_after_light, "player 2 lighting a lit fire changes nothing")
 	var fibre_left: int = f.inventory_of(2).count_of(fibre)
-	check(fibre_left == 2, "and costs player 2 nothing (%d fibre left)" % fibre_left)
+	check(fibre_left == 2, "and costs player 2 nothing (%d fiber left)" % fibre_left)
 	f.action(2, Net.ACT_FUEL, id, 0, 0, Vector3.ZERO)
 	check(f.inventory_of(2).count_of(stick) == 2, "player 2 adds a stick to the lit fire")
 

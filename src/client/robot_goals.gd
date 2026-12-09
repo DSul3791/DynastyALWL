@@ -2419,7 +2419,7 @@ func _build(structure: String) -> String:
 # --- Hob: sell him something from the pack -------------------------------------------------------------------------------------------
 func _sell() -> String:
 	var hob: Vector3 = Vector3.INF
-	var short: String = await _gather("plant_fibre", 50)   # Hob buys fibre in lots of 50 (server_trade.gd: "He buys plant fibres 50 at a time.")
+	var short: String = await _gather("plant_fibre", 50)   # Hob buys fibre in lots of 50 (server_trade.gd: "He buys plant fibers 50 at a time.")
 
 	if short != "" and _count("stone") < 60 and _count("twine") <= 0:
 		return "nothing to sell in a lot Hob buys: %s" % short

@@ -624,12 +624,16 @@ func _refresh_detail() -> void:
 	names.add_child(_text(str(r.get("category", "")), 18, ArtKit.DIM))
 	names.add_child(_text("%s  ·  %.0f s" % [where, float(r["craft_s"])], 18, ArtKit.DIM))
 
-	if str(entry.get("description", "")) != "":
+	# A station's own store sits over the card (container_panel.set_compact), so the card is short: the description and stats are left off and
+	# Needs, with its have / need wells and Short line, shows straight under the name as in the pack (QA #75, 7 Dec 2026).
+	var short_card: bool = store_holder != null and store_holder.visible
+
+	if str(entry.get("description", "")) != "" and not short_card:
 		var about: Label = _text(str(entry["description"]), 18, ArtKit.CREAM)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail.add_child(about)
 
-	for stat in _stats_of(entry, variant):
+	for stat in ([] if short_card else _stats_of(entry, variant)):
 		_detail.add_child(_stat_row(str(stat[0]), str(stat[1])))
 
 	_detail.add_child(_section("Needs"))
@@ -848,12 +852,14 @@ func _hint_button(text: String) -> Button:
 
 
 # What a recipe still needs, for its dim row: "needs twine 2 / 5" (the first short ingredient, and how many more are short).
+# A kept tool is named first (QA #68, 7 Dec 2026): a missing part can be made for you, a missing tool cannot, so the Wooden hoe with no Stone
+# said "twine 0 / 1" and read as if the Twine would not be made first.
 func missing_text(r: Dictionary) -> String:
 	var short: Array = []
 
 	var hand_tool: String = view.hand_tool_short(int(r.get("number", 0)))
 
-	for need in r["needs"] + r["keeps"]:
+	for need in r["keeps"] + r["needs"]:
 		var have: int = view.stock_fill(int(need[0]))
 
 		if have < int(need[1]) and view.table.cost_sentence(int(need[0])) != hand_tool:   # a tool named as wanted in hand is said once

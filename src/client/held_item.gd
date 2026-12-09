@@ -211,6 +211,7 @@ var _ghost_material: StandardMaterial3D
 var _blueprint_at: Vector3 = Vector3.ZERO
 var _mine_ghost_on: bool = false   # the ghost is a mine shaft section: placed with its tilt (_mine_code) in the action's b
 var _mine_code: int = 0            # its tilt in whole signed degrees (+ server_mines.PITCH_OFFSET)
+var mine_limit_deg: float = 30.0   # the steepest tilt a section may have (structures.json mine pitch_max_deg), for the angle ruler
 var _bridge_drawn: Array = []   # the ramp lengths and support heights the bridge ghost is drawn with (rebuilt when they change)
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
@@ -2467,7 +2468,17 @@ func _update_blueprint() -> void:
 # the last one's open end, turned and tilted from it by up to 5 degrees as you look round): the shared rule (MineShaft.snap) the server places
 # by. It goes wherever there is ground to dig, so only the reach and the camp keep turn it red (the server also refuses open water and a piece in
 # the way, which the ghost does not check yet: those are said in a line).
+# The tilt of the mine shaft section being placed, in degrees (up +), for the angle ruler (Dave 8 Dec 2026, QA #92: "when placing a mine
+# shaft you should get the elevation guage to show you what angle you are aiming"); NAN when no mine shaft ghost shows.
+func mine_pitch_shown() -> float:
+	if not _mine_ghost_on or _blueprint == null or not is_instance_valid(_blueprint) or not _blueprint.is_inside_tree() or not _blueprint.visible:
+		return NAN
+
+	return float(_mine_code - MINE_PITCH_OFFSET)
+
+
 func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
+	mine_limit_deg = float(cfg.get("pitch_max_deg", 30.0))
 	var look: Vector3 = -_camera.global_transform.basis.z
 	var yaw: float = MineShaft.yaw_of_camera(rad_to_deg(atan2(-look.x, -look.z)))
 	var pitch: float = rad_to_deg(asin(clampf(look.y, -1.0, 1.0)))
@@ -2662,7 +2673,7 @@ func _strike() -> void:
 	struck.emit(1.0, 1.2 if _tool_class() == "pick" else 1.0)
 	var tree: Array = _tree_near.call(hit["position"]) if _tree_near.is_valid() else []
 	var stump_id: int = _inv.stump_near(hit["position"])
-	var rock: Array = _inv.rock_struck(hit)   # [world id, chunk of its broken rock or -1]
+	var rock: Array = _inv.rock_struck(hit, tree.is_empty())   # [world id, chunk of its broken rock or -1]; a blow at a trunk beside a rock hits the tree (QA #83)
 	var boulder_id: int = int(rock[0])
 	var log_id: int = _inv.loose_log_near(hit["position"])
 	FeelKicks.chips(_root, hit["position"], hit["normal"], log_id != 0 or stump_id != 0 or not tree.is_empty())

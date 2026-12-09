@@ -105,7 +105,7 @@ func _init() -> void:
 	for r in rows:
 		amounts[r[0]] = [r[8], r[9]]
 
-	check(amounts.get("fibre") == [12, 0] and amounts.get("twine") == [2, 0] and amounts.get("path") == [15, 0] and amounts.get("axe") == [1, 0], "a row carries its amount and count so far: fibre 0 of 12, twine 0 of 2, path 0 of 15, the axe 0 of 1 (%s)" % str([amounts.get("fibre"), amounts.get("twine"), amounts.get("axe")]))
+	check(amounts.get("fibre") == [12, 0] and amounts.get("twine") == [2, 0] and amounts.get("path") == [15, 0] and amounts.get("axe") == [1, 0], "a row carries its amount and count so far: fiber 0 of 12, twine 0 of 2, path 0 of 15, the axe 0 of 1 (%s)" % str([amounts.get("fibre"), amounts.get("twine"), amounts.get("axe")]))
 	check(amounts.get("night_walk") == [100, 0], "the night walk counts whole metres, 100 (%s)" % str(amounts.get("night_walk")))
 
 	# Drink: needs the water and a drop in thirst room.
@@ -135,32 +135,32 @@ func _init() -> void:
 	# Admin-given fibre does not count (GA-54); twine made from it does, before the fibre goal it is taught after (out of order, GA-40).
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("plant_fibre"), 0, 40, Vector3.ZERO)
 	items._goals_tick()
-	check(not done("fibre"), "40 admin-given plant fibre do not complete the fibre goal")
+	check(not done("fibre"), "40 admin-given plant fiber do not complete the fiber goal")
 	var sticks_before: int = count("stick")
 	var coins_twine: int = items.coins_of(1)
 	craft("twine", 2)
-	check(done("twine") and not done("fibre") and count("stick") == sticks_before and items.coins_of(1) == coins_twine + 5, "two crafts of twine complete the twine goal before the fibre goal and pay 5 copper, no sticks (coins only)")
-	check(said.any(func(t): return t.begins_with("Goal done: ") and t.contains(" Next: Gather plant fibre.")), "and the line names the first unfinished goal in the authored order")
+	check(done("twine") and not done("fibre") and count("stick") == sticks_before and items.coins_of(1) == coins_twine + 5, "two crafts of twine complete the twine goal before the fiber goal and pay 5 copper, no sticks (coins only)")
+	check(said.any(func(t): return t.begins_with("Goal done: ") and t.contains(" Next: Gather plant fiber.")), "and the line names the first unfinished goal in the authored order")
 	var got: Callable = func(id: String) -> int: return int(items._goal_state_of(1)["goal_counts"].get("got:" + id, 0))
-	check(got.call("plant_fibre") == 0 and got.call("stick") == 0, "admin gives are not gathered (got: %d fibre, %d sticks)" % [got.call("plant_fibre"), got.call("stick")])
+	check(got.call("plant_fibre") == 0 and got.call("stick") == 0, "admin gives are not gathered (got: %d fiber, %d sticks)" % [got.call("plant_fibre"), got.call("stick")])
 	items._gain_source = "trade"
 	items.give(1, items.table.number_of("plant_fibre"), 5)   # as server_trade.gd gives a purchase
 	items._gain_source = items.SRC_RETURN
 	items.give(1, items.table.number_of("plant_fibre"), 5)   # as a refund or a taken-down site gives back
 	items._gain_source = items.SRC_PICKUP
 	items._goals_tick()
-	check(got.call("plant_fibre") == 0 and not done("fibre"), "bought and handed-back fibre are not gathered either, though held (%d held)" % count("plant_fibre"))
-	check(not progress_sent.any(func(c): return (c as Dictionary).has("fibre")), "admin-given, bought and handed-back fibre sent no fibre count (%s)" % str(progress_sent))
+	check(got.call("plant_fibre") == 0 and not done("fibre"), "bought and handed-back fiber are not gathered either, though held (%d held)" % count("plant_fibre"))
+	check(not progress_sent.any(func(c): return (c as Dictionary).has("fibre")), "admin-given, bought and handed-back fiber sent no fiber count (%s)" % str(progress_sent))
 	progress_sent.clear()
 	items.give(1, items.table.number_of("plant_fibre"), 11)   # as a harvest gives them
 	check(got.call("plant_fibre") == 11 and not done("fibre"), "11 gathered first-hand: not yet")
-	check(progress_sent.size() == 1 and progress_sent[0].get("fibre") == 11 and not progress_sent[0].has("axe"), "the gathering sends the fibre count that moved, 11, at once, and no single-item goal (%s)" % str(progress_sent))
+	check(progress_sent.size() == 1 and progress_sent[0].get("fibre") == 11 and not progress_sent[0].has("axe"), "the gathering sends the fiber count that moved, 11, at once, and no single-item goal (%s)" % str(progress_sent))
 	progress_sent.clear()
 	items._goals_tick()
 	check(progress_sent.is_empty(), "a check where nothing moved sends nothing (%s)" % str(progress_sent))
 	items.give(1, items.table.number_of("plant_fibre"), 1)
 	items._goals_tick()
-	check(got.call("plant_fibre") == 12 and done("fibre"), "the 12th gathered plant fibre completes the fibre goal: history, not what is held (got_item)")
+	check(got.call("plant_fibre") == 12 and done("fibre"), "the 12th gathered plant fiber completes the fiber goal: history, not what is held (got_item)")
 	# On the ground: natural scatter is found and counts; a stick someone dropped does not (it could be the player's own, picked up again).
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	var stick_n: int = items.table.number_of("stick")
@@ -430,7 +430,7 @@ func _init() -> void:
 	for n in range(4):
 		hinter._goals_tick()
 
-	check(said.has("Press E on nettles or tall grass to get plant fibre."), "nine sticks in the pack bring the fibre hint")
+	check(said.has("Press E on nettles or tall grass to get plant fiber."), "nine sticks in the pack bring the fiber hint")
 	var seen: Dictionary = hinter._goal_state_of(1)["hints_seen"]
 	check(seen.has("move") and seen.has("bars") and seen.has("fibre"), "the said hints are saved with the character (%s)" % str(seen.keys()))
 	# A goal's hint waits until its goal is on the Goals box (Dave 1 Dec 2026: the lean-to's "Click to build it" with only drink and fire listed).

@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1671,
+	"next_number": 1673,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -27,7 +27,7 @@
 		},
 		"plant_fibre": {
 			"number": 3,
-			"name": "Plant fibre",
+			"name": "Plant fiber",
 			"description": "Stringy strands from nettles and grass. Twist 3 into twine.",
 			"kind": "material",
 			"stack": 40,
@@ -47,7 +47,7 @@
 		"twine": {
 			"number": 5,
 			"name": "Twine",
-			"description": "Twisted fibre cord. Binds tools, frames and traps.",
+			"description": "Twisted fiber cord. Binds tools, frames and traps.",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [],
@@ -99,7 +99,7 @@
 		"torch": {
 			"number": 12,
 			"name": "Simple - Torch",
-			"description": "A stick bound with twine and wrapped in plant fibre. Lights your way after dark.",
+			"description": "A stick bound with twine and wrapped in plant fiber. Lights your way after dark.",
 			"kind": "tool",
 			"tool_class": "torch",
 			"offhand": true,
@@ -192,7 +192,7 @@
 		"bandage": {
 			"number": 17,
 			"name": "Herb bandage",
-			"description": "Leaves and fibre bound round a wound.",
+			"description": "Leaves and fiber bound round a wound.",
 			"kind": "medicine",
 			"stack": 10,
 			"look_alikes": [],
@@ -483,7 +483,7 @@
 		"rope": {
 			"number": 44,
 			"name": "Rope",
-			"description": "Twine or plant fibre twisted thick, strong enough to haul and to lash a frame.",
+			"description": "Twine or plant fiber twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 20,
 			"value": 15,
@@ -665,7 +665,7 @@
 		},
 		"grass_skirt": {
 			"number": 60,
-			"name": "Fibre - Skirt",
+			"name": "Fiber - Skirt",
 			"description": "Woven grass hung from the waist. Barely warm, and it rots quickly.",
 			"kind": "clothing",
 			"slot": "legs",
@@ -677,9 +677,39 @@
 			"value": 5,
 			"look_alikes": []
 		},
+		"fibre_pants": {
+			"number": 1671,
+			"name": "Fiber - Pants",
+			"description": "Woven grass tied into pants. A little warmer than a skirt, and they rot quickly.",
+			"kind": "clothing",
+			"slot": "legs",
+			"wear_layer": "base",
+			"fabric": "plant",
+			"warmth": 0.08,
+			"stack": 1,
+			"unstackable": true,
+			"value": 8,
+			"look_alikes": [],
+			"note_provisional": "Tester idea QA #66 (slayervegeta: \"we need Pants\"), approved by Dave 8 Dec 2026 (\"we need pants\"). Warmth and cost are the thread's pick, a step over the Fiber - Skirt."
+		},
+		"fibre_tunic": {
+			"number": 1672,
+			"name": "Fiber - Tunic",
+			"description": "Woven grass tied into a short tunic. Better than nothing on a cold night, and it rots quickly.",
+			"kind": "clothing",
+			"slot": "body",
+			"wear_layer": "base",
+			"fabric": "plant",
+			"warmth": 0.1,
+			"stack": 1,
+			"unstackable": true,
+			"value": 10,
+			"look_alikes": [],
+			"note_provisional": "Tester idea QA #67 (slayervegeta: \"We should be able to craft a fiber tunic\"), approved by Dave 8 Dec 2026 (\"I approve 67\"). Warmth and cost are the thread's pick, below the Hide - Tunic."
+		},
 		"grass_cloak": {
 			"number": 61,
-			"name": "Fibre - Cloak",
+			"name": "Fiber - Cloak",
 			"description": "Woven grass over the shoulders. Keeps a little wind off.",
 			"kind": "clothing",
 			"slot": "body",
@@ -694,8 +724,8 @@
 		},
 		"fibre_sandals": {
 			"number": 62,
-			"name": "Fibre - Sandals",
-			"description": "Twisted fibre soles tied to the foot.",
+			"name": "Fiber - Sandals",
+			"description": "Twisted fiber soles tied to the foot.",
 			"kind": "clothing",
 			"slot": "feet",
 			"wear_layer": "footwear",
@@ -3106,7 +3136,7 @@
 			"look_alikes": []
 		},
 		"wooden_bow": {"number": 269, "name": "Shortbow", "description": "A bow of bent wood and twine. Needs arrows.", "kind": "weapon", "weapon_class": "bow", "tier": 1, "durability": 400, "repair": [["twine", 1]], "stack": 1, "unstackable": true, "value": 30, "look_alikes": []},
-		"wooden_arrow": {"number": 270, "name": "Wooden - Arrow", "description": "A hardened stick fletched with feathers, quills or plant fibre. Needs a bow.", "kind": "material", "ammo_class": "arrow", "damage": 5.0, "tip": "wood", "stack": 20, "value": 2, "look_alikes": [], "damage_mode": "projectile"},
+		"wooden_arrow": {"number": 270, "name": "Wooden - Arrow", "description": "A hardened stick fletched with feathers, quills or plant fiber. Needs a bow.", "kind": "material", "ammo_class": "arrow", "damage": 5.0, "tip": "wood", "stack": 20, "value": 2, "look_alikes": [], "damage_mode": "projectile"},
 		"stone_arrow": {"number": 271, "name": "Stone - Arrow", "description": "An arrow with a flaked stone point. Hits harder than wood.", "kind": "material", "ammo_class": "arrow", "damage": 8.0, "tip": "stone", "stack": 20, "value": 4, "look_alikes": [], "damage_mode": "projectile"},
 		"quiver": {"number": 272, "name": "Hide - Quiver", "description": "A hide tube worn at the hip, beside a pack. Holds 40 arrows.", "kind": "gear", "slot": "waist", "ammo_class": "arrow", "ammo_capacity": 40, "stack": 1, "unstackable": true, "value": 25, "look_alikes": [], "wear_layer": "quiver", "bag_slots": 2, "bag_takes": "arrow"},
 		"oven": {
@@ -3617,7 +3647,7 @@
 		"wicker_shield": {
 			"number": 312,
 			"name": "Wicker - Shield",
-			"description": "Sticks woven tight with fibre. Light, and good for a few hits. Raised, it stops 35% of a frontal blow.",
+			"description": "Sticks woven tight with fiber. Light, and good for a few hits. Raised, it stops 35% of a frontal blow.",
 			"kind": "weapon",
 			"tool_class": "shield", "block": 0.35,
 			"offhand": true,
@@ -3667,7 +3697,7 @@
 		"leather_cap": {"number": 324, "name": "Leather - Cap", "description": "A close leather cap. Better than bare hide.", "kind": "clothing", "slot": "head", "wear_layer": "base", "fabric": "leather", "warmth": 0.08, "stack": 1, "unstackable": true, "look_alikes": [], "value": 25, "protect": {"slashing": 0.12, "piercing": 0.08, "blunt": 0.08, "projectile": 0.1}, "cover": 0.6},
 		"leather_jerkin": {"number": 325, "name": "Leather - Jerkin", "description": "A stiff leather vest. Turns a glancing blow.", "kind": "clothing", "slot": "body", "wear_layer": "padding", "fabric": "leather", "warmth": 0.22, "stack": 1, "unstackable": true, "look_alikes": [], "value": 60, "protect": {"slashing": 0.25, "piercing": 0.15, "blunt": 0.12, "projectile": 0.18}, "cover": 0.8, "durability": 400, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 		"bronze_helm": {"number": 326, "name": "Bronze - Helm", "description": "A beaten bronze cap with a nose guard.", "kind": "clothing", "slot": "head", "wear_layer": "rigid", "fabric": "metal", "warmth": 0.05, "stack": 1, "unstackable": true, "look_alikes": [], "value": 90, "protect": {"slashing": 0.45, "piercing": 0.35, "blunt": 0.3, "projectile": 0.45}, "cover": 0.6, "durability": 800, "repair": [["bronze_ingot", 1]], "repair_station": "forge"},
-		"gambeson": {"number": 327, "name": "Fibre - Gambeson", "description": "Quilted cloth padding. Cheap armour that soaks a blow.", "kind": "clothing", "slot": "body", "wear_layer": "padding", "fabric": "padded", "warmth": 0.3, "stack": 1, "unstackable": true, "look_alikes": [], "value": 70, "protect": {"slashing": 0.2, "piercing": 0.18, "blunt": 0.35, "projectile": 0.3}, "cover": 0.9, "durability": 300, "repair": [["fibre_cloth", 1], ["thread", 1]], "repair_station": "tailors_table"},
+		"gambeson": {"number": 327, "name": "Fiber - Gambeson", "description": "Quilted cloth padding. Cheap armour that soaks a blow.", "kind": "clothing", "slot": "body", "wear_layer": "padding", "fabric": "padded", "warmth": 0.3, "stack": 1, "unstackable": true, "look_alikes": [], "value": 70, "protect": {"slashing": 0.2, "piercing": 0.18, "blunt": 0.35, "projectile": 0.3}, "cover": 0.9, "durability": 300, "repair": [["fibre_cloth", 1], ["thread", 1]], "repair_station": "tailors_table"},
 		"iron_helm": {"number": 328, "name": "Iron - Helm", "description": "A riveted iron helmet.", "kind": "clothing", "slot": "head", "wear_layer": "rigid", "fabric": "metal", "warmth": 0.05, "stack": 1, "unstackable": true, "look_alikes": [], "value": 140, "protect": {"slashing": 0.55, "piercing": 0.45, "blunt": 0.35, "projectile": 0.55}, "cover": 0.65, "durability": 1500, "repair": [["iron_ingot", 1]], "repair_station": "brick_forge"},
 		"mail_shirt": {"number": 329, "name": "Iron - Mail shirt", "description": "Rings of iron riveted together. Heavy but sound.", "kind": "clothing", "slot": "body", "wear_layer": "mail", "fabric": "metal", "warmth": 0.12, "stack": 1, "unstackable": true, "look_alikes": [], "value": 200, "protect": {"slashing": 0.55, "piercing": 0.3, "blunt": 0.12, "projectile": 0.35}, "cover": 0.8, "durability": 1500, "repair": [["iron_ingot", 1]], "repair_station": "brick_forge"},
 		"steel_helm": {"number": 330, "name": "Steel - Helm", "description": "A fitted steel helm with leather lining.", "kind": "clothing", "slot": "head", "wear_layer": "rigid", "fabric": "metal", "warmth": 0.05, "stack": 1, "unstackable": true, "look_alikes": [], "value": 260, "protect": {"slashing": 0.65, "piercing": 0.55, "blunt": 0.45, "projectile": 0.65}, "cover": 0.8, "durability": 2500, "repair": [["steel_ingot", 1]], "repair_station": "brick_forge"},
@@ -3720,7 +3750,7 @@
 		"flax": {
 			"number": 337,
 			"name": "Flax",
-			"description": "Tall stalks with strong fibres inside.",
+			"description": "Tall stalks with strong fibers inside.",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [],
@@ -3864,8 +3894,8 @@
 		"stone_wedge": {"number": 353, "name": "Stone - Wedge", "description": "A flaked stone wedge. Driven into a log at a workbench, it splits two planks.", "kind": "tool", "tool_class": "wedge", "stack": 1, "unstackable": true, "durability": 600, "look_alikes": [], "value": 6, "retired": true},
 		"fibre_arrow": {
 			"number": 354,
-			"name": "Fibre - Arrow",
-			"description": "A hardened stick with fibre fletching. Weak and short, but needs no feather.",
+			"name": "Fiber - Arrow",
+			"description": "A hardened stick with fiber fletching. Weak and short, but needs no feather.",
 			"kind": "material",
 			"ammo_class": "arrow",
 			"damage": 3.5,
@@ -3875,7 +3905,7 @@
 			"value": 1,
 			"future": true,
 			"retired": true,
-			"note": "Item system 10 Nov 2026: fibre-fletched arrows are now made as Wooden - Arrow (recipe fibre_arrow); kept so arrows already made still shoot. Number kept, never reused."
+			"note": "Item system 10 Nov 2026: fiber-fletched arrows are now made as Wooden - Arrow (recipe fibre_arrow); kept so arrows already made still shoot. Number kept, never reused."
 		},
 		"seaweed": {
 			"number": 355,
@@ -3998,8 +4028,8 @@
 		},
 		"fibre_cloth": {
 			"number": 517,
-			"name": "Fibre cloth",
-			"description": "Plant fibre woven flat on a frame. Covers a bed, and wraps a canopy.",
+			"name": "Fiber cloth",
+			"description": "Plant fiber woven flat on a frame. Covers a bed, and wraps a canopy.",
 			"kind": "material",
 			"stack": 20,
 			"look_alikes": [],
@@ -4096,7 +4126,7 @@
 			"description": "A fur hat with ear flaps.",
 			"kind": "clothing",
 			"slot": "head",
-			"wear_layer": "rigid",
+			"wear_layer": "base",
 			"fabric": "fur",
 			"warmth": 0.16,
 			"stack": 1,
@@ -8310,7 +8340,7 @@
 				"description": "A wide hat of plaited straw. Light, and it keeps sun and a little rain off.",
 				"kind": "clothing",
 				"slot": "head",
-				"wear_layer": "rigid",
+				"wear_layer": "base",
 				"fabric": "plant",
 				"warmth": 0.04,
 				"stack": 1,
@@ -8836,7 +8866,7 @@
 				"value": 3
 			},
 			"fishing_spear": {"number": 816, "name": "Fishing spear", "description": "A long stick split and sharpened into barbed prongs. Stab fish in the shallows.", "kind": "weapon", "weapon_class": "fish_spear", "tier": 1, "damage": 4.0, "durability": 200, "repair": [["stick", 1]], "stack": 1, "unstackable": true, "look_alikes": ["Wooden - Spear"], "value": 4, "damage_mode": "piercing"},
-			"fire_arrow": {"number": 817, "name": "Fire arrow", "description": "A wooden arrow with a pitch-soaked fibre head. Light it at a fire before you loose it.", "kind": "material", "ammo_class": "arrow", "damage": 5.0, "tip": "wood", "fire": true, "stack": 20, "value": 4, "look_alikes": ["Wooden - Arrow"], "damage_mode": "projectile"},
+			"fire_arrow": {"number": 817, "name": "Fire arrow", "description": "A wooden arrow with a pitch-soaked fiber head. Light it at a fire before you loose it.", "kind": "material", "ammo_class": "arrow", "damage": 5.0, "tip": "wood", "fire": true, "stack": 20, "value": 4, "look_alikes": ["Wooden - Arrow"], "damage_mode": "projectile"},
 			"fishing_bait": {
 				"number": 818,
 				"name": "Fishing bait",
@@ -10004,7 +10034,7 @@
 			"thread": {
 				"number": 913,
 				"name": "Thread",
-				"description": "A fine thread twisted from plant fibre, for sewing.",
+				"description": "A fine thread twisted from plant fiber, for sewing.",
 				"kind": "material",
 				"stack": 20,
 				"look_alikes": [],
@@ -10160,12 +10190,12 @@
 			"leather_apron": {"number": 974, "name": "Leather - Apron", "description": "A leather apron. Guards against sparks and scrapes at the forge and the bench.", "kind": "clothing", "slot": "body", "wear_layer": "over", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 40, "warmth": 0.06, "protect": {"slashing": 0.15, "piercing": 0.08, "blunt": 0.05, "projectile": 0.08}, "cover": 0.5, "durability": 300, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 			"tabard": {"number": 975, "name": "Tabard", "description": "A cloth tabard worn over other clothes. Dyed for a household or a banner.", "kind": "clothing", "slot": "body", "wear_layer": "over", "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 30, "warmth": 0.04},
 			"linen_headwrap": {"number": 976, "name": "Linen - Headwrap", "description": "A linen wrap for the head. Keeps off sun and dust.", "kind": "clothing", "slot": "head", "wear_layer": "base", "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 10, "warmth": 0.04},
-			"leather_broad_brim_hat": {"number": 977, "name": "Leather - Broad-brim hat", "description": "A tough leather hat with a wide brim. Shades the sun and sheds rain.", "kind": "clothing", "slot": "head", "wear_layer": "rigid", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 35, "warmth": 0.06, "protect": {"slashing": 0.06, "piercing": 0.04, "blunt": 0.04, "projectile": 0.05}, "cover": 0.4, "durability": 250, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
+			"leather_broad_brim_hat": {"number": 977, "name": "Leather - Broad-brim hat", "description": "A tough leather hat with a wide brim. Shades the sun and sheds rain.", "kind": "clothing", "slot": "head", "wear_layer": "base", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 35, "warmth": 0.06, "protect": {"slashing": 0.06, "piercing": 0.04, "blunt": 0.04, "projectile": 0.05}, "cover": 0.4, "durability": 250, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 			"fur_mittens": {"number": 978, "name": "Fur - Mittens", "description": "Thick fur mittens. Very warm, but clumsy for fine work.", "kind": "clothing", "slot": "hands", "wear_layer": "base", "fabric": "fur", "stack": 1, "unstackable": true, "look_alikes": [], "value": 28, "warmth": 0.18},
 			"leather_shoes": {"number": 979, "name": "Leather - Shoes", "description": "Light leather shoes, quiet for everyday wear.", "kind": "clothing", "slot": "feet", "wear_layer": "footwear", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 30, "warmth": 0.08, "protect": {"slashing": 0.08, "piercing": 0.05, "blunt": 0.04, "projectile": 0.05}, "cover": 0.8, "durability": 300, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 			"wool_socks": {"number": 980, "name": "Wool - Socks", "description": "Wool socks worn under footwear for warmth.", "kind": "clothing", "slot": "feet", "wear_layer": "socks", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 10, "warmth": 0.06},
 			"wool_scarf": {"number": 981, "name": "Wool - Scarf", "description": "A wool scarf that keeps the neck and face warm.", "kind": "clothing", "slot": "neck", "wear_layer": "base", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 14, "warmth": 0.08},
-			"fibre_shoulder_bag": {"number": 982, "name": "Fibre - Backpack", "description": "A small woven plant-fibre backpack, the first pack before hides. Worn, it lets you carry a little more weight.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 12, "slot": "back", "carry_bonus_kg": 3},
+			"fibre_shoulder_bag": {"number": 982, "name": "Fiber - Backpack", "description": "A small woven plant-fiber backpack, the first pack before hides. Worn, it lets you carry a little more weight.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 12, "slot": "back", "carry_bonus_kg": 3},
 			"wicker_pack_basket": {"number": 983, "name": "Wicker - Pack basket", "description": "A woven basket worn on the back. Cheap, lets you carry a little more, but awkward and poor in the wet.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 20, "retired": true, "note": "Retired 15 Nov 2026 (Dave: the four backpack tiers replace the old packs); the row stays for its number, renames.json loads a saved one as simple_backpack."},
 			"leather_satchel": {"number": 984, "name": "Leather - Satchel", "description": "A small leather bag worn on the shoulder for light things.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 45, "slot": "shoulder", "bag_slots": 6, "bag_takes": "small"},
 			"belt_pouch": {"number": 985, "name": "Belt pouch", "description": "A small pouch worn on the belt for quick reach.", "kind": "gear", "stack": 1, "unstackable": true, "look_alikes": [], "value": 12, "slot": "waist", "wear_layer": "pouch", "bag_slots": 4, "bag_takes": "small"},
@@ -13150,7 +13180,7 @@
 		"primitive_bow": {
 			"number": 1480,
 			"name": "Primitive bow",
-			"description": "A bent stick strung with plant fibre. Weak and short, and it soon wears out. Needs arrows.",
+			"description": "A bent stick strung with plant fiber. Weak and short, and it soon wears out. Needs arrows.",
 			"kind": "weapon",
 			"weapon_class": "bow",
 			"tier": 1,
@@ -13161,7 +13191,7 @@
 			"look_alikes": [
 				"Shortbow"
 			],
-			"note_provisional": "PROVISIONAL (TREE_WOOD_TOOLS_DESIGN.md W-8): 2 Sticks + 2 Plant fibre by hand; bow.json 0.7 speed, 0.7 damage, 0.6 range; durability 150 and no repair are assumed (primitive gear is disposable, master s2.2)."
+			"note_provisional": "PROVISIONAL (TREE_WOOD_TOOLS_DESIGN.md W-8): 2 Sticks + 2 Plant fiber by hand; bow.json 0.7 speed, 0.7 damage, 0.6 range; durability 150 and no repair are assumed (primitive gear is disposable, master s2.2)."
 		},
 		"small_log_sled": {
 			"number": 1481,
@@ -13266,7 +13296,7 @@
 		"wicker_bird_cage": {"number": 1591, "name": "Wicker - Bird cage", "description": "A small woven cage for one live bird. Keep seed in it to feed the bird.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 481. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
 		"wooden_bird_cage": {"number": 1592, "name": "Wooden - Bird cage", "description": "A slatted wooden cage for two live birds. Keep seed in it to feed them.", "kind": "structure", "stack": 1, "slots": 6, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 482. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
 		"iron_bird_cage": {"number": 1593, "name": "Iron - Bird cage", "description": "A tall iron-barred cage for four live birds. Keep seed in it to feed them.", "kind": "structure", "stack": 1, "slots": 12, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 483. Dave 4 Dec 2026 bird cage (\"different sizes and qulities of bird cages\"): live animals kept and fed in it until tame (server_coops.gd)."},
-		"ghillie_suit": {"number": 1647, "name": "Ghillie suit", "description": "A fibre cloak hung with grass and leaves, to the knees. Noisy walking, near silent crawling.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "plant", "warmth": 0.12, "stack": 1, "unstackable": true, "look_alikes": ["Fibre - Cloak"], "value": 45, "note": "Clothing noise and stealth (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR, docs/design/STEALTH_GEAR.md); recipe and numbers are the thread's picks from the approved write-up, open to his change."},
+		"ghillie_suit": {"number": 1647, "name": "Ghillie suit", "description": "A fiber cloak hung with grass and leaves, to the knees. Noisy walking, near silent crawling.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "plant", "warmth": 0.12, "stack": 1, "unstackable": true, "look_alikes": ["Fiber - Cloak"], "value": 45, "note": "Clothing noise and stealth (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR, docs/design/STEALTH_GEAR.md); recipe and numbers are the thread's picks from the approved write-up, open to his change."},
 		"soft_boots": {"number": 1648, "name": "Leather - Soft boots", "description": "Supple leather boots lined with wool and soft in the sole, made for quiet steps.", "kind": "clothing", "slot": "feet", "wear_layer": "footwear", "fabric": "leather", "warmth": 0.1, "stack": 1, "unstackable": true, "look_alikes": ["Leather - Shoes", "Leather - Boots"], "value": 40, "protect": {"slashing": 0.08, "piercing": 0.05, "blunt": 0.04, "projectile": 0.05}, "cover": 0.8, "durability": 300, "repair": [["leather", 1]], "repair_station": "leatherworking_table", "note": "Clothing noise and stealth (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR, docs/design/STEALTH_GEAR.md); recipe and numbers are the thread's picks from the approved write-up, open to his change."},
 		"black_dye": {"number": 1649, "name": "Black dye", "description": "Iron and tannin boiled together into an inky black. Darkens leather for good.", "kind": "material", "stack": 20, "look_alikes": ["Dye"], "value": 6, "note": "Clothing noise and stealth (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR, docs/design/STEALTH_GEAR.md); recipe and numbers are the thread's picks from the approved write-up, open to his change."},
 		"bronze_buckles": {"number": 1650, "name": "Bronze buckles", "description": "Small cast bronze buckles. Duller than steel, so they do not flash in the light.", "kind": "material", "material": "bronze", "stack": 40, "look_alikes": ["Bronze hinges"], "value": 2, "note": "Clothing noise and stealth (Dave 5 Dec 2026, R-CLOTH-STEALTH-GEAR, docs/design/STEALTH_GEAR.md); recipe and numbers are the thread's picks from the approved write-up, open to his change."},

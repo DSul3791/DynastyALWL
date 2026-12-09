@@ -533,7 +533,7 @@
 			"obtainable_now": true
 		},
 		"fibre": {
-			"name": "Fibre",
+			"name": "Fiber",
 			"kind": "material",
 			"description": "Tough plant strands. Twisted into twine.",
 			"how_to_get": [],
@@ -1988,7 +1988,7 @@
 				"Used in Iron - Hammer",
 				"Used in Steel - Hammer",
 				"Used in Scarecrow",
-				"Used in Wooden - Arrow (fibre)",
+				"Used in Wooden - Arrow (fiber)",
 				"Used in Drying rack",
 				"Used in Sign",
 				"Used in Wicker basket",
@@ -2031,7 +2031,7 @@
 			"obtainable_now": true
 		},
 		"plant_fibre": {
-			"name": "Plant fibre",
+			"name": "Plant fiber",
 			"kind": "material",
 			"description": "Stringy strands from nettles and grass. Twist 3 into twine.",
 			"how_to_get": [
@@ -2046,13 +2046,13 @@
 				"Used in Simple - Torch",
 				"Used in Improved - Torch",
 				"Used in Compost",
-				"Used in Fibre - Sandals",
-				"Used in Fibre - Cloak",
-				"Used in Fibre - Skirt",
+				"Used in Fiber - Sandals",
+				"Used in Fiber - Cloak",
+				"Used in Fiber - Skirt",
 				"Used in Leaf bandage",
-				"Used in Fibre cloth",
-				"Used in Fibre - Gambeson",
-				"Used in Wooden - Arrow (fibre)",
+				"Used in Fiber cloth",
+				"Used in Fiber - Gambeson",
+				"Used in Wooden - Arrow (fiber)",
 				"Used in Fire arrow"
 			],
 			"obtainable_now": true
@@ -2095,10 +2095,10 @@
 		"twine": {
 			"name": "Twine",
 			"kind": "material",
-			"description": "Twisted fibre cord. Binds tools, frames and traps.",
+			"description": "Twisted fiber cord. Binds tools, frames and traps.",
 			"how_to_get": [
 				"Craft: 2 Bark",
-				"Craft: 3 Plant fibre",
+				"Craft: 3 Plant fiber",
 				"Craft: 3 Sinew"
 			],
 			"used_for": [
@@ -2107,7 +2107,7 @@
 				"Used in Bucket",
 				"Used in Wooden - Workbench",
 				"Used in Campfire pot",
-				"Used in Fibre - Sandals",
+				"Used in Fiber - Sandals",
 				"Used in Fishing rod",
 				"Used in Crude - Bench",
 				"Used in Rustic - Table",
@@ -2232,7 +2232,7 @@
 				"Build with a hammer (right click): 6 Stick, 16 Stone"
 			],
 			"used_for": [
-				"Placed on the ground as a laid fire. Press E with plant fibre, kindling, tinder, birch bark, tinder fungus or amadou in your pack to light it, then put wood in with F. Cooks, warms, lights."
+				"Placed on the ground as a laid fire. Press E with plant fiber, kindling, tinder, birch bark, tinder fungus or amadou in your pack to light it, then put wood in with F. Cooks, warms, lights."
 			],
 			"obtainable_now": true
 		},
@@ -2268,9 +2268,9 @@
 		"torch": {
 			"name": "Simple - Torch",
 			"kind": "tool",
-			"description": "A stick bound with twine and wrapped in plant fibre. Lights your way after dark.",
+			"description": "A stick bound with twine and wrapped in plant fiber. Lights your way after dark.",
 			"how_to_get": [
-				"Craft: 1 Stick, 1 Twine, 1 Plant fibre"
+				"Craft: 1 Stick, 1 Twine, 1 Plant fiber"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -2289,7 +2289,7 @@
 			"kind": "tool",
 			"description": "A torch head soaked in tree sap. Burns twice as long as a simple torch.",
 			"how_to_get": [
-				"Craft: 1 Stick, 1 Twine, 1 Plant fibre, 1 Tree sap"
+				"Craft: 1 Stick, 1 Twine, 1 Plant fiber, 1 Tree sap"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -2369,10 +2369,10 @@
 		"bandage": {
 			"name": "Herb bandage",
 			"kind": "medicine",
-			"description": "Leaves and fibre bound round a wound.",
+			"description": "Leaves and fiber bound round a wound.",
 			"how_to_get": [
-				"Craft at a mortar and pestle: 1 Plantain leaves, 2 Plant fibre",
-				"Craft: 1 Staunchmoss, 2 Plant fibre"
+				"Craft at a mortar and pestle: 1 Plantain leaves, 2 Plant fiber",
+				"Craft: 1 Staunchmoss, 2 Plant fiber"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3023,31 +3023,31 @@
 			"obtainable_now": true
 		},
 		"grass_skirt": {
-			"name": "Fibre - Skirt",
+			"name": "Fiber - Skirt",
 			"kind": "clothing",
 			"description": "Woven grass hung from the waist. Barely warm, and it rots quickly.",
 			"how_to_get": [
-				"Craft: 8 Plant fibre"
+				"Craft: 8 Plant fiber"
 			],
 			"used_for": [],
 			"obtainable_now": true
 		},
 		"grass_cloak": {
-			"name": "Fibre - Cloak",
+			"name": "Fiber - Cloak",
 			"kind": "clothing",
 			"description": "Woven grass over the shoulders. Keeps a little wind off.",
 			"how_to_get": [
-				"Craft: 16 Plant fibre, 1 Twine"
+				"Craft: 16 Plant fiber, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
 		},
 		"fibre_sandals": {
-			"name": "Fibre - Sandals",
+			"name": "Fiber - Sandals",
 			"kind": "clothing",
-			"description": "Twisted fibre soles tied to the foot.",
+			"description": "Twisted fiber soles tied to the foot.",
 			"how_to_get": [
-				"Craft: 6 Plant fibre, 1 Twine"
+				"Craft: 6 Plant fiber, 1 Twine"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4849,7 +4849,7 @@
 			"how_to_get": [
 				"Craft: 2 Stick, 2 Feather",
 				"Craft: 2 Stick, 1 Quill",
-				"Craft: 2 Stick, 1 Plant fibre"
+				"Craft: 2 Stick, 1 Plant fiber"
 			],
 			"used_for": [
 				"Used in Fire arrow"
@@ -5566,7 +5566,7 @@
 			"kind": "tool",
 			"description": "A wick dipped in tallow. A small steady light, and what a wooden lantern burns.",
 			"how_to_get": [
-				"Craft: 1 Tallow, 1 Plant fibre"
+				"Craft: 1 Tallow, 1 Plant fiber"
 			],
 			"used_for": [
 				"Used in Wooden - Hanging lantern",
@@ -5577,9 +5577,9 @@
 		"wicker_shield": {
 			"name": "Wicker - Shield",
 			"kind": "weapon",
-			"description": "Sticks woven tight with fibre. Light, and good for a few hits. Raised, it stops 35% of a frontal blow.",
+			"description": "Sticks woven tight with fiber. Light, and good for a few hits. Raised, it stops 35% of a frontal blow.",
 			"how_to_get": [
-				"Craft: 3 Stick, 2 Plant fibre"
+				"Craft: 3 Stick, 2 Plant fiber"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5725,11 +5725,11 @@
 			"obtainable_now": true
 		},
 		"gambeson": {
-			"name": "Fibre - Gambeson",
+			"name": "Fiber - Gambeson",
 			"kind": "clothing",
 			"description": "Quilted cloth padding. Cheap armour that soaks a blow.",
 			"how_to_get": [
-				"Craft at a workbench: 3 Fibre cloth, 2 Plant fibre"
+				"Craft at a workbench: 3 Fiber cloth, 2 Plant fiber"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5830,7 +5830,7 @@
 		"flax": {
 			"name": "Flax",
 			"kind": "material",
-			"description": "Tall stalks with strong fibres inside.",
+			"description": "Tall stalks with strong fibers inside.",
 			"how_to_get": [],
 			"used_for": [
 				"Used in Linen"
@@ -5932,7 +5932,7 @@
 			"kind": "material",
 			"description": "Rotted plant matter. Feeds a tilled bed.",
 			"how_to_get": [
-				"Craft: 3 Plant fibre",
+				"Craft: 3 Plant fiber",
 				"Craft: 2 Rotten food"
 			],
 			"used_for": [],
@@ -6041,11 +6041,11 @@
 			"status": "retired"
 		},
 		"fibre_arrow": {
-			"name": "Fibre - Arrow",
+			"name": "Fiber - Arrow",
 			"kind": "material",
-			"description": "A hardened stick with fibre fletching. Weak and short, but needs no feather.",
+			"description": "A hardened stick with fiber fletching. Weak and short, but needs no feather.",
 			"how_to_get": [
-				"No longer made: plant fibre fletching now makes Wooden - Arrow (2 Stick, 1 Plant fibre)"
+				"No longer made: plant fiber fletching now makes Wooden - Arrow (2 Stick, 1 Plant fiber)"
 			],
 			"used_for": [],
 			"obtainable_now": false,
@@ -6791,16 +6791,16 @@
 			"obtainable_now": true
 		},
 		"fibre_cloth": {
-			"name": "Fibre cloth",
+			"name": "Fiber cloth",
 			"kind": "material",
-			"description": "Plant fibre woven flat on a frame. Covers a bed, and wraps a canopy.",
+			"description": "Plant fiber woven flat on a frame. Covers a bed, and wraps a canopy.",
 			"how_to_get": [
-				"Craft: 8 Plant fibre"
+				"Craft: 8 Plant fiber"
 			],
 			"used_for": [
 				"Used in Canopy bed",
 				"Used in Feather - Bed",
-				"Used in Fibre - Gambeson"
+				"Used in Fiber - Gambeson"
 			],
 			"obtainable_now": true
 		},
@@ -7924,7 +7924,7 @@
 			"kind": "placeable",
 			"description": "A rough bed topped with feathers and a wool blanket.",
 			"how_to_get": [
-				"Build with a hammer (right click): 10 Thatch, 20 Feather, 10 Down, 2 Fibre cloth"
+				"Build with a hammer (right click): 10 Thatch, 20 Feather, 10 Down, 2 Fiber cloth"
 			],
 			"used_for": [
 				"Used in Canopy bed"
@@ -7936,7 +7936,7 @@
 			"kind": "placeable",
 			"description": "A feather bed under a timber canopy with linen curtains.",
 			"how_to_get": [
-				"Build with a hammer (right click): 30 Feather, 8 Plank, 4 Fibre cloth"
+				"Build with a hammer (right click): 30 Feather, 8 Plank, 4 Fiber cloth"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -10756,9 +10756,9 @@
 		"fire_arrow": {
 			"name": "Fire arrow",
 			"kind": "material",
-			"description": "A wooden arrow with a pitch-soaked fibre head. Light it at a fire before you loose it.",
+			"description": "A wooden arrow with a pitch-soaked fiber head. Light it at a fire before you loose it.",
 			"how_to_get": [
-				"Craft: 1 Wooden - Arrow, 1 Pitch, 1 Plant fibre"
+				"Craft: 1 Wooden - Arrow, 1 Pitch, 1 Plant fiber"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -14255,7 +14255,7 @@
 			"sections": [
 				{
 					"title": "Torch",
-					"text": "A stick, twine and plant fibre make a Simple - Torch; add tree sap and it is an Improved - Torch that burns twice as long. Either throws a wide light, wider than a wooden lantern's, but a simple one burns out in half a game day, and rain or water puts either out."
+					"text": "A stick, twine and plant fiber make a Simple - Torch; add tree sap and it is an Improved - Torch that burns twice as long. Either throws a wide light, wider than a wooden lantern's, but a simple one burns out in half a game day, and rain or water puts either out."
 				},
 				{
 					"title": "Wooden - Lantern",
@@ -14267,7 +14267,7 @@
 				},
 				{
 					"title": "Candle",
-					"text": "One tallow and one plant fibre make three candles, by hand. A candle gives a small, steady light for indoors and keeps a wooden lantern going."
+					"text": "One tallow and one plant fiber make three candles, by hand. A candle gives a small, steady light for indoors and keeps a wooden lantern going."
 				},
 				{
 					"title": "Lamp oil",

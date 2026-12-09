@@ -26,6 +26,9 @@ static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionar
 		if bool(row.get("retired", false)) or def.is_empty() or (t.get("skip_keys", []) as Array).any(func(k): return def.has(k)):
 			continue
 
+		if (t.get("skip_piece_kinds", []) as Array).any(func(k): return str(def.get("piece_kind", "")).begins_with(str(k))):
+			continue   # a roof never wears (QA #88, Dave 8 Dec 2026): it is what keeps the weather off the rest
+
 		var word: String = str(row.get("name", "")).get_slice(" ", 0).to_lower()
 		var tier: String = word if ladder.has(word) else str(t.get("name_tiers", {}).get(word, t.get("hammer_tiers", {}).get(str(int(row.get("hammer", 1))), "")))
 

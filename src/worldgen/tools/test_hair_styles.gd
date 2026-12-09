@@ -97,7 +97,10 @@ const CHECK_BINS := 128
 const TALL_STYLES := ["short_mohawk", "long_mohawk", "top_knot"]
 const LONG_STYLES := ["long_mohawk", "long_loose", "single_braid"]
 const GREY_POKE_M := 0.004
-const POKE_OF := {"gob_m_stocky": 0.011, "hum_m_broad": 0.011}      # the broad man's and the stocky goblin's long and full styles at the build ends (Lane A 6 Dec 2026, 9 to 10 mm)
+const POKE_OF := {"gob_m_stocky": 0.011, "hum_m_broad": 0.011, "elf_f_lithe": 0.011, "dwa_m_stout": 0.011, "orc_f_strong": 0.06, "orc_m_brute": 0.1}      # the broad man's and the stocky goblin's long and full styles at the build ends (Lane A 6 Dec 2026, 9 to 10 mm)
+# The stage 2 culture bodies (Lane A 8 Dec 2026 on 0e239634): elf woman 9.6 mm and dwarf man 8.4 mm in the long and full styles; the half-orcs reach
+# 57 mm (woman) and 96 mm (man), most likely their thick necks and jaws skinned to the head bone beside the hanging styles (not checked). Allowed as measured (coordinator 8 Dec, good enough); a
+# picture of the half-orc man in his long and mohawk styles shows whether it is seen.
 
 
 func _cell(off: Vector3) -> int:

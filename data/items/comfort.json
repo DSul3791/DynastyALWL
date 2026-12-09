@@ -19,7 +19,7 @@
 			"furniture_max": 2,
 			"wet": -2
 		},
-		"points_note": "wet (R-COMFORT, Dave 30 Nov 2026: \"if you are wet your comfort level should be reduced by 2 points until you get dry again\") = while any wet is left in the clothes the target is 2 lower and the meter drops 2 at once when they get wet; dry again, it climbs back at rise_per_min. Dave 23 Nov 2026: shelter 1, warmed by a fire 1, food above 25 percent 1, above 50 percent 1, water above 50 percent 1, on a bed 1, clothing a point or two. dressed = something worn on body, legs and feet; dressed_fine = and none of it plant fibre. furniture (thread's pick for the rest of 10) = the points of the comfort kinds below in radius while sheltered, beds and fires left out (they have their own point), up to furniture_max.",
+		"points_note": "wet (R-COMFORT, Dave 30 Nov 2026: \"if you are wet your comfort level should be reduced by 2 points until you get dry again\") = while any wet is left in the clothes the target is 2 lower and the meter drops 2 at once when they get wet; dry again, it climbs back at rise_per_min. Dave 23 Nov 2026: shelter 1, warmed by a fire 1, food above 25 percent 1, above 50 percent 1, water above 50 percent 1, on a bed 1, clothing a point or two. dressed = something worn on body, legs and feet; dressed_fine = and none of it plant fiber. furniture (thread's pick for the rest of 10) = the points of the comfort kinds below in radius while sheltered, beds and fires left out (they have their own point), up to furniture_max.",
 		"rise_per_min": 1.0,
 		"rise_rest_mult": 2.0,
 		"fall_per_min": 0.15,

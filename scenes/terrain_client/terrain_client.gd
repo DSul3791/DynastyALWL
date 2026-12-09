@@ -294,7 +294,7 @@ var shot_lock: bool = false              # true while the shot runner takes pict
 var shot_sway: bool = false              # the shot runner's --shot-sway: the drawn bow's sway still turns the camera under shot_lock (the rig's pitch stays the base)
 var stance = StanceScript.new()       # standing, crouching (C), sitting (X), lying (Z); client.stance.stance and its `changed` signal
 var _shape: CollisionShape3D          # the player's collision capsule (resized by stance)
-var running: bool = false             # Shift held with W
+var running: bool = false             # Shift held with any move key (QA #58)
 var _bob_phase: float = 0.0           # walking head bob
 var _bob_amount: float = 0.0
 var waiting_for_ground: bool = false
@@ -312,6 +312,8 @@ var arrival_protect_until_msec: int = 0   # no fall damage report until then (Da
 const ARRIVAL_PROTECT_MS := 6000
 var _respawn_spot_y: float = NAN         # after a respawn or rescue: the server's spot, until the body is set down (a floor far under it is not the ground yet)
 var _respawn_msec: int = 0
+var _resume_feet_y: float = NAN          # at a join's resume: where the feet were at the spot left, until the body is set down
+var _respawn_hole_m: float = ArrivalScript.RESPAWN_HOLE_M   # how far under that spot a floor may be (ArrivalScript.RESUME_HOLE_M at a join's resume)
 const WAGON_WAIT_S := 30          # the connect window waits at most this long (from the welcome) for Hob's wagon to stand (hob_wagon.gd settled)
 const LOAD_QUIET_MS := 3000      # placed-thing sounds stay quiet this long after landing and after the join window closes (_world_loading)
 var _load_quiet_until_msec: int = 0
@@ -1766,6 +1768,9 @@ func _welcome_body(info: Dictionary) -> void:
 	layer.add_child(link_bars)
 	_horizon = HorizonScript.new()
 	_horizon.setup(camera, func() -> bool: return swimming or (items != null and items.breath_ds >= 0), func() -> bool: return inspecting, func() -> bool: return flying)   # only in Inspect mode (R-HUD-ANGLE-INSPECT)
+	_horizon.placing = func() -> Array:
+		var tilt: float = held.mine_pitch_shown() if held != null else NAN
+		return [] if is_nan(tilt) else [tilt, held.mine_limit_deg]   # the mine shaft's tilt while placing one (QA #92)
 	layer.add_child(_horizon)
 	debug_hud.add_line("server link", func() -> String: return link_bars.text())
 	# Under water: a gentle wobble and a darker rim over the 3D picture (no flat blue sheet; the water's colour is the fog,
@@ -3160,7 +3165,8 @@ func _arrive_on_ground() -> void:
 
 	# The feet just over the floor, never in it (QA #44: the old 0.5 m was the capsule's middle, so the feet were 0.4 m in the ground and a
 	# rescued player, lying, sank through it). Over water: at its surface, swimming, never on the bed (water has no collider).
-	var ground: float = ArrivalScript.floor_below(body)
+	var ground: float = ArrivalScript.floor_below(body, 200.0, _resume_feet_y)
+	_resume_feet_y = NAN
 	var water: Dictionary = _water_here()
 	var to_y: float = ArrivalScript.set_down_y(body.global_position.y, ground, float(water["surface"]) if not water.is_empty() else NAN)
 
@@ -3216,6 +3222,12 @@ func _on_start_at(spot: Vector3) -> void:
 	body.global_position = spot + Vector3(0.0, 1.0, 0.0)
 	body.velocity = Vector3.ZERO
 	_was_waiting = true   # set down like a first arrival once there is ground (_arrive_on_ground): a spot left in mid-air is not a fall
+	_resume_feet_y = spot.y - ArrivalScript.BODY_HALF_M   # QA #95: a low roof over the spot left is not its floor (ArrivalScript.floor_below)
+
+	if _water_here().is_empty():   # water has no collider: a swimmer's first floor is the bed, far under
+		_respawn_spot_y = spot.y   # QA #95: not on a floor well under the spot left (the ground there still loading), for up to RESPAWN_WAIT_MS
+		_respawn_msec = Time.get_ticks_msec()
+		_respawn_hole_m = ArrivalScript.RESUME_HOLE_M
 
 
 # The server moved this player to a station to craft there (protocol 103, server_items._step_to_station): stand there facing it.
@@ -3311,6 +3323,7 @@ func _await_respawn_ground(spot_y: float) -> void:
 	_was_waiting = true
 	_respawn_spot_y = spot_y
 	_respawn_msec = Time.get_ticks_msec()
+	_respawn_hole_m = ArrivalScript.RESPAWN_HOLE_M
 
 
 func _on_nests_sound(points: PackedVector3Array, kinds: PackedByteArray) -> void:
@@ -6673,12 +6686,12 @@ func _move_player(delta: float) -> void:
 	elif (lag_run != null or shot_run) and _walk_dir != Vector3.ZERO:
 		direction = _walk_dir
 	var fast: float = FAST if KeyBindings.held("run") else 1.0
-	var forward: bool = KeyBindings.held("move_forward")
 	var strain_cap: float = items.move_cap() if items != null and not flying else 0.0
 
-	# Gaits (CONTROLS.md): walk is plain WASD, run is Shift with W.
-	running = forward and KeyBindings.held("run") and strain_cap == 0.0 and not (held != null and held.blocking)   # a raised shield walks (protection.json note_shield)
-	var pace: float = RUN_SPEED if running else WALK_SPEED
+	# Gaits (CONTROLS.md): walk is plain WASD, run is Shift with any of them (QA #58, Dave 8 Dec 2026: running in every direction, forward the fastest, sideways
+	# slower, backwards slower still, never faster on a diagonal: avatar_driver.gd run_pace_factor).
+	running = input != Vector3.ZERO and KeyBindings.held("run") and strain_cap == 0.0 and not (held != null and held.blocking)   # a raised shield walks (protection.json note_shield)
+	var pace: float = RUN_SPEED * AvatarDriver.run_pace_factor(input) if running else WALK_SPEED
 
 	if not flying and stance.stance != StanceScript.STAND:
 		running = false
@@ -8866,7 +8879,7 @@ func _ground_ready() -> bool:
 	if not below.is_empty():
 		# Just moved to a respawn or rescue spot: a floor far under the spot is a hole still loading or a cave under the camp, not the ground
 		# there; the body waits at the spot for the ground (QA #44), for at most ArrivalScript.RESPAWN_WAIT_MS.
-		if not is_nan(_respawn_spot_y) and Time.get_ticks_msec() - _respawn_msec < ArrivalScript.RESPAWN_WAIT_MS and not ArrivalScript.respawn_floor_ok(float(below["position"].y), _respawn_spot_y):
+		if not is_nan(_respawn_spot_y) and Time.get_ticks_msec() - _respawn_msec < ArrivalScript.RESPAWN_WAIT_MS and not ArrivalScript.respawn_floor_ok(float(below["position"].y), _respawn_spot_y, _respawn_hole_m):
 			return false
 
 		return true

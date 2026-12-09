@@ -1,7 +1,7 @@
 extends SceneTree
 
 # After the flames (docs/design/fire_coals_design.md, step 1; coordinator decision 8 Nov 2026, Dave may revert): a fire that burned 10 minutes
-# burns out to coals (76), then after coals_s to warm ash (77), then after ash_s to cold ash (8), then is gone; a 2-minute stick fire goes straight
+# burns out to coals (76), then after coals_s to warm ash (77), then after ash_s to cold ash (8), which a player's campfire keeps for good (QA #94); a 2-minute stick fire goes straight
 # to cold ash; firewood laid on coals catches in 45 s with no E; tinder and wood light warm ash in light rain every time, where a cold fire and warm
 # ash without tinder sometimes fail the damp roll; rain on uncovered coals turns them to ash and then the ash goes cold, covered coals stay; coals
 # warm within 1.5 m and not at 3 m; wolves are not held off by coals; a save and load keeps 76 and 77 with their time left.
@@ -110,7 +110,8 @@ func _init() -> void:
 	run(f, 3.0, 1.0)
 	check(state_of(f, 900) == 8, "then it is cold ash (state %d)" % state_of(f, 900))
 	run(f, ItemsScript.FIRE_OUT_S + 1.0, 5.0)
-	check(not f._items.has(900), "and after FIRE_OUT_S the cold ash is gone")
+	check(f._items.has(900) and state_of(f, 900) == 8, "and after FIRE_OUT_S the cold campfire stays (QA #94: campfires do not wear out)")
+	f._items.erase(900)
 
 	# 1b. A fire that goes leaves what its store held beside it (food left cooking, spare wood), never deleting it with the fire.
 	var stored: Dictionary = fire_at(f, 905, 8, {}, 0.0, 1.0)
@@ -141,8 +142,10 @@ func _init() -> void:
 		if int(sg.get("number", 0)) == f.table.number_of("stone_knife"):
 			knife_wear = int(sg.get("wear", 0))
 
-	check(not f._items.has(905) and not f._chests.has(7905) and spilled == 5 and stones == 16, "a cold fire that goes leaves its store's 3 sticks beside it, and its Campfire kit's 16 stones and 2 sticks (%d sticks, %d stones)" % [spilled, stones])
-	check(knife_wear == 5, "and a worn knife from the store keeps its wear (%d)" % knife_wear)
+	check(f._items.has(905) and f._chests.has(7905) and spilled == 0 and stones == 0 and f._chests[7905].count_of(f.table.number_of("stick")) == 3, "a cold campfire never goes: its store keeps its 3 sticks and nothing spills (QA #94; %d sticks, %d stones)" % [spilled, stones])
+	check(knife_wear == -1 and f._chests[7905].count_of(f.table.number_of("stone_knife")) == 1, "and the knife stays in its store (%d)" % knife_wear)
+	f._items.erase(905)
+	f._chests.erase(7905)
 
 	# 2. A 2-minute stick fire goes straight to cold ash.
 	fire_at(f, 901, ItemsScript.FIRE_STATE_SURVIVAL, {"weak": 120.0})

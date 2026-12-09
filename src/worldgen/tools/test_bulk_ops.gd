@@ -199,7 +199,7 @@ func _init() -> void:
 	check(done.is_empty(), "Store all with no container open does nothing")
 	open(store_chest)
 	bulk(1)
-	check(total(box(store_chest), clay) == 4 and total(box(store_chest), stone) == 2 and total(box(store_chest), stick) == 0 and total(box(store_chest), fibre) == 0, "Store all moves clay and stone, not the sticks on the hotbar (slot 0) or the favourite fibre")
+	check(total(box(store_chest), clay) == 4 and total(box(store_chest), stone) == 2 and total(box(store_chest), stick) == 0 and total(box(store_chest), fibre) == 0, "Store all moves clay and stone, not the sticks on the hotbar (slot 0) or the favourite fiber")
 	check(pack().numbers[0] == stick and pack().counts[0] == 5 and pack().numbers[11] == fibre and pack().counts[11] == 3, "the hotbar slot and the favourite stay put")
 	check(done.size() == 5 and int(done[1]) == 1 and int(done[2]) == 2 and int(done[3]) == 1 and ids_of_done() == [store_chest], "bulk_done: Store all, 2 stacks, 1 container, its id (got %s)" % str(done))
 
@@ -259,7 +259,7 @@ func _init() -> void:
 	bulk(2)
 	check(total(box(with_clay), clay) == 6 and total(box(kept_out), stone) == 5, "clay (slot 11) joins your clay chest 6 m away, stone your keep-out chest 10 m away")
 	check(total(box(strangers), clay) == 1 and total(box(too_far), fibre) == 1, "a stranger's chest and one 14 m away get nothing")
-	check(pack().numbers[1] == clay and pack().counts[1] == 3 and pack().counts[14] == 2 and pack().numbers[12] == fibre and pack().numbers[13] == flint, "the clay on the hotbar (slot 1), the favourite clay, the fibre and the flint (no chest holds it) stay")
+	check(pack().numbers[1] == clay and pack().counts[1] == 3 and pack().counts[14] == 2 and pack().numbers[12] == fibre and pack().numbers[13] == flint, "the clay on the hotbar (slot 1), the favourite clay, the fiber and the flint (no chest holds it) stay")
 	var nearby_ids: Array = ids_of_done()
 	nearby_ids.sort()
 	var want_ids: Array = [with_clay, kept_out]

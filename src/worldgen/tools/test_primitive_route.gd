@@ -193,7 +193,7 @@ func route() -> void:
 		items.drop_in_world(n("thatch"), 5, Vector3(0.0, 10.0, 0.0) + around * 3.2)
 
 	pick_up(["stone", "stick", "plant_fibre", "thatch"])
-	check(have("stone") >= 8 and have("stick") >= 30 and have("plant_fibre") >= 42 and have("thatch") >= 20, "the heaps are gathered by hand (%d stones, %d sticks, %d fibre, %d thatch)" % [have("stone"), have("stick"), have("plant_fibre"), have("thatch")])
+	check(have("stone") >= 8 and have("stick") >= 30 and have("plant_fibre") >= 42 and have("thatch") >= 20, "the heaps are gathered by hand (%d stones, %d sticks, %d fiber, %d thatch)" % [have("stone"), have("stick"), have("plant_fibre"), have("thatch")])
 
 	# Tools: twine from fibre (recipe 1: 3 fibre each, 14 crafts = 14 twine), then the Stone Axe (recipe 2: 1 stone, 1 stick, 2 twine, so 12 twine are left); the axe goes on the hotbar.
 	craft(1, 14, 60)

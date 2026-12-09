@@ -8,7 +8,7 @@ extends SceneTree
 #      half a kiln lump's time (1.5 s);
 #   1. a lit campfire's piece now burning leaves its charcoal in its own store as it catches; the next piece only once it catches; sticks leave none;
 #   2. charcoal is no campfire fuel: a store of only charcoal has no burn time, the store refuses it, and the charcoal left is never burned;
-#   3. the charcoal outlasts the fire: coals, warm ash and cold ash keep it, the cold fire waits a day while it holds charcoal, goes once it is taken, or leaves it on the ground after the day;
+#   3. the charcoal outlasts the fire: coals, warm ash and cold ash keep it, the cold fire waits a day while it holds charcoal and a player's campfire then stays for good (QA #94);
 #   3b. a half-burnt piece taken back out owes back its charcoal;
 #   4. a store with no room: the charcoal lands on the ground beside the fire;
 #   5. save and load keep the store's charcoal and the part-made lump; loading makes none (the piece burning counts as done), the next piece gives its own;
@@ -158,15 +158,15 @@ func _init() -> void:
 	check(items.inventory_of(1).count_of(n("charcoal")) == int(round(per_firewood * 3.0)) and charcoal_in(a) == 0, "the player takes the charcoal from the fire's store")
 	items._items[a]["left"] = 0.0
 	items._expire_items(1.0)
-	check(not items._items.has(a), "taken, the cold ash goes as before")
+	check(items._items.has(a) and int(items._items[a]["fire"]["state"]) == 8, "taken, the cold campfire stays (QA #94: campfires do not wear out)")
 	var left_at: Vector3 = items._items[mixed]["pos"]
 	var left_count: int = charcoal_in(mixed)
 
-	for _stage in range(4):   # coals -> warm ash -> cold ash -> kept a day -> goes
+	for _stage in range(4):   # coals -> warm ash -> cold ash -> stays
 		items._items[mixed]["left"] = 0.0
 		items._expire_items(1.0)
 
-	check(not items._items.has(mixed) and charcoal_near(left_at) == left_count, "charcoal never taken: after its day the fire goes and leaves the %d Charcoal on the ground (%d)" % [left_count, charcoal_near(left_at)])
+	check(items._items.has(mixed) and charcoal_in(mixed) == left_count and charcoal_near(left_at) == 0, "charcoal never taken: the cold campfire stays and keeps its %d Charcoal (%d)" % [left_count, charcoal_in(mixed)])
 
 	# 3b. A half-burnt firewood taken back out owes back the charcoal it made: no charcoal from wood that never burned.
 	var owe: int = fire_at(HERE + Vector3(24.0, 0.0, 0.0), {"firewood": 1})
