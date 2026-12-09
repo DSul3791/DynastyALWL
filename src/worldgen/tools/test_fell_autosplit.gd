@@ -29,6 +29,7 @@ func make(dir: String):
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, _a, _r): pass
 	items.setup(ItemTableScript.load_default(), dir)
+	items._drops["felling"]["aim"] = {"any_way_chance": 0.0, "miss_deg": 0.0, "wind_pull": 0.0}   # the tree goes exactly where aimed (R-RES-FELL-AIM spread off)
 	return items
 
 
