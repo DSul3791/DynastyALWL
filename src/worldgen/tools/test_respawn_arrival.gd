@@ -118,6 +118,28 @@ func _initialize() -> void:
 	probe.queue_free()
 	await physics_frame
 
+	# QA #95: logged out standing under a lean-to's low side (its roof 1.2 to 1.3 m over the ground, under RAY_UP_M over the body's middle):
+	# the floor is the ground under it, not the roof's top.
+	var roof: StaticBody3D = StaticBody3D.new()
+	var slab: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(3.0, 0.1, 3.0)
+	slab.shape = box
+	roof.add_child(slab)
+	rn.add_child(roof)
+	roof.global_position = Vector3(12.0, FLOOR_Y + 1.25, 0.0)
+	var under_roof: CharacterBody3D = _player(rn, StanceScript.STAND, Vector3(12.0, FLOOR_Y + Arrival.BODY_HALF_M + Arrival.FEET_CLEAR_M, 0.0))
+	await physics_frame
+	await physics_frame
+	var roof_floor: float = Arrival.floor_below(under_roof)
+	check(absf(roof_floor - FLOOR_Y) < 0.01, "under a low roof the floor is the ground under it, not the roof's top (found %.2f)" % roof_floor)
+	under_roof.global_position.y = FLOOR_Y + 1.3 + Arrival.BODY_HALF_M + Arrival.FEET_CLEAR_M
+	await physics_frame
+	check(absf(Arrival.floor_below(under_roof) - (FLOOR_Y + 1.3)) < 0.01, "standing on the roof, the roof is the floor")
+	under_roof.queue_free()
+	roof.queue_free()
+	await physics_frame
+
 	for stance_id in [StanceScript.LIE, StanceScript.STAND, StanceScript.CROUCH, StanceScript.SIT]:
 		var label: String = str(StanceScript.NAMES[stance_id])
 		var body: CharacterBody3D = _player(rn, stance_id, Vector3(2.0 * float(stance_id), spot_y + SPAWN_LIFT_M, 0.0))   # waiting at the rescue spot
