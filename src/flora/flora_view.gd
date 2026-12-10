@@ -1150,9 +1150,33 @@ static func load_owner_bushes() -> void:
 		root.free()
 
 		if owned.size() == 5:
+			_owner_bush_material(owned)
 			TreeBuilder.owner_bushes[bush_name] = owned
 		else:
 			push_warning("bush model %s lacks its body, fruit or far parts, using the built-in bush" % path)
+
+
+# The game's own leaf shader for an owner-made bush, with the model's painted texture (Lane A 10 Dec 2026: drawn with the glb's plain material the bush read
+# orange and pink in the noon sun, its texture about twice as bright as the game's leaves). OWNER_BUSH_SHADE darkens it to the built leaves' brightness
+# (leaf texture about 0.62 times the species tint) in place of the per-plant tint; no specular, the crown shading, back-light and sway as the other plants.
+const OWNER_BUSH_SHADE := 0.45
+
+
+static func _owner_bush_material(owned: Dictionary) -> void:
+	var first: Material = (owned["body"][0] as Array)[1]
+	var texture: Texture2D = (first as BaseMaterial3D).albedo_texture if first is BaseMaterial3D else null
+
+	if texture == null:
+		return
+
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = preload("res://src/client/shader_pool.gd").shared(FOLIAGE_SHADER.replace("tint = INSTANCE_CUSTOM.rgb;", "tint = vec3(%s);" % OWNER_BUSH_SHADE))
+	material.set_shader_parameter("leaves", texture)
+	material.set_shader_parameter("flutter", 0.015)   # the whole model has COLOR.a 1: stems and berries would shake as much as leaf tips
+
+	for part in ["body", "fruit", "body_far", "fruit_far"]:
+		for surface: Array in owned[part]:
+			surface[1] = material
 
 
 # Owner-made models (2026-10-20): a glb named like the species in user://tree_meshes/ or

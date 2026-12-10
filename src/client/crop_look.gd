@@ -14,9 +14,9 @@ const FloraView := preload("res://src/flora/flora_view.gd")
 const HEIGHT_M := [0.08, 0.2, 0.38, 0.55]           # stage -> tuft height
 const MODEL_SHARE := [0.35, 0.6, 0.85, 1.0]         # PROVISIONAL CL-1: stage -> share of the wild plant's usual height (a seedling a third, ripe full size)
 # Garden bushes (Dave 10 Dec 2026: "they should grow into nice big bushes over time"; R-FLORA-BLUEBERRY-MODEL): one bush in the middle of the bed or square
-# metre, not four plants, grown to BUSH_GROWN times the wild bush's usual height (about 1.25 m) and with no berries until ripe.
+# metre, not four plants, grown to BUSH_GROWN times the wild bush's usual height (1.1 m, so about 1.3 m) and with no berries until ripe.
 const BUSHES := ["blueberry"]
-const BUSH_GROWN := 1.4
+const BUSH_GROWN := 1.2
 const GRAINS := ["flax"]                            # placeholder tufts tall and thin, tan when ripe
 const GRAIN_RIPE := Color(0.74, 0.66, 0.44)
 const LEAF := Color(0.27, 0.52, 0.2)
@@ -35,7 +35,7 @@ static var _meshes: Dictionary = {}                 # "grain:stage" or "leaf:sta
 static var _textures: Dictionary = {}               # path -> Texture2D
 
 
-# `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); a plant every half metre. `plant_model`: (crop id, share of height, spots) -> Node3D,
+# `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); a plant every half metre. `plant_model`: (crop id, share of height, spots, ripe) -> Node3D,
 # or null for none (FloraView.crop_model); unset (tests, no flora) gives the placeholder. The root's meta "placeholder" says which it got.
 static func build(crop_id: String, stage: int, side_m: float, plant_model: Callable = Callable()) -> Node3D:
 	var root: Node3D = Node3D.new()
@@ -46,9 +46,6 @@ static func build(crop_id: String, stage: int, side_m: float, plant_model: Calla
 	for ix in range(per_side):
 		for iz in range(per_side):
 			spots.append(Vector3((float(ix) + 0.5) / float(per_side) * side_m - side_m * 0.5, 0.0, (float(iz) + 0.5) / float(per_side) * side_m - side_m * 0.5))
-
-	if crop_id in BUSHES:
-		spots = [Vector3.ZERO]
 
 	if PICTURE_HEIGHT_M.has(crop_id):
 		for n in spots.size():
@@ -67,7 +64,7 @@ static func build(crop_id: String, stage: int, side_m: float, plant_model: Calla
 	var model: Variant = null
 
 	if plant_model.is_valid():
-		model = plant_model.call(crop_id, float(MODEL_SHARE[s]) * BUSH_GROWN, spots, s == HEIGHT_M.size() - 1) if crop_id in BUSHES else plant_model.call(crop_id, float(MODEL_SHARE[s]), spots)
+		model = plant_model.call(crop_id, float(MODEL_SHARE[s]) * (BUSH_GROWN if crop_id in BUSHES else 1.0), [Vector3.ZERO] if crop_id in BUSHES else spots, s == HEIGHT_M.size() - 1)
 
 	if model is Node3D:
 		root.add_child(model)

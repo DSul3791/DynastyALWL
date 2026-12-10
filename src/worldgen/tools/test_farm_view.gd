@@ -121,7 +121,7 @@ func _init() -> void:
 	# (wheat) wears its painted card without asking; one drawn while the flora models were still being built waits and is drawn again once they are.
 	var ready: Array = [false]
 	var asked: Array = []
-	view.crop_model = func(crop: String, share: float, spots: Array):
+	view.crop_model = func(crop: String, share: float, spots: Array, _ripe: bool):
 		asked.append([crop, share, spots.size()])
 		return Node3D.new() if ready[0] and crop == "chamomile" else null
 	view.crop_models_ready = func(): return ready[0]
@@ -146,7 +146,7 @@ func _init() -> void:
 		return Node3D.new()
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "blueberry", "stage": 0}])
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "blueberry", "stage": 3}])
-	check(bush_asks.size() == 2 and bush_asks[0][2] == 1 and not bool(bush_asks[0][3]) and float(bush_asks[0][1]) < 0.6 and bool(bush_asks[1][3]) and float(bush_asks[1][1]) > 1.3,
+	check(bush_asks.size() == 2 and bush_asks[0][2] == 1 and not bool(bush_asks[0][3]) and float(bush_asks[0][1]) < 0.6 and bool(bush_asks[1][3]) and float(bush_asks[1][1]) > 1.1,
 			"a garden blueberry is one bush, small and bare while young and bigger than the wild bush when ripe (%s)" % str(bush_asks))
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0}])
 	view.crop_model = Callable()
