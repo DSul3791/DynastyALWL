@@ -3722,6 +3722,11 @@ func _garden_preview() -> void:
 	var shown: Array = _garden_shown(request, points, dots)
 	var per_side: int = int(request.get("dots", 1)) if dots else 1
 	var offsets: Array = FarmRules.dot_offsets(per_side).map(func(o): return (o as Vector2).rotated(-deg_to_rad(float(request.get("yaw", garden_yaw)))))   # a plant a dot at the crop's own spacing in each square metre
+
+	if shown.size() * offsets.size() > GARDEN_MARKS_MAX:
+		offsets = [Vector2.ZERO]   # too many dots for one preview: a mark a square metre, so the whole grid still shows
+		per_side = 1
+
 	var wanted: int = mini(shown.size() * offsets.size(), GARDEN_MARKS_MAX)
 	var beds: Array = _inv.bed_rows(hit["position"], Vector2(float(request.get("w", 1)), float(request.get("d", 1))).length() * float(request.get("step", 1.0)) + 8.0 + 7.1) if not points.is_empty() else []   # read once, not once a mark
 
