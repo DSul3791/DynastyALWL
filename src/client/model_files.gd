@@ -120,7 +120,7 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 	return node
 
 
-# A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load4) drawn from the row's "load_file" when that file is here too.
+# A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load7) drawn from the row's "load_file" when that file is here too.
 static func _dress_load(node: Node3D, row: Dictionary) -> void:
 	var logs: Node = node.get_node_or_null("Load")
 	var piece: PackedScene = scene(str(row["load_file"])) if row.has("load_file") else null

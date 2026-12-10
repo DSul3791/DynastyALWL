@@ -3681,8 +3681,8 @@ static func small_log_sled() -> Node3D:
 
 # The Log sleigh (Dave 4 Dec 2026, R-HAUL-SLEIGHS: "much bigger with larger runners/metal skies underneath and with wooden framing around it like a
 # backwards dogsled. It should only hold 4 logs"), 1.4 x 3.6, pulled from +Z: two long iron-shod runners turned up at the front, three bunks across
-# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load4, a 3 m
-# log each, shown one by one as it is loaded (show_load). 16 boxes and 4 six-sided logs, 288 triangles. PLACEHOLDER until its Meshy model is here.
+# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load7, a 3 m
+# log each (4 on the bunks, 3 nested on top; QA #127 10 Dec 2026: 7 logs), shown one by one as it is loaded (show_load). 13 boxes and 7 five-sided logs, 296 triangles. PLACEHOLDER until its Meshy model is here.
 static func log_sleigh() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
@@ -3692,13 +3692,12 @@ static func log_sleigh() -> Node3D:
 		_box(root, Vector3(0.12, 0.08, 3.1), Vector3(x, 0.04, -0.2), _steel)                # an iron-shod runner, a metal ski
 		_box_rot(root, Vector3(0.12, 0.08, 0.4), Vector3(x, 0.04 + 0.2 * sin(tip), 1.35 + 0.2 * cos(tip)), Vector3(-tip, 0.0, 0.0), _steel)   # its turned-up tip
 
-		for z in [-1.3, 0.8]:
-			_box(root, Vector3(0.07, 0.52, 0.07), Vector3(x, 0.34, z), _frame)            # a post from the runner up to the rail
+		_box(root, Vector3(0.07, 0.52, 0.07), Vector3(x, 0.34, -1.3), _frame)                # a post from the runner up to the rail (the bow upright holds the front)
 
 		_box(root, Vector3(0.06, 0.06, 2.4), Vector3(x, 0.63, -0.25), _frame)               # the side rail
 		_box_rot(root, Vector3(0.07, 0.95, 0.07), Vector3(x, 0.55, 1.2), Vector3(0.25, 0.0, 0.0), _frame)   # the front bow's upright, leaning out
 
-	for z in [-1.3, -0.25, 0.8]:
+	for z in [-1.3, 0.8]:
 		_box(root, Vector3(1.26, 0.08, 0.1), Vector3(0.0, 0.23, z), _frame)                 # a bunk the logs lie on, its top at 0.27 m as on the model
 
 	_box(root, Vector3(1.3, 0.07, 0.07), Vector3(0.0, 1.0, 1.32), _frame)                   # the bow's bar across the top
@@ -3707,14 +3706,14 @@ static func log_sleigh() -> Node3D:
 	root.add_child(logs)
 	var i: int = 0
 
-	for x in [-0.15, 0.15, -0.45, 0.45]:   # the middle two first
+	for at in [Vector2(-0.15, 0.41), Vector2(0.15, 0.41), Vector2(-0.45, 0.41), Vector2(0.45, 0.41), Vector2(0.0, 0.65), Vector2(-0.3, 0.65), Vector2(0.3, 0.65)]:   # the middle two first; 5 to 7 nest on top (QA #127: 7 logs)
 		i += 1
 		var spot: Node3D = Node3D.new()
 		spot.name = "Load%d" % i
-		spot.position = Vector3(x, 0.41, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
+		spot.position = Vector3(at.x, at.y, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
 		spot.visible = false
 		logs.add_child(spot)
-		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 6)
+		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 5)   # 5-sided: 7 logs and 13 boxes stay under 300 triangles (a GTX 1050)
 		(mesh.mesh as CylinderMesh).rings = 0
 		mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 
@@ -3722,7 +3721,7 @@ static func log_sleigh() -> Node3D:
 	return root
 
 
-# Shows the first `count` of a loaded look's Load1 to Load4 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
+# Shows the first `count` of a loaded look's Load1 to Load7 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
 static func show_load(node: Node3D, count: int) -> void:
 	var logs: Node = node.get_node_or_null("Load")
 

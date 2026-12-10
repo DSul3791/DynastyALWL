@@ -18472,7 +18472,7 @@ func _out_add(id: int, number: int, count: int, item_wear: int = 0, item_inst: D
 
 
 # The store's fill for the world row (master s2.5 world-visible fill levels; the looks are placeholders): 0 empty, else 1 to 4 quarters of its
-# slots in use, rounded up so one stack shows.
+# slots in use, rounded up so one stack shows; a row with max_units (the Log sleigh) sends the items it holds.
 func _store_fill(it: Dictionary) -> int:
 	var box = _chests.get(int(it["struct"].get("uid", 0)))
 	var kind: String = str(it["struct"]["kind"])
@@ -18485,8 +18485,8 @@ func _store_fill(it: Dictionary) -> int:
 
 	var units: int = int(_structures.get(kind, {}).get("max_units", 0))
 
-	if units > 0:   # the Log sleigh: by items held, so its 4 logs are 1 to 4 and the client shows each one (R-HAUL-SLEIGHS)
-		return clampi(ceili(4.0 * float(units - StoreRules.units_room(_structures[kind], box, units)) / float(units)), 0, 4)
+	if units > 0:   # the Log sleigh: the items held, 0 to its max_units (7 logs, QA #127), so the client shows each one (R-HAUL-SLEIGHS)
+		return clampi(units - StoreRules.units_room(_structures[kind], box, units), 0, units)
 
 	var total: int = box.slot_count if _one_store(kind) else mini(int(_structures.get(kind, {}).get("slots", 0)) + _out_slots(kind), box.slot_count)
 	var used: int = 0

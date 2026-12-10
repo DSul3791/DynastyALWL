@@ -1215,13 +1215,13 @@ def stick_live():
 
 
 def haul_sleighs():
-    """R-HAUL-SLEIGHS: the Small sleigh hauls small goods and no logs; the Log sleigh holds 4 logs only and shows each one."""
+    """R-HAUL-SLEIGHS: the Small sleigh hauls small goods and no logs; the Log sleigh holds 7 logs only (QA #127, 10 Dec) and shows each one."""
     st = data("data/items/structures.json")["structures"]
     small, logs = st["small_log_sled"], st["log_sleigh"]
     log_kg = float(data("data/items/weights.json")["by_id"]["log"])
     check("R-HAUL-SLEIGHS", data("data/items/items.json")["items"]["small_log_sled"]["name"] == "Small sleigh", "the small sled is called the Small sleigh")
     check("R-HAUL-SLEIGHS", "takes" not in small and 0 < float(small.get("each_max_kg", 0)) < log_kg, "the Small sleigh takes anything small (each_max_kg below a log's weight), so no logs")
-    check("R-HAUL-SLEIGHS", logs.get("takes") == ["log"] and int(logs.get("max_units", 0)) == 4, "the Log sleigh holds only logs, 4 of them")
+    check("R-HAUL-SLEIGHS", logs.get("takes") == ["log"] and int(logs.get("max_units", 0)) == 7, "the Log sleigh holds only logs, 7 of them")
     check("R-HAUL-SLEIGHS", float(logs["footprint_z"]) > float(small["footprint_z"]) and float(logs["footprint_x"]) > float(small["footprint_x"]), "the Log sleigh is much bigger")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
