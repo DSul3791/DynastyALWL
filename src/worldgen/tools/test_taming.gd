@@ -234,7 +234,11 @@ func _init() -> void:
 	var suet: int = items.table.number_of("suet_cake")
 	var suet_had: int = box.count_of(suet)
 	box.remove(suet, suet_had)
-	bird.erase("fed_day")
+	taming.state(bowl)["tame"]["chicken"].erase("fed_day")
+	clock[0] += DAY
+	taming.cfg["fend_return"] = 1.0
+	taming.catch_up(bowl)   # a new day with an empty bowl: catch_up marks the day, it has not eaten (and it came back)
+	taming.cfg["fend_return"] = 0.75
 	check(taming.hungry(bird) and taming.act(1, "order", hen, "follow") == "Henrietta is too hungry to listen.", "hungry, it will not listen")
 	stand(items, bird["pos"] + Vector3(12.0, 0.0, 0.0))
 	items.inventory_of(1).add(wheat, 1)
@@ -247,7 +251,6 @@ func _init() -> void:
 	var bag: int = items.table.number_of("feedbag")
 	items.inventory_of(1).add(bag, 1)
 	items.report_held(1, bag)
-	taming.state(bowl)["trust"]["chicken"] = [1.0, int(clock[0] / DAY) - 1]
 	check(bag > 0 and taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and not taming.hungry(bird), "a Feedbag in hand: it eats from the food in the pack and is no longer hungry")
 	items.report_held(1, 0)
 	box.add(suet, suet_had)

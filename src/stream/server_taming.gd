@@ -392,7 +392,7 @@ func untie(a: Dictionary) -> void:
 
 		a["protective"] = bool(a.get("wild_protective", false))
 
-	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer", "attack_id", "bite_s", "beg_peer", "beg_look_s", "fed_day"]:
+	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer", "attack_id", "bite_s", "beg_peer", "beg_look_s"]:
 		a.erase(k)
 
 	a["tame"] = 0.0
@@ -748,8 +748,9 @@ func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
 
 	var t: Dictionary = state(int(a["tame_bowl"]))
 	var rec: Array = t["trust"].get(sp, [float(row(sp).get("days", 1)), -1])
+	var tame_rec: Dictionary = t["tame"].get(sp, {})
 
-	if int(rec[1]) == _today():
+	if int(tame_rec.get("fed_day", -1)) == _today():
 		return "%s has eaten today." % who
 
 	var inv = host.inventory_of(peer)
@@ -757,7 +758,7 @@ func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
 	inv.remove(number, 1)
 	host._send_changes(peer, inv, before)
 	t["trust"][sp] = [minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1))), _today()]
-	a["fed_day"] = _today()
+	tame_rec["fed_day"] = _today()   # kept with the bowl, so a respawn the same day is not hungry again
 	host._dirty = true
 	return "%s eats from your hand." % who
 
@@ -889,7 +890,7 @@ func _pack_food(peer: int, sp: String) -> int:
 
 # Hungry: no food for it in its bowl and not fed by hand today (Dave 10 Dec 2026: "it should start become restless and not listening").
 func hungry(a: Dictionary) -> bool:
-	if not a.has("tame_bowl") or int(a.get("fed_day", -1)) == _today():
+	if not a.has("tame_bowl") or int(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}).get("fed_day", -1)) == _today():
 		return false
 
 	var box = _box(host._items.get(int(a["tame_bowl"]), {}))
@@ -935,6 +936,10 @@ func _fight_step(a: Dictionary, dt: float) -> bool:
 
 	if _walk_to(a, foe["pos"], reach, dt, true):
 		return true
+
+	if Vector2(foe["pos"].x - a["pos"].x, foe["pos"].z - a["pos"].z).length() > reach + 0.5:
+		a.erase("attack_id")   # it cannot get to it (water, a wall): it gives up, no bite from afar
+		return false
 
 	a["state"] = animals.GRAZE
 	a["heading"] = atan2(foe["pos"].z - a["pos"].z, foe["pos"].x - a["pos"].x)
