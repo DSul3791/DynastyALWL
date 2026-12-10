@@ -31626,6 +31626,10 @@ func _autoload(peer: int, id: int, number: int, keep: bool) -> void:
 	var it: Dictionary = _items.get(id, {})
 	var box = _chest_of(peer, id)   # reach and access, as opening it
 
+	if box != null and it.has("fire") and number > 0:
+		_autoload_fire(peer, id, box, number)
+		return
+
 	if box == null or not _autoloads(it):
 		return
 
@@ -31705,6 +31709,56 @@ func _autoload_into(id: int, box, number: int) -> Array:
 		_take_from(int(pile[1]), put)
 
 	return [loaded, left_near]
+
+
+# Autoload on a fire (Dave 10 Dec 2026: "an autoloader button in the fire. it would only be able to see things that are able to be put in the fire
+# like, kindling, sticks, firewood, logs etc."): one press loads the chosen wood (cooking.json fuel) from the ground within AUTOLOAD_M into the
+# fire's store, nearest first, as feeding it would; no logs under a pot. No standing autoload on a fire.
+func _autoload_fire(peer: int, id: int, box, number: int) -> void:
+	var it: Dictionary = _items[id]
+	var wood: String = table.id_of(number)
+	var what: String = table.sentence_name(number)
+
+	if not _cooking.get("fuel", {}).has(wood):
+		_say(peer, "The fire does not burn %s." % what)
+		return
+
+	if bool(it["fire"].get("pot", false)) and _fire_wood_class(wood) == "log":
+		_say(peer, "Take the pot down before you put logs on. The fire would be too big for it.")
+		return
+
+	var piles: Array = []
+
+	for gid in _ids_near(it["pos"], AUTOLOAD_M):
+		var g: Dictionary = _items.get(gid, {})
+
+		if not g.is_empty() and int(g.get("number", 0)) == number and _autoload_takes_from(g):
+			var d: float = (g["pos"] as Vector3).distance_to(it["pos"])
+
+			if d <= AUTOLOAD_M:
+				piles.append([d, gid])
+
+	piles.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+	var loaded: int = 0
+	var left_near: int = 0
+
+	for pile in piles:
+		var g: Dictionary = _items[pile[1]]
+		var put: int = int(g["count"]) - box.add(number, int(g["count"]), int(g.get("wear", 0)), g.get("inst", {}))
+		left_near += int(g["count"]) - put
+		loaded += put
+		_take_from(int(pile[1]), put)
+
+	if loaded > 0:
+		_sync_fire_from_box(0, id)   # burn time and size from the store, as closing it; a laid-out empty fire becomes a laid fire
+		_say(peer, "Loaded %d %s into the fire.%s" % [loaded, what, (" %d more lies nearby." % left_near) if left_near > 0 else ""])
+	elif left_near > 0:
+		_say(peer, "The fire's store is full.")
+	else:
+		_say(peer, "No %s lies within %d m of the fire." % [what, int(AUTOLOAD_M)])
+
+	_dirty = true
+	_push_box(id, box)
 
 
 func _send_autoload_info(peer: int, id: int) -> void:
