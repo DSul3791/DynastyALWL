@@ -168,6 +168,7 @@ func _grab(peer: int, id: int) -> void:
 			host._say(peer, "A locked crate rides on it: only its owner or a player with access may move it.")
 			return
 
+	release(peer, "")   # one cart at a time (first, so the animal on the last one is free)
 	var beast: int = 0
 
 	if v.has("animal"):
@@ -177,7 +178,6 @@ func _grab(peer: int, id: int) -> void:
 			host._say(peer, "It needs a horse or donkey you tamed, within %d m of it, to pull it." % int(v.get("animal_m", 30.0)))
 			return
 
-	release(peer, "")   # one cart at a time
 	pulls[id] = {"peer": peer, "t": host._unix(), "cap": 0.0, "sent": -1, "share": 0.0, "why": "", "riders": riders}
 
 	if beast != 0:
