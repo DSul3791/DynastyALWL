@@ -118,7 +118,7 @@
 	"berry_yield": {
 		"raspberry": {"item": "raspberries", "count": 150},
 		"bramble": {"item": "blackberries", "count": 250},
-		"blueberry": {"item": "blueberries", "count": 2600, "note": "Dave 10 Dec 2026: a highbush bush gives 1,500 to 6,000 berries; 2,600 times its size (1 to 2.2 the mean height, 1.0 to 2.4 m) is 2,600 to about 5,700"},
+		"blueberry": {"item": "blueberries", "count": 2600, "note": "Dave 10 Dec 2026: a highbush bush gives 1,500 to 6,000 berries; 2,600 times its size (1 to 2.15 the mean height, 1.2 to 2.8 m) is 2,600 to about 5,600"},
 		"blackthorn": {"item": "sloes", "count": 300},
 		"wild_strawberry": {"item": "strawberries", "count": 10},
 		"lingonberry": {"item": "lingonberries", "count": 15},

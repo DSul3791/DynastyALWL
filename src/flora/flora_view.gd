@@ -1160,7 +1160,7 @@ static func load_owner_bushes() -> void:
 # orange and pink in the noon sun, its texture about twice as bright as the game's leaves). OWNER_BUSH_SHADE darkens it to the built leaves' brightness
 # (leaf texture about 0.62 times the species tint) in place of the per-plant tint; no specular, the crown shading and back-light of the other plants
 # (shortcut: not in _tree_materials, so it sways by the plain two sines, not set_wind, and takes no snow).
-const OWNER_BUSH_SHADE := 0.45
+const OWNER_BUSH_SHADE := 0.55   # 0.45 read olive and dark in Lane A's f985ec15 picture
 
 
 static func _owner_bush_material(owned: Dictionary) -> void:

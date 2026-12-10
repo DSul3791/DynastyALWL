@@ -14,9 +14,9 @@ const FloraView := preload("res://src/flora/flora_view.gd")
 const HEIGHT_M := [0.08, 0.2, 0.38, 0.55]           # stage -> tuft height
 const MODEL_SHARE := [0.35, 0.6, 0.85, 1.0]         # PROVISIONAL CL-1: stage -> share of the wild plant's usual height (a seedling a third, ripe full size)
 # Garden bushes (Dave 10 Dec 2026: "they should grow into nice big bushes over time"; R-FLORA-BLUEBERRY-MODEL): grown to
-# BUSH_GROWN times the wild bush's usual height (1.1 m, so about 1.3 m) and with no berries until ripe.
+# BUSH_GROWN times the wild bush's usual height (1.3 m, so about 1.4 m) and with no berries until ripe.
 const BUSHES := ["blueberry"]
-const BUSH_GROWN := 1.2
+const BUSH_GROWN := 1.1
 const GRAINS := ["flax"]                            # placeholder tufts tall and thin, tan when ripe
 const GRAIN_RIPE := Color(0.74, 0.66, 0.44)
 const LEAF := Color(0.27, 0.52, 0.2)
