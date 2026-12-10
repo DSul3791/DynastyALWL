@@ -3473,6 +3473,11 @@ func _fill_note(id: int) -> String:
 	if not _world.has(id) or not _world[id].has("fill"):
 		return ""
 
+	var units: int = int(_structure_by_state(int(_world[id]["state"])).get("max_units", 0))
+
+	if units > 0:   # the Log sleigh's fill is the logs on it (QA #127)
+		return " (%d of %d)" % [clampi(int(_world[id]["fill"]), 0, units), units]
+
 	return " (%s)" % ["empty", "a quarter full", "half full", "three quarters full", "full"][clampi(int(_world[id]["fill"]), 0, 4)]
 
 
