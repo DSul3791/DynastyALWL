@@ -139,7 +139,6 @@ const FIRE_STATE_COLD := 8                                   # cold ash (a bandi
 const BANDIT_TRACKS_MAX := 32                                # boot prints sent with one mark at most (a short list in its world row)
 const FIRE_OUT_S := 300.0                # a burnt-out or rained-out fire stays this long
 const FIRE_MIN_GAP_M := 2.0               # fallbacks: structures.json "campfire" decides
-const FIRES_PER_CHUNK := 8
 const RAIN_PUTS_OUT := 0.2               # open fires go out when the rain is at least this strong
 const RAIN_LIGHT_GRACE_S := 6.0             # an open fire lit in the rain burns this long before the rain puts it out (Dave 5 Nov 2026)
 const COVER_RECHECK_S := 30.0
@@ -298,7 +297,6 @@ var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a pi
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
 var _structures_cfg: Dictionary = {}   # the whole structures.json, for the shared placement rules
 var _fire_gap_m: float = FIRE_MIN_GAP_M
-var _fires_per_chunk: int = FIRES_PER_CHUNK
 var support_changed: Callable            # (Vector3) -> void: a bracing support was placed, taken down or loaded; the tunnel watch restarts its grace windows near it
 var _supports: Dictionary = {}           # SUPPORT_CELL_M square -> bracing supports reaching into it [pos, reach_m, strength, wear_s, floor, born_s], rebuilt on the main thread, read by the tunnel watch's worker under the mutex
 var _support_ids: Dictionary = {}        # world id -> true for every structure that may brace (filed by _grid_add), so a change re-files only these
@@ -634,7 +632,6 @@ func setup(item_table, store_dir: String) -> void:
 		_litable_kind = {}
 		_struct_gap_m = float(structures.get("gap_m", 2.5))
 		_fire_gap_m = float(structures.get("campfire", {}).get("gap_m", FIRE_MIN_GAP_M))
-		_fires_per_chunk = int(structures.get("campfire", {}).get("cap_per_chunk", FIRES_PER_CHUNK))
 		_spawn_zones.radius_m = float(structures.get("no_spawn_m", 20.0))
 
 	_smelters = SmelterScript.new()
@@ -8036,6 +8033,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, PlacementRules.reason_text(NpcCamp.keep_reason(at)).left(1).to_upper() + PlacementRules.reason_text(NpcCamp.keep_reason(at)).substr(1) + ".")   # the ghost's own rule (PlacementRules.blocked)
 		return
 
+	if _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at) != "":
+		_say(peer, OTHERS_NEAR_SAY)   # R-BUILD-CLAN-OWN; the ghost asks the same (_wheel_ask)
+		return
+
 	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1))   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
 	at = on_grid[0]
 	yaw_deg = int(on_grid[1])
@@ -8146,31 +8147,19 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
 		return
 
-	var chunk_fires: int = 0
-
 	for id in _items:   # a pot with no fire under it takes a new fire laid beside it
 		if _is_pot(_items[id]) and (_items[id]["pos"] as Vector3).distance_to(spot) <= POT_ATTACH_M and _fire_under_pot(_items[id]["pos"]) < 0:
 			spot = _items[id]["pos"]
 			break
 
-	for id in _items:
-		if _is_fire_site(_items[id]) and _chunk_of(_items[id]["pos"]) == _chunk_of(spot):
-			chunk_fires += 1   # a campfire blueprint site is a fire to come; its gap is the structures' gap below
-
+	for id in _items:   # no count of fires in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
 		if _items[id].has("fire"):
 			if _items[id]["pos"].distance_to(spot) < _fire_gap_m:
 				_say(peer, "Too close to another fire.")
 				return
-
-			if _chunk_of(_items[id]["pos"]) == _chunk_of(spot):
-				chunk_fires += 1
 		elif _items[id].has("struct") and _items[id]["pos"].distance_to(spot) < _struct_gap_m and PlacementRules.blocks_fire(_structures_cfg, int(_structures.get(str(_items[id]["struct"]["kind"]), {}).get("state", -1))):   # the ghost's own rule: a foundation is a floor the fire may stand on
 			_say(peer, "Something is in the way.")
 			return
-
-	if chunk_fires >= _fires_per_chunk:
-		_say(peer, "Too many fires here.")
-		return
 
 	if not blueprint.is_empty() and not free_build:   # with the hammer: a site that one or more players fill with hammer hits (_gather_site)
 		_place_fire_site(peer, spot, blueprint)
@@ -8260,6 +8249,14 @@ func _station_site(peer: int, def: Dictionary, spot: Vector3, yaw_deg: int) -> V
 # share in percent and why it would be refused ("along" turned along the current, "weak" under min_power_w).
 func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 	var def: Dictionary = _structure_of_kit(table.id_of(kit_number))
+	var near_why: String = _others_near(peer, str(def.get("kind", "")), at) if at.is_finite() else ""
+
+	if near_why != "" or (not def.has("needs_running_water") and water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty() and not def.is_empty()):
+		# Any other structure's ghost (R-BUILD-CLAN-OWN): placing's own refusal near another player's building, percent -1 as a water piece's.
+		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= PLACE_REACH_M:
+			send_wheel_share.call(peer, at, yaw_deg, -1, near_why)
+
+		return
 
 	# A water piece's ghost (a barrel, a tank, a well...) asks the same way: the answer is placing's own refusal (_water_refusal: a loop, too many
 	# sources, no ground water), percent -1, so a green ghost always places (hands-on screens, 23 Nov 2026: these showed green and were refused).
@@ -16221,16 +16218,6 @@ func _place_torch(peer: int, inv, slot: int, on_wall: bool, yaw_deg: int, at: Ve
 
 		spot.y = minf(ground, at.y)      # on a floor or a foundation the aimed point stands; on open ground it goes in at the ground
 
-	var of_kind: int = 0
-
-	for id in _items:
-		if _items[id].has("struct") and str(_items[id]["struct"]["kind"]) == kind and _chunk_of(_items[id]["pos"]) == _chunk_of(spot):
-			of_kind += 1
-
-	if of_kind >= int(def.get("cap_per_chunk", 24)):
-		_say(peer, "Too many of these stand here already.")
-		return
-
 	var lit: bool = bool(entry.get("flame", false)) and not FlameRules.is_out(entry, inv.inst_of(slot))
 	var wear: int = inv.wear[slot]
 	inv.take_from_slot(slot, 1)
@@ -16649,10 +16636,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if _traps.is_kind(str(def["kind"])):
 		spot = _traps.placed_spot(spot, str(def["kind"]))   # a pit cover lies on its hole's rim
 
-	var here_chunk: Vector2i = _chunk_of(spot)
-	var of_kind: int = 0
-
-	for id in _items:
+	for id in _items:   # no count of a kind in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
 		var other: Dictionary = _items[id]
 
 		if not other.has("struct") and not other.has("fire") or other.get("fire", {}).has("marks"):
@@ -16676,13 +16660,6 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		if why != "":
 			_say(peer, "Something is in the way." if why == "close" else PlacementRules.reason_text(why).left(1).to_upper() + PlacementRules.reason_text(why).substr(1) + ".")
 			return
-
-		if other.has("struct") and str(other["struct"]["kind"]) == str(def["kind"]) and _chunk_of(other["pos"]) == here_chunk:
-			of_kind += 1
-
-	if of_kind >= int(def["cap_per_chunk"]):
-		_say(peer, "Too many of these stand here already.")
-		return
 
 	var water_why: String = _water_refusal(def, spot, yaw_deg)
 
@@ -17251,7 +17228,7 @@ func _boxes_near(peer: int, reach_x: float = 1.0) -> Array:
 		if not s.has("struct") or not s["struct"].has("uid") or not _chests.has(int(s["struct"]["uid"])) or int(_structures.get(str(s["struct"]["kind"]), {}).get("slots", 0)) <= 0 or _smithies.broken_row(s):
 			continue   # a worn-out smithy's store is shut (master s2.2 item 9)
 
-		if (s["pos"] as Vector3).distance_to(_peer_pos[peer]) <= (Interact.server_reach_m() + 2.0) * reach_x and _may_access(peer, s) and CraftStock.owner_ok(str(s["struct"].get("owner", "")), key) and not bool(s["struct"].get("keep_out", false)):
+		if (s["pos"] as Vector3).distance_to(_peer_pos[peer]) <= (Interact.server_reach_m() + 2.0) * reach_x and _may_access(peer, s) and _same_side(str(s["struct"].get("owner", "")), key) and not bool(s["struct"].get("keep_out", false)):
 			out.append([sid, _chests[int(s["struct"]["uid"])]])
 
 	return out
@@ -17458,7 +17435,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 
 		if _is_loose(s) or (s.has("scatter") and int(s.get("number", 0)) > 0):   # natural sticks and stones on the ground too
 			sources.append([d, sid, false])
-		elif _is_storage(s) and CraftStock.owner_ok(str(s["struct"].get("owner", "")), key) and not bool(s["struct"].get("keep_out", false)):
+		elif _is_storage(s) and _same_side(str(s["struct"].get("owner", "")), key) and not bool(s["struct"].get("keep_out", false)):
 			sources.append([d, sid, true])
 
 	sources.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
@@ -17846,13 +17823,13 @@ func _may_take_down(peer: int, it: Dictionary) -> bool:
 	var owner: String = str(it.get("struct", {}).get("owner", ""))
 	var key: String = str(_peer_key.get(peer, ""))
 
-	if owner == "" or owner == key or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
+	if owner == "" or _same_side(owner, key) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
 		return true
 
 	if key != "" and str(_structures.get(str(it.get("struct", {}).get("kind", "")), {}).get("attach_to", "")) == PlacementRules.DOOR_ATTACH and _frame_owner_at(it["pos"]) in [key, ""]:
 		return true   # a door another player hung in your doorway (or in an old frame open to all): you may take it out, or the frame could never come down
 
-	if key != "" and _base_owners_of(it).has(key):
+	if key != "" and _base_owners_of(it).any(func(o): return _same_side(str(o), key)):
 		return true   # a piece another player built on your foundation (coordinator 23 Nov 2026): you may take it down; its materials stay there (_take_down)
 
 	var lock: Dictionary = _lock_of(it)   # a locked container: a player the owner let in may take it down too (s3.13 locked-crate movement rule)
@@ -18008,7 +17985,7 @@ func _take_down(peer: int, inv, id: int) -> void:
 	# Another player's piece (or blueprint site) on your foundation: it comes down, and what it gives back lies on the floor for its builder,
 	# never in your pack; it waits there however long they are away.
 	var key: String = str(_peer_key.get(peer, ""))
-	var for_builder: bool = str(it["struct"].get("owner", "")) not in ["", key] and not (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))) and _base_owners_of(it).has(key)
+	var for_builder: bool = str(it["struct"].get("owner", "")) != "" and not _same_side(str(it["struct"].get("owner", "")), key) and not (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))) and _base_owners_of(it).has(key)
 
 	if it["struct"].has("site"):
 		_take_down_site(peer, inv, id, for_builder)
@@ -18513,7 +18490,7 @@ func _craft_store(peer: int, id: int, free_entry: bool) -> int:
 	if free_entry:
 		return -1
 
-	if id < 0 or not _is_station_store(_items[id]) or not CraftStock.owner_ok(str(_items[id]["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
+	if id < 0 or not _is_station_store(_items[id]) or not _same_side(str(_items[id]["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
 		return -1
 
 	return id
@@ -18758,7 +18735,7 @@ func _platter_mine(peer: int, it: Dictionary) -> bool:
 		return true
 
 	var owner: String = str(it["struct"].get("owner", ""))
-	return owner == "" or owner == str(_peer_key.get(peer, ""))
+	return owner == "" or _same_side(owner, str(_peer_key.get(peer, "")))
 
 
 # Before the platter itself comes up: its board goes back into the pack whole, or nothing moves.
@@ -23950,6 +23927,44 @@ var _wall_in_held: Dictionary = {}   # "builder key|their key" -> unix s of the 
 var same_clan: Callable   # (key, key) -> bool: both in one clan (server_clans.same_clan); unset: nobody is
 
 
+# R-BUILD-CLAN-OWN (Dave 10 Dec 2026): "if they are in the same clan it should be like they are the same person ... everything they construct ...
+# belong to the clan". A thing owned by `owner` is this character's (`key`) when they are its owner or in its owner's clan.
+func _same_side(owner: String, key: String) -> bool:
+	return owner != "" and key != "" and (owner == key or (same_clan.is_valid() and bool(same_clan.call(owner, key))))
+
+
+# R-BUILD-CLAN-OWN: a permanent thing (a building piece, a foundation, a station, a smelter or forge, a mine shaft or a bridge) is not placed within
+# others_near_m of another player's permanent things unless they are on the same side (_same_side); an admin in admin mode may. The ghost asks the
+# same (_wheel_ask), so it is red where this refuses. Thread's pick, open to Dave: 10 m.
+var others_near_m: float = 10.0   # tests of worlds saved before the rule set 0
+const OTHERS_NEAR_SAY := "That is too close to another player's building. Build farther away, or join their clan."
+
+
+func _is_permanent(kind: String) -> bool:
+	var def: Dictionary = _structures.get(kind, {})
+	return bool(def.get("piece", false)) or bool(def.get("foundation", false)) or def.has("station") or def.has("addon_of") or str(def.get("use", "")) == "smelt" or def.has("mine") or _bridges.is_bridge_kind(kind)   # building pieces and stations; never furniture or a chest
+
+
+func _others_near(peer: int, kind: String, spot: Vector3) -> String:
+	if kind == "" or others_near_m <= 0.0 or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
+		return ""
+
+	var key: String = str(_peer_key.get(peer, ""))
+
+	for id in _ids_near(spot, others_near_m):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or not it.has("struct") or (it["pos"] as Vector3).distance_to(spot) > others_near_m:
+			continue
+
+		var owner: String = str(it["struct"].get("owner", ""))
+
+		if owner != "" and not _same_side(owner, key) and _is_permanent(str(it["struct"]["kind"])):
+			return OTHERS_NEAR_SAY
+
+	return ""
+
+
 # The player this solid piece (def at spot, turned yaw_deg, built by owner_key) would shut in, or -1.
 func _would_shut_in(owner_key: String, def: Dictionary, spot: Vector3, yaw_deg: float) -> int:
 	if not bool(def.get("blocks_walk", false)):
@@ -26066,7 +26081,6 @@ func _plots_tick() -> void:
 # Times are real seconds (the game clock over GameClock.RATIO), as pumping and flow are.
 const WaterNetwork := preload("res://src/shared/water_network.gd")
 const GameClockScript := preload("res://src/shared/game_clock.gd")
-const WATER_SOURCES_PER_CHUNK := 4
 var _water = WaterNetwork.new()
 var _water_kind: Dictionary = {}        # item id -> structure kind of a piece in the network
 var _water_dirty: bool = false
@@ -26257,7 +26271,7 @@ func _water_prune() -> void:
 			_level_groups_dirty = true
 
 
-# Why a water piece may not go here ("" when it may): more than WATER_SOURCES_PER_CHUNK sources in the chunk, a loop, or a network past 256 pieces.
+# Why a water piece may not go here ("" when it may): a loop, or a network past 256 pieces.
 func _water_refusal(def: Dictionary, spot: Vector3, yaw_deg: int) -> String:
 	var piece: Dictionary = water_piece(def, spot, float(posmod(yaw_deg, 360)))
 
@@ -26274,16 +26288,6 @@ func _water_refusal(def: Dictionary, spot: Vector3, yaw_deg: int) -> String:
 
 	if dry != "":
 		return dry
-
-	if str(piece.get("role", "")) == "source":
-		var sources: int = 0
-
-		for id in _water_kind:
-			if str(_water.pieces.get(id, {}).get("role", "")) == "source" and _chunk_of(_items[id]["pos"]) == _chunk_of(spot):
-				sources += 1
-
-		if sources >= WATER_SOURCES_PER_CHUNK:
-			return "Too many water sources stand here already."
 
 	match _water.check(piece):
 		"loop":
@@ -27118,16 +27122,6 @@ func pipe_lay(peer: int, slot: int, from: Vector3, to: Vector3) -> void:
 		_say(peer, "That run needs %d %s; you carry %d." % [need, table.sentence_name(int(inv.numbers[slot])), have])
 		return
 
-	var of_kind: int = 0
-
-	for id in _water_kind:
-		if str(_water_kind[id]) == held and _items.has(id) and _chunk_of(_items[id]["pos"]) == _chunk_of((a + b) * 0.5):
-			of_kind += 1
-
-	if of_kind >= int(_structures[held].get("cap_per_chunk", 400)):
-		_say(peer, "Too many of these lie here already.")
-		return
-
 	# Into the middle of a laid run: it splits there first, so three ends meet. A run refused below puts the split pipe back as it was.
 	var undo: Array = []   # [split id, its struct and pos before, the twin]
 
@@ -27498,9 +27492,6 @@ func _till_cell(peer: int, inv, hoe: int, at: Vector3, yaw_deg: int, quiet: bool
 
 		return 0
 
-	var here_chunk: Vector2i = _chunk_of(cell)
-	var of_kind: int = 0
-
 	for id in _items:
 		var other: Dictionary = _items[id]
 
@@ -27515,20 +27506,11 @@ func _till_cell(peer: int, inv, hoe: int, at: Vector3, yaw_deg: int, quiet: bool
 
 			return 0   # already tilled, or a bed or a plot's square metre overlaps it (turned beds stand where their grid puts them)
 
-		if kind == "tilled_bed":
-			if _chunk_of(other["pos"]) == here_chunk:
-				of_kind += 1
-		elif other["pos"].distance_to(cell) < 1.0 and (kind == TRENCH_KIND or not bool(_structures.get(kind, {}).get("walkover", false))):   # a trench is walked over but not tilled
+		if kind != "tilled_bed" and other["pos"].distance_to(cell) < 1.0 and (kind == TRENCH_KIND or not bool(_structures.get(kind, {}).get("walkover", false))):   # a trench is walked over but not tilled
 			if not quiet:
 				_say(peer, "Something stands there.")
 
 			return 0
-
-	if of_kind >= int(_structures["tilled_bed"].get("cap_per_chunk", 200)):
-		if not quiet:
-			_say(peer, "This ground is tilled enough.")
-
-		return 0
 
 	if hoe >= 0:   # a garden job goes on with the hoe put away (it wears only while held)
 		_wear_slot(peer, inv, hoe, "dig")
@@ -27572,9 +27554,6 @@ func dig_trench(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int) -> in
 		_say(peer, "You cannot dig a trench under water.")
 		return 0
 
-	var here_chunk: Vector2i = _chunk_of(spot)
-	var of_kind: int = 0
-
 	for id in _items:
 		var other: Dictionary = _items[id]
 
@@ -27588,19 +27567,12 @@ func dig_trench(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int) -> in
 			return 0
 
 		if kind == TRENCH_KIND:
-			if _chunk_of(other["pos"]) == here_chunk:
-				of_kind += 1
-
 			if other["pos"].distance_to(spot) < TRENCH_CLEAR_M:
 				_say(peer, "A trench is dug there already.")
 				return 0
 		elif other["pos"].distance_to(spot) < TRENCH_CLEAR_M and not bool(_structures.get(kind, {}).get("walkover", false)):
 			_say(peer, "Something stands there.")
 			return 0
-
-	if of_kind >= int(_structures[TRENCH_KIND].get("cap_per_chunk", 60)):
-		_say(peer, "This ground has trenches enough.")
-		return 0
 
 	_wear_slot(peer, inv, hoe, "dig")
 	var id: int = _next_id
@@ -30703,7 +30675,7 @@ func _stock_note(stock: Dictionary, sid: int, here: Vector3, key: String, reach_
 	if _is_loose(s):
 		if d <= CraftStock.LOOSE_STOCK_M * reach_x:
 			(stock["near"] as Array).append([sid, d])
-	elif _is_storage(s) and not _smelters.is_smelter(_structures.get(str(s["struct"]["kind"]), {})) and CraftStock.box_counts(str(s["struct"].get("owner", "")), bool(s["struct"].get("keep_out", false)), key, d, CraftStock.CRAFT_REACH_M * reach_x):
+	elif _is_storage(s) and not _smelters.is_smelter(_structures.get(str(s["struct"]["kind"]), {})) and not bool(s["struct"].get("keep_out", false)) and _same_side(str(s["struct"].get("owner", "")), key) and d <= CraftStock.CRAFT_REACH_M * reach_x:
 		(stock["boxes"] as Array).append([sid, _chests[int(s["struct"]["uid"])], d, 1 if _keeps_products(str(s["struct"]["kind"])) else 0, _fuel_slot_kind(_structures.get(str(s["struct"]["kind"]), {}))])
 
 
@@ -31008,7 +30980,7 @@ func _send_chest_info(peer: int, id: int) -> void:
 
 	var it: Dictionary = _items.get(id, {})
 	var storage: bool = not it.is_empty() and _is_storage(it)
-	var mine: bool = storage and CraftStock.owner_ok(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, "")))
+	var mine: bool = storage and _same_side(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, "")))
 	send_chest_info.call(peer, id, storage and bool(it["struct"].get("keep_out", false)), mine)
 
 
@@ -31020,7 +30992,7 @@ func _set_keep_out(peer: int, id: int, on: bool) -> void:
 	if it.is_empty() or not _is_storage(it) or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(it["pos"]) > CHEST_REACH_M:
 		return
 
-	if not CraftStock.owner_ok(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
+	if not _same_side(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
 		_say(peer, "Only the owner can change that.")
 		return
 
@@ -31074,7 +31046,7 @@ func _may_access(peer: int, it: Dictionary) -> bool:
 		return true
 
 	var key: String = str(_peer_key.get(peer, ""))
-	return key != "" and (key == str(it["struct"].get("owner", "")) or (lock.get("ok", []) as Array).has(key) or (lock.get("allow", []) as Array).has(key))
+	return key != "" and (_same_side(str(it["struct"].get("owner", "")), key) or (lock.get("ok", []) as Array).has(key) or (lock.get("allow", []) as Array).has(key))
 
 
 # Seconds this character must still wait before trying a code on this container (0: may try).
@@ -31116,7 +31088,7 @@ func _send_lock_info(peer: int, id: int) -> void:
 
 	var lock: Dictionary = _lock_of(it)
 	var key: String = str(_peer_key.get(peer, ""))
-	var mine: bool = key != "" and key == str(it["struct"].get("owner", ""))
+	var mine: bool = _same_side(str(it["struct"].get("owner", "")), key)
 	var others: int = (lock.get("ok", []) as Array).size() + (lock.get("allow", []) as Array).size() if mine else 0
 	send_chest_lock.call(peer, id, not lock.is_empty(), mine, _may_access(peer, it), int(ceil(_lock_wait_s(it, key))), others)
 
@@ -31133,7 +31105,7 @@ func _lock_action(peer: int, inv, id: int, op: int, value: int) -> void:
 		return
 
 	var key: String = str(_peer_key.get(peer, ""))
-	var mine: bool = key != "" and key == str(it["struct"].get("owner", ""))
+	var mine: bool = _same_side(str(it["struct"].get("owner", "")), key)
 	var lock: Dictionary = _lock_of(it)
 
 	if op == LOCK_TRY:
@@ -31774,7 +31746,7 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	for sid in _items:
 		var s: Dictionary = _items[sid]
 
-		if not _is_storage(s) or not CraftStock.owner_ok(str(s["struct"].get("owner", "")), key):
+		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key):
 			continue
 
 		var d: float = (s["pos"] as Vector3).distance_to(_peer_pos[peer])
@@ -32250,7 +32222,7 @@ func _pour_back(peer: int, ml: int, src: Dictionary = {}) -> void:
 
 	var from_id: int = int(src.get("box", -1))
 
-	if from_id >= 0 and _items.has(from_id) and _items[from_id].has("struct") and int(_items[from_id]["struct"].get("uid", -2)) == int(src.get("uid", -1)) and _chests.has(int(src["uid"])) and CraftStock.owner_ok(str(_items[from_id]["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):   # the water was the player's own, so the chest must still be theirs; a stale or changed source falls through to the pack, and the row is spent once
+	if from_id >= 0 and _items.has(from_id) and _items[from_id].has("struct") and int(_items[from_id]["struct"].get("uid", -2)) == int(src.get("uid", -1)) and _chests.has(int(src["uid"])) and _same_side(str(_items[from_id]["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):   # the water was the player's own, so the chest must still be theirs; a stale or changed source falls through to the pack, and the row is spent once
 		left = _chests[int(src["uid"])].pour_liquid(left)
 
 		if left < ml:

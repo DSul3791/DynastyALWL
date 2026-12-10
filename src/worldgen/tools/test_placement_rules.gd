@@ -91,8 +91,7 @@ func _init() -> void:
 	for n in range(8):
 		crowded.append({"pos": Vector3(float(n) * 10.0, 10, 100), "state": 6})
 
-	check(Rules.blocked(cfg, "chest_kit", Vector3(100.0, 10, 100), crowded) == "crowded", "the chest cap per chunk blocks the ninth chest")
-	check(Rules.blocked(cfg, "lean_to_kit", Vector3(100.0, 10, 100), crowded) == "", "a full chest chunk still takes a lean-to")
+	check(Rules.blocked(cfg, "chest_kit", Vector3(100.0, 10, 100), crowded) == "", "no count cap: a ninth chest in the chunk places (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)")
 
 	# Same answer as the server, kit by kit and spot by spot.
 	var dir: String = "user://test_placement_rules"

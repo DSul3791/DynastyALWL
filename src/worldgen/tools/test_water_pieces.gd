@@ -90,12 +90,11 @@ func _init() -> void:
 	at_real_s(102.0)
 	check(not items._water_kind.has(channel) and items._water.downstream(spring).is_empty(), "a channel taken away leaves the network")
 
-	# Four sources to a chunk.
+	# No count cap on sources (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS).
 	for n in range(3):
 		put("test_spring", Vector3(100.0, 10.0, 102.0 + 2.0 * float(n)), 0.0)
 
-	check(items._water_refusal(items._structures["test_spring"], Vector3(110.0, 10.0, 110.0), 0) == "Too many water sources stand here already.", "a fifth source in a chunk is refused")
-	check(items._water_refusal(items._structures["test_spring"], Vector3(300.0, 10.0, 110.0), 0) == "", "in the next chunk it may go")
+	check(items._water_refusal(items._structures["test_spring"], Vector3(110.0, 10.0, 110.0), 0) == "", "a fifth source in a chunk may go")
 
 	# The ghost asks what placing would say (ACT_WHEEL_ASK, percent -1 for a water piece): the same refusal, so a green ghost always places.
 	var answers: Array = []
@@ -108,8 +107,7 @@ func _init() -> void:
 	items._peer_pos[1] = Vector3(300.0, 10.0, 112.0)
 	items._wheel_ask(1, 0, items.table.number_of("stick"), Vector3(300.0, 10.0, 110.0))
 	items._structures["test_spring"]["kit"] = "test_spring_kit"
-	check(answers.size() == 2 and int(answers[0][2]) == -1 and str(answers[0][3]) == "Too many water sources stand here already.", "the ghost's ask gets placing's refusal (%s)" % str(answers))
-	check(answers.size() == 2 and int(answers[1][2]) == -1 and str(answers[1][3]) == "", "and an empty answer where it may go")
+	check(answers.size() == 2 and int(answers[0][2]) == -1 and int(answers[1][2]) == -1 and str(answers[1][3]) == "", "the ghost's ask gets placing's answer, empty where it may go (%s)" % str(answers))
 	# Judged where placing sets it: on the lowest ground under its footprint, not at the ghost's ray height (a well on a slope).
 	var flat: Callable = items.ground_height
 	items.ground_height = func(x, _z): return 10.0 + 0.5 * (x - 400.0)

@@ -1750,13 +1750,13 @@ func _init() -> void:
 	for n in range(13):
 		lt.report_position(1, Vector3(10.0 + float(n) * 4.0, 10.0, 0.0))
 		lt.place_item(1, lean_kit, Vector3(10.0 + float(n) * 4.0 + 1.0, 10.0, 0.0), 0)
-	check(lt.world_item_count() == 12, "twelve lean-tos fit in a chunk (cap_per_chunk, raised for groups 22 Nov 2026) (%d)" % lt.world_item_count())
+	check(lt.world_item_count() == 14, "all fourteen lean-tos fit in a chunk: no count cap (Dave 10 Dec 2026, R-BUILD-PLACE-FREE) (%d)" % lt.world_item_count())
 	lt.save()
 	var lt2 = make(ld)
 	var roofs2: Array = []
 	lt2.roof_add = func(r): roofs2.append(r); return roofs2.size()
 	lt2.register_roofs()
-	check(lt2.world_item_count() == 12 and roofs2.size() == 12, "lean-tos and their roofs come back after a restart")
+	check(lt2.world_item_count() == 14 and roofs2.size() == 14, "lean-tos and their roofs come back after a restart")
 	lt2.peer_connected_hello(1, "abcdef123456")
 	lt2.report_position(1, Vector3(3.0, 10.0, 0.0))
 	var shelter: int = 0
@@ -1767,7 +1767,7 @@ func _init() -> void:
 
 	lt2.roof_remove = func(key): roofs2.clear()
 	lt2.action(1, Net.ACT_PICKUP, shelter, 0, 0, Vector3.ZERO)
-	check(lt2.world_item_count() == 11 and lt2.inventory_of(1).count_of(lt2.table.number_of("stick")) >= 20, "taking it down gives its materials back (no kit)")   # the lean-to blueprint costs 20 sticks (items review stage 1; was 30)
+	check(lt2.world_item_count() == 13 and lt2.inventory_of(1).count_of(lt2.table.number_of("stick")) >= 20, "taking it down gives its materials back (no kit)")   # the lean-to blueprint costs 20 sticks (items review stage 1; was 30)
 
 	# Storage chest.
 	var cd: String = "user://test_server_items_chest"

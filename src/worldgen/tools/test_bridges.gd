@@ -270,12 +270,6 @@ func _server() -> void:
 
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 
-	# The cap per chunk, as every piece has.
-	items._structures["crude_log_bridge"]["cap_per_chunk"] = 1
-	said.clear()
-	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 90, Vector3(4.0, 10.0, 0.0))
-	check(_bridges(items).size() == 1 and str(said[-1]).contains("Too many"), "past the cap for the chunk, refused (%s)" % str(said))
-
 
 # A cost list as names and whole numbers (JSON reads its numbers as floats).
 func _ints(lines: Array) -> Array:
