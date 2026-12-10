@@ -4822,6 +4822,24 @@ static func log_shelf() -> Node3D:
 	return root
 
 
+# The hammer-built Log piles (QA #123; Dave 10 Dec 2026: "these are suppose to be log piles. the only ingredient should be logs"), 3.0 x 1.2
+# before look_scale: ten round 3 m logs lying side by side along X, 4, 3, 2 and 1 nested above, no posts or boards.
+static func log_stack() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var r: float = 0.15
+
+	for row in range(4):
+		var n: int = 4 - row
+
+		for i in range(n):
+			var mesh: MeshInstance3D = _cyl(root, r, 3.0, Vector3(0.0, r + float(row) * r * 1.73, (float(i) - float(n - 1) * 0.5) * r * 2.0), _log, 6)
+			mesh.rotation = Vector3(0.0, 0.0, PI * 0.5)   # lying along X
+
+	_solid(root, Vector3(3.0, r * 2.0 + 3.0 * r * 1.73, 1.2), Vector3(0.0, (r * 2.0 + 3.0 * r * 1.73) * 0.5, 0.0))
+	return root
+
+
 # The Iron - Chest (B3b, item system: the iron age), 1.0 x 0.6: dark planks under iron, not the Wooden - Chest with straps: an iron plate over
 # the whole lid, three straps over it and down the sides, a band round the body, iron corners, and a big lock plate with its hasp at the front (+Z).
 static func iron_chest() -> Node3D:

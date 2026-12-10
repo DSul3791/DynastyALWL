@@ -246,6 +246,7 @@ const LOOKS := {
 	"large_resource_bin": {"builder": "resource_bin", "args": [2.0]},
 	"firewood_rack": {"builder": "log_shelf", "args": []},
 	"log_rack": {"builder": "log_shelf", "args": []},
+	"log_stack": {"builder": "log_stack", "args": []},
 	"board_rack": {"builder": "shelf", "args": []},
 	"masons_pallet": {"builder": "crate", "args": []},
 	"ore_and_metal_rack": {"builder": "shelf", "args": []},
