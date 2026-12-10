@@ -8,7 +8,7 @@ extends RefCounted
 # the block or solid ground above it up to the surface (open pits and trenches never count), and its span is wider than the free
 # span of the roof material. The span is the smaller of the open widths along x and z (a tunnel is narrow one way, a room both
 # ways); a width that runs off the block edge is unknown and left out, so cells whose two widths are both unknown are skipped.
-#   need = clamp((span x (1 + min(overburden, 20 m) / 20 m) - free_span) / (2 x free_span), 0, 1)
+#   need = 0 for a span no wider than the free span (R-WORLD-TUNNELS), else clamp((span x (1 + min(overburden, 20 m) / 20 m) - free_span) / (2 x free_span), 0, 1)
 # The cells keep a position, span, overburden, free span and need; the caller joins them across blocks and runs the timers.
 
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
@@ -18,7 +18,7 @@ const CELL := 2
 const MAX_HEADROOM_M := 8                # a roof higher than this above the floor is a cavern, not worked here
 const MIN_COVER_M := 1.5                 # ground above the roof thinner than this is a skin, not an excavation roof
 const OVERBURDEN_CAP_M := 20.0           # cover above this adds no more load (the span counts up to double)
-const FREE_SPAN_SOIL_M := 2.0            # widest roof loose soil, sand and gravel hold on their own
+const FREE_SPAN_SOIL_M := 5.4            # R-WORLD-TUNNELS: 1.5 x the 3.6 m tunnel a bronze shovel digs (large, reach 2 x 0.9 m)
 const FREE_SPAN_ROCK_M := 6.0            # hard rock (the numbers move to data/tunnels.json with the timers)
 
 
@@ -50,7 +50,7 @@ static func classify(buffer: VoxelBuffer, origin: Vector3, surface_h: Callable) 
 				var soil: bool = roof >= 0 and buffer.get_voxel(cx, roof, cz, Layout.CHANNEL_SOIL) > 0
 				var free: float = FREE_SPAN_SOIL_M if soil or roof < 0 else FREE_SPAN_ROCK_M
 				var overburden: float = maxf(cover, 0.0)
-				var need: float = clampf((span * (1.0 + minf(overburden, OVERBURDEN_CAP_M) / OVERBURDEN_CAP_M) - free) / (2.0 * free), 0.0, 1.0)
+				var need: float = 0.0 if span <= free else clampf((span * (1.0 + minf(overburden, OVERBURDEN_CAP_M) / OVERBURDEN_CAP_M) - free) / (2.0 * free), 0.0, 1.0)
 				found.append({"pos": origin + Vector3(float(cx), float(cy), float(cz)), "span": span, "overburden": overburden, "free": free, "need": need, "roof_y": roof_y})
 
 	return found
