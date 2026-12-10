@@ -14255,6 +14255,9 @@ func _wear_slot(peer: int, inv, slot: int, use: String = "") -> void:
 			item_inst["sharp"] = mini(int(item_inst.get("sharp", 0)) + whole, dull_at)
 			inv.inst[slot] = item_inst
 
+		if int(item_inst.get("sharp", 0)) >= dull_at:
+			_dull_thought(peer, inv.numbers[slot])
+
 	inv.wear[slot] += whole
 	_dirty = true
 
@@ -14262,6 +14265,22 @@ func _wear_slot(peer: int, inv, slot: int, use: String = "") -> void:
 		_tool_broke(peer, inv, slot, entry)
 
 	_send_changes(peer, inv, before)
+
+
+# QA #126 (HannibalSpecter 9 Dec 2026): "My inner voice should tell me everytime I try to use a dull tool that I should sharpen it with a
+# whetstone." Said on each use of a fully dull edge tool, at most once every DULL_SAY_S (a hint: Settings > Inner voice > Hints silences it).
+const DULL_SAY_S := 60.0
+var _dull_said: Dictionary = {}   # peer -> _guide_now() of the last dull-tool thought
+
+
+func _dull_thought(peer: int, number: int) -> void:
+	var now: float = _guide_now()
+
+	if now - float(_dull_said.get(peer, -DULL_SAY_S)) < DULL_SAY_S:
+		return
+
+	_dull_said[peer] = now
+	_send_thought(peer, "My %s is dull. I should sharpen it on a whetstone, with water at hand: right click it, Sharpen." % table.sentence_name(number), "hint_dull")
 
 
 # A tool at its maximum: stone, wooden and primitive tools are gone (master s2.2 rules 1-3); a metal tool stays in its slot, unusable,
@@ -14297,6 +14316,7 @@ func _repair(peer: int, inv, slot: int) -> void:
 			return
 
 	if inv.wear[slot] <= 0:
+		_say(peer, "Your %s needs no repair." % table.sentence_name(inv.numbers[slot]))   # QA #126: R must never seem to do nothing
 		return
 
 	var costs: Array = entry.get("repair", [])

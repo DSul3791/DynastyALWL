@@ -90,7 +90,12 @@ func _init() -> void:
 	check(inv.sharpness_used(slot) == 10 and inv.wear[slot] == 10, "each use dulls it by its wear (%d sharp, %d wear)" % [inv.sharpness_used(slot), inv.wear[slot]])
 	dull(slot, 1.0)
 	var wear_was: int = inv.wear[slot]
+	var thoughts: Array = []
+	items.send_thought = func(_p, _id, text, kind): thoughts.append([str(text), str(kind)])
 	items._wear_slot(1, inv, slot, "tree")
+	items._wear_slot(1, inv, slot, "tree")
+	check(thoughts.size() == 1 and thoughts[0][0].contains("whetstone") and thoughts[0][1] == "hint_dull", "QA #126: using a dull tool says to sharpen it on a whetstone, once a minute at most (%s)" % str(thoughts))
+	wear_was = inv.wear[slot] - int(c["dull_wear_mult"])
 	check(inv.wear[slot] == wear_was + int(c["dull_wear_mult"]) and inv.sharpness_used(slot) == at, "fully dull, it wears %d times as fast" % int(c["dull_wear_mult"]))
 	var shovel: int = n("iron_shovel")
 	inv.add(shovel, 1)
