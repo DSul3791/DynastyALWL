@@ -386,7 +386,7 @@ func untie(a: Dictionary) -> void:
 
 		a["protective"] = bool(a.get("wild_protective", false))
 
-	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective"]:
+	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer"]:
 		a.erase(k)
 
 	a["tame"] = 0.0
@@ -680,6 +680,11 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 		return "%s is %s." % [who, text]
 
 	if kind == "feed":
+		var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+		if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+			return "Get closer to feed it."
+
 		return _hand_feed(peer, a, who)
 
 	return ""
@@ -688,6 +693,8 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 func _order(a: Dictionary, order: String, peer: int) -> void:
 	a["order"] = order
 	a.erase("order_peer")
+	a.erase("tame_drink")   # an order ends a drink under way
+	a.erase("drinking")
 	var bowl: Vector3 = host._items.get(int(a["tame_bowl"]), {}).get("pos", a["pos"])
 
 	if order == "home":
@@ -756,6 +763,32 @@ func step_tame(a: Dictionary, dt: float) -> bool:
 	return _drink_step(a, dt)
 
 
+# Fresh water within drink_m of `at`: rings 2.5 m apart in 12 directions, nearest first; [the spot on the ring before it, the water point],
+# or [] for none.
+func _water_near(at: Vector3) -> Array:
+	if not animals.water_level.is_valid():
+		return []
+
+	var reach: float = float(cfg.get("drink_m", 10.0))
+	var r: float = 2.5
+
+	while r <= reach + 0.01:
+		for k in 12:
+			var ang: float = TAU * float(k) / 12.0
+			var x: float = at.x + cos(ang) * r
+			var z: float = at.z + sin(ang) * r
+
+			if animals._fresh_wet(x, z):
+				var back: float = maxf(r - 2.5, 0.0)   # the last dry ring
+				var sx: float = at.x + cos(ang) * back
+				var sz: float = at.z + sin(ang) * back
+				return [Vector3(sx, float(animals.ground_height.call(sx, sz)), sz), Vector3(x, at.y, z)]
+
+		r += 2.5
+
+	return []
+
+
 # A tame animal gets thirsty (thirst_s) and drinks at water within drink_m of where it is (Dave: "at the nearest source unless its further
 # away than say 10m. but if they get close to water and are thirsty they should stray to the water and drink until full").
 func _drink_step(a: Dictionary, dt: float) -> bool:
@@ -770,10 +803,10 @@ func _drink_step(a: Dictionary, dt: float) -> bool:
 			return false
 
 		a["drink_look_s"] = 10.0
-		var found: Array = animals.drink_spot(a["pos"], float(cfg.get("drink_m", 10.0)))
+		var found: Array = _water_near(a["pos"])
 
-		if found.is_empty() or Vector2(found[0].x - a["pos"].x, found[0].z - a["pos"].z).length() > float(cfg.get("drink_m", 10.0)):
-			return false   # no water near enough (the spot finder keeps one per 50 m square: it may be farther)
+		if found.is_empty():
+			return false   # no water within drink_m: it stays thirsty and looks again as it goes
 
 		a["tame_drink"] = [found[0], found[1], 0.0]
 

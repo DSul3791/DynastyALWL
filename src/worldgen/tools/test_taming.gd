@@ -210,6 +210,23 @@ func _init() -> void:
 	taming.state(bowl)["trust"]["chicken"] = [1.0, int(clock[0] / DAY) - 1]
 	check(taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and items.inventory_of(1).count_of(wheat) == 1, "food in hand: it eats one piece")
 	check(taming.act(1, "feed", hen, "") == "Henrietta has eaten today.", "once a game day")
+	stand(items, bird["pos"] + Vector3(20.0, 0.0, 0.0))
+	check(taming.act(1, "feed", hen, "") == "Get closer to feed it.", "feeding needs you beside it")
+	# Thirsty, it drinks at water 6 m off (a fake pond east of it) and is then not thirsty.
+	var pond_x: float = bird["pos"].x + 5.0
+	animals.water_level = func(x, _z): return GROUND + 1.0 if x > pond_x else NAN
+	bird["thirst"] = 1.0e6
+	var drank: bool = false
+
+	for _k in 400:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+		if float(bird.get("thirst", 1.0e6)) == 0.0:
+			drank = true
+			break
+
+	check(drank and bird["pos"].x > pond_x - 3.0, "a thirsty tame one walks to water within 10 m and drinks its fill")
+	animals.water_level = Callable()
 	check(taming.act(1, "order", hen, "home") == "Henrietta goes back to its bowl." and float(bird["hob_m"]) == 30.0 and flat(bird["hob"], items._items[bowl]["pos"]) < 0.01, "Go back to its bowl")
 	items.report_held(1, 0)
 
