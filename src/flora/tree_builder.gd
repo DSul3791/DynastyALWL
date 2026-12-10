@@ -2860,24 +2860,15 @@ static func _owner_bush(owned: Dictionary, entry: Dictionary, h: float, variant:
 	if not stripped and in_season(entry, season):
 		parts.append(owned["fruit_far" if far else "fruit"])
 
-	var k: float = h / maxf(float(owned["h"]), 0.01)
 	var turn: Basis = Basis(Vector3.UP, float(variant) * PI * 0.5)
+	var place: Transform3D = Transform3D(turn.scaled(Vector3.ONE * (h / maxf(float(owned["h"]), 0.01))), Vector3.ZERO)
 	var out: Array = []
 
 	for surfaces: Array in parts:
 		for surface: Array in surfaces:
 			var arrays: Array = (surface[0] as Array).duplicate()
-			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-
-			for i in range(points.size()):
-				points[i] = turn * (points[i] * k)
-
-			for i in range(normals.size()):
-				normals[i] = turn * normals[i]
-
-			arrays[Mesh.ARRAY_VERTEX] = points
-			arrays[Mesh.ARRAY_NORMAL] = normals
+			arrays[Mesh.ARRAY_VERTEX] = place * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			arrays[Mesh.ARRAY_NORMAL] = Transform3D(turn, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
 			arrays[Mesh.ARRAY_TANGENT] = null
 			out.append([arrays, surface[1]])
 

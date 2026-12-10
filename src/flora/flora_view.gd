@@ -1108,6 +1108,7 @@ func _models_task(entries: Array) -> void:
 # Owner-made bush models (Dave 10 Dec 2026, blueberry): res://assets/tree_meshes/<name>_bush.glb with four mesh objects <name>_body, <name>_fruit,
 # <name>_body_far and <name>_fruit_far (stems and leaves, berry clusters; metres, +Y up, base at y = 0). Read here on the main thread into
 # TreeBuilder.owner_bushes before the model worker starts; a missing or unreadable file keeps the procedural bush.
+# The objects' own transforms are not read: export them applied (at the origin, unrotated, unscaled).
 const OWNER_BUSHES: Array[String] = ["blueberry"]
 const OWNER_BUSH_DIR := "res://assets/tree_meshes/"
 
@@ -1538,7 +1539,10 @@ const CROP_VIEW_M := 40.0   # PROVISIONAL CL-1: a garden crop's model is drawn w
 # A garden crop's look (CropLook.build; Dave play test 19 Nov 2026: tilled-bed seedlings showed as green boxes, though "they have a model in the game"): the wild
 # plant of the crop's name (flora.json), its own full model and leaf tint as the wild ones draw, one at each of `spots` (local to the bed, on its soil), `share` of
 # its usual height, each turned its own way. null when no wild plant has that name or its model is not built yet (models_ready says whether to ask again).
-func crop_model(crop: String, share: float, spots: Array) -> Node3D:
+var _young_bushes: Dictionary = {}   # species id -> an owner-made bush without its berries (crop_model, garden stages before ripe)
+
+
+func crop_model(crop: String, share: float, spots: Array, ripe: bool = true) -> Node3D:
 	var id: Variant = _slugs.find_key(crop)
 
 	if id == null or not _species.has(int(id)) or spots.is_empty():
@@ -1549,6 +1553,13 @@ func crop_model(crop: String, share: float, spots: Array) -> Node3D:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = bool(info["tinted"])
 	multimesh.mesh = (info["near"] as Array)[0]
+
+	if not ripe and TreeBuilder.owner_bushes.has(str(info["name"])):
+		# A young garden bush (Dave 10 Dec 2026: "they should grow into nice big bushes over time") has no berries until it is ripe: the body only.
+		if not _young_bushes.has(int(id)):
+			var row: Dictionary = {"name": str(info["name"]), "season": (info["season_row"] as Dictionary)["season"]}
+			_young_bushes[int(id)] = TreeBuilder.to_mesh(TreeBuilder.build_surfaces(row, float(info["height"]), 0, false, _tree_materials, "", true))
+		multimesh.mesh = _young_bushes[int(id)]
 	multimesh.instance_count = spots.size()
 	var tint: Color = info["tint"]
 

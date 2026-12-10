@@ -13,6 +13,10 @@ extends RefCounted
 const FloraView := preload("res://src/flora/flora_view.gd")
 const HEIGHT_M := [0.08, 0.2, 0.38, 0.55]           # stage -> tuft height
 const MODEL_SHARE := [0.35, 0.6, 0.85, 1.0]         # PROVISIONAL CL-1: stage -> share of the wild plant's usual height (a seedling a third, ripe full size)
+# Garden bushes (Dave 10 Dec 2026: "they should grow into nice big bushes over time"; R-FLORA-BLUEBERRY-MODEL): one bush in the middle of the bed or square
+# metre, not four plants, grown to BUSH_GROWN times the wild bush's usual height (about 1.25 m) and with no berries until ripe.
+const BUSHES := ["blueberry"]
+const BUSH_GROWN := 1.4
 const GRAINS := ["flax"]                            # placeholder tufts tall and thin, tan when ripe
 const GRAIN_RIPE := Color(0.74, 0.66, 0.44)
 const LEAF := Color(0.27, 0.52, 0.2)
@@ -43,6 +47,9 @@ static func build(crop_id: String, stage: int, side_m: float, plant_model: Calla
 		for iz in range(per_side):
 			spots.append(Vector3((float(ix) + 0.5) / float(per_side) * side_m - side_m * 0.5, 0.0, (float(iz) + 0.5) / float(per_side) * side_m - side_m * 0.5))
 
+	if crop_id in BUSHES:
+		spots = [Vector3.ZERO]
+
 	if PICTURE_HEIGHT_M.has(crop_id):
 		for n in spots.size():
 			var card: MeshInstance3D = MeshInstance3D.new()
@@ -57,7 +64,10 @@ static func build(crop_id: String, stage: int, side_m: float, plant_model: Calla
 		root.set_meta("placeholder", false)
 		return root
 
-	var model: Variant = plant_model.call(crop_id, float(MODEL_SHARE[s]), spots) if plant_model.is_valid() else null
+	var model: Variant = null
+
+	if plant_model.is_valid():
+		model = plant_model.call(crop_id, float(MODEL_SHARE[s]) * BUSH_GROWN, spots, s == HEIGHT_M.size() - 1) if crop_id in BUSHES else plant_model.call(crop_id, float(MODEL_SHARE[s]), spots)
 
 	if model is Node3D:
 		root.add_child(model)

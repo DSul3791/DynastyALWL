@@ -1540,13 +1540,13 @@
 			"kind": "plant",
 			"shape": "shrub",
 			"model": "blueberry",
-			"patch": {"every_m": 50, "chance": 0.5, "count": [5, 10], "radius_m": 5.0, "scale": [1, 1.4], "spacing_m": 1.6},
+			"patch": {"every_m": 50, "chance": 0.5, "count": [10, 20], "radius_m": 3.0, "scale": [1, 2], "spacing_m": 0.7},
 			"near_m": 8,
 			"height_m": [
-				1.0,
-				1.4
+				0.8,
+				1.0
 			],
-			"crown_m": 0.6,
+			"crown_m": 0.5,
 			"trunk_m": 0.0,
 			"color": [
 				0.28,
