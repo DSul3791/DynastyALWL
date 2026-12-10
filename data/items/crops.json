@@ -169,7 +169,7 @@
 			"yields": [
 				[
 					"carrot",
-					5
+					55
 				]
 			],
 			"sow_seeds": 30,
@@ -203,7 +203,7 @@
 			"yields": [
 				[
 					"potato",
-					6
+					24
 				]
 			],
 			"sow_seeds": 10,
@@ -236,7 +236,7 @@
 			"yields": [
 				[
 					"turnip",
-					5
+					15
 				]
 			],
 			"sow_seeds": 30,
@@ -272,7 +272,7 @@
 			"yields": [
 				[
 					"cabbage",
-					3
+					4
 				]
 			],
 			"sow_seeds": 30,
@@ -306,7 +306,7 @@
 			"yields": [
 				[
 					"onion",
-					5
+					20
 				]
 			],
 			"sow_seeds": 30,
@@ -340,7 +340,7 @@
 			"yields": [
 				[
 					"peas",
-					5
+					6
 				]
 			],
 			"sow_seeds": 20,
@@ -373,7 +373,7 @@
 			"yields": [
 				[
 					"beet",
-					4
+					10
 				]
 			],
 			"sow_seeds": 20,
@@ -447,7 +447,7 @@
 			"yields": [
 				[
 					"radish",
-					6
+					75
 				]
 			],
 			"sow_seeds": 20,
@@ -481,7 +481,7 @@
 			"yields": [
 				[
 					"lettuce",
-					4
+					9
 				]
 			],
 			"sow_seeds": 30,
@@ -510,7 +510,7 @@
 			"yields": [
 				[
 					"parsnip",
-					2
+					16
 				]
 			],
 			"sow_seeds": 30,
@@ -707,13 +707,15 @@
 			"name": "Hazel",
 			"seed": "hazelnuts",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"hazelnuts",
-					12
+					1200
 				]
 			],
 			"sow_seeds": 1,
@@ -741,13 +743,15 @@
 			"name": "Bramble",
 			"seed": "bramble_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"blackberries",
-					12
+					800
 				]
 			],
 			"sow_seeds": 5,
@@ -777,13 +781,15 @@
 			"name": "Juniper",
 			"seed": "juniper_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"juniper_berries",
-					12
+					600
 				]
 			],
 			"sow_seeds": 2,
@@ -976,13 +982,15 @@
 			"name": "Raspberry",
 			"seed": "raspberry_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"raspberries",
-					12
+					375
 				]
 			],
 			"sow_seeds": 5,
@@ -1010,13 +1018,15 @@
 			"name": "Elder",
 			"seed": "elder_seed",
 			"sow_season": "spring",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"elderberries",
-					12
+					5000
 				]
 			],
 			"sow_seeds": 5,
@@ -1048,13 +1058,15 @@
 			"name": "Blackthorn",
 			"seed": "blackthorn_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"sloes",
-					12
+					1000
 				]
 			],
 			"sow_seeds": 2,
@@ -1081,13 +1093,15 @@
 			"name": "Hawthorn",
 			"seed": "hawthorn_seed",
 			"sow_season": "spring",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"haws",
-					12
+					150
 				]
 			],
 			"sow_seeds": 2,
@@ -1116,13 +1130,15 @@
 			"name": "Sea buckthorn",
 			"seed": "sea_buckthorn_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"sea_buckthorn_berries",
-					12
+					1500
 				]
 			],
 			"sow_seeds": 2,
@@ -1186,13 +1202,15 @@
 			"name": "Wild banana",
 			"seed": "wild_banana_seed",
 			"sow_season": "spring",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"bananas",
-					12
+					150
 				]
 			],
 			"sow_seeds": 2,
@@ -1222,13 +1240,15 @@
 			"name": "Prickly pear",
 			"seed": "prickly_pear_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"prickly_pears",
-					12
+					65
 				]
 			],
 			"sow_seeds": 2,
@@ -1257,13 +1277,15 @@
 			"name": "Drakethorn",
 			"seed": "drakethorn_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"drakethorn_berries",
-					6
+					20
 				]
 			],
 			"sow_seeds": 5,
@@ -1291,13 +1313,15 @@
 			"name": "Sunberry",
 			"seed": "sunberry_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"sunberries",
-					8
+					40
 				]
 			],
 			"sow_seeds": 5,
@@ -1403,13 +1427,15 @@
 			"name": "Sleetberry",
 			"seed": "sleetberry_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"sleetberries",
-					8
+					40
 				]
 			],
 			"sow_seeds": 5,
@@ -1541,23 +1567,19 @@
 			"name": "Blueberry",
 			"seed": "blueberry_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
+			"note_perennial": "Dave 10 Dec 2026: a blueberry \"should take at least a year to grow\" and picking it \"shouldnt\" tear up the plant, \"it should just take the berries. then next year there can grow more berries\". grow_days 274 = a game year's growing days (winter, 91 days, pauses growth). perennial: picking takes the berries and the bush stays; it ripens again grow_days later (server_items.harvest, crop_stage). No seeds back from picking: seeds are washed out of the berries (recipe 812). Yield 1500 berries a bush (about 1.5 kg; a real highbush gives several kg), Claude's pick.",
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"blueberries",
-					12
+					1500
 				]
 			],
 			"sow_seeds": 5,
-			"seeds_back": [
-				"blueberry_seed",
-				[
-					15,
-					30
-				]
-			],
 			"seed_source": "a wild blueberry picked late in its season (plenty of seeds)",
 			"biomes": [
 				"boreal_forest",
@@ -1576,13 +1598,14 @@
 			"name": "Lingonberry",
 			"seed": "lingonberry_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"lingonberries",
-					12
+					300
 				]
 			],
 			"sow_seeds": 5,
@@ -1610,13 +1633,14 @@
 			"name": "Cranberry",
 			"seed": "cranberry_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"cranberries",
-					12
+					500
 				]
 			],
 			"sow_seeds": 5,
@@ -1644,13 +1668,14 @@
 			"name": "Cloudberry",
 			"seed": "cloudberry_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"cloudberries",
-					3
+					20
 				]
 			],
 			"sow_seeds": 5,
@@ -1678,13 +1703,14 @@
 			"name": "Wild strawberry",
 			"seed": "wild_strawberry_seed",
 			"sow_season": "summer",
-			"grow_days": 12,
+			"grow_days": 90,
+			"perennial": true,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"strawberries",
-					10
+					50
 				]
 			],
 			"sow_seeds": 5,
@@ -1713,13 +1739,14 @@
 			"name": "Crowberry",
 			"seed": "crowberry_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"crowberries",
-					12
+					300
 				]
 			],
 			"sow_seeds": 5,
@@ -3846,13 +3873,15 @@
 			"name": "Wild rose",
 			"seed": "wild_rose_seed",
 			"sow_season": "autumn",
-			"grow_days": 12,
+			"grow_days": 274,
+			"perennial": true,
+			"spacing_m": 2.0,
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"rose_hips",
-					12
+					250
 				]
 			],
 			"sow_seeds": 2,

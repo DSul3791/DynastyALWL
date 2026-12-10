@@ -126,6 +126,9 @@ func crops_part(crops: Dictionary) -> int:
 			var got_seeds: int = count(str(back[0])) - (seeds_before if str(back[0]) == seed_id else 0)
 			check(got_seeds >= int((back[1] as Array)[0]), "crop %s: gives %d %s back, not at least %d" % [crop_id, got_seeds, back[0], int((back[1] as Array)[0])])
 
+		if bool(def.get("perennial", false)):   # a bush keeps its plant when picked and is ripe again only grow_days later (Dave 10 Dec 2026)
+			check(items._crops.has(key) and items.crop_stage(items._crops[key]) == 2, "crop %s: picked, the bush stays, not ripe again yet (%s)" % [crop_id, str(items._crops.get(key, "gone"))])
+
 		items._items.erase(930001)
 
 	return n

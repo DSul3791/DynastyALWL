@@ -127,7 +127,7 @@ func _init() -> void:
 	view.crop_models_ready = func(): return ready[0]
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "chamomile", "stage": 0}])
 	var early: Node3D = view._world[3]["crop_node"]
-	check(bool(early.get_meta("placeholder", false)) and view._crop_looks_waiting.has(3) and asked.size() == 1 and asked[0][0] == "chamomile" and asked[0][1] < 0.5 and asked[0][2] == 4, "flora not built yet: a placeholder for now and the bed waits (%s)" % str(asked))
+	check(bool(early.get_meta("placeholder", false)) and view._crop_looks_waiting.has(3) and asked.size() == 1 and asked[0][0] == "chamomile" and asked[0][1] < 0.5 and asked[0][2] == 1, "flora not built yet: a placeholder for now and the bed waits (%s)" % str(asked))
 	ready[0] = true
 	view._crop_looks_msec = 0
 	view._redo_crop_looks()

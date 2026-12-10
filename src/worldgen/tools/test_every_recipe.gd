@@ -239,6 +239,10 @@ func craft_one(number: int, r: Dictionary) -> void:
 	pick_up_near(peer, out_n)
 	var got: int = have(peer, out_n) - before
 	check(got >= int(gives[1]), "recipe %s%s gives %d %s (%d)" % [rid, " at %s L%d" % [station, level] if station != "" else "", int(gives[1]), items.table.id_of(out_n), got], peer)
+	var also: Array = r.get("also", [])
+
+	if not also.is_empty():   # its second product (recipes.json "also": the Blueberry pulp off washed seeds) goes to the pack
+		check(have(peer, int(also[0])) >= int(also[1]), "recipe %s also gives %d %s (%d)" % [rid, int(also[1]), items.table.id_of(int(also[0])), have(peer, int(also[0]))], peer)
 
 
 func build_one(number: int, bp: Dictionary) -> void:
