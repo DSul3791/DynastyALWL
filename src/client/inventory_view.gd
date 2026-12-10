@@ -8252,26 +8252,30 @@ func quick_key(event: InputEventKey) -> bool:
 
 		return true
 
+	# With a container open the pack's own keys still work on a pack slot (Dave 10 Dec 2026: "I should be able to drop stuff from my inventory or
+	# split it or repair it etc. even if I am in the inventory of a container"), never on a container slot under the mouse.
+	var pack_slot: bool = slot >= 0 and not (chest_mode and _chest_hover.size() == 2 and bool(_chest_hover[0]))
+
 	if KeyBindings.matches(event, "drop_item"):
 		if slot < 0 and shoulder_id != "" and not chest_mode:
 			lay_down_shoulder()
 			return true
 
-		if slot >= 0 and not chest_mode:
+		if pack_slot:
 			_selected = slot
 			_drop_selected(not event.shift_pressed)
 
 		return true
 
 	if KeyBindings.matches(event, "repair_item"):
-		if slot >= 0 and not chest_mode:
+		if pack_slot:
 			_selected = slot
 			_repair_selected()
 
 		return true
 
 	if KeyBindings.matches(event, "split_item"):
-		if slot >= 0 and not chest_mode:
+		if pack_slot:
 			_selected = slot
 			_split_selected()
 
