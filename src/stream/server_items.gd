@@ -23951,10 +23951,10 @@ func _others_near(peer: int, kind: String, spot: Vector3) -> String:
 
 	var key: String = str(_peer_key.get(peer, ""))
 
-	for id in _items:
-		var it: Dictionary = _items[id]
+	for id in _ids_near(spot, others_near_m):
+		var it: Dictionary = _items.get(id, {})
 
-		if not it.has("struct") or (it["pos"] as Vector3).distance_to(spot) > others_near_m:
+		if it.is_empty() or not it.has("struct") or (it["pos"] as Vector3).distance_to(spot) > others_near_m:
 			continue
 
 		var owner: String = str(it["struct"].get("owner", ""))

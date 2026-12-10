@@ -158,6 +158,8 @@ func _server() -> void:
 	# The digging rules below were written on 2 m sections: they are checked on that size (the rules read the size from the row).
 	for key in ["len_m", "w_m"]:
 		items._structures["mine_shaft"]["mine"][key] = 2.0
+
+	items._structures["mine_shaft"]["mine"]["overcut_m"] = 0.2   # a 2 m section's round corners are a bigger share than a 6 m one's (real: 0, its corners cut square when done)
 	check(items.table.number_of("mine_shaft") > 0 and not str(items.table.entry("mine_shaft").get("name", "")).to_lower().contains("kit"), "the Mine shaft is an item, and the word kit is not shown")
 
 	# Placed (free build: its timbers come with it) at the foot of the ground, level: a guide 2 m under the ground and 0.4 m out of it.
