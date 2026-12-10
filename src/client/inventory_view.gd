@@ -1541,7 +1541,7 @@ func _bed_tap(id: int, plan: Dictionary) -> void:
 # A bed's crop and stage from its world row (server_items.crop_row_extra): kept on the record for the E prompt, with its stage look (CropLook: the wild plant's own model
 # where flora.json has one, else a PLACEHOLDER) hung on the bed's node; swapped when the stage changes and dropped when the crop is gone (harvest, frost). A look made while the
 # flora models were still being built is a placeholder for now: the bed waits in _crop_looks_waiting and is drawn again once they are (_redo_crop_looks).
-var crop_model: Callable = Callable()        # (crop id, share of height, spots) -> Node3D or null: FloraView.crop_model, set by the client; unset (tests) gives placeholders
+var crop_model: Callable = Callable()        # (crop id, share of height, spots, ripe: the last stage; a garden bush shows berries only then) -> Node3D or null: FloraView.crop_model, set by the client; unset (tests) gives placeholders
 var crop_models_ready: Callable = Callable()  # () -> true once every wild plant's model is built (FloraView.models_ready)
 var _crop_looks_waiting: Dictionary = {}     # bed world id -> true: drawn with a placeholder while the flora models were not all built
 var _crop_looks_msec: int = 0

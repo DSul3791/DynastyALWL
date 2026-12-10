@@ -1063,6 +1063,7 @@ func setup(tables, tile_rules: Dictionary) -> void:
 	_foam_material = WaterFallsScript.make_foam_material()
 
 	_setup_queue = tables.get_entries("flora").filter(func(entry): return not entry.get("retired", false) and not entry.get("future", false))
+	load_owner_bushes()
 	_setup_entries = _setup_queue.duplicate()
 	_setup_total = _setup_queue.size()
 	_models_task_id = WorkerThreadPool.add_task(_models_task.bind(_setup_queue.duplicate()), false, "flora models")
@@ -1102,6 +1103,81 @@ func _models_task(entries: Array) -> void:
 		_models_mutex.lock()
 		_models_ready[int(entry["id"])] = [near_meshes, far_meshes, mid_built]
 		_models_mutex.unlock()
+
+
+# Owner-made bush models (Dave 10 Dec 2026, blueberry): res://assets/tree_meshes/<name>_bush.glb with four mesh objects <name>_body, <name>_fruit,
+# <name>_body_far and <name>_fruit_far (stems and leaves, berry clusters; metres, +Y up, base at y = 0). Read here on the main thread into
+# TreeBuilder.owner_bushes before the model worker starts; a missing or unreadable file keeps the procedural bush.
+# The objects' own transforms are not read: export them applied (at the origin, unrotated, unscaled).
+const OWNER_BUSHES: Array[String] = ["blueberry"]
+const OWNER_BUSH_DIR := "res://assets/tree_meshes/"
+
+
+static func load_owner_bushes() -> void:
+	for bush_name in OWNER_BUSHES:
+		var path: String = "%s%s_bush.glb" % [OWNER_BUSH_DIR, bush_name]
+
+		if TreeBuilder.owner_bushes.has(bush_name) or not ResourceLoader.exists(path):
+			continue
+
+		var scene: PackedScene = load(path) as PackedScene
+
+		if scene == null:
+			push_warning("bush model %s could not be read, using the built-in bush" % path)
+			continue
+
+		var root: Node = scene.instantiate()
+		var owned: Dictionary = {}
+
+		for part in ["body", "fruit", "body_far", "fruit_far"]:
+			var node: Node = root.find_child("%s_%s" % [bush_name, part], true, false)
+
+			if not (node is MeshInstance3D) or (node as MeshInstance3D).mesh == null:
+				break
+
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			var surfaces: Array = []
+
+			for surface in range(mesh.get_surface_count()):
+				surfaces.append([mesh.surface_get_arrays(surface), mesh.surface_get_material(surface)])
+
+			owned[part] = surfaces
+
+			if part == "body":
+				var box: AABB = mesh.get_aabb()
+				owned["h"] = box.position.y + box.size.y
+
+		root.free()
+
+		if owned.size() == 5:
+			_owner_bush_material(owned)
+			TreeBuilder.owner_bushes[bush_name] = owned
+		else:
+			push_warning("bush model %s lacks its body, fruit or far parts, using the built-in bush" % path)
+
+
+# The game's own leaf shader for an owner-made bush, with the model's painted texture (Lane A 10 Dec 2026: drawn with the glb's plain material the bush read
+# orange and pink in the noon sun, its texture about twice as bright as the game's leaves). OWNER_BUSH_SHADE darkens it to the built leaves' brightness
+# (leaf texture about 0.62 times the species tint) in place of the per-plant tint; no specular, the crown shading and back-light of the other plants
+# (shortcut: not in _tree_materials, so it sways by the plain two sines, not set_wind, and takes no snow).
+const OWNER_BUSH_SHADE := 0.55   # 0.45 read olive and dark in Lane A's f985ec15 picture
+
+
+static func _owner_bush_material(owned: Dictionary) -> void:
+	var first: Material = (owned["body"][0] as Array)[1]
+	var texture: Texture2D = (first as BaseMaterial3D).albedo_texture if first is BaseMaterial3D else null
+
+	if texture == null:
+		return
+
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = preload("res://src/client/shader_pool.gd").shared(FOLIAGE_SHADER.replace("tint = INSTANCE_CUSTOM.rgb;", "tint = vec3(%s);" % OWNER_BUSH_SHADE))
+	material.set_shader_parameter("leaves", texture)
+	material.set_shader_parameter("flutter", 0.015)   # the whole model has COLOR.a 1: stems and berries would shake as much as leaf tips
+
+	for part in ["body", "fruit", "body_far", "fruit_far"]:
+		for surface: Array in owned[part]:
+			surface[1] = material
 
 
 # Owner-made models (2026-10-20): a glb named like the species in user://tree_meshes/ or
@@ -1488,7 +1564,10 @@ const CROP_VIEW_M := 40.0   # PROVISIONAL CL-1: a garden crop's model is drawn w
 # A garden crop's look (CropLook.build; Dave play test 19 Nov 2026: tilled-bed seedlings showed as green boxes, though "they have a model in the game"): the wild
 # plant of the crop's name (flora.json), its own full model and leaf tint as the wild ones draw, one at each of `spots` (local to the bed, on its soil), `share` of
 # its usual height, each turned its own way. null when no wild plant has that name or its model is not built yet (models_ready says whether to ask again).
-func crop_model(crop: String, share: float, spots: Array) -> Node3D:
+var _young_bushes: Dictionary = {}   # species id -> an owner-made bush without its berries (crop_model, garden stages before ripe)
+
+
+func crop_model(crop: String, share: float, spots: Array, ripe: bool = true) -> Node3D:
 	var id: Variant = _slugs.find_key(crop)
 
 	if id == null or not _species.has(int(id)) or spots.is_empty():
@@ -1499,6 +1578,13 @@ func crop_model(crop: String, share: float, spots: Array) -> Node3D:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = bool(info["tinted"])
 	multimesh.mesh = (info["near"] as Array)[0]
+
+	if not ripe and TreeBuilder.owner_bushes.has(str(info["name"])):
+		# A young garden bush (Dave 10 Dec 2026: "they should grow into nice big bushes over time") has no berries until it is ripe: the body only.
+		if not _young_bushes.has(int(id)):
+			var row: Dictionary = {"name": str(info["name"]), "season": (info["season_row"] as Dictionary)["season"]}
+			_young_bushes[int(id)] = TreeBuilder.to_mesh(TreeBuilder.build_surfaces(row, float(info["height"]), 0, false, _tree_materials, "", true))
+		multimesh.mesh = _young_bushes[int(id)]
 	multimesh.instance_count = spots.size()
 	var tint: Color = info["tint"]
 

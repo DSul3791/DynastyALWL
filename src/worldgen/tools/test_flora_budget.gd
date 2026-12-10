@@ -15,6 +15,7 @@ func _init() -> void:
 	for key in ["bark", "birch_bark", "smooth_bark", "chrome", "ember", "greens", "broad", "conifer", "palm", "grass", "twig", "oak", "willow", "rowan", "maple", "fungus", "berry", "witness"]:
 		materials[key] = StandardMaterial3D.new()
 
+	preload("res://src/flora/flora_view.gd").load_owner_bushes()   # an owner-made bush (blueberry) is measured as drawn, not the built-in one
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/flora.json"))
 	var failed: int = 0
 	var checked: int = 0
