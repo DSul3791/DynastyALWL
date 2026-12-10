@@ -1,0 +1,85 @@
+# Taming by bait, tame level and animal commands
+
+Status: design, document only, not approved for building (the coordinator, 10 Dec 2026: "DOCUMENT ONLY for now"; Dave: "this is just a start and needs much more work"). It builds on the Food bowl taming already in the game (R-ANIMAL-TAME-FEEDING, #2142) and hitching (#2439). Part of the [Working life vision](WORKING_LIFE_VISION.md). Facts checked on `origin/dev`.
+
+## Dave's words (10 Dec 2026)
+"when you place bate in an area you see an animal you should be able to move away from it and the animal will come back eventually and investigate the bate. over time as they train they should get a colored number over them that indicates red low not tamed but taming, orange, low mid tame, yellow just above half tame, neon green 100% tamed. they will belong to individuals unless they join a clan or are in a clan then the animals belong to the clan. the number over them should be visible with a spyglass. as they become more tame they will tolerate the player getting closer as they are eating the bate. the player should have to come back to the bate regularly to replenish it. maybe it goes down like an object with an inventory and holds x amount of weight of food. then when the animal stops eating you know its out of food. the player must then approach and replace the food. the animal with then run away to a safe distance and watch. as it tames that distance will get shorter. once the animal has eaten enough for long enough to tame it should walk right up to the character the next time they come to fill the bait. this is how they know its tamed. the inner voice should say. I think it likes you. Then you can press E on the animal for the first time to name it. it should open a window telling you the animals type, sex, level and have a text box for name and a submit button. from now on if anyone looks at the animal with inspect on they will see its name, species, m/f , tamed and that it. not who its tamed by.
+The animal will now respond only to commands from the tamer or the clan members of the tamer. we need a list of command like come, stay, attack, backup, anything that would be needed for moving them and hitching them to harnesses and wagons and logs and such. when they are on a wagon that has no seat for a rider they can be whistled to follow and then the player can walk and lead them at that time. this is just a start and needs much more work."
+
+## What exists today
+- **Food bowl** (Garden, 1 log, 6 slots). Food in it draws one wild animal of the right kind from within 60 m. It walks up and eats once every player is 15 m or more away. That gives one trust step a game day, and each kind needs a set number of days (`data/animals/taming.json`: chicken 1, deer 6, horse 8, moose 20, bear 30). A tamed animal stays within 30 m of its bowl. Dogs and wolves follow as companions.
+- **Hitching** (#2439). Taking the handle of a vehicle hitches the nearest horse or donkey you tamed within 30 m.
+- **Spyglass** (3 times zoom). **Inner voice** lines. **Inspect** (looking at things). **Clans**, with elders and members.
+
+So the bait spot is the Food bowl we have, made to work the way Dave describes. It isn't a new taming system.
+
+## 1. The bait spot
+- **A container that holds a weight of food.** The Food bowl (or a bigger "bait pile" if Dave wants one) holds up to a set weight, for example 5 kg. Each visit, the animal eats a share of it. When the food is gone the animal stops eating, so you can see it needs refilling. Hovering over the bait shows how full it is: Full, Half, Low or Empty.
+- **Leave and it comes.** Place the bait and walk away. Once nobody is near (the flee distance below), the animal comes in, sniffs around and starts eating. The first visit can take a while, because it is "investigating".
+- **Refill.** You walk up to the bait and put more food in. The animal runs off to a safe distance and watches you. Once you leave, it comes back.
+
+## 2. Flee distance shrinks as it tames
+- Each kind starts at its own flee distance (deer far, rabbit near). Every trust step brings it closer. At 100% it doesn't flee at all.
+- Rule: flee distance = start distance × (1 − tame share). This shows up both while it eats and while it watches you refill.
+
+## 3. Tame level over the animal
+- A number from 0 to 100 floats over the animal once taming has started (an animal you haven't baited shows nothing). The colour goes by the number:
+
+| Tame | Colour | Meaning |
+|---|---|---|
+| 1 to 24 | red | taming started, still wild |
+| 25 to 49 | orange | low to middling |
+| 50 to 99 | yellow | past half |
+| 100 | neon green | tame |
+
+- You can see it at its normal range, and through the spyglass from far off (zoom range). Only the tamer and their clan see the number. To everyone else it's just an animal.
+- A trust step comes from the animal eating at the bait for a game day. It takes the kind's days from `taming.json` to reach 100, so a chicken is quick and a moose takes weeks.
+- If the bait sits empty for days, the number goes down slowly (one step every 2 game days) and never below zero. Coming back keeps it going.
+
+## 4. The moment it's tame
+- At 100, the next time you come to fill the bait, the animal **walks right up to you** instead of running off. The inner voice says: "I think it likes you."
+- **Naming.** The first E on it opens a small window. It shows the animal's type (species), sex (M or F), and level (tame level, or age and size if Dave means that), with a name box and a Submit button. Once named, E does the normal thing (the command menu below).
+- **Inspect for everyone.** Anyone who looks at it sees its name, species, M or F, and "Tamed". It never shows who tamed it.
+
+## 5. Who owns it
+- The tamer owns it. If the tamer is in a clan, or later joins one, the clan owns it, and any member can command it. If the tamer leaves the clan, the animal stays with the clan (a question for Dave).
+- Only the owner (the tamer, or the clan) can command it. Anyone else gets no response and sees only the inspect line.
+
+## 6. Commands
+E on your own tame animal opens a short command wheel. Each command also has a key or a whistle so you can give it from a distance. The list is short on purpose:
+
+| Command | What it does | Whistle or key |
+|---|---|---|
+| Come | walks to you and stops at your side | whistle once |
+| Follow | stays at your heel until told to stay; used to lead an animal on foot, also beside a wagon with no seat | whistle twice |
+| Stay | stops where it is and waits there | from the wheel |
+| Go home | walks back to its barn, pen or Food bowl | from the wheel |
+| Back up | steps backward a few metres (to line it up with a wagon, a log or a gate) | from the wheel |
+| Hitch | hitches it to the vehicle, log or harness in front of you (#2439 does this when you take the handle) | from the wheel, or take the handle |
+| Unhitch | frees it, and it stands still | from the wheel |
+| Attack | goes for the animal or bandit you point at (dogs, wolves and other fighters only; a horse or donkey just shies) | from the wheel |
+| Rename | changes its name | from the wheel |
+| Let go | releases it to the wild; asks once before doing it | from the wheel |
+
+- **Leading a wagon with no seat.** Whistle it to Follow, and the hitched animal walks behind you, pulling the wagon. Today's hitching already has the animal walk in front while you lead. Follow is the same idea when you want to walk ahead. When the wagon has a seat, you ride it instead (Working life vision, hauling step 2).
+- **Logs.** Hitch to one or two logs works the same way as hitching to a vehicle (Working life vision, forestry).
+
+Left out to keep it simple: tricks, sit and lie, guard with a radius, patrol routes, and a separate command set for each kind.
+
+## 7. Staying tame
+This joins up with the vision doc. A tame animal stays tame while it eats at its barn trough or bait every couple of days, or is hand-fed on the trail, and drinks from a river, barrel or water trough. Young born to tame parents are tame (Dave, 10 Dec). Donkeys greet you at the pen and bray, and horses act like simple horses.
+
+## Steps if Dave wants it built
+1. The Food bowl holds a weight of food that runs down as the animal eats; the flee distance shrinks with tame level; refill scares it off to watch.
+2. The coloured tame number over the animal, also seen through the spyglass, seen only by the owner and their clan.
+3. Walk-up at 100, the inner voice line, and the naming window. Inspect shows name, species, sex and "Tamed".
+4. Clan ownership; the command wheel with Come, Follow, Stay, Go home, Hitch and Unhitch.
+5. Back up, Attack, Rename and Let go.
+
+## Open questions for Dave
+1. Does "level" in the naming window mean how tame it is, or its age and size?
+2. Is the bait the Food bowl we have, or a separate bait pile you can drop anywhere?
+3. Should the tame number fall slowly when the bait sits empty, or just stop rising?
+4. If the tamer leaves the clan, does the animal stay with the clan or go with the tamer?
+5. Should other players see the tame number, or only the owner and clan (this doc says only them)?
+6. Is the whistle one key (G, say) with once meaning Come and twice meaning Follow, or does each have its own key?
