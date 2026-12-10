@@ -5,7 +5,7 @@ Status: a vision, document only, not approved for building (Dave, 10 Dec 2026: "
 ## Dave's words (10 Dec 2026)
 "what my player base is embracing is the work so my farmers are wanting to have barns, houses, sheds, fireplaces, sleds, wagons, carts, horses, donkeys. wagons you can ride on while the donkey pulls it. and the wagon carries goods. they want large gardens with many crops. a kitchen to process the crops into foods. stands to put their items for sale on for others to buy them. they want to raise chickens, turkeys, rabbit, goats, cows, ox, bulls, and have pet dogs around. its holistic vision. we were also talking about expanding the general idea into other areas like forestry. the guys that run the saw mill should be able to cut down tree and haul them out with horses. they could hitch them with cables and pull out one or two logs at a time. they should eventually have a yoke that can be put on two horses, two donkeys, two oxen to pull heavy loads like wagons with logs piled on them. then use a handsaw to cut them into 8 foot logs, then process them at the mill etc. this is just a grand vision, don't build it but please document the ideas. expand on them extrapolate the image. review it and remove obviously useless ideas. remember its for fun in a game so it has to work, it has to be simple and it has to be fun."
 
-Then, the same afternoon: "you should be able to tame animals, then breed them and the babies are automatically tamed. as long as they get back to food regularly at their barns like every couple of days where they can eat from the trough and have comfort in the barns they will stay tamed. you can also carry food for them on the trail and hand feed them." "they can drink from barrels or rivers" "or water troughs" "donkeys should be playful and make the donkey sound when they are happy." "horses should act like simple horses." "Donkeys should always be excited to see you if they are well fed and cared for. they should run to the edge of the pen to greet you then they can go play or sleep or whatever they do."
+Then, the same afternoon: "you should be able to tame animals, then breed them and the babies are automatically tamed. as long as they get back to food regularly at their barns like every couple of days where they can eat from the trough and have comfort in the barns they will stay tamed. you can also carry food for them on the trail and hand feed them." "they can drink from barrels or rivers" "or water troughs" "donkeys should be playful and make the donkey sound when they are happy." "horses should act like simple horses." "it should start wandering back to the barn looking for food or to the owner if the barn is nowhere near. it should start become restless and not listening. if the owner has food they should come up to the owner and stand there annoyingly. if there is food in the wagon they can go there. if there is no food in the wagon or on the owner they can find their own source like horses, donkeys, ox etc might stop and eat grass and grains the nearest they can find. omnivores like bears might find the nearest bushes and eat berries or apples. or they might run off an d kill the nearest dear then return after a nap. carnivore will probably run off and get food but they might come back. should be like a 75% they return 25% chance they go wild again." "Donkeys should always be excited to see you if they are well fed and cared for. they should run to the edge of the pen to greet you then they can go play or sleep or whatever they do."
 
 ## The three tests
 Every idea below passed all three:
@@ -46,7 +46,8 @@ There are no oxen, bulls or turkeys, and no barn, shed or sale stand pieces. Tho
 
 ## 2. Livestock and pets
 - **Taming by bait, tame level and commands (Dave 10 Dec):** see [Taming by bait](TAMING_BY_BAIT.md).
-- **Staying tame (Dave 10 Dec).** You tame an animal by feeding it. It stays tame as long as it gets back to its barn every couple of days to eat from the trough and rest in the barn's comfort. On the trail you can carry food and feed it by hand instead. It drinks from a river, a barrel or a water trough. One rule: fed and watered every couple of days, it stays tame. (What happens past that, whether it goes wild or wanders off, is a question.)
+- **Staying tame (Dave 10 Dec).** You tame an animal by feeding it. It stays tame as long as it gets back to its barn every couple of days to eat from the trough and rest in the barn's comfort. On the trail you can carry food and feed it by hand instead. It drinks from a river, a barrel or a water trough. One rule: fed and watered every couple of days, it stays tame.
+  If it goes hungry (Dave 10 Dec) it heads for its barn, its owner or the wagon. It gets restless and won't obey, and if none of those has food it finds its own: grazers eat grass or grain, a bear eats berries or a deer, carnivores hunt. One that goes off to feed comes back 75% of the time and goes wild 25%. Details are in [Taming by bait](TAMING_BY_BAIT.md) section 8.
 - **One simple keeping rule for every farm animal.** It is kept in a barn stall, pen, coop or cage and fed from a trough. It gives something without a minigame:
   - chicken, duck and goose: eggs and feathers
   - goat and cow: milk
@@ -114,10 +115,9 @@ Each one is a chain from raw material to a useful thing, with hauling in the mid
 - Milking and shearing minigames: the action is one press.
 
 ## Questions for Dave
-1. A tame animal that misses its barn food and water for more than a couple of days: does it go wild, or just wander off until fed?
-2. New animals: turkey, ox and bull (or one "Cattle" animal that can work in a yoke)?
-3. New pieces: barn wide door, stall divider, shed, sale stand with cash box, cool store?
-4. New items: plough, shears, chain?
-5. Should a hand saw cut felled trunks into 8 ft lengths?
-6. Should dogs stay home on guard and follow on command?
-7. Which comes first after hitching: riding the wagon, dragging logs, or teams of two?
+1. New animals: turkey, ox and bull (or one "Cattle" animal that can work in a yoke)?
+2. New pieces: barn wide door, stall divider, shed, sale stand with cash box, cool store?
+3. New items: plough, shears, chain?
+4. Should a hand saw cut felled trunks into 8 ft lengths?
+5. Should dogs stay home on guard and follow on command?
+6. Which comes first after hitching: riding the wagon, dragging logs, or teams of two?
