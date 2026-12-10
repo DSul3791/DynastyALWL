@@ -2,7 +2,7 @@
 	"note": "Building wear (DESIGN_IDEAS.md Section 8.13, Dave 4 Nov 2026: go; the tier ladder, Dave 5 Dec 2026, R-BUILD-TIER-WEAR). A piece's condition is worked out lazily from the game time since it was last cared for (placed or repaired, struct 'born'). Every hammer-built piece wears by its tier (\"tiers\" below). Only the kinds in \"kinds\" wear by a material instead: condition = 1 - (1 - floor) * min(1, t / T) squared, T in game days (a game day is 3600 real seconds), never below the floor and never falling. Repair (hammer, Repair mode) costs repair_share of the piece's blueprint materials times the condition it lost (rounded up, at least 1 of each), taken from loose items near the piece, then containers within reach, then the pack, and sets the piece back to full condition. A piece above good_condition counts as in good repair.",
 	"materials": {
 		"pipe_wood": {
-			"T_game_days": 56,
+			"T_game_days": 720,
 			"floor": 0.25
 		}
 	},
@@ -10,7 +10,7 @@
 		"wooden_pipe": "pipe_wood"
 	},
 	"tiers": {
-		"note": "Tiered wear and upkeep (Dave 5 Dec 2026, R-BUILD-TIER-WEAR). Every hammer-built piece (a blueprints.json row) has a tier: its name's first word when it is a ladder tier (\"Crude - Wall\"), else name_tiers by that word (\"Primitive smithy\" is crude), else hammer_tiers by the hammer its blueprint needs; its open or shut twin wears the same. A row whose structure has any of skip_keys keeps out of the ladder (vehicles, pipes and water works, mine shafts, braces, garden plots, cages, fire sites: they have their own rules). The condition falls in a straight line from 1 (placed or repaired): after upkeep_weeks it shows wear at shows_wear_at (its owner is told it needs upkeep), at failing_at it is failing (told again), and at 0 it collapses into rubble: rubble_share of its blueprint materials left lying where it stood. A piece that holds things, holds something up, frames a door, carries a load, burns fuel (fuel_keys) or keeps birds stays standing at 0 until that is cleared, so wear never drops what a player keeps. Under a built roof (the server's cover index, the same cover that keeps rain off) everything wears shelter_x times slower; a roof (piece_kind roof_..., skip_piece_kinds) never wears (Dave 8 Dec 2026, QA #88). pause_offline: a piece wears only while its owner is on the server (a piece with no owner always wears), so nobody comes back from time away to a fallen home. week_game_days is the time base: 7 = a game week (Dave 5 Dec 2026: \"it should be a game week\"; a game day is one real hour). A world kept from before the ladder starts every piece's clock at the update (world_items.json wear_from_s). hp is the piece's strength against attacks, kept apart from wear; nothing attacks buildings yet, so it is only shown when the hammer checks a piece. Thread's picks, open to Dave's change: each tier lasts twice the one below; a roof shelters 4 times; pause while the owner is away; failing at 25 percent; hp doubles from 100.",
+		"note": "Tiered wear and upkeep (Dave 5 Dec 2026, R-BUILD-TIER-WEAR). Every hammer-built piece (a blueprints.json row) has a tier: its name's first word when it is a ladder tier (\"Crude - Wall\"), else name_tiers by that word (\"Primitive smithy\" is crude), else hammer_tiers by the hammer its blueprint needs; its open or shut twin wears the same. A row whose structure has any of skip_keys keeps out of the ladder (vehicles, pipes and water works, mine shafts, braces, garden plots, cages, fire sites: they have their own rules). The condition falls in a straight line from 1 (placed or repaired): after upkeep_weeks it shows wear at shows_wear_at (its owner is told it needs upkeep), at failing_at it is failing (told again), and at 0 it collapses into rubble: rubble_share of its blueprint materials left lying where it stood. A piece that holds things, holds something up, frames a door, carries a load, burns fuel (fuel_keys) or keeps birds stays standing at 0 until that is cleared, so wear never drops what a player keeps. Under a built roof (the server's cover index, the same cover that keeps rain off) everything wears shelter_x times slower; a roof (piece_kind roof_..., skip_piece_kinds) never wears (Dave 8 Dec 2026, QA #88). pause_offline: a piece wears only while its owner is on the server (a piece with no owner always wears), so nobody comes back from time away to a fallen home. week_game_days is the time base: 7 = a game week (Dave 5 Dec 2026: \"it should be a game week\"; a game day is one real hour). A world kept from before the ladder starts every piece's clock at the update (world_items.json wear_from_s). hp is the piece's strength against attacks, kept apart from wear; nothing attacks buildings yet, so it is only shown when the hammer checks a piece. Dave 9 Dec 2026: 'construction stuff is still degrading too fast. it should use up all its durability in a month of real time'; 'all building parts must last at least a month. and any roof part never degrades': a Crude piece now lasts 720 game days (30 real days; upkeep_weeks 14.4 at shows_wear_at 0.86), each tier up twice that. Thread's picks, open to Dave's change: each tier lasts twice the one below; a roof shelters 4 times; pause while the owner is away; failing at 25 percent; hp doubles from 100.",
 		"week_game_days": 7,
 		"shows_wear_at": 0.86,
 		"failing_at": 0.25,
@@ -20,31 +20,31 @@
 		"sweep_s": 300,
 		"ladder": {
 			"crude": {
-				"upkeep_weeks": 1,
+				"upkeep_weeks": 14.4,
 				"hp": 100
 			},
 			"rustic": {
-				"upkeep_weeks": 2,
+				"upkeep_weeks": 28.8,
 				"hp": 200
 			},
 			"refined": {
-				"upkeep_weeks": 4,
+				"upkeep_weeks": 57.6,
 				"hp": 400
 			},
 			"sturdy": {
-				"upkeep_weeks": 8,
+				"upkeep_weeks": 115.2,
 				"hp": 800
 			},
 			"superior": {
-				"upkeep_weeks": 16,
+				"upkeep_weeks": 230.4,
 				"hp": 1600
 			},
 			"engineered": {
-				"upkeep_weeks": 32,
+				"upkeep_weeks": 460.8,
 				"hp": 3200
 			},
 			"fortified": {
-				"upkeep_weeks": 64,
+				"upkeep_weeks": 921.6,
 				"hp": 6400
 			}
 		},

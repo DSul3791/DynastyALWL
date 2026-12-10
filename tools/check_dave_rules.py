@@ -1404,12 +1404,13 @@ def copper_tools():
 
 
 def tier_wear():
-    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; a game week to show wear at the bottom; rubble of half the materials."""
+    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; the bottom tier lasts a real month; rubble of half the materials."""
     tiers = data("data/items/building_wear.json")["tiers"]
     ladder = list(tiers["ladder"].values())
     check("R-BUILD-TIER-WEAR", list(tiers["ladder"]) == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder is the seven building tiers in order")
     check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] > a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier up lasts longer and has more HP")
-    check("R-BUILD-TIER-WEAR", tiers["week_game_days"] == 7 and ladder[0]["upkeep_weeks"] == 1, "the bottom tier shows wear after one game week (7 game days)")
+    crude_days = ladder[0]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])
+    check("R-BUILD-TIER-WEAR", abs(crude_days - 720) <= 2, f"every building part lasts at least a month of real time, 720 game days at the bottom tier (Dave 9 Dec 2026; {crude_days:.0f})")
     check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.9, f"after that week it shows wear ({tiers['shows_wear_at']})")
     check("R-BUILD-TIER-WEAR", (1 - tiers["shows_wear_at"]) / (ladder[0]["upkeep_weeks"] * tiers["week_game_days"]) <= 0.02, "walls lose at most 2 points a day (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", "roof" in tiers.get("skip_piece_kinds", []), "roofs never wear (Dave 8 Dec 2026, QA #88)")
