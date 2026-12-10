@@ -100,7 +100,7 @@ func _init() -> void:
 	check(with_trees.size() == 3 and with_trees[0] == {"id": "oak_seed", "kind": "tree"} and with_trees[1]["kind"] == "seed" and with_trees[2] == {"id": "maple_keys", "kind": "tree"}, "plantables: tree seeds list as trees (%s)" % str(with_trees))
 	check(FarmRules.plantables(crops, ["oak_seed"]).is_empty(), "plantables: no tree seed table, no tree rows")
 	check(FarmRules.bed_side({"footprint_x": 1.0}) == 1 and FarmRules.bed_side({"footprint_x": 2.0, "footprint_z": 2.0}) == 2 and FarmRules.bed_side({"footprint_x": 3.0, "footprint_z": 3.0}) == 3 and FarmRules.bed_side({"footprint_x": 0.6}) == 1 and FarmRules.bed_side({"footprint_x": 3.0, "footprint_z": 2.0}) == 2, "bed_side: 1, 2 and 3 m beds hold 1, 2 and 3 square metres a side; a pot one")
-	# Stage looks: every crop, every stage, four plants on a 1 m bed and sixteen on a 2 m plot, taller with the stage. Dave's painted crops (CropLook.PICTURE_HEIGHT_M)
+	# Stage looks: every crop, every stage, one plant a bed or planter (one plant a dot, Dave 10 Dec 2026), taller with the stage. Dave's painted crops (CropLook.PICTURE_HEIGHT_M)
 	# are picture cards from the start; the rest are placeholder tufts until the wild plant's model is passed in.
 	var all_built: bool = true
 	var taller: bool = true
