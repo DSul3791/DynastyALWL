@@ -7,6 +7,7 @@ extends Node
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")   # the server's own price sums (server_trade.gd)
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const ArtKit := preload("res://src/client/ui/art_kit.gd")
 const FONT_PX := 20
 const MAX_CHOICES := 9   # keys 1 to 9; Hob's list reaches 8 with quests open, and a sixth answer used to be cut off
 
@@ -240,7 +241,7 @@ func _build_shop(layer: CanvasLayer) -> void:
 	_shop_panel.anchor_left = 0.05
 	_shop_panel.anchor_right = 0.95
 	_shop_panel.anchor_top = 0.05
-	_shop_panel.anchor_bottom = 0.95
+	_shop_panel.anchor_bottom = (ArtKit.HOTBAR_TRAY.position.y - 12.0) / 1080.0   # ends over the hotbar tray, which stays on top (QA #97: it hid the bottom of the lists)
 	var back: StyleBoxFlat = StyleBoxFlat.new()
 	back.bg_color = Color(0.07, 0.07, 0.08, 0.95)
 	back.set_corner_radius_all(10)

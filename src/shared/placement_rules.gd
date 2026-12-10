@@ -1262,16 +1262,8 @@ static func fire_gap_m(cfg: Dictionary) -> float:
 	return float(cfg.get("campfire", {}).get("gap_m", 2.0))
 
 
-static func fires_per_chunk(cfg: Dictionary) -> int:
-	return int(cfg.get("campfire", {}).get("cap_per_chunk", 8))
-
-
-static func _chunk(p: Vector3) -> Vector2i:
-	return Vector2i(int(floor(p.x / CHUNK_M)), int(floor(p.z / CHUNK_M)))
-
-
 # "" when the spot is free, else why not: "close" (too near a fire or a structure), "overlap" (through a wall or another piece), "bed" (on another bed's or
-# plot's square metre), "crowded" (the chunk's cap), "camp" (by Edda and Hob's camp), "tribe_camp" (by a goblin tribe's camp fire), or a door's, pot's or point piece's own reason.
+# plot's square metre), "camp" (by Edda and Hob's camp), "tribe_camp" (by a goblin tribe's camp fire), or a door's, pot's or point piece's own reason.
 # A rough bed may lie inside a lean-to (any shelter structure): its middle within the shelter's half_x by half_z box, turned by the shelter's yaw (server_items.gd _inside_shelter
 # uses the same box). The row's yaw is in degrees when the client's world rows carry one.
 static func bed_in_shelter(cfg: Dictionary, def: Dictionary, row: Dictionary, spot: Vector3) -> bool:
@@ -1565,7 +1557,6 @@ static func blocks_fire(cfg: Dictionary, state: int) -> bool:
 static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array, yaw_deg: float = 0.0) -> String:
 	var gap: float = float(cfg.get("gap_m", 2.5))
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
-	var same: int = 0
 
 	var camp_why: String = NpcCamp.keep_reason(spot)
 
@@ -1606,9 +1597,6 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 			if FIRE_STATES.has(state):
 				if row["pos"].distance_to(spot) < fire_gap_m(cfg):
 					return "close"
-
-				if _chunk(row["pos"]) == _chunk(spot):
-					same += 1
 			elif row["pos"].distance_to(spot) < gap and blocks_fire(cfg, state):
 				return "close"
 		else:
@@ -1620,11 +1608,7 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 			if plots_clash(cfg, def, spot, yaw_deg, row):
 				return "bed"
 
-			if int(def.get("state", -1)) == state and _chunk(row["pos"]) == _chunk(spot):
-				same += 1
-
-	var cap: int = fires_per_chunk(cfg) if def.is_empty() else int(def.get("cap_per_chunk", 99))
-	return "crowded" if same >= cap else ""
+	return ""   # no count cap in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
 
 
 # True when the kit's spot is over standing water: `depth` is Callable(x, z) -> water depth in metres (0 or NAN where dry). The middle
@@ -1697,8 +1681,6 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "too close: leave about 60 cm between a trap and the next thing set there"   # structures.json snare_trap and bird_trap_set gap_m
 		"bed":
 			return "a bed or planter is already in that spot"
-		"crowded":
-			return "too many of these here already"
 		"camp":
 			return "that is Edda and Hob's camp: build away from their tree"
 		"tribe_camp":

@@ -26,6 +26,7 @@ func make(dir: String):
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, _a, _r): pass
 	items.setup(ItemTableScript.load_default(), dir)
+	items._drops["felling"]["aim"] = {"any_way_chance": 0.0, "miss_deg": 0.0, "wind_pull": 0.0}   # the tree goes exactly where aimed (R-RES-FELL-AIM spread off)
 	return items
 
 
@@ -48,6 +49,21 @@ func worst_clearance(base: Vector3, yaw: float, pitch: float, length: float, rad
 func _init() -> void:
 	var base: Vector3 = Vector3(0.0, 10.0, 0.0)
 	var flat: Callable = func(_x, _z): return 10.0
+	# QA #105 (R-RES-FELL-AIM): a master's tree lands where aimed on a still day; a new hand's sometimes goes another way; the wind turns it.
+	var cfg: Dictionary = {"any_way_chance": 0.5, "miss_deg": 30.0, "wind_pull": 0.5}
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 105
+	var aimed: Vector2 = Vector2(0.0, 2.0)
+	var wide: int = 0
+
+	for i in 200:
+		check(FellPose.aim(aimed, 1.0, 0.0, 0.0, cfg, rng).is_equal_approx(aimed), "a master's tree falls exactly where aimed")
+		wide += 1 if absf(FellPose.aim(aimed, 0.0, 0.0, 0.0, cfg, rng).angle_to(aimed)) > deg_to_rad(31.0) else 0
+
+	check(wide > 30 and wide < 120, "a new hand's tree goes some other way about a third to a half of the time (%d of 200)" % wide)
+	var blown: Vector2 = FellPose.aim(aimed, 1.0, 1.0, 0.0, cfg, rng)   # the wind blowing toward +x
+	check(blown.x > 0.1 and is_equal_approx(blown.length(), 2.0), "a full wind turns even a master's tree toward where it blows (%s)" % str(blown))
+
 	var pose: Dictionary = FellPose.choose(base, Vector2(1.0, 0.0), 18.0, 0.4, flat)
 	check(absf(float(pose["yaw"]) - PI * 0.5) < 0.001, "flat ground: it falls straight away from the player")
 	check(absf(float(pose["pitch"])) < 0.05, "flat ground: it lies level (pitch %.3f)" % float(pose["pitch"]))

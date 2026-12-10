@@ -161,5 +161,15 @@ func _initialize() -> void:
 		w._logs.clear()
 		w._finish_writer()
 
+	# --- QA #123 idea (9 Dec 2026): a hammer-built Log pile takes in the loose logs near it, any kind, up to its slots ---
+	var yard = make("user://test_log_piles_yard", func(_x, _z): return 10.0)
+	var pile_id: int = yard.dev_place("log_pile_12@40,40")
+	set_down(yard, "log_oak", Vector3(43.0, 10.0, 40.0))
+	set_down(yard, "log_spruce", Vector3(40.0, 10.0, 45.0))
+	set_down(yard, "log_oak", Vector3(70.0, 10.0, 40.0))   # 30 m off: stays
+	var pulled: int = yard._pull_logs_in(yard._items[pile_id], float(yard._structures["log_pile_12"]["pulls_logs_m"])) if pile_id > 0 else -1
+	var box = yard._chests.get(int(yard._items[pile_id]["struct"].get("uid", -1))) if pile_id > 0 else null
+	check(pulled == 2 and box != null and box.count_of(yard.table.number_of("log_oak")) + box.count_of(yard.table.number_of("log_spruce")) == 2, "a Log pile 12 pulls in the two logs near it, oak and spruce, and leaves the far one (%d)" % pulled)
+
 	print("log piles: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

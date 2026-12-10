@@ -14,6 +14,9 @@ import json, math, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
+    "R-RES-LOGS-STAY": ["test_server_items"],
+    "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
+    "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
@@ -142,10 +145,10 @@ def bears(run):
         flee = float(b["flee_mps"])
         lope = max(flee * float(b.get("trot_share", 0.5)), float(b.get("lope_mps", 0.0)))   # as server_animals.gd after the burst
         check("R-ANIMAL-BEAR", flee > run, f"{sid} flees at {flee} m/s, faster than the player's {run} m/s run")
-        check("R-ANIMAL-BEAR", lope > run, f"{sid} lopes at {lope:.1f} m/s after its burst, still faster than {run} m/s (\"out run me\")")
+        check("R-ANIMAL-BEAR-SPEED", lope < run and float(b.get("burst_s", 0.0)) <= 3.0, f"{sid} bolts for at most 3 s, then lumbers at {lope:.1f} m/s, under the player's {run} m/s (Dave 9 Dec 2026: runs away \"like hes a greyhound\")")
         check("R-ANIMAL-BEAR", b.get("defend", {}).get("trapped_fights") is True, f"{sid} fights when trapped or chased down")
         charge = float(b.get("defend", {})["charge_mps"])
-        for what, mps in (("flees", flee), ("lopes", lope), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
+        for what, mps in (("flees", flee), ("charges", charge)):   # R-ANIMAL-BEAR-SPEED: "just slightly faster than me"
             check("R-ANIMAL-BEAR-SPEED", run < mps <= run * 1.10 + 1e-6, f"{sid} {what} at {mps:.1f} m/s: above the player's {run} m/s run by no more than 10 percent")
 
 
@@ -960,16 +963,16 @@ def tier_looks():
 
 
 def wall_costs():
-    """R-BUILD-WALL-COSTS: Refined wall 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; Rustic wall 48 Copper nails or better, 12 Planks; each tier's empty doorway frames cost one wall (double two)."""
+    """R-BUILD-WALL-COSTS: Refined wall 48 Bronze nails or better, 2 Planks, 10 Hardwood boards; Rustic wall 42 Copper nails or better, 12 Planks; each tier's empty doorway frames cost one wall (double two)."""
     bps = data("data/items/blueprints.json")["blueprints"]
     want = {"bronze_nails": 48, "lumber": 2, "hardwood_board": 10}
     for kind, mult in (("wall_section", 1), ("doorway_section", 1), ("wood_arched_doorway", 1), ("double_doorway", 2), ("wood_double_arched_doorway", 2)):
         got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in want.items()}, f"{kind} costs {mult}x the Refined wall (48 Bronze nails or better, 2 Planks, 10 Hardwood boards): {got}")
-    rustic = {"copper_nails": 48, "lumber": 12}
+    rustic = {"copper_nails": 42, "lumber": 12}
     for kind, mult in (("log_wall", 1), ("log_doorway", 1), ("log_arched_doorway", 1), ("log_double_doorway", 2), ("log_double_arched_doorway", 2)):
         got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
-        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (48 Copper nails or better, 12 Planks): {got}")
+        check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (42 Copper nails or better, 12 Planks): {got}")
 
 
 def tent():
@@ -1400,13 +1403,23 @@ def copper_tools():
     check("R-ITEM-COPPER-TOOLS", coppers and not bad, f"every copper tool is mended at a smithy ({bad})")
 
 
+def place_free():
+    """R-BUILD-PLACE-FREE: no count cap of any kind in an area; near another player's permanent things only clan mates may build; the ghost asks."""
+    code = "".join((ROOT / f).read_text() for f in ["src/stream/server_items.gd", "src/stream/server_bridges.gd", "src/stream/server_carts.gd", "src/shared/placement_rules.gd"])
+    check("R-BUILD-PLACE-FREE", "cap_per_chunk" not in code and "Too many fires" not in code and "Too many of these" not in code, "no count cap in an area: placing never reads cap_per_chunk (Dave 10 Dec 2026)")
+    items = (ROOT / "src/stream/server_items.gd").read_text()
+    check("R-BUILD-PLACE-FREE", "func _others_near(" in items and "func _same_side(" in items and "var others_near_m: float = 10.0" in items, "a permanent piece is refused within 10 m of another player's permanent things unless they share a clan")
+    check("R-BUILD-PLACE-FREE", "not PlacementRules.structure_of_kit(_placement, kit).is_empty()" in (ROOT / "src/client/held_item.gd").read_text(), "every structure's ghost asks the server, so a green ghost places")
+
+
 def tier_wear():
-    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; a game week to show wear at the bottom; rubble of half the materials."""
+    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; the bottom tier lasts a real month; rubble of half the materials."""
     tiers = data("data/items/building_wear.json")["tiers"]
     ladder = list(tiers["ladder"].values())
     check("R-BUILD-TIER-WEAR", list(tiers["ladder"]) == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder is the seven building tiers in order")
     check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] > a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier up lasts longer and has more HP")
-    check("R-BUILD-TIER-WEAR", tiers["week_game_days"] == 7 and ladder[0]["upkeep_weeks"] == 1, "the bottom tier shows wear after one game week (7 game days)")
+    crude_days = ladder[0]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])
+    check("R-BUILD-TIER-WEAR", abs(crude_days - 720) <= 2, f"every building part lasts at least a month of real time, 720 game days at the bottom tier (Dave 9 Dec 2026; {crude_days:.0f})")
     check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.9, f"after that week it shows wear ({tiers['shows_wear_at']})")
     check("R-BUILD-TIER-WEAR", (1 - tiers["shows_wear_at"]) / (ladder[0]["upkeep_weeks"] * tiers["week_game_days"]) <= 0.02, "walls lose at most 2 points a day (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", "roof" in tiers.get("skip_piece_kinds", []), "roofs never wear (Dave 8 Dec 2026, QA #88)")
@@ -1454,6 +1467,12 @@ def no_remake():
         check("R-ART-STYLE", "photorealistic fantasy exaggerated" in txt, f"{rel} asks for Dave's style, photorealistic fantasy exaggerated (R-ART-STYLE)")
 
 
+def install_folder():
+    """R-PACK-INSTALL-FOLDER: the installer always shows the folder page (Dave 9 Dec 2026)."""
+    iss = (ROOT / "deploy/client/dynasty.iss").read_text(encoding="utf-8")
+    check("R-PACK-INSTALL-FOLDER", re.search(r"^DisableDirPage=no\s*$", iss, re.M) is not None, "the installer lets the player choose the install folder every time (DisableDirPage=no)")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
@@ -1462,12 +1481,12 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder}
     for key, step in steps.items():
         try:
             step()

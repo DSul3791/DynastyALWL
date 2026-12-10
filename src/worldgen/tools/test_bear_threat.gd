@@ -5,7 +5,7 @@ const CreatureSounds := preload("res://src/client/creature_sounds.gd")
 # The bear threat ladder (docs/design/bear_threat_design.md, Dave 8 Nov 2026): the warning runs huff (10) then jaw-pop (16) then a charge
 # (11); backing off during either rung ends it calmly; running away during the warning skips to a real charge; with bluff_share 1 the
 # charge stops bluff_stop_m short with no hit; a mother's charge for her young is never a bluff; a row without the new keys (the moose)
-# warns and charges as before; a shy bear outruns a player chasing it at a run, but only just (R-ANIMAL-BEAR-SPEED), and one chased down and stabbed stands and fights
+# warns and charges as before; a shy bear bolts a few seconds then lumbers, so a player at a run catches it (R-ANIMAL-BEAR-SPEED, 9 Dec 2026), and one chased down and stabbed stands and fights
 # (trapped_fights, Dave 25 Nov 2026).
 #   godot --headless --path . --script res://src/worldgen/tools/test_bear_threat.gd
 
@@ -189,7 +189,7 @@ func _init() -> void:
 			gap = Vector2(f["pos"].x - players[0]["pos"].x, f["pos"].z - players[0]["pos"].z).length()
 			closest = minf(closest, gap)
 
-		check(gap > 18.0 and closest > 8.0, "a shy %s outruns a player chasing it at 9 m/s (%.0f m ahead after 20 s from 11, closest %.1f m)" % [kind, gap, closest])
+		check(closest < 3.0, "a shy %s bolts, then lumbers, so a player chasing it at 9 m/s catches up (closest %.1f m in 20 s from 11; R-ANIMAL-BEAR-SPEED 9 Dec 2026)" % [kind, closest])
 		check(gap < 11.0 + 20.0 * 0.9 + 2.0, "but only just: a %s gains no more than 0.9 m/s on him (%.0f m ahead after 20 s from 11)" % [kind, gap])
 
 	# 9. Chased down and hurt close by, even a shy bear turns and fights (trapped_fights): it warns, standing up, and its charge is real.

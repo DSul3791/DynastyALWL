@@ -90,22 +90,15 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 		if NpcCamp.within_keep(p):
 			return _refuse(peer, _sentence(PlacementRules.reason_text(NpcCamp.keep_reason(p))))
 
+	var near: String = host._others_near(peer, kind, s["pos"])   # R-BUILD-CLAN-OWN
+
+	if near != "":
+		return _refuse(peer, near)
+
 	var blocker: String = _in_the_way(room)
 
 	if blocker != "":
 		return _refuse(peer, "%s is in the way of the bridge." % blocker)
-
-	var here: Vector2i = host._chunk_of(s["pos"])
-	var of_kind: int = 0
-
-	for id in host._items:
-		var other: Dictionary = host._items[id]
-
-		if other.has("struct") and str(other["struct"].get("kind", "")) == kind and host._chunk_of(other["pos"]) == here:
-			of_kind += 1
-
-	if of_kind >= int(def.get("cap_per_chunk", 40)):
-		return _refuse(peer, "Too many of these stand here already.")   # the cap every piece keeps (server_items._place_structure)
 
 	var entry: Dictionary = {"number": host.table.number_of(str(def.get("item", kind))), "count": 1, "pos": s["pos"], "left": 1.0e9,
 		"struct": {"kind": kind, "yaw": float(yaw_deg), "owner": str(host._peer_key.get(peer, "")), "born": host._now_game_s(),

@@ -723,6 +723,15 @@ func current_interaction() -> Dictionary:
 				front_cos = aim_cos_of(found["point"])
 				best = found
 
+	if best.has("wall_m"):   # a wall the crosshair is on: only a thing in front of it right on the crosshair wins (not one beside it in the aim cone)
+		var eye_w: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
+		var wall_best: Dictionary = best
+
+		for found in in_cone:
+			if not found.has("wall_m") and eye_w.distance_to(found["point"]) < float(wall_best["wall_m"]) + WALL_BEHIND_M and aim_cos_of(found["point"]) >= WALL_FRONT_COS \
+					and (best == wall_best or aim_cos_of(found["point"]) > aim_cos_of(best["point"])):
+				best = found
+
 	if not best.is_empty():
 		best["aimed"] = true
 		return best
@@ -1188,6 +1197,21 @@ func _probe_structure() -> Dictionary:
 			door["point"] = door_hit[1]
 			door["door_m"] = eye.distance_to(door_hit[1])   # current_interaction: something aimed at nearer than this stands in front of it
 			return door
+
+	var near_on_wall: bool = false   # a station, chest or wall torch at the wall, right on the crosshair: it, not the wall
+
+	if near != 0 and not wall_hit.is_empty() and near != int(wall_hit[0]) and not bool(_structure_by_state(int(_world[near]["state"])).get("piece", false)):
+		var near_point: Vector3 = aim_point(near, here)
+		near_on_wall = aim_cos_of(near_point) >= WALL_FRONT_COS and eye.distance_to(near_point) < eye.distance_to(wall_hit[1]) + WALL_BEHIND_M
+
+	if door_hit.is_empty() and not wall_hit.is_empty() and not near_on_wall:   # the crosshair is on a wall (QA #122, Dave 9 Dec 2026: "the cross hairs should be main target first")
+		var wall: Dictionary = _probe_structure_for(int(wall_hit[0]))
+
+		if not wall.is_empty():
+			wall["kind"] = "structure"
+			wall["point"] = wall_hit[1]
+			wall["wall_m"] = eye.distance_to(wall_hit[1])
+			return wall
 
 	# A fire has its own probe (_probe_fire), so it is left out here. Before, this probe found it too, aimed a little higher, and its "Hold E to take down"
 	# line hid "Press E to light" and "Press F to add wood" (Dave 5 Nov, a campfire with no fuel).
@@ -4130,10 +4154,15 @@ static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: floa
 const DOOR_AIM_REACH_M := 3.5   # along the ray from the eyes: a door whose foot is within PIECE_REACH_M of the player, aimed at its top or far edge
 const DOOR_AIM_GROW_M := 0.08   # each solid box a little larger, so the edge of a thin leaf is not missed
 const DOOR_FRONT_M := 0.25      # a chest or station aimed at this much nearer than the door stands in front of it
+var wall_hit: Array = []   # door_on_ray: [wall or empty doorway id, where the aim ray meets it] when that is the first thing it meets, else []
+const WALL_FRONT_COS := 0.996   # cos 5 degrees: a thing at or in front of an aimed wall wins only when the crosshair is right on it (QA #122)
+const WALL_BEHIND_M := 0.3      # its aim point may lie this far past where the ray meets the wall (a wall torch, a chest pushed against it)
 var _door_shapes: Dictionary = {}   # state -> Array of [Transform3D in the piece's own space, half size]: built once from its look
 
 
 func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
+	wall_hit = []
+
 	if dir.length() < 0.01:
 		return []
 
@@ -4196,9 +4225,11 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 
 			if enter_m < best_m - (0.001 if door < 0 else 0.0):   # a door's own frame beats a wall it touches at the same spot
 				best_m = enter_m
-				best = [door, from + dir * enter_m]
+				best = [door, from + dir * enter_m, id]
 
-	return best if not best.is_empty() and int(best[0]) > 0 else []
+	# The wall or empty doorway the ray meets first, within reach: the crosshair is on it (QA #122), so E aims at it as at a door.
+	wall_hit = [best[2], best[1]] if not best.is_empty() and int(best[0]) < 0 and here.distance_to(_world[best[2]]["pos"]) <= PIECE_REACH_M else []
+	return [best[0], best[1]] if not best.is_empty() and int(best[0]) > 0 else []
 
 
 # The solid boxes of a door, gate or doorway frame's look, in the piece's own space and grown by DOOR_AIM_GROW_M (cached per state). A look with no
@@ -8221,26 +8252,30 @@ func quick_key(event: InputEventKey) -> bool:
 
 		return true
 
+	# With a container open the pack's own keys still work on a pack slot (Dave 10 Dec 2026: "I should be able to drop stuff from my inventory or
+	# split it or repair it etc. even if I am in the inventory of a container"), never on a container slot under the mouse.
+	var pack_slot: bool = slot >= 0 and not (chest_mode and _chest_hover.size() == 2 and bool(_chest_hover[0]))
+
 	if KeyBindings.matches(event, "drop_item"):
 		if slot < 0 and shoulder_id != "" and not chest_mode:
 			lay_down_shoulder()
 			return true
 
-		if slot >= 0 and not chest_mode:
+		if pack_slot:
 			_selected = slot
 			_drop_selected(not event.shift_pressed)
 
 		return true
 
 	if KeyBindings.matches(event, "repair_item"):
-		if slot >= 0 and not chest_mode:
+		if pack_slot:
 			_selected = slot
 			_repair_selected()
 
 		return true
 
 	if KeyBindings.matches(event, "split_item"):
-		if slot >= 0 and not chest_mode:
+		if pack_slot:
 			_selected = slot
 			_split_selected()
 
@@ -8443,7 +8478,9 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 
 	if int(entry.get("durability", 0)) > 0:
-		text += "\nlasts %d uses; " % SmithingRules.max_of(entry, item_inst)
+		var most_uses: int = SmithingRules.max_of(entry, item_inst)
+		text += "\nCondition %d%% (%d of %d uses left)" % [int(round(clampf(1.0 - float(fill_ml) / float(maxi(most_uses, 1)), 0.0, 1.0) * 100.0)), maxi(most_uses - fill_ml, 0), most_uses]   # QA #119: the exact share on hover; fill_ml is the slot's wear here
+		text += "\nlasts %d uses; " % most_uses
 
 		if SmithingRules.disposable(entry):
 			text += "cannot be mended: it is gone when it breaks"

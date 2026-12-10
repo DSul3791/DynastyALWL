@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1673,
+	"next_number": 1676,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -10613,6 +10613,9 @@
 			"large_resource_bin": {"number": 1311, "name": "Large resource bin", "description": "A great plank bin for one kind of loose stone, clay, ore or charcoal, up to 10000.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 371 (GOALS-REPAIR R6, master s2.5); holds 10000 of one kind (A-32, PROVISIONAL).", "slots": 8},
 			"firewood_rack": {"number": 1233, "name": "Firewood rack", "description": "A rack that stacks firewood to dry, under cover.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 268 (Mission 001 phase 9, master s3.13).", "slots": 10},
 			"log_rack": {"number": 1234, "name": "Log rack", "description": "A heavy rack for whole logs.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 269 (Mission 001 phase 9, master s3.13).", "slots": 6},
+			"log_pile_12": {"number": 1673, "name": "Log pile 12", "description": "A hammer-built pile for 12 whole logs of any kind; built, it pulls in the loose logs lying near it.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 542 (QA #123 idea, 9 Dec 2026).", "slots": 12},
+			"log_pile_18": {"number": 1674, "name": "Log pile 18", "description": "A hammer-built pile for 18 whole logs of any kind; built, it pulls in the loose logs lying near it.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 543 (QA #123 idea, 9 Dec 2026).", "slots": 18},
+			"log_pile_24": {"number": 1675, "name": "Log pile 24", "description": "A hammer-built pile for 24 whole logs of any kind; built, it pulls in the loose logs lying near it.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 544 (QA #123 idea, 9 Dec 2026).", "slots": 24},
 			"board_rack": {"number": 1235, "name": "Board rack", "description": "A rack for planks, hardwood boards and beams, kept apart.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 270 (Mission 001 phase 9, master s3.13).", "slots": 10},
 			"masons_pallet": {"number": 1236, "name": "Mason's pallet", "description": "A strong pallet for stone blocks, bricks and other masonry.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 271 (Mission 001 phase 9, master s3.13).", "slots": 8},
 			"ore_and_metal_rack": {"number": 1237, "name": "Ore and metal rack", "description": "A strong rack for ore, ingots and worked metal.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 272 (Mission 001 phase 9, master s3.13).", "slots": 10},

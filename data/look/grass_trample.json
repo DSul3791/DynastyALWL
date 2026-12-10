@@ -3,5 +3,6 @@
 	"recover_s": 300.0,
 	"squash": 0.75,
 	"trail_budget": 12,
-	"trail_reach_m": 60.0
+	"trail_reach_m": 60.0,
+	"animals": {"note": "QA #110 (Dave 9 Dec 2026): an animal lays the grass as wide as it is: radius = contact.json body_m x width_share, at least min_m (a rabbit a little wider than itself, a giant tortoise its whole width). Hoofed kinds (fresh_tracks.json kinds hoof) leave only their prints at a walk and a thin line of run_line_m radius above run_mps. PROVISIONAL GT-1.", "width_share": 0.6, "min_m": 0.15, "run_mps": 4.0, "run_line_m": 0.15}
 }

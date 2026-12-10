@@ -43,6 +43,22 @@ static func pitch_for(base: Vector3, yaw: float, length: float, radius: float, g
 	return pitch
 
 
+# The way a felled tree goes (QA #105, Dave 9 Dec 2026: "keep pointing the way you want it to fall and cutting. the lower your skill the higher
+# the chance of it falling in any random direction and the higher your skill the better chance there is of it falling exactly where you are aiming",
+# with the wind's direction and strength in play). `away`: the aim, from the feller to the tree; `skill` 0 (a new hand) to 1 (a master); `wind` 0..1 and
+# `wind_dir` (the way it blows toward, as Weather: (cos, sin) on (x, z)); cfg: drops.json felling "aim". The same length as `away`.
+static func aim(away: Vector2, skill: float, wind: float, wind_dir: float, cfg: Dictionary, rng: RandomNumberGenerator) -> Vector2:
+	if away.length() < 0.01:
+		return away
+
+	var clumsy: float = 1.0 - clampf(skill, 0.0, 1.0)
+	var off: float = rng.randf_range(-PI, PI) if rng.randf() < float(cfg.get("any_way_chance", 0.5)) * clumsy \
+		else rng.randf_range(-1.0, 1.0) * deg_to_rad(float(cfg.get("miss_deg", 30.0))) * clumsy
+	var dir: Vector2 = away.rotated(off)
+	var pull: float = clampf(wind, 0.0, 1.0) * float(cfg.get("wind_pull", 0.5)) * (1.0 - 0.5 * (1.0 - clumsy))   # a master allows for half the wind
+	return dir.rotated(angle_difference(dir.angle(), wind_dir) * pull)
+
+
 # {"yaw": the fall direction, "pitch": the resting pitch} for a tree of this length and butt radius at `base`; `away` is the horizontal direction from the player to the tree.
 static func choose(base: Vector3, away: Vector2, length: float, radius: float, ground: Callable) -> Dictionary:
 	var yaw0: float = atan2(away.x, away.y) if away.length() > 0.01 else 0.0

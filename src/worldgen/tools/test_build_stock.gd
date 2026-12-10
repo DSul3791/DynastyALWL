@@ -238,9 +238,10 @@ func _check_group_stock(blocks: int, mortar: int, wall_number: int, spot: Vector
 	var site_spot: Vector3 = spot + Vector3(12.0, 0.0, 0.0)
 	items.report_position(1, site_spot)
 	_give("cut_stone_block", blocks)
+	said.clear()
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, wall_number, 0, 0, site_spot + Vector3(0.0, 0.0, 3.0))
 	var site: int = _site_at(site_spot + Vector3(0.0, 0.0, 3.0))
-	check(site != 0, "the wall is set down as a site")
+	check(site != 0, "the wall is set down as a site (%s)" % str(said))
 
 	if site == 0:
 		return

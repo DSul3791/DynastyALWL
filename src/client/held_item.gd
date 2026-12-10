@@ -10,6 +10,7 @@ extends Node
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # mine shaft ghosts snap by the shared rule
 const BridgeRules := preload("res://src/shared/bridge_rules.gd")   # bridge ghosts: the deck and ramps the server will lay
 const MINE_PITCH_OFFSET := 0    # server_mines.PITCH_OFFSET
+const MINE_FEET_M := 0.9       # the body's middle to its soles (player_view.FEET_M): a mine shaft starts at the feet
 const NpcCampRules := preload("res://src/shared/npc_camp.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")   # the hammer's reach to a blueprint (site_hit_m)
 const GripScript := preload("res://src/client/character/dynasty_grip.gd")
@@ -216,7 +217,7 @@ var _bridge_drawn: Array = []   # the ramp lengths and support heights the bridg
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
-var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "crowded", "camp", "steep", "float", "water", "shallow", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
+var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "camp", "steep", "float", "water", "shallow", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
 var _door_shape: String = ""                # the opening of the doorway a door's ghost is aimed at ("" for any other piece or no doorway): the words of "mismatch" and "taken"
 var _blueprint_shape: Vector2 = Vector2(-1.0, -1.0)
 var _blueprint_next_msec: int = 0
@@ -2216,7 +2217,6 @@ func _over_tree(kit: String) -> bool:
 func _say_why_not() -> void:
 	var why: String = str({
 		"close": "Something is in the way.",
-		"crowded": "Too many of these stand here already.",
 		"steep": "The ground is too steep there.",
 		"water": "You cannot build in water.",
 		"nofire": "Lay a small fire first: the pot hangs over it.",
@@ -2444,8 +2444,8 @@ func _update_blueprint() -> void:
 
 	if blueprint_state == "" and PlacementRules.structure_of_kit(_placement, kit).has("needs_running_water"):
 		blueprint_state = _wheel_state(kit)
-	elif blueprint_state == "" and _carries_water(kit):
-		blueprint_state = _water_piece_state(kit)
+	elif blueprint_state == "" and (_carries_water(kit) or not PlacementRules.structure_of_kit(_placement, kit).is_empty()):
+		blueprint_state = _water_piece_state(kit)   # every structure's ghost asks: near another player's building it is red (R-BUILD-CLAN-OWN)
 
 	if blueprint_state == "" and water_depth_at.is_valid() and PlacementRules.water_short(_placement, kit, _blueprint_at, water_depth_at):
 		blueprint_state = "shallow"   # a fish trap off the water or in too little of it, as the server refuses
@@ -2482,7 +2482,12 @@ func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
 	var look: Vector3 = -_camera.global_transform.basis.z
 	var yaw: float = MineShaft.yaw_of_camera(rad_to_deg(atan2(-look.x, -look.z)))
 	var pitch: float = rad_to_deg(asin(clampf(look.y, -1.0, 1.0)))
-	var spot: Array = MineShaft.snap(cfg, _inv.mine_rows(), aim, yaw, pitch)
+	var start: Vector3 = aim
+
+	if _inv._player_position.is_valid():   # Dave 10 Dec 2026: the bottom front edge at the player's feet, tilting with the look as if hinged there
+		start = (_inv._player_position.call() as Vector3) - Vector3(0.0, MINE_FEET_M, 0.0)
+
+	var spot: Array = MineShaft.snap(cfg, _inv.mine_rows(), start, yaw, pitch)
 	_blueprint_at = spot[0]
 	_blueprint_yaw = int(round(float(spot[1])))
 	_mine_code = int(round(float(spot[2]))) + MINE_PITCH_OFFSET
@@ -2614,6 +2619,10 @@ func _wheel_state(kit: String) -> String:
 		_net.inventory_action.rpc_id(1, Net.ACT_WHEEL_ASK, _blueprint_yaw, _inv.table.number_of(kit), 0, _blueprint_at)
 
 	wheel_note = ""
+
+	if not _wheel_answer.is_empty() and int(_wheel_answer[2]) == -1 and str(_wheel_answer[3]) != "" and (_wheel_answer[0] as Vector3).distance_to(_blueprint_at) <= WHEEL_MOVE_M and int(_wheel_answer[1]) == _blueprint_yaw:
+		water_say = str(_wheel_answer[3])
+		return "water_say"   # a sawmill near another player's building (R-BUILD-CLAN-OWN)
 
 	if _wheel_answer.is_empty() or int(_wheel_answer[2]) == -1 or (_wheel_answer[0] as Vector3).distance_to(_blueprint_at) > WHEEL_MOVE_M or int(_wheel_answer[1]) != _blueprint_yaw:
 		return ""   # no answer for this spot yet (a -1 answer is a water piece's)

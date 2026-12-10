@@ -1158,6 +1158,22 @@ func on_blood(points: PackedVector3Array) -> void:
 func trail_points(from: Vector3, max_m: float) -> Array:
 	var out: Array = []
 
+	for spot in trail_spots(from, max_m):
+		out.append(spot[0])
+
+	return out
+
+
+# The same as [point, radius m]: each animal lays the grass as wide as it is (QA #110, Dave 9 Dec 2026: "a giant slow tortoise ... should have
+# been as wide as his body", "rabbit should leave a trail a little wider than their model", "if a deer is walking ... they shouldn't leave flattened
+# grass but they should leave nice clear hoof prints. if they are running straight out they should leave a clear thin line"). The radius is the
+# species' body_m (contact.json) times width_share, at least min_m; a hoofed animal (fresh_tracks.json kinds hoof) lays none at a walk (its
+# prints show, fresh_tracks.gd) and a thin line of run_line_m when it goes faster than run_mps. Numbers in data/look/grass_trample.json animals.
+func trail_spots(from: Vector3, max_m: float) -> Array:
+	var out: Array = []
+	var cfg: Dictionary = _trail_cfg()
+	var now: int = Time.get_ticks_msec()
+
 	for id in _bodies:
 		var b: Dictionary = _bodies[id]
 		var at: Vector3 = b["node"].position
@@ -1167,10 +1183,34 @@ func trail_points(from: Vector3, max_m: float) -> Array:
 		if step.length() < 0.5 or from.distance_to(at) > max_m:
 			continue
 
+		var secs: float = maxf(float(now - int(b.get("trail_msec", now - 300))) / 1000.0, 0.05)
 		b["trail_at"] = at
-		out.append(at - step.normalized() * 0.6)
+		b["trail_msec"] = now
+		var kind: String = str(b.get("kind", ""))
+		var radius: float = maxf(AnimalContact.body_m(kind) * float(cfg.get("width_share", 0.6)), float(cfg.get("min_m", 0.15)))
+
+		if kind in cfg.get("hoofed", []):
+			if step.length() / secs <= float(cfg.get("run_mps", 4.0)):
+				continue   # a walk: hoof prints only
+
+			radius = float(cfg.get("run_line_m", 0.15))
+
+		out.append([at - step.normalized() * 0.6, radius])
 
 	return out
+
+
+static var _trail_table: Dictionary = {}
+
+
+static func _trail_cfg() -> Dictionary:
+	if _trail_table.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/look/grass_trample.json"))
+		_trail_table = (parsed.get("animals", {}) as Dictionary).duplicate() if parsed is Dictionary else {}
+		var tracks: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/look/fresh_tracks.json"))
+		_trail_table["hoofed"] = (tracks.get("kinds", {}) as Dictionary).get("hoof", []) if tracks is Dictionary else []
+
+	return _trail_table
 
 
 func drawn_count() -> int:

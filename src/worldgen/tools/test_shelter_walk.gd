@@ -193,6 +193,7 @@ func pack_total(inv) -> int:
 
 func _two_builders(items) -> void:
 	items.peer_connected_hello(2, "shelterwalk02")
+	items.others_near_m = 0.0   # pieces of several owners side by side, as in worlds saved before R-BUILD-PLACE-FREE (10 Dec 2026)
 	var base := Vector3(160.0, GROUND, 100.0)
 	put(items, "wood_foundation_kit", base, 0)   # player 1's foundation
 	var floor_y: float = GROUND + 0.3
