@@ -28423,6 +28423,9 @@ func crop_stage(crop: Dictionary) -> int:
 	var days: float = maxf(float(def.get("grow_days", 100)), 1.0)
 	var stage: int = mini(int(floor(float(crop["age"]) / days * 4.0)), 3)
 
+	if crop.has("picked_at"):   # a perennial picked bare (the blueberry bush): grown, and ripe again grow_days after its last picking
+		stage = 3 if float(crop["age"]) - float(crop["picked_at"]) >= days else 2
+
 	if stage >= 3 and int(crop["wet"]) < int(ceil(float(def.get("water_per_day", 0.0)) * days)):
 		return 2
 
@@ -28539,6 +28542,13 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	if full and tool_class != "hand" and swath_mult <= 0.0:
 		_wear_tool(peer, inv, tool_class, "gather")   # a sickle or scythe swing wore the tool in hand once for the whole circle (swath_swing)
+
+	if bool(def.get("perennial", false)):   # a bush keeps its plant: only the berries are taken, more grow by next year (Dave 10 Dec 2026)
+		crop["picked_at"] = float(crop["age"])
+		crop["wet"] = 0
+		_dirty = true
+		_goal_event(peer, "crop_harvested")
+		return true
 
 	_crops.erase(key)
 	_dirty = true
