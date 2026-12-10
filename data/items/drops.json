@@ -118,7 +118,7 @@
 	"berry_yield": {
 		"raspberry": {"item": "raspberries", "count": 150},
 		"bramble": {"item": "blackberries", "count": 250},
-		"blueberry": {"item": "blueberries", "count": 150},
+		"blueberry": {"item": "blueberries", "count": 3000, "note": "Dave 10 Dec 2026: a highbush bush gives 1,500 to 6,000 berries; 3,000 times its size (1 to 1.6) is 3,000 to about 4,900"},
 		"blackthorn": {"item": "sloes", "count": 300},
 		"wild_strawberry": {"item": "strawberries", "count": 10},
 		"lingonberry": {"item": "lingonberries", "count": 15},

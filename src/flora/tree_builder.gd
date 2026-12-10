@@ -11,6 +11,12 @@ extends RefCounted
 # vertex color; foliage takes a per-tree tint from the instance custom data.
 
 const VARIANTS := 4
+
+# Owner-made bush models (Dave 10 Dec 2026, R-FLORA-BLUEBERRY-MODEL: "a nice large bush" with "well rounded berries"): flora name -> {"body", "fruit",
+# "body_far", "fruit_far": [[arrays, material], ...], "h": the model's height in metres}. FloraView.load_owner_bushes fills it once on the main thread
+# before any model is built; the workers only read it. build_surfaces draws the model instead of the procedural shrub: the berry clusters only in
+# the species' season and while the bush is not picked bare (the same season and stripped flags the procedural bushes use).
+static var owner_bushes: Dictionary = {}
 const LIMB_DARK := Color(0.30, 0.22, 0.16)         # crown limbs (depth 1 and up) are drawn this much toward warm dark brown, so no pale spikes show through the leaves (guide F, 2026-10-31)
 const BARK_TINT_HARD := Color(0.45, 0.42, 0.35)       # hardwood: gray (owner, 2026-10-17)
 const BARK_TINT_SOFT := Color(0.50, 0.34, 0.22)       # softwood and evergreens: brown
@@ -125,6 +131,9 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 	# A flower or herb out of its season is not there at all (Dave 2026-10-31); only rows flagged "seasonal": true in flora.json are built per season, so the flag is also the switch.
 	if season != "" and bool(entry.get("seasonal", false)) and str(entry.get("model", entry.get("shape", ""))) in ["wildflower", "herb_nettle", "flower"] and not in_season(entry, season):
 		return []
+
+	if owner_bushes.has(str(entry["name"])):
+		return _owner_bush(owner_bushes[str(entry["name"])], entry, h, variant, far, season, stripped)
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([str(entry["name"]), variant])
@@ -2841,6 +2850,38 @@ static func _shrub(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float,
 		p.y = maxf(p.y, h * 0.12)
 		var shade: float = lerpf(0.6, 1.0, clampf(p.y / h, 0.0, 1.0)) * rng.randf_range(0.9, 1.08)
 		_clump(leaves, rng, p, center - Vector3(0.0, h * 0.3, 0.0), maxf(crown * (1.2 if far else 0.9), h * 0.45), shade, 2 if far else 3)
+
+
+# An owner-made bush (owner_bushes) at height `h`: the body (stems and leaves) always, the berry clusters when ripe and not picked. Variant 1 is
+# the model turned a quarter round, so a patch does not repeat one face. Tangents are dropped (the models carry no normal map).
+static func _owner_bush(owned: Dictionary, entry: Dictionary, h: float, variant: int, far: bool, season: String, stripped: bool) -> Array:
+	var parts: Array = [owned["body_far" if far else "body"]]
+
+	if not stripped and in_season(entry, season):
+		parts.append(owned["fruit_far" if far else "fruit"])
+
+	var k: float = h / maxf(float(owned["h"]), 0.01)
+	var turn: Basis = Basis(Vector3.UP, float(variant) * PI * 0.5)
+	var out: Array = []
+
+	for surfaces: Array in parts:
+		for surface: Array in surfaces:
+			var arrays: Array = (surface[0] as Array).duplicate()
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+
+			for i in range(points.size()):
+				points[i] = turn * (points[i] * k)
+
+			for i in range(normals.size()):
+				normals[i] = turn * normals[i]
+
+			arrays[Mesh.ARRAY_VERTEX] = points
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			arrays[Mesh.ARRAY_TANGENT] = null
+			out.append([arrays, surface[1]])
+
+	return out
 
 
 # Cane shrubs (Dave 2026-10-23: plants must look like the real thing). A few arching or upright canes, leaf sprays along them, and fruit or

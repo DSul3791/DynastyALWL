@@ -1063,6 +1063,7 @@ func setup(tables, tile_rules: Dictionary) -> void:
 	_foam_material = WaterFallsScript.make_foam_material()
 
 	_setup_queue = tables.get_entries("flora").filter(func(entry): return not entry.get("retired", false) and not entry.get("future", false))
+	load_owner_bushes()
 	_setup_entries = _setup_queue.duplicate()
 	_setup_total = _setup_queue.size()
 	_models_task_id = WorkerThreadPool.add_task(_models_task.bind(_setup_queue.duplicate()), false, "flora models")
@@ -1102,6 +1103,55 @@ func _models_task(entries: Array) -> void:
 		_models_mutex.lock()
 		_models_ready[int(entry["id"])] = [near_meshes, far_meshes, mid_built]
 		_models_mutex.unlock()
+
+
+# Owner-made bush models (Dave 10 Dec 2026, blueberry): res://assets/tree_meshes/<name>_bush.glb with four mesh objects <name>_body, <name>_fruit,
+# <name>_body_far and <name>_fruit_far (stems and leaves, berry clusters; metres, +Y up, base at y = 0). Read here on the main thread into
+# TreeBuilder.owner_bushes before the model worker starts; a missing or unreadable file keeps the procedural bush.
+const OWNER_BUSHES: Array[String] = ["blueberry"]
+const OWNER_BUSH_DIR := "res://assets/tree_meshes/"
+
+
+static func load_owner_bushes() -> void:
+	for bush_name in OWNER_BUSHES:
+		var path: String = "%s%s_bush.glb" % [OWNER_BUSH_DIR, bush_name]
+
+		if TreeBuilder.owner_bushes.has(bush_name) or not ResourceLoader.exists(path):
+			continue
+
+		var scene: PackedScene = load(path) as PackedScene
+
+		if scene == null:
+			push_warning("bush model %s could not be read, using the built-in bush" % path)
+			continue
+
+		var root: Node = scene.instantiate()
+		var owned: Dictionary = {}
+
+		for part in ["body", "fruit", "body_far", "fruit_far"]:
+			var node: Node = root.find_child("%s_%s" % [bush_name, part], true, false)
+
+			if not (node is MeshInstance3D) or (node as MeshInstance3D).mesh == null:
+				break
+
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			var surfaces: Array = []
+
+			for surface in range(mesh.get_surface_count()):
+				surfaces.append([mesh.surface_get_arrays(surface), mesh.surface_get_material(surface)])
+
+			owned[part] = surfaces
+
+			if part == "body":
+				var box: AABB = mesh.get_aabb()
+				owned["h"] = box.position.y + box.size.y
+
+		root.free()
+
+		if owned.size() == 5:
+			TreeBuilder.owner_bushes[bush_name] = owned
+		else:
+			push_warning("bush model %s lacks its body, fruit or far parts, using the built-in bush" % path)
 
 
 # Owner-made models (2026-10-20): a glb named like the species in user://tree_meshes/ or
