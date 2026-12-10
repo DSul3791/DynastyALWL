@@ -201,7 +201,7 @@ func data_checks() -> void:
 	check(sled.has("vehicle") and wagon.has("vehicle") and states.count(446) == 1 and states.count(447) == 1 and int(sled["state"]) == 446 and int(wagon["state"]) == 447, "both are vehicle rows with their own new state (446, 447)")
 	var logs: Dictionary = items._structures["log_sleigh"]
 	check(not sled.has("takes") and float(sled["each_max_kg"]) == 10.0 and float(sled["max_kg"]) == 120.0 and (sled["vehicle"]["crate_spots"] as Array).is_empty() and (wagon["vehicle"]["crate_spots"] as Array).size() == 2 and float(wagon["max_kg"]) > float(sled["max_kg"]), "the Small sleigh's box takes anything up to 10 kg a piece, 120 kg in all, with no bed for crates; the wagon has two crate spots and the largest payload")
-	check(logs.has("vehicle") and states.count(486) == 1 and (logs["takes"] as Array) == ["log"] and int(logs["max_units"]) == 4 and int(logs["slots"]) == 4 and float(logs["max_kg"]) >= 4.0 * 22.0 and (logs["vehicle"]["crate_spots"] as Array).is_empty(), "the Log sleigh is a vehicle row (state 486) that takes 4 logs and nothing else, and four of the heaviest logs fit its payload")
+	check(logs.has("vehicle") and states.count(486) == 1 and (logs["takes"] as Array) == ["log"] and int(logs["max_units"]) == 7 and int(logs["slots"]) == 7 and float(logs["max_kg"]) >= 7.0 * 22.0 and (logs["vehicle"]["crate_spots"] as Array).is_empty(), "the Log sleigh is a vehicle row (state 486) that takes 7 logs (QA #127) and nothing else, and seven of the heaviest logs fit its payload")
 	check(float(logs["footprint_z"]) > float(sled["footprint_z"]) and float(logs["footprint_x"]) > float(sled["footprint_x"]), "the Log sleigh is much bigger than the Small sleigh")
 	check(items._blueprint_of_kit.has("small_log_sled") and items._blueprint_of_kit.has("small_wagon") and items._blueprint_of_kit.has("log_sleigh"), "each comes apart into its blueprint's materials (kit to blueprint)")
 
@@ -325,26 +325,26 @@ func cargo_checks() -> void:
 	items.report_position(1, Vector3(42.5, 10.0, 34.0))
 	check(items._store_fill(items._items[logs]) == 0 and int(items._sync_record(logs, items._items[logs])[4]) == 0, "an empty Log sleigh sends fill 0 (no logs drawn)")
 
-	for i in 4:
+	for i in 7:
 		put(logs, "log_oak" if i % 2 == 0 else "log_birch", 1)
 		check(items._store_fill(items._items[logs]) == i + 1, "with %d logs on it the Log sleigh's fill is %d" % [i + 1, items._store_fill(items._items[logs])])
 
 	put(logs, "log_oak", 1)
-	check(in_box(logs, "log_oak") + in_box(logs, "log_birch") == 4 and items.shoulder_of(1) == "log_oak" and str(said.get(1, "")) == "The log sleigh is full: it holds 4.", "a fifth log stays on the shoulder and the Log sleigh says it is full (%s)" % str(said.get(1, "")))
+	check(in_box(logs, "log_oak") + in_box(logs, "log_birch") == 7 and items.shoulder_of(1) == "log_oak" and str(said.get(1, "")) == "The log sleigh is full: it holds 7.", "an eighth log stays on the shoulder and the Log sleigh says it is full (%s)" % str(said.get(1, "")))
 	items.lay_down_shoulder(1)
 	clear_pack()
 	put(logs, "stone", 1)
 	check(in_box(logs, "stone") == 0 and str(said.get(1, "")) == "The log sleigh does not take that.", "it takes nothing but logs (%s)" % str(said.get(1, "")))
 	clear_pack()
 	box(logs).remove(n("log_birch"), 1)
-	check(items._store_fill(items._items[logs]) == 3, "one taken off: fill 3")
+	check(items._store_fill(items._items[logs]) == 6, "one taken off: fill 6")
 	empty(logs)
 
-	for k in 6:
+	for k in 9:
 		items.drop_in_world(n("log_oak"), 1, Vector3(45.0 + 0.5 * float(k), 10.0, 36.0))
 
 	items._autoload_into(logs, box(logs), n("log_oak"))
-	check(in_box(logs, "log_oak") == 4 and of_kind_loose("log_oak") >= 2, "Autoload stops at 4 logs and leaves the rest on the ground (%d on, %d left)" % [in_box(logs, "log_oak"), of_kind_loose("log_oak")])
+	check(in_box(logs, "log_oak") == 7 and of_kind_loose("log_oak") >= 2, "Autoload stops at 7 logs and leaves the rest on the ground (%d on, %d left)" % [in_box(logs, "log_oak"), of_kind_loose("log_oak")])
 	clear_pack()
 
 	var wagon: int = place("small_wagon", 50.0, 30.0)

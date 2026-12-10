@@ -3681,8 +3681,8 @@ static func small_log_sled() -> Node3D:
 
 # The Log sleigh (Dave 4 Dec 2026, R-HAUL-SLEIGHS: "much bigger with larger runners/metal skies underneath and with wooden framing around it like a
 # backwards dogsled. It should only hold 4 logs"), 1.4 x 3.6, pulled from +Z: two long iron-shod runners turned up at the front, three bunks across
-# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load4, a 3 m
-# log each, shown one by one as it is loaded (show_load). 16 boxes and 4 six-sided logs, 288 triangles. PLACEHOLDER until its Meshy model is here.
+# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load7, a 3 m
+# log each (4 on the bunks, 3 nested on top; QA #127 10 Dec 2026: 7 logs), shown one by one as it is loaded (show_load). 16 boxes and 7 six-sided logs, 360 triangles. PLACEHOLDER until its Meshy model is here.
 static func log_sleigh() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
@@ -3707,11 +3707,11 @@ static func log_sleigh() -> Node3D:
 	root.add_child(logs)
 	var i: int = 0
 
-	for x in [-0.15, 0.15, -0.45, 0.45]:   # the middle two first
+	for at in [Vector2(-0.15, 0.41), Vector2(0.15, 0.41), Vector2(-0.45, 0.41), Vector2(0.45, 0.41), Vector2(0.0, 0.65), Vector2(-0.3, 0.65), Vector2(0.3, 0.65)]:   # the middle two first; 5 to 7 nest on top (QA #127: 7 logs)
 		i += 1
 		var spot: Node3D = Node3D.new()
 		spot.name = "Load%d" % i
-		spot.position = Vector3(x, 0.41, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
+		spot.position = Vector3(at.x, at.y, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
 		spot.visible = false
 		logs.add_child(spot)
 		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 6)
@@ -3722,7 +3722,7 @@ static func log_sleigh() -> Node3D:
 	return root
 
 
-# Shows the first `count` of a loaded look's Load1 to Load4 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
+# Shows the first `count` of a loaded look's Load1 to Load7 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
 static func show_load(node: Node3D, count: int) -> void:
 	var logs: Node = node.get_node_or_null("Load")
 

@@ -13209,7 +13209,7 @@
 		"log_sleigh": {
 			"number": 1611,
 			"name": "Log sleigh",
-			"description": "A big sleigh on long runners with a wooden frame, pulled by hand. Hauls up to four logs.",
+			"description": "A big sleigh on long runners with a wooden frame, pulled by hand. Hauls up to seven logs.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
