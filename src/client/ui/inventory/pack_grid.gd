@@ -313,7 +313,8 @@ func _slot_menu(index: int) -> void:
 	# repaired sharpen should be grayed out and repair needs to be highlighted". Both send R (ACT_REPAIR): the server sharpens a dull edge first.
 	var entry: Dictionary = view.table.entry(view.table.id_of(view.inventory.numbers[index]))
 	var at: int = SmithingRules.dull_at(entry, view.inventory.inst_of(index))
-	var dull: bool = at > 0 and view.inventory.sharpness_used(index) > 0
+	var broken: bool = view.inventory.max_durability(index) > 0 and view.inventory.wear[index] >= view.inventory.max_durability(index)   # mended first, as the server does
+	var dull: bool = at > 0 and view.inventory.sharpness_used(index) > 0 and not broken
 	var worn: bool = view.inventory.wear[index] > 0 and not (entry.get("repair", []) as Array).is_empty()
 	menu.add_item("Sharpen (%s)" % KeyBindings.label("repair_item"), 7)
 	menu.set_item_disabled(menu.get_item_index(7), not dull)
