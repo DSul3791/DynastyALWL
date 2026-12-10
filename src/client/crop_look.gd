@@ -31,12 +31,12 @@ static var _meshes: Dictionary = {}                 # "grain:stage" or "leaf:sta
 static var _textures: Dictionary = {}               # path -> Texture2D
 
 
-# `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); a plant every half metre. `plant_model`: (crop id, share of height, spots) -> Node3D,
+# `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); one plant at its middle. `plant_model`: (crop id, share of height, spots) -> Node3D,
 # or null for none (FloraView.crop_model); unset (tests, no flora) gives the placeholder. The root's meta "placeholder" says which it got.
 static func build(crop_id: String, stage: int, side_m: float, plant_model: Callable = Callable()) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var s: int = clampi(stage, 0, HEIGHT_M.size() - 1)
-	var per_side: int = maxi(int(round(side_m * 2.0)), 1)
+	var per_side: int = 1   # one plant a dot (Dave 10 Dec 2026: "it should just put one plant per dot"); side_m kept for the caller
 	var spots: Array = []
 
 	for ix in range(per_side):

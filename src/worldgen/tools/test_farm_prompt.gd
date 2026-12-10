@@ -113,13 +113,13 @@ func _init() -> void:
 			var look: Node3D = CropLook.build(str(id), stage, 1.0)
 			var first: MeshInstance3D = look.get_child(0) as MeshInstance3D if look.get_child_count() > 0 else null
 			var top: float = first.position.y + first.get_aabb().end.y if first != null else -1.0
-			all_built = all_built and look.get_child_count() == 4
+			all_built = all_built and look.get_child_count() == 1
 			taller = taller and top > last_top
 			last_top = top
 			right_kind = right_kind and bool(look.get_meta("placeholder", true)) != CropLook.PICTURE_HEIGHT_M.has(str(id))
 			look.free()
 
-	check(all_built and taller, "every crop has four stage looks of 4 plants on a bed, each taller than the last")
+	check(all_built and taller, "every crop has four stage looks of one plant on a bed, each taller than the last (one plant a dot, Dave 10 Dec 2026)")
 	check(right_kind, "the painted crops are picture cards, the others placeholder tufts when no wild model is given")
 	check(crops.has("wheat") and crops.has("cabbage") and CropLook.PICTURE_HEIGHT_M.keys().all(func(k): return crops.has(k)), "every painted crop is a crop in crops.json")
 	var ripe: MeshInstance3D = CropLook.build("wheat", 3, 1.0).get_child(0) as MeshInstance3D
@@ -133,7 +133,7 @@ func _init() -> void:
 		card.get_parent().free()
 
 	var plot: Node3D = CropLook.build("wheat", 3, 2.0)
-	check(plot.get_child_count() == 16, "a 2 m garden plot gets 16 plants")
+	check(plot.get_child_count() == 1, "a 2 m planter gets one plant")
 	plot.free()
 	print("farm prompt: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
