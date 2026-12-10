@@ -37,15 +37,34 @@ static var _textures: Dictionary = {}               # path -> Texture2D
 
 # `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); one plant at its middle. `plant_model`: (crop id, share of height, spots, ripe) -> Node3D,
 # or null for none (FloraView.crop_model); unset (tests, no flora) gives the placeholder. The root's meta "placeholder" says which it got.
-static func build(crop_id: String, stage: int, side_m: float, plant_model: Callable = Callable()) -> Node3D:
+# `per_side`: plants a side in the square (FarmRules.dots_per_side: one plant a dot, the dots at the crop's own spacing, Dave 10 Dec 2026).
+static func build(crop_id: String, stage: int, side_m: float, plant_model: Callable = Callable(), per_side: int = 1) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var s: int = clampi(stage, 0, HEIGHT_M.size() - 1)
-	var per_side: int = 1   # one plant a dot (Dave 10 Dec 2026: "it should just put one plant per dot"); side_m kept for the caller
+	per_side = maxi(per_side, 1)
 	var spots: Array = []
 
 	for ix in range(per_side):
 		for iz in range(per_side):
 			spots.append(Vector3((float(ix) + 0.5) / float(per_side) * side_m - side_m * 0.5, 0.0, (float(iz) + 0.5) / float(per_side) * side_m - side_m * 0.5))
+
+	if PICTURE_HEIGHT_M.has(crop_id) and spots.size() > 1:   # several plants: one MultiMesh, not a node each (a big garden has thousands)
+		var many: MultiMesh = MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = _card_mesh(crop_id, s)
+		many.instance_count = spots.size()
+
+		for n in spots.size():
+			many.set_instance_transform(n, Transform3D(Basis(Vector3.UP, float(n) * 2.4), spots[n]))
+
+		var draw: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		draw.multimesh = many
+		draw.material_override = _card_material(crop_id, s)
+		draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		draw.visibility_range_end = FloraView.CROP_VIEW_M
+		root.add_child(draw)
+		root.set_meta("placeholder", false)
+		return root
 
 	if PICTURE_HEIGHT_M.has(crop_id):
 		for n in spots.size():

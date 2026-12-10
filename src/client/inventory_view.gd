@@ -1579,7 +1579,7 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 
 		for k in mini(cells.size(), spots.size()):
 			if str(cells[k][0]) != "":
-				var one: Node3D = CropLook.build(str(cells[k][0]), int(cells[k][1]), 1.0, crop_model)
+				var one: Node3D = CropLook.build(str(cells[k][0]), int(cells[k][1]), 1.0, crop_model, FarmRules.dots_per_side(crop_table().get(str(cells[k][0]), {})))
 				one.position = Vector3(spots[k].x, float(bed_def.get("soil_y", 0.0)), spots[k].y)
 				holder.add_child(one)
 				looks.append(one)
@@ -1587,7 +1587,8 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 		(rec["node"] as Node3D).add_child(holder)
 		rec["crop_node"] = holder
 	elif crop != "":
-		var look: Node3D = CropLook.build(crop, stage, minf(float(bed_def.get("footprint_x", 1.0)), float(bed_def.get("footprint_z", bed_def.get("footprint_x", 1.0)))), crop_model)
+		var side: float = minf(float(bed_def.get("footprint_x", 1.0)), float(bed_def.get("footprint_z", bed_def.get("footprint_x", 1.0))))
+		var look: Node3D = CropLook.build(crop, stage, side, crop_model, FarmRules.dots_per_side(crop_table().get(crop, {})) if side >= 0.95 else 1)   # a pot holds one
 		look.position.y = float(bed_def.get("soil_y", 0.0))   # a planter's soil is raised (structures.json soil_y); a bed or plot grows from the ground
 		(rec["node"] as Node3D).add_child(look)
 		rec["crop_node"] = look

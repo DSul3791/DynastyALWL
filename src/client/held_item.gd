@@ -3535,7 +3535,8 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	var at: Vector3 = Vector3(_garden_centre.x, aim.y, _garden_centre.y)
 
 	if hoe_mode == "garden":
-		return {"kind": Net.ACT_PLANT_GRID, "code": yaw * 10000 + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": number, "points": FarmRules.grid_points(w, d, step, _garden_centre, yaw), "step": step, "yaw": yaw, "w": w, "d": d}
+		var dots: int = FarmRules.dots_per_side(_inv.crop_table().get(FarmRules.crop_of_seed(_inv.crop_table(), garden_pick), {})) if kind == "seed" else 1
+		return {"dots": dots, "kind": Net.ACT_PLANT_GRID, "code": yaw * 10000 + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": number, "points": FarmRules.grid_points(w, d, step, _garden_centre, yaw), "step": step, "yaw": yaw, "w": w, "d": d}
 
 	return {"kind": Net.ACT_TILL_GARDEN, "code": (10000 if hoe_mode == "soil" else 0) + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": 0, "points": FarmRules.grid_points(w, d, 1.0, _garden_centre, yaw), "step": 1.0, "yaw": yaw, "w": w, "d": d}
 
@@ -3719,9 +3720,12 @@ func _garden_preview() -> void:
 
 	var dots: bool = hoe_mode == "garden"
 	var shown: Array = _garden_shown(request, points, dots)
+	var per_side: int = int(request.get("dots", 1)) if dots else 1
+	var offsets: Array = FarmRules.dot_offsets(per_side).map(func(o): return (o as Vector2).rotated(-deg_to_rad(float(request.get("yaw", garden_yaw)))))   # a plant a dot at the crop's own spacing in each square metre
+	var wanted: int = mini(shown.size() * offsets.size(), GARDEN_MARKS_MAX)
 	var beds: Array = _inv.bed_rows(hit["position"], Vector2(float(request.get("w", 1)), float(request.get("d", 1))).length() * float(request.get("step", 1.0)) + 8.0 + 7.1) if not points.is_empty() else []   # read once, not once a mark
 
-	while _garden_marks.size() < shown.size():
+	while _garden_marks.size() < wanted:
 		var mark: MeshInstance3D = MeshInstance3D.new()
 		mark.mesh = _garden_box
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3732,8 +3736,8 @@ func _garden_preview() -> void:
 
 	for m in _garden_marks.size():
 		var mark: MeshInstance3D = _garden_marks[m]
-		var n: int = int(shown[m]) if m < shown.size() else -1
-		var flat: Vector2 = points[n] if n >= 0 else Vector2.ZERO
+		var n: int = int(shown[floori(float(m) / float(offsets.size()))]) if m < wanted else -1
+		var flat: Vector2 = points[n] + (offsets[m % offsets.size()] as Vector2) if n >= 0 else Vector2.ZERO
 		var y: float = _terrain_y(flat.x, flat.y, hit["position"].y, 3.0) if n >= 0 else NAN
 		mark.visible = n >= 0 and not is_nan(y)
 
@@ -3748,7 +3752,7 @@ func _garden_preview() -> void:
 		else:
 			mark.mesh = _garden_box
 
-		mark.scale = Vector3.ONE if dots else Vector3(side, 1.0, side)
+		mark.scale = Vector3.ONE * (1.0 if per_side <= 1 else 0.7) if dots else Vector3(side, 1.0, side)
 		var state: int = 1
 
 		if not known.is_empty():
@@ -3759,7 +3763,7 @@ func _garden_preview() -> void:
 		else:
 			mark.material_override = _garden_mark_ok if state == 1 else (_garden_mark_short if state == 2 else _garden_mark_bad)
 
-	garden_preview_cells = shown.size()
+	garden_preview_cells = wanted
 
 
 # Which of a grid's points get a mark: every one up to GARDEN_MARKS_ALL; a bigger grid (up to 100 by 100, Dave 10 Dec 2026) shows its outline, and a planting
