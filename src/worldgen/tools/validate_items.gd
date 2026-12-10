@@ -791,6 +791,12 @@ func _init() -> void:
 		want_item.call(laid, "coops.json lay")
 		obtainable[laid] = true
 
+	var muck_id: String = String((coops_parsed as Dictionary).get("manure", {}).get("item", "")) if typeof(coops_parsed) == TYPE_DICTIONARY else ""
+
+	if muck_id != "":   # fed animals in a coop or cage leave manure (QA #118)
+		want_item.call(muck_id, "coops.json manure")
+		obtainable[muck_id] = true
+
 	# Breeding (R-ANIMAL-COOP-BREEDING): a trap's bird is a hen or a male of its kind; chicks hatch in a coop and grow to young birds and adults.
 	var broods: Dictionary = (coops_parsed as Dictionary).get("broods", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
 
