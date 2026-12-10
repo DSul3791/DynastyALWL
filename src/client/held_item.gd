@@ -3503,12 +3503,20 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	var yaw: int = garden_yaw
 
 	if kind == "seed":
-		var beds: Array = _inv.bed_rows(aim, Vector2(float(w), float(d)).length() * step + 3.0)
+		var beds: Array = _inv.bed_rows(aim, Vector2(float(w), float(d)).length() * step + 3.0 + 7.1)   # + half a 10 m block's diagonal
 		var under: int = _inv.bed_in(beds, aim)
 
 		for row in beds:
 			if int(row[0]) == under and under != 0:
+				var side: int = roundi((float(row[2]) - 0.05) * 2.0)
 				anchor = Vector2(row[1].x, row[1].z)   # line up on the bed aimed at...
+
+				if side >= 4:   # ...or, on a big plot or block, the square metre aimed at
+					anchor = FarmRules.cell_of_plot(side, anchor, float(row[3]), flat_aim)
+
+					if anchor == null:
+						anchor = Vector2(row[1].x, row[1].z)
+
 				yaw = posmod(roundi(float(row[3])), 360)   # ...and turn with it, so a turned garden's beds and the seed grid match (tester report, QA #8)
 
 	if anchor == null and (kind == "seed" or kind == "till") and yaw == 0 and is_equal_approx(step, roundf(step)):
@@ -3711,7 +3719,7 @@ func _garden_preview() -> void:
 
 	var dots: bool = hoe_mode == "garden"
 	var shown: Array = _garden_shown(request, points, dots)
-	var beds: Array = _inv.bed_rows(hit["position"], Vector2(float(request.get("w", 1)), float(request.get("d", 1))).length() * float(request.get("step", 1.0)) + 8.0) if not points.is_empty() else []   # read once, not once a mark
+	var beds: Array = _inv.bed_rows(hit["position"], Vector2(float(request.get("w", 1)), float(request.get("d", 1))).length() * float(request.get("step", 1.0)) + 8.0 + 7.1) if not points.is_empty() else []   # read once, not once a mark
 
 	while _garden_marks.size() < shown.size():
 		var mark: MeshInstance3D = MeshInstance3D.new()

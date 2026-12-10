@@ -25927,8 +25927,10 @@ func _bed_key(pos: Vector3) -> String:
 
 # Whether any square metre in `cells` lies within BED_GAP_M of one of bed or plot `other`'s (two would share a crop record).
 func _beds_clash(cells: Array, other: Dictionary) -> bool:
+	var their_cells: Array = _bed_cells(other)
+
 	for mine in cells:
-		for theirs in _bed_cells(other):
+		for theirs in their_cells:
 			if Vector2(theirs.x - mine.x, theirs.z - mine.z).length() < BED_GAP_M:
 				return true
 
@@ -27532,7 +27534,7 @@ func _till_cell(peer: int, inv, hoe: int, at: Vector3, yaw_deg: int, quiet: bool
 
 		var kind: String = str(other["struct"]["kind"])
 
-		if _is_plot_kind(kind) and _beds_clash([cell], other):
+		if _is_plot_kind(kind) and Vector2(other["pos"].x - cell.x, other["pos"].z - cell.z).length() <= float(FarmRules.bed_side(_structures.get(kind, {}))) * 0.75 + 1.0 and _beds_clash([cell], other):
 			if not quiet:
 				_say(peer, "That ground is already a bed." if kind == "tilled_bed" else "A garden plot or planter is in the way.")
 
@@ -27601,11 +27603,11 @@ func _garden_rocks_down(job: Dictionary) -> void:
 		var it: Dictionary = _items.get(int(row[0]), {})
 		var h: float = _bucket_height(row[1].x, row[1].y, grid)
 
-		if it.is_empty() or is_nan(h) or is_nan(float(row[2])) or absf(h - float(row[2])) < 0.01:
-			continue
+		if it.is_empty() or is_nan(h) or is_nan(float(row[2])) or absf(h + float(row[2]) - float(it["pos"].y)) < 0.01:
+			continue   # already on the new ground (the levelling settles loose stones it reaches)
 
 		var pos: Vector3 = it["pos"]
-		pos.y += h - float(row[2])
+		pos.y = h + float(row[2])
 		it["pos"] = pos
 		_refile(int(row[0]))
 		_dirty = true
@@ -27893,7 +27895,7 @@ func _till_plan(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, code:
 
 	for row in seen["boulders"] + seen["stones"]:
 		var flat: Vector2 = row[0] if row[0] is Vector2 else row[1]
-		rocks.append([int(row[2]), flat, _bucket_height(flat.x, flat.y, grid)])
+		rocks.append([int(row[2]), flat, float(_items[int(row[2])]["pos"].y) - _bucket_height(flat.x, flat.y, grid)])   # how high it sits over the ground now
 
 	seen["boulders"] = []
 	var near: Dictionary = _obstacle_buckets(seen, GARDEN_BUILD_CLEAR_M + LEVEL_SPHERE_M + 0.5)
@@ -28116,6 +28118,9 @@ func _garden_jobs_tick() -> void:
 				continue
 
 			job["worked"] = cap   # level: on to the beds
+
+		if not job.has("tilling"):
+			job["tilling"] = true
 			_garden_rocks_down(job)
 
 			if not (job.get("blocks", []) as Array).is_empty():
@@ -28258,7 +28263,7 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if it.has("struct") and not it["struct"].has("site") and _is_plot_kind(str(it["struct"].get("kind", ""))) and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() < reach + 2.0:
+		if it.has("struct") and not it["struct"].has("site") and _is_plot_kind(str(it["struct"].get("kind", ""))) and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() < reach + 2.0 + float(FarmRules.bed_side(_structures.get(str(it["struct"].get("kind", "")), {}))) * 0.75:
 			beds.append(it)
 
 	var stock: Dictionary = _stock_of(peer)
