@@ -1020,7 +1020,12 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if (entry.get("log", false) or entry.get("log_pile", false)) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M + 2.0:
+			if not (entry.get("log", false) or entry.get("log_pile", false)) or _falling.has(id):
+				continue
+
+			var spot: Vector3 = item_spot(id, feet)
+
+			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
 
 	var out: Vector3 = Vector3.ZERO
@@ -1038,7 +1043,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
 			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
 
-			for i in range(mini(int(entry["count"]), LogPile.ROW)):
+			for i in LogPile.ground_slots(int(entry["count"])):
 				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
 
 				if not pile_touch.is_empty():
@@ -2229,9 +2234,11 @@ func _reticle_item() -> int:
 	var points: Array = []
 
 	for id in _world:
-		if _world[id]["state"] == 0 and here.distance_to(_world[id]["pos"]) <= PIECE_REACH_M and in_view(_world[id]["pos"]):
+		var spot: Vector3 = item_spot(id, here) if _world[id]["state"] == 0 else Vector3.ZERO
+
+		if _world[id]["state"] == 0 and here.distance_to(spot) <= PIECE_REACH_M and in_view(spot):
 			ids.append(id)
-			points.append(_world[id]["pos"])
+			points.append(spot)
 
 	var aimed: int = reticle_index(points)
 	return ids[aimed] if aimed >= 0 else int(_nearest(true)[0])
@@ -2267,16 +2274,32 @@ func _nearest(view_only: bool = false) -> Array:
 	var best_d: float = Interact.reach_m()
 
 	for id in _world:
-		if _world[id]["state"] != 0 or (view_only and not in_view(_world[id]["pos"])):
+		if _world[id]["state"] != 0:
 			continue
 
-		var d: float = here.distance_to(_world[id]["pos"])
+		var spot: Vector3 = item_spot(id, here)
+
+		if view_only and not in_view(spot):
+			continue
+
+		var d: float = here.distance_to(spot)
 
 		if d <= best_d:
 			best_d = d
 			best = [id, _world[id]["number"], _world[id]["count"]]
 
 	return best
+
+
+# Where a loose item is reached and aimed at from `here`: a log pile's nearest point along its run (LogPile.nearest; Dave 10 Dec 2026: E
+# "no matter where I press e on the pile"), anything else its own spot.
+func item_spot(id: int, here: Vector3) -> Vector3:
+	var entry: Dictionary = _world[id]
+
+	if not entry.get("log_pile", false):
+		return entry["pos"]
+
+	return LogPile.nearest(entry["pos"], float(entry.get("pile_yaw", 0.0)), int(entry["count"]), LyingLogs.LOG_R * float(entry.get("girth", 1.0)), here)
 
 
 # The nearest carcass within 3 m of a point (the knife works it), or 0.

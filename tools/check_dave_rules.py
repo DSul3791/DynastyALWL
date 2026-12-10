@@ -1121,7 +1121,7 @@ def log_piles():
     cfg = data("data/items/drops.json")["log_pile"]
     check("R-RES-LOG-PILES", 0.0 < float(cfg["join_m"]) <= 5.0 and float(cfg["level_m"]) > 0.0, "a log set down near a still log of its kind joins it (drops.json log_pile)")
     pile = (ROOT / "src/shared/log_pile.gd").read_text(encoding="utf-8")
-    check("R-RES-LOG-PILES", "return Vector3(0.0, r + float(layer) * r * NEST, across * 2.0 * r)" in pile and "across = 0.0 if i == 0" in pile, "the first log keeps its own spot; the rest lie beside it along its turn")
+    check("R-RES-LOG-PILES", "return Vector3(0.0, r + float(g.y) * r * NEST, (float(g.x) + float(g.y) * 0.5) * 2.0 * r)" in pile and "const CAP := 60000" in pile, "the first log keeps its own spot; the rest lie beside it along its turn, a run without limit (Dave 10 Dec)")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-RES-LOG-PILES", "count -= _join_log_pile(number, count, position, by)" in items and "return _loose_log(it) and int(it[\"count\"]) < 2" in items, "dropped logs join; a pile does not roll")
 
