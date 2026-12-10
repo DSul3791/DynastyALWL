@@ -4,6 +4,7 @@ extends RefCounted
 # the weight, purse and carry bar, the sort menu, the slot grid and the Split / Drop / Use / Repair row.
 # The pack (view.inventory) and the slot actions the quick keys share (_split_selected, _drop_selected, _repair_selected, eat_slot) stay on the view.
 
+const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const InventoryLook := preload("res://src/client/ui/inventory/inventory_look.gd")
@@ -308,7 +309,17 @@ func _slot_menu(index: int) -> void:
 	menu.add_item("Split (%s)" % KeyBindings.label("split_item"), 1)
 	menu.add_item("Drop (%s)" % KeyBindings.label("drop_item"), 2)
 	menu.add_item("Drop one (Shift+%s)" % KeyBindings.label("drop_item"), 3)
+	# QA #126 (HannibalSpecter 9 Dec 2026): "if it needs sharpening then the sharpen should be highlighted. and repair needs grayed out. if it needs
+	# repaired sharpen should be grayed out and repair needs to be highlighted". Both send R (ACT_REPAIR): the server sharpens a dull edge first.
+	var entry: Dictionary = view.table.entry(view.table.id_of(view.inventory.numbers[index]))
+	var at: int = SmithingRules.dull_at(entry, view.inventory.inst_of(index))
+	var broken: bool = view.inventory.max_durability(index) > 0 and view.inventory.wear[index] >= view.inventory.max_durability(index)   # mended first, as the server does
+	var dull: bool = at > 0 and view.inventory.sharpness_used(index) > 0 and not broken
+	var worn: bool = view.inventory.wear[index] > 0 and not (entry.get("repair", []) as Array).is_empty()
+	menu.add_item("Sharpen (%s)" % KeyBindings.label("repair_item"), 7)
+	menu.set_item_disabled(menu.get_item_index(7), not dull)
 	menu.add_item("Repair (%s)" % KeyBindings.label("repair_item"), 4)
+	menu.set_item_disabled(menu.get_item_index(4), dull or not worn)
 	menu.add_item("Unfavourite" if view.inventory.is_fav(index) else "Favourite (Sort and the bulk buttons leave it)", 5)
 
 	if view.chest_mode:
@@ -322,7 +333,7 @@ func _slot_menu(index: int) -> void:
 			1: view._split_selected()
 			2: view._drop_selected(true)
 			3: view._drop_selected(false)
-			4: view._repair_selected()
+			4, 7: view._repair_selected()
 			5: view.set_favourite(index, not view.inventory.is_fav(index))
 			6: view._container_part.put_from_pack(index)
 
