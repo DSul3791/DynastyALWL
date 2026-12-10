@@ -7,6 +7,8 @@ Status: a vision, document only, not approved for building (Dave, 10 Dec 2026: "
 
 Then, the same afternoon: "you should be able to tame animals, then breed them and the babies are automatically tamed. as long as they get back to food regularly at their barns like every couple of days where they can eat from the trough and have comfort in the barns they will stay tamed. you can also carry food for them on the trail and hand feed them." "they can drink from barrels or rivers" "or water troughs" "donkeys should be playful and make the donkey sound when they are happy." "horses should act like simple horses." "it should start wandering back to the barn looking for food or to the owner if the barn is nowhere near. it should start become restless and not listening. if the owner has food they should come up to the owner and stand there annoyingly. if there is food in the wagon they can go there. if there is no food in the wagon or on the owner they can find their own source like horses, donkeys, ox etc might stop and eat grass and grains the nearest they can find. omnivores like bears might find the nearest bushes and eat berries or apples. or they might run off an d kill the nearest dear then return after a nap. carnivore will probably run off and get food but they might come back. should be like a 75% they return 25% chance they go wild again." "Donkeys should always be excited to see you if they are well fed and cared for. they should run to the edge of the pen to greet you then they can go play or sleep or whatever they do."
 
+Later the same day: "in the future we will have npcs working on the farms with us to keep them all fed and such." "we could use the carnivors to help with hunting. the dogs to help track and point out game. the bears could help track fruit bushes and hunt game. or pull small carts made for bears."
+
 ## The three tests
 Every idea below passed all three:
 1. **It works.** It fits the systems we already have, and it doesn't need a new physics model or anything a server can't keep in step.
@@ -60,6 +62,10 @@ There are no oxen, bulls or turkeys, and no barn, shed or sale stand pieces. Tho
 - **Bulls and oxen.** An ox is a draft animal (a tame bull, or a cow kept for work). The simplest way: one "Cattle" animal, where a tamed adult can be put to work in a yoke. A bull is only the male for breeding. Dave decides whether these become separate animals.
 - **Turkeys.** They would fit into the coop rule as one more bird. That's a new animal, so it's a question for Dave.
 - **Animal character (Dave 10 Dec).** Donkeys are playful. When they're well fed and cared for, they're always excited to see you: they run to the edge of the pen to greet you and bray, then go back to playing or sleeping. Horses act like simple horses: calm, they graze, and they walk at your side. This follows "animals behave like the real animal".
+- **Working tame carnivores (Dave 10 Dec).** Each one does one simple job:
+  - **Dog:** tracks game and points it out. Out hunting, it stops and points (stands still, nose toward it) at the nearest animal within range.
+  - **Bear:** finds fruit bushes (it walks to the nearest one with ripe fruit), hunts game the way the Attack command works, or pulls a small bear cart (a new vehicle, so it's a question for Dave).
+  - **Other carnivores** (wolf, say): help on the hunt with Attack my target.
 - **Pet dogs.** A tamed dog follows you or stays at home (one key: "Stay" or "Follow"). At home it barks when a wolf or a stranger comes near your land, and it sleeps by the fire. On the hunt it walks at your heel and flushes birds. It never needs feeding beyond what a fed home already gives.
 
 ## 3. Kitchen
@@ -103,6 +109,9 @@ Each one is a chain from raw material to a useful thing, with hauling in the mid
 - **Charcoal and firewood seller.** Split logs from the log run into firewood, burn charcoal in the kiln, then cart it to the smiths.
 - **Miller.** A grain farmer brings sacks by cart, and the miller grinds them at a larger mill (a water or animal-driven mill would be new, so it's a question).
 
+## Future: NPC farmhands
+Dave, 10 Dec: "in the future we will have npcs working on the farms with us to keep them all fed and such." Hired NPCs work a farm alongside its players. They fill troughs and water, collect eggs and milk, and keep the animals fed while the owner is away. This is for later, after NPC workers exist. It fits the hiring idea for building upkeep ("hiring NPC character in the future").
+
 ## Removed in review (and why)
 - Cleaning stalls, grooming, hoof care, illness: they repeat without any choice to make.
 - Feeding amounts per animal and per breed: one trough rule covers it.
@@ -121,3 +130,4 @@ Each one is a chain from raw material to a useful thing, with hauling in the mid
 4. Should a hand saw cut felled trunks into 8 ft lengths?
 5. Should dogs stay home on guard and follow on command?
 6. Which comes first after hitching: riding the wagon, dragging logs, or teams of two?
+7. A small cart made for a bear to pull: yes?
