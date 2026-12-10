@@ -190,6 +190,46 @@ func _init() -> void:
 	items.same_clan = Callable()
 	items.peer_left(2)
 
+	# Commands (slice 2): follow me, come, stay, back to its bowl; a posture is kept; food in hand, a tap feeds it once a game day.
+	stand(items, Vector3(0.0, GROUND, -25.0))
+	check(taming.act(1, "order", hen, "follow") == "Henrietta follows you." and bird.has("order_peer"), "Follow me: it answers its owner")
+	stand(items, Vector3(40.0, GROUND, -40.0))
+
+	for _k in 600:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(flat(bird["pos"], infos[0]["pos"]) <= 3.5, "it follows its owner away from the bowl (%.1f m)" % flat(bird["pos"], infos[0]["pos"]))
+	taming.tick(1.1, items.peer_positions())
+	check(animals.animals.has(hen), "a follower far from its bowl is kept, not taken away")
+	check(taming.act(1, "order", hen, "stay") == "Henrietta stays here." and float(bird["hob_m"]) == 8.0 and flat(bird["hob"], bird["pos"]) < 0.01, "Stay here: it keeps within 8 m of the spot")
+	check(taming.act(1, "posture", hen, "aggressive") == "Henrietta is aggressive." and taming.state(bowl)["tame"]["chicken"]["posture"] == "aggressive", "a posture is kept")
+	check(taming.act(2, "order", hen, "follow") == "It does not answer to you.", "it does not answer to anyone else")
+	var wheat: int = items.table.number_of("wheat")
+	items.inventory_of(1).add(wheat, 2)
+	items.report_held(1, wheat)
+	taming.state(bowl)["trust"]["chicken"] = [1.0, int(clock[0] / DAY) - 1]
+	check(taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and items.inventory_of(1).count_of(wheat) == 1, "food in hand: it eats one piece")
+	check(taming.act(1, "feed", hen, "") == "Henrietta has eaten today.", "once a game day")
+	stand(items, bird["pos"] + Vector3(20.0, 0.0, 0.0))
+	check(taming.act(1, "feed", hen, "") == "Get closer to feed it.", "feeding needs you beside it")
+	# Thirsty, it drinks at water 6 m off (a fake pond east of it) and is then not thirsty.
+	var pond_x: float = bird["pos"].x + 5.0
+	animals.water_level = func(x, _z): return GROUND + 1.0 if x > pond_x else NAN
+	bird["thirst"] = 1.0e6
+	var drank: bool = false
+
+	for _k in 400:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+		if float(bird.get("thirst", 1.0e6)) == 0.0:
+			drank = true
+			break
+
+	check(drank and bird["pos"].x > pond_x - 3.0, "a thirsty tame one walks to water within 10 m and drinks its fill")
+	animals.water_level = Callable()
+	check(taming.act(1, "order", hen, "home") == "Henrietta goes back to its bowl." and float(bird["hob_m"]) == 30.0 and flat(bird["hob"], items._items[bowl]["pos"]) < 0.01, "Go back to its bowl")
+	items.report_held(1, 0)
+
 	# A deer: one step a game day; a player within 15 m of the bowl keeps it off.
 	stand(items, Vector3(0.0, GROUND, -40.0))
 	box.add(items.table.number_of("carrot"), 10)

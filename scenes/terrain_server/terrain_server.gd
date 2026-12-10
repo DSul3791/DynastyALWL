@@ -945,11 +945,10 @@ func _ready() -> void:
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
 	net.animal_acted.connect(func(peer_id: int, kind: int, id: int, text: String) -> void:
-		if kind == NetScript.ANIMAL_NAME:
-			var said: String = items.taming.name_animal(peer_id, id, text)
+		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed"}.get(kind, ""), id, text)
 
-			if said != "":
-				items._say(peer_id, said))   # bait taming: naming a tame animal (protocol 176)
+		if said != "":
+			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
 	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)

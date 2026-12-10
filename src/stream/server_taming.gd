@@ -26,7 +26,12 @@ var cfg: Dictionary = {}
 var bowls: Dictionary = {}        # world id -> true: every bowl built (note, from server_items _grid_add)
 var kept: Dictionary = {}         # world id -> {kind: animal id}: the tame ones walking about it
 var lured: Dictionary = {}        # world id -> animal id walking up to it to eat
-var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waiting to greet; -1 tame, no number), name, kind name, sex, level, owner key]
+var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waiting to greet; -1 tame, no number), name, kind name, sex, level, owner key, order, posture]
+
+# Commands (slice 2, Dave 10 Dec 2026: hold E on a tame animal you control opens a list; "come, stay, attack, backup"; postures "passive,
+# defensive, aggressive"; "stay and defend where it will graze or just investigate its surroundings a little but it wont wander to far").
+const ORDERS := ["follow", "stay", "come", "home"]
+const POSTURES := ["passive", "defensive", "aggressive"]
 var _wait: float = 0.0
 
 
@@ -381,7 +386,7 @@ func untie(a: Dictionary) -> void:
 
 		a["protective"] = bool(a.get("wild_protective", false))
 
-	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective"]:
+	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer"]:
 		a.erase(k)
 
 	a["tame"] = 0.0
@@ -427,7 +432,9 @@ func _hitched_here(id: int) -> bool:
 		return false
 
 	for sp in kept.get(id, {}):
-		if animals.animals.has(int(kept[id][sp])) and animals.animals[int(kept[id][sp])].has("hitched"):
+		var a: Dictionary = animals.animals.get(int(kept[id][sp]), {})
+
+		if a.has("hitched") or str(a.get("order", "home")) != "home":   # pulling a sleigh, or following or staying away from its bowl
 			return true
 
 	return false
@@ -579,15 +586,15 @@ func _tag(id: int, it: Dictionary, out: Dictionary) -> void:
 
 		if int(a.get("tame_bowl", 0)) == id and t["tame"].has(sp):
 			var rec: Dictionary = t["tame"][sp]
-			out[aid] = [100 if bool(rec.get("greet", false)) else -1, str(rec.get("name", "")), kind_name, str(rec.get("sex", "")), int(a.get("level", 0)), str(rec.get("by", ""))]
+			out[aid] = [100 if bool(rec.get("greet", false)) else -1, str(rec.get("name", "")), kind_name, str(rec.get("sex", "")), int(a.get("level", 0)), str(rec.get("by", "")), str(a.get("order", "home")), str(rec.get("posture", "passive"))]
 		elif t["trust"].has(sp) and not t["tame"].has(sp) and (wild(a) or int(a.get("bowl_lure", 0)) == id) and Vector2(a["pos"].x - c.x, a["pos"].z - c.z).length() <= float(cfg.get("smell_m", 60.0)):
 			var pct: int = clampi(int(share(id, sp) * 100.0), 1, 99)
 
 			if not out.has(aid) or int(out[aid][0]) < pct:
-				out[aid] = [pct, "", kind_name, "", int(a.get("level", 0)), ""]
+				out[aid] = [pct, "", kind_name, "", int(a.get("level", 0)), "", "", ""]
 
 
-# The tags sent to `peer` at `at` (protocol 176, animal_tags): [[animal id, share, name, kind name, sex, level, mine], ...] within tag_m.
+# The tags sent to `peer` at `at` (protocol 177, animal_tags): [[animal id, share, name, kind name, sex, level, mine, order, posture], ...] within tag_m.
 func tags_for(peer: int, at: Vector3) -> Array:
 	var out: Array = []
 	var key: String = host.key_of(peer) if host != null else ""
@@ -605,7 +612,7 @@ func tags_for(peer: int, at: Vector3) -> Array:
 			continue
 
 		var r: Array = tagged[aid]
-		out.append([int(aid), int(r[0]), str(r[1]), str(r[2]), str(r[3]), int(r[4]), is_owner(animals.animals[aid], key)])
+		out.append([int(aid), int(r[0]), str(r[1]), str(r[2]), str(r[3]), int(r[4]), is_owner(animals.animals[aid], key), str(r[6]), str(r[7])])
 
 	return out
 
@@ -648,3 +655,182 @@ func name_animal(peer: int, aid: int, text: String) -> String:
 		tagged[aid][1] = clean
 
 	return "You named it %s." % clean
+
+
+# animal_act ORDER / POSTURE / FEED (protocol 177) from `peer` on tame animal `aid`. Returns what the player is told ("" nothing).
+func act(peer: int, kind: String, aid: int, text: String) -> String:
+	if animals == null or not animals.animals.has(aid):
+		return ""
+
+	var a: Dictionary = animals.animals[aid]
+
+	if not a.has("tame_bowl") or not is_owner(a, host.key_of(peer)):
+		return "It does not answer to you."
+
+	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
+	var who: String = str(rec.get("name", "")) if str(rec.get("name", "")) != "" else "It"
+
+	if kind == "order" and text in ORDERS:
+		_order(a, text, peer)
+		return {"follow": "%s follows you.", "stay": "%s stays here.", "come": "%s comes to you.", "home": "%s goes back to its bowl."}[text] % who
+
+	if kind == "posture" and text in POSTURES:
+		rec["posture"] = text
+		host._dirty = true
+		return "%s is %s." % [who, text]
+
+	if kind == "feed":
+		var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+		if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+			return "Get closer to feed it."
+
+		return _hand_feed(peer, a, who)
+
+	return ""
+
+
+func _order(a: Dictionary, order: String, peer: int) -> void:
+	a["order"] = order
+	a.erase("order_peer")
+	a.erase("tame_drink")   # an order ends a drink under way
+	a.erase("drinking")
+	var bowl: Vector3 = host._items.get(int(a["tame_bowl"]), {}).get("pos", a["pos"])
+
+	if order == "home":
+		a["hob"] = Vector3(bowl.x, 0.0, bowl.z)
+		a["hob_m"] = float(cfg.get("keep_m", 30.0))
+	elif order == "stay":
+		a["hob"] = Vector3(a["pos"].x, 0.0, a["pos"].z)   # grazes and looks about round this spot, never far (Dave)
+		a["hob_m"] = float(cfg.get("stay_m", 8.0))
+	else:
+		a["order_peer"] = peer   # follow, or come and then stay where it reached you
+
+
+# Food in hand that it eats, E on it: it eats one piece, today's meal (Dave: "if you have a feed bag in your hand pressing e will feed
+# them"; the Feedbag item is not in the game yet, so the food itself in hand does it).
+func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
+	var number: int = host.held_number(peer)
+	var sp: String = str(a["sp"])
+
+	if number == 0 or not is_food(sp, str(host.table.id_of(number))):
+		return "Hold food it eats, then press E."
+
+	var t: Dictionary = state(int(a["tame_bowl"]))
+	var rec: Array = t["trust"].get(sp, [float(row(sp).get("days", 1)), -1])
+
+	if int(rec[1]) == _today():
+		return "%s has eaten today." % who
+
+	var inv = host.inventory_of(peer)
+	var before: Array = host._snapshot(inv)
+	inv.remove(number, 1)
+	host._send_changes(peer, inv, before)
+	t["trust"][sp] = [minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1))), _today()]
+	host._dirty = true
+	return "%s eats from your hand." % who
+
+
+# ServerAnimals._step for a tame bowl animal: following or coming to its owner, or off to drink. True while this step moved it.
+func step_tame(a: Dictionary, dt: float) -> bool:
+	if a.has("order_peer"):
+		var p: Vector3 = host._peer_pos.get(int(a["order_peer"]), Vector3.INF)
+		var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() if p != Vector3.INF else INF
+
+		if d > float(cfg.get("follow_lost_m", 150.0)):
+			_order(a, "stay", -1)   # its owner gone or far off: it stays where it is
+			return false
+
+		if d > float(cfg.get("follow_m", 3.0)):
+			var def: Dictionary = animals.species_def(a["sp"])
+			var speed: float = float(def.get("walk_mps", 1.3)) if d < 12.0 else maxf(float(def.get("lope_mps", 0.0)), float(def.get("walk_mps", 1.3)) * 2.5)
+			var to: Vector3 = Vector3(p.x, a["pos"].y, p.z)
+			animals.plan(a, to)
+			var s: Dictionary = animals.walk_step(a["pos"], to, speed, dt, animals.ground_height, animals.blocked, float(cfg.get("follow_m", 3.0)), a["heading"], animals.crossing)
+
+			if s["moved"]:
+				a["pos"] = s["pos"]
+				a["heading"] = s["heading"]
+				a["state"] = animals.HOP
+				return true
+
+		if str(a.get("order", "")) == "come":
+			_order(a, "stay", -1)   # it came: it stays by you
+
+		a["state"] = animals.GRAZE
+		return true
+
+	return _drink_step(a, dt)
+
+
+# Fresh water within drink_m of `at`: rings 2.5 m apart in 12 directions, nearest first; [the spot on the ring before it, the water point],
+# or [] for none.
+func _water_near(at: Vector3) -> Array:
+	if not animals.water_level.is_valid():
+		return []
+
+	var reach: float = float(cfg.get("drink_m", 10.0))
+	var r: float = 2.5
+
+	while r <= reach + 0.01:
+		for k in 12:
+			var ang: float = TAU * float(k) / 12.0
+			var x: float = at.x + cos(ang) * r
+			var z: float = at.z + sin(ang) * r
+
+			if animals._fresh_wet(x, z):
+				var back: float = maxf(r - 2.5, 0.0)   # the last dry ring
+				var sx: float = at.x + cos(ang) * back
+				var sz: float = at.z + sin(ang) * back
+				return [Vector3(sx, float(animals.ground_height.call(sx, sz)), sz), Vector3(x, at.y, z)]
+
+		r += 2.5
+
+	return []
+
+
+# A tame animal gets thirsty (thirst_s) and drinks at water within drink_m of where it is (Dave: "at the nearest source unless its further
+# away than say 10m. but if they get close to water and are thirsty they should stray to the water and drink until full").
+func _drink_step(a: Dictionary, dt: float) -> bool:
+	a["thirst"] = float(a.get("thirst", 0.0)) + dt
+
+	if float(a["thirst"]) < float(cfg.get("thirst_s", 1800.0)):
+		return false
+
+	if not a.has("tame_drink"):
+		if float(a.get("drink_look_s", 0.0)) > 0.0:
+			a["drink_look_s"] = float(a["drink_look_s"]) - dt
+			return false
+
+		a["drink_look_s"] = 10.0
+		var found: Array = _water_near(a["pos"])
+
+		if found.is_empty():
+			return false   # no water within drink_m: it stays thirsty and looks again as it goes
+
+		a["tame_drink"] = [found[0], found[1], 0.0]
+
+	var spot: Vector3 = a["tame_drink"][0]
+
+	if Vector2(spot.x - a["pos"].x, spot.z - a["pos"].z).length() > 1.0:
+		var s: Dictionary = animals.walk_step(a["pos"], spot, float(animals.species_def(a["sp"]).get("walk_mps", 1.3)), dt, animals.ground_height, animals.blocked, 0.8, a["heading"], animals.crossing)
+
+		if s["moved"]:
+			animals.plan(a, spot)
+			a["pos"] = s["pos"]
+			a["heading"] = s["heading"]
+			a["state"] = animals.HOP
+			return true
+
+	var water: Vector3 = a["tame_drink"][1]
+	a["state"] = animals.GRAZE
+	a["drinking"] = true   # drawn drinking (_wire_state)
+	a["heading"] = atan2(water.z - a["pos"].z, water.x - a["pos"].x)
+	a["tame_drink"][2] = float(a["tame_drink"][2]) + dt
+
+	if float(a["tame_drink"][2]) >= float(cfg.get("drink_s", 20.0)):
+		a.erase("tame_drink")
+		a.erase("drinking")
+		a["thirst"] = 0.0   # drunk its fill
+
+	return true
