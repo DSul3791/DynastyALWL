@@ -131,8 +131,8 @@ func _carbon_station(def: Dictionary) -> bool:
 
 
 # The ore this station's jobs take (the input's items; carbon is the fuel items, see part_for).
-func _takes_ore(def: Dictionary, number: int) -> bool:
-	for job_id in _station_jobs(def):
+func _takes_ore(def: Dictionary, number: int, melts: bool = true) -> bool:
+	for job_id in (_station_jobs(def) if melts else def["smelt"].get("jobs", [])):
 		for need in _job(str(job_id)).get("in", []):
 			if host.table.number_of(str(need[0])) == number:
 				return true
@@ -195,17 +195,17 @@ func _take(box, span: Vector2i, number: int, count: int) -> void:
 # The part an item goes into, "" when the station takes none of it. `target` is the store slot a put was dragged onto (-1: none, a plain
 # put, F, Store all, a storage view, Stack to nearby or an automatic pull): only Coal or Charcoal dragged onto an input slot of a carbon
 # station goes into the input, as carbon; every other put of fuel goes to the hopper.
-func part_for(def: Dictionary, number: int, target: int = -1) -> String:
+func part_for(def: Dictionary, number: int, target: int = -1, melts: bool = true) -> String:
 	if is_fuel(number):
 		var input: Vector2i = _span(def, "input")
 		return "input" if _carbon_station(def) and target >= input.x and target < input.y else "hopper"
 
-	return "input" if _takes_ore(def, number) else ""
+	return "input" if _takes_ore(def, number, melts) else ""
 
 
 # How many of `amount` the station still takes (every put path: a put, Store all, a storage view's deposit, Stack to nearby).
-func room(def: Dictionary, box, number: int, amount: int, target: int = -1) -> int:
-	var part: String = part_for(def, number, target)
+func room(def: Dictionary, box, number: int, amount: int, target: int = -1, melts: bool = true) -> int:
+	var part: String = part_for(def, number, target, melts)
 
 	if part == "" or box == null:
 		return 0
@@ -773,7 +773,7 @@ func _fix_layout(id: int, it: Dictionary, def: Dictionary) -> void:
 			left = host._out_add(id, int(row[0]), left, int(row[2]), row[3])
 
 		if left > 0:
-			var fit: int = room(def, box, int(row[0]), left, int(row[5]))
+			var fit: int = room(def, box, int(row[0]), left, int(row[5]), false)   # gear in an old store comes out in front, as before melting (QA #116)
 			left = put(def, box, int(row[0]), fit, int(row[2]), row[3], int(row[5])) + (left - fit)
 
 		if left > 0:
