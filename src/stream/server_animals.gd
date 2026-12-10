@@ -558,6 +558,34 @@ func _step_young(a: Dictionary, dt: float, near_d: float = INF, near_p: Vector3 
 		a["step_by"] = str(a.get("step_by", "")) + " young"   # which branch moved it (_no_overstep)
 
 
+# A tame horse or donkey pulling a Horse log sleigh (server_carts._lead sets hitch_at, the spot in front of the sleigh): it walks there, up
+# to HITCH_MPS, so it trots over to the sleigh when first hitched and keeps up with it after.
+const HITCH_MPS := 6.0
+
+
+func _hitched_step(a: Dictionary, dt: float) -> void:
+	a["acc"] = 0.0
+	var was: Vector3 = a["pos"]
+	var to: Vector3 = a.get("hitch_at", was)
+	var flat: Vector2 = Vector2(to.x - was.x, to.z - was.z)
+
+	if flat.length() < 0.05:
+		if bool(a.get("moving", false)):
+			a["stopped_ms"] = Time.get_ticks_msec()
+
+		a["moving"] = false
+		return
+
+	var step: float = minf(flat.length(), HITCH_MPS * dt)
+	var go: Vector2 = flat.normalized() * step
+	a["heading"] = flat.angle()
+	a["pos"] = Vector3(was.x + go.x, lerpf(was.y, to.y, step / flat.length()), was.z + go.y)
+	a["moved_ms"] = Time.get_ticks_msec()
+	a["moving"] = true
+	plan(a, to)
+	note_past(a, was, int(dt * 1000.0))
+
+
 # One drop of blood where a wounded animal is (a trail: every_m apart, at most max_drops per animal, max_total on the map,
 # gone after life_s seconds).
 func _drop_blood(a: Dictionary) -> void:
@@ -1633,6 +1661,10 @@ func tick(delta: float) -> void:
 		var a: Dictionary = animals[id]
 		a["acc"] += delta
 		sun_z = float(a["pos"].z)   # its periods by the sun of its own row
+
+		if a.has("hitched"):
+			_hitched_step(a, delta)   # pulling a Horse log sleigh: server_carts leads it, nothing else moves it
+			continue
 
 		if (id + _tick_no) % STAGGER != 0:
 			continue

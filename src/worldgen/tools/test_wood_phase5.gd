@@ -161,6 +161,7 @@ func _init() -> void:
 	old_save_checks()
 	crate_checks()
 	surface_checks()
+	hitch_checks()
 	print("test_wood_phase5: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 
@@ -202,6 +203,8 @@ func data_checks() -> void:
 	var logs: Dictionary = items._structures["log_sleigh"]
 	check(not sled.has("takes") and float(sled["each_max_kg"]) == 10.0 and float(sled["max_kg"]) == 120.0 and (sled["vehicle"]["crate_spots"] as Array).is_empty() and (wagon["vehicle"]["crate_spots"] as Array).size() == 2 and float(wagon["max_kg"]) > float(sled["max_kg"]), "the Small sleigh's box takes anything up to 10 kg a piece, 120 kg in all, with no bed for crates; the wagon has two crate spots and the largest payload")
 	check(logs.has("vehicle") and states.count(486) == 1 and (logs["takes"] as Array) == ["log"] and int(logs["max_units"]) == 7 and int(logs["slots"]) == 7 and float(logs["max_kg"]) >= 7.0 * 22.0 and (logs["vehicle"]["crate_spots"] as Array).is_empty(), "the Log sleigh is a vehicle row (state 486) that takes 7 logs (QA #127) and nothing else, and seven of the heaviest logs fit its payload")
+	var horse: Dictionary = items._structures["horse_log_sleigh"]
+	check(states.count(545) == 1 and int(horse["max_units"]) == 12 and float(horse["max_kg"]) >= 12.0 * 18.0 and bool(horse["vehicle"].get("animal_needed", false)) and (horse["vehicle"]["animal"] as Array) == ["horse", "donkey"] and [sled, logs, wagon].all(func(d): return (d["vehicle"].get("animal", []) as Array).has("horse") and not bool(d["vehicle"].get("animal_needed", false))), "the Horse log sleigh (state 545) holds 12 logs and needs a tame horse or donkey; the sleighs and the wagon take one if there is one (QA #127 idea, Dave 10 Dec 2026)")
 	check(float(logs["footprint_z"]) > float(sled["footprint_z"]) and float(logs["footprint_x"]) > float(sled["footprint_x"]), "the Log sleigh is much bigger than the Small sleigh")
 	check(items._blueprint_of_kit.has("small_log_sled") and items._blueprint_of_kit.has("small_wagon") and items._blueprint_of_kit.has("log_sleigh"), "each comes apart into its blueprint's materials (kit to blueprint)")
 
@@ -462,6 +465,31 @@ func surface_checks() -> void:
 
 
 # The puller walks from where they are to `to` in 0.2 s reports of `step` metres; the clock moves with them.
+# A stand-in for ServerAnimals: only its animals dict is read by hitching (server_carts._beast_for).
+class FakeAnimals:
+	var animals: Dictionary = {}
+
+
+# --- Hitching (QA #127 idea, Dave 10 Dec 2026): one tame horse or donkey to a sleigh or wagon ---
+func hitch_checks() -> void:
+	var fake := FakeAnimals.new()
+	var was: Variant = items.taming.animals
+	items.taming.animals = fake
+	var cart: int = place("horse_log_sleigh", 20.0, 40.0)
+	var at: Vector3 = items._items[cart]["pos"]
+	items._carts.release(1, "")
+	items.report_position(1, at + Vector3(0.0, 0.0, -1.7))
+	act(Net.ACT_CART, cart, Carts.OP_GRAB)
+	check(not items._carts.pulls.has(cart), "with no tame horse or donkey the Horse log sleigh is not taken")
+	fake.animals[9001] = {"sp": "horse", "tamed_by": items.key_of(1), "tame_bowl": 1, "pos": at + Vector3(6.0, 0.0, 0.0)}
+	act(Net.ACT_CART, cart, Carts.OP_GRAB)
+	var horse: Dictionary = fake.animals[9001]
+	check(items._carts.pulls.has(cart) and int(horse.get("hitched", 0)) == cart and horse.has("hitch_at"), "the player's tame horse 6 m off is hitched to it")
+	items._carts.release(1, "")
+	check(not horse.has("hitched") and not horse.has("hitch_at"), "let go, the horse is its own again")
+	items.taming.animals = was
+
+
 func walk(to: Vector3, step: float) -> void:
 	var here: Vector3 = items._peer_pos[1]
 
