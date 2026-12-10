@@ -306,7 +306,7 @@ func _beast_for(peer: int, cart: Dictionary, v: Dictionary) -> int:
 	for aid in host.taming.animals.animals:
 		var a: Dictionary = host.taming.animals.animals[aid]
 
-		if not (v["animal"] as Array).has(str(a.get("sp", ""))) or str(a.get("tamed_by", "")) != me or not a.has("tame_bowl") or a.has("hitched"):
+		if not (v["animal"] as Array).has(str(a.get("sp", ""))) or not host.taming.is_owner(a, me) or not a.has("tame_bowl") or a.has("hitched"):
 			continue
 
 		var d: float = Vector2(a["pos"].x - cart["pos"].x, a["pos"].z - cart["pos"].z).length()
@@ -316,6 +316,33 @@ func _beast_for(peer: int, cart: Dictionary, v: Dictionary) -> int:
 			best_d = d
 
 	return best
+
+
+# The command list's Hitch (Dave 10 Dec 2026, R-ANIMAL-TAME-BAIT): tame animal `aid` is put to the cart `peer` holds, when that cart takes
+# its kind and has no animal yet. Returns what the player is told.
+func hitch_to_held(peer: int, aid: int) -> String:
+	var id: int = int(puller_of.get(peer, 0))
+	var cart: Dictionary = host._items.get(id, {})
+	var v: Dictionary = vehicle_of(cart)
+	var a: Dictionary = host.taming.animals.animals.get(aid, {}) if host.taming != null and host.taming.animals != null else {}
+
+	if id == 0 or v.is_empty():
+		return "Take the handle of a sleigh or wagon first."
+
+	if a.is_empty() or not (v.get("animal", []) as Array).has(str(a["sp"])):
+		return "It cannot pull that."
+
+	if pulls[id].has("beast") or a.has("hitched"):
+		return "That one is already hitched."
+
+	if Vector2(a["pos"].x - cart["pos"].x, a["pos"].z - cart["pos"].z).length() > float(v.get("animal_m", 30.0)):
+		return "Bring it within %d m of it." % int(v.get("animal_m", 30.0))
+
+	pulls[id]["beast"] = aid
+	a["hitched"] = id
+	a.erase("order_peer")
+	_lead(id, cart, v)
+	return "Hitched."
 
 
 # The animal pulling cart `id` stands animal_ahead_m in front of it, facing the way it goes (ServerAnimals leaves a hitched one to this).

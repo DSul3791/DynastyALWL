@@ -1864,7 +1864,7 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(tame_tags)
 	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
 	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
-	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED}[kind], id, text)
+	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH}[kind], id, text)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")

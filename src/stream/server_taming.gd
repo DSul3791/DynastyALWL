@@ -33,6 +33,8 @@ var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waitin
 const ORDERS := ["follow", "stay", "come", "home"]
 const POSTURES := ["passive", "defensive", "aggressive"]
 var _wait: float = 0.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var last_hit: Dictionary = {}     # peer -> [animal id, msec]: the animal that player last struck ("Attack my target")
 
 
 func _init() -> void:
@@ -131,7 +133,10 @@ func catch_up(id: int) -> void:
 
 		if t["tame"].has(sp):
 			for _d in range(maxi(last + 1, today - int(cfg.get("catch_up_days", 60))), today + 1):
-				rec[0] = minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1))) if _eat(id, sp) else float(rec[0]) - 1.0
+				if _eat(id, sp):
+					rec[0] = minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1)))
+				elif rng.randf() >= float(cfg.get("fend_return", 0.75)):   # luck-exempt: Dave's odds
+					rec[0] = 0.0   # no food: it went off to feed itself and did not come back (Dave: "75% they return 25% chance they go wild again")
 
 				if float(rec[0]) <= 0.0:
 					break
@@ -194,6 +199,7 @@ func tick(delta: float, players: Array) -> void:
 		catch_up(id)
 		_keep(id, it)
 		_greet_check(id, it)
+		_guard(id)
 		_draw(id, it, nearest)
 		_tag(id, it, now_tags)
 
@@ -386,7 +392,7 @@ func untie(a: Dictionary) -> void:
 
 		a["protective"] = bool(a.get("wild_protective", false))
 
-	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer"]:
+	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer", "attack_id", "bite_s", "beg_peer", "beg_look_s", "fed_day"]:
 		a.erase(k)
 
 	a["tame"] = 0.0
@@ -462,6 +468,9 @@ func _let_go(id: int, wild_now: bool) -> void:
 func struck(a: Dictionary, peer: int) -> bool:
 	if peer < 0 or host == null:
 		return false
+
+	if not a.has("tame_bowl"):
+		last_hit[peer] = [int(a["id"]), Time.get_ticks_msec()]   # "Attack my target"
 
 	var sp: String = str(a["sp"])
 
@@ -670,6 +679,21 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
 	var who: String = str(rec.get("name", "")) if str(rec.get("name", "")) != "" else "It"
 
+	if kind in ["order", "attack", "hitch"] and hungry(a):
+		return "%s is too hungry to listen." % who   # restless and not listening (Dave)
+
+	if kind == "attack":
+		var hit: Array = last_hit.get(peer, [])
+
+		if hit.is_empty() or Time.get_ticks_msec() - int(hit[1]) > int(float(cfg.get("target_s", 30.0)) * 1000.0) or not animals.animals.has(int(hit[0])):
+			return "Strike something first, then send it."
+
+		a["attack_id"] = int(hit[0])
+		return "%s goes for it." % who
+
+	if kind == "hitch":
+		return host._carts.hitch_to_held(peer, int(a["id"])) if host._carts != null else ""
+
 	if kind == "order" and text in ORDERS:
 		_order(a, text, peer)
 		return {"follow": "%s follows you.", "stay": "%s stays here.", "come": "%s comes to you.", "home": "%s goes back to its bowl."}[text] % who
@@ -713,8 +737,14 @@ func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
 	var number: int = host.held_number(peer)
 	var sp: String = str(a["sp"])
 
+	if number != 0 and str(host.table.id_of(number)) == "feedbag":
+		number = _pack_food(peer, sp)   # a Feedbag in hand: it is fed from food in the pack (Dave: "if you have a feed bag in your hand pressing e will feed them")
+
+		if number == 0:
+			return "You carry nothing it eats."
+
 	if number == 0 or not is_food(sp, str(host.table.id_of(number))):
-		return "Hold food it eats, then press E."
+		return "Hold food it eats, or a Feedbag, then press E."
 
 	var t: Dictionary = state(int(a["tame_bowl"]))
 	var rec: Array = t["trust"].get(sp, [float(row(sp).get("days", 1)), -1])
@@ -727,12 +757,19 @@ func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
 	inv.remove(number, 1)
 	host._send_changes(peer, inv, before)
 	t["trust"][sp] = [minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1))), _today()]
+	a["fed_day"] = _today()
 	host._dirty = true
 	return "%s eats from your hand." % who
 
 
 # ServerAnimals._step for a tame bowl animal: following or coming to its owner, or off to drink. True while this step moved it.
 func step_tame(a: Dictionary, dt: float) -> bool:
+	if a.has("attack_id") and _fight_step(a, dt):
+		return true
+
+	if hungry(a) and _beg_step(a, dt):
+		return true
+
 	if a.has("order_peer"):
 		var p: Vector3 = host._peer_pos.get(int(a["order_peer"]), Vector3.INF)
 		var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() if p != Vector3.INF else INF
@@ -834,3 +871,148 @@ func _drink_step(a: Dictionary, dt: float) -> bool:
 		a["thirst"] = 0.0   # drunk its fill
 
 	return true
+
+
+# The first item number in `peer`'s pack that kind `sp` eats, 0 none.
+func _pack_food(peer: int, sp: String) -> int:
+	var inv = host.inventory_of(peer)
+
+	if inv == null:
+		return 0
+
+	for i in inv.slot_count:
+		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and is_food(sp, str(host.table.id_of(int(inv.numbers[i])))):
+			return int(inv.numbers[i])
+
+	return 0
+
+
+# Hungry: no food for it in its bowl and not fed by hand today (Dave 10 Dec 2026: "it should start become restless and not listening").
+func hungry(a: Dictionary) -> bool:
+	if not a.has("tame_bowl") or int(a.get("fed_day", -1)) == _today():
+		return false
+
+	var box = _box(host._items.get(int(a["tame_bowl"]), {}))
+	return box != null and _food_slot(box, str(a["sp"])) < 0
+
+
+# Hungry, it goes to an owner near who carries food it eats and stands by them (Dave: "if the owner has food they should come up to the
+# owner and stand there annoyingly"). True while it does.
+func _beg_step(a: Dictionary, dt: float) -> bool:
+	a["beg_look_s"] = float(a.get("beg_look_s", 0.0)) - dt
+
+	if float(a["beg_look_s"]) <= 0.0:
+		a["beg_look_s"] = 5.0
+		a.erase("beg_peer")
+
+		for peer in host._peer_key:
+			var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+			if p != Vector3.INF and is_owner(a, str(host._peer_key[peer])) and Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() <= float(cfg.get("beg_m", 45.0)) and _pack_food(int(peer), str(a["sp"])) != 0:
+				a["beg_peer"] = int(peer)
+				break
+
+	if not a.has("beg_peer"):
+		return false
+
+	var to: Vector3 = host._peer_pos.get(int(a["beg_peer"]), a["pos"])
+	return _walk_to(a, Vector3(to.x, a["pos"].y, to.z), 2.0, dt, false) or _stand(a)
+
+
+# Its owner's foe (Attack my target, or one that hurt its owner under a defensive or aggressive posture): it runs at it and bites every
+# fight_hit_s. Gone, dead, or far from its owner, and it stops.
+func _fight_step(a: Dictionary, dt: float) -> bool:
+	var tid: int = int(a["attack_id"])
+	var foe: Dictionary = animals.animals.get(tid, {})
+	var owner: int = _peer_owner(a)
+	var op: Vector3 = host._peer_pos.get(owner, a["pos"])
+
+	if foe.is_empty() or float(foe.get("hp", 1.0)) <= 0.0 or Vector2(op.x - a["pos"].x, op.z - a["pos"].z).length() > float(cfg.get("fight_lost_m", 60.0)):
+		a.erase("attack_id")
+		return false
+
+	var reach: float = float(cfg.get("fight_reach_m", 2.0))
+
+	if _walk_to(a, foe["pos"], reach, dt, true):
+		return true
+
+	a["state"] = animals.GRAZE
+	a["heading"] = atan2(foe["pos"].z - a["pos"].z, foe["pos"].x - a["pos"].x)
+	a["bite_s"] = float(a.get("bite_s", 0.0)) - dt
+
+	if float(a["bite_s"]) <= 0.0:
+		a["bite_s"] = float(cfg.get("fight_hit_s", 1.2))
+		var def: Dictionary = animals.species_def(str(a["sp"]))
+		animals.damage(tid, float(def.get("defend", {}).get("damage", cfg.get("fight_damage", 10.0))), -1, "bite")
+
+	return true
+
+
+func _walk_to(a: Dictionary, to: Vector3, near_m: float, dt: float, fast: bool) -> bool:
+	if Vector2(to.x - a["pos"].x, to.z - a["pos"].z).length() <= near_m:
+		return false
+
+	var def: Dictionary = animals.species_def(a["sp"])
+	var speed: float = maxf(float(def.get("lope_mps", 0.0)), float(def.get("walk_mps", 1.3)) * 2.5) if fast else float(def.get("walk_mps", 1.3))
+	animals.plan(a, to)
+	var s: Dictionary = animals.walk_step(a["pos"], to, speed, dt, animals.ground_height, animals.blocked, near_m, a["heading"], animals.crossing)
+
+	if not s["moved"]:
+		return false
+
+	a["pos"] = s["pos"]
+	a["heading"] = s["heading"]
+	a["state"] = animals.HOP
+	return true
+
+
+func _stand(a: Dictionary) -> bool:
+	a["state"] = animals.GRAZE
+	return true
+
+
+# An animal hurt `peer` (server_big_game _land): each tame one of theirs near, defensive or aggressive and not hungry, goes for it (Dave:
+# "defend me").
+func owner_hurt(peer: int, foe_id: int) -> void:
+	if animals == null or host == null:
+		return
+
+	var key: String = host.key_of(peer)
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	for aid in animals.animals:
+		var a: Dictionary = animals.animals[aid]
+
+		if int(aid) == foe_id or not a.has("tame_bowl") or not is_owner(a, key) or hungry(a) or p == Vector3.INF:
+			continue
+
+		if posture_of(a) != "passive" and Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() <= float(cfg.get("defend_m", 40.0)):
+			a["attack_id"] = foe_id
+
+
+func posture_of(a: Dictionary) -> String:
+	if not a.has("tame_bowl"):
+		return "passive"
+
+	return str(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}).get("posture", "passive"))
+
+
+# Aggressive and following: an aggressive wild animal within guard_m of its owner is gone for before it strikes (once a second, tick).
+func _guard(id: int) -> void:
+	for sp in kept.get(id, {}):
+		var a: Dictionary = animals.animals.get(int(kept[id][sp]), {})
+
+		if a.is_empty() or a.has("attack_id") or posture_of(a) != "aggressive" or not a.has("order_peer") or hungry(a):
+			continue
+
+		var p: Vector3 = host._peer_pos.get(int(a["order_peer"]), Vector3.INF)
+
+		if p == Vector3.INF:
+			continue
+
+		for oid in animals.animals:
+			var o: Dictionary = animals.animals[oid]
+
+			if str(o.get("temper", "")) == "aggressive" and wild(o) and Vector2(o["pos"].x - p.x, o["pos"].z - p.z).length() <= float(cfg.get("guard_m", 15.0)):
+				a["attack_id"] = int(oid)
+				break
