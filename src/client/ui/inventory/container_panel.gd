@@ -243,6 +243,7 @@ func autoload_shown() -> bool:
 # total there and the nearest pile's distance. Closed without a pick, the tick goes back to what the server says.
 func open_autoload() -> void:
 	var def: Dictionary = view._structure_by_state(int(view._world.get(view.chest_id, {}).get("state", -1)))
+	fire_takes("")   # loads cooking.json once
 	var fuel: Dictionary = view._cooking_cfg.get("fuel", {}) if is_fire() else {}
 	var rows: Array = view.autoload_choices(func(number: int) -> bool: return fuel.has(view.table.id_of(number)) if is_fire() else StoreRules.takes(def, number, view.table))
 	var menu: PopupMenu = PopupMenu.new()
