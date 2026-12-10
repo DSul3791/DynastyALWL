@@ -519,12 +519,12 @@ func _muck(st: Dictionary, box, h: Dictionary) -> void:
 	if item <= 0:
 		return
 
-	var animals: int = 0
+	var head_count: int = 0
 
 	for k in h:
-		animals += int(h[k])
+		head_count += int(h[k])
 
-	var due: float = float(st.get("muck", 0.0)) + float(animals) * float(row.get("per_day", 0.0)) / 24.0
+	var due: float = float(st.get("muck", 0.0)) + float(head_count) * float(row.get("per_day", 0.0)) / 24.0
 
 	while due >= 1.0:
 		due -= 1.0
