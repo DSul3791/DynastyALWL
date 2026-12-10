@@ -45,6 +45,7 @@ There are no oxen, bulls or turkeys, and no barn, shed or sale stand pieces. Tho
 - **Large gardens.** The till grid already grows. The fun is in scale. A hoe or a horse-drawn plough tills a bigger patch per stroke (a plough would be new, so it's a question). Harvest with a scythe takes a whole row at once.
 
 ## 2. Livestock and pets
+- **Taming by bait, tame level and commands (Dave 10 Dec):** see [Taming by bait](TAMING_BY_BAIT.md).
 - **Staying tame (Dave 10 Dec).** You tame an animal by feeding it. It stays tame as long as it gets back to its barn every couple of days to eat from the trough and rest in the barn's comfort. On the trail you can carry food and feed it by hand instead. It drinks from a river, a barrel or a water trough. One rule: fed and watered every couple of days, it stays tame. (What happens past that, whether it goes wild or wanders off, is a question.)
 - **One simple keeping rule for every farm animal.** It is kept in a barn stall, pen, coop or cage and fed from a trough. It gives something without a minigame:
   - chicken, duck and goose: eggs and feathers
