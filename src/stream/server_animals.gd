@@ -1997,6 +1997,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if a.has("greet_peer") and taming != null and taming.step_greet(a, dt):
 		return   # newly tame: it walks up to its owner (server_taming.gd, Dave 10 Dec 2026: "this is how they know its tamed")
 
+	if a.has("tame_bowl") and not a.has("greet_peer") and not a.has("hitched") and taming != null and taming.step_tame(a, dt):
+		return   # tame: following or coming to its owner, or off to drink (server_taming.gd commands)
+
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
 		return

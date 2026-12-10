@@ -1864,6 +1864,7 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(tame_tags)
 	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
 	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
+	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED}[kind], id, text)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
@@ -6219,6 +6220,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		pass
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shot_lock else Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and KeyBindings.released(event, "interact") and not _tame_e.is_empty():
+		var tapped: int = int(_tame_e[0])
+		_tame_e = []
+
+		if tame_tags.on_act.is_valid():
+			tame_tags.on_act.call(tapped, "feed", "")   # a tap on your tame animal: it eats the food in your hand (Dave 10 Dec 2026)
 	elif event is InputEventKey and KeyBindings.released(event, "interact") and items != null:
 		items.release_e()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -6664,11 +6671,38 @@ func _screen_up() -> bool:
 
 
 # E on a tame animal of yours with no name yet opens the naming window (bait taming, Dave 10 Dec 2026). True when it opened.
+# On one of yours already named, E starts a hold: held, its command list opens (_tame_hold_check); a tap feeds it from your hand.
 func _name_tame() -> bool:
 	if tame_tags == null or camera == null:
 		return false
 
-	return tame_tags.ask_name(tame_tags.aimed_tame(camera.global_position, -camera.global_transform.basis.z, body.global_position, 3.0))
+	var id: int = tame_tags.aimed_tame(camera.global_position, -camera.global_transform.basis.z, body.global_position, 3.0)
+
+	if tame_tags.ask_name(id):
+		return true
+
+	if tame_tags.is_mine(id):
+		_tame_e = [id, Time.get_ticks_msec()]
+		return true
+
+	return false
+
+
+var _tame_e: Array = []   # [animal id, msec E went down] while E is held on a tame animal of yours
+
+
+func _tame_hold_check() -> void:
+	if _tame_e.is_empty():
+		return
+
+	if not KeyBindings.held("interact"):
+		_tame_e = []
+		return
+
+	if Time.get_ticks_msec() - int(_tame_e[1]) >= int(InventoryViewScript.HOLD_E_S * 1000.0):
+		var id: int = int(_tame_e[0])
+		_tame_e = []
+		tame_tags.ask_commands(id)
 
 
 func _move_player(delta: float) -> void:
@@ -7323,6 +7357,7 @@ func _process(delta: float) -> void:
 	Probe.frame(delta)
 	_note_after_welcome(delta)
 	_tick_hint_card()
+	_tame_hold_check()
 
 	if _first_draw_hold.busy and _first_draw_hold.step():
 		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))

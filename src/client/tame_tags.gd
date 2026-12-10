@@ -4,7 +4,15 @@ extends Node3D
 # bowl shows its trust as a coloured number over it: red low, orange low-mid, yellow just above half, neon green at 100 (tame, coming to
 # greet); gone once it has greeted. The number is drawn in the world, so a spyglass reads it from afar. A tame one, looked at with
 # inspection on, reads "name, kind, male/female, tamed" (never who tamed it). E on a tame one of yours with no name opens the naming window:
-# its kind, sex and level, a name box and Submit (animal_act NAME).
+# its kind, sex and level, a name box and Submit (animal_act NAME). Hold E on a tame one of yours opens its command list (Dave 10 Dec 2026:
+# "hold e on a tamed animal you control and a window pops up with a list of options you can scroll through with a mouse and pick. it can
+# have categories"; no wheel): Movement, Posture, Food (protocol 177).
+
+const COMMANDS := [
+	["Movement", [["Follow me", "order", "follow"], ["Stay here", "order", "stay"], ["Come to me", "order", "come"], ["Go back to its bowl", "order", "home"]]],
+	["Posture", [["Passive", "posture", "passive"], ["Defensive", "posture", "defensive"], ["Aggressive", "posture", "aggressive"]]],
+	["Food", [["Feed it the food in my hand", "feed", ""]]],
+]
 
 const LIFT_M := 1.6               # the number this far over the animal's feet
 const PICK_DEG := 12.0            # E and inspection take the tagged animal within this angle of the look
@@ -16,6 +24,7 @@ const GREEN := Color(0.25, 1.0, 0.2)   # neon green: tame
 var tags: Dictionary = {}         # animal id -> [share, name, kind name, sex, level, mine]
 var drawn: Callable               # () -> [[id, position], ...] of the animals drawn (animal_view.drawn_positions)
 var on_name: Callable             # (animal id, name): the Submit button
+var on_act: Callable              # (animal id, kind "order" / "posture" / "feed", text): a pick in the command list
 var _labels: Dictionary = {}      # animal id -> Label3D
 var _box: Variant = null          # the naming window while open: {"layer", "edit", "id"}
 
@@ -130,22 +139,7 @@ func ask_name(id: int) -> bool:
 		return false
 
 	var row: Array = tags[id]
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.layer = 90
-	add_child(layer)
-	var centre: CenterContainer = CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(centre)
-	var panel: PanelContainer = PanelContainer.new()
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.13, 0.15, 0.95)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(22.0)
-	panel.add_theme_stylebox_override("panel", style)
-	centre.add_child(panel)
-	var rows: VBoxContainer = VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 10)
-	panel.add_child(rows)
+	var rows: VBoxContainer = _window(id)
 
 	for line in ["Name your animal", "Type: %s" % str(row[2]), "Sex: %s" % {"m": "Male", "f": "Female"}.get(str(row[3]), "Unknown"), "Level: %d" % maxi(int(row[4]), 1)]:
 		var l: Label = Label.new()
@@ -162,14 +156,89 @@ func ask_name(id: int) -> bool:
 	rows.add_child(submit)
 	submit.pressed.connect(_submit)
 	edit.text_submitted.connect(func(_t: String) -> void: _submit())
-	_box = {"layer": layer, "edit": edit, "id": id}
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_box["edit"] = edit
 	edit.grab_focus()
 	return true
 
 
+# Whether tame animal `id` is yours to command (its owner or their clan).
+func is_mine(id: int) -> bool:
+	return tags.has(id) and bool(tags[id][5]) and int(tags[id][0]) < 0
+
+
+# Hold E on tame animal `id` of yours: its command list, by category, scrolled with the mouse; the current order and posture are marked.
+func ask_commands(id: int) -> bool:
+	if _box != null or not is_mine(id):
+		return false
+
+	var row: Array = tags[id]
+	var rows: VBoxContainer = _window(id)
+	var title: Label = Label.new()
+	title.text = "%s (%s)" % [str(row[1]) if str(row[1]) != "" else str(row[2]), str(row[2])] if str(row[1]) != "" else str(row[2])
+	rows.add_child(title)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(300.0, 260.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rows.add_child(scroll)
+	var list: VBoxContainer = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+
+	for group in COMMANDS:
+		var head: Label = Label.new()
+		head.text = str(group[0])
+		head.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+		list.add_child(head)
+
+		for pick in group[1]:
+			var b: Button = Button.new()
+			var now: bool = (str(pick[1]) == "order" and str(row[6]) == str(pick[2])) or (str(pick[1]) == "posture" and str(row[7]) == str(pick[2]))
+			b.text = ("> " if now else "   ") + str(pick[0])
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var kind: String = str(pick[1])
+			var text: String = str(pick[2])
+			b.pressed.connect(func() -> void:
+				if on_act.is_valid():
+					on_act.call(id, kind, text)
+
+				close_box())
+			list.add_child(b)
+
+	var shut: Button = Button.new()
+	shut.text = "Close"
+	shut.pressed.connect(close_box)
+	rows.add_child(shut)
+	return true
+
+
+# A centred window for animal `id`; its rows box is returned, the window is the open box.
+func _window(id: int) -> VBoxContainer:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var centre: CenterContainer = CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(centre)
+	var panel: PanelContainer = PanelContainer.new()
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.13, 0.15, 0.95)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(22.0)
+	panel.add_theme_stylebox_override("panel", style)
+	centre.add_child(panel)
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 10)
+	panel.add_child(rows)
+	_box = {"layer": layer, "id": id}
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	return rows
+
+
 func _submit() -> void:
 	if _box == null:
+		return
+
+	if not _box.has("edit"):
 		return
 
 	var text: String = (_box["edit"] as LineEdit).text.strip_edges()
