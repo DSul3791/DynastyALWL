@@ -65,9 +65,9 @@ func _init() -> void:
 	var crude: Dictionary = Wear.rule_for(cfg, "thatch_wall", tiers)
 	var week_s: float = float(cfg["tiers"]["week_game_days"]) * Wear.GAME_DAY_S
 	check(int(cfg["tiers"]["week_game_days"]) == 7, "the time base is a game week (Dave 5 Dec 2026)")
-	var upkeep_s: float = week_s * float(cfg["tiers"]["ladder"]["crude"]["upkeep_weeks"])
-	check(is_equal_approx(Wear.condition(crude, 0.0, upkeep_s), float(cfg["tiers"]["shows_wear_at"])) and Wear.stage(crude, Wear.condition(crude, 0.0, upkeep_s)) == 1, "a crude piece shows wear after its upkeep weeks")
-	check(Wear.stage(crude, Wear.condition(crude, 0.0, upkeep_s * 0.5)) == 0, "half that: sound")
+	var crude_upkeep_s: float = week_s * float(cfg["tiers"]["ladder"]["crude"]["upkeep_weeks"])
+	check(is_equal_approx(Wear.condition(crude, 0.0, crude_upkeep_s), float(cfg["tiers"]["shows_wear_at"])) and Wear.stage(crude, Wear.condition(crude, 0.0, crude_upkeep_s)) == 1, "a crude piece shows wear after its upkeep weeks")
+	check(Wear.stage(crude, Wear.condition(crude, 0.0, crude_upkeep_s * 0.5)) == 0, "half that: sound")
 	check(absf(float(crude["T_s"]) / Wear.GAME_DAY_S - 720.0) < 2.0, "a crude piece lasts a month of real time, 720 game days (Dave 9 Dec 2026; %.0f)" % (float(crude["T_s"]) / Wear.GAME_DAY_S))
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]) * 0.8)) == 2, "near its end: failing")
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]))) == 3, "at the end of its life: collapsed")

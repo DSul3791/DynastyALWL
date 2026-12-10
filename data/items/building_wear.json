@@ -2,7 +2,7 @@
 	"note": "Building wear (DESIGN_IDEAS.md Section 8.13, Dave 4 Nov 2026: go; the tier ladder, Dave 5 Dec 2026, R-BUILD-TIER-WEAR). A piece's condition is worked out lazily from the game time since it was last cared for (placed or repaired, struct 'born'). Every hammer-built piece wears by its tier (\"tiers\" below). Only the kinds in \"kinds\" wear by a material instead: condition = 1 - (1 - floor) * min(1, t / T) squared, T in game days (a game day is 3600 real seconds), never below the floor and never falling. Repair (hammer, Repair mode) costs repair_share of the piece's blueprint materials times the condition it lost (rounded up, at least 1 of each), taken from loose items near the piece, then containers within reach, then the pack, and sets the piece back to full condition. A piece above good_condition counts as in good repair.",
 	"materials": {
 		"pipe_wood": {
-			"T_game_days": 56,
+			"T_game_days": 720,
 			"floor": 0.25
 		}
 	},
