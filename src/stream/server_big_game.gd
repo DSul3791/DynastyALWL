@@ -660,6 +660,11 @@ func _land(a: Dictionary, def: Dictionary, peer: int, damage_x: float = 1.0) -> 
 	if struck.is_valid():
 		struck.call(a, peer, landed)
 
+	var taming: Variant = host.get("taming") if host is Object else null
+
+	if taming != null:
+		taming.owner_hurt(peer, int(a["id"]))   # "defend me": its owner's defensive or aggressive tame animals go for it (server_taming.gd)
+
 
 # How far a point is, on the ground, from the stretch a charge covered this step (a0 to a1). A step can be longer than hit_m when the
 # server runs slowly, so the end point alone could pass a player by.

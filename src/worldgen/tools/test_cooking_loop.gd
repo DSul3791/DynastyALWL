@@ -286,6 +286,11 @@ func _init() -> void:
 	var eligible: int = 0
 	var skipped: Array = []
 	var used: Dictionary = {}   # every item some live recipe takes, a group's members too
+	var sown: Dictionary = {}   # every crop's seed (crops.json): planting is its use (the blueberry seed washed out of its berries, recipe 812)
+	var crops_file: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/crops.json"))
+
+	for c in (crops_file.get("crops", {}) as Dictionary).values() if typeof(crops_file) == TYPE_DICTIONARY else []:
+		sown[str(c.get("seed", ""))] = true
 	var dead: Array = []
 
 	for n in items.recipes.numbers():
@@ -332,7 +337,7 @@ func _init() -> void:
 		check(got >= int(r["gives"][1]), "1. %s%s gives %d %s (%d)" % [rid, " at " + station if station != "" else " by hand", int(r["gives"][1]), out_id, got], peer)
 		var kcal: int = VitalsRules.food_value(out_id, items._vitals_cfg)
 
-		if kcal <= 0 and VitalsRules.drink_value(out_id, items._vitals_cfg) <= 0 and VitalsRules.heal_value(out_id, items._vitals_cfg) <= 0 and not items._vitals_cfg.get("medicines", {}).has(out_id) and not items._vitals_cfg.get("energy_aids", {}).has(out_id) and not used.has(out_n) and not dead.has(out_id):
+		if kcal <= 0 and VitalsRules.drink_value(out_id, items._vitals_cfg) <= 0 and VitalsRules.heal_value(out_id, items._vitals_cfg) <= 0 and not items._vitals_cfg.get("medicines", {}).has(out_id) and not items._vitals_cfg.get("energy_aids", {}).has(out_id) and not used.has(out_n) and not sown.has(out_id) and not dead.has(out_id):
 			dead.append(out_id)
 
 		if dishes.has(out_id) and dishes[out_id].has("kcal"):
@@ -344,7 +349,7 @@ func _init() -> void:
 
 		items.peer_left(peer)
 
-	check(dead.is_empty(), "1. every food recipe gives something that feeds, drinks, heals, cures, gives energy or goes into another recipe (%s do none)" % str(dead))
+	check(dead.is_empty(), "1. every food recipe gives something that feeds, drinks, heals, cures, gives energy, is sown or goes into another recipe (%s do none)" % str(dead))
 	check(eligible > 0 and made_n == eligible, "1. %d of %d live food recipes made (%d matured in a jar, left to test_goal_events: %s)" % [made_n, eligible, skipped.size(), str(skipped)])
 
 	# 2. Every raw food the campfire cooks: on the fire and in its store, into its cooks_into row, keeping longer than raw.

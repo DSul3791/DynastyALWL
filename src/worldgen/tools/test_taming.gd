@@ -230,6 +230,58 @@ func _init() -> void:
 	check(taming.act(1, "order", hen, "home") == "Henrietta goes back to its bowl." and float(bird["hob_m"]) == 30.0 and flat(bird["hob"], items._items[bowl]["pos"]) < 0.01, "Go back to its bowl")
 	items.report_held(1, 0)
 
+	# Slice 3. Hungry (its bowl empty, not fed by hand today): it will not take orders, and goes to stand by an owner who carries its food.
+	var suet: int = items.table.number_of("suet_cake")
+	var suet_had: int = box.count_of(suet)
+	box.remove(suet, suet_had)
+	taming.state(bowl)["tame"]["chicken"].erase("fed_day")
+	clock[0] += DAY
+	taming.cfg["fend_return"] = 1.0
+	taming.catch_up(bowl)   # a new day with an empty bowl: catch_up marks the day, it has not eaten (and it came back)
+	taming.cfg["fend_return"] = 0.75
+	check(taming.hungry(bird) and taming.act(1, "order", hen, "follow") == "Henrietta is too hungry to listen.", "hungry, it will not listen")
+	stand(items, bird["pos"] + Vector3(12.0, 0.0, 0.0))
+	items.inventory_of(1).add(wheat, 1)
+
+	for _k in 200:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(flat(bird["pos"], infos[0]["pos"]) <= 2.5, "hungry, it comes to stand by its owner who carries its food (%.1f m)" % flat(bird["pos"], infos[0]["pos"]))
+	# A Feedbag in hand feeds it from the pack.
+	var bag: int = items.table.number_of("feedbag")
+	items.inventory_of(1).add(bag, 1)
+	items.report_held(1, bag)
+	check(bag > 0 and taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and not taming.hungry(bird), "a Feedbag in hand: it eats from the food in the pack and is no longer hungry")
+	items.report_held(1, 0)
+	box.add(suet, suet_had)
+	# Attack my target: the animal its owner last struck; it runs at it and bites.
+	var foe: int = animals.spawn("deer", bird["pos"].x + 8.0, bird["pos"].z)
+	taming.struck(animals.animals[foe], 1)
+	var foe_hp: float = float(animals.animals[foe]["hp"])
+	check(taming.act(1, "attack", hen, "") == "Henrietta goes for it." and int(bird.get("attack_id", 0)) == foe, "Attack my target: it goes for what its owner struck")
+
+	for _k in 120:
+		if not animals.animals.has(foe):
+			break
+
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(not animals.animals.has(foe) or float(animals.animals[foe]["hp"]) < foe_hp, "it bites its target")
+	animals.animals.erase(foe)
+	bird.erase("attack_id")
+	# Defend me: an animal hurts its owner; defensive, it goes for it; passive, it does not.
+	var biter: int = animals.spawn("deer", bird["pos"].x + 5.0, bird["pos"].z)
+	taming.state(bowl)["tame"]["chicken"]["posture"] = "passive"
+	taming.owner_hurt(1, biter)
+	check(not bird.has("attack_id"), "passive: it leaves its owner's attacker be")
+	taming.state(bowl)["tame"]["chicken"]["posture"] = "defensive"
+	taming.owner_hurt(1, biter)
+	check(int(bird.get("attack_id", 0)) == biter, "defensive: it goes for its owner's attacker")
+	animals.animals.erase(biter)
+	bird.erase("attack_id")
+	taming.state(bowl)["tame"]["chicken"]["posture"] = "passive"
+	check(taming.act(1, "hitch", hen, "") == "Take the handle of a sleigh or wagon first.", "Hitch needs a sleigh or wagon in hand")
+
 	# A deer: one step a game day; a player within 15 m of the bowl keeps it off.
 	stand(items, Vector3(0.0, GROUND, -40.0))
 	box.add(items.table.number_of("carrot"), 10)
@@ -265,8 +317,14 @@ func _init() -> void:
 	# The tame chicken: a day with no suet cake costs its one step and it goes wild.
 	box.remove(items.table.number_of("suet_cake"), box.count_of(items.table.number_of("suet_cake")))
 	clock[0] += DAY
+	taming.cfg["fend_return"] = 1.0
 	taming.catch_up(bowl)
-	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a tame chicken a game day without its food goes wild")
+	check(taming.state(bowl)["tame"].has("chicken"), "a day with an empty bowl: it fed itself and came back (the 75%)")
+	clock[0] += DAY
+	taming.cfg["fend_return"] = 0.0
+	taming.catch_up(bowl)
+	taming.cfg["fend_return"] = 0.75
+	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a day with an empty bowl and it did not come back: wild again (the 25%)")
 
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)

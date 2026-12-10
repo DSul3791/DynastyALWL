@@ -10,7 +10,9 @@ extends Node3D
 
 const COMMANDS := [
 	["Movement", [["Follow me", "order", "follow"], ["Stay here", "order", "stay"], ["Come to me", "order", "come"], ["Go back to its bowl", "order", "home"]]],
-	["Posture", [["Passive", "posture", "passive"], ["Defensive", "posture", "defensive"], ["Aggressive", "posture", "aggressive"]]],
+	["Fight", [["Attack my target", "attack", ""]]],
+	["Posture", [["Passive", "posture", "passive"], ["Defensive (defends me)", "posture", "defensive"], ["Aggressive (goes for threats)", "posture", "aggressive"]]],
+	["Hitching", [["Hitch to the sleigh or wagon I hold", "hitch", ""]]],
 	["Food", [["Feed it the food in my hand", "feed", ""]]],
 ]
 
