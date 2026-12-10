@@ -1158,7 +1158,8 @@ static func load_owner_bushes() -> void:
 
 # The game's own leaf shader for an owner-made bush, with the model's painted texture (Lane A 10 Dec 2026: drawn with the glb's plain material the bush read
 # orange and pink in the noon sun, its texture about twice as bright as the game's leaves). OWNER_BUSH_SHADE darkens it to the built leaves' brightness
-# (leaf texture about 0.62 times the species tint) in place of the per-plant tint; no specular, the crown shading, back-light and sway as the other plants.
+# (leaf texture about 0.62 times the species tint) in place of the per-plant tint; no specular, the crown shading and back-light of the other plants
+# (shortcut: not in _tree_materials, so it sways by the plain two sines, not set_wind, and takes no snow).
 const OWNER_BUSH_SHADE := 0.45
 
 
