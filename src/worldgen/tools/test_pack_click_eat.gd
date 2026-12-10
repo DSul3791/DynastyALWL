@@ -143,6 +143,15 @@ func _initialize() -> void:
 	view._selected = -1
 	await _key(KEY_E)
 	check(net.inventory_action.calls.is_empty(), "nothing selected, the pointer on a container slot: E sends nothing (%s)" % str(net.inventory_action.calls))
+	_reset(view, net, router)
+
+	# Dave 10 Dec 2026: with a container open the pack's own keys still work: S on the pack slot under the pointer splits it.
+	await _move(at)
+	view._chest_hover = [false, slot]
+	await _key(KEY_S)
+	check(net.inventory_action.calls.has([Net.ACT_SPLIT, slot, 0]), "with a container open, hover + S splits the pack stack (%s)" % str(net.inventory_action.calls))
+	_reset(view, net, router)
+	view._selected = -1
 	view._chest_hover = []
 	view.chest_mode = false
 	_reset(view, net, router)
