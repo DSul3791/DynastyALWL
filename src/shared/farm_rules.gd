@@ -109,6 +109,26 @@ const BUSH_SPACING_M := 2.0    # PROVISIONAL: bushes two metres apart (the serve
 const TREE_SPACING_M := 3.0    # PROVISIONAL: tree seeds three metres apart (the server's own gap is PLANT_TREE_GAP_M, 2 m)
 
 
+# Plants a side in one square metre of a bed for a crop row (Dave 10 Dec 2026: "one plant per dot", the dots "the appropriate size apart according to
+# the plant type"): crops.json "dot_m" (0.3 m gives 3 by 3, 0.5 m 2 by 2), at most 3; one for a crop without it (bushes and trees keep spacing_m between cells).
+const DOTS_MAX := 3
+
+
+static func dots_per_side(crop_row: Dictionary) -> int:
+	return clampi(roundi(1.0 / float(crop_row["dot_m"])), 1, DOTS_MAX) if float(crop_row.get("dot_m", 0.0)) > 0.0 else 1
+
+
+# The dots' offsets inside a square metre (unturned, about its middle), n a side.
+static func dot_offsets(n: int) -> Array:
+	var out: Array = []
+
+	for a in n:
+		for c in n:
+			out.append(Vector2((float(c) + 0.5) / float(n) - 0.5, (float(a) + 0.5) / float(n) - 0.5))
+
+	return out
+
+
 # The next grid side `by` steps (Alt + arrow) from `side`, along GRID_SIDES.
 static func side_step(side: int, by: int) -> int:
 	var at: int = GRID_SIDES.find(side)

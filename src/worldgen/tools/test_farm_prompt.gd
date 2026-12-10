@@ -135,5 +135,11 @@ func _init() -> void:
 	var plot: Node3D = CropLook.build("wheat", 3, 2.0)
 	check(plot.get_child_count() == 1, "a 2 m planter gets one plant")
 	plot.free()
+	# Dave 10 Dec 2026: one plant a dot, the dots at the plant's own spacing (crops.json dot_m); the crop and its yield stay one a square metre.
+	check(FarmRules.dots_per_side(crops["carrot"]) == 3 and FarmRules.dots_per_side(crops["cabbage"]) == 2 and FarmRules.dots_per_side(crops["blueberry"]) == 1 and FarmRules.dot_offsets(3).size() == 9, "carrots stand 3 by 3 in a square metre, cabbages 2 by 2, a bush alone")
+	var carrots: Node3D = CropLook.build("carrot", 3, 1.0, Callable(), 3)
+	var many: MultiMeshInstance3D = carrots.get_child(0) as MultiMeshInstance3D
+	check(carrots.get_child_count() == 1 and many != null and many.multimesh.instance_count == 9, "a square metre of carrots is drawn as 9 plants in one draw")
+	carrots.free()
 	print("farm prompt: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
