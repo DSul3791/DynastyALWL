@@ -27910,8 +27910,9 @@ func _till_plan(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, code:
 	var regions: Array = []   # a big garden is levelled a block's spots at a time (each edit looks at a few hundred spots, not every one): spot indices by block
 
 	if mode == TILL_GARDEN and maxi(w, d) > FarmRules.BLOCK_SIDE:
-		var across: int = w / FarmRules.BLOCK_SIDE
-		blocks = FarmRules.grid_points(across, d / FarmRules.BLOCK_SIDE, float(FarmRules.BLOCK_SIDE), centre, yaw_deg)
+		var across: int = floori(float(w) / FarmRules.BLOCK_SIDE)
+		var along: int = floori(float(d) / FarmRules.BLOCK_SIDE)
+		blocks = FarmRules.grid_points(across, along, float(FarmRules.BLOCK_SIDE), centre, yaw_deg)
 		regions.resize(blocks.size())
 
 		for k in regions.size():
@@ -27920,7 +27921,7 @@ func _till_plan(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, code:
 		for n in spots.size():
 			var local: Vector2 = (spots[n] as Vector2).rotated(-turn)
 			var bx: int = clampi(floori((local.x + float(w) * 0.5) / FarmRules.BLOCK_SIDE), 0, across - 1)
-			var bz: int = clampi(floori((local.y + float(d) * 0.5) / FarmRules.BLOCK_SIDE), 0, d / FarmRules.BLOCK_SIDE - 1)
+			var bz: int = clampi(floori((local.y + float(d) * 0.5) / FarmRules.BLOCK_SIDE), 0, along - 1)
 			regions[bz * across + bx].append(n)
 
 	return {"why": "", "mode": mode, "w": w, "d": d, "yaw": yaw_deg, "centre": Vector3(centre.x, mean, centre.y), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "cells": cells, "blocks": blocks, "regions": regions, "region": 0, "idle": 0, "rocks": rocks, "cap": cap, "made": 0, "worked": 0, "next_ms": 0, "reach": reach, "slot": held_slot}

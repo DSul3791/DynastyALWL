@@ -820,7 +820,7 @@ func _garden_till_checks() -> void:
 
 
 # Dave 10 Dec 2026: the hoe grid grows to 100 by 100; a garden over 10 m a side is tilled in 10 m blocks, each a crop to the square metre.
-func _big_garden_checks(made_edits: Array, verdicts: Array) -> void:
+func _big_garden_checks(made_edits: Array, _verdicts: Array) -> void:
 	var inv = items.inventory_of(1)
 	var hoe: int = HeldTool.slot_of(items, "hoe")
 	check(FarmRules.side_step(10, 1) == 20 and FarmRules.side_step(20, -1) == 10 and FarmRules.side_step(100, 1) == 100 and FarmRules.side_step(1, -1) == 1 and FarmRules.side_step(7, 1) == 8, "grid sides go 1 to 10 a metre at a time, then 20 to 100 ten at a time")

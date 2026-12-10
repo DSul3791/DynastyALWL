@@ -3786,7 +3786,7 @@ func _garden_shown(request: Dictionary, points: Array, dots: bool) -> Array:
 
 	for n in points.size():
 		var c: int = n % w
-		var a: int = n / w
+		var a: int = floori(float(n) / float(w))
 
 		if c == 0 or a == 0 or c == w - 1 or a == d - 1 or (dots and Vector2(points[n].x - me.x, points[n].y - me.z).length() <= GARDEN_MARK_REACH_M):
 			shown.append(n)

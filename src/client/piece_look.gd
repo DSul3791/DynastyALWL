@@ -711,7 +711,7 @@ static func _tilled_block_pixels(normal_map: bool) -> Image:
 			image.blit_rect(tile, Rect2i(0, 0, TILLED_BLOCK_PX, TILLED_BLOCK_PX), Vector2i(bx * TILLED_BLOCK_PX, by * TILLED_BLOCK_PX))
 
 	if not normal_map:
-		var band: int = TILLED_BLOCK_PX / 8   # the last few centimetres fade out, so blocks side by side read as one garden
+		var band: int = floori(TILLED_BLOCK_PX / 8.0)   # the last few centimetres fade out, so blocks side by side read as one garden
 
 		for n in band:
 			var a: float = float(n + 1) / float(band + 1)
