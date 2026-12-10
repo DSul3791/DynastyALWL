@@ -176,7 +176,7 @@ func tick(delta: float, players: Array) -> void:
 		for p in players:
 			nearest = minf(nearest, Vector2(p.x - it["pos"].x, p.z - it["pos"].z).length())
 
-		if nearest > float(cfg.get("wake_m", 150.0)):
+		if nearest > float(cfg.get("wake_m", 150.0)) and not _hitched_here(id):   # one pulling a Horse log sleigh far off keeps its bowl's animals
 			_let_go(id, false)
 			continue
 
@@ -409,6 +409,18 @@ func _keep(id: int, it: Dictionary) -> void:
 			have[sp] = made
 
 	kept[id] = have
+
+
+# True when one of bowl `id`'s tame ones is pulling a sleigh (server_carts "hitched").
+func _hitched_here(id: int) -> bool:
+	if animals == null:
+		return false
+
+	for sp in kept.get(id, {}):
+		if animals.animals.has(int(kept[id][sp])) and animals.animals[int(kept[id][sp])].has("hitched"):
+			return true
+
+	return false
 
 
 # Bowl `id`'s tame ones: nobody near, they are taken away (made again on the next visit); the bowl taken down (`wild`), they are untied

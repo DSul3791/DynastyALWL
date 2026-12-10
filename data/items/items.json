@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1676,
+	"next_number": 1677,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -13215,6 +13215,16 @@
 			"unstackable": true,
 			"look_alikes": [],
 			"note": "Placed vehicle (Dave 4 Dec 2026, R-HAUL-SLEIGHS; PROVISIONAL: 4 Logs, 12 Sticks and 8 Twine, hammer blueprint 381). Row state 486; the Handcart's pulled-vehicle controller (server_carts.gd). Holds 4 logs (structures.json max_units) and shows each one."
+		},
+		"horse_log_sleigh": {
+			"number": 1676,
+			"name": "Horse log sleigh",
+			"description": "A long log sleigh pulled by a horse or donkey you tamed. Hauls up to twelve logs.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"note": "Placed vehicle (QA #127 idea, Dave yes 10 Dec 2026: a 12-log sleigh pulled by a donkey or horse; he chose his own tame animal walking in front). Hammer blueprint 424, row state 545; server_carts.gd: taking its handle needs a horse or donkey the player tamed within vehicle.animal_m, which then walks in front of it until let go. PROVISIONAL cost: 6 Logs, 16 Sticks, 12 Twine."
 		},
 		"small_wagon": {
 			"number": 1482,

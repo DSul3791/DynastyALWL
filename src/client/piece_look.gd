@@ -3721,6 +3721,39 @@ static func log_sleigh() -> Node3D:
 	return root
 
 
+# The Horse log sleigh (QA #127 idea, Dave 10 Dec 2026), 1.4 x 4.4, pulled from +Z by a tame horse or donkey: two long iron-shod runners and
+# two bunks, its Load1 to Load12 logs in rows of 5, 4 and 3. 4 boxes and 12 five-sided logs, 288 triangles (the 300 cap, a GTX 1050).
+static func horse_log_sleigh() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+
+	for x in [-0.6, 0.6]:
+		_box(root, Vector3(0.12, 0.1, 4.2), Vector3(x, 0.05, 0.0), _steel)                  # a runner
+
+	for z in [-1.4, 1.4]:
+		_box(root, Vector3(1.4, 0.17, 0.14), Vector3(0.0, 0.185, z), _frame)                # a bunk, its top at 0.27 m
+
+	var logs: Node3D = Node3D.new()
+	logs.name = "Load"
+	root.add_child(logs)
+	var i: int = 0
+
+	for row in [[0.41, [0.0, -0.3, 0.3, -0.6, 0.6]], [0.65, [-0.15, 0.15, -0.45, 0.45]], [0.89, [0.0, -0.3, 0.3]]]:
+		for x in row[1]:
+			i += 1
+			var spot: Node3D = Node3D.new()
+			spot.name = "Load%d" % i
+			spot.position = Vector3(float(x), float(row[0]), 0.0)
+			spot.visible = false
+			logs.add_child(spot)
+			var mesh: MeshInstance3D = _cyl(spot, 0.14, 4.0, Vector3.ZERO, _log, 5)
+			(mesh.mesh as CylinderMesh).rings = 0
+			mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+
+	_solid(root, Vector3(1.4, 1.0, 4.4), Vector3(0.0, 0.5, 0.0))
+	return root
+
+
 # Shows the first `count` of a loaded look's Load1 to Load7 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
 static func show_load(node: Node3D, count: int) -> void:
 	var logs: Node = node.get_node_or_null("Load")
