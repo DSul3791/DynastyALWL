@@ -206,7 +206,7 @@ func _init() -> void:
 
 	check(accepted == 1000 and s.world_item_count() == accepted, "no cap on world items (%d accepted of 1000)" % accepted)
 
-	# Fires: 40 kits in one chunk give 8 fires.
+	# Fires: kits in one chunk all place, no count cap.
 	s.peer_connected_hello(1, "abcdef123456")
 	s.action(1, Net.ACT_ADMIN_GIVE, s.table.number_of("campfire_kit"), 0, 30, Vector3.ZERO)
 	var before_fires: int = s.world_item_count()
@@ -220,7 +220,7 @@ func _init() -> void:
 
 		s.action(1, Net.ACT_PLACE, slot, 0, 0, Vector3(1030.0 + float(n) * 4.0 + 1.0, 10.0, 1000.0))
 
-	check(s.world_item_count() - before_fires == ItemsScript.FIRES_PER_CHUNK, "fires stop at the near-spot cap (%d)" % (s.world_item_count() - before_fires))
+	check(s.world_item_count() - before_fires > 8, "no count cap on fires in one chunk (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS) (%d)" % (s.world_item_count() - before_fires))
 
 	# Saplings: 400 stumps in one chunk, about half take, capped at 64.
 	s.world_seed = 3

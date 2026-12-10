@@ -90,13 +90,10 @@ func _init() -> void:
 	place("campfire_kit", Vector3(2.5, 10.0, 0.5))
 	check(said.has("Too close to another fire."), "a second fire beside it: told so (%s)" % str(said))
 	var gap_was: float = items._fire_gap_m
-	var cap_was: int = items._fires_per_chunk
 	items._fire_gap_m = 0.1
-	items._fires_per_chunk = 1
 	place("campfire_kit", Vector3(2.0, 10.0, 2.0))
-	check(said.has("Too many fires here.") and rows("campfire_kit") == 1, "a second fire in a full chunk: told so (%s)" % str(said))
+	check(rows("campfire_kit") == 2, "no count cap: a second fire past the gap places (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS) (%s)" % str(said))
 	items._fire_gap_m = gap_was
-	items._fires_per_chunk = cap_was
 	give("chest_kit", 1)
 	place("chest_kit", Vector3(2.6, 10.0, 0.5))   # 0.78 m from the fire, inside the 1 m gap (Dave 9 Dec)
 	check(said.has("Something is in the way."), "a chest within the gap of a fire: told so (%s)" % str(said))
@@ -152,6 +149,16 @@ func _init() -> void:
 	check(rows("campfire_kit") == fires_before + 1 and not said.has("Something is in the way."), "a fire on a foundation is laid (%s)" % str(said))
 	var top_m: float = float(items._structures["foundation_section"].get("top_m", 0.3))
 	check(not laid.is_empty() and absf(float(laid["pos"].y) - (base_at.y + top_m)) < 0.01, "on the foundation's top, %.2f m (%s)" % [base_at.y + top_m, str(laid.get("pos", "none"))])
+	# R-BUILD-PLACE-FREE (Dave 10 Dec 2026): near another player's permanent things only a clan mate builds; the ghost's ask says the same.
+	var theirs: Vector3 = Vector3(60.0, 10.0, 60.0)
+	items._items[items._next_id] = {"number": items.table.number_of("foundation_section"), "count": 1, "pos": theirs, "left": 1.0e9, "wear": 0, "struct": {"kind": "foundation_section", "yaw": 0.0, "owner": "someoneelse99"}}
+	items._next_id += 1
+	check(items._others_near(1, "foundation_section", theirs + Vector3(4.0, 0.0, 0.0)) != "", "a foundation 4 m from another player's: refused")
+	check(items._others_near(1, "foundation_section", theirs + Vector3(15.0, 0.0, 0.0)) == "", "15 m away: free")
+	check(items._others_near(1, "campfire", theirs + Vector3(4.0, 0.0, 0.0)) == "", "a campfire is not permanent: free")
+	items.same_clan = func(_a: String, _b: String) -> bool: return true
+	check(items._others_near(1, "foundation_section", theirs + Vector3(4.0, 0.0, 0.0)) == "" and items._same_side("someoneelse99", "placenotice01"), "a clan mate builds beside it and it is theirs too")
+	items.same_clan = Callable()
 	print("placement notices: %d failures" % failures)
 	items._finish_writer()
 	quit(1 if failures > 0 else 0)

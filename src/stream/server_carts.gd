@@ -511,7 +511,7 @@ func _unload(peer: int, crate_id: int) -> void:
 	var spot: Vector3 = set_down_spot(cart_id, crate_id, false)
 
 	if is_nan(spot.y):
-		host._say(peer, "Too many of these stand here already." if _chunk_full(crate_id, crate["pos"]) else "There is no room to set it down here.")
+		host._say(peer, "There is no room to set it down here.")
 		return
 
 	_set_down(crate, spot)
@@ -524,24 +524,9 @@ func _set_down(crate: Dictionary, spot: Vector3) -> void:
 	host._dirty = true
 
 
-# True when the crate's kind already stands its structures.json cap_per_chunk times in the chunk of `at` (placement's rule; riding crates are not counted).
-func _chunk_full(crate_id: int, at: Vector3) -> bool:
-	var kind: String = str(host._items[crate_id]["struct"]["kind"])
-	var chunk: Vector2i = host._chunk_of(at)
-	var standing: int = 0
-
-	for id in host._items:
-		var it: Dictionary = host._items[id]
-
-		if id != crate_id and it.has("struct") and not it["struct"].has("on") and str(it["struct"]["kind"]) == kind and host._chunk_of(it["pos"]) == chunk:
-			standing += 1
-
-	return standing >= int(host._structures.get(kind, {}).get("cap_per_chunk", 1000000))
-
-
 # Ground beside the cart for a crate: to its sides, then behind and before it; the first with ground, shallow water, no wall between it and the
-# cart, nothing standing within the crate's half size and room under the kind's cap_per_chunk. `anywhere`: when nothing is free, the cart's own spot
-# (it is being taken down, so its place comes free; the cap is not asked then, so nothing is ever lost). NAN y when none.
+# cart, and nothing standing within the crate's half size. `anywhere`: when nothing is free, the cart's own spot
+# (it is being taken down, so its place comes free, so nothing is ever lost). NAN y when none.
 func set_down_spot(cart_id: int, crate_id: int, anywhere: bool) -> Vector3:
 	var cart: Dictionary = host._items.get(cart_id, {})
 
@@ -558,7 +543,7 @@ func set_down_spot(cart_id: int, crate_id: int, anywhere: bool) -> Vector3:
 		var at: Vector3 = cart["pos"] + turn * local
 		var y: float = float(host.ground_height.call(at.x, at.z)) if host.ground_height.is_valid() else NAN
 
-		if is_nan(y) or (host.water_depth_at.is_valid() and float(host.water_depth_at.call(Vector3(at.x, y, at.z))) > float(v.get("water_max_m", 0.5))) or host.structure_blocks(at.x, at.z, half) or host.structure_blocks_step(cart["pos"].x, cart["pos"].z, at.x, at.z, 0.1) or _chunk_full(crate_id, at):
+		if is_nan(y) or (host.water_depth_at.is_valid() and float(host.water_depth_at.call(Vector3(at.x, y, at.z))) > float(v.get("water_max_m", 0.5))) or host.structure_blocks(at.x, at.z, half) or host.structure_blocks_step(cart["pos"].x, cart["pos"].z, at.x, at.z, 0.1):
 			continue
 
 		var clear: bool = true
