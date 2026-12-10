@@ -125,6 +125,30 @@ func _init() -> void:
 	var dry_still: float = items.warmth_target(1)
 	check(wet_wind < dry_wind and wet_still < dry_still, "wet is colder than dry (%.0f / %.0f windy, %.0f / %.0f still)" % [wet_wind, dry_wind, wet_still, dry_still])
 	check(dry_wind - wet_wind > dry_still - wet_still, "and the wind makes the wet bite harder (%.0f against %.0f)" % [dry_wind - wet_wind, dry_still - wet_still])
+	# QA #109 (wind chill): a dense wood breaks the wind; a strong wind blows a fire's heat into a smaller ring.
+	weather = {"temp_c": 5.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
+	var wood: Array = []
+
+	for k in 12:
+		wood.append([Vector3(10.0 + 3.0 * cos(k), 0.0, 10.0 + 3.0 * sin(k)), 0.3, 12.0])
+
+	items.trunks_near = func(_p, _r): return wood
+	var in_wood: float = items.warmth_target(1)
+	items.trunks_near = Callable()
+	check(in_wood > dry_wind, "in a dense wood the wind bites less (%.0f against %.0f in the open)" % [in_wood, dry_wind])
+	items._items[781] = {"number": 1, "count": 1, "pos": Vector3(13.5, 0.0, 10.0), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1.0e6, "covered": false, "recheck": 0.0}}
+	items._lit_valid = false
+	weather = {"temp_c": 5.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	var fire_calm: float = items.warmth_target(1)
+	weather = {"temp_c": 5.0, "wind": 1.0, "rain": 0.0, "snow": 0.0}
+	items._lit_valid = false
+	var fire_gale: float = items.warmth_target(1)
+	items._items[781]["pos"] = Vector3(500.0, 0.0, 500.0)
+	items._lit_valid = false
+	var no_fire_gale: float = items.warmth_target(1)
+	items._items.erase(781)
+	items._lit_valid = false
+	check(fire_calm > dry_still and is_equal_approx(fire_gale, no_fire_gale), "3.5 m from a fire it warms you in calm air, not in a gale (%.0f calm, %.0f gale, %.0f gale without it)" % [fire_calm, fire_gale, no_fire_gale])
 	items.insulation_of = func(_p): return 0.5
 	weather = {"temp_c": 10.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	items._soak[1] = 1.0
