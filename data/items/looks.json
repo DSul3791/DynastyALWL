@@ -2609,6 +2609,11 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "deer_call": {
+   "shape": "chunk",
+   "color": "#c8b48c",
+   "size": 0.4
+  },
   "manure": {
    "shape": "chunk",
    "color": "#5a4632",

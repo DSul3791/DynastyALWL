@@ -5939,6 +5939,16 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"deer_call": {
+			"name": "Deer call",
+			"kind": "tool",
+			"description": "A carved horn call. Blow it and calm deer, elk and moose come to see.",
+			"how_to_get": [
+				"Craft: 1 Antler, 1 Twine"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"manure": {
 			"name": "Manure",
 			"kind": "material",

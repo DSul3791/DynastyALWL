@@ -544,6 +544,7 @@ var send_items_moved: Callable      # (peer, ids PackedInt32Array, positions Pac
 var send_logs_moved: Callable       # (peer, ids PackedInt32Array, positions PackedVector3Array, poses PackedVector3Array of [rot_y, pitch, spin] radians): loose logs that moved (protocol 125)
 var animals_near: Callable           # (point, radius) -> Array of {id, sp, pos}: the animals a snare can reach (set by the server)
 var animal_snare: Callable           # (animal id) -> bool: a snare closes on it, it leaves the world (set by the server)
+var animal_lure: Callable            # (animal id, point) -> bool: a calm animal goes to the point and stays about it (animals.lure_to; an animal call)
 var animal_put: Callable             # (species, at) -> the id of an animal of that kind made there (server_animals.spawn), 0 when none; a pit's or net's catch while nobody was near
 var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
 var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
@@ -1767,6 +1768,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_fish(peer, inv, a, at)
 	elif kind == Net.ACT_NET:
 		_net_cast(peer, inv, a, b == 1, at)
+	elif kind == Net.ACT_ANIMAL_CALL:
+		_animal_call(peer, inv, a)
 	elif kind == Net.ACT_SHOOT:
 		_shoot(peer, inv, a, b, at, count)
 	elif kind == Net.ACT_WEAR:
@@ -14088,6 +14091,63 @@ func _kill_live(peer: int, inv, slot: int) -> bool:
 # stroke goes through here (or _swing_tool, which also says why), never through "the first tool of the class on the hotbar" (Dave 13 Nov
 # 2026: "if you do an attack on anything at anytime it needs to know what weapon is in hand"; "swinging any tool or weapon needs to always
 # check the tool or weapon first because they might have bonuses to be able to hit stuff"). TEST-013 playtest repair.
+# An animal call (QA #108, approved idea 9 Dec 2026): blown with the call in hand, it draws the calm animals of its kinds (items.json "calls") within
+# CALL_M to a spot CALL_STOP_M short of the caller, each with call_chance (more in the autumn rut). Blown more than CALL_TOO_MANY times in
+# CALL_WINDOW_S, it draws nothing: the animals grow wary. PROVISIONAL numbers, Claude's picks.
+const CALL_M := 150.0
+const CALL_STOP_M := 18.0
+const CALL_CHANCE := 0.6
+const CALL_RUT_CHANCE := 0.9
+const CALL_GAP_MS := 4000
+const CALL_TOO_MANY := 3
+const CALL_WINDOW_MS := 60000
+var _calls_at: Dictionary = {}   # peer -> [msec of each recent call]
+
+
+func _animal_call(peer: int, inv, slot: int) -> int:
+	var hand: int = _held_tool(inv, slot, "call")
+
+	if hand < 0 or not _peer_pos.has(peer):
+		return 0
+
+	var now: int = Time.get_ticks_msec()
+	var recent: Array = (_calls_at.get(peer, []) as Array).filter(func(t): return now - int(t) < CALL_WINDOW_MS)
+
+	if not recent.is_empty() and now - int(recent[-1]) < CALL_GAP_MS:
+		return 0
+
+	recent.append(now)
+	_calls_at[peer] = recent
+	_wear_slot(peer, inv, hand, "")
+	var row: Dictionary = table.entry(table.id_of(inv.numbers[hand]))
+	_say(peer, "You blow the %s." % str(row.get("name", "call")).to_lower())
+
+	if recent.size() > CALL_TOO_MANY:
+		_say(peer, "Too much calling: the animals near grow wary and stay away.")
+		return 0
+
+	if not animals_near.is_valid() or not animal_lure.is_valid():
+		return 0
+
+	var me: Vector3 = _peer_pos[peer]
+	var kinds: Array = row.get("calls", [])
+	var chance: float = CALL_RUT_CHANCE if _season_of(me) == "autumn" else CALL_CHANCE
+	var came: int = 0
+
+	for animal in animals_near.call(me, CALL_M):
+		var flat: Vector2 = Vector2(animal["pos"].x - me.x, animal["pos"].z - me.z)
+
+		if not kinds.has(str(animal["sp"])) or flat.length() <= CALL_STOP_M or not fate(peer, "animal_call", chance):
+			continue
+
+		var stop: Vector2 = Vector2(me.x, me.z) + flat.normalized() * CALL_STOP_M
+
+		if bool(animal_lure.call(int(animal["id"]), Vector3(stop.x, animal["pos"].y, stop.y))):
+			came += 1
+
+	return came
+
+
 func _held_tool(inv, slot: int, tool_class: String) -> int:
 	if slot < 0 or slot >= inv.slot_count or not inv.on_hotbar(slot) or _is_broken(inv, slot) or _hands_full(inv):
 		return -1

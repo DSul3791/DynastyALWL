@@ -287,6 +287,7 @@ func _init() -> void:
 	sent_trail_checks()
 	gap_checks()
 	collect_checks()
+	call_checks()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -970,3 +971,37 @@ func collect_checks() -> void:
 	items._items[body]["struct"]["snared"] = true
 	traps.after_load()
 	check(int(items._items[old]["struct"].get("catch", 0)) == body, "an older world's catch 0.7 m beside its snare is re-linked to it")
+
+
+# QA #108 animal calls: a Deer call in hand draws the calm deer near to a spot short of the caller; other kinds and close ones stay; blown too
+# often it draws nothing.
+func call_checks() -> void:
+	var items = make("user://test_traps_call", true)
+	var inv = items.inventory_of(1)
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	items.season_now = func(): return "autumn"
+	inv.add(items.table.number_of("deer_call"), 1)
+	var slot: int = inv.numbers.find(items.table.number_of("deer_call"))
+	var lured: Array = []
+	items.animal_lure = func(id, point) -> bool: lured.append([id, point]); return true
+	near = [{"id": 1, "sp": "deer", "pos": Vector3(100.0, 10.0, 0.0)}, {"id": 2, "sp": "rabbit", "pos": Vector3(50.0, 10.0, 0.0)}, {"id": 3, "sp": "deer", "pos": Vector3(5.0, 10.0, 0.0)}]
+	var came: int = 0
+
+	for n in 20:
+		items._calls_at.clear()
+		lured.clear()
+		came += items._animal_call(1, inv, slot)
+
+		if not lured.is_empty():
+			check(int(lured[0][0]) == 1 and absf((lured[0][1] as Vector3).x - items.CALL_STOP_M) < 0.01, "the deer 100 m off comes to %.0f m short of the caller" % items.CALL_STOP_M)
+
+	check(came >= 10 and came <= 20, "in the autumn rut most calls bring the far deer; the rabbit and the deer already close stay (%d of 20)" % came)
+	items._calls_at.clear()
+	var total: int = 0
+
+	for n in 4:
+		total += items._animal_call(1, inv, slot)
+		items._calls_at[1] = (items._calls_at[1] as Array).map(func(t): return int(t) - items.CALL_GAP_MS - 1)   # past the gap between calls
+
+	check(said.any(func(t): return str(t).begins_with("Too much calling")), "a fourth call within a minute draws nothing: the animals grow wary")
+	near = []
