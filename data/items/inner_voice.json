@@ -1,5 +1,5 @@
 {
-	"note": "The inner voice (Dave 2026-10-21): while you are sick from rotten food, every vomit or bout of diarrhoea your inner voice makes a bad dad joke, shown with the symptom message. Add lines freely: one string per line, under 'vomit' or 'diarrhea'. Keep them rude but silly, no slurs. The same line never comes twice in a row. Lines can use plain quotes; keep them short enough for one line of the notice. 'guide' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE): one line per goal id in starter_goals.json and camp_goals.json, the character telling themselves what to do next; spoken as kind hint_guide (the Hints switch). No key letters in a guide line: the audio cannot follow a rebound key. 'hello' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-HELLO): a new character's first thoughts, said once in this order before the first goal (kind hint_hello); keep each part short enough to finish in under 10 s.",
+	"note": "The inner voice (Dave 2026-10-21): while you are sick from rotten food, every vomit or bout of diarrhoea your inner voice makes a bad dad joke, shown with the symptom message. Add lines freely: one string per line, under 'vomit' or 'diarrhea'. Keep them rude but silly, no slurs. The same line never comes twice in a row. Lines can use plain quotes; keep them short enough for one line of the notice. 'guide' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-GUIDE): one line per goal id in starter_goals.json and camp_goals.json, the character telling themselves what to do next; spoken as kind hint_guide (the Hints switch). No key letters in a guide line: the audio cannot follow a rebound key. 'hello' (Dave 5 Dec 2026, R-HUD-INNER-VOICE-HELLO): a new character's first thoughts, said once in this order before the first goal (kind hint_hello); keep each part short enough to finish in under 10 s. The hint_thirst ... hint_breath lists (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS): body-state thoughts said once as a state is crossed (server_items.gd _body_check), never a number or a hidden rule. 'burn': said on the first burn of a spell in a fire.",
 	"hello": [
 		"Hello, and welcome to Dynasty. I'm your inner voice.",
 		"Now and then I'll speak up with hints, ideas and feelings.",
@@ -46,6 +46,50 @@
 	],
 	"tame_likes": [
 		"I think it likes you."
+	],
+	"hint_thirst": [
+		"I'm going to need a drink soon.",
+		"My mouth is getting dry. I should find water."
+	],
+	"hint_hunger": [
+		"My stomach's growling. I should eat something.",
+		"I'm getting hungry. Time to find some food."
+	],
+	"hint_cold": [
+		"Brr. It's getting chilly.",
+		"I'm getting cold. A fire would be nice about now."
+	],
+	"hint_hot": [
+		"Phew, it's really hot.",
+		"I'm sweating buckets. I'm dressed far too warm for this."
+	],
+	"hint_wet": [
+		"I'm soaked right through.",
+		"These wet clothes are making me miserable. I should dry off."
+	],
+	"hint_tired": [
+		"I can barely keep my eyes open.",
+		"I'm worn out. I could use some sleep."
+	],
+	"hint_stomach": [
+		"My stomach is starting to hurt.",
+		"Something I ate isn't sitting right."
+	],
+	"hint_sick": [
+		"I don't feel well.",
+		"Ugh. I feel awful."
+	],
+	"hint_hurt": [
+		"I'm hurt. I need to take it easy for a while.",
+		"That's a lot of blood. I should rest and eat something."
+	],
+	"hint_breath": [
+		"I need to catch my breath.",
+		"Slow down, slow down. My heart's pounding."
+	],
+	"burn": [
+		"Ow! That's hot!",
+		"Ow, ow, ow! Fire!"
 	],
 	"guide": {
 		"drink": "My mouth is dry. I should find fresh water, a river or a lake, and drink.",
