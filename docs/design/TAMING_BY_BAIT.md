@@ -8,6 +8,8 @@ The animal will now respond only to commands from the tamer or the clan members 
 
 Then: "once tamed the number disappears and the animal become docile toward the player. if you tame something like a bear it can have different postures like, passive, defensive, aggressive. there should be controls to whistle attack my target or defend me or passive. it should have stay and defend where it will graze or just investigate its surroundings a little but it wont wander to far from the spot you said stay. etcc"
 
+And: "the command should be vary similar to the ark and atlas animal controls but we will tweak them over time. I like the way they use a wheel for setting postures or settings on animals but I think we should stick with lists. wheels are too much of a copy. hold e on a tamed animal you control and a window pops up with a list of options you can scroll through with a mouse and pick. it can have categories etc."
+
 ## What exists today
 - **Food bowl** (Garden, 1 log, 6 slots). Food in it draws one wild animal of the right kind from within 60 m. It walks up and eats once every player is 15 m or more away. That gives one trust step a game day, and each kind needs a set number of days (`data/animals/taming.json`: chicken 1, deer 6, horse 8, moose 20, bear 30). A tamed animal stays within 30 m of its bowl. Dogs and wolves follow as companions.
 - **Hitching** (#2439). Taking the handle of a vehicle hitches the nearest horse or donkey you tamed within 30 m.
@@ -50,7 +52,7 @@ Then: "once tamed the number disappears and the animal become docile toward the 
 - Only the owner (the tamer, or the clan) can command it. Anyone else gets no response and sees only the inspect line.
 
 ## 6. Postures (fighting animals)
-A tamed animal that can fight (a bear, wolf or dog, say) has one posture at a time. You set it from the command wheel or by whistle:
+A tamed animal that can fight (a bear, wolf or dog, say) has one posture at a time. You set it from the command list or by whistle:
 - **Passive**: it never fights, and it runs if it's hurt.
 - **Defensive** ("defend me"): it fights only what attacks you or it.
 - **Aggressive** ("attack my target"): it goes for the animal or bandit you point at, then goes back to Defensive.
@@ -58,22 +60,28 @@ A tamed animal that can fight (a bear, wolf or dog, say) has one posture at a ti
 Grazing and work animals (horse, donkey, cow, goat) are always passive.
 
 ## 7. Commands
-E on your own tame animal opens a short command wheel. Each command also has a key or a whistle so you can give it from a distance. The list is short on purpose:
+**No wheel (Dave: "wheels are too much of a copy").** Hold E on a tame animal you control and a window opens with a list of commands. You scroll it with the mouse and click one. The commands work the way survival-game players expect and will be tweaked over time. The list is grouped in categories:
+- **Move:** Come, Follow, Stay, Go home, Back up
+- **Work:** Hitch, Unhitch
+- **Posture** (fighting animals only): Passive, Defensive, Aggressive, Attack my target
+- **Animal:** Rename, Let go
+
+A quick tap of E the first time names it (section 4). After that, holding E opens the list. The whistles give the most-used commands from a distance. The list is short on purpose:
 
 | Command | What it does | Whistle or key |
 |---|---|---|
 | Come | walks to you and stops at your side | whistle once |
 | Follow | stays at your heel until told to stay; used to lead an animal on foot, also beside a wagon with no seat | whistle twice |
-| Stay | stays near that spot: grazes or looks around a little, but never wanders more than a few metres; it defends that spot if its posture is Defensive (Dave: "stay and defend") | from the wheel |
-| Go home | walks back to its barn, pen or Food bowl | from the wheel |
-| Back up | steps backward a few metres (to line it up with a wagon, a log or a gate) | from the wheel |
-| Hitch | hitches it to the vehicle, log or harness in front of you (#2439 does this when you take the handle) | from the wheel, or take the handle |
-| Unhitch | frees it, and it stands still | from the wheel |
+| Stay | stays near that spot: grazes or looks around a little, but never wanders more than a few metres; it defends that spot if its posture is Defensive (Dave: "stay and defend") | from the list |
+| Go home | walks back to its barn, pen or Food bowl | from the list |
+| Back up | steps backward a few metres (to line it up with a wagon, a log or a gate) | from the list |
+| Hitch | hitches it to the vehicle, log or harness in front of you (#2439 does this when you take the handle) | from the list, or take the handle |
+| Unhitch | frees it, and it stands still | from the list |
 | Attack my target | Aggressive for one target: goes for what you point at (fighting animals only; a horse or donkey just shies) | whistle and point |
 | Defend me | sets Defensive | whistle |
 | Passive | sets Passive | whistle |
-| Rename | changes its name | from the wheel |
-| Let go | releases it to the wild; asks once before doing it | from the wheel |
+| Rename | changes its name | from the list |
+| Let go | releases it to the wild; asks once before doing it | from the list |
 
 - **Leading a wagon with no seat.** Whistle it to Follow, and the hitched animal walks behind you, pulling the wagon. Today's hitching already has the animal walk in front while you lead. Follow is the same idea when you want to walk ahead. When the wagon has a seat, you ride it instead (Working life vision, hauling step 2).
 - **Logs.** Hitch to one or two logs works the same way as hitching to a vehicle (Working life vision, forestry).
@@ -87,7 +95,7 @@ This joins up with the vision doc. A tame animal stays tame while it eats at its
 1. The Food bowl holds a weight of food that runs down as the animal eats; the flee distance shrinks with tame level; refill scares it off to watch.
 2. The coloured tame number over the animal, also seen through the spyglass, seen only by the owner and their clan.
 3. Walk-up at 100, the inner voice line, and the naming window. Inspect shows name, species, sex and "Tamed".
-4. Clan ownership; the command wheel with Come, Follow, Stay, Go home, Hitch and Unhitch.
+4. Clan ownership; the hold-E command list with Come, Follow, Stay, Go home, Hitch and Unhitch.
 5. Back up, Rename and Let go; postures and the attack, defend and passive whistles for fighting animals.
 
 ## Open questions for Dave
@@ -96,5 +104,5 @@ This joins up with the vision doc. A tame animal stays tame while it eats at its
 3. Should the tame number fall slowly when the bait sits empty, or just stop rising?
 4. If the tamer leaves the clan, does the animal stay with the clan or go with the tamer?
 5. Should other players see the tame number, or only the owner and clan (this doc says only them)?
-6. Whistles: is it one key with a short wheel (Come, Follow, Attack my target, Defend me, Passive), or does each have its own key?
+6. Whistles: which keys for Come, Follow, Attack my target, Defend me and Passive (each its own key is this doc's pick; no wheel)?
 7. How far may a staying animal wander from the spot: about 10 m?
