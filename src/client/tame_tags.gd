@@ -147,7 +147,7 @@ func ask_name(id: int) -> bool:
 	rows.add_theme_constant_override("separation", 10)
 	panel.add_child(rows)
 
-	for line in ["Name your animal", "Type: %s" % str(row[2]), "Sex: %s" % ("Male" if str(row[3]) == "m" else "Female"), "Level: %d" % maxi(int(row[4]), 1)]:
+	for line in ["Name your animal", "Type: %s" % str(row[2]), "Sex: %s" % {"m": "Male", "f": "Female"}.get(str(row[3]), "Unknown"), "Level: %d" % maxi(int(row[4]), 1)]:
 		var l: Label = Label.new()
 		l.text = line
 		rows.add_child(l)
