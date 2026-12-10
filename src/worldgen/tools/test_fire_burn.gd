@@ -11,6 +11,7 @@ const AT := Vector3(2.0, 10.0, 0.0)
 
 var failures: int = 0
 var said: Array = []
+var thought: Array = []
 
 
 func check(ok: bool, what: String) -> void:
@@ -29,6 +30,7 @@ func _init() -> void:
 	f.send_slots = func(_p, _b): pass
 	f.send_world_items = func(_p, _a, _r): pass
 	f.send_notice = func(_p, text): said.append(str(text))
+	f.send_thought = func(_p, _id, _text, kind): thought.append(str(kind))
 	f.setup(ItemTableScript.load_default(), DIR)
 	f.ground_height = func(_x, _z): return 10.0
 	f.peer_connected_hello(1, "fire-burn-key-01")
@@ -48,6 +50,15 @@ func _init() -> void:
 	f._vitals_tick(3.0)
 	check(float(v["health"]) < 80.0 - 10.0, "after a couple of seconds in the fire, health falls fast (%.1f)" % float(v["health"]))
 	check(said.any(func(t): return str(t).contains("burning")), "and the player is told they are burning (%s)" % str(said))
+
+	check(thought.has("burn"), "the inner voice says it is hot (%s)" % str(thought))
+	# One hit a second (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS): each hit big enough for the client's grunt and red flash (inventory_view.gd HURT_MIN 4).
+	var h0: float = float(v["health"])
+	f._vitals_tick(0.5)
+	var h1: float = float(v["health"])
+	f._vitals_tick(0.5)
+	var drops: Array = [h0 - h1, h1 - float(v["health"])]
+	check(drops.min() < 1.0 and drops.max() >= 4.0, "a whole hit a second, not a trickle (%s)" % str(drops))
 
 	var after: float = float(v["health"])
 	f.report_position(1, AT + Vector3(2.0, 0.0, 0.0))   # out

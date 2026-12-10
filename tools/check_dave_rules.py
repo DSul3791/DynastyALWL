@@ -57,6 +57,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-SKILL-UP": ["test_skill_notice"],
     "R-HUD-INNER-VOICE-GUIDE": ["test_inner_voice_guide", "test_welcome_card"],
     "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
+    "R-HUD-INNER-VOICE-HINTS": ["test_inner_voice_guide", "test_fire_burn"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -858,6 +859,22 @@ def inner_voice_guide():
     check("R-HUD-INNER-VOICE-GUIDE", "inner voice" in card and "what to do next" in card, "the welcome card explains the inner voice")
 
 
+def inner_voice_hints():
+    """R-HUD-INNER-VOICE-HINTS: body-state thoughts and the burn line, voiced in every set, said by the server; fire burns a whole hit a second."""
+    import hashlib
+    voice = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8"))
+    kinds = ["hint_thirst", "hint_hunger", "hint_cold", "hint_hot", "hint_wet", "hint_tired", "hint_stomach", "hint_sick", "hint_hurt", "hint_breath", "burn"]
+    check("R-HUD-INNER-VOICE-HINTS", all(voice.get(k) for k in kinds), "every body state has its lines in inner_voice.json")
+    check("R-HUD-INNER-VOICE-HINTS", not any(ch.isdigit() for k in kinds for t in voice.get(k, []) for ch in t), "no body line gives a number")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    set_ids = [f"{fam}_{temp}_{n}" for fam, temps in sets.items() for temp, voices in temps.items() for n in range(len(voices))]
+    unheard = [f"{s}/{k}" for k in kinds for t in voice.get(k, []) for s in set_ids
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(t.encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-HINTS", not unheard, f"every body line is voiced in all {len(set_ids)} sets (missing {unheard[:3]})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-HINTS", "_body_check(peer)" in src and 'think(peer, "burn")' in src and "BURN_HP_S * float(hits)" in src, "the server says them (_body_check, the burn) and a fire burns in whole hits")
+
+
 def inner_voice_hello():
     """R-HUD-INNER-VOICE-HELLO: a new character's first thoughts are the inner voice's hello, voiced in every set; no inner voice sounds like an NPC."""
     import hashlib
@@ -1485,7 +1502,7 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
              "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder}
     for key, step in steps.items():
         try:

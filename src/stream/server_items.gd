@@ -1078,6 +1078,7 @@ func peer_left(peer: int) -> void:
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
 	_guide.erase(peer)      # a rejoin hears the next goal again
+	_body.erase(peer)
 	_voice_at.erase(peer)
 	knock.forget(peer)
 	_dodge_ms.erase(peer)
@@ -22171,6 +22172,92 @@ func _guide_check(peer: int) -> bool:
 	return true
 
 
+# Body-state hints (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS: players hyperfocus, so the inner voice hints at what is really going on:
+# "phew its really hot", "Im going to need a drink soon", "My stomach is starting to hurt"). Each state (inner_voice.json hint_<state>) is said
+# once as the body crosses into it, and again only after it has cleared (the clear mark sits past the enter mark, so it never flickers) and
+# BODY_AGAIN_S has passed. Never within GUIDE_GAP_S of another thought, never within BODY_GAP_S of the last body thought, one at a time, not
+# asleep and not before the hello is done. Lines never give a number or a hidden rule. Marks and timings are the thread's picks, open to change.
+const BODY_GAP_S := 120.0
+const BODY_AGAIN_S := 600.0
+var _body: Dictionary = {}   # peer -> {"last": s, state: {"on": bool, "at": s}}
+
+
+# Each state: [kind, entered, cleared], from the live vitals; the first entered and not yet said wins (the list is in order of need).
+func _body_states(peer: int) -> Array:
+	var v: Dictionary = vitals_of(peer)
+
+	if v.is_empty():
+		return []
+
+	var water: float = float(v.get("wet", 0.0)) / maxf(float(_vitals_cfg.get("thirst", {}).get("cap_ml", 3000)), 1.0)
+	var food: float = float(v.get("fed", 0.0)) / maxf(float(_vitals_cfg.get("stomach_cap_kcal", 2400)), 1.0)
+	var health: float = float(v.get("health", 100.0)) / maxf(float(_vitals_cfg.get("health_max", 100)), 1.0)
+	var warmth: float = float(v.get("warmth", 100.0))
+	var cold_at: float = float(_warmth_cfg.get("cold_clear", 52.0))
+	var soak: float = float(_soak.get(peer, v.get("soak", 0.0)))
+	var energy: float = float(v.get("energy", 100.0))
+	var heat: float = float(_overheat.get(peer, 0.0))
+	var sick: bool = float(v.get("sick", 0.0)) > 0.0
+	var due_s: float = INF   # game seconds to the next delayed sickness from bad food
+
+	if typeof(v.get("sick_due", null)) == TYPE_ARRAY:
+		for due in v["sick_due"]:
+			due_s = minf(due_s, float(due[0]))
+
+	var strain: int = int(_strain.get(peer, {}).get("state", 0))
+	return [
+		["hint_hurt", health < 0.35, health > 0.6],
+		["hint_stomach", due_s < 7200.0 and not sick, due_s == INF and not sick],
+		["hint_sick", sick, not sick],
+		["hint_thirst", water < 0.3, water > 0.45],
+		["hint_hunger", food < 0.25, food > 0.4],
+		["hint_cold", warmth < cold_at, warmth > cold_at + 15.0],
+		["hint_hot", heat >= 0.5, heat < 0.2],
+		["hint_wet", soak >= 0.6, soak < 0.2],
+		["hint_tired", energy < 25.0, energy > 50.0],
+		["hint_breath", strain == 1, strain == 0],
+	]
+
+
+# Beside _guide_check, when it said nothing. True when it spoke.
+func _body_check(peer: int) -> bool:
+	if not _peer_pos.has(peer) or _asleep.has(peer):
+		return false
+
+	var st: Dictionary = _goal_state_of(peer)
+
+	if not st.is_empty() and typeof(st.get("hints_seen", null)) == TYPE_DICTIONARY and not st["hints_seen"].has(HELLO_KEY) and not (_voice_lines().get("hello", []) as Array).is_empty():
+		return false   # the hello first
+
+	var now_s: float = _guide_now()
+
+	if not _body.has(peer):
+		_body[peer] = {"last": -1.0e9}
+
+	var b: Dictionary = _body[peer]
+	var quiet: bool = now_s - float(_voice_at.get(peer, -1.0e9)) < GUIDE_GAP_S or now_s - float(b["last"]) < BODY_GAP_S
+
+	for row in _body_states(peer):
+		var kind: String = str(row[0])
+		var mark: Dictionary = b.get(kind, {"on": false, "at": -1.0e9})
+		b[kind] = mark
+
+		if bool(row[2]):
+			mark["on"] = false   # cleared: may be said again next time
+			continue
+
+		if not bool(row[1]) or bool(mark["on"]) or quiet or now_s - float(mark["at"]) < BODY_AGAIN_S:
+			continue
+
+		mark["on"] = true
+		mark["at"] = now_s
+		b["last"] = now_s
+		think(peer, kind)
+		return true
+
+	return false
+
+
 func _symptom_count(peer: int) -> int:
 	_symptoms_seen[peer] = int(_symptoms_seen.get(peer, -1)) + 1
 	return int(_symptoms_seen[peer])
@@ -24478,7 +24565,7 @@ func _lit_structure_within(pos: Vector3, kind: String, r: float) -> bool:
 
 
 # Standing in a fire burns (Dave 8 Dec 2026, QA #93 approved: "it should be like real fire"): feet within BURN_R_M of a lit campfire's middle
-# for BURN_AFTER_S seconds, and from then health goes at BURN_HP_S a second, told once. Out of the fire it stops at once. Health stops at 1
+# for BURN_AFTER_S seconds, and from then health goes BURN_HP_S at a time, one hit a second, told once. Out of the fire it stops at once. Health stops at 1
 # under death.json stop_at_1, as drowning does; otherwise it can kill.
 const BURN_R_M := 0.8
 const BURN_AFTER_S := 2.0
@@ -24518,8 +24605,12 @@ func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
 
 	if was < BURN_AFTER_S:
 		_say(peer, "You are burning! Get out of the fire.")
+		think(peer, "burn")   # "Ow, that's hot" (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS)
 
-	v["health"] = float(v["health"]) - BURN_HP_S * (now - maxf(was, BURN_AFTER_S))
+	# One hit a second (Dave 10 Dec 2026: "for every damage hit the character should get a little sound ... and a little red flash"): a steady
+	# drain sent every half second fell under the client's blow mark (inventory_view.gd HURT_MIN), so the burn came with no grunt or flash.
+	var hits: int = int(floor(now - BURN_AFTER_S)) + 1 - (int(floor(was - BURN_AFTER_S)) + 1 if was >= BURN_AFTER_S else 0)
+	v["health"] = float(v["health"]) - BURN_HP_S * float(hits)
 	_death_cause[peer] = "burned"
 
 	if bool(_death_cfg.get("stop_at_1", false)):
@@ -30476,7 +30567,9 @@ func _goals_tick(with_goals: bool = true) -> void:
 	for peer in _peer_key.keys():
 		if nth % maxi(1, hint_every) == phase:
 			_hints_check(peer)
-			_guide_check(peer)
+
+			if not _guide_check(peer):
+				_body_check(peer)
 
 		nth += 1
 

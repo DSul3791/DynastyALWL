@@ -129,8 +129,39 @@ func _initialize() -> void:
 
 	check(not _said_at(items, 99999.0), "every goal done: nothing to say")
 
+	# Body-state hints (R-HUD-INNER-VOICE-HINTS): every line voiced, said once as the state is crossed, again only after it clears.
+	var body_unheard: Array = []
+
+	for kind in voice:
+		if (str(kind).begins_with("hint_") or kind == "burn") and typeof(voice[kind]) == TYPE_ARRAY:
+			for line in voice[kind]:
+				for set_id in set_ids:
+					if not FileAccess.file_exists("res://assets/audio/inner_voice/%s/%s.ogg" % [set_id, str(line).md5_text().substr(0, 8)]):
+						body_unheard.append("%s/%s" % [set_id, kind])
+
+	check(body_unheard.is_empty() and voice.has("hint_thirst") and voice.has("burn"), "every body hint is voiced in every set (missing %s)" % str(body_unheard.slice(0, 3)))
+	var v: Dictionary = items.vitals_of(1)
+	v.merge({"health": 100.0, "fed": 2400.0, "warmth": 100.0, "energy": 100.0, "soak": 0.0, "sick": 0.0}, true)
+	v["wet"] = 0.0
+	thoughts.clear()
+	now_s = 300000.0
+	check(items._body_check(1) and thoughts.back()[2] == "hint_thirst", "thirsty: the voice says so (%s)" % str(thoughts))
+	now_s += 1000.0
+	check(not items._body_check(1), "still thirsty: not said again")
+	v["wet"] = 99999.0
+	now_s += 1000.0
+	items._body_check(1)
+	v["wet"] = 0.0
+	now_s += 1000.0
+	check(items._body_check(1) and thoughts.back()[2] == "hint_thirst", "had a drink, thirsty again: said again")
+	v["fed"] = 0.0
+	now_s += ItemsScript.BODY_GAP_S - 1.0
+	check(not items._body_check(1), "never within %d s of the last body thought" % int(ItemsScript.BODY_GAP_S))
+	now_s += 2.0
+	check(items._body_check(1) and thoughts.back()[2] == "hint_hunger", "then the next one (hunger)")
+
 	items.peer_left(1)
-	check(not items._guide.has(1) and not items._voice_at.has(1), "forgotten when the player leaves")
+	check(not items._guide.has(1) and not items._body.has(1) and not items._voice_at.has(1), "forgotten when the player leaves")
 
 	# The same character back: no hello again.
 	items.peer_connected_hello(2, "guide-key-00001")
