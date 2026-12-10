@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1677,
+	"next_number": 1680,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -4874,6 +4874,34 @@
 			"kind": "food",
 			"stack": 10,
 			"value": 25,
+			"look_alikes": []
+		},
+		"blueberry_pulp": {
+			"number": 1677,
+			"name": "Blueberry pulp",
+			"description": "Mashed blueberry skins and juice poured off the seeds. Cooked into jam or compote.",
+			"kind": "material",
+			"stack": 20,
+			"value": 2,
+			"look_alikes": [],
+			"note": "Dave 10 Dec 2026: 'the pulp and liquid should be used to make jams or compote'. Comes with the seeds from Wash out Blueberry seeds (recipe 812 'also')."
+		},
+		"blueberry_jam": {
+			"number": 1678,
+			"name": "Blueberry jam",
+			"description": "Blueberry pulp boiled down with honey. Keeps through winter in a crock.",
+			"kind": "food",
+			"stack": 10,
+			"value": 9,
+			"look_alikes": []
+		},
+		"blueberry_compote": {
+			"number": 1679,
+			"name": "Blueberry compote",
+			"description": "Blueberry pulp stewed sweet. Quick energy.",
+			"kind": "food",
+			"stack": 10,
+			"value": 8,
 			"look_alikes": []
 		},
 		"plum_jam": {

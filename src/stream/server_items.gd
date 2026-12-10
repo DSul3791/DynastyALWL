@@ -32702,6 +32702,11 @@ func _craft_tick(spent: float) -> void:
 			if sap > 0:
 				give(peer, table.number_of(str(table.tree_sap.get("item", ""))), sap)
 
+			var also: Array = recipe.get("also", [])
+
+			if not also.is_empty() and int(also[0]) > 0 and not sealed:
+				give(peer, int(also[0]), int(also[1]) * times)   # recipes.json "also": the pulp that comes with washed blueberry seeds
+
 			_gain_source = SRC_PICKUP
 			# The smithy the craft was worked at wears with use, iron on bronze faster (master s2.7 item 5): its own store's station, or the one that
 			# served a craft whose product went to the pack (a player at someone else's smithy). An admin-mode craft wears nothing.
