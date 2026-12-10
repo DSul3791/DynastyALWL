@@ -1,0 +1,98 @@
+{
+  "build": 12905,
+  "date": "2026-12-10",
+  "fixes": [
+    {
+      "by": "TINY",
+      "what": "Boulders stayed in the air when dug under.",
+      "how": "They fall."
+    },
+    {
+      "by": "TINY",
+      "what": "The trade window ran under the hotbar.",
+      "how": "It ends above the hotbar."
+    },
+    {
+      "by": "*Dev",
+      "what": "E sometimes aimed at the wrong wall.",
+      "how": "E aims at the wall under the crosshair."
+    },
+    {
+      "by": "*Dev",
+      "what": "Rustic pieces needed hardwood boards.",
+      "how": "Rustic pieces take planks and nails (12 planks, 42 nails)."
+    },
+    {
+      "by": "*Dev",
+      "what": "Logs vanished, steps were loud, and the fireplace fire sat wrong.",
+      "how": "Logs stay, steps are quieter, and the fireplace fire sits in the hearth."
+    },
+    {
+      "by": "TINY",
+      "what": "Scared animals ran forever.",
+      "how": "They bolt briefly, and bears lumber off."
+    },
+    {
+      "by": "TINY",
+      "what": "Smoke went the wrong way on turned pieces.",
+      "how": "Smoke goes downwind."
+    },
+    {
+      "by": "*Dev",
+      "what": "Buildings wore out too fast.",
+      "how": "Every building piece lasts at least a real month."
+    },
+    {
+      "by": "*Dev",
+      "what": "Drop, split and repair keys did nothing with a chest or station open.",
+      "how": "They work with a container open."
+    },
+    {
+      "by": "*Dev",
+      "what": "The mine shaft guide floated ahead and dug slowly outside its box.",
+      "how": "It starts at your feet, tilts with your look, and digs at normal speed inside the green box."
+    },
+    {
+      "by": "*Dev",
+      "what": "A green ghost could still be refused.",
+      "how": "Every ghost asks the server, so green means it places."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "TINY",
+      "what": "Trees should fall where you aim.",
+      "how": "A felled tree goes where you aim, off a little by skill and wind."
+    },
+    {
+      "by": "*Dev",
+      "what": "Trails through the grass.",
+      "how": "Animal trails are as wide as the animal, with hoof prints at a walk."
+    },
+    {
+      "by": "TINY",
+      "what": "Show durability clearly.",
+      "how": "Condition shows in colour, with the exact number on hover."
+    },
+    {
+      "by": "*Dev",
+      "what": "Bigger log piles.",
+      "how": "Log piles of 12, 18 and 24 on the hammer, pulling in nearby logs."
+    },
+    {
+      "by": "*Dev",
+      "what": "Choose the install folder every time.",
+      "how": "The installer always shows the folder page, an update too."
+    },
+    {
+      "by": "*Dev",
+      "what": "Faster tree growth.",
+      "how": "Trees grow twice as fast."
+    },
+    {
+      "by": "*Dev",
+      "what": "Build as much as you like.",
+      "how": "No limits on how many fires, pieces or stations stand in one area; only another player's buildings keep 10 m away unless you share a clan, and clan mates count as one owner."
+    }
+  ]
+}
