@@ -978,6 +978,11 @@ func _init() -> void:
 	# Harvest: without a sickle half the yield.
 	var yield_wheat: int = int(crops["wheat"]["yields"][0][1])
 	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") == int(ceil(float(yield_wheat) / 2.0)) and count("wheat_seeds") >= 4 and not items._crops.has(key), "no sickle: half the wheat (%d of %d), the seeds come back, the bed is empty" % [count("wheat"), yield_wheat])
+	# QA #118: a composted crop gives a fifth more.
+	var wheat_before: int = count("wheat")
+	kept["compost"] = true
+	items._crops[key] = kept
+	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") - wheat_before == roundi(ceil(float(yield_wheat) / 2.0) * items.COMPOST_YIELD), "a composted crop gives a fifth more (%d)" % (count("wheat") - wheat_before))
 
 	# Full yield with a sickle, second crop; winter and frost.
 	give("bronze_sickle", 1)   # the Stone - Sickle is retired (master s3.1, Mission 001 phase 2c)

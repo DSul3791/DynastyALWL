@@ -2620,7 +2620,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -10727,7 +10727,7 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
-				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
+				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
 					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
 						entry["struct"][k] = trap_state[k]
 
@@ -28599,6 +28599,9 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 
 # Compost on the bed: +20 percent growth for this crop. When the "fertiliser" ingredient group exists (Jamie, Part C: compost or bonemeal),
 # any of its members does; the pack's has/remove follow the group.
+const COMPOST_YIELD := 1.2   # QA #118 (approved idea): a composted crop gives a fifth more. Claude's pick.
+
+
 func compost_bed(_peer: int, inv, bed_id: int) -> bool:
 	var bed: Dictionary = _bed_at(bed_id)
 	var crop: Dictionary = {}
@@ -28778,6 +28781,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	for row in def.get("yields", []):
 		var n: int = int(row[1]) if full else maxi(int(ceil(float(row[1]) / 2.0)), 1)
+		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])

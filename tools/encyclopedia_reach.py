@@ -182,6 +182,10 @@ class Reach:
             self.give(d.get("item"), "a %s nest" % kind)
             if d.get("extra"):
                 self.give(d["extra"][0], "a %s nest" % kind)
+        coops = read("coops.json", os.path.join(ROOT, "data", "animals"))
+        for key, d in coops.items():
+            if isinstance(d, dict) and d.get("item") and "per_day" in d:
+                self.give(d["item"], "a coop (%s)" % key)
         self.give(self.boulders.get("flint", {}).get("item"), "a flint nodule")
 
     def step(self):

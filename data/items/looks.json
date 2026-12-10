@@ -2609,6 +2609,11 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "manure": {
+   "shape": "chunk",
+   "color": "#5a4632",
+   "size": 0.8
+  },
   "antler": {
    "shape": "chunk",
    "color": "#8a8a8a",

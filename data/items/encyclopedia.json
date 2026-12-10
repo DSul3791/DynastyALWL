@@ -5933,9 +5933,22 @@
 			"description": "Rotted plant matter. Feeds a tilled bed.",
 			"how_to_get": [
 				"Craft: 3 Plant fiber",
-				"Craft: 2 Rotten food"
+				"Craft: 2 Rotten food",
+				"Craft: 2 Manure, 1 Plant fiber"
 			],
 			"used_for": [],
+			"obtainable_now": true
+		},
+		"manure": {
+			"name": "Manure",
+			"kind": "material",
+			"description": "Dung from penned animals. Rotted with straw or fibre it makes compost.",
+			"how_to_get": [
+				"Found in a fed chicken coop or animal cage"
+			],
+			"used_for": [
+				"Compost from manure"
+			],
 			"obtainable_now": true
 		},
 		"antler": {
