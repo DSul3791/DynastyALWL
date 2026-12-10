@@ -148,7 +148,7 @@ func _init() -> void:
 	var no_fire_gale: float = items.warmth_target(1)
 	items._items.erase(781)
 	items._lit_valid = false
-	check(fire_calm >= dry_still and is_equal_approx(fire_gale, no_fire_gale), "3.5 m from a fire it warms you in calm air, not in a gale (%.0f calm, %.0f gale, %.0f gale without it)" % [fire_calm, fire_gale, no_fire_gale])
+	check(fire_calm > dry_still and is_equal_approx(fire_gale, no_fire_gale), "3.5 m from a fire it warms you in calm air, not in a gale (%.0f calm, %.0f gale, %.0f gale without it)" % [fire_calm, fire_gale, no_fire_gale])
 	items.insulation_of = func(_p): return 0.5
 	weather = {"temp_c": 10.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	items._soak[1] = 1.0
