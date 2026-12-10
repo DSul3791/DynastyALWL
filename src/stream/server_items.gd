@@ -22189,7 +22189,7 @@ func _body_states(peer: int) -> Array:
 	if v.is_empty():
 		return []
 
-	var water: float = float(v.get("wet", 0.0)) / maxf(float(_vitals_cfg.get("thirst", {}).get("cap_ml", 3000)), 1.0)
+	var water: float = float(v.get("wet", 0.0)) / maxf(float(_vitals_cfg.get("thirst", {}).get("cap_ml", 2400)), 1.0)
 	var food: float = float(v.get("fed", 0.0)) / maxf(float(_vitals_cfg.get("stomach_cap_kcal", 2400)), 1.0)
 	var health: float = float(v.get("health", 100.0)) / maxf(float(_vitals_cfg.get("health_max", 100)), 1.0)
 	var warmth: float = float(v.get("warmth", 100.0))
@@ -22226,10 +22226,13 @@ func _body_check(peer: int) -> bool:
 
 	var st: Dictionary = _goal_state_of(peer)
 
-	if not st.is_empty() and typeof(st.get("hints_seen", null)) == TYPE_DICTIONARY and not st["hints_seen"].has(HELLO_KEY) and not (_voice_lines().get("hello", []) as Array).is_empty():
+	if st.is_empty() or typeof(st.get("hints_seen", null)) != TYPE_DICTIONARY or (not st["hints_seen"].has(HELLO_KEY) and not (_voice_lines().get("hello", []) as Array).is_empty()):
 		return false   # the hello first
 
 	var now_s: float = _guide_now()
+
+	if not _guide.has(peer) or now_s - float(_guide[peer]["first"]) < GUIDE_FIRST_S:
+		return false   # the welcome card's quiet first seconds
 
 	if not _body.has(peer):
 		_body[peer] = {"last": -1.0e9}
@@ -24605,7 +24608,8 @@ func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
 
 	if was < BURN_AFTER_S:
 		_say(peer, "You are burning! Get out of the fire.")
-		think(peer, "burn")   # "Ow, that's hot" (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS)
+		if not _asleep.has(peer) and _guide_now() - float(_voice_at.get(peer, -1.0e9)) >= HELLO_GAP_S:
+			think(peer, "burn")   # "Ow, that's hot" (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS)
 
 	# One hit a second (Dave 10 Dec 2026: "for every damage hit the character should get a little sound ... and a little red flash"): a steady
 	# drain sent every half second fell under the client's blow mark (inventory_view.gd HURT_MIN), so the burn came with no grunt or flash.
