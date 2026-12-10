@@ -7040,7 +7040,7 @@
 			"wooden_barrel": {
 				"number": 649,
 				"name": "Water barrel",
-				"description": "A hooped barrel that holds 60 L of water to drink. Stood in the open it catches the rain; its 3 slots fill water containers from it.",
+				"description": "A hooped barrel of 60 L of drinking water. Left in the open it catches rain.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,

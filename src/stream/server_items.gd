@@ -19270,7 +19270,7 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 
 	var number: int = inv.numbers[a]
 
-	if not _box_takes(kind, number):
+	if not _box_takes(kind, number) and not (id >= 0 and _smelters.is_smelter(_structures.get(kind, {})) and _smelters.part_for(_structures[kind], number) != ""):   # old metal gear put straight into a smelter melts (QA #116); Store all never sends it
 		_say(peer, ("That is too big for the %s." if not StoreRules.fits(_structures.get(kind, {}), number, table) else "The %s does not take that.") % table.in_sentence(table.name_of(int(_items[id]["number"]))))   # the Small sleigh's box (each_max_kg)
 		_reject(peer, 3)
 		return 0
