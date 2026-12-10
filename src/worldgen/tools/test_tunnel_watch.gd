@@ -216,7 +216,7 @@ func _near_and_warn(grace: int) -> void:
 	w.mark_dirty([Vector3i.ZERO])
 	w.process_dirty(0)
 	var cell_pos: Vector3 = (w._cells.values()[0] as Dictionary)["pos"]
-	var far: Vector3 = cell_pos + Vector3(20.0, 0.0, 0.0)
+	var far: Vector3 = cell_pos + Vector3(0.0, 0.0, 20.0)   # across the tunnel: along it, 20 m from the first cell is within QUAKE_NEAR_M of the last
 	var near_peers: Dictionary = {1: cell_pos + Vector3(2.0, 0.0, 0.0), 2: far}
 	var first: Dictionary = w.tick(int(float(grace) * 0.7), near_peers)
 	_check(first["warn"].has(1) and not first["warn"].has(2), "the stage-2 warning goes to the player in the tunnel, not to one 20 m away")
