@@ -1691,7 +1691,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	if count > first and _rolls_item(number) and first > 1:   # a full log pile: the rest starts the next one beside it, lined up with it
 		var pile_turn: float = rot_y if not is_nan(rot_y) else fposmod(float(_next_id - 1) * GOLDEN_ANGLE, TAU)
 		var pile_r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
-		var wide: Vector2 = LogPileScript.span(LogPileScript.CAP, pile_r)
+		var wide: Vector2 = LogPileScript.span(LogPileScript.PYRAMID, pile_r)
 		var beside: Vector3 = position + Basis(Vector3.UP, pile_turn) * Vector3(0.0, 0.0, wide.y - wide.x + 0.3)
 		return drop_in_world(number, count - first, _settled_loose(beside), item_wear, lifetime_s, pile_turn, girth, by, item_inst)
 
@@ -5071,6 +5071,17 @@ func _is_log_pile(it: Dictionary) -> bool:
 	return _loose_log(it) and int(it["count"]) >= 2
 
 
+const PILE_RUN_SEARCH_M := 40.0   # shortcut: a log run longer than this past its first log is joined only near its first 40 m
+
+
+# The point of record `it` nearest `here`: along a log pile's run (LogPile.nearest), else its own spot.
+func _pile_nearest(id: int, it: Dictionary, here: Vector3) -> Vector3:
+	if not _is_log_pile(it):
+		return it["pos"]
+
+	return LogPileScript.nearest(it["pos"], float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))), int(it["count"]), _log_r(it), here)
+
+
 # How many of `count` logs of `number` set down at `at` joined a log or pile of their kind (0: none; the rest lies loose).
 func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
 	var cfg: Dictionary = _drops.get("log_pile", {})
@@ -5078,7 +5089,7 @@ func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
 	var best: int = -1
 	var best_d: float = reach
 
-	for id in _ids_near(at, reach):
+	for id in _ids_near(at, reach + PILE_RUN_SEARCH_M):   # a long run's record lies at its first log, far from its far end
 		var it: Dictionary = _items.get(id, {})
 
 		if not _loose_log(it) or int(it["number"]) != number or int(it.get("wear", 0)) != 0 or it.has("inst") or int(it["count"]) >= LogPileScript.CAP:
@@ -5087,7 +5098,8 @@ func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
 		if it.has("world") != _laying_world:
 			continue   # as drop_in_world: a server pile and a player's pile never merge
 
-		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+		var near: Vector3 = _pile_nearest(int(id), it, at)
+		var d: float = Vector2(near.x - at.x, near.z - at.z).length()
 
 		if d <= best_d and absf(it["pos"].y - at.y) <= 1.5 and (int(it["count"]) >= 2 or _log_can_start_pile(int(id), it)):
 			best = int(id)
@@ -5149,7 +5161,7 @@ func _pile_ground_level(at: Vector3, rot_y: float, r: float) -> bool:
 	if is_nan(ground):
 		return false
 
-	var edges: Vector2 = LogPileScript.span(LogPileScript.CAP, r)
+	var edges: Vector2 = LogPileScript.span(LogPileScript.PYRAMID, r)   # the first full block; a run past it lies as the ground goes
 	var turn: Basis = Basis(Vector3.UP, rot_y)
 	var low: float = ground
 	var high: float = ground
@@ -9428,7 +9440,7 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
 		return
 
-	if _peer_pos[peer].distance_to(it["pos"]) > Interact.server_reach_m():
+	if _peer_pos[peer].distance_to(_pile_nearest(id, it, _peer_pos[peer])) > Interact.server_reach_m():   # a log run: anywhere along it
 		_reject_far(peer)
 		return
 
