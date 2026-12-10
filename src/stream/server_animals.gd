@@ -1994,6 +1994,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		near_d = INF
 		near_p = Vector3.INF
 
+	if a.has("greet_peer") and taming != null and taming.step_greet(a, dt):
+		return   # newly tame: it walks up to its owner (server_taming.gd, Dave 10 Dec 2026: "this is how they know its tamed")
+
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
 		return
@@ -2695,13 +2698,15 @@ func _penned(a: Dictionary, dt: float) -> void:
 		a["timer"] = rng.randf_range(3.0, 9.0)   # luck-exempt: how long before it turns again
 
 
-# Whether the player seen at `p` is the one who tamed `a` by feeding (server_taming.gd).
+# Whether the player seen at `p` is the one who tamed `a` by feeding, or one of their clan (server_taming.gd).
 func _tamer_seen(a: Dictionary, p: Vector3) -> bool:
 	if p == Vector3.INF or big_game == null or not big_game.player_info.is_valid() or companions == null or not companions.peer_key.is_valid():
 		return false
 
 	for info in big_game.player_info.call():
-		if Vector2(info["pos"].x - p.x, info["pos"].z - p.z).length() < 1.0 and str(companions.peer_key.call(int(info["peer"]))) == str(a["tamed_by"]):
+		var key: String = str(companions.peer_key.call(int(info["peer"])))
+
+		if Vector2(info["pos"].x - p.x, info["pos"].z - p.z).length() < 1.0 and (key == str(a["tamed_by"]) or (taming != null and taming.is_owner(a, key))):   # its tamer's clan too (R-ANIMAL-TAME-BAIT)
 			return true
 
 	return false

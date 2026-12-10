@@ -40,7 +40,7 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 175  # 175 (6 Dec 2026, R-NPC-CAMP-LIFE): an NPC row's state carries 16 while it is hurt (server_npcs.gd HURT_BIT; npc_view.gd limps it and shows blood), and a camp human in GUARD (5) is standing off a raid. 174 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
+const PROTOCOL_VERSION := 176  # 176 (10 Dec 2026, Dave: bait taming, R-ANIMAL-TAME-BAIT): animal_tags(rows), server to client, the animals near being won at a Food bowl or tame from one, [[id, share, name, kind name, sex, level, mine], ...] (server_taming.gd tags_for; share 1..99 a coloured number over it, 100 tame and coming to greet, -1 tame), sent when they change; animal_act(kind, id, text), client to server, ANIMAL_NAME names a tame animal of yours. Client and server must be updated together. 175 (6 Dec 2026, R-NPC-CAMP-LIFE): an NPC row's state carries 16 while it is hurt (server_npcs.gd HURT_BIT; npc_view.gd limps it and shows blood), and a camp human in GUARD (5) is standing off a raid. 174 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
 # 173 (5 Dec 2026, tester idea QA #36: hand-placed map marks): map_pin_act(kind, id, x, z, text) from the Map page (PIN_ADD, PIN_RENAME, PIN_REMOVE; server_map.gd pin_act checks each) and map_pins(rows), this character's marks [[id, x, z, name], ...], sent when they change. Marks are on the map only: no HUD pointer (Dave 5 Dec 2026, R-MAP-NO-GPS). Client and server must be updated together.
 # 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
 # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
@@ -176,6 +176,8 @@ signal burrows_received(points: PackedVector3Array)
 signal trap_marks_received(rows: Array)
 signal map_pins_received(rows: Array)
 signal map_pin_acted(peer_id: int, kind: int, id: int, x: float, z: float, text: String)
+signal animal_tags_received(rows: Array)
+signal animal_acted(peer_id: int, kind: int, id: int, text: String)
 signal map_trails_received(block_x: int, block_z: int, routes: PackedByteArray)
 signal nests_received(points: PackedVector3Array, kinds: PackedByteArray)
 signal ice_holes_received(points: PackedVector3Array, untils: PackedFloat32Array)
@@ -823,6 +825,21 @@ const PIN_REMOVE := 2   # mark id goes
 func map_pin_act(kind: int, id: int, x: float, z: float, text: String) -> void:
 	if multiplayer.is_server():
 		map_pin_acted.emit(multiplayer.get_remote_sender_id(), kind, id, x, z, text)
+
+
+# Bait taming (protocol 176, server_taming.gd): the tags of animals near this player, [[id, share, name, kind name, sex, level, mine], ...],
+# sent when they change.
+@rpc("authority", "call_remote", "reliable")
+func animal_tags(rows: Array) -> void:
+	animal_tags_received.emit(rows)
+
+
+const ANIMAL_NAME := 0   # animal_act: tame animal `id` of yours gets the name `text`
+
+@rpc("any_peer", "call_remote", "reliable")
+func animal_act(kind: int, id: int, text: String) -> void:
+	if multiplayer.is_server():
+		animal_acted.emit(multiplayer.get_remote_sender_id(), kind, id, text)
 
 
 # This character's own map marks (protocol 173): [[id, x, z, name], ...], sent when they change.

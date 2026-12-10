@@ -44,6 +44,9 @@
 		"I remember this. I'd rather not do that again.",
 		"Last time that did not end well. Cook it, or be sure."
 	],
+	"tame_likes": [
+		"I think it likes you."
+	],
 	"guide": {
 		"drink": "My mouth is dry. I should find fresh water, a river or a lake, and drink.",
 		"fibre": "I need plant fibre. Nettles and tall grass will give me some.",

@@ -88,6 +88,7 @@ const TestSwitchesScript := preload("res://src/client/test_switches.gd")
 const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const MapKnowledgeScript := preload("res://src/client/map_knowledge.gd")
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
+const TameTagsScript := preload("res://src/client/tame_tags.gd")
 const BurrowViewScript := preload("res://src/client/burrow_view.gd")
 const NestViewScript := preload("res://src/client/nest_view.gd")
 const FarSmokeScript := preload("res://src/client/far_smoke.gd")
@@ -327,6 +328,7 @@ var test_water_step: bool = false   # headless check: press + twice 12 s in
 var _water_label: Label             # the water flow rate readout, shown for 3 seconds after + or -
 var _water_label_until_msec: int = 0
 var _inspect_label: Label            # what the player is looking at (inspection mode)
+var tame_tags = null                  # bait taming: trust numbers over animals, the naming window (tame_tags.gd, protocol 176)
 var inspecting: bool = false
 var _inspect_plus: Control = null     # the red + at the middle while inspection is on (inspect_reticle.gd)
 var test_clear: bool = false          # --test-clear: press Clear saved ground 12 s after the welcome
@@ -1857,6 +1859,11 @@ func _welcome_body(info: Dictionary) -> void:
 	animal_view.name = "Animals"
 	add_child(animal_view)
 	_animal_view_node = animal_view
+	tame_tags = TameTagsScript.new()
+	tame_tags.name = "TameTags"
+	add_child(tame_tags)
+	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
+	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
@@ -1937,6 +1944,7 @@ func _welcome_body(info: Dictionary) -> void:
 	net.map_block_received.connect(map_knowledge.receive)
 	net.map_trails_received.connect(map_knowledge.set_trails)   # the game trails this character was near, drawn on the Map from a Tracking level (protocol 152)
 	net.trap_marks_received.connect(map_knowledge.set_traps)   # the snares this character has set, marked on the Map (protocol 150)
+	net.animal_tags_received.connect(func(rows: Array) -> void: tame_tags.set_tags(rows))   # bait taming (protocol 176)
 	net.map_pins_received.connect(map_knowledge.set_pins)   # this character's own map marks (protocol 173, tester idea QA #36)
 	net.blood_received.connect(animal_view.on_blood)
 	var burrow_view: Node3D = BurrowViewScript.new()      # rabbit burrow mounds (MikeW #236 sends the spots, Kathleen draws them)
@@ -5442,6 +5450,11 @@ func _inspect_target() -> String:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + direction * 30.0)
 	query.exclude = [body.get_rid()]
 	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
+	var tame_id: int = tame_tags.aimed_tame(origin, direction, body.global_position, InteractRules.inspect_reach_m() + 1.0) if tame_tags != null else -1
+
+	if tame_id >= 0:
+		return TameTagsScript.inspect_text(tame_tags.tags[tame_id])   # a tame animal: its name, kind, sex, tamed (bait taming)
+
 	# Water has no collision: name it when the look crosses its surface before anything solid (Dave's QA list BUG-015, 3 Nov 2026: shallow
 	# water among reeds named nothing). A reed standing above the water is hit first and keeps its own name.
 	var water_m: float = _water_on_look(origin, direction, 30.0 if hit.is_empty() else origin.distance_to(hit["position"]))
@@ -6104,6 +6117,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		return   # the chat line has the keys (its LineEdit takes the letters before they get here)
 
+	if tame_tags != null and tame_tags.box_open():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			tame_tags.close_box()
+
+		return   # the naming window has the keys
+
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if spyglass.active:
 			_toggle_spyglass()   # Esc lowers the spyglass first
@@ -6258,7 +6277,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_0 and held != null:
 			held.press_slot(9)
 		elif KeyBindings.matches(event, "interact") and items != null:
-			items.press_e()
+			if not _name_tame():
+				items.press_e()
 		elif KeyBindings.matches(event, "starter_items") and items != null:
 			if items.admin_craft:   # free items only while Admin mode is on (Dave 11 Nov 2026)
 				items.admin_give_test_set()
@@ -6640,7 +6660,15 @@ func _move_held(id: String) -> bool:
 # A screen that takes the keys is up: the inventory, character, Journal, a talk, or the hammer or knife build screen (letters typed in its search
 # box are not walking).
 func _screen_up() -> bool:
-	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open) or (chat != null and chat.typing)
+	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open) or (chat != null and chat.typing) or (tame_tags != null and tame_tags.box_open())
+
+
+# E on a tame animal of yours with no name yet opens the naming window (bait taming, Dave 10 Dec 2026). True when it opened.
+func _name_tame() -> bool:
+	if tame_tags == null or camera == null:
+		return false
+
+	return tame_tags.ask_name(tame_tags.aimed_tame(camera.global_position, -camera.global_transform.basis.z, body.global_position, 3.0))
 
 
 func _move_player(delta: float) -> void:
