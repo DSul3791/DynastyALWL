@@ -100,11 +100,58 @@ static func plantables(crops: Dictionary, ids: Array, bush_suffix: String = "_bu
 # The hoe grid (Dave 14 Nov 2026): "green markers that show you the size of the garden on the ground and you can size it using the arrow keys plus the alt
 # button ... turning the mouse wheel will cause the marked out area to rotate a little bit so you can line up your gardens"; planting uses "the same
 # mechanism", with "the spacing ... adjusted according to the plant that you picked". One grid, width by length, turned by the wheel. PROVISIONAL limits.
-const GRID_MAX_SIDE := 10      # PROVISIONAL: at most 10 by 10 points (a 10 m square garden of 1 m beds)
+const GRID_MAX_SIDE := 100     # Dave 10 Dec 2026: the hoe grid grows to 100 by 100 (sides 1 to 10 a metre at a time, then 20 to 100 ten at a time, GRID_SIDES)
+const GRID_SIDES := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+const BLOCK_SIDE := 10         # a garden wider than this is tilled as 10 m by 10 m tilled blocks (structures.json tilled_block), not 1 m beds
 const GRID_TURN_DEG := 5       # PROVISIONAL: one wheel notch turns the grid this far
 const SEED_SPACING_M := 1.0    # seeds go one to a tilled metre bed (the server's beds are 1 m)
 const BUSH_SPACING_M := 2.0    # PROVISIONAL: bushes two metres apart (the server's own gap is PLANT_BUSH_GAP_M, 1 m)
 const TREE_SPACING_M := 3.0    # PROVISIONAL: tree seeds three metres apart (the server's own gap is PLANT_TREE_GAP_M, 2 m)
+
+
+# The next grid side `by` steps (Alt + arrow) from `side`, along GRID_SIDES.
+static func side_step(side: int, by: int) -> int:
+	var at: int = GRID_SIDES.find(side)
+
+	if at < 0:
+		at = GRID_SIDES.find(clampi(side, 1, BLOCK_SIDE))
+
+	return int(GRID_SIDES[clampi(at + by, 0, GRID_SIDES.size() - 1)])
+
+
+# A side as sent in a grid's code (two digits): its place in GRID_SIDES, counted from 1, so sides 1 to 10 are sent as themselves.
+static func side_code(side: int) -> int:
+	return maxi(GRID_SIDES.find(side), 0) + 1
+
+
+static func side_of(code: int) -> int:
+	return int(GRID_SIDES[clampi(code - 1, 0, GRID_SIDES.size() - 1)])
+
+
+# A Till Garden Grid's sides as tilled: when either side is over BLOCK_SIDE, both are whole tilled blocks (each side rounded up to tens).
+static func garden_sides(w: int, d: int) -> Vector2i:
+	if maxi(w, d) <= BLOCK_SIDE:
+		return Vector2i(w, d)
+
+	return Vector2i(ceili(float(w) / BLOCK_SIDE) * BLOCK_SIDE, ceili(float(d) / BLOCK_SIDE) * BLOCK_SIDE)
+
+
+# The square metre of an n by n plot (centre, turned yaw_deg, PlacementRules.plot_cells order) that a flat point falls on: its centre, or null off the plot.
+static func cell_of_plot(n: int, centre: Vector2, yaw_deg: float, flat: Vector2) -> Variant:
+	var local: Vector2 = (flat - centre).rotated(deg_to_rad(yaw_deg))
+	var half: float = float(n - 1) * 0.5
+	var c: int = roundi(local.x + half)
+	var a: int = roundi(local.y + half)
+
+	if c < 0 or a < 0 or c >= n or a >= n:
+		return null
+
+	var cell: Vector2 = Vector2(float(c) - half, float(a) - half)
+
+	if absf(local.x - cell.x) > 0.5 or absf(local.y - cell.y) > 0.5:
+		return null
+
+	return centre + cell.rotated(-deg_to_rad(yaw_deg))
 
 
 # How many square metres a side a bed or plot holds, one crop each (Dave 14 Nov 2026: Small 1, Medium 4, Large 9): its smaller footprint side in whole

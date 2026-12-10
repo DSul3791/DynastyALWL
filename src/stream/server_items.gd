@@ -27555,6 +27555,62 @@ func _till_cell(peer: int, inv, hoe: int, at: Vector3, yaw_deg: int, quiet: bool
 	return _next_id - 1
 
 
+# One 10 m by 10 m tilled block of a big garden (FarmRules.BLOCK_SIDE; Dave 10 Dec 2026: gardens up to 100 by 100), centred on `flat`, turned with the garden: one
+# plot record of 100 square metres, each its own crop (_bed_cells). False, and nothing placed, when it would meet a bed or plot already there (the job then
+# tills that block's free metres as 1 m beds instead).
+func _till_block(peer: int, inv, hoe: int, flat: Vector2, height: float, yaw_deg: int, edits: Array) -> bool:
+	if not _structures.has("tilled_block"):
+		return false
+
+	var ground: float = _edited_height(flat.x, flat.y, edits)
+	var pos: Vector3 = Vector3(flat.x, (height if is_nan(ground) else ground) + 0.02, flat.y)
+	var mine: Dictionary = {"pos": pos, "struct": {"kind": "tilled_block", "yaw": float(yaw_deg)}}
+	var cells: Array = _bed_cells(mine)
+	var span: float = float(FarmRules.BLOCK_SIDE) * 0.75 + 1.0
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if not other.has("struct") or not _is_plot_kind(str(other["struct"]["kind"])):
+			continue
+
+		var def: Dictionary = _structures.get(str(other["struct"]["kind"]), {})
+
+		if Vector2(other["pos"].x - pos.x, other["pos"].z - pos.z).length() > span + float(FarmRules.bed_side(def)) * 0.75:
+			continue
+
+		if _beds_clash(cells, other):
+			return false
+
+	if hoe >= 0:
+		_wear_slot(peer, inv, hoe, "dig")
+
+	_items[_next_id] = {"number": table.number_of("tilled_block"), "count": 1, "pos": pos, "left": 1.0e9, "struct": {"kind": "tilled_block", "yaw": float(yaw_deg), "owner": str(_peer_key.get(peer, ""))}}
+	_zone_add(_next_id)
+	_next_id += 1
+	_dirty = true
+	_goal_event(peer, "bed_tilled")
+	return true
+
+
+# A levelled garden's rocks (boulders and loose stones are left lying, Dave 10 Dec 2026) move with the ground under them, so none floats or sinks.
+func _garden_rocks_down(job: Dictionary) -> void:
+	var grid: Dictionary = _edit_buckets(job["edits"])
+
+	for row in job.get("rocks", []):
+		var it: Dictionary = _items.get(int(row[0]), {})
+		var h: float = _bucket_height(row[1].x, row[1].y, grid)
+
+		if it.is_empty() or is_nan(h) or is_nan(float(row[2])) or absf(h - float(row[2])) < 0.01:
+			continue
+
+		var pos: Vector3 = it["pos"]
+		pos.y += h - float(row[2])
+		it["pos"] = pos
+		_refile(int(row[0]))
+		_dirty = true
+
+
 # Irrigation trench (garden moisture stage 2, Dave 19 Nov 2026: pipes from a water source uphill run "into an irrigation trench that should improve the
 # moisture level of the soil around it for upto 30 meters in either direction"; docs/design/GARDEN_MOISTURE.md s3). The hoe's Irrigation Trench mode digs
 # one 2 m trench piece where the player aims, along the way they face (`yaw_deg`). It is a water-network consumer: a channel's or pipe's open end, or a
@@ -27688,7 +27744,9 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 	var now: int = Time.get_ticks_msec()
 
 	if check:
-		if now - int(_hoe_check_ms.get(peer, -100000)) < HOE_CHECK_MS:
+		var big: bool = maxi(FarmRules.side_of(floori(float(size % 10000) / 100.0)), FarmRules.side_of(size % 100)) > FarmRules.BLOCK_SIDE
+
+		if now - int(_hoe_check_ms.get(peer, -100000)) < HOE_CHECK_MS * (4 if big else 1):   # a big grid's survey reads thousands of points: asked about less often
 			return false
 
 		_hoe_check_ms[peer] = now
@@ -27700,16 +27758,11 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 		if not check and why != "-":
 			_say(peer, why)
 
+			if why.begins_with("A tree") or why.contains("building"):
+				_send_thought(peer, why, "garden_blocked")   # Dave 10 Dec 2026: a tree or a building in the way is said in text and by the inner voice
+
 		_hoe_verdict(peer, Net.ACT_TILL_GARDEN, size % 10000000, at, 1 if why == "" else 0, "" if why == "-" else why)
 		return false
-
-	for stone in plan["stones"]:   # small loose rocks in the way are picked up (Dave: on the confirming click, never by the preview)
-		var it: Dictionary = _items.get(int(stone), {})
-
-		if not it.is_empty():
-			var count: int = int(it["count"])
-			_take_in(peer, inv, int(it["number"]), count)
-			_take_from(int(stone), count)
 
 	if int(plan["mode"]) == TILL_GARDEN:
 		_garden_ready_ms[peer] = now + GARDEN_COOLDOWN_MS
@@ -27733,8 +27786,9 @@ func _till_plan(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, code:
 	if mode == TILL_GARDEN and Time.get_ticks_msec() < int(_garden_ready_ms.get(peer, 0)):
 		return {"why": "The next garden grid is ready in %d s." % ceili(float(int(_garden_ready_ms[peer]) - Time.get_ticks_msec()) / 1000.0)}
 
-	var w: int = SOIL_PATCH_BEDS if mode == TILL_SOIL else clampi(floori(float(code % 10000) / 100.0), 1, FarmRules.GRID_MAX_SIDE)
-	var d: int = SOIL_PATCH_BEDS if mode == TILL_SOIL else clampi(code % 100, 1, FarmRules.GRID_MAX_SIDE)
+	var sides: Vector2i = FarmRules.garden_sides(FarmRules.side_of(floori(float(code % 10000) / 100.0)), FarmRules.side_of(code % 100))
+	var w: int = SOIL_PATCH_BEDS if mode == TILL_SOIL else sides.x
+	var d: int = SOIL_PATCH_BEDS if mode == TILL_SOIL else sides.y
 	yaw_deg = posmod(yaw_deg, 360)
 	var centre: Vector2 = Vector2(at.x, at.z)
 	var cells: Array = FarmRules.grid_points(w, d, 1.0, centre, yaw_deg)
@@ -27829,24 +27883,73 @@ func _till_plan(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, code:
 		if not met:
 			return {"why": "The land falls away too steeply here: the garden's edge cannot meet it within %d m. Pick flatter ground." % int(GARDEN_BLEND_M)}
 
-	if cost > GARDEN_MAX_EDITS:
+	var cap: int = _garden_edit_cap(w, d)
+
+	if cost > cap:
 		return {"why": "Too much ground to move for one garden here: pick flatter ground or a smaller garden."}
 
 	var seen: Dictionary = _till_obstacles(Vector3(centre.x, mean, centre.y), reach + 2.0)
+	var rocks: Array = []   # Dave 10 Dec 2026: rocks never stop a garden; they are left lying on it, to pick up or break: [id, flat, ground height now]
+
+	for row in seen["boulders"] + seen["stones"]:
+		var flat: Vector2 = row[0] if row[0] is Vector2 else row[1]
+		rocks.append([int(row[2]), flat, _bucket_height(flat.x, flat.y, grid)])
+
+	seen["boulders"] = []
+	var near: Dictionary = _obstacle_buckets(seen, GARDEN_BUILD_CLEAR_M + LEVEL_SPHERE_M + 0.5)
 
 	for spot in touched:
-		var why: String = _obstacle_at(seen, spot[0], float(spot[1]), GARDEN_BUILD_CLEAR_M)
+		var why: String = _obstacle_at(near.get(Vector2i(floori(spot[0].x / OBSTACLE_BUCKET_M), floori(spot[0].y / OBSTACLE_BUCKET_M)), {}), spot[0], float(spot[1]), GARDEN_BUILD_CLEAR_M)
 
 		if why != "":
 			return {"why": why}
 
-	var stones: Array = []
+	var blocks: Array = []
+	var regions: Array = []   # a big garden is levelled a block's spots at a time (each edit looks at a few hundred spots, not every one): spot indices by block
 
-	for row in seen["stones"]:   # only the loose rocks on the beds themselves; ones the blend runs under stay where they lie
-		if cells.any(func(c): return FarmRules.on_square(row[1], c, 0.6, float(yaw_deg))):
-			stones.append(row[0])
+	if mode == TILL_GARDEN and maxi(w, d) > FarmRules.BLOCK_SIDE:
+		var across: int = w / FarmRules.BLOCK_SIDE
+		blocks = FarmRules.grid_points(across, d / FarmRules.BLOCK_SIDE, float(FarmRules.BLOCK_SIDE), centre, yaw_deg)
+		regions.resize(blocks.size())
 
-	return {"why": "", "mode": mode, "w": w, "d": d, "yaw": yaw_deg, "centre": Vector3(centre.x, mean, centre.y), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "cells": cells, "stones": stones, "made": 0, "worked": 0, "next_ms": 0, "reach": reach, "slot": held_slot}
+		for k in regions.size():
+			regions[k] = []
+
+		for n in spots.size():
+			var local: Vector2 = (spots[n] as Vector2).rotated(-turn)
+			var bx: int = clampi(floori((local.x + float(w) * 0.5) / FarmRules.BLOCK_SIDE), 0, across - 1)
+			var bz: int = clampi(floori((local.y + float(d) * 0.5) / FarmRules.BLOCK_SIDE), 0, d / FarmRules.BLOCK_SIDE - 1)
+			regions[bz * across + bx].append(n)
+
+	return {"why": "", "mode": mode, "w": w, "d": d, "yaw": yaw_deg, "centre": Vector3(centre.x, mean, centre.y), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "cells": cells, "blocks": blocks, "regions": regions, "region": 0, "idle": 0, "rocks": rocks, "cap": cap, "made": 0, "worked": 0, "next_ms": 0, "reach": reach, "slot": held_slot}
+
+
+# The most ground edits a garden of w by d may take: GARDEN_MAX_EDITS for every 10 by 10 metres (a bigger garden takes longer, a little each step).
+func _garden_edit_cap(w: int, d: int) -> int:
+	return GARDEN_MAX_EDITS * maxi(1, ceili(float(w * d) / 100.0))
+
+
+# The obstacles of a survey (_till_obstacles) filed by OBSTACLE_BUCKET_M cell: each in every cell within its size plus `pad`, so a spot asks only its own cell.
+const OBSTACLE_BUCKET_M := 8.0
+
+
+func _obstacle_buckets(seen: Dictionary, pad: float) -> Dictionary:
+	var out: Dictionary = {}
+
+	for group in ["pieces", "trees", "boulders"]:
+		for row in seen[group]:
+			var r: float = (row[1].length() if row[1] is Vector2 else float(row[1])) + pad
+
+			for gx in range(floori((row[0].x - r) / OBSTACLE_BUCKET_M), floori((row[0].x + r) / OBSTACLE_BUCKET_M) + 1):
+				for gz in range(floori((row[0].y - r) / OBSTACLE_BUCKET_M), floori((row[0].y + r) / OBSTACLE_BUCKET_M) + 1):
+					var key: Vector2i = Vector2i(gx, gz)
+
+					if not out.has(key):
+						out[key] = {"pieces": [], "trees": [], "boulders": []}
+
+					out[key][group].append(row)
+
+	return out
 
 
 # What stands round a hoe grid: {"pieces": [[flat position, half its footprint]], "boulders": [[flat position, radius now]], "trees": [[flat position, trunk radius]],
@@ -27863,7 +27966,7 @@ func _till_obstacles(centre: Vector3, reach: float) -> Dictionary:
 
 		if it.has("boulder"):
 			var info: Dictionary = it["boulder"]
-			seen["boulders"].append([flat, BoulderWear.size_left(float(info["radius"]), int(it["count"]), int(info["total"]))])
+			seen["boulders"].append([flat, BoulderWear.size_left(float(info["radius"]), int(it["count"]), int(info["total"])), int(id)])
 		elif it.has("struct"):
 			var kind: String = str(it["struct"]["kind"])
 			var def: Dictionary = _structures.get(kind, {})
@@ -27874,7 +27977,7 @@ func _till_obstacles(centre: Vector3, reach: float) -> Dictionary:
 			var item_id: String = table.id_of(int(it["number"]))
 
 			if item_id == "stone" or item_id == "flint" or item_id.ends_with("_ore"):
-				seen["stones"].append([int(id), flat])
+				seen["stones"].append([int(id), flat, int(id)])
 
 	if trunks_near.is_valid():
 		for trunk in trunks_near.call(centre, reach):
@@ -27885,18 +27988,18 @@ func _till_obstacles(centre: Vector3, reach: float) -> Dictionary:
 
 # Why the ground at a flat point may not change, "" when it may: `spread` how far round the point the change reaches, `clear` the room kept to a building.
 func _obstacle_at(seen: Dictionary, flat: Vector2, spread: float, clear: float) -> String:
-	for piece in seen["pieces"]:
+	for piece in seen.get("pieces", []):
 		var local: Vector2 = (flat - piece[0]).rotated(deg_to_rad(float(piece[2])))   # into the piece's own frame (as SurveyLine.crosses)
 		var half: Vector2 = piece[1]
 
 		if Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.y) - half.y, 0.0)).length() < clear + spread:   # to the nearest point of its turned footprint
 			return "Too close to a building: keep it %d m clear of buildings." % int(clear) if clear > 0.0 else "A building is in the way."
 
-	for tree in seen["trees"]:
+	for tree in seen.get("trees", []):
 		if flat.distance_to(tree[0]) < float(tree[1]) + spread + 0.3:
 			return "A tree is in the way: fell it and clear the stump first."
 
-	for rock in seen["boulders"]:
+	for rock in seen.get("boulders", []):
 		if flat.distance_to(rock[0]) < float(rock[1]) + spread:
 			return "A large rock is in the way: break it up first."
 
@@ -27965,10 +28068,30 @@ func _garden_jobs_tick() -> void:
 		var hoe: int = _held_tool(inv, int(job["slot"]), "hoe")   # still in hand: it wears with the work; put away, the work goes on unworn
 		var centre: Vector3 = job["centre"]
 
-		if int(job["worked"]) < GARDEN_MAX_EDITS and not (job["spots"] as Array).is_empty():
-			var worked: int = _level_ground(centre, job["spots"], centre.y, job["edits"], job["targets"], job["radii"], Callable(), ceili(GARDEN_EDITS_A_STEP * float(job.get("speed", 1.0))))
+		var cap: int = int(job.get("cap", GARDEN_MAX_EDITS))
+
+		if int(job["worked"]) < cap and not (job["spots"] as Array).is_empty():
+			var spots: Array = job["spots"]
+			var targets: Array = job["targets"]
+			var radii: Array = job["radii"]
+			var regions: Array = job.get("regions", [])
+
+			if not regions.is_empty():   # one block's spots this step; round the blocks until a whole round edits nothing
+				var pick: Array = regions[int(job["region"]) % regions.size()]
+				spots = pick.map(func(n): return job["spots"][n])
+				targets = pick.map(func(n): return job["targets"][n])
+				radii = pick.map(func(n): return job["radii"][n])
+
+			var worked: int = _level_ground(centre, spots, centre.y, job["edits"], targets, radii, Callable(), ceili(GARDEN_EDITS_A_STEP * float(job.get("speed", 1.0))))
+
+			if not regions.is_empty() and worked == 0 and not _level_refused and int(job["idle"]) + 1 < regions.size():
+				job["region"] = int(job["region"]) + 1
+				job["idle"] = int(job["idle"]) + 1
+				job["next_ms"] = now   # an empty block costs no step
+				continue
 
 			if worked > 0:
+				job["idle"] = 0
 				job["worked"] = int(job["worked"]) + worked
 
 				if hoe >= 0:
@@ -27992,11 +28115,26 @@ func _garden_jobs_tick() -> void:
 				_say(peer, "The garden was not tilled: %s" % off)
 				continue
 
-			job["worked"] = GARDEN_MAX_EDITS   # level: on to the beds
+			job["worked"] = cap   # level: on to the beds
+			_garden_rocks_down(job)
+
+			if not (job.get("blocks", []) as Array).is_empty():
+				job["cells"] = []   # a big garden is tilled in 10 m blocks; a block that meets an older bed falls back to its 1 m beds
 
 		var cells: Array = job["cells"]
+		var blocks: Array = job.get("blocks", [])
 
-		for n in ceili(GARDEN_TILLS_A_STEP * float(job.get("speed", 1.0))):
+		if not blocks.is_empty():
+			var flat: Vector2 = blocks.pop_front()
+
+			if _till_block(peer, inv, _held_tool(inv, int(job["slot"]), "hoe"), flat, centre.y, int(job["yaw"]), job["edits"]):
+				job["made"] = int(job["made"]) + FarmRules.BLOCK_SIDE * FarmRules.BLOCK_SIDE
+			else:
+				cells.append_array(FarmRules.grid_points(FarmRules.BLOCK_SIDE, FarmRules.BLOCK_SIDE, 1.0, flat, int(job["yaw"])))
+
+			continue
+
+		for n in ceili(GARDEN_TILLS_A_STEP * float(job.get("speed", 1.0)) * (10.0 if int(job["w"]) * int(job["d"]) > 100 else 1.0)):
 			if cells.is_empty():
 				break
 
@@ -28007,7 +28145,7 @@ func _garden_jobs_tick() -> void:
 
 		if cells.is_empty():
 			_garden_jobs.erase(peer)
-			_say(peer, "The garden is ready: %d beds tilled." % int(job["made"]) if int(job["mode"]) == TILL_GARDEN else "The soil is tilled: %d beds." % int(job["made"]))
+			_say(peer, ("The garden is ready: %d square metres tilled." if int(job["w"]) * int(job["d"]) > 100 else "The garden is ready: %d beds tilled.") % int(job["made"]) if int(job["mode"]) == TILL_GARDEN else "The soil is tilled: %d beds." % int(job["made"]))
 
 
 # Why a garden's beds are not level yet ("" when every bed's centre is within LEVEL_MIN_M of the garden's height; a soil patch: its spots within the slack): read through the job's edits,
@@ -28039,7 +28177,7 @@ func _garden_off_level(job: Dictionary, worked: int) -> String:
 			return "the ground there has been dug and filled too many times to change. Pick other ground."
 		if _level_skipped:
 			return "a campfire, chest or station stands where the ground must change. Move it and try again."
-		return "the ground would not come level within %d edits. Pick flatter ground or a smaller garden." % GARDEN_MAX_EDITS
+		return "the ground would not come level within %d edits. Pick flatter ground or a smaller garden." % int(job.get("cap", GARDEN_MAX_EDITS))
 
 	return ""
 
@@ -28076,7 +28214,9 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 	var now: int = Time.get_ticks_msec()
 
 	if check:
-		if now - int(_hoe_check_ms.get(peer, -100000)) < HOE_CHECK_MS:
+		var big: bool = maxi(FarmRules.side_of(floori(float(code % 10000) / 100.0)), FarmRules.side_of(code % 100)) > FarmRules.BLOCK_SIDE
+
+		if now - int(_hoe_check_ms.get(peer, -100000)) < HOE_CHECK_MS * (4 if big else 1):
 			return 0
 
 		_hoe_check_ms[peer] = now
@@ -28101,8 +28241,8 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 	var kind: String = str(picked[0]["kind"])
 	var crop_id: String = FarmRules.crop_of_seed(_crop_table(), item_id)
 	var step: float = FarmRules.spacing_of(kind, _crop_table().get(crop_id, {}) if kind == "seed" else {})
-	var w: int = clampi(floori(float(code % 10000) / 100.0), 1, FarmRules.GRID_MAX_SIDE)
-	var d: int = clampi(code % 100, 1, FarmRules.GRID_MAX_SIDE)
+	var w: int = FarmRules.side_of(floori(float(code % 10000) / 100.0))
+	var d: int = FarmRules.side_of(code % 100)
 	var yaw_deg: int = posmod(floori(float(code) / 10000.0), 360)
 	var points: Array = FarmRules.grid_points(w, d, step, Vector2(at.x, at.z), yaw_deg)
 
@@ -28225,10 +28365,12 @@ func _plant_point(peer: int, kind: String, item_id: String, flat: Vector2, grid:
 	var key: String = ""
 
 	for it in beds:
-		for cell in _bed_cells(it):
-			if FarmRules.on_square(flat, Vector2(cell.x, cell.z), 0.5, float(it["struct"].get("yaw", 0.0))):
-				bed = it
-				key = _bed_key(cell)
+		var n: int = FarmRules.bed_side(_structures.get(str(it["struct"].get("kind", "")), {}))
+		var cell: Variant = FarmRules.cell_of_plot(n, Vector2(it["pos"].x, it["pos"].z), float(it["struct"].get("yaw", 0.0)), flat)   # straight to the square metre (a 10 m block has 100)
+
+		if cell != null:
+			bed = it
+			key = _bed_key(it["pos"] if n <= 1 else Vector3(cell.x, 0.0, cell.y))
 
 	if kind != "seed":
 		return ["A bush or tree goes in open ground, not in a bed.", spot, {}, ""] if not bed.is_empty() else [_sapling_refusal(item_id, spot), spot, {}, ""]

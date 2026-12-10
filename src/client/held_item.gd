@@ -3484,6 +3484,10 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	if hoe_mode == "soil":
 		w = 2
 		d = 2
+	elif hoe_mode == "till":
+		var tilled: Vector2i = FarmRules.garden_sides(w, d)   # over 10 m a side, whole 10 m blocks (as the server tills it)
+		w = tilled.x
+		d = tilled.y
 	elif hoe_mode == "garden":
 		number = _inv.table.number_of(garden_pick) if garden_pick != "" else 0
 		var picked: Array = FarmRules.plantables(_inv.crop_table(), [garden_pick] if number > 0 and _inv.stock_fill(number) > 0 else [], "_bush", _inv.tree_seed_table())
@@ -3523,9 +3527,9 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	var at: Vector3 = Vector3(_garden_centre.x, aim.y, _garden_centre.y)
 
 	if hoe_mode == "garden":
-		return {"kind": Net.ACT_PLANT_GRID, "code": yaw * 10000 + w * 100 + d, "at": at, "number": number, "points": FarmRules.grid_points(w, d, step, _garden_centre, yaw), "step": step, "yaw": yaw}
+		return {"kind": Net.ACT_PLANT_GRID, "code": yaw * 10000 + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": number, "points": FarmRules.grid_points(w, d, step, _garden_centre, yaw), "step": step, "yaw": yaw, "w": w, "d": d}
 
-	return {"kind": Net.ACT_TILL_GARDEN, "code": (10000 if hoe_mode == "soil" else 0) + w * 100 + d, "at": at, "number": 0, "points": FarmRules.grid_points(w, d, 1.0, _garden_centre, yaw), "step": 1.0, "yaw": yaw}
+	return {"kind": Net.ACT_TILL_GARDEN, "code": (10000 if hoe_mode == "soil" else 0) + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": 0, "points": FarmRules.grid_points(w, d, 1.0, _garden_centre, yaw), "step": 1.0, "yaw": yaw, "w": w, "d": d}
 
 
 func _send_grid(request: Dictionary, check: bool) -> void:
@@ -3615,13 +3619,14 @@ func garden_resize(across: int, along: int) -> bool:
 	var look: Vector3 = -_camera.global_transform.basis.z if _camera != null else Vector3(0.0, 0.0, -1.0)
 
 	if FarmRules.across_is_right(_grid_yaw, Vector2(look.x, look.z)):   # the turn the grid is drawn at (a seed grid on a bed takes the bed's)
-		garden_w = clampi(garden_w + across, 1, FarmRules.GRID_MAX_SIDE)
-		garden_d = clampi(garden_d + along, 1, FarmRules.GRID_MAX_SIDE)
+		garden_w = FarmRules.side_step(garden_w, across)   # 1 to 10 a metre at a time, then 20 to 100 ten at a time (FarmRules.GRID_SIDES)
+		garden_d = FarmRules.side_step(garden_d, along)
 	else:
-		garden_w = clampi(garden_w + along, 1, FarmRules.GRID_MAX_SIDE)
-		garden_d = clampi(garden_d + across, 1, FarmRules.GRID_MAX_SIDE)
+		garden_w = FarmRules.side_step(garden_w, along)
+		garden_d = FarmRules.side_step(garden_d, across)
 
-	_inv._on_notice("Hoe grid: %d by %d" % [garden_w, garden_d])
+	var tilled: Vector2i = FarmRules.garden_sides(garden_w, garden_d)
+	_inv._on_notice("Hoe grid: %d by %d" % [garden_w, garden_d] if hoe_mode != "till" or tilled == Vector2i(garden_w, garden_d) else "Hoe grid: %d by %d (tilled in 10 m blocks: %d by %d)" % [garden_w, garden_d, tilled.x, tilled.y])
 	return true
 
 
@@ -3705,8 +3710,10 @@ func _garden_preview() -> void:
 		_garden_dot.rings = 4
 
 	var dots: bool = hoe_mode == "garden"
+	var shown: Array = _garden_shown(request, points, dots)
+	var beds: Array = _inv.bed_rows(hit["position"], Vector2(float(request.get("w", 1)), float(request.get("d", 1))).length() * float(request.get("step", 1.0)) + 8.0) if not points.is_empty() else []   # read once, not once a mark
 
-	while _garden_marks.size() < points.size():
+	while _garden_marks.size() < shown.size():
 		var mark: MeshInstance3D = MeshInstance3D.new()
 		mark.mesh = _garden_box
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3715,16 +3722,17 @@ func _garden_preview() -> void:
 
 	var cells: PackedByteArray = known.get("cells", PackedByteArray())
 
-	for n in _garden_marks.size():
-		var mark: MeshInstance3D = _garden_marks[n]
-		var flat: Vector2 = points[n] if n < points.size() else Vector2.ZERO
-		var y: float = _terrain_y(flat.x, flat.y, hit["position"].y, 3.0) if n < points.size() else NAN
-		mark.visible = n < points.size() and not is_nan(y)
+	for m in _garden_marks.size():
+		var mark: MeshInstance3D = _garden_marks[m]
+		var n: int = int(shown[m]) if m < shown.size() else -1
+		var flat: Vector2 = points[n] if n >= 0 else Vector2.ZERO
+		var y: float = _terrain_y(flat.x, flat.y, hit["position"].y, 3.0) if n >= 0 else NAN
+		mark.visible = n >= 0 and not is_nan(y)
 
 		if not mark.visible:
 			continue
 
-		var on_bed: bool = _inv.bed_id_at(Vector3(flat.x, y, flat.y)) != 0
+		var on_bed: bool = _inv.bed_in(beds, Vector3(flat.x, y, flat.y)) != 0
 		mark.global_position = Vector3(flat.x, y + ((0.3 if on_bed else 0.08) if dots else (0.35 if on_bed else 0.05)), flat.y)   # over a bed or plot: above its frame
 		mark.rotation.y = deg_to_rad(float(request.get("yaw", garden_yaw)))   # square with the grid (a seed grid turns with the bed it is on)
 		if dots:
@@ -3743,7 +3751,42 @@ func _garden_preview() -> void:
 		else:
 			mark.material_override = _garden_mark_ok if state == 1 else (_garden_mark_short if state == 2 else _garden_mark_bad)
 
-	garden_preview_cells = points.size()
+	garden_preview_cells = shown.size()
+
+
+# Which of a grid's points get a mark: every one up to GARDEN_MARKS_ALL; a bigger grid (up to 100 by 100, Dave 10 Dec 2026) shows its outline, and a planting
+# grid also every point in planting reach (the server plants only those), so the preview stays a few hundred marks.
+const GARDEN_MARKS_ALL := 400
+const GARDEN_MARKS_MAX := 1500
+const GARDEN_MARK_REACH_M := 13.0   # a little past the server's PLANT_GRID_REACH_M
+
+
+func _garden_shown(request: Dictionary, points: Array, dots: bool) -> Array:
+	var shown: Array = []
+
+	if points.size() <= GARDEN_MARKS_ALL:
+		shown.resize(points.size())
+
+		for n in points.size():
+			shown[n] = n
+
+		return shown
+
+	var w: int = int(request.get("w", 1))
+	var d: int = int(request.get("d", 1))
+	var me: Vector3 = _camera.global_position if _camera != null else Vector3.ZERO
+
+	for n in points.size():
+		var c: int = n % w
+		var a: int = n / w
+
+		if c == 0 or a == 0 or c == w - 1 or a == d - 1 or (dots and Vector2(points[n].x - me.x, points[n].y - me.z).length() <= GARDEN_MARK_REACH_M):
+			shown.append(n)
+
+			if shown.size() >= GARDEN_MARKS_MAX:
+				break
+
+	return shown
 
 
 # After a Garden Grid (Dave 18 Nov 2026): a 20 s countdown in medium red numbers at the middle of the screen takes the grid's place while the hoe is out in that

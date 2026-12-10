@@ -314,7 +314,7 @@ class Reach:
         code_laid = {"carcass": "an animal killed" if self.carcass.get("species") else None, "remains": "what a death leaves"}
         if hoe:
             code_laid.update({"tilled_bed": "ground tilled with a %s" % hoe, "path_patch": "a path laid with a %s" % hoe,
-                              "irrigation_trench": "a trench dug with a %s" % hoe})   # server_items.gd dig_trench, no items used
+                              "irrigation_trench": "a trench dug with a %s" % hoe, "tilled_block": "ground tilled with a %s" % hoe})   # server_items.gd dig_trench, no items used
         for kind, how in code_laid.items():
             if how and kind in self.structures and kind not in self.built:
                 self.built[kind] = how

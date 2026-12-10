@@ -6780,6 +6780,16 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"tilled_block": {
+			"name": "Tilled garden block",
+			"kind": "structure",
+			"description": "Ten metres square of hoed soil in a big garden, a crop to each metre.",
+			"how_to_get": [
+				"Found in the world"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"irrigation_trench": {
 			"name": "Irrigation trench",
 			"kind": "structure",
