@@ -28599,6 +28599,9 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 
 # Compost on the bed: +20 percent growth for this crop. When the "fertiliser" ingredient group exists (Jamie, Part C: compost or bonemeal),
 # any of its members does; the pack's has/remove follow the group.
+const COMPOST_YIELD := 1.2   # QA #118 (approved idea): a composted crop gives a fifth more. Claude's pick.
+
+
 func compost_bed(_peer: int, inv, bed_id: int) -> bool:
 	var bed: Dictionary = _bed_at(bed_id)
 	var crop: Dictionary = {}
@@ -28778,6 +28781,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	for row in def.get("yields", []):
 		var n: int = int(row[1]) if full else maxi(int(ceil(float(row[1]) / 2.0)), 1)
+		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])

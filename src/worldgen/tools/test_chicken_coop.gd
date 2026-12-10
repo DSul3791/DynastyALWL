@@ -122,12 +122,18 @@ func _init() -> void:
 
 	# Fed: one wheat (0.2 kg) feeds two hens (0.12 kg a day each) about 20 game hours; they lay into the coop (a sure egg each hour here).
 	coops.cfg["lay"]["live_chicken"] = ["egg", 24.0]
+	var muck_day: float = float(coops.cfg["manure"]["per_day"])
+	coops.cfg["manure"]["per_day"] = 12.0   # half a Manure an hour each, so 20 fed hours of 2 hens leave about 20
 	box.add(wheat, 1)
 	coops.catch_up(coop)   # its hours start now
 	clock[0] += 24.0 * 3600.0
 	check(coops.catch_up(coop), "a day later its hours are worked out")
 	var eggs: int = box.count_of(egg)
 	check(box.count_of(wheat) == 0 and eggs >= 38 and eggs <= 42, "the wheat is eaten, about 20 fed hours of 2 hens laid (%d eggs)" % eggs)
+	var muck: int = box.count_of(items.table.number_of("manure"))
+	check(muck >= 18 and muck <= 22 and muck_day > 0.0, "the fed hens leave their manure in the coop, hour by hour (QA #118: %d)" % muck)
+	box.remove(items.table.number_of("manure"), muck)
+	coops.cfg["manure"]["per_day"] = muck_day
 	check(int(items._items[coop]["struct"].get("hungry_h", 0)) >= 2 and coops.hens(coop) == 2, "the hours after it ran out they went hungry, still home (%d h)" % int(items._items[coop]["struct"].get("hungry_h", 0)))
 	check(said.any(func(t): return "has no food left" in str(t)), "the owner is told the coop has no food left")
 	var goals: Dictionary = items._goal_state_of(1)

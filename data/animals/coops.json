@@ -11,6 +11,7 @@
 	"birds_note": "At most birds_max of a coop's hens walk about it (the rest are in the coop): each walking hen counts against the animals' server cap (gate review of #2138).",
 	"feed_kg_day": 0.12,
 	"eggs_per_day": 0.8,
+	"manure": {"item": "manure", "per_day": 0.2, "note": "QA #118 (approved idea, 9 Dec 2026): each fed animal in a coop or cage leaves this many Manure (1 kg) a game day in its store, while there is room. Claude's pick."},
 	"lay": {"live_chicken": ["egg", 0.8], "live_pheasant": ["pheasant_egg", 0.3], "live_grouse": ["grouse_egg", 0.3]},
 	"lay_note": "Dave 4 Dec 2026: \"pheasant and grouse lay egss too\". Eggs a game day for each bird in a coop while it is fed (a pheasant or grouse fewer than a hen: Claude's pick).",
 	"coop_feed": "poultry",
