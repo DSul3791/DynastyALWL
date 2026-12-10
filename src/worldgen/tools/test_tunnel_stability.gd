@@ -41,17 +41,19 @@ func _tunnel(radius: float) -> VoxelBuffer:
 
 func _init() -> void:
 	var deep: Callable = func(_x: float, _z: float) -> float: return 40.0
-	var wide: Array = Stability.working(Stability.classify(_tunnel(2.2), Vector3.ZERO, deep))
+	var wide: Array = Stability.working(Stability.classify(_tunnel(3.2), Vector3.ZERO, deep))
 	var near: Callable = func(_x: float, _z: float) -> float: return 14.0
 	var narrow: Array = Stability.working(Stability.classify(_tunnel(0.9), Vector3.ZERO, near))
-	_check(not wide.is_empty(), "a 4.4 m wide tunnel under 30 m of cover is working (%d cells)" % wide.size())
+	_check(not wide.is_empty(), "a 6.4 m wide tunnel under 30 m of cover is working (%d cells)" % wide.size())
 	_check(narrow.is_empty(), "a 1.8 m tunnel under 5 m of cover needs no bracing (%d cells)" % narrow.size())
+	var bronze: Array = Stability.working(Stability.classify(_tunnel(2.2), Vector3.ZERO, deep))
+	_check(bronze.is_empty(), "a 4.4 m tunnel (under 1.5 x a bronze shovel's 3.6 m) needs no bracing, even under 30 m (%d cells)" % bronze.size())
 
 	if not wide.is_empty():
 		_check(float(wide[0]["need"]) > 0.0 and float(wide[0]["need"]) <= 1.0, "need is between 0 and 1 (%.2f)" % float(wide[0]["need"]))
 
 	var shallow: Callable = func(_x: float, _z: float) -> float: return 9.0
-	var open_pit: Array = Stability.working(Stability.classify(_tunnel(2.2), Vector3.ZERO, shallow))
+	var open_pit: Array = Stability.working(Stability.classify(_tunnel(3.2), Vector3.ZERO, shallow))
 	_check(open_pit.is_empty(), "a cut with no real cover above counts as open, not a roof (%d cells)" % open_pit.size())
 	print("test_tunnel_stability: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

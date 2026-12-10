@@ -11,7 +11,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 
 var failures: int = 0
-var _radius: float = 2.2
+var _radius: float = 3.2
 var _collapse: bool = true
 
 
