@@ -45,7 +45,7 @@ const PREWARM := [
 	["blocks", [Color(0.52, 0.5, 0.46), 2, 109, 0.3]], ["blocks", [Color(0.62, 0.6, 0.55), 1, 113, 0.2]], ["blocks", [Color(0.6, 0.59, 0.56), 3, 127, 0.1]],
 	["masonry", [Color(0.52, 0.5, 0.46), Color(0.45, 0.38, 0.28), 26, 13, 61, 0.14]], ["masonry", [Color(0.62, 0.3, 0.2), Color(0.72, 0.7, 0.66), 28, 10, 67, 0.12]],
 	["organic", ["logs", Color(0.4, 0.28, 0.16), 73]], ["organic", ["daub", Color(0.74, 0.64, 0.48), 79]],
-	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]],
+	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]], ["tilled", ["block_albedo"]], ["tilled", ["block_normal"]],
 	["board", [Color(0.54, 0.35, 0.2), 1, 151, false]], ["board", [Color(0.34, 0.19, 0.1), 1, 157, false]], ["board", [Color(0.5, 0.36, 0.21), 1, 161, true]],     # the doors' boards (BUGLIST-002)
 	["board", [Color(0.4, 0.29, 0.17), 1, 163, true]], ["board", [Color(0.3, 0.22, 0.14), 1, 167, true]],
 	["board", [CEDAR, 1, 72, false]], ["board", [CEDAR_DARK, 1, 74, false]], ["board", [FINE, 14, 19, false]],     # the Rustic cedar and the Refined boards (5 Dec 2026)
@@ -111,7 +111,7 @@ static func _picture(kind: String, a: Array) -> Image:
 		"trod":
 			return _trod_pixels()
 		"tilled":
-			return _tilled_pixels(str(a[0]) == "normal")
+			return _tilled_block_pixels(str(a[0]) == "block_normal") if str(a[0]).begins_with("block") else _tilled_pixels(str(a[0]) == "normal")
 
 	return null
 
@@ -641,7 +641,7 @@ static func _tilled_height(x: float, y: float, noise: FastNoiseLite, clods: Fast
 	return clampf(0.6 * ridge + 0.25 * (noise.get_noise_2d(x, y) * 0.5 + 0.5) + 0.15 * maxf(clods.get_noise_2d(x, y), 0.0) * 2.0, 0.0, 1.0)
 
 
-static func _tilled_pixels(normal_map: bool) -> Image:
+static func _tilled_pixels(normal_map: bool, edged: bool = true) -> Image:
 	var image: Image = Image.create(TILLED_PX, TILLED_PX, false, Image.FORMAT_RGBA8)
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = 131
@@ -664,7 +664,7 @@ static func _tilled_pixels(normal_map: bool) -> Image:
 				continue
 
 			var edge: float = maxf(absf(float(x) + 0.5 - half), absf(float(y) + 0.5 - half)) / half * (TILLED_SPAN_M * 0.5)   # metres from the middle, square
-			var a: float = 1.0 - smoothstep(0.46, TILLED_SPAN_M * 0.5, edge)
+			var a: float = 1.0 - smoothstep(0.46, TILLED_SPAN_M * 0.5, edge) if edged else 1.0
 			var shade: float = 0.7 + 0.55 * h   # the furrow bottoms darker, the ridge tops and clods lighter
 			image.set_pixel(x, y, Color(soil.r * shade, soil.g * shade, soil.b * shade, a))
 
@@ -688,6 +688,60 @@ static func tilled_soil() -> Node3D:
 	decal.distance_fade_enabled = true
 	decal.distance_fade_begin = 45.0
 	decal.distance_fade_length = 10.0
+	root.add_child(decal)
+	return root
+
+
+# A big garden's 10 m tilled block (FarmRules.BLOCK_SIDE, Dave 10 Dec 2026): the bed's soil laid ten by ten in one decal (a smaller picture a metre,
+# TILLED_BLOCK_PX), its outer edge faded like a bed's. PLACEHOLDER look.
+const TILLED_BLOCK_PX := 48      # pixels a metre in a block
+static var _block_albedo: ImageTexture
+static var _block_normal: ImageTexture
+
+
+static func _tilled_block_pixels(normal_map: bool) -> Image:
+	var tile: Image = _tilled_pixels(normal_map, false)
+	tile.clear_mipmaps()
+	tile.resize(TILLED_BLOCK_PX, TILLED_BLOCK_PX, Image.INTERPOLATE_BILINEAR)
+	var side: int = TILLED_BLOCK_PX * 10
+	var image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
+
+	for bx in 10:
+		for by in 10:
+			image.blit_rect(tile, Rect2i(0, 0, TILLED_BLOCK_PX, TILLED_BLOCK_PX), Vector2i(bx * TILLED_BLOCK_PX, by * TILLED_BLOCK_PX))
+
+	if not normal_map:
+		var band: int = floori(TILLED_BLOCK_PX / 8.0)   # the last few centimetres fade out, so blocks side by side read as one garden
+
+		for n in band:
+			var a: float = float(n + 1) / float(band + 1)
+
+			for k in side:
+				for p in [Vector2i(n, k), Vector2i(side - 1 - n, k), Vector2i(k, n), Vector2i(k, side - 1 - n)]:
+					var c: Color = image.get_pixelv(p)
+					c.a = minf(c.a, a)
+					image.set_pixelv(p, c)
+
+	image.generate_mipmaps()
+	return image
+
+
+static func tilled_block() -> Node3D:
+	if _block_albedo == null:
+		_block_albedo = ImageTexture.create_from_image(_draw("tilled", ["block_albedo"]))
+		_block_normal = ImageTexture.create_from_image(_draw("tilled", ["block_normal"]))
+
+	var root: Node3D = Node3D.new()
+	var decal: Decal = Decal.new()
+	decal.size = Vector3(10.05, 1.6, 10.05)
+	decal.texture_albedo = _block_albedo
+	decal.texture_normal = _block_normal
+	decal.cull_mask = _decal_mask
+	decal.upper_fade = 0.3
+	decal.lower_fade = 0.3
+	decal.distance_fade_enabled = true
+	decal.distance_fade_begin = 60.0
+	decal.distance_fade_length = 15.0
 	root.add_child(decal)
 	return root
 
