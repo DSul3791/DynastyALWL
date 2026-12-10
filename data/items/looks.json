@@ -3044,6 +3044,21 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "blueberry_pulp": {
+   "shape": "chunk",
+   "color": "#3b2a5a",
+   "size": 0.8
+  },
+  "blueberry_jam": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "blueberry_compote": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
   "plum_jam": {
    "shape": "chunk",
    "color": "#8a8a8a",

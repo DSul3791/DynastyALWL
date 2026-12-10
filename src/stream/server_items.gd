@@ -28423,6 +28423,9 @@ func crop_stage(crop: Dictionary) -> int:
 	var days: float = maxf(float(def.get("grow_days", 100)), 1.0)
 	var stage: int = mini(int(floor(float(crop["age"]) / days * 4.0)), 3)
 
+	if crop.has("picked_at") or bool(def.get("perennial", false)):   # a perennial (the blueberry bush): first ripe after grow_days, then grow_days after each picking
+		stage = 3 if float(crop["age"]) - float(crop.get("picked_at", 0.0)) >= days else mini(stage, 2)
+
 	if stage >= 3 and int(crop["wet"]) < int(ceil(float(def.get("water_per_day", 0.0)) * days)):
 		return 2
 
@@ -28493,7 +28496,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	if crop_stage(crop) < 3:
 		var grow_def: Dictionary = _crop_table().get(str(crop["crop"]), {})
-		var stalled: bool = int(floor(float(crop["age"]) / maxf(float(grow_def.get("grow_days", 100)), 1.0) * 4.0)) >= 3   # old enough to ripen (crop_stage's own sum): it holds at 2 for want of wet days
+		var stalled: bool = float(crop["age"]) - float(crop.get("picked_at", 0.0)) >= (maxf(float(grow_def.get("grow_days", 100)), 1.0) if bool(grow_def.get("perennial", false)) else 0.0) and int(floor(float(crop["age"]) / maxf(float(grow_def.get("grow_days", 100)), 1.0) * 4.0)) >= 3   # old enough to ripen (crop_stage's own sum): it holds at 2 for want of wet days
 		var dry: bool = not PlotWater.is_wet(_moisture_cfg, float((_plot_water.get(str(crop.get("plot", key)), [float(_moisture_cfg.get("start_pct", 50.0))]) as Array)[0]))
 
 		if stalled:
@@ -28539,6 +28542,13 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	if full and tool_class != "hand" and swath_mult <= 0.0:
 		_wear_tool(peer, inv, tool_class, "gather")   # a sickle or scythe swing wore the tool in hand once for the whole circle (swath_swing)
+
+	if bool(def.get("perennial", false)):   # a bush keeps its plant: only the berries are taken, more grow by next year (Dave 10 Dec 2026)
+		crop["picked_at"] = float(crop["age"])
+		crop["wet"] = 0
+		_dirty = true
+		_goal_event(peer, "crop_harvested")
+		return true
 
 	_crops.erase(key)
 	_dirty = true
@@ -32701,6 +32711,11 @@ func _craft_tick(spent: float) -> void:
 
 			if sap > 0:
 				give(peer, table.number_of(str(table.tree_sap.get("item", ""))), sap)
+
+			var also: Array = recipe.get("also", [])
+
+			if not also.is_empty() and int(also[0]) > 0 and not sealed:
+				give(peer, int(also[0]), int(also[1]) * times)   # recipes.json "also": the pulp that comes with washed blueberry seeds
 
 			_gain_source = SRC_PICKUP
 			# The smithy the craft was worked at wears with use, iron on bronze faster (master s2.7 item 5): its own store's station, or the one that
