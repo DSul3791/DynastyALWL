@@ -159,12 +159,47 @@ func _init() -> void:
 
 	check(int(bird["state"]) != animals.FLEE and not animals.may_attack(bird, true), "it never flees from or attacks its tamer")
 
+	# Bait taming (Dave 10 Dec 2026, R-ANIMAL-TAME-BAIT): newly tame it shows a green 100 and walks up to its tamer; the inner voice says
+	# "I think it likes you."; then the number is gone and its owner may name it, once, from close by.
+	bird.erase("greet_peer")
+	taming.state(bowl)["tame"]["chicken"]["greet"] = true
+	stand(items, Vector3(0.0, GROUND, -12.0))
+	taming.tick(1.1, items.peer_positions())
+	var tag: Array = taming.tags_for(1, infos[0]["pos"]).filter(func(r): return int(r[0]) == hen)
+	check(not tag.is_empty() and int(tag[0][1]) == 100 and bool(tag[0][6]) and str(tag[0][4]) in ["m", "f"], "a newly tame one is tagged 100 (neon green), its sex drawn, and is the tamer's")
+	var heard: Array = []
+	items.send_thought = func(_p, _id, text, _k): heard.append(text)
+
+	for _k in 400:
+		if not bird.has("greet_peer"):
+			break
+
+		animals._step(bird, 0.25, flat(infos[0]["pos"], bird["pos"]), infos[0]["pos"], flat(infos[0]["pos"], bird["pos"]), infos[0]["pos"])
+
+	check(flat(bird["pos"], infos[0]["pos"]) <= 2.5 and heard.has("I think it likes you."), "it walks right up to its tamer and the inner voice says it likes you (%.1f m)" % flat(bird["pos"], infos[0]["pos"]))
+	taming.tick(1.1, items.peer_positions())
+	tag = taming.tags_for(1, infos[0]["pos"]).filter(func(r): return int(r[0]) == hen)
+	check(not tag.is_empty() and int(tag[0][1]) == -1, "greeted, its number is gone")
+	items.peer_connected_hello(2, "stranger-key-0002")
+	items.report_position(2, bird["pos"])
+	check(taming.name_animal(2, hen, "Thief") == "It is not yours to name.", "a stranger cannot name it")
+	check(taming.name_animal(1, hen, "  Henrietta\n") == "You named it Henrietta." and taming.state(bowl)["tame"]["chicken"]["name"] == "Henrietta", "its tamer names it")
+	check(taming.name_animal(1, hen, "Other") == "It already has a name.", "named once")
+	items.same_clan = func(x: String, y: String) -> bool: return x != "" and y != ""
+	check(taming.is_owner(bird, "stranger-key-0002"), "a clan mate of its tamer owns it too")
+	items.same_clan = Callable()
+	items.peer_left(2)
+
 	# A deer: one step a game day; a player within 15 m of the bowl keeps it off.
 	stand(items, Vector3(0.0, GROUND, -40.0))
 	box.add(items.table.number_of("carrot"), 10)
 	var deer: int = animals.spawn("deer", -12.0, 5.0)
 	walk_to_eat(items, animals, deer)
 	check(int(taming.state(bowl)["trust"].get("deer", [0, 0])[0]) == 1 and not animals.animals[deer].has("tamed_by"), "a deer fed once has one step of its 6 days")
+	check(taming.gap(bowl, "deer") < 15.0 and taming.gap(bowl, "deer") > 3.0 and taming.gap(bowl, "chicken") == 3.0, "the gap it keeps from a player shrinks as it tames (%.1f m)" % taming.gap(bowl, "deer"))
+	taming.tick(1.1, items.peer_positions())
+	tag = taming.tags_for(1, infos[0]["pos"]).filter(func(r): return int(r[0]) == deer)
+	check(not tag.is_empty() and int(tag[0][1]) == 16, "a deer being won shows its trust over it (%s)" % [tag])
 	taming.tick(1.1, items.peer_positions())
 	check(not animals.animals[deer].has("bowl_lure"), "it eats once a game day")
 	clock[0] += DAY

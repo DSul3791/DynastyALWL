@@ -171,6 +171,7 @@ var _rain_hours_hour: int = -1
 var _blood_sent: Dictionary = {}       # peer -> hash of the blood trail last sent
 var _burrows_sent: Dictionary = {}     # peer -> hash of the burrow spots last sent
 var _trap_marks_sent: Dictionary = {}  # peer -> hash of the trap marks last sent for its Map
+var _tags_sent: Dictionary = {}  # peer -> hash of the bait-taming tags last sent (protocol 176)
 var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map marks last sent (protocol 173)
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
@@ -943,6 +944,12 @@ func _ready() -> void:
 	map_knowledge.in_cave = _in_cave
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
+	net.animal_acted.connect(func(peer_id: int, kind: int, id: int, text: String) -> void:
+		if kind == NetScript.ANIMAL_NAME:
+			var said: String = items.taming.name_animal(peer_id, id, text)
+
+			if said != "":
+				items._say(peer_id, said))   # bait taming: naming a tame animal (protocol 176)
 	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
@@ -1955,6 +1962,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_blood_sent.erase(peer_id)
 	_burrows_sent.erase(peer_id)
 	_trap_marks_sent.erase(peer_id)
+	_tags_sent.erase(peer_id)
 	_pins_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
@@ -3739,6 +3747,13 @@ func _send_npcs(delta: float) -> void:
 		if not _trap_marks_sent.has(peer) or int(_trap_marks_sent[peer]) != marks_sig:
 			_trap_marks_sent[peer] = marks_sig
 			net.trap_marks.rpc_id(peer, items.trap_marks(peer))
+
+		var tags: Array = items.taming.tags_for(peer, at)   # animals near being won at a Food bowl, or tame from one (protocol 176): sent when they change
+		var tags_sig: int = hash(tags)
+
+		if int(_tags_sent.get(peer, 0)) != tags_sig:
+			_tags_sent[peer] = tags_sig
+			net.animal_tags.rpc_id(peer, tags)
 
 		var pins_sig: int = map_knowledge.pins_sig(peer)   # the player's own map marks (protocol 173): sent on joining and when they change
 
