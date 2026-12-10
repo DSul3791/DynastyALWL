@@ -22918,8 +22918,13 @@ func warmth_target(peer: int) -> float:
 		var mouth_air: Dictionary = _cave_mouth_air(pos, air)   # in from the mouth the outside air still reaches, with a small draught (#709)
 		wind = float(mouth_air.get("wind", 0.0))
 		air = float(mouth_air.get("air_c", cave_c))
+	elif not roofed and wind > 0.0 and trunks_near.is_valid():   # QA #109: a wood breaks the wind (a dense one most), an open field or ridge does not
+		var trees: int = (trunks_near.call(pos, float(cfg.get("forest_m", 10.0))) as Array).size()
+		wind *= 1.0 - float(cfg.get("forest_wind_cut", 0.6)) * minf(float(trees) / maxf(float(cfg.get("forest_trees", 12.0)), 1.0), 1.0)
+
 	var feels: float = air - wind * float(cfg.get("wind_chill_c", 6.0))
 	var radius: float = float(cfg.get("fire_radius_m", 4.0))
+	var fire_reach: float = 1.0 - float(cfg.get("fire_wind_cut", 0.4)) * clampf(wind, 0.0, 1.0)   # QA #109: a strong wind blows a fire's heat away: it warms a smaller ring
 
 	# Overdressed in warm air (fur too hot, linen cool; warmth.json layers): kept for effort_of until the next reading. The air and wind only:
 	# a fire's heat is the warmth a dressed body seeks, never a heat load.
@@ -22930,7 +22935,7 @@ func warmth_target(peer: int) -> float:
 
 	for row in _heat_rows():
 		var tier_row: Dictionary = row[1]
-		var reach: float = float(tier_row.get("heat_radius_m", radius))
+		var reach: float = float(tier_row.get("heat_radius_m", radius)) * fire_reach
 
 		if (row[0] as Vector3).distance_to(pos) <= reach:
 			heat = maxf(heat, float(tier_row.get("heat_c", cfg.get("fire_c", 20.0))))
