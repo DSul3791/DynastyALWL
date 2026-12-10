@@ -23933,7 +23933,7 @@ func _same_side(owner: String, key: String) -> bool:
 	return owner != "" and key != "" and (owner == key or (same_clan.is_valid() and bool(same_clan.call(owner, key))))
 
 
-# R-BUILD-CLAN-OWN: a permanent thing (a building piece, a foundation, a station or anything hammer-built on the tier ladder) is not placed within
+# R-BUILD-CLAN-OWN: a permanent thing (a building piece, a foundation, a station, a smelter or forge, a mine shaft or a bridge) is not placed within
 # others_near_m of another player's permanent things unless they are on the same side (_same_side); an admin in admin mode may. The ghost asks the
 # same (_wheel_ask), so it is red where this refuses. Thread's pick, open to Dave: 10 m.
 var others_near_m: float = 10.0   # tests of worlds saved before the rule set 0
@@ -23942,7 +23942,7 @@ const OTHERS_NEAR_SAY := "That is too close to another player's building. Build 
 
 func _is_permanent(kind: String) -> bool:
 	var def: Dictionary = _structures.get(kind, {})
-	return bool(def.get("piece", false)) or bool(def.get("foundation", false)) or def.has("station") or def.has("addon_of") or _wear_rule(kind).has("tier")
+	return bool(def.get("piece", false)) or bool(def.get("foundation", false)) or def.has("station") or def.has("addon_of") or str(def.get("use", "")) == "smelt" or def.has("mine") or _bridges.is_bridge_kind(kind)   # building pieces and stations; never furniture or a chest
 
 
 func _others_near(peer: int, kind: String, spot: Vector3) -> String:
