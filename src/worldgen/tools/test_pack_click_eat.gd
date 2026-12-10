@@ -151,6 +151,7 @@ func _initialize() -> void:
 	await _key(KEY_S)
 	check(net.inventory_action.calls.has([Net.ACT_SPLIT, slot, 0]), "with a container open, hover + S splits the pack stack (%s)" % str(net.inventory_action.calls))
 	_reset(view, net, router)
+	await _move(Vector2(2.0, 2.0))   # the pointer off the pack again: the hotbar checks below hover a box alone
 	view._selected = -1
 	view._chest_hover = []
 	view.chest_mode = false
