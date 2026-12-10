@@ -917,6 +917,9 @@ func _init() -> void:
 
 		want_item.call(String(r.get("gives", [""])[0]), "recipe '%s' gives" % rid)
 
+		if r.has("also"):   # a second product (the Blueberry pulp off washed seeds)
+			want_item.call(String(r["also"][0]), "recipe '%s' also" % rid)
+
 	if int(recipes_file.get("next_number", 0)) <= highest_recipe:
 		fail("recipes.json: next_number is not above the highest recipe number")
 
@@ -1069,7 +1072,7 @@ func _init() -> void:
 			var r: Dictionary = recipes[rid]
 			var gives: String = String(r.get("gives", [""])[0])
 
-			if obtainable.has(gives):
+			if obtainable.has(gives) and (not r.has("also") or obtainable.has(String(r["also"][0]))):
 				continue
 
 			var ok: bool = true
@@ -1082,6 +1085,9 @@ func _init() -> void:
 			if ok:
 				obtainable[gives] = true
 				changed = true
+
+				if r.has("also"):
+					obtainable[String(r["also"][0])] = true
 
 	for rid in recipes:
 		# A retired recipe is never crafted (recipe_table.gd skips it), so its ingredients may have no source left
