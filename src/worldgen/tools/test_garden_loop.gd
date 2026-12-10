@@ -253,12 +253,15 @@ func seeds_part() -> void:
 
 		var back: Array = crops()[crop].get("seeds_back", [])
 
+		if bool(crops()[crop].get("perennial", false)):
+			continue   # a bush stays when picked: it needs no seed back (the blueberry's seed is washed out of its berries, recipe 812)
+
 		if back.size() != 2 or str(back[0]) != seed_id or int(back[1][0]) < 3 * pinch(crop):
 			thin_back.append(str(crop))
 
 	check(no_source.is_empty(), "every crop can be started from a wild plant's seed (none without: %s)" % str(no_source))
 	check(thin_wild.is_empty(), "one wild pick (a patch, for tall grass) gives at least two sowings of every crop (short: %s)" % str(thin_wild))
-	check(thin_back.is_empty(), "every harvest gives back at least three sowings of its own seed (short: %s)" % str(thin_back))
+	check(thin_back.is_empty(), "every harvest of a crop that is used up gives back at least three sowings of its own seed (short: %s)" % str(thin_back))
 
 	# A real pick of wild carrot in summer: carrot and parsnip seed, each enough for two spots or more.
 	empty_pack()
