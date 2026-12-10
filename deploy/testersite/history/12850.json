@@ -1,0 +1,23 @@
+{
+  "build": 12850,
+  "date": "2026-12-09",
+  "fixes": [
+    {
+      "by": "TINY",
+      "what": "Boulders gave the wrong resources, or did not respond to the pickaxe.",
+      "how": "A boulder's ore depends on how near the vein it lies, and it is drawn as stone with ore lines."
+    },
+    {
+      "by": "*Dev",
+      "what": "Ceilings would not snap beside other ceilings.",
+      "how": "Ceilings snap beside ceilings within 3 cells of a foundation."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "*Dev",
+      "what": "Taking a piece down by holding E was too easy to do by accident.",
+      "how": "Hold E for a 5 second countdown pie, then press E again within 2 seconds."
+    }
+  ]
+}
