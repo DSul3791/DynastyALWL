@@ -65,7 +65,7 @@ static func span(count: int, r: float) -> Vector2:
 	if count <= 0:
 		return Vector2.ZERO
 
-	var last_ground: int = ground_slots(count).back()
+	var last_ground: int = mini(count, ROW) - 1 if count <= PYRAMID else PYRAMID + floori(float(count - PYRAMID - 1) / float(ROW)) * ROW   # O(1): nearest() runs every frame
 	return Vector2(-r, slot(last_ground, r).z + r)
 
 
