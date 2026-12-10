@@ -10,6 +10,8 @@ Then: "once tamed the number disappears and the animal become docile toward the 
 
 And: "the command should be vary similar to the ark and atlas animal controls but we will tweak them over time. I like the way they use a wheel for setting postures or settings on animals but I think we should stick with lists. wheels are too much of a copy. hold e on a tamed animal you control and a window pops up with a list of options you can scroll through with a mouse and pick. it can have categories etc."
 
+And, answering what an unfed tame animal does: "it should start wandering back to the barn looking for food or to the owner if the barn is nowhere near. it should start become restless and not listening. if the owner has food they should come up to the owner and stand there annoyingly. if there is food in the wagon they can go there. if there is no food in the wagon or on the owner they can find their own source like horses, donkeys, ox etc might stop and eat grass and grains the nearest they can find. omnivores like bears might find the nearest bushes and eat berries or apples. or they might run off an d kill the nearest dear then return after a nap. carnivore will probably run off and get food but they might come back. should be like a 75% they return 25% chance they go wild again."
+
 ## What exists today
 - **Food bowl** (Garden, 1 log, 6 slots). Food in it draws one wild animal of the right kind from within 60 m. It walks up and eats once every player is 15 m or more away. That gives one trust step a game day, and each kind needs a set number of days (`data/animals/taming.json`: chicken 1, deer 6, horse 8, moose 20, bear 30). A tamed animal stays within 30 m of its bowl. Dogs and wolves follow as companions.
 - **Hitching** (#2439). Taking the handle of a vehicle hitches the nearest horse or donkey you tamed within 30 m.
@@ -90,6 +92,18 @@ Left out to keep it simple: tricks, sit and lie, patrol routes, and a separate c
 
 ## 8. Staying tame
 This joins up with the vision doc. A tame animal stays tame while it eats at its barn trough or bait every couple of days, or is hand-fed on the trail, and drinks from a river, barrel or water trough. Young born to tame parents are tame (Dave, 10 Dec). Donkeys greet you at the pen and bray, and horses act like simple horses.
+
+- **A hungry tame animal (Dave 10 Dec, answering what happens when it misses its food):**
+  - It heads back to its barn for food, or to its owner if the barn is far off.
+  - It gets restless and stops obeying commands.
+  - If the owner is carrying food, it comes up and stands there annoyingly. If the wagon has food in it, it goes to the wagon.
+  - If there's no food on the owner or in the wagon, it finds its own:
+    - Grazers (horse, donkey, ox) eat the nearest grass or grain.
+    - Omnivores (a bear) eat berries or apples from the nearest bushes, or kill a nearby deer and nap.
+    - Carnivores go off and hunt.
+  - An animal that goes off to feed comes back 75% of the time. The other 25% it goes wild again.
+  - Once fed, it obeys again.
+- Open: does a grazer that just eats nearby grass also roll the 75/25, or only an animal that runs off to feed (this doc reads it as only the ones that run off)?
 
 ## Steps if Dave wants it built
 1. The Food bowl holds a weight of food that runs down as the animal eats; the flee distance shrinks with tame level; refill scares it off to watch.
