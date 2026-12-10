@@ -315,6 +315,28 @@ func _init() -> void:
 	check(pack(cu_ore) == 1 and pack(charcoal) == 1 and float(items._items[prim]["struct"].get("smelt_t", 0.0)) == 0.0 and not lit(prim), "ore and fuel taken out mid-smelt come back whole; the smelt is forgotten and, with no fuel, it goes out")
 	clear_pack()
 
+	# Old copper gear melts back (QA #116): one worn Copper tool in gives half its recipe's Copper ingots, at least one.
+	var melts: Array = items._smelters._melt.get("copper_ingot", [])
+	var melt: Dictionary = items._smelters._job(str(melts[0])) if not melts.is_empty() else {}
+	check(not melt.is_empty(), "the Primitive smelter has melt jobs for Copper gear")
+
+	if not melt.is_empty():
+		var gear: int = n(str(melt["in"][0][0]))
+		var back: int = int(melt["out"][1])
+		empty(prim)
+		sweep(prim)
+		items.give(1, gear, 1)
+		items.give(1, charcoal, 2)
+		put_in(prim, "charcoal", 2)
+		check(put_in(prim, str(melt["in"][0][0]), 1) == 1, "a Copper tool goes into the input")
+		use(prim)
+		run(p_s * back + 2.0)
+		check(in_front(prim, cu) == back and part(prim, "input", gear) == 0, "it melts to %d Copper ingot(s) (%d)" % [back, in_front(prim, cu)])
+		use(prim)
+		take_all(prim)
+		clear_pack()
+		sweep(prim)
+
 	# --- 3. The Improved smelter ---
 	var imp: int = place("improved_smelter@3,-2,0")
 	var idef: Dictionary = def_of(imp)

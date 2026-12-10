@@ -40,11 +40,72 @@ var _cfg: Dictionary = {}    # structures.json "smelting"
 var _bellows: Dictionary = {}   # world id -> the peer working its bellows
 var _bellows_goal: Dictionary = {}   # world id -> true once this stint at the bellows has counted toward the goal event bellows_iron
 var _ids: Dictionary = {}       # world id -> true for every placed smelter (note() at placing and loading; tick_all forgets the gone ones)
+const MELT_CATEGORIES := ["Tools", "Weapons", "Armour"]
+var _melt: Dictionary = {}      # ingot id -> its melt job ids (old gear melted back, _add_melt_jobs)
 var _pull_t: float = 0.0        # seconds toward the next fuel pull (not saved: a restart starts the wait again)
 
 
 func setup(structures_cfg: Dictionary) -> void:
-	_cfg = structures_cfg.get("smelting", {})
+	_cfg = structures_cfg.get("smelting", {}).duplicate(true)
+	_add_melt_jobs()
+
+
+# Old metal gear melts back (QA #116): every Tool, Weapon or Armour made from ingots gets a job "melt_<item>" that takes one of it (worn
+# or broken alike) and gives half its recipe's main ingot (at least one), at every station that already smelts that ingot, with that
+# ingot's bellows. Built from the recipes, so new gear melts too.
+func _add_melt_jobs() -> void:
+	_melt.clear()
+
+	if host == null or host.get("recipes") == null:
+		return
+
+	var jobs: Dictionary = _cfg.get("jobs", {})
+	_cfg["jobs"] = jobs
+
+	for number in host.recipes.numbers():
+		var r: Dictionary = host.recipes.recipe(number)
+		var item: String = host.table.id_of(int(r["gives"][0]))
+
+		if not MELT_CATEGORIES.has(str(r["category"])) or int(r["gives"][1]) != 1 or jobs.has("melt_" + item):
+			continue
+
+		var ingot: String = ""
+		var most: int = 0
+
+		for need in r["needs"]:
+			var id: String = host.table.id_of(int(need[0]))
+
+			if id.ends_with("_ingot") and int(need[1]) > most:
+				ingot = id
+				most = int(need[1])
+
+		if ingot == "":
+			continue
+
+		var air: bool = false
+
+		for job_id in jobs:
+			if not str(job_id).begins_with("melt_") and str(jobs[job_id].get("out", [""])[0]) == ingot:
+				air = air or bool(jobs[job_id].get("bellows", false))
+
+		jobs["melt_" + item] = {"in": [[item, 1]], "out": [ingot, maxi(floori(most / 2.0), 1)], "bellows": air}
+
+		if not _melt.has(ingot):
+			_melt[ingot] = []
+
+		_melt[ingot].append("melt_" + item)
+
+
+# A station's jobs: its smelt.jobs, then the melt jobs of every ingot those make.
+func _station_jobs(def: Dictionary) -> Array:
+	var list: Array = def["smelt"].get("jobs", []).duplicate()
+
+	for job_id in def["smelt"].get("jobs", []):
+		for melt_id in _melt.get(str(_job(str(job_id)).get("out", [""])[0]), []):
+			if not list.has(melt_id):
+				list.append(melt_id)
+
+	return list
 
 
 func is_smelter(def: Dictionary) -> bool:
@@ -71,7 +132,7 @@ func _carbon_station(def: Dictionary) -> bool:
 
 # The ore this station's jobs take (the input's items; carbon is the fuel items, see part_for).
 func _takes_ore(def: Dictionary, number: int) -> bool:
-	for job_id in def["smelt"].get("jobs", []):
+	for job_id in _station_jobs(def):
 		for need in _job(str(job_id)).get("in", []):
 			if host.table.number_of(str(need[0])) == number:
 				return true
@@ -167,7 +228,7 @@ func refusal(def: Dictionary, box, number: int, target: int = -1) -> String:
 	var part: String = part_for(def, number, target)
 
 	if part == "":
-		return "It takes only Coal or Charcoal and ore it can smelt."
+		return "It takes only Coal or Charcoal and ore or old metal gear it can smelt."
 
 	if box != null and _units(box, _span(def, part)) >= int(def["smelt"].get(part, 0)):
 		return "Its fuel slot is full." if part == "hopper" else "Its ore is full."
@@ -300,7 +361,7 @@ func _pick(def: Dictionary, box, air: bool, current: String, held: Dictionary) -
 	if current != "" and _has_ore(def, box, _job(current), held):
 		return current if air or not bool(_job(current).get("bellows", false)) else ""
 
-	for job_id in def["smelt"].get("jobs", []):
+	for job_id in _station_jobs(def):
 		var job: Dictionary = _job(str(job_id))
 
 		if not job.is_empty() and (air or not bool(job.get("bellows", false))) and _has_ore(def, box, job, held):
@@ -676,7 +737,7 @@ func load_rows(parsed: Variant) -> void:
 			var t: float = 0.0
 			var job: String = ""
 
-			if typeof(row) == TYPE_ARRAY and (row as Array).size() >= 2 * k + 2 and def["smelt"].get("jobs", []).has(str(row[2 * k + 1])):
+			if typeof(row) == TYPE_ARRAY and (row as Array).size() >= 2 * k + 2 and _station_jobs(def).has(str(row[2 * k + 1])):
 				t = clampf(float(row[2 * k]), 0.0, need_max)
 				job = str(row[2 * k + 1])
 
