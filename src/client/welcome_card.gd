@@ -158,6 +158,7 @@ func take_key(event: InputEventKey) -> bool:
 
 func _build() -> void:
 	layer = 40
+	set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_panel = PanelContainer.new()
 	_panel.name = "WelcomeCard"
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

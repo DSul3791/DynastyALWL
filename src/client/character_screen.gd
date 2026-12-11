@@ -240,6 +240,7 @@ func _build() -> void:
 	box.add_child(_skills_box)
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
 	_skills_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+	_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_panel)
 
 

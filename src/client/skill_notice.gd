@@ -26,6 +26,7 @@ func setup(items, layer: CanvasLayer) -> void:
 	_box.offset_top = -8.0
 	_box.offset_bottom = -8.0
 	_box.add_theme_constant_override("separation", 4)
+	_box.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	layer.add_child(_box)
 
 

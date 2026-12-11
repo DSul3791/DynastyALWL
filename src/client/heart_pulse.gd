@@ -27,6 +27,7 @@ func setup(breath, layer: CanvasLayer) -> void:
 	if breath != null:
 		breath.beat.connect(pulse)
 
+	set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	layer.add_child(self)
 
 

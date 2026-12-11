@@ -350,6 +350,7 @@ func _panel(title: String) -> Array:
 	panel.add_child(box)
 	var heading: Label = _label(title, 26, ArtKit.HEADING)
 	box.add_child(heading)
+	panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	view._layer.add_child(panel)
 	return [panel, heading, box]
 

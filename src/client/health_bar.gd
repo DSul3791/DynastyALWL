@@ -21,6 +21,7 @@ func setup(read: Callable, layer: CanvasLayer, heart_bar: Dictionary = {}) -> vo
 	read_health = read
 	configure(heart_bar if not heart_bar.is_empty() else Breath.load_heart().get("bar", {}), _load(SPEC_PATH), float(_load(VITALS_PATH).get("health_max", 100)))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	layer.add_child(self)
 
 

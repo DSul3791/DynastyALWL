@@ -662,6 +662,9 @@ func _ready() -> void:
 	add_child(ProcessEndMarkScript.new())   # stamps the end of every frame's scripts (diagnostics: HITCH lines' "scripts" and "deferred and engine")
 	add_child(NetPollScript.new(net))   # polls the network itself from process_frame, timed as "net poll" (diagnostics: what a slow poll held)
 	display.load_saved()
+	DisplaySettingsScript.UiScale.install(get_tree())   # UI size and text size on every screen (R-UI-SCALE)
+	DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[display.ui_index])
+	DisplaySettingsScript.UiScale.set_text(display.TEXT_SCALES[display.text_index])
 	SelfTimeoutScript.install(self, OS.get_cmdline_user_args(), func(why: String):   # testing only: --timeout=S / --watch-parent=PID
 		_telemetry.event("EXIT: %s" % why)
 		_finish(0))
@@ -2014,6 +2017,7 @@ func _welcome_body(info: Dictionary) -> void:
 	var tq_dialogue: int = Probe.start()
 	var dialogue_view: Node = DialogueViewScript.new()
 	dialogue_view.name = "Dialogue"
+	_dialogue_audit = dialogue_view   # the screen audit opens its talk and shop windows
 	add_child(dialogue_view)
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
 	dialogue_view.animal_view = _animal_view_node   # the dragons that talk (R-CREATURE-DRAGON-TALK)
@@ -4913,6 +4917,7 @@ func _load_brain_icon() -> Texture2D:
 # what the client already holds (no new server work). Every number in the words comes from the game's own data files.
 func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons = StatusIconsScript.new()
+	status_icons.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	layer.add_child(status_icons)
 	items.status_strip = status_icons
 	status_icons.theme = items._tooltip_theme()   # the hover lines on the art kit's card, as the inventory's tooltips
@@ -5006,6 +5011,7 @@ func _build_menu() -> void:
 # --screenaudit: the HUD, the inventory, the character screen, every Journal page and every Esc menu page, at each text size, checked by
 # screen_audit.gd. Prints "Screen audit: <screen> at <size>: N problems" with a line per problem, then "Screen audit: N problems on M screens".
 const ScreenAudit := preload("res://src/client/screen_audit.gd")
+var _dialogue_audit: Node = null
 
 
 func _run_screen_audit() -> void:
@@ -5033,9 +5039,14 @@ func _run_screen_audit() -> void:
 	test_layer.queue_free()
 	await get_tree().process_frame
 
-	for text_index in range(display.TEXT_SCALES.size()):
+	# Each text size at UI size 100 %, each other UI size at the large text, and the biggest of both (R-UI-SCALE).
+	var sizes: Array = [[0, 1], [1, 1], [2, 1], [3, 1], [2, 0], [2, 2], [2, 3], [3, 3]]
+
+	for pair in sizes:
+		var text_index: int = pair[0]
 		items.set_text_scale(display.TEXT_SCALES[text_index])
-		var scale_name: String = display.TEXT_NAMES[text_index]
+		DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[pair[1]])
+		var scale_name: String = display.TEXT_NAMES[text_index] + ("" if pair[1] == 1 else " ui " + DisplaySettingsScript.UiScale.UI_NAMES[pair[1]].replace(" %", ""))
 		var shows: Array = [["HUD", func() -> void: pass, func() -> void: pass],
 			["welcome card", func() -> void: _welcome().show_card(), func() -> void: _welcome().close()],
 			["hint card, copper goal", func() -> void: _audit_hint_card().show_text(_audit_hint_line()), func() -> void: _audit_hint_card().ok()],
@@ -5066,6 +5077,26 @@ func _run_screen_audit() -> void:
 			items.journal.show_page(items.journal.SKILLS), func() -> void:
 			items.journal.close()
 			_unfill_character_worst()])
+
+		shows.append(["talk window, long line", func() -> void:   # an NPC's longest kind of line with four answers (R-UI-SCALE: every window)
+			_dialogue_audit._on_say("hob", "Hob the Trader", "Well met, traveller. The roads north are thick with goblins this season, and the river has risen past the old ford, so mind your step and keep your fire lit after dark.", "", PackedStringArray(["What do you sell?", "Tell me about the goblins to the north and the ford.", "Can you teach me a trade?", "Farewell."]), false), func() -> void: _dialogue_audit.close()])
+		shows.append(["shop window, longest names", func() -> void:   # Hob's shop with the twelve longest item names
+			var names: Array = []
+
+			for id in items.table._by_id:
+				names.append([str((items.table._by_id[id] as Dictionary).get("name", "")).length(), str(id)])
+
+			names.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			var ids: PackedStringArray = PackedStringArray()
+			var stock: PackedInt32Array = PackedInt32Array()
+			var supply: PackedInt32Array = PackedInt32Array()
+
+			for longest in names.slice(0, 12):
+				ids.append(longest[1])
+				stock.append(5)
+				supply.append(1000)
+
+			_dialogue_audit._on_shop("hob", "Hob's wares", ids, 1000, 1000, ids, PackedStringArray(), PackedInt32Array(), stock, supply, 500), func() -> void: _dialogue_audit.close()])
 
 		for menu_page in game_menu._pages.keys():
 			shows.append(["menu " + str(menu_page), func() -> void:
@@ -5100,6 +5131,7 @@ func _run_screen_audit() -> void:
 				await get_tree().process_frame
 
 	items.set_text_scale(display.TEXT_SCALES[saved_text])
+	DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[display.ui_index])
 	FreezeWatchScript.printer.line("Screen audit: %d problems on %d screens (canvas %dx%d)" % [total, screens, int(view.size.x), int(view.size.y)])
 	frames_left = 1
 
