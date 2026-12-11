@@ -1365,6 +1365,9 @@ def pickup_100():
     low = [k for k, v in items.items() if isinstance(v, dict) and isinstance(v.get("pile"), dict) and int(v["pile"].get("handful", 100)) < 100]
     check("R-ITEM-PICKUP-100", not low, f"every pile handful is 100 ({low})")
     check("R-ITEM-PICKUP-100", all(int(n) >= 100 for n in data("data/items/pickup_batch.json")["batch"].values()), "sticks and leaves come up 100 a go")
+    gathered = data("data/items/gathered.json")["items"]
+    small = [k for k, v in list(items.items()) + list(gathered.items()) if isinstance(v, dict) and int(v.get("stack", 1)) not in (1, 10000)]
+    check("R-ITEM-PICKUP-100", not small, f"every stackable item stacks to 10,000 ({small[:5]})")
     check("R-ITEM-PICKUP-100", "const PILE_HANDFUL := 100" in (ROOT / "src/stream/server_items.gd").read_text(), "the default handful is 100")
 
 
