@@ -1473,6 +1473,14 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 			return true
 
+		# An animal call (QA #108): a left click blows it; the server draws the calm animals of its kinds near toward the player.
+		if button == MOUSE_BUTTON_LEFT and str(_inv.table.entry(held_id()).get("tool_class", "")) == "call":
+			if pressed:
+				_arm_play("use", 0.6)
+				_net.inventory_action.rpc_id(1, Net.ACT_ANIMAL_CALL, held_slot, 0, 0, Vector3.ZERO)
+
+			return true
+
 		# Right click with the shovel switches between Dig and Raise mode (Dave 2026-10-22).
 		if button == MOUSE_BUTTON_RIGHT and pressed and str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
 			raise_mode = not raise_mode

@@ -1037,6 +1037,7 @@ func _ready() -> void:
 	items.nests_near = func(point, reach): return animals.nests_near(point, reach)
 	items.animals_near = func(point, radius): return animals.list_near(point, radius)
 	items.animal_snare = func(id): return animals.snare(id)
+	items.animal_lure = func(id, point): return animals.lure_to(id, point)
 	items.animal_hold = func(id, at, c): return animals.hold(id, at, c)
 	items.animal_clear = func(id, at, half): return animals.stumble_out(id, at, half)
 	items.animal_put = func(sp, at): return animals.spawn(sp, at.x, at.z, true)
