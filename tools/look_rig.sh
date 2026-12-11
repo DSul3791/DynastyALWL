@@ -119,6 +119,15 @@ if [ -n "$WIN" ]; then WAIT="${WAIT:-25}"; SETTLE="${SETTLE:-12}"; else WAIT="${
 X="${AT%,*}"; Z="${AT#*,}"
 RIG=$(mktemp -d); STORE="$RIG/store"; mkdir -p "$RIG/home"; if [ -n "$WIN" ]; then UD="$RIG/appdata/Godot/app_userdata/Dynasty a life well lived"; else UD="$RIG/data/godot/app_userdata/Dynasty a life well lived"; fi
 mkdir -p "$STORE" "$UD" "$OUT"
+# The client's shader and pipeline caches and its recorded warm-up list (QA #48 feature_warm.gd) are kept between rig runs in RIG_CACHE: in a
+# fresh user folder every run was a first-ever start, and its first draw built every pipeline of the world at once (Lane A 6 Dec 2026: 14 s, or the
+# whole game stopped for many minutes). Only these folders are kept; the rig's saves and settings stay throwaway.
+if [ -n "$WIN" ]; then RIG_CACHE="${RIG_CACHE:-C:/DynastyLane/rig_cache}"; else RIG_CACHE="${RIG_CACHE:-$HOME/.cache/dynasty_rig}"; fi
+CACHE_DIRS="shader_cache vulkan shader_warm"
+mkdir -p "$RIG_CACHE"
+for d in $CACHE_DIRS; do [ -d "$RIG_CACHE/$d" ] && cp -r "$RIG_CACHE/$d" "$UD/"; done
+save_caches() { for d in $CACHE_DIRS; do [ -d "$UD/$d" ] && { rm -rf "$RIG_CACHE/$d.new"; cp -r "$UD/$d" "$RIG_CACHE/$d.new" && rm -rf "$RIG_CACHE/$d" && mv "$RIG_CACHE/$d.new" "$RIG_CACHE/$d"; }; done; }   # also on a stopped run: what it built is kept
+echo "rig: shader caches from $RIG_CACHE ($(du -sh "$RIG_CACHE" 2>/dev/null | cut -f1))"
 KEY="00112233445566778899aabb"; echo -n "$KEY" > "$UD/player_key.txt"; echo -n "0" > "$UD/hotbar.txt"
 if [ -n "$ITEM" ]; then
   NUM=$($PY tools/item_numbers.py "$ITEM") || { echo "item tables: duplicate name or number (see above)"; exit 2; }
@@ -145,7 +154,7 @@ PORT=$((7800 + RANDOM % 150))
 if [ -n "$WIN" ]; then SENV=(APPDATA="$(cygpath -w "$RIG/appdata")"); else SENV=(HOME="$RIG/home" XDG_DATA_HOME="$RIG/data"); fi
 env "${SENV[@]}" "$GODOT" --headless --rendering-driver dummy --path . res://scenes/terrain_server/terrain_server.tscn -- --port=$PORT --store="$STORE" --open-admin --quit-after=900 $SARGS > "$RIG/server.log" 2>&1 &
 SP=$!
-trap 'kill $SP 2>/dev/null; sleep 1; [ -z "$KEEP" ] && rm -rf "$RIG"; [ -n "$KEEP" ] && echo "rig kept: $RIG"' EXIT
+trap 'kill $SP 2>/dev/null; save_caches; sleep 1; [ -z "$KEEP" ] && rm -rf "$RIG"; [ -n "$KEEP" ] && echo "rig kept: $RIG"' EXIT
 # The server is ready when it says it listens (about 5 to 20 s), not after a fixed 30 s; its spawn is where the starter ground is, so a shot there needs no streaming.
 for _ in $(seq 1 120); do grep -q "Terrain server listening" "$RIG/server.log" 2>/dev/null && break; kill -0 $SP 2>/dev/null || break; sleep 0.5; done
 kill -0 $SP 2>/dev/null || { echo "FAIL: the throwaway server stopped (server.log below)"; tail -20 "$RIG/server.log" | cut -c1-200; exit 5; }
@@ -181,6 +190,7 @@ else
   HOME="$RIG/home" XDG_DATA_HOME="$RIG/data" VK_ICD_FILENAMES="$ICD" xvfb-run -a -s "-screen 0 1280x720x24" "$GFX" --path . --rendering-driver vulkan --resolution 1280x720 res://scenes/terrain_client/terrain_client.tscn -- "${CARGS[@]}" > "$RIG/client.log" 2>&1
 fi
 echo "rig: client window open $((SECONDS - CSTART)) s"
+save_caches
 grep -E "shot runner: (saved|timing|FAILED|--wait cap|--settle cap|.* starts at y|landed)|JOIN: ground ready|ERROR|SCRIPT" "$RIG/client.log" | head -14 | cut -c1-200
 SAVED=$(grep -cE "shot runner: (saved |view .* saved |lapse .* saved|chop phase .* saved)" "$RIG/client.log")   # every picture the runner saves says so on one line
 ls -la "$OUT/$NAME.png" 2>/dev/null | awk '{print $5, $9}'
