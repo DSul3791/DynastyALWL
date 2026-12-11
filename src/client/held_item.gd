@@ -280,6 +280,7 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_label.add_theme_constant_override("outline_size", 4)
 	_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	hud_layer.add_child(_label)
 	# Dave's own arms (dynasty_arms.gd) go with his body.
 	_arms = DynastyArmsScript.new()
@@ -2961,6 +2962,7 @@ func _hoe_menu_build() -> void:
 	column.add_child(_hoe_menu_help)
 	_hoe_menu_keys = _hoe_menu_text("garamond", ArtKit.DIM)
 	column.add_child(_hoe_menu_keys)
+	_hoe_menu_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_hud_layer.add_child(_hoe_menu_panel)
 
 

@@ -73,6 +73,7 @@ func _display() -> void:
 	a.vsync_index = 2
 	a.quality = 0
 	a.text_index = 3
+	a.ui_index = 3
 	a.hud_text = false
 	a.hud_text_chosen = true
 	a.cave_dark = false
@@ -88,7 +89,7 @@ func _display() -> void:
 	var b = DisplaySettingsScript.new()
 	b.path = DISPLAY_TEMP
 	b.load_saved()
-	check(b.size_index == 1 and b.fullscreen and b.vsync_index == 2 and b.quality == 0 and b.text_index == 3, "size, fullscreen, VSync, quality and text size come back")
+	check(b.size_index == 1 and b.fullscreen and b.vsync_index == 2 and b.quality == 0 and b.text_index == 3 and b.ui_index == 3, "size, fullscreen, VSync, quality, text size and UI size come back")
 	check(not b.hud_text and not b.cave_dark and not b.damage_numbers and b.idle_minutes == 90 and is_equal_approx(b.mouse_look, 2.25) and b.sort_index == 4, "screen text, cave darkness, damage numbers, idle time, mouse and sort come back")
 	check(b.hud_text_chosen, "a developer-text choice made with the key is saved and read back")
 	check(DisplaySettingsScript.fahrenheit and DisplaySettingsScript.reduce_motion, "temperature unit and reduce motion come back")
@@ -101,6 +102,11 @@ func _display() -> void:
 	old.path = DISPLAY_TEMP
 	old.load_saved()
 	check(old.size_index == 2 and old.quality == 3 and old.text_index == 0 and old.idle_minutes == 120 and old.sort_index == 2 and old.mouse_look == 1.0, "a 9257 file loads as saved, mouse sensitivity at its default")
+	_write(DISPLAY_TEMP, "[display]\n\ntext=1\n")
+	var medium = DisplaySettingsScript.new()
+	medium.path = DISPLAY_TEMP
+	medium.load_saved()
+	check(medium.text_index == 2 and medium.ui_index == 1, "the old default text size (medium) moves up to large; UI size starts at 100 %")
 	check(not old.hud_text_chosen, "a 9257 file has no developer-text choice, so the installed game hides that text")
 	_write(DISPLAY_TEMP, "[display]\n\nhud_text=true\nhud_text_chosen=true\n")
 	var picked = DisplaySettingsScript.new()
@@ -126,7 +132,7 @@ func _display() -> void:
 	var junk = DisplaySettingsScript.new()
 	junk.path = DISPLAY_TEMP
 	junk.load_saved()
-	check(junk.size_index == DisplaySettingsScript.DEFAULT_SIZE and junk.text_index == 1 and junk.quality == -1, "a garbage file gives the first-run choices")
+	check(junk.size_index == DisplaySettingsScript.DEFAULT_SIZE and junk.text_index == 2 and junk.quality == -1, "a garbage file gives the first-run choices")
 
 
 func _small_files() -> void:

@@ -180,6 +180,7 @@ func _build() -> void:
 	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	_tabs.add_theme_constant_override("separation", 12)
 	_root.add_child(_tabs)
+	_root.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_root)
 
 
