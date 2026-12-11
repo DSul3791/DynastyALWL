@@ -121,6 +121,7 @@ func _run() -> void:
 	var zip_path: String = ProjectSettings.globalize_path(DIR).path_join(str(latest["zip"]).get_file())
 	_http.timeout = DOWNLOAD_TIMEOUT_S
 	_http.download_file = zip_path
+	_http.download_chunk_size = 1 << 20   # 64 KB a frame (the default) is about 4 MB/s at 60 fps; a 1 MB read takes the line speed
 
 	if _http.request(_site + str(latest["zip"])) != OK:
 		_fail("the download did not start")
