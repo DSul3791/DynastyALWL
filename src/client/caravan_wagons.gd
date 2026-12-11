@@ -27,6 +27,7 @@ var _players: Dictionary = {}   # wagon id -> the idle players of the animals st
 static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
 static var _spots: Array = []
 var _chairs: Node3D = null   # the camp's fixed chairs (R-NPC-CAMP-WAGONS), built once near
+static var _chair_spots: Array = []   # [x, z, heading] of each
 
 
 static func cfg() -> Dictionary:
@@ -106,30 +107,33 @@ func _update_chairs(player: Vector3, draw_m: float) -> void:
 	if d > draw_m or not ground_below.is_valid():
 		return
 
-	var spots: Array = []   # [x, z, heading]
+	if _chair_spots.is_empty():   # read once: the fire seats and the shipped chair and table markers (an admin-added marker gets none: server only)
+		for seat in NpcCamp.seats():
+			_chair_spots.append([float(seat["x"]), float(seat["z"]), float(seat["heading"])])
 
-	for seat in NpcCamp.seats():
-		spots.append([float(seat["x"]), float(seat["z"]), float(seat["heading"])])
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MARKERS_PATH)) if FileAccess.file_exists(MARKERS_PATH) else null
 
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MARKERS_PATH)) if FileAccess.file_exists(MARKERS_PATH) else null
-	var rows: Array = (parsed.get("markers", []) if parsed is Dictionary else (parsed if parsed is Array else []))
+		for row in (parsed.get("markers", []) if parsed is Dictionary else []):
+			if str(row.get("kind", "")) in ["chair", "table"]:
+				_chair_spots.append([float(row["x"]), float(row["z"]), deg_to_rad(float(row.get("yaw", 0.0)))])
 
-	for row in rows:
-		if str(row.get("kind", "")) in ["chair", "table"]:
-			spots.append([float(row["x"]), float(row["z"]), deg_to_rad(float(row.get("yaw", 0.0)))])
+	var ys: Array = []
+
+	for spot in _chair_spots:
+		var y: float = float(ground_below.call(Vector3(spot[0], 0.0, spot[1])))
+
+		if is_nan(y):
+			return   # its ground is not in yet: the next update tries again
+
+		ys.append(y)
 
 	var root: Node3D = Node3D.new()
 	root.name = "CampChairs"
 
-	for spot in spots:
-		var y: float = float(ground_below.call(Vector3(spot[0], 0.0, spot[1])))
-
-		if is_nan(y):
-			root.free()
-			return   # its ground is not in yet: the next update tries again
-
+	for k in _chair_spots.size():
+		var spot: Array = _chair_spots[k]
 		var chair: Node3D = BuildingLook.chair()
-		chair.position = Vector3(spot[0], y, spot[1])
+		chair.position = Vector3(spot[0], ys[k], spot[1])
 		chair.rotation.y = -float(spot[2]) - PI * 0.5
 		root.add_child(chair)
 

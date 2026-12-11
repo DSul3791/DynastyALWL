@@ -54,7 +54,8 @@ static func caravan_wagons() -> Array:
 # permanently set by the fires under their tree"; no fake pushing: they walk to their wagons, adjust things, take something from a barrel or the
 # storage, brush the horses or tend the oxen, stretch, look at the birds, warm their hands or backs at the fire) ---
 const SEAT_M := 2.6           # a chair stands this far from its fire (the old seat ring)
-const SEAT_SIDE_DEG := 60.0    # a chair stands this far round from the side toward its tree, so it is under the canopy and clear of the trunk
+const SEAT_SIDE_DEG := 60.0    # two chairs stand this far round either side of the line to the fire's tree: under the canopy, clear of the trunk
+const SEAT_LONE_DEG := -30.0   # a lone chair: nearer that line, so it is under even a small tree (Ithren's fir) and clear of Edda's chair at the town fire
 const DOOR_OUT_M := 0.9        # the wagon's door spot: this far out from its side, on the side toward its fire
 
 # The wagon an NPC lives in: {x, z, yaw (radians, its +x = its length), length, width, fire (Vector2), draft: [Vector2 spots beside its draught
@@ -93,8 +94,8 @@ static func wagon_door(w: Dictionary) -> Vector2:
 
 # The fixed chairs by the town's camp fires: [{x, z, heading (radians, toward the fire, as server_npcs _facing), npc, fire}]. One per sitter:
 # Edda and Hob's fire seats camp.json fire "sitters", each caravan fire its wagon's owners but those (and "own_chair": Edda has her own chair
-# marker). They stand SEAT_M out, SEAT_SIDE_DEG round either side of the line to the fire's tree (a third and more between). Server (who sits
-# where) and client (the chairs it draws) read the same list.
+# marker). They stand SEAT_M out, SEAT_SIDE_DEG round either side of the line to the fire's tree (a third and more between; a lone one
+# SEAT_LONE_DEG). Server (who sits where) and client (the chairs it draws) read the same list.
 static var _seats: Array = []
 
 
@@ -119,7 +120,7 @@ static func seats() -> Array:
 		var who: Array = row[2]
 
 		for k in who.size():
-			var a: float = toward + deg_to_rad(SEAT_SIDE_DEG) * (1.0 if who.size() == 1 else lerpf(-1.0, 1.0, float(k) / float(who.size() - 1)))
+			var a: float = toward + (deg_to_rad(SEAT_LONE_DEG) if who.size() == 1 else deg_to_rad(SEAT_SIDE_DEG) * lerpf(-1.0, 1.0, float(k) / float(who.size() - 1)))
 			var at: Vector2 = fire + Vector2.from_angle(a) * SEAT_M
 			_seats.append({"x": at.x, "z": at.y, "heading": (fire - at).angle(), "npc": str(who[k]), "fire": fire})
 

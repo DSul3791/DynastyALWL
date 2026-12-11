@@ -107,6 +107,17 @@ func _init() -> void:
 
 	check(used.size() <= 2, "only two chairs, so at most two sitters hold one (%d)" % used.size())
 
+	# A raid at night brings a sleeper out of its wagon, seen (R-NPC-CAMP-WAGONS).
+	var night = make(dir)
+	var hour_was: float = hour
+	hour = 3.5
+	run(night, 0.2)
+	check(bool(night.npcs["hob"].get("inside", false)), "at night Hob is in his wagon")
+	night.on_raid(night.npcs["hob"]["pos"] + Vector3(20.0, 0.0, 0.0))
+	run(night, 0.3)
+	check(not bool(night.npcs["hob"].get("inside", false)) and night.rows_near(players[0]).any(func(row): return str(row[0]) == "hob"), "a raid brings him out, and he is seen")
+	hour = hour_was
+
 	# Far from everyone an NPC is dormant: not stepped at all, and placed from the schedule when a player comes.
 	var far = make(dir)
 	players = [Vector3(0.0, 10.0, 0.0)]

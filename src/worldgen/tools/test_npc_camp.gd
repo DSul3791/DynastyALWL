@@ -256,7 +256,7 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 	var hob_post: Vector2 = Vector2(float(own["hob"]["x"]), float(own["hob"]["z"]))
 	var kept: bool = true
 
-	for i in 600:
+	for i in 1500:
 		npcs.tick(0.1)
 		seen[int(npcs.npcs["hob"]["state"])] = true
 		kept = kept and Vector2(npcs.npcs["hob"]["pos"].x, npcs.npcs["hob"]["pos"].z).distance_to(hob_post) <= float(npcs.cfg["packages"]["trade"]["roam_m"]) + fire.distance_to(hob_post) + float(life["seat_m"]) + 0.5
@@ -276,7 +276,12 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 		for b in range(a + 1, seat_spots.size()):
 			apart = apart and (seat_spots[a] as Vector2).distance_to(seat_spots[b]) > 0.9
 
-	check(seat_spots.size() >= 8 and apart, "one fixed chair for each sitter, none on another (%d)" % seat_spots.size())
+	for m in (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/markers.json")) as Dictionary)["markers"]:
+		if str(m["kind"]) in ["chair", "table", "post"]:
+			for spot in seat_spots:
+				apart = apart and (spot as Vector2).distance_to(Vector2(float(m["x"]), float(m["z"]))) > 0.9
+
+	check(seat_spots.size() >= 8 and apart, "one fixed chair for each sitter, none on another, on a chair or table marker or on a post (%d)" % seat_spots.size())
 	life["seat_share"] = 0.0
 	var wagon: Dictionary = NpcCamp.wagon_of("tobin")
 	var mimed: bool = false

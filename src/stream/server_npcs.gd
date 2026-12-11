@@ -352,6 +352,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
 	if not tribe and not npc.has("ghost") and _defend(npc, dt):
+		npc.erase("inside")   # out of its wagon to fight or to the tree, and seen (R-NPC-CAMP-WAGONS); it goes back in after
 		return
 
 	if tribe and not bool(npc.get("away", false)) and wary.is_valid() and _step_wary(npc, wary.call(npc), dt):   # out hunting, it is not there to see anyone
@@ -407,14 +408,14 @@ func _step_wagon_sleep(npc: Dictionary, pkg_name: String, dt: float) -> bool:
 		npc.erase("inside")   # awake: it comes out at its door
 		return false
 
+	if bool(npc.get("inside", false)):
+		npc["state"] = SLEEP
+		return true
+
 	var w: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
 
 	if w.is_empty():
 		return false
-
-	if bool(npc.get("inside", false)):
-		npc["state"] = SLEEP
-		return true
 
 	var door: Vector2 = NpcCamp.wagon_door(w)
 	var r: Dictionary = Steering.step(npc["pos"], Vector3(door.x, 0.0, door.y), _walk_mps(npc), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
@@ -454,7 +455,7 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 
 	if r["arrived"]:
 		var kind: String = str(task["kind"])
-		npc["pos"] = _marker_pos(marker) if kind == "post" else r["pos"]
+		npc["pos"] = _marker_pos(marker) if kind == "post" else (Vector3(task["pos"].x, float(ground_height.call(task["pos"].x, task["pos"].z)), task["pos"].z) if kind == "seat" and ground_height.is_valid() else r["pos"])   # right on its fixed chair
 		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else (WORK if kind == "task" else STAND))   # "stand": warming at the fire, stretching, watching the birds
 		npc["stuck"] = 0
@@ -525,7 +526,7 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 		task["heading"] = _flank_heading(wagon, flank)
 		return task
 
-	var own_fire: Vector2 = wagon["fire"] if not wagon.is_empty() else fire
+	var own_fire: Vector2 = fire   # the fire nearest its post: Edda warms at the town fire, not at her household wagon's
 
 	if own_fire.is_finite() and own_fire.distance_to(home) <= float(life.get("seat_reach_m", 45.0)) and pick < wagon_share + draft_share + warm_share:
 		var round_at: float = randf() * TAU
