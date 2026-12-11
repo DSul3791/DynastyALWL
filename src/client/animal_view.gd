@@ -1000,7 +1000,7 @@ func talkers_within(from: Vector3) -> Array:
 		var t: Dictionary = _talkers.get(str(_bodies[id].get("kind", "")), {})
 		var at: Vector3 = (_bodies[id]["node"] as Node3D).global_position
 
-		if not t.is_empty() and Vector2(at.x - from.x, at.z - from.z).length() <= float(t.get("talk_m", 12.0)) - 1.0:
+		if not t.is_empty() and Vector2(at.x - from.x, at.z - from.z).length() <= float(t.get("talk_m", 12.0)) - 1.0 and absf(at.y - from.y) < 6.0:   # on the ground, not flying over you
 			out.append({"id": str(t["id"]), "name": str(t["name"]), "pos": at})
 
 	return out

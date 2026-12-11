@@ -89,7 +89,7 @@ func _probe() -> Dictionary:
 	var seen: Array = npc_view.within(player_position.call(), 3.0).filter(func(n): return items.in_view(n["pos"]))
 
 	if seen.is_empty() and animal_view != null:
-		var beasts: Array = animal_view.talkers_within(player_position.call())   # a dragon is talked to from beside its great body (R-CREATURE-DRAGON-TALK)
+		var beasts: Array = animal_view.talkers_within(player_position.call()).filter(func(b): return items.in_view(b["pos"] + BEAST_HEAD))   # a dragon is talked to from beside its great body (R-CREATURE-DRAGON-TALK)
 
 		if not beasts.is_empty():
 			var beast_id: String = str(beasts[0]["id"])
@@ -154,8 +154,9 @@ func _on_say(npc_id: String, npc_name: String, text: String, voice_id: String, c
 		close()
 		return
 
-	if not items.dialogue_open and ends and choices.is_empty() and animal_view != null and animal_view.is_talker(npc_id):
+	if (not items.dialogue_open or npc_id != _npc_id) and ends and choices.is_empty() and animal_view != null and animal_view.is_talker(npc_id):
 		net.notice_received.emit("%s: %s" % [npc_name, text])   # a dragon's hello or scolding, said unasked: a line on screen and its voice, play goes on
+
 		if voice_line.is_valid():
 			voice_line.call(voice_id, text)
 

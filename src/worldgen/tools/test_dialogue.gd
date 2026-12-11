@@ -56,7 +56,13 @@ func validate(table) -> void:
 		check(provider.trees[npc_id]["nodes"]["lessons"]["choices"].size() <= 9, "%s's lessons fit the talk panel's 9 answers (a type of 9 skills hides Never mind)" % npc_id)
 		check(asks.has("ready>lessons") and asks.has("not_ready>not_ready") and str(provider.trees[npc_id]["nodes"].get("not_ready", {}).get("text", "")).begins_with("You are not ready yet."), "%s asks for its lessons and says not ready yet before 24 (%s)" % [npc_id, str(asks.keys())])
 
-	for npc in cfg["npcs"]:
+	var beasts: Array = []   # the dragons that talk (R-CREATURE-DRAGON-TALK): their files are checked like a person's
+
+	for row in (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json"))["species"] as Dictionary).values():
+		if row.has("talker"):
+			beasts.append({"id": row["talker"]["id"], "voice": row["talker"].get("voice", row["talker"]["id"])})
+
+	for npc in cfg["npcs"] + beasts:
 		var id: String = str(npc["id"])
 		check(provider.has_npc(id), "%s has a dialogue file" % id)
 		var voices: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/voices.json")).get("voices", {})
@@ -340,6 +346,8 @@ func _init() -> void:
 
 	# The dragons that talk (R-CREATURE-DRAGON-TALK): a body-less NPC moved with its animal, talked to from beside its great body; the Gold
 	# talks properly only when found napping; both greet and scold with their own lines and deep voices.
+	router.ai = null
+	router.mode = "static"   # the router tests above left it on the AI stub: the dragons answer from their files
 	var talkers = load("res://src/stream/server_talkers.gd").new()
 	talkers.npcs = npcs
 	talkers.dialogue = talk

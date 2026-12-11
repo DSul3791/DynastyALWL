@@ -2001,10 +2001,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		near_d = INF
 		near_p = Vector3.INF
 
-	if def.has("talker") and _talker_step(a, def, near_d, near_p):
-		return
-
 	if def.has("talker"):   # intelligent and good (Dave 11 Dec 2026): never skittish of a player
+		if _talker_step(a, def, near_d, near_p):
+			return
+
 		seen_d = INF
 		seen_p = Vector3.INF
 		near_d = INF
@@ -3840,7 +3840,11 @@ func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3
 	var napping: bool = _wire_state_now(a) == LIE
 
 	if talkers != null:
-		talkers.seen(def["talker"], a["pos"], napping)
+		talkers.seen(def["talker"], a["pos"], napping, a.has("fly"))
+
+	if napping and near_d <= float(def["talker"].get("greet_m", 25.0)):
+		a["timer"] = maxf(float(a.get("timer", 0.0)), 1.0)   # a player beside it: it naps on where it lies (never flickers up and down while you talk)
+		return true
 
 	if napping or a.has("fly") or not (a["state"] == GRAZE or a["state"] == HOP) or near_d > float(def["talker"].get("greet_m", 25.0)):
 		return false

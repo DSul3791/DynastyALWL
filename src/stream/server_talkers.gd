@@ -25,13 +25,13 @@ func setup(species: Dictionary) -> void:
 
 # Each step of a talking animal (server_animals._step): its NPC follows it, and a player who comes within greet_m of it awake is greeted
 # ("hello"); asleep it says nothing (the Gold talks when woken from a nap: its dialogue file's "napping" root).
-func seen(t: Dictionary, pos: Vector3, napping: bool) -> void:
+func seen(t: Dictionary, pos: Vector3, napping: bool, flying: bool = false) -> void:
 	var id: String = str(t["id"])
 
 	if npcs != null:
-		npcs.place_beast(id, pos, napping)
+		npcs.place_beast(id, pos, napping, flying)
 
-	if not peer_positions.is_valid():
+	if flying or not peer_positions.is_valid():   # in the air it greets nobody
 		return
 
 	var greet_m: float = float(t.get("greet_m", 25.0))

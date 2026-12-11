@@ -2033,6 +2033,10 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.voice_line = func(voice_id: String, text: String):
 		var talker: Dictionary = npc_view.nearest(body.global_position, npc_voice.hear_m)
 
+		if talker.is_empty() and _animal_view_node != null and _animal_view_node.is_talker(voice_id):
+			var beasts: Array = _animal_view_node.talkers_within(body.global_position)   # a dragon speaks from its own body (its voice id is its talker id)
+			talker = beasts[0] if not beasts.is_empty() else {}
+
 		if not talker.is_empty():       # nobody in earshot is talking: no voice (the text still shows)
 			npc_voice.speak(voice_id, text, talker["pos"])
 	items.knowledge = knowledge

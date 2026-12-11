@@ -839,13 +839,14 @@ func add_beast(id: String, name: String, voice: String, talk_m: float) -> void:
 		npcs[id]["talk_m"] = talk_m
 
 
-func place_beast(id: String, pos: Vector3, napping: bool) -> void:
+func place_beast(id: String, pos: Vector3, napping: bool, flying: bool = false) -> void:
 	if not npcs.has(id):
 		return
 
 	npcs[id]["pos"] = pos
 	npcs[id]["placed"] = true
 	npcs[id]["napping"] = napping
+	npcs[id]["away"] = flying   # in the air it cannot be talked to (server_dialogue.talk)
 
 
 # --- Admin additions (the server checks the admin key before calling these) ---
