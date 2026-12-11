@@ -20,7 +20,7 @@ Everything lands in `..\dynasty_export\build-<N>\`.
 
 ## Steps
 
-Before the release candidate goes to main, in dev (Dave 11 Dec 2026, R-RELEASE-NEW-FEATURES): fill `"new_features"` in `deploy/testersite/history/next.json`. One short line per new thing a player can try (at most 120 characters, for example "Tool deconstruction: right-click a tool to recycle it."). No bug fixes. Then run `python tools/make_history_page.py` and commit. The game carries `data/update_history.json`: the inner voice says these lines on each character's first join on the new build, and Esc > Settings > Features list / Bug Fixes show the whole history.
+Before the release candidate goes to main, in dev (Dave 11 Dec 2026, R-RELEASE-NEW-FEATURES): fill `"new_features"` in `deploy/testersite/history/next.json`. One short line per new thing a player can try (at most 120 characters, for example "Tool deconstruction: right-click a tool to recycle it."). No bug fixes. Then run `python tools/make_history_page.py` and commit. The game carries `data/update_history.json`: the inner voice says these lines on each character's first join on the new build, and Esc > Settings > Features list / Bug Fixes show the whole history. After the release, rename `next.json` to `<N>.json`, set its `"build"` to N, start a new `next.json` with empty lists, run the tool again and commit. Otherwise the next build says these features again.
 
 On Dave's PC (PowerShell; not while he plays or a test gate runs):
 
