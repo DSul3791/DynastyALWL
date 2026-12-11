@@ -1321,7 +1321,7 @@ def sawmill_wheel():
 def blueberry_bush():
     """R-FARM-BLUEBERRY: sown in autumn, first summer half, then 1500 to 6000 berries a bush in one pick."""
     b = data("data/items/crops.json")["crops"]["blueberry"]
-    check("R-FARM-BLUEBERRY", b.get("sow_season") == "autumn" and b.get("perennial") and int(b.get("regrow_days", 0)) > 0, "a blueberry is sown in autumn and keeps its bush")
+    check("R-FARM-BLUEBERRY", b.get("sow_seasons", [b.get("sow_season")]) == ["autumn"] and b.get("perennial") and int(b.get("regrow_days", 0)) > 0, "a blueberry is sown in autumn and keeps its bush")
     check("R-FARM-BLUEBERRY", [r for r in b.get("yields", []) if r[0] == "blueberries"] == [["blueberries", 1500, 6000]], "a grown bush gives 1500 to 6000 berries")
 
 

@@ -28886,9 +28886,9 @@ func _ripen_days(def: Dictionary, crop: Dictionary) -> float:
 	return maxf(float(def.get("regrow_days", def.get("grow_days", 100)) if crop.has("picked_at") else def.get("grow_days", 100)), 1.0)
 
 
-# A perennial not yet picked once (R-FARM-BLUEBERRY): its first summer, drawn half size, half the berries.
+# A planted bush (regrow_days: the blueberry) not yet picked once (R-FARM-BLUEBERRY): its first summer, drawn half size, half the berries.
 func _young_bush(def: Dictionary, crop: Dictionary) -> bool:
-	return bool(def.get("perennial", false)) and not crop.has("picked_at")
+	return def.has("regrow_days") and not crop.has("picked_at")
 
 
 # Looks at the clock once per game day: a bed holding wet_min_pct of moisture (plot_water.gd: rain fills it, a pour adds to it, the weather dries it)
@@ -28915,7 +28915,7 @@ func _crops_tick() -> void:
 				_dirty = true
 
 			if winter:
-				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not bool(def.get("perennial", false)):   # a young bush (perennial) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
+				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days"):   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
 					_crops.erase(key)   # frost kills a seedling
 					_dirty = true
 					break
@@ -28972,7 +28972,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		tool_class = "scythe"   # the scythe reaps grain as the sickle does (master s2.1: "large-area harvesting")
 		full = true
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash(key) ^ int(crop["sown"])
+	rng.seed = hash(key) ^ int(crop["sown"]) ^ int(float(crop.get("picked_at", 0.0)) * 1000.0)   # each picking rolls anew
 
 	if seed_crop(crop):   # left into its second year: seed, no food (Dave 4 Dec 2026, R-FARM-WILD-CARROT)
 		var plants: int = 0

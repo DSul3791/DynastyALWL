@@ -1607,7 +1607,7 @@
 			"tool_to_harvest": "hand",
 			"store": "",
 			"sow_seasons": [
-				"summer"
+				"autumn"
 			],
 			"herb": true
 		},

@@ -120,7 +120,7 @@ func crops_part(crops: Dictionary) -> int:
 
 		for row in def.get("yields", []):
 			var got: int = count(str(row[0])) - int(before[str(row[0])])
-			var least: int = roundi(float(row[1]) * 0.5) if bool(def.get("perennial", false)) else int(row[1])   # a bush's first summer gives half (R-FARM-BLUEBERRY)
+			var least: int = roundi(float(row[1]) * 0.5) if def.has("regrow_days") else int(row[1])   # a bush's first summer gives half (R-FARM-BLUEBERRY)
 			check(got >= least, "crop %s: harvest gives %d %s, not %d" % [crop_id, got, row[0], least])
 
 		if back.size() == 2:
