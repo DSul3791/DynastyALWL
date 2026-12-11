@@ -12,6 +12,8 @@
 		"dull_slower": 0.25,
 		"value": 0.5,
 		"damage": 1,
+		"roll_kinds": ["tool", "weapon"],
+    "roll_note": "R-ITEM-CRAFT-QUALITY (Dave 11 Dec 2026, QA #115): any craft of one tool, weapon or armour piece (a row with protect), anywhere, rolls a quality bonus in percent, from half the crafter's Crafting skill to the full skill (skill 20: 10 to 20 %). The bonus raises its damage (melee) or armour, its durability and how slowly its edge dulls. Tiers are unchanged and nothing is locked.",
 		"materials": [1.0, 1.5, 2.0],
 		"time": [1.0, 2.0, 3.0]
 	},

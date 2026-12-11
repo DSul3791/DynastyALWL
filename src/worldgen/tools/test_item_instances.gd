@@ -8,6 +8,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
+const SmithingScript := preload("res://src/shared/smithing_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 
@@ -85,9 +86,18 @@ func _init() -> void:
 	check(axe > 0 and stone > 0 and fibre > 0 and tunic > 0 and spear > 0, "the test items are in the table")
 
 	# 1. The instance data itself: only known, non-default keys; the Phase 2c helpers read it.
-	check(InventoryScript.clean_inst({"sharp": 0, "craft": 3, "temper": 0, "magic": ["", ""], "junk": 5}).is_empty(), "defaults and unknown keys read as plain")
+	check(InventoryScript.clean_inst({"sharp": 0, "craft": 3, "qual": 0, "temper": 0, "magic": ["", ""], "junk": 5}).is_empty(), "defaults and unknown keys read as plain")
 	check(InventoryScript.clean_inst(JSON.parse_string(JSON.stringify(FULL))) == FULL, "every field survives JSON (floats back to whole numbers)")
 	check(InventoryScript.make_inst(1, true) == {"craft": 1, "temper": 1} and InventoryScript.make_inst().is_empty(), "make_inst sets craftsmanship and Tempered, nothing else")
+	# R-ITEM-CRAFT-QUALITY (QA #115): a crafted tool, weapon or armour piece rolls a percent bonus from half the Crafting skill to all of it.
+	var bounds: Array = []
+	var top: Callable = func(lo, hi): bounds.append([lo, hi]); return hi
+	var axe_row: Dictionary = table.entry(table.id_of(axe))
+	check(SmithingScript.quality_roll(axe_row, 1, 20.0, top) == 20 and bounds == [[10, 20]], "skill 20 rolls 10 to 20 %% (%s)" % str(bounds))
+	check(SmithingScript.quality_roll(table.entry(table.id_of(fibre)), 1, 50.0, top) == 0 and SmithingScript.quality_roll(axe_row, 2, 50.0, top) == 0, "a material, or a craft giving two, never rolls")
+	var fine: Dictionary = SmithingScript.with_quality(axe_row, {}, 20)
+	check(InventoryScript.clean_inst(fine) == fine and int(fine["max_d"]) == int(round(float(axe_row["durability"]) * 1.2)), "a +20 %% axe lasts a fifth longer and keeps its bonus (%s)" % str(fine))
+	check(SmithingScript.dull_at(axe_row, fine) > SmithingScript.dull_at(axe_row, {}) and is_equal_approx(SmithingScript.qual_mult(fine), 1.2), "a +20 %% edge dulls more slowly and strikes a fifth harder")
 	inv.add(axe, 1, 30, FULL)
 	var at: int = slot_with(inv, axe, FULL)
 	check(at >= 0 and inv.wear[at] == 30, "add puts an instance in its own slot with its wear")

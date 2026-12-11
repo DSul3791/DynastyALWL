@@ -229,7 +229,7 @@ func _init() -> void:
 	craft(steel_recipe, tempered, steel_s * 2.0)
 	check(have(steel) == 0 and have("steel_ingot") > 0, "4a. at the Advanced smithy Tempered is refused")
 	craft(steel_recipe, 0, steel_s + 2.0, false)
-	check(have(steel) == 1 and inv.inst_of(slot_of(steel)).is_empty(), "4b. the plain steel recipe works there")
+	check(have(steel) == 1 and not inv.inst_of(slot_of(steel)).has("temper"), "4b. the plain steel recipe works there (not Tempered; it may roll a quality bonus, R-ITEM-CRAFT-QUALITY)")
 	empty_pack()
 	place("quenching_trough", HERE + Vector3(1.5, 0.0, 3.0))
 	check(not items.craft_variants(1, sr).has(tempered), "4b. an old standalone Quenching trough beside the Advanced smithy tempers nothing (%s)" % str(items.craft_variants(1, sr)))

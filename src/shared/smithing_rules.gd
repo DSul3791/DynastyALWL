@@ -71,7 +71,7 @@ static func dull_at(entry: Dictionary, item_inst: Dictionary) -> int:
 	if int(item_inst.get("temper", 0)) == 1:
 		slower += float(c.get("temper", {}).get("dull_slower", 0.0))
 
-	return maxi(int(round(float(entry["durability"]) * float(c.get("dull_share", 0.1)) * slower)), 1)
+	return maxi(int(round(float(entry["durability"]) * float(c.get("dull_share", 0.1)) * slower * qual_mult(item_inst))), 1)
 
 
 # 1.0 sharp down to 0.0 fully dull; 1.0 for a row without an edge.
@@ -169,6 +169,34 @@ static func time_mult(variant: int) -> float:
 # What a craftsmanship level adds to a sale value (x1.5 at +1, x2 at +2 with value 0.5).
 static func value_mult(item_inst: Dictionary) -> float:
 	return 1.0 + float(cfg().get("craft", {}).get("value", 0.0)) * float(item_inst.get("craft", 0))
+
+
+# The quality bonus in percent a finished craft of `entry` rolls (R-ITEM-CRAFT-QUALITY, Dave 11 Dec 2026): from half the Crafting `skill` (1 to 100)
+# to the full skill, `pick` is (lo, hi) -> int, the server's roll. 0 for a row that is not one unstackable tool, weapon or armour piece.
+static func quality_roll(entry: Dictionary, gives_count: int, skill: float, pick: Callable) -> int:
+	var armour: bool = not (entry.get("protect", {}) as Dictionary).is_empty()
+
+	if gives_count != 1 or int(entry.get("durability", 0)) <= 0 or not bool(entry.get("unstackable", false)) or not (armour or cfg().get("craft", {}).get("roll_kinds", []).has(str(entry.get("kind", "")))):
+		return 0
+
+	var hi: int = clampi(int(skill), 0, 100)
+	return int(pick.call(floori(hi / 2.0), hi))
+
+
+# What a piece's quality bonus multiplies (damage, armour, durability, how slowly it dulls): 1.0 for a plain piece, 1.2 at +20 %.
+static func qual_mult(item_inst: Dictionary) -> float:
+	return 1.0 + float(item_inst.get("qual", 0)) / 100.0
+
+
+# The instance a craft roll leaves: the bonus, with the maximum durability raised by it.
+static func with_quality(entry: Dictionary, item_inst: Dictionary, percent: int) -> Dictionary:
+	var out: Dictionary = item_inst.duplicate()
+	out["qual"] = percent
+
+	if int(entry.get("durability", 0)) > 0:
+		out["max_d"] = int(round(float(item_inst.get("max_d", entry["durability"])) * qual_mult(out)))
+
+	return out
 
 
 # Extra weapon damage per craftsmanship level (s2.9 item 4: "+2" is two more damage).
