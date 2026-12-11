@@ -121,6 +121,7 @@ func catch_up(id: int) -> void:
 
 	var t: Dictionary = state(id)
 	var today: int = _today()
+	var wagons: Array = []   # [the vehicles near], filled on the first day a kind has nothing in the bowl (one pass over the items)
 
 	for sp in (t["trust"] as Dictionary).keys():
 		var rec: Array = t["trust"][sp]
@@ -132,9 +133,11 @@ func catch_up(id: int) -> void:
 		host._dirty = true
 
 		if t["tame"].has(sp):
-			for _d in range(maxi(last + 1, today - int(cfg.get("catch_up_days", 60))), today + 1):
+			for d in range(maxi(last + 1, today - int(cfg.get("catch_up_days", 60))), today + 1):
 				if _eat(id, sp):
 					rec[0] = minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1)))
+				elif _fend(id, str(sp), wagons):
+					t["tame"][sp]["fed_day"] = d   # it found its own meal near: fed, so it listens again
 				elif rng.randf() >= float(cfg.get("fend_return", 0.75)):   # luck-exempt: Dave's odds
 					rec[0] = 0.0   # no food: it went off to feed itself and did not come back (Dave: "75% they return 25% chance they go wild again")
 
@@ -148,6 +151,60 @@ func catch_up(id: int) -> void:
 
 		if float(rec[0]) <= 0.0:
 			forget(id, str(sp))
+
+
+# A tame kind with nothing for it in its bowl feeds itself without going off (Dave 10 Dec 2026; coordinator 11 Dec: kept simple): from a wagon
+# or other vehicle with its food within keep_m of the bowl or of the animal; a grazer (eats grain or roots, no meat) on the grass and grain about;
+# an omnivore (berries, fruit or nuts) at the bushes while they bear (summer and autumn). False: a hunter, or nothing near, so it goes off to
+# hunt and comes back fend_return of the time.
+func _fend(id: int, sp: String, wagons: Array) -> bool:
+	var it: Dictionary = host._items.get(id, {})
+
+	if it.is_empty():
+		return false
+
+	if wagons.is_empty():
+		wagons.append(_wagons_near(id, it["pos"]))
+
+	for w in wagons[0]:
+		var slot: int = _food_slot(w[1], sp)
+
+		if slot >= 0:
+			w[1].take_from_slot(slot, 1)
+			host._push_box(int(w[0]), w[1])
+			return true
+
+	var eats: Array = row(sp).get("eats", [])
+
+	if (eats.has("grain") or eats.has("roots")) and not eats.has("meat"):
+		return true
+
+	return (eats.has("berries") or eats.has("fruit") or eats.has("nuts")) and str(host._season_of(it["pos"])) in ["summer", "autumn"]
+
+
+# The vehicles with a store within keep_m of bowl `id` or of one of its tame ones: [[item id, store], ...].
+func _wagons_near(id: int, at: Vector3) -> Array:
+	var spots: Array = [at]
+
+	for aid in kept.get(id, {}).values():
+		if animals != null and animals.animals.has(int(aid)):
+			spots.append(animals.animals[int(aid)]["pos"])
+
+	var reach: float = float(cfg.get("keep_m", 30.0))
+	var out: Array = []
+
+	for wid in host._items:
+		var w: Dictionary = host._items[wid]
+
+		if not w.has("struct") or not host._structures.get(str(w["struct"].get("kind", "")), {}).has("vehicle"):
+			continue
+
+		var box = host._chests.get(int(w["struct"].get("uid", -1)))
+
+		if box != null and spots.any(func(p): return (p as Vector3).distance_to(w["pos"]) <= reach):
+			out.append([int(wid), box])
+
+	return out
 
 
 # Kind `sp` at bowl `id` is forgotten: its trust is gone and a tame one goes wild (untied, an ordinary animal again).

@@ -103,7 +103,7 @@ This joins up with the vision doc. A tame animal stays tame while it eats at its
     - Carnivores go off and hunt.
   - An animal that goes off to feed comes back 75% of the time. The other 25% it goes wild again.
   - Once fed, it obeys again.
-- Open: does a grazer that just eats nearby grass also roll the 75/25, or only an animal that runs off to feed (this doc reads it as only the ones that run off)?
+- Built 11 Dec 2026 (coordinator, kept simple): with nothing in its bowl, a tame animal first eats its food from a wagon within 30 m of the bowl or of itself; else a grazer (eats grain or roots, no meat) eats the grass about, and an omnivore (berries, fruit or nuts) the bushes in summer and autumn. Both are fed that day with no roll and listen again. Only the ones that go off to hunt (carnivores, seed birds, a bear in winter or spring) roll the 75/25 (server_taming.gd _fend).
 
 ## Steps if Dave wants it built
 1. The Food bowl holds a weight of food that runs down as the animal eats; the flee distance shrinks with tame level; refill scares it off to watch.

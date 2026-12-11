@@ -326,6 +326,25 @@ func _init() -> void:
 	taming.cfg["fend_return"] = 0.75
 	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a day with an empty bowl and it did not come back: wild again (the 25%)")
 
+	# Nothing in the bowl (Dave 10 Dec; coordinator 11 Dec): a grazer eats the grass about, a bear the bushes while they bear, a hunter must go off;
+	# food for it in a wagon near the bowl comes first.
+	check(taming._fend(bowl, "horse", []), "a hungry tame horse grazes nearby and is fed")
+	items.season_now = func(): return "summer"
+	check(taming._fend(bowl, "bear", []), "a hungry tame bear eats from the bushes in summer")
+	items.season_now = func(): return "winter"
+	check(not taming._fend(bowl, "bear", []) and not taming._fend(bowl, "wolf", []), "in winter the bear, and a wolf any time, go off to hunt")
+	items.season_now = Callable()
+	var wagon: int = items._next_id
+	items._next_id += 1
+	items._items[wagon] = {"number": items.table.number_of("small_wagon"), "count": 1, "pos": items._items[bowl]["pos"] + Vector3(10.0, 0.0, 0.0), "left": 1.0e9, "struct": {"kind": "small_wagon", "yaw": 0.0, "uid": items._next_uid}}
+	items._chests[items._next_uid] = items._new_store("small_wagon")
+	var cart_box = items._chests[items._next_uid]
+	items._next_uid += 1
+	var meat: int = items.table.number_of("raw_meat")
+	cart_box.add(meat, 2)
+	check(taming._fend(bowl, "wolf", []) and cart_box.count_of(meat) == 1, "a hungry wolf eats meat from the wagon 10 m from its bowl")
+	items._items.erase(wagon)
+
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)
 	animals.animals.erase(deer)
