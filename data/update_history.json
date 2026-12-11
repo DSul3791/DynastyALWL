@@ -12,7 +12,8 @@
     "Sawmill: build one with the hammer, set its water wheel over running water, and saw logs into planks.",
     "Dragons: find the gold and silver dragons and press E to talk with them.",
     "Screenshots: F12 takes three pictures; Shift+F12 takes one with details for a bug report.",
-    "Hammer: it now builds all tables, workbenches, furniture and stations."
+    "Hammer: it now builds all tables, workbenches, furniture and stations.",
+    "UI size: Esc > Settings > Display makes every window and the HUD bigger or smaller."
    ],
    "fixes": [
     {
