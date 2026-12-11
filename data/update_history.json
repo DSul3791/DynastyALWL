@@ -7,7 +7,12 @@
    "new_features": [
     "River net: set one across a stream, then pull the fish out by hand.",
     "Blueberries: sow them in autumn, then make jam or compote.",
-    "Tame animals: hold E on one for commands like follow, stay and guard."
+    "Tame animals: hold E on one for commands like follow, stay and guard.",
+    "Logging axe: fell a big tree as one trunk, then saw 8 ft or 12 ft logs off it.",
+    "Sawmill: build one with the hammer, set its water wheel over running water, and saw logs into planks.",
+    "Dragons: find the gold and silver dragons and press E to talk with them.",
+    "Screenshots: F12 takes three pictures; Shift+F12 takes one with details for a bug report.",
+    "Hammer: it now builds all tables, workbenches, furniture and stations."
    ],
    "fixes": [
     {
