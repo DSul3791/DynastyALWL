@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1684,
+	"next_number": 1686,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -3846,6 +3846,33 @@
 			"stack": 20,
 			"look_alikes": [],
 			"value": 2
+		},
+		"logging_axe": {
+			"number": 1684,
+			"name": "Iron - Logging axe",
+			"description": "A long-handled felling axe. A big tree it fells comes down as one whole trunk to saw into logs.",
+			"kind": "tool",
+			"tool_class": "axe",
+			"material": "iron",
+			"tier": 4,
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"value": 120,
+			"durability": 3750,
+			"repair": [["iron_ingot", 1], ["stick", 1]],
+			"repair_station": "brick_forge",
+			"edge": true
+		},
+		"felled_trunk": {
+			"number": 1685,
+			"name": "Felled trunk",
+			"description": "A whole tree trunk lying where it fell. Hold a saw and press E on it to cut logs off.",
+			"kind": "material",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"value": 0
 		},
 		"logging_bridle": {
 			"number": 1683,

@@ -1325,6 +1325,9 @@ def log_skid():
     recipes = data("data/items/recipes.json")["recipes"]
     check("R-ANIMAL-LOG-SKID", set(sk.get("kinds", [])) == {"horse", "donkey"} and int(sk.get("logs", 0)) == 2 and sk.get("item") in items, "a horse or donkey with the bridle hooks two logs")
     check("R-ANIMAL-LOG-SKID", any(r.get("gives", [None])[0] == sk.get("item") and not r.get("retired") for r in recipes.values()), "the Logging bridle is craftable")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-ANIMAL-LOG-SKID", items.get("logging_axe", {}).get("tool_class") == "axe" and "felled_trunk" in items and any(r.get("gives", [None])[0] == "logging_axe" for r in recipes.values()), "a craftable Logging axe fells a tree into one Felled trunk")
+    check("R-ANIMAL-LOG-SKID", "SAW_CUT_M := {8: 2.44, 12: 3.66}" in server and '== "logging_axe"' in server, "a saw cuts 8 ft or 12 ft logs off the trunk; only the Logging axe fells whole")
 
 
 def fish_gear():

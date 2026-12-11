@@ -463,6 +463,8 @@
 		"manure": 1.0,
 		"deer_call": 0.1,
 		"logging_bridle": 1.5,
+		"logging_axe": 2.0,
+		"felled_trunk": 400.0,
 		"wicker_shield": 0.9,
 		"stone_mace": 1.6,
 		"plank_shield": 2.2,

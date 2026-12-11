@@ -378,6 +378,23 @@ func _init() -> void:
 		items._items.erase(lid)
 
 	animals.animals.erase(horse_id)
+	# Slice 2 (QA #106): a Logging axe's tree falls as one Felled trunk; a saw cuts 8 ft or 12 ft logs off its nearest end.
+	var whole_rows: Array = items._fall_pieces(999999, {"species": "oak", "yaw": 0.0, "pitch": 0.0, "length": 16.0, "radius": 0.4, "whole": true}, Vector3(30.0, GROUND, 30.0))
+	var trunk_rows: Array = whole_rows.filter(func(r): return int(r[0]) == items.table.number_of("felled_trunk"))
+	check(trunk_rows.size() == 1 and is_equal_approx(float(trunk_rows[0][5]), 15.0) and whole_rows.filter(func(r): return items._rolls_item(int(r[0]))).is_empty(), "a whole tree falls as one 15 m trunk, no logs (%d rows)" % whole_rows.size())
+	var trunk: int = items._next_id
+	items._items[trunk] = {"number": items.table.number_of("felled_trunk"), "count": 1, "pos": Vector3(30.0, GROUND, 30.0), "left": 1.0e9, "rot_y": 0.0, "trunk_m": 6.0, "of": log_n}
+	items._next_id += 1
+	stand(items, Vector3(32.0, GROUND, 31.0))
+	items._pickup(1, items.inventory_of(1), trunk, 8)
+	check(items._items.has(trunk) and is_equal_approx(float(items._items[trunk]["trunk_m"]), 6.0), "no saw on the hotbar, no cut")
+	items.inventory_of(1).numbers[9] = items.table.number_of("copper_saw")   # on the hotbar
+	items.inventory_of(1).counts[9] = 1
+	var logs_before: int = items._items.values().filter(func(i): return int(i["number"]) == log_n).size()
+	items._pickup(1, items.inventory_of(1), trunk, 12)
+	check(absf(float(items._items[trunk]["trunk_m"]) - 2.34) < 0.01 and (items._items[trunk]["pos"] as Vector3).x < 30.0 and items._items.values().filter(func(i): return int(i["number"]) == log_n).size() == logs_before + 1, "held E saws a 12 ft log off the near end (%s m left)" % str(items._items[trunk]["trunk_m"]))
+	items._pickup(1, items.inventory_of(1), trunk, 8)
+	check(not items._items.has(trunk) and items._items.values().filter(func(i): return int(i["number"]) == log_n).size() >= logs_before + 1, "the last short piece is the last log")
 
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)

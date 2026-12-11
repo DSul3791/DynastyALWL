@@ -5939,6 +5939,27 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"logging_axe": {
+			"name": "Iron - Logging axe",
+			"kind": "tool",
+			"description": "A long-handled felling axe. A big tree it fells comes down as one whole trunk to saw into logs.",
+			"how_to_get": [
+				"Craft at a brick forge: 3 Iron ingot, 2 Stick"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"felled_trunk": {
+			"name": "Felled trunk",
+			"kind": "material",
+			"description": "A whole tree trunk lying where it fell. Hold a saw and press E on it to cut logs off.",
+			"how_to_get": [
+				"Fell a big tree with an Iron - Logging axe"
+			],
+			"used_for": [],
+			"obtainable_now": false,
+			"status": "planned"
+		},
 		"logging_bridle": {
 			"name": "Logging bridle",
 			"kind": "gear",
