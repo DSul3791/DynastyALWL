@@ -92,6 +92,13 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 	if def.is_empty() or not bool(def.get("piece", false)):   # a fire on a foundation (Dave 10 Nov 2026); a station or furniture on a foundation or an upper floor (Dave 17 Nov 2026)
 		var top: float = support_top(cfg, spot, rows, not def.is_empty()) if def.is_empty() or stands_on_floor(def) else NAN
+
+		if not is_nan(top) and bool(def.get("floor_grid", false)):
+			var gridded: Array = floor_grid_spot(cfg, def, spot, yaw_deg, rows, top)
+
+			if not gridded.is_empty():
+				return gridded
+
 		return [spot, yaw_deg, false] if is_nan(top) else [Vector3(spot.x, top, spot.z), yaw_deg, true]
 
 	if bool(def.get("foundation", false)):   # a foundation beside another of its kind takes its height and its edge (Dave 4 Nov 2026)
@@ -1362,6 +1369,34 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 			top = y
 
 	return top
+
+
+# Stairs on a foundation or a ceiling (structures.json "floor_grid", QA #129: stairs did not snap): turned square with the floor under them (the
+# player's turn to the nearest quarter of the floor's), their middle on the floor's FLOOR_GRID_M grid and kept inside its edge, so a flight lines
+# up with the walls and sits flush against a side. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
+const FLOOR_GRID_M := 0.5
+
+static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if not (bool(base.get("foundation", false)) or str(base.get("piece_kind", "")) == "floor") or not holds(base, row, spot) or absf(float(row["pos"].y) + anchor_top(base) - top) > 0.01:
+			continue
+
+		var base_yaw: float = float(row.get("yaw", 0.0))
+		var quarter: int = posmod(int(round((float(yaw_deg) - base_yaw) / 90.0)), 4)
+		var half: Vector2 = Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))) * 0.5
+
+		if quarter % 2 == 1:
+			half = Vector2(half.y, half.x)
+
+		var room: Vector2 = Vector2(maxf(float(base.get("footprint_x", 4.0)) * 0.5 - half.x, 0.0), maxf(float(base.get("footprint_z", 4.0)) * 0.5 - half.y, 0.0))
+		var local: Vector2 = local_of(row, spot)
+		local = Vector2(clampf(round(local.x / FLOOR_GRID_M) * FLOOR_GRID_M, -room.x, room.x), clampf(round(local.y / FLOOR_GRID_M) * FLOOR_GRID_M, -room.y, room.y))
+		var flat: Vector2 = world_of(row, local)
+		return [Vector3(flat.x, top, flat.y), posmod(int(round(base_yaw)) + quarter * 90, 360), true]
+
+	return []
 
 
 # Whether a structures row stands on a building floor it is aimed at (snap): any station or furniture that is not a building piece, but not FLOOR_SKIP's.
