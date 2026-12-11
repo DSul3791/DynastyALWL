@@ -1299,12 +1299,13 @@ def dig_level():
 
 
 def craft_quality():
-    """R-ITEM-CRAFT-QUALITY: a crafted tool or weapon may roll +1 to +3 (damage), tiers unchanged, nothing locked: every step's chance is above 0
-    for a new hand and rises with Crafting skill."""
+    """R-ITEM-CRAFT-QUALITY: a crafted tool, weapon or armour piece rolls a percent bonus from half the Crafting skill to the full skill, applied to
+    damage or armour, durability and sharpness."""
     c = data("data/items/smithing.json")["craft"]
-    lo, hi = c.get("roll_at_1", []), c.get("roll_at_100", [])
-    check("R-ITEM-CRAFT-QUALITY", len(lo) == 3 and len(hi) == 3 and all(0.0 < float(a) <= float(b) <= 1.0 for a, b in zip(lo, hi)), f"three steps, each possible at skill 1 and likelier with skill ({lo} -> {hi})")
-    check("R-ITEM-CRAFT-QUALITY", set(c.get("roll_kinds", [])) == {"tool", "weapon"} and float(c.get("damage", 0)) > 0, "tools and weapons roll, each level adds damage")
+    rules = (ROOT / "src/shared/smithing_rules.gd").read_text(encoding="utf-8")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-ITEM-CRAFT-QUALITY", set(c.get("roll_kinds", [])) == {"tool", "weapon"} and "floori(hi / 2.0), hi" in rules and 'entry.get("protect"' in rules, "tools, weapons and armour roll from half the skill to the skill")
+    check("R-ITEM-CRAFT-QUALITY", server.count("SmithingRules.qual_mult(") >= 3 and "qual_mult(item_inst)))" in rules, "the bonus raises damage, armour and slower dulling")
 
 
 def fish_gear():

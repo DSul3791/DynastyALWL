@@ -13,9 +13,7 @@
 		"value": 0.5,
 		"damage": 1,
 		"roll_kinds": ["tool", "weapon"],
-		"roll_at_1": [0.1, 0.25, 0.1],
-		"roll_at_100": [0.5, 0.6, 0.4],
-		"roll_note": "R-ITEM-CRAFT-QUALITY (Dave 11 Dec 2026, QA #115): any craft of one tool or weapon, anywhere, may come out +1, +2 or +3 (its craft level: damage, value and slower dulling as above); tiers are unchanged and nothing is locked, a higher Crafting skill only raises the chance. Each step is a chance given the one before: roll_at_1 at Crafting 1, roll_at_100 at 100, straight between (at 1: +1 10 %, +2 2.5 %, +3 0.25 %; at 100: +1 50 %, +2 30 %, +3 12 %). A Master smithy +1/+2 craft keeps its own level. Claude's picks, open to his change.",
+    "roll_note": "R-ITEM-CRAFT-QUALITY (Dave 11 Dec 2026, QA #115): any craft of one tool, weapon or armour piece (a row with protect), anywhere, rolls a quality bonus in percent, from half the crafter's Crafting skill to the full skill (skill 20: 10 to 20 %). The bonus raises its damage (melee) or armour, its durability and how slowly its edge dulls. Tiers are unchanged and nothing is locked.",
 		"materials": [1.0, 1.5, 2.0],
 		"time": [1.0, 2.0, 3.0]
 	},

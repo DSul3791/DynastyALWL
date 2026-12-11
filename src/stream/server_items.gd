@@ -4384,7 +4384,7 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 		return
 
 	var melee: Dictionary = MeleeRules.blow(entry, _melee_cfg, SmithingRules.sharpness(entry, inv.inst[slot]))   # a dull axe hits like a hammer
-	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) if float(entry.get("damage", 0.0)) > 0.0 else float(melee["damage"]) + SmithingRules.damage_bonus(inv.inst[slot])   # a +2 weapon or tool strikes two harder (master s2.9 item 4, R-ITEM-CRAFT-QUALITY)
+	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) if float(entry.get("damage", 0.0)) > 0.0 else (float(melee["damage"]) + SmithingRules.damage_bonus(inv.inst[slot])) * SmithingRules.qual_mult(inv.inst[slot])   # a +2 tool strikes two harder (master s2.9 item 4), a +20 % one a fifth harder (R-ITEM-CRAFT-QUALITY)
 	var skill_action: String = _blow_action(table.id_of(inv.numbers[slot]), entry)
 	damage *= skill_effect_mult(peer, skill_action)   # exactly 1.0 at skill 1, so a new player's blows are as before
 	var reach: float = float(melee["reach_m"])   # a pike reaches further than a sword; a knife less than an axe
@@ -20935,7 +20935,7 @@ func attack_mode(cause: String) -> String:
 # One blow of a weapon row (items.json damage, damage_mode, pen): its damage with the craftsmanship bonus (master s2.9 item 4), its damage mode
 # and its armour penetration. A blow on a player goes through hurt_player with this mode and pen.
 static func weapon_blow(entry: Dictionary, item_inst: Dictionary) -> Dictionary:
-	return {"damage": float(entry.get("damage", 0.0)) + SmithingRules.damage_bonus(item_inst), "mode": str(entry.get("damage_mode", "blunt")), "pen": float(entry.get("pen", 0.0))}
+	return {"damage": (float(entry.get("damage", 0.0)) + SmithingRules.damage_bonus(item_inst)) * SmithingRules.qual_mult(item_inst), "mode": str(entry.get("damage_mode", "blunt")), "pen": float(entry.get("pen", 0.0))}
 
 
 # The share of a hit in `mode` the worn pieces stop (master s3.7 rules 1-3; data/items/protection.json): per slot, each sound piece's
@@ -20949,7 +20949,7 @@ func protection_of(peer: int, mode: String, pen: float = 0.0) -> float:
 			continue
 
 		var entry: Dictionary = table.entry(table.id_of(int(piece[0])))
-		var stop: float = float(entry.get("protect", {}).get(mode, 0.0)) * float(entry.get("cover", 1.0)) * clampf(1.0 - pen, 0.0, 1.0)
+		var stop: float = float(entry.get("protect", {}).get(mode, 0.0)) * float(entry.get("cover", 1.0)) * clampf(1.0 - pen, 0.0, 1.0) * SmithingRules.qual_mult(piece[3])   # R-ITEM-CRAFT-QUALITY
 		var most: int = SmithingRules.max_of(entry, piece[3])
 
 		if stop <= 0.0 or (most > 0 and int(piece[2]) >= most):
@@ -33019,12 +33019,13 @@ func _craft_tick(spent: float) -> void:
 			# One craft of a sealed recipe makes the whole queued batch at once (one timer, one stack); any other recipe makes one craft's worth.
 			var times: int = int(head[1]) if sealed else 1
 
-			if not sealed and SmithingRules.craft_in(variant) == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool or weapon may come out +1 to +3, likelier with Crafting skill
-				var rolled: int = SmithingRules.quality_roll(table.entry(table.id_of(made_n)), made_count, (working_level(peer, "crafting") - 1.0) / 99.0, func(odds): return _quality_rng.randf() < odds)
+			if not sealed and variant == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool, weapon or armour piece rolls a bonus from half the Crafting skill to all of it, in percent (a Master smithy +1/+2 or Tempered craft keeps its own fixed bonus)
+				var made_entry: Dictionary = table.entry(table.id_of(made_n))
+				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))
 
 				if rolled > 0:
-					made_inst["craft"] = rolled
-					_say(peer, "Fine work: your %s came out +%d." % [str(table.entry(table.id_of(made_n)).get("name", "item")), rolled])
+					made_inst = SmithingRules.with_quality(made_entry, made_inst, rolled)
+					_say(peer, "Fine work: your %s came out +%d%%." % [str(made_entry.get("name", "item")), rolled])
 
 			_gain_source = SRC_CRAFT
 

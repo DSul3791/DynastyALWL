@@ -229,7 +229,7 @@ func _init() -> void:
 	craft(steel_recipe, tempered, steel_s * 2.0)
 	check(have(steel) == 0 and have("steel_ingot") > 0, "4a. at the Advanced smithy Tempered is refused")
 	craft(steel_recipe, 0, steel_s + 2.0, false)
-	check(have(steel) == 1 and not inv.inst_of(slot_of(steel)).has("temper"), "4b. the plain steel recipe works there (not Tempered; it may roll a craft level, R-ITEM-CRAFT-QUALITY)")
+	check(have(steel) == 1 and not inv.inst_of(slot_of(steel)).has("temper"), "4b. the plain steel recipe works there (not Tempered; it may roll a quality bonus, R-ITEM-CRAFT-QUALITY)")
 	empty_pack()
 	place("quenching_trough", HERE + Vector3(1.5, 0.0, 3.0))
 	check(not items.craft_variants(1, sr).has(tempered), "4b. an old standalone Quenching trough beside the Advanced smithy tempers nothing (%s)" % str(items.craft_variants(1, sr)))
@@ -242,7 +242,7 @@ func _init() -> void:
 	var ss: int = slot_of(steel)
 	var steel_d: int = int(steel_row["durability"])
 	var temper_d: int = int(round(steel_d * (1.0 + float(c["temper"]["durability"]))))
-	check(ss >= 0 and int(inv.inst[ss].get("temper", 0)) == 1 and inv.max_durability(ss) == temper_d, "4d. with its own quencher the Master smithy makes a Tempered Steel - Pickaxe, no trough beside it (max %d > %d)" % [inv.max_durability(ss) if ss >= 0 else -1, steel_d])
+	check(ss >= 0 and int(inv.inst[ss].get("temper", 0)) == 1 and inv.max_durability(ss) == temper_d and not inv.inst[ss].has("craft"), "4d. with its own quencher the Master smithy makes a Tempered Steel - Pickaxe, no trough beside it (max %d > %d)" % [inv.max_durability(ss) if ss >= 0 else -1, steel_d])
 	check(bool(steel_row.get("edge", false)) and SmithingRules.dull_at(steel_row, {"temper": 1}) > SmithingRules.dull_at(steel_row, {}) and SmithingRules.dull_at(items.table.entry("steel_hammer"), {"temper": 1}) == 0, "4e. Tempered dulls more slowly on an edge; a hammer has no sharpness at all")
 	check(not SmithingRules.temper_ok("steel_striker", items.table.entry("steel_striker"), 1) and not SmithingRules.temper_ok("steel_ingot", items.table.entry("steel_ingot"), 1), "4f. the Steel - Striker and steel ingots are never Tempered")
 	inv.wear[ss] = temper_d   # broken
