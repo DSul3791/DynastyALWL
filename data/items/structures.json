@@ -108,7 +108,7 @@
 			"sound": "timber",
 			"clears_grass": true
 		},
-		"saw_mill": {"blocks_walk": true, "kit": "saw_mill_kit", "item": "saw_mill", "state": 34, "footprint_x": 3.0, "footprint_z": 2.0, "cap_per_chunk": 2, "station": "saw_mill", "station_level": 1, "reach_m": 5.0, "addon_reach_m": 5.0, "tier": "large", "look": "saw_mill", "sound": "timber", "clears_grass": true, "needs_base_lift_m": 0.5, "needs_running_water": {"from": [-2.5, 0.0], "to": [-0.5, 0.0]}, "note": "First-tier sawmill (Dave 2026-10-22). Placement: on a foundation lifted 0.5 m or more, with the wheel (a 2 m span beside the saw frame, local x -2.5 to -0.5 turned with the piece) over water running at least data/water_flow.json min_speed_m_s.", "slots": 20, "one_store": true, "takes": ["log"]},
+		"saw_mill": {"blocks_walk": true, "kit": "saw_mill_kit", "item": "saw_mill", "state": 34, "footprint_x": 5.0, "footprint_z": 3.4, "cap_per_chunk": 2, "station": "saw_mill", "station_level": 1, "reach_m": 5.0, "addon_reach_m": 5.0, "tier": "large", "look": "saw_mill", "sound": "timber", "clears_grass": true, "needs_base_lift_m": 0.5, "needs_running_water": {"from": [0.0, -2.95], "to": [0.0, -1.95]}, "note": "First-tier sawmill (Dave 2026-10-22). An open shed 5 x 3.4 m over a frame saw (models Dave 11 Dec 2026). Placement: on a foundation lifted 0.5 m or more, with the water wheel beside the long side (its axle into the building, local z -2.95 to -1.95 at x 0, turned with the piece) over water running across it, along x, at least data/water_flow.json min_speed_m_s.", "slots": 20, "one_store": true, "takes": ["log"]},
 		"woodworking_table": {
 			"retired": true,
 			"blocks_walk": true,

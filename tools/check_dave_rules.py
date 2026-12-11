@@ -1316,6 +1316,11 @@ def sawmill_wheel():
     recipes = data("data/items/recipes.json")["recipes"]
     check("R-CRAFT-SAWMILL-WHEEL", bp.get("known") and not bp.get("retired") and any(c[0] == "water_wheel" for c in bp["cost"]) and "needs_running_water" in st, "the Sawmill is built with a Water wheel over running water")
     check("R-CRAFT-SAWMILL-WHEEL", all(recipes[k].get("station") == "saw_mill" and not recipes[k].get("retired") for k in ("lumber", "hardwood_board")), "it saws logs into planks and hardwood boards")
+    w = st["needs_running_water"]
+    check("R-CRAFT-SAWMILL-WHEEL", w["from"][0] == w["to"][0] and w["from"][1] != w["to"][1] and min(abs(w["from"][1]), abs(w["to"][1])) > st["footprint_z"] / 2, "its wheel stands beside the long side with its axle into the building (the span along z)")
+    mid = (w["from"][1] + w["to"][1]) / 2
+    check("R-CRAFT-SAWMILL-WHEEL", "wheel.position = Vector3(0.0, 1.0, %s)" % mid in (ROOT / "src/client/piece_look.gd").read_text(), "the drawn wheel stands on the middle of its water span")
+    check("R-CRAFT-SAWMILL-WHEEL", "_process" in (ROOT / "src/client/mill_motion.gd").read_text() and "MillMotion" in (ROOT / "src/client/piece_look.gd").read_text(), "the wheel turns and the saw moves")
 
 
 def blueberry_bush():

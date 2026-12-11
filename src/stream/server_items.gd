@@ -10239,6 +10239,9 @@ func _sync_row(peer: int, id: int, it: Dictionary, rec: Array, site_view: Array)
 		if wheel >= 0:
 			extra["wheel"] = wheel   # a sawmill: its water wheel's share, for the look-at line
 
+		if wheel >= 0 and _busy_ms.has(id):
+			extra["saw"] = true   # a sawmill working a craft: its saw and a log move (MillMotion)
+
 		if fill >= 0:
 			extra["fill"] = fill   # a station store: 0 empty, 1 to 4 quarters full
 
@@ -10306,6 +10309,8 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if it.has("struct") and not it["struct"].has("site") and _fuel_slot_kind(_structures.get(str(it["struct"]["kind"]), {})):
 		smithy_look = 2 if _busy_ms.has(id) else (1 if _smithy_fuelled(it, _structures[str(it["struct"]["kind"])]) else 0)
 		signature += 547 * (smithy_look + 1)   # a smithy fuelled, emptied, set working or idle is sent again
+	elif _busy_ms.has(id):
+		signature += 557   # a sawmill sawing or stopped is sent again
 
 	if it.has("fire"):
 		signature += 13 * int(it["fire"].get("fed", 0))      # wood laid on a fire is sent again (its burn time for the inspection label)
@@ -25005,6 +25010,12 @@ func _smithy_burn(id: int, spent: float) -> bool:
 	var def: Dictionary = _structures.get(str(it.get("struct", {}).get("kind", "")), {})
 
 	if not _fuel_slot_kind(def):
+		if def.has("needs_running_water"):   # a sawmill: its saw is seen working (the world row's "saw", MillMotion)
+			if not _busy_ms.has(id):
+				_dirty = true
+
+			_busy_ms[id] = Time.get_ticks_msec()
+
 		return true
 
 	var left: float = float(it["struct"].get("fuel_left", 0.0)) - spent
@@ -25035,7 +25046,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 	return true
 
 
-var _busy_ms: Dictionary = {}   # smithy world id -> ticks msec of the last craft tick worked there (its flare; never saved)
+var _busy_ms: Dictionary = {}   # smithy or sawmill world id -> ticks msec of the last craft tick worked there (its flare, its saw moving; never saved)
 
 
 # The smithies no craft worked for BUSY_HOLD_MS go back to their idle coals.

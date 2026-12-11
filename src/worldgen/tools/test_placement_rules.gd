@@ -369,6 +369,10 @@ func _init() -> void:
 		flows[0] = true
 		check(items.wheel_percent(items._items[saw_id]) == 60 and is_equal_approx(float(items._items[saw_id]["struct"].get("wheel_w", 0.0)), kept_w), "once the water answers it gives 60 %% and keeps its watts")
 
+	# A craft worked at the sawmill sets its saw and log moving (the row's "saw", MillMotion, Dave 11 Dec 2026).
+	if saw_id >= 0:
+		check(items._smithy_burn(saw_id, 1.0) and items._busy_ms.has(saw_id), "a craft worked at the sawmill shows it sawing")
+
 	var sent_rows: Array = []
 	items.send_world_items = func(_p, added, _r): sent_rows.append_array(added)
 	items._known[2] = {}
@@ -381,7 +385,7 @@ func _init() -> void:
 			continue
 
 		if int(row[0]) == saw_id:
-			saw_row_wheel = int(row[5]["wheel"])
+			saw_row_wheel = int(row[5]["wheel"]) if bool(row[5].get("saw", false)) else -3   # sawing: the row says so
 		else:
 			other_rows_wheel += 1
 

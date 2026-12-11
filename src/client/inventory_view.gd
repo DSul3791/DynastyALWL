@@ -3474,6 +3474,12 @@ var _open_asked_msec: int = -100000
 var _craft_first: bool = false   # the window being asked for is a station's: it opens on the Craft tab, its store one tab away
 
 
+# A sawmill working a craft (the row's "saw", server_items _smithy_burn): its piece's meta "saw" sets its saw and log moving (MillMotion).
+func _note_saw(id: int, row: Array) -> void:
+	if _world[id].get("node") is Node3D and (_world[id]["node"] as Node3D).has_node("MillMotion"):
+		(_world[id]["node"] as Node3D).set_meta("saw", row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool(row[5].get("saw", false)))
+
+
 # A station store's row (master s2.5): its fill (server_items._store_fill) and, for a Kiln, whether it burns; kept when the row is sent again.
 # A smelter's row also says who works its bellows (server_smelter.bellows_peer: 2 this player, 1 another, absent nobody): while they are
 # worked its fire burns brighter, its smoke puffs and the bellows blow with each stroke, for everyone near (Dave 21 Nov 2026).
@@ -3750,6 +3756,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
 				_note_platter(id, row, state)
 				_note_store(id, row)
+				_note_saw(id, row)
 				_note_crop(id, row)
 				_note_bin(id, row, state)
 				_note_load(id, state)
@@ -3836,6 +3843,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_world[id]["wheel"] = int(row[5]["wheel"])   # a sawmill's water wheel share in percent (server_items.wheel_percent)
 
 			_note_store(id, row)
+			_note_saw(id, row)
 
 			_note_platter(id, row, state)
 			_note_crop(id, row)

@@ -6,6 +6,7 @@ extends RefCounted
 
 const RockLook := preload("res://src/client/rock_look.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
+const MillMotion := preload("res://src/client/mill_motion.gd")
 const WOOD := Color(0.5, 0.36, 0.21)
 const WOOD_DARK := Color(0.3, 0.2, 0.11)
 const CEDAR := Color(0.64, 0.39, 0.21)     # the Rustic tier (Dave 5 Dec 2026: "look up what cedar log homes look like"): milled cedar, warm honey to red-brown, no bark
@@ -779,7 +780,10 @@ static func rock_pile() -> Node3D:
 	return root
 
 
-# A sawmill, 3 m by 2 m: an upright saw frame with two blades over a log carriage, and the water wheel (2 m span) beside it at local x -2.5 to -0.5.
+# A sawmill, 5 m by 3.4 m (the model's shed, Dave 11 Dec 2026): an open shed (six posts, a plank floor 0.25 m up, a roof) over a frame saw whose rails
+# run along x, and the water wheel beside the long side at z -2.45 with its axle running into the building (Dave: the wheel's face parallel to the
+# wall), over water running along x. "Wheel" turns, "Sash" saws up and down and "SawLog" slides through while the mill works (MillMotion, the
+# world row's "saw"). The model files draw over this (ModelFiles.dress, kind "mill"); the solids stay.
 static func saw_mill() -> Node3D:
 	_materials()
 	var root: Node3D = Node3D.new()
@@ -788,19 +792,37 @@ static func saw_mill() -> Node3D:
 	iron.metallic = 0.5
 	iron.roughness = 0.5
 
-	for x in [0.2, 2.2]:
-		for z in [-0.8, 0.8]:
-			_box(root, Vector3(0.18, 2.0, 0.18), Vector3(x, 1.0, z), _frame)
+	for x in [-2.4, 0.0, 2.4]:
+		for z in [-1.58, 1.58]:
+			_box(root, Vector3(0.2, 2.0, 0.2), Vector3(x, 1.0, z), _frame)
+			_solid(root, Vector3(0.2, 2.0, 0.2), Vector3(x, 1.0, z))
 
-	_box(root, Vector3(2.2, 0.16, 1.8), Vector3(1.2, 2.05, 0.0), _frame)
-	_box(root, Vector3(2.4, 0.2, 0.5), Vector3(1.2, 0.5, 0.0), _planks)
-	_box(root, Vector3(0.03, 1.4, 0.2), Vector3(0.9, 1.3, 0.0), iron)
-	_box(root, Vector3(0.03, 1.4, 0.2), Vector3(1.5, 1.3, 0.0), iron)
-	_solid(root, Vector3(2.4, 1.0, 1.8), Vector3(1.2, 0.5, 0.0))
+	_box(root, Vector3(5.0, 0.25, 3.36), Vector3(0.0, 0.125, 0.0), _planks)       # the floor
+	_solid(root, Vector3(5.0, 0.25, 3.36), Vector3(0.0, 0.125, 0.0))
+	_box(root, Vector3(5.0, 0.12, 3.36), Vector3(0.0, 2.1, 0.0), _planks)         # the roof
+	_box(root, Vector3(3.5, 0.2, 0.5), Vector3(0.0, 0.5, 0.0), _planks)           # the rails and carriage
+	_box(root, Vector3(0.18, 1.4, 0.18), Vector3(0.0, 1.0, -0.9), _frame)          # the gate posts
+	_box(root, Vector3(0.18, 1.4, 0.18), Vector3(0.0, 1.0, 0.9), _frame)
+	_box(root, Vector3(0.2, 0.16, 2.0), Vector3(0.0, 1.66, 0.0), _frame)
+	var sash: Node3D = Node3D.new()
+	sash.name = "Sash"
+	sash.position = Vector3(0.0, 1.29, 0.0)
+	_box(sash, Vector3(0.2, 0.55, 0.03), Vector3(0.0, 0.0, -0.08), iron)
+	_box(sash, Vector3(0.2, 0.55, 0.03), Vector3(0.0, 0.0, 0.08), iron)
+	root.add_child(sash)
+	_solid(root, Vector3(3.5, 1.0, 2.0), Vector3(0.0, 0.75, 0.0))
+	_log_at(root, 2.4, 0.36, Vector3(0.0, 0.77, 0.0), false)
+	var log_node: Node3D = root.get_child(root.get_child_count() - 1)
+	log_node.name = "SawLog"
+	log_node.visible = false
 	var wheel: Node3D = water_wheel()
-	wheel.position = Vector3(-1.5, 1.0, 0.0)
+	wheel.name = "Wheel"
+	wheel.position = Vector3(0.0, 1.0, -2.45)
 	root.add_child(wheel)
-	_solid(root, Vector3(2.2, 2.16, 0.96), Vector3(-1.5, 1.08, 0.0))   # the wheel blocks where it is drawn (round 5: it had no solid, 2 m of mill walked through)
+	_solid(root, Vector3(2.4, 2.4, 1.6), Vector3(0.0, 1.0, -2.45))   # the wheel blocks where it is drawn (its axle 1.5 m)
+	var motion: Node3D = MillMotion.new()
+	motion.name = "MillMotion"
+	root.add_child(motion)
 	return root
 
 
