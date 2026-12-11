@@ -99,7 +99,7 @@ func _init() -> void:
 	var rough: Dictionary = SmithingScript.with_quality(axe_row, {}, -50)
 	check(InventoryScript.clean_inst(rough) == rough and int(rough["max_d"]) == int(round(float(axe_row["durability"]) * 0.5)) and is_equal_approx(SmithingScript.qual_mult(rough), 0.5), "a -50 %% axe keeps its minus, lasts half as long and strikes half as hard (%s)" % str(rough))
 	# R-ITEM-DECONSTRUCT: taking it apart gives back each lasting input at its full count; binding is used up.
-	var ids: Callable = func(n: int) -> String: return table.id_of(n)
+	var ids: Callable = func(num: int) -> String: return table.id_of(num)
 	var ingot: int = table.number_of("copper_ingot")
 	var stick: int = table.number_of("stick")
 	var twine: int = table.number_of("twine")

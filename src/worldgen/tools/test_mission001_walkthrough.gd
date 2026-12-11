@@ -878,7 +878,13 @@ func step3_construction_and_equipment() -> void:
 	var both: float = items.protection_of(1, "slashing")
 	var worn: Array = items.worn_of(1)
 	check(worn.has(n("gambeson")) and worn.has(n("mail_shirt")) and have("gambeson") == 0 and have("mail_shirt") == 0, "3o. the gambeson and the mail shirt are worn together on the body")
-	alone_m = float(items.table.entry("mail_shirt")["protect"]["slashing"]) * float(items.table.entry("mail_shirt").get("cover", 1.0)) * float(items._protection_cfg["slots"]["body"])
+	var mail_q: float = 1.0   # the mail's own crafting roll (R-ITEM-CRAFT-QUALITY: -50 to +100 percent by skill) scales its armour
+
+	for piece in items.worn_slots_of(1):
+		if int(piece[0]) == n("mail_shirt"):
+			mail_q = 1.0 + float((piece[3] as Dictionary).get("qual", 0)) / 100.0
+
+	alone_m = float(items.table.entry("mail_shirt")["protect"]["slashing"]) * float(items.table.entry("mail_shirt").get("cover", 1.0)) * float(items._protection_cfg["slots"]["body"]) * mail_q
 	check(both > alone_g and both > alone_m - 0.0001 and both < alone_g + alone_m + 0.0001, "3o. layered they stop %.3f of a cut: more than the gambeson alone (%.3f), not more than both summed" % [both, alone_g])
 
 	# The backpack: worn. It has no slots (Dave 13 Nov 2026: only carry weight), so it cannot be opened or filled as a container.

@@ -14495,7 +14495,6 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 		return
 
 	var number: int = inv.numbers[slot]
-	var entry: Dictionary = table.entry(table.id_of(number))
 	var recipe: Dictionary = take_apart_recipe(number)
 
 	if recipe.is_empty() or (inv.inst[slot] as Dictionary).has("bag"):
@@ -14505,7 +14504,7 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 	if _sharpening.has(peer) and int(_sharpening[peer]["slot"]) == slot:
 		_sharpening.erase(peer)   # the edge being sharpened is gone
 
-	var parts: Array = SmithingRules.take_apart(recipe, func(n: int) -> String: return table.id_of(n))
+	var parts: Array = SmithingRules.take_apart(recipe, func(num: int) -> String: return table.id_of(num))
 	var before: Array = _snapshot(inv)
 	inv.clear_slot(slot)
 	_send_changes(peer, inv, before)
