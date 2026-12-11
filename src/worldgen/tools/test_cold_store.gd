@@ -66,9 +66,9 @@ func _init() -> void:
 	var cave_cellar = _place(items, CELLAR_UID + 10, "test_cold_store", CAVE_POS, roast)
 	var chest = _place(items, CHEST_UID, "chest", CELLAR_POS, roast)
 	# QA #107: a plain chest 2 m or more under the untouched ground (a dug cellar) is a cold store too; one 1.5 m down is not.
-	items.ground_height = func(x, _z): return 45.0 if x > 200.0 else 40.0
-	var dug = _place(items, CHEST_UID + 1, "chest", Vector3(300.0, 42.5, 10.0), roast)
-	var shallow = _place(items, CHEST_UID + 2, "chest", Vector3(300.0, 43.5, 10.0), roast)
+	items.ground_height = func(_x, z): return 45.0 if z > 200.0 else 40.0
+	var dug = _place(items, CHEST_UID + 1, "chest", Vector3(10.0, 42.5, 300.0), roast)
+	var shallow = _place(items, CHEST_UID + 2, "chest", Vector3(10.0, 43.5, 300.0), roast)
 
 	for n in 300:
 		items._spoil_tick(15.0)   # one tenth of a game hour each
