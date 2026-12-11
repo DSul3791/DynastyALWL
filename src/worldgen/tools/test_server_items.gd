@@ -3865,7 +3865,7 @@ func _init() -> void:
 
 	var whole_had: int = int(wood._items[whole_pile]["count"]) if whole_pile >= 0 else 0
 	var leaves_before: int = wood.inventory_of(1).count_of(leaves_n)
-	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it (pickup_batch.json leaves 20)
+	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it, a batch smaller than the pile (pickup_batch.json leaves is 100 now)
 	check(whole_pile >= 0 and not wood._items.has(whole_pile) and wood.inventory_of(1).count_of(leaves_n) - leaves_before >= whole_had,
 		"one E takes a whole leaf pile (%d leaves), not a batch of 20" % whole_had)
 	var wet = make(qd8 + "_wet")
