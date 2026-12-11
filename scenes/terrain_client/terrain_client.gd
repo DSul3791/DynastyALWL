@@ -5195,17 +5195,13 @@ var _previous_run_note_until_msec: int = 0
 var _ground_line: String = ""
 var _ground_line_msec: int = 0
 # Esc > Controls: every hotkey on one screen (CONTROLS.md has the full rules; keep this in step with it).
-const HELP_TEXT := """Move: W A S D   Run: Shift+W   Jump / fly up: Space   Fly down: Ctrl   Walk or fly (admin): Ctrl+Shift+G
+const HELP_TEXT := """Move: W A S D   Run: Shift+W   Jump / swim up: Space   Dodge: Ctrl + a direction   Dive: Ctrl
 Crouch C   Sit X   Lie down Z (hold Z 3 s to sleep)   Mouse wheel: third-person camera
 K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise and lower it, W A S D walk relative to it, K again to leave)
-Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
 J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints, R turns the piece   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
-/: inspection mode
-Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
-Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
-Ctrl+Shift+N: nearest NPC   R: rabbit   X: dig hole   ]: starter items   = and -: spring flow (tuning)   Esc > Advanced > Dump ground: crosshair ground report
+/: inspection mode   F12: three screenshots to Pictures   Shift+F12: one screenshot with diagnostic details, for bug reports
 Esc: this menu"""
 
 
