@@ -21,9 +21,9 @@ const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the han
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 
 const NEAR_TRIANGLES := 300
-# The blueprints a knife builds (W-9 and the three new benches and the station), by structure id. The Wicker - Chest and Crude - Chest left it (Dave 21 Nov 2026: "get ride of both of those"); the Wicker basket is the knife's store.
-const KNIFE_ROWS := ["log_seat", "stool", "bench", "crude_chair", "crude_table", "wooden_shelf", "drying_rack", "tool_rack", "firewood_rack", "log_rack", "tanning_rack",
-	"tailors_table", "food_preparation_table", "wicker_basket", "log_bench", "log_table", "log_double_bench", "log_backed_bench", "carving_station"]
+# The blueprints a knife builds, by structure id: small whittled things carried, hung on a wall or set somewhere (Dave 11 Dec 2026, R-BUILD-KNIFE-SMALL:
+# every table, workbench, bench and station is the hammer's). The Wicker - Chest and Crude - Chest left it 21 Nov 2026.
+const KNIFE_ROWS := ["wooden_shelf", "tool_rack", "wicker_basket"]
 # The recipes carved at the station (the Shortbow is wooden_bow, the Quarterstaff has no wooden prefix).
 const CARVED := ["wooden_bowl", "serving_platter", "quarterstaff", "wooden_club", "wooden_bow", "wooden_longbow"]
 
@@ -166,7 +166,7 @@ func station_data() -> void:
 
 	check(unique and int(def.get("state", 0)) == 443 and int(items._structures["log_double_bench"]["state"]) == 444 and int(items._structures["log_backed_bench"]["state"]) == 445, "the new structure states are unique (443, 444, 445)")
 	var bp: Dictionary = bp_rows.get("carving_station", {})
-	check(_cost(bp.get("cost", [])) == _cost([["wooden_block", 2]]) and str(bp.get("tool", "")) == "knife" and str(bp.get("station", "")) == "", "its blueprint costs two Wooden blocks, is built with a knife and needs no station")
+	check(_cost(bp.get("cost", [])) == _cost([["wooden_block", 2]]) and str(bp.get("tool", "")) == "" and str(bp.get("station", "")) == "", "its blueprint costs two Wooden blocks, is built with the hammer (R-BUILD-KNIFE-SMALL) and needs no station")
 
 	for look in ["carving_station", "log_bench", "log_double_bench", "log_backed_bench"]:
 		check(LookTable.has_look(look), "%s has a look" % look)
@@ -240,23 +240,26 @@ func carving() -> void:
 # --- 4. Knife and hammer ---
 func knife_vs_hammer() -> void:
 	items.report_position(1, Vector3(40.0, 10.0, 0.0))
-	var station_bp: int = int(bp_rows["carving_station"]["number"])
+	var basket_bp: int = int(bp_rows["wicker_basket"]["number"])
+	var basket_had: int = standing("wicker_basket").size()
 	clear_pack()
 	hold("stone_hammer")
-	items.inventory_of(1).add(n("wooden_block"), 2)
+	items.inventory_of(1).add(n("stick"), 8)
+	items.inventory_of(1).add(n("twine"), 4)
 	said.clear()
-	items.action(1, Net.ACT_PLACE_BLUEPRINT, station_bp, 0, 0, Vector3(40.0, 10.0, 3.0))
-	check(standing("carving_station").size() == 1 and have("wooden_block") == 2 and said.any(func(t): return str(t).contains("knife")), "a hammer cannot build the carving station (only the dev-placed one stands): nothing is placed or taken, and it says to use a knife")
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, basket_bp, 0, 0, Vector3(40.0, 10.0, 3.0))
+	check(standing("wicker_basket").size() == basket_had and HeldTool.site_of(items, "wicker_basket") < 0 and have("stick") == 8 and said.any(func(t): return str(t).contains("knife")), "a hammer cannot build the Wicker basket: nothing is placed or taken, and it says to use a knife")
 	clear_pack()
 	hold("stone_knife")
-	items.inventory_of(1).add(n("wooden_block"), 2)
+	items.inventory_of(1).add(n("stick"), 8)
+	items.inventory_of(1).add(n("twine"), 4)
 	said.clear()
-	items.action(1, Net.ACT_PLACE_BLUEPRINT, station_bp, 0, 0, Vector3(40.0, 10.0, 3.0))
-	var carving_site: int = HeldTool.site_of(items, "carving_station")
-	check(carving_site >= 0 and standing("carving_station").size() == 1 and have("wooden_block") == 2, "a knife in the hand bar sets the carving station down as a site, taking nothing (Dave 18 Nov 2026)")
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, basket_bp, 0, 0, Vector3(40.0, 10.0, 3.0))
+	var basket_site: int = HeldTool.site_of(items, "wicker_basket")
+	check(basket_site >= 0 and have("stick") == 8, "a knife in the hand bar sets the Wicker basket down as a site, taking nothing (Dave 18 Nov 2026)")
 	hold("stone_hammer")   # a knife row is filled by a hammer hit too (provisional BP-3)
-	HeldTool.hit_site(items, carving_site)
-	check(standing("carving_station").size() == 2 and have("wooden_block") == 0, "a hammer hit fills it from two Wooden blocks and it stands")
+	HeldTool.hit_site(items, basket_site)
+	check(standing("wicker_basket").size() == basket_had + 1 and have("stick") == 0 and have("twine") == 0, "a hammer hit fills it from its sticks and twine and it stands")
 
 	# A hammer row (the Lean-to, blueprint 25) the other way round: a knife is no hammer.
 	var lean: int = int(bp_rows["lean_to"]["number"])
@@ -288,7 +291,7 @@ func menus() -> void:
 	var knife_names: Array = knife_list.rows(1).map(func(r): return str(r["name"]))
 	var knife_structures: Array = KNIFE_ROWS.map(func(k): return str(bp_rows[k]["name"]))
 	check(knife_list.rows(1).size() == KNIFE_ROWS.size() and knife_names.size() == knife_structures.size() and knife_structures.all(func(s): return knife_names.has(s)), "the knife's list holds exactly its %d rows (%d listed)" % [KNIFE_ROWS.size(), knife_names.size()])
-	check(knife_names.has("Wood carving station") and knife_names.has("Log - Bench") and knife_names.has("Log - Double bench") and knife_names.has("Log - Backed bench") and knife_names.has("Log - Table"), "among them the station, the three benches and the table")
+	check(knife_names.has("Shelf") and knife_names.has("Tool rack") and knife_names.has("Wicker basket") and not knife_names.has("Tailor's table") and not knife_names.has("Log - Bench"), "the shelf, tool rack and basket; tables, benches and stations are the hammer's (R-BUILD-KNIFE-SMALL)")
 	var hammer_names: Array = hammer_list.rows(1).map(func(r): return str(r["name"]))   # -3 again with the hammer Log piles retired (Dave 10 Dec 2026); +3 hammer rows with the Log piles 12, 18 and 24 (QA #123, 9 Dec 2026); 258 hammer rows + 19 knife rows with the Crude - Log bridge (Dave 5 Dec 2026); 257 hammer rows + 19 knife rows with twelve Gables (5 Dec 2026); 245 hammer rows + 19 knife rows with twelve Roof inside corners (Dave 5 Dec 2026); 233 hammer rows + 19 knife rows with the Log sleigh (Dave 4 Dec 2026); 232 hammer rows + 19 knife rows with the Tent (Dave 4 Dec 2026); 231 hammer rows + 19 knife rows with the Mine shaft (Dave 4 Dec 2026); 230 + 19 with the Rabbit cage and two bird cages (Dave 4 Dec 2026); 227 + 19 with the Food bowl (Dave 2 Dec 2026); 226 + 19 with six Chicken coops (Dave 2 Dec 2026); 220 + 19 with the Campfire (Dave 26 Nov 2026, "campfire both"); 219 + 19 with the Storage barrel (Dave 22 Nov 2026); 218 + 19 (the two knife chests retired, Dave 21 Nov 2026); 218 with the Small chest (Dave 21 Nov 2026, a chest per nail tier); 217 with the Raised cistern (Dave 20 Nov 2026, a big tank); 216 without the Wooden - Hand pump (retired, Dave 20 Nov 2026); 217 without the three Wooden - Pipe blueprints (Dave 19 Nov 2026, laid from the hand); 220 with the Grill, Cooking pot, Griddle and Hand mill (Dave 17 Nov 2026 cooking stations); 216 with the Improved and Advanced kilns (Dave 17 Nov 2026); 214 since phase 5 added the Small log sled and Small wagon (hammer blueprints, W-14) + 21 knife rows
 	check(not knife_structures.any(func(s): return hammer_names.has(s)) and hammer_names.size() + knife_names.size() == 287, "the hammer's list has none of them (%d hammer rows, %d knife rows)" % [hammer_names.size(), knife_names.size()])
 	var first: Dictionary = knife_list.actions()[0]
