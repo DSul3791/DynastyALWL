@@ -192,6 +192,8 @@ func _init() -> void:
 	var hall: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(51.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(57.0, 12.7, 49.0), "state": 23, "yaw": 0.0}]
 	var hung: Array = Rules.snap(cfg, "floor_section_kit", Vector3(53.2, 12.0, 49.3), 0, hall)
 	check(bool(hung[2]) and hung[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "a ceiling snaps beside a ceiling near a foundation, at its height (%s)" % str(hung))
+	var from_top: Array = Rules.snap(cfg, "floor_section_kit", Vector3(51.9, 12.82, 49.0), 0, hall)
+	check(bool(from_top[2]) and from_top[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "aimed at a ceiling's top near its edge, the cell beside wins over the foundation under it (QA #130, %s)" % str(from_top))
 	var too_far: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
 	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
 	items.report_position(1, Vector3(200.0, 10.0, 200.0))

@@ -184,13 +184,16 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				for h in heights:
 					var here: Vector3 = Vector3(at.x, float(h), at.z)
 
+					if piece_kind == "floor" and _floor_at(cfg, here, rows):
+						continue   # a ceiling already lies there: never offered again, so the free cell beside it can win (QA #130)
+
 					if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(here.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
 						best = [here, anchor_turn, d]
 
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
 			var hung: Array = ceiling_beside(cfg, spot, rows)
 
-			if not hung.is_empty() and (best.is_empty() or float(hung[2]) < float(best[2]) - ANCHOR_TIE_M):
+			if not hung.is_empty() and (best.is_empty() or float(hung[2]) < float(best[2]) - ANCHOR_TIE_M or absf((hung[0] as Vector3).y - spot.y) < absf((best[0] as Vector3).y - spot.y) - CEILING_STOREY_M):   # or a storey nearer the cursor's height (QA #130: aimed at a ceiling's top near its edge, the floor under it won)
 				best = hung
 
 		if best.is_empty():
@@ -214,6 +217,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 # [spot, yaw, ground distance], or [] when none is near. It stands on the building (on_base), so the ground's reach does not refuse it.
 const CEILING_REACH_CELLS := 3
 const CEILING_CELL_M := 2.0
+const CEILING_STOREY_M := 1.0   # a ceiling cell beside wins over a nearer foundation point whose height is this much further from the cursor's
 
 static func ceiling_beside(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
 	var best: Array = []
