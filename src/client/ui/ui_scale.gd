@@ -19,6 +19,7 @@ const ANCHOR := &"ui_anchor"           # meta Vector2: a canvas point the piece 
                                        # health bar, status symbols and comfort badge are placed against each other, so they grow as one)
 const WATCHED := &"ui_watched"         # meta: its text signal is connected
 const WATCHED_RECT := &"ui_watched_rect"  # meta: its move and resize signal is connected
+const WATCHED_BOX := &"ui_watched_box"  # meta: a child of a centring box; its changes rescale the box
 const SCALED := &"ui_scaled"           # meta: this file set its scale (taken off again when it stops being a piece)
 const FONT_KEYS := [&"font_size", &"normal_font_size", &"bold_font_size", &"italics_font_size", &"mono_font_size"]
 const UI_SIZES := [0.9, 1.0, 1.15, 1.3]
@@ -82,6 +83,11 @@ static func _on_added(node: Node) -> void:
 			control.item_rect_changed.connect(_scale_piece.bind(control))   # moved or resized: a new pivot and fit
 
 		_scale_piece.call_deferred(control)
+
+
+static func _rescale_box(child: Control) -> void:
+	if is_instance_valid(child) and child.get_parent() is Control:
+		_scale_piece(child.get_parent())
 
 
 static func _is_text(control: Control) -> bool:
@@ -192,6 +198,12 @@ static func _scale_piece(node: Node) -> void:
 		# centre as far as its window fits; one whose contents fill the canvas (the inventory) stays as it is.
 		control.pivot_offset = view * 0.5 - at
 		control.scale = Vector2.ONE * (centred_scale(control, view, ui) if control is Container else 1.0)
+
+		if control is Container:
+			for child in control.get_children():   # a new page in the box changes how far it may grow (the Esc menu's pages)
+				if child is Control and not child.has_meta(WATCHED_BOX):
+					child.set_meta(WATCHED_BOX, true)
+					(child as Control).item_rect_changed.connect(_rescale_box.bind(child))
 	elif control.size == Vector2.ZERO:
 		control.scale = Vector2.ONE   # nothing to measure it by (it draws or holds things outside its box)
 	else:
