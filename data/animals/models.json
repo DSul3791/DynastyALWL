@@ -3093,52 +3093,26 @@
 		"gold_dragon": {
 			"ground_m": 0.0,
 			"scene": "res://assets/creatures/gold_dragon/gold_dragon.glb",
-			"air_scene": "res://assets/creatures/gold_dragon/gold_dragon_glide.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
 			"walk_mps": 1.5,
 			"run_mps": 6.0,
 			"stride_m": 3.0,
 			"length_m": 30.0,
-			"air_length_m": 40.0,
-			"clips": {
-				"0": "Idle",
-				"3": "Alert",
-				"10": "Roar",
-				"12": "Idle",
-				"15": "Idle",
-				"17": "Idle",
-				"19": "Lie_Down",
-				"walk": "Walking",
-				"run": "Running",
-				"die": "Dead"
-			},
-			"note": "Gold dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
+			"clips": {"0": "Idle_Alive", "3": "Alert", "10": "Roar", "12": "Idle_Alive", "15": "Fly", "17": "Fly", "19": "Lie_Down", "walk": "Walk_Alive", "run": "Run_Alive", "die": "Dead", "talk": "Talk", "scold": "Scold"},
+			"note": "Gold dragon: the standing model is Meshy's quadruped rig (bones renamed; Idle_Alive, Alert, Roar, Lie_Down, Walk_Alive, Run_Alive, Fly, Dead, Talk, Scold); in the air it flaps on the rig's Fly clip (no air_scene, Dave 11 Dec 2026). Clip names checked against READY.md 6 Dec 2026."
 		},
 		"silver_dragon": {
 			"ground_m": 0.0,
 			"scene": "res://assets/creatures/silver_dragon/silver_dragon.glb",
-			"air_scene": "res://assets/creatures/silver_dragon/silver_dragon_glide.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
 			"walk_mps": 1.5,
 			"run_mps": 6.0,
 			"stride_m": 3.0,
 			"length_m": 25.0,
-			"air_length_m": 33.0,
-			"clips": {
-				"0": "Idle",
-				"3": "Alert",
-				"10": "Roar",
-				"12": "Idle",
-				"15": "Idle",
-				"17": "Idle",
-				"19": "Lie_Down",
-				"walk": "Walking",
-				"run": "Running",
-				"die": "Dead"
-			},
-			"note": "Silver dragon: the standing model is Meshy's quadruped rig (Idle, Alert, Roar, Lie_Down, Walking, Running, Dead); in the air the still glide pose air_scene is drawn instead (animal_view _add_air_look), so 15 and 17 are never seen. Clip names checked against READY.md 6 Dec 2026."
+			"clips": {"0": "Idle_Alive", "3": "Alert", "10": "Roar", "12": "Idle_Alive", "15": "Fly", "17": "Fly", "19": "Lie_Down", "walk": "Walk_Alive", "run": "Run_Alive", "die": "Dead", "talk": "Talk", "scold": "Scold"},
+			"note": "Silver dragon: the standing model is Meshy's quadruped rig (bones renamed; Idle_Alive, Alert, Roar, Lie_Down, Walk_Alive, Run_Alive, Fly, Dead, Talk, Scold); in the air it flaps on the rig's Fly clip (no air_scene, Dave 11 Dec 2026). Clip names checked against READY.md 6 Dec 2026."
 		},
 		"megaparrot": {
 			"ground_m": 0.0,
