@@ -1377,7 +1377,7 @@ def screenshots():
     keys = (ROOT / "src/client/key_bindings.gd").read_text()
     client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text()
     check("R-UI-SCREENSHOTS", "const SHOTS := 3" in src and "const GAP_S := 0.75" in src and "SYSTEM_DIR_PICTURES" in src and "Dynasty_screenshot_%s_%02d.png" in src, "three shots 750 ms apart to Pictures, numbered _01 to _03")
-    check("R-UI-SCREENSHOTS", '["screenshot_diag", ' in keys and "KEY_F12, false, true" in keys and "static func diagnostic" in src and "clipboard" in src and "+ 5000" in client, "Shift+F12: one shot with the diagnostic details, to Pictures and the clipboard, a 5 s message")
+    check("R-UI-SCREENSHOTS", '["screenshot_diag", ' in keys and "KEY_F12, false, true" in keys and "static func diagnostic" in src and "clipboard" in src and "_on_notice(text, 5000)" in client, "Shift+F12: one shot with the diagnostic details, to Pictures and the clipboard, a 5 s message")
     check("R-UI-SCREENSHOTS", '["screenshot", ' in keys and "KEY_F12, false, false" in keys and 'KeyBindings.matches(event, "screenshot")' in client, "F12 by default, read in _input so any screen open still takes them")
 
 

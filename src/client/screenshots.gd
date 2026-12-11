@@ -75,10 +75,10 @@ static func diagnostic(client: Node, said: Callable = Callable()) -> void:
 		if image != null and image.save_png(file) == OK:
 			path = file
 
-			if DisplayServer.has_method("clipboard_set_image"):
-				DisplayServer.call("clipboard_set_image", image)
-			else:
-				DisplayServer.clipboard_set("%s\n%s" % [file, text])
+		if path != "" and DisplayServer.has_method("clipboard_set_image"):
+			DisplayServer.call("clipboard_set_image", image)
+		else:
+			DisplayServer.clipboard_set("%s\n%s" % [path if path != "" else "(not saved)", text])   # the diagnostic text, even when the file could not be saved
 
 		hud.visible = hud_was
 		details.enabled = details_was

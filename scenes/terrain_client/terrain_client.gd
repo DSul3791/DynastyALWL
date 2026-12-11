@@ -6101,8 +6101,7 @@ func _screenshot_said(text: String) -> void:
 # The Shift+F12 message, kept 5 seconds (Dave 11 Dec 2026).
 func _screenshot_said_long(text: String) -> void:
 	if items != null:
-		items._on_notice(text)
-		items._notice_until_msec = Time.get_ticks_msec() + 5000
+		items._on_notice(text, 5000)
 
 
 # Breadcrumbs for crash reports: every key and mouse button press, before any menu or window can swallow it.

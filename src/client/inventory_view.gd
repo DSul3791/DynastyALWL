@@ -2414,7 +2414,7 @@ func has_tool_class(tool_class: String) -> bool:
 	return false
 
 
-func _on_notice(text: String) -> void:
+func _on_notice(text: String, ms: int = 4000) -> void:   # ms: how long it stays (Shift+F12 asks 5 s)
 	if notice_event.is_valid():
 		notice_event.call(text)
 
@@ -2426,7 +2426,7 @@ func _on_notice(text: String) -> void:
 
 	if _site_list != null:
 		_site_list.visible = false
-	_notice_until_msec = Time.get_ticks_msec() + 4000
+	_notice_until_msec = Time.get_ticks_msec() + ms
 
 
 # Trunks are solid, but only the ones near the player keep a collider (cost cap).

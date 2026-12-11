@@ -175,6 +175,8 @@ func _init() -> void:
 	check(Bindings.conflicts().is_empty(), "the defaults have no clashes (found %s)" % str(Bindings.conflicts()))
 	check(Bindings.matches(_key(KEY_E), "interact") and not Bindings.matches(_key(KEY_F), "interact"), "E interacts by default")
 	check(Bindings.matches(_key(KEY_F), "open"), "F opens by default")
+	check(Bindings.matches(_key(KEY_F12), "screenshot") and not Bindings.matches(_key(KEY_F12), "screenshot_diag"), "F12 takes the three screenshots, not the diagnostic one (R-UI-SCREENSHOTS)")
+	check(Bindings.matches(_key(KEY_F12, false, true), "screenshot_diag") and not Bindings.matches(_key(KEY_F12, false, true), "screenshot"), "Shift+F12 takes the diagnostic screenshot, not the three")
 	check(Bindings.matches(_key(KEY_R, true, true), "admin_rabbit") and not Bindings.matches(_key(KEY_R), "admin_rabbit"), "Ctrl+Shift+R is the rabbit, plain R is not")
 	check(Bindings.matches(_key(KEY_R), "turn_piece") and not Bindings.matches(_key(KEY_R, true, true), "turn_piece"), "plain R turns the piece being placed, Ctrl+Shift+R does not")
 	check(not Bindings._known("blueprints"), "no key opens the build screen: it is right click only (Dave 5 Dec 2026)")
