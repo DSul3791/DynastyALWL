@@ -10875,6 +10875,24 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"river_net": {
+			"name": "River net",
+			"kind": "placeable",
+			"description": "A long twine net on two stakes, strung across a river. It fills with fish, but hauling them in is hard work.",
+			"how_to_get": [
+				"Craft at a workbench: 30 Twine, 4 Stick, 4 Stone"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"river_net_set": {
+			"name": "River net",
+			"kind": "structure",
+			"description": "A river net strung across running water.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"good_fish_trap": {
 			"name": "Good fish trap",
 			"kind": "placeable",

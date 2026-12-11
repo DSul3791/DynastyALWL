@@ -4743,6 +4743,25 @@ static func fish_trap(grow: float = 1.0, tone: int = 0) -> Node3D:
 	return holder
 
 
+# A River net (R-FISH-RIVER-NET, QA #125): 4 m of twine net hung from a float line between two stakes driven into the bed, its foot weighted
+# down. The mesh is one dark panel (the net seen from a few metres), the float line, a row of cork floats and the two stakes. About 350 triangles.
+static func river_net() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var twine: StandardMaterial3D = _tone_mat(Color(0.42, 0.38, 0.3))
+	var cork: StandardMaterial3D = _tone_mat(Color(0.7, 0.55, 0.32))
+
+	for x in [-1.95, 1.95]:
+		_cyl(root, 0.035, 1.3, Vector3(x, 0.65, 0.0), _log, 5)                                     # the stakes
+	_box(root, Vector3(3.8, 0.7, 0.02), Vector3(0.0, 0.55, 0.0), twine)                           # the net
+	_rod(root, Vector3(-1.95, 0.92, 0.0), Vector3(1.95, 0.92, 0.0), 0.012, _frame)               # the float line
+	_rod(root, Vector3(-1.95, 0.2, 0.0), Vector3(1.95, 0.2, 0.0), 0.015, _frame)                 # the weighted foot line
+
+	for k in 7:
+		_cyl(root, 0.04, 0.06, Vector3(-1.5 + 0.5 * float(k), 0.92, 0.0), cork, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # the floats
+	return root
+
+
 # The Bird trap, 0.6 x 0.6 and 0.35 high: a square cage of sticks laid log-cabin fashion and lashed, two sticks across its top, its back edge on the
 # ground and its front edge propped up on a figure-4 trigger, a little heap of grain under it for the bait.
 # Dave 1 Dec 2026: "the bird trap looks good but scale it up 100% just for looks". Only the drawing: footprint, gap and catch numbers are unchanged.

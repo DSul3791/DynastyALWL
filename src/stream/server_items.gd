@@ -489,6 +489,7 @@ var map_look: Callable               # (peer, position) -> void: the Map's marks
 var fish_caught: Callable            # (peer, position) -> void: a fish this character caught from there (server_map note_catch: good fishing spots)
 var road_trip: Callable              # (peer, position, kind "road" / "path" / "cart", or "" off every path) -> void: bandit site traffic (server_bandits.gd), set by the server scene
 var _work_level: Dictionary = {}    # peer -> effort of the last tool work (data/items/exertion.json tool_effort)
+var _haul_next: Dictionary = {}    # peer -> [msec of their next pull on a river net, frame of their last pull or refusal] (R-FISH-RIVER-NET)
 var _work_until: Dictionary = {}    # peer -> msec until which tool work counts as effort
 var _last_eat: Dictionary = {}      # peer -> msec
 var _last_drink: Dictionary = {}    # peer -> msec of the last mouthful at the water
@@ -1076,6 +1077,7 @@ func peer_left(peer: int) -> void:
 	_sharpening.erase(peer)   # a sharpening job is not saved: it stops on quit
 	_variant_seen.erase(peer)
 	_work_until.erase(peer)
+	_haul_next.erase(peer)
 	_vitals_sent.erase(peer)
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
@@ -19407,10 +19409,42 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
 		var trap_fish: String = _trap_fish_at(id, chest, a)
+		var haul: Dictionary = _structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("haul", {})
 
-		if _box_take(peer, inv, chest, a, count, id < 0) > 0 and trap_fish != "":
-			_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
-			_goal_event(peer, "fish_kind_caught", trap_fish, true)
+		var hauled: bool = trap_fish != "" and not haul.is_empty()   # a river net (R-FISH-RIVER-NET): every fish is hauled in by hand, one pull at a time, and it tires you
+		var pull_ms: int = int(float(haul.get("every_s", 2.5)) * 1000.0)
+		var why: String = ""
+
+		if hauled:
+			var last: Array = _haul_next.get(peer, [0, -1])   # [msec of the next pull, the frame of the last pull or refusal]
+			var same_press: bool = int(last[1]) == Engine.get_process_frames()   # Take all asks for every slot in one frame: one pull, one line at most
+
+			if Time.get_ticks_msec() < int(last[0]):
+				why = "You are still hauling the net in."
+				count = 0
+			elif float(vitals_of(peer).get("energy", 100.0)) < float(haul.get("energy", 3.0)) + 5.0 or fainted_of(peer) or strain_going(peer):
+				why = "You are too worn out to haul the net."
+				count = 0
+			else:
+				count = 1
+
+			_haul_next[peer] = [maxi(int(last[0]), Time.get_ticks_msec()) if count == 0 else int(last[0]), Engine.get_process_frames()]
+
+			if why != "" and not same_press:
+				_say(peer, why)
+
+		if count > 0 and _box_take(peer, inv, chest, a, count, id < 0) > 0:
+			if hauled:   # the pull is paid only when a fish came out (a full pack takes nothing)
+				var v: Dictionary = vitals_of(peer)
+				v["energy"] = float(v.get("energy", 100.0)) - float(haul.get("energy", 3.0))
+				_haul_next[peer] = [Time.get_ticks_msec() + pull_ms, Engine.get_process_frames()]
+				_work_until[peer] = Time.get_ticks_msec() + pull_ms + 500
+				_work_level[peer] = 1.0
+				practice(peer, "exert")
+
+			if trap_fish != "":
+				_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
+				_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -31121,6 +31155,9 @@ func _learn_tick() -> void:
 func _is_storage(it: Dictionary) -> bool:
 	if it.has("fire") or not it.has("struct") or not it["struct"].has("uid") or not _chests.has(int(it["struct"]["uid"])) or it["struct"].has("site"):
 		return false
+
+	if _structures.get(str(it["struct"].get("kind", "")), {}).has("haul"):
+		return false   # a river net's fish come out only by hauling (R-FISH-RIVER-NET): never craft stock, a storage view or Stack to nearby
 
 	if _smithies.broken_row(it):
 		return false   # a worn-out smithy's store is shut to crafting stock, storage views, sites and stacking until it is repaired (master s2.2 item 9)

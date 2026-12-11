@@ -694,6 +694,8 @@
 		"fish_trap": 1.2,
 		"fish_trap_set": 1.2,
 		"good_fish_trap": 6.0,
+		"river_net": 5.0,
+		"river_net_set": 5.0,
 		"good_fish_trap_set": 6.0,
 		"quality_fish_trap": 12.0,
 		"quality_fish_trap_set": 12.0,
