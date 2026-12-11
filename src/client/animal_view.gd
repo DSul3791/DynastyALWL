@@ -434,8 +434,11 @@ func flinch(id: int) -> void:
 
 	_read_talkers()
 
-	if _talkers.has(str(_bodies[id].get("kind", ""))) and _play_once(_bodies[id], "scold", SCOLD_MAX_S):
-		return   # a dragon is not hurt: it brings its big head down and scolds (R-CREATURE-DRAGON-TALK; its rig's Scold clip)
+	var b: Dictionary = _bodies[id]
+
+	if _talkers.has(str(b.get("kind", ""))) and int(b.get("state", 0)) != LIE and not AIR_STATES.has(int(b.get("state", 0))) and float(b.get("spd", 0.0)) <= HIT_STILL_MPS:
+		if _t < float(b.get("once_until", -1.0)) or _play_once(b, "scold", SCOLD_MAX_S):
+			return   # a dragon is not hurt: it brings its big head down and scolds (R-CREATURE-DRAGON-TALK; its rig's Scold clip), not restarted by more blows
 
 	var node: Node3D = _bodies[id]["node"]
 
