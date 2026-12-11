@@ -29,7 +29,7 @@ Open tester bugs (TINY, build 12155, triaged on dev 7b0c400b, 5 Dec 2026), oldes
 - Entry 243, QA #47: repeated "Error loading voxel block" in the client log (may go with #44). Owner: Fix waking up under the ground.
 - Entry 244, QA #48: an 11 s and a 4 s freeze on first load, nearly all draw time. Owner: this thread, after a Lane A measure of 12155 against dev.
 
-Low (test only): entry 245, test_playability_bot step 11 (health 68) fails now and then on Lane B and passes on rerun at the same head (seen on #2438 and #2447). Owner: this thread.
+Low (test only): entry 245, test_playability_bot step 11 (health 68) flake: cause found, fix in review (11 Dec).
 
 Already in dev, not in 12155: QA #42 map waypoints (entry 223, PR #2256).
 
@@ -51,7 +51,7 @@ Needs Dave (big, or his design or art):
 
 ## 245. test_playability_bot step 11 flake (Lane B)
 
-Low. On Lane B, test_playability_bot sometimes fails at step 11 with health 68, and passes when rerun at the same head. Seen on #2438 and #2447 (10 Dec 2026). The cause is not yet found.
+Low. On Lane B, test_playability_bot sometimes fails at step 11 with health 68, and passes when rerun at the same head. Seen on #2438, #2447 and #2459 (10 Dec 2026). Cause (11 Dec): the bot stood 2 m from the tree it felled; a new hand's tree falls any way half the time (QA #105 aim, seeded by the clock), and one falling back on it took 40 health (drops.json felling.crush). Fix, test only: the bot steps 25 m clear before the tree lands.
 
 ## 238. Fire and water sounds stay loud far away (QA #40)
 
