@@ -391,7 +391,7 @@ static func refusal(id: String, key: int) -> String:
 	var other: String = _held_admin_clash(id, key)
 
 	if other != "":
-		return "%s is also used for \"%s\", a key that works with any Ctrl or Shift held. Pick another key." % [OS.get_keycode_string(key), label_of_action(other)]
+		return "%s is kept for a developer shortcut. Pick another key." % OS.get_keycode_string(key)
 
 	return ""
 
