@@ -10,6 +10,7 @@
 	"name_max": 24,
 	"stay_m": 8.0,
 	"fend_return": 0.75,
+	"skid": {"note": "Log skidding (QA #106, Dave 11 Dec 2026, R-ANIMAL-LOG-SKID): a tame horse or donkey wearing a Logging bridle hooks the nearest `logs` loose logs within reach_m and pulls them side by side behind_m behind it. Numbers are Claude's picks.", "kinds": ["horse", "donkey"], "item": "logging_bridle", "reach_m": 6.0, "logs": 2, "behind_m": 3.0},
 	"beg_m": 45.0,
 	"fight_hit_s": 1.2,
 	"fight_reach_m": 2.0,

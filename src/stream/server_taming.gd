@@ -441,6 +441,8 @@ func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
 
 
 func untie(a: Dictionary) -> void:
+	unhook(a)   # gone wild or let go: its logs stay where they lie
+
 	if a.has("wild_temper"):
 		if str(a["wild_temper"]) == "":
 			a.erase("temper")
@@ -514,6 +516,7 @@ func _let_go(id: int, wild_now: bool) -> void:
 				if wild_now:
 					untie(animals.animals[aid])
 				else:
+					unhook(animals.animals[aid])   # taken away while nobody is near: its logs stay where they lie
 					animals.animals.erase(aid)
 
 	kept.erase(id)
@@ -736,7 +739,7 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
 	var who: String = str(rec.get("name", "")) if str(rec.get("name", "")) != "" else "It"
 
-	if kind in ["order", "attack", "hitch"] and hungry(a):
+	if (kind in ["order", "attack", "hitch"] or (kind == "skid" and text == "attach")) and hungry(a):
 		return "%s is too hungry to listen." % who   # restless and not listening (Dave)
 
 	if kind == "attack":
@@ -760,6 +763,9 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 		host._dirty = true
 		return "%s is %s." % [who, text]
 
+	if kind == "skid":
+		return _skid_act(peer, a, rec, who, text)
+
 	if kind == "feed":
 		var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
 
@@ -769,6 +775,132 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 		return _hand_feed(peer, a, who)
 
 	return ""
+
+
+# Log skidding (QA #106, Dave 11 Dec 2026, R-ANIMAL-LOG-SKID): a tame horse or donkey wearing a Logging bridle ("you could set up a logging bridal
+# ... to put on your horse or your [donkey]") hooks the nearest two loose logs and pulls them in a tight bundle behind it ("it would immediately grab
+# the nearest two logs pull them into a bundle, and you could drag them out with the horse"); "Drop the logs", or E on a hooked log, lets them go.
+# text: bridle (put it on, from the pack), attach, drop, unbridle (back to the pack). The bridle is kept with the bowl's record, so it stays on.
+func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: String) -> String:
+	var sk: Dictionary = cfg.get("skid", {})
+
+	if not (sk.get("kinds", ["horse", "donkey"]) as Array).has(str(a["sp"])):
+		return "Only a horse or a donkey skids logs."
+
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+		return "Get closer to %s." % ("it" if who == "It" else who)
+
+	var bridle: int = host.table.number_of(str(sk.get("item", "logging_bridle")))
+
+	if text == "bridle":
+		if bool(rec.get("bridle", false)):
+			return "%s already wears a logging bridle." % who
+
+		var inv = host.inventory_of(peer)
+
+		if inv == null or inv.count_of(bridle) <= 0:
+			return "You need a Logging bridle in your pack."
+
+		var before: Array = host._snapshot(inv)
+		inv.remove(bridle, 1)
+		host._send_changes(peer, inv, before)
+		rec["bridle"] = true
+		host._dirty = true
+		return "%s wears the logging bridle." % who
+
+	if not bool(rec.get("bridle", false)):
+		return "Put a Logging bridle on %s first." % ("it" if who == "It" else who)
+
+	if text == "attach":
+		if a.has("skid"):
+			return "%s is already pulling logs." % who
+
+		var found: Array = []
+
+		for id in host._items:
+			var it: Dictionary = host._items[id]
+
+			if host._free_log(it) and Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length() <= float(sk.get("reach_m", 6.0)):
+				found.append([Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length(), int(id)])
+
+		if found.is_empty():
+			return "There is no loose log near %s." % ("it" if who == "It" else who)
+
+		found.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+		var hooked: Array = []
+
+		for row in found.slice(0, int(sk.get("logs", 2))):
+			var lid: int = int(row[1])
+
+			if host._logs.has(lid):
+				host._logs.remove(lid)   # out of the log physics while it is pulled
+
+			host._log_quiet.erase(lid)
+			host._items[lid]["skid"] = int(a["id"])
+			hooked.append(lid)
+
+		a["skid"] = hooked
+		drag(a)
+		return "%s is hooked to %d log%s." % [who, hooked.size(), "" if hooked.size() == 1 else "s"]
+
+	if text == "drop":
+		return "%s drops the logs." % who if unhook(a) else "%s is pulling nothing." % who
+
+	if text == "unbridle":
+		unhook(a)
+		rec.erase("bridle")
+		host._dirty = true
+		host.give(peer, bridle, 1)
+		return "You take the logging bridle off %s." % ("it" if who == "It" else who)
+
+	return ""
+
+
+# The logs `a` pulls lie side by side, a tight bundle, skid_m behind it and along its way (a log is drawn along its x: rot_y = its yaw - 90 degrees).
+func drag(a: Dictionary) -> void:
+	var ids: Array = (a.get("skid", []) as Array).filter(func(lid): return host._items.has(int(lid)) and int(host._items[int(lid)].get("skid", -1)) == int(a["id"]))
+
+	if ids.is_empty():
+		a.erase("skid")
+		return
+
+	a["skid"] = ids
+	var sk: Dictionary = cfg.get("skid", {})
+	var ahead: Vector3 = Vector3(cos(float(a["heading"])), 0.0, sin(float(a["heading"])))
+	var side: Vector3 = Vector3(-ahead.z, 0.0, ahead.x)
+	var yaw: float = atan2(ahead.x, ahead.z)
+
+	for k in ids.size():
+		var it: Dictionary = host._items[int(ids[k])]
+		var r: float = host._log_r(it)
+		var spot: Vector3 = a["pos"] - ahead * float(sk.get("behind_m", 3.0)) + side * (float(k) - float(ids.size() - 1) * 0.5) * r * 2.05
+		var ground: float = float(host._ground_top(spot.x, spot.z))
+		var at: Vector3 = Vector3(spot.x, (ground if not is_nan(ground) else a["pos"].y), spot.z)
+
+		if (it["pos"] as Vector3).distance_to(at) < 0.05 and absf(float(it.get("rot_y", 0.0)) - (yaw - PI * 0.5)) < 0.02:
+			continue
+
+		it["pos"] = at
+		it["rot_y"] = yaw - PI * 0.5
+		it["pitch"] = 0.0
+		it["spin"] = 0.0
+		host._roll_moved[int(ids[k])] = true
+		host._dirty = true
+
+
+# Lets go of the logs `a` pulls, where they lie (loose logs again; they join a log run as any dropped log). False when it pulled none.
+func unhook(a: Dictionary) -> bool:
+	var ids: Array = a.get("skid", [])
+	a.erase("skid")
+
+	for lid in ids:
+		if host._items.has(int(lid)):
+			host._items[int(lid)].erase("skid")
+			host._wake_log(int(lid))
+
+	return not ids.is_empty()
 
 
 func _order(a: Dictionary, order: String, peer: int) -> void:
@@ -822,6 +954,9 @@ func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
 
 # ServerAnimals._step for a tame bowl animal: following or coming to its owner, or off to drink. True while this step moved it.
 func step_tame(a: Dictionary, dt: float) -> bool:
+	if a.has("skid"):
+		drag(a)   # its hooked logs follow it, whatever it does this step (the pose is from its last step)
+
 	if a.has("attack_id") and _fight_step(a, dt):
 		return true
 

@@ -345,6 +345,40 @@ func _init() -> void:
 	check(taming._fend(bowl, "wolf", []) and cart_box.count_of(meat) == 1, "a hungry wolf eats meat from the wagon 10 m from its bowl")
 	items._items.erase(wagon)
 
+	# Log skidding (QA #106): a tame horse with a Logging bridle hooks the nearest two loose logs, pulls them behind it, and lets go on E.
+	var horse_id: int = animals.spawn("horse", 20.0, 20.0)
+	var horse: Dictionary = animals.animals[horse_id]
+	taming.tether(horse, bowl, items._items[bowl]["pos"], KEY)
+	taming.state(bowl)["tame"]["horse"] = {"by": KEY, "fed_day": taming._today()}
+	horse["heading"] = 0.0   # facing +x
+	stand(items, Vector3(22.0, GROUND, 20.0))
+	var log_n: int = items.table.number_of("log")
+	var logs: Array = []
+
+	for k in 3:
+		logs.append(items._next_id)
+		items._items[items._next_id] = {"number": log_n, "count": 1, "pos": Vector3(21.0 + float(k) * 2.5, GROUND, 22.0), "left": 1.0e9}
+		items._next_id += 1
+
+	check(taming.act(1, "skid", horse_id, "attach").begins_with("Put a Logging bridle"), "no bridle, no hooking")
+	items.inventory_of(1).add(items.table.number_of("logging_bridle"), 1)
+	check(taming.act(1, "skid", horse_id, "bridle") == "It wears the logging bridle." and items.inventory_of(1).count_of(items.table.number_of("logging_bridle")) == 0, "the bridle goes on from the pack")
+	check(taming.act(1, "skid", horse_id, "attach") == "It is hooked to 2 logs." and items._items[logs[0]].has("skid") and items._items[logs[1]].has("skid") and not items._items[logs[2]].has("skid"), "it hooks the nearest two logs")
+	horse["pos"] = Vector3(40.0, GROUND, 20.0)
+	taming.drag(horse)
+	var bundle: Vector3 = (items._items[logs[0]]["pos"] + items._items[logs[1]]["pos"]) * 0.5
+	check(absf(bundle.x - 37.0) < 0.1 and absf(bundle.z - 20.0) < 0.1 and (items._items[logs[0]]["pos"] as Vector3).distance_to(items._items[logs[1]]["pos"]) < 1.0, "the two logs follow in a tight bundle behind it (%s)" % str(bundle))
+	check(not items._loose_log(items._items[logs[0]]), "a hooked log is not a loose log")
+	stand(items, Vector3(37.0, GROUND, 21.0))
+	items._pickup(1, items.inventory_of(1), logs[0])
+	check(not items._items[logs[0]].has("skid") and not items._items[logs[1]].has("skid") and not horse.has("skid") and items._items.has(logs[0]), "E on a hooked log lets the bundle go, and nothing is picked up")
+	check(taming.act(1, "skid", horse_id, "unbridle").begins_with("You take the logging bridle off") and items.inventory_of(1).count_of(items.table.number_of("logging_bridle")) == 1, "the bridle comes off back into the pack")
+
+	for lid in logs:
+		items._items.erase(lid)
+
+	animals.animals.erase(horse_id)
+
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)
 	animals.animals.erase(deer)

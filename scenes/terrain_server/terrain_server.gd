@@ -945,7 +945,7 @@ func _ready() -> void:
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
 	net.animal_acted.connect(func(peer_id: int, kind: int, id: int, text: String) -> void:
-		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch"}.get(kind, ""), id, text)
+		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch", NetScript.ANIMAL_SKID: "skid"}.get(kind, ""), id, text)
 
 		if said != "":
 			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)

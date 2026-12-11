@@ -5939,6 +5939,16 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"logging_bridle": {
+			"name": "Logging bridle",
+			"kind": "gear",
+			"description": "A rope and leather bridle with a drag line. A tame horse or donkey wearing it skids two logs.",
+			"how_to_get": [
+				"Craft at a workbench: 2 Rope, 1 Leather"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"deer_call": {
 			"name": "Deer call",
 			"kind": "tool",
