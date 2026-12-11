@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "deploy" / "testersite" / "history"
 PAGE = ROOT / "deploy" / "testersite" / "site" / "history.html"
+# The same list for the game's after-update window (scenes/update/update.gd; Dave 11 Dec 2026): released builds only, newest first.
+JSON_OUT = ROOT / "deploy" / "testersite" / "site" / "history.json"
 
 HEAD = """<!doctype html>
 <html lang="en">
@@ -93,16 +95,23 @@ def render():
 	return "".join(parts)
 
 
+def render_json():
+	rows = [{k: d[k] for k in ("build", "date", "note", "fixes", "ideas") if k in d} for d in load() if d["build"] != "next"]
+	return json.dumps({"builds": rows}, ensure_ascii=False, indent=1) + "\n"
+
+
 def main():
-	page = render()
+	outs = ((PAGE, render()), (JSON_OUT, render_json()))
 	if "--check" in sys.argv[1:]:
-		if not PAGE.exists() or PAGE.read_text(encoding="utf-8") != page:
-			print("history.html is out of date: run python tools/make_history_page.py")
+		stale = [f.name for f, text in outs if not f.exists() or f.read_text(encoding="utf-8") != text]
+		if stale:
+			print(", ".join(stale) + " out of date: run python tools/make_history_page.py")
 			return 1
-		print("history.html is up to date")
+		print("history.html and history.json are up to date")
 		return 0
-	PAGE.write_text(page, encoding="utf-8", newline="\n")
-	print(f"wrote {PAGE.relative_to(ROOT)}")
+	for f, text in outs:
+		f.write_text(text, encoding="utf-8", newline="\n")
+		print(f"wrote {f.relative_to(ROOT)}")
 	return 0
 
 
