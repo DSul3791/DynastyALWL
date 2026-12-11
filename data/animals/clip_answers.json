@@ -1,6 +1,9 @@
 {
 	"about": "Each animal model's clip height shares and skin answers, measured by tools/clip_answers.gd. absent: kind|scene not drawn from its own file here (no file or no mesh, or a stand-in look replaced by the row's own bodies).",
-	"absent": [],
+	"absent": [
+		"goblin_raider|res://assets/creatures/goblin_rukz/Goblin_Rukz_The_Scavenger.glb",
+		"goblin_raider|res://assets/creatures/goblin_skritch/Goblin_Skritch_Ragtooth.glb"
+	],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {
 			"shares": {
@@ -584,35 +587,6 @@
 			},
 			"skins": {
 				"SK_Goat_2": false
-			}
-		},
-		"goblin_raider|res://assets/creatures/goblin_rukz/Goblin_Rukz_The_Scavenger.glb": {
-			"shares": {
-				"Alert": 0.9876851685375581,
-				"Collect_Object": 1.0021842109073504,
-				"Idle_02": 0.988356119638391,
-				"Running": 0.9771076272831861,
-				"Sleep_Normally": 0.21257234386306623,
-				"Stand_and_Drink": 1.0128617392671482,
-				"Walking": 1.0188992730812023
-			},
-			"skins": {
-				"char1": false
-			}
-		},
-		"goblin_raider|res://assets/creatures/goblin_skritch/Goblin_Skritch_Ragtooth.glb": {
-			"shares": {
-				"Alert": 0.9916895838529897,
-				"Collect_Object": 1.0037419738785176,
-				"Combat_Stance": 0.883879547238796,
-				"Idle_02": 0.9897065080724142,
-				"Running": 0.9690321696469096,
-				"Sleep_Normally": 0.23103509113046977,
-				"Stand_and_Drink": 1.0160503748176128,
-				"Walking": 1.0165628450001127
-			},
-			"skins": {
-				"char1": false
 			}
 		},
 		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_scrawny_f.glb": {
