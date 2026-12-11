@@ -599,7 +599,7 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 
 	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
 
-	if not threats.is_valid():
+	if not threats.is_valid() and _t >= _alarm_until:
 		return false
 
 	npc["look_t"] = float(npc.get("look_t", 0.0)) - dt
@@ -608,7 +608,7 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 		npc["look_t"] = float(d.get("look_s", 0.5))
 		npc["foe"] = {}
 
-		for t in threats.call(npc["pos"], float(d.get("raid_m", 25.0))):
+		for t in (threats.call(npc["pos"], float(d.get("raid_m", 25.0))) if threats.is_valid() else []):   # a raid called with no animal list (a test) still alarms
 			if (d.get("hostile", []) as Array).has(str(t["sp"])) and (npc["foe"].is_empty() or _flat(t["pos"], npc["pos"]) < _flat(npc["foe"]["pos"], npc["pos"])):
 				npc["foe"] = t
 

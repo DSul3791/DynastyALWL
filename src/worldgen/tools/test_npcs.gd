@@ -115,7 +115,8 @@ func _init() -> void:
 	check(bool(night.npcs["hob"].get("inside", false)), "at night Hob is in his wagon")
 	night.on_raid(night.npcs["hob"]["pos"] + Vector3(20.0, 0.0, 0.0))
 	run(night, 0.3)
-	check(not bool(night.npcs["hob"].get("inside", false)) and night.rows_near(players[0]).any(func(row): return str(row[0]) == "hob"), "a raid brings him out, and he is seen")
+	check(not bool(night.npcs["hob"].get("inside", false)), "a raid brings him out of his wagon")
+	check(night.rows_near(players[0]).any(func(row): return str(row[0]) == "hob"), "out for a raid, he is seen")
 	hour = hour_was
 
 	# Far from everyone an NPC is dormant: not stepped at all, and placed from the schedule when a player comes.
