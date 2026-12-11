@@ -27,7 +27,8 @@
   "hand_gear": "hand_gear/final_clean",
   "plants": "plants/final_clean",
   "processed": "processed/final_clean",
-  "seeds": "seeds/final_clean"
+  "seeds": "seeds/final_clean",
+  "sawmill": "sawmill/final"
  },
  "placed": {
   "carving_station": {"file": "stations_first/carving_station.glb"},

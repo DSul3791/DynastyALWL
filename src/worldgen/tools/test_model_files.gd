@@ -39,7 +39,7 @@ func _init() -> void:
 		# Nothing standing on the ground is lifted off it (Lane A 4 Dec 2026: the standing torch drawn from the hand torch floated 0.28 m up); only a
 		# piece on a wall or hanging from its hook is raised, and the files stand with their foot at y = 0.
 		check(float(row.get("at", [0, 0, 0])[1]) <= 0.0 or kind in RAISED, "placed %s: its model is not lifted off the ground" % kind)
-		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage"], "placed %s: a known kind of moving part" % kind)
+		check(str(row.get("kind", "whole")) in ["whole", "door", "gate", "lid", "lift_lid", "cage", "mill"], "placed %s: a known kind of moving part" % kind)
 		check(bool(row.get("open", false)) == str(kind).ends_with("_open"), "placed %s: open only for an open look" % kind)
 		var backing_ok: bool = true
 
