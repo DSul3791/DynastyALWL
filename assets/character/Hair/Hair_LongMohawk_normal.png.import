@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c32biembl37lt"
+uid="uid://bu1r0xkqeutuo"
 path.s3tc="res://.godot/imported/Hair_LongMohawk_normal.png-1e1dc01ae978b161cc109ea639d9fd9a.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3b4f9774d67185ecce36d2058434e23a"
+"md5": "f47583c548adec06e140d570f0fd3eda"
 }
 
 [deps]

@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eo6pkm5d2t8p"
+uid="uid://b4yu7dsp6x85h"
 path.s3tc="res://.godot/imported/Hair_TopKnot_normal.png-b5225239413dd6f307265eb53d04a5d2.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "5774b0de350b4e9f2b04f5dca9ff1d06"
+"md5": "7bf7646e3fed3a3c3a5458f86f509d5f"
 }
 
 [deps]
