@@ -37,6 +37,7 @@
   "tent": {"file": "camp_items/wall_tent.glb"},
   "rough_bed": {"file": "stations_first/rough_bed.glb"},
   "sawbuck": {"file": "stations_first/sawbuck.glb"},
+  "saw_mill": {"file": "sawmill/sawmill_shed.glb", "kind": "mill", "saw_file": "sawmill/frame_saw.glb", "saw_at": [0.0, 0.25, 0.0], "wheel_file": "sawmill/water_wheel.glb"},
   "tanning_rack": {"file": "stations_first/tanning_rack.glb"},
   "workbench": {"file": "stations_first/workbench.glb"},
   "chest": {"file": "stations_first/chest.glb", "kind": "lid"},
