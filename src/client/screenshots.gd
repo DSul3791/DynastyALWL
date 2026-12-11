@@ -1,6 +1,8 @@
 extends RefCounted
 # F12 takes three screenshots 750 ms apart into the player's Pictures folder (Dave 11 Dec 2026, QA #131, R-UI-SCREENSHOTS):
 # Dynasty_screenshot_<date time stamp>_01.png, _02, _03. One burst at a time.
+# Shift+F12 (Dave 11 Dec 2026, R-UI-SCREENSHOTS): one shot with the diagnostic text on the screen (the HUD line and the debug details), saved
+# the same way and put on the clipboard, then the screen goes back as it was.
 const SHOTS := 3
 const GAP_S := 0.75
 
@@ -39,3 +41,49 @@ static func burst(node: Node, said: Callable = Callable()) -> void:
 
 	if said.is_valid() and is_instance_valid(node):
 		said.call("Saved %d screenshots to %s" % [saved, folder] if saved > 0 else "The screenshots could not be saved")
+
+
+# One diagnostic shot from `client` (terrain_client: `hud` Label, `debug_hud`): both shown for the shot, then put back. The image goes to the
+# clipboard where this Godot can do that (DisplayServer.clipboard_set_image), else the diagnostic text and the file path do.
+static func diagnostic(client: Node, said: Callable = Callable()) -> void:
+	if _busy or client == null or not client.is_inside_tree():
+		return
+
+	_busy = true
+	var hud: Label = client.get("hud")
+	var details = client.get("debug_hud")
+	var hud_was: bool = hud.visible
+	var details_was: bool = bool(details.enabled)
+	hud.visible = true
+	details.enabled = true
+	await client.get_tree().process_frame   # _process writes the HUD text with the details in it
+	await client.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var path: String = ""
+	var text: String = ""
+
+	if is_instance_valid(client) and client.is_inside_tree():
+		text = hud.text
+		var folder: String = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+
+		if folder == "":
+			folder = OS.get_user_data_dir()
+
+		var image: Image = client.get_viewport().get_texture().get_image()
+		var file: String = folder.path_join("Dynasty_screenshot_%s_01.png" % Time.get_datetime_string_from_system().replace("T", "_").replace(":", "-"))
+
+		if image != null and image.save_png(file) == OK:
+			path = file
+
+		if path != "" and DisplayServer.has_method("clipboard_set_image"):
+			DisplayServer.call("clipboard_set_image", image)
+		else:
+			DisplayServer.clipboard_set("%s\n%s" % [path if path != "" else "(not saved)", text])   # the diagnostic text, even when the file could not be saved
+
+		hud.visible = hud_was
+		details.enabled = details_was
+
+	_busy = false
+
+	if said.is_valid():
+		said.call("Screen shot saved to Pictures and the Clipboard. Please submit it to Dev." if path != "" else "The screenshot could not be saved")

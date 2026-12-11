@@ -6098,9 +6098,17 @@ func _screenshot_said(text: String) -> void:
 		items._on_notice(text)
 
 
+# The Shift+F12 message, kept 5 seconds (Dave 11 Dec 2026).
+func _screenshot_said_long(text: String) -> void:
+	if items != null:
+		items._on_notice(text, 5000)
+
+
 # Breadcrumbs for crash reports: every key and mouse button press, before any menu or window can swallow it.
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "screenshot"):
+	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "screenshot_diag"):
+		Screenshots.diagnostic(self, _screenshot_said_long)   # Shift+F12: one shot with the diagnostic details (Dave 11 Dec 2026)
+	elif event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "screenshot"):
 		Screenshots.burst(self, _screenshot_said)   # with any screen open too (QA #131)
 
 	if crash_report == null:
