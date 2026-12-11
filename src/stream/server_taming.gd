@@ -831,8 +831,8 @@ func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		found.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
 		var hooked: Array = []
 
-		for row in found.slice(0, int(sk.get("logs", 2))):
-			var lid: int = int(row[1])
+		for pair in found.slice(0, int(sk.get("logs", 2))):
+			var lid: int = int(pair[1])
 
 			if host._logs.has(lid):
 				host._logs.remove(lid)   # out of the log physics while it is pulled
