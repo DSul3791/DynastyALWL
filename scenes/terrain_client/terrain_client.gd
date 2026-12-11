@@ -38,6 +38,7 @@ extends Node
 
 const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const Screenshots := preload("res://src/client/screenshots.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const NpcCampScript := preload("res://src/shared/npc_camp.gd")   # facing at the spawn (face_fire_yaw)
 const SlotSoundsScript := preload("res://src/client/slot_sounds.gd")
@@ -6091,8 +6092,17 @@ func _notification(what: int) -> void:
 			crash_report.event("game window focus back")
 
 
+# Where the F12 screenshots went (Screenshots.burst), as a notice.
+func _screenshot_said(text: String) -> void:
+	if items != null:
+		items._on_notice(text)
+
+
 # Breadcrumbs for crash reports: every key and mouse button press, before any menu or window can swallow it.
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "screenshot"):
+		Screenshots.burst(self, _screenshot_said)   # with any screen open too (QA #131)
+
 	if crash_report == null:
 		return
 
