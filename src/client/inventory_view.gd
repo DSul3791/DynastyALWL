@@ -813,6 +813,7 @@ var _hold_next_msec: int = 0
 
 
 func _register_builtin_interactables() -> void:
+	register_interactable("saw_trunk", 9, _probe_saw_trunk)
 	register_interactable("pickup", 10, _probe_pickup)
 	register_interactable("fire", 20, _probe_fire)
 	register_interactable("structure", 30, _probe_structure)
@@ -874,6 +875,20 @@ func _probe_pickup() -> Dictionary:
 			gather_event.call()
 
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)}
+
+
+# A saw in hand at a Felled trunk (QA #106, R-ANIMAL-LOG-SKID): E saws an 8 ft log off its nearest end, held E a 12 ft one.
+func _probe_saw_trunk() -> Dictionary:
+	var slot: int = int(held_slot_now.call()) if held_slot_now.is_valid() else -1
+	var id: int = _reticle_item()
+
+	if id == 0 or not _world[id].has("trunk_m") or slot < 0 or inventory == null or str(table.entry(table.id_of(inventory.numbers[slot])).get("tool_class", "")) != "saw":
+		return {}
+
+	var spot: Vector3 = item_spot(id, _player_position.call())
+	return {"kind": "saw_trunk", "id": id, "point": spot, "prompt": "Press E to saw off an 8 ft log (hold E for 12 ft)", "quiet": not aimed_at(spot),
+		"tap": func(): net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 8, Vector3.ZERO),
+		"hold": func(): net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 12, Vector3.ZERO)}
 
 
 # Dave 2026-10-22: the pick text shows only for something you are looking straight at, within interact.json prompt_reach_m. E still
@@ -2297,6 +2312,11 @@ func _nearest(view_only: bool = false) -> Array:
 func item_spot(id: int, here: Vector3) -> Vector3:
 	var entry: Dictionary = _world[id]
 
+	if entry.has("trunk_m"):   # a Felled trunk: the point of its length nearest `here`
+		var along: Vector3 = Basis(Vector3.UP, float(entry.get("trunk_yaw", 0.0))) * Vector3.RIGHT
+		var half: float = float(entry["trunk_m"]) * 0.5
+		return entry["pos"] + along * clampf((here - (entry["pos"] as Vector3)).dot(along), -half, half)
+
 	if not entry.get("log_pile", false):
 		return entry["pos"]
 
@@ -3704,6 +3724,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_catch(id, row[5], state)   # a trap that caught or was emptied, a catch cut with the knife: re-sent with the same state
 
 			var pipe_moved: bool = row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("len") and (absf(float(row[5]["len"]) - float(_world[id].get("len", 0.0))) > 0.001 or (row[3] as Vector3).distance_to(_world[id]["pos"]) > 0.001)   # a run split by a junction: drawn again
+			pipe_moved = pipe_moved or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m") and absf(float(row[5]["trunk_m"]) - float(_world[id].get("trunk_m", 0.0))) > 0.001)   # a Felled trunk sawn shorter: drawn again
 
 			if _world[id]["state"] == state and not pipe_moved:
 				if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("burn"):
@@ -3856,6 +3877,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				var girth: float = float(row[5]["girth"])
 				node.scale = Vector3(node.scale.x, node.scale.y * girth, node.scale.z * girth)
 
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):   # a Felled trunk (QA #106): its species log, drawn its whole length
+				box.mesh = _mesh_for(int(row[5].get("of", row[1])))
+				node.scale.x *= float(row[5]["trunk_m"]) / (LyingLogs.LOG_HALF_M * 2.0)
+
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("tilt"):   # an arrow stuck in a tree (Dave 10 Nov 2026)
 				node.rotation = Vector3(0.0, float(row[5].get("rot_y", 0.0)), float(row[5]["tilt"]))
 				node.position = row[3] - Basis.from_euler(node.rotation).x * STUCK_ARROW_BACK_M * node.scale.x   # the model lies along x, its point at +x
@@ -3885,6 +3910,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_root.add_child(node)
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
 		_note_first_shown(int(row[1]), state)
+
+		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):
+			_world[id]["trunk_m"] = float(row[5]["trunk_m"])   # a Felled trunk: item_spot finds the nearest point of it, a saw cut draws it again
+			_world[id]["trunk_yaw"] = float(row[5].get("rot_y", 0.0))
+			_world[id]["girth"] = float(row[5].get("girth", 1.0))
 
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
@@ -3981,7 +4011,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
-		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else 0.12)
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else 0.12))   # a Felled trunk lies on the ground, its axis a radius up
 
 	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 

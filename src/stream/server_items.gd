@@ -2925,12 +2925,16 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 	if not it.has("fire") and it.has("rot_y"):
 		row.append(float(it["rot_y"]))   # a loose item's turn (a split log along its trunk); fires use this slot for their store
 
-		if it.has("girth") or it.has("pitch") or it.has("spin"):
+		if it.has("girth") or it.has("pitch") or it.has("spin") or it.has("trunk_m"):
 			row.append(float(it.get("girth", 1.0)))   # a split log's thickness against the drawn log
 
-		if it.has("pitch") or it.has("spin"):
+		if it.has("pitch") or it.has("spin") or it.has("trunk_m"):
 			row.append(float(it.get("pitch", 0.0)))   # a log's pose as physics left it (lying_logs.gd): tilted on another log, rolled on its axis
 			row.append(float(it.get("spin", 0.0)))
+
+		if it.has("trunk_m"):
+			row.append(float(it["trunk_m"]))   # a Felled trunk (QA #106): its length and its species log's number
+			row.append(float(it.get("of", 0)))
 
 	if not it.has("fire") and it.has("inst"):
 		row.append(it["inst"])   # the instance data, always the last value of a loose row (a Dictionary: rot_y and girth are floats)
@@ -9456,6 +9460,10 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		_pick_up_fire(peer, inv, id)
 		return
 
+	if it.has("trunk_m"):
+		_saw_trunk(peer, inv, id, wanted)   # E on a Felled trunk saws a log off it (QA #106): wanted 12 (held E) a 12 ft log, else 8 ft
+		return
+
 	if _skidded(it):   # E on a log a tame animal pulls lets the bundle go (QA #106, Dave: "you could just push E on the logs and it would drop the rope")
 		var beast: Dictionary = taming.animals.animals[int(it["skid"])]
 
@@ -10258,6 +10266,9 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if it.has("struct") and bool(it["struct"].get("lit", false)):
 		signature += 7      # a fixture lit or put out is sent again (the client draws or drops its flame)
 
+	if it.has("trunk_m"):
+		signature += 7907 * int(round(float(it["trunk_m"]) * 10.0))   # a Felled trunk sawn shorter is sent again
+
 	if it.has("struct"):
 		signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if it["struct"].has("on") else 0)   # a cart or crate that moved, or a crate lifted or set down, is sent again
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
@@ -10813,6 +10824,10 @@ func _load_world_items() -> void:
 			if row.size() > 12 and typeof(row[11]) == TYPE_FLOAT and typeof(row[12]) == TYPE_FLOAT:
 				entry["pitch"] = float(row[11])
 				entry["spin"] = float(row[12])
+
+			if row.size() > 14 and typeof(row[13]) == TYPE_FLOAT and typeof(row[14]) == TYPE_FLOAT:
+				entry["trunk_m"] = float(row[13])   # a Felled trunk (QA #106)
+				entry["of"] = int(row[14])
 
 		if row.size() > 7 and int(row[6]) != 0:
 			var saved_state: int = int(row[6])
@@ -13796,7 +13811,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 		return
 
 	_chops.erase(key)
-	_fell_record(chunk, info, _fell_aim(peer, spot, Vector2(spot.x - _peer_pos[peer].x, spot.z - _peer_pos[peer].z)), str(_peer_key.get(peer, "")))
+	_fell_record(chunk, info, _fell_aim(peer, spot, Vector2(spot.x - _peer_pos[peer].x, spot.z - _peer_pos[peer].z)), str(_peer_key.get(peer, "")), table.id_of(inv.numbers[int(tool[0])]) == "logging_axe")
 	_goal_event(peer, "tree_felled")
 	_goal_event(peer, "tool_work", str(tool[1]) + "_tree", true)   # the axe goal: a tree or a rock (R-GOALS-ORDER); a pick that fells one is pick_tree
 	practice(peer, "fell_tree", clampf(float(info["trunk"]) * 3.0, 0.4, 2.0))   # a thick trunk teaches more than a sapling
@@ -13861,7 +13876,7 @@ func _crown_circle(spot: Vector3, info: Dictionary, yaw: float, pitch: float) ->
 # down on something (a rock, a stump, another log) is pushed off it. The pieces go straight into the record table: no world scans.
 # They are the feller's gathering at once (goal got: counter).
 # shortcut: a piece can be picked up while it is still coming down (1.5 s); buildings have no hit points yet, so a log only stops against them.
-func _fell_record(chunk: Vector2i, info: Dictionary, away: Vector2, feller: String = "") -> int:   # feller: the character key whose axe felled it (what it breaks into is their gathering)
+func _fell_record(chunk: Vector2i, info: Dictionary, away: Vector2, feller: String = "", whole: bool = false) -> int:   # feller: the character key whose axe felled it (what it breaks into is their gathering); whole: a Logging axe felled it (QA #106)
 	var spot: Vector3 = info["position"]
 	var yaw: float = atan2(away.x, away.y) if away.length() > 0.01 else 0.0
 	var pitch: float = 0.0
@@ -13876,6 +13891,9 @@ func _fell_record(chunk: Vector2i, info: Dictionary, away: Vector2, feller: Stri
 	var radius: float = _felled_radius(info)
 	var tree: Dictionary = {"species": str(info["name"]), "yaw": yaw, "pitch": pitch, "length": float(info["height"]), "radius": radius, "felled_at": now_s}
 	tree["crown"] = _crown_circle(spot, info, yaw, pitch)   # where its crown lands: the client flattens the grass there, the litter falls in it
+
+	if whole:
+		tree["whole"] = true   # R-ANIMAL-LOG-SKID (QA #106): a big tree comes down as one Felled trunk (_fall_pieces)
 	var stump: Dictionary = {"species": tree["species"], "yaw": yaw, "pitch": pitch, "length": tree["length"], "radius": radius, "felled_at": now_s, "state": 4, "chunk": [chunk.x, chunk.y], "crown": tree["crown"], "fresh": true}
 
 	if info.has("id") and not bool(info.get("dynamic", false)):   # a planted tree is the items' own (_saplings), saved with the stump
@@ -13901,6 +13919,11 @@ func _fell_record(chunk: Vector2i, info: Dictionary, away: Vector2, feller: Stri
 
 				if not is_nan(float(piece[4])):
 					rec["girth"] = clampf(float(piece[4]), 0.25, 2.5)
+
+			if piece.size() > 6:   # a whole Felled trunk (QA #106): its length and the species log it is sawn into; it lies where it fell and never goes
+				rec["trunk_m"] = float(piece[5])
+				rec["of"] = int(piece[6])
+				rec["left"] = 1.0e9
 
 			_items[_next_id] = rec
 			pieces.append(_next_id)
@@ -13938,7 +13961,18 @@ func _fall_pieces(id: int, tree: Dictionary, base: Vector3) -> Array:
 	var log_len: float = float(cfg.get("log_length_m", 3.0))
 	var count: int = 0 if _is_small_tree(tree, cfg) else clampi(int(length / log_len), 0, int(cfg.get("max_logs", 20)))
 
-	if count > 0:
+	var trunk_n: int = table.number_of("felled_trunk")
+
+	if count > 0 and bool(tree.get("whole", false)) and trunk_n > 0:   # a Logging axe's tree (QA #106): one whole trunk the length of its logs, sawn where it lies
+		var log_m: int = _log_number(str(tree.get("species", "")))
+		var whole_m: float = float(count) * log_len
+		var half: float = whole_m * 0.5
+		rows.append([trunk_n, 1, base + along * (half * cos(pitch)) + Vector3(0.0, sin(pitch) * half + radius, 0.0), yaw - PI * 0.5, _log_girth(log_m, radius), whole_m, log_m])
+		var by: Vector3 = middle + Vector3(-along.z, 0.0, along.x) * (radius + 0.7)
+
+		for extra in _trunk_extras(id, tree, count, cfg, base, litter.is_empty()) + _felled_sap(tree):
+			rows.append([int(extra[0]), int(extra[1]), by])
+	elif count > 0:
 		var log_n: int = _log_number(str(tree.get("species", "")))
 
 		for k in range(count):   # each lies at the middle of its piece; the mesh lies along its x axis, so turned by yaw - 90 degrees it runs along the trunk (0 = +Z)
@@ -14056,6 +14090,11 @@ func _land_fall(stump_id: int, fall: Dictionary) -> void:
 		_items[id]["pos"] += along * clear
 		_refile(id)
 		_wake_log(id)
+
+	for id in fall["pieces"]:
+		if _items.has(id) and _items[id].has("trunk_m"):   # a Felled trunk (QA #106) lies clear of its stump too, but never rolls
+			_items[id]["pos"] += along * clear
+			_refile(id)
 
 	if bool(fall.get("undermined", false)) or (_items.has(stump_id) and _stump_undermined(_items[stump_id])):
 		_break_stump(stump_id)   # dug out from under: no stump is left hanging over the hole
@@ -14714,8 +14753,61 @@ func _process_trunk(peer: int, inv, id: int, held_slot: int) -> void:
 		_chop_loose_log(peer, inv, id, tool)
 		return
 
+	if it.has("trunk_m"):
+		_say(peer, "Saw the trunk into logs first: hold a saw and press E on it.")
+		return
+
 	if not it.is_empty() and it.has("tree") and int(it["tree"]["state"]) == 4:
 		_chop_stump(peer, inv, id, tool)
+
+
+const SAW_CUT_M := {8: 2.44, 12: 3.66}   # QA #106 (Dave 11 Dec 2026): a saw cuts a Felled trunk into 8 ft or 12 ft logs
+const SAW_REACH_M := 3.5                  # how far from the trunk's line a player may stand to saw it
+
+
+# E on a Felled trunk with a saw on the hotbar (QA #106, R-ANIMAL-LOG-SKID): one log of `feet` (12, else 8) is cut off the end nearest the player
+# and laid down where it was; the trunk is that much shorter. A last piece shorter than a cut is the last log.
+func _saw_trunk(peer: int, inv, id: int, feet: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+	var saw: int = _tool_slot(inv, "saw")
+
+	if it.is_empty() or not _peer_pos.has(peer):
+		return
+
+	if saw < 0:
+		_say(peer, "You need a saw on your hotbar to cut the trunk into logs.")
+		return
+
+	var length: float = float(it["trunk_m"])
+	var along: Vector3 = Basis(Vector3.UP, float(it.get("rot_y", 0.0))) * Vector3.RIGHT
+	var centre: Vector3 = it["pos"]
+	var here: Vector3 = _peer_pos[peer]
+	var t: float = clampf((here - centre).dot(along), -length * 0.5, length * 0.5)
+
+	if Vector2(here.x - (centre + along * t).x, here.z - (centre + along * t).z).length() > SAW_REACH_M:
+		_reject_far(peer)
+		return
+
+	var side: float = 1.0 if t >= 0.0 else -1.0   # the end nearest the player
+	var cut: float = minf(float(SAW_CUT_M.get(12 if feet == 12 else 8, 2.44)), length)
+
+	if length - cut < 1.0:
+		cut = length   # what is left is too short to be a log of its own: it is the last log
+	var piece_at: Vector3 = centre + along * side * (length * 0.5 - cut * 0.5)
+	_wear_slot(peer, inv, saw, "saw")
+
+	if cut >= length:
+		_items.erase(id)
+		_dirty = true
+	else:
+		it["trunk_m"] = length - cut
+		it["pos"] = centre - along * side * cut * 0.5
+		_refile(id)
+		_dirty = true
+
+	drop_in_world(int(it.get("of", table.number_of("log"))), 1, _settled_loose(piece_at), 0, 0.0, float(it.get("rot_y", 0.0)), float(it["girth"]) if it.has("girth") else NAN)
+	_say(peer, "You saw off a %d ft log." % (12 if feet == 12 else 8) if _items.has(id) else "You saw off the last log of the trunk.")
+	save_soon([id])
 
 
 # The rows the last blow gives: the first final_by_radius entry whose max_radius_m reaches the stump's radius (the last has no limit), else the plain "final" rows (Sal and Dave, 1 Nov 2026).
@@ -15183,6 +15275,10 @@ func _loose_extra(it: Dictionary) -> Dictionary:
 
 	if it.has("tilt"):
 		extra["tilt"] = float(it["tilt"])   # an arrow stuck in a tree: drawn where it is, along its flight
+
+	if it.has("trunk_m"):
+		extra["trunk_m"] = float(it["trunk_m"])   # a Felled trunk (QA #106): drawn as its species log `of`, this long
+		extra["of"] = int(it.get("of", 0))
 
 	if it.has("pitch") or it.has("spin"):
 		extra["pitch"] = float(it.get("pitch", 0.0))   # a log as physics left it (lying_logs.gd basis_of)

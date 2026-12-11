@@ -5431,6 +5431,8 @@
   "iron_horseshoes": {"shape": "tack", "color": "#5e5f62", "size": 1.0, "bits": ["horseshoes", "iron"]},
   "padded_horse_blanket": {"shape": "tack", "color": "#8a3a2a", "size": 1.6, "bits": ["blanket"]},
   "feedbag": {"shape": "tack", "color": "#b8a468", "size": 1.0, "bits": ["feedbag"]},
+  "logging_axe": {"shape": "axe", "color": "#6c6f75", "size": 1.9, "bits": ["metal", "iron"]},
+  "felled_trunk": {"shape": "beams", "color": "#6b4a2e", "size": 3.0},
   "logging_bridle": {"shape": "tack", "color": "#7a5a36", "size": 1.0},
   "grooming_kit": {"shape": "tack", "color": "#8a6a3d", "size": 1.0, "bits": ["grooming", "iron"]},
   "padded_barding": {"shape": "tack", "color": "#8a7a5a", "size": 1.8, "bits": ["barding"]},

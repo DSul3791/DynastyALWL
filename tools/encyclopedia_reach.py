@@ -204,6 +204,8 @@ class Reach:
                     log = "log_" + e["name"]
                     changed |= g(log if self.live(log) else "log", "a felled %s (%s)" % (e["name"], axe))
                     changed |= g("firewood", "a %s stump (%s)" % (e["name"], axe))
+            if self.has("logging_axe"):   # server_items._fall_pieces: a big tree felled with the Logging axe lies as one Felled trunk (QA #106)
+                changed |= g("felled_trunk", "a big tree felled with the Iron - Logging axe")
             trunk = self.drops.get("trunk", {})
             if trunk.get("roots"):
                 changed |= g(trunk["roots"][0], "the root ball of a felled tree")
