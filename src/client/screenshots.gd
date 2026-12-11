@@ -75,10 +75,8 @@ static func diagnostic(client: Node, said: Callable = Callable()) -> void:
 		if image != null and image.save_png(file) == OK:
 			path = file
 
-		if path != "" and DisplayServer.has_method("clipboard_set_image"):
-			DisplayServer.call("clipboard_set_image", image)
-		else:
-			DisplayServer.clipboard_set("%s\n%s" % [path if path != "" else "(not saved)", text])   # the diagnostic text, even when the file could not be saved
+		if path == "" or not _image_to_clipboard(path):
+			DisplayServer.clipboard_set("%s\n%s" % [path if path != "" else "(not saved)", text])   # the diagnostic text, when the picture cannot go on the clipboard
 
 		hud.visible = hud_was
 		details.enabled = details_was
@@ -87,3 +85,22 @@ static func diagnostic(client: Node, said: Callable = Callable()) -> void:
 
 	if said.is_valid():
 		said.call("Screen shot saved to Pictures and the Clipboard. Please submit it to Dev." if path != "" else "The screenshot could not be saved")
+
+
+# Puts the saved PNG on the system clipboard as a picture (Dave 11 Dec 2026: "it needs to get the picture"). Godot 4 can only put text there, so a
+# small hidden helper does it: PowerShell on Windows, osascript on macOS, xclip or wl-copy on Linux. Returns false when no helper could start.
+static func _image_to_clipboard(path: String) -> bool:
+	var quoted: String = "'" + path.replace("'", "''") + "'"   # PowerShell single quotes: a quote inside is doubled
+	var pid: int = -1
+
+	match OS.get_name():
+		"Windows":
+			pid = OS.create_process("powershell.exe", ["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command",
+				"Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $i = [System.Drawing.Image]::FromFile(%s); [System.Windows.Forms.Clipboard]::SetImage($i); $i.Dispose()" % quoted])
+		"macOS":
+			pid = OS.create_process("osascript", ["-e", "set the clipboard to (read (POSIX file \"%s\") as «class PNGf»)" % path.replace("\"", "")])
+		"Linux", "FreeBSD":
+			var sh_path: String = "'" + path.replace("'", "'\\''") + "'"
+			pid = OS.create_process("sh", ["-c", "xclip -selection clipboard -t image/png -i %s 2>/dev/null || wl-copy --type image/png < %s" % [sh_path, sh_path]])
+
+	return pid > 0
