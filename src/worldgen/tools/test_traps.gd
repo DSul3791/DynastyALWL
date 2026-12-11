@@ -981,7 +981,9 @@ func call_checks() -> void:
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	items.season_now = func(): return "autumn"
 	inv.add(items.table.number_of("deer_call"), 1)
-	var slot: int = inv.numbers.find(items.table.number_of("deer_call"))
+	inv.move(inv.numbers.find(items.table.number_of("deer_call")), 0)   # add() fills the backpack; a call is blown from the hotbar
+	var slot: int = 0
+	check(inv.on_hotbar(slot) and inv.numbers[slot] == items.table.number_of("deer_call"), "the Deer call sits on the hotbar")
 	var lured: Array = []
 	items.animal_lure = func(id, point) -> bool: lured.append([id, point]); return true
 	near = [{"id": 1, "sp": "deer", "pos": Vector3(100.0, 10.0, 0.0)}, {"id": 2, "sp": "rabbit", "pos": Vector3(50.0, 10.0, 0.0)}, {"id": 3, "sp": "deer", "pos": Vector3(5.0, 10.0, 0.0)}]
@@ -997,10 +999,8 @@ func call_checks() -> void:
 
 	check(came >= 10 and came <= 20, "in the autumn rut most calls bring the far deer; the rabbit and the deer already close stay (%d of 20)" % came)
 	items._calls_at.clear()
-	var total: int = 0
-
 	for n in 4:
-		total += items._animal_call(1, inv, slot)
+		items._animal_call(1, inv, slot)
 		items._calls_at[1] = (items._calls_at[1] as Array).map(func(t): return int(t) - items.CALL_GAP_MS - 1)   # past the gap between calls
 
 	check(said.any(func(t): return str(t).begins_with("Too much calling")), "a fourth call within a minute draws nothing: the animals grow wary")
