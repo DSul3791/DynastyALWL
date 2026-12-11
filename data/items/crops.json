@@ -1581,17 +1581,19 @@
 		"blueberry": {
 			"name": "Blueberry",
 			"seed": "blueberry_seed",
-			"sow_season": "summer",
-			"grow_days": 274,
+			"sow_season": "autumn",
+			"grow_days": 227,
+			"regrow_days": 274,
 			"perennial": true,
 			"spacing_m": 2.0,
-			"note_perennial": "Dave 10 Dec 2026: a blueberry \"should take at least a year to grow\" and picking it \"shouldnt\" tear up the plant, \"it should just take the berries. then next year there can grow more berries\". grow_days 274 = a game year's growing days (winter, 91 days, pauses growth). perennial: picking takes the berries and the bush stays; it ripens again grow_days later (server_items.harvest, crop_stage). No seeds back from picking: seeds are washed out of the berries (recipe 812). Yield 1500 berries a bush (about 1.5 kg; a real highbush gives several kg), Claude's pick.",
+			"note_perennial": "R-FARM-BLUEBERRY (Dave 11 Dec 2026): planted in autumn, it chills over the winter (growth paused, the young bush lives) and gives its first berries the first summer: half size and half the berries. From the second summer on it is full size and gives 1500 to 6000 berries a bush, all picked at once. grow_days 227 = autumn and spring's 182 growing days and 45 of summer: any autumn planting ripens in the first summer; regrow_days 274 = a growing year after each picking (winter pauses it). Picking keeps the bush (server_items.harvest, crop_stage). No seeds back from picking: seeds are washed out of the berries (recipe 812).",
 			"water_per_day": 0.3,
 			"soil": "any garden soil",
 			"yields": [
 				[
 					"blueberries",
-					1500
+					1500,
+					6000
 				]
 			],
 			"sow_seeds": 5,

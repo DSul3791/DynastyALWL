@@ -55,6 +55,7 @@ const CoverScript := preload("res://src/shared/cover.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const FarmRules := preload("res://src/shared/farm_rules.gd")   # what E does on a tilled bed or garden plot (WP-R1B)
 const CropLook := preload("res://src/client/crop_look.gd")   # the stage looks of a bed's crop
+const YOUNG_BUSH_SCALE := 0.5   # Dave 11 Dec 2026: a blueberry's first summer, "about half size" (R-FARM-BLUEBERRY)
 const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to a bandit camp's pit
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
@@ -1572,7 +1573,9 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 	if not again:
 		rec["moist"] = int(extra.get("moist", -1))   # the soil's moisture for the E prompt (FarmRules.soil_words); a redrawn look's row may be older
 
-	if not again and str(rec.get("crop", "")) == crop and int(rec.get("stage", -1)) == stage and str(rec.get("cells", [])) == str(cells):
+	var young: bool = int(extra.get("young", 0)) == 1   # a first-summer bush (R-FARM-BLUEBERRY): drawn half size
+
+	if not again and str(rec.get("crop", "")) == crop and int(rec.get("stage", -1)) == stage and str(rec.get("cells", [])) == str(cells) and bool(rec.get("young", false)) == young:
 		return
 
 	if is_instance_valid(rec.get("crop_node")):
@@ -1581,6 +1584,7 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 	rec["crop"] = crop
 	rec["stage"] = stage
 	rec["cells"] = cells
+	rec["young"] = young
 	rec["crop_node"] = null
 	rec["crop_row"] = row
 	_crop_looks_waiting.erase(id)
@@ -1596,6 +1600,9 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 			if str(cells[k][0]) != "":
 				var one: Node3D = CropLook.build(str(cells[k][0]), int(cells[k][1]), 1.0, crop_model, FarmRules.dots_per_side(crop_table().get(str(cells[k][0]), {})))
 				one.position = Vector3(spots[k].x, float(bed_def.get("soil_y", 0.0)), spots[k].y)
+
+				if (cells[k] as Array).size() > 2 and int(cells[k][2]) == 1:
+					one.scale = Vector3.ONE * YOUNG_BUSH_SCALE   # a first-summer bush (R-FARM-BLUEBERRY)
 				holder.add_child(one)
 				looks.append(one)
 
@@ -1604,6 +1611,7 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 	elif crop != "":
 		var side: float = minf(float(bed_def.get("footprint_x", 1.0)), float(bed_def.get("footprint_z", bed_def.get("footprint_x", 1.0))))
 		var look: Node3D = CropLook.build(crop, stage, side, crop_model, FarmRules.dots_per_side(crop_table().get(crop, {})) if side >= 0.95 else 1)   # a pot holds one
+		look.scale = Vector3.ONE * (YOUNG_BUSH_SCALE if young else 1.0)   # a first-summer bush is half size (R-FARM-BLUEBERRY)
 		look.position.y = float(bed_def.get("soil_y", 0.0))   # a planter's soil is raised (structures.json soil_y); a bed or plot grows from the ground
 		(rec["node"] as Node3D).add_child(look)
 		rec["crop_node"] = look

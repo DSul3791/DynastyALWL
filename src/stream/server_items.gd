@@ -28830,7 +28830,12 @@ func crop_row_extra(it: Dictionary) -> Dictionary:
 
 	if cells.size() == 1:
 		var crop: Dictionary = _crops.get(_bed_key(it["pos"]), {})
-		return {"moist": moist} if crop.is_empty() else {"crop": str(crop["crop"]), "stage": crop_stage(crop), "moist": moist}
+		var one: Dictionary = {"moist": moist} if crop.is_empty() else {"crop": str(crop["crop"]), "stage": crop_stage(crop), "moist": moist}
+
+		if not crop.is_empty() and _young_bush(_crop_table().get(str(crop["crop"]), {}), crop):
+			one["young"] = 1   # a first-summer bush, drawn half size (R-FARM-BLUEBERRY)
+
+		return one
 
 	var rows: Array = []
 	var ripe: Array = []
@@ -28838,7 +28843,7 @@ func crop_row_extra(it: Dictionary) -> Dictionary:
 
 	for cell in cells:
 		var crop: Dictionary = _crops.get(_bed_key(cell), {})
-		rows.append(["", -1] if crop.is_empty() else [str(crop["crop"]), crop_stage(crop)])
+		rows.append(["", -1] if crop.is_empty() else ([str(crop["crop"]), crop_stage(crop), 1] if _young_bush(_crop_table().get(str(crop["crop"]), {}), crop) else [str(crop["crop"]), crop_stage(crop)]))   # a third 1: a first-summer bush, drawn half size
 
 		if not crop.is_empty() and ripe.is_empty() and crop_stage(crop) >= 3:
 			ripe = rows[rows.size() - 1]
@@ -28866,13 +28871,24 @@ func crop_stage(crop: Dictionary) -> int:
 	var days: float = maxf(float(def.get("grow_days", 100)), 1.0)
 	var stage: int = mini(int(floor(float(crop["age"]) / days * 4.0)), 3)
 
-	if crop.has("picked_at") or bool(def.get("perennial", false)):   # a perennial (the blueberry bush): first ripe after grow_days, then grow_days after each picking
+	if crop.has("picked_at") or bool(def.get("perennial", false)):   # a perennial (the blueberry bush): first ripe after grow_days, then regrow_days after each picking (R-FARM-BLUEBERRY)
+		days = _ripen_days(def, crop)
 		stage = 3 if float(crop["age"]) - float(crop.get("picked_at", 0.0)) >= days else mini(stage, 2)
 
 	if stage >= 3 and int(crop["wet"]) < int(ceil(float(def.get("water_per_day", 0.0)) * days)):
 		return 2
 
 	return stage
+
+
+# The growing days a perennial needs to ripen: grow_days to its first berries, then regrow_days (a growing year) after each picking.
+func _ripen_days(def: Dictionary, crop: Dictionary) -> float:
+	return maxf(float(def.get("regrow_days", def.get("grow_days", 100)) if crop.has("picked_at") else def.get("grow_days", 100)), 1.0)
+
+
+# A perennial not yet picked once (R-FARM-BLUEBERRY): its first summer, drawn half size, half the berries.
+func _young_bush(def: Dictionary, crop: Dictionary) -> bool:
+	return bool(def.get("perennial", false)) and not crop.has("picked_at")
 
 
 # Looks at the clock once per game day: a bed holding wet_min_pct of moisture (plot_water.gd: rain fills it, a pour adds to it, the weather dries it)
@@ -28939,7 +28955,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	if crop_stage(crop) < 3:
 		var grow_def: Dictionary = _crop_table().get(str(crop["crop"]), {})
-		var stalled: bool = float(crop["age"]) - float(crop.get("picked_at", 0.0)) >= (maxf(float(grow_def.get("grow_days", 100)), 1.0) if bool(grow_def.get("perennial", false)) else 0.0) and int(floor(float(crop["age"]) / maxf(float(grow_def.get("grow_days", 100)), 1.0) * 4.0)) >= 3   # old enough to ripen (crop_stage's own sum): it holds at 2 for want of wet days
+		var stalled: bool = float(crop["age"]) - float(crop.get("picked_at", 0.0)) >= (_ripen_days(grow_def, crop) if bool(grow_def.get("perennial", false)) else 0.0) and int(floor(float(crop["age"]) / maxf(float(grow_def.get("grow_days", 100)), 1.0) * 4.0)) >= 3   # old enough to ripen (crop_stage's own sum): it holds at 2 for want of wet days
 		var dry: bool = not PlotWater.is_wet(_moisture_cfg, float((_plot_water.get(str(crop.get("plot", key)), [float(_moisture_cfg.get("start_pct", 50.0))]) as Array)[0]))
 
 		if stalled:
@@ -28972,7 +28988,12 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		return true
 
 	for row in def.get("yields", []):
-		var n: int = int(row[1]) if full else maxi(int(ceil(float(row[1]) / 2.0)), 1)
+		var whole: int = roll_amount(peer, rng, int(row[1]), int(row[2])) if (row as Array).size() > 2 else int(row[1])   # a bush's own yield, 1500 to 6000 (R-FARM-BLUEBERRY)
+
+		if _young_bush(def, crop):
+			whole = maxi(roundi(float(whole) * 0.5), 1)   # its first summer: half the berries
+
+		var n: int = whole if full else maxi(int(ceil(float(whole) / 2.0)), 1)
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		give(peer, table.number_of(str(row[0])), n)
 
