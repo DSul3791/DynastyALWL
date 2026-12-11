@@ -176,7 +176,7 @@ static func value_mult(item_inst: Dictionary) -> float:
 static func quality_roll(entry: Dictionary, gives_count: int, skill: float, pick: Callable) -> int:
 	var armour: bool = not (entry.get("protect", {}) as Dictionary).is_empty()
 
-	if gives_count != 1 or not bool(entry.get("unstackable", false)) or not (armour or cfg().get("craft", {}).get("roll_kinds", []).has(str(entry.get("kind", "")))):
+	if gives_count != 1 or int(entry.get("durability", 0)) <= 0 or not bool(entry.get("unstackable", false)) or not (armour or cfg().get("craft", {}).get("roll_kinds", []).has(str(entry.get("kind", "")))):
 		return 0
 
 	var hi: int = clampi(int(skill), 0, 100)
