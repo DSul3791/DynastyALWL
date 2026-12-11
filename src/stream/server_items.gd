@@ -2925,7 +2925,7 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 	if not it.has("fire") and it.has("rot_y"):
 		row.append(float(it["rot_y"]))   # a loose item's turn (a split log along its trunk); fires use this slot for their store
 
-		if it.has("girth") or it.has("pitch") or it.has("spin"):
+		if it.has("girth") or it.has("pitch") or it.has("spin") or it.has("trunk_m"):
 			row.append(float(it.get("girth", 1.0)))   # a split log's thickness against the drawn log
 
 		if it.has("pitch") or it.has("spin") or it.has("trunk_m"):
@@ -14090,6 +14090,11 @@ func _land_fall(stump_id: int, fall: Dictionary) -> void:
 		_items[id]["pos"] += along * clear
 		_refile(id)
 		_wake_log(id)
+
+	for id in fall["pieces"]:
+		if _items.has(id) and _items[id].has("trunk_m"):   # a Felled trunk (QA #106) lies clear of its stump too, but never rolls
+			_items[id]["pos"] += along * clear
+			_refile(id)
 
 	if bool(fall.get("undermined", false)) or (_items.has(stump_id) and _stump_undermined(_items[stump_id])):
 		_break_stump(stump_id)   # dug out from under: no stump is left hanging over the hole
