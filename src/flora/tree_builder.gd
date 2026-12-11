@@ -2467,6 +2467,12 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 	elif cherry:
 		count *= 2
 
+	# Fruit hangs from the leaf clumps the tree really has (Dave 11 Dec 2026: "the apples arent even on the branches"; on a young or open tree the crown sum reached past its limbs).
+	var clumps: PackedVector3Array = PackedVector3Array()
+	if not blossom:
+		for k in range(leaf_first, foliage.v.size() - 3, 4):
+			clumps.append((foliage.v[k] + foliage.v[k + 1] + foliage.v[k + 2] + foliage.v[k + 3]) * 0.25)
+
 	for n in range(count):
 		var a: float = rng.randf() * TAU
 		var v: float = rng.randf_range(-0.7, 0.2) if orchard else rng.randf_range(-0.6, 0.45 if pear else 0.7)   # an orchard tree carries its fruit low and round the crown, where it shows from the ground
@@ -2478,6 +2484,8 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		if blossom and cherry:
 			depth = rng.randf_range(0.75, 1.0)
 		var at: Vector3 = center + Vector3(cos(a) * ring * crown_w * depth, v * half_h * depth, sin(a) * ring * crown_w * depth)
+		if not clumps.is_empty():
+			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.2, -0.06), rng.randf_range(-0.12, 0.12))   # just under a clump, on its twig
 		if blossom:
 			_cluster(crop, rng, at, rng.randf_range(0.35, 0.5), BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT, true)
 		elif cherry:
@@ -2487,7 +2495,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			# A small pear, drawn about twice life size: a round body under a narrower neck.
 			var c: Color = PEAR_TINT.lerp(Color(0.6, 0.24, 0.1), rng.randf() * 0.4)
 			c.a = fposmod(float(n) * 0.618034, 1.0)
-			var pk: float = 1.5 if orchard else 1.0
+			var pk: float = 1.0 if orchard else 0.8
 			_bead(fruit, at, Vector3(0.075, 0.08, 0.075) * pk, c)
 			_bead(fruit, at + Vector3(0.0, 0.09, 0.0) * pk, Vector3(0.045, 0.06, 0.045) * pk, c)
 		else:
@@ -2497,7 +2505,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.6, 0.2), rng.randf_range(-1.0, 1.0)) * (0.13 if orchard else 0.1)
 				var apple: Color = APPLE_TINT * rng.randf_range(0.92, 1.1)
 				apple.a = fposmod(float(n) * 0.618034, 1.0)
-				_round_fruit(fruit, at + off, 0.07 if orchard else 0.055, apple, rng)
+				_round_fruit(fruit, at + off, 0.045 if orchard else 0.035, apple, rng)   # life size: an apple 9 cm, a wild one 7 cm (Dave 11 Dec 2026: they looked oversized)
 
 
 # A round fruit (Dave 1 Nov: "not apple shaped, make them smooth"): an apple profile turned on a lathe, 12 segments and 6 ring bands (144 triangles), widest above the middle, a dimple at the
