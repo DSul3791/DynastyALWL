@@ -171,6 +171,25 @@ static func value_mult(item_inst: Dictionary) -> float:
 	return 1.0 + float(cfg().get("craft", {}).get("value", 0.0)) * float(item_inst.get("craft", 0))
 
 
+# The craft level a finished craft of `entry` rolls (R-ITEM-CRAFT-QUALITY, Dave 11 Dec 2026): 0 to 3, each step a chance given the one before,
+# from roll_at_1 at Crafting skill 1 to roll_at_100 at 100 (`skill_share` 0 to 1). `chance` is (p) -> bool, the server's fate stream. 0 for a
+# row that is not one unstackable tool or weapon.
+static func quality_roll(entry: Dictionary, gives_count: int, skill_share: float, chance: Callable) -> int:
+	var c: Dictionary = cfg().get("craft", {})
+
+	if not craft_ok(entry, gives_count) or not c.get("roll_kinds", []).has(str(entry.get("kind", ""))):
+		return 0
+
+	var lo: Array = c.get("roll_at_1", [])
+	var hi: Array = c.get("roll_at_100", lo)
+	var level: int = 0
+
+	while level < mini(lo.size(), hi.size()) and bool(chance.call(lerpf(float(lo[level]), float(hi[level]), clampf(skill_share, 0.0, 1.0)))):
+		level += 1
+
+	return level
+
+
 # Extra weapon damage per craftsmanship level (s2.9 item 4: "+2" is two more damage).
 static func damage_bonus(item_inst: Dictionary) -> float:
 	return float(cfg().get("craft", {}).get("damage", 0)) * float(item_inst.get("craft", 0))

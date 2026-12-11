@@ -475,6 +475,7 @@ const FIELD_LOOSE_MAX := 64
 const CAVE_KEY := 1 << 51       # cave floor stones and boulders: CAVE_KEY | cell x << 28 | cell y << 8 | entry (up to 256 a cell)
 const CAVE_ITEMS_MAX := 256
 const BOULDER_STATE := 10            # world-item row state of a boulder          # boulder keys live apart from the loose stones' keys
+var _quality_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the crafting quality roll (R-ITEM-CRAFT-QUALITY); its own stream, never seeded from the clock, so the fate stream tests seed is not shifted and a run repeats
 var _fate_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the server's own fate stream, the fate() hook below
 var fate_counts: Dictionary = {}    # fate kind -> times rolled (what luck has touched)
 var _vitals: Dictionary = {}        # player key -> {hunger, health} floats
@@ -4382,7 +4383,7 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 		return
 
 	var melee: Dictionary = MeleeRules.blow(entry, _melee_cfg, SmithingRules.sharpness(entry, inv.inst[slot]))   # a dull axe hits like a hammer
-	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) if float(entry.get("damage", 0.0)) > 0.0 else float(melee["damage"])   # a +2 weapon strikes two harder (master s2.9 item 4)
+	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) if float(entry.get("damage", 0.0)) > 0.0 else float(melee["damage"]) + SmithingRules.damage_bonus(inv.inst[slot])   # a +2 weapon or tool strikes two harder (master s2.9 item 4, R-ITEM-CRAFT-QUALITY)
 	var skill_action: String = _blow_action(table.id_of(inv.numbers[slot]), entry)
 	damage *= skill_effect_mult(peer, skill_action)   # exactly 1.0 at skill 1, so a new player's blows are as before
 	var reach: float = float(melee["reach_m"])   # a pike reaches further than a sword; a knife less than an axe
@@ -32955,6 +32956,14 @@ func _craft_tick(spent: float) -> void:
 		# A station with a store keeps what its owner makes there (master s2.5): with no room in its output the finished craft waits.
 		var made_n: int = int(recipe["gives"][0])
 		var made_inst: Dictionary = SmithingRules.made_inst(table.entry(table.id_of(made_n)), variant)
+
+		if SmithingRules.craft_in(variant) == 0:   # R-ITEM-CRAFT-QUALITY: a tool or weapon may come out +1 to +3, likelier with Crafting skill
+			var rolled: int = SmithingRules.quality_roll(table.entry(table.id_of(made_n)), int(recipe["gives"][1]), (working_level(peer, "crafting") - 1.0) / 99.0, func(odds): return _quality_rng.randf() < odds)
+
+			if rolled > 0:
+				made_inst["craft"] = rolled
+				_say(peer, "Fine work: your %s came out +%d." % [str(table.entry(table.id_of(made_n)).get("name", "item")), rolled])
+
 		var made_age: int = _made_age(made_n, head)
 		var made_count: int = int(recipe["gives"][1])
 		var store_id: int = -1 if float(recipe.get("ready_age", 0.0)) > 0.0 else _craft_store(peer, at_station, free_entry)

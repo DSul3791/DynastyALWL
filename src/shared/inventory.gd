@@ -26,7 +26,7 @@ var fav: PackedInt32Array = PackedInt32Array()       # favourites (inventory ste
 const HOTBAR_KEYS := 10
 var hotbar_slots: int = 0             # a pack's first slots are its hotbar (keys 1 to 9 and 0 are slots 0 to 9; Dave, playtest 12 Nov 2026 TEST-008); 0 for a container
 # Per-instance data (catalog Phase 1b, master s2.2, s2.9, s4 items 2, 15, 16): {} for a plain item, else only the keys that are not default:
-# g (a caught fish's weight in grams), sharp (sharpness used, int), max_d (current maximum durability, int; absent = the row's durability), temper (1), craft (1 or 2, fixed at craft time),
+# g (a caught fish's weight in grams), sharp (sharpness used, int), max_d (current maximum durability, int; absent = the row's durability), temper (1), craft (1 to 3, fixed at craft time),
 # magic (two Strings, "" empty; a slot is filled only while empty and nothing clears it), bag (a bag's contents, catalog Phase 5: rows in the
 # to_json_array shape, src/shared/bag_rules.gd; a row's own inst never holds a bag), out (1: a torch that went out, flame_rules.gd is_out). A slot with an
 # instance never merges.
@@ -576,8 +576,8 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	if _whole(raw, "temper", 0) == 1:
 		out["temper"] = 1
 
-	if craft == 1 or craft == 2:
-		out["craft"] = craft
+	if craft >= 1 and craft <= 3:
+		out["craft"] = craft   # 1 or 2 from a Master smithy, 1 to 3 from the crafting roll (R-ITEM-CRAFT-QUALITY)
 
 	var grams: int = _whole(raw, "g", 0)
 
