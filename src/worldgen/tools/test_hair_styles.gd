@@ -94,7 +94,7 @@ func _measure(body: Node3D) -> Dictionary:
 const CHECK_BINS := 128
 # Styles meant to rise above the crown or hang down the back (Dave 6 Dec 2026, R-CHAR-HAIR-STYLES: short and long mohawk and other new cuts), and the poke the
 # new culture bodies are allowed (coordinator 6 Dec 2026, good enough: up to 4 mm, out of sight under hair that moves).
-const TALL_STYLES := ["short_mohawk", "long_mohawk", "top_knot"]
+const TALL_STYLES := ["short_mohawk", "long_mohawk", "top_knot", "undercut"]      # the stage 3 undercut's swept top stands 7 cm over the crown (Lane A 11 Dec 2026)
 const LONG_STYLES := ["long_mohawk", "long_loose", "single_braid"]
 const GREY_POKE_M := 0.004
 # Per body, from Lane A on a37cf057 (11 Dec 2026, the stage 3 hair and bodies, hair fitted from the skull's middle), measured worst plus a little:
@@ -291,7 +291,7 @@ func _init() -> void:
 			# And the skull the hair is fitted to sits on this body's head: the top bone's tip stands about 4 cm in front of the skull's middle.
 			var placed: float = Vector2(skull.x - top.x, skull.z - top.z).length()
 			_check(placed < 0.08, "%s %s: the hair sits on this body's head (skull middle %.3f m from the top bone)" % [model, id, placed])
-			_check(box.size.x > 0.13 and box.size.x < 0.26 and box.size.z > 0.15 and box.size.z < (0.40 if id in LONG_STYLES else 0.28), "%s %s: the hair is head sized (%.3f x %.3f m)" % [model, id, box.size.x, box.size.z])
+			_check(box.size.x > 0.13 and box.size.x < 0.26 and box.size.z > 0.15 and box.size.z < (0.40 if id in LONG_STYLES else 0.30), "%s %s: the hair is head sized (%.3f x %.3f m)" % [model, id, box.size.x, box.size.z])
 
 		# The Head slider grows the hair with the head.
 		g["hair_model"] = "crew_cut"

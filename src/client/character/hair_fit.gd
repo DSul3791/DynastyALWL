@@ -134,6 +134,11 @@ static func prepare(mesh: ArrayMesh, to_body: Transform3D, centre: Vector3, lods
 # lacks to sit GAP above the head, so the dark cap stays under the curls and every lock keeps its shape and layers. The lift fades into the next directions
 # (SPREAD), so the hair has no step. The made mesh itself when nothing needs to move.
 const SPREAD := [0.7, 0.45, 0.2]       # a lift's share kept one, two and three directions away
+# The hem (coordinator 11 Dec 2026, Lane A picture of a half-orc's nape: "torn dark tufts with skin holes between them hang on the neck", "side flares stick out
+# past the ears"): low on the head (direction under HEM_UP from the middle), hair that would have to move out more than HEM_LIFT to clear a thick neck or jaw is
+# cut away instead, so the hair ends in a clean line where it meets the skin. Bodies A and B and the slim bodies lift less than this, so they keep every lock.
+const HEM_LIFT := 0.012
+const HEM_UP := 0.15
 
 
 static func fitted(prep: Dictionary, grid: PackedFloat32Array) -> ArrayMesh:
@@ -187,15 +192,47 @@ static func fitted(prep: Dictionary, grid: PackedFloat32Array) -> ArrayMesh:
 		var arrays: Array = (part["arrays"] as Array).duplicate()
 		var verts: PackedVector3Array = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
 
+		var cut: PackedByteArray = PackedByteArray()
+		cut.resize(verts.size())
+		cut.fill(0)
+		var any_cut: bool = false
+
 		for b in part["by_bin"]:
 			if soft[b] <= 0.0:
 				continue
 
 			for v in part["by_bin"][b]:
-				verts[v] = from_body * (centre + (part["dirs"][v] as Vector3) * (float(part["radius"][v]) + soft[b]))
+				var dir: Vector3 = part["dirs"][v]
+				verts[v] = from_body * (centre + dir * (float(part["radius"][v]) + soft[b]))
+
+				if soft[b] > HEM_LIFT and dir.y < HEM_UP:
+					cut[v] = 1
+					any_cut = true
 
 		arrays[Mesh.ARRAY_VERTEX] = verts
-		out.add_surface_from_arrays(part["primitive"], arrays, [], part["lods"])
+		var lods: Dictionary = part["lods"]
+
+		if any_cut and arrays[Mesh.ARRAY_INDEX] != null:
+			arrays[Mesh.ARRAY_INDEX] = _uncut(arrays[Mesh.ARRAY_INDEX], cut)
+			lods = {}
+
+			for key in part["lods"]:
+				lods[key] = _uncut(part["lods"][key], cut)
+
+		out.add_surface_from_arrays(part["primitive"], arrays, [], lods)
 		out.surface_set_material(s, part["material"])
 
 	return out
+
+
+# The triangles of an index list with none of their corners cut.
+static func _uncut(indices: PackedInt32Array, cut: PackedByteArray) -> PackedInt32Array:
+	var kept: PackedInt32Array = PackedInt32Array()
+
+	for t in range(0, indices.size() - 2, 3):
+		if cut[indices[t]] == 0 and cut[indices[t + 1]] == 0 and cut[indices[t + 2]] == 0:
+			kept.append(indices[t])
+			kept.append(indices[t + 1])
+			kept.append(indices[t + 2])
+
+	return kept
