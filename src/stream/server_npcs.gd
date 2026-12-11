@@ -303,10 +303,17 @@ func _activate(npc: Dictionary, hour: float) -> void:
 	var pkg_name: String = package_of(npc, hour)
 	var pkg: Dictionary = _package(pkg_name)
 	npc["package"] = pkg_name
-	var id: String = _claim(npc, str(pkg.get("marker", ""))) if not pkg.is_empty() else ""
-	_release_other(npc, str(pkg.get("marker", "")))
+	var wagon: Dictionary = NpcCamp.wagon_of(str(npc["id"])) if pkg_name == "sleep" and str(npc.get("tribe", "")) == "" and not npc.has("ghost") else {}
+	var id: String = _claim(npc, str(pkg.get("marker", ""))) if not pkg.is_empty() and wagon.is_empty() else ""
+	_release_other(npc, str(pkg.get("marker", "")) if wagon.is_empty() else "")
+	npc.erase("inside")
 
-	if id != "":
+	if not wagon.is_empty():   # asleep in its wagon (R-NPC-CAMP-WAGONS): it is in, at its door
+		var door: Vector2 = NpcCamp.wagon_door(wagon)
+		npc["pos"] = Vector3(door.x, float(ground_height.call(door.x, door.y)) if ground_height.is_valid() else 0.0, door.y)
+		npc["state"] = SLEEP
+		npc["inside"] = true
+	elif id != "":
 		npc["pos"] = _marker_pos(markers[id])
 		npc["heading"] = deg_to_rad(markers[id]["yaw"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand")))
@@ -354,6 +361,9 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		_step_chore(npc, chores.call(npc, _t), dt)
 		return
 
+	if not tribe and not npc.has("ghost") and _step_wagon_sleep(npc, pkg_name, dt):
+		return
+
 	var id: String = _claim(npc, str(pkg.get("marker", "")))
 
 	if id == "":
@@ -389,6 +399,42 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 			npc["stuck"] = 0
 
 
+# Sleeping in the wagon (Dave 11 Dec 2026, R-NPC-CAMP-WAGONS: "they should be sleeping inside their wagons"): in its sleep package an NPC with
+# a wagon (NpcCamp.wagon_of) walks to its door and goes in; inside it is not sent to anyone (rows_near), so no bed is drawn on the ground. When
+# its sleep is over it steps out at the door. True when that decided this step.
+func _step_wagon_sleep(npc: Dictionary, pkg_name: String, dt: float) -> bool:
+	if pkg_name != "sleep":
+		npc.erase("inside")   # awake: it comes out at its door
+		return false
+
+	var w: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
+
+	if w.is_empty():
+		return false
+
+	if bool(npc.get("inside", false)):
+		npc["state"] = SLEEP
+		return true
+
+	var door: Vector2 = NpcCamp.wagon_door(w)
+	var r: Dictionary = Steering.step(npc["pos"], Vector3(door.x, 0.0, door.y), _walk_mps(npc), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+
+	if r["arrived"] or int(npc.get("stuck", 0)) >= 20:   # boxed in on the way: it is in all the same
+		npc["inside"] = true
+		npc["state"] = SLEEP
+		npc["stuck"] = 0
+	elif r["moved"]:
+		npc["pos"] = r["pos"]
+		npc["heading"] = r["heading"]
+		npc["state"] = WALK
+		npc["stuck"] = 0
+	else:
+		npc["stuck"] = int(npc.get("stuck", 0)) + 1
+		npc["state"] = STAND
+
+	return true
+
+
 # --- Camp life (Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "they should walk around their campsites mostly. Look like they are working on stuff.
 # Have seats to sit on from time to time near the fire") ---
 # A package with roam_m (npcs.json camp_life) keeps its NPC busy round its marker: at the marker itself as the package says, on a seat by the
@@ -410,7 +456,7 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 		var kind: String = str(task["kind"])
 		npc["pos"] = _marker_pos(marker) if kind == "post" else r["pos"]
 		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
-		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else WORK)
+		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else (WORK if kind == "task" else STAND))   # "stand": warming at the fire, stretching, watching the birds
 		npc["stuck"] = 0
 
 		if kind == "post":
@@ -428,7 +474,7 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 			npc["pos"] = _marker_pos(marker)
 
 
-# Where a busy NPC goes next: {for, kind "post" | "seat" | "task", pos, heading, until}.
+# Where a busy NPC goes next: {for, kind "post" | "seat" | "task" (WORK at its wagon or animals) | "stand", pos, heading, until}.
 func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) -> Dictionary:
 	var life: Dictionary = cfg.get("camp_life", {})
 	var span: Array = life.get("busy_s", [40.0, 90.0])
@@ -448,19 +494,61 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	if first or roll < float(life.get("post_share", 0.35)):
 		return task
 
-	if roll < float(life.get("post_share", 0.35)) + float(life.get("seat_share", 0.25)) and fire.is_finite() and fire.distance_to(home) <= float(life.get("seat_reach_m", 45.0)):
-		var round_at: float = float(absi(str(npc["id"]).hash()) % 12) * TAU / 12.0   # each its own place in the ring
-		var seat: Vector2 = fire + Vector2(cos(round_at), sin(round_at)) * float(life.get("seat_m", 2.6))
+	var seat: Dictionary = NpcCamp.seat_of(str(npc["id"]))   # its own chair by its fire, always where it stands (R-NPC-CAMP-WAGONS)
+
+	if roll < float(life.get("post_share", 0.35)) + float(life.get("seat_share", 0.25)) and not seat.is_empty() and (seat["fire"] as Vector2).distance_to(home) <= float(life.get("seat_reach_m", 45.0)):
 		task["kind"] = "seat"
-		task["pos"] = Vector3(seat.x, 0.0, seat.y)
-		task["heading"] = _facing(task["pos"], Vector3(fire.x, 0.0, fire.y), 0.0)
+		task["pos"] = Vector3(float(seat["x"]), 0.0, float(seat["z"]))
+		task["heading"] = float(seat["heading"])
+		return task
+
+	# Real things to do, never work mimed at empty ground (Dave 11 Dec 2026, R-NPC-CAMP-WAGONS): at its wagon (adjusting things, the barrel, the
+	# storage: WORK facing it), at its draught animals (brushing, tending: WORK facing them), warming its hands or back at the fire (STAND), or a
+	# stretch and a look round, at the birds (STAND, a few steps from its post).
+	var wagon: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
+	var pick: float = randf()
+	var wagon_share: float = float(life.get("wagon_share", 0.35))
+	var draft_share: float = float(life.get("draft_share", 0.2))
+	var warm_share: float = float(life.get("warm_share", 0.25))
+
+	if not wagon.is_empty() and pick < wagon_share:
+		var door: Vector2 = NpcCamp.wagon_door(wagon) + Vector2.from_angle(randf() * TAU) * 0.4
+		task["kind"] = "task"
+		task["pos"] = Vector3(door.x, 0.0, door.y)
+		task["heading"] = (Vector2(float(wagon["x"]), float(wagon["z"])) - door).angle()
+		return task
+
+	if not wagon.is_empty() and not (wagon["draft"] as Array).is_empty() and pick < wagon_share + draft_share:
+		var flank: Vector2 = (wagon["draft"] as Array)[randi() % (wagon["draft"] as Array).size()]
+		task["kind"] = "task"
+		task["pos"] = Vector3(flank.x, 0.0, flank.y)
+		task["heading"] = _flank_heading(wagon, flank)
+		return task
+
+	var own_fire: Vector2 = wagon["fire"] if not wagon.is_empty() else fire
+
+	if own_fire.is_finite() and own_fire.distance_to(home) <= float(life.get("seat_reach_m", 45.0)) and pick < wagon_share + draft_share + warm_share:
+		var round_at: float = randf() * TAU
+		var spot_at: Vector2 = own_fire + Vector2.from_angle(round_at) * float(life.get("warm_m", 1.4))
+		task["kind"] = "stand"
+		task["pos"] = Vector3(spot_at.x, 0.0, spot_at.y)
+		task["heading"] = (own_fire - spot_at).angle() + (PI if randf() < 0.4 else 0.0)   # hands to the fire, or its back
 		return task
 
 	var spot: Vector2 = home + Vector2.from_angle(randf() * TAU) * randf_range(1.0, maxf(roam, 1.0))
-	task["kind"] = "task"
+	task["kind"] = "stand"
 	task["pos"] = Vector3(spot.x, 0.0, spot.y)
 	task["heading"] = randf() * TAU
 	return task
+
+
+# Facing a draught animal from its flank spot: toward the line the animals stand on (the wagon's axis past its tongue).
+static func _flank_heading(wagon: Dictionary, flank: Vector2) -> float:
+	var axis: Vector2 = Vector2.from_angle(-float(wagon["yaw"]))   # the wagon's +x on the ground (Basis(UP, yaw) turns +x to (cos, -sin))
+	var centre: Vector2 = Vector2(float(wagon["x"]), float(wagon["z"]))
+	var along: float = (flank - centre).dot(axis)
+	var on_line: Vector2 = centre + axis * along
+	return (on_line - flank).angle()
 
 
 # --- Camp defence (Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "those with fighting skills will grab weapons and fight off the Goblins", "like a militarily
@@ -719,7 +807,7 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 	for id in npcs:
 		var npc: Dictionary = npcs[id]
 
-		if npc["dormant"] or not npc["placed"] or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or leave_out.has(id):
+		if npc["dormant"] or not npc["placed"] or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)) or leave_out.has(id):
 			continue
 
 		if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:

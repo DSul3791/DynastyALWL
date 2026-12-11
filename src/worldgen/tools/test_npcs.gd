@@ -66,14 +66,15 @@ func _init() -> void:
 	check(town.size() == cast and town.has("hob") and town.has("edda") and npcs.markers.size() >= 6, "the data loads: the camp's people and the markers (%s)" % str(town))
 	check(npcs.roster().filter(func(row): return not str(row[3]).begins_with("goblin:")).size() == cast, "the roster lists them all")
 
-	# A player arrives at night: the shopkeeper is in bed, the guard is at his post, both placed by the schedule.
+	# A player arrives at night: the shopkeeper is asleep in his wagon (R-NPC-CAMP-WAGONS), the guard keeps watch, both placed by the schedule.
 	run(npcs, 0.2)
 	var hob: Dictionary = npcs.npcs["hob"]
 	var edda: Dictionary = npcs.npcs["edda"]
 	check(hob["placed"] and int(hob["state"]) == npcs.SLEEP and str(hob["package"]) == "sleep", "3:30 the shopkeeper sleeps (%s)" % str(hob["package"]))
 	check(edda["placed"] and int(edda["state"]) == npcs.SIT and str(edda["package"]) == "watch", "3:30 the guard keeps watch from her chair (%s)" % str(edda["package"]))
-	check(str(hob["claims"].get("bed", "")) != "", "the shopkeeper holds a bed")
-	check(npcs.rows_near(players[0]).filter(func(row): return str(row[0]) == "hob" or str(row[0]) == "edda").size() == 2, "both are sent to a player nearby")
+	check(bool(hob.get("inside", false)) and str(hob["claims"].get("bed", "")) == "", "the shopkeeper sleeps inside his wagon, no bed on the ground")
+	var sent: Array = npcs.rows_near(players[0]).map(func(row): return str(row[0]))
+	check(sent.has("edda") and not sent.has("hob"), "the guard is sent to a player nearby; Hob, in his wagon, is not (%s)" % str(sent))
 
 	# Morning: Hob gets up and walks to his post (work at 7); it takes about distance / 1.4 seconds.
 	hour = 7.5

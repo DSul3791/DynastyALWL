@@ -282,7 +282,7 @@ func _process_body(delta: float) -> void:
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
 		node.rotation.y = lerp_angle(node.rotation.y, -float(body["heading"]) - PI * 0.5, clampf(delta * 8.0, 0.0, 1.0))
 		var ragdoll: Node3D = node.get_node("Rig")
-		node.get_node("Chair").visible = state == SIT   # on a chair marker or a seat by the camp fire (server_npcs.gd _step_busy)
+		node.get_node("Chair").visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
 		node.get_node("Bed").visible = state == SLEEP
 		var pace: float = lerpf(float(body.get("pace", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), clampf(delta * 5.0, 0.0, 1.0))
 		body["pace"] = pace
@@ -636,8 +636,8 @@ func _make_body(id: String) -> Node3D:
 
 	ragdoll.animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	ragdoll.play("idle")
-	# The furniture they use goes with them (shown by state): a chair under a sitter, a bed under a sleeper. The markers are on the
-	# server; a permanent chair or bed would be a placed structure.
+	# A bed under a sleeper out in the open (shown by state); a camp NPC sleeps in its wagon, unseen, and sits on the camp's fixed chairs, so
+	# its Chair stays hidden (R-NPC-CAMP-WAGONS, Dave 11 Dec 2026: chairs "permanently set by the fires", never pulled out).
 	var chair: Node3D = BuildingLook.chair()
 	chair.name = "Chair"
 	chair.visible = false

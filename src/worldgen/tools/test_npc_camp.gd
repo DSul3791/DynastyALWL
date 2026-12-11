@@ -267,6 +267,26 @@ func _npcs(fire: Vector2, own: Dictionary) -> void:
 	var seat: Dictionary = npcs._pick_task(npcs.npcs["tobin"], "post_tobin", 3.0, false)
 	var kitchen: Dictionary = NpcCamp.caravan_wagons().filter(func(w): return (w["owners"] as Array).has("tobin"))[0]
 	check(str(seat["kind"]) == "seat" and Vector2(seat["pos"].x, seat["pos"].z).distance_to(Vector2(float(kitchen["fire"]["x"]), float(kitchen["fire"]["z"]))) < float(life["seat_m"]) + 0.1, "Tobin sits by his own household's fire")
+	var seat_again: Dictionary = npcs._pick_task(npcs.npcs["tobin"], "post_tobin", 3.0, false)
+	check(seat_again["pos"] == seat["pos"] and not NpcCamp.seat_of("tobin").is_empty() and NpcCamp.seat_of("tobin")["npc"] == "tobin", "his chair stays where it is: the same seat every time (R-NPC-CAMP-WAGONS)")
+	var seat_spots: Array = NpcCamp.seats().map(func(st): return Vector2(float(st["x"]), float(st["z"])))
+	var apart: bool = true
+
+	for a in seat_spots.size():
+		for b in range(a + 1, seat_spots.size()):
+			apart = apart and (seat_spots[a] as Vector2).distance_to(seat_spots[b]) > 0.9
+
+	check(seat_spots.size() >= 8 and apart, "one fixed chair for each sitter, none on another (%d)" % seat_spots.size())
+	life["seat_share"] = 0.0
+	var wagon: Dictionary = NpcCamp.wagon_of("tobin")
+	var mimed: bool = false
+
+	for i in 60:   # every pick of WORK is at its wagon or its oxen: no work mimed at empty ground
+		var job: Dictionary = npcs._pick_task(npcs.npcs["tobin"], "post_tobin", 3.0, false)
+		var near_thing: bool = Vector2(job["pos"].x, job["pos"].z).distance_to(NpcCamp.wagon_door(wagon)) < 0.6 or (wagon["draft"] as Array).any(func(f): return Vector2(job["pos"].x, job["pos"].z).distance_to(f) < 0.1)
+		mimed = mimed or (str(job["kind"]) == "task" and not near_thing)
+
+	check(not mimed and not wagon.is_empty() and (wagon["draft"] as Array).size() == 2, "Tobin works only at his wagon or by his two oxen")
 	check((NpcViewScript.look_of("hob").get("busy", []) as Array).size() >= 2 and (NpcViewScript.look_of("ithren").get("busy", []) as Array).has("chop"), "each has their own work clips (Ithren chops)")
 
 	# Another NPC never takes a camp spot.

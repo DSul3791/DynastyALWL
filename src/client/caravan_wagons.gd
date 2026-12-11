@@ -11,6 +11,8 @@ extends Node3D
 # shortcut: the draught animals are scenery standing in place (no walking, no server animal); no Low copy of the wagon models yet.
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const BuildingLook := preload("res://src/client/building_look.gd")
+const MARKERS_PATH := "res://data/npcs/markers.json"
 const WHEEL_R := 0.5
 
 var ground_below: Callable   # (Vector3) -> ground height under the point, NAN where the ground's collision is not there yet
@@ -24,6 +26,7 @@ var _scenes: Dictionary = {}   # model path -> its PackedScene, or null when it 
 var _players: Dictionary = {}   # wagon id -> the idle players of the animals stood so far
 static var _lengths: Dictionary = {}   # animal kind -> its models.json length_m
 static var _spots: Array = []
+var _chairs: Node3D = null   # the camp's fixed chairs (R-NPC-CAMP-WAGONS), built once near
 
 
 static func cfg() -> Dictionary:
@@ -54,6 +57,8 @@ func update(player: Vector3) -> void:
 	var draw_m: float = float(cfg().get("draw_m", 200.0))
 	var animate_m: float = float(cfg().get("animate_m", 60.0))
 
+	_update_chairs(player, draw_m)
+
 	for w in NpcCamp.caravan_wagons():
 		var id: String = str(w["id"])
 		var d: float = Vector2(player.x, player.z).distance_to(Vector2(float(w["x"]), float(w["z"])))
@@ -78,6 +83,58 @@ func update(player: Vector3) -> void:
 				add_child(node)
 				_built[id] = node
 				_animals[id] = int(w.get("draft_n", 0))
+
+
+# The camp's chairs stay where they are (Dave 11 Dec 2026, R-NPC-CAMP-WAGONS: "their chairs should be permanently set by the fires under their
+# tree"): one by each fire for each of its sitters (NpcCamp.seats, where the server sits them) and one on every chair and table marker
+# (markers.json), turned as the NPC sits on it (npc_view.gd: node yaw -heading - PI/2). Built once within draw_m of the camp tree, freed past it.
+func _update_chairs(player: Vector3, draw_m: float) -> void:
+	var tree: Vector2 = NpcCamp.tree_spot()
+
+	if not tree.is_finite():
+		return
+
+	var d: float = Vector2(player.x, player.z).distance_to(tree)
+
+	if _chairs != null:
+		if d > draw_m + 30.0:
+			_chairs.queue_free()
+			_chairs = null
+
+		return
+
+	if d > draw_m or not ground_below.is_valid():
+		return
+
+	var spots: Array = []   # [x, z, heading]
+
+	for seat in NpcCamp.seats():
+		spots.append([float(seat["x"]), float(seat["z"]), float(seat["heading"])])
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MARKERS_PATH)) if FileAccess.file_exists(MARKERS_PATH) else null
+	var rows: Array = (parsed.get("markers", []) if parsed is Dictionary else (parsed if parsed is Array else []))
+
+	for row in rows:
+		if str(row.get("kind", "")) in ["chair", "table"]:
+			spots.append([float(row["x"]), float(row["z"]), deg_to_rad(float(row.get("yaw", 0.0)))])
+
+	var root: Node3D = Node3D.new()
+	root.name = "CampChairs"
+
+	for spot in spots:
+		var y: float = float(ground_below.call(Vector3(spot[0], 0.0, spot[1])))
+
+		if is_nan(y):
+			root.free()
+			return   # its ground is not in yet: the next update tries again
+
+		var chair: Node3D = BuildingLook.chair()
+		chair.position = Vector3(spot[0], y, spot[1])
+		chair.rotation.y = -float(spot[2]) - PI * 0.5
+		root.add_child(chair)
+
+	add_child(root)
+	_chairs = root
 
 
 # The wagon's model once its worker load is done: the PackedScene, false with no file (the stand-in is drawn), null while it loads.
