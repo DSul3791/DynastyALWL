@@ -396,7 +396,25 @@ static func _compute(data: Dictionary) -> void:
 		for n in range(NAMES.size()):
 			named[NAMES[n]] = shapes[n]
 
-		HairFit.room(verts, room_verts, named, head_mid, hair_room)
+		# The hair is fitted from the middle of the skull. The head bone's middle is there on Bodies A and B, but a Meshy body with its head pushed forward
+		# (the stage 3 half-orcs and dwarves, 11 Dec 2026) has it up to 12 cm behind the skull's middle, near the back of the head: every direction from there met
+		# hair a few cm out and face 20 cm out, so the fit could not clear the head (Lane A: up to 186 mm through). So: the bone's middle at its height, moved
+		# across to the middle of the skull's points above it.
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+
+		for v in room_verts:
+			if (verts[v] - head_mid).dot(up) > 0.0:
+				lo = lo.min(verts[v])
+				hi = hi.max(verts[v])
+
+		var skull_mid: Vector3 = head_mid
+
+		if lo.x <= hi.x:
+			var across: Vector3 = (lo + hi) * 0.5 - head_mid
+			skull_mid = head_mid + across - up * across.dot(up)
+
+		HairFit.room(verts, room_verts, named, skull_mid, hair_room)
 
 		for n in range(shapes.size()):
 			var one: Array = []
