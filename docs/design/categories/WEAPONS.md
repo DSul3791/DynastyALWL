@@ -5,9 +5,11 @@ Melee weapons, bows, slings, crossbows, shields, ammunition and how fights feel.
 Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new thought of Dave's in his words with its date, and each decision with its date; newer lines win. A ruling also goes to `docs/RULINGS.md` by its procedure. Index: [Category design documents](INDEX.md).
 
 ## Dave's thoughts
+- 11 Dec 2026: "when you right click a tool or weapon you should have the option to deconstruct. you get back 100% of the materials that are in the actual item ... with a 0 skill you make tools with a minus 50% ... 24 ... between -10% and +10% ... 100% where you get a 50% to 100% bonus." Full words in R-ITEM-DECONSTRUCT.
 None recorded here yet; his words so far are in the rulings below.
 
 ## Decisions
+- 11 Dec 2026 (R-ITEM-DECONSTRUCT, R-ITEM-CRAFT-QUALITY): right-click a tool, weapon or armour piece > Deconstruct gives back each recipe input at full count (Copper - Axe: 2 Copper ingots and a Stick); binding, glue, dye, rivets and nails are used up. Each crafted piece rolls a bonus by Crafting skill: -50 % at 0, -10 to +10 % at 24, +50 to +100 % at 100, on damage or armour, durability and dulling.
 - 3 Dec 2026 (R-COMBAT-HIT-FELT): hits must be felt: knock back, sound, red at the screen edges.
 - 3 Dec 2026 (R-COMBAT-DODGE): Control plus a direction dodges; no duck.
 - 22 Nov 2026 (R-CORE-NO-DEATH, rule): at 1 HP you take no more damage.
@@ -15,6 +17,7 @@ None recorded here yet; his words so far are in the rulings below.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
+- R-ITEM-DECONSTRUCT
 - R-COMBAT-HIT-FELT
 - R-COMBAT-DODGE
 - R-CORE-NO-DEATH
