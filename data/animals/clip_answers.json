@@ -1,5 +1,5 @@
 {
-	"about": "Each animal model's clip height shares and skin answers, measured by tools/clip_answers.gd. absent: kind|scene drawn with the code-built body (no file or no mesh here).",
+	"about": "Each animal model's clip height shares and skin answers, measured by tools/clip_answers.gd. absent: kind|scene not drawn from its own file here (no file or no mesh, or a stand-in look replaced by the row's own bodies).",
 	"absent": [],
 	"models": {
 		"alligator|res://assets/animals/alligator/Alligator_Al.glb": {
