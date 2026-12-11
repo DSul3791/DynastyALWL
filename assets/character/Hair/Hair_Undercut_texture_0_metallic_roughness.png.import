@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://do4edgs3g42qt"
+uid="uid://b2cw87smte7o6"
 path.s3tc="res://.godot/imported/Hair_Undercut_texture_0_metallic_roughness.png-3b8dd5f23bf8b8b6e183fd1dc1c71dfa.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "d10042b79089363782b8ca1fdd3fb6c6"
+"md5": "bd5192b21135ee4934f57b01ae8dd12f"
 }
 
 [deps]
