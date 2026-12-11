@@ -58,3 +58,6 @@ assets/character/Hair/Hair_TopKnot*.glb filter=lfs diff=lfs merge=lfs -text
 assets/character/Hair/Hair_TopKnot*.png filter=lfs diff=lfs merge=lfs -text
 assets/character/Hair/Hair_Undercut*.glb filter=lfs diff=lfs merge=lfs -text
 assets/character/Hair/Hair_Undercut*.png filter=lfs diff=lfs merge=lfs -text
+# All hair styles through Git LFS (stage 3 remake, 11 Dec 2026: about 28k triangles and 2k textures each)
+assets/character/Hair/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/character/Hair/*.png filter=lfs diff=lfs merge=lfs -text
