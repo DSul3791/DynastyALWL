@@ -15,6 +15,8 @@ const KeyBindings := preload("res://src/client/key_bindings.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
+const UpdatePage := preload("res://scenes/update/update.gd")
+const HISTORY_PATH := "res://data/update_history.json"   # tools/make_history_page.py: every build's new features, fixes and ideas
 
 const SHOW_ADMIN := true
 const BUTTON_W := 300.0
@@ -284,6 +286,9 @@ func _refresh_idle_button() -> void:
 
 func _build_settings() -> void:
 	var settings: VBoxContainer = _page("settings")
+	# Dave 11 Dec 2026 (R-RELEASE-NEW-FEATURES): the top two buttons open the whole history, newest build first, in the after-update window.
+	_button(settings, "Features list", func(): _history("Features list - new features and ideas put in, newest build first. The first column is who asked for it (*Dev is the team).", UpdatePage.FEATURE_PARTS))
+	_button(settings, "Bug Fixes", func(): _history("Bug Fixes - newest build first. The first column is who reported it first (*Dev is the team).", UpdatePage.FIX_PARTS))
 	_button(settings, "Display", func(): show_page("display"))
 	_button(settings, "Sound", func(): show_page("sound"))
 	_button(settings, "Gameplay", func(): show_page("gameplay"))
@@ -296,6 +301,12 @@ func _build_settings() -> void:
 		_admin_buttons.append(_button(settings, "Admin", func(): show_page("admin")))
 
 	_button(settings, "Back", func(): show_page("main"))
+
+
+func _history(title: String, parts: Array) -> void:
+	var builds: Array = UpdatePage.history_builds(FileAccess.get_file_as_string(HISTORY_PATH)) if FileAccess.file_exists(HISTORY_PATH) else []
+	var close: Button = UpdatePage.history_window(root, builds, title, parts)
+	close.pressed.connect(func(): close.get_meta("window").queue_free())
 
 
 func _build_display() -> void:

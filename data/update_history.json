@@ -1,0 +1,708 @@
+{
+ "builds": [
+  {
+   "build": "next",
+   "date": "",
+   "note": "Coming with the next release. Not out yet.",
+   "new_features": [
+    "River net: set one across a stream, then pull the fish out by hand.",
+    "Blueberries: sow them in autumn, then make jam or compote.",
+    "Tame animals: hold E on one for commands like follow, stay and guard.",
+    "Logging axe: fell a big tree as one trunk, then saw 8 ft or 12 ft logs off it.",
+    "Sawmill: build one with the hammer, set its water wheel over running water, and saw logs into planks.",
+    "Dragons: find the gold and silver dragons and press E to talk with them.",
+    "Screenshots: F12 takes three pictures; Shift+F12 takes one with details for a bug report.",
+    "Hammer: it now builds all tables, workbenches, furniture and stations.",
+    "UI size: Esc > Settings > Display makes every window and the HUD bigger or smaller."
+   ],
+   "fixes": [
+    {
+     "by": "TINY",
+     "what": "E did not eat food in an open chest or station screen, or on the hotbar.",
+     "how": "E eats food in every inventory screen and on the hotbar."
+    },
+    {
+     "by": "*Dev",
+     "what": "Running looked like short, quick steps.",
+     "how": "Sprinting now takes long strides."
+    },
+    {
+     "by": "*Dev",
+     "what": "Comfort did not come back after you dried off.",
+     "how": "Drying gives back the comfort that getting wet took."
+    },
+    {
+     "by": "*Dev",
+     "what": "Logs hung in the air where the ground had been dug away.",
+     "how": "Logs roll on the ground as it is now, dug or filled."
+    },
+    {
+     "by": "*Dev",
+     "what": "Very little copper where tin is found.",
+     "how": "More and bigger copper rocks near tin, and bigger stone boulders inland."
+    },
+    {
+     "by": "*Dev",
+     "what": "Doors mostly offered \"take down\" instead of open.",
+     "how": "E opens or shuts a door when you look anywhere on it."
+    },
+    {
+     "by": "*Dev",
+     "what": "The build screen also opened on R.",
+     "how": "Right click only; R turns the piece."
+    },
+    {
+     "by": "*Dev",
+     "what": "The inner voice was silent for hours, then suddenly loud.",
+     "how": "It speaks from the start, quieter, and tells you your next goal."
+    },
+    {
+     "by": "*Dev",
+     "what": "Roof 65 pieces had the wrong slope, and roofs had no inside corners.",
+     "how": "Roof 65 is lower as it should be, and every tier has inside corners."
+    },
+    {
+     "by": "*Dev",
+     "what": "A roof panel overhead could not be taken down or repaired from the floor.",
+     "how": "Reach is measured from your eyes."
+    },
+    {
+     "by": "*Dev",
+     "what": "Hitting a blueprint with the hammer said it needed no repair unless you hit its legs.",
+     "how": "A hit anywhere on a blueprint builds it."
+    },
+    {
+     "by": "*Dev",
+     "what": "The hammer sometimes finished the blueprint next to the one you aimed at.",
+     "how": "Only the blueprint under the crosshair is hit, its name and materials always show, and taking one down asks you to press Enter."
+    },
+    {
+     "by": "*Dev",
+     "what": "It was not clear how to found or join a clan.",
+     "how": "The Clan page (L) explains both and shows your invites."
+    },
+    {
+     "by": "*Dev",
+     "what": "Rock and ore piles looked like perfect pyramids.",
+     "how": "Small piles lie spread in one layer; big piles are low rounded mounds."
+    },
+    {
+     "by": "*Dev",
+     "what": "The welcome card ignored the text size setting.",
+     "how": "It follows the text size."
+    },
+    {
+     "by": "*Dev",
+     "what": "Local Play closed with no word when its own server did not answer.",
+     "how": "It now says it cannot reach the server, with a Quit button."
+    },
+    {
+     "by": "*Dev",
+     "what": "Many boulders made a noise when hit but gave no rock.",
+     "how": "Every boulder and rock breaks, and boulder fields hold much more iron and copper, and some tin."
+    },
+    {
+     "by": "*Dev",
+     "what": "Chests could not be placed close to a wall or to each other.",
+     "how": "Chests and storage go right up to walls and each other."
+    },
+    {
+     "by": "*Dev",
+     "what": "Hob had only one backpack for sale.",
+     "how": "Every trader keeps at least 4 of each item."
+    },
+    {
+     "by": "*Dev",
+     "what": "The planting list said \"not now\" for out-of-season seeds.",
+     "how": "It says \"Wrong season\"."
+    }
+   ],
+   "ideas": [
+    {
+     "by": "DungeonMaster",
+     "what": "Mark the map by hand.",
+     "how": "Double-click the map (M) to place a named mark; marks stay on the map only, with no arrow or distance on the screen."
+    },
+    {
+     "by": "TINY",
+     "what": "Drop part of a stack.",
+     "how": "Shift+D drops one and S splits a stack; the pack tooltip now says so."
+    },
+    {
+     "by": "*Dev",
+     "what": "Bigger chicken coops.",
+     "how": "Seven tiers, Crude to Fortified, holding 5 to 35 birds, with one shared store; upgrade in place with the Hammer's Repair mode."
+    },
+    {
+     "by": "*Dev",
+     "what": "Coop birds need feeding.",
+     "how": "Coops eat any plant food and worms; unfed birds stop laying, and after 3 game days without food one bird dies each day, with warnings first."
+    },
+    {
+     "by": "*Dev",
+     "what": "Breed your birds.",
+     "how": "Birds are hens or males; a male and a hen of the same kind in a fed coop lay some fertile eggs, which hatch chicks that grow up over two game weeks."
+    },
+    {
+     "by": "*Dev",
+     "what": "Eggs from wild birds.",
+     "how": "Pheasants and grouse in a coop lay their own eggs, eaten raw or boiled."
+    },
+    {
+     "by": "*Dev",
+     "what": "Breed rabbits.",
+     "how": "Two or more fed rabbits in a rabbit cage have young."
+    },
+    {
+     "by": "*Dev",
+     "what": "A tent.",
+     "how": "A hide wall tent built with the hammer, with rain cover and a bed spot, tall enough to stand on the bed."
+    },
+    {
+     "by": "*Dev",
+     "what": "Proper bird looks.",
+     "how": "Grouse, seabirds and songbirds have their own bird models."
+    },
+    {
+     "by": "*Dev",
+     "what": "Sleighs that fit what they carry.",
+     "how": "A Small sleigh for small goods, and a new Log sleigh that holds and shows up to 4 logs."
+    },
+    {
+     "by": "*Dev",
+     "what": "Logs pile like stones.",
+     "how": "A log you drop near another joins its pile, lined up with the first log."
+    },
+    {
+     "by": "*Dev",
+     "what": "Rustic and Refined should look different.",
+     "how": "Rustic is a cedar log home; Refined walls are smooth boards with trim."
+    },
+    {
+     "by": "*Dev",
+     "what": "Close the ends of a roof.",
+     "how": "Gable ends for every roof tier."
+    },
+    {
+     "by": "*Dev",
+     "what": "Buildings should wear.",
+     "how": "Every tier wears with weather, lower tiers faster; under a roof things last longer; a worn-out piece collapses into half its materials."
+    },
+    {
+     "by": "*Dev",
+     "what": "Copper tools worth having.",
+     "how": "Copper hits like stone but lasts much longer and can be mended at the smithy; stone tools cannot be mended."
+    },
+    {
+     "by": "*Dev",
+     "what": "Goals that start with the basics.",
+     "how": "Make fibre clothes first, then twine, a torch, wooden tools and stone tools; the goals also teach tool care."
+    },
+    {
+     "by": "*Dev",
+     "what": "An inner voice that welcomes you.",
+     "how": "A new character hears a short hello explaining the inner voice, in a voice of its own."
+    },
+    {
+     "by": "*Dev",
+     "what": "A way out when you are stuck.",
+     "how": "Type /unstuck in chat; it works only if you are really stuck and never puts you inside someone's building."
+    },
+    {
+     "by": "*Dev",
+     "what": "Sneaking should hide you from players too.",
+     "how": "Another player's name tag hides while they crouch or crawl."
+    },
+    {
+     "by": "*Dev",
+     "what": "Clothes that suit the weather.",
+     "how": "Wool stays warm when wet, each fabric has its own warmth limit, and cloaks shed rain."
+    },
+    {
+     "by": "*Dev",
+     "what": "Clothes that matter for stealth.",
+     "how": "What you wear changes how noisy and visible you are."
+    },
+    {
+     "by": "*Dev",
+     "what": "Animals see like real animals.",
+     "how": "Each kind sees better by day or by night, and a torch makes you very easy to spot."
+    },
+    {
+     "by": "*Dev",
+     "what": "Better fishing gear.",
+     "how": "Primitive, Good and Quality fishing rods and fish traps; better gear catches more and bigger fish."
+    },
+    {
+     "by": "*Dev",
+     "what": "Archery and cooking skills.",
+     "how": "Archery (under Fighting) and Cooking (under Trades)."
+    },
+    {
+     "by": "*Dev",
+     "what": "Trainers by type.",
+     "how": "Edda is the Weapons Trainer and Hob the Craftsman."
+    },
+    {
+     "by": "*Dev",
+     "what": "Show when a skill rises.",
+     "how": "A notice like \"Stealth +1\" shows at the middle left and fades."
+    },
+    {
+     "by": "*Dev",
+     "what": "Your own password.",
+     "how": "Each player can have their own password to join the game and to sign in to this site."
+    },
+    {
+     "by": "*Dev",
+     "what": "No pointless materials.",
+     "how": "17 materials that had no use are gone; every plant stays."
+    },
+    {
+     "by": "*Dev",
+     "what": "Stealth gear.",
+     "how": "A ghillie suit, soft boots, black dye, and stealthy and studded leather."
+    },
+    {
+     "by": "*Dev",
+     "what": "Move hotbar items into a chest quickly.",
+     "how": "With a chest or station open, T moves a hotbar item into it."
+    }
+   ]
+  },
+  {
+   "build": 12155,
+   "date": "2026-12-04",
+   "note": "Also has everything from build 12104, which never went out.",
+   "fixes": [
+    {
+     "by": "slayervegeta",
+     "what": "With a goal card up you could walk but not look around.",
+     "how": "The card leaves the mouse alone; Enter closes it."
+    },
+    {
+     "by": "slayervegeta",
+     "what": "Players could push Hob's horses around the camp.",
+     "how": "The horses stand their ground."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The loading screen was full of technical text.",
+     "how": "Plain steps and a bar that fills as the land loads."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Wild cabbage could not be eaten.",
+     "how": "Raw cabbage, carrot, turnip, peas and beet are food."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Many items, such as seeds, had no picture.",
+     "how": "Seeds and most other items without a picture now borrow a fitting one, and 241 items got their own. Some armour, weapons, clothing and furniture still show only a name."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The character ran along the pond bottom instead of swimming.",
+     "how": "Water 1 m deep floats you, and wading slows with depth."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Walking off while drinking glided the body across the ground.",
+     "how": "Moving ends the drink and the legs walk."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The axe goal said to put the axe on the hotbar, but it goes there by itself.",
+     "how": "The hint says where it goes and which key holds it."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The character screen spun too fast and the hips turned apart from the chest.",
+     "how": "It turns slowly, without the leg motion."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The stick trap would not take raspberries as bait.",
+     "how": "Every edible wild berry is bait."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Roast fiddleheads and roast chestnuts became the same food.",
+     "how": "Each roast gives its own food."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "No sound when hovering a title page button.",
+     "how": "A quiet click on hover."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Water stood like a wall near the spawn.",
+     "how": "Water at a river's edge now runs off instead of standing as a wall."
+    },
+    {
+     "by": "*Dev",
+     "what": "A chained craft worked for one player and not another at the same spot.",
+     "how": "The crafting window sees what lies nearby and picks fibre twine first."
+    },
+    {
+     "by": "*Dev",
+     "what": "A dead grouse looked like a deer, and a dead gull held its wings up.",
+     "how": "Each dead animal looks like what it is and lies flat."
+    },
+    {
+     "by": "*Dev",
+     "what": "Some birds stood in the air.",
+     "how": "Flying birds fly and glide; no bird stands in the air."
+    },
+    {
+     "by": "*Dev",
+     "what": "Animals popped in and out where you could see them.",
+     "how": "They come and go out of sight."
+    },
+    {
+     "by": "*Dev",
+     "what": "Digging under a river left a hole in the water.",
+     "how": "The water stays level over the dug bed."
+    },
+    {
+     "by": "*Dev",
+     "what": "A friend saw different ground after digs and gardens.",
+     "how": "Everyone sees the same ground, even if they join later."
+    },
+    {
+     "by": "*Dev",
+     "what": "Things the world lays down could sit under the ground.",
+     "how": "Nothing sits under the ground, and nests sit on dry ground."
+    },
+    {
+     "by": "*Dev",
+     "what": "A hitch on the first axe or pick blow.",
+     "how": "Gone."
+    },
+    {
+     "by": "*Dev",
+     "what": "Torches made a haze in fog.",
+     "how": "No haze."
+    },
+    {
+     "by": "*Dev",
+     "what": "Changing ground looks (bog rust, falls, light under water) showed only on the newest ground.",
+     "how": "They show on all ground."
+    }
+   ],
+   "ideas": [
+    {
+     "by": "slayervegeta",
+     "what": "Chat with other players.",
+     "how": "T opens chat with Public, Clan and nearby (50 m) channels."
+    },
+    {
+     "by": "slayervegeta",
+     "what": "Groups or parties.",
+     "how": "Clans with members and elders, and a Clan page in the Journal."
+    },
+    {
+     "by": "slayervegeta",
+     "what": "Tame animals; keep chickens for eggs.",
+     "how": "Tame any animal by feeding it; catch live chickens in a stick trap and keep them in a coop for eggs."
+    },
+    {
+     "by": "slayervegeta",
+     "what": "A health bar.",
+     "how": "A thin red health line under the heartbeat line."
+    },
+    {
+     "by": "slayervegeta",
+     "what": "The goal-done box stays up too long.",
+     "how": "It now goes after 2.5 seconds."
+    },
+    {
+     "by": "slayervegeta",
+     "what": "Make stones easier to find.",
+     "how": "Many more loose stones, small stone heaps you can spot, and digging gravel turns up stones."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Let the goals box follow the goal I pick.",
+     "how": "Track a goal on the Goals page and it shows on the second line."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "A sign before passing out.",
+     "how": "No pop-up notice, by design: the heart line turns from green to yellow, orange and red as your heart beats faster, and the heartbeat pounds louder. At red you are about to pass out."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The rain cloud icon: is it rain or wet?",
+     "how": "The wet icon is now a dripping shirt."
+    },
+    {
+     "by": "*Dev",
+     "what": "Plants should not always give seeds.",
+     "how": "Wild plants give seed 30% of the time, wild carrots grow in mixed patches, and carrot and turnip seed come from seed plants."
+    },
+    {
+     "by": "*Dev",
+     "what": "Mines.",
+     "how": "Place a Mine shaft with the hammer and dig it out; copper, tin and iron run in veins with their colour in the walls."
+    },
+    {
+     "by": "*Dev",
+     "what": "Pit traps.",
+     "how": "Dig Small, Large or Huge pits, spiked if you like; animals fall into a covered pit."
+    },
+    {
+     "by": "*Dev",
+     "what": "Live catches and cages.",
+     "how": "The stick trap catches animals alive; rabbit cage and wicker, wooden and iron bird cages."
+    },
+    {
+     "by": "*Dev",
+     "what": "Sneaking.",
+     "how": "A Stealth skill: animals must face you and see you clearly to notice you."
+    },
+    {
+     "by": "*Dev",
+     "what": "Fights that feel real.",
+     "how": "Hits push back and knock down, with sounds and a red haze; dodge with Ctrl and a direction."
+    },
+    {
+     "by": "*Dev",
+     "what": "Trade anything.",
+     "how": "Hob makes a deal for anything in your pack."
+    },
+    {
+     "by": "*Dev",
+     "what": "Bandits that rob.",
+     "how": "Bandits can ask a toll or rob you, and say what they took."
+    },
+    {
+     "by": "*Dev",
+     "what": "Simple cooking on the fire.",
+     "how": "Meat, fish, roots and nuts cook straight on a fire; apples and pears roast in a pan."
+    },
+    {
+     "by": "*Dev",
+     "what": "Goals that teach the basics first.",
+     "how": "Tools, food, shelter, the kiln, then copper and tin; the Goals box shows your next goal first."
+    },
+    {
+     "by": "*Dev",
+     "what": "Skills explained.",
+     "how": "The Skills page says how to raise each skill; trainers teach at 24, 49 and 74."
+    },
+    {
+     "by": "*Dev",
+     "what": "Make every trap at one place.",
+     "how": "All traps are made at the workbench."
+    }
+   ]
+  },
+  {
+   "build": 11689,
+   "date": "2026-12-01",
+   "fixes": [
+    {
+     "by": "DungeonMaster",
+     "what": "No animals or fish to be found.",
+     "how": "Deer, bears, boar and other big game are now sent to your game out to 200 m instead of 120 m."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Inventory and gear empty after the update.",
+     "how": "Each new build is a new world; the site and the game now say so, and a returning character is told once."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "No title music and no sound settings on the title page.",
+     "how": "Title music added, with a Music slider on the title page."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The game asked for the password a second time while loading.",
+     "how": "It asks once."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The character looked around too much, and odd jumps and chop.",
+     "how": "Calmer idle, better jumps and a fixed chop."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "No clue where to find stones; the bed goal named the wrong bed.",
+     "how": "The stone axe goal says stones lie loose on the ground (press E); the bed goal names the right bed."
+    },
+    {
+     "by": "*Dev",
+     "what": "Killing a bear said you hunted a rabbit.",
+     "how": "The hunt message names the animal you killed."
+    },
+    {
+     "by": "*Dev",
+     "what": "Lying down always looked like sleeping; no crawl.",
+     "how": "Z drops you flat to crawl; crouching and crawling make you much harder for animals to see and hear."
+    },
+    {
+     "by": "*Dev",
+     "what": "When passing out you kept running and working, and woke to loud footsteps.",
+     "how": "You drop at once and lose control until you come round, and wake calm and quiet."
+    },
+    {
+     "by": "*Dev",
+     "what": "The animal sign sound was loud and always played.",
+     "how": "Much quieter, and only with a hunting weapon, snare or trap in hand."
+    },
+    {
+     "by": "*Dev",
+     "what": "A bear could be outrun on foot and roared all the time.",
+     "how": "Bears outrun you, fight back when chased down or cornered, and stay quiet."
+    },
+    {
+     "by": "*Dev",
+     "what": "A snared animal did not lie in the snare.",
+     "how": "It lies in the snare; E takes it and resets the snare."
+    },
+    {
+     "by": "*Dev",
+     "what": "The witness tree's whole canopy glowed violet at night.",
+     "how": "Only the violet veins in the leaves glow, as designed."
+    },
+    {
+     "by": "*Dev",
+     "what": "A running animal's call stayed where it started.",
+     "how": "The sound follows the animal."
+    },
+    {
+     "by": "*Dev",
+     "what": "Every killed animal was just called \"Carcass\".",
+     "how": "It says Dead and the animal's name."
+    },
+    {
+     "by": "*Dev",
+     "what": "Geese waddled around and never flew away.",
+     "how": "A startled goose honks, takes off and flies away."
+    },
+    {
+     "by": "*Dev",
+     "what": "A far player's spear stuck out of their body.",
+     "how": "Other players' spears are held in the hand at any distance."
+    },
+    {
+     "by": "*Dev",
+     "what": "The bow sat between the eye and the crosshair when aiming.",
+     "how": "The bow is held to the side so you can see the target."
+    },
+    {
+     "by": "*Dev",
+     "what": "Killed animals turned into a crude home-made body.",
+     "how": "The animal's own model falls over and lies dead."
+    },
+    {
+     "by": "*Dev",
+     "what": "Slow rivers sounded like a windstorm or roaring rapids.",
+     "how": "Water sound follows how fast it really flows; slow water is quiet."
+    },
+    {
+     "by": "*Dev",
+     "what": "Backpacks had big blocks instead of straps.",
+     "how": "Real straps over the shoulders."
+    },
+    {
+     "by": "*Dev",
+     "what": "Baby deer had antlers.",
+     "how": "Fawns are drawn as hinds, and calves have no antlers."
+    },
+    {
+     "by": "*Dev",
+     "what": "The stone spear failed to craft when it had to make the wooden spear first.",
+     "how": "Chained crafts make each part in turn."
+    },
+    {
+     "by": "*Dev",
+     "what": "Fish jumped where the river was too deep to fish, with no fish by the banks.",
+     "how": "Some schools keep to the shallows, and fish shadows show at any depth."
+    },
+    {
+     "by": "*Dev",
+     "what": "Roast fish said 6 days but went off the same day.",
+     "how": "Cooked food now keeps as long as it says."
+    },
+    {
+     "by": "*Dev",
+     "what": "Fighting skills showed as locked.",
+     "how": "Every skill except magic is open from 1."
+    },
+    {
+     "by": "*Dev",
+     "what": "Traps caught nothing over a night you slept through; bird traps took no bait.",
+     "how": "Traps check every hour you slept, and bird traps are baited with seeds or berries."
+    },
+    {
+     "by": "*Dev",
+     "what": "The fibre backpack gave more slots instead of more carry weight.",
+     "how": "Backpacks raise how much you can carry, as designed."
+    },
+    {
+     "by": "*Dev",
+     "what": "Your wet number sat still while drying, then vanished.",
+     "how": "It counts down a percent at a time; by a fire under cover you dry within 2 minutes."
+    },
+    {
+     "by": "*Dev",
+     "what": "A falling tree played an old fake sound as well as the real one.",
+     "how": "Only the real recording plays."
+    }
+   ],
+   "ideas": [
+    {
+     "by": "DungeonMaster",
+     "what": "An aiming mark to see what you point at.",
+     "how": "Inspect mode (/) shows a + in the middle of the screen."
+    }
+   ]
+  },
+  {
+   "build": 10587,
+   "date": "2026-11-24",
+   "fixes": [
+    {
+     "by": "slayervegeta",
+     "what": "Seeds weighed far too much (one linseed was 5 g).",
+     "how": "Seeds now weigh what real seeds weigh."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "A shrieking noise while the game loaded.",
+     "how": "Removed the noise."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Mud sounds too loud and odd gear sounds when running.",
+     "how": "Quieter mud, and the gear sounds are gone."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The fibre backpack could not be taken off.",
+     "how": "It is now the Fibre - Backpack and shows as something you wear and can take off."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The planting window did not match the tilled soil.",
+     "how": "Planting now matches the ground you tilled."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "No way to drink at the ocean, and no word why.",
+     "how": "It now says the sea water is too salty to drink."
+    },
+    {
+     "by": "*Dev",
+     "what": "Other players' grass trails did not show in multiplayer.",
+     "how": "Grass now flattens where any player walks, and everyone sees it."
+    }
+   ],
+   "ideas": []
+  }
+ ]
+}

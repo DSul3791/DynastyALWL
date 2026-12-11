@@ -174,5 +174,61 @@ func _initialize() -> void:
 	var kinds: Array = thoughts.map(func(t: Array) -> String: return str(t[2]))
 	check(not kinds.has(ItemsScript.HELLO_KIND), "a returning character hears no hello (%s)" % str(kinds))
 
+	# New features after an update (R-RELEASE-NEW-FEATURES): the voiced opening line, then the build's lines, once per character per build.
+	var intro: String = str(voice.get("features_intro", [""])[0])
+	var intro_unheard: Array = set_ids.filter(func(set_id: String) -> bool: return not FileAccess.file_exists("res://assets/audio/inner_voice/%s/%s.ogg" % [set_id, intro.md5_text().substr(0, 8)]))
+	check(intro.begins_with("Welcome back") and intro_unheard.is_empty(), "the opening line is voiced in every set (missing %s)" % str(intro_unheard))
+	var history: String = JSON.stringify({"builds": [{"build": "next", "new_features": ["N"]}, {"build": 13000, "new_features": ["A", "B"]}, {"build": 12900}]})
+	check(ItemsScript.features_of(history, 13000) == ["A", "B"] and ItemsScript.features_of(history, 13100) == ["N"], "its own build's lines, else the next build's")
+	check(ItemsScript.features_of("nope", 13000).is_empty(), "a broken history: nothing to say")
+	var shipped: Array = ItemsScript.features_of(FileAccess.get_file_as_string(ItemsScript.FEATURES_PATH), 1)
+	check(not shipped.is_empty() and shipped.all(func(t: Variant) -> bool: return t is String and str(t).length() <= 120), "the game's history has short new-feature lines (%d)" % shipped.size())
+	thoughts.clear()
+	now_s = 300000.0
+	check(not items._guide_check(2) or thoughts.back()[2] != ItemsScript.FEATURES_KIND, "an editor or test build (no stamp) says no features")
+	items.features_build = 13000
+	items.features_lines = ["A", "B"]
+	thoughts.clear()
+	now_s = 400000.0
+	var said: Array = []
+
+	for n in 3:
+		check(items._guide_check(2), "feature part %d said" % (n + 1))
+		check(not items._guide_check(2) and not _said_at(items, now_s + ItemsScript.HELLO_GAP_S - 1.0), "never over the part before it (%d)" % (n + 1))
+		said.append(thoughts.back()[1])
+		check(thoughts.back()[2] == ItemsScript.FEATURES_KIND, "kind %s" % ItemsScript.FEATURES_KIND)
+		now_s += ItemsScript.HELLO_GAP_S
+
+	check(said == [intro, "A", "B"], "the opening line, then each new feature (%s)" % str(said))
+	check(int(items._goal_state_of(2)["hints_seen"].get(ItemsScript.FEATURES_KEY, 0)) == 13000, "kept with the character: once per build")
+	var before: int = thoughts.size()
+	now_s += 1000.0
+	items._guide_check(2)
+	check(not thoughts.slice(before).map(func(t: Array) -> String: return str(t[2])).has(ItemsScript.FEATURES_KIND), "then no more features")
+	items.peer_left(2)
+	items.peer_connected_hello(3, "guide-key-00001")
+	items.report_position(3, Vector3(10.0, 0.0, 10.0))
+	thoughts.clear()
+	now_s = 500000.0
+	items._guide_check(3)
+	now_s += 100.0
+	items._guide_check(3)
+	check(not thoughts.map(func(t: Array) -> String: return str(t[2])).has(ItemsScript.FEATURES_KIND), "the same build again: no features")
+
+	# A new character on a newer build hears the hello, not "welcome back".
+	items.peer_connected_hello(4, "guide-key-00002")
+	items.report_position(4, Vector3(20.0, 0.0, 20.0))
+	thoughts.clear()
+	now_s = 600000.0
+	items._guide_check(4)
+
+	for n in hello.size() + 3:
+		now_s += ItemsScript.GUIDE_GAP_S
+		items._guide_check(4)
+
+	var new_kinds: Array = thoughts.map(func(t: Array) -> String: return str(t[2]))
+	check(new_kinds.has(ItemsScript.HELLO_KIND) and not new_kinds.has(ItemsScript.FEATURES_KIND), "a new character: the hello, no features (%s)" % str(new_kinds))
+	check(int(items._goal_state_of(4)["hints_seen"].get(ItemsScript.FEATURES_KEY, 0)) == 13000, "a new character counts as having heard this build")
+
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

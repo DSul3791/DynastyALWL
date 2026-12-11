@@ -57,6 +57,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-SKILL-UP": ["test_skill_notice"],
     "R-HUD-INNER-VOICE-GUIDE": ["test_inner_voice_guide", "test_welcome_card"],
     "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
+    "R-RELEASE-NEW-FEATURES": ["test_inner_voice_guide", "test_self_update"],
     "R-HUD-INNER-VOICE-HINTS": ["test_inner_voice_guide", "test_fire_burn"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
