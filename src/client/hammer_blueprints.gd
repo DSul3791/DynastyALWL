@@ -296,7 +296,7 @@ func save_plan_near(structure_rows: Array, near: Vector3) -> Dictionary:
 func actions() -> Array:
 	# The knife's line picks no blueprint (kind "repair" is only the plain, default mode), so a knife taken back to a carcass can drop its pick.
 	if tool != "hammer":
-		return [{"kind": "repair", "name": "Knife", "text": "dress a kill, cut bark and carve. Pick a blueprint below to set down a simple wood furnishing or station: it takes what it needs from your pack, the ground and your containers all around you", "can": true}]
+		return [{"kind": "repair", "name": "Knife", "text": "dress a kill, cut bark and carve. Pick a blueprint below to set down a shelf, tool rack or basket: it takes what it needs from your pack, the ground and your containers all around you", "can": true}]
 
 	return [{"kind": "repair", "name": "Hammer/Repair Tool", "text": "repair structures, place blueprints or harvest stones and ores. Left click a worn piece: it is mended from materials on the ground nearby, in containers or in your pack. Left click a blueprint: it takes what it still needs from your pack, the ground and your containers all around you. Left click a boulder: break stone and ore from it", "can": true}, {"kind": "save", "name": "Save building plan", "text": "then left click a building to keep all of it as a plan", "can": true}]
 

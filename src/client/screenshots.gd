@@ -24,8 +24,8 @@ static func burst(node: Node, said: Callable = Callable()) -> void:
 	for k in SHOTS:
 		await RenderingServer.frame_post_draw
 
-		if not node.is_inside_tree():
-			break
+		if not is_instance_valid(node) or not node.is_inside_tree():
+			break   # the scene was freed mid-burst (quit to the menu): stop, and free the key again below
 
 		var image: Image = node.get_viewport().get_texture().get_image()
 
@@ -33,9 +33,9 @@ static func burst(node: Node, said: Callable = Callable()) -> void:
 			saved += 1
 
 		if k < SHOTS - 1:
-			await node.get_tree().create_timer(GAP_S).timeout
+			await (Engine.get_main_loop() as SceneTree).create_timer(GAP_S).timeout   # the tree outlives the scene, so the wait never errors
 
 	_busy = false
 
-	if said.is_valid():
+	if said.is_valid() and is_instance_valid(node):
 		said.call("Saved %d screenshots to %s" % [saved, folder] if saved > 0 else "The screenshots could not be saved")

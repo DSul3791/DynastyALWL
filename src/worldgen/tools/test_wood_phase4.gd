@@ -329,10 +329,10 @@ func benches() -> void:
 		var def: Dictionary = items._structures[kind]
 		var want: Array = rows[kind]
 		check((def.get("sit_spots_x", []) as Array).size() == int(want[0]) and is_equal_approx(float(def["footprint_x"]), float(want[1])) and str(def.get("use", "")) == "sit", "%s seats %d and is %.1f m long" % [kind, int(want[0]), float(want[1])])
-		check(_cost(bp_rows[kind]["cost"]) == _cost(want[2]) and str(bp_rows[kind]["tool"]) == "knife" and not bool(bp_rows[kind].get("retired", false)), "%s costs %s with a knife" % [kind, str(want[2])])
+		check(_cost(bp_rows[kind]["cost"]) == _cost(want[2]) and str(bp_rows[kind].get("tool", "")) == "" and not bool(bp_rows[kind].get("retired", false)), "%s costs %s with the hammer (R-BUILD-KNIFE-SMALL)" % [kind, str(want[2])])
 
 	check(str(items._structures["log_backed_bench"]["sit_face"]) == "front" and str(items._structures["log_bench"]["sit_face"]) == "sides", "the backed bench is sat facing out from its back, the plain ones from either side")
-	check(_cost(bp_rows["log_table"]["cost"]) == _cost([["log", 3], ["twine", 2]]) and str(bp_rows["log_table"]["tool"]) == "knife", "the Log - Table costs 3 Logs and 2 Twine with a knife")
+	check(_cost(bp_rows["log_table"]["cost"]) == _cost([["log", 3], ["twine", 2]]) and str(bp_rows["log_table"].get("tool", "")) == "", "the Log - Table costs 3 Logs and 2 Twine with the hammer")
 	check(rows.keys().all(func(k): return str(items._structures[k]["comfort"]) == "bench"), "every bench counts as a bench for comfort")
 
 
