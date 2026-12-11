@@ -5957,8 +5957,7 @@
 				"Fell a big tree with an Iron - Logging axe"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"logging_bridle": {
 			"name": "Logging bridle",
