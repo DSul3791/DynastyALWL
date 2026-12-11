@@ -5,6 +5,7 @@ const PlayServer := preload("res://src/shared/play_server.gd")
 const JoinAddress := preload("res://src/client/join_address.gd")
 const InstanceLock := preload("res://src/client/instance_lock.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
+const UpdatePage := preload("res://scenes/update/update.gd")
 const RUN_NOTE := "user://server_run.json"
 const STOP_NOTE := "user://server_stop.json"   # asks the server Play started to close (terrain_server._stop_if_asked)
 const STOP_WAIT_MSEC := 60000                   # how long Play waits for that server to save and let go of the port
@@ -74,14 +75,16 @@ func _launch_role(role: String) -> void:
 
 
 # "play" in a client-only build (the testers' download; docs/design/SERVER_PICK_PAGE.md): never a server of its own. The pages, in order:
-# title (once per launch), the server pick page, the character page (or the creator when there is none), then the game. Back here after a
+# the update check (once per launch, scenes/update), title (once per launch), the server pick page, the character page (or the creator when there is none), then the game. Back here after a
 # death, the server is still chosen and the dead character is gone, so the character page comes next. --to-servers (Back to servers from the joining screen,
 # which starts the game again) skips the title.
 func _client_pages() -> void:
 	if AppConfig.has_flag("to-servers") and not Engine.has_meta("title_done"):
 		Engine.set_meta("title_done", true)
 
-	if not Engine.has_meta("title_done"):
+	if not Engine.has_meta("update_checked") and UpdatePage.should_check():
+		get_tree().change_scene_to_file("res://scenes/update/update.tscn")   # once per launch: a newer build installs itself and restarts
+	elif not Engine.has_meta("title_done"):
 		get_tree().change_scene_to_file("res://scenes/title/title.tscn")
 	elif not Engine.has_meta("server_picked"):
 		get_tree().change_scene_to_file("res://scenes/server_pick/server_pick.tscn")

@@ -106,7 +106,7 @@ After the sign-in change (5 Dec 2026), check this first: open https://hannibalsh
 Inside the `hannibalshouse.duckdns.org { ... }` block of `/data/game-web/config/Caddyfile`, just above `file_server browse`:
 
 ```
-	@signin_locked not path /login.html /api/login /api/health /css/* /js/* /fonts/* /art/*
+	@signin_locked not path /login.html /api/login /api/health /css/* /js/* /fonts/* /art/* /latest.json /history.json /downloads/*
 	route {
 		request_header -X-Dynasty-User
 		forward_auth @signin_locked dynasty-reports:8080 {

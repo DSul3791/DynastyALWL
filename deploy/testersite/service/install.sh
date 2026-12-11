@@ -46,7 +46,7 @@ fetch() {  # fetch <path inside deploy/testersite> <where to put it>
 fetch service/reports.py reports.py
 fetch service/compose.yaml compose.yaml
 mkdir -p pages
-for f in index.html bug.html idea.html history.html login.html password.html account.html css/dynasty.css js/tester.js js/contest.js js/account.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
+for f in index.html bug.html idea.html history.html history.json login.html password.html account.html css/dynasty.css js/tester.js js/contest.js js/account.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
 # The Game Wiki (tools/make_wiki.py): its page list names every file in site/wiki/.
 rm -rf pages/wiki
 fetch site/wiki/files.txt pages/wiki/files.txt
@@ -121,31 +121,35 @@ if [ -f "$SITE/index.html" ] && ! grep -q 'id="scores"' "$SITE/index.html"; then
 fi
 rm -rf "$SITE/wiki"   # a page taken out of the wiki leaves the site too
 cp -r pages/. "$SITE/"
-PAGES=("$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/login.html" "$SITE/password.html" "$SITE/account.html" "$SITE/css" "$SITE/js" "$SITE/art" "$SITE/wiki")
+PAGES=("$SITE/index.html" "$SITE/bug.html" "$SITE/idea.html" "$SITE/history.html" "$SITE/history.json" "$SITE/login.html" "$SITE/password.html" "$SITE/account.html" "$SITE/css" "$SITE/js" "$SITE/art" "$SITE/wiki")
 chown -R "$OWNER" "${PAGES[@]}"
 chmod -R a+rX "${PAGES[@]}"
 echo "ok"
 
 say "6. Caddy: /api/ to the report service, the login name on the pages, and the sign-in"
-NEED_API=1; NEED_TPL=1; NEED_SIGNIN=1
+NEED_API=1; NEED_TPL=1; NEED_SIGNIN=1; NEED_OPEN=1
 grep -q 'reverse_proxy /api/\* dynasty-reports:8080' "$CADDYFILE" && NEED_API=0
 grep -qE '^[[:space:]]*templates' "$CADDYFILE" && NEED_TPL=0
 grep -qE '^[[:space:]]*forward_auth @signin_locked' "$CADDYFILE" && NEED_SIGNIN=0
+# The game's auto-update reads /latest.json and the zip with no sign-in (Dave 11 Dec 2026, card: "Open update files only").
+grep -qE '^[[:space:]]*@signin_locked .*/history\.json' "$CADDYFILE" && NEED_OPEN=0
+[ "$NEED_SIGNIN" = 1 ] && NEED_OPEN=0   # the new sign-in block below already leaves them open
 NEED_HOME=$NEED_TPL
 grep -qE '^[[:space:]]*@home[[:space:]]' "$CADDYFILE" && NEED_HOME=0   # a matcher from SERVER.md step 3 done by hand
 if [ "$NEED_SIGNIN" = 1 ] && [ "${COUNT:-0}" = 0 ]; then
   die "no tester has a sign-in password yet, so Caddy's login is left as it is. Run this again and type the starting passwords"
 fi
-if [ "$NEED_API$NEED_TPL$NEED_SIGNIN" = "000" ]; then
+if [ "$NEED_API$NEED_TPL$NEED_SIGNIN$NEED_OPEN" = "0000" ]; then
   echo "Already there; nothing to change."
 else
   grep -qE '^[[:space:]]*file_server' "$CADDYFILE" || die "no file_server line in the Caddyfile; see INSTALL.md, 'By hand'"
   cp -p "$CADDYFILE" "$CADDYFILE.before-reports"
-  awk -v api="$NEED_API" -v tpl="$NEED_TPL" -v home="$NEED_HOME" -v signin="$NEED_SIGNIN" '
+  awk -v api="$NEED_API" -v tpl="$NEED_TPL" -v home="$NEED_HOME" -v signin="$NEED_SIGNIN" -v open="$NEED_OPEN" '
     # the sign-in change: Caddy'"'"'s own login (the basic_auth block) goes, and the login name now comes from the service
     signin == 1 && skip { o = gsub(/\{/, "{"); c = gsub(/\}/, "}"); depth += o - c; if (depth <= 0) skip = 0; next }
     signin == 1 && /^[[:space:]]*basic_?auth([[:space:]].*)?\{[[:space:]]*$/ { skip = 1; depth = 1; next }
     signin == 1 && /header_up X-Dynasty-User/ { next }
+    open == 1 && /^[[:space:]]*@signin_locked not path / { sub(/ \/latest\.json \/downloads\/\*$/, ""); $0 = $0 " /latest.json /history.json /downloads/*" }
     !done && /^[[:space:]]*file_server/ {
       match($0, /^[[:space:]]*/); pad = substr($0, 1, RLENGTH)
       if (tpl == 1) {
@@ -155,8 +159,8 @@ else
       }
       if (signin == 1) {
         print pad "# Tester site sign-in (deploy/testersite/INSTALL.md): the report service checks every page and call but the sign-in page"
-        print pad "# and its css/js/art, and gives the login name in X-Dynasty-User (any such header from the browser is removed first)."
-        print pad "@signin_locked not path /login.html /api/login /api/health /css/* /js/* /fonts/* /art/*"
+        print pad "# and its css/js/art and the game update files, and gives the login name in X-Dynasty-User (any such header from the browser is removed first)."
+        print pad "@signin_locked not path /login.html /api/login /api/health /css/* /js/* /fonts/* /art/* /latest.json /history.json /downloads/*"
         print pad "route {"
         print pad "\trequest_header -X-Dynasty-User"
         print pad "\tforward_auth @signin_locked dynasty-reports:8080 {"
