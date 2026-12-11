@@ -17,7 +17,9 @@ const OWN_SCALE := &"ui_own_scale"     # meta on a node: UI size leaves it (and 
 const BASE_KEY := &"ui_base_px"        # meta: [font size the code asked for, size this file last set]
 const ANCHOR := &"ui_anchor"           # meta Vector2: a canvas point the piece grows about with its group, at the full UI size (the hotbar,
                                        # health bar, status symbols and comfort badge are placed against each other, so they grow as one)
-const WATCHED := &"ui_watched"         # meta: its text and size signals are connected
+const WATCHED := &"ui_watched"         # meta: its text signal is connected
+const WATCHED_RECT := &"ui_watched_rect"  # meta: its move and resize signal is connected
+const SCALED := &"ui_scaled"           # meta: this file set its scale (taken off again when it stops being a piece)
 const FONT_KEYS := [&"font_size", &"normal_font_size", &"bold_font_size", &"italics_font_size", &"mono_font_size"]
 const UI_SIZES := [0.9, 1.0, 1.15, 1.3]
 const UI_NAMES := ["90 %", "100 %", "115 %", "130 %"]
@@ -66,15 +68,28 @@ static func _on_added(node: Node) -> void:
 		return
 
 	var control: Control = node
-	_fit_text(control)
 
-	if not control.has_meta(WATCHED):   # a node taken out and put back keeps its connections
-		control.set_meta(WATCHED, true)
-		control.theme_changed.connect(_fit_text.bind(control))   # the code changed its font size later: that becomes the new asked size
-		control.item_rect_changed.connect(_scale_piece.bind(control))   # moved or resized: a new pivot and fit
+	if _is_text(control):
+		_fit_text(control)
 
-	if control.get_parent() is CanvasLayer or _in_holder(control):
+		if not control.has_meta(WATCHED):   # a node taken out and put back keeps its connections
+			control.set_meta(WATCHED, true)
+			control.theme_changed.connect(_fit_text.bind(control))   # the code changed its font size later: that becomes the new asked size
+
+	if _is_piece(control):
+		if not control.has_meta(WATCHED_RECT):   # only pieces: a list of a thousand rows is never watched
+			control.set_meta(WATCHED_RECT, true)
+			control.item_rect_changed.connect(_scale_piece.bind(control))   # moved or resized: a new pivot and fit
+
 		_scale_piece.call_deferred(control)
+
+
+static func _is_text(control: Control) -> bool:
+	return control is Label or control is Button or control is LineEdit or control is RichTextLabel or control is TextEdit
+
+
+static func _is_piece(control: Control) -> bool:
+	return control.get_parent() is CanvasLayer or _in_holder(control)
 
 
 static func _marked(node: Node, key: StringName) -> bool:
@@ -95,7 +110,7 @@ static func _fit_text(control: Control) -> void:
 	if _busy or not is_instance_valid(control) or not control.is_inside_tree():
 		return
 
-	if not (control is Label or control is Button or control is LineEdit or control is RichTextLabel or control is TextEdit or control is OptionButton):
+	if not _is_text(control):
 		return
 
 	if _marked(control, OWN_TEXT):
@@ -128,13 +143,9 @@ static func _full(control: Control) -> bool:
 	return control.size.x >= view.x - 2.0 and control.size.y >= view.y - 2.0
 
 
-# A plain Control (no script) that covers the canvas or has no size only holds pieces: its children are scaled, not it.
+# A plain Control (no script) that covers the canvas only holds pieces: its children are scaled, not it.
 static func _holder(node: Node) -> bool:
-	if node == null or node.get_class() != "Control" or node.get_script() != null:
-		return false
-
-	var control: Control = node
-	return _full(control) or control.size == Vector2.ZERO
+	return node != null and node.get_class() == "Control" and node.get_script() == null and _full(node as Control)
 
 
 static func _in_holder(control: Control) -> bool:
@@ -148,7 +159,12 @@ static func _scale_piece(node: Node) -> void:
 
 	var control: Control = node
 
-	if not (control.get_parent() is CanvasLayer or _in_holder(control)) or _marked(control, OWN_SCALE):
+	if not _is_piece(control) or _marked(control, OWN_SCALE):
+		if control.has_meta(SCALED):   # moved into a box (the comfort badge into the status strip): its host places and sizes it now
+			control.remove_meta(SCALED)
+			control.scale = Vector2.ONE
+			control.pivot_offset = Vector2.ZERO
+
 		return
 
 	if _holder(control):
@@ -166,9 +182,16 @@ static func _scale_piece(node: Node) -> void:
 	var at: Vector2 = control.position + ((parent as Control).global_position if parent is Control else Vector2.ZERO)   # on the canvas
 	var view: Vector2 = control.get_viewport_rect().size
 
+	control.set_meta(SCALED, true)
+
 	if control.has_meta(ANCHOR):
 		control.pivot_offset = (control.get_meta(ANCHOR) as Vector2) - at
 		control.scale = Vector2.ONE * ui
+	elif _full(control):
+		# A full-canvas piece: a backdrop or shade stays as it is; a box that centres a window (the Esc menu) grows about the canvas
+		# centre as far as its window fits; one whose contents fill the canvas (the inventory) stays as it is.
+		control.pivot_offset = view * 0.5 - at
+		control.scale = Vector2.ONE * (centred_scale(control, view, ui) if control is Container else 1.0)
 	elif control.size == Vector2.ZERO:
 		control.scale = Vector2.ONE   # nothing to measure it by (it draws or holds things outside its box)
 	else:
@@ -176,6 +199,30 @@ static func _scale_piece(node: Node) -> void:
 		control.scale = Vector2.ONE * piece_scale(at, control.size, view, ui)
 
 	_setting = false
+
+
+# The scale for a full-canvas box about the canvas centre: `want`, but no shown child past the canvas edge; 1 when a child fills the canvas.
+static func centred_scale(box: Control, view: Vector2, want: float) -> float:
+	var fit: float = want
+	var middle: Vector2 = view * 0.5
+
+	for child in box.get_children():
+		if not (child is Control) or not (child as Control).visible:
+			continue
+
+		var rect: Rect2 = Rect2((child as Control).position, (child as Control).size)
+
+		if rect.size.x >= view.x - 2.0 and rect.size.y >= view.y - 2.0:
+			return 1.0
+
+		if want > 1.0:
+			for axis in [0, 1]:
+				var reach: float = maxf(middle[axis] - rect.position[axis], rect.end[axis] - middle[axis])
+
+				if reach > 0.0:
+					fit = minf(fit, middle[axis] / reach)
+
+	return maxf(fit, 1.0) if want > 1.0 else want
 
 
 # The point that stays put: as far across the piece as the piece's centre is across the canvas (a centred window grows from its centre,

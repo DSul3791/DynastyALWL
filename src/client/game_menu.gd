@@ -12,6 +12,7 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const MenuSwitch := preload("res://src/client/menu_switch.gd")
 const KeyBindingsPage := preload("res://src/client/key_bindings_page.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
 
@@ -489,7 +490,7 @@ func _build_admin() -> void:
 			file.store_string(report + "\n")
 			file.close()
 
-		print(report)
+		FreezeWatchScript.printer.line(report)
 		note.text = "The server writes water_dump_X_Z.txt in its store; this client's view is in the game log and in user://water_client_X_Z.txt (Project > Open User Data Folder).")
 	_button(admin, "Land types here (a map of lake, river, marsh, swamp, bog)", func():
 		_c.net.inventory_action.rpc_id(1, Net.ACT_LAND_TYPES, 0, 0, 0, _c.body.global_position)

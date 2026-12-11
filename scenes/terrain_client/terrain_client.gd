@@ -5091,8 +5091,8 @@ func _run_screen_audit() -> void:
 			var stock: PackedInt32Array = PackedInt32Array()
 			var supply: PackedInt32Array = PackedInt32Array()
 
-			for pair in names.slice(0, 12):
-				ids.append(pair[1])
+			for longest in names.slice(0, 12):
+				ids.append(longest[1])
 				stock.append(5)
 				supply.append(1000)
 

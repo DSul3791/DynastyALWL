@@ -10,6 +10,7 @@ const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
 const AutoPickupScript := preload("res://src/client/auto_pickup.gd")
 const InnerVoiceScript := preload("res://src/client/inner_voice_settings.gd")
 const Bindings := preload("res://src/client/key_bindings.gd")
+const UiScale := preload("res://src/client/ui/ui_scale.gd")
 const DISPLAY_TEMP := "user://test_settings_display.cfg"
 const INPUT_TEMP := "user://test_settings_input.cfg"
 const VOICE_TEMP := "user://test_settings_voice.cfg"
@@ -39,6 +40,7 @@ func _initialize() -> void:
 	_small_files()
 	_keys()
 	_no_bare_reads()
+	_ui_size()
 
 	for path in [DISPLAY_TEMP, INPUT_TEMP, VOICE_TEMP, KEYS_TEMP]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -133,6 +135,19 @@ func _display() -> void:
 	junk.path = DISPLAY_TEMP
 	junk.load_saved()
 	check(junk.size_index == DisplaySettingsScript.DEFAULT_SIZE and junk.text_index == 2 and junk.quality == -1, "a garbage file gives the first-run choices")
+
+
+
+# UI size (R-UI-SCALE): a piece grows about the point that keeps it in place and never past the 1920x1080 canvas.
+func _ui_size() -> void:
+	var view: Vector2 = Vector2(1920.0, 1080.0)
+	check(UiScale.pivot(Vector2(760.0, 340.0), Vector2(400.0, 400.0), view).is_equal_approx(Vector2(200.0, 200.0)), "a centred window grows about its centre")
+	check(UiScale.pivot(Vector2(0.0, 0.0), Vector2(200.0, 100.0), view).is_equal_approx(Vector2(200.0 * 100.0 / 1920.0, 100.0 * 50.0 / 1080.0)), "a top-left box grows from near its top-left corner")
+	check(is_equal_approx(UiScale.piece_scale(Vector2(760.0, 340.0), Vector2(400.0, 400.0), view, 1.3), 1.3), "a small centred window takes the full 130 %")
+	var tall: float = UiScale.piece_scale(Vector2(560.0, 40.0), Vector2(800.0, 1000.0), view, 1.3)
+	check(tall >= 1.0 and tall < 1.1, "a window nearly the canvas height grows only as far as it fits (%.2f)" % tall)
+	check(is_equal_approx(UiScale.piece_scale(Vector2.ZERO, view, view, 1.3), 1.0), "a full-canvas piece never grows")
+	check(is_equal_approx(UiScale.piece_scale(Vector2(760.0, 340.0), Vector2(400.0, 400.0), view, 0.9), 0.9), "90 % shrinks a window")
 
 
 func _small_files() -> void:
