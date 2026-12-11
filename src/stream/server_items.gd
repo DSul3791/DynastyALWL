@@ -475,7 +475,7 @@ const FIELD_LOOSE_MAX := 64
 const CAVE_KEY := 1 << 51       # cave floor stones and boulders: CAVE_KEY | cell x << 28 | cell y << 8 | entry (up to 256 a cell)
 const CAVE_ITEMS_MAX := 256
 const BOULDER_STATE := 10            # world-item row state of a boulder          # boulder keys live apart from the loose stones' keys
-var _quality_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the crafting quality roll (R-ITEM-CRAFT-QUALITY); its own stream, never seeded from the clock, so the fate stream tests seed is not shifted and a run repeats
+var _quality_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the crafting quality roll (R-ITEM-CRAFT-QUALITY); its own stream (the fate stream tests seed is not shifted), seeded once in setup so test runs repeat
 var _fate_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the server's own fate stream, the fate() hook below
 var fate_counts: Dictionary = {}    # fate kind -> times rolled (what luck has touched)
 var _vitals: Dictionary = {}        # player key -> {hunger, health} floats
@@ -614,6 +614,7 @@ var _cell_first_id: int = 0         # the first world id of the scatter cell bei
 func setup(item_table, store_dir: String) -> void:
 	admin_mode_on = func(peer: int) -> bool: return _admin_mode_on.has(peer)
 	table = item_table
+	_quality_rng.seed = 20261211   # R-ITEM-CRAFT-QUALITY: a fixed start, so every test run rolls the same
 	_traps = TrapsScript.new()
 	_traps.host = self
 	_mines.host = self
@@ -32957,13 +32958,6 @@ func _craft_tick(spent: float) -> void:
 		var made_n: int = int(recipe["gives"][0])
 		var made_inst: Dictionary = SmithingRules.made_inst(table.entry(table.id_of(made_n)), variant)
 
-		if SmithingRules.craft_in(variant) == 0:   # R-ITEM-CRAFT-QUALITY: a tool or weapon may come out +1 to +3, likelier with Crafting skill
-			var rolled: int = SmithingRules.quality_roll(table.entry(table.id_of(made_n)), int(recipe["gives"][1]), (working_level(peer, "crafting") - 1.0) / 99.0, func(odds): return _quality_rng.randf() < odds)
-
-			if rolled > 0:
-				made_inst["craft"] = rolled
-				_say(peer, "Fine work: your %s came out +%d." % [str(table.entry(table.id_of(made_n)).get("name", "item")), rolled])
-
 		var made_age: int = _made_age(made_n, head)
 		var made_count: int = int(recipe["gives"][1])
 		var store_id: int = -1 if float(recipe.get("ready_age", 0.0)) > 0.0 else _craft_store(peer, at_station, free_entry)
@@ -33024,6 +33018,14 @@ func _craft_tick(spent: float) -> void:
 		else:
 			# One craft of a sealed recipe makes the whole queued batch at once (one timer, one stack); any other recipe makes one craft's worth.
 			var times: int = int(head[1]) if sealed else 1
+
+			if not sealed and SmithingRules.craft_in(variant) == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool or weapon may come out +1 to +3, likelier with Crafting skill
+				var rolled: int = SmithingRules.quality_roll(table.entry(table.id_of(made_n)), made_count, (working_level(peer, "crafting") - 1.0) / 99.0, func(odds): return _quality_rng.randf() < odds)
+
+				if rolled > 0:
+					made_inst["craft"] = rolled
+					_say(peer, "Fine work: your %s came out +%d." % [str(table.entry(table.id_of(made_n)).get("name", "item")), rolled])
+
 			_gain_source = SRC_CRAFT
 
 			if sealed:
