@@ -50,6 +50,91 @@ static func caravan_wagons() -> Array:
 	return cfg().get("caravan", {}).get("wagons", [])
 
 
+# --- Camp life round the wagons (Dave 11 Dec 2026, R-NPC-CAMP-WAGONS: "they should be sleeping inside their wagons and their chairs should be
+# permanently set by the fires under their tree"; no fake pushing: they walk to their wagons, adjust things, take something from a barrel or the
+# storage, brush the horses or tend the oxen, stretch, look at the birds, warm their hands or backs at the fire) ---
+const SEAT_M := 2.6           # a chair stands this far from its fire (the old seat ring)
+const SEAT_SIDE_DEG := 60.0    # two chairs stand this far round either side of the line to the fire's tree: under the canopy, clear of the trunk
+const SEAT_LONE_DEG := -30.0   # a lone chair: nearer that line, so it is under even a small tree (Ithren's fir) and clear of Edda's chair at the town fire
+const DOOR_OUT_M := 0.9        # the wagon's door spot: this far out from its side, on the side toward its fire
+
+# The wagon an NPC lives in: {x, z, yaw (radians, its +x = its length), length, width, fire (Vector2), draft: [Vector2 spots beside its draught
+# animals]}; {} when it has none. Hob's is the camp's own wagon (camp.json wagon "owners").
+static func wagon_of(npc_id: String) -> Dictionary:
+	for w in caravan_wagons():
+		if npc_id in (w.get("owners", []) as Array):
+			var size: Array = w.get("size", [4.0, 1.8, 2.2])
+			var out: Dictionary = {"x": float(w["x"]), "z": float(w["z"]), "yaw": deg_to_rad(float(w.get("yaw", 0.0))), "length": float(size[0]), "width": float(size[1]), "fire": Vector2(float(w["fire"]["x"]), float(w["fire"]["z"])) if (w.get("fire", {}) as Dictionary).has("x") else fire_spot(), "draft": []}
+			var row: Dictionary = cfg().get("caravan", {}).get("draught", {}).get(str(w.get("draft", "")), {})
+			var n: int = int(w.get("draft_n", 0))
+
+			for k in n:   # caravan_wagons.gd _stand_animals: past the tongue, side by side; the spot is at the animal's flank
+				var local: Vector3 = Vector3(float(size[0]) * 0.5 + float(row.get("length_m", 2.4)) * 0.5 + 0.3, 0.0, (0.0 if n == 1 else (float(k) - 0.5 * float(n - 1)) * 1.5) + (0.9 if k == n - 1 else -0.9))
+				var at: Vector3 = Basis(Vector3.UP, float(out["yaw"])) * local
+				out["draft"].append(Vector2(out["x"] + at.x, out["z"] + at.z))
+
+			return out
+
+	var own: Dictionary = cfg().get("wagon", {})
+
+	if own.has("x") and npc_id in (own.get("owners", []) as Array):
+		var solid: Array = own.get("solid", [[-1.0, -0.5, -0.5], [1.0, 0.5, 0.5]])
+		var scale: float = float(own.get("scale", 1.0))
+		return {"x": float(own["x"]), "z": float(own["z"]), "yaw": deg_to_rad(float(own.get("yaw", 0.0))), "length": (float(solid[1][0]) - float(solid[0][0])) * scale, "width": (float(solid[1][2]) - float(solid[0][2])) * scale, "fire": fire_spot(), "draft": []}
+
+	return {}
+
+
+# Where an NPC steps into its wagon and out again: beside it, on the side toward its fire.
+static func wagon_door(w: Dictionary) -> Vector2:
+	var at: Vector2 = Vector2(float(w["x"]), float(w["z"]))
+	var to_fire: Vector2 = (w["fire"] as Vector2) - at
+	return at + (to_fire.normalized() if to_fire.length() > 0.1 else Vector2.RIGHT) * (maxf(float(w["width"]), float(w["length"]) * 0.5) * 0.5 + DOOR_OUT_M)
+
+
+# The fixed chairs by the town's camp fires: [{x, z, heading (radians, toward the fire, as server_npcs _facing), npc, fire}]. One per sitter:
+# Edda and Hob's fire seats camp.json fire "sitters", each caravan fire its wagon's owners but those (and "own_chair": Edda has her own chair
+# marker). They stand SEAT_M out, SEAT_SIDE_DEG round either side of the line to the fire's tree (a third and more between; a lone one
+# SEAT_LONE_DEG). Server (who sits where) and client (the chairs it draws) read the same list.
+static var _seats: Array = []
+
+
+static func seats() -> Array:
+	if not _seats.is_empty():
+		return _seats
+
+	var town: Array = cfg().get("fire", {}).get("sitters", [])
+	var own_chair: Array = cfg().get("fire", {}).get("own_chair", [])
+	var rows: Array = []
+
+	if fire_spot().x != INF:
+		rows.append([fire_spot(), tree_spot(), town])
+
+	for w in caravan_wagons():
+		if (w.get("fire", {}) as Dictionary).has("x") and (w.get("tree", {}) as Dictionary).has("x"):
+			rows.append([Vector2(float(w["fire"]["x"]), float(w["fire"]["z"])), Vector2(float(w["tree"]["x"]), float(w["tree"]["z"])), (w.get("owners", []) as Array).filter(func(o): return o not in town and o not in own_chair)])
+
+	for row in rows:
+		var fire: Vector2 = row[0]
+		var toward: float = (row[1] - fire).angle() if (row[1] as Vector2).is_finite() else 0.0
+		var who: Array = row[2]
+
+		for k in who.size():
+			var a: float = toward + (deg_to_rad(SEAT_LONE_DEG) if who.size() == 1 else deg_to_rad(SEAT_SIDE_DEG) * lerpf(-1.0, 1.0, float(k) / float(who.size() - 1)))
+			var at: Vector2 = fire + Vector2.from_angle(a) * SEAT_M
+			_seats.append({"x": at.x, "z": at.y, "heading": (fire - at).angle(), "npc": str(who[k]), "fire": fire})
+
+	return _seats
+
+
+static func seat_of(npc_id: String) -> Dictionary:
+	for seat in seats():
+		if str(seat["npc"]) == npc_id:
+			return seat
+
+	return {}
+
+
 # The wood class the camp fire burns as (cooking.json fire_tiers: "log" is the large fire).
 static func fire_wood() -> String:
 	return str(cfg().get("fire", {}).get("wood", "log"))
