@@ -13,7 +13,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "lumps": 0.25, "density_kg_m3": 2600, "spill": {"rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Dave 4 Dec 2026 (R-RES-ROCK-PILES: \"they should not be in piles naturally. they can be spread around. or a pile can look like you just spilled them on the ground ... maybe 10 in a pile are a single layer with not mud like filling between them ... they should never be a perfect pyramid they would be more rounded\"): up to 12 stones lie as one loose layer with ground between them (PileLook FLAT_MAX); more make a rounded, lopsided mound with a few strays past its foot (PileRules). rock_m: the drawn size of a small pile's stones, a little over fist size so a walker notices them (QA #28; look only, the server keeps the true size). lumps 0.25: broken stone, not smooth eggs. color: every stone pile's grey, a mid to dark grey in linear vertex colour (coordinator 2 Dec 2026, Lane A on e82afc86: 0.47 drew very light pinkish-white, like a pile of eggs)."}}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "lumps": 0.25, "density_kg_m3": 2600, "spill": {"rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Dave 4 Dec 2026 (R-RES-ROCK-PILES: \"they should not be in piles naturally. they can be spread around. or a pile can look like you just spilled them on the ground ... maybe 10 in a pile are a single layer with not mud like filling between them ... they should never be a perfect pyramid they would be more rounded\"): up to 12 stones lie as one loose layer with ground between them (PileLook FLAT_MAX); more make a rounded, lopsided mound with a few strays past its foot (PileRules). rock_m: the drawn size of a small pile's stones, a little over fist size so a walker notices them (QA #28; look only, the server keeps the true size). lumps 0.25: broken stone, not smooth eggs. color: every stone pile's grey, a mid to dark grey in linear vertex colour (coordinator 2 Dec 2026, Lane A on e82afc86: 0.47 drew very light pinkish-white, like a pile of eggs)."}}
 		},
 		"stick": {
 			"number": 2,
@@ -159,7 +159,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "mound", "handful": 20, "color": [0.26, 0.4, 0.14], "rock": 0.4, "squash": 0.4, "tight": 0.5, "jitter": 0.3}
+			"pile": {"shape": "mound", "handful": 100, "color": [0.26, 0.4, 0.14], "rock": 0.4, "squash": 0.4, "tight": 0.5, "jitter": 0.3}
 		},
 		"roast_forage": {
 			"number": 15,
@@ -285,13 +285,13 @@
 			"look_alikes": [],
 			"value": 2
 		},
-		"firewood": {"number": 26, "name": "Firewood", "description": "Split wood, half a metre long. Small trees break into it, and an axe splits a wooden block into it.", "kind": "material", "pile": {"shape": "logs", "handful": 25, "color": [0.42, 0.28, 0.18], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 40, "look_alikes": [], "value": 2},
+		"firewood": {"number": 26, "name": "Firewood", "description": "Split wood, half a metre long. Small trees break into it, and an axe splits a wooden block into it.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.42, 0.28, 0.18], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 40, "look_alikes": [], "value": 2},
 		"lumber": {
 			"number": 27,
 			"name": "Plank",
 			"description": "Boards from a log. Make them at a saw mill or with a saw.",
 			"kind": "material",
-			"pile": {"shape": "boards", "handful": 20, "color": [0.72, 0.55, 0.34], "len": 2.44, "width": 0.2, "thick": 0.025, "min": 2},
+			"pile": {"shape": "boards", "handful": 100, "color": [0.72, 0.55, 0.34], "len": 2.44, "width": 0.2, "thick": 0.025, "min": 2},
 			"stack": 20,
 			"look_alikes": [],
 			"note": "Sawn boards. Placeholder until the saw mill exists (Dave 2026-10-20: logs become lumber at a saw mill).",
@@ -392,7 +392,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "mound", "handful": 25, "color": [0.29, 0.2, 0.13], "rock": 0.185, "squash": 0.7, "tight": 0.14, "jitter": 0.1}
+			"pile": {"shape": "mound", "handful": 100, "color": [0.29, 0.2, 0.13], "rock": 0.185, "squash": 0.7, "tight": 0.14, "jitter": 0.1}
 		},
 		"clay": {
 			"number": 36,
@@ -403,7 +403,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "mound", "handful": 25, "color": [0.63, 0.38, 0.24], "rock": 0.185, "squash": 0.7, "tight": 0.14, "jitter": 0.1}
+			"pile": {"shape": "mound", "handful": 100, "color": [0.63, 0.38, 0.24], "rock": 0.185, "squash": 0.7, "tight": 0.14, "jitter": 0.1}
 		},
 		"sand": {
 			"number": 37,
@@ -414,7 +414,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "mound", "handful": 25, "color": [0.84, 0.76, 0.55], "rock": 0.45, "squash": 0.7}
+			"pile": {"shape": "mound", "handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.45, "squash": 0.7}
 		},
 		"gravel": {
 			"number": 38,
@@ -425,7 +425,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "mound", "handful": 25, "color": [0.55, 0.54, 0.52], "rock": 0.4, "squash": 0.8}
+			"pile": {"shape": "mound", "handful": 100, "color": [0.55, 0.54, 0.52], "rock": 0.4, "squash": 0.8}
 		},
 		"wooden_bowl": {
 			"number": 39,
@@ -2870,15 +2870,15 @@
 			"value": 1,
 			"sell_lot": 12
 		},
-		"wooden_block": {"number": 234, "name": "Wooden block", "description": "A short round sawn from a log. Split it into firewood with an axe, or carve it.", "kind": "material", "pile": {"shape": "logs", "handful": 25, "color": [0.4, 0.27, 0.17], "len": 0.3, "radius": 0.09, "round": true}, "stack": 10, "look_alikes": [], "value": 3},
-		"firewood_soft": {"number": 236, "retired": true, "name": "Soft firewood", "description": "Split pine, spruce or fir. It catches fast and burns out quick.", "kind": "material", "pile": {"shape": "logs", "handful": 25, "color": [0.48, 0.32, 0.2], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 40, "look_alikes": [], "value": 2, "sell_lot": 12},
+		"wooden_block": {"number": 234, "name": "Wooden block", "description": "A short round sawn from a log. Split it into firewood with an axe, or carve it.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.4, 0.27, 0.17], "len": 0.3, "radius": 0.09, "round": true}, "stack": 10, "look_alikes": [], "value": 3},
+		"firewood_soft": {"number": 236, "retired": true, "name": "Soft firewood", "description": "Split pine, spruce or fir. It catches fast and burns out quick.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.48, 0.32, 0.2], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 40, "look_alikes": [], "value": 2, "sell_lot": 12},
 		"wooden_block_soft": {
 			"number": 237,
 			"retired": true,
 			"name": "Softwood block",
 			"description": "A short round of a small softwood log. Burns longer than soft firewood, or split it on a chopping block.",
 			"kind": "material",
-			"pile": {"shape": "logs", "handful": 25, "color": [0.46, 0.31, 0.2], "len": 0.3, "radius": 0.09, "round": true},
+			"pile": {"shape": "logs", "handful": 100, "color": [0.46, 0.31, 0.2], "len": 0.3, "radius": 0.09, "round": true},
 			"stack": 10,
 			"look_alikes": [],
 			"value": 2
@@ -3492,7 +3492,7 @@
 			"stack": 20,
 			"look_alikes": [],
 			"value": 6,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.09, 0.42, 0.3], "color2": [0.45, 0.2, 0.13], "mix": 0.3, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 3900}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.09, 0.42, 0.3], "color2": [0.45, 0.2, 0.13], "mix": 0.3, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 3900}
 		},
 		"tin_ore": {
 			"number": 302,
@@ -3502,7 +3502,7 @@
 			"stack": 20,
 			"look_alikes": [],
 			"value": 6,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.48, 0.23, 0.13], "color2": [0.2, 0.12, 0.08], "mix": 0.4, "rock": 0.6, "squash": 0.75, "jitter": 0.25, "lumps": 0.15, "rough": 0.35, "density_kg_m3": 6900}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.48, 0.23, 0.13], "color2": [0.2, 0.12, 0.08], "mix": 0.4, "rock": 0.6, "squash": 0.75, "jitter": 0.25, "lumps": 0.15, "rough": 0.35, "density_kg_m3": 6900}
 		},
 		"iron_ore": {
 			"number": 303,
@@ -3512,7 +3512,7 @@
 			"stack": 20,
 			"look_alikes": [],
 			"value": 5,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.37, 0.34, 0.31], "color2": [0.63, 0.29, 0.16], "mix": 0.35, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 4800}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.37, 0.34, 0.31], "color2": [0.63, 0.29, 0.16], "mix": 0.35, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 4800}
 		},
 		"iron_chunk": {
 			"number": 1517,
@@ -3540,7 +3540,7 @@
 			"description": "A dull grey lump with bright metallic streaks. Traders pay well for it.",
 			"kind": "material",
 			"stack": 20,
-			"pile": {"shape": "cone", "handful": 25, "color": [0.42, 0.42, 0.45], "color2": [0.72, 0.72, 0.76], "mix": 0.3, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 5200},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.42, 0.42, 0.45], "color2": [0.72, 0.72, 0.76], "mix": 0.3, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 5200},
 			"look_alikes": [],
 			"value": 40,
 			"note": "Coordinator decision D-ORE-1 (21 Nov 2026, under Dave's rule that agents' questions go to the coordinator): a sell-value find with no recipe yet; value PROVISIONAL. Revealed by digging near ore sources (boulders.json distribution pockets, docs/design/RESOURCE_DISTRIBUTION.md). Its pile is a cone like every ore (Dave: ore piles stack like stone): lead-grey with bright streaks, galena-like rock about 5,200 kg/m3."
@@ -3584,7 +3584,7 @@
 			"look_alikes": [],
 			"value": 3,
 			"note": "Dave 19 Nov 2026: \"it should be its own lumpy redbrown rock as Bog Iron ore. then it takes two to smelt into an ingot.\" Dug from bog iron deposits (digging.json bog_iron); smelted by structures.json smelting.jobs.bog_iron. Number 1511: 1508-1510 are held by the pipes PR #1306.",
-			"pile": {"shape": "cone", "handful": 25, "color": [0.48, 0.23, 0.11], "color2": [0.62, 0.4, 0.17], "mix": 0.35, "rock": 0.6, "squash": 0.75, "jitter": 0.35, "lumps": 0.4, "density_kg_m3": 3600}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.48, 0.23, 0.11], "color2": [0.62, 0.4, 0.17], "mix": 0.35, "rock": 0.6, "squash": 0.75, "jitter": 0.35, "lumps": 0.4, "density_kg_m3": 3600}
 		},
 		"coal": {
 			"number": 304,
@@ -6003,7 +6003,7 @@
 			"name": "Large wooden block",
 			"description": "A thick round of a big trunk. Split it into firewood or 4 small blocks, or make a chopping block of it.",
 			"kind": "material",
-			"pile": {"shape": "logs", "handful": 3, "color": [0.40, 0.27, 0.17], "len": 0.4, "radius": 0.2, "round": true},
+			"pile": {"shape": "logs", "handful": 100, "color": [0.40, 0.27, 0.17], "len": 0.4, "radius": 0.2, "round": true},
 			"stack": 5,
 			"look_alikes": [],
 			"value": 8
@@ -6014,7 +6014,7 @@
 			"name": "Large softwood block",
 			"description": "A thick round of a big softwood trunk. Split it into soft firewood or 4 small blocks, or a chopping block.",
 			"kind": "material",
-			"pile": {"shape": "logs", "handful": 3, "color": [0.46, 0.31, 0.2], "len": 0.4, "radius": 0.2, "round": true},
+			"pile": {"shape": "logs", "handful": 100, "color": [0.46, 0.31, 0.2], "len": 0.4, "radius": 0.2, "round": true},
 			"stack": 5,
 			"look_alikes": [],
 			"value": 6
@@ -10147,7 +10147,7 @@
 				"name": "Hardwood board",
 				"description": "A board sawn from a hardwood log. Finer furniture is built from it.",
 				"kind": "material",
-				"pile": {"shape": "boards", "handful": 20, "color": [0.48, 0.32, 0.19], "len": 2.44, "width": 0.2, "thick": 0.025, "min": 2},
+				"pile": {"shape": "boards", "handful": 100, "color": [0.48, 0.32, 0.19], "len": 2.44, "width": 0.2, "thick": 0.025, "min": 2},
 				"stack": 20,
 				"look_alikes": [],
 				"value": 12
