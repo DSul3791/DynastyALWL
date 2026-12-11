@@ -2,6 +2,54 @@
 
 All Fixed Bugs Go here.
 
+## 245. test_playability_bot step 11 flake (Lane B)
+
+Low. On Lane B, test_playability_bot sometimes fails at step 11 with health 68, and passes when rerun at the same head. Seen on #2438, #2447 and #2459 (10 Dec 2026). Cause (11 Dec): the bot stood 2 m from the tree it felled; a new hand's tree falls any way half the time (QA #105 aim, seeded by the clock), and one falling back on it took 40 health (drops.json felling.crush). Fix, test only: the bot steps 25 m clear before the tree lands.
+
+**Moved to fixed 11 Dec 2026:** test fix in PR #2460 (11 Dec 2026). The QA issue stays open for its two-week watch.
+
+## 238. Fire and water sounds stay loud far away (QA #40)
+
+**Found by:** TINY, [QA #40](https://github.com/DSul3791/DynastyALWL-QA/issues/40), build 12155, 5 Dec 2026: "Fire and water sounds intermittently remain excessively loud after the player has travelled a considerable distance away". **Owner: this thread (Fix open bugs and tester reports). Status: open.** Logs with the sound diagnostics are on the issue.
+
+**Moved to fixed 11 Dec 2026:** fixed in dev, noted on QA #40 (7 Dec 2026), watching. The QA issue stays open for its two-week watch.
+
+## 239. The shovel is held by the spade (QA #41)
+
+**Found by:** TINY, [QA #41](https://github.com/DSul3791/DynastyALWL-QA/issues/41), build 12155, 5 Dec 2026. **Owner: Use the new models in game. Status: open.**
+
+**Moved to fixed 11 Dec 2026:** fixed by PR #2300, noted on QA #41 (7 Dec), watching. The QA issue stays open for its two-week watch.
+
+## 240. E does not eat after a left click on food in the pack (QA #43)
+
+**Found by:** TINY, [QA #43](https://github.com/DSul3791/DynastyALWL-QA/issues/43), build 12155, 5 Dec 2026: E eats the food under the mouse, but after a left click on it E does nothing; right click, Use still works. **Owner: Fix blueprint targeting under the reticle. Status: open; check on dev first (inventory_view.gd changed a lot since 12155).**
+
+**Moved to fixed 11 Dec 2026:** fixed (PR #2308 and E eats anywhere), noted on QA #43 (7 Dec), watching. The QA issue stays open for its two-week watch.
+
+## 241. Waking at camp after passing out in water: under the ground, bouncing and hurt (QA #44)
+
+**Found by:** TINY, [QA #44](https://github.com/DSul3791/DynastyALWL-QA/issues/44), build 12155, 5 Dec 2026: "the player spawns partially underground. The character repeatedly bounces above and below the terrain, sustaining damage with each bounce"; health fell to 11. Reproduced several times. **Owner: Fix waking up under the ground. Status: open, major.**
+
+**Moved to fixed 11 Dec 2026:** fixed by PR #2305, noted on QA #44 (7 Dec), watching. The QA issue stays open for its two-week watch.
+
+## 242. Shovel Raise without soil or clay (QA #45)
+
+**Found by:** TINY, [QA #45](https://github.com/DSul3791/DynastyALWL-QA/issues/45), build 12155, 5 Dec 2026: raising went on after soil and clay ran out while 39 stone stayed unused. The server's raise (server_items.gd, digging.json "fill": soil, sand, gravel, clay, stone) stops with "Nothing to fill with" on an empty pack, so the path that let it go on is not found by reading; it needs a server test. Digging ground always gives soil, clay or stone by design. **Owner: Build mine shafts and ore veins. Status: open.**
+
+**Moved to fixed 11 Dec 2026:** fixed by PR #2302, noted on QA #45 (7 Dec), watching. The QA issue stays open for its two-week watch.
+
+## 243. "Error loading voxel block" repeated in the client log (QA #47)
+
+**Found by:** TINY, [QA #47](https://github.com/DSul3791/DynastyALWL-QA/issues/47), build 12155, 5 Dec 2026 (load_block_data_task.cpp:80, two sessions). May go with entry 241. **Owner: Fix waking up under the ground. Status: open.**
+
+**Moved to fixed 11 Dec 2026:** fixed with entry 241 (PR #2305), noted on QA #47 (7 Dec), watching. The QA issue stays open for its two-week watch.
+
+## 244. Freezes on first load (QA #48)
+
+**Found by:** TINY, [QA #48](https://github.com/DSul3791/DynastyALWL-QA/issues/48), build 12155, 5 Dec 2026: 11.5 s and 4.4 s, 11.15 s of it draw, GTX 1070. Likely shader compiling on first load. **Owner: this thread, after a Lane A measure of 12155 against dev. Status: open, low (once, while loading).**
+
+**Moved to fixed 11 Dec 2026:** fixed in dev, noted on QA #48 (7 Dec), watching. The QA issue stays open for its two-week watch.
+
 ## 237. How plants give seeds: a document (QA #21)
 
 **Found by:** HannibalSpecter, [QA #21](https://github.com/DSul3791/DynastyALWL-QA/issues/21): "build a document about how other plants accomplish this"; built 5 Dec 2026 under Dave's night order. **Status: done in dev by PR #2263 (docs only).** docs/design/SEEDS_HOW_PLANTS_REPRODUCE.md: the game's seed rules and how each real plant reproduces; nothing in the game changed.

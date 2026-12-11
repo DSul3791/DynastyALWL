@@ -11,7 +11,7 @@ Where the rest lives, so nothing is listed twice:
 ## Work rhythm (Dave, 7 and 9 Dec 2026)
 
 - **Fixed stays open two weeks** (7 Dec): when we think a QA bug is fixed, a note on its issue says so and in which build, and the issue STAYS OPEN. Close it as resolved only after about two weeks with no new report of the same problem on a newer build.
-- **10 bugs, then 2 ideas** (9 Dec: "for every 10 bugs we fix we implement 2 ideas. this keeps it to 80/20 split for dev and improvement"). Approved ideas waiting (9 Dec): QA #106, #107, #108, #109, #114, #115, #116, #117, #118, #119, #123.
+- **10 bugs, then 2 ideas** (9 Dec: "for every 10 bugs we fix we implement 2 ideas. this keeps it to 80/20 split for dev and improvement"). The approved ideas of 9 Dec (QA #106-#109, #114-#119, #123) are all built (11 Dec).
 - **Count since 9 Dec 15:37Z:** 9 bugs fixed (rustic costs #2420, Dave's five play-test fixes #2421, QA #102, #110, #111), then the first 2 ideas started 9 Dec 20:03Z on the coordinator's word: QA #119 (hotbar durability) first. Count restarts at 0 after the 2 ideas. Ranked list: /mnt/project-files/triage/OPEN_BUGS_9DEC.md.
 
 ## Priority order (Dave 2 Dec 2026: "the older the wish or the bug the higher the priority")
@@ -20,25 +20,12 @@ Bugs, oldest first. Tester ideas and wishes are not built until Dave says so (R-
 
 No open tester bugs with no merged fix (3 Dec 2026): every bug issue in DynastyALWL-QA is labelled "fixed" or "addressed", and entries 218 and 219 moved to the fixed list. Dave, 3 Dec 2026: "Make sure not to refix bugs that we have already fixed": a report filed against a build older than its fix is already fixed; label it and leave it.
 
-Open tester bugs (TINY, build 12155, triaged on dev 7b0c400b, 5 Dec 2026), oldest first:
-- Entry 238, QA #40: fire and water sounds now and then stay loud far from their source. Owner: this thread (Fix open bugs and tester reports).
-- Entry 239, QA #41: the shovel is held by the spade. Owner: Use the new models in game.
-- Entry 240, QA #43: in the pack, E eats the food under the mouse but not after a left click on it. Owner: Fix blueprint targeting under the reticle.
-- Entry 241, QA #44 (major): waking at camp after passing out in water puts the player under the ground, bouncing and hurt. Owner: Fix waking up under the ground.
-- Entry 242, QA #45: the shovel's Raise said to keep raising with no soil or clay left (stone unused); needs a server test. Owner: Build mine shafts and ore veins.
-- Entry 243, QA #47: repeated "Error loading voxel block" in the client log (may go with #44). Owner: Fix waking up under the ground.
-- Entry 244, QA #48: an 11 s and a 4 s freeze on first load, nearly all draw time. Owner: this thread, after a Lane A measure of 12155 against dev.
-
-Low (test only): entry 245, test_playability_bot step 11 (health 68) flake: cause found, fix in review (11 Dec).
-
-Already in dev, not in 12155: QA #42 map waypoints (entry 223, PR #2256).
+Open tester bugs (11 Dec 2026, QA read after #131): **none to work.** Every open QA bug issue has a fix in dev and a note on the issue; it stays open for its two-week watch (Fixed stays open, above). Entries 238-245 moved to [BugsList_Fixed.md](BugsList_Fixed.md). QA #112 (dragon wings, limbs, head) is in dev with the new rigs (#2477, #2479), noted 11 Dec. QA #51 (20 s respawn protection) is in dev (8760d0c7), noted 8 Dec.
 
 Open, after the bugs now in work (Dave, 3 Dec 2026):
 - Entry 225: item looks found by the look audit (owner: item looks thread).
 
-Ideas waiting on Dave:
-- QA #51 (sensible): 3 to 5 s with no damage after a respawn, as a safety net beside the fix of entry 241.
-- QA #49 (sensible, release side): choose the install folder in the installer.
+Ideas waiting on Dave: none. The approved ideas (QA #106-#109, #114-#119, #123) are all in dev (11 Dec 2026); #51 and #49 were built 8 Dec.
 
 Reports that conflict with how the game is built (for Dave):
 - QA #46: ground dug out from under raised ground stays floating; the ground has no gravity by design.
@@ -48,38 +35,6 @@ Needs Dave (big, or his design or art):
 - Entry 158, QA #15: the throat shows under the gambeson collar when chopping; needs proper garment models.
 - QA #11: stealth gear, charms and potions; a concept to work out.
 - QA #21: review how plants give seeds (carrots seed in year 2); the document on how plants reproduce is in dev (entry 237, PR #2263) for Dave to judge.
-
-## 245. test_playability_bot step 11 flake (Lane B)
-
-Low. On Lane B, test_playability_bot sometimes fails at step 11 with health 68, and passes when rerun at the same head. Seen on #2438, #2447 and #2459 (10 Dec 2026). Cause (11 Dec): the bot stood 2 m from the tree it felled; a new hand's tree falls any way half the time (QA #105 aim, seeded by the clock), and one falling back on it took 40 health (drops.json felling.crush). Fix, test only: the bot steps 25 m clear before the tree lands.
-
-## 238. Fire and water sounds stay loud far away (QA #40)
-
-**Found by:** TINY, [QA #40](https://github.com/DSul3791/DynastyALWL-QA/issues/40), build 12155, 5 Dec 2026: "Fire and water sounds intermittently remain excessively loud after the player has travelled a considerable distance away". **Owner: this thread (Fix open bugs and tester reports). Status: open.** Logs with the sound diagnostics are on the issue.
-
-## 239. The shovel is held by the spade (QA #41)
-
-**Found by:** TINY, [QA #41](https://github.com/DSul3791/DynastyALWL-QA/issues/41), build 12155, 5 Dec 2026. **Owner: Use the new models in game. Status: open.**
-
-## 240. E does not eat after a left click on food in the pack (QA #43)
-
-**Found by:** TINY, [QA #43](https://github.com/DSul3791/DynastyALWL-QA/issues/43), build 12155, 5 Dec 2026: E eats the food under the mouse, but after a left click on it E does nothing; right click, Use still works. **Owner: Fix blueprint targeting under the reticle. Status: open; check on dev first (inventory_view.gd changed a lot since 12155).**
-
-## 241. Waking at camp after passing out in water: under the ground, bouncing and hurt (QA #44)
-
-**Found by:** TINY, [QA #44](https://github.com/DSul3791/DynastyALWL-QA/issues/44), build 12155, 5 Dec 2026: "the player spawns partially underground. The character repeatedly bounces above and below the terrain, sustaining damage with each bounce"; health fell to 11. Reproduced several times. **Owner: Fix waking up under the ground. Status: open, major.**
-
-## 242. Shovel Raise without soil or clay (QA #45)
-
-**Found by:** TINY, [QA #45](https://github.com/DSul3791/DynastyALWL-QA/issues/45), build 12155, 5 Dec 2026: raising went on after soil and clay ran out while 39 stone stayed unused. The server's raise (server_items.gd, digging.json "fill": soil, sand, gravel, clay, stone) stops with "Nothing to fill with" on an empty pack, so the path that let it go on is not found by reading; it needs a server test. Digging ground always gives soil, clay or stone by design. **Owner: Build mine shafts and ore veins. Status: open.**
-
-## 243. "Error loading voxel block" repeated in the client log (QA #47)
-
-**Found by:** TINY, [QA #47](https://github.com/DSul3791/DynastyALWL-QA/issues/47), build 12155, 5 Dec 2026 (load_block_data_task.cpp:80, two sessions). May go with entry 241. **Owner: Fix waking up under the ground. Status: open.**
-
-## 244. Freezes on first load (QA #48)
-
-**Found by:** TINY, [QA #48](https://github.com/DSul3791/DynastyALWL-QA/issues/48), build 12155, 5 Dec 2026: 11.5 s and 4.4 s, 11.15 s of it draw, GTX 1070. Likely shader compiling on first load. **Owner: this thread, after a Lane A measure of 12155 against dev. Status: open, low (once, while loading).**
 
 ## 225. Item looks: the look audit's findings
 
