@@ -12,6 +12,7 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const MenuSwitch := preload("res://src/client/menu_switch.gd")
 const KeyBindingsPage := preload("res://src/client/key_bindings_page.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
 
@@ -331,14 +332,20 @@ func _build_display() -> void:
 		_c.display.cave_dark = not _c.display.cave_dark
 		_c._save_display()
 		note.text = "Cave darkness: %s (saved). Dark is pitch black under rock without a torch or fire, Normal leaves %s." % ["Dark" if _c.display.cave_dark else "Normal", "a faint dusk deep in"])
-	_button(display, "Crafting screen text size: change", func():
+	_button(display, "UI size: change", func():   # every window and the HUD grow together (R-UI-SCALE)
+		_c.display.ui_index = (_c.display.ui_index + 1) % DisplaySettingsScript.UiScale.UI_SIZES.size()
+		DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[_c.display.ui_index])
+		_c._save_display()
+		note.text = "UI size: %s (saved)" % DisplaySettingsScript.UiScale.UI_NAMES[_c.display.ui_index])
+	_button(display, "Text size: change", func():   # the text only, against the UI
 		_c.display.text_index = (_c.display.text_index + 1) % _c.display.TEXT_SCALES.size()
 		_c.items.set_text_scale(_c.display.TEXT_SCALES[_c.display.text_index])
 		_c._save_display()
-		note.text = "Crafting screen text: %s (saved)" % _c.display.TEXT_NAMES[_c.display.text_index])
+		note.text = "Text size: %s (saved)" % _c.display.TEXT_NAMES[_c.display.text_index])
 	_button(display, "Reset display to default", func():
 		_c.display.reset()
 		_c.items.set_text_scale(_c.display.TEXT_SCALES[_c.display.text_index])
+		DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[_c.display.ui_index])
 		_c.quality = 2
 		_c.display.apply(_c.get_window())
 		_c._apply_quality()
@@ -483,7 +490,7 @@ func _build_admin() -> void:
 			file.store_string(report + "\n")
 			file.close()
 
-		print(report)
+		FreezeWatchScript.printer.line(report)
 		note.text = "The server writes water_dump_X_Z.txt in its store; this client's view is in the game log and in user://water_client_X_Z.txt (Project > Open User Data Folder).")
 	_button(admin, "Land types here (a map of lake, river, marsh, swamp, bog)", func():
 		_c.net.inventory_action.rpc_id(1, Net.ACT_LAND_TYPES, 0, 0, 0, _c.body.global_position)

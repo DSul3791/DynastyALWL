@@ -91,6 +91,7 @@ const JournalScript := preload("res://src/client/ui/goals/journal_view.gd")     
 const InventoryFrameScript := preload("res://src/client/ui/inventory/inventory_frame.gd")   # the redesign's three panels (step 3a)
 const YouColumnScript := preload("res://src/client/ui/inventory/you_column.gd")             # the worn wells (R-HUD-INVENTORY-WORN)
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
+const UiScale := preload("res://src/client/ui/ui_scale.gd")
 var _recipe_part: RecipeListScript             # the Make column: search, tabs, recipes, the chosen recipe and Craft
 var _pack_part: PackGridScript                 # the pack column: weight, sort, the slot grid and the action row
 var _container_part: ContainerPanelScript      # the container screen: a chest's or a fire's store, in the Craft column under its Chest tab
@@ -7560,6 +7561,7 @@ var text_scale: float = 0.85           # crafting and inventory text size (Esc >
 # Resizes the crafting and inventory screen's text: the panel is rebuilt at the new size.
 func set_text_scale(scale: float) -> void:
 	text_scale = scale
+	UiScale.set_text(scale)   # every other screen's text follows too (R-UI-SCALE)
 
 	# The window is rebuilt at the new size, an open container's column with it.
 	if _chest_panel != null:
@@ -8043,6 +8045,7 @@ func _on_comfort(tenths: int, target: int, trend: int, tip: String = "") -> void
 
 	if comfort_badge == null:
 		comfort_badge = ComfortBadgeScript.new()
+		comfort_badge.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 		_layer.add_child(comfort_badge)
 
 		if status_strip != null and is_instance_valid(status_strip):   # one symbol in the status strip's row (Dave: the symbols in a row)
@@ -8066,11 +8069,13 @@ func _setup_goals() -> void:
 	net.goal_done_received.connect(goal_book.on_done)
 	net.goal_progress_received.connect(goal_book.on_progress)
 	goals_hud = GoalsHudScript.new()
+	goals_hud.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(goals_hud)
 	goals_hud.setup(self, goal_book)
 	var top: CanvasLayer = CanvasLayer.new()
 	top.name = "GoalPlacardLayer"
 	top.layer = _layer.layer + 5
+	top.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(top)
 	goal_placard = GoalPlacardScript.new()
 	top.add_child(goal_placard)
@@ -8184,6 +8189,7 @@ func _build_panel() -> void:
 	_craft_root = _recipe_part.build(_queue_part.root)
 	_craft_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_frame.craft_column.add_child(_craft_root)
+	_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_panel)
 
 	# The hotbar strip stays on top of the window's backdrop, in its place, so it can be read and dropped on with the window up (section 9).

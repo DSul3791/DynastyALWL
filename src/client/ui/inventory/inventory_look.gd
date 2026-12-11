@@ -356,6 +356,8 @@ static func fly_to(layer: CanvasLayer, from_global: Vector2, slot: Control, text
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.size = Vector2(side, side)
 	picture.pivot_offset = Vector2(side, side) * 0.5
+	picture.set_meta(&"ui_own_scale", true)   # it pops by its own scale (ui_scale.gd leaves it)
+	picture.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	layer.add_child(picture)
 	picture.global_position = from_global - Vector2(side, side) * 0.5
 	var target: Vector2 = slot.global_position + (slot.size - Vector2(side, side)) * 0.5

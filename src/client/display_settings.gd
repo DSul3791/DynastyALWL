@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SettingsRead := preload("res://src/client/settings_read.gd")
+const UiScale := preload("res://src/client/ui/ui_scale.gd")
 
 # Window and display choices that are saved between runs (owner, 2026-10-20): the 3D
 # resolution (16:9 sizes, 1920x1080 the highest), windowed or fullscreen windowed, VSync
@@ -32,7 +33,8 @@ const TEXT_SCALES := [0.7, 0.85, 1.0, 1.2]
 const TEXT_NAMES := ["small", "medium", "large", "extra large"]
 const SORT_NAMES := ["Unsorted", "Name", "Weight (ascending)", "Weight (descending)", "Value (ascending)", "Value (descending)"]
 var sort_index: int = 0                  # inventory sort: unsorted (order picked up), name, weight, value
-var text_index: int = 1                  # size of the crafting and inventory screen's text (default a little smaller)
+var text_index: int = 2                  # Text size: every screen's text, against the UI (large since Dave 11 Dec 2026: "the text in the popup windows a little small")
+var ui_index: int = 1                    # UI size: every window and HUD piece (ui_scale.gd UI_SIZES, 100 %)
 var hud_text: bool = not OS.has_feature("template")   # Ctrl+Shift+F4: the developer text (build, fps, position, last sound) shown or hidden; off in the installed game
 var hud_text_chosen: bool = false        # the player turned it on or off with the key: only then does the installed game keep the saved choice
 var idle_minutes: int = 60               # Esc > Settings > Display, Idle timeout: minutes without input before the game warns and then closes (60 to 120, idle_timeout.gd)
@@ -64,7 +66,12 @@ func load_saved() -> void:
 	fullscreen = SettingsRead.flag(file, "display", "fullscreen", false)
 	vsync_index = clampi(SettingsRead.whole(file, "display", "vsync", 0), 0, VSYNC_MODES.size() - 1)
 	quality = SettingsRead.whole(file, "display", "quality", -1)
-	text_index = clampi(SettingsRead.whole(file, "display", "text", 1), 0, TEXT_SCALES.size() - 1)
+	text_index = clampi(SettingsRead.whole(file, "display", "text", 2), 0, TEXT_SCALES.size() - 1)
+
+	if SettingsRead.whole(file, "display", "text_version", 1) < 2 and text_index == 1:
+		text_index = 2   # the old default (medium) moves up to the new one; a size the player picked stays
+
+	ui_index = clampi(SettingsRead.whole(file, "display", "ui_size", 1), 0, UiScale.UI_SIZES.size() - 1)
 	hud_text_chosen = SettingsRead.flag(file, "display", "hud_text_chosen", false)
 	hud_text = pick_hud_text(SettingsRead.flag(file, "display", "hud_text", true), hud_text_chosen, OS.has_feature("template"))
 	cave_dark = SettingsRead.flag(file, "display", "cave_dark", true)
@@ -89,6 +96,8 @@ func save() -> void:
 	file.set_value("display", "vsync", vsync_index)
 	file.set_value("display", "quality", quality)
 	file.set_value("display", "text", text_index)
+	file.set_value("display", "text_version", 2)
+	file.set_value("display", "ui_size", ui_index)
 	file.set_value("display", "hud_text", hud_text)
 	file.set_value("display", "hud_text_chosen", hud_text_chosen)
 	file.set_value("display", "idle_minutes", clampi(idle_minutes, 60, 120))
@@ -138,7 +147,8 @@ func reset() -> void:
 	fullscreen = false
 	vsync_index = 0
 	quality = -1
-	text_index = 1
+	text_index = 2
+	ui_index = 1
 	cave_dark = true
 	damage_numbers = true
 	idle_minutes = 60
