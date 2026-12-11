@@ -268,5 +268,42 @@ func _init() -> void:
 	items._chest_of(1, trap_id)
 	check(_fish_in(box) == 0 and float(items._items[trap_id]["struct"].get("rolled_s", -1.0)) == game[0], "a trap with no hours kept (an old save) rolls nothing at the first look and starts its hours then")
 
+	# A River net (R-FISH-RIVER-NET): the same trap made a hauled one. Every fish comes out one pull at a time, for energy; never craft stock.
+	items._structures["test_fish_trap"]["haul"] = {"energy": 3.0, "every_s": 2.5}
+	_empty(box)
+	cfg["trap"]["hour_chance"] = 1.0
+	items._fish_stock[trap_key] = [12, clock[0]]
+	game[0] += 2.0 * 3600.0
+	items._chest_of(1, trap_id)
+	check(_fish_in(box) == 2, "the net has two fish to haul (%d)" % _fish_in(box))
+	check(not items._is_storage(items._items[trap_id]), "a hauled net is never storage: no craft stock, storage view or Stack to nearby")
+	var v: Dictionary = items.vitals_of(1)
+	v["energy"] = 50.0
+	var net_slot: int = -1
+
+	for box_slot in box.slot_count:
+		if net_slot < 0 and box.numbers[box_slot] != 0 and box.inst_of(box_slot).has("g"):
+			net_slot = box_slot
+
+	items._chest_action(1, items.inventory_of(1), Net.ACT_CHEST_TAKE, net_slot, trap_id, 5)
+	check(_fish_in(box) == 1 and is_equal_approx(float(v["energy"]), 47.0), "one pull hauls one fish and costs 3 energy (%d left, energy %.1f)" % [_fish_in(box), float(v["energy"])])
+
+	for box_slot in box.slot_count:
+		if box.numbers[box_slot] != 0 and box.inst_of(box_slot).has("g"):
+			net_slot = box_slot
+
+	items._chest_action(1, items.inventory_of(1), Net.ACT_CHEST_TAKE, net_slot, trap_id, 5)
+	check(_fish_in(box) == 1 and is_equal_approx(float(v["energy"]), 47.0), "a second pull at once takes nothing: the net is still coming in")
+	items._haul_next[1] = [0, -1]
+	v["energy"] = 7.0
+	said.clear()
+	items._chest_action(1, items.inventory_of(1), Net.ACT_CHEST_TAKE, net_slot, trap_id, 5)
+	check(_fish_in(box) == 1 and said.has("You are too worn out to haul the net."), "too worn out, nothing is hauled (%s)" % str(said))
+	v["energy"] = 50.0
+	items._haul_next[1] = [0, -1]
+	items._chest_action(1, items.inventory_of(1), Net.ACT_CHEST_TAKE, net_slot, trap_id, 5)
+	check(_fish_in(box) == 0, "rested, the last fish comes in")
+	items._structures["test_fish_trap"].erase("haul")
+
 	print("fish trap tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

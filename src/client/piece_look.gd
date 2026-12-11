@@ -4744,7 +4744,7 @@ static func fish_trap(grow: float = 1.0, tone: int = 0) -> Node3D:
 
 
 # A River net (R-FISH-RIVER-NET, QA #125): 4 m of twine net hung from a float line between two stakes driven into the bed, its foot weighted
-# down. The mesh is one dark panel (the net seen from a few metres), the float line, a row of cork floats and the two stakes. About 120 triangles.
+# down. The mesh is one dark panel (the net seen from a few metres), the float line, a row of cork floats and the two stakes. About 240 triangles.
 static func river_net() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
