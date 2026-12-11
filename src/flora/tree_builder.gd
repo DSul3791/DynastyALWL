@@ -2377,6 +2377,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 	var in_bloom: bool = cherry and season == "spring"
 	var foliage: Acc = Acc.new() if in_bloom else leaves
 	var leaf_first: int = foliage.v.size()      # where this tree's leaf cards start (for the apple leaf pass below)
+	var twig_first: int = twigs.v.size()        # and its twig cards (winter fruit hangs from these)
 	var young: bool = variant >= 2
 	var crown_w: float = maxf(crown, h * (0.24 if young else (0.38 if cherry else (0.34 if pear else 0.46)))) * rng.randf_range(0.9, 1.1)
 	if orchard and not young:
@@ -2468,10 +2469,15 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		count *= 2
 
 	# Fruit hangs from the leaf clumps the tree really has (Dave 11 Dec 2026: "the apples arent even on the branches"; on a young or open tree the crown sum reached past its limbs).
-	var clumps: PackedVector3Array = PackedVector3Array()
+	var clumps: PackedVector3Array = PackedVector3Array()   # the lowest corner of each leaf card (of each twig card on a bare tree): fruit hangs there, under the clump
 	if not blossom:
-		for k in range(leaf_first, foliage.v.size() - 3, 4):
-			clumps.append((foliage.v[k] + foliage.v[k + 1] + foliage.v[k + 2] + foliage.v[k + 3]) * 0.25)
+		var cards: Acc = twigs if bare else foliage
+		for k in range(twig_first if bare else leaf_first, cards.v.size() - 3, 4):
+			var low: Vector3 = cards.v[k]
+			for j in range(1, 4):
+				if cards.v[k + j].y < low.y:
+					low = cards.v[k + j]
+			clumps.append(low)
 
 	for n in range(count):
 		var a: float = rng.randf() * TAU
@@ -2485,22 +2491,22 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			depth = rng.randf_range(0.75, 1.0)
 		var at: Vector3 = center + Vector3(cos(a) * ring * crown_w * depth, v * half_h * depth, sin(a) * ring * crown_w * depth)
 		if not clumps.is_empty():
-			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.2, -0.06), rng.randf_range(-0.12, 0.12))   # just under a clump, on its twig
+			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.1, 0.0), rng.randf_range(-0.06, 0.06))   # at a card's lowest corner, under the clump
 		if blossom:
 			_cluster(crop, rng, at, rng.randf_range(0.35, 0.5), BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT, true)
 		elif cherry:
 			# Cherries hang in small bunches; real ones are 1 to 2 cm, drawn larger so they read.
 			_cluster(fruit, rng, at, 0.28 if orchard else 0.2, CHERRY_TINT, false, rng.randi_range(2, 4), fposmod(float(n) * 0.618034, 1.0))
 		elif pear:
-			# A small pear, drawn about twice life size: a round body under a narrower neck.
+			# A small pear, about life size (Dave 11 Dec 2026: fruit looked oversized): a round body under a narrower neck, 9 cm across in an orchard.
 			var c: Color = PEAR_TINT.lerp(Color(0.6, 0.24, 0.1), rng.randf() * 0.4)
 			c.a = fposmod(float(n) * 0.618034, 1.0)
-			var pk: float = 1.0 if orchard else 0.8
+			var pk: float = 0.6 if orchard else 0.5
 			_bead(fruit, at, Vector3(0.075, 0.08, 0.075) * pk, c)
 			_bead(fruit, at + Vector3(0.0, 0.09, 0.0) * pk, Vector3(0.045, 0.06, 0.045) * pk, c)
 		else:
 			# Real crab apples are 3 to 4 cm; drawn about twice that so they read.
-			# Round apples (moderator 2026-10-31: not flat red diamonds): a squat sphere with a dimple, a stem and a bright highlight on the shoulder, 14 cm across in an orchard.
+			# Round apples (moderator 2026-10-31: not flat red diamonds): a squat sphere with a dimple, a stem and a bright highlight on the shoulder, 9 cm across in an orchard, 7 cm wild.
 			for j in range(rng.randi_range(1, 2) if orchard else rng.randi_range(1, 3)):
 				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.6, 0.2), rng.randf_range(-1.0, 1.0)) * (0.13 if orchard else 0.1)
 				var apple: Color = APPLE_TINT * rng.randf_range(0.92, 1.1)
