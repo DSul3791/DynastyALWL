@@ -65,12 +65,18 @@ func _init() -> void:
 	var cellar = _place(items, CELLAR_UID, "test_cold_store", CELLAR_POS, roast)
 	var cave_cellar = _place(items, CELLAR_UID + 10, "test_cold_store", CAVE_POS, roast)
 	var chest = _place(items, CHEST_UID, "chest", CELLAR_POS, roast)
+	# QA #107: a plain chest 2 m or more under the untouched ground (a dug cellar) is a cold store too; one 1.5 m down is not.
+	items.ground_height = func(_x, z): return 45.0 if z > 200.0 else 40.0
+	var dug = _place(items, CHEST_UID + 1, "chest", Vector3(10.0, 42.5, 300.0), roast)
+	var shallow = _place(items, CHEST_UID + 2, "chest", Vector3(10.0, 43.5, 300.0), roast)
 
 	for n in 300:
 		items._spoil_tick(15.0)   # one tenth of a game hour each
 
 	check(absi(chest.wear[0] - 360) <= 1, "a woven chest in summer ages 0.8 x 1.5 (got %d)" % chest.wear[0])
 	check(absi(cellar.wear[0] - 100) <= 1, "a 10 C cellar ages a third of a pack, with no season (got %d)" % cellar.wear[0])
+	check(absi(dug.wear[0] - 100) <= 1, "a chest 2.5 m down in a dug cellar ages like the 10 C cellar (got %d)" % dug.wear[0])
+	check(absi(shallow.wear[0] - 360) <= 1, "a chest only 1.5 m down ages like any chest (got %d)" % shallow.wear[0])
 	var cave_want: int = int(300.0 * ItemsScript.cold_store_mult(cfg, 5.5))
 	check(absi(cave_cellar.wear[0] - cave_want) <= 1, "a cave cellar ages at the 5.5 C rate (got %d, want %d)" % [cave_cellar.wear[0], cave_want])
 

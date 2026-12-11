@@ -23442,7 +23442,7 @@ func cold_store_c(pos: Vector3) -> float:
 func _say_cold_store(peer: int, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not it.has("struct") or not bool(_structures.get(str(it["struct"]["kind"]), {}).get("cold_store", false)):
+	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]):
 		return
 
 	var cold_c: float = cold_store_c(it["pos"])
@@ -23452,6 +23452,19 @@ func _say_cold_store(peer: int, id: int) -> void:
 
 	var cold_mult: float = cold_store_mult(table.spoilage().get("cold_store", {}), cold_c)
 	_say(peer, "It is %d C in here all year. Food keeps about %d times as long as in a pack." % [roundi(cold_c), roundi(1.0 / cold_mult)])
+
+
+# A cold store: a root cellar, or any container sitting below_m (spoilage.json cold_store, 2 m) or more under the untouched ground surface, in a
+# dug cellar or a cave (QA #107, coordinator 11 Dec 2026: the cheap cellar).
+func _is_cold_store(kind: String, pos: Vector3) -> bool:
+	if bool(_structures.get(kind, {}).get("cold_store", false)):
+		return true
+
+	if not ground_height.is_valid() or not pos.is_finite():
+		return false
+
+	var top: float = float(ground_height.call(pos.x, pos.z))
+	return not is_nan(top) and top - pos.y >= float(table.spoilage().get("cold_store", {}).get("below_m", 2.0))
 
 
 # How fast food spoils at `temp_c` against the pack's rate (spoilage.json cold_store): q10 for every 10 C below ref_c, never under min_mult and
@@ -23586,7 +23599,7 @@ func _spoil_tick(spent: float) -> void:
 
 		# A cold store (root cellar, item_system.md D1) keeps the ground's year-round temperature, so the season does not reach it: its rate
 		# follows that temperature alone. Cellars at the same temperature share one running fraction.
-		if bool(_structures.get(kind, {}).get("cold_store", false)) and pos_of_uid.has(uid):
+		if pos_of_uid.has(uid) and _is_cold_store(kind, pos_of_uid[uid]):
 			var cold_c: float = cold_store_c(pos_of_uid[uid])
 
 			if not is_nan(cold_c):
