@@ -582,6 +582,9 @@ func on_raid(centre: Vector3, _peer: int = -1) -> void:
 	_alarm = centre
 	_alarm_until = _t + float(cfg.get("camp_defence", {}).get("alarm_s", 60.0))
 
+	for npc in npcs.values():
+		npc["look_t"] = 0.0   # the call is heard at once: everyone looks up on its next step (a sleeper comes out of its wagon then)
+
 
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
