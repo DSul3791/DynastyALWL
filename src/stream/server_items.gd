@@ -1786,6 +1786,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_gain_quiet = false
 	elif kind == Net.ACT_REPAIR:
 		_repair(peer, inv, a)
+	elif kind == Net.ACT_DECONSTRUCT:
+		_deconstruct(peer, inv, a)
 	elif kind == Net.ACT_FUEL:
 		var fuel_tier: int = _lit_tier_at(a)
 		_fuel(peer, inv, a)
@@ -14484,6 +14486,37 @@ func _repair(peer: int, inv, slot: int) -> void:
 	inv.wear[slot] = 0
 	practice(peer, "tool_care")
 	_goal_event(peer, "tool_repaired")   # ADD-10: the tool took its repair materials and its wear is back to 0
+
+
+# Deconstruct (R-ITEM-DECONSTRUCT, Dave 11 Dec 2026): the tool, weapon or armour piece in `slot` is taken apart and its recipe's lasting
+# materials come back at their full count (SmithingRules.take_apart); what the making used up does not. Its wear and bonus go with it.
+func _deconstruct(peer: int, inv, slot: int) -> void:
+	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or recipes == null:
+		return
+
+	var number: int = inv.numbers[slot]
+	var entry: Dictionary = table.entry(table.id_of(number))
+	var makers: Array = recipes.makers_of(number)
+
+	if not SmithingRules.rolls(entry) or makers.is_empty():
+		_say(peer, "Only a tool, weapon or armour piece you can make can be taken apart.")
+		return
+
+	var parts: Array = SmithingRules.take_apart(recipes.recipe(int(makers[0])))
+	var before: Array = _snapshot(inv)
+	inv.clear_slot(slot)
+	_send_changes(peer, inv, before)
+	_dirty = true
+	var names: PackedStringArray = PackedStringArray()
+
+	for part in parts:
+		var part_n: int = table.number_of(str(part[0]))
+
+		if part_n > 0:
+			give(peer, part_n, int(part[1]))
+			names.append("%d %s" % [int(part[1]), table.sentence_name(part_n)])
+
+	_say(peer, "You take the %s apart%s." % [table.sentence_name(number), (": " + ", ".join(names)) if not names.is_empty() else ""])
 
 
 # What to do with a broken tool: where and with what it is repaired, or that a disposable one is made anew.
@@ -33205,13 +33238,13 @@ func _craft_tick(spent: float) -> void:
 			# One craft of a sealed recipe makes the whole queued batch at once (one timer, one stack); any other recipe makes one craft's worth.
 			var times: int = int(head[1]) if sealed else 1
 
-			if not sealed and variant == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool, weapon or armour piece rolls a bonus from half the Crafting skill to all of it, in percent (a Master smithy +1/+2 or Tempered craft keeps its own fixed bonus)
+			if not sealed and variant == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool, weapon or armour piece rolls a bonus in percent in SmithingRules.roll_range of the Crafting skill, below zero for a beginner (a Master smithy +1/+2 or Tempered craft keeps its own fixed bonus)
 				var made_entry: Dictionary = table.entry(table.id_of(made_n))
 				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))
 
-				if rolled > 0:
+				if rolled != 0:
 					made_inst = SmithingRules.with_quality(made_entry, made_inst, rolled)
-					_say(peer, "Fine work: your %s came out +%d%%." % [str(made_entry.get("name", "item")), rolled])
+					_say(peer, ("Fine work: your %s came out +%d%%." if rolled > 0 else "Rough work: your %s came out %d%%. Take it apart (right-click > Deconstruct) to try again.") % [str(made_entry.get("name", "item")), rolled])
 
 			_gain_source = SRC_CRAFT
 

@@ -325,6 +325,9 @@ func _slot_menu(index: int) -> void:
 	if view.chest_mode:
 		menu.add_item("Move to the container (Shift+click)", 6)
 
+	if SmithingRules.rolls(entry) and not view.recipes.makers_of(view.inventory.numbers[index]).is_empty():
+		menu.add_item("Deconstruct (take it apart for its materials)", 8)   # R-ITEM-DECONSTRUCT
+
 	menu.id_pressed.connect(func(id: int) -> void:
 		view._selected = index
 
@@ -336,6 +339,7 @@ func _slot_menu(index: int) -> void:
 			4, 7: view._repair_selected()
 			5: view.set_favourite(index, not view.inventory.is_fav(index))
 			6: view._container_part.put_from_pack(index)
+			8: view.net.inventory_action.rpc_id(1, Net.ACT_DECONSTRUCT, index, 0, 0, Vector3.ZERO)
 
 		view._refresh())
 	menu.close_requested.connect(menu.queue_free)

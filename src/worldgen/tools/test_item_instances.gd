@@ -89,11 +89,19 @@ func _init() -> void:
 	check(InventoryScript.clean_inst({"sharp": 0, "craft": 3, "qual": 0, "temper": 0, "magic": ["", ""], "junk": 5}).is_empty(), "defaults and unknown keys read as plain")
 	check(InventoryScript.clean_inst(JSON.parse_string(JSON.stringify(FULL))) == FULL, "every field survives JSON (floats back to whole numbers)")
 	check(InventoryScript.make_inst(1, true) == {"craft": 1, "temper": 1} and InventoryScript.make_inst().is_empty(), "make_inst sets craftsmanship and Tempered, nothing else")
-	# R-ITEM-CRAFT-QUALITY (QA #115): a crafted tool, weapon or armour piece rolls a percent bonus from half the Crafting skill to all of it.
+	# R-ITEM-CRAFT-QUALITY (QA #115, reworked by Dave 11 Dec 2026): a crafted tool, weapon or armour piece rolls a percent bonus that rises with
+	# the Crafting skill: skill 0 -50 %, skill 24 -10 to +10 %, skill 100 +50 to +100 %, straight between.
 	var bounds: Array = []
 	var top: Callable = func(lo, hi): bounds.append([lo, hi]); return hi
 	var axe_row: Dictionary = table.entry(table.id_of(axe))
-	check(SmithingScript.quality_roll(axe_row, 1, 20.0, top) == 20 and bounds == [[10, 20]], "skill 20 rolls 10 to 20 %% (%s)" % str(bounds))
+	check(SmithingScript.quality_roll(axe_row, 1, 24.0, top) == 10 and bounds == [[-10, 10]], "skill 24 rolls -10 to +10 %% (%s)" % str(bounds))
+	check(SmithingScript.roll_range(0.0) == Vector2i(-50, -50) and SmithingScript.roll_range(100.0) == Vector2i(50, 100) and SmithingScript.roll_range(62.0) == Vector2i(20, 55), "skill 0 makes -50 %%, skill 100 +50 to +100 %%, skill 62 +20 to +55 %%")
+	var rough: Dictionary = SmithingScript.with_quality(axe_row, {}, -50)
+	check(InventoryScript.clean_inst(rough) == rough and int(rough["max_d"]) == int(round(float(axe_row["durability"]) * 0.5)) and is_equal_approx(SmithingScript.qual_mult(rough), 0.5), "a -50 %% axe keeps its minus, lasts half as long and strikes half as hard (%s)" % str(rough))
+	# R-ITEM-DECONSTRUCT: taking it apart gives back each lasting input at its full count; binding is used up.
+	check(SmithingScript.take_apart({"needs": [["copper_ingot", 2], ["stick", 1]]}) == [["copper_ingot", 2], ["stick", 1]], "a copper axe comes apart into 2 Copper ingots and a Stick")
+	check(SmithingScript.take_apart({"needs": [["stone", 1], ["stick", 1], ["twine", 2]]}) == [["stone", 1], ["stick", 1]], "the twine that bound a stone axe is used up")
+	check(SmithingScript.rolls(axe_row) and not SmithingScript.rolls(table.entry(table.id_of(fibre))), "a tool can be taken apart, a material cannot")
 	check(SmithingScript.quality_roll(table.entry(table.id_of(fibre)), 1, 50.0, top) == 0 and SmithingScript.quality_roll(axe_row, 2, 50.0, top) == 0, "a material, or a craft giving two, never rolls")
 	var fine: Dictionary = SmithingScript.with_quality(axe_row, {}, 20)
 	check(InventoryScript.clean_inst(fine) == fine and int(fine["max_d"]) == int(round(float(axe_row["durability"]) * 1.2)), "a +20 %% axe lasts a fifth longer and keeps its bonus (%s)" % str(fine))

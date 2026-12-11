@@ -171,16 +171,49 @@ static func value_mult(item_inst: Dictionary) -> float:
 	return 1.0 + float(cfg().get("craft", {}).get("value", 0.0)) * float(item_inst.get("craft", 0))
 
 
-# The quality bonus in percent a finished craft of `entry` rolls (R-ITEM-CRAFT-QUALITY, Dave 11 Dec 2026): from half the Crafting `skill` (1 to 100)
-# to the full skill, `pick` is (lo, hi) -> int, the server's roll. 0 for a row that is not one unstackable tool, weapon or armour piece.
-static func quality_roll(entry: Dictionary, gives_count: int, skill: float, pick: Callable) -> int:
+# True for a row a craft rolls a quality bonus for and Deconstruct takes apart: one unstackable tool, weapon or armour piece with durability.
+static func rolls(entry: Dictionary, gives_count: int = 1) -> bool:
 	var armour: bool = not (entry.get("protect", {}) as Dictionary).is_empty()
+	return gives_count == 1 and int(entry.get("durability", 0)) > 0 and bool(entry.get("unstackable", false)) and (armour or cfg().get("craft", {}).get("roll_kinds", []).has(str(entry.get("kind", ""))))
 
-	if gives_count != 1 or int(entry.get("durability", 0)) <= 0 or not bool(entry.get("unstackable", false)) or not (armour or cfg().get("craft", {}).get("roll_kinds", []).has(str(entry.get("kind", "")))):
+
+# The lowest and highest quality bonus in percent at a Crafting `skill` (0 to 100): straight between smithing.json craft roll_points
+# (R-ITEM-CRAFT-QUALITY, Dave 11 Dec 2026: skill 0 -50 %, skill 24 -10 to +10 %, skill 100 +50 to +100 %).
+static func roll_range(skill: float) -> Vector2i:
+	var points: Array = cfg().get("craft", {}).get("roll_points", [[0, -50, -50], [24, -10, 10], [100, 50, 100]])
+	var s: float = clampf(skill, float(points[0][0]), float(points[-1][0]))
+
+	for i in range(1, points.size()):
+		if s <= float(points[i][0]) or i == points.size() - 1:
+			var a: Array = points[i - 1]
+			var b: Array = points[i]
+			var t: float = (s - float(a[0])) / maxf(float(b[0]) - float(a[0]), 1.0)
+			return Vector2i(roundi(lerpf(float(a[1]), float(b[1]), t)), roundi(lerpf(float(a[2]), float(b[2]), t)))
+
+	return Vector2i.ZERO
+
+
+# The quality bonus in percent a finished craft of `entry` rolls, in roll_range(skill); `pick` is (lo, hi) -> int, the server's roll. 0 for a
+# row that does not roll.
+static func quality_roll(entry: Dictionary, gives_count: int, skill: float, pick: Callable) -> int:
+	if not rolls(entry, gives_count):
 		return 0
 
-	var hi: int = clampi(int(skill), 0, 100)
-	return int(pick.call(floori(hi / 2.0), hi))
+	var span: Vector2i = roll_range(skill)
+	return int(pick.call(span.x, span.y))
+
+
+# What Deconstruct gives back for `recipe` (R-ITEM-DECONSTRUCT, Dave 11 Dec 2026: "you get back 100% of the materials that are in the actual
+# item"): each input at its full count, but the ones used up in the making (smithing.json craft keep_back). [[id, count], ...]
+static func take_apart(recipe: Dictionary) -> Array:
+	var kept: Array = cfg().get("craft", {}).get("keep_back", [])
+	var out: Array = []
+
+	for need in recipe.get("needs", []):
+		if not kept.has(str(need[0])):
+			out.append([str(need[0]), int(need[1])])
+
+	return out
 
 
 # What a piece's quality bonus multiplies (damage, armour, durability, how slowly it dulls): 1.0 for a plain piece, 1.2 at +20 %.

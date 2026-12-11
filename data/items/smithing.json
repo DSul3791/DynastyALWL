@@ -13,7 +13,11 @@
 		"value": 0.5,
 		"damage": 1,
 		"roll_kinds": ["tool", "weapon"],
-    "roll_note": "R-ITEM-CRAFT-QUALITY (Dave 11 Dec 2026, QA #115): any craft of one tool, weapon or armour piece (a row with protect), anywhere, rolls a quality bonus in percent, from half the crafter's Crafting skill to the full skill (skill 20: 10 to 20 %). The bonus raises its damage (melee) or armour, its durability and how slowly its edge dulls. Tiers are unchanged and nothing is locked.",
+		"roll_points": [[0, -50, -50], [24, -10, 10], [100, 50, 100]],
+		"roll_points_note": "R-ITEM-CRAFT-QUALITY reworked (Dave 11 Dec 2026, R-ITEM-DECONSTRUCT): [Crafting skill, lowest %, highest %], straight between the points: skill 0 makes -50 %, skill 24 -10 to +10 %, skill 100 +50 to +100 %.",
+		"keep_back": ["twine", "thread", "plant_fibre", "sinew", "hide_glue", "black_dye", "rivets", "copper_nails", "bronze_nails"],
+		"keep_back_note": "R-ITEM-DECONSTRUCT (Dave 11 Dec 2026): Deconstruct gives back every recipe input at its full count except these, which are used up in the making (binding, glue, dye, set rivets and nails).",
+    "roll_note": "R-ITEM-CRAFT-QUALITY (Dave 11 Dec 2026, QA #115): any craft of one tool, weapon or armour piece (a row with protect), anywhere, rolls a quality bonus in percent between the roll_points for the crafter's Crafting skill (it can be below zero). The bonus raises its damage (melee) or armour, its durability and how slowly its edge dulls. Tiers are unchanged and nothing is locked.",
 		"materials": [1.0, 1.5, 2.0],
 		"time": [1.0, 2.0, 3.0]
 	},
