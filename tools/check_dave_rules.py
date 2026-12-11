@@ -1318,6 +1318,15 @@ def sawmill_wheel():
     check("R-CRAFT-SAWMILL-WHEEL", all(recipes[k].get("station") == "saw_mill" and not recipes[k].get("retired") for k in ("lumber", "hardwood_board")), "it saws logs into planks and hardwood boards")
 
 
+def log_skid():
+    """R-ANIMAL-LOG-SKID: a craftable Logging bridle on a tame horse or donkey; it hooks the nearest two logs and drags them; E on them drops."""
+    sk = data("data/animals/taming.json").get("skid", {})
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    check("R-ANIMAL-LOG-SKID", set(sk.get("kinds", [])) == {"horse", "donkey"} and int(sk.get("logs", 0)) == 2 and sk.get("item") in items, "a horse or donkey with the bridle hooks two logs")
+    check("R-ANIMAL-LOG-SKID", any(r.get("gives", [None])[0] == sk.get("item") and not r.get("retired") for r in recipes.values()), "the Logging bridle is craftable")
+
+
 def fish_gear():
     """R-FISH-GEAR-TIERS: a Primitive, Good and Quality fishing rod and fish trap; each tier catches at least as often, as big and as well at sea, and
     holds at least as many big fish, as the one below; primitive gear loses some big fish and does worse at sea; better traps hold more."""
@@ -1518,7 +1527,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,

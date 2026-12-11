@@ -5058,7 +5058,20 @@ func _free_log(it: Dictionary) -> bool:
 
 
 func _loose_log(it: Dictionary) -> bool:
-	return not it.is_empty() and not it.has("tree") and not it.has("struct") and not it.has("fire") and not it.has("boulder") and not it.has("showroom") and not it.has("scatter") and not it.has("fall") and _rolls_item(int(it["number"]))
+	return not it.is_empty() and not _skidded(it) and not it.has("tree") and not it.has("struct") and not it.has("fire") and not it.has("boulder") and not it.has("showroom") and not it.has("scatter") and not it.has("fall") and _rolls_item(int(it["number"]))
+
+
+# A log a tame animal is pulling (QA #106 skidding, server_taming.gd drag): not loose, not in the log physics. A stale mark (its animal gone, a
+# reload) is dropped here, so the log is an ordinary loose log again.
+func _skidded(it: Dictionary) -> bool:
+	if not it.has("skid"):
+		return false
+
+	if taming != null and taming.animals != null and taming.animals.animals.has(int(it["skid"])):
+		return true
+
+	it.erase("skid")
+	return false
 
 
 # --- Log piles (Dave 4 Dec 2026, R-RES-LOG-PILES: "the same way when we drop stones they join in a pile it would be nice if logs did the same
@@ -8710,8 +8723,8 @@ func _expire_items(spent: float) -> void:
 		if _items[id].has("scatter") or float(_items[id]["left"]) > 1.0e8 or _items[id].get("inst", {}).has("bag"):
 			continue   # a dropped bag that holds anything never despawns, so its contents are never lost (master s3.9 rule 3); empty, it ages as any item
 
-		if _loose_log(_items[id]):
-			continue   # logs and log piles never despawn (Dave 9 Dec 2026: "large log piles around our campsite ... when I logged back in they were all gone")
+		if _skidded(_items[id]) or _loose_log(_items[id]):
+			continue   # logs and log piles never despawn, nor one a tame animal is pulling (Dave 9 Dec 2026: "large log piles around our campsite ... when I logged back in they were all gone")
 
 		_items[id]["left"] -= spent
 
@@ -9441,6 +9454,14 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 
 	if it.has("fire"):
 		_pick_up_fire(peer, inv, id)
+		return
+
+	if _skidded(it):   # E on a log a tame animal pulls lets the bundle go (QA #106, Dave: "you could just push E on the logs and it would drop the rope")
+		var beast: Dictionary = taming.animals.animals[int(it["skid"])]
+
+		if taming.is_owner(beast, key_of(peer)) and taming.unhook(beast):
+			_say(peer, "You unhook the logs.")
+
 		return
 
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
