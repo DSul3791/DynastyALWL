@@ -277,7 +277,7 @@ func _text(words: String, font_size: int, colour: Color) -> Label:
 
 func _process(_delta: float) -> void:
 	if _build > 0 and _http.get_body_size() > 0:
-		_label.text = "An update is available. Please wait...\nDownloading build %d: %d%%" % [_build, 100 * _http.get_downloaded_bytes() / _http.get_body_size()]
+		_label.text = "An update is available. Please wait...\nDownloading build %d: %d%%" % [_build, int(100.0 * _http.get_downloaded_bytes() / _http.get_body_size())]
 
 
 # The file's SHA-256 in lower-case hex, read 4 MB at a time with a frame between reads.
