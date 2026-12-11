@@ -1,0 +1,184 @@
+{
+	"npc": "argenthyra",
+	"voice": "argenthyra",
+	"note": "Argenthyra the Silver dragon (Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK): social, cultured and friendly. Barks hello and scold are said unasked (server_talkers.gd). See hob.json for the format.",
+	"barks": {
+		"greeting": [
+			"Well met, little friend! Come, sit with me.",
+			"Ah, a visitor! How delightful.",
+			"Hello again! I was hoping someone would come by."
+		],
+		"hello": [
+			"Well met, little friend! Come closer, I do not bite.",
+			"Ah, a visitor! How delightful.",
+			"Hello there! Lovely weather for flying, is it not?"
+		],
+		"scold": [
+			"That was very rude. Put that away at once.",
+			"Shame on you! I thought we were friends.",
+			"Stop it this instant. I am far too old for such nonsense."
+		],
+		"farewell": [
+			"Fly well, little friend. Well, walk well.",
+			"Come back soon. I do love a good talk.",
+			"Farewell! Mind the tide on the rocks."
+		],
+		"idle": [
+			"Do you hear the sea? It never tires of talking either.",
+			"A storm is coming. Wonderful!",
+			"The clouds taste of salt today."
+		],
+		"complaint": [
+			"My old bones ache today.",
+			"Not now. My wing is stiff.",
+			"I slept badly. Be brief.",
+			"The cold gets into my scales.",
+			"A bad tooth. Speak quickly.",
+			"I ate a jellyfish. Never again.",
+			"My head rings like a bell.",
+			"Forgive me, I am not myself."
+		],
+		"cooldown": [
+			"One moment, friend. Catching my breath.",
+			"Later, dear. I am a little tired."
+		],
+		"info": [
+			"The big fish run deep off the eastern cliffs.",
+			"Thunder is only the sky laughing.",
+			"Aurathrax is kinder than he sounds. Find him napping."
+		]
+	},
+	"roots": [
+		{
+			"node": "talk"
+		}
+	],
+	"nodes": {
+		"talk": {
+			"text": "$greeting",
+			"choices": [
+				{
+					"text": "Who are you?",
+					"goto": "who"
+				},
+				{
+					"text": "Why do you love storms?",
+					"goto": "storms"
+				},
+				{
+					"text": "Tell me about this island.",
+					"goto": "island"
+				},
+				{
+					"text": "Tell me a story.",
+					"goto": "story"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"who": {
+			"text": "Argenthyra, of the silver kind. I collect songs, poems and good company.",
+			"choices": [
+				{
+					"text": "And the gold dragon?",
+					"goto": "gold"
+				},
+				{
+					"text": "Something else.",
+					"goto": "talk2"
+				}
+			]
+		},
+		"gold": {
+			"text": "Aurathrax? A grump, but the wisest creature alive. Catch him napping and he will talk.",
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "talk2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"storms": {
+			"text": "Flying through the clouds with thunder all around. Nothing feels more alive!",
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "talk2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"island": {
+			"text": "The finest island in the sea. Good water, good fishing, good folk. Mostly.",
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "talk2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"story": {
+			"text": [
+				"Once a whale tried to swallow me. It spat me out. Rude, but fair.",
+				"I once sang to a storm for three days. It left in the end.",
+				"A goblin tried to sell me my own tooth. I bought it, for the nerve."
+			],
+			"choices": [
+				{
+					"text": "Another one.",
+					"goto": "story"
+				},
+				{
+					"text": "Something else.",
+					"goto": "talk2"
+				}
+			]
+		},
+		"talk2": {
+			"text": [
+				"What else shall we talk about?",
+				"Go on, I am all ears. Well, all scales."
+			],
+			"choices": [
+				{
+					"text": "Who are you?",
+					"goto": "who"
+				},
+				{
+					"text": "Why do you love storms?",
+					"goto": "storms"
+				},
+				{
+					"text": "Tell me about this island.",
+					"goto": "island"
+				},
+				{
+					"text": "Tell me a story.",
+					"goto": "story"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bye": {
+			"text": "$farewell",
+			"end": true
+		}
+	}
+}

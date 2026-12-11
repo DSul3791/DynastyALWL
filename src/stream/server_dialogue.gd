@@ -93,7 +93,7 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 
 	var npc: Dictionary = npcs.npcs[npc_id]
 
-	if npc["dormant"] or not npc["placed"] or (npc.has("ghost") and bool(npc.get("hidden", false))) or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > TALK_RANGE_M:   # a ghost by day is not there
+	if npc["dormant"] or not npc["placed"] or (npc.has("ghost") and bool(npc.get("hidden", false))) or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > float(npc.get("talk_m", TALK_RANGE_M)):   # a ghost by day is not there; a dragon is talked to from beside its great body
 		_sessions.erase(peer)
 		return
 
@@ -115,7 +115,7 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"has_item": func(id: String, n: int) -> bool: return items.count_fill_for(peer, id) >= n, "recent": _recent.get("%s|%s" % [key, npc_id], []), "rest_key": npc_id,
 		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == "",
 		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY,
-		"trainer": func() -> String: return trainer_state(peer, npc_id)}
+		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false))}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:
@@ -179,6 +179,20 @@ func trainer_state(peer: int, npc_id: String) -> String:
 		early = early or why == SkillWeb.NOT_READY
 
 	return "not_ready" if early else ""
+
+
+# A line a talking creature says unasked (server_talkers.gd: a dragon's hello, its scolding): one of its file's barks of `kind`, the talk not opened.
+func beast_say(peer: int, npc_id: String, kind: String) -> void:
+	if not npcs.npcs.has(npc_id):
+		return
+
+	var key: String = items.key_of(peer)
+	var ctx: Dictionary = {"flags": flags_of(key, npc_id) if key != "" else {}, "recent": _recent.get("%s|%s" % [key, npc_id], []), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0}
+	var text: String = str(provider.bark(npc_id, kind, ctx))
+	_recent["%s|%s" % [key, npc_id]] = ctx["recent"]
+
+	if text != "":
+		_say(peer, npcs.npcs[npc_id], text, str(npcs.npcs[npc_id]["voice"]), [], true)
 
 
 func _say(peer: int, npc: Dictionary, text: String, voice: String, choices: Array, ends: bool) -> void:

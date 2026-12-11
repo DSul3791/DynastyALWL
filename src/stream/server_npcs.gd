@@ -215,8 +215,8 @@ func package_of(npc: Dictionary, hour: float) -> String:
 	if str(npc.get("tribe", "")) != "":
 		return OWN   # a tribe member keeps its camp spot, AI or not
 
-	if npc.has("ghost"):
-		return ""   # a ruin's ghost stands in its ruin (server_ruins.gd moves it while it leads), AI or not
+	if npc.has("ghost") or npc.has("beast"):
+		return ""   # a ruin's ghost stands in its ruin (server_ruins.gd moves it while it leads), AI or not; a dragon goes where server_animals moves it
 
 	if unwell:
 		return "sit" if hour >= 6.0 and hour < 21.0 else "sleep"
@@ -825,6 +825,27 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
 	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost" if look < 0 else "ghost:%d" % look}, home)
 	npcs[id]["ghost"] = true
+
+
+# A creature that talks (the dragons, Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK; animals.json "talker"): an NPC with no schedule and no body of
+# its own, never sent (hidden: server_animals draws it as the animal), so the talk window, its tree and its voice work as for a person.
+# server_talkers.gd moves it with its animal (place_beast). Never saved: it is added again each run.
+func add_beast(id: String, name: String, voice: String, talk_m: float) -> void:
+	_add_npc({"id": id, "name": name, "role": "dragon", "voice": voice, "outfit": ""}, Vector3.INF)
+
+	if npcs.has(id):
+		npcs[id]["beast"] = true
+		npcs[id]["hidden"] = true
+		npcs[id]["talk_m"] = talk_m
+
+
+func place_beast(id: String, pos: Vector3, napping: bool) -> void:
+	if not npcs.has(id):
+		return
+
+	npcs[id]["pos"] = pos
+	npcs[id]["placed"] = true
+	npcs[id]["napping"] = napping
 
 
 # --- Admin additions (the server checks the admin key before calling these) ---
