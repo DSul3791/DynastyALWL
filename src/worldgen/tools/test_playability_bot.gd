@@ -252,6 +252,9 @@ func _init() -> void:
 	if halted:
 		return
 
+	# A new hand's tree can fall any way (QA #105 aim, any_way_chance, seeded by the clock): the bot steps clear, more than the tree's height off,
+	# before it lands, as a player would; staying put it was now and then crushed (health 68 at "well", BugsList 245).
+	items.report_position(1, Vector3(-15.0, 10.0, 0.0))
 	pass_time(60.0, 0.8)
 	var log_on_ground: int = 0
 	var log_numbers: PackedInt32Array = items.table.group_members(items.table.number_of("log"))
