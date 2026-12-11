@@ -55,7 +55,6 @@ const DETAIL_FONT := 21
 var _screen: Control
 var _title: Label
 var _search_box: LineEdit
-var _knife_hint: Label                   # the hammer list's pointer to the knife list (QA #128: the Tailor's table looked missing)
 var _actions: HBoxContainer
 var _tabs: VBoxContainer
 var _tab_buttons: Dictionary = {}        # group -> its tab button
@@ -297,7 +296,7 @@ func save_plan_near(structure_rows: Array, near: Vector3) -> Dictionary:
 func actions() -> Array:
 	# The knife's line picks no blueprint (kind "repair" is only the plain, default mode), so a knife taken back to a carcass can drop its pick.
 	if tool != "hammer":
-		return [{"kind": "repair", "name": "Knife", "text": "dress a kill, cut bark and carve. Pick a blueprint below to set down a simple wood furnishing or station: it takes what it needs from your pack, the ground and your containers all around you", "can": true}]
+		return [{"kind": "repair", "name": "Knife", "text": "dress a kill, cut bark and carve. Pick a blueprint below to set down a shelf, tool rack or basket: it takes what it needs from your pack, the ground and your containers all around you", "can": true}]
 
 	return [{"kind": "repair", "name": "Hammer/Repair Tool", "text": "repair structures, place blueprints or harvest stones and ores. Left click a worn piece: it is mended from materials on the ground nearby, in containers or in your pack. Left click a blueprint: it takes what it still needs from your pack, the ground and your containers all around you. Left click a boulder: break stone and ore from it", "can": true}, {"kind": "save", "name": "Save building plan", "text": "then left click a building to keep all of it as a plan", "can": true}]
 
@@ -536,11 +535,6 @@ func _build_screen(hud_layer: CanvasLayer) -> void:
 		_scroll.scroll_vertical = 0
 		refresh(_tier))
 	column.add_child(_search_box)
-	_knife_hint = Label.new()
-	_knife_hint.text = "Benches, racks, chests and the Tailor's table are built with a knife: right click with a knife in hand."
-	_knife_hint.add_theme_font_size_override("font_size", 17)
-	_knife_hint.add_theme_color_override("font_color", DynastyTheme.CREAM_DIM)
-	column.add_child(_knife_hint)
 
 	_actions = HBoxContainer.new()
 	_actions.add_theme_constant_override("separation", 10)
@@ -658,7 +652,6 @@ func _choose_group(group: String) -> void:
 # The title and the action lines of the tool in hand (the knife has one, the hammer two).
 func _show_tool() -> void:
 	_title.text = "%s: blueprints" % ("Hammer" if tool == "hammer" else "Knife")
-	_knife_hint.visible = tool == "hammer"
 
 	for child in _actions.get_children():
 		child.free()
