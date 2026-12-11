@@ -5088,6 +5088,12 @@
    "size": 0.7,
    "placeholder": true
   },
+  "river_net": {
+   "shape": "kit",
+   "color": "#8a7a5a",
+   "size": 0.9,
+   "placeholder": true
+  },
   "good_fish_trap": {
    "shape": "kit",
    "color": "#7a5a34",

@@ -489,6 +489,7 @@ var map_look: Callable               # (peer, position) -> void: the Map's marks
 var fish_caught: Callable            # (peer, position) -> void: a fish this character caught from there (server_map note_catch: good fishing spots)
 var road_trip: Callable              # (peer, position, kind "road" / "path" / "cart", or "" off every path) -> void: bandit site traffic (server_bandits.gd), set by the server scene
 var _work_level: Dictionary = {}    # peer -> effort of the last tool work (data/items/exertion.json tool_effort)
+var _haul_next: Dictionary = {}    # peer -> msec of their next pull on a river net (R-FISH-RIVER-NET)
 var _work_until: Dictionary = {}    # peer -> msec until which tool work counts as effort
 var _last_eat: Dictionary = {}      # peer -> msec
 var _last_drink: Dictionary = {}    # peer -> msec of the last mouthful at the water
@@ -19407,8 +19408,28 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
 		var trap_fish: String = _trap_fish_at(id, chest, a)
+		var haul: Dictionary = _structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("haul", {})
 
-		if _box_take(peer, inv, chest, a, count, id < 0) > 0 and trap_fish != "":
+		if trap_fish != "" and not haul.is_empty():   # a river net (R-FISH-RIVER-NET): every fish is hauled in by hand, one pull at a time, and it tires you
+			var v: Dictionary = vitals_of(peer)
+
+			if Time.get_ticks_msec() < int(_haul_next.get(peer, 0)):
+				if int(_haul_next[peer]) - Time.get_ticks_msec() < int(float(haul.get("every_s", 2.5)) * 1000.0) - 50:   # not in the same moment as the pull (Take all asks for every slot at once)
+					_say(peer, "You are still hauling the net in.")
+				count = 0
+			elif float(v.get("energy", 100.0)) < float(haul.get("energy", 3.0)) + 5.0 or fainted_of(peer) or strain_going(peer):
+				_say(peer, "You are too worn out to haul the net.")
+				_haul_next[peer] = Time.get_ticks_msec() + int(float(haul.get("every_s", 2.5)) * 1000.0)   # once, not for every slot of a Take all
+				count = 0
+			else:
+				count = 1
+				v["energy"] = float(v.get("energy", 100.0)) - float(haul.get("energy", 3.0))
+				_haul_next[peer] = Time.get_ticks_msec() + int(float(haul.get("every_s", 2.5)) * 1000.0)
+				_work_until[peer] = Time.get_ticks_msec() + int(float(haul.get("every_s", 2.5)) * 1000.0) + 500
+				_work_level[peer] = 1.0
+				practice(peer, "exert")
+
+		if count > 0 and _box_take(peer, inv, chest, a, count, id < 0) > 0 and trap_fish != "":
 			_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
 			_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
