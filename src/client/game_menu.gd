@@ -16,7 +16,6 @@ const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
 const UpdatePage := preload("res://scenes/update/update.gd")
-const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const HISTORY_PATH := "res://data/update_history.json"   # tools/make_history_page.py: every build's new features, fixes and ideas
 
 const SHOW_ADMIN := true
