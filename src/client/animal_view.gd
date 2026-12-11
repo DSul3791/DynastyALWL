@@ -964,6 +964,48 @@ func drawn_positions() -> Array:
 	return out
 
 
+static var _talkers: Dictionary = {}   # kind -> its animals.json "talker" row (the dragons that talk), read once
+
+
+func is_talker(talker_id: String) -> bool:
+	_read_talkers()
+
+	for kind in _talkers:
+		if str((_talkers[kind] as Dictionary).get("id", "")) == talker_id:
+			return true
+
+	return false
+
+
+static func _read_talkers() -> void:
+	if not _talkers.is_empty():
+		return
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH))
+	var rows: Dictionary = parsed.get("species", {}) if parsed is Dictionary else {}
+	_talkers["-"] = {}
+
+	for kind in rows:
+		if (rows[kind] as Dictionary).has("talker"):
+			_talkers[kind] = rows[kind]["talker"]
+
+
+# The talking creatures drawn within their talk reach of `from` (R-CREATURE-DRAGON-TALK): [{"id": talker id, "name", "pos"}], for the
+# talk prompt (dialogue_view). Their talk reach is the server's talk_m less a metre, so a shown prompt is always in reach.
+func talkers_within(from: Vector3) -> Array:
+	_read_talkers()
+	var out: Array = []
+
+	for id in _bodies:
+		var t: Dictionary = _talkers.get(str(_bodies[id].get("kind", "")), {})
+		var at: Vector3 = (_bodies[id]["node"] as Node3D).global_position
+
+		if not t.is_empty() and Vector2(at.x - from.x, at.z - from.z).length() <= float(t.get("talk_m", 12.0)) - 1.0 and absf(at.y - from.y) < 6.0:   # on the ground, not flying over you
+			out.append({"id": str(t["id"]), "name": str(t["name"]), "pos": at})
+
+	return out
+
+
 # [[drawn position, heading, body_m], ...] of the animals drawn within `range_m` of `from`: the bow's aim assist finds their vital zones from these
 # (BowAim.zone_points); a blow's reach is to the body, body_m short of its middle (held_item._animal_aimed).
 func aim_rows(from: Vector3, range_m: float) -> Array:

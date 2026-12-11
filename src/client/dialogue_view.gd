@@ -14,6 +14,7 @@ const MAX_CHOICES := 9   # keys 1 to 9; Hob's list reaches 8 with quests open, a
 var net
 var items                       # InventoryView (screen state and the registry)
 var npc_view
+var animal_view = null   # AnimalView: the dragons that talk (talkers_within); null: none
 var player_position: Callable
 var voice_line: Callable = Callable()   # (voice_id, text) -> void; text to voice listens here
 
@@ -76,6 +77,7 @@ func setup(net_ref, items_ref, npc_view_ref, layer: CanvasLayer, player_pos: Cal
 	_build(layer)
 
 
+const BEAST_HEAD := Vector3(0.0, 3.0, 0.0)   # where a dragon's prompt sits: up at its head, not at its feet
 const CHEST := Vector3(0.0, 1.2, 0.0)   # a person is aimed at by the chest, where the reticle rests when you look at them, not by the feet
 
 
@@ -85,6 +87,13 @@ func _probe() -> Dictionary:
 
 	# Of the people within 3 m and in view, the one nearest the reticle, else the nearest (Dave 21 Nov 2026: E acts on what the reticle is on first).
 	var seen: Array = npc_view.within(player_position.call(), 3.0).filter(func(n): return items.in_view(n["pos"]))
+
+	if seen.is_empty() and animal_view != null:
+		var beasts: Array = animal_view.talkers_within(player_position.call()).filter(func(b): return items.in_view(b["pos"] + BEAST_HEAD))   # a dragon is talked to from beside its great body (R-CREATURE-DRAGON-TALK)
+
+		if not beasts.is_empty():
+			var beast_id: String = str(beasts[0]["id"])
+			return {"kind": "npc", "point": beasts[0]["pos"] + BEAST_HEAD, "prompt": "Press E to talk to %s" % str(beasts[0]["name"]), "tap": func(): net.npc_talk.rpc_id(1, beast_id, -1)}
 
 	if seen.is_empty():
 		return {}
@@ -143,6 +152,14 @@ func _build(layer: CanvasLayer) -> void:
 func _on_say(npc_id: String, npc_name: String, text: String, voice_id: String, choices: PackedStringArray, ends: bool) -> void:
 	if text == "" and choices.is_empty():
 		close()
+		return
+
+	if (not items.dialogue_open or npc_id != _npc_id) and ends and choices.is_empty() and animal_view != null and animal_view.is_talker(npc_id):
+		net.notice_received.emit("%s: %s" % [npc_name, text])   # a dragon's hello or scolding, said unasked: a line on screen and its voice, play goes on
+
+		if voice_line.is_valid():
+			voice_line.call(voice_id, text)
+
 		return
 
 	_npc_id = npc_id

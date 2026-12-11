@@ -83,6 +83,7 @@ var weather_ahead: Callable        # (hours) -> the weather dictionary that many
 var weather_ahead_at: Callable     # (hours, pos) -> the weather over that spot's row that many game hours from now; set, it is used instead
 var row_of: Callable               # (pos) -> the tile row a spot is in (the storm look-ahead is kept per row)
 var died: Callable                 # (species, position, source peer) when an animal is killed
+var talkers = null                 # ServerTalkers (the dragons that talk, R-CREATURE-DRAGON-TALK); null: none
 var last_dead: Dictionary = {}     # the body of the animal `died` is told of, set just before it: {"look": its id, "num": its row number (young: + YOUNG_NUM), "heading"} (dead_body_of)
 var send_hit: Callable             # (peer, animal id, zone, at): a hit, for every player within hit_send_m (hunt_feedback_server.md 3)
 var ticks_run: int = 0
@@ -785,6 +786,12 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if taming != null:
 		taming.struck(a, source_peer)   # trust at a Food bowl near by is gone; its tamer's blow makes a tame one wild (unties it: on as a wild one)
+
+	if species_def(a["sp"]).has("talker"):
+		if talkers != null:
+			talkers.struck(species_def(a["sp"])["talker"], source_peer)   # a dragon brings its head down and scolds; it never fights (Dave 11 Dec 2026)
+
+		return false
 
 	if a.has("hob"):
 		_hob_hurt(a, source_peer)   # one of Hob's horses (server_hob_horses.gd): the blow hurts nothing, it bolts and comes back later
@@ -1990,6 +1997,15 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 	if a.has("tamed_by") and _tamer_seen(a, seen_p):
 		seen_d = INF   # tamed by feeding (server_taming.gd): it never flees from or stands to its tamer
+		seen_p = Vector3.INF
+		near_d = INF
+		near_p = Vector3.INF
+
+	if def.has("talker"):   # intelligent and good (Dave 11 Dec 2026): never skittish of a player
+		if _talker_step(a, def, near_d, near_p):
+			return
+
+		seen_d = INF
 		seen_p = Vector3.INF
 		near_d = INF
 		near_p = Vector3.INF
@@ -3816,6 +3832,26 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 		rows.append(f[1])
 
 	return rows
+
+
+# A talking dragon's step (R-CREATURE-DRAGON-TALK): its NPC follows it (server_talkers.seen), and on the ground and awake with a player within
+# greet_m it stands and looks at them. True when that decided this step.
+func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3) -> bool:
+	var napping: bool = _wire_state_now(a) == LIE
+
+	if talkers != null:
+		talkers.seen(def["talker"], a["pos"], napping, a.has("fly"))
+
+	if napping and near_d <= float(def["talker"].get("greet_m", 25.0)):
+		a["timer"] = maxf(float(a.get("timer", 0.0)), 1.0)   # a player beside it: it naps on where it lies (never flickers up and down while you talk)
+		return true
+
+	if napping or a.has("fly") or not (a["state"] == GRAZE or a["state"] == HOP) or near_d > float(def["talker"].get("greet_m", 25.0)):
+		return false
+
+	a["state"] = GRAZE   # it stops where it is
+	a["heading"] = atan2(near_p.z - a["pos"].z, near_p.x - a["pos"].x)   # it turns to look at you
+	return true
 
 
 # The state an animal is sent with: GRAZE shows as DRINK at its drinking place, HUNCH standing out the rain.

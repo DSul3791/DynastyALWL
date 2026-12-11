@@ -112,6 +112,9 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 
 			if not state.is_valid() or str(state.call()) != str(want):
 				return false
+		elif key == "napping":   # a talking dragon asleep in the open (Dave 11 Dec 2026: the Gold talks mostly when found napping)
+			if bool(ctx.get("napping", false)) != bool(want):
+				return false
 		elif key == "can_train":
 			var can: Callable = ctx.get("can_train", Callable())
 

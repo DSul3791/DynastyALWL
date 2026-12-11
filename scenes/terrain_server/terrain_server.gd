@@ -74,6 +74,7 @@ const MapCodec := preload("res://src/shared/map_codec.gd")
 const IdentityScript := preload("res://src/stream/identity_provider.gd")
 const AdminScript := preload("res://src/stream/server_admin.gd")
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")
+const TalkersScript := preload("res://src/stream/server_talkers.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
 const StoreScript := preload("res://src/stream/server_block_store.gd")
 const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
@@ -154,6 +155,7 @@ var fish_signs                         # ServerFishSigns: fish jumps and shadows
 var tribes                             # ServerTribes: goblin tribes (data/creatures/goblin_tribes.json): standing, keeping off, anger
 var admin                              # ServerAdmin: who may place markers and NPCs
 var dialogue                           # ServerDialogue: talking to NPCs
+var talkers                            # ServerTalkers: the dragons that look at you, greet you, talk and scold
 var ruins                              # ServerRuins: seeded ruins and their night ghosts (docs/design/RUIN_GHOSTS.md)
 var trade                              # ServerTrade: shops (coins)
 var _npc_sent_ms: Dictionary = {}
@@ -1149,6 +1151,12 @@ func _ready() -> void:
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
+	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)
+	talkers.npcs = npcs
+	talkers.dialogue = dialogue
+	talkers.peer_positions = func(): return items._peer_pos
+	talkers.setup(animals.cfg.get("species", {}))
+	animals.talkers = talkers
 	TreeTrunks.warm()   # the trunk collider table (_cached_trees), read once at start
 	bandits.trees_at = func(camp_at: Vector2, camp_reach: float) -> Variant:   # the trunks round a camp fire, null until every chunk under it is made (no flora is made for it)
 		var made: float = camp_reach + TreeTrunks.widest_m()   # a wide trunk (everember) is listed from its root, up to widest_m beyond the camp
@@ -1974,6 +1982,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	if talkers != null:
+		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)
 
 	if _link != null:

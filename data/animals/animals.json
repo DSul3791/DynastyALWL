@@ -5039,7 +5039,7 @@
 				"fly_mps": 22.0,
 				"glide_share": 0.5
 			},
-			"needs_model": true,
+			"talker": {"id": "aurathrax", "name": "Aurathrax", "voice": "aurathrax", "talk_m": 15.0, "greet_m": 30.0}, "needs_model": true,
 			"world_max": 1,
 			"home_m": 8000.0,
 			"lies": true,
@@ -5104,7 +5104,7 @@
 				"fly_mps": 22.0,
 				"glide_share": 0.5
 			},
-			"needs_model": true,
+			"talker": {"id": "argenthyra", "name": "Argenthyra", "voice": "argenthyra", "talk_m": 15.0, "greet_m": 30.0}, "needs_model": true,
 			"world_max": 1,
 			"home_m": 8000.0,
 			"lies": true,

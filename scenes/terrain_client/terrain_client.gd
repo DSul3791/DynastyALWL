@@ -2015,6 +2015,7 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.name = "Dialogue"
 	add_child(dialogue_view)
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
+	dialogue_view.animal_view = _animal_view_node   # the dragons that talk (R-CREATURE-DRAGON-TALK)
 	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
@@ -2031,6 +2032,10 @@ func _welcome_body(info: Dictionary) -> void:
 	var tw_hooks: int = Probe.start()
 	dialogue_view.voice_line = func(voice_id: String, text: String):
 		var talker: Dictionary = npc_view.nearest(body.global_position, npc_voice.hear_m)
+
+		if talker.is_empty() and _animal_view_node != null and _animal_view_node.is_talker(voice_id):
+			var beasts: Array = _animal_view_node.talkers_within(body.global_position)   # a dragon speaks from its own body (its voice id is its talker id)
+			talker = beasts[0] if not beasts.is_empty() else {}
 
 		if not talker.is_empty():       # nobody in earshot is talking: no voice (the text still shows)
 			npc_voice.speak(voice_id, text, talker["pos"])
