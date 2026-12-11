@@ -62,6 +62,9 @@ func build(menu, page: VBoxContainer) -> void:
 	var group: String = ""
 
 	for row in KeyBindings.ACTIONS:
+		if row[2] == KeyBindings.ADMIN_GROUP:
+			continue   # players never see the admin and debug keys (Dave 11 Dec 2026, R-UI-NO-ADMIN-KEYS); they still work with their defaults
+
 		if row[2] != group:
 			group = row[2]
 			_group_heading(list, group)
