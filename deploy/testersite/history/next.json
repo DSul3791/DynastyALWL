@@ -2,6 +2,11 @@
   "build": "next",
   "date": "",
   "note": "Coming with the next release. Not out yet.",
+  "new_features": [
+    "River net: set one across a stream, then pull the fish out by hand.",
+    "Blueberries: sow them in autumn, then make jam or compote.",
+    "Tame animals: hold E on one for commands like follow, stay and guard."
+  ],
   "fixes": [
     {
       "by": "TINY",

@@ -1,7 +1,8 @@
 extends SceneTree
 
 # The game's auto-update page (scenes/update/update.gd): which latest.json makes it update, the site address, the installer's arguments
-# and the history list for the window after an update.
+# and the history list for the window after an update; Esc > Settings > Features list / Bug Fixes use the same window on the game's own copy
+# (data/update_history.json, R-RELEASE-NEW-FEATURES).
 # The download, unzip and install run only on a stamped Windows build (a release check on Dave's PC covers them).
 #   godot --headless --path . --script res://src/worldgen/tools/test_self_update.gd
 
@@ -39,5 +40,26 @@ func _initialize() -> void:
 	check(str((builds[0]["fixes"][0] as Dictionary).get("by", "")) != "", "each row names who reported it (column 1)")
 	check(UpdatePage.history_builds("[]").is_empty() and UpdatePage.history_builds("{\"builds\": 3}").is_empty(), "a broken history.json shows no window")
 	check(not UpdatePage.should_check(), "an unstamped headless run never checks")
+	# The game's own copy has every build, "next" too, and the Settings windows split it: features + ideas, or fixes.
+	var game: Array = UpdatePage.history_builds(FileAccess.get_file_as_string("res://data/update_history.json"))
+	check(game.size() == builds.size() + 1 and str(game[0].get("build")) == "next", "data/update_history.json holds every build, the next one first")
+	var holder := Control.new()
+	root.add_child(holder)
+	var rows: Array = [{"build": 13000, "date": "d", "new_features": ["Try the river net."], "fixes": [{"by": "Ann", "what": "W", "how": "H"}], "ideas": [{"by": "Bo", "what": "I", "how": "J"}]}]
+	var feat_text: String = _texts(UpdatePage.history_window(holder, rows, "F", UpdatePage.FEATURE_PARTS))
+	var fix_text: String = _texts(UpdatePage.history_window(holder, rows, "B", UpdatePage.FIX_PARTS))
+	check(feat_text.contains("Try the river net.") and feat_text.contains("Bo") and not feat_text.contains("Ann"), "Features list: new features and ideas, no fixes")
+	check(fix_text.contains("Ann") and fix_text.contains("W - Fix: H") and not fix_text.contains("river net"), "Bug Fixes: fixes only, the reporter in column 1")
+	check(UpdatePage.history_builds(JSON.stringify({"builds": [{"build": 1, "new_features": ["x"]}]})).size() == 1, "a build with only new features is listed")
 	print("test_self_update: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+# Every label's text in the window that `close` closes.
+func _texts(close: Button) -> String:
+	var out: String = ""
+
+	for label: Node in (close.get_meta("window") as Node).find_children("*", "Label", true, false):
+		out += (label as Label).text + "\n"
+
+	return out

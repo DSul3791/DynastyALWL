@@ -50,7 +50,7 @@ static func newer(text: String, mine: int) -> Dictionary:
 	return {"build": int(build), "zip": zip, "sha256": sha}
 
 
-# history.json text -> its builds, newest first, each {"build", "date", "note", "fixes", "ideas"}; [] when it is not that.
+# history.json text -> its builds, newest first, each {"build", "date", "note", "new_features", "fixes", "ideas"}; [] when it is not that.
 static func history_builds(text: String) -> Array:
 	var parsed: Variant = JSON.parse_string(text)
 
@@ -60,7 +60,7 @@ static func history_builds(text: String) -> Array:
 	var out: Array = []
 
 	for row: Variant in (parsed as Dictionary)["builds"]:
-		if row is Dictionary and ((row as Dictionary).get("fixes") is Array or (row as Dictionary).get("ideas") is Array):
+		if row is Dictionary and ((row as Dictionary).get("fixes") is Array or (row as Dictionary).get("ideas") is Array or (row as Dictionary).get("new_features") is Array):
 			out.append(row)
 
 	return out
@@ -197,24 +197,37 @@ func _history_after_update() -> void:
 	if builds.is_empty():
 		return
 
-	var close: Button = _history_window(builds)
+	var close: Button = history_window(self, builds, "The game is updated to build %d. Thank you for every report!\nUpdate history - the first column is who reported it first (*Dev is the team)." % BuildStamp.stamped_build(), ALL_PARTS)
 	await close.pressed
 	close.get_meta("window").queue_free()
 
 
-# A centred window: title, the builds in a scroll box (name | what - fix/how), and a Close button. Returns the button.
-func _history_window(builds: Array) -> Button:
+# The parts of a build the windows show: [history key, heading, word before the how]. new_features rows are plain lines.
+const FEATURE_PARTS := [["new_features", "New features to try", ""], ["ideas", "Ideas put in", "How"]]
+const FIX_PARTS := [["fixes", "Bug fixes", "Fix"]]
+const ALL_PARTS := [["new_features", "New features to try", ""], ["fixes", "Bug fixes", "Fix"], ["ideas", "Ideas put in", "How"]]
+
+
+# A centred window over `parent`: title, the builds in a scroll box (name | what - fix/how), and a Close button. Returns the button; its
+# "window" meta is the node to free. Also Esc > Settings > Features list / Bug Fixes (game_menu.gd, Dave 11 Dec 2026), with `parts` picking
+# what each shows. A build "next" (the build being played before its history file is renamed) shows as this build.
+static func history_window(parent: Control, builds: Array, title: String, parts: Array) -> Button:
+	var holder := ColorRect.new()
+	holder.color = Color(0.06, 0.05, 0.04, 0.97)
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(holder)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.offset_left = 80
 	panel.offset_top = 50
 	panel.offset_right = -80
 	panel.offset_bottom = -50
-	add_child(panel)
+	holder.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
-	box.add_child(_text("The game is updated to build %d. Thank you for every report!\nUpdate history - the first column is who reported it first (*Dev is the team)." % BuildStamp.stamped_build(), 24, Color(1.0, 0.86, 0.55)))
+	box.add_child(_text(title, 24, Color(1.0, 0.86, 0.55)))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -226,17 +239,26 @@ func _history_window(builds: Array) -> Button:
 
 	for row: Variant in builds:
 		var build: Dictionary = row
-		list.add_child(_text("Build %s   %s" % [str(build.get("build", "")).trim_suffix(".0"), str(build.get("date", ""))], 26, Color(1.0, 0.86, 0.55)))
+		var number: String = str(build.get("build", "")).trim_suffix(".0")
+
+		if number == "next":
+			number = str(BuildStamp.stamped_build()) if BuildStamp.stamped_build() > 0 else "being tested"
+
+		var header: Label = _text("Build %s   %s" % [number, str(build.get("date", ""))], 26, Color(1.0, 0.86, 0.55))
+		list.add_child(header)
 
 		if str(build.get("note", "")) != "":
 			list.add_child(_text(str(build["note"]), 18, Color(0.75, 0.75, 0.75)))
 
-		for part: Array in [["fixes", "Bug fixes", "Fix"], ["ideas", "Ideas put in", "How"]]:
+		var shown: int = 0
+
+		for part: Array in parts:
 			var rows: Array = build.get(part[0], []) if build.get(part[0]) is Array else []
 
 			if rows.is_empty():
 				continue
 
+			shown += 1
 			list.add_child(_text(str(part[1]), 21, Color(0.9, 0.6, 0.5)))
 			var grid := GridContainer.new()
 			grid.columns = 2
@@ -245,15 +267,24 @@ func _history_window(builds: Array) -> Button:
 			list.add_child(grid)
 
 			for item: Variant in rows:
-				if not item is Dictionary:
+				var by: String = str((item as Dictionary).get("by", "")) if item is Dictionary else ""
+				var words: String = str(item) if item is String else ""
+
+				if item is Dictionary:
+					words = "%s - %s: %s" % [str((item as Dictionary).get("what", "")), str(part[2]), str((item as Dictionary).get("how", ""))]
+
+				if words == "":
 					continue
 
-				var name_label: Label = _text(str((item as Dictionary).get("by", "")), 19, Color(1.0, 0.86, 0.55))
+				var name_label: Label = _text(by, 19, Color(1.0, 0.86, 0.55))
 				name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 				grid.add_child(name_label)
-				var what: Label = _text("%s - %s: %s" % [str((item as Dictionary).get("what", "")), str(part[2]), str((item as Dictionary).get("how", ""))], 19, Color(0.95, 0.95, 0.92))
+				var what: Label = _text(words, 19, Color(0.95, 0.95, 0.92))
 				what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				grid.add_child(what)
+
+		if shown == 0:
+			list.add_child(_text("None in this build.", 18, Color(0.75, 0.75, 0.75)))
 
 	var close := Button.new()
 	close.text = "Close"
@@ -261,12 +292,12 @@ func _history_window(builds: Array) -> Button:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.add_theme_font_size_override("font_size", 22)
 	box.add_child(close)
-	close.set_meta("window", panel)
-	close.grab_focus()
+	close.set_meta("window", holder)
+	close.grab_focus.call_deferred()
 	return close
 
 
-func _text(words: String, font_size: int, colour: Color) -> Label:
+static func _text(words: String, font_size: int, colour: Color) -> Label:
 	var label := Label.new()
 	label.text = words
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

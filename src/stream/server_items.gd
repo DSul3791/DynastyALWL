@@ -37,6 +37,7 @@ const WeatherRules := preload("res://src/shared/weather.gd")
 const GearStealth := preload("res://src/shared/gear_stealth.gd")   # clothing noise and stealth (clothing.json stealth)
 const CpuBudget := preload("res://src/shared/cpu_budget.gd")   # the container's CPU quota pauses (the slow-cell line)
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
+const BuildStampScript := preload("res://src/shared/build_stamp.gd")   # the release build, for the new features after an update
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the survey line: only a building stops a surveyed road (Dave 17 Nov 2026)
 const Net := preload("res://src/stream/terrain_net.gd")
 
@@ -22317,6 +22318,15 @@ const GUIDE_KIND := "hint_guide"
 const HELLO_GAP_S := 10.0
 const HELLO_KIND := "hint_hello"
 const HELLO_KEY := "inner_voice_hello"
+# New features after an update (Dave 11 Dec 2026, R-RELEASE-NEW-FEATURES): on each character's first join on a newer build, after any hello and
+# before the next goal, the voice says inner_voice.json "features_intro" (voiced) and then this build's "new_features" lines from
+# data/update_history.json (tools/make_history_page.py; text only: each release writes its own), HELLO_GAP_S apart. No bug fixes. The build
+# is the release stamp, so an editor or test run (build 0) never says them. hints_seen FEATURES_KEY = the last build heard, saved.
+const FEATURES_KEY := "features_build"
+const FEATURES_KIND := "hint_features"
+const FEATURES_PATH := "res://data/update_history.json"
+var features_build: int = -1      # the build this server runs (-1: read the stamp once); the tests set it
+var features_lines: Variant = null   # this build's new_features lines (null: read FEATURES_PATH once); the tests set it
 var guide_clock: Callable = Callable()   # seconds now (the tests); else the monotonic clock
 var _guide: Dictionary = {}              # peer -> {first: s the peer was first placed, goal: the goal id last said, at: s, again: repeats said}
 var _voice_at: Dictionary = {}           # peer -> s the last thought went out
@@ -22359,10 +22369,29 @@ func _guide_check(peer: int) -> bool:
 
 		if part + 1 >= (hello as Array).size():
 			st["hints_seen"][HELLO_KEY] = Time.get_unix_time_from_system()   # saved with the character: once ever
+			st["hints_seen"][FEATURES_KEY] = _features_build()   # a new character is not welcomed back to this build's features
 			_dirty = true
 			g["hello_done"] = true
 
 		_send_thought(peer, str(hello[part]), HELLO_KIND)
+		return true
+
+	var features: Array = _features_due(st)
+
+	if not features.is_empty():
+		var step: int = int(g.get("feat", 0))
+
+		if since < (HELLO_GAP_S if step > 0 else GUIDE_GAP_S):
+			return false
+
+		g["feat"] = step + 1
+
+		if step + 1 >= features.size():
+			st["hints_seen"][FEATURES_KEY] = _features_build()   # saved with the character: once per build
+			_dirty = true
+			g["hello_done"] = true   # the next goal follows HELLO_GAP_S later, as after the hello
+
+		_send_thought(peer, str(features[step]), FEATURES_KIND)
 		return true
 
 	if since < (HELLO_GAP_S if bool(g.get("hello_done", false)) and str(g["goal"]) == "" else GUIDE_GAP_S):
@@ -22388,6 +22417,55 @@ func _guide_check(peer: int) -> bool:
 	g["at"] = now_s
 	_send_thought(peer, line, GUIDE_KIND)
 	return true
+
+
+func _features_build() -> int:
+	if features_build < 0:
+		features_build = BuildStampScript.stamped_build()
+
+	return features_build
+
+
+# This build's lines: its own row in update_history.json, else the "next" row (the history file is renamed to the build number after the build).
+static func features_of(history_text: String, build: int) -> Array:
+	var parsed: Variant = JSON.parse_string(history_text)
+	var rows: Variant = (parsed as Dictionary).get("builds") if parsed is Dictionary else null
+	var next: Array = []
+
+	if not rows is Array:
+		return []
+
+	for row: Variant in rows:
+		var feats: Variant = (row as Dictionary).get("new_features") if row is Dictionary else null
+
+		if not feats is Array:
+			continue
+
+		if str((row as Dictionary).get("build")).trim_suffix(".0") == str(build):
+			return feats as Array
+
+		if str((row as Dictionary).get("build")) == "next":
+			next = feats as Array
+
+	return next
+
+
+# The lines still to say to this character on this build ([] when none): the opening line, then one per new feature.
+func _features_due(st: Dictionary) -> Array:
+	var build: int = _features_build()
+
+	if build <= 0 or int(st["hints_seen"].get(FEATURES_KEY, 0)) >= build:
+		return []
+
+	if features_lines == null:
+		features_lines = features_of(FileAccess.get_file_as_string(FEATURES_PATH), build) if FileAccess.file_exists(FEATURES_PATH) else []
+
+	var intro: Variant = _voice_lines().get("features_intro", [])
+
+	if (features_lines as Array).is_empty() or not intro is Array or (intro as Array).is_empty():
+		return []
+
+	return [str(intro[0])] + (features_lines as Array)
 
 
 # Body-state hints (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS: players hyperfocus, so the inner voice hints at what is really going on:
