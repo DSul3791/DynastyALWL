@@ -318,7 +318,8 @@ func menus() -> void:
 		lean_cost[str(need[0])] = int(need[1])
 
 	check(JSON.stringify(hammer_list.plan_cost(plan)) == JSON.stringify(lean_cost) and hammer_list.plan_text(plan).begins_with("1 pieces:"), "and out of its cost and its line in the menu")
-	check(not hammer_list.bp_of_state().has(station_state) and not knife_list.bp_of_state().has(station_state) and hammer_list.bp_of_state().has(int(items._structures["lean_to"]["state"])), "a saved building plan holds hammer pieces only")
+	var basket_state: int = int(items._structures["wicker_basket"]["state"])
+	check(not hammer_list.bp_of_state().has(basket_state) and not knife_list.bp_of_state().has(basket_state) and hammer_list.bp_of_state().has(station_state) and hammer_list.bp_of_state().has(int(items._structures["lean_to"]["state"])), "a saved building plan holds hammer pieces only: the carving station now, never the knife's basket (R-BUILD-KNIFE-SMALL)")
 
 
 # --- 6. The benches ---
