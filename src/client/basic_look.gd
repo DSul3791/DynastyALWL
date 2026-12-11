@@ -79,6 +79,8 @@ const ART_OVERRIDES := {
 	"dried_apples": {"shape": "dish", "color": "#c8a868", "size": 1.0, "bits": ["balls"]},
 	"dried_figs": {"shape": "dish", "color": "#5a3a2a", "size": 1.0, "bits": ["balls"]},
 	"plum_jam": {"shape": "dish", "color": "#6a2a50", "size": 1.0, "bits": ["pot"]},
+	"blueberry_jam": {"shape": "dish", "color": "#3a2050", "size": 1.0, "bits": ["pot"]},
+	"blueberry_compote": {"shape": "dish", "color": "#4a3070", "size": 1.0, "bits": ["soup", "#5a3a80", "#6a4a90"]},
 	"stewed_pears": {"shape": "dish", "color": "#c8a860", "size": 1.0, "bits": ["soup", "#d8c070", "#e0d090"]},
 	"preserved_damsons": {"shape": "dish", "color": "#4a2a50", "size": 1.0, "bits": ["pot"]},
 	"quince_paste": {"shape": "dish", "color": "#b05a28", "size": 1.0, "bits": ["pot"]},

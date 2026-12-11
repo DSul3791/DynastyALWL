@@ -154,6 +154,9 @@ func _on_say(npc_id: String, npc_name: String, text: String, voice_id: String, c
 		close()
 		return
 
+	if animal_view != null and animal_view.is_talker(npc_id) and player_position.is_valid():
+		animal_view.talk_nod(npc_id, player_position.call())   # the dragon nods along as it speaks (not over its scolding)
+
 	if (not items.dialogue_open or npc_id != _npc_id) and ends and choices.is_empty() and animal_view != null and animal_view.is_talker(npc_id):
 		net.notice_received.emit("%s: %s" % [npc_name, text])   # a dragon's hello or scolding, said unasked: a line on screen and its voice, play goes on
 

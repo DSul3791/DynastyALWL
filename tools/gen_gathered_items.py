@@ -26,7 +26,7 @@ for entry in flora:
 
     for name in entry["yields"]:
         if name not in known and name not in core:
-            known[name] = {"number": next_number, "name": name.replace("_", " ").capitalize(), "kind": "material", "stack": 20, **inspect_fields(entry)}
+            known[name] = {"number": next_number, "name": name.replace("_", " ").capitalize(), "kind": "material", "stack": 10000, **inspect_fields(entry)}
             next_number += 1
             print("added", name)
 

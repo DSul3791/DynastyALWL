@@ -426,8 +426,8 @@ func _litter_totals(w, rows: Array) -> Dictionary:
 	return totals
 
 
-# Sticks and leaves come up in batches (data/items/pickup_batch.json, Dave 10 Nov 2026): one E on a small heap of sticks gathers up to 10 from the heaps
-# around it, leaves 20; what is over stays on the ground. A heap out of gather_m is left alone.
+# Sticks and leaves come up in batches (data/items/pickup_batch.json, Dave 10 Nov 2026; 100 a go since Dave 11 Dec 2026, R-ITEM-PICKUP-100): one E on a
+# small heap of sticks gathers the heaps around it, up to the batch. A heap out of gather_m is left alone.
 func _check_batch_pickup(w) -> void:
 	var stick: int = w.table.number_of("stick")
 	var leaf: int = w.table.number_of("leaves")
@@ -443,15 +443,15 @@ func _check_batch_pickup(w) -> void:
 
 	w._items[800020] = {"number": stick, "count": 4, "pos": at + Vector3(-9.0, 0.0, 0.0), "left": 1.0e9}
 	w.action(1, Net.ACT_PICKUP, 800000, 0, 0, Vector3.ZERO)
-	check(inv.count_of(stick) - had_sticks == 10, "one E takes a batch of 10 sticks from the heaps around (%d)" % (inv.count_of(stick) - had_sticks))
+	check(inv.count_of(stick) - had_sticks == 16, "one E takes all 16 sticks from the heaps around, under the batch of 100 (%d)" % (inv.count_of(stick) - had_sticks))
 	var left: int = 0
 
 	for k in range(4):
 		left += int(w._items.get(800000 + k, {}).get("count", 0))
 
-	check(left == 6 and int(w._items[800020]["count"]) == 4, "the rest stays on the ground, the far heap untouched (%d left)" % left)
+	check(left == 0 and int(w._items[800020]["count"]) == 4, "the far heap stays untouched (%d left near)" % left)
 	w.action(1, Net.ACT_PICKUP, 800010, 0, 0, Vector3.ZERO)
-	check(inv.count_of(leaf) - had_leaves == 20, "leaves 20 a batch (%d)" % (inv.count_of(leaf) - had_leaves))
+	check(inv.count_of(leaf) - had_leaves == 32, "leaves all 32 in one batch (%d)" % (inv.count_of(leaf) - had_leaves))
 
 	for k in range(4):
 		w._items.erase(800000 + k)

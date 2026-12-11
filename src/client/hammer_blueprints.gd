@@ -55,6 +55,7 @@ const DETAIL_FONT := 21
 var _screen: Control
 var _title: Label
 var _search_box: LineEdit
+var _knife_hint: Label                   # the hammer list's pointer to the knife list (QA #128: the Tailor's table looked missing)
 var _actions: HBoxContainer
 var _tabs: VBoxContainer
 var _tab_buttons: Dictionary = {}        # group -> its tab button
@@ -535,6 +536,11 @@ func _build_screen(hud_layer: CanvasLayer) -> void:
 		_scroll.scroll_vertical = 0
 		refresh(_tier))
 	column.add_child(_search_box)
+	_knife_hint = Label.new()
+	_knife_hint.text = "Benches, racks, chests and the Tailor's table are built with a knife: right click with a knife in hand."
+	_knife_hint.add_theme_font_size_override("font_size", 17)
+	_knife_hint.add_theme_color_override("font_color", DynastyTheme.CREAM_DIM)
+	column.add_child(_knife_hint)
 
 	_actions = HBoxContainer.new()
 	_actions.add_theme_constant_override("separation", 10)
@@ -652,6 +658,7 @@ func _choose_group(group: String) -> void:
 # The title and the action lines of the tool in hand (the knife has one, the hammer two).
 func _show_tool() -> void:
 	_title.text = "%s: blueprints" % ("Hammer" if tool == "hammer" else "Knife")
+	_knife_hint.visible = tool == "hammer"
 
 	for child in _actions.get_children():
 		child.free()

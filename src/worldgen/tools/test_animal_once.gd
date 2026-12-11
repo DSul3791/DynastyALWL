@@ -73,6 +73,22 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	v.flinch(3)
 	check(on_run.has("once_until"), "a hit taken on the run plays on a running body")
 
+	# A dragon (R-CREATURE-DRAGON-TALK) is not hurt: a blow plays its Scold clip, held, not restarted by the next blow, and no flinch; a line nods.
+	var dragon: Dictionary = body(v, 40, {"0": ["Idle", 4.0], "scold": ["Scold_once", 5.0], "talk": ["Talk", 3.3]})
+	dragon["kind"] = "gold_dragon"
+	var dragon_player: AnimationPlayer = (dragon["node"] as Node3D).get_meta("player")
+	v.flinch(40)
+	var scold_until: float = float(dragon.get("once_until", -1.0))
+	check(dragon_player.assigned_animation == "Scold_once" and absf(scold_until - (v._t + 5.0)) < 0.001 and not (dragon["node"] as Node3D).has_meta("rest_scale"), "a hit dragon scolds with its head down, no flinch")
+	v._t += 1.0
+	v.flinch(40)
+	check(is_equal_approx(float(dragon["once_until"]), scold_until), "a second blow does not restart the scold")
+	v.talk_nod("aurathrax", Vector3.ZERO)
+	check(dragon_player.assigned_animation == "Scold_once", "no nod over the scolding")
+	v._t += 5.0
+	v.talk_nod("aurathrax", Vector3.ZERO)
+	check(dragon_player.assigned_animation == "Talk", "a line nods along (%s)" % dragon_player.assigned_animation)
+
 	# No clip for the role: nothing plays, nothing waits.
 	var plain: Dictionary = body(v, 4, {"0": ["Idle", 4.0]})
 	check(not v._play_once(plain, "bite", AnimalViewScript.BITE_MAX_S) and not plain.has("once_until"), "a model with no bite clip plays none")

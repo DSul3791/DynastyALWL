@@ -74,7 +74,7 @@ for dish_id, d in dishes.items():
         items_doc["next_number"] += 1
 
     value = old["value"] if old and "value" in old else max(4, d["kcal"] // 40 * kinds // 2)
-    items[dish_id] = {"number": number, "name": d["name"], "description": d["description"], "kind": "food", "stack": 10, "value": value, "look_alikes": []}
+    items[dish_id] = {"number": number, "name": d["name"], "description": d["description"], "kind": "food", "stack": 10000, "value": value, "look_alikes": []}
     prepared = d.get("prepared", "")
     cook_needs = [[prepared, d["gives"]]] if prepared else d["needs"]
 
