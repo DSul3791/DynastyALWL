@@ -15,6 +15,7 @@ const KeyBindings := preload("res://src/client/key_bindings.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
 const UpdatePage := preload("res://scenes/update/update.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const HISTORY_PATH := "res://data/update_history.json"   # tools/make_history_page.py: every build's new features, fixes and ideas
 
 const SHOW_ADMIN := true
@@ -494,7 +495,7 @@ func _build_admin() -> void:
 			file.store_string(report + "\n")
 			file.close()
 
-		print(report)
+		FreezeWatchScript.printer.line(report)
 		note.text = "The server writes water_dump_X_Z.txt in its store; this client's view is in the game log and in user://water_client_X_Z.txt (Project > Open User Data Folder).")
 	_button(admin, "Land types here (a map of lake, river, marsh, swamp, bog)", func():
 		_c.net.inventory_action.rpc_id(1, Net.ACT_LAND_TYPES, 0, 0, 0, _c.body.global_position)
