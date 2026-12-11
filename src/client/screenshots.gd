@@ -75,10 +75,10 @@ static func diagnostic(client: Node, said: Callable = Callable()) -> void:
 		if image != null and image.save_png(file) == OK:
 			path = file
 
-		if path != "" and DisplayServer.has_method("clipboard_set_image"):
-			DisplayServer.call("clipboard_set_image", image)
-		else:
-			DisplayServer.clipboard_set("%s\n%s" % [path if path != "" else "(not saved)", text])   # the diagnostic text, even when the file could not be saved
+		DisplayServer.clipboard_set("%s\n%s" % [path if path != "" else "(not saved)", text])   # the text first: the helper replaces it with the picture when it works
+
+		if path != "":
+			_image_to_clipboard(path)
 
 		hud.visible = hud_was
 		details.enabled = details_was
@@ -87,3 +87,24 @@ static func diagnostic(client: Node, said: Callable = Callable()) -> void:
 
 	if said.is_valid():
 		said.call("Screen shot saved to Pictures and the Clipboard. Please submit it to Dev." if path != "" else "The screenshot could not be saved")
+
+
+# Puts the saved PNG on the system clipboard as a picture (Dave 11 Dec 2026: "it needs to get the picture"). Godot 4 can only put text there, so a
+# small hidden helper does it: PowerShell on Windows, osascript on macOS, xclip or wl-copy on Linux. When no helper starts, the text put there first stays.
+static func _image_to_clipboard(path: String) -> void:
+	var inner: String = path
+
+	for q in ["'", "\u2018", "\u2019", "\u201a", "\u201b"]:
+		inner = inner.replace(q, q + q)   # PowerShell single quotes (it also reads the curly ones as quotes): a quote inside is doubled
+
+	var quoted: String = "'" + inner + "'"
+	match OS.get_name():
+		"Windows":
+			OS.create_process("powershell.exe", ["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command",
+				"Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $i = [System.Drawing.Image]::FromFile(%s); [System.Windows.Forms.Clipboard]::SetImage($i); $i.Dispose()" % quoted])
+		"macOS":
+			OS.create_process("osascript", ["-e", "set the clipboard to (read (POSIX file \"%s\") as «class PNGf»)" % path.replace("\\", "\\\\").replace("\"", "")])
+		"Linux", "FreeBSD":
+			var sh_path: String = "'" + path.replace("'", "'\\''") + "'"
+			var copy: String = "wl-copy --type image/png < %s 2>/dev/null || xclip -selection clipboard -t image/png -i %s" if OS.has_environment("WAYLAND_DISPLAY") else "xclip -selection clipboard -t image/png -i %s 2>/dev/null || wl-copy --type image/png < %s"
+			OS.create_process("sh", ["-c", copy % [sh_path, sh_path]])
