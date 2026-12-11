@@ -99,8 +99,12 @@ func _init() -> void:
 	var rough: Dictionary = SmithingScript.with_quality(axe_row, {}, -50)
 	check(InventoryScript.clean_inst(rough) == rough and int(rough["max_d"]) == int(round(float(axe_row["durability"]) * 0.5)) and is_equal_approx(SmithingScript.qual_mult(rough), 0.5), "a -50 %% axe keeps its minus, lasts half as long and strikes half as hard (%s)" % str(rough))
 	# R-ITEM-DECONSTRUCT: taking it apart gives back each lasting input at its full count; binding is used up.
-	check(SmithingScript.take_apart({"needs": [["copper_ingot", 2], ["stick", 1]]}) == [["copper_ingot", 2], ["stick", 1]], "a copper axe comes apart into 2 Copper ingots and a Stick")
-	check(SmithingScript.take_apart({"needs": [["stone", 1], ["stick", 1], ["twine", 2]]}) == [["stone", 1], ["stick", 1]], "the twine that bound a stone axe is used up")
+	var ids: Callable = func(n: int) -> String: return table.id_of(n)
+	var ingot: int = table.number_of("copper_ingot")
+	var stick: int = table.number_of("stick")
+	var twine: int = table.number_of("twine")
+	check(SmithingScript.take_apart({"needs": [[ingot, 2], [stick, 1]]}, ids) == [[ingot, 2], [stick, 1]], "a copper axe comes apart into 2 Copper ingots and a Stick")
+	check(twine > 0 and SmithingScript.take_apart({"needs": [[stone, 1], [stick, 1], [twine, 2]]}, ids) == [[stone, 1], [stick, 1]], "the twine that bound a stone axe is used up")
 	check(SmithingScript.rolls(axe_row) and not SmithingScript.rolls(table.entry(table.id_of(fibre))), "a tool can be taken apart, a material cannot")
 	check(SmithingScript.quality_roll(table.entry(table.id_of(fibre)), 1, 50.0, top) == 0 and SmithingScript.quality_roll(axe_row, 2, 50.0, top) == 0, "a material, or a craft giving two, never rolls")
 	var fine: Dictionary = SmithingScript.with_quality(axe_row, {}, 20)
@@ -263,6 +267,22 @@ func _init() -> void:
 	var off: int = slot_with(inv, tunic, {"craft": 1})
 	check(off >= 0 and inv.wear[off] == 9 and int(items.worn_of(1)[body]) == 0, "taken off, it comes back with its data and wear")
 	items.action(1, Net.ACT_WEAR, off, 0, 0, Vector3.ZERO)
+
+	# R-ITEM-DECONSTRUCT through the server: a Copper - Axe comes apart into 2 Copper ingots and a Stick; a Javelin (its recipe makes two) does not.
+	var c_axe: int = table.number_of("copper_axe")
+	var c_ingot: int = table.number_of("copper_ingot")
+	var c_stick: int = table.number_of("stick")
+	var ingots_before: int = inv.count_of(c_ingot)
+	var sticks_before: int = inv.count_of(c_stick)
+	inv.add(c_axe, 1, 5, {"qual": -20})
+	items.action(1, Net.ACT_DECONSTRUCT, slot_with(inv, c_axe, {"qual": -20}), 0, 0, Vector3.ZERO)
+	check(inv.count_of(c_axe) == 0 and inv.count_of(c_ingot) == ingots_before + 2 and inv.count_of(c_stick) == sticks_before + 1, "Deconstruct: the axe is gone, 2 Copper ingots and a Stick are back")
+	var javelin: int = table.number_of("javelin")
+
+	if javelin > 0:
+		inv.add(javelin, 1)
+		items.action(1, Net.ACT_DECONSTRUCT, slot_with(inv, javelin, {}), 0, 0, Vector3.ZERO)
+		check(inv.count_of(javelin) == 1, "a Javelin (two from one craft) cannot be taken apart for double")
 
 	inv.add(stone, 3)
 	check(items.take_from(1, "stone", 3) and slot_with(inv, stone, {"temper": 1}) >= 0, "a hand-over (dialogue take_item) gives the plain stones first")

@@ -14496,13 +14496,16 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 
 	var number: int = inv.numbers[slot]
 	var entry: Dictionary = table.entry(table.id_of(number))
-	var makers: Array = recipes.makers_of(number)
+	var recipe: Dictionary = take_apart_recipe(number)
 
-	if not SmithingRules.rolls(entry) or makers.is_empty():
+	if recipe.is_empty() or (inv.inst[slot] as Dictionary).has("bag"):
 		_say(peer, "Only a tool, weapon or armour piece you can make can be taken apart.")
 		return
 
-	var parts: Array = SmithingRules.take_apart(recipes.recipe(int(makers[0])))
+	if _sharpening.has(peer) and int(_sharpening[peer]["slot"]) == slot:
+		_sharpening.erase(peer)   # the edge being sharpened is gone
+
+	var parts: Array = SmithingRules.take_apart(recipe, func(n: int) -> String: return table.id_of(n))
 	var before: Array = _snapshot(inv)
 	inv.clear_slot(slot)
 	_send_changes(peer, inv, before)
@@ -14510,13 +14513,31 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 	var names: PackedStringArray = PackedStringArray()
 
 	for part in parts:
-		var part_n: int = table.number_of(str(part[0]))
-
-		if part_n > 0:
-			give(peer, part_n, int(part[1]))
-			names.append("%d %s" % [int(part[1]), table.sentence_name(part_n)])
+		if int(part[0]) > 0 and table.id_of(int(part[0])) != "":
+			give(peer, int(part[0]), int(part[1]))
+			names.append("%d %s" % [int(part[1]), table.sentence_name(int(part[0]))])
 
 	_say(peer, "You take the %s apart%s." % [table.sentence_name(number), (": " + ", ".join(names)) if not names.is_empty() else ""])
+
+
+# The recipe Deconstruct undoes for item `number`: of the recipes that make exactly one of it (a recipe giving two would hand back twice its
+# inputs), the one with the fewest inputs; {} when it is no tool, weapon or armour piece or nothing makes one alone.
+func take_apart_recipe(number: int) -> Dictionary:
+	var best: Dictionary = {}
+	var fewest: int = 1 << 30
+
+	for maker in recipes.makers_of(number):
+		var recipe: Dictionary = recipes.recipe(int(maker))
+		var inputs: int = 0
+
+		for need in recipe.get("needs", []):
+			inputs += int(need[1])
+
+		if SmithingRules.rolls(table.entry(table.id_of(number)), int(recipe["gives"][1])) and inputs < fewest:
+			best = recipe
+			fewest = inputs
+
+	return best
 
 
 # What to do with a broken tool: where and with what it is repaired, or that a disposable one is made anew.

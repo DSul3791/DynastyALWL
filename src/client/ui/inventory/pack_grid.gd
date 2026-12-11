@@ -325,7 +325,9 @@ func _slot_menu(index: int) -> void:
 	if view.chest_mode:
 		menu.add_item("Move to the container (Shift+click)", 6)
 
-	if SmithingRules.rolls(entry) and not view.recipes.makers_of(view.inventory.numbers[index]).is_empty():
+	var one_made: bool = view.recipes.makers_of(view.inventory.numbers[index]).any(func(maker) -> bool: return int(view.recipes.recipe(int(maker))["gives"][1]) == 1)
+
+	if SmithingRules.rolls(entry) and one_made:   # the server's take_apart_recipe: a recipe that makes two would give back twice
 		menu.add_item("Deconstruct (take it apart for its materials)", 8)   # R-ITEM-DECONSTRUCT
 
 	menu.id_pressed.connect(func(id: int) -> void:
