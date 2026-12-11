@@ -586,47 +586,18 @@
 				"SK_Goat_2": false
 			}
 		},
-		"goblin_raider|res://assets/creatures/goblin_rukz/Goblin_Rukz_The_Scavenger.glb": {
-			"shares": {
-				"Alert": 0.9876851685375581,
-				"Collect_Object": 1.0021842109073504,
-				"Idle_02": 0.988356119638391,
-				"Running": 0.9771076272831861,
-				"Sleep_Normally": 0.21257234386306623,
-				"Stand_and_Drink": 1.0128617392671482,
-				"Walking": 1.0188992730812023
-			},
-			"skins": {
-				"char1": false
-			}
-		},
-		"goblin_raider|res://assets/creatures/goblin_skritch/Goblin_Skritch_Ragtooth.glb": {
-			"shares": {
-				"Alert": 0.9916895838529897,
-				"Collect_Object": 1.0037419738785176,
-				"Combat_Stance": 0.883879547238796,
-				"Idle_02": 0.9897065080724142,
-				"Running": 0.9690321696469096,
-				"Sleep_Normally": 0.23103509113046977,
-				"Stand_and_Drink": 1.0160503748176128,
-				"Walking": 1.0165628450001127
-			},
-			"skins": {
-				"char1": false
-			}
-		},
 		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_scrawny_f.glb": {
 			"shares": {
-				"Alert": 0.9742630728903635,
-				"Collect_Object": 0.9898566459786241,
-				"Combat_Stance": 0.8482150608613114,
-				"Idle_02": 0.9657163256362497,
-				"Right_Hand_Sword_Slash": 0.8038676513385392,
-				"Running": 0.9908948818798896,
-				"Sleep_Normally": 0.28697563410524796,
-				"Sneaky_Walk": 0.8579514905200128,
-				"Stand_and_Drink": 1.0230561533359859,
-				"Walking": 1.0136505166767014
+				"Alert": 0.974263036496893,
+				"Collect_Object": 0.9898566923172103,
+				"Combat_Stance": 0.8482150351421265,
+				"Idle_02": 0.9657163128105782,
+				"Right_Hand_Sword_Slash": 0.8038676360869419,
+				"Running": 0.9908948772639872,
+				"Sleep_Normally": 0.2869756349178988,
+				"Sneaky_Walk": 0.8579514378714114,
+				"Stand_and_Drink": 1.0230562549987934,
+				"Walking": 1.013650518842713
 			},
 			"skins": {
 				"Mesh_0": false
@@ -634,16 +605,16 @@
 		},
 		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_scrawny_m.glb": {
 			"shares": {
-				"Alert": 0.9748243413005937,
-				"Collect_Object": 0.9908398272415999,
-				"Combat_Stance": 0.8535425747365699,
-				"Idle_02": 0.9677651122167237,
-				"Right_Hand_Sword_Slash": 0.8086785573414034,
-				"Running": 0.9931092865926621,
-				"Sleep_Normally": 0.2834990536737677,
-				"Sneaky_Walk": 0.8748578190412107,
-				"Stand_and_Drink": 1.0222026364549393,
-				"Walking": 1.0163313036762536
+				"Alert": 0.9748243631665395,
+				"Collect_Object": 0.9908398562461356,
+				"Combat_Stance": 0.8535425531409061,
+				"Idle_02": 0.9677651737805983,
+				"Right_Hand_Sword_Slash": 0.8086785970839077,
+				"Running": 0.9931092673496698,
+				"Sleep_Normally": 0.2834990699372715,
+				"Sneaky_Walk": 0.8748577642839487,
+				"Stand_and_Drink": 1.0222026348041373,
+				"Walking": 1.0163313494588666
 			},
 			"skins": {
 				"Mesh_0": false
@@ -651,16 +622,16 @@
 		},
 		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_stocky_f.glb": {
 			"shares": {
-				"Alert": 0.9696357236534344,
-				"Collect_Object": 0.9849750118690755,
-				"Combat_Stance": 0.8485917105136521,
-				"Idle_02": 0.9582629025069169,
-				"Right_Hand_Sword_Slash": 0.8070898284082935,
-				"Running": 0.9989329936853715,
-				"Sleep_Normally": 0.2985417580366744,
-				"Sneaky_Walk": 0.8871205686554982,
-				"Stand_and_Drink": 1.0230729391109843,
-				"Walking": 1.013686494499876
+				"Alert": 0.9696357517131634,
+				"Collect_Object": 0.9849750418267778,
+				"Combat_Stance": 0.8485917874781664,
+				"Idle_02": 0.958263015812471,
+				"Right_Hand_Sword_Slash": 0.8070899279251519,
+				"Running": 0.9989331172206238,
+				"Sleep_Normally": 0.29854178209814997,
+				"Sneaky_Walk": 0.8871206314782103,
+				"Stand_and_Drink": 1.0230730502000596,
+				"Walking": 1.0136865229990546
 			},
 			"skins": {
 				"Mesh_0": false
@@ -668,16 +639,16 @@
 		},
 		"goblin_raider|res://assets/creatures/roving_goblin/roving_gob_stocky_m.glb": {
 			"shares": {
-				"Alert": 0.9786858512592062,
-				"Collect_Object": 0.9929170809153389,
-				"Combat_Stance": 0.8623110915620578,
-				"Idle_02": 0.9698584350347165,
-				"Right_Hand_Sword_Slash": 0.8145186770179773,
-				"Running": 1.000777528675398,
-				"Sleep_Normally": 0.2985823082209989,
-				"Sneaky_Walk": 0.8979948565938625,
-				"Stand_and_Drink": 1.0231254856838627,
-				"Walking": 1.0189050916071005
+				"Alert": 0.9786858293322732,
+				"Collect_Object": 0.9929170918170457,
+				"Combat_Stance": 0.8623111316366381,
+				"Idle_02": 0.9698584788715356,
+				"Right_Hand_Sword_Slash": 0.8145186898679327,
+				"Running": 1.000777556596323,
+				"Sleep_Normally": 0.2985823039680037,
+				"Sneaky_Walk": 0.8979948600776154,
+				"Stand_and_Drink": 1.0231254766698368,
+				"Walking": 1.018905107695487
 			},
 			"skins": {
 				"Mesh_0": false
@@ -738,13 +709,16 @@
 		},
 		"gold_dragon|res://assets/creatures/gold_dragon/gold_dragon.glb": {
 			"shares": {
-				"Alert": 1.1311181947278683,
-				"Dead": 0.9037531603185887,
-				"Idle": 1.113118033248847,
-				"Lie_Down": 0.8393915011374772,
-				"Roar": 1.041847209183407,
-				"Running": 1.0678245530434838,
-				"Walking": 0.866694714411686
+				"Alert": 1.131118418565975,
+				"Dead": 0.9037533391632021,
+				"Fly": 1.1131180556338873,
+				"Idle_Alive": 1.1131180556338873,
+				"Lie_Down": 0.839392161972989,
+				"Roar": 1.041847316410091,
+				"Run_Alive": 1.0930010506033003,
+				"Scold": 1.1131180556338873,
+				"Talk": 1.1131180556338873,
+				"Walk_Alive": 0.8666947869772684
 			},
 			"skins": {
 				"Mesh_0": false
@@ -1292,13 +1266,16 @@
 		},
 		"silver_dragon|res://assets/creatures/silver_dragon/silver_dragon.glb": {
 			"shares": {
-				"Alert": 1.1311182602531777,
-				"Dead": 0.9037533787414014,
-				"Idle": 1.1131180952120867,
-				"Lie_Down": 0.839392221340288,
-				"Roar": 1.0418471778863936,
-				"Running": 1.0678248830909465,
-				"Walking": 0.8666947671881688
+				"Alert": 1.1311183634194895,
+				"Dead": 0.9037530339654525,
+				"Fly": 1.113117963046473,
+				"Idle_Alive": 1.113117963046473,
+				"Lie_Down": 0.83939206230811,
+				"Roar": 1.04184729165227,
+				"Run_Alive": 1.0930009999826646,
+				"Scold": 1.113117963046473,
+				"Talk": 1.113117963046473,
+				"Walk_Alive": 0.8666945455469426
 			},
 			"skins": {
 				"Mesh_0": false
