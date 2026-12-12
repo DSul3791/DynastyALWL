@@ -3,7 +3,7 @@ extends SceneTree
 # Shelter as a survival loop (coordinator, 23 Nov 2026): real server state and the real cover index, as the server scene wires them (a built
 # roof reads 2.0). A Refined house on a 4 m foundation: walls alone keep no rain off; a 45 gable roof of four panels on the two long walls
 # covers the whole floor, its open gable ends too (cover is straight down); a flat ceiling on the walls covers the room under it (it had no
-# cover box, so rain fell through every ceiling: structures.json half_x, half_z, height and cover_below_m on each ceiling kind). Under a roof the wind drops to warmth.json covered_wind_share,
+# cover box, so rain fell through every ceiling: structures.json half_x, half_z and height on each ceiling kind; cover reaches all the way down). Under a roof the wind drops to warmth.json covered_wind_share,
 # so a cold windy night feels warmer inside than out. A second storey on the ceiling, under its own gable, keeps both floors dry. Two builders (coordinator ruling, 23 Nov 2026): anyone may build on a foundation, and its
 # owner may take down what another player built there; what it gives back lies on that floor for its builder, never in the owner's pack.
 #   godot --headless --path . --script res://src/worldgen/tools/test_shelter_walk.gd

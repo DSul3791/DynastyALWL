@@ -110,19 +110,19 @@ func _data_checks(cfg: Dictionary) -> void:
 
 	for def in [s45, s65]:
 		check(str(def["piece_kind"]) == Rules.ROOF_PANEL_KIND and float(def["footprint_x"]) == 2.0, "%s is a roof panel 2 m wide" % str(def["item"]))
-		check(float(def["cover_below_m"]) >= Rules.roof_panel_rise(def) * 0.5 + Rules.WALL_HEIGHT_M, "%s: its cover box reaches down to the floor under a wall-top panel" % str(def["item"]))
-		# Dave's play test 12 Dec 2026: a campfire in the middle of a log house went out in the rain. The panels over the middle are the second
-		# row up from the wall top (and walls stack two high), so every roof panel's cover box reaches the floor under its second row on such walls.
-		check(float(def["cover_below_m"]) >= Rules.roof_panel_rise(def) * 1.5 + 2.0 * Rules.WALL_HEIGHT_M, "%s: its cover box reaches the floor under the second row of panels on two-high walls" % str(def["item"]))
 
+	# Roof height never matters (Dave 12 Dec 2026, R-BUILD-ROOF-COVER-DOWN): every roof and ceiling piece keeps the rain off all the way down,
+	# so a fire on the ground floor of a 30 storey building under one roof stays lit.
 	for kind in cfg["structures"]:
 		var row: Variant = cfg["structures"][kind]
 
-		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) in [Rules.ROOF_PANEL_KIND, Rules.ROOF_HIP_KIND]:
-			check(float(row.get("cover_below_m", 0.0)) >= Rules.roof_panel_rise(row) * 1.5 + 2.0 * Rules.WALL_HEIGHT_M, "%s: a fire on the floor under it is out of the rain" % str(kind))
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
 
-		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) == "floor" and (row as Dictionary).has("cover_below_m"):
-			check(float(row["cover_below_m"]) >= 2.0 * Rules.WALL_HEIGHT_M, "%s: as a ceiling on two-high walls it keeps the floor under it dry" % str(kind))
+		var box: Array = Cover.structure_roof(row, Vector3(0.0, 100.0, 0.0), 0.0)
+
+		if not box.is_empty():
+			check(float(box[6]) <= -1000.0, "%s: its cover reaches all the way down (floor %.0f)" % [str(kind), float(box[6])])
 
 	check(is_equal_approx(Rules.roof_panel_rise(s45), 2.0) and absf(Rules.roof_panel_rise(s65) - 0.9326) < 0.001, "the rise over the 2 m run is 2 m for a Roof 45 and 0.93 m for a Roof 65, the lower slope (R-BUILD-ROOF-65: 25 degrees up from flat)")
 
@@ -248,7 +248,7 @@ func _server_checks() -> void:
 	var def: Dictionary = Rules.load_config()["structures"]["thatch_roof"]
 	var index = Cover.Index.new()
 	index.add_roof(Cover.structure_roof(def, Vector3(200.0, 13.4, 199.0), 0.0))
-	check(Cover.at(Vector3(200.0, 11.0, 199.0), index) > 0.5 and Cover.at(Vector3(200.4, 10.2, 199.6), index) > 0.5 and Cover.at(Vector3(200.0, 14.2, 199.0), index) < 0.5 and Cover.at(Vector3(204.0, 11.0, 199.0), index) < 0.5, "a panel keeps the rain off the ground under it, not beside it or on top of it")
+	check(Cover.at(Vector3(200.0, 11.0, 199.0), index) > 0.5 and Cover.at(Vector3(200.4, 10.2, 199.6), index) > 0.5 and Cover.at(Vector3(200.0, 14.2, 199.0), index) < 0.5 and Cover.at(Vector3(204.0, 11.0, 199.0), index) < 0.5 and Cover.at(Vector3(200.0, -86.6, 199.0), index) > 0.5, "a panel keeps the rain off the ground under it, 100 m down too, not beside it or on top of it")
 
 
 func _server(dir: String):
@@ -329,7 +329,7 @@ func _tier_checks(cfg: Dictionary) -> void:
 		for pair in [[s45, 45.0, "thatch_roof"], [s65, 25.0, "thatch_roof_65"]]:
 			var def: Dictionary = pair[0]
 			check(str(def["piece_kind"]) == Rules.ROOF_PANEL_KIND and float(def["footprint_x"]) == 2.0 and float(def["height"]) == 0.0, "%s is a roof panel 2 m wide" % str(def["item"]))
-			check(float(def["slope_deg"]) == float(pair[1]) and float(def["cover_below_m"]) == float(cfg["structures"][str(pair[2])]["cover_below_m"]), "%s: the Crude panel's slope and cover box" % str(def["item"]))
+			check(float(def["slope_deg"]) == float(pair[1]), "%s: the Crude panel's slope" % str(def["item"]))
 
 		for kit in [str(s45["kit"]), id65]:
 			var def: Dictionary = Rules.structure_of_kit(cfg, kit)

@@ -48,19 +48,20 @@ static func box_roof(centre: Vector2, half_x: float, half_z: float, yaw: float, 
 	return [0, centre.x, centre.y, half_x, half_z, yaw, floor_y, top_y]
 
 
-const ROOF_BELOW_M := 0.5   # a structure's roof covers from this far under its base (a player standing a little down the slope from it)
+# A roof covers every spot straight under it, however far down (Dave 12 Dec 2026, R-BUILD-ROOF-COVER-DOWN: "the height of the roof panels should never
+# matter. I should be able to build a 30 storey building with one roof and still be dry all the way down").
+const ROOF_FLOOR_Y := -1.0e6
 
 
 # The roof of a placed structure: the box from its structures.json "half_x", "half_z" and "height" (a lean-to, every tier's roof piece), turned
-# with it, from ROOF_BELOW_M (its "cover_below_m": a sloped roof panel's middle stands a wall's height and more above the floor it covers; every
-# roof panel has 12 m, so a fire in the middle of a house, under the second row of panels and two-high walls, is out of the rain, Dave 12 Dec 2026) under its `base` up to its height. [] for a structure that is no roof. Client and server both add exactly this,
+# with it, from ROOF_FLOOR_Y (all the way down) up to its `base` plus its height. [] for a structure that is no roof. Client and server both add exactly this,
 # so the cover a player sees (rain stops, the torch burns) and the cover the server rules on cannot drift (Dave 10 Nov 2026: in a lean-to the
 # client's old hard-coded box was 1.3 x 1.7 m and 1.5 m tall, the server's 2.08 x 2.72 m and 2.4 m, so the eye was "out in the rain").
 static func structure_roof(def: Dictionary, base: Vector3, yaw: float) -> Array:
 	if not def.has("height") or not def.has("half_x") or not def.has("half_z"):
 		return []
 
-	return box_roof(Vector2(base.x, base.z), float(def["half_x"]), float(def["half_z"]), yaw, base.y - float(def.get("cover_below_m", ROOF_BELOW_M)), base.y + float(def["height"]))
+	return box_roof(Vector2(base.x, base.z), float(def["half_x"]), float(def["half_z"]), yaw, ROOF_FLOOR_Y, base.y + float(def["height"]))
 
 
 static func disc_roof(centre: Vector2, radius: float, floor_y: float, top_y: float) -> Array:
