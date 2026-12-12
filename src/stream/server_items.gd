@@ -17380,7 +17380,9 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	var cond: float = minf(piece_condition(id), _smithies.condition(id))
 
 	var rule: Dictionary = _wear_rule(kind)
-	var strength: String = (", strength %d" % int(rule["hp"])) if rule.has("hp") else ""   # its HP against attacks (R-BUILD-TIER-WEAR), apart from wear
+	# Hit points left and the most it has (R-BUILD-TIER-WEAR, Dave 12 Dec 2026: "show hitpoints and have the percentage calculated and show also"):
+	# the tier sets the most; wear takes them down with the condition. Hit points are for later damage (ships, enemies, hitting things).
+	var strength: String = (", %d of %d hit points" % [int(round(float(rule["hp"]) * cond)), int(rule["hp"])]) if rule.has("hp") else ""
 
 	if cond >= float(_wear_cfg.get("good_condition", 0.98)):
 		_say(peer, "The %s is in good repair (%d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
@@ -17390,7 +17392,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	var short: PackedStringArray = _spend_near(peer, inv, it, id, needs, hammer)
 
 	if not short.is_empty():
-		_say(peer, "Repairing the %s (%d percent) needs %s." % [piece_name, int(round(cond * 100.0)), ", ".join(short)])
+		_say(peer, "Repairing the %s (%d percent%s) needs %s." % [piece_name, int(round(cond * 100.0)), strength, ", ".join(short)])
 		return
 
 	it["struct"]["born"] = _now_game_s()
@@ -17400,7 +17402,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 
 	_smithies.repaired(id)
 	_dirty = true
-	_say(peer, "Repaired the %s (was %d percent)." % [piece_name, int(round(cond * 100.0))])
+	_say(peer, "Repaired the %s (was %d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
 
 	_goal_event(peer, "station_repaired" if smithy else "building_repaired")   # ADD-11: a hammer mended a worn building piece; the R5 smithy is the goal activity:repair_station
 
