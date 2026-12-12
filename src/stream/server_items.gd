@@ -1480,6 +1480,10 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 		return false
 
 	var inv = inventory_of(peer)
+
+	if aim > 0 and not _carts.vehicle_of(_items.get(aim, {})).is_empty():
+		return _load_shoulder(peer, inv, aim)
+
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at != Vector3.ZERO and at.distance_to(here) <= DROP_REACH_M else here
 	var number: int = inv.numbers[slot]
@@ -1492,6 +1496,38 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 	_send_changes(peer, inv, before)
 	_dirty = true
 	return true
+
+
+# Q with logs on the shoulder and the reticle on a vehicle (Dave 12 Dec 2026: "if you look at a log sleigh or wagon of anysort that can hold logs
+# and press q it should just put the logs in the wagon or sleigh"): every shoulder log goes into its cargo, as a put from its window would (_box_put:
+# what it takes, its units, its payload; _chest_of: reach and access). What does not fit stays on the shoulder. True when one went in.
+func _load_shoulder(peer: int, inv, id: int) -> bool:
+	var box = _chest_of(peer, id)
+
+	if box == null:
+		return false
+
+	var before: Array = _snapshot(inv)
+	var put: int = 0
+
+	for i in range(CarryRules.shoulder_max(_carry_cfg)):
+		var slot: int = _shoulder_slot(peer)
+
+		if slot < 0:
+			break
+
+		var got: int = _box_put(peer, inv, id, box, slot, inv.counts[slot])
+		put += got
+
+		if got == 0:
+			break
+
+	if put > 0:
+		_send_changes(peer, inv, before)
+		_push_box(id, box)   # anyone with its window open sees the logs come in
+		_dirty = true
+
+	return put > 0
 
 
 # Takes items out of a player's inventory (crafting). False and no change if they lack them.

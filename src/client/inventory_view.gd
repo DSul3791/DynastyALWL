@@ -2770,7 +2770,31 @@ func lay_down_shoulder() -> void:
 		return
 
 	var here: Vector3 = _player_position.call()
-	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, _aimed_log(table.number_of(shoulder_id)), 1, here)
+	var aim: int = _aimed_vehicle()   # Dave 12 Dec 2026: the reticle on a log sleigh or wagon (within 4 m, before a log farther behind it): the logs go into it
+
+	if aim == 0:
+		aim = _aimed_log(table.number_of(shoulder_id))
+
+	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, aim, 1, here)
+
+
+const VEHICLE_LOAD_M := 4.0   # as the server's CHEST_REACH_M
+
+
+# The sleigh, sled, wagon or handcart (structures.json "vehicle") within VEHICLE_LOAD_M that the reticle is on, 0 for none. Q with logs on the
+# shoulder then puts them into its cargo (server_items.lay_down_shoulder; the server checks what it takes and its payload).
+func _aimed_vehicle() -> int:
+	var here: Vector3 = _player_position.call()
+	var ids: Array = []
+	var points: Array = []
+
+	for id in _world:
+		if (_world[id]["pos"] as Vector3).distance_to(here) <= VEHICLE_LOAD_M and _structure_by_state(int(_world[id].get("state", -1))).has("vehicle"):
+			ids.append(id)
+			points.append(aim_point(id, here))
+
+	var aimed: int = reticle_index(points)
+	return int(ids[aimed]) if aimed >= 0 else 0
 
 
 const LOG_AIM_M := 10.0   # how far the reticle picks a log or log pile to lay a log onto (the server refuses past drops.json log_pile.aim_m)
