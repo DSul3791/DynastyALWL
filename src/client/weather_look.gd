@@ -661,7 +661,7 @@ const SEA_MURK_RISE_S := 120.0
 const SEA_MURK_CLEAR_S := 360.0
 var land_murk: float = 0.0
 var sea_murk: float = 0.0
-var _sea_waves_sent: float = 1.0        # the sea shader's sea_waves last sent
+var sea_waves_sent: float = 1.0         # the sea shader's sea_waves last sent (terrain_client's swimmers ride the same swell)
 var sea_surge_m: float = 0.0            # the storm surge now (Weather.surge_m of the lagged sea storm): the sea shader's sea_surge, and terrain_client's swimmers
 var _liquid_rain: float = 0.0   # what the liquid water sheets were last told (liquid_surface.gd, rain rings)
 
@@ -722,14 +722,14 @@ func _update_water_murk(delta: float, storm: float, rain: float) -> void:
 	# Storm waves (Dave 6 Dec 2026): the swell grows with the lagged sea storm and the wind, sent only when it moves.
 	var waves: float = 1.0 + WeatherRules.WAVE_STORM_X * WeatherRules.waves_of(sea, float(_s["wind"]))
 
-	if absf(waves - _sea_waves_sent) > 0.01 and _client.sea != null and _client.sea.material_override is ShaderMaterial:
-		_sea_waves_sent = waves
+	if absf(waves - sea_waves_sent) > 0.01 and _client.sea != null and _client.sea.material_override is ShaderMaterial:
+		sea_waves_sent = waves
 		(_client.sea.material_override as ShaderMaterial).set_shader_parameter("sea_waves", waves)
 
 	# Storm surge (R-WORLD-STORMS): the sea plane rises with the lagged sea storm, sent only when it moves.
 	var surge: float = WeatherRules.surge_m(sea)
 
-	if absf(surge - sea_surge_m) > 0.005 and _client.sea != null and _client.sea.material_override is ShaderMaterial:
+	if (absf(surge - sea_surge_m) > 0.005 or (surge == 0.0 and sea_surge_m != 0.0)) and _client.sea != null and _client.sea.material_override is ShaderMaterial:
 		sea_surge_m = surge
 		(_client.sea.material_override as ShaderMaterial).set_shader_parameter("sea_surge", surge)
 

@@ -79,9 +79,9 @@ const STORM_PEAK := 0.85                   # the storm level at neutral spirit
 # alone gives up to WAVE_WIND_SHARE. The sea plane's swell grows to 1 + WAVE_STORM_X times (water_material.gd sea_waves).
 const WAVE_WIND_SHARE := 0.4
 const WAVE_STORM_X := 1.0                  # the long swell 0.30 m becomes 0.6 m in a full storm
-# shortcut: swimmers float at the still sea level (0 m), not on the drawn swell; bigger storm waves wait until they ride it.
 # Storm surge (Dave 6 Dec 2026: "bigger waves and storm surge"): the drawn sea and the swimmers' sea rise up to SURGE_M in a full storm.
-# The rules still put the beach line at 0 m (swim.gd water_at), so a surge never floods ground, buildings or the water record.
+# The rules still put the beach line at 0 m (swim.gd water_at), so in the rules a surge never floods ground, buildings or the water
+# record. The drawn plane can wet the first 0.5 m of height on a beach, as the swell already does.
 # SURGE_M stays at or under fog_ground.gd LAND_ABOVE_M, so the sea plane never shows over land the mask hides.
 const SURGE_M := 0.5
 const STORM_ON := 0.4                      # a thunderstorm is ON from this storm level with rain Thunder.RAIN_FROM (weather_sounds' "storm" kind)

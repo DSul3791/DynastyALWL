@@ -5699,7 +5699,11 @@ func _sea_clock() -> float:
 
 # The sea surface at p: the swell's height, the same the shader lifts the plane by near the camera.
 func _sea_height_at(p: Vector3) -> float:
-	return OceanWaves.height(Vector2(p.x, p.z), _sea_clock()) + (weather_look.sea_surge_m if weather_look != null else 0.0)   # plus the storm surge (R-WORLD-STORMS)
+	if weather_look == null:
+		return OceanWaves.height(Vector2(p.x, p.z), _sea_clock())
+
+	# The drawn sea: the swell times the storm waves, plus the storm surge (R-WORLD-STORMS).
+	return OceanWaves.height(Vector2(p.x, p.z), _sea_clock()) * weather_look.sea_waves_sent + weather_look.sea_surge_m
 
 
 # Third-person view (Dave, 2026-10-21): scroll out from first person to look at yourself from up and back
