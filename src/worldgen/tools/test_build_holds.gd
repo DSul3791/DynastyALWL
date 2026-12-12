@@ -35,6 +35,10 @@ func place(kit: String, at: Vector3, yaw: int = 0) -> int:
 
 func take_down(id: int) -> bool:
 	said.clear()
+
+	if not items._items.has(id):
+		return false
+
 	items.report_position(1, Vector3(items._items[id]["pos"].x, 10.0, items._items[id]["pos"].z))
 	items._take_down(1, items.inventory_of(1), id)
 	return not items._items.has(id)
@@ -127,6 +131,8 @@ func _init() -> void:
 	# Taking a wall down: one cell keeps its other wall, so the first wall comes down; then the cell's last wall holds it up and stays.
 	var walls: Dictionary = a[1]
 	check(take_down(int(walls[Vector2i(-1, -2)])), "a wall comes down while the ceiling on it rests on another wall too")
+	# A ceiling beside another ceiling is held by it too (R-BUILD ceilings snap beside ceilings, QA #130), so the other three come down first.
+	check([1, 2, 3].all(func(k): return take_down(int(ceilings[k]))), "the three other ceilings come down")
 	check(not take_down(int(walls[Vector2i(-2, -1)])) and said.has("Take down what stands on it first."), "the ceiling's last wall stays, saying why (%s)" % str(said))
 	check(take_down(int(ceilings[0])) and take_down(int(walls[Vector2i(-2, -1)])), "with the ceiling gone the wall comes down")
 
