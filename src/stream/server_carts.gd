@@ -398,7 +398,7 @@ func _unhitch(beast: int) -> void:
 
 
 # Why the cart cannot go from `from` to `to` heading `heading` ("" when it can): no ground, deep water, a wall or a tree in the way. Never the slope.
-func _blocked(from: Vector3, to: Vector3, heading: Vector2, v: Dictionary) -> String:
+func _blocked(from: Vector3, to: Vector3, _heading: Vector2, v: Dictionary) -> String:
 	if not host.ground_height.is_valid() or is_nan(float(host.ground_height.call(to.x, to.z))):
 		return "The %s cannot go there." % noun_of(v)
 

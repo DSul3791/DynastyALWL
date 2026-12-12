@@ -7094,9 +7094,9 @@ func _cart_tether() -> void:
 	if off.length() <= reach or off.length() > CART_TETHER_FAR_M:
 		return
 
-	var held: Vector2 = off.normalized() * reach
-	body.global_position.x = cart.x + held.x
-	body.global_position.z = cart.z + held.y
+	var leash: Vector2 = off.normalized() * reach
+	body.global_position.x = cart.x + leash.x
+	body.global_position.z = cart.z + leash.y
 
 
 # Dave 23 Nov 2026, crouched "like I was against an invisible wall but if I stood up I could walk": on the voxel terrain under Jolt a
