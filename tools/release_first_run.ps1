@@ -16,12 +16,14 @@
 #      character pages, no character), stands about two minutes and quits; prints the "JOIN: ground ready" line and the longest FREEZE
 #   5. compose stop: the server must save and exit 0 inside the 90 s grace; then compose down removes the container and its volume
 #   6. uninstall: the installer's own uninstaller, silently; the install folder and the uninstall entry must be gone
+# -Trace (a hang hunt): the install's override.cfg flushes the log on every line and the cold play runs --verbose; the play log's last lines say what it was doing.
 # -NoServer skips 3 to 5 (no Docker needed). Logs and the fresh profiles are in <Out>\first_run\. Dave's own game data, his Godot,
 # his saves, his own containers and the dynasty_dynasty-data volume are never touched; only Dynasty.exe processes started from
 # <Out>\first_run\install are ever closed.
 param(
 	[Parameter(Mandatory = $true)][string]$Out,
-	[switch]$NoServer
+	[switch]$NoServer,
+	[switch]$Trace   # a hang hunt: the install gets an override.cfg that flushes the log on every line, and the cold play runs --verbose (each resource load is logged)
 )
 $ErrorActionPreference = "Stop"
 $Out = (Resolve-Path -LiteralPath $Out).ProviderPath.TrimEnd('\')
@@ -179,6 +181,10 @@ try {
 		if (-not (Test-Path -LiteralPath (Join-Path $install $f))) { Fail "the install has no $f" }
 	}
 	Write-Host "   installed: $((Get-ChildItem -LiteralPath $install -File).Name -join ', ')"
+	if ($Trace) {
+		Set-Content -LiteralPath (Join-Path $install "override.cfg") -Value "[application]`r`n`r`nrun/flush_stdout_on_print=true" -Encoding ASCII
+		Write-Host "   trace: override.cfg written (the log is flushed on every line)"
+	}
 
 	# 2. short starts (--quit-after counts frames: 1200 is about 20 s at 60 fps, enough to reach the title page)
 	Start-Fresh "default" "--quit-after 1200" "" "" 300 | Out-Null
@@ -207,7 +213,7 @@ try {
 		Write-Host "   server running"
 
 		# 4. cold play: joins by itself and quits after 150 s by the clock (--timeout); --frames is only a backstop
-		$log = Start-Fresh "play" "--rendering-driver vulkan --windowed --resolution 1920x1080" "--test --server=127.0.0.1 --port=$port --timeout=150 --frames=200000" "Vulkan" 420 -NeedExit
+		$log = Start-Fresh "play" "--rendering-driver vulkan --windowed --resolution 1920x1080$(if ($Trace) { ' --verbose' } else { '' })" "--test --server=127.0.0.1 --port=$port --timeout=150 --frames=200000" "Vulkan" 420 -NeedExit
 		$ground = Select-String -LiteralPath $log -Pattern "JOIN: ground ready" -ErrorAction SilentlyContinue | Select-Object -First 1
 		if ($ground) { Write-Host "   $($ground.Line)" } else { Fail "the cold play never logged JOIN: ground ready (did not join or land)" }
 		$worst = 0
